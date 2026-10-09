@@ -1,0 +1,102 @@
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+
+#include "talcite/bell.hpp"
+#include "talcite/clipboard.hpp"
+#include "talcite/console.hpp"
+#include "talcite/event.hpp"
+#include "talcite/loop.hpp"
+#include "talcite/promise.hpp"
+#include "talcite/root.hpp"
+#include "talcite/view.hpp"
+
+[[nodiscard]] std::string read(const talcite::View& one, int y);
+
+[[nodiscard]] bool anywhere(const talcite::View& one, std::string_view said);
+
+[[nodiscard]] std::string row(const talcite::View& one, std::string_view said);
+
+[[nodiscard]] std::string native(std::string_view relative);
+
+[[nodiscard]] std::string peeked(const std::filesystem::path& where);
+
+[[nodiscard]] talcite::ui::KeyEvent keyed(char32_t letter, talcite::ui::Mods mods = {});
+
+bool pressed(talcite::ui::Root& top, talcite::ui::Code code, talcite::ui::Mods mods = {});
+
+bool pressed(talcite::ui::Root& top, char32_t letter, talcite::ui::Mods mods = {});
+
+void typed(talcite::ui::Root& top, std::string_view what);
+
+[[nodiscard]] std::filesystem::path nooked(std::string_view name);
+
+void stretched(const std::filesystem::path& where, std::uintmax_t size, std::error_code& why);
+
+[[nodiscard]] bool symlinked(const std::filesystem::path& where, const std::filesystem::path& onto, bool folder = false);
+
+void shipped(std::string_view skin);
+
+class Bundled {
+public:
+    explicit Bundled(std::string_view code);
+
+    ~Bundled();
+
+    Bundled(const Bundled&) = delete;
+    Bundled& operator=(const Bundled&) = delete;
+
+private:
+    std::filesystem::path file_;
+};
+
+[[nodiscard]] bool awaited(talcite::Loop& loop, const std::function<bool()>& until);
+
+void settled(talcite::Loop& loop, int turns = 20);
+
+[[nodiscard]] std::string outcome(talcite::Loop& loop, talcite::Promise<void> what);
+
+class Mute : public talcite::Console {
+public:
+    [[nodiscard]] std::string_view name() const override;
+
+    [[nodiscard]] std::optional<std::string> variable(std::string_view name) const override;
+
+    [[nodiscard]] bool lively() const override;
+
+    [[nodiscard]] bool vt() const override;
+
+    [[nodiscard]] std::optional<talcite::ui::Size> size() const override;
+
+    [[nodiscard]] std::chrono::milliseconds double_click() const override;
+
+    void raw(bool on) override;
+
+    void write(std::string_view bytes) override;
+
+    [[nodiscard]] std::string hear(std::optional<std::chrono::milliseconds> patience,
+                                   const talcite::Bell* also) override;
+};
+
+class Pocket : public talcite::Clipboard {
+public:
+    std::optional<std::string> kept;
+    int copies = 0;
+
+    [[nodiscard]] std::string_view name() const override;
+
+    [[nodiscard]] bool copy(std::string_view what) override;
+
+    [[nodiscard]] std::optional<std::string> paste() override;
+};
+
+[[nodiscard]] talcite::Seam<talcite::Console> muted();
+
+[[nodiscard]] talcite::Seam<talcite::Clipboard> pocketed();

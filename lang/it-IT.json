@@ -1,0 +1,1604 @@
+{
+  "meta": {
+    "altgr": "e",
+    "name": "Italiano",
+    "decimal": ","
+  },
+  "menu": {
+    "left": {
+      "text": "Sinistro",
+      "key": "S"
+    },
+    "file": {
+      "text": "File",
+      "key": "F"
+    },
+    "command": {
+      "text": "Comando",
+      "key": "C"
+    },
+    "options": {
+      "text": "Opzioni",
+      "key": "O"
+    },
+    "right": {
+      "text": "Destro",
+      "key": "D"
+    },
+    "quit": "Esci"
+  },
+  "command": {
+    "user": {
+      "text": "Menu utente",
+      "key": "u"
+    },
+    "initialize": {
+      "text": "Impostazioni della biblioteca...",
+      "key": "I"
+    },
+    "card": {
+      "text": "Scheda...",
+      "key": "S",
+      "shortcut": "Alt+S"
+    },
+    "tidy": {
+      "text": "Riordina...",
+      "key": "R",
+      "shortcut": "Alt+R"
+    },
+    "undo": {
+      "text": "Annulla",
+      "key": "A",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "Ripristina",
+      "key": "p",
+      "shortcut": "Ctrl+Y"
+    },
+    "history": {
+      "text": "Cronologia della biblioteca...",
+      "key": "C"
+    },
+    "mail": {
+      "text": "Caselle...",
+      "key": "l"
+    },
+    "share": {
+      "text": "Condividi...",
+      "key": "o"
+    },
+    "invitations": {
+      "text": "Inviti...",
+      "key": "n"
+    },
+    "received": {
+      "text": "Ricevuti...",
+      "key": "v"
+    },
+    "friends": {
+      "text": "Amici...",
+      "key": "m"
+    },
+    "screens": {
+      "text": "Elenco delle schermate",
+      "key": "E"
+    }
+  },
+  "options": {
+    "open": {
+      "text": "Opzioni...",
+      "key": "O"
+    },
+    "auto": "Automatico",
+    "mono": "Monocromatico",
+    "ansi": "16 colori",
+    "palette": "256 colori",
+    "rgb": "16 mln di colori",
+    "ascii": "ASCII",
+    "unicode": "Unicode",
+    "pixels": "Pixel se possibile",
+    "sextants": "Sestanti se possibile",
+    "blocks": "Blocchi",
+    "about": {
+      "text": "Informazioni...",
+      "key": "I"
+    },
+    "system": "Sistema"
+  },
+  "file": {
+    "view": {
+      "text": "Visualizza",
+      "key": "V"
+    },
+    "edit": {
+      "text": "Modifica",
+      "key": "M"
+    },
+    "copy": {
+      "text": "Copia",
+      "key": "C"
+    },
+    "move": {
+      "text": "Rinomina o sposta",
+      "key": "R"
+    },
+    "mkdir": {
+      "text": "Crea directory",
+      "key": "d"
+    },
+    "delete": {
+      "text": "Elimina",
+      "key": "E"
+    },
+    "select": {
+      "text": "Seleziona gruppo",
+      "key": "S"
+    },
+    "unselect": {
+      "text": "Deseleziona gruppo",
+      "key": "z"
+    },
+    "invert": {
+      "text": "Inverti selezione",
+      "key": "I"
+    }
+  },
+  "panel": {
+    "name": "Nome",
+    "size": "Dim.",
+    "time": "Modificato",
+    "title": "Titolo",
+    "year": "Anno",
+    "genre": "Genere",
+    "runtime": "Min",
+    "rated": "Class.",
+    "updir": "SU-DIR",
+    "subdir": "SOT-DIR",
+    "listing": {
+      "text": "Elenco file",
+      "key": "E"
+    },
+    "quick": {
+      "text": "Vista rapida",
+      "key": "V"
+    },
+    "info": {
+      "text": "Informazioni",
+      "key": "I"
+    },
+    "tree": {
+      "text": "Albero",
+      "key": "b"
+    },
+    "panelize": {
+      "text": "Pannello su misura",
+      "key": "P"
+    },
+    "format": {
+      "text": "Formato elenco...",
+      "key": "F"
+    },
+    "sort": {
+      "text": "Ordinamento...",
+      "key": "O"
+    },
+    "filter": {
+      "text": "Filtro...",
+      "key": "t"
+    },
+    "encoding": {
+      "text": "Codifica...",
+      "key": "C"
+    },
+    "ftp": {
+      "text": "Collegamento FTP...",
+      "key": "l"
+    },
+    "shell": {
+      "text": "Collegamento shell...",
+      "key": "h"
+    },
+    "sftp": {
+      "text": "Collegamento SFTP...",
+      "key": "g"
+    },
+    "computer": {
+      "text": "Questo computer",
+      "key": "Q"
+    },
+    "destination": {
+      "text": "Vai a...",
+      "key": "a",
+      "shortcut": "Ctrl+G"
+    },
+    "rescan": {
+      "text": "Rileggi",
+      "key": "R"
+    },
+    "marked": {
+      "one": "{} in {} file",
+      "many": "{} in {} file"
+    },
+    "reading": "Lettura…",
+    "lens": "",
+    "proposal": "Sembrano film, elementi: {}.  {} — riordina"
+  },
+  "legend": {
+    "help": "Aiuto",
+    "menu": "Menu",
+    "view": "Vedi",
+    "edit": "Modif.",
+    "copy": "Copia",
+    "move": "RinSpo",
+    "mkdir": "CreaDir",
+    "delete": "Elimin",
+    "pull": "Barra",
+    "quit": "Esci"
+  },
+  "preview": {
+    "help": "Aiuto",
+    "unwrap": "A capo",
+    "quit": "Esci",
+    "hex": "Hex",
+    "goto": "Vai a",
+    "search": "Cerca",
+    "raw": "Grezzo",
+    "format": "Formato",
+    "frames": "{}/{}",
+    "loading": "caricamento…",
+    "paused": "in pausa",
+    "pause": "Pausa",
+    "play": "Avvia",
+    "prev": "Prec.",
+    "next": "Succ.",
+    "first": "Inizio"
+  },
+  "error": {
+    "title": "Errore",
+    "ok": "OK",
+    "visit": "Impossibile entrare nella directory «{}»",
+    "open": "Impossibile aprire «{}»",
+    "make": "Impossibile creare la directory «{}»",
+    "erase": "Impossibile eliminare «{}»",
+    "copy": "Impossibile copiare «{}»",
+    "move": "Impossibile spostare «{}»",
+    "save": "Impossibile scrivere «{}»",
+    "handbook": "Impossibile leggere il menu utente «{}»"
+  },
+  "handbook": {
+    "title": "Menu utente",
+    "none": "Nessun comando adatto qui",
+    "ask": "Parametro",
+    "code": "Codice di uscita: {}",
+    "pause": "Premere Invio per tornare"
+  },
+  "sort": {
+    "title": "Ordinamento",
+    "name": "Nome",
+    "extension": "Estensione",
+    "size": "Dimensione",
+    "written": "Modificato",
+    "none": "Non ordinato",
+    "runnable": {
+      "text": "Eseguibili prima",
+      "key": "E"
+    },
+    "exact": {
+      "text": "Maiuscole/minuscole",
+      "key": "M"
+    },
+    "reverse": {
+      "text": "Inverso",
+      "key": "I"
+    }
+  },
+  "dialog": {
+    "ok": {
+      "text": "OK",
+      "key": "O"
+    },
+    "cancel": {
+      "text": "Annulla",
+      "key": "A"
+    },
+    "yes": {
+      "text": "Sì",
+      "key": "S"
+    },
+    "no": {
+      "text": "No",
+      "key": "N"
+    },
+    "all": {
+      "text": "Tutti",
+      "key": "T"
+    },
+    "none": {
+      "text": "Nessuno",
+      "key": "e"
+    },
+    "abort": {
+      "text": "Interrompi",
+      "key": "m"
+    },
+    "ignore": {
+      "text": "Ignora",
+      "key": "I"
+    },
+    "ignoreall": {
+      "text": "Ignora tutti",
+      "key": "g"
+    },
+    "retry": {
+      "text": "Riprova",
+      "key": "R"
+    },
+    "repair": {
+      "text": "Ripara",
+      "key": "p"
+    },
+    "restore": {
+      "text": "Ripristina predefiniti",
+      "key": "d"
+    },
+    "skip": {
+      "text": "Salta",
+      "key": "l"
+    }
+  },
+  "filter": {
+    "title": "Filtro",
+    "only": {
+      "text": "Solo file",
+      "key": "S"
+    },
+    "exact": {
+      "text": "Maiuscole/minuscole",
+      "key": "M"
+    }
+  },
+  "make": {
+    "title": "Nuova directory",
+    "prompt": "Nome della directory:"
+  },
+  "erase": {
+    "title": "Elimina",
+    "file": "Eliminare il file\n«{}»?",
+    "directory": "Eliminare la directory\n«{}»?",
+    "many": "Eliminare file: {}?"
+  },
+  "copy": {
+    "title": "Copia",
+    "file": "Copia il file «{}» in:",
+    "directory": "Copia la directory «{}» in:",
+    "many": "Copia file ({}) in:"
+  },
+  "move": {
+    "title": "Sposta",
+    "file": "Sposta il file «{}» in:",
+    "directory": "Sposta la directory «{}» in:",
+    "many": "Sposta file ({}) in:"
+  },
+  "select": {
+    "on": "Seleziona",
+    "off": "Deseleziona"
+  },
+  "clash": {
+    "new": "Nuovo:",
+    "existing": "Esistente:",
+    "one": "Sovrascrivere questo file?",
+    "many": "Sovrascrivere tutti i file?"
+  },
+  "edit": {
+    "saving": "salvataggio…",
+    "marking": "Selezione",
+    "title": "Modifica",
+    "help": "Aiuto",
+    "save": "Salva",
+    "mark": "Segna",
+    "replace": "Sostit",
+    "copy": "Copia",
+    "move": "Sposta",
+    "search": "Cerca",
+    "delete": "Elimin",
+    "pull": "Barra",
+    "quit": "Esci",
+    "changed": "Il file è stato modificato. Salvare prima di uscire?"
+  },
+  "editmenu": {
+    "file": {
+      "text": "File",
+      "key": "F"
+    },
+    "edit": {
+      "text": "Modifica",
+      "key": "M"
+    },
+    "search": {
+      "text": "Cerca",
+      "key": "C"
+    },
+    "window": {
+      "text": "Finestra",
+      "key": "n"
+    }
+  },
+  "editfile": {
+    "open": {
+      "text": "Apri...",
+      "key": "A"
+    },
+    "save": {
+      "text": "Salva",
+      "key": "S"
+    },
+    "quit": {
+      "text": "Esci",
+      "key": "E"
+    }
+  },
+  "editwindow": {
+    "move": {
+      "text": "Sposta",
+      "key": "S"
+    },
+    "resize": {
+      "text": "Ridimensiona",
+      "key": "R"
+    },
+    "full": {
+      "text": "Schermo intero",
+      "key": "h"
+    },
+    "next": {
+      "text": "Successiva",
+      "key": "u"
+    },
+    "previous": {
+      "text": "Precedente",
+      "key": "P"
+    },
+    "list": {
+      "text": "Elenco...",
+      "key": "E"
+    },
+    "close": {
+      "text": "Chiudi",
+      "key": "C"
+    },
+    "none": "(nuovo file)"
+  },
+  "openfile": {
+    "title": "Apri file",
+    "prompt": "Nome del file:"
+  },
+  "editedit": {
+    "undo": {
+      "text": "Annulla",
+      "key": "A"
+    },
+    "redo": {
+      "text": "Ripristina",
+      "key": "R"
+    },
+    "mark": {
+      "text": "Segna",
+      "key": "S"
+    },
+    "copy": {
+      "text": "Copia",
+      "key": "C"
+    },
+    "move": {
+      "text": "Sposta",
+      "key": "p"
+    },
+    "delete": {
+      "text": "Elimina",
+      "key": "E"
+    },
+    "clip": {
+      "text": "Copia negli appunti",
+      "key": "n"
+    },
+    "cut": {
+      "text": "Taglia negli appunti",
+      "key": "T"
+    },
+    "paste": {
+      "text": "Incolla dagli appunti",
+      "key": "I"
+    }
+  },
+  "editsearch": {
+    "find": {
+      "text": "Cerca...",
+      "key": "C"
+    },
+    "again": {
+      "text": "Cerca ancora",
+      "key": "a"
+    },
+    "replace": {
+      "text": "Sostituisci...",
+      "key": "S"
+    },
+    "jump": {
+      "text": "Vai alla riga...",
+      "key": "V"
+    }
+  },
+  "screens": {
+    "title": "Schermate",
+    "panels": "Pannelli",
+    "edit": "Modifica: {}",
+    "view": "Vista: {}"
+  },
+  "jump": {
+    "title": "Vai alla riga",
+    "prompt": "Numero di riga:"
+  },
+  "search": {
+    "title": "Cerca",
+    "replace": "Sostituisci",
+    "what": "Testo da cercare:",
+    "with": "Testo sostitutivo:",
+    "cased": "Maiuscole/minuscole",
+    "regex": "Espressione regolare",
+    "whole": "Parole intere",
+    "backwards": "All'indietro",
+    "all": "Sostituisci tutto",
+    "missing": "Testo non trovato",
+    "replaced": "Sostituzioni fatte: {}"
+  },
+  "help": {
+    "title": "Aiuto",
+    "board": "Tasti funzione",
+    "panel": "Pannello",
+    "menus": "Menu",
+    "self": "Questo elenco",
+    "menu": "Menu utente",
+    "view": "Visualizza il file",
+    "edit": "Modifica il file",
+    "copy": "Copia; in una videoteca, con un piano",
+    "move": "Rinomina o sposta; in una videoteca, con un piano",
+    "mkdir": "Crea directory",
+    "delete": "Elimina",
+    "pull": "Apri la barra dei menu",
+    "quit": "Esci dal programma",
+    "other": "Passa all'altro pannello",
+    "enter": "Entra in una directory, avvia un file",
+    "mark": "Segna la voce e scendi",
+    "group": "Segna per modello, togli per modello, inverti",
+    "seek": "Cerca per nome mentre scrivi",
+    "back": "Accorcia ciò che cerchi",
+    "stop": "Smetti di cercare o di attendere una cartella",
+    "rescan": "Rileggi il pannello attivo",
+    "hidden": "Mostra o nascondi i file che iniziano con un punto",
+    "trail": "Avanti e indietro lungo il percorso",
+    "computer": "Questo computer nel pannello sinistro o destro",
+    "bar": "Prendi la barra dei menu e lasciala",
+    "sides": "Scorri i titoli",
+    "drop": "Apri il menu",
+    "letter": "La lettera evidenziata sceglie",
+    "close": "Lascia il menu",
+    "card": "Scheda della voce sotto il cursore",
+    "tidy": "Riordina la biblioteca: prima il piano, poi gli spostamenti",
+    "undo": "Annulla l'ultimo riordino della biblioteca",
+    "redo": "Ripristina ciò che è stato annullato",
+    "destination": "Vai a un percorso, anche a una condivisione di rete",
+    "sources": "Fonti di metadati",
+    "sourced": "  Il riordino chiede a TMDB (The Movie Database) delle voci il cui\n  nome sul disco non dice tutto, e propone il titolo originale con\n  l'anno. Le risposte restano nella cartella .twa della biblioteca,\n  così sugli stessi file si chiede una volta sola.\n\n  TMDB richiede una chiave. La chiave è gratuita: crea un account\n  su themoviedb.org e chiedi una chiave nella parte API delle\n  impostazioni dell'account (themoviedb.org/settings/api). Inserisci\n  la chiave API (v3) o il token di accesso in lettura in Opzioni →\n  Chiavi. Senza chiave il piano conosce solo i nomi sul disco.\n\n  Sulle serie si chiede anche a TVmaze, che non richiede chiavi —\n  quindi senza chiave TMDB i film tengono i nomi sul disco, mentre le\n  serie ricevono comunque gli anni e i titoli degli episodi. I titoli\n  degli episodi sul disco sono nella lingua originale della serie,\n  come i titoli dei film.\n\n  Senza chiave TMDB sui film si chiede a Wikidata, che non richiede\n  chiavi neppure lei; con la chiave Wikidata aggiunge ciò che manca a\n  TMDB.\n\n  Quali fonti interrogare, e in che ordine, si imposta in Opzioni →\n  Metadati. Le risposte di più fonti sullo stesso film diventano un\n  solo candidato. Un elenco vuoto vuol dire che il programma non\n  chiede a nessuno.\n\n  Le voci sicure possono andare senza la finestra del piano:\n  Opzioni → Scaffale → Riordino, oppure per una sola biblioteca nelle\n  sue impostazioni. Il resto aspetta il pulsante Mostra nel messaggio\n  dopo il riordino.\n\n  La scheda di un album interroga MusicBrainz, per titolo e artista o\n  per il numero nei tag dei file. Le copertine vengono dal Cover Art\n  Archive, i generi degli ascoltatori da ListenBrainz, e Wikidata e\n  Wikipedia completano album e film con ciò che manca altrove. Nessuna\n  richiede una chiave. «Fonti:» accanto a un suggerimento dice da dove\n  viene.\n\n  Il riordino di una biblioteca musicale interroga le stesse fonti\n  della scheda di un album. Un album va sotto Artista/Album (anno), le\n  sue tracce sotto «NN - Titolo». Con Plex le tracce dei dischi (CD1,\n  Disc 2) passano nella cartella dell'album con il numero del disco\n  davanti a quello della traccia; gli altri server leggono i dischi\n  dalle sottocartelle, che quindi restano. La copertina va in\n  folder.jpg, la descrizione in album.nfo.\n\n  Dati delle serie da TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dati di film, serie e album da Wikidata (CC0).\n  https://www.wikidata.org\n  Dati musicali da MusicBrainz (CC0, generi CC BY-NC-SA).\n  https://musicbrainz.org\n  Copertine dal Cover Art Archive. https://coverartarchive.org\n  Generi degli ascoltatori da ListenBrainz. https://listenbrainz.org\n  Sintesi da Wikipedia (CC BY-SA). https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "mailbox": "Caselle",
+    "mailed": "  Una casella collega due cartelle: quella in cui ti trovi (qui) e\n  un'altra (là). Comando → Caselle... le mostra e ne crea di nuove.\n\n  In uscita porta da qui a là, in entrata da là a qui, bidirezionale\n  in entrambi i sensi. Una cancellazione va nel cestino del lato che\n  raggiunge, e ogni sincronizzazione è una voce della cronologia: si\n  può annullare. Una cartella normale tiene cronologia e cestino nella\n  propria cartella .twa.\n\n  Quando entri in una casella o ci metti qualcosa con twa, la casella\n  guarda cosa attende e chiede. La finestra mostra entrambi i lati:\n  nuovi, modificati, cancellati, conflitti e file eseguibili. Nuovi e\n  modificati sono spuntati; cancellazioni, conflitti ed eseguibili li\n  spunti tu. Non ora lascia tutto com'è: il titolo del pannello dice\n  quanto attende, e Sincronizza ora nell'elenco chiede di nuovo.\n\n  Modalità: da sola porta i file nuovi e modificati senza chiedere\n  (mai gli eseguibili) e chiede per il resto; chiedi chiede sempre;\n  a mano conta soltanto.\n\n  Una casella a senso unico verso una biblioteca di film inserisce con\n  il piano, come F5 verso la biblioteca: riconosciuto, con i nomi della\n  disposizione e con NFO.\n",
+    "chapter": {
+      "plan": "Finestra del piano",
+      "candidates": "Candidati",
+      "card": "Scheda",
+      "options": "Opzioni"
+    },
+    "walk": "Spostati tra le voci",
+    "leaf": "Spostati di una pagina",
+    "unfold": "Mostra o nascondi i file di una voce",
+    "tick": "Spunta o togli la spunta alla voce",
+    "choose": "Candidati per la voce",
+    "shut": "Chiudi senza modifiche",
+    "take": "Scegli il candidato",
+    "aside": "Campo o pulsante successivo",
+    "back_aside": "Campo o pulsante precedente",
+    "sift": "Ciò che scrivi in Trova mostra le impostazioni corrispondenti di tutte le pagine",
+    "flip": "In Trova, la pagina successiva o precedente",
+    "restore": "Ripristina il valore predefinito dell'impostazione",
+    "unsift": "Svuota Trova, poi chiudi",
+    "sharing": "Condivisione",
+    "shared": "  La condivisione dà film a un altro computer direttamente, senza un\n  server in mezzo. Comando → Condividi... crea un invito da ciò che\n  indichi nel pannello: tipi di file, per quanto vale, quanti file,\n  quanti dati, per quanti computer e a quale velocità. L'invito ha un\n  codice breve etichetta-parola da dettare; la parola non viaggia mai\n  in rete — entrambe le parti la verificano con uno scambio di\n  password (CPace), quindi il codice non si indovina da una\n  conversazione ascoltata.\n\n  La finestra del codice mostra gli indirizzi: in questa rete basta il\n  codice, l'altra parte ti trova da sola. Dal mondo l'altra parte ha\n  bisogno dell'indirizzo; la porta la apre il router, se sa farlo. Se\n  il router riceve un indirizzo che non è pubblico (CGNAT), dal mondo\n  nessuno arriva qui — la finestra lo dice.\n\n  Comando → Inviti... li mostra tutti: sospendi, riprendi, proroga di\n  una settimana, revoca (subito, anche un download in corso), mostra\n  il codice, dimentica.\n\n  Comando → Ricevuti... mostra ciò che prendi dagli altri. Accetta\n  invito... prende il codice, l'indirizzo (vuoto: cerca in questa\n  rete) e la biblioteca di film. Il download prosegue in background,\n  anche dopo la chiusura di twa, e dopo una pausa riprende da dove si\n  era fermato. In biblioteca deposita ciò che è arrivato tramite il\n  piano, come F5 verso la biblioteca: riconosciuto, nominato secondo\n  lo schema, con NFO.\n\n  Gli amici sono computer di cui ti fidi oltre un singolo invito.\n  Comando → Amici... → Invita un amico... dà un codice, come la\n  condivisione; l’altra parte lo aggiunge con Aggiungi con codice... —\n  oppure spunta Diventare anche amici accettando un invito che lo\n  consente. Le due parti hanno allora la stessa chiave lunga e vedono\n  la stessa impronta da confrontare a voce. Da quel momento il codice\n  non serve: Chiama ora trova l’amico all’ultimo indirizzo o in questa\n  rete. Il mio computer segna il tuo secondo computer; Rimuovi\n  cancella subito la chiave e lo dice all’altra parte.\n\n  Le caselle con amici funzionano come quelle normali, attraverso la\n  rete: Amici... → Caselle... → Nuova... propone una casella a un\n  amico, con questo capo nella cartella del pannello attivo; l’amico\n  sceglie il suo con Accetta qui. I file li scrive sempre il lato\n  verso cui vanno: twa guarda il capo dell’amico quando entri nella\n  casella o quando l’amico avvisa di novità, chiede come al solito e\n  il servizio prende quanto scelto — poi i file vanno al loro posto\n  con cronologia e annullamento. Su Windows ogni file arrivato dalla\n  rete porta il segno della sua origine.\n\n  Ciò che arriva dalla rete passa prima da un setaccio: Opzioni →\n  Condivisione indica i file da non accettare mai (di base programmi e\n  script) e il file più grande — quei file non vengono neppure\n  scaricati. Prima che i file vadano al loro posto, li analizza\n  l’antivirus di sistema (su Windows il servizio allegati, che chiama\n  Defender o un altro antivirus registrato; su Linux ClamAV, se c’è) —\n  da solo, dopo aver chiesto o mai. Un file segnalato resta nella sala\n  d’attesa.\n",
+    "console": "La vecchia console di Windows",
+    "consoled": "  Il programma disegna con i caratteri del terminale: cornici, frecce\n  e lettere di tutte le lingue. La vecchia console di Windows (Windows\n  7, 8 e 8.1, oppure la console legacy delle impostazioni) con un tipo\n  di carattere raster ne conosce solo una parte, quindi durante\n  l'esecuzione il programma passa la finestra a Consolas o Lucida\n  Console e all'uscita restituisce il carattere precedente. Se il\n  cambio non riesce, cornici e alcune lettere appaiono come punti\n  interrogativi: occorre allora scegliere un carattere TrueType nella\n  scheda Tipo di carattere delle proprietà della finestra."
+  },
+  "kind": {
+    "movie": "Film",
+    "series": "Serie",
+    "season": "Stagione",
+    "episode": "Episodio",
+    "album": "Album",
+    "track": "Traccia",
+    "book": "Libro",
+    "cycle": "Ciclo"
+  },
+  "shelf": {
+    "numbered": "{} {}",
+    "specials": "Speciali",
+    "dated": "{} · {}",
+    "title": "Scaffale",
+    "layout": "Struttura",
+    "realm": "Ambito"
+  },
+  "layout": {
+    "plex": "Plex",
+    "jellyfin": "Jellyfin",
+    "emby": "Emby",
+    "kodi": "Kodi",
+    "neutral": "Neutro"
+  },
+  "realm": {
+    "film": "Film",
+    "music": "Musica",
+    "book": "Libri"
+  },
+  "save": {
+    "safe": "Accanto, poi rinomina",
+    "auto": "Auto: link e proprietà",
+    "direct": "Sul posto"
+  },
+  "sizes": {
+    "long": "Intero: 3601G",
+    "short": "Breve: 3,5T"
+  },
+  "units": {
+    "binary": "1024",
+    "decimal": "1000"
+  },
+  "prefixes": {
+    "mc": "Come MC: K, k",
+    "norm": "Norma: Ki, k"
+  },
+  "settings": {
+    "value": {
+      "on": "sì",
+      "off": "no"
+    },
+    "title": "Opzioni",
+    "find": "Trova:",
+    "hint": "Ctrl+D ripristina il predefinito",
+    "reverts": "Ctrl+D ripristina il predefinito: {}",
+    "damaged": {
+      "title": "Impostazioni",
+      "text": "Il file delle impostazioni non si può leggere:\n{}\n\nRipara corregge commenti, virgole in eccesso e una fine troncata; l'originale resta accanto come .broken. Salta parte con i valori predefiniti e non salva nulla."
+    },
+    "matches": "Corrispondenze",
+    "none": "Ancora nessuna biblioteca",
+    "appearance": {
+      "title": "Aspetto",
+      "skin": "Tema",
+      "language": "Lingua",
+      "colors": "Colori",
+      "glyphs": "Caratteri",
+      "pictures": "Immagini",
+      "dropdown": "Apri i menu subito",
+      "about": "Come appare e parla il programma: tema, lingua, colori e caratteri."
+    },
+    "panel": {
+      "title": "Pannello",
+      "hidden": "Mostra i file nascosti",
+      "sort": "Ordina per",
+      "reverse": "Ordine inverso",
+      "exact": "Maiuscole/minuscole",
+      "runnable": "Eseguibili prima",
+      "columns": "Colonne",
+      "sizes": "Formato dimensioni",
+      "units": "Dividi dimensioni per",
+      "prefixes": "Prefissi di unità",
+      "about": "Cosa mostrano i pannelli dei file e in quale ordine."
+    },
+    "editor": {
+      "title": "Editor",
+      "wrap": "A capo nelle righe lunghe",
+      "scrollbar": "Barra di scorrimento",
+      "save": "Salvataggio dei file",
+      "about": "Come l'editor integrato manda a capo le righe e salva i file."
+    },
+    "libraries": {
+      "title": "Biblioteche",
+      "add": "Aggiungi...",
+      "edit": "Modifica...",
+      "forget": "Dimentica",
+      "about": "Le videoteche note al programma; ognuna tiene la propria cronologia sul disco."
+    },
+    "shelf": {
+      "title": "Scaffale",
+      "confirm_erase": "Conferma l'eliminazione",
+      "least_room": "Spazio libero minimo (MB)",
+      "only": "Solo voci riconosciute",
+      "columns": "Colonne",
+      "about": "Come lavora il pannello in una biblioteca: cosa mostra, quali colonne e quando chiede.",
+      "drop": "Copia in una biblioteca",
+      "recognize": "Cartelle che sembrano film",
+      "tidy": "Riordino (Alt+R)"
+    },
+    "metadata": {
+      "title": "Metadati",
+      "results": "Risultati mostrati",
+      "language": "Lingua",
+      "fallback": "Lingua di riserva",
+      "films": "Fonti dei film (in ordine)",
+      "music": "Fonti della musica (in ordine)",
+      "about": "Da dove vengono le descrizioni e in quale lingua."
+    },
+    "keys": {
+      "title": "Chiavi",
+      "tmdb": "TMDB",
+      "about": "Chiavi dei servizi di metadati. Ogni utente ottiene la propria chiave gratuita."
+    },
+    "share": {
+      "title": "Condivisione",
+      "about": "Condividere film con altri computer: avvio all’accesso, cosa non accettare mai e l’antivirus.",
+      "port": "Porta",
+      "limit": "Limite di velocità (KB/s)",
+      "discovery": "Server di rilevamento",
+      "autostart": "Avvia all’accesso",
+      "scan": "Analizza i file in arrivo",
+      "blocked": "Non accettare mai i file",
+      "largest": "File massimo (GB, 0: tutti)"
+    },
+    "log": {
+      "title": "Registro",
+      "level": "Livello",
+      "keep": "File conservati"
+    }
+  },
+  "library": {
+    "title": "Impostazioni della biblioteca",
+    "existing": "Biblioteca",
+    "realm": "Ambito",
+    "layout": "Struttura",
+    "guessed": "dedotto dal contenuto",
+    "found": "trovato in file NFO: {}",
+    "none": "nessun file NFO trovato",
+    "stats": "Cartelle: {}, con NFO: {}",
+    "forget": {
+      "text": "Dimentica",
+      "key": "D"
+    },
+    "described": "Scrivi i NFO dalle descrizioni delle fonti",
+    "tidy": "Riordino",
+    "ask": "Chiedi prima di riordinare senza il piano"
+  },
+  "card": {
+    "title": "Scheda",
+    "name": "Titolo",
+    "year": "Anno",
+    "years": "Anni",
+    "by": "Di",
+    "main": "principale",
+    "parted": "{} (parti: {})",
+    "cuts": "Versioni: {}",
+    "extras": "Extra: {}",
+    "unset": "-",
+    "yes": "sì",
+    "no": "no",
+    "writing": "scrittura…",
+    "nowhere": "Questo tipo non ha un file NFO",
+    "unbound": "Il supporto XML non è disponibile",
+    "invalid": "Valore non valido in {}.",
+    "unsound": "Il titolo o gli anni non si addicono a questo tipo.",
+    "write": {
+      "text": "Scrivi",
+      "key": "S"
+    },
+    "trait": {
+      "original": "Titolo originale",
+      "tagline": "Slogan",
+      "outline": "Sintesi",
+      "plot": "Trama",
+      "status": "Stato",
+      "rated": "Classificazione",
+      "collection": "Saga",
+      "language": "Lingua",
+      "runtime": "Durata (min)",
+      "aired": "Trasmesso",
+      "premiered": "Prima",
+      "genre": "Generi",
+      "tag": "Etichette",
+      "country": "Paesi",
+      "studio": "Studi",
+      "label": "Etichette discografiche",
+      "director": "Regia",
+      "writer": "Sceneggiatura",
+      "cast": "Cast (Nome come Ruolo)",
+      "ids": "ID (tipo=valore)",
+      "style": "Stili",
+      "mood": "Atmosfere",
+      "theme": "Temi",
+      "compilation": "Compilation"
+    },
+    "online": {
+      "text": "Cerca sul web",
+      "key": "C"
+    },
+    "seeking": "Ricerca sul web…",
+    "fetching": "Recupero della descrizione…",
+    "sourced": "Descrizione pronta — «Scrivi» la salva.",
+    "whence": "Fonti: {}",
+    "poster": {
+      "text": "Recupera la locandina",
+      "key": "R"
+    },
+    "cover": {
+      "text": "Recupera la copertina",
+      "key": "p"
+    },
+    "posting": "Scrittura del NFO e recupero della locandina…",
+    "covering": "Scrittura del NFO e recupero della copertina…",
+    "unpostered": "Il NFO è scritto, la locandina no: {}",
+    "uncovered": "Il NFO è scritto, la copertina no: {}",
+    "section": {
+      "identity": "Identità",
+      "description": "Descrizione",
+      "people": "Persone",
+      "ids": "Identificatori"
+    }
+  },
+  "plan": {
+    "title": "Riordina: {}",
+    "before": "Ora",
+    "after": "Dopo",
+    "certain": "Sicuri ({})",
+    "doubtful": "Da confermare ({})",
+    "clashing": "Conflitti ({})",
+    "unknown": "Sconosciuti ({}) — restano dove sono",
+    "tidy": "In ordine ({})",
+    "carry": {
+      "text": "Esegui: {}",
+      "key": "E"
+    },
+    "certainty": {
+      "low": "bassa",
+      "fair": "media",
+      "high": "alta"
+    },
+    "evidence": {
+      "name": "il nome del file",
+      "folder": "il nome della cartella",
+      "nfo": "il file NFO",
+      "ids": "gli ID dei database",
+      "tags": "i tag del file"
+    },
+    "described": "{} · riconosciuto da {}, certezza {}",
+    "clash": "Destinazione occupata: {}",
+    "stranger": "Non riconosciuto — resta dov'è",
+    "planning": "Esame della biblioteca...",
+    "carrying": "Riordino in corso...",
+    "done": "Riordinati: {} di {} elementi.",
+    "halted": "Fermato dopo {} di {} elementi.",
+    "missed": "Saltati: {} — destinazione occupata o origine sparita.",
+    "films": "Per ora il riordino funziona solo nelle videoteche e nelle biblioteche musicali.",
+    "vanished": "Non è più sul disco",
+    "matching": "Confronto {} di {}...",
+    "matched": "{} — da {}, corrispondenza {}%",
+    "picked": "{} — da {}, scelto a mano",
+    "undecided": "{} · candidati da {}: {}, nessuno decide",
+    "hitch": {
+      "keyless": "Senza chiave {} i film sono noti solo con i nomi sul disco.",
+      "refused": "{} ha rifiutato la chiave.",
+      "broken": "{} non risponde — le voci restano come riconosciute dal disco.",
+      "secured": "{}: {} Le voci restano come riconosciute dal disco."
+    },
+    "rejected": "{} · nessuno dei candidati da {} — scelto a mano",
+    "nfo": {
+      "fresh": " · NFO nuovi: {}",
+      "filled": " · NFO completati: {}",
+      "counted": " · NFO nuovi: {}, completati: {}"
+    },
+    "posters": {
+      "text": "Locandine per le voci spuntate",
+      "key": "L"
+    },
+    "covers": {
+      "text": "Copertine per le voci spuntate",
+      "key": "C"
+    },
+    "report": {
+      "text": "Rapporto",
+      "key": "R",
+      "saved": "Rapporto salvato: {}",
+      "failed": "Impossibile salvare il rapporto: {}"
+    },
+    "readying": "Recupero di descrizioni e locandine {} di {}...",
+    "covering": "Recupero di descrizioni e copertine {} di {}...",
+    "undescribed": "NFO senza dettagli dalla fonte: {} — creati dai risultati della ricerca.",
+    "unpostered": "Locandine non arrivate o che non sono immagini: {}.",
+    "uncovered": "Copertine non arrivate o che non sono immagini: {}.",
+    "keyed": {
+      "text": "Inserisci la chiave...",
+      "key": "I"
+    },
+    "episodes": " · episodi: {}",
+    "tracks": " · tracce: {}",
+    "collided": " · restano fermi, la loro destinazione è occupata: {}",
+    "doubt": {
+      "many": " · Plex riproduce al massimo 8 parti",
+      "mixed": " · Plex vuole tutte le parti nello stesso formato",
+      "discord": " · le tracce non concordano sull'album",
+      "unlike": " · i tag non corrispondono al nome della cartella"
+    }
+  },
+  "undo": {
+    "title": "Annulla la voce {}: {}",
+    "after": "Dopo l'annullamento",
+    "certain": "Da annullare ({})",
+    "tidy": "Già tornati ({})",
+    "unknown": "Spariti ({})",
+    "carry": {
+      "text": "Annulla: {}",
+      "key": "A"
+    },
+    "went": "Torna a: {}",
+    "carrying": "Annullamento...",
+    "done": "Annullati: {} di {} elementi.",
+    "none": "Niente da annullare."
+  },
+  "redo": {
+    "title": "Ripristina la voce {}: {}",
+    "after": "Dopo il ripristino",
+    "certain": "Da ripristinare ({})",
+    "tidy": "Già lì ({})",
+    "unknown": "Spariti ({})",
+    "carry": {
+      "text": "Ripristina: {}",
+      "key": "R"
+    },
+    "went": "Va di nuovo a: {}",
+    "carrying": "Ripristino...",
+    "done": "Ripristinati: {} di {} elementi.",
+    "none": "Niente da ripristinare."
+  },
+  "history": {
+    "title": "Cronologia: {}",
+    "tidy": "Riordino, elementi: {}",
+    "moves": "Riordino, spostamenti: {}",
+    "undo": "Annullata la voce {}",
+    "redo": "Ripristinato: annullata la voce {}",
+    "drop": "Inserimento, elementi: {}",
+    "outside": "Modifiche fuori da twa: {}",
+    "sync": "Cartella sincronizzata, elementi: {}",
+    "unfinished": " (incompiuto)",
+    "revert": {
+      "text": "Annulla la voce",
+      "key": "A"
+    },
+    "return": {
+      "text": "Torna a questo stato",
+      "key": "T"
+    },
+    "close": {
+      "text": "Chiudi",
+      "key": "C"
+    },
+    "asked": "Tornare allo stato dopo la voce {}? Voci da annullare: {}.",
+    "returning": "Annullamento della voce {} di {}...",
+    "stopped": "Fermato alla voce {}: conflitto in {}.",
+    "returned": "Tornato allo stato dopo la voce {}.",
+    "halted": "Fermato dopo {} di {} voci.",
+    "none": "Ancora nessuna cronologia.",
+    "before": "Prima",
+    "after": "Dopo",
+    "when": "Quando",
+    "what": "Cosa"
+  },
+  "recognize": {
+    "ask": "Proponi il riordino",
+    "auto": "Crea all'ingresso",
+    "menu": "Solo dal menu"
+  },
+  "tidy": {
+    "settings": "Come nelle opzioni",
+    "plan": "Sempre con il piano",
+    "certain": "I sicuri senza piano"
+  },
+  "alone": {
+    "ask": "Voci sicure: {}. Eseguirle senza mostrare il piano?",
+    "never": {
+      "text": "Non chiedere più per questa biblioteca",
+      "key": "N"
+    },
+    "run": {
+      "text": "Esegui",
+      "key": "E"
+    },
+    "show": {
+      "text": "Mostra il piano",
+      "key": "M"
+    }
+  },
+  "rest": {
+    "waiting": "In attesa di una decisione: {}.",
+    "show": {
+      "text": "Mostra",
+      "key": "M"
+    }
+  },
+  "lens": {
+    "certain": "→ {}",
+    "doubtful": "candidati: {}; {} per scegliere",
+    "lonely": "da confermare; {} interroga le fonti",
+    "clashing": "in conflitto; {} mostra il piano"
+  },
+  "sources": {
+    "tmdb": "TMDB",
+    "tvmaze": "TVmaze",
+    "wikidata": "Wikidata",
+    "musicbrainz": "MusicBrainz",
+    "coverart": "Cover Art Archive",
+    "listenbrainz": "ListenBrainz",
+    "wikipedia": "Wikipedia"
+  },
+  "about": {
+    "title": "Informazioni",
+    "name": "Twilight Archivist",
+    "version": "Versione {}",
+    "what": "Un file manager per una videoteca",
+    "copyright": "Copyright © 2026 hv6erT",
+    "license": "Software libero sotto GNU GPL 3.0 o successiva, senza garanzia",
+    "sources": "Fonti di metadati",
+    "logo": "TMDB",
+    "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "site": "https://www.themoviedb.org",
+    "tvmaze": "Dati delle serie da TVmaze (CC BY-SA) — https://www.tvmaze.com",
+    "wikidata": "Dati di film, serie e album da Wikidata (CC0) — https://www.wikidata.org",
+    "musicbrainz": "Dati musicali da MusicBrainz (CC0, generi CC BY-NC-SA) — https://musicbrainz.org",
+    "coverart": "Copertine dal Cover Art Archive — https://coverartarchive.org",
+    "listenbrainz": "Generi degli ascoltatori da ListenBrainz — https://listenbrainz.org",
+    "wikipedia": "Sintesi da Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+  },
+  "candidates": {
+    "title": "Candidati: {}",
+    "named": "Titolo",
+    "original": "Originale",
+    "released": "Anno",
+    "match": "Corrisp.",
+    "wanted": "Cerca un altro titolo:",
+    "year": "anno:",
+    "pick": {
+      "text": "Scegli",
+      "key": "S"
+    },
+    "none": {
+      "text": "Nessuno",
+      "key": "N"
+    },
+    "search": {
+      "text": "Cerca",
+      "key": "C"
+    },
+    "fetching": "Recupero dei dettagli...",
+    "searching": "Ricerca...",
+    "empty": "Nessun candidato — prova un altro titolo.",
+    "badyear": "L'anno è un numero, per esempio 1995.",
+    "directed": "Regia di {}",
+    "minutes": "{} min",
+    "hitch": {
+      "keyless": "La ricerca sul web richiede una chiave — inseriscila in Opzioni → Chiavi; l'aiuto (F1) spiega come ottenerla.",
+      "refused": "La fonte ha rifiutato la chiave — controllala in Opzioni → Chiavi.",
+      "broken": "La fonte non risponde — riprova tra un momento."
+    },
+    "poster": {
+      "text": "Locandina",
+      "key": "L"
+    },
+    "posting": "Recupero della locandina...",
+    "posterless": "Questo candidato non ha una locandina.",
+    "unpictured": "La locandina non si può mostrare: il file non è un'immagine."
+  },
+  "drop": {
+    "place": "Secondo la struttura",
+    "copy": "Copia semplice",
+    "title": "Inserisci in: {}",
+    "after": "Nella biblioteca",
+    "certain": "Al loro posto ({})",
+    "doubtful": "Da confermare ({}) — arrivano così come sono finché non scegli un candidato (Invio)",
+    "clashing": "Conflitti ({}) — lì c'è già qualcosa",
+    "unknown": "Sconosciuti ({}) — arrivano così come sono",
+    "tidy": "Già lì ({})",
+    "carry": {
+      "text": "Inserisci: {}",
+      "key": "I"
+    },
+    "carrying": "Inserimento...",
+    "done": "Inseriti: {} di {} elementi.",
+    "planning": "Esame di ciò che arriva...",
+    "plain": {
+      "text": "Copia semplice",
+      "key": "C"
+    }
+  },
+  "mail": {
+    "waiting": "Casella: {} in attesa ·",
+    "title": "Casella: {}",
+    "list": "Caselle",
+    "existing": "Casella",
+    "fresh_title": "Nuova casella",
+    "box": "Casella",
+    "kind": "Tipo",
+    "mode": "Modalità",
+    "count": "Attesa",
+    "files": "File",
+    "sending": "in uscita",
+    "receiving": "in entrata",
+    "both": "bidirezionale",
+    "own": "da sola",
+    "ask": "chiedi",
+    "manual": "a mano",
+    "here": "Questo capo (dove ti trovi):",
+    "there": "Altro capo:",
+    "here_is": "Qui: {}",
+    "there_is": "Là:  {}",
+    "empty": "Ancora nessuna casella: Nuova ne crea una dalla cartella di questo pannello a quella dell'altro.",
+    "media": {
+      "all": "tutti",
+      "films": "film con sottotitoli, locandine e NFO",
+      "video": "solo video",
+      "music": "musica",
+      "books": "libri",
+      "custom": "come nel file delle impostazioni"
+    },
+    "absolute": "Indica l'altro capo con il percorso completo.",
+    "nested": "I capi non possono stare uno dentro l'altro.",
+    "nowhere": "Prima entra in una cartella: la casella comincia dove ti trovi.",
+    "fresh": "Nuovi ({})",
+    "altered": "Modificati ({})",
+    "removed": "Cancellati ({}) — l'altro lato va nel cestino",
+    "clash": "Conflitti ({}) — modificati su entrambi i lati, spunta il lato che vince",
+    "risky": "File eseguibili ({}) — controllali prima di spuntarli",
+    "runnable": "questo file si avvia da solo: fallo entrare solo se ti fidi della sua provenienza",
+    "library": "Elementi in attesa: {} — per la biblioteca {}.\nInserirli con il piano?",
+    "carrying": "Sincronizzo {} di {}...",
+    "done": "Sincronizzati {} di {}.",
+    "itself": "Casella {}: file passati da soli: {}."
+  },
+  "mailbox": {
+    "moving": {
+      "text": "Sposta invece di copiare (solo senso unico)",
+      "key": "S"
+    },
+    "close": {
+      "text": "Chiudi casella",
+      "key": "C"
+    }
+  },
+  "mailsync": {
+    "carry": {
+      "text": "Sincronizza {}",
+      "key": "S"
+    },
+    "later": {
+      "text": "Non ora",
+      "key": "N"
+    },
+    "drop": {
+      "text": "Inserisci...",
+      "key": "I"
+    }
+  },
+  "mailboxes": {
+    "new": {
+      "text": "Nuova...",
+      "key": "N"
+    },
+    "edit": {
+      "text": "Modifica...",
+      "key": "M"
+    },
+    "now": {
+      "text": "Sincronizza ora",
+      "key": "S"
+    },
+    "leave": {
+      "text": "Chiudi",
+      "key": "C"
+    }
+  },
+  "places": {
+    "title": "Questo computer",
+    "free": "Libero",
+    "away": "irraggiungibile",
+    "gone": "{} è irraggiungibile.",
+    "home": "Cartella personale",
+    "desktop": "Scrivania",
+    "documents": "Documenti",
+    "downloads": "Scaricati",
+    "music": "Musica",
+    "pictures": "Immagini",
+    "videos": "Video"
+  },
+  "destination": {
+    "title": "Vai a",
+    "prompt": "Cartella o condivisione:"
+  },
+  "share": {
+    "reaching": "Connessione a {}…",
+    "login": {
+      "title": "Condivisione di rete",
+      "asks": "{} chiede l'accesso.",
+      "user": "Utente:",
+      "password": "Password:"
+    },
+    "remember": {
+      "text": "Ricorda nel sistema",
+      "key": "R"
+    },
+    "list": {
+      "title": "Condivisioni su {}",
+      "empty": "{} non mostra condivisioni. Scrivi l'indirizzo con il nome della condivisione."
+    },
+    "refused": {
+      "login": "{} non ha accettato questo utente o questa password.",
+      "missing": "{} — questa condivisione non esiste.",
+      "network": "Impossibile raggiungere {}: il server non risponde o manca la rete.",
+      "conflict": "Windows è già connesso a {} come un altro utente — un server, un account. Disconnetti quella connessione nel sistema (net use) e riprova.",
+      "unsupported": "Questo sistema non sa entrare in {} da solo. Monta la condivisione nel sistema e scrivi il suo percorso.",
+      "other": "Impossibile entrare in {}: {}"
+    }
+  },
+  "info": {
+    "title": "Informazioni",
+    "file": "File",
+    "size": "Dimensione",
+    "modified": "Modificato",
+    "accessed": "Accesso",
+    "rights": "Permessi",
+    "owner": "Proprietario",
+    "links": "Collegamenti",
+    "target": "Destinazione",
+    "item": "Voce",
+    "made": "Contenuto",
+    "share": "Condivisione",
+    "volume": "Volume",
+    "format": "File system",
+    "free": "Spazio libero",
+    "space": "{} liberi su {} ({}%)"
+  },
+  "invite": {
+    "title": "Condividi",
+    "what": "Cosa: {}",
+    "items": "{} elementi",
+    "name": "Nome (per te):",
+    "kinds": "Tipi di file:",
+    "video": {
+      "text": "Video",
+      "key": "V"
+    },
+    "subtitles": {
+      "text": "Sottotitoli",
+      "key": "S"
+    },
+    "images": {
+      "text": "Immagini",
+      "key": "I"
+    },
+    "card": {
+      "text": "Scheda (NFO)",
+      "key": "h"
+    },
+    "other": {
+      "text": "Altro",
+      "key": "l"
+    },
+    "valid_label": "Valido per:",
+    "valid": {
+      "hour": "un'ora",
+      "day": "un giorno",
+      "week": "una settimana",
+      "month": "un mese",
+      "forever": "sempre"
+    },
+    "files": "File al massimo:",
+    "data": "Dati al massimo (GB):",
+    "persons": "Computer al massimo:",
+    "speed": "Velocità al massimo (KB/s):",
+    "alphabet_label": "Codice:",
+    "alphabet": {
+      "mixed": "lettere e cifre",
+      "letters": "solo lettere",
+      "digits": "solo cifre"
+    },
+    "empty_is_none": "Un campo vuoto significa nessun limite.",
+    "no_kind": "Spunta almeno un tipo di file.",
+    "numbers": "I limiti sono numeri interi maggiori di zero.",
+    "nothing": "Prima indica nel pannello cosa condividere.",
+    "friendship": {
+      "text": "Chi accetta può diventare amico",
+      "key": "C"
+    }
+  },
+  "invitations": {
+    "title": "Inviti",
+    "name": "Nome",
+    "label": "Codice",
+    "state_column": "Stato",
+    "used_column": "Preso",
+    "used": "{} file · {}",
+    "state": {
+      "active": "attivo",
+      "paused": "sospeso",
+      "revoked": "revocato",
+      "expired": "scaduto",
+      "exhausted": "esaurito",
+      "stalled": "sospeso dopo i tentativi"
+    },
+    "scope": "Condivide: {}",
+    "last": "Ultimo: {} — {}",
+    "empty": "Ancora nessun invito. Indica qualcosa in un pannello e scegli Condividi...",
+    "pause": {
+      "text": "Sospendi",
+      "key": "S"
+    },
+    "resume": {
+      "text": "Riprendi",
+      "key": "R"
+    },
+    "extend": {
+      "text": "Proroga di una settimana",
+      "key": "P"
+    },
+    "revoke": {
+      "text": "Revoca",
+      "key": "v"
+    },
+    "code": {
+      "text": "Mostra codice",
+      "key": "M"
+    },
+    "forget": {
+      "text": "Dimentica",
+      "key": "D"
+    },
+    "leave": {
+      "text": "Chiudi",
+      "key": "C"
+    }
+  },
+  "received": {
+    "title": "Ricevuti",
+    "label": "Codice",
+    "stage_column": "Fase",
+    "progress": "Avanzamento",
+    "why": "Note",
+    "stage": {
+      "waiting": "in attesa",
+      "running": "in download",
+      "paused": "sospeso",
+      "done": "pronto",
+      "failed": "rifiutato",
+      "cancelled": "annullato"
+    },
+    "into": "In: {}",
+    "nearby": "Cercato in questa rete",
+    "empty": "Ancora niente ricevuto. Accetta invito...",
+    "from": "Da: {}",
+    "accept": {
+      "text": "Accetta invito...",
+      "key": "c"
+    },
+    "pause": {
+      "text": "Sospendi",
+      "key": "S"
+    },
+    "resume": {
+      "text": "Riprendi",
+      "key": "R"
+    },
+    "cancel": {
+      "text": "Ferma",
+      "key": "F"
+    },
+    "forget": {
+      "text": "Dimentica",
+      "key": "D"
+    },
+    "place": {
+      "text": "In biblioteca",
+      "key": "b"
+    },
+    "leave": {
+      "text": "Chiudi",
+      "key": "C"
+    }
+  },
+  "accept": {
+    "title": "Accetta invito",
+    "code": "Codice (etichetta-parola):",
+    "address": "Indirizzo (vuoto: cerca in questa rete):",
+    "library": "Nella biblioteca:",
+    "none": "(nessuna biblioteca di film)",
+    "no_library": "Crea prima una biblioteca di film (Comando → Impostazioni della biblioteca...).",
+    "bad_code": "Questo non è un codice d'invito — ha la forma etichetta-parola.",
+    "bad_address": "L'indirizzo va con la porta, ad es. 203.0.113.7:50000; più indirizzi — separati da virgole.",
+    "befriend": {
+      "text": "Diventare anche amici",
+      "key": "D"
+    }
+  },
+  "sharing": {
+    "title": "Invito",
+    "code_is": "Codice: {}",
+    "near": "In questa rete: {}",
+    "far": "Dal mondo: {}",
+    "none": "nessuno",
+    "shared": "Il router ha ricevuto un indirizzo che non è pubblico (CGNAT o un secondo router) — dal mondo nessuno arriva qui. In questa rete basta il codice.",
+    "no_door": "Il router non ha aperto una porta — dal mondo potrebbe non funzionare. In questa rete basta il codice.",
+    "hint": "Dai il codice; nella stessa rete l'indirizzo non serve.",
+    "no_where": "Il servizio di condivisione non ha dato indirizzi.",
+    "refused": "La condivisione ha rifiutato: {}"
+  },
+  "reason": {
+    "bad": "una richiesta malformata",
+    "unknown": "non esiste un invito così",
+    "revoked": "l'invito è stato revocato",
+    "expired": "l'invito è scaduto",
+    "exhausted": "l'invito è esaurito",
+    "denied": "codice sbagliato",
+    "version": "un'altra versione di twa",
+    "forgotten": "il codice è andato perso",
+    "paused": "sospeso da chi condivide",
+    "stalled": "troppi tentativi — una breve pausa",
+    "crowded": "troppi computer",
+    "changed": "i file cambiano alla fonte",
+    "nowhere": "non trovato in questa rete",
+    "no-space": "spazio su disco insufficiente",
+    "unreachable": "impossibile connettersi",
+    "not-serving": "il servizio non condivide",
+    "not-taking": "il servizio non scarica",
+    "unknown-ask": "il servizio non conosce questa richiesta",
+    "done": "già pronto",
+    "cancelled": "già annullato",
+    "empty": "non è arrivato niente",
+    "no-library": "questa biblioteca non è più nelle impostazioni",
+    "no-friendship": "l’invito non offre l’amicizia",
+    "unknown-friend": "l’altra parte non ci conosce più",
+    "wrong-key": "le chiavi non corrispondono"
+  },
+  "friends": {
+    "title": "Amici",
+    "name": "Nome",
+    "bond_column": "Stato",
+    "seen_column": "Ultimo contatto",
+    "mine_mark": "{} · il mio computer",
+    "empty": "Ancora nessun amico. Invita un amico o aggiungilo con un suo codice.",
+    "print": "Impronta: {} — confrontatela a voce.",
+    "refused": "Rifiutato: {}",
+    "trouble": "Ultimo problema: {}",
+    "reaches": "Indirizzi: {}",
+    "nearby": "Cercato in questa rete",
+    "default_name": "Amico {}",
+    "invitation_name": "Amicizia",
+    "rename_title": "Rinomina amico",
+    "remove_title": "Rimuovi amico",
+    "remove_asked": "Rimuovere {}? La chiave viene cancellata e l’altra parte lo saprà.",
+    "asking": "Richiesta con il codice {}…",
+    "bond": {
+      "asking": "richiesta",
+      "agreed": "amici",
+      "refused": "rifiutato"
+    },
+    "invite": {
+      "text": "Invita un amico...",
+      "key": "I"
+    },
+    "add": {
+      "text": "Aggiungi con codice...",
+      "key": "A"
+    },
+    "rename": {
+      "text": "Rinomina...",
+      "key": "R"
+    },
+    "mine": {
+      "text": "Il mio computer",
+      "key": "l"
+    },
+    "call": {
+      "text": "Chiama ora",
+      "key": "C"
+    },
+    "remove": {
+      "text": "Rimuovi",
+      "key": "m"
+    },
+    "leave": {
+      "text": "Chiudi",
+      "key": "h"
+    },
+    "boxes": {
+      "text": "Caselle...",
+      "key": "s"
+    }
+  },
+  "befriend": {
+    "title": "Aggiungi amico",
+    "name": "Nome (per te):",
+    "no_name": "Dai un nome all’amico."
+  },
+  "boxes": {
+    "title": "Caselle con amici",
+    "name": "Nome",
+    "friend": "Amico",
+    "way_column": "Direzione",
+    "state_column": "Stato",
+    "news": "nuovi file",
+    "here": "Qui: {}",
+    "nowhere": "Qui non c’è ancora una cartella — Accetta qui usa il pannello attivo.",
+    "empty": "Ancora nessuna casella con amici. Entra in una cartella e scegli Nuova...",
+    "offer_title": "Casella con un amico",
+    "name_label": "Nome:",
+    "friend_label": "Amico:",
+    "way_label": "Direzione:",
+    "nobody": "(nessun amico)",
+    "no_friend": "Prima aggiungi un amico (Comando → Amici...).",
+    "no_name": "Dai un nome alla casella.",
+    "pick_folder": "Prima entra nella cartella che sarà questo capo della casella.",
+    "close_title": "Chiudi casella",
+    "close_asked": "Chiudere {}? I file restano dove sono; l’amico lo saprà.",
+    "nothing": "{}: niente di nuovo dall’amico.",
+    "pulling": "Prendo {} file da {}…",
+    "brought": "Arrivati: {} file.",
+    "way": {
+      "sending": "verso l’amico",
+      "receiving": "dall’amico",
+      "both": "in entrambi i sensi"
+    },
+    "course": {
+      "offered": "attende l’amico",
+      "proposed": "proposta per te",
+      "agreed": "pronta"
+    },
+    "offer": {
+      "text": "Nuova...",
+      "key": "N"
+    },
+    "accept": {
+      "text": "Accetta qui",
+      "key": "A"
+    },
+    "sync": {
+      "text": "Sincronizza ora",
+      "key": "S"
+    },
+    "close": {
+      "text": "Chiudi casella",
+      "key": "C"
+    },
+    "leave": {
+      "text": "Chiudi",
+      "key": "h"
+    }
+  },
+  "scan": {
+    "auto": "da solo",
+    "ask": "chiedi prima",
+    "off": "mai"
+  },
+  "sweep": {
+    "title": "Antivirus",
+    "asked": "Analizzare {} file in arrivo con l’antivirus prima di metterli al loro posto?",
+    "scanning": "Analisi dei file in arrivo…",
+    "infected": "L’antivirus ha segnalato: {}. Restano nella sala d’attesa, non al loro posto.",
+    "unanswered": "Nessun antivirus ha risposto: i file non sono stati analizzati."
+  },
+  "handshake": {
+    "ciphers": "Questo sistema non conosce le cifrature richieste da {}.",
+    "untrusted": "Questo sistema non si fida dell'emittente del certificato di {}: su Windows meno recenti di solito aiuta aggiornare i certificati radice.",
+    "expired": "Il certificato di {} è scaduto o non è ancora valido: controlla l'orologio del computer.",
+    "misnamed": "Il certificato del server non appartiene a {}: la connessione potrebbe essere stata intercettata."
+  }
+}

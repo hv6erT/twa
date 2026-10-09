@@ -1,0 +1,10 @@
+# Budowy: Visual Studio (CMakePresets.json -> out/), scripts/build.cmake (out/release) i ręczne
+/.vs/
+/out/
+/build*/
+/CMakeUserPresets.json
+
+# Pliki Claude zostają poza repozytorium.
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/

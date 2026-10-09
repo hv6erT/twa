@@ -1,0 +1,1604 @@
+{
+  "meta": {
+    "altgr": "cemrsxz",
+    "name": "Nederlands",
+    "decimal": ","
+  },
+  "menu": {
+    "left": {
+      "text": "Links",
+      "key": "L"
+    },
+    "file": {
+      "text": "Bestand",
+      "key": "B"
+    },
+    "command": {
+      "text": "Opdracht",
+      "key": "d"
+    },
+    "options": {
+      "text": "Opties",
+      "key": "O"
+    },
+    "right": {
+      "text": "Rechts",
+      "key": "R"
+    },
+    "quit": "Afsluiten"
+  },
+  "command": {
+    "user": {
+      "text": "Gebruikersmenu",
+      "key": "G"
+    },
+    "initialize": {
+      "text": "Bibliotheekinstellingen...",
+      "key": "B"
+    },
+    "card": {
+      "text": "Kaart...",
+      "key": "K",
+      "shortcut": "Alt+K"
+    },
+    "tidy": {
+      "text": "Opruimen...",
+      "key": "O",
+      "shortcut": "Alt+O"
+    },
+    "undo": {
+      "text": "Ongedaan maken",
+      "key": "n",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "Opnieuw",
+      "key": "p",
+      "shortcut": "Ctrl+Y"
+    },
+    "history": {
+      "text": "Bibliotheekgeschiedenis...",
+      "key": "h"
+    },
+    "mail": {
+      "text": "Postvakken...",
+      "key": "v"
+    },
+    "share": {
+      "text": "Delen...",
+      "key": "D"
+    },
+    "invitations": {
+      "text": "Uitnodigingen...",
+      "key": "U"
+    },
+    "received": {
+      "text": "Ontvangen...",
+      "key": "t"
+    },
+    "friends": {
+      "text": "Vrienden...",
+      "key": "r"
+    },
+    "screens": {
+      "text": "Schermlijst",
+      "key": "S"
+    }
+  },
+  "options": {
+    "open": {
+      "text": "Opties...",
+      "key": "O"
+    },
+    "auto": "Automatisch",
+    "mono": "Monochroom",
+    "ansi": "16 kleuren",
+    "palette": "256 kleuren",
+    "rgb": "16 mln. kleuren",
+    "ascii": "ASCII",
+    "unicode": "Unicode",
+    "pixels": "Pixels als het kan",
+    "sextants": "Sextanten als het kan",
+    "blocks": "Blokken",
+    "about": {
+      "text": "Over...",
+      "key": "v"
+    },
+    "system": "Systeem"
+  },
+  "file": {
+    "view": {
+      "text": "Bekijken",
+      "key": "B"
+    },
+    "edit": {
+      "text": "Bewerken",
+      "key": "w"
+    },
+    "copy": {
+      "text": "Kopiëren",
+      "key": "K"
+    },
+    "move": {
+      "text": "Hernoemen of verplaatsen",
+      "key": "H"
+    },
+    "mkdir": {
+      "text": "Map maken",
+      "key": "M"
+    },
+    "delete": {
+      "text": "Verwijderen",
+      "key": "V"
+    },
+    "select": {
+      "text": "Groep selecteren",
+      "key": "G"
+    },
+    "unselect": {
+      "text": "Groep deselecteren",
+      "key": "d"
+    },
+    "invert": {
+      "text": "Selectie omkeren",
+      "key": "S"
+    }
+  },
+  "panel": {
+    "name": "Naam",
+    "size": "Omvang",
+    "time": "Gewijzigd",
+    "title": "Titel",
+    "year": "Jaar",
+    "genre": "Genre",
+    "runtime": "Min",
+    "rated": "Leeft.",
+    "updir": "OMHOOG",
+    "subdir": "SUBMAP",
+    "listing": {
+      "text": "Bestandslijst",
+      "key": "B"
+    },
+    "quick": {
+      "text": "Snelle weergave",
+      "key": "S"
+    },
+    "info": {
+      "text": "Info",
+      "key": "I"
+    },
+    "tree": {
+      "text": "Boom",
+      "key": "o"
+    },
+    "panelize": {
+      "text": "Als paneel",
+      "key": "A"
+    },
+    "format": {
+      "text": "Lijstformaat...",
+      "key": "L"
+    },
+    "sort": {
+      "text": "Sorteervolgorde...",
+      "key": "t"
+    },
+    "filter": {
+      "text": "Filter...",
+      "key": "F"
+    },
+    "encoding": {
+      "text": "Codering...",
+      "key": "C"
+    },
+    "ftp": {
+      "text": "FTP-verbinding...",
+      "key": "P"
+    },
+    "shell": {
+      "text": "Shell-verbinding...",
+      "key": "h"
+    },
+    "sftp": {
+      "text": "SFTP-verbinding...",
+      "key": "n"
+    },
+    "computer": {
+      "text": "Deze computer",
+      "key": "D"
+    },
+    "destination": {
+      "text": "Ga naar...",
+      "key": "G",
+      "shortcut": "Ctrl+G"
+    },
+    "rescan": {
+      "text": "Herlezen",
+      "key": "e"
+    },
+    "marked": {
+      "one": "{} in {} bestand",
+      "many": "{} in {} bestanden"
+    },
+    "reading": "Lezen…",
+    "lens": "",
+    "proposal": "Lijkt op films: {} items.  {} — opruimen"
+  },
+  "legend": {
+    "help": "Help",
+    "menu": "Menu",
+    "view": "Bekijk",
+    "edit": "Bewerk",
+    "copy": "Kopieer",
+    "move": "HernVpl",
+    "mkdir": "NwMap",
+    "delete": "Wissen",
+    "pull": "Balk",
+    "quit": "Afsltn"
+  },
+  "preview": {
+    "help": "Help",
+    "unwrap": "Omloop",
+    "quit": "Afsltn",
+    "hex": "Hex",
+    "goto": "Ga naar",
+    "search": "Zoeken",
+    "raw": "Ruw",
+    "format": "Opmaak",
+    "frames": "{}/{}",
+    "loading": "laden…",
+    "paused": "gepauzeerd",
+    "pause": "Pauze",
+    "play": "Start",
+    "prev": "Vorige",
+    "next": "Verder",
+    "first": "Begin"
+  },
+  "error": {
+    "title": "Fout",
+    "ok": "OK",
+    "visit": "Kan niet naar map “{}” gaan",
+    "open": "Kan “{}” niet openen",
+    "make": "Kan map “{}” niet aanmaken",
+    "erase": "Kan “{}” niet verwijderen",
+    "copy": "Kan “{}” niet kopiëren",
+    "move": "Kan “{}” niet verplaatsen",
+    "save": "Kan “{}” niet schrijven",
+    "handbook": "Kan gebruikersmenu “{}” niet lezen"
+  },
+  "handbook": {
+    "title": "Gebruikersmenu",
+    "none": "Hier past geen opdracht",
+    "ask": "Parameter",
+    "code": "Afsluitcode: {}",
+    "pause": "Druk op Enter om terug te keren"
+  },
+  "sort": {
+    "title": "Sorteervolgorde",
+    "name": "Naam",
+    "extension": "Extensie",
+    "size": "Grootte",
+    "written": "Wijzigingstijd",
+    "none": "Ongesorteerd",
+    "runnable": {
+      "text": "Uitvoerbare eerst",
+      "key": "U"
+    },
+    "exact": {
+      "text": "Hoofdlettergevoelig",
+      "key": "H"
+    },
+    "reverse": {
+      "text": "Omgekeerd",
+      "key": "O"
+    }
+  },
+  "dialog": {
+    "ok": {
+      "text": "OK",
+      "key": "O"
+    },
+    "cancel": {
+      "text": "Annuleren",
+      "key": "A"
+    },
+    "yes": {
+      "text": "Ja",
+      "key": "J"
+    },
+    "no": {
+      "text": "Nee",
+      "key": "N"
+    },
+    "all": {
+      "text": "Alle",
+      "key": "l"
+    },
+    "none": {
+      "text": "Geen",
+      "key": "G"
+    },
+    "abort": {
+      "text": "Afbreken",
+      "key": "b"
+    },
+    "ignore": {
+      "text": "Negeren",
+      "key": "e"
+    },
+    "ignoreall": {
+      "text": "Alles negeren",
+      "key": "s"
+    },
+    "retry": {
+      "text": "Opnieuw",
+      "key": "p"
+    },
+    "repair": {
+      "text": "Repareren",
+      "key": "R"
+    },
+    "restore": {
+      "text": "Standaard herstellen",
+      "key": "d"
+    },
+    "skip": {
+      "text": "Overslaan",
+      "key": "v"
+    }
+  },
+  "filter": {
+    "title": "Filter",
+    "only": {
+      "text": "Alleen bestanden",
+      "key": "b"
+    },
+    "exact": {
+      "text": "Hoofdlettergevoelig",
+      "key": "H"
+    }
+  },
+  "make": {
+    "title": "Nieuwe map",
+    "prompt": "Voer mapnaam in:"
+  },
+  "erase": {
+    "title": "Verwijderen",
+    "file": "Bestand\n“{}” verwijderen?",
+    "directory": "Map\n“{}” verwijderen?",
+    "many": "{} bestanden verwijderen?"
+  },
+  "copy": {
+    "title": "Kopiëren",
+    "file": "Bestand “{}” kopiëren naar:",
+    "directory": "Map “{}” kopiëren naar:",
+    "many": "{} bestanden kopiëren naar:"
+  },
+  "move": {
+    "title": "Verplaatsen",
+    "file": "Bestand “{}” verplaatsen naar:",
+    "directory": "Map “{}” verplaatsen naar:",
+    "many": "{} bestanden verplaatsen naar:"
+  },
+  "select": {
+    "on": "Selecteren",
+    "off": "Deselecteren"
+  },
+  "clash": {
+    "new": "Nieuw:",
+    "existing": "Bestaand:",
+    "one": "Dit bestand overschrijven?",
+    "many": "Alle bestanden overschrijven?"
+  },
+  "edit": {
+    "saving": "opslaan…",
+    "marking": "Markeren",
+    "title": "Bewerken",
+    "help": "Help",
+    "save": "Bewaar",
+    "mark": "Markr",
+    "replace": "Vervng",
+    "copy": "Kopiër",
+    "move": "Verpl.",
+    "search": "Zoeken",
+    "delete": "Wissen",
+    "pull": "Balk",
+    "quit": "Afsltn",
+    "changed": "Het bestand is gewijzigd. Opslaan voor het afsluiten?"
+  },
+  "editmenu": {
+    "file": {
+      "text": "Bestand",
+      "key": "B"
+    },
+    "edit": {
+      "text": "Bewerken",
+      "key": "w"
+    },
+    "search": {
+      "text": "Zoeken",
+      "key": "Z"
+    },
+    "window": {
+      "text": "Venster",
+      "key": "V"
+    }
+  },
+  "editfile": {
+    "open": {
+      "text": "Openen...",
+      "key": "O"
+    },
+    "save": {
+      "text": "Opslaan",
+      "key": "s"
+    },
+    "quit": {
+      "text": "Afsluiten",
+      "key": "A"
+    }
+  },
+  "editwindow": {
+    "move": {
+      "text": "Verplaatsen",
+      "key": "V"
+    },
+    "resize": {
+      "text": "Grootte wijzigen",
+      "key": "G"
+    },
+    "full": {
+      "text": "Volledig scherm",
+      "key": "o"
+    },
+    "next": {
+      "text": "Volgende",
+      "key": "n"
+    },
+    "previous": {
+      "text": "Vorige",
+      "key": "r"
+    },
+    "list": {
+      "text": "Lijst...",
+      "key": "L"
+    },
+    "close": {
+      "text": "Sluiten",
+      "key": "S"
+    },
+    "none": "(nieuw bestand)"
+  },
+  "openfile": {
+    "title": "Bestand openen",
+    "prompt": "Voer bestandsnaam in:"
+  },
+  "editedit": {
+    "undo": {
+      "text": "Ongedaan maken",
+      "key": "O"
+    },
+    "redo": {
+      "text": "Opnieuw",
+      "key": "p"
+    },
+    "mark": {
+      "text": "Markeren",
+      "key": "M"
+    },
+    "copy": {
+      "text": "Kopiëren",
+      "key": "K"
+    },
+    "move": {
+      "text": "Verplaatsen",
+      "key": "V"
+    },
+    "delete": {
+      "text": "Verwijderen",
+      "key": "d"
+    },
+    "clip": {
+      "text": "Kopiëren naar klembord",
+      "key": "b"
+    },
+    "cut": {
+      "text": "Knippen naar klembord",
+      "key": "n"
+    },
+    "paste": {
+      "text": "Plakken uit klembord",
+      "key": "a"
+    }
+  },
+  "editsearch": {
+    "find": {
+      "text": "Zoeken...",
+      "key": "Z"
+    },
+    "again": {
+      "text": "Opnieuw zoeken",
+      "key": "O"
+    },
+    "replace": {
+      "text": "Vervangen...",
+      "key": "V"
+    },
+    "jump": {
+      "text": "Ga naar regel...",
+      "key": "G"
+    }
+  },
+  "screens": {
+    "title": "Schermen",
+    "panels": "Panelen",
+    "edit": "Bewerken: {}",
+    "view": "Bekijken: {}"
+  },
+  "jump": {
+    "title": "Ga naar regel",
+    "prompt": "Voer regelnummer in:"
+  },
+  "search": {
+    "title": "Zoeken",
+    "replace": "Vervangen",
+    "what": "Voer zoektekst in:",
+    "with": "Voer vervangende tekst in:",
+    "cased": "Hoofdlettergevoelig",
+    "regex": "Reguliere expressie",
+    "whole": "Hele woorden",
+    "backwards": "Achterwaarts",
+    "all": "Alles vervangen",
+    "missing": "Zoektekst niet gevonden",
+    "replaced": "Vervangingen: {}"
+  },
+  "help": {
+    "title": "Help",
+    "board": "Functietoetsen",
+    "panel": "Paneel",
+    "menus": "Menu",
+    "self": "Deze lijst",
+    "menu": "Gebruikersmenu",
+    "view": "Bestand bekijken",
+    "edit": "Bestand bewerken",
+    "copy": "Kopiëren; naar een filmbibliotheek met een plan",
+    "move": "Hernoemen of verplaatsen; naar een filmbibliotheek met een plan",
+    "mkdir": "Map maken",
+    "delete": "Verwijderen",
+    "pull": "Menubalk openklappen",
+    "quit": "Programma afsluiten",
+    "other": "Naar het andere paneel",
+    "enter": "Map openen, bestand uitvoeren",
+    "mark": "Item markeren en omlaag",
+    "group": "Markeren op patroon, demarkeren op patroon, omkeren",
+    "seek": "Zoeken op naam tijdens het typen",
+    "back": "Zoekterm inkorten",
+    "stop": "Zoeken of wachten op een map stoppen",
+    "rescan": "Actief paneel opnieuw inlezen",
+    "hidden": "Puntbestanden tonen of verbergen",
+    "trail": "Heen en terug langs het pad",
+    "computer": "Deze computer in het linker- of rechterpaneel",
+    "bar": "Menubalk openen en verlaten",
+    "sides": "Langs de titels gaan",
+    "drop": "Menu openklappen",
+    "letter": "De gemarkeerde letter kiest",
+    "close": "Menu verlaten",
+    "card": "Kaart van het item onder de cursor",
+    "tidy": "Bibliotheek opruimen: eerst het plan, dan de verplaatsingen",
+    "undo": "De laatste opruiming van de bibliotheek ongedaan maken",
+    "redo": "Het ongedaan gemaakte opnieuw uitvoeren",
+    "destination": "Naar een pad gaan, ook een netwerkshare",
+    "sources": "Metadatabronnen",
+    "sourced": "  Opruimen vraagt TMDB (The Movie Database) naar items waarvan de\n  naam op schijf niet alles zegt, en stelt de originele titel met\n  het jaar voor. De antwoorden blijven in de map .twa van de\n  bibliotheek, zodat naar dezelfde bestanden maar één keer wordt\n  gevraagd.\n\n  TMDB heeft een sleutel nodig. De sleutel is gratis: maak een\n  account aan op themoviedb.org en vraag een sleutel aan in het\n  API-deel van de accountinstellingen (themoviedb.org/settings/api).\n  Voer de API-sleutel (v3) of het leestoegangstoken in bij Opties →\n  Sleutels. Zonder sleutel kent het plan alleen de namen op schijf.\n\n  Series worden ook aan TVmaze gevraagd, dat geen sleutel nodig\n  heeft — zonder TMDB-sleutel houden films dus hun namen op schijf,\n  terwijl series toch hun jaren en afleveringstitels krijgen.\n  Afleveringstitels op schijf zijn in de oorspronkelijke taal van\n  de serie, net als filmtitels.\n\n  Zonder TMDB-sleutel worden films aan Wikidata gevraagd, dat ook\n  geen sleutel nodig heeft; met een sleutel vult Wikidata aan wat\n  TMDB mist.\n\n  Welke bronnen worden gevraagd, en in welke volgorde, stel je in\n  bij Opties → Metadata. Antwoorden over één film uit meerdere\n  bronnen worden één kandidaat. Een lege lijst betekent dat het\n  programma niemand iets vraagt.\n\n  Zekere items kunnen zonder het planvenster: Opties → Plank →\n  Opruimen, of voor één bibliotheek in de instellingen ervan. De\n  rest wacht op de knop Tonen in de melding na het opruimen.\n\n  De albumkaart vraagt MusicBrainz, op titel en artiest of op het\n  nummer uit de tags van de bestanden. Hoezen komen van het Cover Art\n  Archive, genres van luisteraars van ListenBrainz, en Wikidata en\n  Wikipedia vullen albums en films aan met wat elders ontbreekt. Geen\n  van alle vraagt een sleutel. “Bronnen:” bij een voorstel zegt waar\n  het vandaan komt.\n\n  Opruimen van een muziekbibliotheek vraagt dezelfde bronnen als de\n  albumkaart. Een album komt onder Artiest/Album (jaar), de nummers\n  onder “NN - Titel”. Onder Plex gaan nummers van schijven (CD1, Disc\n  2) naar de albummap, met het schijfnummer voor het tracknummer;\n  andere servers lezen schijven uit submappen, dus die blijven. De\n  hoes komt als folder.jpg, de beschrijving in album.nfo.\n\n  Seriegegevens van TVmaze (CC BY-SA). https://www.tvmaze.com\n  Film-, serie- en albumgegevens van Wikidata (CC0).\n  https://www.wikidata.org\n  Muziekgegevens van MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Hoezen van het Cover Art Archive. https://coverartarchive.org\n  Genres van luisteraars van ListenBrainz. https://listenbrainz.org\n  Samenvattingen van Wikipedia (CC BY-SA). https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "mailbox": "Postvakken",
+    "mailed": "  Een postvak verbindt twee mappen: die waarin je staat (hier) en een\n  andere (daar). Opdracht → Postvakken... toont ze en maakt nieuwe.\n\n  Uitgaand brengt van hier naar daar, inkomend van daar naar hier,\n  tweezijdig beide kanten op. Een verwijdering gaat naar de prullenbak\n  van de kant die ze bereikt, en elke synchronisatie is een item in de\n  geschiedenis — ze is ongedaan te maken. Een gewone map houdt\n  geschiedenis en prullenbak in een eigen map .twa.\n\n  Als je een postvak binnengaat of er met twa iets in legt, kijkt het\n  postvak wat er wacht en vraagt het. Het venster toont beide kanten:\n  nieuw, gewijzigd, verwijderd, conflicten en uitvoerbare bestanden.\n  Nieuwe en gewijzigde zijn aangevinkt; verwijderingen, conflicten en\n  uitvoerbare bestanden vink je zelf aan. Niet nu laat alles zoals het\n  is — de paneeltitel zegt hoeveel er wacht, en Nu synchroniseren in\n  de lijst vraagt opnieuw.\n\n  Modi: zelf brengt nieuwe en gewijzigde bestanden zonder te vragen\n  (nooit uitvoerbare) en vraagt naar de rest; vragen vraagt altijd;\n  handmatig telt alleen.\n\n  Een eenzijdig postvak naar een filmbibliotheek legt in via het plan,\n  zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling,\n  met NFO.\n",
+    "chapter": {
+      "plan": "Planvenster",
+      "candidates": "Kandidaten",
+      "card": "Kaart",
+      "options": "Opties"
+    },
+    "walk": "Tussen items bewegen",
+    "leaf": "Per pagina bewegen",
+    "unfold": "Bestanden van een item tonen of verbergen",
+    "tick": "Item aan- of afvinken",
+    "choose": "Kandidaten voor het item",
+    "shut": "Sluiten zonder wijzigingen",
+    "take": "De kandidaat kiezen",
+    "aside": "Volgend veld of volgende knop",
+    "back_aside": "Vorig veld of vorige knop",
+    "sift": "Getypt in “Zoeken”: toont de passende instellingen van alle pagina's",
+    "flip": "In “Zoeken”: de volgende of vorige pagina",
+    "restore": "Standaardwaarde van de instelling herstellen",
+    "unsift": "“Zoeken” wissen, daarna sluiten",
+    "sharing": "Delen",
+    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder\n  server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u\n  in het paneel aanwijst: soorten bestanden, hoe lang ze geldt,\n  hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe\n  snel. De uitnodiging heeft een korte code label-woord om voor te\n  lezen; het woord gaat nooit over het netwerk — beide kanten\n  controleren het met een wachtwoorduitwisseling (CPace), dus de code\n  valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de code toont adressen: in dit netwerk is de code\n  alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de\n  andere kant het adres nodig; de poort opent de router als hij dat\n  kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan\n  komt uit de wereld hier niemand — het venster zegt het.\n\n  Opdracht → Uitnodigingen... toont ze allemaal: pauzeren, hervatten,\n  een week verlengen, intrekken (meteen, ook een lopende download),\n  code tonen, vergeten.\n\n  Opdracht → Ontvangen... toont wat u van anderen neemt. Uitnodiging\n  aannemen... neemt de code, het adres (leeg: zoek in dit netwerk) en\n  de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na\n  het sluiten van twa, en gaat na een pauze verder waar het stond.\n  Naar de bibliotheek zet wat aankwam via het plan neer, zoals F5 naar\n  de bibliotheek: herkend, benoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging.\n  Opdracht → Vrienden... → Vriend uitnodigen... geeft een code, zoals\n  bij delen; de andere kant voegt hem toe met Toevoegen met code... —\n  of vinkt Ook vrienden worden aan bij het aannemen van een\n  uitnodiging die dat toestaat. Beide kanten hebben dan dezelfde lange\n  sleutel en zien dezelfde vingerafdruk om hardop te vergelijken.\n  Daarna is geen code meer nodig: Nu roepen vindt de vriend op het\n  laatste adres of in dit netwerk. Mijn computer markeert je tweede\n  computer; Verwijderen wist de sleutel meteen en zegt het de andere\n  kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk:\n  Vrienden... → Postvakken... → Nieuw... stelt een vriend een postvak\n  voor, met dit eind in de map van het actieve paneel; de vriend kiest\n  zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar\n  ze heen gaan: twa kijkt naar het eind van de vriend als je het\n  postvak opent of als de vriend iets nieuws meldt, vraagt zoals\n  altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op\n  hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk\n  bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties →\n  Delen noemt bestanden die nooit worden aangenomen (standaard\n  programma’s en scripts) en het grootste bestand — zulke bestanden\n  worden niet eens gehaald. Voordat bestanden op hun plek komen, scant\n  de virusscanner van het systeem ze (op Windows de bijlagedienst, die\n  Defender of een andere geregistreerde scanner aanroept; op Linux\n  ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld\n  bestand blijft in de wachtruimte.\n",
+    "console": "De oude Windows-console",
+    "consoled": "  Het programma tekent met de tekens van de terminal: kaders, pijlen\n  en letters van alle talen. De oude Windows-console (Windows 7, 8 en\n  8.1, of de verouderde console uit de instellingen) kent met een\n  rasterlettertype maar een deel daarvan, dus zet het programma het\n  venster zolang het draait op Consolas of Lucida Console en geeft bij\n  het afsluiten het oude lettertype terug. Lukt het omzetten niet, dan\n  verschijnen kaders en sommige letters als vraagtekens — dan moet op\n  het tabblad Lettertype van de eigenschappen van het venster een\n  TrueType-lettertype worden gekozen."
+  },
+  "kind": {
+    "movie": "Film",
+    "series": "Serie",
+    "season": "Seizoen",
+    "episode": "Aflevering",
+    "album": "Album",
+    "track": "Nummer",
+    "book": "Boek",
+    "cycle": "Reeks"
+  },
+  "shelf": {
+    "numbered": "{} {}",
+    "specials": "Specials",
+    "dated": "{} · {}",
+    "title": "Plank",
+    "layout": "Indeling",
+    "realm": "Domein"
+  },
+  "layout": {
+    "plex": "Plex",
+    "jellyfin": "Jellyfin",
+    "emby": "Emby",
+    "kodi": "Kodi",
+    "neutral": "Neutraal"
+  },
+  "realm": {
+    "film": "Films",
+    "music": "Muziek",
+    "book": "Boeken"
+  },
+  "save": {
+    "safe": "Ernaast, dan hernoemen",
+    "auto": "Auto: links, eigenaar",
+    "direct": "Ter plekke"
+  },
+  "sizes": {
+    "long": "Volledig: 3601G",
+    "short": "Kort: 3,5T"
+  },
+  "units": {
+    "binary": "1024",
+    "decimal": "1000"
+  },
+  "prefixes": {
+    "mc": "Zoals MC: K, k",
+    "norm": "Norm: Ki, k"
+  },
+  "settings": {
+    "value": {
+      "on": "aan",
+      "off": "uit"
+    },
+    "title": "Opties",
+    "find": "Zoeken:",
+    "hint": "Ctrl+D herstelt de standaard",
+    "reverts": "Ctrl+D herstelt de standaard: {}",
+    "damaged": {
+      "title": "Instellingen",
+      "text": "Het instellingenbestand kan niet worden gelezen:\n{}\n\nRepareren herstelt commentaar, overbodige komma's en een afgekapt einde; het origineel blijft ernaast staan als .broken. Overslaan start met de standaardwaarden en slaat niets op."
+    },
+    "matches": "Treffers",
+    "none": "Nog geen bibliotheken",
+    "appearance": {
+      "title": "Weergave",
+      "skin": "Thema",
+      "language": "Taal",
+      "colors": "Kleuren",
+      "glyphs": "Tekens",
+      "pictures": "Afbeeldingen",
+      "dropdown": "Menu's direct openklappen",
+      "about": "Hoe het programma eruitziet en spreekt: thema, taal, kleuren en tekens."
+    },
+    "panel": {
+      "title": "Paneel",
+      "hidden": "Verborgen bestanden tonen",
+      "sort": "Sorteren op",
+      "reverse": "Omgekeerde volgorde",
+      "exact": "Hoofdlettergevoelig",
+      "runnable": "Uitvoerbare eerst",
+      "columns": "Kolommen",
+      "sizes": "Grootte-notatie",
+      "units": "Grootten delen door",
+      "prefixes": "Voorvoegsels",
+      "about": "Wat de bestandspanelen tonen en in welke volgorde."
+    },
+    "editor": {
+      "title": "Editor",
+      "wrap": "Lange regels afbreken",
+      "scrollbar": "Schuifbalk tonen",
+      "save": "Bestanden opslaan",
+      "about": "Hoe de ingebouwde editor regels afbreekt en bestanden opslaat."
+    },
+    "libraries": {
+      "title": "Bibliotheken",
+      "add": "Toevoegen...",
+      "edit": "Bewerken...",
+      "forget": "Vergeten",
+      "about": "Filmbibliotheken die het programma kent; elke houdt een eigen geschiedenis op schijf bij."
+    },
+    "shelf": {
+      "title": "Plank",
+      "confirm_erase": "Verwijderen bevestigen",
+      "least_room": "Minimaal vrij (MB)",
+      "only": "Alleen herkende items",
+      "columns": "Kolommen",
+      "about": "Hoe het paneel in een bibliotheek werkt: wat het toont, welke kolommen en wanneer het iets vraagt.",
+      "drop": "Kopiëren naar bibliotheek",
+      "recognize": "Filmachtige mappen",
+      "tidy": "Opruimen (Alt+O)"
+    },
+    "metadata": {
+      "title": "Metadata",
+      "results": "Getoonde resultaten",
+      "language": "Taal",
+      "fallback": "Reservetaal",
+      "films": "Filmbronnen, in volgorde",
+      "music": "Muziekbronnen, in volgorde",
+      "about": "Waar de beschrijvingen vandaan komen en in welke taal."
+    },
+    "keys": {
+      "title": "Sleutels",
+      "tmdb": "TMDB",
+      "about": "Sleutels voor metadatadiensten. Elke gebruiker krijgt een eigen, gratis sleutel."
+    },
+    "share": {
+      "title": "Delen",
+      "about": "Films delen met andere computers: starten bij aanmelden, wat nooit binnenkomt en de virusscanner.",
+      "port": "Poort",
+      "limit": "Snelheidslimiet (KB/s)",
+      "discovery": "Detectieservers",
+      "autostart": "Starten bij aanmelden",
+      "scan": "Binnenkomst scannen",
+      "blocked": "Nooit bestanden aannemen",
+      "largest": "Grootste (GB, 0: elk)"
+    },
+    "log": {
+      "title": "Logboek",
+      "level": "Niveau",
+      "keep": "Bewaarde bestanden"
+    }
+  },
+  "library": {
+    "title": "Bibliotheekinstellingen",
+    "existing": "Bibliotheek",
+    "realm": "Domein",
+    "layout": "Indeling",
+    "guessed": "geraden uit de inhoud",
+    "found": "gevonden in {} NFO-bestanden",
+    "none": "geen NFO-bestanden gevonden",
+    "stats": "{} mappen, {} met NFO",
+    "forget": {
+      "text": "Vergeten",
+      "key": "V"
+    },
+    "described": "NFO schrijven uit de beschrijvingen van de bronnen",
+    "tidy": "Opruimen",
+    "ask": "Vragen voor het opruimen zonder plan"
+  },
+  "card": {
+    "title": "Kaart",
+    "name": "Titel",
+    "year": "Jaar",
+    "years": "Jaren",
+    "by": "Door",
+    "main": "hoofdversie",
+    "parted": "{} (delen: {})",
+    "cuts": "Versies: {}",
+    "extras": "Extra's: {}",
+    "unset": "-",
+    "yes": "ja",
+    "no": "nee",
+    "writing": "schrijven…",
+    "nowhere": "Dit soort heeft geen NFO-bestand",
+    "unbound": "XML-ondersteuning is niet beschikbaar",
+    "invalid": "Ongeldige waarde in {}.",
+    "unsound": "De titel of de jaren passen niet bij dit soort.",
+    "write": {
+      "text": "Schrijven",
+      "key": "S"
+    },
+    "trait": {
+      "original": "Originele titel",
+      "tagline": "Slogan",
+      "outline": "Korte inhoud",
+      "plot": "Verhaal",
+      "status": "Status",
+      "rated": "Leeftijdsgrens",
+      "collection": "Filmreeks",
+      "language": "Taal",
+      "runtime": "Speelduur (min)",
+      "aired": "Uitgezonden",
+      "premiered": "Première",
+      "genre": "Genres",
+      "tag": "Tags",
+      "country": "Landen",
+      "studio": "Studio's",
+      "label": "Labels",
+      "director": "Regie",
+      "writer": "Scenario",
+      "cast": "Rolverdeling (Naam als Rol)",
+      "ids": "ID's (type=waarde)",
+      "style": "Stijlen",
+      "mood": "Stemmingen",
+      "theme": "Thema's",
+      "compilation": "Verzamelalbum"
+    },
+    "online": {
+      "text": "Op het web zoeken",
+      "key": "O"
+    },
+    "seeking": "Zoeken op het web…",
+    "fetching": "Beschrijving ophalen…",
+    "sourced": "Beschrijving klaar — “Schrijven” slaat deze op.",
+    "whence": "Bronnen: {}",
+    "poster": {
+      "text": "Poster ophalen",
+      "key": "P"
+    },
+    "cover": {
+      "text": "Hoes ophalen",
+      "key": "H"
+    },
+    "posting": "NFO schrijven en poster ophalen…",
+    "covering": "NFO schrijven en hoes ophalen…",
+    "unpostered": "De NFO is geschreven, de poster niet: {}",
+    "uncovered": "De NFO is geschreven, de hoes niet: {}",
+    "section": {
+      "identity": "Identiteit",
+      "description": "Beschrijving",
+      "people": "Personen",
+      "ids": "Identificatoren"
+    }
+  },
+  "plan": {
+    "title": "Opruimen: {}",
+    "before": "Nu",
+    "after": "Daarna",
+    "certain": "Zeker ({})",
+    "doubtful": "Te bevestigen ({})",
+    "clashing": "Conflicten ({})",
+    "unknown": "Onbekend ({}) — ze blijven waar ze zijn",
+    "tidy": "Op orde ({})",
+    "carry": {
+      "text": "Uitvoeren: {}",
+      "key": "U"
+    },
+    "certainty": {
+      "low": "laag",
+      "fair": "gemiddeld",
+      "high": "hoog"
+    },
+    "evidence": {
+      "name": "de bestandsnaam",
+      "folder": "de mapnaam",
+      "nfo": "het NFO-bestand",
+      "ids": "database-ID's",
+      "tags": "de tags in het bestand"
+    },
+    "described": "{} · herkend aan {}, zekerheid {}",
+    "clash": "Doel bezet: {}",
+    "stranger": "Niet herkend — blijft waar het is",
+    "planning": "De bibliotheek doorzoeken...",
+    "carrying": "Opruimen...",
+    "done": "{} van {} items opgeruimd.",
+    "halted": "Gestopt na {} van {} items.",
+    "missed": "{} overgeslagen: doel bezet of bron verdwenen.",
+    "films": "Opruimen werkt voorlopig alleen in film- en muziekbibliotheken.",
+    "vanished": "Het staat niet meer op schijf",
+    "matching": "Vergelijken: {} van {}...",
+    "matched": "{} — van {}, overeenkomst {}%",
+    "picked": "{} — van {}, met de hand gekozen",
+    "undecided": "{} · kandidaten van {}: {}, geen ervan beslist",
+    "hitch": {
+      "keyless": "Zonder {}-sleutel zijn films alleen bekend onder hun namen op schijf.",
+      "refused": "{} heeft de sleutel geweigerd.",
+      "broken": "{} antwoordt niet — de items blijven zoals herkend van schijf.",
+      "secured": "{}: {} De items blijven zoals herkend van schijf."
+    },
+    "rejected": "{} · geen van de kandidaten van {} — met de hand gekozen",
+    "nfo": {
+      "fresh": " · nieuwe NFO: {}",
+      "filled": " · NFO wordt aangevuld: {}",
+      "counted": " · NFO nieuw: {}, aangevuld: {}"
+    },
+    "posters": {
+      "text": "Posters voor de aangevinkte",
+      "key": "P"
+    },
+    "covers": {
+      "text": "Hoezen voor de aangevinkte",
+      "key": "H"
+    },
+    "report": {
+      "text": "Rapport",
+      "key": "R",
+      "saved": "Rapport opgeslagen: {}",
+      "failed": "Rapport kan niet worden opgeslagen: {}"
+    },
+    "readying": "Beschrijvingen en posters ophalen: {} van {}...",
+    "covering": "Beschrijvingen en hoezen ophalen: {} van {}...",
+    "undescribed": "NFO zonder brongegevens: {} — gemaakt uit de zoekresultaten.",
+    "unpostered": "Posters die niet kwamen of geen afbeelding zijn: {}.",
+    "uncovered": "Hoezen die niet kwamen of geen afbeelding zijn: {}.",
+    "keyed": {
+      "text": "Sleutel invoeren...",
+      "key": "S"
+    },
+    "episodes": " · {} afleveringen",
+    "tracks": " · {} nummers",
+    "collided": " · blijven staan, hun doel is bezet: {}",
+    "doubt": {
+      "many": " · Plex speelt hoogstens 8 delen af",
+      "mixed": " · Plex wil alle delen in hetzelfde formaat",
+      "discord": " · de nummers zijn het niet eens over het album",
+      "unlike": " · de tags spreken de mapnaam tegen"
+    }
+  },
+  "undo": {
+    "title": "Stap {} ongedaan maken: {}",
+    "after": "Na ongedaan maken",
+    "certain": "Ongedaan te maken ({})",
+    "tidy": "Al terug ({})",
+    "unknown": "Verdwenen ({})",
+    "carry": {
+      "text": "Ongedaan maken: {}",
+      "key": "O"
+    },
+    "went": "Gaat terug naar: {}",
+    "carrying": "Ongedaan maken...",
+    "done": "{} van {} items ongedaan gemaakt.",
+    "none": "Niets om ongedaan te maken."
+  },
+  "redo": {
+    "title": "Stap {} opnieuw uitvoeren: {}",
+    "after": "Na opnieuw uitvoeren",
+    "certain": "Opnieuw uit te voeren ({})",
+    "tidy": "Al daar ({})",
+    "unknown": "Verdwenen ({})",
+    "carry": {
+      "text": "Opnieuw uitvoeren: {}",
+      "key": "O"
+    },
+    "went": "Gaat opnieuw naar: {}",
+    "carrying": "Opnieuw uitvoeren...",
+    "done": "{} van {} items opnieuw uitgevoerd.",
+    "none": "Niets om opnieuw uit te voeren."
+  },
+  "history": {
+    "title": "Geschiedenis: {}",
+    "tidy": "Opruimen, items: {}",
+    "moves": "Opruimen, verplaatsingen: {}",
+    "undo": "Stap {} ongedaan gemaakt",
+    "redo": "Opnieuw uitgevoerd: stap {} ongedaan gemaakt",
+    "drop": "Toevoegen, items: {}",
+    "outside": "Wijzigingen buiten twa: {}",
+    "sync": "Gesynchroniseerde map, items: {}",
+    "unfinished": " (onvoltooid)",
+    "revert": {
+      "text": "Stap ongedaan maken",
+      "key": "o"
+    },
+    "return": {
+      "text": "Terug naar deze toestand",
+      "key": "T"
+    },
+    "close": {
+      "text": "Sluiten",
+      "key": "S"
+    },
+    "asked": "Terug naar de toestand na stap {}? Ongedaan te maken stappen: {}.",
+    "returning": "Stap {} van {} ongedaan maken...",
+    "stopped": "Gestopt bij stap {}: een conflict bij {}.",
+    "returned": "Terug in de toestand na stap {}.",
+    "halted": "Gestopt na {} van {} stappen.",
+    "none": "Nog geen geschiedenis.",
+    "before": "Voor",
+    "after": "Na",
+    "when": "Wanneer",
+    "what": "Wat"
+  },
+  "recognize": {
+    "ask": "Opruimen voorstellen",
+    "auto": "Bij openen aanmaken",
+    "menu": "Alleen via het menu"
+  },
+  "tidy": {
+    "settings": "Zoals in de opties",
+    "plan": "Altijd met het plan",
+    "certain": "Zekere zonder plan"
+  },
+  "alone": {
+    "ask": "Zekere items: {}. Uitvoeren zonder het plan te tonen?",
+    "never": {
+      "text": "Niet meer vragen voor deze bibliotheek",
+      "key": "N"
+    },
+    "run": {
+      "text": "Uitvoeren",
+      "key": "U"
+    },
+    "show": {
+      "text": "Plan tonen",
+      "key": "P"
+    }
+  },
+  "rest": {
+    "waiting": "Wacht op een beslissing: {}.",
+    "show": {
+      "text": "Tonen",
+      "key": "T"
+    }
+  },
+  "lens": {
+    "certain": "→ {}",
+    "doubtful": "kandidaten: {}; {} om te kiezen",
+    "lonely": "te bevestigen; {} vraagt de bronnen",
+    "clashing": "conflict; {} toont het plan"
+  },
+  "sources": {
+    "tmdb": "TMDB",
+    "tvmaze": "TVmaze",
+    "wikidata": "Wikidata",
+    "musicbrainz": "MusicBrainz",
+    "coverart": "Cover Art Archive",
+    "listenbrainz": "ListenBrainz",
+    "wikipedia": "Wikipedia"
+  },
+  "about": {
+    "title": "Over",
+    "name": "Twilight Archivist",
+    "version": "Versie {}",
+    "what": "Een bestandsbeheerder voor een filmbibliotheek",
+    "copyright": "Copyright © 2026 hv6erT",
+    "license": "Vrije software onder GNU GPL 3.0 of later, zonder garantie",
+    "sources": "Metadatabronnen",
+    "logo": "TMDB",
+    "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "site": "https://www.themoviedb.org",
+    "tvmaze": "Seriegegevens van TVmaze (CC BY-SA) — https://www.tvmaze.com",
+    "wikidata": "Film-, serie- en albumgegevens van Wikidata (CC0) — https://www.wikidata.org",
+    "musicbrainz": "Muziekgegevens van MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
+    "coverart": "Hoezen van het Cover Art Archive — https://coverartarchive.org",
+    "listenbrainz": "Genres van luisteraars van ListenBrainz — https://listenbrainz.org",
+    "wikipedia": "Samenvattingen van Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+  },
+  "candidates": {
+    "title": "Kandidaten: {}",
+    "named": "Titel",
+    "original": "Origineel",
+    "released": "Jaar",
+    "match": "Match",
+    "wanted": "Andere titel zoeken:",
+    "year": "jaar:",
+    "pick": {
+      "text": "Kiezen",
+      "key": "K"
+    },
+    "none": {
+      "text": "Geen van deze",
+      "key": "G"
+    },
+    "search": {
+      "text": "Zoeken",
+      "key": "Z"
+    },
+    "fetching": "Details ophalen...",
+    "searching": "Zoeken...",
+    "empty": "Geen kandidaten — probeer een andere titel.",
+    "badyear": "Het jaar is een getal, bijvoorbeeld 1995.",
+    "directed": "Regie: {}",
+    "minutes": "{} min",
+    "hitch": {
+      "keyless": "Zoeken op het web vereist een sleutel — voer die in bij Opties → Sleutels; de help (F1) legt uit hoe je er een krijgt.",
+      "refused": "De bron heeft de sleutel geweigerd — controleer hem bij Opties → Sleutels.",
+      "broken": "De bron antwoordt niet — probeer het zo nog eens."
+    },
+    "poster": {
+      "text": "Poster",
+      "key": "P"
+    },
+    "posting": "Poster ophalen...",
+    "posterless": "Deze kandidaat heeft geen poster.",
+    "unpictured": "De poster kan niet worden getoond: het bestand is geen afbeelding."
+  },
+  "drop": {
+    "place": "Plaatsen per indeling",
+    "copy": "Gewone kopie",
+    "title": "Toevoegen aan: {}",
+    "after": "In de bibliotheek",
+    "certain": "Op hun plaats ({})",
+    "doubtful": "Te bevestigen ({}) — ze komen ongewijzigd binnen tot je een kandidaat kiest (Enter)",
+    "clashing": "Conflicten ({}) — daar staat al iets",
+    "unknown": "Onbekend ({}) — ze komen ongewijzigd binnen",
+    "tidy": "Al daar ({})",
+    "carry": {
+      "text": "Toevoegen: {}",
+      "key": "T"
+    },
+    "carrying": "Toevoegen...",
+    "done": "{} van {} items toegevoegd.",
+    "planning": "Bekijken wat er binnenkomt...",
+    "plain": {
+      "text": "Gewone kopie",
+      "key": "G"
+    }
+  },
+  "mail": {
+    "waiting": "Postvak: {} wachten ·",
+    "title": "Postvak: {}",
+    "list": "Postvakken",
+    "existing": "Postvak",
+    "fresh_title": "Nieuw postvak",
+    "box": "Postvak",
+    "kind": "Soort",
+    "mode": "Modus",
+    "count": "Wacht",
+    "files": "Bestanden",
+    "sending": "uitgaand",
+    "receiving": "inkomend",
+    "both": "tweezijdig",
+    "own": "zelf",
+    "ask": "vragen",
+    "manual": "handmatig",
+    "here": "Dit uiteinde (waar je staat):",
+    "there": "Ander uiteinde:",
+    "here_is": "Hier: {}",
+    "there_is": "Daar: {}",
+    "empty": "Nog geen postvakken — Nieuw maakt er een van de map van dit paneel naar die van het andere.",
+    "media": {
+      "all": "alle",
+      "films": "films met ondertitels, posters en NFO",
+      "video": "alleen video",
+      "music": "muziek",
+      "books": "boeken",
+      "custom": "zoals in het instellingenbestand"
+    },
+    "absolute": "Geef het andere uiteinde als volledig pad.",
+    "nested": "De uiteinden mogen niet in elkaar liggen.",
+    "nowhere": "Ga eerst in een map staan — het postvak begint waar je staat.",
+    "fresh": "Nieuw ({})",
+    "altered": "Gewijzigd ({})",
+    "removed": "Verwijderd ({}) — de andere kant gaat naar de prullenbak",
+    "clash": "Conflicten ({}) — aan beide kanten gewijzigd, vink de kant aan die wint",
+    "risky": "Uitvoerbare bestanden ({}) — controleer ze voordat je ze aanvinkt",
+    "runnable": "dit bestand start uit zichzelf — laat het alleen binnen als je de herkomst vertrouwt",
+    "library": "Wachtende items: {} — voor de bibliotheek {}.\nVia het plan inleggen?",
+    "carrying": "Synchroniseren: {} van {}...",
+    "done": "Gesynchroniseerd: {} van {}.",
+    "itself": "Postvak {}: bestanden die vanzelf gingen: {}."
+  },
+  "mailbox": {
+    "moving": {
+      "text": "Verplaatsen in plaats van kopiëren (alleen eenzijdig)",
+      "key": "V"
+    },
+    "close": {
+      "text": "Postvak sluiten",
+      "key": "P"
+    }
+  },
+  "mailsync": {
+    "carry": {
+      "text": "Synchroniseren {}",
+      "key": "S"
+    },
+    "later": {
+      "text": "Niet nu",
+      "key": "N"
+    },
+    "drop": {
+      "text": "Inleggen...",
+      "key": "I"
+    }
+  },
+  "mailboxes": {
+    "new": {
+      "text": "Nieuw...",
+      "key": "N"
+    },
+    "edit": {
+      "text": "Wijzigen...",
+      "key": "W"
+    },
+    "now": {
+      "text": "Nu synchroniseren",
+      "key": "u"
+    },
+    "leave": {
+      "text": "Sluiten",
+      "key": "S"
+    }
+  },
+  "places": {
+    "title": "Deze computer",
+    "free": "Vrij",
+    "away": "onbereikbaar",
+    "gone": "{} is onbereikbaar.",
+    "home": "Persoonlijke map",
+    "desktop": "Bureaublad",
+    "documents": "Documenten",
+    "downloads": "Downloads",
+    "music": "Muziek",
+    "pictures": "Afbeeldingen",
+    "videos": "Video's"
+  },
+  "destination": {
+    "title": "Ga naar",
+    "prompt": "Map of share:"
+  },
+  "share": {
+    "reaching": "Verbinden met {}…",
+    "login": {
+      "title": "Netwerkshare",
+      "asks": "{} vraagt om aan te melden.",
+      "user": "Gebruiker:",
+      "password": "Wachtwoord:"
+    },
+    "remember": {
+      "text": "Onthouden in het systeem",
+      "key": "h"
+    },
+    "list": {
+      "title": "Shares op {}",
+      "empty": "{} toont geen shares. Typ het adres met de naam van de share."
+    },
+    "refused": {
+      "login": "{} accepteerde deze gebruiker of dit wachtwoord niet.",
+      "missing": "{} — die share bestaat niet.",
+      "network": "{} is niet bereikbaar: de server antwoordt niet of er is geen netwerk.",
+      "conflict": "Windows is al met {} verbonden als een andere gebruiker — één server, één account. Verbreek die verbinding in het systeem (net use) en probeer het opnieuw.",
+      "unsupported": "Dit systeem kan {} niet zelf openen. Koppel de share in het systeem en typ het pad.",
+      "other": "{} kan niet worden geopend: {}"
+    }
+  },
+  "info": {
+    "title": "Informatie",
+    "file": "Bestand",
+    "size": "Grootte",
+    "modified": "Gewijzigd",
+    "accessed": "Geopend",
+    "rights": "Rechten",
+    "owner": "Eigenaar",
+    "links": "Koppelingen",
+    "target": "Doel",
+    "item": "Item",
+    "made": "Inhoud",
+    "share": "Share",
+    "volume": "Volume",
+    "format": "Bestandssysteem",
+    "free": "Vrije ruimte",
+    "space": "{} vrij van {} ({}%)"
+  },
+  "invite": {
+    "title": "Delen",
+    "what": "Wat: {}",
+    "items": "{} items",
+    "name": "Naam (voor u):",
+    "kinds": "Soorten bestanden:",
+    "video": {
+      "text": "Video",
+      "key": "V"
+    },
+    "subtitles": {
+      "text": "Ondertitels",
+      "key": "d"
+    },
+    "images": {
+      "text": "Afbeeldingen",
+      "key": "f"
+    },
+    "card": {
+      "text": "Kaart (NFO)",
+      "key": "K"
+    },
+    "other": {
+      "text": "Overig",
+      "key": "r"
+    },
+    "valid_label": "Geldig voor:",
+    "valid": {
+      "hour": "een uur",
+      "day": "een dag",
+      "week": "een week",
+      "month": "een maand",
+      "forever": "altijd"
+    },
+    "files": "Hoogstens bestanden:",
+    "data": "Hoogstens gegevens (GB):",
+    "persons": "Hoogstens computers:",
+    "speed": "Hoogstens snelheid (KB/s):",
+    "alphabet_label": "Code:",
+    "alphabet": {
+      "mixed": "letters en cijfers",
+      "letters": "alleen letters",
+      "digits": "alleen cijfers"
+    },
+    "empty_is_none": "Een leeg veld betekent geen grens.",
+    "no_kind": "Vink ten minste één soort bestanden aan.",
+    "numbers": "Grenzen zijn hele getallen groter dan nul.",
+    "nothing": "Wijs eerst in het paneel aan wat u wilt delen.",
+    "friendship": {
+      "text": "De ontvanger mag vriend worden",
+      "key": "e"
+    }
+  },
+  "invitations": {
+    "title": "Uitnodigingen",
+    "name": "Naam",
+    "label": "Code",
+    "state_column": "Staat",
+    "used_column": "Genomen",
+    "used": "{} bestanden · {}",
+    "state": {
+      "active": "actief",
+      "paused": "gepauzeerd",
+      "revoked": "ingetrokken",
+      "expired": "verlopen",
+      "exhausted": "opgebruikt",
+      "stalled": "gepauzeerd na pogingen"
+    },
+    "scope": "Deelt: {}",
+    "last": "Laatst: {} — {}",
+    "empty": "Nog geen uitnodigingen. Wijs iets aan in een paneel en kies Delen...",
+    "pause": {
+      "text": "Pauzeren",
+      "key": "P"
+    },
+    "resume": {
+      "text": "Hervatten",
+      "key": "H"
+    },
+    "extend": {
+      "text": "Een week verlengen",
+      "key": "w"
+    },
+    "revoke": {
+      "text": "Intrekken",
+      "key": "I"
+    },
+    "code": {
+      "text": "Code tonen",
+      "key": "C"
+    },
+    "forget": {
+      "text": "Vergeten",
+      "key": "V"
+    },
+    "leave": {
+      "text": "Sluiten",
+      "key": "S"
+    }
+  },
+  "received": {
+    "title": "Ontvangen",
+    "label": "Code",
+    "stage_column": "Fase",
+    "progress": "Voortgang",
+    "why": "Opmerkingen",
+    "stage": {
+      "waiting": "wacht",
+      "running": "haalt op",
+      "paused": "gepauzeerd",
+      "done": "klaar",
+      "failed": "geweigerd",
+      "cancelled": "geannuleerd"
+    },
+    "into": "Naar: {}",
+    "nearby": "Gezocht in dit netwerk",
+    "empty": "Nog niets ontvangen. Uitnodiging aannemen...",
+    "from": "Van: {}",
+    "accept": {
+      "text": "Uitnodiging aannemen...",
+      "key": "U"
+    },
+    "pause": {
+      "text": "Pauzeren",
+      "key": "P"
+    },
+    "resume": {
+      "text": "Hervatten",
+      "key": "H"
+    },
+    "cancel": {
+      "text": "Stoppen",
+      "key": "t"
+    },
+    "forget": {
+      "text": "Vergeten",
+      "key": "V"
+    },
+    "place": {
+      "text": "Naar de bibliotheek",
+      "key": "b"
+    },
+    "leave": {
+      "text": "Sluiten",
+      "key": "S"
+    }
+  },
+  "accept": {
+    "title": "Uitnodiging aannemen",
+    "code": "Code (label-woord):",
+    "address": "Adres (leeg: zoek in dit netwerk):",
+    "library": "Naar bibliotheek:",
+    "none": "(geen filmbibliotheek)",
+    "no_library": "Maak eerst een filmbibliotheek aan (Opdracht → Bibliotheekinstellingen...).",
+    "bad_code": "Dit is geen code uit een uitnodiging — die heeft de vorm label-woord.",
+    "bad_address": "Een adres gaat met zijn poort, bijv. 203.0.113.7:50000; meerdere — gescheiden door komma's.",
+    "befriend": {
+      "text": "Ook vrienden worden",
+      "key": "k"
+    }
+  },
+  "sharing": {
+    "title": "Uitnodiging",
+    "code_is": "Code: {}",
+    "near": "In dit netwerk: {}",
+    "far": "Uit de wereld: {}",
+    "none": "geen",
+    "shared": "De router kreeg een adres dat zelf niet openbaar is (CGNAT of een tweede router) — uit de wereld komt hier niemand. In dit netwerk is de code alleen genoeg.",
+    "no_door": "De router heeft geen poort geopend — uit de wereld werkt het misschien niet. In dit netwerk is de code alleen genoeg.",
+    "hint": "Geef de code door; in hetzelfde netwerk is het adres niet nodig.",
+    "no_where": "De deeldienst gaf geen adressen.",
+    "refused": "Delen weigerde: {}"
+  },
+  "reason": {
+    "bad": "een misvormd verzoek",
+    "unknown": "zo'n uitnodiging bestaat niet",
+    "revoked": "de uitnodiging is ingetrokken",
+    "expired": "de uitnodiging is verlopen",
+    "exhausted": "de uitnodiging is opgebruikt",
+    "denied": "verkeerde code",
+    "version": "een andere twa-versie",
+    "forgotten": "de code is verloren",
+    "paused": "gepauzeerd door wie deelt",
+    "stalled": "te veel pogingen — even pauze",
+    "crowded": "te veel computers",
+    "changed": "bestanden veranderen bij de bron",
+    "nowhere": "niet gevonden in dit netwerk",
+    "no-space": "te weinig schijfruimte",
+    "unreachable": "kan geen verbinding maken",
+    "not-serving": "de dienst deelt niet",
+    "not-taking": "de dienst haalt niet op",
+    "unknown-ask": "de dienst kent dit verzoek niet",
+    "done": "al klaar",
+    "cancelled": "al geannuleerd",
+    "empty": "er is niets aangekomen",
+    "no-library": "deze bibliotheek staat niet meer in de instellingen",
+    "no-friendship": "de uitnodiging biedt geen vriendschap",
+    "unknown-friend": "de andere kant kent ons niet meer",
+    "wrong-key": "de sleutels komen niet overeen"
+  },
+  "friends": {
+    "title": "Vrienden",
+    "name": "Naam",
+    "bond_column": "Stand",
+    "seen_column": "Laatst gesproken",
+    "mine_mark": "{} · mijn computer",
+    "empty": "Nog geen vrienden. Nodig een vriend uit of voeg er een toe met zijn code.",
+    "print": "Vingerafdruk: {} — vergelijk die hardop.",
+    "refused": "Geweigerd: {}",
+    "trouble": "Laatste probleem: {}",
+    "reaches": "Adressen: {}",
+    "nearby": "Gezocht in dit netwerk",
+    "default_name": "Vriend {}",
+    "invitation_name": "Vriendschap",
+    "rename_title": "Vriend hernoemen",
+    "remove_title": "Vriend verwijderen",
+    "remove_asked": "{} verwijderen? De sleutel verdwijnt en de andere kant hoort het.",
+    "asking": "Verzoek met de code {}…",
+    "bond": {
+      "asking": "verzoek",
+      "agreed": "vrienden",
+      "refused": "geweigerd"
+    },
+    "invite": {
+      "text": "Vriend uitnodigen...",
+      "key": "V"
+    },
+    "add": {
+      "text": "Toevoegen met code...",
+      "key": "T"
+    },
+    "rename": {
+      "text": "Hernoemen...",
+      "key": "H"
+    },
+    "mine": {
+      "text": "Mijn computer",
+      "key": "M"
+    },
+    "call": {
+      "text": "Nu roepen",
+      "key": "N"
+    },
+    "remove": {
+      "text": "Verwijderen",
+      "key": "e"
+    },
+    "leave": {
+      "text": "Sluiten",
+      "key": "S"
+    },
+    "boxes": {
+      "text": "Postvakken...",
+      "key": "P"
+    }
+  },
+  "befriend": {
+    "title": "Vriend toevoegen",
+    "name": "Naam (voor jou):",
+    "no_name": "Geef de vriend een naam."
+  },
+  "boxes": {
+    "title": "Postvakken met vrienden",
+    "name": "Naam",
+    "friend": "Vriend",
+    "way_column": "Richting",
+    "state_column": "Stand",
+    "news": "nieuwe bestanden",
+    "here": "Hier: {}",
+    "nowhere": "Hier nog geen map — Hier aannemen gebruikt de map van het actieve paneel.",
+    "empty": "Nog geen postvakken met vrienden. Open een map en kies Nieuw...",
+    "offer_title": "Postvak met een vriend",
+    "name_label": "Naam:",
+    "friend_label": "Vriend:",
+    "way_label": "Richting:",
+    "nobody": "(geen vrienden)",
+    "no_friend": "Voeg eerst een vriend toe (Opdracht → Vrienden...).",
+    "no_name": "Geef het postvak een naam.",
+    "pick_folder": "Open eerst de map die dit eind van het postvak wordt.",
+    "close_title": "Postvak sluiten",
+    "close_asked": "{} sluiten? De bestanden blijven staan; de vriend hoort het.",
+    "nothing": "{}: niets nieuws van de vriend.",
+    "pulling": "{} bestanden halen van {}…",
+    "brought": "Aangekomen: {} bestanden.",
+    "way": {
+      "sending": "naar vriend",
+      "receiving": "van vriend",
+      "both": "beide kanten op"
+    },
+    "course": {
+      "offered": "wacht op vriend",
+      "proposed": "voorstel voor jou",
+      "agreed": "klaar"
+    },
+    "offer": {
+      "text": "Nieuw...",
+      "key": "N"
+    },
+    "accept": {
+      "text": "Hier aannemen",
+      "key": "H"
+    },
+    "sync": {
+      "text": "Nu synchroniseren",
+      "key": "u"
+    },
+    "close": {
+      "text": "Postvak sluiten",
+      "key": "P"
+    },
+    "leave": {
+      "text": "Sluiten",
+      "key": "S"
+    }
+  },
+  "scan": {
+    "auto": "vanzelf",
+    "ask": "eerst vragen",
+    "off": "nooit"
+  },
+  "sweep": {
+    "title": "Virusscanner",
+    "asked": "{} inkomende bestanden met de virusscanner scannen voordat ze op hun plek komen?",
+    "scanning": "Inkomende bestanden scannen…",
+    "infected": "De virusscanner meldde: {}. Ze blijven in de wachtruimte, niet op hun plek.",
+    "unanswered": "Geen virusscanner gaf antwoord — de bestanden zijn niet gescand."
+  },
+  "handshake": {
+    "ciphers": "Dit systeem kent de versleuteling niet die {} vereist.",
+    "untrusted": "Dit systeem vertrouwt de uitgever van het certificaat van {} niet — op oudere Windows helpt het bijwerken van de basiscertificaten meestal.",
+    "expired": "Het certificaat van {} is verlopen of nog niet geldig — controleer de klok van de computer.",
+    "misnamed": "Het certificaat van de server hoort niet bij {} — de verbinding is mogelijk onderschept."
+  }
+}

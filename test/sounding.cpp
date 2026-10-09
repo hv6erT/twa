@@ -1,0 +1,610 @@
+#include <chrono>
+#include <cstddef>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "talcite/bytes.hpp"
+#include "talcite/http.hpp"
+#include "twa/codecs.hpp"
+#include "twa/match.hpp"
+#include "twa/plan.hpp"
+#include "twa/source.hpp"
+
+#include "coverart/coverart.hpp"
+#include "pictures.hpp"
+#include "kit/kit.hpp"
+#include "listenbrainz/listenbrainz.hpp"
+#include "musicbrainz/musicbrainz.hpp"
+#include "wikidata/wikidata.hpp"
+#include "wikipedia/wikipedia.hpp"
+
+#include "proving.hpp"
+
+// **Źródła muzyki i Wikipedia** (L12c) na atrapie pobierania: odpowiedzi według hosta i celu żądania,
+// cel bez nagrania dostaje 404. Kształty odpowiedzi skrócone do tego, co źródła czytają: wyszukiwanie
+// i grupa wydań MusicBrainz, metadane ListenBrainz, odnośniki Wikidata i streszczenie Wikipedii.
+// Nic nie idzie do sieci; prawdziwe odpowiedzi sprawdza przebieg na żywo.
+
+using namespace twa::shelf;
+
+namespace {
+
+using Ids = std::map<std::string, std::string>;
+
+talcite::net::Response answer(int status, const std::string& body) {
+    talcite::net::Response made;
+
+    made.status = status;
+    made.body = talcite::bytes(body);
+
+    return made;
+}
+
+class Recorded : public Fetcher {
+public:
+    [[nodiscard]] std::string_view name() const override { return "recorded"; }
+
+    void said(const std::string& where, talcite::net::Response got) {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        answers_[where] = std::move(got);
+    }
+
+    [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request request) override {
+        talcite::net::Response got = answer(404, "Not Found");
+
+        {
+            const std::lock_guard<std::mutex> held{guard_};
+
+            requests.push_back(request);
+
+            if (const auto found = answers_.find(request.url.host + request.url.target); found != answers_.end()) got = found->second;
+        }
+
+        return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
+    }
+
+    std::vector<std::string> asked() {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        std::vector<std::string> made;
+
+        for (const talcite::net::Request& one : requests) made.push_back(one.url.host + one.url.target);
+
+        return made;
+    }
+
+    std::vector<talcite::net::Request> requests;
+
+private:
+    std::mutex guard_;
+    std::map<std::string, talcite::net::Response> answers_;
+};
+
+const Tongue polish{"pl-PL", "en-US"};
+
+Identity wanted(std::string title, std::string by = {}, Kind kind = Kind::album) {
+    Identity made;
+
+    made.kind = kind;
+    made.title = std::move(title);
+    made.by = std::move(by);
+
+    return made;
+}
+
+Card carded(Kind kind, Ids ids) {
+    Card made;
+
+    made.identity.kind = kind;
+    made.identity.title = "Tytuł";
+    made.description.set(Trait::ids, std::move(ids));
+
+    return made;
+}
+
+const Ids* ids_of(const Card& one) { return one.description.get<Ids>(Trait::ids); }
+
+// --- MusicBrainz ----------------------------------------------------------------------------------
+
+namespace musicbrainz = twa::sources::musicbrainz;
+
+struct Brainz {
+    std::shared_ptr<Recorded> web = std::make_shared<Recorded>();
+    std::shared_ptr<Source> source = musicbrainz::source(talcite::Seam<Fetcher>{web}, twa::codecs::json(),
+                                                         musicbrainz::Setting{1, 2, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}});
+};
+
+const std::string wall = "5ae3e9e2-e1a2-3d2b-9b56-95d8e6f8f1ed";
+const std::string floyd = "83d91898-7763-47d7-b03b-b92132375c47";
+
+std::string searched(const std::string& query) {
+    return "musicbrainz.org/ws/2/release-group/?query=" + twa::sources::kit::encoded(query) + "&fmt=json&limit=10";
+}
+
+std::string looked(const std::string& group) {
+    return "musicbrainz.org/ws/2/release-group/" + group + "?inc=artist-credits+genres+url-rels&fmt=json";
+}
+
+const std::string results = R"({"created": "2026-10-08T10:00:00.000Z", "count": 3, "offset": 0, "release-groups": [
+  {"id": ")" + wall + R"(", "score": 100, "title": "The Wall", "primary-type": "Album", "secondary-types": ["Live"],
+   "first-release-date": "1979-11-30",
+   "artist-credit": [{"name": "Pink Floyd", "artist": {"id": ")" + floyd + R"(", "name": "Pink Floyd"}}]},
+  {"id": "11111111-2222-3333-4444-555555555555", "score": "90", "title": "Bookends", "primary-type": "Album",
+   "secondary-types": ["Compilation"], "first-release-date": "1968",
+   "artist-credit": [{"name": "Simon", "joinphrase": " & ", "artist": {"id": "a1"}}, {"name": "Garfunkel", "artist": {"id": "a2"}}]},
+  {"id": "66666666-7777-8888-9999-000000000000", "title": "", "artist-credit": []},
+  {"id": "77777777-7777-8888-9999-000000000000", "title": "Bez daty", "first-release-date": "19x9"}
+]})";
+
+const std::string group = R"({"id": ")" + wall + R"(", "title": "The Wall", "primary-type": "Album", "secondary-types": [],
+  "first-release-date": "1979-11-30",
+  "artist-credit": [{"name": "Pink Floyd", "joinphrase": "", "artist": {"id": ")" + floyd + R"("}}],
+  "genres": [{"name": "rock", "count": 3}, {"name": "progressive rock", "count": 12}, {"name": "art rock", "count": 5},
+             {"name": "g4", "count": 1}, {"name": "g5", "count": 1}, {"name": "g6", "count": 1}, {"name": "g7", "count": 1},
+             {"name": "g8", "count": 1}, {"name": "g9", "count": 1}],
+  "relations": [{"type": "discogs", "url": {"resource": "https://www.discogs.com/master/10916"}},
+                {"type": "wikipedia", "url": {"resource": "https://en.wikipedia.org/wiki/The_Wall"}},
+                {"type": "wikidata", "url": {"resource": "https://www.wikidata.org/wiki/Q193496"}}]})";
+
+}
+
+TRIAL("MusicBrainz: szukanie tytułem i wykonawcą, karta z grupy wydań") {
+    Brainz stage;
+
+    stage.web->said(searched(R"(releasegroup:"The Wall" AND artist:"Pink Floyd")"), answer(200, results));
+
+    const std::vector<Candidate> got = stage.source->seek(wanted("The Wall", "Pink Floyd"), polish).await();
+
+    same(got.size(), std::size_t{3});
+
+    if (got.size() != 3) return;
+
+    same(got[0].source, std::string{"musicbrainz"});
+    same(got[0].id, wall);
+    same(got[0].card.identity.title, std::string{"The Wall"});
+    same(got[0].card.identity.by, std::string{"Pink Floyd"});
+    ought(got[0].card.identity.years.from == 1979);
+    ought(got[0].card.identity.kind == Kind::album);
+    same(*ids_of(got[0].card), (Ids{{"musicbrainzreleasegroup", wall}, {"musicbrainzalbumartist", floyd}}));
+    ought(got[0].card.description.get<bool>(Trait::compilation) == nullptr);
+
+    // Wykonawcy z łącznikiem, rok z samego roku, składanka z typu dodatkowego.
+    same(got[1].card.identity.by, std::string{"Simon & Garfunkel"});
+    ought(got[1].card.identity.years.from == 1968);
+    ought(got[1].card.description.get<bool>(Trait::compilation) != nullptr);
+
+    // Grupa bez tytułu odpada; data, która nie zaczyna się rokiem, roku nie daje.
+    same(got[2].card.identity.title, std::string{"Bez daty"});
+    ought(!got[2].card.identity.years.from);
+}
+
+TRIAL("MusicBrainz: bez wykonawcy sam tytuł, cudzysłów i ukośnik w tytule zostają tytułem") {
+    Brainz stage;
+
+    threw(stage.source->seek(wanted(R"(Say "Hi" \ Bye)"), polish).await());
+
+    same(stage.web->asked(), std::vector<std::string>{searched(R"(releasegroup:"Say \"Hi\" \\ Bye")")});
+}
+
+TRIAL("MusicBrainz: zna tylko albumy, a bez tytułu nie pyta") {
+    Brainz stage;
+
+    ought(stage.source->suits(Kind::album));
+    ought(!stage.source->suits(Kind::movie));
+    ought(!stage.source->suits(Kind::track));
+
+    ought(stage.source->seek(wanted("Heat", "", Kind::movie), polish).await().empty());
+    ought(stage.source->seek(wanted(""), polish).await().empty());
+    ought(stage.web->asked().empty());
+}
+
+TRIAL("MusicBrainz: szczegóły z gatunkami od najczęstszego i numerem Wikidata z powiązań") {
+    Brainz stage;
+
+    stage.web->said(looked(wall), answer(200, group));
+
+    Candidate one;
+
+    one.card.identity.kind = Kind::album;
+    one.source = "musicbrainz";
+    one.id = wall;
+
+    const Card got = stage.source->detail(one, polish).await();
+
+    same(got.identity.title, std::string{"The Wall"});
+    same(*got.description.get<std::vector<std::string>>(Trait::genre),
+         (std::vector<std::string>{"progressive rock", "art rock", "rock", "g4", "g5", "g6", "g7", "g8"}));
+    same(*ids_of(got), (Ids{{"musicbrainzreleasegroup", wall}, {"musicbrainzalbumartist", floyd}, {"wikidata", "Q193496"}}));
+    same(stage.source->address(got), "https://musicbrainz.org/release-group/" + wall);
+}
+
+TRIAL("MusicBrainz: album ze znaczników dopełnia po numerze grupy, bez numeru nie zna") {
+    Brainz stage;
+
+    stage.web->said(looked(wall), answer(200, group));
+
+    const Card tagged = carded(Kind::album, {{"musicbrainzreleasegroup", wall}});
+
+    ought(stage.source->knows(tagged));
+    ought(!stage.source->pictures(tagged));
+    ought(!stage.source->knows(carded(Kind::album, {{"musicbrainzalbum", "x"}})));
+    ought(!stage.source->knows(carded(Kind::movie, {{"musicbrainzreleasegroup", wall}})));
+
+    const Description told = stage.source->added(tagged, polish).await();
+
+    same(told.get<std::vector<std::string>>(Trait::genre)->front(), std::string{"progressive rock"});
+    same(told.get<Ids>(Trait::ids)->at("wikidata"), std::string{"Q193496"});
+
+    ought(stage.source->added(carded(Kind::album, {}), polish).await().all().empty());
+    same(stage.web->asked().size(), std::size_t{1});
+}
+
+TRIAL("MusicBrainz: odmowa ze zdaniem, odpowiedź nie z JSON-em i szukanie bez grup to zepsuta rozmowa") {
+    Brainz stage;
+
+    stage.web->said(searched(R"(releasegroup:"Zła")"), answer(400, R"({"error": "Invalid query"})"));
+    stage.web->said(searched(R"(releasegroup:"Pusta")"), answer(200, R"({"count": 0})"));
+
+    const auto said = [&stage](const std::string& title) {
+        try {
+            (void)stage.source->seek(wanted(title), polish).await();
+        } catch (const SourceTrouble& why) {
+            return std::string{why.what()};
+        }
+
+        return std::string{};
+    };
+
+    same(said("Zła"), std::string{"MusicBrainz refused: Invalid query."});
+    same(said("Brak"), std::string{"MusicBrainz answered 404."});
+    same(said("Pusta"), std::string{"MusicBrainz answered a search without release groups."});
+
+    threw(stage.source->poster(Candidate{}).await());
+}
+
+// MusicBrainz przyjmuje jedno zapytanie na sekundę: tyle odstępu trzyma kolejka, gdy nikt nie powie inaczej.
+TRIAL("MusicBrainz i ListenBrainz: domyślnie jedno zapytanie naraz i sekunda odstępu") {
+    const musicbrainz::Setting brainz;
+    const twa::sources::listenbrainz::Setting listen;
+
+    same(brainz.together, std::size_t{1});
+    ought(brainz.spacing == std::chrono::milliseconds{1000});
+    same(listen.together, std::size_t{1});
+    ought(listen.spacing == std::chrono::milliseconds{1000});
+}
+
+// --- Cover Art Archive ----------------------------------------------------------------------------
+
+TRIAL("Cover Art Archive: okładka grupy wydań, a bez niej wydania; 404 to brak okładki") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = twa::sources::coverart::source(talcite::Seam<Fetcher>{web});
+
+    web->said("coverartarchive.org/release-group/" + wall + "/front-500", answer(200, "okładka grupy"));
+    web->said("coverartarchive.org/release/r1/front-500", answer(200, "okładka wydania"));
+
+    Candidate one;
+
+    one.card = carded(Kind::album, {{"musicbrainzreleasegroup", wall}, {"musicbrainzalbum", "r1"}});
+
+    same(talcite::text(source->poster(one).await()), std::string{"okładka grupy"});
+    ought(web->requests.back().headers.empty());
+
+    one.card = carded(Kind::album, {{"musicbrainzalbum", "r1"}});
+
+    same(talcite::text(source->poster(one).await()), std::string{"okładka wydania"});
+    same(source->address(one.card), std::string{"https://coverartarchive.org/release/r1"});
+
+    one.card = carded(Kind::album, {{"musicbrainzalbum", "brak"}});
+
+    bool missing = false;
+
+    try {
+        (void)source->poster(one).await();
+    } catch (const SourceTrouble& why) {
+        missing = std::string{why.what()} == "The Cover Art Archive has no cover for this album.";
+    }
+
+    ought(missing);
+
+    one.card = carded(Kind::album, {});
+
+    threw(source->poster(one).await());
+    same(web->requests.size(), std::size_t{3});
+}
+
+TRIAL("Cover Art Archive: zna album z numerem MusicBrainz, nie szuka i niczego nie opisuje") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = twa::sources::coverart::source(talcite::Seam<Fetcher>{web});
+
+    ought(source->knows(carded(Kind::album, {{"musicbrainzreleasegroup", wall}})));
+    ought(!source->knows(carded(Kind::album, {})));
+    ought(!source->knows(carded(Kind::movie, {{"musicbrainzalbum", "r1"}})));
+    ought(source->pictures(carded(Kind::album, {{"musicbrainzreleasegroup", wall}})));
+    ought(!source->pictures(carded(Kind::album, {})));
+    ought(source->suits(Kind::album) && !source->suits(Kind::movie));
+    ought(source->seek(wanted("The Wall"), polish).await().empty());
+    same(source->address(carded(Kind::album, {{"musicbrainzreleasegroup", wall}})), "https://coverartarchive.org/release-group/" + wall);
+
+    Candidate one;
+
+    one.card = carded(Kind::album, {{"musicbrainzreleasegroup", wall}});
+
+    ought(source->detail(one, polish).await() == one.card);
+    ought(web->requests.empty());
+}
+
+// --- ListenBrainz ---------------------------------------------------------------------------------
+
+TRIAL("ListenBrainz: gatunki ze słuchaczy po numerze grupy, od najczęstszego, bez luźnych tagów") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = twa::sources::listenbrainz::source(
+        talcite::Seam<Fetcher>{web}, twa::codecs::json(),
+        twa::sources::listenbrainz::Setting{1, 2, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}});
+
+    web->said("api.listenbrainz.org/1/metadata/release_group/?release_group_mbids=" + wall + "&inc=tag",
+              answer(200, R"({")" + wall + R"(": {"tag": {
+                  "artist": [{"tag": "british", "count": 50, "artist_mbid": "x"}],
+                  "release_group": [{"tag": "rock", "count": 4, "genre_mbid": "g1"},
+                                    {"tag": "seen live", "count": 40},
+                                    {"tag": "rock opera", "count": 9, "genre_mbid": "g2"}]}}})"));
+
+    const Card known = carded(Kind::album, {{"musicbrainzreleasegroup", wall}});
+
+    ought(source->knows(known));
+    ought(!source->knows(carded(Kind::album, {})));
+    ought(!source->knows(carded(Kind::movie, {{"musicbrainzreleasegroup", wall}})));
+
+    const Description told = source->added(known, polish).await();
+
+    same(*told.get<std::vector<std::string>>(Trait::genre), (std::vector<std::string>{"rock opera", "rock"}));
+    same(source->address(known), "https://listenbrainz.org/album/" + wall + "/");
+
+}
+
+TRIAL("ListenBrainz: nieznany album to pusty opis, odmowa serwera to zepsuta rozmowa") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = twa::sources::listenbrainz::source(
+        talcite::Seam<Fetcher>{web}, twa::codecs::json(),
+        twa::sources::listenbrainz::Setting{1, 1, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}});
+
+    web->said("api.listenbrainz.org/1/metadata/release_group/?release_group_mbids=pusty&inc=tag", answer(200, "{}"));
+
+    ought(source->added(carded(Kind::album, {{"musicbrainzreleasegroup", "pusty"}}), polish).await().all().empty());
+
+    web->said("api.listenbrainz.org/1/metadata/release_group/?release_group_mbids=zly&inc=tag",
+              answer(400, R"({"code": 400, "error": "invalid release_group_mbid"})"));
+
+    threw(source->added(carded(Kind::album, {{"musicbrainzreleasegroup", "zly"}}), polish).await());
+
+    ought(source->added(carded(Kind::album, {}), polish).await().all().empty());
+    same(web->requests.size(), std::size_t{2});
+}
+
+// --- Wikipedia ------------------------------------------------------------------------------------
+
+namespace {
+
+namespace wikipedia = twa::sources::wikipedia;
+
+std::shared_ptr<Source> encyclopedia(const std::shared_ptr<Recorded>& web) {
+    return wikipedia::source(talcite::Seam<Fetcher>{web}, twa::codecs::json(), wikipedia::Setting{1, 1, std::chrono::milliseconds{1}});
+}
+
+std::string linked(const std::string& entity, const std::string& sites) {
+    return "www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=sitelinks&ids=" + entity + "&sitefilter=" +
+           twa::sources::kit::encoded(sites);
+}
+
+std::string summary(const std::string& language, const std::string& title) {
+    return language + ".wikipedia.org/api/rest_v1/page/summary/" + twa::sources::kit::encoded(title);
+}
+
+}
+
+TRIAL("Wikipedia: zarys filmu z artykułu w języku z ustawień, adres artykułu w źródłach") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = encyclopedia(web);
+
+    web->said(linked("Q496255", "plwiki|enwiki"),
+              answer(200, R"x({"entities": {"Q496255": {"sitelinks": {"enwiki": {"title": "Heat (1995 film)"},
+                                                                          "plwiki": {"title": "Gorączka (film 1995)"}}}}})x"));
+    web->said(summary("pl", "Gorączka_(film_1995)"), answer(200, R"({"type": "standard", "extract": "Gorączka – film Michaela Manna."})"));
+
+    const Card film = carded(Kind::movie, {{"wikidata", "Q496255"}});
+
+    ought(source->knows(film));
+
+    const Description told = source->added(film, polish).await();
+
+    same(*told.get<std::string>(Trait::outline), std::string{"Gorączka – film Michaela Manna."});
+    ought(told.get<std::string>(Trait::plot) == nullptr);
+    same(told.get<Ids>(Trait::ids)->at("wikipedia"), std::string{"pl:Gorączka (film 1995)"});
+
+    // Tak jak złoży to `detailed`: numer artykułu dochodzi do numerów karty.
+    Card shown = film;
+    Card added;
+
+    added.description = told;
+
+    completed(shown, added);
+
+    same(source->address(shown), std::string{"https://pl.wikipedia.org/wiki/Gorączka_(film_1995)"});
+}
+
+TRIAL("Wikipedia: bez artykułu w języku — angielski; album dostaje opis; ujednoznacznienie to nic") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = encyclopedia(web);
+
+    web->said(linked("Q193496", "plwiki|enwiki"),
+              answer(200, R"({"entities": {"Q193496": {"sitelinks": {"enwiki": {"title": "The Wall"}}}}})"));
+    web->said(summary("en", "The_Wall"), answer(200, R"({"type": "standard", "extract": "The Wall is the eleventh album."})"));
+
+    const Description album = source->added(carded(Kind::album, {{"wikidata", "Q193496"}}), polish).await();
+
+    same(*album.get<std::string>(Trait::plot), std::string{"The Wall is the eleventh album."});
+    same(album.get<Ids>(Trait::ids)->at("wikipedia"), std::string{"en:The Wall"});
+
+    web->said(linked("Q1", "plwiki|enwiki"), answer(200, R"({"entities": {"Q1": {"sitelinks": {"plwiki": {"title": "Heat"}}}}})"));
+    web->said(summary("pl", "Heat"), answer(200, R"({"type": "disambiguation", "extract": "Heat może oznaczać:"})"));
+
+    ought(source->added(carded(Kind::movie, {{"wikidata", "Q1"}}), polish).await().all().empty());
+
+    // Bez żadnego artykułu — tylko pytanie o odnośniki.
+    web->said(linked("Q2", "plwiki|enwiki"), answer(200, R"({"entities": {"Q2": {"sitelinks": {}}}})"));
+
+    const std::size_t before = web->requests.size();
+
+    ought(source->added(carded(Kind::movie, {{"wikidata", "Q2"}}), polish).await().all().empty());
+    same(web->requests.size(), before + 1);
+}
+
+TRIAL("Wikipedia: zna film, serial i album z numerem Wikidata, nie szuka; adres tylko z numeru artykułu") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = encyclopedia(web);
+
+    ought(source->knows(carded(Kind::series, {{"wikidata", "Q1"}})));
+    ought(!source->knows(carded(Kind::movie, {})));
+    ought(!source->knows(carded(Kind::episode, {{"wikidata", "Q1"}})));
+    ought(source->seek(wanted("Heat", "", Kind::movie), polish).await().empty());
+
+    ought(source->address(carded(Kind::movie, {{"wikipedia", "bez dwukropka"}})).empty());
+    ought(source->address(carded(Kind::movie, {{"wikipedia", ":Tytuł"}})).empty());
+    ought(source->address(carded(Kind::movie, {{"wikipedia", "pl:"}})).empty());
+    ought(source->address(carded(Kind::movie, {})).empty());
+    ought(web->requests.empty());
+
+    // Język z ustawień w zapisie Wikipedii: „pt-BR" to wersja portugalska.
+    web->said(linked("Q3", "ptwiki|enwiki"), answer(200, R"({"entities": {"Q3": {"sitelinks": {}}}})"));
+
+    ought(source->added(carded(Kind::movie, {{"wikidata", "Q3"}}), Tongue{"pt-BR", "en-US"}).await().all().empty());
+    same(web->asked().back(), linked("Q3", "ptwiki|enwiki"));
+}
+
+// --- Wikidata dla albumów -------------------------------------------------------------------------
+
+namespace {
+
+std::string entities(const std::string& ids, const std::string& props) {
+    return "www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=" + twa::sources::kit::encoded(props) +
+           "&languages=" + twa::sources::kit::encoded("pl|en") + "&ids=" + twa::sources::kit::encoded(ids);
+}
+
+}
+
+TRIAL("Wikidata: album z numerem dopełnia gatunkami i wytwórnią, albumów nie szuka") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = twa::sources::wikidata::source(
+        talcite::Seam<Fetcher>{web}, twa::codecs::json(), twa::sources::wikidata::Setting{1, 1, std::chrono::milliseconds{1}});
+
+    const std::string claim = R"({"rank": "normal", "mainsnak": {"datavalue": {"value": {"id": "%"}}}})";
+
+    const auto claimed = [&claim](const std::string& id) {
+        std::string made = claim;
+
+        made.replace(made.find('%'), 1, id);
+
+        return made;
+    };
+
+    web->said(entities("Q193496", "labels|claims"),
+              answer(200, R"({"entities": {"Q193496": {"labels": {}, "claims": {"P136": [)" + claimed("Q49451") + R"(],
+                                                                                  "P264": [)" + claimed("Q1") + R"(],
+                                                                                  "P57": [)" + claimed("Q9") + R"(]}}}})"));
+    web->said(entities("Q49451|Q1", "labels"),
+              answer(200, R"({"entities": {"Q49451": {"labels": {"pl": {"value": "rock progresywny"}}},
+                                           "Q1": {"labels": {"en": {"value": "Harvest"}}}}})"));
+
+    const Card album = carded(Kind::album, {{"wikidata", "Q193496"}});
+
+    ought(source->knows(album));
+    ought(!source->knows(carded(Kind::album, {})));
+    ought(!source->knows(carded(Kind::track, {{"wikidata", "Q193496"}})));
+
+    const Description told = source->added(album, polish).await();
+
+    same(*told.get<std::vector<std::string>>(Trait::genre), std::vector<std::string>{"rock progresywny"});
+    same(*told.get<std::vector<std::string>>(Trait::label), std::vector<std::string>{"Harvest"});
+    ought(told.get<std::vector<std::string>>(Trait::director) == nullptr);
+
+    const std::size_t before = web->requests.size();
+
+    ought(source->seek(wanted("The Wall"), polish).await().empty());
+    same(web->requests.size(), before);
+}
+
+TRIAL("Wikidata: film z numerem dopełnia reżyserią i resztą tego, co dają szczegóły") {
+    const auto web = std::make_shared<Recorded>();
+    const std::shared_ptr<Source> source = twa::sources::wikidata::source(
+        talcite::Seam<Fetcher>{web}, twa::codecs::json(), twa::sources::wikidata::Setting{1, 1, std::chrono::milliseconds{1}});
+
+    web->said(entities("Q496255", "labels|claims"),
+              answer(200, R"({"entities": {"Q496255": {"labels": {}, "claims": {
+                  "P57": [{"rank": "normal", "mainsnak": {"datavalue": {"value": {"id": "Q8"}}}}]}}}})"));
+    web->said(entities("Q8", "labels"), answer(200, R"({"entities": {"Q8": {"labels": {"pl": {"value": "Michael Mann"}}}}})"));
+
+    const Description told = source->added(carded(Kind::movie, {{"wikidata", "Q496255"}}), polish).await();
+
+    same(*told.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
+
+    ought(source->added(carded(Kind::movie, {}), polish).await().all().empty());
+}
+
+// **Album z pięciu źródeł**, tak jak złoży go karta: MusicBrainz prowadzi i daje numer Wikidata, po nim
+// Wikidata dokłada wytwórnię, Wikipedia — opis, ListenBrainz nie ma nic nowego (gatunki już są),
+// a Cover Art Archive daje okładkę. „Źródła:" mówi tylko o tych, które coś dały.
+TRIAL("Album: MusicBrainz prowadzi, Wikidata, Wikipedia i okładka dopełniają, ListenBrainz bez nowego milczy") {
+    const auto web = std::make_shared<Recorded>();
+    const talcite::Seam<Fetcher> fetcher{web};
+
+    web->said(looked(wall), answer(200, group));
+    web->said(entities("Q193496", "labels|claims"),
+              answer(200, R"({"entities": {"Q193496": {"labels": {}, "claims": {
+                  "P264": [{"rank": "normal", "mainsnak": {"datavalue": {"value": {"id": "Q1"}}}}]}}}})"));
+    web->said(entities("Q1", "labels"), answer(200, R"({"entities": {"Q1": {"labels": {"en": {"value": "Harvest"}}}}})"));
+    web->said(linked("Q193496", "plwiki|enwiki"),
+              answer(200, R"({"entities": {"Q193496": {"sitelinks": {"plwiki": {"title": "The Wall"}}}}})"));
+    web->said(summary("pl", "The_Wall"), answer(200, R"({"type": "standard", "extract": "The Wall – album Pink Floyd."})"));
+    web->said("api.listenbrainz.org/1/metadata/release_group/?release_group_mbids=" + wall + "&inc=tag",
+              answer(200, R"({")" + wall + R"(": {"tag": {"release_group": [{"tag": "rock", "count": 1, "genre_mbid": "g"}]}}})"));
+    web->said("coverartarchive.org/release-group/" + wall + "/front-500", answer(200, "okładka"));
+
+    Search search;
+
+    search.tongue = polish;
+    search.sources = {
+        talcite::Seam<Source>{musicbrainz::source(fetcher, twa::codecs::json(),
+                                                  musicbrainz::Setting{1, 1, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}})},
+        talcite::Seam<Source>{twa::sources::coverart::source(fetcher)},
+        talcite::Seam<Source>{twa::sources::wikidata::source(fetcher, twa::codecs::json(),
+                                                             twa::sources::wikidata::Setting{1, 1, std::chrono::milliseconds{1}})},
+        talcite::Seam<Source>{encyclopedia(web)},
+        talcite::Seam<Source>{twa::sources::listenbrainz::source(
+            fetcher, twa::codecs::json(),
+            twa::sources::listenbrainz::Setting{1, 1, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}})}};
+
+    Candidate one;
+
+    one.card = carded(Kind::album, {{"musicbrainzreleasegroup", wall}});
+    one.source = "musicbrainz";
+    one.id = wall;
+
+    const Candidate made = detailed(search, one).await();
+
+    same(made.card.identity.by, std::string{"Pink Floyd"});
+    same(made.card.description.get<std::vector<std::string>>(Trait::genre)->front(), std::string{"progressive rock"});
+    same(*made.card.description.get<std::vector<std::string>>(Trait::label), std::vector<std::string>{"Harvest"});
+    same(*made.card.description.get<std::string>(Trait::plot), std::string{"The Wall – album Pink Floyd."});
+    same(made.filled, (std::vector<std::string>{"wikidata", "wikipedia"}));
+
+    same(origins(search, made), (std::vector<Origin>{{"musicbrainz", "https://musicbrainz.org/release-group/" + wall},
+                                                     {"wikidata", "https://www.wikidata.org/wiki/Q193496"},
+                                                     {"wikipedia", "https://pl.wikipedia.org/wiki/The_Wall"}}));
+
+    same(talcite::text(posted(search, made).await()), std::string{"okładka"});
+}

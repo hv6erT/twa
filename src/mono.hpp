@@ -1,0 +1,271 @@
+#pragma once
+
+namespace twa {
+
+inline constexpr const char* mono = R"json({
+  "description": "Black and white",
+  "styles": {
+    "twa.normal": {},
+    "twa.frame": {},
+    "twa.frame.title": {
+      "bold": true
+    },
+    "twa.panel": {},
+    "twa.panel.title": {},
+    "twa.panel.focus": {},
+    "twa.panel.focus.title": {
+      "reverse": true
+    },
+    "twa.panel.status": {},
+    "twa.state.tidy": {},
+    "twa.state.certain": {
+      "bold": true
+    },
+    "twa.state.doubtful": {
+      "bold": true
+    },
+    "twa.state.clashing": {
+      "bold": true
+    },
+    "twa.state.unknown": {},
+    "twa.state.pending": {},
+    "twa.table": {},
+    "twa.table.head": {
+      "bold": true
+    },
+    "twa.table.focus": {
+      "reverse": true
+    },
+    "twa.table.mark": {
+      "bold": true
+    },
+    "twa.table.mark.focus": {
+      "reverse": true,
+      "bold": true
+    },
+    "twa.hint": {
+      "faint": true
+    },
+    "twa.setting": {},
+    "twa.setting.plain": {
+      "faint": true
+    },
+    "twa.options.match": {
+      "faint": true
+    },
+    "twa.command": {},
+    "twa.menubar": {},
+    "twa.menubar.focus": {
+      "reverse": true
+    },
+    "twa.menubar.key": {
+      "bold": true
+    },
+    "twa.menu": {},
+    "twa.menu.focus": {
+      "reverse": true
+    },
+    "twa.menu.key": {
+      "bold": true
+    },
+    "twa.legend.tag": {
+      "reverse": true
+    },
+    "twa.legend.text": {},
+    "twa.message.title": {
+      "bold": true
+    },
+    "twa.message.button.focus": {
+      "reverse": true
+    },
+    "twa.error.title": {
+      "bold": true
+    },
+    "twa.error.button.focus": {
+      "reverse": true
+    },
+    "twa.viewer": {},
+    "twa.image": {},
+    "twa.status": {
+      "reverse": true
+    }
+  },
+  "glyphs": {
+    "twa.line.thin.upper.left": {
+      "ascii": "+",
+      "unicode": "┌"
+    },
+    "twa.line.thin.upper.right": {
+      "ascii": "+",
+      "unicode": "┐"
+    },
+    "twa.line.thin.lower.left": {
+      "ascii": "+",
+      "unicode": "└"
+    },
+    "twa.line.thin.lower.right": {
+      "ascii": "+",
+      "unicode": "┘"
+    },
+    "twa.line.thin.across": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "twa.line.thin.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "twa.line.thin.left.joint": {
+      "ascii": "+",
+      "unicode": "├"
+    },
+    "twa.line.thin.right.joint": {
+      "ascii": "+",
+      "unicode": "┤"
+    },
+    "twa.line.twin.upper.left": {
+      "ascii": "#",
+      "unicode": "╔"
+    },
+    "twa.line.twin.upper.right": {
+      "ascii": "#",
+      "unicode": "╗"
+    },
+    "twa.line.twin.lower.left": {
+      "ascii": "#",
+      "unicode": "╚"
+    },
+    "twa.line.twin.lower.right": {
+      "ascii": "#",
+      "unicode": "╝"
+    },
+    "twa.line.twin.across": {
+      "ascii": "=",
+      "unicode": "═"
+    },
+    "twa.line.twin.upright": {
+      "ascii": "#",
+      "unicode": "║"
+    },
+    "twa.line.twin.left.joint": {
+      "ascii": "#",
+      "unicode": "╠"
+    },
+    "twa.line.twin.right.joint": {
+      "ascii": "#",
+      "unicode": "╣"
+    },
+    "twa.line.thick.upper.left": {
+      "ascii": "+",
+      "unicode": "┏"
+    },
+    "twa.line.thick.upper.right": {
+      "ascii": "+",
+      "unicode": "┓"
+    },
+    "twa.line.thick.lower.left": {
+      "ascii": "+",
+      "unicode": "┗"
+    },
+    "twa.line.thick.lower.right": {
+      "ascii": "+",
+      "unicode": "┛"
+    },
+    "twa.line.thick.across": {
+      "ascii": "-",
+      "unicode": "━"
+    },
+    "twa.line.thick.upright": {
+      "ascii": "|",
+      "unicode": "┃"
+    },
+    "twa.line.thick.left.joint": {
+      "ascii": "+",
+      "unicode": "┣"
+    },
+    "twa.line.thick.right.joint": {
+      "ascii": "+",
+      "unicode": "┫"
+    },
+    "twa.scroll.up": {
+      "ascii": "^",
+      "unicode": "▲"
+    },
+    "twa.scroll.down": {
+      "ascii": "v",
+      "unicode": "▼"
+    },
+    "twa.scroll.left": {
+      "ascii": "<",
+      "unicode": "◀"
+    },
+    "twa.scroll.right": {
+      "ascii": ">",
+      "unicode": "▶"
+    },
+    "twa.scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "twa.scroll.track": {
+      "ascii": ":",
+      "unicode": "░"
+    },
+    "twa.panel.sort.up": {
+      "ascii": "'",
+      "unicode": "↑"
+    },
+    "twa.panel.sort.down": {
+      "ascii": ".",
+      "unicode": "↓"
+    },
+    "twa.panel.hidden.shown": {
+      "ascii": ".",
+      "unicode": "•"
+    },
+    "twa.panel.hidden.hidden": {
+      "ascii": ".",
+      "unicode": "○"
+    },
+    "twa.panel.history.prev": {
+      "ascii": "<",
+      "unicode": "«"
+    },
+    "twa.panel.history.next": {
+      "ascii": ">",
+      "unicode": "»"
+    },
+    "twa.panel.history.list": {
+      "ascii": "^",
+      "unicode": "↕"
+    },
+    "twa.panel.name.left": "{",
+    "twa.panel.name.right": "}",
+    "twa.elide": {
+      "ascii": "~",
+      "unicode": "…"
+    },
+    "twa.editor.window.full": "*",
+    "twa.editor.window.close": "X",
+    "twa.state.tidy": {
+      "ascii": "=",
+      "unicode": "✓"
+    },
+    "twa.state.certain": {
+      "ascii": "+",
+      "unicode": "●"
+    },
+    "twa.state.doubtful": "?",
+    "twa.state.clashing": "!",
+    "twa.state.unknown": {
+      "ascii": ".",
+      "unicode": "·"
+    },
+    "twa.state.pending": {
+      "ascii": "~",
+      "unicode": "…"
+    }
+  }
+})json";
+
+}

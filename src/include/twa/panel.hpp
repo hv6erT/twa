@@ -1,0 +1,180 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "talcite/event.hpp"
+#include "talcite/frame.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/line.hpp"
+#include "talcite/span.hpp"
+#include "talcite/table.hpp"
+#include "twa/order.hpp"
+#include "twa/plan.hpp"
+#include "twa/places.hpp"
+#include "twa/shelf.hpp"
+#include "twa/trail.hpp"
+
+namespace twa::ui {
+
+struct Pointed {
+    std::optional<talcite::fs::Entry> entry;
+    std::optional<shelf::Item> item;
+    std::optional<Place> place;
+    std::string state;
+    bool upward = false;
+};
+
+class Panel : public talcite::ui::Frame {
+public:
+    explicit Panel(std::filesystem::path where = {});
+
+    [[nodiscard]] static std::vector<std::string> columns();
+
+    void columns(std::vector<std::string> plain, std::vector<std::string> shelved);
+
+    void reword();
+
+    [[nodiscard]] const std::filesystem::path& where() const { return where_; }
+
+    void hold(std::filesystem::path where, std::vector<talcite::fs::Entry> given,
+              std::optional<std::vector<shelf::Item>> items = std::nullopt);
+
+    void hold(std::vector<Place> given, const std::filesystem::path& focus = {});
+
+    void detailed(const Place& one);
+
+    [[nodiscard]] bool computer() const { return computer_; }
+
+    [[nodiscard]] const std::vector<Place>& places() const { return places_; }
+
+    [[nodiscard]] const Place* place() const;
+
+    void expect(const std::filesystem::path& where);
+
+    [[nodiscard]] std::size_t waiting() const { return waiting_; }
+
+    void waiting(std::size_t much);
+
+    [[nodiscard]] const std::vector<talcite::fs::Entry>& entries() const { return entries_; }
+
+    [[nodiscard]] const talcite::fs::Entry* current() const;
+
+    [[nodiscard]] Pointed pointed() const;
+
+    [[nodiscard]] const std::vector<shelf::Item>& items() const { return items_; }
+
+    [[nodiscard]] const shelf::Item* item() const;
+
+    void weighed(const std::filesystem::path& item, std::uintmax_t size);
+
+    void lensed();
+
+    [[nodiscard]] bool lens_due() const { return lens_due_; }
+
+    [[nodiscard]] char32_t sign(std::string_view key) const;
+
+    void judged(std::vector<shelf::Judgment> given);
+
+    [[nodiscard]] const shelf::Judgment* judgment() const;
+
+    [[nodiscard]] const shelf::Judgment* judgment(const std::filesystem::path& where) const;
+
+    [[nodiscard]] bool shelved() const { return shelved_; }
+
+    [[nodiscard]] bool only() const { return only_; }
+
+    void only(bool given);
+
+    void pick();
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Table>& table() const { return table_; }
+
+    [[nodiscard]] const Sort& sort() const { return sort_; }
+
+    void sort(Sort given);
+
+    [[nodiscard]] const Filter& filter() const { return filter_; }
+
+    void filter(Filter given);
+
+    [[nodiscard]] Trail& trail() { return trail_; }
+
+    [[nodiscard]] const Trail& trail() const { return trail_; }
+
+    void trail(std::vector<std::filesystem::path> given);
+
+    [[nodiscard]] bool hidden() const { return hidden_; }
+
+    void hidden(bool given);
+
+    [[nodiscard]] const std::string& search() const { return search_; }
+
+    void search(std::string given);
+
+    [[nodiscard]] std::vector<const talcite::fs::Entry*> marked() const;
+
+    [[nodiscard]] std::vector<const talcite::fs::Entry*> targets() const;
+
+    void mark(const Filter& how, bool on);
+
+    void invert();
+
+protected:
+    bool handle(talcite::ui::KeyEvent& what) override;
+
+    bool handle(talcite::ui::DoubleClickEvent& what) override;
+
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+
+private:
+    struct Hashed {
+        std::size_t operator()(const std::filesystem::path& one) const { return std::filesystem::hash_value(one); }
+    };
+
+    void sift();
+
+    void entitle();
+
+    void told();
+
+    void spread(const std::filesystem::path& focus);
+
+    [[nodiscard]] std::vector<std::string> spoken() const;
+
+    [[nodiscard]] const shelf::Item* placed(const std::filesystem::path& where) const;
+
+    std::filesystem::path where_;
+    std::vector<talcite::fs::Entry> whole_;
+    std::vector<talcite::fs::Entry> entries_;
+    std::vector<shelf::Item> items_;
+    std::vector<Place> places_;
+    std::unordered_map<std::filesystem::path, std::size_t, Hashed> placed_;
+    std::unordered_map<std::string, shelf::Judgment> judgments_;
+    std::vector<std::string> lows_;
+    std::shared_ptr<talcite::ui::Table> table_;
+    std::shared_ptr<talcite::ui::Line> line_;
+    std::shared_ptr<talcite::ui::Span> status_;
+    Sort sort_;
+    Filter filter_;
+    Trail trail_;
+    std::string search_;
+    std::vector<std::string> columns_;
+    std::vector<std::string> shelf_columns_;
+    bool hidden_ = false;
+    bool shelved_ = false;
+    bool only_ = false;
+    bool upward_ = false;
+    bool computer_ = false;
+    bool lens_due_ = false;
+    std::size_t waiting_ = 0;
+};
+
+}

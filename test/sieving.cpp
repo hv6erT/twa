@@ -1,0 +1,131 @@
+#include "twa/sieve.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "talcite/json.hpp"
+#include "twa/daemon.hpp"
+#include "twa/settings.hpp"
+#include "twa/wire.hpp"
+
+#include "giving.hpp"
+#include "proving.hpp"
+#include "stage.hpp"
+
+// **Sito na to, co przychodzi przez sieć** (S2e): reguły z ustawień — wzorce nazw i największy plik —
+// na rdzeniu bez sieci i w demonie biorącego, który przesiewa las, zanim cokolwiek pobierze.
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+using namespace twa::share;
+using namespace sharing;
+
+using talcite::json::Array;
+using talcite::json::Object;
+using talcite::json::Value;
+
+Shared shared(std::string shown, std::uint64_t size) {
+    return Shared{0, stdfs::path{shown}, size, std::chrono::sys_seconds{std::chrono::seconds{1'700'000'000}}, twa::shelf::Media::other};
+}
+
+std::string inside(const stdfs::path& where) {
+    std::ifstream in{where, std::ios::binary};
+
+    return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
+
+std::uint64_t number_of(const std::optional<Value>& one, const char* name) {
+    const Value* got = one ? talcite::json::member(*one, name) : nullptr;
+
+    return got != nullptr && got->integer() != nullptr ? static_cast<std::uint64_t>(*got->integer()) : 0;
+}
+
+}
+
+TRIAL("Sito: wzorzec na samą nazwę, bez wielkości liter, i największy plik") {
+    const Sieve sieve{{"*.exe", "setup?.*", "[a-c]*.js"}, 1000};
+
+    ought(passes(sieve, shared("Heat (1995)/Heat.mkv", 1000)));
+    ought(!passes(sieve, shared("Heat (1995)/Heat.mkv", 1001)));
+    ought(!passes(sieve, shared("Heat (1995)/KODEK.EXE", 10)));
+    ought(!passes(sieve, shared("Heat (1995)/Setup1.txt", 10)));
+    ought(passes(sieve, shared("Heat (1995)/Setup12.txt", 10)));
+    ought(!passes(sieve, shared("Heat (1995)/Bonus.js", 10)));
+    ought(passes(sieve, shared("Heat (1995)/dodatek.js", 10)));
+
+    // Wzorzec nie patrzy na katalogi po drodze.
+    ought(passes(sieve, shared("Program.exe/Heat.mkv", 10)));
+
+    // Bez granicy wielkości przechodzi każdy rozmiar.
+    ought(passes(Sieve{{}, 0}, shared("Heat.mkv", std::uint64_t{1} << 50)));
+
+    const std::vector<Shared> forest{shared("a/Heat.mkv", 10), shared("a/codec.exe", 10), shared("a/Heat.srt", 2000)};
+    const std::vector<Shared> left = sifted(forest, sieve);
+
+    same(left.size(), std::size_t{1});
+    ought(!left.empty() && left.front() == forest.front());
+}
+
+TRIAL("Sito: z ustawień w gigabajtach, przez rozmowę i z powrotem, krzywe wypada") {
+    const stdfs::path root = nooked("twa-sito-ustawienia");
+
+    twa::Settings settings{root / "settings.json"};
+
+    const Sieve usual = sieve_of(settings);
+
+    ought(std::find(usual.blocked.begin(), usual.blocked.end(), "*.exe") != usual.blocked.end());
+    same(usual.largest, std::uint64_t{0});
+
+    settings.set("share", "largest", 3);
+    settings.set("share", "blocked", std::vector<std::string>{"*.iso"});
+
+    same(sieve_of(settings), (Sieve{{"*.iso"}, 3'000'000'000}));
+
+    const Sieve told{{"*.exe", "*.bat"}, 123};
+
+    same(sieve_from(described(told)), told);
+
+    // Pusty wzorzec, coś innego niż napis i ujemna granica nie wchodzą.
+    const Value crooked{Object{{"blocked", Value{Array{Value{""}, Value{std::int64_t{7}}, Value{"*.lnk"}}}}, {"largest", Value{std::int64_t{-5}}}}};
+
+    same(sieve_from(crooked), (Sieve{{"*.lnk"}, 0}));
+    same(sieve_from(Value{"nic"}), Sieve{});
+}
+
+TRIAL("Sito: demon biorącego nie pobiera tego, co zatrzymuje sito, a nowe sito bierze z rozmowy") {
+    const Film film = filmed("twa-sito-pobieranie");
+    const Giving giving{film.root};
+    const auto [invitation, code] = giving.invited(proposed_for(film));
+
+    const stdfs::path library = nooked("twa-sito-pobieranie-u-biorcy") / "Filmy";
+    const Taker taker{nooked("twa-sito-pobieranie-biorca"), std::nullopt};
+
+    const Value told = described(Sieve{{"*.SRT"}, 0});
+
+    ought(taker.asked("sieve", *told.object()).ok.has_value());
+
+    const std::string id = taker.fetched(code, giving.address().spelled(), library);
+
+    ought(taker.reached(id, "done"));
+
+    const std::optional<Value> done = taker.fetch(id);
+
+    same(number_of(done, "wanted"), std::uint64_t{film.video.size()});
+
+    const stdfs::path into = library / ".twa" / "fetched" / id / "Heat (1995)";
+
+    same(inside(into / "Heat.mkv"), film.video);
+    ought(!stdfs::exists(into / "Heat.srt"));
+
+    // Demon, który nie pobiera, sita nie zna.
+    same(giving.asked("sieve", *told.object()).error, std::string{"not-taking"});
+}

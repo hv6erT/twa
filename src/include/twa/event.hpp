@@ -1,0 +1,110 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "talcite/bytes.hpp"
+#include "talcite/child.hpp"
+#include "talcite/event.hpp"
+#include "twa/history.hpp"
+#include "twa/order.hpp"
+
+namespace twa::ui {
+
+class QuitEvent : public talcite::ui::Event {};
+
+class SetupEvent : public talcite::ui::Event {};
+
+class EditEvent : public talcite::ui::Event {
+public:
+    explicit EditEvent(std::filesystem::path where) : where_(std::move(where)) {}
+
+    [[nodiscard]] const std::filesystem::path& where() const { return where_; }
+
+private:
+    std::filesystem::path where_;
+};
+
+class ViewEvent : public talcite::ui::Event {
+public:
+    explicit ViewEvent(std::filesystem::path where) : where_(std::move(where)) {}
+
+    [[nodiscard]] const std::filesystem::path& where() const { return where_; }
+
+private:
+    std::filesystem::path where_;
+};
+
+class OutputEvent : public talcite::ui::Event {
+public:
+    OutputEvent(std::string title, talcite::Bytes what) : title_(std::move(title)), what_(std::move(what)) {}
+
+    [[nodiscard]] const std::string& title() const { return title_; }
+
+    [[nodiscard]] const talcite::Bytes& what() const { return what_; }
+
+private:
+    std::string title_;
+    talcite::Bytes what_;
+};
+
+class HandEvent : public talcite::ui::Event {
+public:
+    explicit HandEvent(talcite::Command command) : command_(std::move(command)) {}
+
+    [[nodiscard]] const talcite::Command& command() const { return command_; }
+
+private:
+    talcite::Command command_;
+};
+
+class DoneEvent : public talcite::ui::Event {};
+
+class StayEvent : public talcite::ui::Event {};
+
+class SavedEvent : public talcite::ui::Event {
+public:
+    explicit SavedEvent(std::filesystem::path where) : where_(std::move(where)) {}
+
+    [[nodiscard]] const std::filesystem::path& where() const { return where_; }
+
+private:
+    std::filesystem::path where_;
+};
+
+// Plan wykonany: wpis historii, który z niego powstał, i biblioteka, w której leży. Słucha skrzynka
+// (S2), której wrzucenie do biblioteki szło planem L8 — z wpisu wie, co z niej już przeszło.
+class CarriedEvent : public talcite::ui::Event {
+public:
+    CarriedEvent(std::filesystem::path root, shelf::Entry entry) : root_(std::move(root)), entry_(std::move(entry)) {}
+
+    [[nodiscard]] const std::filesystem::path& root() const { return root_; }
+
+    [[nodiscard]] const shelf::Entry& entry() const { return entry_; }
+
+private:
+    std::filesystem::path root_;
+    shelf::Entry entry_;
+};
+
+class PreferencesEvent : public talcite::ui::Event {};
+
+class PlacedEvent : public talcite::ui::Event {};
+
+class SettingEvent : public talcite::ui::Event {};
+
+class PointedEvent : public talcite::ui::Event {};
+
+class SortEvent : public talcite::ui::Event {
+public:
+    explicit SortEvent(Sort sort) : sort_(sort) {}
+
+    [[nodiscard]] const Sort& sort() const { return sort_; }
+
+private:
+    Sort sort_;
+};
+
+}

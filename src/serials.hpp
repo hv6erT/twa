@@ -1,0 +1,45 @@
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <vector>
+
+#include "twa/plan.hpp"
+
+namespace twa::shelf {
+
+struct Serial {
+    std::filesystem::path path;
+    Identity show;
+    bool home = false;
+    std::vector<Part> parts;
+};
+
+struct Folder;
+
+[[nodiscard]] bool serialish(const Folder& inner, const Library& on);
+
+[[nodiscard]] bool episodic(const Placement& one);
+
+[[nodiscard]] std::optional<Serial> serial(const std::filesystem::path& path, const Library& on);
+
+[[nodiscard]] std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside);
+
+struct Laid {
+    std::filesystem::path to;
+    std::vector<Step> steps;
+    std::vector<Clash> clashes;
+};
+
+[[nodiscard]] Laid shelved(const Library& on, const Placement& one, const Identity& show);
+
+struct Caption {
+    std::filesystem::path at;
+    std::vector<Card> cards;
+};
+
+[[nodiscard]] std::vector<Caption> captions(const Library& on, const Placement& one, const Identity& show, const Card& card);
+
+[[nodiscard]] std::vector<Wrote> described(const Library& on, const Placement& one, const Identity& show, const Laid& laid);
+
+}

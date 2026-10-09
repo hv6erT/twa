@@ -1,0 +1,42 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "talcite/form.hpp"
+#include "talcite/picture.hpp"
+#include "talcite/seam.hpp"
+#include "twa/card.hpp"
+#include "twa/match.hpp"
+#include "twa/plan.hpp"
+
+namespace twa::ui {
+
+class CandidatesDialog : public talcite::ui::Form {
+public:
+    struct Answer {
+        enum class Kind : std::uint8_t { picked, none };
+
+        Kind kind = Kind::none;
+        std::vector<shelf::Ranked> candidates;
+        std::size_t chosen = 0;
+        std::optional<shelf::Candidate> detail;
+    };
+
+    CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
+                     talcite::Seam<talcite::ImageProvider> images = {});
+
+    ~CandidatesDialog() override;
+
+    [[nodiscard]] std::optional<Answer> answer() const;
+
+private:
+    struct Held;
+
+    std::unique_ptr<Held> kept_;
+};
+
+}

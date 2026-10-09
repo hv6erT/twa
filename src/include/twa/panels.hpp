@@ -1,0 +1,247 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "talcite/box.hpp"
+#include "talcite/child.hpp"
+#include "talcite/field.hpp"
+#include "talcite/form.hpp"
+#include "talcite/legend.hpp"
+#include "talcite/menubar.hpp"
+#include "talcite/message.hpp"
+#include "talcite/promise.hpp"
+#include "talcite/root.hpp"
+#include "talcite/span.hpp"
+#include "talcite/modals.hpp"
+#include "talcite/picture.hpp"
+#include "talcite/seam.hpp"
+#include "talcite/share.hpp"
+#include "twa/codecs.hpp"
+#include "twa/event.hpp"
+#include "twa/infoview.hpp"
+#include "twa/panel.hpp"
+#include "twa/plan.hpp"
+#include "twa/quickview.hpp"
+#include "twa/settings.hpp"
+#include "twa/shelf.hpp"
+#include "twa/source.hpp"
+
+namespace twa::ui {
+
+enum class Look : std::uint8_t { listing, quick, info };
+
+class Panels : public talcite::ui::Root {
+public:
+    explicit Panels(Settings& settings, codecs::Readers readers = {}, std::vector<talcite::Seam<shelf::Source>> sources = {},
+                    talcite::Seam<talcite::ImageProvider> images = {});
+
+    [[nodiscard]] const std::shared_ptr<Panel>& left() const { return left_; }
+
+    [[nodiscard]] const std::shared_ptr<Panel>& right() const { return right_; }
+
+    [[nodiscard]] const std::shared_ptr<Panel>& active() const { return active_; }
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Field>& command() const { return command_; }
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Menubar>& menubar() const { return menubar_; }
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Legend>& legend() const {
+        return legend_;
+    }
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Modals>& modals() const { return modals_; }
+
+    void visit(const std::shared_ptr<Panel>& one, std::filesystem::path where);
+
+    void revisit(const std::filesystem::path& folder);
+
+    void arrive(const std::shared_ptr<Panel>& one, std::filesystem::path where);
+
+    void approach(const std::shared_ptr<Panel>& one, talcite::fs::Share share);
+
+    [[nodiscard]] const std::vector<std::filesystem::path>& shares() const { return shares_; }
+
+    void shares(std::vector<std::filesystem::path> given);
+
+    [[nodiscard]] const std::vector<std::filesystem::path>& went() const { return went_; }
+
+    void went(std::vector<std::filesystem::path> given);
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Span>& hint() const { return hint_; }
+
+    [[nodiscard]] Look look(std::size_t side) const { return looks_.at(side); }
+
+    void look(std::size_t side, Look how);
+
+    void shown(const std::shared_ptr<Panel>& one);
+
+    [[nodiscard]] const std::shared_ptr<QuickView>& quick() const { return quick_; }
+
+    [[nodiscard]] const std::shared_ptr<InfoView>& info() const { return info_; }
+
+    [[nodiscard]] bool prefixed() const { return prefixed_; }
+
+    void sharing_at(std::filesystem::path runtime, std::optional<talcite::Command> daemon);
+
+protected:
+    bool handle(talcite::ui::KeyEvent& what) override;
+
+    [[nodiscard]] bool foresee(talcite::ui::KeyEvent& what) override;
+
+private:
+    class Batch;
+
+    class Mailroom;
+
+    class Shareroom;
+    class Postroom;
+
+    class Scales;
+
+    struct Menus;
+
+    struct UserMenu;
+
+    void quit();
+
+    void looked();
+
+    [[nodiscard]] bool watched(const talcite::ui::Node& one) const;
+
+    void restyle();
+
+    void view(std::filesystem::path where);
+
+    void edit(std::filesystem::path where);
+
+    void open_help();
+    void open_computer(const std::shared_ptr<Panel>& one, std::filesystem::path focus = {});
+
+    void lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on);
+
+    void propose(const std::shared_ptr<Panel>& one);
+
+    [[nodiscard]] talcite::Promise<shelf::Library> established(std::filesystem::path where, shelf::Inspection guess);
+    void open_destination();
+
+    void ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share share, std::string trouble);
+
+    void pick_share(const std::shared_ptr<Panel>& one, talcite::fs::Share server, std::vector<std::string> names);
+
+    void stranded(std::size_t side, std::uint64_t which, const std::exception& why);
+
+    void went_to(std::filesystem::path where);
+    void placed();
+
+    void open_about();
+
+    void open_user_menu();
+
+    void open_library(std::filesystem::path root = {});
+
+    void open_card();
+
+    void open_tidy();
+
+    void carry(shelf::Plan plan, std::size_t undecided = 0);
+
+    void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
+
+    void open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into, bool moving);
+
+    [[nodiscard]] talcite::Promise<void> assessed(shelf::Plan plan, std::string title,
+                                                  std::shared_ptr<std::weak_ptr<talcite::ui::Form>> shown,
+                                                  std::vector<std::filesystem::path> these = {});
+
+    void offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these = {});
+
+    void decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these);
+
+    void remainder(std::filesystem::path root);
+
+    void undo_library();
+
+    void redo_library();
+
+    void retraced(bool again);
+
+    void undo_entry(std::filesystem::path root, std::uint64_t number);
+
+    void open_history();
+
+    void return_to(std::filesystem::path root, std::uint64_t number);
+
+    void open_options(std::string section = {});
+
+    void tend(talcite::Promise<void> work, std::filesystem::path touched);
+
+    [[nodiscard]] talcite::Promise<void> after_library_writes() const;
+
+    void library_written(const talcite::Promise<void>& write);
+
+    void visited(std::size_t side, std::uint64_t which);
+
+    void unlisted(const std::vector<shelf::Library>& before);
+
+    Settings& settings_;
+    codecs::Readers readers_;
+    std::vector<talcite::Seam<shelf::Source>> sources_;
+    talcite::Seam<talcite::ImageProvider> images_;
+    std::shared_ptr<talcite::ui::Modals> modals_;
+    std::shared_ptr<talcite::ui::Legend> legend_;
+    std::shared_ptr<talcite::ui::Menubar> menubar_;
+    std::shared_ptr<Panel> left_;
+    std::shared_ptr<Panel> right_;
+    std::shared_ptr<Panel> active_;
+    std::shared_ptr<talcite::ui::Span> hint_;
+    std::shared_ptr<talcite::ui::Field> command_;
+    std::array<std::shared_ptr<talcite::ui::Box>, 2> sides_;
+    std::array<Look, 2> looks_{Look::listing, Look::listing};
+    std::shared_ptr<QuickView> quick_;
+    std::shared_ptr<InfoView> info_;
+    bool prefixed_ = false;
+    std::string unhinted_;
+    std::array<std::optional<talcite::Promise<void>>, 2> visits_;
+    std::array<std::optional<talcite::Promise<void>>, 2> lenses_;
+    std::array<std::optional<talcite::Promise<void>>, 2> proposals_;
+    std::map<std::filesystem::path, shelf::Inspection> inspections_;
+    std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
+    std::array<std::optional<talcite::Promise<void>>, 2> approaches_;
+    std::vector<std::filesystem::path> shares_;
+    std::vector<std::filesystem::path> went_;
+    std::array<std::shared_ptr<Scales>, 2> scales_;
+    std::optional<talcite::Promise<void>> inspection_;
+    std::optional<talcite::Promise<void>> tidying_;
+    std::optional<talcite::Promise<void>> dropping_;
+    std::weak_ptr<talcite::ui::Message> drop_note_;
+    std::optional<talcite::Promise<void>> carrying_;
+    std::optional<talcite::Promise<void>> library_writes_;
+    std::array<std::optional<shelf::Library>, 2> shelves_;
+    std::array<std::uint64_t, 2> begun_{};
+    std::array<std::uint64_t, 2> ended_{};
+    std::array<bool, 2> again_{};
+    std::array<bool, 2> expected_{};
+    std::optional<std::size_t> hinted_;
+
+    struct Chore {
+        talcite::Promise<void> kept;
+        std::shared_ptr<bool> done;
+    };
+
+    std::vector<Chore> chores_;
+
+    std::shared_ptr<Mailroom> mailroom_;
+    std::shared_ptr<Shareroom> shareroom_;
+    std::shared_ptr<Postroom> postroom_;
+};
+
+}

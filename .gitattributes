@@ -1,0 +1,5 @@
+# Źródła trzymają końce wierszy LF na każdym systemie; obrazy to dane binarne.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

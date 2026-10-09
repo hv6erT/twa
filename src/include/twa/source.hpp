@@ -1,0 +1,105 @@
+#pragma once
+
+#include <cstdint>
+#include <exception>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "talcite/bytes.hpp"
+#include "talcite/http.hpp"
+#include "talcite/promise.hpp"
+#include "talcite/seam.hpp"
+#include "talcite/tls.hpp"
+#include "talcite/trouble.hpp"
+#include "twa/card.hpp"
+
+namespace twa {
+
+class Settings;
+
+}
+
+namespace twa::shelf {
+
+struct Tongue {
+    std::string language;
+    std::string fallback;
+
+    friend bool operator==(const Tongue&, const Tongue&) = default;
+};
+
+struct Candidate {
+    Card card;
+    std::string source;
+    std::string id;
+    std::string poster;
+    std::vector<std::string> also;
+    std::vector<std::string> filled;
+    std::string pictured;
+
+    friend bool operator==(const Candidate&, const Candidate&) = default;
+};
+
+class SourceTrouble : public talcite::Trouble {
+public:
+    enum class Why : std::uint8_t { keyless, refused, broken };
+
+    SourceTrouble(Why why, const std::string& said);
+
+    [[nodiscard]] Why why() const { return why_; }
+
+private:
+    Why why_;
+};
+
+[[nodiscard]] const talcite::net::TlsTrouble* insecure(const std::exception& why);
+
+class Fetcher : public talcite::Provider {
+public:
+    [[nodiscard]] static constexpr std::string_view kind() { return "fetcher"; }
+
+    [[nodiscard]] virtual talcite::Promise<talcite::net::Response> get(talcite::net::Request request) = 0;
+};
+
+class Vault : public talcite::Provider {
+public:
+    [[nodiscard]] static constexpr std::string_view kind() { return "vault"; }
+
+    [[nodiscard]] virtual talcite::Promise<std::optional<std::string>> secret(std::string name) = 0;
+
+    [[nodiscard]] virtual talcite::Promise<void> keep(std::string name, std::string value) = 0;
+};
+
+class Source : public talcite::Provider {
+public:
+    [[nodiscard]] static constexpr std::string_view kind() { return "source"; }
+
+    [[nodiscard]] virtual std::string_view id() const = 0;
+
+    [[nodiscard]] virtual bool suits(Kind kind) const = 0;
+
+    [[nodiscard]] virtual talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue tongue) = 0;
+
+    [[nodiscard]] virtual talcite::Promise<Card> detail(Candidate one, Tongue tongue) = 0;
+
+    [[nodiscard]] virtual talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue);
+
+    [[nodiscard]] virtual talcite::Promise<talcite::Bytes> poster(Candidate one) = 0;
+
+    [[nodiscard]] virtual bool knows(const Card& one) const;
+
+    [[nodiscard]] virtual bool pictures(const Card& one) const;
+
+    [[nodiscard]] virtual talcite::Promise<Description> added(Card known, Tongue tongue);
+
+    [[nodiscard]] virtual std::string address(const Card& one) const;
+};
+
+[[nodiscard]] std::shared_ptr<Fetcher> fetcher(talcite::net::HttpClient client, std::string agent = {});
+
+[[nodiscard]] std::shared_ptr<Vault> vault(Settings& settings);
+
+}

@@ -1,0 +1,1604 @@
+{
+  "meta": {
+    "altgr": "",
+    "name": "한국어",
+    "decimal": "."
+  },
+  "menu": {
+    "left": {
+      "text": "왼쪽(L)",
+      "key": "L"
+    },
+    "file": {
+      "text": "파일(F)",
+      "key": "F"
+    },
+    "command": {
+      "text": "명령(C)",
+      "key": "C"
+    },
+    "options": {
+      "text": "옵션(O)",
+      "key": "O"
+    },
+    "right": {
+      "text": "오른쪽(R)",
+      "key": "R"
+    },
+    "quit": "끝내기"
+  },
+  "command": {
+    "user": {
+      "text": "사용자 메뉴(U)",
+      "key": "U"
+    },
+    "initialize": {
+      "text": "라이브러리 설정(L)...",
+      "key": "L"
+    },
+    "card": {
+      "text": "카드(C)...",
+      "key": "C",
+      "shortcut": "Alt+C, Alt+ㅊ"
+    },
+    "tidy": {
+      "text": "정리(T)...",
+      "key": "T",
+      "shortcut": "Alt+T, Alt+ㅅ"
+    },
+    "undo": {
+      "text": "실행 취소(N)",
+      "key": "N",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "다시 실행(R)",
+      "key": "R",
+      "shortcut": "Ctrl+Y"
+    },
+    "history": {
+      "text": "라이브러리 기록(H)...",
+      "key": "H"
+    },
+    "mail": {
+      "text": "메일함(M)...",
+      "key": "M"
+    },
+    "share": {
+      "text": "공유(A)...",
+      "key": "A"
+    },
+    "invitations": {
+      "text": "초대(I)...",
+      "key": "I"
+    },
+    "received": {
+      "text": "받은 초대(E)...",
+      "key": "E"
+    },
+    "friends": {
+      "text": "친구(F)...",
+      "key": "F"
+    },
+    "screens": {
+      "text": "화면 목록(S)",
+      "key": "S"
+    }
+  },
+  "options": {
+    "open": {
+      "text": "옵션(O)...",
+      "key": "O"
+    },
+    "auto": "자동",
+    "mono": "흑백",
+    "ansi": "16색",
+    "palette": "256색",
+    "rgb": "1600만 색",
+    "ascii": "ASCII",
+    "unicode": "유니코드",
+    "pixels": "가능하면 픽셀",
+    "sextants": "가능하면 6분할",
+    "blocks": "블록",
+    "about": {
+      "text": "정보(A)...",
+      "key": "A"
+    },
+    "system": "시스템"
+  },
+  "file": {
+    "view": {
+      "text": "보기(V)",
+      "key": "V"
+    },
+    "edit": {
+      "text": "편집(E)",
+      "key": "E"
+    },
+    "copy": {
+      "text": "복사(C)",
+      "key": "C"
+    },
+    "move": {
+      "text": "이름 바꾸기/이동(R)",
+      "key": "R"
+    },
+    "mkdir": {
+      "text": "디렉터리 만들기(M)",
+      "key": "M"
+    },
+    "delete": {
+      "text": "삭제(D)",
+      "key": "D"
+    },
+    "select": {
+      "text": "그룹 선택(S)",
+      "key": "S"
+    },
+    "unselect": {
+      "text": "그룹 선택 해제(U)",
+      "key": "U"
+    },
+    "invert": {
+      "text": "선택 반전(I)",
+      "key": "I"
+    }
+  },
+  "panel": {
+    "name": "이름",
+    "size": "크기",
+    "time": "수정 시간",
+    "title": "제목",
+    "year": "연도",
+    "genre": "장르",
+    "runtime": "분",
+    "rated": "등급",
+    "updir": "상위",
+    "subdir": "폴더",
+    "listing": {
+      "text": "파일 목록(G)",
+      "key": "G"
+    },
+    "quick": {
+      "text": "빠른 보기(Q)",
+      "key": "Q"
+    },
+    "info": {
+      "text": "정보(I)",
+      "key": "I"
+    },
+    "tree": {
+      "text": "트리(T)",
+      "key": "T"
+    },
+    "panelize": {
+      "text": "패널화(Z)",
+      "key": "Z"
+    },
+    "format": {
+      "text": "목록 형식(L)...",
+      "key": "L"
+    },
+    "sort": {
+      "text": "정렬 순서(S)...",
+      "key": "S"
+    },
+    "filter": {
+      "text": "필터(F)...",
+      "key": "F"
+    },
+    "encoding": {
+      "text": "인코딩(E)...",
+      "key": "E"
+    },
+    "ftp": {
+      "text": "FTP 연결(P)...",
+      "key": "P"
+    },
+    "shell": {
+      "text": "셸 연결(H)...",
+      "key": "H"
+    },
+    "sftp": {
+      "text": "SFTP 연결(N)...",
+      "key": "N"
+    },
+    "computer": {
+      "text": "내 컴퓨터(C)",
+      "key": "C"
+    },
+    "destination": {
+      "text": "경로로 이동(O)...",
+      "key": "O",
+      "shortcut": "Ctrl+G"
+    },
+    "rescan": {
+      "text": "새로 고침(R)",
+      "key": "R"
+    },
+    "marked": {
+      "one": "{} (파일 {}개)",
+      "many": "{} (파일 {}개)"
+    },
+    "reading": "읽는 중…",
+    "lens": "",
+    "proposal": "영화로 보입니다: 항목 {}개.  {} — 정리"
+  },
+  "legend": {
+    "help": "도움말",
+    "menu": "메뉴",
+    "view": "보기",
+    "edit": "편집",
+    "copy": "복사",
+    "move": "이동",
+    "mkdir": "새폴더",
+    "delete": "삭제",
+    "pull": "풀다운",
+    "quit": "끝내기"
+  },
+  "preview": {
+    "help": "도움말",
+    "unwrap": "줄바꿈",
+    "quit": "끝내기",
+    "hex": "16진",
+    "goto": "이동",
+    "search": "검색",
+    "raw": "원본",
+    "format": "서식",
+    "frames": "{}/{}",
+    "loading": "로드 중…",
+    "paused": "일시 정지됨",
+    "pause": "정지",
+    "play": "재생",
+    "prev": "이전",
+    "next": "다음",
+    "first": "처음"
+  },
+  "error": {
+    "title": "오류",
+    "ok": "확인",
+    "visit": "디렉터리를 \"{}\"(으)로 변경할 수 없습니다",
+    "open": "\"{}\"을(를) 열 수 없습니다",
+    "make": "디렉터리 \"{}\"을(를) 만들 수 없습니다",
+    "erase": "\"{}\"을(를) 삭제할 수 없습니다",
+    "copy": "\"{}\"을(를) 복사할 수 없습니다",
+    "move": "\"{}\"을(를) 이동할 수 없습니다",
+    "save": "\"{}\"에 쓸 수 없습니다",
+    "handbook": "사용자 메뉴 \"{}\"을(를) 읽을 수 없습니다"
+  },
+  "handbook": {
+    "title": "사용자 메뉴",
+    "none": "여기에 맞는 명령이 없습니다",
+    "ask": "매개변수",
+    "code": "종료 코드: {}",
+    "pause": "돌아가려면 Enter를 누르십시오"
+  },
+  "sort": {
+    "title": "정렬 순서",
+    "name": "이름",
+    "extension": "확장자",
+    "size": "크기",
+    "written": "수정 시간",
+    "none": "정렬 안 함",
+    "runnable": {
+      "text": "실행 파일 먼저(F)",
+      "key": "F"
+    },
+    "exact": {
+      "text": "대소문자 구분(E)",
+      "key": "E"
+    },
+    "reverse": {
+      "text": "역순(R)",
+      "key": "R"
+    }
+  },
+  "dialog": {
+    "ok": {
+      "text": "확인(O)",
+      "key": "O"
+    },
+    "cancel": {
+      "text": "취소(C)",
+      "key": "C"
+    },
+    "yes": {
+      "text": "예(Y)",
+      "key": "Y"
+    },
+    "no": {
+      "text": "아니요(N)",
+      "key": "N"
+    },
+    "all": {
+      "text": "모두(L)",
+      "key": "L"
+    },
+    "none": {
+      "text": "없음(E)",
+      "key": "E"
+    },
+    "abort": {
+      "text": "중단(A)",
+      "key": "A"
+    },
+    "ignore": {
+      "text": "무시(I)",
+      "key": "I"
+    },
+    "ignoreall": {
+      "text": "모두 무시(G)",
+      "key": "G"
+    },
+    "retry": {
+      "text": "다시 시도(R)",
+      "key": "R"
+    },
+    "repair": {
+      "text": "복구(P)",
+      "key": "P"
+    },
+    "restore": {
+      "text": "기본값 복원(D)",
+      "key": "D"
+    },
+    "skip": {
+      "text": "건너뛰기(S)",
+      "key": "S"
+    }
+  },
+  "filter": {
+    "title": "필터",
+    "only": {
+      "text": "파일만(F)",
+      "key": "F"
+    },
+    "exact": {
+      "text": "대소문자 구분(E)",
+      "key": "E"
+    }
+  },
+  "make": {
+    "title": "새 디렉터리",
+    "prompt": "디렉터리 이름 입력:"
+  },
+  "erase": {
+    "title": "삭제",
+    "file": "다음 파일을 삭제할까요?\n\"{}\"",
+    "directory": "다음 디렉터리를 삭제할까요?\n\"{}\"",
+    "many": "파일 {}개를 삭제할까요?"
+  },
+  "copy": {
+    "title": "복사",
+    "file": "파일 \"{}\" 복사 위치:",
+    "directory": "디렉터리 \"{}\" 복사 위치:",
+    "many": "파일 {}개 복사 위치:"
+  },
+  "move": {
+    "title": "이동",
+    "file": "파일 \"{}\" 이동 위치:",
+    "directory": "디렉터리 \"{}\" 이동 위치:",
+    "many": "파일 {}개 이동 위치:"
+  },
+  "select": {
+    "on": "선택",
+    "off": "선택 해제"
+  },
+  "clash": {
+    "new": "새 파일:",
+    "existing": "기존 파일:",
+    "one": "이 파일을 덮어쓸까요?",
+    "many": "모든 파일을 덮어쓸까요?"
+  },
+  "edit": {
+    "saving": "저장 중…",
+    "marking": "표시",
+    "title": "편집",
+    "help": "도움말",
+    "save": "저장",
+    "mark": "표시",
+    "replace": "바꾸기",
+    "copy": "복사",
+    "move": "이동",
+    "search": "검색",
+    "delete": "삭제",
+    "pull": "풀다운",
+    "quit": "끝내기",
+    "changed": "파일이 수정되었습니다. 저장하고 끝낼까요?"
+  },
+  "editmenu": {
+    "file": {
+      "text": "파일(F)",
+      "key": "F"
+    },
+    "edit": {
+      "text": "편집(E)",
+      "key": "E"
+    },
+    "search": {
+      "text": "검색(S)",
+      "key": "S"
+    },
+    "window": {
+      "text": "창(W)",
+      "key": "W"
+    }
+  },
+  "editfile": {
+    "open": {
+      "text": "열기(O)...",
+      "key": "O"
+    },
+    "save": {
+      "text": "저장(S)",
+      "key": "S"
+    },
+    "quit": {
+      "text": "끝내기(Q)",
+      "key": "Q"
+    }
+  },
+  "editwindow": {
+    "move": {
+      "text": "이동(M)",
+      "key": "M"
+    },
+    "resize": {
+      "text": "크기 조정(R)",
+      "key": "R"
+    },
+    "full": {
+      "text": "전체 화면(F)",
+      "key": "F"
+    },
+    "next": {
+      "text": "다음(N)",
+      "key": "N"
+    },
+    "previous": {
+      "text": "이전(P)",
+      "key": "P"
+    },
+    "list": {
+      "text": "목록(L)...",
+      "key": "L"
+    },
+    "close": {
+      "text": "닫기(C)",
+      "key": "C"
+    },
+    "none": "(새 파일)"
+  },
+  "openfile": {
+    "title": "파일 열기",
+    "prompt": "파일 이름 입력:"
+  },
+  "editedit": {
+    "undo": {
+      "text": "실행 취소(U)",
+      "key": "U"
+    },
+    "redo": {
+      "text": "다시 실행(R)",
+      "key": "R"
+    },
+    "mark": {
+      "text": "표시(M)",
+      "key": "M"
+    },
+    "copy": {
+      "text": "복사(C)",
+      "key": "C"
+    },
+    "move": {
+      "text": "이동(V)",
+      "key": "V"
+    },
+    "delete": {
+      "text": "삭제(D)",
+      "key": "D"
+    },
+    "clip": {
+      "text": "클립보드로 복사(B)",
+      "key": "B"
+    },
+    "cut": {
+      "text": "클립보드로 잘라내기(T)",
+      "key": "T"
+    },
+    "paste": {
+      "text": "클립보드에서 붙여넣기(P)",
+      "key": "P"
+    }
+  },
+  "editsearch": {
+    "find": {
+      "text": "검색(S)...",
+      "key": "S"
+    },
+    "again": {
+      "text": "다시 검색(A)",
+      "key": "A"
+    },
+    "replace": {
+      "text": "바꾸기(R)...",
+      "key": "R"
+    },
+    "jump": {
+      "text": "줄로 이동(G)...",
+      "key": "G"
+    }
+  },
+  "screens": {
+    "title": "화면",
+    "panels": "패널",
+    "edit": "편집: {}",
+    "view": "보기: {}"
+  },
+  "jump": {
+    "title": "줄로 이동",
+    "prompt": "줄 번호 입력:"
+  },
+  "search": {
+    "title": "검색",
+    "replace": "바꾸기",
+    "what": "검색할 문자열 입력:",
+    "with": "바꿀 문자열 입력:",
+    "cased": "대소문자 구분",
+    "regex": "정규식",
+    "whole": "단어 단위로",
+    "backwards": "뒤로 검색",
+    "all": "모두 바꾸기",
+    "missing": "검색 문자열을 찾을 수 없습니다",
+    "replaced": "{}개를 바꿨습니다"
+  },
+  "help": {
+    "title": "도움말",
+    "board": "기능 키",
+    "panel": "패널",
+    "menus": "메뉴",
+    "self": "이 목록",
+    "menu": "사용자 메뉴",
+    "view": "파일 보기",
+    "edit": "파일 편집",
+    "copy": "복사; 영화 라이브러리로는 계획과 함께",
+    "move": "이름 바꾸기 또는 이동; 영화 라이브러리로는 계획과 함께",
+    "mkdir": "디렉터리 만들기",
+    "delete": "삭제",
+    "pull": "메뉴 표시줄 열기",
+    "quit": "프로그램 끝내기",
+    "other": "다른 패널로 전환",
+    "enter": "디렉터리로 들어가기, 파일 실행",
+    "mark": "항목을 표시하고 아래로 이동",
+    "group": "패턴으로 표시, 패턴으로 표시 해제, 반전",
+    "seek": "입력하는 대로 이름 찾기",
+    "back": "찾는 문자열 줄이기",
+    "stop": "찾기 또는 폴더 대기 중단",
+    "rescan": "활성 패널 다시 읽기",
+    "hidden": "점(.) 파일 표시 또는 숨기기",
+    "trail": "이동 경로를 따라 뒤로/앞으로",
+    "computer": "왼쪽 또는 오른쪽 패널에 내 컴퓨터 표시",
+    "bar": "메뉴 표시줄로 들어가기와 나가기",
+    "sides": "메뉴 제목 사이 이동",
+    "drop": "메뉴 펼치기",
+    "letter": "표시된 글자로 선택",
+    "close": "메뉴 나가기",
+    "card": "커서 아래 항목의 카드",
+    "tidy": "라이브러리 정리: 먼저 계획, 그다음 이동",
+    "undo": "라이브러리의 마지막 정리 실행 취소",
+    "redo": "실행 취소한 작업 다시 실행",
+    "destination": "경로로 이동(네트워크 공유 포함)",
+    "sources": "메타데이터 소스",
+    "sourced": "  정리 기능은 디스크상의 이름만으로는 다 알 수 없는 항목에 대해\n  TMDB(The Movie Database)에 질의하고, 원래 제목과 연도를\n  제안합니다. 응답은 라이브러리의 .twa 폴더에 보관되므로\n  같은 파일에 대해서는 한 번만 질의합니다.\n\n  TMDB에는 키가 필요합니다. 키는 무료입니다: themoviedb.org에서\n  계정을 만들고 계정 설정의 API 항목에서 키를 요청하십시오\n  (themoviedb.org/settings/api). API 키(v3) 또는 읽기 액세스\n  토큰을 옵션 → 키에 입력하십시오. 키가 없으면 계획은\n  디스크상의 이름만 알 수 있습니다.\n\n  시리즈는 키가 필요 없는 TVmaze에도 질의합니다. 따라서\n  TMDB 키가 없으면 영화는 디스크상의 이름을 유지하지만, 시리즈는\n  여전히 연도와 에피소드 제목을 받습니다. 디스크상의 에피소드\n  제목은 영화 제목과 마찬가지로 시리즈의 원어로 표기됩니다.\n\n  TMDB 키가 없으면 영화는 역시 키가 필요 없는 Wikidata에\n  질의합니다. 키가 있으면 Wikidata가 TMDB에 없는 정보를 보충합니다.\n\n  어떤 소스에 어떤 순서로 질의할지는 옵션 →\n  메타데이터에서 설정합니다. 여러 소스에서 받은 한 영화의 응답은\n  하나의 후보가 됩니다. 목록이 비어 있으면 아무 곳에도 묻지 않습니다.\n\n  확실한 항목은 계획 창 없이 처리할 수 있습니다: 옵션 → 서가 →\n  정리, 또는 라이브러리별로 해당 설정에서 지정합니다. 나머지는\n  정리 후 메시지의 ‘표시’ 단추를 누를 때까지 기다립니다.\n\n  앨범 카드는 MusicBrainz에 제목과 아티스트, 또는 파일 태그의 번호로\n  묻습니다. 커버는 Cover Art Archive에서, 청취자 장르는 ListenBrainz에서\n  오고, Wikidata와 Wikipedia는 앨범과 영화에 빠진 것을 채웁니다.\n  어느 것도 키가 필요 없습니다. 제안의 출처는 옆의 “소스:”가 알려 줍니다.\n\n  음악 라이브러리 정리는 앨범 카드와 같은 소스에 묻습니다. 앨범은\n  아티스트/앨범 (연도) 아래로, 트랙은 “NN - 제목”으로 갑니다.\n  Plex에서는 디스크(CD1, Disc 2)의 트랙이 앨범 폴더로 옮겨지고 트랙\n  번호 앞에 디스크 번호가 붙습니다. 다른 서버는 하위 폴더에서 디스크를\n  읽으므로 그대로 둡니다. 커버는 folder.jpg로, 설명은 album.nfo에\n  들어갑니다.\n\n  시리즈 데이터 출처: TVmaze (CC BY-SA). https://www.tvmaze.com\n  영화, 시리즈 및 앨범 데이터 출처: Wikidata (CC0). https://www.wikidata.org\n  음악 데이터 출처: MusicBrainz (CC0, 장르는 CC BY-NC-SA). https://musicbrainz.org\n  커버 출처: Cover Art Archive. https://coverartarchive.org\n  청취자 장르 출처: ListenBrainz. https://listenbrainz.org\n  요약 출처: Wikipedia (CC BY-SA). https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "mailbox": "메일함",
+    "mailed": "  메일함은 두 폴더를 잇습니다. 지금 서 있는 폴더(여기)와 다른\n  폴더(저기)입니다. 명령 → 메일함... 에서 목록을 보고 새로 만듭니다.\n\n  보내기는 여기에서 저기로, 받기는 저기에서 여기로, 양방향은 양쪽으로\n  나릅니다. 삭제는 닿는 쪽의 휴지통으로 가고, 모든 동기화는 기록\n  항목이므로 실행 취소할 수 있습니다. 일반 폴더는 기록과 휴지통을 자기\n  .twa 폴더에 둡니다.\n\n  메일함에 들어가거나 twa로 무언가를 넣으면 메일함이 기다리는 것을\n  살펴보고 묻습니다. 창은 양쪽을 보여 줍니다: 새 항목, 변경, 삭제,\n  충돌, 실행 파일. 새 항목과 변경은 선택되어 있고, 삭제·충돌·실행\n  파일은 직접 선택합니다. 나중에 는 그대로 둡니다 — 패널 제목에 기다리는\n  수가 나오고, 목록의 지금 동기화 가 다시 묻습니다.\n\n  모드: 자동 은 새 파일과 변경된 파일을 묻지 않고 나르며(실행 파일은\n  제외) 나머지는 묻습니다. 묻기 는 항상 묻습니다. 수동 은 세기만 합니다.\n\n  영화 라이브러리로 가는 단방향 메일함은 라이브러리로의 F5처럼 계획으로\n  넣습니다: 인식하고, 레이아웃대로 이름을 붙이고, NFO를 씁니다.\n",
+    "chapter": {
+      "plan": "계획 창",
+      "candidates": "후보",
+      "card": "카드",
+      "options": "옵션"
+    },
+    "walk": "항목 사이 이동",
+    "leaf": "페이지 단위로 이동",
+    "unfold": "항목의 파일 표시 또는 숨기기",
+    "tick": "항목 체크 또는 체크 해제",
+    "choose": "항목의 후보",
+    "shut": "변경 없이 닫기",
+    "take": "후보 선택",
+    "aside": "다음 필드 또는 단추",
+    "back_aside": "이전 필드 또는 단추",
+    "sift": "찾기에 입력하면 모든 페이지에서 일치하는 설정 표시",
+    "flip": "찾기에서 다음 또는 이전 페이지",
+    "restore": "설정을 기본값으로 복원",
+    "unsift": "찾기를 지운 다음 닫기",
+    "sharing": "공유",
+    "shared": "  공유는 영화를 다른 컴퓨터에 직접 건넵니다. 중간에 서버가 없습니다. 명령 → 공유... 는 패널에서 고른 것으로 초대를 만듭니다. 파일 종류, 유효 기간, 파일 수, 데이터 양, 컴퓨터 수, 속도를 정할 수 있습니다. 초대에는 불러 주기 쉬운 짧은 코드 레이블-단어 가 있습니다. 단어는 네트워크로 가지 않습니다. 양쪽이 암호 교환 (CPace) 으로 확인하므로 엿들은 대화로 코드를 알아낼 수 없습니다.\n\n  코드 창은 주소를 보여 줍니다. 같은 네트워크에서는 코드만으로 충분하고 상대가 스스로 찾습니다. 외부에서는 상대에게 주소가 필요합니다. 포트는 라우터가 할 수 있으면 엽니다. 라우터가 공개되지 않은 주소 (CGNAT) 를 받으면 외부에서는 아무도 올 수 없고, 창이 그렇게 알려 줍니다.\n\n  명령 → 초대... 는 모두 보여 줍니다. 일시 중지, 재개, 1주 연장, 취소 (바로, 진행 중인 가져오기도), 코드 보기, 잊기.\n\n  명령 → 받은 초대... 는 다른 사람에게서 받는 것을 보여 줍니다. 초대 받기... 는 코드, 주소 (비우면 이 네트워크에서 찾기), 영화 라이브러리를 받습니다. 가져오기는 twa 를 닫아도 백그라운드에서 이어지고, 멈춘 뒤에는 멈춘 곳부터 다시 합니다. 라이브러리로 는 온 것을 계획을 거쳐 넣습니다. F5 로 라이브러리에 넣는 것과 같아서, 인식되고, 배치에 맞게 이름이 붙고, NFO 가 붙습니다.\n\n  친구는 초대 한 번보다 오래 믿는 컴퓨터입니다. 명령 → 친구... → 친구 초대... 는 공유처럼 코드를 줍니다. 상대는 코드로 추가... 로 추가하거나, 친구가 될 수 있는 초대를 받을 때 친구도 되기 를 선택합니다. 그러면 양쪽이 같은 긴 키를 갖고, 소리 내어 맞춰 볼 같은 지문을 봅니다. 그 뒤로는 코드가 필요 없습니다: 지금 부르기 가 마지막 주소나 이 네트워크에서 친구를 찾습니다. 내 컴퓨터 는 내 두 번째 컴퓨터를 표시하고, 삭제 는 키를 바로 지우고 상대에게 알립니다.\n\n  친구와의 우편함은 보통 우편함과 같지만 네트워크를 거칩니다: 친구... → 우편함... → 새로 만들기... 는 활성 패널의 폴더를 이쪽 끝으로 하여 친구에게 우편함을 제안합니다. 친구는 여기서 받기 로 자기 쪽 끝을 고릅니다. 파일은 언제나 흘러가는 쪽이 직접 씁니다: 우편함에 들어가거나 친구가 새 것이 있다고 알리면 twa 가 친구 쪽을 살펴보고 평소처럼 묻고, 서비스가 고른 것을 가져옵니다 — 그다음 파일이 기록과 실행 취소와 함께 제자리로 갑니다. Windows 에서는 네트워크로 온 파일마다 출처 표시가 붙습니다.\n\n  네트워크로 온 것은 먼저 체를 거칩니다: 옵션 → 공유 에서 절대 받지 않을 파일 이름 (기본은 프로그램과 스크립트) 과 가장 큰 파일을 정합니다 — 그런 파일은 내려받지도 않습니다. 파일을 제자리에 두기 전에 시스템 백신이 검사합니다 (Windows 에서는 첨부 파일 서비스가 Defender 나 다른 등록된 백신을 부르고, Linux 에서는 ClamAV 가 있으면 씁니다) — 자동, 물어본 뒤, 또는 안 함. 찾아낸 파일은 대기실에 남습니다.\n",
+    "console": "예전 Windows 콘솔",
+    "consoled": "  이 프로그램은 터미널의 문자로 화면을 그립니다. 테두리, 화살표, 모든\n  언어의 글자입니다. 예전 Windows 콘솔(Windows 7, 8, 8.1 또는 설정의\n  레거시 콘솔)에서 래스터 글꼴을 쓰면 그중 일부만 표시됩니다. 그래서\n  프로그램은 실행하는 동안 창을 Consolas나 Lucida Console로 바꾸고,\n  끝날 때 원래 글꼴로 되돌립니다. 바꾸지 못하면 테두리와 일부 글자가\n  물음표로 나옵니다. 그럴 때는 창 속성의 [글꼴] 탭에서 TrueType 글꼴을\n  고르세요."
+  },
+  "kind": {
+    "movie": "영화",
+    "series": "시리즈",
+    "season": "시즌",
+    "episode": "에피소드",
+    "album": "앨범",
+    "track": "트랙",
+    "book": "책",
+    "cycle": "연작"
+  },
+  "shelf": {
+    "numbered": "{} {}",
+    "specials": "스페셜",
+    "dated": "{} · {}",
+    "title": "서가",
+    "layout": "레이아웃",
+    "realm": "분야"
+  },
+  "layout": {
+    "plex": "Plex",
+    "jellyfin": "Jellyfin",
+    "emby": "Emby",
+    "kodi": "Kodi",
+    "neutral": "중립"
+  },
+  "realm": {
+    "film": "영화",
+    "music": "음악",
+    "book": "도서"
+  },
+  "save": {
+    "safe": "옆에 쓰고 이름 바꾸기",
+    "auto": "자동: 링크/소유자 유지",
+    "direct": "제자리에"
+  },
+  "sizes": {
+    "long": "전체: 3601G",
+    "short": "짧게: 3.5T"
+  },
+  "units": {
+    "binary": "1024",
+    "decimal": "1000"
+  },
+  "prefixes": {
+    "mc": "MC 방식: K, k",
+    "norm": "표준: Ki, k"
+  },
+  "settings": {
+    "value": {
+      "on": "켬",
+      "off": "끔"
+    },
+    "title": "옵션",
+    "find": "찾기:",
+    "hint": "Ctrl+D로 기본값 복원",
+    "reverts": "Ctrl+D로 기본값 복원: {}",
+    "damaged": {
+      "title": "설정",
+      "text": "설정 파일을 읽을 수 없습니다:\n{}\n\n복구는 주석, 후행 쉼표, 잘린 끝부분을 고치며 원본은 옆에 .broken으로 남습니다. 건너뛰기는 기본값으로 시작하고 아무것도 저장하지 않습니다."
+    },
+    "matches": "일치 항목",
+    "none": "아직 라이브러리가 없습니다",
+    "appearance": {
+      "title": "모양",
+      "skin": "스킨",
+      "language": "언어",
+      "colors": "색상",
+      "glyphs": "문자",
+      "pictures": "그림",
+      "dropdown": "드롭다운 메뉴",
+      "about": "프로그램의 모양과 언어: 스킨, 언어, 색상, 문자."
+    },
+    "panel": {
+      "title": "패널",
+      "hidden": "숨김 파일 표시",
+      "sort": "정렬 기준",
+      "reverse": "역순",
+      "exact": "대소문자 구분",
+      "runnable": "실행 파일 먼저",
+      "columns": "열",
+      "sizes": "크기 표기",
+      "units": "크기 나눔 단위",
+      "prefixes": "단위 접두어",
+      "about": "파일 패널에 표시할 내용과 순서."
+    },
+    "editor": {
+      "title": "편집기",
+      "wrap": "긴 줄 줄바꿈",
+      "scrollbar": "스크롤바 표시",
+      "save": "파일 저장",
+      "about": "내장 편집기의 줄바꿈 및 파일 저장 방식."
+    },
+    "libraries": {
+      "title": "라이브러리",
+      "add": "추가...",
+      "edit": "편집...",
+      "forget": "목록에서 제거",
+      "about": "프로그램이 알고 있는 영화 라이브러리. 각 라이브러리는 자체 기록을 디스크에 보관합니다."
+    },
+    "shelf": {
+      "title": "서가",
+      "confirm_erase": "삭제 확인",
+      "least_room": "최소 여유 공간(MB)",
+      "only": "인식된 항목만",
+      "columns": "열",
+      "about": "라이브러리에서 패널이 동작하는 방식: 표시 내용, 열, 확인 시점.",
+      "drop": "라이브러리로 복사",
+      "recognize": "영화 같은 폴더",
+      "tidy": "정리(Alt+T)"
+    },
+    "metadata": {
+      "title": "메타데이터",
+      "results": "표시할 결과 수",
+      "language": "언어",
+      "fallback": "대체 언어",
+      "films": "영화 소스(질의 순서)",
+      "music": "음악 소스(질의 순서)",
+      "about": "설명을 가져오는 곳과 언어."
+    },
+    "keys": {
+      "title": "키",
+      "tmdb": "TMDB",
+      "about": "메타데이터 서비스용 키. 사용자마다 무료 키를 직접 받습니다."
+    },
+    "share": {
+      "title": "공유",
+      "about": "다른 컴퓨터와 영화 공유: 로그인 시 시작, 받지 않을 것, 백신.",
+      "port": "포트",
+      "limit": "속도 제한(KB/s)",
+      "discovery": "탐색 서버",
+      "autostart": "공유 중에는 시스템과 함께 시작",
+      "scan": "받는 파일 검사",
+      "blocked": "받지 않을 파일 이름",
+      "largest": "최대 파일 (GB, 0: 무제한)"
+    },
+    "log": {
+      "title": "로그",
+      "level": "수준",
+      "keep": "보관할 파일 수"
+    }
+  },
+  "library": {
+    "title": "라이브러리 설정",
+    "existing": "라이브러리",
+    "realm": "분야",
+    "layout": "레이아웃",
+    "guessed": "내용으로 추정",
+    "found": "NFO 파일 {}개에서 찾음",
+    "none": "NFO 파일 없음",
+    "stats": "폴더 {}개, NFO 있음 {}개",
+    "forget": {
+      "text": "목록에서 제거(F)",
+      "key": "F"
+    },
+    "described": "소스 설명으로 NFO 작성",
+    "tidy": "정리",
+    "ask": "계획 없이 정리하기 전에 묻기"
+  },
+  "card": {
+    "title": "카드",
+    "name": "제목",
+    "year": "연도",
+    "years": "연도",
+    "by": "만든 이",
+    "main": "본편",
+    "parted": "{} (파트: {})",
+    "cuts": "버전: {}",
+    "extras": "부가 영상: {}",
+    "unset": "-",
+    "yes": "예",
+    "no": "아니요",
+    "writing": "쓰는 중…",
+    "nowhere": "이 종류에는 NFO 파일이 없습니다",
+    "unbound": "XML 지원을 사용할 수 없습니다",
+    "invalid": "{}의 값이 잘못되었습니다.",
+    "unsound": "제목 또는 연도가 이 종류에 맞지 않습니다.",
+    "write": {
+      "text": "쓰기(W)",
+      "key": "W"
+    },
+    "trait": {
+      "original": "원제",
+      "tagline": "태그라인",
+      "outline": "개요",
+      "plot": "줄거리",
+      "status": "상태",
+      "rated": "등급",
+      "collection": "컬렉션",
+      "language": "언어",
+      "runtime": "상영 시간(분)",
+      "aired": "방영일",
+      "premiered": "개봉일",
+      "genre": "장르",
+      "tag": "태그",
+      "country": "국가",
+      "studio": "스튜디오",
+      "label": "레이블",
+      "director": "감독",
+      "writer": "각본",
+      "cast": "출연 (이름 as 역할)",
+      "ids": "ID (유형=값)",
+      "style": "스타일",
+      "mood": "분위기",
+      "theme": "테마",
+      "compilation": "컴필레이션"
+    },
+    "online": {
+      "text": "웹에서 검색(S)",
+      "key": "S"
+    },
+    "seeking": "웹에서 검색 중…",
+    "fetching": "설명을 가져오는 중…",
+    "sourced": "설명이 준비되었습니다 — “쓰기”를 누르면 저장됩니다.",
+    "whence": "소스: {}",
+    "poster": {
+      "text": "포스터 가져오기(P)",
+      "key": "P"
+    },
+    "cover": {
+      "text": "커버 가져오기(C)",
+      "key": "C"
+    },
+    "posting": "NFO를 쓰고 포스터를 가져오는 중…",
+    "covering": "NFO를 쓰고 커버를 가져오는 중…",
+    "unpostered": "NFO는 썼지만 포스터는 쓰지 못했습니다: {}",
+    "uncovered": "NFO는 썼지만 커버는 쓰지 못했습니다: {}",
+    "section": {
+      "identity": "식별 정보",
+      "description": "설명",
+      "people": "인물",
+      "ids": "식별자"
+    }
+  },
+  "plan": {
+    "title": "정리: {}",
+    "before": "현재",
+    "after": "정리 후",
+    "certain": "확실 ({})",
+    "doubtful": "확인 필요 ({})",
+    "clashing": "충돌 ({})",
+    "unknown": "알 수 없음 ({}) — 제자리에 둡니다",
+    "tidy": "정리됨 ({})",
+    "carry": {
+      "text": "{} 실행(O)",
+      "key": "O"
+    },
+    "certainty": {
+      "low": "낮음",
+      "fair": "보통",
+      "high": "높음"
+    },
+    "evidence": {
+      "name": "파일 이름",
+      "folder": "폴더 이름",
+      "nfo": "NFO 파일",
+      "ids": "데이터베이스 ID",
+      "tags": "파일 태그"
+    },
+    "described": "{} · {}(으)로 인식, 확실도 {}",
+    "clash": "대상이 이미 있음: {}",
+    "stranger": "인식되지 않음 — 제자리에 둡니다",
+    "planning": "라이브러리를 살펴보는 중...",
+    "carrying": "정리 중...",
+    "done": "{}/{}개 항목을 정리했습니다.",
+    "halted": "{}/{}개 항목 후 중지했습니다.",
+    "missed": "{}개 건너뜀: 대상이 이미 있거나 원본이 없습니다.",
+    "films": "정리는 현재 영화와 음악 라이브러리에서만 동작합니다.",
+    "vanished": "더 이상 디스크에 없습니다",
+    "matching": "{}/{} 매칭 중...",
+    "matched": "{} — {}에서, 일치도 {}%",
+    "picked": "{} — {}에서, 직접 선택",
+    "undecided": "{} · {}의 후보: {}, 결정 불가",
+    "hitch": {
+      "keyless": "{} 키가 없으면 영화는 디스크상의 이름으로만 식별됩니다.",
+      "refused": "{}이(가) 키를 거부했습니다.",
+      "broken": "{}이(가) 응답하지 않습니다 — 항목은 디스크에서 인식된 대로 유지됩니다.",
+      "secured": "{}: {} 항목은 디스크에서 인식된 대로 유지됩니다."
+    },
+    "rejected": "{} · {}의 후보 중 해당 없음 — 직접 선택",
+    "nfo": {
+      "fresh": " · 새 NFO: {}",
+      "filled": " · NFO 보충: {}",
+      "counted": " · NFO 새로: {}, 보충: {}"
+    },
+    "posters": {
+      "text": "체크한 항목의 포스터(P)",
+      "key": "P"
+    },
+    "covers": {
+      "text": "체크한 항목의 커버(C)",
+      "key": "C"
+    },
+    "report": {
+      "text": "보고서(R)",
+      "key": "R",
+      "saved": "보고서를 저장했습니다: {}",
+      "failed": "보고서를 저장할 수 없습니다: {}"
+    },
+    "readying": "설명과 포스터를 가져오는 중 {}/{}...",
+    "covering": "설명과 커버를 가져오는 중 {}/{}...",
+    "undescribed": "소스 정보가 없는 NFO: {} — 검색 결과로 만들었습니다.",
+    "unpostered": "받지 못했거나 이미지가 아닌 포스터: {}.",
+    "uncovered": "받지 못했거나 이미지가 아닌 커버: {}.",
+    "keyed": {
+      "text": "키 입력(K)...",
+      "key": "K"
+    },
+    "episodes": " · 에피소드 {}개",
+    "tracks": " · 트랙 {}개",
+    "collided": " · 대상이 이미 있어 제자리에 둠: {}",
+    "doubt": {
+      "many": " · Plex는 최대 8개 파트만 재생합니다",
+      "mixed": " · Plex는 모든 파트가 같은 형식이어야 합니다",
+      "discord": " · 트랙마다 앨범 태그가 다릅니다",
+      "unlike": " · 태그가 폴더 이름과 다릅니다"
+    }
+  },
+  "undo": {
+    "title": "기록 {} 실행 취소: {}",
+    "after": "실행 취소 후",
+    "certain": "실행 취소 대상 ({})",
+    "tidy": "이미 되돌림 ({})",
+    "unknown": "사라짐 ({})",
+    "carry": {
+      "text": "{} 실행 취소(U)",
+      "key": "U"
+    },
+    "went": "되돌아갈 위치: {}",
+    "carrying": "실행 취소 중...",
+    "done": "{}/{}개 항목을 실행 취소했습니다.",
+    "none": "실행 취소할 항목이 없습니다."
+  },
+  "redo": {
+    "title": "기록 {} 다시 실행: {}",
+    "after": "다시 실행 후",
+    "certain": "다시 실행 대상 ({})",
+    "tidy": "이미 있음 ({})",
+    "unknown": "사라짐 ({})",
+    "carry": {
+      "text": "{} 다시 실행(R)",
+      "key": "R"
+    },
+    "went": "다시 이동할 위치: {}",
+    "carrying": "다시 실행 중...",
+    "done": "{}/{}개 항목을 다시 실행했습니다.",
+    "none": "다시 실행할 항목이 없습니다."
+  },
+  "history": {
+    "title": "기록: {}",
+    "tidy": "정리, 항목: {}",
+    "moves": "정리, 이동: {}",
+    "undo": "기록 {} 실행 취소",
+    "redo": "다시 실행: 기록 {} 실행 취소",
+    "drop": "넣기, 항목: {}",
+    "outside": "twa 외부의 변경: {}",
+    "sync": "동기화 폴더, 항목: {}",
+    "unfinished": " (미완료)",
+    "revert": {
+      "text": "기록 실행 취소(U)",
+      "key": "U"
+    },
+    "return": {
+      "text": "이 상태로 되돌리기(R)",
+      "key": "R"
+    },
+    "close": {
+      "text": "닫기(C)",
+      "key": "C"
+    },
+    "asked": "기록 {} 이후 상태로 되돌릴까요? 실행 취소할 기록: {}개.",
+    "returning": "기록 {}/{} 실행 취소 중...",
+    "stopped": "기록 {}에서 중지: {}에서 충돌.",
+    "returned": "기록 {} 이후 상태로 되돌렸습니다.",
+    "halted": "{}/{}개 기록 후 중지했습니다.",
+    "none": "아직 기록이 없습니다.",
+    "before": "이전",
+    "after": "이후",
+    "when": "시각",
+    "what": "내용"
+  },
+  "recognize": {
+    "ask": "정리 제안",
+    "auto": "진입 시 라이브러리로",
+    "menu": "메뉴에서만"
+  },
+  "tidy": {
+    "settings": "옵션 설정대로",
+    "plan": "항상 계획과 함께",
+    "certain": "확실한 것만 계획 없이"
+  },
+  "alone": {
+    "ask": "확실한 항목: {}개. 계획을 표시하지 않고 실행할까요?",
+    "never": {
+      "text": "이 라이브러리에 대해 다시 묻지 않음(D)",
+      "key": "D"
+    },
+    "run": {
+      "text": "실행(O)",
+      "key": "O"
+    },
+    "show": {
+      "text": "계획 표시(S)",
+      "key": "S"
+    }
+  },
+  "rest": {
+    "waiting": "결정 대기 중: {}.",
+    "show": {
+      "text": "표시(S)",
+      "key": "S"
+    }
+  },
+  "lens": {
+    "certain": "→ {}",
+    "doubtful": "후보: {}; {} 키로 선택",
+    "lonely": "확인 필요; {} 키로 소스에 질의",
+    "clashing": "충돌; {} 키로 계획 표시"
+  },
+  "sources": {
+    "tmdb": "TMDB",
+    "tvmaze": "TVmaze",
+    "wikidata": "Wikidata",
+    "musicbrainz": "MusicBrainz",
+    "coverart": "Cover Art Archive",
+    "listenbrainz": "ListenBrainz",
+    "wikipedia": "위키백과"
+  },
+  "about": {
+    "title": "정보",
+    "name": "Twilight Archivist",
+    "version": "버전 {}",
+    "what": "영화 라이브러리용 파일 관리자",
+    "copyright": "Copyright © 2026 hv6erT",
+    "license": "GNU GPL 3.0 이상의 자유 소프트웨어, 보증 없음",
+    "sources": "메타데이터 소스",
+    "logo": "TMDB",
+    "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "site": "https://www.themoviedb.org",
+    "tvmaze": "시리즈 데이터 출처: TVmaze (CC BY-SA) — https://www.tvmaze.com",
+    "wikidata": "영화, 시리즈 및 앨범 데이터 출처: Wikidata (CC0) — https://www.wikidata.org",
+    "musicbrainz": "음악 데이터 출처: MusicBrainz (CC0, 장르는 CC BY-NC-SA) — https://musicbrainz.org",
+    "coverart": "커버 출처: Cover Art Archive — https://coverartarchive.org",
+    "listenbrainz": "청취자 장르 출처: ListenBrainz — https://listenbrainz.org",
+    "wikipedia": "요약 출처: Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+  },
+  "candidates": {
+    "title": "후보: {}",
+    "named": "제목",
+    "original": "원제",
+    "released": "연도",
+    "match": "일치도",
+    "wanted": "다른 제목으로 검색:",
+    "year": "연도:",
+    "pick": {
+      "text": "선택(P)",
+      "key": "P"
+    },
+    "none": {
+      "text": "해당 없음(N)",
+      "key": "N"
+    },
+    "search": {
+      "text": "검색(S)",
+      "key": "S"
+    },
+    "fetching": "세부 정보를 가져오는 중...",
+    "searching": "검색 중...",
+    "empty": "후보 없음 — 다른 제목으로 시도하십시오.",
+    "badyear": "연도는 숫자입니다(예: 1995).",
+    "directed": "감독: {}",
+    "minutes": "{}분",
+    "hitch": {
+      "keyless": "웹 검색에는 키가 필요합니다 — 옵션 → 키에서 입력하십시오. 키를 받는 방법은 도움말(F1)에 있습니다.",
+      "refused": "소스가 키를 거부했습니다 — 옵션 → 키에서 확인하십시오.",
+      "broken": "소스가 응답하지 않습니다 — 잠시 후 다시 시도하십시오."
+    },
+    "poster": {
+      "text": "포스터(O)",
+      "key": "O"
+    },
+    "posting": "포스터를 가져오는 중...",
+    "posterless": "이 후보에는 포스터가 없습니다.",
+    "unpictured": "포스터를 표시할 수 없습니다: 파일이 그림이 아닙니다."
+  },
+  "drop": {
+    "place": "레이아웃에 맞게 배치",
+    "copy": "단순 복사",
+    "title": "넣을 위치: {}",
+    "after": "라이브러리 내",
+    "certain": "제자리 ({})",
+    "doubtful": "확인 필요 ({}) — 후보를 선택(Enter)할 때까지 그대로 들어갑니다",
+    "clashing": "충돌 ({}) — 그 위치에 이미 무언가 있습니다",
+    "unknown": "알 수 없음 ({}) — 그대로 들어갑니다",
+    "tidy": "이미 있음 ({})",
+    "carry": {
+      "text": "{} 넣기(D)",
+      "key": "D"
+    },
+    "carrying": "넣는 중...",
+    "done": "{}/{}개 항목을 넣었습니다.",
+    "planning": "들어올 항목을 살펴보는 중...",
+    "plain": {
+      "text": "단순 복사(L)",
+      "key": "L"
+    }
+  },
+  "mail": {
+    "waiting": "메일함: {}개 대기 ·",
+    "title": "메일함: {}",
+    "list": "메일함",
+    "existing": "메일함",
+    "fresh_title": "새 메일함",
+    "box": "메일함",
+    "kind": "종류",
+    "mode": "모드",
+    "count": "대기",
+    "files": "파일",
+    "sending": "보내기",
+    "receiving": "받기",
+    "both": "양방향",
+    "own": "자동",
+    "ask": "묻기",
+    "manual": "수동",
+    "here": "이쪽 끝(지금 있는 곳):",
+    "there": "다른 쪽 끝:",
+    "here_is": "여기: {}",
+    "there_is": "저기: {}",
+    "empty": "아직 메일함이 없습니다 — 새로 만들기 는 이 패널의 폴더에서 다른 패널의 폴더로 메일함을 만듭니다.",
+    "media": {
+      "all": "모두",
+      "films": "자막·포스터·NFO가 있는 영화",
+      "video": "동영상만",
+      "music": "음악",
+      "books": "책",
+      "custom": "설정 파일대로"
+    },
+    "absolute": "다른 쪽 끝을 전체 경로로 입력하세요.",
+    "nested": "두 끝이 서로 안에 있을 수 없습니다.",
+    "nowhere": "먼저 폴더에 들어가세요 — 메일함은 지금 있는 곳에서 시작합니다.",
+    "fresh": "새 항목 ({})",
+    "altered": "변경 ({})",
+    "removed": "삭제 ({}) — 다른 쪽은 휴지통으로",
+    "clash": "충돌 ({}) — 양쪽에서 변경됨, 이길 쪽을 선택하세요",
+    "risky": "실행 파일 ({}) — 선택하기 전에 확인하세요",
+    "runnable": "이 파일은 스스로 실행됩니다 — 출처를 믿을 때만 들이세요",
+    "library": "항목 {}개가 라이브러리 {}을(를) 기다립니다.\n계획으로 넣을까요?",
+    "carrying": "동기화 중 {} / {}...",
+    "done": "동기화했습니다 {} / {}.",
+    "itself": "메일함 {}: 파일 {}개가 자동으로 옮겨졌습니다."
+  },
+  "mailbox": {
+    "moving": {
+      "text": "복사 대신 이동(단방향만)(M)",
+      "key": "M"
+    },
+    "close": {
+      "text": "메일함 닫기(X)",
+      "key": "X"
+    }
+  },
+  "mailsync": {
+    "carry": {
+      "text": "동기화 {}(S)",
+      "key": "S"
+    },
+    "later": {
+      "text": "나중에(N)",
+      "key": "N"
+    },
+    "drop": {
+      "text": "넣기(D)...",
+      "key": "D"
+    }
+  },
+  "mailboxes": {
+    "new": {
+      "text": "새로 만들기(N)...",
+      "key": "N"
+    },
+    "edit": {
+      "text": "변경(E)...",
+      "key": "E"
+    },
+    "now": {
+      "text": "지금 동기화(S)",
+      "key": "S"
+    },
+    "leave": {
+      "text": "닫기(L)",
+      "key": "L"
+    }
+  },
+  "places": {
+    "title": "내 컴퓨터",
+    "free": "여유",
+    "away": "연결 불가",
+    "gone": "{}에 연결할 수 없습니다.",
+    "home": "홈",
+    "desktop": "바탕 화면",
+    "documents": "문서",
+    "downloads": "다운로드",
+    "music": "음악",
+    "pictures": "사진",
+    "videos": "동영상"
+  },
+  "destination": {
+    "title": "경로로 이동",
+    "prompt": "폴더 또는 공유:"
+  },
+  "share": {
+    "reaching": "{}에 연결하는 중…",
+    "login": {
+      "title": "네트워크 공유",
+      "asks": "{}에서 로그인을 요청합니다.",
+      "user": "사용자:",
+      "password": "암호:"
+    },
+    "remember": {
+      "text": "시스템에 기억(R)",
+      "key": "R"
+    },
+    "list": {
+      "title": "{}의 공유",
+      "empty": "{}에 표시되는 공유가 없습니다. 공유 이름을 포함한 주소를 입력하십시오."
+    },
+    "refused": {
+      "login": "{}에서 이 사용자 또는 암호를 받아들이지 않았습니다.",
+      "missing": "{} — 그런 공유가 없습니다.",
+      "network": "{}에 연결할 수 없습니다: 서버가 응답하지 않거나 네트워크가 없습니다.",
+      "conflict": "Windows가 이미 다른 사용자로 {}에 연결되어 있습니다 — 서버 하나에 계정 하나입니다. 시스템에서 그 연결을 끊고(net use) 다시 시도하십시오.",
+      "unsupported": "이 시스템은 {}에 직접 들어갈 수 없습니다. 시스템에서 공유를 마운트하고 그 경로를 입력하십시오.",
+      "other": "{}에 들어갈 수 없습니다: {}"
+    }
+  },
+  "info": {
+    "title": "정보",
+    "file": "파일",
+    "size": "크기",
+    "modified": "수정한 날짜",
+    "accessed": "액세스한 날짜",
+    "rights": "권한",
+    "owner": "소유자",
+    "links": "링크 수",
+    "target": "대상",
+    "item": "항목",
+    "made": "구성",
+    "share": "공유",
+    "volume": "볼륨",
+    "format": "파일 시스템",
+    "free": "사용 가능한 공간",
+    "space": "{} 사용 가능 / {} ({}%)"
+  },
+  "invite": {
+    "title": "공유",
+    "what": "대상: {}",
+    "items": "항목 {}개",
+    "name": "이름 (나만 보기):",
+    "kinds": "파일 종류:",
+    "video": {
+      "text": "동영상(V)",
+      "key": "V"
+    },
+    "subtitles": {
+      "text": "자막(S)",
+      "key": "S"
+    },
+    "images": {
+      "text": "이미지(I)",
+      "key": "I"
+    },
+    "card": {
+      "text": "카드(NFO)(N)",
+      "key": "N"
+    },
+    "other": {
+      "text": "기타(T)",
+      "key": "T"
+    },
+    "valid_label": "유효 기간:",
+    "valid": {
+      "hour": "1시간",
+      "day": "하루",
+      "week": "1주",
+      "month": "한 달",
+      "forever": "무기한"
+    },
+    "files": "최대 파일 수:",
+    "data": "최대 데이터 (GB):",
+    "persons": "최대 컴퓨터 수:",
+    "speed": "최대 속도 (KB/s):",
+    "alphabet_label": "코드:",
+    "alphabet": {
+      "mixed": "문자와 숫자",
+      "letters": "문자만",
+      "digits": "숫자만"
+    },
+    "empty_is_none": "빈 칸은 제한 없음입니다.",
+    "no_kind": "파일 종류를 하나 이상 고르세요.",
+    "numbers": "제한에는 0보다 큰 정수를 넣으세요.",
+    "nothing": "먼저 패널에서 공유할 것을 고르세요.",
+    "friendship": {
+      "text": "받는 사람이 친구가 될 수 있음(L)",
+      "key": "L"
+    }
+  },
+  "invitations": {
+    "title": "초대",
+    "name": "이름",
+    "label": "코드",
+    "state_column": "상태",
+    "used_column": "가져감",
+    "used": "파일 {}개 · {}",
+    "state": {
+      "active": "활성",
+      "paused": "일시 중지",
+      "revoked": "취소됨",
+      "expired": "만료",
+      "exhausted": "소진",
+      "stalled": "시도 후 일시 중지"
+    },
+    "scope": "공유: {}",
+    "last": "마지막: {} — {}",
+    "empty": "아직 초대가 없습니다. 패널에서 무언가를 고르고 공유... 를 쓰세요.",
+    "pause": {
+      "text": "일시 중지(P)",
+      "key": "P"
+    },
+    "resume": {
+      "text": "재개(R)",
+      "key": "R"
+    },
+    "extend": {
+      "text": "1주 연장(E)",
+      "key": "E"
+    },
+    "revoke": {
+      "text": "취소(V)",
+      "key": "V"
+    },
+    "code": {
+      "text": "코드 보기(S)",
+      "key": "S"
+    },
+    "forget": {
+      "text": "잊기(F)",
+      "key": "F"
+    },
+    "leave": {
+      "text": "닫기(L)",
+      "key": "L"
+    }
+  },
+  "received": {
+    "title": "받은 초대",
+    "label": "코드",
+    "stage_column": "단계",
+    "progress": "진행",
+    "why": "메모",
+    "stage": {
+      "waiting": "대기",
+      "running": "가져오는 중",
+      "paused": "일시 중지",
+      "done": "완료",
+      "failed": "거부",
+      "cancelled": "취소됨"
+    },
+    "into": "위치: {}",
+    "nearby": "이 네트워크에서 찾음",
+    "empty": "아직 받은 것이 없습니다. 초대 받기...",
+    "from": "보낸 곳: {}",
+    "accept": {
+      "text": "초대 받기(A)...",
+      "key": "A"
+    },
+    "pause": {
+      "text": "일시 중지(P)",
+      "key": "P"
+    },
+    "resume": {
+      "text": "재개(R)",
+      "key": "R"
+    },
+    "cancel": {
+      "text": "중지(S)",
+      "key": "S"
+    },
+    "forget": {
+      "text": "잊기(F)",
+      "key": "F"
+    },
+    "place": {
+      "text": "라이브러리로(I)",
+      "key": "I"
+    },
+    "leave": {
+      "text": "닫기(L)",
+      "key": "L"
+    }
+  },
+  "accept": {
+    "title": "초대 받기",
+    "code": "코드 (레이블-단어):",
+    "address": "주소 (비우면 이 네트워크에서 찾기):",
+    "library": "넣을 라이브러리:",
+    "none": "(영화 라이브러리 없음)",
+    "no_library": "먼저 영화 라이브러리를 만드세요 (명령 → 라이브러리 설정...).",
+    "bad_code": "초대 코드가 아닙니다 — 형식은 레이블-단어 입니다.",
+    "bad_address": "주소는 포트와 함께 씁니다. 예: 203.0.113.7:50000. 여러 개는 쉼표로 구분합니다.",
+    "befriend": {
+      "text": "친구도 되기(A)",
+      "key": "A"
+    }
+  },
+  "sharing": {
+    "title": "초대",
+    "code_is": "코드: {}",
+    "near": "이 네트워크: {}",
+    "far": "외부에서: {}",
+    "none": "없음",
+    "shared": "라우터가 받은 주소는 공개 주소가 아닙니다 (CGNAT 또는 두 번째 라우터). 외부에서는 아무도 여기에 올 수 없습니다. 이 네트워크에서는 코드만으로 충분합니다.",
+    "no_door": "라우터가 포트를 열지 못했습니다. 외부에서는 안 될 수 있습니다. 이 네트워크에서는 코드만으로 충분합니다.",
+    "hint": "코드를 전하세요. 같은 네트워크라면 주소는 필요 없습니다.",
+    "no_where": "공유 서비스가 주소를 주지 않았습니다.",
+    "refused": "공유가 거부했습니다: {}"
+  },
+  "reason": {
+    "bad": "잘못된 요청",
+    "unknown": "그런 초대가 없습니다",
+    "revoked": "초대가 취소되었습니다",
+    "expired": "초대가 만료되었습니다",
+    "exhausted": "초대가 소진되었습니다",
+    "denied": "코드가 틀렸습니다",
+    "version": "다른 twa 버전",
+    "forgotten": "코드를 잃었습니다",
+    "paused": "공유하는 쪽에서 일시 중지",
+    "stalled": "시도가 너무 많습니다 — 잠시 쉽니다",
+    "crowded": "컴퓨터가 너무 많습니다",
+    "changed": "원본 파일이 계속 바뀝니다",
+    "nowhere": "이 네트워크에서 찾지 못했습니다",
+    "no-space": "디스크 공간이 부족합니다",
+    "unreachable": "연결할 수 없습니다",
+    "not-serving": "서비스가 공유하지 않습니다",
+    "not-taking": "서비스가 가져오지 않습니다",
+    "unknown-ask": "서비스가 이 요청을 모릅니다",
+    "done": "이미 완료",
+    "cancelled": "이미 취소됨",
+    "empty": "아무것도 오지 않았습니다",
+    "no-library": "이 라이브러리는 더 이상 설정에 없습니다",
+    "no-friendship": "이 초대는 친구 맺기를 허용하지 않습니다",
+    "unknown-friend": "상대가 더 이상 우리를 모릅니다",
+    "wrong-key": "키가 맞지 않습니다"
+  },
+  "friends": {
+    "title": "친구",
+    "name": "이름",
+    "bond_column": "상태",
+    "seen_column": "마지막 연락",
+    "mine_mark": "{} · 내 컴퓨터",
+    "empty": "아직 친구가 없습니다. 친구를 초대하거나 상대의 코드로 추가하세요.",
+    "print": "지문: {} — 소리 내어 맞춰 보세요.",
+    "refused": "거절됨: {}",
+    "trouble": "마지막 문제: {}",
+    "reaches": "주소: {}",
+    "nearby": "이 네트워크에서 찾는 중",
+    "default_name": "친구 {}",
+    "invitation_name": "친구 초대",
+    "rename_title": "친구 이름 바꾸기",
+    "remove_title": "친구 삭제",
+    "remove_asked": "{}을(를) 삭제할까요? 키가 지워지고 상대에게도 알려집니다.",
+    "asking": "코드 {}(으)로 요청 중…",
+    "bond": {
+      "asking": "요청 중",
+      "agreed": "친구",
+      "refused": "거절됨"
+    },
+    "invite": {
+      "text": "친구 초대(I)...",
+      "key": "I"
+    },
+    "add": {
+      "text": "코드로 추가(A)...",
+      "key": "A"
+    },
+    "rename": {
+      "text": "이름 바꾸기(R)...",
+      "key": "R"
+    },
+    "mine": {
+      "text": "내 컴퓨터(M)",
+      "key": "M"
+    },
+    "call": {
+      "text": "지금 부르기(C)",
+      "key": "C"
+    },
+    "remove": {
+      "text": "삭제(e)",
+      "key": "e"
+    },
+    "leave": {
+      "text": "닫기(l)",
+      "key": "l"
+    },
+    "boxes": {
+      "text": "우편함(b)...",
+      "key": "b"
+    }
+  },
+  "befriend": {
+    "title": "친구 추가",
+    "name": "이름 (내가 볼 이름):",
+    "no_name": "친구에게 이름을 지어 주세요."
+  },
+  "boxes": {
+    "title": "친구와의 우편함",
+    "name": "이름",
+    "friend": "친구",
+    "way_column": "방향",
+    "state_column": "상태",
+    "news": "새 파일",
+    "here": "여기: {}",
+    "nowhere": "아직 여기에 폴더가 없습니다 — 여기서 받기 는 활성 패널의 폴더를 씁니다.",
+    "empty": "아직 친구와의 우편함이 없습니다. 폴더에 들어가 새로 만들기... 를 고르세요.",
+    "offer_title": "친구와의 우편함",
+    "name_label": "이름:",
+    "friend_label": "친구:",
+    "way_label": "방향:",
+    "nobody": "(친구 없음)",
+    "no_friend": "먼저 친구를 추가하세요 (명령 → 친구...).",
+    "no_name": "우편함 이름을 지어 주세요.",
+    "pick_folder": "먼저 우편함의 이쪽 끝이 될 폴더에 들어가세요.",
+    "close_title": "우편함 닫기",
+    "close_asked": "{}을(를) 닫을까요? 파일은 그대로 있고 친구에게도 알려집니다.",
+    "nothing": "{}: 친구에게서 새로운 것이 없습니다.",
+    "pulling": "{}개 파일을 {}에게서 가져오는 중…",
+    "brought": "도착: {}개 파일.",
+    "way": {
+      "sending": "친구에게",
+      "receiving": "친구로부터",
+      "both": "양방향"
+    },
+    "course": {
+      "offered": "친구 기다리는 중",
+      "proposed": "나에게 온 제안",
+      "agreed": "준비됨"
+    },
+    "offer": {
+      "text": "새로 만들기(N)...",
+      "key": "N"
+    },
+    "accept": {
+      "text": "여기서 받기(A)",
+      "key": "A"
+    },
+    "sync": {
+      "text": "지금 동기화(S)",
+      "key": "S"
+    },
+    "close": {
+      "text": "우편함 닫기(C)",
+      "key": "C"
+    },
+    "leave": {
+      "text": "닫기(l)",
+      "key": "l"
+    }
+  },
+  "scan": {
+    "auto": "자동",
+    "ask": "먼저 묻기",
+    "off": "안 함"
+  },
+  "sweep": {
+    "title": "백신",
+    "asked": "받은 파일 {}개를 제자리에 두기 전에 백신으로 검사할까요?",
+    "scanning": "받는 파일 검사 중…",
+    "infected": "백신이 찾았습니다: {}. 제자리에 두지 않고 대기실에 남깁니다.",
+    "unanswered": "응답한 백신이 없습니다 — 파일을 검사하지 않았습니다."
+  },
+  "handshake": {
+    "ciphers": "이 시스템은 {}이(가) 요구하는 암호를 지원하지 않습니다.",
+    "untrusted": "이 시스템은 {} 인증서의 발급자를 신뢰하지 않습니다. 예전 Windows에서는 루트 인증서를 업데이트하면 대개 해결됩니다.",
+    "expired": "{}의 인증서가 만료되었거나 아직 유효하지 않습니다. 컴퓨터의 시계를 확인하십시오.",
+    "misnamed": "서버의 인증서가 {}의 것이 아닙니다. 연결이 가로채졌을 수 있습니다."
+  }
+}

@@ -1,0 +1,489 @@
+{
+  "description": "Dark skin",
+  "styles": {
+    "twa.normal": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.frame": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.frame.title": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.panel": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.panel.title": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.panel.focus": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.panel.focus.title": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.panel.status": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.table": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.table.head": {
+      "foreground": "yellow",
+      "background": "black"
+    },
+    "twa.table.focus": {
+      "foreground": "black",
+      "background": "cyan"
+    },
+    "twa.table.mark": {
+      "foreground": "yellow",
+      "background": "black"
+    },
+    "twa.table.mark.focus": {
+      "foreground": "yellow",
+      "background": "cyan"
+    },
+    "twa.gauge": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.gauge.done": {
+      "foreground": "white",
+      "background": "black"
+    },
+    "twa.input": {
+      "foreground": "black",
+      "background": "cyan"
+    },
+    "twa.input.guess": {
+      "foreground": "gray",
+      "background": "cyan"
+    },
+    "twa.input.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.shade": {
+      "foreground": "gray",
+      "background": "black"
+    },
+    "twa.hint": {
+      "foreground": "default",
+      "background": "default"
+    },
+    "twa.prompt": {
+      "foreground": "default",
+      "background": "default"
+    },
+    "twa.command": {
+      "foreground": "default",
+      "background": "default"
+    },
+    "twa.command.mark": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.message": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.message.text": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.message.box": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.message.title": {
+      "foreground": "white",
+      "background": "blue"
+    },
+    "twa.message.button": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.message.button.focus": {
+      "foreground": "blue",
+      "background": "cyan"
+    },
+    "twa.message.button.key": {
+      "foreground": "white",
+      "background": "blue"
+    },
+    "twa.message.button.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.button": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.button.focus": {
+      "foreground": "blue",
+      "background": "cyan"
+    },
+    "twa.button.key": {
+      "foreground": "white",
+      "background": "blue"
+    },
+    "twa.button.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.tick": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.tick.focus": {
+      "foreground": "blue",
+      "background": "cyan"
+    },
+    "twa.tick.key": {
+      "foreground": "white",
+      "background": "blue"
+    },
+    "twa.tick.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.choice": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.choice.focus": {
+      "foreground": "blue",
+      "background": "cyan"
+    },
+    "twa.choice.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.select": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.select.focus": {
+      "foreground": "blue",
+      "background": "cyan"
+    },
+    "twa.select.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.list": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
+    "twa.list.focus": {
+      "foreground": "white",
+      "background": "cyan"
+    },
+    "twa.list.mark": {
+      "foreground": "blue",
+      "background": "cyan"
+    },
+    "twa.list.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.error": {
+      "foreground": "white",
+      "background": "red"
+    },
+    "twa.error.text": {
+      "foreground": "white",
+      "background": "red"
+    },
+    "twa.error.box": {
+      "foreground": "white",
+      "background": "red"
+    },
+    "twa.error.title": {
+      "foreground": "yellow",
+      "background": "red"
+    },
+    "twa.error.button": {
+      "foreground": "white",
+      "background": "red"
+    },
+    "twa.error.button.focus": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.error.button.key": {
+      "foreground": "yellow",
+      "background": "red"
+    },
+    "twa.error.button.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
+    "twa.menu": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.menu.focus": {
+      "foreground": "black",
+      "background": "cyan"
+    },
+    "twa.menu.key": {
+      "foreground": "white",
+      "background": "blue"
+    },
+    "twa.menu.frame": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.menubar": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.menubar.focus": {
+      "foreground": "black",
+      "background": "cyan"
+    },
+    "twa.menubar.key": {
+      "foreground": "white",
+      "background": "blue"
+    },
+    "twa.legend.tag": {
+      "foreground": "red",
+      "background": "lightgray"
+    },
+    "twa.legend.text": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.viewer": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.viewer.mark": {
+      "foreground": "yellow",
+      "background": "cyan"
+    },
+    "twa.editor": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.editor.select": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.editor.frame": {
+      "foreground": "gray",
+      "background": "black"
+    },
+    "twa.editor.frame.title": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.editor.frame.active": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.editor.frame.active.title": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.editor.frame.drag": {
+      "foreground": "red",
+      "background": "black"
+    },
+    "twa.editor.frame.drag.title": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.status": {
+      "foreground": "black",
+      "background": "lightgray"
+    },
+    "twa.file.directory": {
+      "foreground": "white"
+    },
+    "twa.file.executable": {
+      "foreground": "brightmagenta"
+    },
+    "twa.file.symlink": {
+      "foreground": "lightgray"
+    },
+    "twa.file.stalelink": {
+      "foreground": "brightred"
+    },
+    "twa.file.device": {
+      "foreground": "brightmagenta"
+    },
+    "twa.file.special": {
+      "foreground": "brightblue"
+    },
+    "twa.file.core": {
+      "foreground": "red"
+    },
+    "twa.file.temp": {
+      "foreground": "gray"
+    },
+    "twa.file.archive": {
+      "foreground": "brightgreen"
+    },
+    "twa.file.doc": {
+      "foreground": "brown"
+    },
+    "twa.file.source": {
+      "foreground": "cyan"
+    },
+    "twa.file.media": {
+      "foreground": "green"
+    },
+    "twa.file.graph": {
+      "foreground": "brightcyan"
+    },
+    "twa.file.database": {
+      "foreground": "brightred"
+    }
+  },
+  "glyphs": {
+    "twa.line.thin.across": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "twa.line.thin.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "twa.line.thin.upper.left": {
+      "ascii": "+",
+      "unicode": "┌"
+    },
+    "twa.line.thin.upper.right": {
+      "ascii": "+",
+      "unicode": "┐"
+    },
+    "twa.line.thin.lower.left": {
+      "ascii": "+",
+      "unicode": "└"
+    },
+    "twa.line.thin.lower.right": {
+      "ascii": "+",
+      "unicode": "┘"
+    },
+    "twa.line.thin.left.joint": {
+      "ascii": "+",
+      "unicode": "├"
+    },
+    "twa.line.thin.right.joint": {
+      "ascii": "+",
+      "unicode": "┤"
+    },
+    "twa.line.twin.across": {
+      "ascii": "=",
+      "unicode": "─"
+    },
+    "twa.line.twin.upright": {
+      "ascii": "#",
+      "unicode": "│"
+    },
+    "twa.line.twin.upper.left": {
+      "ascii": "#",
+      "unicode": "┌"
+    },
+    "twa.line.twin.upper.right": {
+      "ascii": "#",
+      "unicode": "┐"
+    },
+    "twa.line.twin.lower.left": {
+      "ascii": "#",
+      "unicode": "└"
+    },
+    "twa.line.twin.lower.right": {
+      "ascii": "#",
+      "unicode": "┘"
+    },
+    "twa.line.twin.left.joint": {
+      "ascii": "#",
+      "unicode": "├"
+    },
+    "twa.line.twin.right.joint": {
+      "ascii": "#",
+      "unicode": "┤"
+    },
+    "twa.scroll.up": {
+      "ascii": "^",
+      "unicode": "▲"
+    },
+    "twa.scroll.down": {
+      "ascii": "v",
+      "unicode": "▼"
+    },
+    "twa.scroll.left": {
+      "ascii": "<",
+      "unicode": "◀"
+    },
+    "twa.scroll.right": {
+      "ascii": ">",
+      "unicode": "▶"
+    },
+    "twa.scroll.thumb": {
+      "ascii": "#",
+      "unicode": "■"
+    },
+    "twa.scroll.track": {
+      "ascii": ":",
+      "unicode": "▒"
+    },
+    "twa.panel.sort.up": {
+      "ascii": "'",
+      "unicode": "↑"
+    },
+    "twa.panel.sort.down": {
+      "ascii": ".",
+      "unicode": "↓"
+    },
+    "twa.panel.hidden.shown": {
+      "ascii": ".",
+      "unicode": "•"
+    },
+    "twa.panel.hidden.hidden": {
+      "ascii": ".",
+      "unicode": "○"
+    },
+    "twa.panel.history.prev": {
+      "ascii": "<",
+      "unicode": "‹"
+    },
+    "twa.panel.history.next": {
+      "ascii": ">",
+      "unicode": "›"
+    },
+    "twa.panel.history.list": {
+      "ascii": "^",
+      "unicode": "↓"
+    },
+    "twa.panel.name.left": {
+      "ascii": "{",
+      "unicode": "❬"
+    },
+    "twa.panel.name.right": {
+      "ascii": "}",
+      "unicode": "❭"
+    },
+    "twa.editor.window.full": {
+      "ascii": "*",
+      "unicode": "↕"
+    },
+    "twa.editor.window.close": {
+      "ascii": "X",
+      "unicode": "✕"
+    }
+  }
+}

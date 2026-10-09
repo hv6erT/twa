@@ -1,0 +1,377 @@
+#include "probes.hpp"
+
+#include <algorithm>
+#include <array>
+#include <map>
+#include <set>
+#include <tuple>
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+#include "talcite/bytes.hpp"
+#include "talcite/fs.hpp"
+#include "names.hpp"
+#include "text.hpp"
+#include "unicode.hpp"
+
+namespace twa::shelf {
+
+// Plik w całości — skan półki i rozpoznanie katalogu biegną na puli, więc wolno im czekać na dysk;
+// `Nfo` samo dysku nie zna.
+//
+// Na Windows plik otwiera się z `FILE_SHARE_DELETE`, a nie przez `std::ifstream`: ten dzieli tylko
+// odczyt i zapis, więc zapis bezpieczny (`Rewrite` — obok i przemianowanie na tę nazwę) trafiający
+// w plik, który właśnie czytamy, dostawał odmowę. Tak ginęło zapomnienie biblioteki, gdy odwiedziny
+// czytały `library.json` w chwili zapisu — Linux zastępuje plik czytany bez pytania i tego nie widział.
+#ifdef _WIN32
+talcite::Bytes slurped(const std::filesystem::path& where) {
+    const HANDLE one = CreateFileW(where.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+    if (one == INVALID_HANDLE_VALUE)
+        throw std::runtime_error{"Cannot read the NFO file: " + talcite::fs::to_string(where) + "."};
+
+    const std::unique_ptr<void, decltype(&CloseHandle)> closed{one, &CloseHandle};
+
+    talcite::Bytes made;
+    std::array<std::byte, 65536> part{};
+
+    for (;;) {
+        DWORD got = 0;
+
+        if (ReadFile(one, part.data(), static_cast<DWORD>(part.size()), &got, nullptr) == 0)
+            throw std::runtime_error{"Cannot read the NFO file: " + talcite::fs::to_string(where) + "."};
+
+        if (got == 0) break;
+
+        made.insert(made.end(), part.begin(), part.begin() + got);
+    }
+
+    return made;
+}
+#else
+talcite::Bytes slurped(const std::filesystem::path& where) {
+    std::ifstream input{where, std::ios::binary};
+
+    if (!input) throw std::runtime_error{"Cannot read the NFO file: " + talcite::fs::to_string(where) + "."};
+
+    const std::string held{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+
+    return talcite::bytes(held);
+}
+#endif
+
+namespace {
+
+struct Marked {
+    std::string_view mark;
+    Bonus kind;
+};
+
+// Przyrostki dodatków: Plex (`-behindthescenes`, `-deleted`, `-featurette`, `-interview`, `-scene`,
+// `-short`, `-trailer`, `-other`) i Jellyfin, który zna je wszystkie i dokłada `-sample`, `-clip`,
+// `-deletedscene` i `-extra`.
+constexpr std::array<Marked, 12> marked{{{"trailer", Bonus::trailer},
+                                         {"sample", Bonus::sample},
+                                         {"behindthescenes", Bonus::behind},
+                                         {"deletedscene", Bonus::deleted},
+                                         {"deleted", Bonus::deleted},
+                                         {"featurette", Bonus::featurette},
+                                         {"interview", Bonus::interview},
+                                         {"scene", Bonus::scene},
+                                         {"short", Bonus::shorts},
+                                         {"clip", Bonus::clip},
+                                         {"other", Bonus::other},
+                                         {"extra", Bonus::other}}};
+
+// Katalogi dodatków pod katalogiem filmu: część wspólna Pleksa, Jellyfina i Emby, `extras` Kodi i Emby
+// i `specials` Emby. `theme-music` i `backdrops` Jellyfina też są dodatkami — filmem na pewno nie.
+constexpr std::array<Marked, 15> folders{{{"trailers", Bonus::trailer},
+                                          {"samples", Bonus::sample},
+                                          {"behind the scenes", Bonus::behind},
+                                          {"deleted scenes", Bonus::deleted},
+                                          {"featurettes", Bonus::featurette},
+                                          {"interviews", Bonus::interview},
+                                          {"scenes", Bonus::scene},
+                                          {"shorts", Bonus::shorts},
+                                          {"clips", Bonus::clip},
+                                          {"other", Bonus::other},
+                                          {"extras", Bonus::other},
+                                          {"specials", Bonus::other},
+                                          {"theme-music", Bonus::other},
+                                          {"backdrops", Bonus::other},
+                                          {"backdrop", Bonus::other}}};
+
+}
+
+// **Dodatek do filmu** po nazwie pliku (`suffixed` oddaje też przyrostek, separator i to, co przed nim): przyrostek po myślniku z listy Pleksa i Jellyfina, a zwiastun
+// i próbka także po kropce, podkreśleniu i spacji albo jako cała nazwa — tak czyta je Jellyfin.
+// Wielkość liter bez znaczenia. Przyrostek za znacznikiem wydania (`x264-SHORT`) to nazwa grupy,
+// która wydała plik, nie dodatek.
+std::optional<Suffix> suffixed(const std::filesystem::path& one) {
+    const std::string original = talcite::fs::to_string(one.stem());
+    const std::string stem = lowered(original);
+
+    for (const Marked& each : marked) {
+        const std::string mark{each.mark};
+        const bool loose = each.kind == Bonus::trailer || each.kind == Bonus::sample;
+
+        if (loose && stem == mark) return Suffix{each.kind, mark, 0, {}};
+
+        if (stem.size() <= mark.size() || !stem.ends_with(mark)) continue;
+
+        const char before = stem[stem.size() - mark.size() - 1];
+
+        if (before != '-' && !(loose && (before == '.' || before == '_' || before == ' '))) continue;
+
+        const std::string_view head = std::string_view{stem}.substr(0, stem.size() - mark.size() - 1);
+        const std::size_t cut = head.find_last_of(" ._-");
+        const std::string_view token = cut == std::string_view::npos ? head : head.substr(cut + 1);
+
+        if (!loose && tagged(token)) continue;
+
+        return Suffix{each.kind, mark, before, original.substr(0, head.size())};
+    }
+
+    return std::nullopt;
+}
+
+std::optional<Bonus> bonus(const std::filesystem::path& one) {
+    const std::optional<Suffix> found = suffixed(one);
+
+    return found ? std::optional{found->kind} : std::nullopt;
+}
+
+// Katalog dodatków po nazwie, bez względu na wielkość liter.
+std::optional<Bonus> bonus_folder(std::string_view name) {
+    const std::string low = lowered(std::string{name});
+
+    for (const Marked& each : folders)
+        if (low == each.mark) return each.kind;
+
+    return std::nullopt;
+}
+
+// Wspólne dla skanu i planu: jedno ma pomijać dodatek przy wyborze treści, drugie — zostawiać go przy
+// filmie.
+bool extra(const std::filesystem::path& one) { return bonus(one).has_value(); }
+
+namespace {
+
+// Katalogi i pliki, które system albo NAS zakłada sam w udziałach: kosze, miniatury, migawki, indeksy.
+// Pozycjami biblioteki nie są, a plan zrobiłby z nich nieznane albo worki. Lista z nazw, które
+// zakładają Synology (`#recycle`, `@eaDir`, `#snapshot`), QNAP (`@Recycle`, `.@__thumb`,
+// `@Recently-Snapshot`), Windows i Linux. Nazw UGREEN (UGOS Pro) dokumentacja nie podaje — dopiszemy
+// po próbie na NAS-ie. Bez wielkości liter; ogólnej reguły (wszystko od `@` albo `#`) nie ma, bo
+// „#Alive" to film.
+constexpr std::array<std::string_view, 10> systemic{"#recycle",     "@eadir",     "#snapshot",
+                                                     "@recycle",     "@recently-snapshot", "$recycle.bin",
+                                                     "system volume information", "lost+found", "thumbs.db",
+                                                     "desktop.ini"};
+
+}
+
+// **Rzeczy, których półka nie widzi**: ukryte (z kropką na początku) i systemowe NAS-a albo systemu.
+// Wspólne dla skanu, planu i seriali — dawniej każdy miał własną kopię samej kropki.
+bool unseen(const std::filesystem::path& one) {
+    const std::string name = talcite::fs::to_string(one.filename());
+
+    if (name.empty()) return false;
+
+    if (name.front() == '.') return true;
+
+    const std::string low = lowered(name);
+
+    return std::find(systemic.begin(), systemic.end(), low) != systemic.end();
+}
+
+// **Film na płytach w podkatalogach** (L11d): `Heat (1995)/CD1/heat-a.avi`, `CD2/heat-b.avi` — układ
+// z czasów CD, którego nie łączy żaden serwer. Płyty to podkatalogi, których **cała nazwa** jest
+// znacznikiem części (`disc_of`), w rzędzie 1…n bez dziury i bez powtórzeń, n ≥ 2, a w każdym
+// dokładnie jeden film (dodatki się nie liczą). Inaczej — nic: katalog z płytami, z których jedna
+// ma dwa filmy, nie jest jednym filmem w częściach. Czytamy tylko wtedy, gdy w samym katalogu filmu
+// filmu nie ma, więc zwykły katalog filmu nie płaci za to ani jednego odczytu.
+std::vector<Disc> discs(const std::filesystem::path& folder) {
+    std::error_code why;
+
+    std::vector<Disc> made;
+
+    for (const std::filesystem::directory_entry& one : std::filesystem::directory_iterator{folder, why}) {
+        if (!one.is_directory(why) || unseen(one.path())) continue;
+
+        const std::optional<int> number = disc_of(talcite::fs::to_string(one.path().filename()));
+
+        if (!number) continue;
+
+        std::vector<std::filesystem::path> films;
+
+        for (const std::filesystem::directory_entry& each : std::filesystem::directory_iterator{one.path(), why})
+            if (each.is_regular_file(why) && !unseen(each.path()) && media(each.path()) == Media::video && !extra(each.path()))
+                films.push_back(each.path());
+
+        if (films.size() != 1) return {};
+
+        made.push_back(Disc{one.path(), films.front(), *number});
+    }
+
+    std::sort(made.begin(), made.end(), [](const Disc& left, const Disc& right) { return left.number < right.number; });
+
+    if (made.size() < 2) return {};
+
+    for (std::size_t at = 0; at < made.size(); ++at)
+        if (made[at].number != static_cast<int>(at) + 1) return {};
+
+    return made;
+}
+
+// **Obraz płyty** (L11d): katalog `VIDEO_TS` (DVD) albo `BDMV` (Blu-ray) albo plik `.iso` w katalogu
+// filmu — film, do którego środka się nie zagląda. Katalog idzie pod nazwę z układu w całości.
+bool disc_image(std::string_view name, bool folder) {
+    const std::string low = lowered(std::string{name});
+
+    if (folder) return low == "video_ts" || low == "bdmv";
+
+    return low.size() > 4 && low.ends_with(".iso");
+}
+
+namespace {
+
+std::string keyed(const Sliced& one) { return unicode::caseless(one.base); }
+
+}
+
+// **Wersje i części jednego filmu** (L11). Wideo w katalogu dzielą się po podstawie (`sliced`):
+// jedna podstawa to jeden film, choćby wideo było kilka. Część jest częścią tylko w rodzeństwie:
+// w obrębie jednej etykiety numery mają iść 1…n bez dziury i bez powtórzeń, n ≥ 2. Inaczej znacznik
+// wraca do nazwy — przy podstawie wprost jako etykieta (`cd2`), przy zgadniętej jako jej część, bo
+// samotne „Part 2" to kawałek tytułu. Dwa wideo, którym zostałaby ta sama nazwa (etykieta, część
+// i rozszerzenie), nie dadzą się rozróżnić — wtedy każdy idzie osobno, jak przed L11. Etykieta liczy
+// się przy podstawie wprost albo z wydania Plexa, które samo jest jawne.
+std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::string_view folder) {
+    struct Sorted {
+        std::filesystem::path video;
+        Sliced sliced;
+    };
+
+    std::vector<Sorted> all;
+
+    for (const std::filesystem::path& one : films) all.push_back({one, sliced(talcite::fs::to_string(one.stem()), folder)});
+
+    const auto sets = [&all] {
+        std::map<std::pair<std::string, std::string>, std::vector<std::size_t>> made;
+
+        for (std::size_t at = 0; at < all.size(); ++at)
+            made[{keyed(all[at].sliced), unicode::caseless(all[at].sliced.label)}].push_back(at);
+
+        return made;
+    };
+
+    for (const auto& [key, which] : sets()) {
+        std::vector<int> numbers;
+        bool mixed = false;
+
+        for (const std::size_t at : which) {
+            if (all[at].sliced.part) numbers.push_back(*all[at].sliced.part);
+            else mixed = true;
+        }
+
+        if (numbers.empty()) continue;
+
+        std::sort(numbers.begin(), numbers.end());
+
+        bool row = !mixed && numbers.size() >= 2;
+
+        for (std::size_t at = 0; row && at < numbers.size(); ++at) row = numbers[at] == static_cast<int>(at) + 1;
+
+        if (row) continue;
+
+        for (const std::size_t at : which) {
+            Sliced& one = all[at].sliced;
+
+            if (!one.part) continue;
+
+            if (one.told) {
+                one.label = one.label.empty() ? one.piece : one.label + " " + one.piece;
+            } else {
+                one.base = one.whole;
+            }
+
+            one.part.reset();
+        }
+    }
+
+    std::map<std::string, Group> found;
+    std::vector<std::string> order;
+
+    for (const Sorted& one : all) {
+        const std::string key = keyed(one.sliced);
+        auto [where, fresh] = found.try_emplace(key);
+
+        if (fresh) {
+            where->second.base = one.sliced.base;
+            where->second.told = one.sliced.told;
+            order.push_back(key);
+        }
+
+        where->second.told = where->second.told && one.sliced.told;
+        where->second.members.push_back(Member{one.video, one.sliced.told || one.sliced.edition ? one.sliced.label : std::string{}, one.sliced.part});
+    }
+
+    std::vector<Group> made;
+
+    for (const std::string& key : order) {
+        Group& one = found[key];
+
+        std::set<std::string> names;
+        bool apart = false;
+
+        for (const Member& each : one.members)
+            if (!names.insert(unicode::caseless(each.label) + "\x1f" + std::to_string(each.part.value_or(0)) + "\x1f" +
+                              unicode::caseless(talcite::fs::to_string(each.video.extension())))
+                     .second)
+                apart = true;
+
+        if (!apart) {
+            std::stable_sort(one.members.begin(), one.members.end(), [](const Member& left, const Member& right) {
+                return std::tuple{!left.label.empty(), unicode::caseless(left.label), left.part.value_or(0)} <
+                       std::tuple{!right.label.empty(), unicode::caseless(right.label), right.part.value_or(0)};
+            });
+
+            made.push_back(std::move(one));
+
+            continue;
+        }
+
+        for (const Member& each : one.members)
+            made.push_back(Group{talcite::fs::to_string(each.video.stem()), false, {Member{each.video, {}, std::nullopt}}});
+    }
+
+    return made;
+}
+
+// Wersje filmu z grupy: po etykiecie, główna (bez etykiety) pierwsza, części po kolei.
+std::vector<Cut> cut(const Group& one) {
+    std::vector<Cut> made;
+
+    for (const Member& each : one.members) {
+        if (made.empty() || unicode::caseless(made.back().label) != unicode::caseless(each.label))
+            made.push_back(Cut{each.label, {}});
+
+        made.back().parts.push_back(each.video);
+    }
+
+    return made;
+}
+
+}

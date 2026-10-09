@@ -1,0 +1,140 @@
+#pragma once
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "talcite/picture.hpp"
+#include "talcite/promise.hpp"
+#include "talcite/seam.hpp"
+#include "twa/codecs.hpp"
+#include "twa/history.hpp"
+#include "twa/match.hpp"
+#include "twa/shelf.hpp"
+#include "twa/source.hpp"
+
+namespace twa::shelf {
+
+enum class Standing : std::uint8_t { tidy, certain, doubtful, unknown, clashing };
+
+enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike };
+
+struct Part {
+    std::filesystem::path from;
+    Identity identity;
+    std::vector<Card> described;
+};
+
+struct Placement {
+    std::filesystem::path from;
+    std::optional<Recognition> recognition;
+    std::filesystem::path to;
+    std::vector<Step> steps;
+    std::vector<Part> parts;
+    std::vector<std::filesystem::path> along;
+    std::vector<Doubt> doubts;
+    Standing standing = Standing::unknown;
+    std::vector<Ranked> candidates;
+    std::optional<std::size_t> chosen;
+    bool confirmed = false;
+    std::optional<Card> described;
+    bool pictured = false;
+};
+
+struct Clash {
+    std::filesystem::path at;
+    std::vector<std::filesystem::path> from;
+};
+
+struct Hitch {
+    std::string source;
+    SourceTrouble::Why why;
+    std::string said;
+    talcite::net::TlsTrouble::Why secure = talcite::net::TlsTrouble::Why::other;
+    std::string host;
+
+    friend bool operator==(const Hitch&, const Hitch&) = default;
+};
+
+struct Plan {
+    Library library;
+    std::vector<Placement> placements;
+    std::vector<Clash> clashes;
+    std::vector<Hitch> hitches;
+    Cause cause = Cause::tidy;
+    std::optional<std::uint64_t> reverts;
+    std::filesystem::path into;
+    bool moving = false;
+};
+
+struct Tally {
+    std::atomic<std::size_t> done{0};
+    std::atomic<std::size_t> whole{0};
+    std::atomic<bool> halted{false};
+};
+
+struct Search {
+    std::vector<talcite::Seam<Source>> sources;
+    Tongue tongue;
+    std::size_t most = 8;
+    bool offline = false;
+};
+
+struct Judgment {
+    std::filesystem::path from;
+    Standing standing = Standing::unknown;
+    std::optional<Identity> identity;
+    std::size_t candidates = 0;
+    std::filesystem::path to;
+};
+
+[[nodiscard]] talcite::Promise<Plan> planned(Library on, codecs::Readers readers);
+
+[[nodiscard]] talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json);
+
+[[nodiscard]] std::vector<Judgment> judged(const Plan& plan);
+
+[[nodiscard]] std::size_t certain(const Plan& plan);
+
+[[nodiscard]] std::size_t undecided(const Plan& plan);
+
+void hindered(Plan& plan, std::string source, const std::exception& why);
+
+[[nodiscard]] talcite::Promise<Plan> dropped(Library on, std::vector<std::filesystem::path> these,
+                                             std::filesystem::path into, bool moving, codecs::Readers readers);
+
+[[nodiscard]] talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec,
+                                             std::shared_ptr<Tally> tally = {});
+
+[[nodiscard]] talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<std::size_t> candidate);
+
+[[nodiscard]] talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec);
+
+[[nodiscard]] talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted);
+
+[[nodiscard]] talcite::Promise<Candidate> detailed(Search search, Candidate one);
+
+struct Origin {
+    std::string source;
+    std::string address;
+
+    friend bool operator==(const Origin&, const Origin&) = default;
+};
+
+[[nodiscard]] std::vector<Origin> origins(const Search& search, const Candidate& one);
+
+[[nodiscard]] talcite::Promise<Plan> readied(Plan plan, Search search, talcite::Seam<talcite::ImageProvider> images,
+                                             std::shared_ptr<Tally> tally = {});
+
+[[nodiscard]] talcite::Promise<std::optional<Entry>> carried(History history, Plan plan,
+                                                             std::shared_ptr<Tally> tally = {}, codecs::Xml codec = {});
+
+[[nodiscard]] talcite::Promise<Plan> reversed(History history, Entry entry);
+
+}

@@ -1,0 +1,50 @@
+#pragma once
+
+#include <memory>
+
+#include "talcite/menu.hpp"
+#include "twa/order.hpp"
+#include "twa/panels.hpp"
+#include "batch.hpp"
+
+namespace twa::ui {
+
+[[nodiscard]] Sort settled(const Settings& settings);
+
+struct Panels::Menus {
+    static void penned(Panels& panels);
+
+    static void legended(Panels& one);
+
+    static void governed(Panels& one);
+
+    static void stored(Panels& panels);
+
+    static void settle(Panels& panels, const Sort& given);
+
+    static void sorting(Panels& panels);
+
+    static void filtering(Panels& panels);
+
+    static void selecting(Panels& panels, bool on);
+
+    static void command_menu(talcite::ui::Menu& one, Panels& panels);
+
+    static void options_menu(talcite::ui::Menu& one, Panels& panels);
+
+    static void panel_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel);
+
+    static void file_menu(talcite::ui::Menu& one, Panels& panels);
+
+    static void making(Panels& panels);
+
+    static void erasing(Panels& panels);
+
+    static void carrying(Panels& panels, Batch::Action action);
+
+    static void viewing(Panels& panels);
+
+    static void editing(Panels& panels);
+};
+
+}

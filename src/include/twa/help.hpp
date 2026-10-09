@@ -1,0 +1,30 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "talcite/dialog.hpp"
+#include "talcite/viewer.hpp"
+
+namespace twa::ui {
+
+[[nodiscard]] bool ideographic(char32_t one);
+
+void wrapped(std::string& into, std::string_view line, int indent, int wide);
+
+class Help : public talcite::ui::Dialog {
+public:
+    explicit Help(std::string_view section = {});
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Viewer>& viewer() const { return viewer_; }
+
+private:
+    void composed(int wide);
+
+    std::shared_ptr<talcite::ui::Viewer> viewer_;
+    std::string section_;
+    int wide_ = 0;
+};
+
+}

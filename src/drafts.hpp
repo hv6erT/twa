@@ -1,0 +1,45 @@
+#pragma once
+
+#include <cstddef>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "twa/plan.hpp"
+
+namespace twa::shelf {
+
+[[nodiscard]] Placement redrawn(const Library& on, Placement given);
+
+void settle(const Library& on, Plan& plan);
+
+[[nodiscard]] talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally = {});
+
+struct Listed {
+    std::filesystem::path path;
+    std::string low;
+    bool folder = false;
+    bool file = false;
+};
+
+struct Folder {
+    std::vector<Listed> all;
+    std::vector<std::size_t> lows;
+};
+
+[[nodiscard]] bool film(const std::filesystem::path& one);
+
+[[nodiscard]] Folder listed(const std::filesystem::path& folder);
+
+[[nodiscard]] std::vector<std::filesystem::path> films_in(const Folder& folder);
+
+[[nodiscard]] std::vector<std::filesystem::path> companions(const std::filesystem::path& video, const Folder& around);
+
+[[nodiscard]] std::filesystem::path renamed(const std::filesystem::path& companion, const std::filesystem::path& video,
+                                            const std::string& stem);
+
+[[nodiscard]] bool occupied(const std::filesystem::path& root, const std::filesystem::path& from,
+                            const std::filesystem::path& to);
+
+}

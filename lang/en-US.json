@@ -1,0 +1,1604 @@
+{
+  "meta": {
+    "altgr": "",
+    "name": "English",
+    "decimal": "."
+  },
+  "menu": {
+    "left": {
+      "text": "Left",
+      "key": "L"
+    },
+    "file": {
+      "text": "File",
+      "key": "F"
+    },
+    "command": {
+      "text": "Command",
+      "key": "C"
+    },
+    "options": {
+      "text": "Options",
+      "key": "O"
+    },
+    "right": {
+      "text": "Right",
+      "key": "R"
+    },
+    "quit": "Quit"
+  },
+  "command": {
+    "user": {
+      "text": "User menu",
+      "key": "U"
+    },
+    "initialize": {
+      "text": "Library settings...",
+      "key": "L"
+    },
+    "card": {
+      "text": "Card...",
+      "key": "C",
+      "shortcut": "Alt+C"
+    },
+    "tidy": {
+      "text": "Tidy up...",
+      "key": "T",
+      "shortcut": "Alt+T"
+    },
+    "undo": {
+      "text": "Undo",
+      "key": "n",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "Redo",
+      "key": "R",
+      "shortcut": "Ctrl+Y"
+    },
+    "history": {
+      "text": "Library history...",
+      "key": "h"
+    },
+    "mail": {
+      "text": "Mailboxes...",
+      "key": "M"
+    },
+    "share": {
+      "text": "Share...",
+      "key": "a"
+    },
+    "invitations": {
+      "text": "Invitations...",
+      "key": "I"
+    },
+    "received": {
+      "text": "Received...",
+      "key": "e"
+    },
+    "friends": {
+      "text": "Friends...",
+      "key": "F"
+    },
+    "screens": {
+      "text": "Screen list",
+      "key": "S"
+    }
+  },
+  "options": {
+    "open": {
+      "text": "Options...",
+      "key": "O"
+    },
+    "auto": "Auto",
+    "mono": "Monochrome",
+    "ansi": "16 colors",
+    "palette": "256 colors",
+    "rgb": "16M colors",
+    "ascii": "ASCII",
+    "unicode": "Unicode",
+    "pixels": "Pixels if possible",
+    "sextants": "Sextants if possible",
+    "blocks": "Blocks",
+    "about": {
+      "text": "About...",
+      "key": "A"
+    },
+    "system": "System"
+  },
+  "file": {
+    "view": {
+      "text": "View",
+      "key": "V"
+    },
+    "edit": {
+      "text": "Edit",
+      "key": "E"
+    },
+    "copy": {
+      "text": "Copy",
+      "key": "C"
+    },
+    "move": {
+      "text": "Rename or Move",
+      "key": "R"
+    },
+    "mkdir": {
+      "text": "Mkdir",
+      "key": "M"
+    },
+    "delete": {
+      "text": "Delete",
+      "key": "D"
+    },
+    "select": {
+      "text": "Select group",
+      "key": "S"
+    },
+    "unselect": {
+      "text": "Unselect group",
+      "key": "U"
+    },
+    "invert": {
+      "text": "Invert selection",
+      "key": "I"
+    }
+  },
+  "panel": {
+    "name": "Name",
+    "size": "Size",
+    "time": "Modify time",
+    "title": "Title",
+    "year": "Year",
+    "genre": "Genre",
+    "runtime": "Min",
+    "rated": "Rated",
+    "updir": "UP--DIR",
+    "subdir": "SUB-DIR",
+    "listing": {
+      "text": "File listing",
+      "key": "g"
+    },
+    "quick": {
+      "text": "Quick view",
+      "key": "Q"
+    },
+    "info": {
+      "text": "Info",
+      "key": "I"
+    },
+    "tree": {
+      "text": "Tree",
+      "key": "T"
+    },
+    "panelize": {
+      "text": "Panelize",
+      "key": "z"
+    },
+    "format": {
+      "text": "Listing format...",
+      "key": "L"
+    },
+    "sort": {
+      "text": "Sort order...",
+      "key": "S"
+    },
+    "filter": {
+      "text": "Filter...",
+      "key": "F"
+    },
+    "encoding": {
+      "text": "Encoding...",
+      "key": "E"
+    },
+    "ftp": {
+      "text": "FTP link...",
+      "key": "P"
+    },
+    "shell": {
+      "text": "Shell link...",
+      "key": "h"
+    },
+    "sftp": {
+      "text": "SFTP link...",
+      "key": "n"
+    },
+    "computer": {
+      "text": "This computer",
+      "key": "c"
+    },
+    "destination": {
+      "text": "Go to...",
+      "key": "o",
+      "shortcut": "Ctrl+G"
+    },
+    "rescan": {
+      "text": "Rescan",
+      "key": "R"
+    },
+    "marked": {
+      "one": "{} in {} file",
+      "many": "{} in {} files"
+    },
+    "reading": "Reading…",
+    "lens": "",
+    "proposal": "Looks like films: {} items.  {} — tidy up"
+  },
+  "legend": {
+    "help": "Help",
+    "menu": "Menu",
+    "view": "View",
+    "edit": "Edit",
+    "copy": "Copy",
+    "move": "RenMov",
+    "mkdir": "Mkdir",
+    "delete": "Delete",
+    "pull": "PullDn",
+    "quit": "Quit"
+  },
+  "preview": {
+    "help": "Help",
+    "unwrap": "UnWrap",
+    "quit": "Quit",
+    "hex": "Hex",
+    "goto": "Goto",
+    "search": "Search",
+    "raw": "Raw",
+    "format": "Format",
+    "frames": "{}/{}",
+    "loading": "loading…",
+    "paused": "paused",
+    "pause": "Pause",
+    "play": "Play",
+    "prev": "Prev",
+    "next": "Next",
+    "first": "First"
+  },
+  "error": {
+    "title": "Error",
+    "ok": "OK",
+    "visit": "Cannot change directory to \"{}\"",
+    "open": "Cannot open \"{}\"",
+    "make": "Cannot create directory \"{}\"",
+    "erase": "Cannot remove \"{}\"",
+    "copy": "Cannot copy \"{}\"",
+    "move": "Cannot move \"{}\"",
+    "save": "Cannot write \"{}\"",
+    "handbook": "Cannot read the user menu \"{}\""
+  },
+  "handbook": {
+    "title": "User menu",
+    "none": "No command fits here",
+    "ask": "Parameter",
+    "code": "Exit code: {}",
+    "pause": "Press Enter to return"
+  },
+  "sort": {
+    "title": "Sort order",
+    "name": "Name",
+    "extension": "Extension",
+    "size": "Size",
+    "written": "Modify time",
+    "none": "Unsorted",
+    "runnable": {
+      "text": "Executable first",
+      "key": "f"
+    },
+    "exact": {
+      "text": "Case sensitive",
+      "key": "e"
+    },
+    "reverse": {
+      "text": "Reverse",
+      "key": "R"
+    }
+  },
+  "dialog": {
+    "ok": {
+      "text": "OK",
+      "key": "O"
+    },
+    "cancel": {
+      "text": "Cancel",
+      "key": "C"
+    },
+    "yes": {
+      "text": "Yes",
+      "key": "Y"
+    },
+    "no": {
+      "text": "No",
+      "key": "N"
+    },
+    "all": {
+      "text": "All",
+      "key": "l"
+    },
+    "none": {
+      "text": "None",
+      "key": "e"
+    },
+    "abort": {
+      "text": "Abort",
+      "key": "A"
+    },
+    "ignore": {
+      "text": "Ignore",
+      "key": "I"
+    },
+    "ignoreall": {
+      "text": "Ignore all",
+      "key": "g"
+    },
+    "retry": {
+      "text": "Retry",
+      "key": "R"
+    },
+    "repair": {
+      "text": "Repair",
+      "key": "p"
+    },
+    "restore": {
+      "text": "Restore defaults",
+      "key": "d"
+    },
+    "skip": {
+      "text": "Skip",
+      "key": "S"
+    }
+  },
+  "filter": {
+    "title": "Filter",
+    "only": {
+      "text": "Files only",
+      "key": "F"
+    },
+    "exact": {
+      "text": "Case sensitive",
+      "key": "e"
+    }
+  },
+  "make": {
+    "title": "New directory",
+    "prompt": "Enter directory name:"
+  },
+  "erase": {
+    "title": "Delete",
+    "file": "Delete file\n\"{}\"?",
+    "directory": "Delete directory\n\"{}\"?",
+    "many": "Delete {} files?"
+  },
+  "copy": {
+    "title": "Copy",
+    "file": "Copy file \"{}\" to:",
+    "directory": "Copy directory \"{}\" to:",
+    "many": "Copy {} files to:"
+  },
+  "move": {
+    "title": "Move",
+    "file": "Move file \"{}\" to:",
+    "directory": "Move directory \"{}\" to:",
+    "many": "Move {} files to:"
+  },
+  "select": {
+    "on": "Select",
+    "off": "Unselect"
+  },
+  "clash": {
+    "new": "New:",
+    "existing": "Existing:",
+    "one": "Overwrite this file?",
+    "many": "Overwrite all files?"
+  },
+  "edit": {
+    "saving": "saving…",
+    "marking": "Mark",
+    "title": "Edit",
+    "help": "Help",
+    "save": "Save",
+    "mark": "Mark",
+    "replace": "Replac",
+    "copy": "Copy",
+    "move": "Move",
+    "search": "Search",
+    "delete": "Delete",
+    "pull": "PullDn",
+    "quit": "Quit",
+    "changed": "File was modified. Save with exit?"
+  },
+  "editmenu": {
+    "file": {
+      "text": "File",
+      "key": "F"
+    },
+    "edit": {
+      "text": "Edit",
+      "key": "E"
+    },
+    "search": {
+      "text": "Search",
+      "key": "S"
+    },
+    "window": {
+      "text": "Window",
+      "key": "W"
+    }
+  },
+  "editfile": {
+    "open": {
+      "text": "Open...",
+      "key": "O"
+    },
+    "save": {
+      "text": "Save",
+      "key": "S"
+    },
+    "quit": {
+      "text": "Quit",
+      "key": "Q"
+    }
+  },
+  "editwindow": {
+    "move": {
+      "text": "Move",
+      "key": "M"
+    },
+    "resize": {
+      "text": "Resize",
+      "key": "R"
+    },
+    "full": {
+      "text": "Fullscreen",
+      "key": "F"
+    },
+    "next": {
+      "text": "Next",
+      "key": "N"
+    },
+    "previous": {
+      "text": "Previous",
+      "key": "P"
+    },
+    "list": {
+      "text": "List...",
+      "key": "L"
+    },
+    "close": {
+      "text": "Close",
+      "key": "C"
+    },
+    "none": "(new file)"
+  },
+  "openfile": {
+    "title": "Open file",
+    "prompt": "Enter file name:"
+  },
+  "editedit": {
+    "undo": {
+      "text": "Undo",
+      "key": "U"
+    },
+    "redo": {
+      "text": "Redo",
+      "key": "R"
+    },
+    "mark": {
+      "text": "Mark",
+      "key": "M"
+    },
+    "copy": {
+      "text": "Copy",
+      "key": "C"
+    },
+    "move": {
+      "text": "Move",
+      "key": "v"
+    },
+    "delete": {
+      "text": "Delete",
+      "key": "D"
+    },
+    "clip": {
+      "text": "Copy to clipboard",
+      "key": "b"
+    },
+    "cut": {
+      "text": "Cut to clipboard",
+      "key": "t"
+    },
+    "paste": {
+      "text": "Paste from clipboard",
+      "key": "P"
+    }
+  },
+  "editsearch": {
+    "find": {
+      "text": "Search...",
+      "key": "S"
+    },
+    "again": {
+      "text": "Search again",
+      "key": "a"
+    },
+    "replace": {
+      "text": "Replace...",
+      "key": "R"
+    },
+    "jump": {
+      "text": "Go to line...",
+      "key": "G"
+    }
+  },
+  "screens": {
+    "title": "Screens",
+    "panels": "Panels",
+    "edit": "Edit: {}",
+    "view": "View: {}"
+  },
+  "jump": {
+    "title": "Go to line",
+    "prompt": "Enter line number:"
+  },
+  "search": {
+    "title": "Search",
+    "replace": "Replace",
+    "what": "Enter search string:",
+    "with": "Enter replacement string:",
+    "cased": "Case sensitive",
+    "regex": "Regular expression",
+    "whole": "Whole words",
+    "backwards": "Backwards",
+    "all": "Replace all",
+    "missing": "Search string not found",
+    "replaced": "{} replacements made"
+  },
+  "help": {
+    "title": "Help",
+    "board": "Function keys",
+    "panel": "Panel",
+    "menus": "Menu",
+    "self": "This list",
+    "menu": "User menu",
+    "view": "View file",
+    "edit": "Edit file",
+    "copy": "Copy; into a film library, with a plan",
+    "move": "Rename or move; into a film library, with a plan",
+    "mkdir": "Make directory",
+    "delete": "Delete",
+    "pull": "Pull down the menu bar",
+    "quit": "Quit the program",
+    "other": "Switch to the other panel",
+    "enter": "Enter a directory, run a file",
+    "mark": "Mark the entry and step down",
+    "group": "Mark by pattern, unmark by pattern, invert",
+    "seek": "Seek by name as you type",
+    "back": "Shorten what you are seeking",
+    "stop": "Stop seeking or waiting for a folder",
+    "rescan": "Reread the active panel",
+    "hidden": "Show or hide dot files",
+    "trail": "Back and forth along the trail",
+    "computer": "This computer in the left or right panel",
+    "bar": "Take the menu bar and leave it",
+    "sides": "Walk the titles",
+    "drop": "Drop the menu down",
+    "letter": "The marked letter picks",
+    "close": "Leave the menu",
+    "card": "Card of the item under the cursor",
+    "tidy": "Tidy up the library: a plan first, then the moves",
+    "undo": "Undo the latest tidying up of the library",
+    "redo": "Redo what was undone",
+    "destination": "Go to a path, also a network share",
+    "sources": "Metadata sources",
+    "sourced": "  Tidying up asks TMDB (The Movie Database) about items whose name\n  on disk does not tell everything, and proposes the original title\n  with the year. Answers are kept in the library's .twa folder, so\n  the same files are asked about only once.\n\n  TMDB needs a key. The key is free: create an account\n  on themoviedb.org and request a key in the API part of the account\n  settings (themoviedb.org/settings/api). Enter the API key (v3)\n  or the read access token in Options → Keys. Without a key the plan\n  knows only the names on disk.\n\n  Series are asked about also at TVmaze, which needs no key — so\n  without a TMDB key films keep the names on disk, while series\n  still get their years and episode titles. Episode titles on disk\n  are in the original language of the series, like film titles.\n\n  Without a TMDB key films are asked about at Wikidata, which needs\n  no key either; with a key Wikidata adds what TMDB lacks.\n\n  Which sources are asked, and in which order, is set in Options →\n  Metadata. Answers of one film from several sources become one\n  candidate. An empty list means the program asks nobody.\n\n  Certain items can go without the plan window: Options → Shelf →\n  Tidying up, or for one library in its settings. The rest waits\n  for the Show button in the message after tidying up.\n\n  An album card asks MusicBrainz, by title and artist or by the\n  number in the file tags. Covers come from the Cover Art Archive,\n  listeners' genres from ListenBrainz, and Wikidata and Wikipedia add\n  to albums and films what the others lack. None of them needs a key.\n  “Sources:” next to a suggestion tells where it came from.\n\n  Tidying a music library asks the same sources as an album card. An\n  album goes under Artist/Album (year), its tracks under “NN - Title”.\n  Under Plex, tracks from discs (CD1, Disc 2) move into the album\n  folder with the disc number before the track number; other servers\n  read discs from subfolders, so those stay. The cover goes in as\n  folder.jpg, the description into album.nfo.\n\n  Series data from TVmaze (CC BY-SA). https://www.tvmaze.com\n  Film, series and album data from Wikidata (CC0).\n  https://www.wikidata.org\n  Music data from MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Covers from the Cover Art Archive. https://coverartarchive.org\n  Listeners' genres from ListenBrainz. https://listenbrainz.org\n  Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "mailbox": "Mailboxes",
+    "mailed": "  A mailbox joins two folders: the one where you stand (here) and\n  another one (there). Command → Mailboxes... lists them and makes\n  new ones.\n\n  Outgoing carries from here to there, incoming from there to here,\n  two-way both ways. A removal goes to the bin of the side it\n  reaches, and every sync is an entry in history — it can be undone.\n  A plain folder keeps its history and bin in its own .twa folder.\n\n  When you enter a mailbox, or drop something into it with twa, the\n  mailbox looks at what waits and asks. The window shows both sides:\n  new, changed, removed, conflicts and runnable files. New and\n  changed files are ticked; removals, conflicts and runnable files\n  you tick yourself. Not now leaves everything as it is — the panel\n  title says how much waits, and Sync now in the list asks again.\n\n  Modes: by itself carries new and changed files without asking\n  (never runnable ones) and asks about the rest; ask always asks;\n  manually only counts.\n\n  A one-way mailbox into a film library drops in through the plan,\n  as F5 into the library does: recognized, named by the layout,\n  with NFO.\n",
+    "chapter": {
+      "plan": "Plan window",
+      "candidates": "Candidates",
+      "card": "Card",
+      "options": "Options"
+    },
+    "walk": "Move between items",
+    "leaf": "Move by a page",
+    "unfold": "Show or hide the files of an item",
+    "tick": "Tick or untick the item",
+    "choose": "Candidates for the item",
+    "shut": "Close without changes",
+    "take": "Pick the candidate",
+    "aside": "Next field or button",
+    "back_aside": "Previous field or button",
+    "sift": "Typed in Find, shows the matching settings of every page",
+    "flip": "In Find, the next or previous page",
+    "restore": "Restore the default of the setting",
+    "unsift": "Clear Find, then close",
+    "sharing": "Sharing",
+    "shared": "  Sharing gives films to another computer directly, with no server in\n  between. Command → Share... makes an invitation from what you point\n  at in the panel: kinds of files, how long it is valid, how many\n  files, how much data, how many computers and how fast. The\n  invitation has a short code, label-word, to read out; the word never\n  travels over the network — both sides check it with a password\n  exchange (CPace), so a code cannot be guessed from an overheard\n  conversation.\n\n  The window with the code shows addresses: in this network the code\n  alone is enough, the other side finds you itself. From the world the\n  other side needs the address; the router opens the port by itself if\n  it can. When the router gets an address that is not public (CGNAT),\n  nobody reaches you from the world, and the window says so.\n\n  Command → Invitations... lists them: pause, resume, extend by a\n  week, revoke (at once, also a running download), show the code,\n  forget.\n\n  Command → Received... lists what you take from others. Accept\n  invitation... takes the code, the address (empty: look in this\n  network) and the film library. Downloading goes on in the\n  background, also after twa is closed, and resumes after a break.\n  Into the library drops what came through the plan, as F5 into the\n  library does: recognized, named by the layout, with NFO.\n\n  Friends are computers you trust for longer than one invitation.\n  Command → Friends... → Invite a friend... gives a code, as sharing\n  does; the other side adds it with Add with a code... — or ticks Also\n  become friends when accepting an invitation that lets the taker\n  become a friend. Both sides then hold the same long key and see the\n  same fingerprint, to compare aloud. From then on no code is needed:\n  Call now finds the friend at the last known address or in this\n  network. My computer marks your own second computer; Remove erases\n  the key at once and tells the other side.\n\n  Mailboxes with friends work like ordinary ones, across the network:\n  Friends... → Mailboxes... → New... proposes one to a friend with\n  this end in the folder of the active panel; the friend picks their\n  end with Accept here. The side the files flow to always writes them\n  itself: twa looks at the friend’s end when you enter the mailbox or\n  when the friend says it has something new, asks as usual, and the\n  daemon fetches what you chose — then the files go into place with\n  history and undo. On Windows each file that came over the network\n  carries the mark of its origin.\n\n  What comes over the network goes through a sieve first: Options →\n  Sharing names files that are never accepted (programs and scripts by\n  default) and the largest file — such files are not even downloaded.\n  Before files go into place, the system’s antivirus scans them (on\n  Windows the attachment service, which calls Defender or another\n  registered antivirus; on Linux ClamAV, if installed) — by itself,\n  after asking, or never. A flagged file stays in the waiting room.\n",
+    "console": "The old Windows console",
+    "consoled": "  The program draws with the terminal's characters: frames, arrows and\n  the letters of every language. The old Windows console (Windows 7, 8\n  and 8.1, or the legacy console from the settings) with a raster font\n  knows only some of them, so while it runs the program switches the\n  window to Consolas or Lucida Console and gives the old font back on\n  leaving. If the switch fails, frames and some letters come out as\n  question marks — then a TrueType font has to be picked on the Font\n  tab of the window's Properties."
+  },
+  "kind": {
+    "movie": "Movie",
+    "series": "Series",
+    "season": "Season",
+    "episode": "Episode",
+    "album": "Album",
+    "track": "Track",
+    "book": "Book",
+    "cycle": "Cycle"
+  },
+  "shelf": {
+    "numbered": "{} {}",
+    "specials": "Specials",
+    "dated": "{} · {}",
+    "title": "Shelf",
+    "layout": "Layout",
+    "realm": "Realm"
+  },
+  "layout": {
+    "plex": "Plex",
+    "jellyfin": "Jellyfin",
+    "emby": "Emby",
+    "kodi": "Kodi",
+    "neutral": "Neutral"
+  },
+  "realm": {
+    "film": "Films",
+    "music": "Music",
+    "book": "Books"
+  },
+  "save": {
+    "safe": "Beside, then rename",
+    "auto": "Auto: keep links/owner",
+    "direct": "In place"
+  },
+  "sizes": {
+    "long": "Whole: 3601G",
+    "short": "Short: 3.5T"
+  },
+  "units": {
+    "binary": "1024",
+    "decimal": "1000"
+  },
+  "prefixes": {
+    "mc": "As in MC: K, k",
+    "norm": "Standard: Ki, k"
+  },
+  "settings": {
+    "value": {
+      "on": "on",
+      "off": "off"
+    },
+    "title": "Options",
+    "find": "Find:",
+    "hint": "Ctrl+D restores the default",
+    "reverts": "Ctrl+D restores the default: {}",
+    "damaged": {
+      "title": "Settings",
+      "text": "The settings file cannot be read:\n{}\n\nRepair fixes comments, trailing commas and a cut-off end; the original stays beside it as .broken. Skip starts on the defaults and saves nothing."
+    },
+    "matches": "Matches",
+    "none": "No libraries yet",
+    "appearance": {
+      "title": "Appearance",
+      "skin": "Skin",
+      "language": "Language",
+      "colors": "Colors",
+      "glyphs": "Characters",
+      "pictures": "Pictures",
+      "dropdown": "Drop down menus",
+      "about": "How the program looks and speaks: skin, language, colors and characters."
+    },
+    "panel": {
+      "title": "Panel",
+      "hidden": "Show hidden files",
+      "sort": "Sort by",
+      "reverse": "Reverse order",
+      "exact": "Case-sensitive sort",
+      "runnable": "Executables first",
+      "columns": "Columns",
+      "sizes": "Size format",
+      "units": "Divide sizes by",
+      "prefixes": "Unit prefixes",
+      "about": "What the file panels show and in which order."
+    },
+    "editor": {
+      "title": "Editor",
+      "wrap": "Wrap long lines",
+      "scrollbar": "Show scroll bar",
+      "save": "Save files",
+      "about": "How the built-in editor wraps lines and saves files."
+    },
+    "libraries": {
+      "title": "Libraries",
+      "add": "Add...",
+      "edit": "Edit...",
+      "forget": "Forget",
+      "about": "Film libraries known to the program; each keeps its own history on disk."
+    },
+    "shelf": {
+      "title": "Shelf",
+      "confirm_erase": "Confirm erasing",
+      "least_room": "Least free room (MB)",
+      "only": "Only recognized items",
+      "columns": "Columns",
+      "about": "How the panel works in a library: what it shows, which columns, and when it asks.",
+      "drop": "Copying into a library",
+      "recognize": "Film-like folders",
+      "tidy": "Tidying up (Alt+T)"
+    },
+    "metadata": {
+      "title": "Metadata",
+      "results": "Results shown",
+      "language": "Language",
+      "fallback": "Fallback language",
+      "films": "Film sources, in the order asked",
+      "music": "Music sources, in the order asked",
+      "about": "Where descriptions come from and in which language."
+    },
+    "keys": {
+      "title": "Keys",
+      "tmdb": "TMDB",
+      "about": "Keys to metadata services. Each user gets their own, free key."
+    },
+    "share": {
+      "title": "Sharing",
+      "about": "Sharing films with other computers: start at login, what never comes in, and the antivirus.",
+      "port": "Port",
+      "limit": "Speed limit (KB/s)",
+      "discovery": "Discovery servers",
+      "autostart": "Start at login when sharing",
+      "scan": "Scan incoming files",
+      "blocked": "Never accept files named",
+      "largest": "Largest file (GB, 0: any)"
+    },
+    "log": {
+      "title": "Log",
+      "level": "Level",
+      "keep": "Files kept"
+    }
+  },
+  "library": {
+    "title": "Library settings",
+    "existing": "Library",
+    "realm": "Realm",
+    "layout": "Layout",
+    "guessed": "guessed from content",
+    "found": "found in {} NFO files",
+    "none": "no NFO files found",
+    "stats": "{} folders, {} with NFO",
+    "forget": {
+      "text": "Forget",
+      "key": "F"
+    },
+    "described": "Write NFO from source descriptions",
+    "tidy": "Tidying up",
+    "ask": "Ask before tidying up without the plan"
+  },
+  "card": {
+    "title": "Card",
+    "name": "Title",
+    "year": "Year",
+    "years": "Years",
+    "by": "By",
+    "main": "main",
+    "parted": "{} (parts: {})",
+    "cuts": "Versions: {}",
+    "extras": "Extras: {}",
+    "unset": "-",
+    "yes": "yes",
+    "no": "no",
+    "writing": "writing…",
+    "nowhere": "This kind has no NFO file",
+    "unbound": "XML support is not available",
+    "invalid": "Invalid value in {}.",
+    "unsound": "The title or the years do not fit this kind.",
+    "write": {
+      "text": "Write",
+      "key": "W"
+    },
+    "trait": {
+      "original": "Original title",
+      "tagline": "Tagline",
+      "outline": "Outline",
+      "plot": "Plot",
+      "status": "Status",
+      "rated": "Rating",
+      "collection": "Set",
+      "language": "Language",
+      "runtime": "Runtime (min)",
+      "aired": "Aired",
+      "premiered": "Premiered",
+      "genre": "Genres",
+      "tag": "Tags",
+      "country": "Countries",
+      "studio": "Studios",
+      "label": "Labels",
+      "director": "Directors",
+      "writer": "Writers",
+      "cast": "Cast (Name as Role)",
+      "ids": "IDs (type=value)",
+      "style": "Styles",
+      "mood": "Moods",
+      "theme": "Themes",
+      "compilation": "Compilation"
+    },
+    "online": {
+      "text": "Search the web",
+      "key": "S"
+    },
+    "seeking": "Searching the web…",
+    "fetching": "Fetching the description…",
+    "sourced": "Description ready — “Write” saves it.",
+    "whence": "Sources: {}",
+    "poster": {
+      "text": "Fetch the poster",
+      "key": "p"
+    },
+    "cover": {
+      "text": "Fetch the cover",
+      "key": "c"
+    },
+    "posting": "Writing the NFO and fetching the poster…",
+    "covering": "Writing the NFO and fetching the cover…",
+    "unpostered": "The NFO is written, the poster is not: {}",
+    "uncovered": "The NFO is written, the cover is not: {}",
+    "section": {
+      "identity": "Identity",
+      "description": "Description",
+      "people": "People",
+      "ids": "Identifiers"
+    }
+  },
+  "plan": {
+    "title": "Tidy up: {}",
+    "before": "Now",
+    "after": "After",
+    "certain": "Certain ({})",
+    "doubtful": "To confirm ({})",
+    "clashing": "Clashes ({})",
+    "unknown": "Unknown ({}) — they stay where they are",
+    "tidy": "In order ({})",
+    "carry": {
+      "text": "Carry out {}",
+      "key": "o"
+    },
+    "certainty": {
+      "low": "low",
+      "fair": "medium",
+      "high": "high"
+    },
+    "evidence": {
+      "name": "the file name",
+      "folder": "the folder name",
+      "nfo": "the NFO file",
+      "ids": "database ids",
+      "tags": "the tags in the file"
+    },
+    "described": "{} · recognized from {}, certainty {}",
+    "clash": "Target taken: {}",
+    "stranger": "Not recognized — stays where it is",
+    "planning": "Looking through the library...",
+    "carrying": "Tidying up...",
+    "done": "Tidied up {} of {} items.",
+    "halted": "Stopped after {} of {} items.",
+    "missed": "Skipped {}: target taken or source gone.",
+    "films": "Tidying up works for film and music libraries only for now.",
+    "vanished": "It is no longer on disk",
+    "matching": "Matching {} of {}...",
+    "matched": "{} — from {}, match {}%",
+    "picked": "{} — from {}, chosen by hand",
+    "undecided": "{} · candidates from {}: {}, none decides",
+    "hitch": {
+      "keyless": "Without a {} key films are known only by their names on disk.",
+      "refused": "{} refused the key.",
+      "broken": "{} does not answer — the items stay as recognized from disk.",
+      "secured": "{}: {} The items stay as recognized from disk."
+    },
+    "rejected": "{} · none of the candidates from {} — chosen by hand",
+    "nfo": {
+      "fresh": " · new NFO: {}",
+      "filled": " · NFO gets filled in: {}",
+      "counted": " · NFO new: {}, filled in: {}"
+    },
+    "posters": {
+      "text": "Posters for the ticked",
+      "key": "P"
+    },
+    "covers": {
+      "text": "Covers for the ticked",
+      "key": "C"
+    },
+    "report": {
+      "text": "Report",
+      "key": "R",
+      "saved": "Report saved: {}",
+      "failed": "Cannot save the report: {}"
+    },
+    "readying": "Fetching descriptions and posters {} of {}...",
+    "covering": "Fetching descriptions and covers {} of {}...",
+    "undescribed": "NFO without source details: {} — made from the search results.",
+    "unpostered": "Posters that did not come or are not images: {}.",
+    "uncovered": "Covers that did not come or are not images: {}.",
+    "keyed": {
+      "text": "Enter the key...",
+      "key": "k"
+    },
+    "episodes": " · {} episodes",
+    "tracks": " · {} tracks",
+    "collided": " · stay put, their target is taken: {}",
+    "doubt": {
+      "many": " · Plex plays at most 8 parts",
+      "mixed": " · Plex needs every part in one format",
+      "discord": " · the tracks disagree on the album",
+      "unlike": " · the tags disagree with the folder name"
+    }
+  },
+  "undo": {
+    "title": "Undo entry {}: {}",
+    "after": "After undo",
+    "certain": "To undo ({})",
+    "tidy": "Already back ({})",
+    "unknown": "Gone ({})",
+    "carry": {
+      "text": "Undo {}",
+      "key": "U"
+    },
+    "went": "Goes back to: {}",
+    "carrying": "Undoing...",
+    "done": "Undid {} of {} items.",
+    "none": "Nothing to undo."
+  },
+  "redo": {
+    "title": "Redo entry {}: {}",
+    "after": "After redo",
+    "certain": "To redo ({})",
+    "tidy": "Already there ({})",
+    "unknown": "Gone ({})",
+    "carry": {
+      "text": "Redo {}",
+      "key": "R"
+    },
+    "went": "Goes again to: {}",
+    "carrying": "Redoing...",
+    "done": "Redid {} of {} items.",
+    "none": "Nothing to redo."
+  },
+  "history": {
+    "title": "History: {}",
+    "tidy": "Tidy up, items: {}",
+    "moves": "Tidy up, moves: {}",
+    "undo": "Undid entry {}",
+    "redo": "Redid: undid entry {}",
+    "drop": "Drop in, items: {}",
+    "outside": "Changes outside twa: {}",
+    "sync": "Synced folder, items: {}",
+    "unfinished": " (unfinished)",
+    "revert": {
+      "text": "Undo entry",
+      "key": "U"
+    },
+    "return": {
+      "text": "Return to this state",
+      "key": "R"
+    },
+    "close": {
+      "text": "Close",
+      "key": "C"
+    },
+    "asked": "Return to the state after entry {}? Entries to undo: {}.",
+    "returning": "Undoing entry {} of {}...",
+    "stopped": "Stopped at entry {}: a clash at {}.",
+    "returned": "Back to the state after entry {}.",
+    "halted": "Stopped after {} of {} entries.",
+    "none": "No history yet.",
+    "before": "Before",
+    "after": "After",
+    "when": "When",
+    "what": "What"
+  },
+  "recognize": {
+    "ask": "Suggest tidying up",
+    "auto": "Library on entry",
+    "menu": "Only from the menu"
+  },
+  "tidy": {
+    "settings": "As in the options",
+    "plan": "Always with the plan",
+    "certain": "Certain ones, no plan"
+  },
+  "alone": {
+    "ask": "Certain items: {}. Carry them out without showing the plan?",
+    "never": {
+      "text": "Don't ask again for this library",
+      "key": "D"
+    },
+    "run": {
+      "text": "Carry out",
+      "key": "o"
+    },
+    "show": {
+      "text": "Show the plan",
+      "key": "S"
+    }
+  },
+  "rest": {
+    "waiting": "Waiting for a decision: {}.",
+    "show": {
+      "text": "Show",
+      "key": "S"
+    }
+  },
+  "lens": {
+    "certain": "→ {}",
+    "doubtful": "candidates: {}; {} to choose",
+    "lonely": "to confirm; {} asks the sources",
+    "clashing": "collides; {} shows the plan"
+  },
+  "sources": {
+    "tmdb": "TMDB",
+    "tvmaze": "TVmaze",
+    "wikidata": "Wikidata",
+    "musicbrainz": "MusicBrainz",
+    "coverart": "Cover Art Archive",
+    "listenbrainz": "ListenBrainz",
+    "wikipedia": "Wikipedia"
+  },
+  "about": {
+    "title": "About",
+    "name": "Twilight Archivist",
+    "version": "Version {}",
+    "what": "A file manager for a film library",
+    "copyright": "Copyright © 2026 hv6erT",
+    "license": "Free software under the GNU GPL 3.0 or later, with no warranty",
+    "sources": "Metadata sources",
+    "logo": "TMDB",
+    "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "site": "https://www.themoviedb.org",
+    "tvmaze": "Series data from TVmaze (CC BY-SA) — https://www.tvmaze.com",
+    "wikidata": "Film, series and album data from Wikidata (CC0) — https://www.wikidata.org",
+    "musicbrainz": "Music data from MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
+    "coverart": "Covers from the Cover Art Archive — https://coverartarchive.org",
+    "listenbrainz": "Listeners' genres from ListenBrainz — https://listenbrainz.org",
+    "wikipedia": "Outlines from Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+  },
+  "candidates": {
+    "title": "Candidates: {}",
+    "named": "Title",
+    "original": "Original",
+    "released": "Year",
+    "match": "Match",
+    "wanted": "Search another title:",
+    "year": "year:",
+    "pick": {
+      "text": "Pick",
+      "key": "P"
+    },
+    "none": {
+      "text": "None of them",
+      "key": "N"
+    },
+    "search": {
+      "text": "Search",
+      "key": "S"
+    },
+    "fetching": "Fetching details...",
+    "searching": "Searching...",
+    "empty": "No candidates — try another title.",
+    "badyear": "The year is a number, for example 1995.",
+    "directed": "Directed by {}",
+    "minutes": "{} min",
+    "hitch": {
+      "keyless": "Searching the web needs a key — enter it in Options → Keys; help (F1) says how to get one.",
+      "refused": "The source refused the key — check it in Options → Keys.",
+      "broken": "The source does not answer — try again in a moment."
+    },
+    "poster": {
+      "text": "Poster",
+      "key": "o"
+    },
+    "posting": "Fetching the poster...",
+    "posterless": "This candidate has no poster.",
+    "unpictured": "The poster cannot be shown: the file is not a picture."
+  },
+  "drop": {
+    "place": "Put in place by layout",
+    "copy": "Plain copy",
+    "title": "Drop into: {}",
+    "after": "In the library",
+    "certain": "In place ({})",
+    "doubtful": "To confirm ({}) — they land as they are until you pick a candidate (Enter)",
+    "clashing": "Clashes ({}) — something already stands there",
+    "unknown": "Unknown ({}) — they land as they are",
+    "tidy": "Already there ({})",
+    "carry": {
+      "text": "Drop in {}",
+      "key": "D"
+    },
+    "carrying": "Dropping in...",
+    "done": "Dropped in {} of {} items.",
+    "planning": "Looking at what comes in...",
+    "plain": {
+      "text": "Plain copy",
+      "key": "l"
+    }
+  },
+  "mail": {
+    "waiting": "Mailbox: {} waiting ·",
+    "title": "Mailbox: {}",
+    "list": "Mailboxes",
+    "existing": "Mailbox",
+    "fresh_title": "New mailbox",
+    "box": "Mailbox",
+    "kind": "Kind",
+    "mode": "Mode",
+    "count": "Waiting",
+    "files": "Files",
+    "sending": "outgoing",
+    "receiving": "incoming",
+    "both": "two-way",
+    "own": "by itself",
+    "ask": "ask",
+    "manual": "manually",
+    "here": "This end (where you stand):",
+    "there": "Other end:",
+    "here_is": "Here:  {}",
+    "there_is": "There: {}",
+    "empty": "No mailboxes yet — New makes one from this panel's folder to the other panel's.",
+    "media": {
+      "all": "all",
+      "films": "films with subtitles, posters and NFO",
+      "video": "video only",
+      "music": "music",
+      "books": "books",
+      "custom": "as in the settings file"
+    },
+    "absolute": "Give the other end as a full path.",
+    "nested": "The ends cannot lie one inside the other.",
+    "nowhere": "Stand in a folder first — the mailbox starts where you stand.",
+    "fresh": "New ({})",
+    "altered": "Changed ({})",
+    "removed": "Removed ({}) — the other side goes to the bin",
+    "clash": "Conflicts ({}) — changed on both sides, tick the side that wins",
+    "risky": "Runnable files ({}) — check them before you tick",
+    "runnable": "this file runs on its own — let it in only if you trust where it came from",
+    "library": "Items waiting: {} — for the library {}.\nDrop them in through the plan?",
+    "carrying": "Syncing {} of {}...",
+    "done": "Synced {} of {}.",
+    "itself": "Mailbox {}: files that went by themselves: {}."
+  },
+  "mailbox": {
+    "moving": {
+      "text": "Move instead of copying (one-way only)",
+      "key": "M"
+    },
+    "close": {
+      "text": "Close mailbox",
+      "key": "x"
+    }
+  },
+  "mailsync": {
+    "carry": {
+      "text": "Sync {}",
+      "key": "S"
+    },
+    "later": {
+      "text": "Not now",
+      "key": "N"
+    },
+    "drop": {
+      "text": "Drop in...",
+      "key": "D"
+    }
+  },
+  "mailboxes": {
+    "new": {
+      "text": "New...",
+      "key": "N"
+    },
+    "edit": {
+      "text": "Change...",
+      "key": "C"
+    },
+    "now": {
+      "text": "Sync now",
+      "key": "S"
+    },
+    "leave": {
+      "text": "Close",
+      "key": "l"
+    }
+  },
+  "places": {
+    "title": "This computer",
+    "free": "Free",
+    "away": "unreachable",
+    "gone": "{} is unreachable.",
+    "home": "Home",
+    "desktop": "Desktop",
+    "documents": "Documents",
+    "downloads": "Downloads",
+    "music": "Music",
+    "pictures": "Pictures",
+    "videos": "Videos"
+  },
+  "destination": {
+    "title": "Go to",
+    "prompt": "Folder or share:"
+  },
+  "share": {
+    "reaching": "Connecting to {}…",
+    "login": {
+      "title": "Network share",
+      "asks": "{} asks for a login.",
+      "user": "User:",
+      "password": "Password:"
+    },
+    "remember": {
+      "text": "Remember in the system",
+      "key": "R"
+    },
+    "list": {
+      "title": "Shares on {}",
+      "empty": "{} shows no shares. Type the address with the share name."
+    },
+    "refused": {
+      "login": "{} did not accept this user or password.",
+      "missing": "{} — no such share.",
+      "network": "Cannot reach {}: the server does not answer or there is no network.",
+      "conflict": "Windows is already connected to {} as another user — one server, one account. Disconnect that connection in the system (net use) and try again.",
+      "unsupported": "This system cannot enter {} by itself. Mount the share in the system and type its path.",
+      "other": "Cannot enter {}: {}"
+    }
+  },
+  "info": {
+    "title": "Info",
+    "file": "File",
+    "size": "Size",
+    "modified": "Modified",
+    "accessed": "Accessed",
+    "rights": "Rights",
+    "owner": "Owner",
+    "links": "Links",
+    "target": "Target",
+    "item": "Item",
+    "made": "Contents",
+    "share": "Share",
+    "volume": "Volume",
+    "format": "File system",
+    "free": "Free space",
+    "space": "{} free of {} ({}%)"
+  },
+  "invite": {
+    "title": "Share",
+    "what": "What: {}",
+    "items": "{} items",
+    "name": "Name (for you):",
+    "kinds": "Kinds of files:",
+    "video": {
+      "text": "Video",
+      "key": "V"
+    },
+    "subtitles": {
+      "text": "Subtitles",
+      "key": "S"
+    },
+    "images": {
+      "text": "Images",
+      "key": "I"
+    },
+    "card": {
+      "text": "Card (NFO)",
+      "key": "N"
+    },
+    "other": {
+      "text": "Other",
+      "key": "t"
+    },
+    "valid_label": "Valid for:",
+    "valid": {
+      "hour": "an hour",
+      "day": "a day",
+      "week": "a week",
+      "month": "a month",
+      "forever": "ever"
+    },
+    "files": "Files at most:",
+    "data": "Data at most (GB):",
+    "persons": "Computers at most:",
+    "speed": "Speed at most (KB/s):",
+    "alphabet_label": "Code:",
+    "alphabet": {
+      "mixed": "letters and digits",
+      "letters": "letters only",
+      "digits": "digits only"
+    },
+    "empty_is_none": "An empty field means no limit.",
+    "no_kind": "Tick at least one kind of files.",
+    "numbers": "Limits take whole numbers above zero.",
+    "nothing": "First point at something in the panel to share.",
+    "friendship": {
+      "text": "Lets the taker become a friend",
+      "key": "L"
+    }
+  },
+  "invitations": {
+    "title": "Invitations",
+    "name": "Name",
+    "label": "Code",
+    "state_column": "State",
+    "used_column": "Taken",
+    "used": "{} files · {}",
+    "state": {
+      "active": "active",
+      "paused": "paused",
+      "revoked": "revoked",
+      "expired": "expired",
+      "exhausted": "used up",
+      "stalled": "paused after attempts"
+    },
+    "scope": "Shares: {}",
+    "last": "Last: {} — {}",
+    "empty": "No invitations yet. Point at something in a panel and use Share...",
+    "pause": {
+      "text": "Pause",
+      "key": "P"
+    },
+    "resume": {
+      "text": "Resume",
+      "key": "R"
+    },
+    "extend": {
+      "text": "Extend by a week",
+      "key": "E"
+    },
+    "revoke": {
+      "text": "Revoke",
+      "key": "v"
+    },
+    "code": {
+      "text": "Show code",
+      "key": "S"
+    },
+    "forget": {
+      "text": "Forget",
+      "key": "F"
+    },
+    "leave": {
+      "text": "Close",
+      "key": "C"
+    }
+  },
+  "received": {
+    "title": "Received",
+    "label": "Code",
+    "stage_column": "Stage",
+    "progress": "Progress",
+    "why": "Notes",
+    "stage": {
+      "waiting": "waiting",
+      "running": "fetching",
+      "paused": "paused",
+      "done": "done",
+      "failed": "refused",
+      "cancelled": "cancelled"
+    },
+    "into": "Into: {}",
+    "from": "From: {}",
+    "nearby": "Looked for in this network",
+    "empty": "Nothing received yet. Accept an invitation...",
+    "accept": {
+      "text": "Accept invitation...",
+      "key": "A"
+    },
+    "pause": {
+      "text": "Pause",
+      "key": "P"
+    },
+    "resume": {
+      "text": "Resume",
+      "key": "R"
+    },
+    "cancel": {
+      "text": "Stop",
+      "key": "S"
+    },
+    "forget": {
+      "text": "Forget",
+      "key": "F"
+    },
+    "place": {
+      "text": "Into the library",
+      "key": "I"
+    },
+    "leave": {
+      "text": "Close",
+      "key": "C"
+    }
+  },
+  "accept": {
+    "title": "Accept invitation",
+    "code": "Code (label-word):",
+    "address": "Address (empty: look in this network):",
+    "library": "Into library:",
+    "none": "(no film library)",
+    "no_library": "Add a film library first (Command → Library settings...).",
+    "bad_code": "This is not a code from an invitation — it looks like label-word.",
+    "bad_address": "An address goes with its port, e.g. 203.0.113.7:50000; several — separated by commas.",
+    "befriend": {
+      "text": "Also become friends",
+      "key": "A"
+    }
+  },
+  "sharing": {
+    "title": "Invitation",
+    "code_is": "Code: {}",
+    "near": "In this network: {}",
+    "far": "From the world: {}",
+    "none": "none",
+    "shared": "The router gave an address that is not public itself (CGNAT or a second router) — nobody gets here from the world. In this network the code alone is enough.",
+    "no_door": "The router did not open a port — from the world it may not work. In this network the code alone is enough.",
+    "hint": "Give the code; in the same network the address is not needed.",
+    "no_where": "The sharing service gave no addresses.",
+    "refused": "Sharing refused: {}"
+  },
+  "reason": {
+    "bad": "a malformed request",
+    "unknown": "no such invitation",
+    "revoked": "the invitation was revoked",
+    "expired": "the invitation expired",
+    "exhausted": "the invitation is used up",
+    "denied": "wrong code",
+    "version": "a different twa version",
+    "forgotten": "the code was lost",
+    "paused": "paused by the sharer",
+    "stalled": "too many attempts — a short break",
+    "crowded": "too many computers",
+    "changed": "files keep changing at the source",
+    "nowhere": "not found in this network",
+    "no-space": "not enough disk space",
+    "unreachable": "cannot connect",
+    "not-serving": "the service does not share",
+    "not-taking": "the service does not fetch",
+    "unknown-ask": "the service does not know this request",
+    "done": "already done",
+    "cancelled": "already cancelled",
+    "empty": "nothing arrived",
+    "no-library": "this library is no longer in the settings",
+    "no-friendship": "the invitation does not offer friendship",
+    "unknown-friend": "the other side does not know us any more",
+    "wrong-key": "the keys do not match"
+  },
+  "friends": {
+    "title": "Friends",
+    "name": "Name",
+    "bond_column": "State",
+    "seen_column": "Last talk",
+    "mine_mark": "{} · my computer",
+    "empty": "No friends yet. Invite a friend, or add one with a code from them.",
+    "print": "Fingerprint: {} — compare it aloud with your friend.",
+    "refused": "Refused: {}",
+    "trouble": "Last trouble: {}",
+    "reaches": "Addresses: {}",
+    "nearby": "Looked for in this network",
+    "default_name": "Friend {}",
+    "invitation_name": "Friendship",
+    "rename_title": "Rename friend",
+    "remove_title": "Remove friend",
+    "remove_asked": "Remove {}? The key is erased and the other side is told.",
+    "asking": "Asking with the code {}…",
+    "bond": {
+      "asking": "asking",
+      "agreed": "friends",
+      "refused": "refused"
+    },
+    "invite": {
+      "text": "Invite a friend...",
+      "key": "I"
+    },
+    "add": {
+      "text": "Add with a code...",
+      "key": "A"
+    },
+    "rename": {
+      "text": "Rename...",
+      "key": "R"
+    },
+    "mine": {
+      "text": "My computer",
+      "key": "M"
+    },
+    "call": {
+      "text": "Call now",
+      "key": "C"
+    },
+    "remove": {
+      "text": "Remove",
+      "key": "e"
+    },
+    "leave": {
+      "text": "Close",
+      "key": "l"
+    },
+    "boxes": {
+      "text": "Mailboxes...",
+      "key": "b"
+    }
+  },
+  "befriend": {
+    "title": "Add a friend",
+    "name": "Name (for you):",
+    "no_name": "Give the friend a name."
+  },
+  "boxes": {
+    "title": "Mailboxes with friends",
+    "name": "Name",
+    "friend": "Friend",
+    "way_column": "Direction",
+    "state_column": "State",
+    "news": "new files",
+    "here": "Here: {}",
+    "nowhere": "No folder here yet — Accept here uses the active panel’s folder.",
+    "empty": "No mailboxes with friends yet. Enter a folder and use New...",
+    "offer_title": "Mailbox with a friend",
+    "name_label": "Name:",
+    "friend_label": "Friend:",
+    "way_label": "Direction:",
+    "nobody": "(no friends)",
+    "no_friend": "Add a friend first (Command → Friends...).",
+    "no_name": "Give the mailbox a name.",
+    "pick_folder": "First enter the folder that is to be this end of the mailbox.",
+    "close_title": "Close mailbox",
+    "close_asked": "Close {}? Files stay where they are; the friend is told.",
+    "nothing": "{}: nothing new from the friend.",
+    "pulling": "Fetching {} files from {}…",
+    "brought": "Brought: {} files.",
+    "way": {
+      "sending": "to friend",
+      "receiving": "from friend",
+      "both": "both ways"
+    },
+    "course": {
+      "offered": "waiting for friend",
+      "proposed": "proposed to you",
+      "agreed": "ready"
+    },
+    "offer": {
+      "text": "New...",
+      "key": "N"
+    },
+    "accept": {
+      "text": "Accept here",
+      "key": "A"
+    },
+    "sync": {
+      "text": "Sync now",
+      "key": "S"
+    },
+    "close": {
+      "text": "Close mailbox",
+      "key": "C"
+    },
+    "leave": {
+      "text": "Close",
+      "key": "l"
+    }
+  },
+  "scan": {
+    "auto": "by itself",
+    "ask": "ask first",
+    "off": "never"
+  },
+  "sweep": {
+    "title": "Antivirus",
+    "asked": "Scan {} incoming files with the antivirus before they go into place?",
+    "scanning": "Scanning incoming files…",
+    "infected": "The antivirus flagged: {}. They stay in the waiting room, not in place.",
+    "unanswered": "No antivirus answered — the files were not scanned."
+  },
+  "handshake": {
+    "ciphers": "This system does not know the ciphers {} requires.",
+    "untrusted": "This system does not trust the issuer of the certificate of {} — on older Windows, updating the root certificates usually helps.",
+    "expired": "The certificate of {} has expired or is not valid yet — check the computer's clock.",
+    "misnamed": "The server's certificate does not belong to {} — the connection may have been intercepted."
+  }
+}

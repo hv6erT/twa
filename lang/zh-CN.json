@@ -1,0 +1,1604 @@
+{
+  "meta": {
+    "altgr": "",
+    "name": "简体中文",
+    "decimal": "."
+  },
+  "menu": {
+    "left": {
+      "text": "左侧(L)",
+      "key": "L"
+    },
+    "file": {
+      "text": "文件(F)",
+      "key": "F"
+    },
+    "command": {
+      "text": "命令(C)",
+      "key": "C"
+    },
+    "options": {
+      "text": "选项(O)",
+      "key": "O"
+    },
+    "right": {
+      "text": "右侧(R)",
+      "key": "R"
+    },
+    "quit": "退出"
+  },
+  "command": {
+    "user": {
+      "text": "用户菜单(U)",
+      "key": "U"
+    },
+    "initialize": {
+      "text": "片库设置(L)...",
+      "key": "L"
+    },
+    "card": {
+      "text": "卡片(C)...",
+      "key": "C",
+      "shortcut": "Alt+C"
+    },
+    "tidy": {
+      "text": "整理(T)...",
+      "key": "T",
+      "shortcut": "Alt+T"
+    },
+    "undo": {
+      "text": "撤销(N)",
+      "key": "N",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "重做(R)",
+      "key": "R",
+      "shortcut": "Ctrl+Y"
+    },
+    "history": {
+      "text": "片库历史(H)...",
+      "key": "H"
+    },
+    "mail": {
+      "text": "同步文件夹(M)...",
+      "key": "M"
+    },
+    "share": {
+      "text": "共享(A)...",
+      "key": "A"
+    },
+    "invitations": {
+      "text": "邀请(I)...",
+      "key": "I"
+    },
+    "received": {
+      "text": "已接收(E)...",
+      "key": "E"
+    },
+    "friends": {
+      "text": "好友(F)...",
+      "key": "F"
+    },
+    "screens": {
+      "text": "屏幕列表(S)",
+      "key": "S"
+    }
+  },
+  "options": {
+    "open": {
+      "text": "选项(O)...",
+      "key": "O"
+    },
+    "auto": "自动",
+    "mono": "单色",
+    "ansi": "16 色",
+    "palette": "256 色",
+    "rgb": "1600 万色",
+    "ascii": "ASCII",
+    "unicode": "Unicode",
+    "pixels": "尽量用像素",
+    "sextants": "尽量用六分块",
+    "blocks": "字符块",
+    "about": {
+      "text": "关于(A)...",
+      "key": "A"
+    },
+    "system": "跟随系统"
+  },
+  "file": {
+    "view": {
+      "text": "查看(V)",
+      "key": "V"
+    },
+    "edit": {
+      "text": "编辑(E)",
+      "key": "E"
+    },
+    "copy": {
+      "text": "复制(C)",
+      "key": "C"
+    },
+    "move": {
+      "text": "重命名或移动(R)",
+      "key": "R"
+    },
+    "mkdir": {
+      "text": "新建目录(M)",
+      "key": "M"
+    },
+    "delete": {
+      "text": "删除(D)",
+      "key": "D"
+    },
+    "select": {
+      "text": "选择一组(S)",
+      "key": "S"
+    },
+    "unselect": {
+      "text": "取消选择一组(U)",
+      "key": "U"
+    },
+    "invert": {
+      "text": "反向选择(I)",
+      "key": "I"
+    }
+  },
+  "panel": {
+    "name": "名称",
+    "size": "大小",
+    "time": "修改时间",
+    "title": "标题",
+    "year": "年份",
+    "genre": "类型",
+    "runtime": "分钟",
+    "rated": "分级",
+    "updir": "<上级>",
+    "subdir": "<目录>",
+    "listing": {
+      "text": "文件列表(G)",
+      "key": "G"
+    },
+    "quick": {
+      "text": "快速查看(Q)",
+      "key": "Q"
+    },
+    "info": {
+      "text": "信息(I)",
+      "key": "I"
+    },
+    "tree": {
+      "text": "目录树(T)",
+      "key": "T"
+    },
+    "panelize": {
+      "text": "面板化(Z)",
+      "key": "Z"
+    },
+    "format": {
+      "text": "列表格式(L)...",
+      "key": "L"
+    },
+    "sort": {
+      "text": "排序方式(S)...",
+      "key": "S"
+    },
+    "filter": {
+      "text": "过滤器(F)...",
+      "key": "F"
+    },
+    "encoding": {
+      "text": "编码(E)...",
+      "key": "E"
+    },
+    "ftp": {
+      "text": "FTP 连接(P)...",
+      "key": "P"
+    },
+    "shell": {
+      "text": "Shell 连接(H)...",
+      "key": "H"
+    },
+    "sftp": {
+      "text": "SFTP 连接(N)...",
+      "key": "N"
+    },
+    "computer": {
+      "text": "此电脑(C)",
+      "key": "C"
+    },
+    "destination": {
+      "text": "转到(O)...",
+      "key": "O",
+      "shortcut": "Ctrl+G"
+    },
+    "rescan": {
+      "text": "刷新(R)",
+      "key": "R"
+    },
+    "marked": {
+      "one": "{}，{} 个文件",
+      "many": "{}，{} 个文件"
+    },
+    "reading": "正在读取…",
+    "lens": "",
+    "proposal": "看起来是电影：{} 项。  {} — 整理"
+  },
+  "legend": {
+    "help": "帮助",
+    "menu": "菜单",
+    "view": "查看",
+    "edit": "编辑",
+    "copy": "复制",
+    "move": "移动",
+    "mkdir": "新目录",
+    "delete": "删除",
+    "pull": "下拉",
+    "quit": "退出"
+  },
+  "preview": {
+    "help": "帮助",
+    "unwrap": "不换行",
+    "quit": "退出",
+    "hex": "16进制",
+    "goto": "跳转",
+    "search": "搜索",
+    "raw": "原始",
+    "format": "格式",
+    "frames": "{}/{}",
+    "loading": "加载中…",
+    "paused": "已暂停",
+    "pause": "暂停",
+    "play": "播放",
+    "prev": "上一个",
+    "next": "下一个",
+    "first": "第一个"
+  },
+  "error": {
+    "title": "错误",
+    "ok": "确定",
+    "visit": "无法进入目录“{}”",
+    "open": "无法打开“{}”",
+    "make": "无法创建目录“{}”",
+    "erase": "无法删除“{}”",
+    "copy": "无法复制“{}”",
+    "move": "无法移动“{}”",
+    "save": "无法写入“{}”",
+    "handbook": "无法读取用户菜单“{}”"
+  },
+  "handbook": {
+    "title": "用户菜单",
+    "none": "此处没有适用的命令",
+    "ask": "参数",
+    "code": "退出码：{}",
+    "pause": "按 Enter 返回"
+  },
+  "sort": {
+    "title": "排序方式",
+    "name": "名称",
+    "extension": "扩展名",
+    "size": "大小",
+    "written": "修改时间",
+    "none": "不排序",
+    "runnable": {
+      "text": "可执行文件优先(F)",
+      "key": "F"
+    },
+    "exact": {
+      "text": "区分大小写(E)",
+      "key": "E"
+    },
+    "reverse": {
+      "text": "逆序(R)",
+      "key": "R"
+    }
+  },
+  "dialog": {
+    "ok": {
+      "text": "确定(O)",
+      "key": "O"
+    },
+    "cancel": {
+      "text": "取消(C)",
+      "key": "C"
+    },
+    "yes": {
+      "text": "是(Y)",
+      "key": "Y"
+    },
+    "no": {
+      "text": "否(N)",
+      "key": "N"
+    },
+    "all": {
+      "text": "全部(L)",
+      "key": "L"
+    },
+    "none": {
+      "text": "全不(E)",
+      "key": "E"
+    },
+    "abort": {
+      "text": "中止(A)",
+      "key": "A"
+    },
+    "ignore": {
+      "text": "忽略(I)",
+      "key": "I"
+    },
+    "ignoreall": {
+      "text": "全部忽略(G)",
+      "key": "G"
+    },
+    "retry": {
+      "text": "重试(R)",
+      "key": "R"
+    },
+    "repair": {
+      "text": "修复(P)",
+      "key": "P"
+    },
+    "restore": {
+      "text": "恢复默认值(D)",
+      "key": "D"
+    },
+    "skip": {
+      "text": "跳过(S)",
+      "key": "S"
+    }
+  },
+  "filter": {
+    "title": "过滤器",
+    "only": {
+      "text": "仅文件(F)",
+      "key": "F"
+    },
+    "exact": {
+      "text": "区分大小写(E)",
+      "key": "E"
+    }
+  },
+  "make": {
+    "title": "新建目录",
+    "prompt": "输入目录名："
+  },
+  "erase": {
+    "title": "删除",
+    "file": "删除文件\n“{}”？",
+    "directory": "删除目录\n“{}”？",
+    "many": "删除 {} 个文件？"
+  },
+  "copy": {
+    "title": "复制",
+    "file": "将文件“{}”复制到：",
+    "directory": "将目录“{}”复制到：",
+    "many": "将 {} 个文件复制到："
+  },
+  "move": {
+    "title": "移动",
+    "file": "将文件“{}”移动到：",
+    "directory": "将目录“{}”移动到：",
+    "many": "将 {} 个文件移动到："
+  },
+  "select": {
+    "on": "选择",
+    "off": "取消选择"
+  },
+  "clash": {
+    "new": "新文件：",
+    "existing": "现有文件：",
+    "one": "覆盖此文件？",
+    "many": "覆盖所有文件？"
+  },
+  "edit": {
+    "saving": "正在保存…",
+    "marking": "标记",
+    "title": "编辑",
+    "help": "帮助",
+    "save": "保存",
+    "mark": "标记",
+    "replace": "替换",
+    "copy": "复制",
+    "move": "移动",
+    "search": "搜索",
+    "delete": "删除",
+    "pull": "下拉",
+    "quit": "退出",
+    "changed": "文件已修改。退出前保存？"
+  },
+  "editmenu": {
+    "file": {
+      "text": "文件(F)",
+      "key": "F"
+    },
+    "edit": {
+      "text": "编辑(E)",
+      "key": "E"
+    },
+    "search": {
+      "text": "搜索(S)",
+      "key": "S"
+    },
+    "window": {
+      "text": "窗口(W)",
+      "key": "W"
+    }
+  },
+  "editfile": {
+    "open": {
+      "text": "打开(O)...",
+      "key": "O"
+    },
+    "save": {
+      "text": "保存(S)",
+      "key": "S"
+    },
+    "quit": {
+      "text": "退出(Q)",
+      "key": "Q"
+    }
+  },
+  "editwindow": {
+    "move": {
+      "text": "移动(M)",
+      "key": "M"
+    },
+    "resize": {
+      "text": "调整大小(R)",
+      "key": "R"
+    },
+    "full": {
+      "text": "全屏(F)",
+      "key": "F"
+    },
+    "next": {
+      "text": "下一个(N)",
+      "key": "N"
+    },
+    "previous": {
+      "text": "上一个(P)",
+      "key": "P"
+    },
+    "list": {
+      "text": "列表(L)...",
+      "key": "L"
+    },
+    "close": {
+      "text": "关闭(C)",
+      "key": "C"
+    },
+    "none": "(新文件)"
+  },
+  "openfile": {
+    "title": "打开文件",
+    "prompt": "输入文件名："
+  },
+  "editedit": {
+    "undo": {
+      "text": "撤销(U)",
+      "key": "U"
+    },
+    "redo": {
+      "text": "重做(R)",
+      "key": "R"
+    },
+    "mark": {
+      "text": "标记(M)",
+      "key": "M"
+    },
+    "copy": {
+      "text": "复制(C)",
+      "key": "C"
+    },
+    "move": {
+      "text": "移动(V)",
+      "key": "V"
+    },
+    "delete": {
+      "text": "删除(D)",
+      "key": "D"
+    },
+    "clip": {
+      "text": "复制到剪贴板(B)",
+      "key": "B"
+    },
+    "cut": {
+      "text": "剪切到剪贴板(T)",
+      "key": "T"
+    },
+    "paste": {
+      "text": "从剪贴板粘贴(P)",
+      "key": "P"
+    }
+  },
+  "editsearch": {
+    "find": {
+      "text": "搜索(S)...",
+      "key": "S"
+    },
+    "again": {
+      "text": "再次搜索(A)",
+      "key": "A"
+    },
+    "replace": {
+      "text": "替换(R)...",
+      "key": "R"
+    },
+    "jump": {
+      "text": "转到行(G)...",
+      "key": "G"
+    }
+  },
+  "screens": {
+    "title": "屏幕",
+    "panels": "面板",
+    "edit": "编辑：{}",
+    "view": "查看：{}"
+  },
+  "jump": {
+    "title": "转到行",
+    "prompt": "输入行号："
+  },
+  "search": {
+    "title": "搜索",
+    "replace": "替换",
+    "what": "输入搜索内容：",
+    "with": "输入替换内容：",
+    "cased": "区分大小写",
+    "regex": "正则表达式",
+    "whole": "全字匹配",
+    "backwards": "反向搜索",
+    "all": "全部替换",
+    "missing": "未找到搜索内容",
+    "replaced": "已替换 {} 处"
+  },
+  "help": {
+    "title": "帮助",
+    "board": "功能键",
+    "panel": "面板",
+    "menus": "菜单",
+    "self": "本列表",
+    "menu": "用户菜单",
+    "view": "查看文件",
+    "edit": "编辑文件",
+    "copy": "复制；复制到片库时先给出计划",
+    "move": "重命名或移动；移入片库时先给出计划",
+    "mkdir": "新建目录",
+    "delete": "删除",
+    "pull": "下拉菜单栏",
+    "quit": "退出程序",
+    "other": "切换到另一个面板",
+    "enter": "进入目录，运行文件",
+    "mark": "标记该项并下移",
+    "group": "按模式标记、按模式取消标记、反向选择",
+    "seek": "边输入边按名称查找",
+    "back": "缩短查找内容",
+    "stop": "停止查找或停止等待文件夹",
+    "rescan": "重新读取当前面板",
+    "hidden": "显示或隐藏点文件",
+    "trail": "沿浏览足迹后退或前进",
+    "computer": "在左侧或右侧面板中打开“此电脑”",
+    "bar": "进入或离开菜单栏",
+    "sides": "在菜单标题间移动",
+    "drop": "展开菜单",
+    "letter": "按带标记的字母选择",
+    "close": "离开菜单",
+    "card": "光标所在项的卡片",
+    "tidy": "整理片库：先给出计划，再执行移动",
+    "undo": "撤销最近一次片库整理",
+    "redo": "重做已撤销的操作",
+    "destination": "转到某个路径，也可以是网络共享",
+    "sources": "元数据来源",
+    "sourced": "  整理时，对于磁盘上的名称不能说明全部信息的项，程序会向 TMDB\n  （The Movie Database）查询，并建议使用原始标题加年份。\n  查询结果保存在片库的 .twa 文件夹中，因此同样的文件\n  只会查询一次。\n\n  TMDB 需要密钥。密钥是免费的：在 themoviedb.org 注册账户，\n  然后在账户设置的 API 部分申请密钥\n  （themoviedb.org/settings/api）。在“选项 → 密钥”中填入 API\n  密钥（v3）或读取访问令牌。没有密钥时，计划只能依据磁盘上的\n  名称。\n\n  剧集还会向 TVmaze 查询，它不需要密钥——因此即使没有 TMDB\n  密钥、电影保留磁盘上的名称，剧集仍能获得年份和各集标题。\n  磁盘上的各集标题与电影标题一样，\n  使用剧集的原始语言。\n\n  没有 TMDB 密钥时，电影会向 Wikidata 查询，它同样不需要密钥；\n  有密钥时，Wikidata 会补充 TMDB 缺少的信息。\n\n  查询哪些来源以及查询顺序，可在“选项 →\n  元数据”中设置。同一部电影来自多个来源的结果会合并为一个候选。\n  列表为空表示程序不向任何来源查询。\n\n  确定的项可以不经计划窗口直接执行：“选项 → 片架 →\n  整理”，或在单个片库的设置中设定。其余项在整理后的消息中\n  等待点击“显示”按钮。\n\n  专辑卡片会按标题和艺术家，或按文件标签中的编号询问 MusicBrainz。\n  封面来自 Cover Art Archive，听众的流派来自 ListenBrainz，Wikidata\n  和维基百科为专辑和电影补上其他来源缺少的内容。它们都不需要密钥。\n  建议旁边的“来源：”说明它从何而来。\n\n  整理音乐库时询问的来源与专辑卡片相同。专辑放到“艺术家/专辑 (年份)”下，\n  曲目命名为“NN - 标题”。在 Plex 下，各碟（CD1、Disc 2）的曲目移入专辑\n  文件夹，碟号放在曲号之前；其他服务器从子文件夹读取各碟，因此子文件夹\n  保留。封面存为 folder.jpg，简介写入 album.nfo。\n\n  剧集数据来自 TVmaze（CC BY-SA）。https://www.tvmaze.com\n  电影、剧集和专辑数据来自 Wikidata（CC0）。https://www.wikidata.org\n  音乐数据来自 MusicBrainz（CC0，流派为 CC BY-NC-SA）。https://musicbrainz.org\n  封面来自 Cover Art Archive。https://coverartarchive.org\n  听众流派来自 ListenBrainz。https://listenbrainz.org\n  摘要来自维基百科（CC BY-SA）。https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "mailbox": "同步文件夹",
+    "mailed": "  同步文件夹连接两个文件夹:你所在的那个(这边)和另一个(那边)。\n  命令 → 同步文件夹... 列出它们并新建。\n\n  发送从这边送到那边,接收从那边送到这边,双向则两边都送。删除会进入\n  它到达那一侧的回收站,每次同步都是历史中的一条记录,可以撤销。\n  普通文件夹把历史和回收站放在自己的 .twa 文件夹里。\n\n  当你进入同步文件夹,或用 twa 往里放东西时,它会查看待处理的内容并\n  询问。窗口显示两边:新增、修改、删除、冲突和可执行文件。新增和修改\n  已勾选;删除、冲突和可执行文件由你自己勾选。以后再说 保持原样 —\n  面板标题会显示等待的数量,列表中的 立即同步 会再次询问。\n\n  模式:自动 不经询问就送新增和修改的文件(可执行文件除外),其余的\n  再询问;询问 总是询问;手动 只计数。\n\n  通向电影片库的单向同步文件夹像 F5 放入片库一样按计划放入:识别、\n  按布局命名并写 NFO。\n",
+    "chapter": {
+      "plan": "计划窗口",
+      "candidates": "候选",
+      "card": "卡片",
+      "options": "选项"
+    },
+    "walk": "在项之间移动",
+    "leaf": "按页移动",
+    "unfold": "显示或隐藏某项的文件",
+    "tick": "勾选或取消勾选该项",
+    "choose": "该项的候选",
+    "shut": "关闭且不做更改",
+    "take": "选定候选",
+    "aside": "下一个字段或按钮",
+    "back_aside": "上一个字段或按钮",
+    "sift": "在“查找”中输入，显示所有页面中匹配的设置",
+    "flip": "在“查找”中切换到下一页或上一页",
+    "restore": "将该设置恢复为默认值",
+    "unsift": "清除“查找”，然后关闭",
+    "sharing": "共享",
+    "shared": "  共享把电影直接交给另一台电脑，中间没有服务器。命令 → 共享... 用面板中选中的内容创建邀请：文件类型、有效期、文件数、数据量、电脑数和速度。邀请有一个便于口述的短代码 标签-词；词从不经过网络——双方用密码交换（CPace）核对，所以无法从窃听的对话中猜出代码。\n\n  代码窗口会显示地址：同一网络内只需代码，对方会自己找到你。外网的对方需要地址；路由器能做到的话会自己打开端口。路由器得到的不是公网地址（CGNAT）时，外网无人能到这里，窗口会说明。\n\n  命令 → 邀请... 列出全部邀请：暂停、继续、延长一周、撤销（立即生效，包括正在进行的获取）、显示代码、忘记。\n\n  命令 → 已接收... 列出你从别人那里获取的内容。接受邀请... 需要代码、地址（留空：在本网络中查找）和电影片库。获取在后台进行，关闭 twa 后也会继续，中断后从停下的地方接着来。放入片库 通过计划放入收到的内容，和用 F5 放入片库一样：识别、按布局命名、带 NFO。\n\n  好友是你信任超过一次邀请的电脑。命令 → 好友... → 邀请好友... 会像共享一样给出代码；对方用 用代码添加... 添加，或在接受允许成为好友的邀请时勾选 同时成为好友。之后双方持有同一把长密钥，并看到同一个指纹，可以大声核对。从此不再需要代码：立即呼叫 会在最后已知的地址或本网络中找到好友。我的电脑 标记你自己的第二台电脑；删除 会立即抹去密钥并通知对方。\n\n  与好友的信箱像普通信箱一样工作，只是通过网络：好友... → 信箱... → 新建... 向好友提议一个信箱，这一端是活动面板的文件夹；好友用 在此接受 选择自己的一端。文件总是由它流向的那一方写入：当你进入信箱或好友告知有新内容时，twa 会查看好友那一端，照常询问，服务会获取所选内容 — 然后文件带着历史和撤销放到位。在 Windows 上，每个经网络到达的文件都带有来源标记。\n\n  经网络传来的内容先经过筛子：选项 → 共享 指定永不接受的文件名（默认是程序和脚本）以及最大文件 — 这些文件根本不会下载。文件放到位之前，由系统的杀毒软件扫描（在 Windows 上是附件服务，它会调用 Defender 或其他已注册的杀毒软件；在 Linux 上若有 ClamAV 则用它）— 自动、询问后或从不。被标记的文件留在等候区。\n",
+    "console": "旧版 Windows 控制台",
+    "consoled": "  本程序用终端的字符绘制界面：边框、箭头和各种语言的文字。旧版 Windows\n  控制台（Windows 7、8 和 8.1，或设置中的旧版控制台）使用点阵字体时只\n  能显示其中一部分，因此程序运行期间会把窗口切换为 Consolas 或 Lucida\n  Console，退出时恢复原来的字体。如果切换失败，边框和部分文字会显示为\n  问号——这时请在窗口属性的“字体”选项卡中选择 TrueType 字体。"
+  },
+  "kind": {
+    "movie": "电影",
+    "series": "剧集",
+    "season": "季",
+    "episode": "集",
+    "album": "专辑",
+    "track": "曲目",
+    "book": "图书",
+    "cycle": "系列"
+  },
+  "shelf": {
+    "numbered": "{} {}",
+    "specials": "特别篇",
+    "dated": "{} · {}",
+    "title": "片架",
+    "layout": "布局",
+    "realm": "类别"
+  },
+  "layout": {
+    "plex": "Plex",
+    "jellyfin": "Jellyfin",
+    "emby": "Emby",
+    "kodi": "Kodi",
+    "neutral": "通用"
+  },
+  "realm": {
+    "film": "电影",
+    "music": "音乐",
+    "book": "图书"
+  },
+  "save": {
+    "safe": "先写副本再改名",
+    "auto": "自动：保留链接/属主",
+    "direct": "原地写入"
+  },
+  "sizes": {
+    "long": "完整: 3601G",
+    "short": "简短: 3.5T"
+  },
+  "units": {
+    "binary": "1024",
+    "decimal": "1000"
+  },
+  "prefixes": {
+    "mc": "同MC: K, k",
+    "norm": "标准: Ki, k"
+  },
+  "settings": {
+    "value": {
+      "on": "开",
+      "off": "关"
+    },
+    "title": "选项",
+    "find": "查找：",
+    "hint": "Ctrl+D 恢复默认值",
+    "reverts": "Ctrl+D 恢复默认值：{}",
+    "damaged": {
+      "title": "设置",
+      "text": "无法读取设置文件：\n{}\n\n“修复”会修正注释、多余的末尾逗号和被截断的结尾；原文件以 .broken 保存在旁边。“跳过”以默认设置启动，且不保存任何内容。"
+    },
+    "matches": "匹配项",
+    "none": "尚无片库",
+    "appearance": {
+      "title": "外观",
+      "skin": "皮肤",
+      "language": "语言",
+      "colors": "颜色",
+      "glyphs": "字符",
+      "pictures": "图片",
+      "dropdown": "下拉菜单",
+      "about": "程序的外观和语言：皮肤、语言、颜色和字符。"
+    },
+    "panel": {
+      "title": "面板",
+      "hidden": "显示隐藏文件",
+      "sort": "排序依据",
+      "reverse": "逆序",
+      "exact": "区分大小写",
+      "runnable": "可执行文件优先",
+      "columns": "列",
+      "sizes": "大小格式",
+      "units": "大小换算基数",
+      "prefixes": "单位前缀",
+      "about": "文件面板显示的内容及其顺序。"
+    },
+    "editor": {
+      "title": "编辑器",
+      "wrap": "长行自动换行",
+      "scrollbar": "显示滚动条",
+      "save": "保存文件",
+      "about": "内置编辑器如何换行和保存文件。"
+    },
+    "libraries": {
+      "title": "片库",
+      "add": "添加...",
+      "edit": "编辑...",
+      "forget": "移除",
+      "about": "程序已知的电影片库；每个片库在磁盘上保存自己的历史。"
+    },
+    "shelf": {
+      "title": "片架",
+      "confirm_erase": "删除前确认",
+      "least_room": "最少剩余空间(MB)",
+      "only": "仅显示已识别项",
+      "columns": "列",
+      "about": "面板在片库中的行为：显示什么、哪些列、何时询问。",
+      "drop": "复制到片库",
+      "recognize": "类似电影的文件夹",
+      "tidy": "整理 (Alt+T)"
+    },
+    "metadata": {
+      "title": "元数据",
+      "results": "显示结果数",
+      "language": "语言",
+      "fallback": "备用语言",
+      "films": "电影来源（按查询顺序）",
+      "music": "音乐来源（按查询顺序）",
+      "about": "简介从哪里获取，使用哪种语言。"
+    },
+    "keys": {
+      "title": "密钥",
+      "tmdb": "TMDB",
+      "about": "元数据服务的密钥。每位用户使用自己的免费密钥。"
+    },
+    "share": {
+      "title": "共享",
+      "about": "与其他电脑共享电影：登录时启动、永不接受的内容和杀毒软件。",
+      "port": "端口",
+      "limit": "速度限制 (KB/s)",
+      "discovery": "发现服务器",
+      "autostart": "共享时随系统启动",
+      "scan": "扫描传入的文件",
+      "blocked": "永不接受的文件名",
+      "largest": "最大文件（GB，0：不限）"
+    },
+    "log": {
+      "title": "日志",
+      "level": "级别",
+      "keep": "保留文件数"
+    }
+  },
+  "library": {
+    "title": "片库设置",
+    "existing": "片库",
+    "realm": "类别",
+    "layout": "布局",
+    "guessed": "根据内容推测",
+    "found": "在 {} 个 NFO 文件中找到",
+    "none": "未找到 NFO 文件",
+    "stats": "{} 个文件夹，其中 {} 个有 NFO",
+    "forget": {
+      "text": "移除(F)",
+      "key": "F"
+    },
+    "described": "根据来源简介写入 NFO",
+    "tidy": "整理",
+    "ask": "不经计划整理前先询问"
+  },
+  "card": {
+    "title": "卡片",
+    "name": "标题",
+    "year": "年份",
+    "years": "年份",
+    "by": "作者",
+    "main": "正片",
+    "parted": "{}（分段：{}）",
+    "cuts": "版本：{}",
+    "extras": "花絮：{}",
+    "unset": "-",
+    "yes": "是",
+    "no": "否",
+    "writing": "正在写入…",
+    "nowhere": "此类型没有 NFO 文件",
+    "unbound": "不支持 XML",
+    "invalid": "{} 中的值无效。",
+    "unsound": "标题或年份与此类型不符。",
+    "write": {
+      "text": "写入(W)",
+      "key": "W"
+    },
+    "trait": {
+      "original": "原始标题",
+      "tagline": "宣传语",
+      "outline": "概要",
+      "plot": "剧情",
+      "status": "状态",
+      "rated": "分级",
+      "collection": "系列",
+      "language": "语言",
+      "runtime": "片长（分钟）",
+      "aired": "播出日期",
+      "premiered": "首映日期",
+      "genre": "类型",
+      "tag": "标签",
+      "country": "国家/地区",
+      "studio": "制片公司",
+      "label": "唱片公司",
+      "director": "导演",
+      "writer": "编剧",
+      "cast": "演员（姓名 as 角色）",
+      "ids": "ID（类型=值）",
+      "style": "风格",
+      "mood": "情绪",
+      "theme": "主题",
+      "compilation": "合辑"
+    },
+    "online": {
+      "text": "网上搜索(S)",
+      "key": "S"
+    },
+    "seeking": "正在网上搜索…",
+    "fetching": "正在获取简介…",
+    "sourced": "简介已就绪 — 按“写入”保存。",
+    "whence": "来源：{}",
+    "poster": {
+      "text": "获取海报(P)",
+      "key": "P"
+    },
+    "cover": {
+      "text": "获取封面(C)",
+      "key": "C"
+    },
+    "posting": "正在写入 NFO 并获取海报…",
+    "covering": "正在写入 NFO 并获取封面…",
+    "unpostered": "NFO 已写入，海报未获取：{}",
+    "uncovered": "NFO 已写入，封面未获取：{}",
+    "section": {
+      "identity": "基本信息",
+      "description": "简介",
+      "people": "人员",
+      "ids": "标识符"
+    }
+  },
+  "plan": {
+    "title": "整理：{}",
+    "before": "现在",
+    "after": "之后",
+    "certain": "确定（{}）",
+    "doubtful": "待确认（{}）",
+    "clashing": "冲突（{}）",
+    "unknown": "未知（{}）— 保留原位",
+    "tidy": "已整齐（{}）",
+    "carry": {
+      "text": "执行 {}(O)",
+      "key": "O"
+    },
+    "certainty": {
+      "low": "低",
+      "fair": "中",
+      "high": "高"
+    },
+    "evidence": {
+      "name": "文件名",
+      "folder": "文件夹名",
+      "nfo": "NFO 文件",
+      "ids": "数据库 ID",
+      "tags": "文件标签"
+    },
+    "described": "{} · 依据{}识别，可信度{}",
+    "clash": "目标已被占用：{}",
+    "stranger": "未识别 — 保留原位",
+    "planning": "正在检查片库...",
+    "carrying": "正在整理...",
+    "done": "已整理 {} / {} 项。",
+    "halted": "在 {} / {} 项后停止。",
+    "missed": "跳过 {} 项：目标已被占用或源已不存在。",
+    "films": "目前整理功能仅适用于电影和音乐库。",
+    "vanished": "它已不在磁盘上",
+    "matching": "正在匹配 {} / {}...",
+    "matched": "{} — 来自 {}，匹配度 {}%",
+    "picked": "{} — 来自 {}，手动选择",
+    "undecided": "{} · 来自 {} 的候选：{} 个，无法确定",
+    "hitch": {
+      "keyless": "没有 {} 密钥时，电影只能依据磁盘上的名称识别。",
+      "refused": "{} 拒绝了该密钥。",
+      "broken": "{} 没有响应 — 各项保持按磁盘识别的结果。",
+      "secured": "{}: {} 各项保持按磁盘识别的结果。"
+    },
+    "rejected": "{} · 未采用 {} 的任何候选 — 手动选择",
+    "nfo": {
+      "fresh": " · 新 NFO：{}",
+      "filled": " · 补全 NFO：{}",
+      "counted": " · 新 NFO：{}，补全：{}"
+    },
+    "posters": {
+      "text": "为勾选项获取海报(P)",
+      "key": "P"
+    },
+    "covers": {
+      "text": "为勾选项获取封面(C)",
+      "key": "C"
+    },
+    "report": {
+      "text": "报告(R)",
+      "key": "R",
+      "saved": "报告已保存：{}",
+      "failed": "无法保存报告：{}"
+    },
+    "readying": "正在获取简介和海报 {} / {}...",
+    "covering": "正在获取简介和封面 {} / {}...",
+    "undescribed": "缺少来源详情的 NFO：{} — 根据搜索结果生成。",
+    "unpostered": "未获取到或不是图片的海报：{}。",
+    "uncovered": "未获取到或不是图片的封面：{}。",
+    "keyed": {
+      "text": "输入密钥(K)...",
+      "key": "K"
+    },
+    "episodes": " · {} 集",
+    "tracks": " · {} 首",
+    "collided": " · 保留原位，目标已被占用：{}",
+    "doubt": {
+      "many": " · Plex 最多播放 8 个分段",
+      "mixed": " · Plex 要求所有分段格式相同",
+      "discord": " · 各曲目的专辑标签不一致",
+      "unlike": " · 标签与文件夹名称不符"
+    }
+  },
+  "undo": {
+    "title": "撤销第 {} 条：{}",
+    "after": "撤销后",
+    "certain": "待撤销（{}）",
+    "tidy": "已复原（{}）",
+    "unknown": "已不存在（{}）",
+    "carry": {
+      "text": "撤销 {}(U)",
+      "key": "U"
+    },
+    "went": "移回：{}",
+    "carrying": "正在撤销...",
+    "done": "已撤销 {} / {} 项。",
+    "none": "没有可撤销的操作。"
+  },
+  "redo": {
+    "title": "重做第 {} 条：{}",
+    "after": "重做后",
+    "certain": "待重做（{}）",
+    "tidy": "已在目标位置（{}）",
+    "unknown": "已不存在（{}）",
+    "carry": {
+      "text": "重做 {}(R)",
+      "key": "R"
+    },
+    "went": "再次移到：{}",
+    "carrying": "正在重做...",
+    "done": "已重做 {} / {} 项。",
+    "none": "没有可重做的操作。"
+  },
+  "history": {
+    "title": "历史：{}",
+    "tidy": "整理，项数：{}",
+    "moves": "整理，移动数：{}",
+    "undo": "撤销了第 {} 条",
+    "redo": "重做：撤销了第 {} 条",
+    "drop": "放入，项数：{}",
+    "outside": "twa 之外的更改：{}",
+    "sync": "同步文件夹，项数：{}",
+    "unfinished": "（未完成）",
+    "revert": {
+      "text": "撤销此条(U)",
+      "key": "U"
+    },
+    "return": {
+      "text": "返回到此状态(R)",
+      "key": "R"
+    },
+    "close": {
+      "text": "关闭(C)",
+      "key": "C"
+    },
+    "asked": "返回到第 {} 条之后的状态？需撤销的条目：{}。",
+    "returning": "正在撤销第 {} / {} 条...",
+    "stopped": "在第 {} 条处停止：{} 处有冲突。",
+    "returned": "已返回到第 {} 条之后的状态。",
+    "halted": "在 {} / {} 条后停止。",
+    "none": "尚无历史记录。",
+    "before": "之前",
+    "after": "之后",
+    "when": "时间",
+    "what": "内容"
+  },
+  "recognize": {
+    "ask": "建议整理",
+    "auto": "进入即作为片库",
+    "menu": "仅从菜单"
+  },
+  "tidy": {
+    "settings": "同选项设置",
+    "plan": "始终显示计划",
+    "certain": "确定项不经计划"
+  },
+  "alone": {
+    "ask": "确定项：{}。不显示计划直接执行？",
+    "never": {
+      "text": "此片库不再询问(D)",
+      "key": "D"
+    },
+    "run": {
+      "text": "执行(O)",
+      "key": "O"
+    },
+    "show": {
+      "text": "显示计划(S)",
+      "key": "S"
+    }
+  },
+  "rest": {
+    "waiting": "等待决定：{}。",
+    "show": {
+      "text": "显示(S)",
+      "key": "S"
+    }
+  },
+  "lens": {
+    "certain": "→ {}",
+    "doubtful": "候选：{}；按 {} 选择",
+    "lonely": "待确认；按 {} 查询来源",
+    "clashing": "有冲突；按 {} 显示计划"
+  },
+  "sources": {
+    "tmdb": "TMDB",
+    "tvmaze": "TVmaze",
+    "wikidata": "Wikidata",
+    "musicbrainz": "MusicBrainz",
+    "coverart": "Cover Art Archive",
+    "listenbrainz": "ListenBrainz",
+    "wikipedia": "维基百科"
+  },
+  "about": {
+    "title": "关于",
+    "name": "Twilight Archivist",
+    "version": "版本 {}",
+    "what": "电影片库文件管理器",
+    "copyright": "Copyright © 2026 hv6erT",
+    "license": "GNU GPL 3.0 或更高版本下的自由软件，不提供担保",
+    "sources": "元数据来源",
+    "logo": "TMDB",
+    "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "site": "https://www.themoviedb.org",
+    "tvmaze": "剧集数据来自 TVmaze（CC BY-SA）— https://www.tvmaze.com",
+    "wikidata": "电影、剧集和专辑数据来自 Wikidata（CC0）— https://www.wikidata.org",
+    "musicbrainz": "音乐数据来自 MusicBrainz（CC0，流派为 CC BY-NC-SA）— https://musicbrainz.org",
+    "coverart": "封面来自 Cover Art Archive— https://coverartarchive.org",
+    "listenbrainz": "听众流派来自 ListenBrainz— https://listenbrainz.org",
+    "wikipedia": "摘要来自维基百科（CC BY-SA）— https://www.wikipedia.org"
+  },
+  "candidates": {
+    "title": "候选：{}",
+    "named": "标题",
+    "original": "原始标题",
+    "released": "年份",
+    "match": "匹配度",
+    "wanted": "搜索其他标题：",
+    "year": "年份：",
+    "pick": {
+      "text": "选定(P)",
+      "key": "P"
+    },
+    "none": {
+      "text": "都不是(N)",
+      "key": "N"
+    },
+    "search": {
+      "text": "搜索(S)",
+      "key": "S"
+    },
+    "fetching": "正在获取详情...",
+    "searching": "正在搜索...",
+    "empty": "没有候选 — 请尝试其他标题。",
+    "badyear": "年份应为数字，例如 1995。",
+    "directed": "导演：{}",
+    "minutes": "{} 分钟",
+    "hitch": {
+      "keyless": "网上搜索需要密钥 — 请在“选项 → 密钥”中填写；帮助（F1）介绍了如何获取。",
+      "refused": "来源拒绝了该密钥 — 请在“选项 → 密钥”中检查。",
+      "broken": "来源没有响应 — 请稍后重试。"
+    },
+    "poster": {
+      "text": "海报(O)",
+      "key": "O"
+    },
+    "posting": "正在获取海报...",
+    "posterless": "此候选没有海报。",
+    "unpictured": "无法显示海报：该文件不是图片。"
+  },
+  "drop": {
+    "place": "按布局归位",
+    "copy": "直接复制",
+    "title": "放入：{}",
+    "after": "在片库中",
+    "certain": "归位（{}）",
+    "doubtful": "待确认（{}）— 选定候选（Enter）之前按原样放入",
+    "clashing": "冲突（{}）— 目标位置已有内容",
+    "unknown": "未知（{}）— 按原样放入",
+    "tidy": "已在目标位置（{}）",
+    "carry": {
+      "text": "放入 {}(D)",
+      "key": "D"
+    },
+    "carrying": "正在放入...",
+    "done": "已放入 {} / {} 项。",
+    "planning": "正在检查放入的内容...",
+    "plain": {
+      "text": "直接复制(L)",
+      "key": "L"
+    }
+  },
+  "mail": {
+    "waiting": "同步文件夹:{} 项等待 ·",
+    "title": "同步文件夹:{}",
+    "list": "同步文件夹",
+    "existing": "同步文件夹",
+    "fresh_title": "新建同步文件夹",
+    "box": "同步文件夹",
+    "kind": "类型",
+    "mode": "模式",
+    "count": "等待",
+    "files": "文件",
+    "sending": "发送",
+    "receiving": "接收",
+    "both": "双向",
+    "own": "自动",
+    "ask": "询问",
+    "manual": "手动",
+    "here": "这一端(你所在之处):",
+    "there": "另一端:",
+    "here_is": "这边:{}",
+    "there_is": "那边:{}",
+    "empty": "还没有同步文件夹 — 新建 会从本面板的文件夹到另一面板的文件夹建立一个。",
+    "media": {
+      "all": "全部",
+      "films": "带字幕、海报和 NFO 的电影",
+      "video": "仅视频",
+      "music": "音乐",
+      "books": "图书",
+      "custom": "按设置文件"
+    },
+    "absolute": "请用完整路径填写另一端。",
+    "nested": "两端不能互相包含。",
+    "nowhere": "请先进入一个文件夹 — 同步文件夹从你所在之处开始。",
+    "fresh": "新增 ({})",
+    "altered": "修改 ({})",
+    "removed": "删除 ({}) — 另一侧进入回收站",
+    "clash": "冲突 ({}) — 两侧都已修改,请勾选胜出的一侧",
+    "risky": "可执行文件 ({}) — 勾选前请先检查",
+    "runnable": "此文件会自行运行 — 只有信任其来源时才放它进来",
+    "library": "有 {} 个项目等待放入片库 {}。\n按计划放入吗?",
+    "carrying": "正在同步 {} / {}...",
+    "done": "已同步 {} / {}。",
+    "itself": "同步文件夹 {}:{} 个文件已自动送达。"
+  },
+  "mailbox": {
+    "moving": {
+      "text": "移动而不是复制(仅单向)(M)",
+      "key": "M"
+    },
+    "close": {
+      "text": "关闭同步文件夹(X)",
+      "key": "X"
+    }
+  },
+  "mailsync": {
+    "carry": {
+      "text": "同步 {}(S)",
+      "key": "S"
+    },
+    "later": {
+      "text": "以后再说(N)",
+      "key": "N"
+    },
+    "drop": {
+      "text": "放入(D)...",
+      "key": "D"
+    }
+  },
+  "mailboxes": {
+    "new": {
+      "text": "新建(N)...",
+      "key": "N"
+    },
+    "edit": {
+      "text": "修改(E)...",
+      "key": "E"
+    },
+    "now": {
+      "text": "立即同步(S)",
+      "key": "S"
+    },
+    "leave": {
+      "text": "关闭(L)",
+      "key": "L"
+    }
+  },
+  "places": {
+    "title": "此电脑",
+    "free": "可用",
+    "away": "无法访问",
+    "gone": "{} 无法访问。",
+    "home": "主目录",
+    "desktop": "桌面",
+    "documents": "文档",
+    "downloads": "下载",
+    "music": "音乐",
+    "pictures": "图片",
+    "videos": "视频"
+  },
+  "destination": {
+    "title": "转到",
+    "prompt": "文件夹或共享："
+  },
+  "share": {
+    "reaching": "正在连接 {}…",
+    "login": {
+      "title": "网络共享",
+      "asks": "{} 要求登录。",
+      "user": "用户名：",
+      "password": "密码："
+    },
+    "remember": {
+      "text": "在系统中记住(R)",
+      "key": "R"
+    },
+    "list": {
+      "title": "{} 上的共享",
+      "empty": "{} 未列出任何共享。请输入包含共享名的地址。"
+    },
+    "refused": {
+      "login": "{} 不接受此用户名或密码。",
+      "missing": "{} — 没有此共享。",
+      "network": "无法连接 {}：服务器没有响应或网络不可用。",
+      "conflict": "Windows 已以另一用户身份连接到 {} — 一台服务器只能使用一个账户。请在系统中断开该连接（net use）后重试。",
+      "unsupported": "本系统无法自行访问 {}。请在系统中挂载该共享，然后输入其路径。",
+      "other": "无法访问 {}：{}"
+    }
+  },
+  "info": {
+    "title": "信息",
+    "file": "文件",
+    "size": "大小",
+    "modified": "修改时间",
+    "accessed": "访问时间",
+    "rights": "权限",
+    "owner": "所有者",
+    "links": "链接数",
+    "target": "目标",
+    "item": "条目",
+    "made": "组成",
+    "share": "共享",
+    "volume": "卷",
+    "format": "文件系统",
+    "free": "可用空间",
+    "space": "{} 可用，共 {}（{}%）"
+  },
+  "invite": {
+    "title": "共享",
+    "what": "内容：{}",
+    "items": "{} 项",
+    "name": "名称（自己看）：",
+    "kinds": "文件类型：",
+    "video": {
+      "text": "视频(V)",
+      "key": "V"
+    },
+    "subtitles": {
+      "text": "字幕(S)",
+      "key": "S"
+    },
+    "images": {
+      "text": "图片(I)",
+      "key": "I"
+    },
+    "card": {
+      "text": "卡片(NFO)(N)",
+      "key": "N"
+    },
+    "other": {
+      "text": "其他(T)",
+      "key": "T"
+    },
+    "valid_label": "有效期：",
+    "valid": {
+      "hour": "一小时",
+      "day": "一天",
+      "week": "一周",
+      "month": "一个月",
+      "forever": "永久"
+    },
+    "files": "最多文件数：",
+    "data": "最多数据（GB）：",
+    "persons": "最多电脑数：",
+    "speed": "最高速度（KB/s）：",
+    "alphabet_label": "代码：",
+    "alphabet": {
+      "mixed": "字母和数字",
+      "letters": "仅字母",
+      "digits": "仅数字"
+    },
+    "empty_is_none": "留空表示不限。",
+    "no_kind": "请至少勾选一种文件类型。",
+    "numbers": "限制须为大于零的整数。",
+    "nothing": "请先在面板中选中要共享的内容。",
+    "friendship": {
+      "text": "接受者可以成为好友(L)",
+      "key": "L"
+    }
+  },
+  "invitations": {
+    "title": "邀请",
+    "name": "名称",
+    "label": "代码",
+    "state_column": "状态",
+    "used_column": "已取",
+    "used": "{} 个文件 · {}",
+    "state": {
+      "active": "有效",
+      "paused": "已暂停",
+      "revoked": "已撤销",
+      "expired": "已过期",
+      "exhausted": "已用完",
+      "stalled": "尝试过多后暂停"
+    },
+    "scope": "共享：{}",
+    "last": "最近：{} — {}",
+    "empty": "还没有邀请。在面板中选中内容后使用 共享...。",
+    "pause": {
+      "text": "暂停(P)",
+      "key": "P"
+    },
+    "resume": {
+      "text": "继续(R)",
+      "key": "R"
+    },
+    "extend": {
+      "text": "延长一周(E)",
+      "key": "E"
+    },
+    "revoke": {
+      "text": "撤销(V)",
+      "key": "V"
+    },
+    "code": {
+      "text": "显示代码(S)",
+      "key": "S"
+    },
+    "forget": {
+      "text": "忘记(F)",
+      "key": "F"
+    },
+    "leave": {
+      "text": "关闭(L)",
+      "key": "L"
+    }
+  },
+  "received": {
+    "title": "已接收",
+    "label": "代码",
+    "stage_column": "阶段",
+    "progress": "进度",
+    "why": "备注",
+    "stage": {
+      "waiting": "等待中",
+      "running": "获取中",
+      "paused": "已暂停",
+      "done": "完成",
+      "failed": "被拒绝",
+      "cancelled": "已取消"
+    },
+    "into": "存入：{}",
+    "nearby": "在本网络中查找",
+    "empty": "还没有接收任何内容。接受邀请...",
+    "from": "来自：{}",
+    "accept": {
+      "text": "接受邀请(A)...",
+      "key": "A"
+    },
+    "pause": {
+      "text": "暂停(P)",
+      "key": "P"
+    },
+    "resume": {
+      "text": "继续(R)",
+      "key": "R"
+    },
+    "cancel": {
+      "text": "停止(S)",
+      "key": "S"
+    },
+    "forget": {
+      "text": "忘记(F)",
+      "key": "F"
+    },
+    "place": {
+      "text": "放入片库(I)",
+      "key": "I"
+    },
+    "leave": {
+      "text": "关闭(L)",
+      "key": "L"
+    }
+  },
+  "accept": {
+    "title": "接受邀请",
+    "code": "代码（标签-词）：",
+    "address": "地址（留空：在本网络中查找）：",
+    "library": "存入片库：",
+    "none": "（没有电影片库）",
+    "no_library": "请先创建电影片库（命令 → 片库设置...）。",
+    "bad_code": "这不是邀请代码——格式为 标签-词。",
+    "bad_address": "地址要带端口，例如 203.0.113.7:50000；多个地址用逗号分隔。",
+    "befriend": {
+      "text": "同时成为好友(A)",
+      "key": "A"
+    }
+  },
+  "sharing": {
+    "title": "邀请",
+    "code_is": "代码：{}",
+    "near": "本网络内：{}",
+    "far": "外网：{}",
+    "none": "无",
+    "shared": "路由器得到的地址本身不是公网地址（CGNAT 或第二台路由器）——外网无人能到这里。本网络内只需代码。",
+    "no_door": "路由器没有打开端口——外网可能无法连接。本网络内只需代码。",
+    "hint": "把代码告诉对方；同一网络内不需要地址。",
+    "no_where": "共享服务没有给出地址。",
+    "refused": "共享被拒绝：{}"
+  },
+  "reason": {
+    "bad": "请求格式错误",
+    "unknown": "没有这个邀请",
+    "revoked": "邀请已撤销",
+    "expired": "邀请已过期",
+    "exhausted": "邀请已用完",
+    "denied": "代码错误",
+    "version": "其他版本的 twa",
+    "forgotten": "代码已丢失",
+    "paused": "共享方已暂停",
+    "stalled": "尝试过多——稍作停顿",
+    "crowded": "电脑过多",
+    "changed": "源文件不断变化",
+    "nowhere": "本网络内未找到",
+    "no-space": "磁盘空间不足",
+    "unreachable": "无法连接",
+    "not-serving": "服务未在共享",
+    "not-taking": "服务未在获取",
+    "unknown-ask": "服务不认识这个请求",
+    "done": "已完成",
+    "cancelled": "已取消",
+    "empty": "什么也没收到",
+    "no-library": "这个片库已不在设置中",
+    "no-friendship": "该邀请不提供好友关系",
+    "unknown-friend": "对方已不再认识我们",
+    "wrong-key": "密钥不一致"
+  },
+  "friends": {
+    "title": "好友",
+    "name": "名称",
+    "bond_column": "状态",
+    "seen_column": "上次联系",
+    "mine_mark": "{} · 我的电脑",
+    "empty": "还没有好友。邀请一位好友，或用对方的代码添加。",
+    "print": "指纹：{} — 请大声核对。",
+    "refused": "已拒绝：{}",
+    "trouble": "最近的问题：{}",
+    "reaches": "地址：{}",
+    "nearby": "在本网络中查找",
+    "default_name": "好友 {}",
+    "invitation_name": "好友邀请",
+    "rename_title": "重命名好友",
+    "remove_title": "删除好友",
+    "remove_asked": "删除 {}？密钥会被抹去，对方也会收到通知。",
+    "asking": "正在用代码 {} 请求…",
+    "bond": {
+      "asking": "请求中",
+      "agreed": "好友",
+      "refused": "已拒绝"
+    },
+    "invite": {
+      "text": "邀请好友(I)...",
+      "key": "I"
+    },
+    "add": {
+      "text": "用代码添加(A)...",
+      "key": "A"
+    },
+    "rename": {
+      "text": "重命名(R)...",
+      "key": "R"
+    },
+    "mine": {
+      "text": "我的电脑(M)",
+      "key": "M"
+    },
+    "call": {
+      "text": "立即呼叫(C)",
+      "key": "C"
+    },
+    "remove": {
+      "text": "删除(e)",
+      "key": "e"
+    },
+    "leave": {
+      "text": "关闭(l)",
+      "key": "l"
+    },
+    "boxes": {
+      "text": "信箱(b)...",
+      "key": "b"
+    }
+  },
+  "befriend": {
+    "title": "添加好友",
+    "name": "名称（自己看）：",
+    "no_name": "请给好友起个名字。"
+  },
+  "boxes": {
+    "title": "与好友的信箱",
+    "name": "名称",
+    "friend": "好友",
+    "way_column": "方向",
+    "state_column": "状态",
+    "news": "新文件",
+    "here": "这里：{}",
+    "nowhere": "这里还没有文件夹 — 在此接受 会使用活动面板的文件夹。",
+    "empty": "还没有与好友的信箱。进入一个文件夹并选择 新建...。",
+    "offer_title": "与好友的信箱",
+    "name_label": "名称：",
+    "friend_label": "好友：",
+    "way_label": "方向：",
+    "nobody": "（没有好友）",
+    "no_friend": "请先添加好友（命令 → 好友...）。",
+    "no_name": "请给信箱起个名字。",
+    "pick_folder": "请先进入要作为信箱这一端的文件夹。",
+    "close_title": "关闭信箱",
+    "close_asked": "关闭 {}？文件留在原处，好友会收到通知。",
+    "nothing": "{}：好友那边没有新内容。",
+    "pulling": "正在获取 {} 个文件，来自 {}…",
+    "brought": "已到达：{} 个文件。",
+    "way": {
+      "sending": "给好友",
+      "receiving": "来自好友",
+      "both": "双向"
+    },
+    "course": {
+      "offered": "等待好友",
+      "proposed": "向你提议",
+      "agreed": "就绪"
+    },
+    "offer": {
+      "text": "新建(N)...",
+      "key": "N"
+    },
+    "accept": {
+      "text": "在此接受(A)",
+      "key": "A"
+    },
+    "sync": {
+      "text": "立即同步(S)",
+      "key": "S"
+    },
+    "close": {
+      "text": "关闭信箱(C)",
+      "key": "C"
+    },
+    "leave": {
+      "text": "关闭(l)",
+      "key": "l"
+    }
+  },
+  "scan": {
+    "auto": "自动",
+    "ask": "先询问",
+    "off": "从不"
+  },
+  "sweep": {
+    "title": "杀毒软件",
+    "asked": "在放到位之前，用杀毒软件扫描 {} 个传入的文件吗？",
+    "scanning": "正在扫描传入的文件…",
+    "infected": "杀毒软件标记了：{}。它们留在等候区，不放到位。",
+    "unanswered": "没有杀毒软件响应 — 文件未被扫描。"
+  },
+  "handshake": {
+    "ciphers": "本系统不支持 {} 要求的加密算法。",
+    "untrusted": "本系统不信任 {} 证书的颁发者——在较旧的 Windows 上，更新根证书通常能解决。",
+    "expired": "{} 的证书已过期或尚未生效——请检查计算机的时钟。",
+    "misnamed": "服务器的证书不属于 {}——连接可能已被拦截。"
+  }
+}
