@@ -561,8 +561,17 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 // Whether a folder with this listing is worth asking about a series: a season folder inside,
 // tvshow.nfo, or an episode with a code. A cheap sieve before the recognition, which reads the
 // folder a second time; a film does not pass it, and a pack without episodes is not an item anyway.
+// "Specials" counts only with an episode with a code inside, as in `seriesish`: it is also where
+// Emby keeps a film's extras.
 bool serialish(const Folder& inner, const Library& on) {
     for (const Listed& one : inner.all) {
+        if (one.folder && one.low == "specials") {
+            for (const Listed& each : listed(one.path).all)
+                if (each.file && film(each.path) && episodic(text(each.path.stem()))) return true;
+
+            continue;
+        }
+
         if (one.folder && season_of(text(one.path.filename()), on)) return true;
         if (one.file && (one.low == "tvshow.nfo" || (film(one.path) && episodic(text(one.path.stem()))))) return true;
     }

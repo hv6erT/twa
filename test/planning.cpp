@@ -1,6 +1,7 @@
 #include "twa/plan.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -9,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <tuple>
 #include <variant>
 #include <vector>
@@ -22,6 +24,7 @@
 
 #include "proving.hpp"
 #include "stage.hpp"
+#include "unwanted.hpp"
 
 // Recognition with certainty, and the plan for tidying up films. The plan runs on the pool and does
 // not come back to the loop, so the trials wait for the promise directly (`await`). Steps are
@@ -1830,4 +1833,76 @@ TRIAL("Plan: discs without a title in the folder name are an unknown item") {
     ought(one != nullptr);
 
     if (one != nullptr) same(one->standing, Standing::unknown);
+}
+
+// The long loops of twa on the pool (a plan, a shelf scan, comparing two films) stop on their own
+// once their promise is cancelled: they ask `unwanted` per item. Off the pool nobody rings, and the
+// answer is no.
+TRIAL("Planning: a cancelled pool job hears it, and outside the pool nothing rings") {
+    ought(!twa::unwanted());
+
+    const auto began = std::make_shared<std::atomic<bool>>(false);
+    const auto ended = std::make_shared<std::atomic<bool>>(false);
+
+    talcite::Promise<void> job{[began, ended](auto resolve, auto) {
+        began->store(true);
+
+        while (!twa::unwanted()) std::this_thread::sleep_for(std::chrono::milliseconds{1});
+
+        ended->store(true);
+        resolve();
+    }};
+
+    job.start();
+
+    for (int tries = 0; tries < 2000 && !began->load(); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds{1});
+
+    ought(began->load());
+
+    job.cancel();
+
+    for (int tries = 0; tries < 2000 && !ended->load(); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds{1});
+
+    ought(ended->load());
+}
+
+// Two films in one folder whose names start alike: the subtitles of Toy.Story.2 continue the name
+// of Toy.Story too, but belong to the film with the longest name they continue. Otherwise one film
+// would take the other's subtitles, and the other would stop halfway when its own were gone.
+TRIAL("Planning: a companion belongs to the film with the longest name it continues") {
+    const stdfs::path root = nooked("twa-plan-podobne-nazwy");
+
+    for (const char* one : {"Toy.Story.mkv", "Toy.Story.en.srt", "Toy.Story.nfo", "Toy.Story.2.mkv", "Toy.Story.2.srt", "heat.mkv",
+                            "heat.srt", "heat.wave.mkv", "heat.wave.srt"})
+        put(root, one);
+
+    const Plan made = plan(film(root));
+
+    same(told(at(made, "Toy.Story.mkv")->steps), std::string{"made Toy Story | Toy.Story.mkv -> Toy Story/Toy Story.mkv"
+                                                             " | Toy.Story.en.srt -> Toy Story/Toy Story.en.srt"
+                                                             " | Toy.Story.nfo -> Toy Story/Toy Story.nfo"});
+    same(told(at(made, "Toy.Story.2.mkv")->steps), std::string{"made Toy Story 2 | Toy.Story.2.mkv -> Toy Story 2/Toy Story 2.mkv"
+                                                               " | Toy.Story.2.srt -> Toy Story 2/Toy Story 2.srt"});
+    same(told(at(made, "heat.mkv")->steps), std::string{"made heat | heat.mkv -> heat/heat.mkv | heat.srt -> heat/heat.srt"});
+    same(told(at(made, "heat.wave.mkv")->steps),
+         std::string{"made heat wave | heat.wave.mkv -> heat wave/heat wave.mkv | heat.wave.srt -> heat wave/heat wave.srt"});
+}
+
+// A film folder with Emby's extras folder "Specials" is a film, not a series without episodes; and
+// the "._" shadow that macOS leaves next to a file on an SMB share is no second film, so the folder
+// with its poster and NFO moves whole instead of being split as a bag.
+TRIAL("Planning: Specials with extras is a film folder, and a ._ file is no second film") {
+    const stdfs::path root = nooked("twa-plan-specials-cien");
+
+    for (const char* one : {"Heat (1995)/Heat (1995).mkv", "Heat (1995)/Specials/featurette.mkv", "Alien.1979.1080p/Alien.1979.1080p.mkv",
+                            "Alien.1979.1080p/._Alien.1979.1080p.mkv", "Alien.1979.1080p/poster.jpg", "Alien.1979.1080p/movie.nfo"})
+        put(root, one);
+
+    const Plan made = plan(film(root));
+
+    same(made.placements.size(), std::size_t{2});
+    ought(at(made, "Heat (1995)") != nullptr && at(made, "Heat (1995)")->recognition->identity.kind == Kind::movie);
+    ought(at(made, "Alien.1979.1080p") != nullptr);
+    same(told(at(made, "Alien.1979.1080p")->steps),
+         std::string{"Alien.1979.1080p -> Alien (1979) | Alien (1979)/Alien.1979.1080p.mkv -> Alien (1979)/Alien (1979).mkv"});
 }

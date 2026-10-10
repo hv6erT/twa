@@ -16,6 +16,7 @@
 #include "twa/codecs.hpp"
 #include "twa/nfo.hpp"
 #include "probes.hpp"
+#include "unwanted.hpp"
 
 namespace twa::shelf {
 
@@ -112,7 +113,7 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
         bool noted = false;
 
         for (const stdfs::directory_entry& one : stdfs::directory_iterator{folder, why}) {
-            if (++seen > most) break;
+            if (++seen > most || unwanted()) break;
 
             if (one.is_symlink(why)) continue;
 

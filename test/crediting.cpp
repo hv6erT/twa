@@ -165,7 +165,7 @@ TRIAL("About: name, metadata sources, logo from the file and the TMDB sentence")
 
     ought(anywhere(first, "About"));
     ought(anywhere(first, "Twilight Archivist"));
-    ought(anywhere(first, "A file manager for a film library"));
+    ought(anywhere(first, "A file manager for film and music libraries"));
     ought(anywhere(first, "Copyright © 2026 hv6erT"));
     ought(anywhere(first, "Free software under the GNU GPL 3.0 or later, with no warranty"));
     ought(anywhere(first, "Metadata sources"));

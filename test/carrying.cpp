@@ -309,6 +309,47 @@ TRIAL("Execution: a change from outside twa enters the history before ours") {
     same(told(entry.steps), std::string{"a.mkv -> A.mkv"});
 }
 
+// A run halted before it began does not look for changes from outside either: that is a walk of
+// the whole library, and the user asked to stop. The change waits for the next run.
+TRIAL("Execution: a halt before the start does not walk the library for changes from outside") {
+    const stdfs::path root = nooked("twa-wykonanie-spoza-przerwa");
+
+    put(root, "a.mkv");
+
+    History history = chronicle(root);
+
+    ought(!history.noticed().await().has_value());
+
+    put(root, "obcy.txt", "ktoś");
+
+    const auto stopped = std::make_shared<Tally>();
+
+    stopped->halted.store(true);
+
+    ought(!carried(history, by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")})}), stopped).await().has_value());
+    ought(history.entries().await().empty());
+
+    same(history.noticed().await().value().cause, Cause::outside);
+}
+
+// Abort cancels the operation running now (a film being copied in), not only the next item.
+TRIAL("Execution: halt cancels the operation the tally watches") {
+    Tally tally;
+
+    bool refused = false;
+
+    talcite::Promise<void> endless{[](auto, auto) {}};
+    talcite::Promise<void> heard = endless.fail([&refused](const std::exception& why) {
+        refused = dynamic_cast<const talcite::Cancelled*>(&why) != nullptr;
+    });
+
+    tally.watched(endless);
+    tally.halt();
+
+    ought(tally.halted.load());
+    ought(refused);
+}
+
 // Only certain items are carried out; the user raises doubtful, clashing and unknown ones to
 // certain. `halted` stops before the first item, and no entry is created, since nothing happened. A
 // plan without certain items does not create one either.
@@ -778,7 +819,8 @@ TRIAL("Entry: the skipped places and the reverted number come back from the file
 }
 
 // A directory that has become empty goes to the trash: the catch-all folder both films left
-// disappears together with the Windows thumbnails left in it. The step is in the entry of the item
+// disappears together with the litter left in it: Windows thumbnails, a Synology @eaDir, a macOS
+// "._" shadow. The step is in the entry of the item
 // that emptied it, so undoing restores the folder before the films come back into it. A directory
 // with something left in it stays.
 TRIAL("Execution: a directory that became empty goes to the trash with its litter, and undo restores it") {
@@ -787,6 +829,8 @@ TRIAL("Execution: a directory that became empty goes to the trash with its litte
     put(root, "Worek/Heat.1995.1080p.mkv", "film");
     put(root, "Worek/Alien.1979.1080p.mkv", "obcy");
     put(root, "Worek/Thumbs.db", "miniatury");
+    put(root, "Worek/@eaDir/Heat.1995.1080p.mkv@SynoEAStream", "nas");
+    put(root, "Worek/._Alien.1979.1080p.mkv", "cien");
     put(root, "Pelny/Rocky.1976.1080p.mkv", "rocky");
     put(root, "Pelny/Jaws.1975.1080p.mkv", "szczeki");
     put(root, "Pelny/notatki.txt", "zostaje");
@@ -814,5 +858,7 @@ TRIAL("Execution: a directory that became empty goes to the trash with its litte
     ought(undone.missed.empty());
     same(inside(root / "Worek" / "Heat.1995.1080p.mkv"), std::string{"film"});
     same(inside(root / "Worek" / "Thumbs.db"), std::string{"miniatury"});
+    same(inside(root / "Worek" / "._Alien.1979.1080p.mkv"), std::string{"cien"});
+    ought(there(root, "Worek/@eaDir/Heat.1995.1080p.mkv@SynoEAStream"));
     ought(there(root, "Pelny/Rocky.1976.1080p.mkv"));
 }

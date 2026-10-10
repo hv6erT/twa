@@ -612,6 +612,35 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
     ought(stored(loop, settings));
 }
 
+// Esc in the window that waits for the plan stops the planning as Cancel does: no plan window
+// comes up later by itself.
+TRIAL("Tidy up: Esc while the library is looked through stops it") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-porzadek-esc");
+
+    for (int one = 0; one < 12; ++one) std::ofstream{where / ("Film " + std::to_string(one) + " (" + std::to_string(1970 + one) + ").mkv")} << "x";
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(dynamic_cast<talcite::ui::Message*>(one.modals()->current()) != nullptr);
+
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(one.modals()->current() == nullptr);
+
+    settled(loop, 60);
+
+    ought(one.modals()->current() == nullptr);
+    ought(stored(loop, settings));
+}
+
 // A place taken after the plan was computed skips the item, the rest goes on, and the message says
 // so.
 TRIAL("Tidy up: a taken place skips the item, and the message says so") {

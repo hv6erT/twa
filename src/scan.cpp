@@ -27,6 +27,7 @@
 #include "tagged.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
+#include "unwanted.hpp"
 
 // The shelf scan: recognizes the entries of a directory by their names and by what lies next to
 // them, and finds their pictures, the place of their NFO and the description in it. It reads the
@@ -148,7 +149,8 @@ std::optional<int> season_of(std::string_view name, const Convention& how) {
 }
 
 // A series is recognized by seasons inside it, by tvshow.nfo, or by files with "S01E05" in their
-// names.
+// names. "Specials" counts only with an episode with a code inside: Emby keeps a film's extras in
+// a folder of that name, and a film folder with it would pass for a series without episodes.
 bool seriesish(const Visited& folder, const Convention& how) {
     std::error_code why;
 
@@ -156,7 +158,12 @@ bool seriesish(const Visited& folder, const Convention& how) {
 
     for (const Visited::Seen& one : folder.seen()) {
         if (one.entry.is_directory(why)) {
-            if (season_of(one.name, how)) return true;
+            if (!season_of(one.name, how)) continue;
+
+            if (lowered(one.name) != "specials") return true;
+
+            for (const stdfs::directory_entry& inner : stdfs::directory_iterator{one.entry.path(), why})
+                if (mediated(inner.path()) == Media::video && episodic(text(inner.path().stem()))) return true;
 
             continue;
         }
@@ -990,7 +997,8 @@ std::vector<stdfs::path> films_of(const Visited& folder) {
     std::vector<stdfs::path> made;
 
     for (const Visited::Seen& one : folder.seen())
-        if (one.entry.is_regular_file(why) && mediated(one.entry.path()) == Media::video && !extra(one.entry.path()))
+        if (one.entry.is_regular_file(why) && !unseen(one.entry.path()) && mediated(one.entry.path()) == Media::video &&
+            !extra(one.entry.path()))
             made.push_back(one.entry.path());
 
     std::sort(made.begin(), made.end(), [](const stdfs::path& left, const stdfs::path& right) { return text(left) < text(right); });
@@ -1226,7 +1234,10 @@ std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs
 
     const Above up{folder, on, readers};
 
+    // A cancelled visit stops at the next item; its promise is already refused.
     for (const Named& named : inside) {
+        if (unwanted()) return made;
+
         const talcite::fs::Entry& entry = *named.entry;
         const Visited one{entry.where, entry.kind};
 

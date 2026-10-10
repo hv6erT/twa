@@ -353,7 +353,7 @@
       "key": "z"
     },
     "overwriteall": {
-      "text": "Nadpisz wszystkie",
+      "text": "Zawsze nadpisz",
       "key": "w"
     },
     "abort": {
@@ -385,7 +385,7 @@
       "key": "m"
     },
     "skipall": {
-      "text": "Pomiń wszystkie",
+      "text": "Zawsze pomiń",
       "key": "s"
     },
     "version": {
@@ -417,7 +417,7 @@
     "title": "Usuwanie",
     "file": "Usunąć plik\n„{}”?",
     "directory": "Usunąć katalog\n„{}”?",
-    "many": "Usunąć {} plików?"
+    "many": "Usunąć zaznaczone ({})?"
   },
   "halt": {
     "title": "Przerwij",
@@ -436,13 +436,13 @@
     "title": "Kopiowanie",
     "file": "Skopiować plik „{}” do:",
     "directory": "Skopiować katalog „{}” do:",
-    "many": "Skopiować {} plików do:"
+    "many": "Skopiować zaznaczone ({}) do:"
   },
   "move": {
     "title": "Przenoszenie",
     "file": "Przenieść plik „{}” do:",
     "directory": "Przenieść katalog „{}” do:",
-    "many": "Przenieść {} plików do:"
+    "many": "Przenieść zaznaczone ({}) do:"
   },
   "select": {
     "on": "Wybierz",
@@ -935,7 +935,7 @@
     "realm": "Dziedzina",
     "layout": "Układ",
     "guessed": "zgadnięte z zawartości",
-    "found": "z {} plików NFO",
+    "found": "według plików NFO: {}",
     "none": "bez plików NFO",
     "stats": "katalogów: {}, z NFO: {}",
     "forget": {
@@ -1236,7 +1236,7 @@
     "title": "O programie",
     "name": "Twilight Archivist",
     "version": "Wersja {}",
-    "what": "Menedżer plików dla biblioteki filmów",
+    "what": "Menedżer plików dla bibliotek filmów i muzyki",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Wolne oprogramowanie na GNU GPL 3.0 lub późniejszej, bez gwarancji",
     "sources": "Źródła metadanych",
@@ -1462,7 +1462,7 @@
   "invite": {
     "title": "Udostępnij",
     "what": "Co: {}",
-    "items": "{} pozycji",
+    "items": "pozycji: {}",
     "name": "Nazwa (dla siebie):",
     "kinds": "Rodzaje plików:",
     "video": {
@@ -1518,7 +1518,7 @@
     "label": "Kod",
     "state_column": "Stan",
     "used_column": "Wzięto",
-    "used": "{} plików · {}",
+    "used": "plików: {} · {}",
     "state": {
       "active": "czynne",
       "paused": "wstrzymane",
@@ -1741,8 +1741,8 @@
     "close_title": "Zamknij skrzynkę",
     "close_asked": "Zamknąć {}? Pliki zostają na miejscu, a znajomy dostaje wiadomość.",
     "nothing": "{}: od znajomego nic nowego.",
-    "pulling": "Pobieram {} plików od {}…",
-    "brought": "Przyszło: {} plików.",
+    "pulling": "Pobieram pliki ({}) od {}…",
+    "brought": "Przyszło plików: {}.",
     "way": {
       "sending": "do znajomego",
       "receiving": "od znajomego",

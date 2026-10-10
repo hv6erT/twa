@@ -417,7 +417,7 @@
     "title": "Mazání",
     "file": "Smazat soubor\n„{}“?",
     "directory": "Smazat složku\n„{}“?",
-    "many": "Smazat {} souborů?"
+    "many": "Smazat vybrané ({})?"
   },
   "halt": {
     "title": "Přerušit",
@@ -436,13 +436,13 @@
     "title": "Kopírování",
     "file": "Kopírovat soubor „{}“ do:",
     "directory": "Kopírovat složku „{}“ do:",
-    "many": "Kopírovat {} souborů do:"
+    "many": "Kopírovat vybrané ({}) do:"
   },
   "move": {
     "title": "Přesun",
     "file": "Přesunout soubor „{}“ do:",
     "directory": "Přesunout složku „{}“ do:",
-    "many": "Přesunout {} souborů do:"
+    "many": "Přesunout vybrané ({}) do:"
   },
   "select": {
     "on": "Vybrat",
@@ -935,7 +935,7 @@
     "realm": "Oblast",
     "layout": "Rozvržení",
     "guessed": "odhadnuto z obsahu",
-    "found": "z {} souborů NFO",
+    "found": "podle souborů NFO: {}",
     "none": "žádné soubory NFO",
     "stats": "složek: {}, s NFO: {}",
     "forget": {
@@ -1236,7 +1236,7 @@
     "title": "O programu",
     "name": "Twilight Archivist",
     "version": "Verze {}",
-    "what": "Správce souborů pro filmovou knihovnu",
+    "what": "Správce souborů pro knihovny filmů a hudby",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Svobodný software pod GNU GPL 3.0 nebo pozdější, bez záruky",
     "sources": "Zdroje metadat",
@@ -1462,7 +1462,7 @@
   "invite": {
     "title": "Sdílet",
     "what": "Co: {}",
-    "items": "{} položek",
+    "items": "položek: {}",
     "name": "Název (pro vás):",
     "kinds": "Druhy souborů:",
     "video": {
@@ -1518,7 +1518,7 @@
     "label": "Kód",
     "state_column": "Stav",
     "used_column": "Vzato",
-    "used": "{} souborů · {}",
+    "used": "souborů: {} · {}",
     "state": {
       "active": "aktivní",
       "paused": "pozastavená",
@@ -1741,8 +1741,8 @@
     "close_title": "Zavřít schránku",
     "close_asked": "Zavřít {}? Soubory zůstanou na místě a přítel se to dozví.",
     "nothing": "{}: od přítele nic nového.",
-    "pulling": "Stahuji {} souborů od {}…",
-    "brought": "Přišlo: {} souborů.",
+    "pulling": "Stahuji soubory ({}) od {}…",
+    "brought": "Přišlo souborů: {}.",
     "way": {
       "sending": "k příteli",
       "receiving": "od přítele",

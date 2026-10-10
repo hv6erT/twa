@@ -14,10 +14,9 @@
 namespace twa::shelf {
 
 // Plans the library and matches it from the cache alone (`Search::offline`), with no network. The
-// film files tell their running time as when tidying up, so the lens judges the same.
+// running times of the film files come from the cache too, where a tidying run left them.
 talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json) {
     search.offline = true;
-    search.meta = readers.meta;
 
     return planned(std::move(on), std::move(readers))
         .then([search = std::move(search), json = std::move(json)](Plan made) mutable {

@@ -125,9 +125,14 @@ std::chrono::milliseconds waited(const talcite::net::Response& got, std::chrono:
     return pause * (1 << std::min(attempt - 1, 10));
 }
 
+// The longest hold before a retry. A server that asks for more (Retry-After: 3600) gets its refusal
+// back to the source at once: a program that waits minutes in silence looks hung, and Abort would
+// wait as long.
+constexpr std::chrono::seconds longest_hold{30};
+
 // A response fetched through the queue. A 429 or 5xx is retried after a hold, up to `attempts`
-// times; any other response, and the last refusal, goes back to the source, which knows itself what
-// its 401 or 404 means.
+// times and while the hold is not longer than `longest_hold`; any other response, and the last
+// refusal, goes back to the source, which knows itself what its 401 or 404 means.
 talcite::Promise<talcite::net::Response> tried(const Shared& held, talcite::net::Request request, int attempt) {
     return entered(held)
         .then([held] { return quieted(held); })
@@ -135,12 +140,13 @@ talcite::Promise<talcite::net::Response> tried(const Shared& held, talcite::net:
         .finally([held] { left(held); })
         .then([held, request, attempt](talcite::net::Response got) -> talcite::Promise<talcite::net::Response> {
             const bool again = got.status == 429 || got.status >= 500;
+            const std::chrono::milliseconds hold = again ? waited(got, held->pace.pause, attempt) : std::chrono::milliseconds{0};
 
-            if (!again || attempt >= held->pace.attempts)
+            if (!again || attempt >= held->pace.attempts || hold > longest_hold)
                 return talcite::Promise<talcite::net::Response>{
                     [got = std::move(got)](auto resolve, auto) mutable { resolve(std::move(got)); }};
 
-            hushed(held, waited(got, held->pace.pause, attempt));
+            hushed(held, hold);
 
             return tried(held, request, attempt + 1);
         });

@@ -24,6 +24,7 @@
 #include "probes.hpp"
 #include "twa/rewrite.hpp"
 #include "guarded.hpp"
+#include "unwanted.hpp"
 
 // Matching a plan against the sources, and its memory. The plan is computed locally (`planned`);
 // here the items "to be confirmed" ask the sources, the candidates are scored by us (`ranked`), and
@@ -81,20 +82,23 @@ struct Stamp {
     friend bool operator==(const Stamp&, const Stamp&) = default;
 };
 
-// The mark of the item at `from` under `root`; nothing when the file cannot be inspected.
+// The mark of the item at `from` under `root`; nothing when the file cannot be inspected. A folder
+// is marked by its first film in byte order of the names, not in the order the system lists them,
+// which may change, and never by a hidden file ("._Heat.mkv" from macOS).
 std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
     std::error_code why;
 
     stdfs::path at = root / from;
 
     if (stdfs::is_directory(at, why)) {
-        for (const stdfs::directory_entry& one : stdfs::directory_iterator{at, why}) {
-            if (one.is_regular_file(why) && media(one.path()) == Media::video && !extra(one.path())) {
-                at = one.path();
+        std::optional<stdfs::path> first;
 
-                break;
-            }
-        }
+        for (const stdfs::directory_entry& one : stdfs::directory_iterator{at, why})
+            if (one.is_regular_file(why) && !unseen(one.path()) && media(one.path()) == Media::video && !extra(one.path()) &&
+                (!first || talcite::fs::to_string(one.path().filename()) < talcite::fs::to_string(first->filename())))
+                first = one.path();
+
+        if (first) at = *first;
     }
 
     const stdfs::file_time_type changed = stdfs::last_write_time(at, why);
@@ -120,6 +124,7 @@ struct Remembered {
     std::vector<Candidate> candidates;
     std::optional<std::string> chosen;
     std::optional<std::vector<std::string>> answered;
+    std::optional<std::int64_t> lasted{};
 };
 
 using Memory = std::map<std::string, Remembered>;
@@ -274,6 +279,8 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
 
         if (const std::string* chosen = text_of(one.value, "chosen")) kept.chosen = *chosen;
 
+        if (const std::optional<std::int64_t> lasted = number_of(one.value, "lasted"); lasted && *lasted > 0) kept.lasted = lasted;
+
         if (const Value* answered = talcite::json::member(one.value, "answered");
             answered != nullptr && answered->array() != nullptr) {
             std::vector<std::string> named;
@@ -305,6 +312,8 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
                      {"candidates", Value{std::move(candidates)}}};
 
         if (one.chosen) entry.push_back({"chosen", Value{*one.chosen}});
+
+        if (one.lasted) entry.push_back({"lasted", Value{*one.lasted}});
 
         if (one.answered) {
             Array named;
@@ -496,7 +505,8 @@ talcite::Promise<std::vector<Candidate>> sought(talcite::Seam<Source> from, Reco
 
 // Asks the sources in turn for one item; candidates from all of them go to one list.
 talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_t source) {
-    if (source >= hunt->search.sources.size()) return done();
+    // After Abort the item asks no further source: what came so far is its answer.
+    if (source >= hunt->search.sources.size() || hunt->tally->halted.load()) return done();
 
     const Placement& one = hunt->plan.placements[hunt->wanted[slot]];
     const Identity& identity = one.recognition->identity;
@@ -626,6 +636,10 @@ void finished(const Held& hunt);
 // answered before (`skipped`, taken from the same entry) and those that answered now.
 Remembered renewed(const Hunt& hunt, std::size_t slot, const std::optional<std::string>& chosen) {
     Remembered made{*hunt.stamps[slot], hunt.now, hunt.found[slot], chosen, std::nullopt};
+
+    // The running time of the film file, in seconds, so that the lens has it without reading the file.
+    if (const Placement& one = hunt.plan.placements[hunt.wanted[slot]]; one.recognition && one.recognition->runtime)
+        made.lasted = one.recognition->runtime->count();
 
     std::vector<std::string> answered = hunt.skipped[slot];
 
@@ -895,26 +909,39 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
         // drop-in plan.
         if (hunt->plan.cause != Cause::drop) hunt->memory = recalled(hunt->plan.library.root, hunt->codec);
 
-        for (std::size_t slot = 0; slot < hunt->wanted.size(); ++slot)
+        // Abort and a cancelled run stop here too, between items: the matching window shows no
+        // progress yet, and on a network share this part alone can take a while.
+        const auto stopping = [&hunt] { return hunt->tally->halted.load() || unwanted(); };
+
+        for (std::size_t slot = 0; slot < hunt->wanted.size() && !stopping(); ++slot)
             hunt->stamps[slot] = stamped(hunt->plan.library.root, hunt->plan.placements[hunt->wanted[slot]].from);
 
-        // The running time of each film's one video file, read from its container here, on the pool:
-        // the pumps do not touch the disk. It is evidence for the ranking once the name leaves a
-        // choice open, also without the network, so the lens and the plan judge the same.
-        if (hunt->search.meta.bound())
-            for (const std::size_t at : hunt->wanted) {
-                Placement& one = hunt->plan.placements[at];
+        // The running time of each film's one video file: from the memory when the file is the same,
+        // otherwise read from its container here, on the pool, since the pumps do not touch the
+        // disk. Without the network (the lens) the file is not read: a lens runs at every visit of
+        // the library, and the memory already holds what a tidying run read.
+        for (std::size_t slot = 0; slot < hunt->wanted.size() && !stopping(); ++slot) {
+            Placement& one = hunt->plan.placements[hunt->wanted[slot]];
 
-                if (one.content.empty() || one.recognition->identity.kind != Kind::movie || one.recognition->runtime) continue;
+            if (one.content.empty() || one.recognition->identity.kind != Kind::movie || one.recognition->runtime) continue;
 
-                try {
-                    const talcite::meta::Description told = hunt->search.meta.described(one.content).await();
+            if (const auto was = hunt->memory.find(spelled(one.from));
+                was != hunt->memory.end() && hunt->stamps[slot] && was->second.stamp == *hunt->stamps[slot] && was->second.lasted) {
+                one.recognition->runtime = std::chrono::seconds{*was->second.lasted};
 
-                    if (told.properties.duration)
-                        one.recognition->runtime = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
-                } catch (const std::exception&) {
-                }
+                continue;
             }
+
+            if (hunt->search.offline || !hunt->search.meta.bound()) continue;
+
+            try {
+                const talcite::meta::Description told = hunt->search.meta.described(one.content).await();
+
+                if (told.properties.duration)
+                    one.recognition->runtime = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
+            } catch (const std::exception&) {
+            }
+        }
 
         hunt->running.store(lanes);
 

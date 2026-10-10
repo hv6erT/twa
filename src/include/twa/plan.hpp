@@ -87,6 +87,8 @@ struct Tally {
 
     void watched(std::optional<talcite::Promise<void>> now);
 
+    void halt();
+
     [[nodiscard]] double share() const;
 
 private:

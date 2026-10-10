@@ -563,14 +563,26 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     scales_[side].reset();
 
+    // Only the libraries this folder lies in are moved from the settings list: asking every known
+    // root would make each visit, also to a local folder, wait for an unplugged disk or a sleeping
+    // NAS.
+    std::vector<shelf::Library> around;
+
+    for (shelf::Library& each : libraries(settings_))
+        if (within(where, each.root)) around.push_back(std::move(each));
+
     kept.emplace(
-        shelf::migrated(libraries(settings_), json)
+        shelf::migrated(std::move(around), json)
             .then([where, json] { return shelf::found(where, json); })
             .then([where, readers](std::optional<shelf::Library> on) {
                 return talcite::fs::list(where).then([where, readers, on](std::vector<talcite::fs::Entry> made) {
-                    std::vector<shelf::Item> items = on ? shelf::scanned(where, made, *on, readers) : std::vector<shelf::Item>{};
+                    // The shelf scan is a pool job of its own, not a part of the listing's
+                    // continuation: cancelling the visit then reaches it while it runs.
+                    return talcite::Promise<Read>{[where, readers, on, made = std::move(made)](auto resolve, auto) mutable {
+                        std::vector<shelf::Item> items = on ? shelf::scanned(where, made, *on, readers) : std::vector<shelf::Item>{};
 
-                    return Read{std::move(made), std::move(items), on};
+                        resolve(Read{std::move(made), std::move(items), on});
+                    }};
                 });
             })
             .here()

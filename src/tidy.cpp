@@ -320,7 +320,17 @@ void Panels::open_tidy() {
         return true;
     });
 
-    escapable(*waiting);
+    // Esc stops the planning as Cancel does: a window that only hid would leave the plan running,
+    // and its next window would come up later by itself.
+    (void)waiting->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
+        if (what.key().code() != talcite::ui::Code::escape) return false;
+
+        dropped(tidying_);
+
+        if (const auto kept = weak.lock()) kept->close();
+
+        return true;
+    });
 
     modals_->open(waiting);
 
@@ -418,7 +428,16 @@ talcite::Promise<void> Panels::assessed(shelf::Plan plan, std::string title,
             halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
 
         (void)halt->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
-            tally->halted.store(true);
+            tally->halt();
+
+            return true;
+        });
+
+        // Esc is Abort here too: the items matched so far stay, the rest keep their names.
+        (void)progress->on<talcite::ui::KeyEvent>([tally](talcite::ui::KeyEvent& what) {
+            if (what.key().code() != talcite::ui::Code::escape) return false;
+
+            tally->halt();
 
             return true;
         });
@@ -512,7 +531,17 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
         return true;
     });
 
-    escapable(*waiting);
+    // Esc stops the planning as Cancel does: a window that only hid would leave the plan running,
+    // and its next window would come up later by itself.
+    (void)waiting->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
+        if (what.key().code() != talcite::ui::Code::escape) return false;
+
+        dropped(dropping_);
+
+        if (const auto kept = weak.lock()) kept->close();
+
+        return true;
+    });
 
     modals_->open(waiting);
 
@@ -589,7 +618,16 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
         halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
 
     (void)halt->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
-        tally->halted.store(true);
+        tally->halt();
+
+        return true;
+    });
+
+    // Esc is Abort here too: the window stays until the item being carried out stops.
+    (void)progress->on<talcite::ui::KeyEvent>([tally](talcite::ui::KeyEvent& what) {
+        if (what.key().code() != talcite::ui::Code::escape) return false;
+
+        tally->halt();
 
         return true;
     });
@@ -1143,7 +1181,7 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                         halt->keys().add(talcite::ui::Key{talcite::utf8::decode(words.get("dialog", "abort", "key"), at)});
 
                     (void)halt->on<talcite::ui::PickEvent>([walk](talcite::ui::PickEvent&) {
-                        walk->tally->halted.store(true);
+                        walk->tally->halt();
 
                         return true;
                     });

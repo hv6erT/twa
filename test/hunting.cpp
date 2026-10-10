@@ -293,8 +293,10 @@ public:
     // The name the seam reports.
     [[nodiscard]] std::string_view name() const override { return "stopwatch"; }
 
-    // The running time from the number in the file.
+    // The running time from the number in the file; counts the files read.
     [[nodiscard]] std::string describe(talcite::meta::Reader& from, talcite::meta::Description& into) override {
+        read.fetch_add(1);
+
         const std::string said = talcite::text(from.read(0, 16));
 
         if (!said.empty() && std::all_of(said.begin(), said.end(), [](char one) { return one >= '0' && one <= '9'; }))
@@ -305,6 +307,8 @@ public:
 
     // This fake has no pictures.
     [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "No pictures here."; }
+
+    std::atomic<int> read{0};
 };
 
 // The running times of the two Solaris films, as TMDB gives them.
@@ -523,6 +527,39 @@ TRIAL("Matching: the running time of the file decides between two films under on
     same(at(again, "solaris.mkv").candidates.front().candidate.id, std::string{"2103"});
     same(source->calls.load(), calls);
     same(source->details.load(), 2);
+}
+
+// Abort before the first question stops also the reading of the files: the window shows no progress
+// yet, and on a network share this part alone takes long. Without the network (the lens) the files
+// are not read at all; the running time comes from the memory a tidying run left.
+TRIAL("Matching: Abort and the lens read no film files") {
+    const stdfs::path root = nooked("twa-dopasowanie-czas-przerwa");
+
+    put(root, "solaris.mkv", "101");
+
+    const auto source = std::make_shared<Timed>(table(), lengths());
+    const auto watch = std::make_shared<Stopwatch>();
+
+    Search search = searched(source);
+
+    search.meta = twa::codecs::Meta{watch};
+
+    const auto tally = std::make_shared<Tally>();
+
+    tally->halted.store(true);
+
+    (void)matched(plan(film(root)), search, twa::codecs::json(), tally).await();
+
+    same(watch->read.load(), 0);
+    same(source->calls.load(), 0);
+
+    Search offline = search;
+
+    offline.offline = true;
+
+    (void)matched(plan(film(root)), offline, twa::codecs::json()).await();
+
+    same(watch->read.load(), 0);
 }
 
 // Without a reader of the files, and with a file that fits neither film, the tie stays: the first

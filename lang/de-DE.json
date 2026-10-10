@@ -1236,7 +1236,7 @@
     "title": "Über das Programm",
     "name": "Twilight Archivist",
     "version": "Version {}",
-    "what": "Ein Dateimanager für eine Filmbibliothek",
+    "what": "Ein Dateimanager für Film- und Musikbibliotheken",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Freie Software unter GNU GPL 3.0 oder später, ohne Gewährleistung",
     "sources": "Metadatenquellen",

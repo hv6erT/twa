@@ -406,8 +406,29 @@ talcite::Promise<void> performed(const Ran& run, const Step& step) {
 }
 
 // System clutter that does not make a folder non-empty: Windows thumbnails and the view settings of
-// Explorer and Finder. It goes to the trash together with the folder.
-bool litter(const std::string& low) { return low == "thumbs.db" || low == "desktop.ini" || low == ".ds_store"; }
+// Explorer and Finder, the thumbnails of a Synology NAS (@eaDir), and what macOS leaves on a share
+// (.AppleDouble, "._" shadows of files that have moved away). It goes to the trash together with the
+// folder.
+bool litter(const std::string& low) {
+    return low == "thumbs.db" || low == "desktop.ini" || low == ".ds_store" || low == "@eadir" || low == ".appledouble" ||
+           low.starts_with("._");
+}
+
+// The contents of a clutter folder (@eaDir holds a folder of thumbnails per file), deepest first and
+// each folder after what it held, so that every trash step takes a file or an empty folder, which
+// undo can bring back one by one. `relative` is the folder's path relative to the library.
+void swept(const stdfs::path& where, const stdfs::path& relative, std::vector<stdfs::path>& into) {
+    std::error_code why;
+
+    for (const stdfs::directory_entry& one : stdfs::directory_iterator{where, why}) {
+        const stdfs::path inner = relative / one.path().filename();
+
+        if (one.is_directory(why) && !one.is_symlink(why)) swept(one.path(), inner, into);
+        else into.push_back(inner);
+    }
+
+    into.push_back(relative);
+}
 
 // One folder after a placement: into the trash when nothing but clutter is left in it, first the
 // clutter, then the folder.
@@ -428,7 +449,8 @@ talcite::Promise<void> cleared(const Ran& run, const stdfs::path& folder) {
                        return;
                    }
 
-                   junk.push_back(folder / one.path().filename());
+                   if (one.is_directory(why) && !one.is_symlink(why)) swept(one.path(), folder / one.path().filename(), junk);
+                   else junk.push_back(folder / one.path().filename());
                }
 
                resolve(why ? std::nullopt : std::optional{std::move(junk)});
@@ -779,6 +801,24 @@ void Tally::watched(std::optional<talcite::Promise<void>> now) {
     now_ = std::move(now);
 }
 
+// Abort: no further item starts, and the operation running now (a film being copied in) is
+// cancelled, so the window does not wait for the rest of a copy of several gigabytes. talcite leaves
+// no half-written target; the step counts as missed. The operation is cancelled outside the lock,
+// because cancelling runs its continuations at once, and they report back here.
+void Tally::halt() {
+    halted.store(true);
+
+    std::optional<talcite::Promise<void>> running;
+
+    {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        running = now_;
+    }
+
+    if (running) running->cancel();
+}
+
 // The done share of the placement being carried out now, between 0 and 1, or 0 when none runs.
 double Tally::share() const {
     const std::lock_guard<std::mutex> held{guard_};
@@ -810,7 +850,13 @@ talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::
 
     const auto run = std::make_shared<Run>(std::move(history), std::move(plan), std::move(tally), std::move(codec));
 
-    return run->history.noticed()
+    // A run aborted before it began (during the fetching of descriptions) carries out nothing, so it
+    // does not walk the whole library for changes from outside either.
+    talcite::Promise<std::optional<Entry>> seen =
+        run->tally->halted.load() ? talcite::Promise<std::optional<Entry>>{[](auto resolve, auto) { resolve(std::nullopt); }}
+                                  : run->history.noticed();
+
+    return std::move(seen)
         .then([run](const std::optional<Entry>&) { return pumping(run); })
         .then([run]() -> talcite::Promise<std::optional<Entry>> {
             if (run->plan.moving)

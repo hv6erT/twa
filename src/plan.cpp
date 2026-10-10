@@ -23,6 +23,7 @@
 #include "twa/match.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
+#include "unwanted.hpp"
 
 // The plan for tidying up films: what has to be done so that the library stands as its layout
 // wants, and nothing more. The plan writes nothing. Execution comes separately, and the plan's steps
@@ -39,8 +40,9 @@ std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 }
 
 // A film is a video that is not an extra: a trailer and a sample travel with the film but are not
-// films.
-bool film(const stdfs::path& one) { return media(one) == Media::video && !extra(one); }
+// films. Nor is a hidden or system file: "._Heat.mkv", which macOS leaves next to every file on an
+// SMB share, would make a folder with one film look like a folder of two.
+bool film(const stdfs::path& one) { return !unseen(one) && media(one) == Media::video && !extra(one); }
 
 // The listing of a folder, read once. The folder is read a single time, with each entry's type
 // taken from the read itself, and companion files are found by binary search in the caseless keys
@@ -93,23 +95,41 @@ std::vector<stdfs::path> films_in(const Folder& folder) {
 // to film.mkv is the same set, and so are Żywot.pl.srt next to żywot.mkv and "Amélie" decomposed by
 // macOS next to the composed one. The key of a name starts with the key of the stem, because a dot
 // and a hyphen are base characters at which nothing composes or decomposes. Another film with a
-// longer stem (film-2.mkv) is not a companion. Names starting with the stem lie next to each other in
-// the caseless listing, so their range is enough; they are returned in the order of names.
+// longer stem (film-2.mkv) is not a companion, and neither are its own companions: film-2.srt starts
+// with "film" too, but belongs to the film with the longest stem it continues. Names starting with
+// the stem lie next to each other in the caseless listing, so their range is enough; they are
+// returned in the order of names.
 std::vector<stdfs::path> companions(const stdfs::path& video, const Folder& around) {
     const std::string stem = unicode::caseless(text(video.stem()));
 
     const auto first = std::lower_bound(around.lows.begin(), around.lows.end(), stem,
                                         [&around](std::size_t at, const std::string& wanted) { return around.all[at].low < wanted; });
 
+    // Whether `low` continues `head` after a dot or a hyphen.
+    const auto continues = [](const std::string& low, const std::string& head) {
+        return low.size() > head.size() && low.starts_with(head) && (low[head.size()] == '.' || low[head.size()] == '-');
+    };
+
     std::vector<std::size_t> found;
+    std::vector<std::string> longer;
 
     for (auto at = first; at != around.lows.end() && around.all[*at].low.starts_with(stem); ++at) {
         const Listed& one = around.all[*at];
 
-        if (one.path == video || !one.file || film(one.path)) continue;
+        if (one.path == video || !one.file) continue;
 
-        if (one.low.size() > stem.size() && (one.low[stem.size()] == '.' || one.low[stem.size()] == '-')) found.push_back(*at);
+        if (film(one.path)) {
+            if (const std::string theirs = unicode::caseless(text(one.path.stem())); theirs.size() > stem.size()) longer.push_back(theirs);
+
+            continue;
+        }
+
+        if (continues(one.low, stem)) found.push_back(*at);
     }
+
+    std::erase_if(found, [&](std::size_t at) {
+        return std::any_of(longer.begin(), longer.end(), [&](const std::string& theirs) { return continues(around.all[at].low, theirs); });
+    });
 
     std::sort(found.begin(), found.end());
 
@@ -898,15 +918,16 @@ bool same_bytes(const stdfs::path& one, const stdfs::path& two) {
                std::equal(mine.begin(), mine.begin() + static_cast<std::ptrdiff_t>(much), theirs.begin());
     };
 
+    // A cancelled plan stops between blocks; its answer no longer matters.
     if (size <= whole) {
         for (std::uintmax_t at = 0; at < size; at += block)
-            if (!alike(at, std::min(block, size - at))) return false;
+            if (unwanted() || !alike(at, std::min(block, size - at))) return false;
 
         return true;
     }
 
     for (std::uintmax_t at = 0; at < samples; ++at)
-        if (!alike((size - block) * at / (samples - 1), block)) return false;
+        if (unwanted() || !alike((size - block) * at / (samples - 1), block)) return false;
 
     return true;
 }
@@ -1460,7 +1481,11 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
     std::vector<Serial> serials;
     std::vector<stdfs::path> loose_films;
 
+    // A cancelled plan stops at the next entry: the promise is already refused, and what was drawn
+    // so far goes nowhere.
     for (const Listed& one : top.all) {
+        if (unwanted()) return made;
+
         if (unseen(one.path)) continue;
 
         if (one.folder) {
@@ -1619,6 +1644,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         std::vector<Serial> serials;
 
         for (const stdfs::path& one : sorted) {
+            if (unwanted()) return;
+
             if (std::find(riding.begin(), riding.end(), one) != riding.end()) continue;
 
             // A series (a series folder, a season pack or an episode) is recognized just as if it lay

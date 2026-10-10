@@ -348,7 +348,7 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
         progress->body()->children().add(std::make_shared<Tallied>(50, tally));
 
         (void)buttoned_as(*progress, "dialog", "abort")->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
-            tally->halted.store(true);
+            tally->halt();
 
             return true;
         });
