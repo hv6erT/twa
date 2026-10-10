@@ -132,6 +132,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
     const auto strip = std::make_shared<Strip>();
 
+    strip->role("twa.hint");
     strip->children().add(hint_);
 
     column->children().add(split);
@@ -198,7 +199,11 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // a strong pointer in its handler would be a cycle.
     for (const std::shared_ptr<Panel>& one : {left_, right_})
         (void)one->table()->on<talcite::ui::FocusEvent>([this, weak = std::weak_ptr<Panel>{one}](talcite::ui::FocusEvent&) {
-            if (const std::shared_ptr<Panel> kept = weak.lock()) active_ = kept;
+            if (const std::shared_ptr<Panel> kept = weak.lock(); kept && kept != active_) {
+                active_ = kept;
+
+                retell();
+            }
 
             Menus::governed(*this);
 
@@ -343,10 +348,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
     const std::size_t side = one == right_ ? 1 : 0;
 
     // A sentence in the hint line is about one panel and goes away on that panel's next entry.
-    if (hinted_ == side) {
-        hint_->text({});
-        hinted_.reset();
-    }
+    tell(side, {});
 
     std::optional<talcite::Promise<void>>& kept = visits_[side];
 
@@ -523,9 +525,8 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
             const Lang& said = Lang::instance();
 
-            hint_->text(filled(said.get("panel", "proposal"),
-                               {std::to_string(positions), key_shown(said.get("command", "tidy", "shortcut"))}));
-            hinted_ = side;
+            tell(side, filled(said.get("panel", "proposal"),
+                              {std::to_string(positions), key_shown(said.get("command", "tidy", "shortcut"))}));
 
             return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
         })
@@ -534,8 +535,7 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
         .fail([this, side](const std::exception& why) {
             if (cancelled(why)) return;
 
-            hint_->text(why.what());
-            hinted_ = side;
+            tell(side, why.what());
         }));
 
     proposals_[side]->start();
@@ -630,9 +630,8 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
                                     else visit(one, found);
 
                                     if (found != where) {
-                                        hint_->text(filled(Lang::instance().get("places", "gone"),
-                                                           {talcite::fs::to_string(where)}));
-                                        hinted_ = side;
+                                        tell(side, filled(Lang::instance().get("places", "gone"),
+                                                          {talcite::fs::to_string(where)}));
                                     }
                                 })
                                 .fail([this, side, which](const std::exception& why) { stranded(side, which, why); }));
@@ -650,10 +649,7 @@ void Panels::stranded(std::size_t side, std::uint64_t which, const std::exceptio
 
     if (begun_[side] != which) return;
 
-    if (hinted_ == side) {
-        hint_->text({});
-        hinted_.reset();
-    }
+    tell(side, {});
 
     failed(*modals_, why.what());
 }
@@ -740,17 +736,11 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
 
     dropped(approaches_[side]);
 
-    hint_->text(filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(share)}));
-    hinted_ = side;
+    tell(side, filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(share)}));
     expected_[side] = true;
 
-    // The end of the wait: the hint goes away, unless something new was said meanwhile.
-    const auto waited = [this, side] {
-        if (hinted_ == side) {
-            hint_->text({});
-            hinted_.reset();
-        }
-    };
+    // The end of the wait: the panel's sentence about it goes away.
+    const auto waited = [this, side] { tell(side, {}); };
 
     if (share.name.empty()) {
         approaches_[side].emplace(talcite::fs::shares(share).here().then(
@@ -847,8 +837,7 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
 
         dropped(approaches_[side]);
 
-        hint_->text(filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(given)}));
-        hinted_ = side;
+        tell(side, filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(given)}));
         expected_[side] = true;
 
         approaches_[side].emplace(
@@ -859,10 +848,7 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
 
                     if (begun_[side] != which) return;
 
-                    if (hinted_ == side) {
-                        hint_->text({});
-                        hinted_.reset();
-                    }
+                    tell(side, {});
 
                     if (made.refused == talcite::fs::Refused::login) {
                         ask_login(one, given, refusal(made.refused, given, made.told));
@@ -1463,6 +1449,50 @@ bool Panels::watched(const talcite::ui::Node& one) const {
         if (at == quick_.get() || at == info_.get()) return true;
 
     return false;
+}
+
+// A sentence of one panel in the hint line. Each panel keeps its own, and the line shows the
+// sentence of the active panel, so after Tab it speaks about the panel the keys now go to. A
+// message for the whole screen (`announce`) stays until that panel says something new; an empty
+// sentence leaves such a message in place.
+void Panels::tell(std::size_t side, std::string text) {
+    hints_[side] = std::move(text);
+
+    if (side != (active_ == right_ ? 1 : 0)) return;
+
+    if (hints_[side].empty() && announcing_) return;
+
+    announcing_ = false;
+
+    shown(hints_[side]);
+}
+
+// A message for the whole screen in the hint line, not about one panel (a mailbox, a sweep). An
+// empty one gives the line back to the active panel's sentence.
+void Panels::announce(std::string text) {
+    if (text.empty()) {
+        retell();
+
+        return;
+    }
+
+    announcing_ = true;
+
+    shown(text);
+}
+
+// The hint line again speaks for the active panel; a message for the whole screen gives way.
+void Panels::retell() {
+    announcing_ = false;
+
+    shown(hints_[active_ == right_ ? 1 : 0]);
+}
+
+// Puts the text into the hint line. While the Ctrl+X prefix waits for its key, the line shows the
+// prefix, and the text is kept for when the prefix ends.
+void Panels::shown(const std::string& text) {
+    if (prefixed_) unhinted_ = text;
+    else hint_->text(text);
 }
 
 // The Ctrl+X prefix, as in MC (mc.default.keymap: PanelQuickView = q, PanelInfo = i under ctrl-x).

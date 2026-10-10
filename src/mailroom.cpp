@@ -375,7 +375,7 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
                          const std::string whole = std::to_string(tally->whole.load());
 
                          if (quiet) {
-                             panels_.hint_->text(filled(said.get("mail", "itself"), {addressed(box), done}));
+                             panels_.announce(filled(said.get("mail", "itself"), {addressed(box), done}));
                          } else {
                              std::string text = tally->halted.load() ? filled(said.get("plan", "halted"), {done, whole})
                                                                      : filled(said.get("mail", "done"), {done, whole});

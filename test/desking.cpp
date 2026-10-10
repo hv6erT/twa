@@ -107,6 +107,46 @@ TRIAL("Bar: always one row, also under an empty text") {
     same(empty->wants({40, 0}), (Size{40, 0}));
 }
 
+// A bar with a role is one band across its row: the background of the role lies under the text and
+// beside it too, so the hint line does not look like a patch under its letters with the terminal's
+// own background around it. A bar without a role stays transparent beside its text.
+TRIAL("Bar: with a role it fills the whole row, without one it stays transparent") {
+    talcite::Style navy;
+
+    navy.background.transparent = false;
+    navy.background.blue = 128;
+
+    talcite::ui::Root top;
+
+    top.skin(talcite::ui::Skin{{{"twa.hint", navy}}});
+
+    const auto band = row("ab");
+
+    band->role("twa.hint");
+    band->children()[0]->role("twa.hint");
+
+    top.children().add(band);
+
+    const View painted = top.render({{0, 0}, {10, 1}});
+
+    same(read(painted, 0), std::string{"ab"});
+    same(painted.at({0, 0}).style.background, navy.background);
+    same(painted.at({5, 0}).style.background, navy.background);
+    same(painted.at({9, 0}).style.background, navy.background);
+
+    talcite::ui::Root other;
+
+    other.skin(talcite::ui::Skin{{{"twa.hint", navy}}});
+
+    const auto plain = row("ab");
+
+    other.children().add(plain);
+
+    const View bare = other.render({{0, 0}, {10, 1}});
+
+    ought(bare.at({5, 0}).style.background != navy.background);
+}
+
 TRIAL("Desk takes any number of children, a bar only one") {
     const auto desk = std::make_shared<twa::ui::BottomColumn>();
 

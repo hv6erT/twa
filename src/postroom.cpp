@@ -446,7 +446,7 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
                          });
 
                          if (survey.differences.empty()) {
-                             if (forced) panels_.hint_->text(filled(Lang::instance().get("boxes", "nothing"), {mine.name}));
+                             if (forced) panels_.announce(filled(Lang::instance().get("boxes", "nothing"), {mine.name}));
 
                              return finished();
                          }
@@ -519,7 +519,7 @@ void Panels::Postroom::chosen(mail::Post sent, mail::Survey survey, std::vector<
                              return finished();
                          }
 
-                         panels_.hint_->text(filled(Lang::instance().get("boxes", "pulling"), {std::to_string(much), survey.box.far}));
+                         panels_.announce(filled(Lang::instance().get("boxes", "pulling"), {std::to_string(much), survey.box.far}));
 
                          pending_ = Pending{*id->string(), std::move(sent), std::move(survey), std::move(choices)};
                      })
@@ -572,7 +572,7 @@ void Panels::Postroom::deliver(Pending pending) {
 // Scans the arrived files with the antivirus, drops the infected ones from the choices, reports
 // them, and delivers the rest.
 void Panels::Postroom::swept_deliver(Pending pending, std::vector<stdfs::path> files) {
-    panels_.hint_->text(Lang::instance().get("sweep", "scanning"));
+    panels_.announce(Lang::instance().get("sweep", "scanning"));
 
     panels_.tend(swept(std::move(files), "twa")
                      .here()
@@ -583,7 +583,7 @@ void Panels::Postroom::swept_deliver(Pending pending, std::vector<stdfs::path> f
                              return one.from == mail::Side::there && holds(staging / one.at, got.infected);
                          });
 
-                         panels_.hint_->text(got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered")
+                         panels_.announce(got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered")
                                                                                          : std::string{});
 
                          if (!got.infected.empty()) failed(*panels_.modals_, flagged(got.infected));
@@ -611,7 +611,7 @@ void Panels::Postroom::delivering(Pending pending) {
     panels_.tend(mail::delivered(std::move(pending.post), std::move(pending.survey), std::move(pending.choices), tally, there)
                      .here()
                      .then([this, fetch, title, here, tally](const mail::Delivery&) {
-                         panels_.hint_->text(std::string{});
+                         panels_.announce(std::string{});
 
                          (void)noted(*panels_.modals_, title,
                                      filled(Lang::instance().get("boxes", "brought"), {std::to_string(tally->done.load())}), nullptr);

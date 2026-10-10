@@ -552,7 +552,7 @@ void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path>
 // Scans what arrived, then opens the drop-in plan for the clean roots and reports the infected
 // ones. When the scanner answered for no file, the hint line says so.
 void Panels::Shareroom::swept_drop(shelf::Library library, std::vector<stdfs::path> these) {
-    panels_.hint_->text(Lang::instance().get("sweep", "scanning"));
+    panels_.announce(Lang::instance().get("sweep", "scanning"));
 
     panels_.tend(swept(these, "twa")
                      .here()
@@ -562,7 +562,7 @@ void Panels::Shareroom::swept_drop(shelf::Library library, std::vector<stdfs::pa
                          for (const stdfs::path& one : these)
                              if (!holds(one, got.infected)) kept.push_back(one);
 
-                         panels_.hint_->text(got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered")
+                         panels_.announce(got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered")
                                                                                          : std::string{});
 
                          if (!kept.empty()) panels_.open_drop(library, kept, library.root, true);

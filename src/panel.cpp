@@ -298,14 +298,15 @@ Panel::Panel(stdfs::path where)
 // distinction `only` would have nothing to hide on an empty shelf and would hide everything outside
 // a shelf.
 void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items) {
+    const bool elsewhere = where != where_;
+
     // The lens speaks about the directory it was computed in: another directory starts without it,
     // while the same one (a refresh) keeps the old marks until new ones arrive.
-    if (where != where_) {
+    if (elsewhere) {
         judgments_.clear();
         lens_due_ = false;
+        waiting_ = 0;
     }
-
-    if (where != where_) waiting_ = 0;
 
     where_ = std::move(where);
     computer_ = false;
@@ -344,6 +345,11 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // Everything stays in `whole_`, and the table gets what passes the filter, so a change of the
     // filter reaches the whole without reading the disk. `..` is not filtered.
     whole_ = std::move(given);
+
+    // Marks survive a refresh of the same directory, by name, but not a change of directory, as in
+    // Midnight Commander. Kept by name, a mark would land on an entry of the same name elsewhere
+    // (every film folder has its poster.jpg), and F8 would delete what nobody marked.
+    if (elsewhere) table_->chosen().clear();
 
     sift();
 }

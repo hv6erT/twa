@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "talcite/skin.hpp"
+
 namespace twa::ui {
 
 using talcite::ui::Area;
@@ -59,5 +61,26 @@ talcite::View BottomColumn::paint(Size given, Area seen) {
 // One full-width row, even when the child has nothing to say: an empty text wants zero rows, but
 // the hint line and the status line in MC are always there, empty or not.
 Size Strip::wants(Size room) const { return {room.wide, std::min(1, room.high)}; }
+
+// With a role, the strip fills its whole row in it and draws the child over that, so the hint line
+// is one band across the screen, not a colored patch under its letters with the terminal's own
+// background beside it. Without a role (the status line inside a panel) it stays transparent and
+// shows what lies behind it.
+talcite::View Strip::paint(Size given, Area seen) {
+    if (role().empty()) return Node::paint(given, seen);
+
+    talcite::View made{seen.size};
+
+    made.fill({{-seen.at.x, -seen.at.y}, given}, skin().style(role()));
+
+    if (children().empty()) return made;
+
+    const Area where{{0, 0}, given};
+    const Area part = Area::crossed(seen, where);
+
+    made.draw(children()[0]->render(where, part - where.at), part.at - seen.at);
+
+    return made;
+}
 
 }

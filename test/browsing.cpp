@@ -1946,6 +1946,25 @@ TRIAL("Panel: mark by pattern, invert, the selection survives sorting and refres
     same(one->footer(), std::string{""});
 }
 
+// A mark belongs to the directory it was made in. Another directory with an entry of the same name
+// (every film folder has its poster) starts with nothing marked, so F8 there deletes nothing that
+// was not marked there.
+TRIAL("Panel: marks do not follow into another directory with the same names") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("poster.jpg", 1), sized("film.mkv", 2)}, "/");
+
+    twa::ui::Filter how;
+
+    how.pattern = "poster.jpg";
+    one->mark(how, true);
+    same(one->marked().size(), std::size_t{1});
+
+    one->hold(stdfs::path{"/inny"}, {sized("poster.jpg", 3), sized("inny.mkv", 4)});
+    ought(one->marked().empty());
+    same(one->footer(), std::string{""});
+}
+
 TRIAL("Screen: * inverts, + selects by pattern, F8 deletes the selected with a question giving the count") {
     twa::Settings settings;
 

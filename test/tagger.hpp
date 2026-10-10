@@ -12,15 +12,19 @@
 #include "talcite/meta.hpp"
 #include "twa/codecs.hpp"
 
-// **Udawany dostawca znaczników** dla prób muzyki: plik próbny to wiersze „schemat|klucz|wartość",
-// a dostawca czyta je przez ten sam `Reader`, przez który prawdziwy czyta MP3 — skan i plan idą
-// prawdziwą drogą przez dysk i szew, bez plików dźwiękowych.
+// A fake tag provider for the music trials: a trial file consists of lines "scheme|key|value",
+// and the provider reads them through the same `Reader` through which the real one reads MP3, so
+// the scan and the plan take the real path through the disk and the seam, without audio files.
 class Faked final : public talcite::MetaProvider {
 public:
     std::atomic<int> asked{0};
 
+    // The provider's name.
     [[nodiscard]] std::string_view name() const override { return "fake tags"; }
 
+    // Counts the call in `asked` and parses the file's lines into fields; a line with the scheme
+    // "type" sets the type, an unknown scheme counts as ID3v2, and a line without two separators
+    // is skipped. Always succeeds (empty string).
     [[nodiscard]] std::string describe(talcite::meta::Reader& from, talcite::meta::Description& into) override {
         ++asked;
 
@@ -54,14 +58,16 @@ public:
         return {};
     }
 
+    // The fake has no cover art and always refuses.
     [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "no pictures"; }
 };
 
+// Readers that use the fake tag provider, with the given XML codec.
 [[nodiscard]] inline twa::codecs::Readers faked(twa::codecs::Xml xml = {}) {
     return twa::codecs::Readers{std::move(xml), twa::codecs::Meta{std::make_shared<Faked>()}};
 }
 
-// Znaczniki utworu w pisowni ID3v2.4, jak pisze je Picard.
+// The tags of a track in the ID3v2.4 spelling, as Picard writes them.
 [[nodiscard]] inline std::string id3(const std::string& album, const std::string& artist, const std::string& track,
                                      const std::string& title, const std::string& more = {}) {
     return "id3v2|TALB|" + album + "\nid3v2|TPE2|" + artist + "\nid3v2|TPE1|" + artist + "\nid3v2|TRCK|" + track +

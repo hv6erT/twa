@@ -139,6 +139,11 @@ private:
 
     void stranded(std::size_t side, std::uint64_t which, const std::exception& why);
 
+    void tell(std::size_t side, std::string text);
+    void announce(std::string text);
+    void retell();
+    void shown(const std::string& text);
+
     void went_to(std::filesystem::path where);
     void placed();
 
@@ -230,7 +235,8 @@ private:
     std::array<std::uint64_t, 2> ended_{};
     std::array<bool, 2> again_{};
     std::array<bool, 2> expected_{};
-    std::optional<std::size_t> hinted_;
+    std::array<std::string, 2> hints_;
+    bool announcing_ = false;
 
     struct Chore {
         talcite::Promise<void> kept;

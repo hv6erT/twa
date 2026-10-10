@@ -565,6 +565,74 @@ TRIAL("Proposal: a folder of films gets a sentence and the others do not") {
     ought(!stdfs::exists(albums / ".twa"));
 }
 
+// The sentence belongs to the panel it is about. After Tab the hint line speaks for the panel the
+// keys now go to, whose folder proposes nothing, and Tab back brings the sentence again, because
+// Alt+T would tidy up the active panel's folder.
+TRIAL("Proposal: the sentence follows the active panel across Tab") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    const stdfs::path films = nooked("twa-propozycja-tab-filmy");
+
+    put(films, "Heat (1995)/Heat (1995).mkv");
+    put(films, "alien.mkv");
+    put(films, "solaris.avi");
+
+    const stdfs::path plain = nooked("twa-propozycja-tab-zwykly");
+
+    put(plain, "notatki.txt", "x");
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.right(), plain);
+    one.visit(one.left(), films);
+
+    ought(turned(loop, *one.right(), plain));
+    ought(turned(loop, *one.left(), films));
+    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(one.hint()->text().empty());
+
+    ought(pressed(one, talcite::ui::Code::tab));
+    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+}
+
+// A folder the inactive panel enters may propose too; the sentence waits until that panel is active.
+TRIAL("Proposal: the inactive panel's sentence waits for Tab") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    const stdfs::path films = nooked("twa-propozycja-czeka-filmy");
+
+    put(films, "Heat (1995)/Heat (1995).mkv");
+    put(films, "alien.mkv");
+    put(films, "solaris.avi");
+
+    const stdfs::path plain = nooked("twa-propozycja-czeka-zwykly");
+
+    put(plain, "notatki.txt", "x");
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.left(), plain);
+    one.visit(one.right(), films);
+
+    ought(turned(loop, *one.left(), plain));
+    ought(turned(loop, *one.right(), films));
+
+    settled(loop, 50);
+
+    ought(one.hint()->text().empty());
+
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+}
+
 // With "auto", a folder that looks like films becomes a library on mere entry and gets the lens. With
 // "menu", nothing happens: neither a sentence nor a library.
 TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
