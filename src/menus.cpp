@@ -574,8 +574,10 @@ void Panels::Menus::erasing(Panels& panels) {
 
 // F5 and F6: Copy file "name" to: (or Copy 3 files to:) and a field with the folder of the other
 // panel, as in Midnight Commander. A target that is a folder means "under its own name", and with
-// several entries it must be one; otherwise it is the new path of a single entry. A target in a film
-// library may turn the copy into a drop with a plan; the screen decides that (`delivered`).
+// several entries it must be one; otherwise it is the new path of a single entry. A relative target
+// counts from the folder of the entries, the active panel, as in F7 and in Midnight Commander: a bare
+// name under F6 renames in place, and the program's own working folder plays no part. A target in a
+// film library may turn the copy into a drop with a plan; the screen decides that (`delivered`).
 void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
     const std::vector<const talcite::fs::Entry*> targets = panels.active()->targets();
 
@@ -594,11 +596,13 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
         std::make_shared<Prompt>(said.get(what, "title"), phrased(what, targets), talcite::fs::to_string(other->where()));
     const std::weak_ptr<Prompt> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([&panels, these, action, weak](talcite::ui::CloseEvent&) {
+    const std::filesystem::path here = panels.active()->where();
+
+    (void)asked->on<talcite::ui::CloseEvent>([&panels, these, action, here, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (one && one->changed())
-            panels.delivered(these, talcite::fs::from_string(one->value()), action == Batch::Action::move);
+            panels.delivered(these, here / talcite::fs::from_string(one->value()), action == Batch::Action::move);
 
         return false;
     });

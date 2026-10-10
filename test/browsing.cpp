@@ -2107,6 +2107,55 @@ TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing targ
     ought(!stdfs::exists(where / "podkatalog"));
 }
 
+// A relative target counts from the active panel, as in F7 and in Midnight Commander, not from the
+// program's working folder: a bare name under F6 renames in place, and the name of a folder beside
+// the file under F5 copies into that folder.
+TRIAL("Screen: a relative F5 or F6 target counts from the active panel, a bare name renames in place") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = nook();
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "cel", why);
+
+    one.visit(one.left(), where);
+    one.visit(one.right(), where / "cel");
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    ought(stdfs::current_path(why) != where);
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    // The left panel: `..`, cel, podkatalog, plik.txt.
+    one.left()->table()->which(3);
+
+    pressed(one, talcite::ui::Code::f5);
+    fielded(*one.modals()->current())->text("podkatalog");
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [where] { return stdfs::exists(where / "podkatalog" / "plik.txt"); }));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    one.left()->table()->which(3);
+    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"plik.txt"});
+
+    pressed(one, talcite::ui::Code::f6);
+    fielded(*one.modals()->current())->text("nowy.txt");
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt") && !listed(*one.left(), "plik.txt"); }));
+    same(inside(where / "nowy.txt"), std::string{"abc"});
+    ought(!stdfs::exists(where / "cel" / "nowy.txt"));
+}
+
 // --- Selection ----------------------------------------------------------------------------------
 
 // The panel knows what an action works on: the selected entries, or without a selection the entry
