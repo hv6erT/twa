@@ -1,6 +1,7 @@
 #include "tmdb/tmdb.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <exception>
 #include <map>
 #include <mutex>
@@ -352,6 +353,14 @@ void filled(std::map<int, Card>& cards, const std::map<int, Card>& other) {
 
 using Parameters = std::vector<std::pair<std::string, std::string>>;
 
+// Whether the text is an IMDb id: "tt" and seven to nine digits. Only such an id goes into the
+// request's path.
+bool imdb_shaped(const std::string& one) {
+    if (one.size() < 9 || one.size() > 11 || !one.starts_with("tt")) return false;
+
+    return std::all_of(one.begin() + 2, one.end(), [](char sign) { return sign >= '0' && sign <= '9'; });
+}
+
 class Tmdb : public shelf::Source, public std::enable_shared_from_this<Tmdb> {
 public:
     // The source with its own request queue, paced by the setting.
@@ -390,6 +399,50 @@ public:
 
             return self->searched(wanted, tongue, false);
         });
+    }
+
+    // Candidates by the IMDb id the item carries, through TMDB's find: the film or the series itself,
+    // with the IMDb id kept in the candidate, so that it scores as the item. Without an IMDb id, or
+    // with one of a wrong shape, nothing is asked.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> identified(std::map<std::string, std::string> ids,
+                                                                      Tongue tongue) override {
+        const auto imdb = ids.find("imdb");
+
+        if (imdb == ids.end() || !imdb_shaped(imdb->second))
+            return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+
+        return asked("/find/" + imdb->second, {{"external_source", "imdb_id"}, {"language", tongue.language}})
+            .then([source = std::string{id()}, wanted = imdb->second](const json::Value& got) {
+                std::vector<Candidate> made;
+
+                for (const auto& [field, show] : {std::pair{"movie_results", false}, std::pair{"tv_results", true}}) {
+                    const json::Value* results = json::member(got, field);
+
+                    if (results == nullptr || results->array() == nullptr) continue;
+
+                    for (const json::Value& one : *results->array()) {
+                        const std::optional<std::int64_t> number = number_of(one, "id");
+
+                        if (!number) continue;
+
+                        Candidate found{.card = show ? showed(one) : carded(one), .source = source, .id = std::to_string(*number),
+                                        .poster = pictured(text_of(one, "poster_path"))};
+
+                        std::map<std::string, std::string> known;
+
+                        if (const auto* had = found.card.description.get<std::map<std::string, std::string>>(shelf::Trait::ids))
+                            known = *had;
+
+                        known["imdb"] = wanted;
+
+                        found.card.description.set(shelf::Trait::ids, std::move(known));
+
+                        made.push_back(std::move(found));
+                    }
+                }
+
+                return made;
+            });
     }
 
     // The details of a film or a series; the candidate says which. A series also takes the IMDb and

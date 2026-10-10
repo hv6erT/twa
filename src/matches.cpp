@@ -428,6 +428,65 @@ void troubled(Hunt& hunt, std::size_t source, const std::exception& why) {
     hindered(hunt.plan, std::string{hunt.search.sources[source].provider().name()}, why);
 }
 
+// How many times a title that finds nothing is shortened by a word and asked again: films and
+// series only, whose names often join two titles ("A place in the Sun Miejsce pod słońcem").
+constexpr int shortenings = 6;
+
+// The title without its last word, or nothing when two words or fewer are left: a single word of a
+// longer title would find anything.
+std::optional<std::string> shortened(const std::string& title) {
+    const std::size_t end = title.find_last_not_of(' ');
+
+    if (end == std::string::npos) return std::nullopt;
+
+    const std::size_t gap = title.rfind(' ', end);
+
+    if (gap == std::string::npos) return std::nullopt;
+
+    const std::string made = title.substr(0, title.find_last_not_of(' ', gap) + 1);
+
+    if (std::count(made.begin(), made.end(), ' ') < 1) return std::nullopt;
+
+    return made;
+}
+
+// Candidates by title. When the title finds nothing, it is shortened from its end word by word and
+// asked again, `left` more times: a name with the original and the translated title together finds
+// nothing as a whole, but its first title alone does. The candidates are scored against the whole
+// name afterwards, so a shorter question widens the search without loosening the choice.
+talcite::Promise<std::vector<Candidate>> titled_from(talcite::Seam<Source> from, Identity wanted, Tongue tongue, int left) {
+    return from.provider().seek(wanted, tongue).then(
+        [from, wanted, tongue, left](std::vector<Candidate> got) -> talcite::Promise<std::vector<Candidate>> {
+            const std::optional<std::string> shorter = got.empty() && left > 0 ? shortened(wanted.title) : std::nullopt;
+
+            if (!shorter)
+                return talcite::Promise<std::vector<Candidate>>{[got = std::move(got)](auto resolve, auto) mutable { resolve(std::move(got)); }};
+
+            Identity less = wanted;
+
+            less.title = *shorter;
+
+            return titled_from(from, std::move(less), tongue, left - 1);
+        });
+}
+
+// Candidates for an item from one source: first by the ids the item carries (an IMDb id from the
+// release's NFO), when the source can look them up; otherwise, or when that finds nothing, by title.
+talcite::Promise<std::vector<Candidate>> sought(talcite::Seam<Source> from, Recognition known, Tongue tongue) {
+    const Kind kind = known.identity.kind;
+    const int left = kind == Kind::movie || kind == Kind::series ? shortenings : 0;
+
+    if (known.ids.empty()) return titled_from(from, std::move(known.identity), std::move(tongue), left);
+
+    return from.provider()
+        .identified(known.ids, tongue)
+        .then([from, identity = known.identity, tongue, left](std::vector<Candidate> got) -> talcite::Promise<std::vector<Candidate>> {
+            if (got.empty()) return titled_from(from, identity, tongue, left);
+
+            return talcite::Promise<std::vector<Candidate>>{[got = std::move(got)](auto resolve, auto) mutable { resolve(std::move(got)); }};
+        });
+}
+
 // Asks the sources in turn for one item; candidates from all of them go to one list.
 talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_t source) {
     if (source >= hunt->search.sources.size()) return done();
@@ -452,7 +511,7 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
 
     const Weak weak = hunt;
 
-    talcite::Promise<void> tried = from.seek(identity, hunt->search.tongue)
+    talcite::Promise<void> tried = sought(hunt->search.sources[source], *one.recognition, hunt->search.tongue)
                                        .then([weak, slot, named = std::string{from.id()}](std::vector<Candidate> got) {
                                            if (const Held held = weak.lock()) {
                                                for (Candidate& each : got) held->found[slot].push_back(std::move(each));

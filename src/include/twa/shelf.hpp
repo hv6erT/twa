@@ -83,6 +83,7 @@ struct Recognition {
     Identity identity;
     Certainty certainty = Certainty::low;
     std::vector<Evidence> evidence;
+    std::map<std::string, std::string> ids{};
 };
 
 [[nodiscard]] std::optional<Recognition> recognition(const std::filesystem::path& path, const Library& on,

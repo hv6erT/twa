@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -15,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/bytes.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/seam.hpp"
 #include "twa/codecs.hpp"
@@ -24,6 +26,7 @@
 #include "probes.hpp"
 #include "tagged.hpp"
 #include "text.hpp"
+#include "unicode.hpp"
 
 // The shelf scan: recognizes the entries of a directory by their names and by what lies next to
 // them, and finds their pictures, the place of their NFO and the description in it. It reads the
@@ -908,6 +911,68 @@ std::optional<Identity> guessed(const stdfs::path& path, const Library& on) {
 
 namespace {
 
+// The largest text NFO read for an id: a release's NFO is a few kilobytes of text and art; anything
+// larger is not one.
+constexpr std::uintmax_t nfo_most = 256 * 1024;
+
+// The IMDb id in a text: "tt" and seven to nine digits, as in "imdb.com/title/tt0080681", not glued
+// to a letter or digit on either side. The first one counts, because a release's NFO names its own
+// film before anything else.
+std::optional<std::string> imdb_in(const talcite::Bytes& said) {
+    const auto at = [&said](std::size_t where) { return static_cast<unsigned char>(said[where]); };
+    const auto alnum = [](unsigned char one) { return std::isalnum(one) != 0; };
+
+    for (std::size_t from = 0; from + 9 <= said.size(); ++from) {
+        if (at(from) != 't' || at(from + 1) != 't' || (from > 0 && alnum(at(from - 1)))) continue;
+
+        std::size_t end = from + 2;
+
+        while (end < said.size() && end - from - 2 < 10 && std::isdigit(at(end)) != 0) ++end;
+
+        const std::size_t digits = end - from - 2;
+
+        if (digits < 7 || digits > 9 || (end < said.size() && alnum(at(end)))) continue;
+
+        std::string made;
+
+        for (std::size_t each = from; each < end; ++each) made += static_cast<char>(at(each));
+
+        return made;
+    }
+
+    return std::nullopt;
+}
+
+// The ids a release names in its text NFO: the NFO beside a loose film, with the same stem, or any
+// NFO in a film's folder, as releases name it after themselves or their group. Kodi's NFO is XML
+// and is read elsewhere; this one is only searched for an IMDb id.
+std::map<std::string, std::string> released(const Visited& one, bool folder) {
+    std::vector<stdfs::path> these;
+
+    std::error_code why;
+
+    if (folder) {
+        for (const Visited::Seen& each : one.seen())
+            if (each.entry.is_regular_file(why) && unicode::caseless(text(each.entry.path().extension())) == ".nfo")
+                these.push_back(each.entry.path());
+
+        std::sort(these.begin(), these.end(), [](const stdfs::path& left, const stdfs::path& right) { return text(left) < text(right); });
+    } else {
+        these.push_back(stdfs::path{one.path()}.replace_extension(".nfo"));
+    }
+
+    for (const stdfs::path& each : these) {
+        if (!stdfs::is_regular_file(each, why) || stdfs::file_size(each, why) > nfo_most || why) continue;
+
+        try {
+            if (const std::optional<std::string> imdb = imdb_in(slurped(each))) return {{"imdb", *imdb}};
+        } catch (const std::exception&) {
+        }
+    }
+
+    return {};
+}
+
 // Certainty from a name: the tidy form means a person has already named the thing; a messy release
 // name with a year is a good guess; a bare title is a weak one.
 Certainty certainty_of(std::string_view said) {
@@ -1055,9 +1120,17 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
         return made;
     }
 
+    if (found->kind != Kind::movie) return made;
+
     const codecs::Xml& codec = readers.xml;
 
-    if (found->kind != Kind::movie || !codec.bound()) return made;
+    if (!codec.bound()) {
+        made.ids = released(one, folder);
+
+        if (!made.ids.empty()) made.evidence.push_back(Evidence::ids);
+
+        return made;
+    }
 
     Item item;
     item.card.identity = *found;
@@ -1072,7 +1145,19 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 
     const stdfs::path where = noted(item, folder, on.layout);
 
-    if (where.empty() || !stdfs::is_regular_file(where, why)) return made;
+    // Without a Kodi NFO, a release's text NFO may still name the film's IMDb id.
+    const auto unread = [&] {
+        if (made.ids.empty()) made.ids = released(one, folder);
+
+        if (!made.ids.empty() && std::find(made.evidence.begin(), made.evidence.end(), Evidence::ids) == made.evidence.end())
+            made.evidence.push_back(Evidence::ids);
+    };
+
+    if (where.empty() || !stdfs::is_regular_file(where, why)) {
+        unread();
+
+        return made;
+    }
 
     try {
         Nfo one{codec};
@@ -1097,9 +1182,12 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
         if (const auto* ids = told.get<std::map<std::string, std::string>>(Trait::ids); ids != nullptr) {
             made.evidence.push_back(Evidence::ids);
             made.certainty = Certainty::high;
+            made.ids = *ids;
         }
     } catch (const std::exception&) {
     }
+
+    unread();
 
     return made;
 }

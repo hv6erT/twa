@@ -238,9 +238,24 @@ double dated(const Recognition& ours, const Candidate& theirs) {
     return 0.0;
 }
 
+// Whether the candidate carries an id the recognition carries too: the same database and the same
+// value. Such a candidate is the item itself, whatever its title says.
+bool identical(const Recognition& ours, const Candidate& theirs) {
+    const auto* ids = theirs.card.description.get<std::map<std::string, std::string>>(Trait::ids);
+
+    if (ids == nullptr) return false;
+
+    return std::any_of(ours.ids.begin(), ours.ids.end(), [ids](const auto& one) {
+        const auto found = ids->find(one.first);
+
+        return found != ids->end() && found->second == one.second;
+    });
+}
+
 }
 
 // The candidates scored against our recognition, best first; equal scores keep the sources' order.
+// A candidate with the same id as the item (`identical`) scores in full.
 std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> theirs) {
     std::vector<Ranked> made;
 
@@ -248,8 +263,9 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
 
     for (Candidate& one : theirs) {
         const double kind = one.card.identity.kind == ours.identity.kind ? 1.0 : 0.0;
-        const double score =
-            title_weight * titled(ours, one) + year_weight * dated(ours, one) + kind_weight * kind;
+        const double score = identical(ours, one) ? 1.0
+                                                  : title_weight * titled(ours, one) + year_weight * dated(ours, one) +
+                                                        kind_weight * kind;
 
         made.push_back(Ranked{std::move(one), score});
     }

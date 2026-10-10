@@ -1,6 +1,7 @@
 #include "twa/source.hpp"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -16,6 +17,12 @@
 // a `Vault` from whoever assembles the program. That way a source's trial runs on a fake fetcher
 // with recorded answers and a screen's trial on a fake source, and neither goes to the network.
 namespace twa::shelf {
+
+// Candidates by a database id the item already carries (an IMDb id from the release's NFO). A
+// source that cannot look ids up answers with an empty list, and the title search goes on.
+talcite::Promise<std::vector<Candidate>> Source::identified(std::map<std::string, std::string>, Tongue) {
+    return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+}
 
 // A source that does not know series does not know their episodes either, so by default it answers
 // with an empty list rather than a refusal: missing episodes are not a fault of the source, only

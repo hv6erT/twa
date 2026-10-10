@@ -148,6 +148,33 @@ public:
         }};
     }
 
+    // Records the IMDb id asked for as "id:tt…" and answers from the id table; an unknown id or
+    // none gets an empty list.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> identified(std::map<std::string, std::string> ids, Tongue) override {
+        std::vector<Candidate> made;
+
+        {
+            const std::lock_guard<std::mutex> held{guard_};
+
+            const auto imdb = ids.find("imdb");
+
+            if (imdb != ids.end()) {
+                asked_.push_back("id:" + imdb->second);
+
+                if (const auto found = by_id_.find(imdb->second); found != by_id_.end()) made = found->second;
+            }
+        }
+
+        return talcite::Promise<std::vector<Candidate>>{[made](auto resolve, auto) { resolve(made); }};
+    }
+
+    // Answers for an IMDb id.
+    void known_as(std::string imdb, std::vector<Candidate> these) {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        by_id_[std::move(imdb)] = std::move(these);
+    }
+
     // The candidate's own card, unchanged.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
@@ -172,6 +199,7 @@ private:
 
     mutable std::mutex guard_;
     std::vector<std::string> asked_;
+    std::map<std::string, std::vector<Candidate>> by_id_;
 };
 
 // A fake that holds its answers until the trial releases them, so that we can count how many
@@ -318,6 +346,72 @@ TRIAL("Matching: a doubtful item follows the candidate that settles it") {
     same(one.recognition->identity.title, at(local, "heat.mkv").recognition->identity.title);
     ought(made.hitches.empty());
     ought(made.clashes.empty());
+}
+
+// A name with both titles finds nothing as a whole; the title is asked again shorter, word by word
+// from its end, until the first title finds the film, and the whole name then decides against the
+// candidate's two titles.
+TRIAL("Matching: a title that finds nothing is asked again shorter, and the whole name decides") {
+    const stdfs::path root = nooked("twa-dopasowanie-krotszy");
+
+    put(root, "A.place. in.the. Sun. Miejsce. pod. słońcem. 1951.mkv");
+
+    const auto source = std::make_shared<Scripted>(std::map<std::string, Answer>{
+        {"A place in the Sun", Answer{{movie("Miejsce pod słońcem", 1951, "25673", "A Place in the Sun")}, std::nullopt}}});
+
+    const Plan made = hunted(film(root), source);
+    const Placement& one = at(made, "A.place. in.the. Sun. Miejsce. pod. słońcem. 1951.mkv");
+
+    same(source->asked(), (std::vector<std::string>{"A place in the Sun", "A place in the Sun Miejsce", "A place in the Sun Miejsce pod",
+                                                    "A place in the Sun Miejsce pod słońcem"}));
+    same(one.chosen, std::optional<std::size_t>{0});
+    same(slashed(one.to), std::string{"A Place in the Sun (1951)"});
+
+    // A title that finds nothing at all stops at two words.
+    const stdfs::path none = nooked("twa-dopasowanie-krotszy-nic");
+
+    put(none, "Jakis.zupelnie.nieznany.film.2001.mkv");
+
+    const auto empty = std::make_shared<Scripted>(std::map<std::string, Answer>{});
+
+    (void)hunted(film(none), empty);
+
+    same(empty->asked(), (std::vector<std::string>{"Jakis zupelnie", "Jakis zupelnie nieznany", "Jakis zupelnie nieznany film"}));
+}
+
+// An IMDb id from the release's NFO finds the film by id; the title is not asked, and the film
+// decides whatever its title says. An id the source does not know falls back to the title.
+TRIAL("Matching: an IMDb id from the release's NFO finds the film by id") {
+    const stdfs::path root = nooked("twa-dopasowanie-imdb");
+
+    put(root, "Dyrygent. 1979. Film-edited/grp.nfo", "https://www.imdb.com/title/tt0080681/");
+    put(root, "Dyrygent. 1979. Film-edited/Dyrygent. 1979. Film-edited.avi");
+
+    Candidate conductor = movie("Dyrygent", 1980, "31428");
+
+    conductor.card.description.set(Trait::ids, std::map<std::string, std::string>{{"imdb", "tt0080681"}, {"tmdb", "31428"}});
+
+    const auto source = std::make_shared<Scripted>(std::map<std::string, Answer>{});
+
+    source->known_as("tt0080681", {conductor});
+
+    const Plan made = hunted(film(root), source);
+    const Placement& one = at(made, "Dyrygent. 1979. Film-edited");
+
+    same(source->asked(), std::vector<std::string>{"id:tt0080681"});
+    same(one.chosen, std::optional<std::size_t>{0});
+    same(slashed(one.to), std::string{"Dyrygent (1980)"});
+
+    const stdfs::path other = nooked("twa-dopasowanie-imdb-obcy");
+
+    put(other, "Dyrygent. 1979. Film-edited/grp.nfo", "https://www.imdb.com/title/tt0080681/");
+    put(other, "Dyrygent. 1979. Film-edited/Dyrygent. 1979. Film-edited.avi");
+
+    const auto stranger = std::make_shared<Scripted>(std::map<std::string, Answer>{});
+
+    (void)hunted(film(other), stranger);
+
+    same(stranger->asked(), (std::vector<std::string>{"Dyrygent", "id:tt0080681"}));
 }
 
 TRIAL("Matching: without a settling candidate the item waits with its candidates") {

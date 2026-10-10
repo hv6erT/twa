@@ -259,6 +259,29 @@ TRIAL("Recognition: a year in square brackets counts, other brackets go") {
     ought(!tagged.identity.years.from.has_value());
 }
 
+// A release's text NFO names the film's IMDb id: the one beside a loose film with the same stem, or
+// any NFO in a film's folder. The id goes into the recognition, which says it knows the film by its
+// ids. An id glued to a letter or with too few digits is no id.
+TRIAL("Recognition: an IMDb id from a release's text NFO") {
+    const stdfs::path root = nooked("twa-rozpoznanie-nfo-imdb");
+    const Library on = film(root);
+
+    put(root, "Dyrygent.1979.Film-edited/grp-dyrygent.nfo", "  ___ GRP ___\r\n IMDb..: https://www.imdb.com/title/tt0080681/\r\n");
+    put(root, "Dyrygent.1979.Film-edited/Dyrygent.1979.Film-edited.avi");
+
+    const Recognition boxed = known(root / "Dyrygent.1979.Film-edited", on);
+
+    same(boxed.ids, (std::map<std::string, std::string>{{"imdb", "tt0080681"}}));
+    ought(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::ids) != boxed.evidence.end());
+    same(boxed.identity.title, std::string{"Dyrygent"});
+
+    put(root, "Potop.1974.nfo", "imdb tt0072021 ");
+    same(known(put(root, "Potop.1974.avi"), on).ids, (std::map<std::string, std::string>{{"imdb", "tt0072021"}}));
+
+    put(root, "Ronin.1998.nfo", "xtt0122690 and tt12345");
+    ought(known(put(root, "Ronin.1998.avi"), on).ids.empty());
+}
+
 // Without a year the title ends at the first release marker, also one stuck to the group. A number at
 // the start and a number before 1900 are part of the title. A name with nothing left after the tail
 // is cut is the title as a whole. A proper name is taken literally: a word that would be a tail in a

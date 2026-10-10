@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <exception>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -82,6 +83,9 @@ public:
     [[nodiscard]] virtual bool suits(Kind kind) const = 0;
 
     [[nodiscard]] virtual talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue tongue) = 0;
+
+    [[nodiscard]] virtual talcite::Promise<std::vector<Candidate>> identified(std::map<std::string, std::string> ids,
+                                                                              Tongue tongue);
 
     [[nodiscard]] virtual talcite::Promise<Card> detail(Candidate one, Tongue tongue) = 0;
 

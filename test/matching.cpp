@@ -1,5 +1,6 @@
 #include "twa/match.hpp"
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -182,6 +183,28 @@ TRIAL("Scoring: the candidate's original title counts the same as the translated
     const std::vector<Ranked> polish = ranked(ours("Gorączka", 1995), {theirs("Gorączka", 1995, "949", "Heat")});
 
     ought(near(polish.front().score, 1.0));
+}
+
+// A candidate carrying the item's own id is the item, whatever its title says; another id, or an id
+// of another database with the same value, decides nothing.
+TRIAL("Scoring: the same IMDb id scores in full") {
+    Recognition mine = ours("Dyrygent Film edited", 1979);
+
+    mine.ids = {{"imdb", "tt0080681"}};
+
+    Candidate same_id = theirs("The Conductor", 1980, "31428");
+
+    same_id.card.description.set(Trait::ids, std::map<std::string, std::string>{{"imdb", "tt0080681"}, {"tmdb", "31428"}});
+
+    Candidate other_id = theirs("Dyrygent", 1979, "1");
+
+    other_id.card.description.set(Trait::ids, std::map<std::string, std::string>{{"imdb", "tt0000001"}, {"tmdb", "tt0080681"}});
+
+    const std::vector<Ranked> made = ranked(mine, {other_id, same_id});
+
+    same(made.front().candidate.id, std::string{"31428"});
+    ought(near(made.front().score, 1.0));
+    ought(made.back().score < 1.0);
 }
 
 // A name with both titles, as downloaded films often have, decides against a candidate that has both,

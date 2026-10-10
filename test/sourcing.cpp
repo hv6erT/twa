@@ -414,6 +414,36 @@ TRIAL("TMDB: with no result for the year it searches by the title alone") {
     same(other.web->requests.size(), std::size_t{1});
 }
 
+// An IMDb id goes to find with the external source and the language; a film from movie_results and
+// a series from tv_results come with the IMDb id kept in their ids. An id of a wrong shape, or no
+// IMDb id at all, asks nothing.
+TRIAL("TMDB: an IMDb id finds the film through find, a malformed one asks nothing") {
+    Stage stage;
+
+    stage.web->said("/3/find/tt0080681?external_source=imdb_id&language=pl-PL",
+                    {answer(200, R"({"movie_results": [{"id": 31428, "title": "Dyrygent", "original_title": "Dyrygent",
+                                     "release_date": "1980-03-04"}], "tv_results": [], "person_results": []})")});
+
+    const std::vector<Candidate> found = stage.source->identified({{"imdb", "tt0080681"}}, polish).await();
+
+    same(found.size(), std::size_t{1});
+    same(found.front().id, std::string{"31428"});
+    same(found.front().card.identity.kind, Kind::movie);
+    same(found.front().card.identity.years.from, std::optional<int>{1980});
+
+    const auto* ids = found.front().card.description.get<std::map<std::string, std::string>>(Trait::ids);
+
+    ought(ids != nullptr);
+    same(ids->at("imdb"), std::string{"tt0080681"});
+    same(ids->at("tmdb"), std::string{"31428"});
+
+    const std::size_t asked = stage.web->requests.size();
+
+    ought(stage.source->identified({{"imdb", "tt08/../x"}}, polish).await().empty());
+    ought(stage.source->identified({{"tmdb", "31428"}}, polish).await().empty());
+    same(stage.web->requests.size(), asked);
+}
+
 // The title is percent-encoded: spaces, reserved characters and Polish letters in UTF-8. An empty
 // language is not sent at all.
 TRIAL("TMDB: the title is percent-encoded") {
