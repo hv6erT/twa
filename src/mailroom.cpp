@@ -265,7 +265,7 @@ void Panels::Mailroom::ask(mail::Post post, mail::Survey survey) {
         return false;
     });
 
-    panels_.modals_->open(dialog);
+    panels_.unbidden(dialog);
 }
 
 // Into a library: one sentence, and consent opens the drop-in plan window with the mailbox's items.
@@ -326,7 +326,7 @@ void Panels::Mailroom::ask_drop(mail::Survey survey) {
         return false;
     });
 
-    panels_.modals_->open(asked);
+    panels_.unbidden(asked);
 }
 
 // A transfer: a window with a progress bar, then a message with the result and refreshed ends.

@@ -33,7 +33,8 @@
 // and "copy, then delete the source" queued in that order happens in that order, not in a race.
 // While they run, the panels stay free: the progress stands in the hint line (`Underway`), not in a
 // window, and only a question that needs an answer (the target exists, the operation failed)
-// opens one.
+// opens one. Such a question comes by itself, in the middle of whatever the user is typing, so it
+// listens only after a moment (`Panels::unbidden`).
 //
 // A job keeps itself alive: the continuations of promises and the handlers of windows carry a
 // `shared_ptr` to it, and the queue holds the one that runs and those that wait. It does not keep
@@ -453,7 +454,7 @@ void Panels::Batch::clashed(const Looked& looked) {
         return false;
     });
 
-    panels_.modals()->open(asked);
+    panels_.unbidden(asked);
 }
 
 // The operation failed. As in Midnight Commander, the window offers Ignore, Ignore all, Retry and
@@ -498,7 +499,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
         return false;
     });
 
-    panels_.modals()->open(asked);
+    panels_.unbidden(asked);
 }
 
 // The end of the job, also of an aborted one. The marks stay: an entry that was moved or deleted

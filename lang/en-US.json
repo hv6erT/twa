@@ -775,6 +775,7 @@
       "sizes": "Size format",
       "units": "Divide sizes by",
       "prefixes": "Unit prefixes",
+      "guard": "Pop-up pause (ms)",
       "about": "What the file panels show and in which order."
     },
     "editor": {

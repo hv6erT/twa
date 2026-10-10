@@ -775,6 +775,7 @@
       "sizes": "Formát velikostí",
       "units": "Dělit velikosti",
       "prefixes": "Předpony jednotek",
+      "guard": "Prodleva otázek (ms)",
       "about": "Co ukazují panely souborů a v jakém pořadí."
     },
     "editor": {

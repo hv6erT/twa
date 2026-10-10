@@ -775,6 +775,7 @@
       "sizes": "Formato dimensioni",
       "units": "Dividi dimensioni per",
       "prefixes": "Prefissi di unità",
+      "guard": "Pausa domande (ms)",
       "about": "Cosa mostrano i pannelli dei file e in quale ordine."
     },
     "editor": {

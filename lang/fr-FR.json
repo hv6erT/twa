@@ -775,6 +775,7 @@
       "sizes": "Format des tailles",
       "units": "Tailles divisées par",
       "prefixes": "Préfixes d'unités",
+      "guard": "Délai questions (ms)",
       "about": "Ce que montrent les panneaux de fichiers, et dans quel ordre."
     },
     "editor": {

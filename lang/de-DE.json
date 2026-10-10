@@ -775,6 +775,7 @@
       "sizes": "Größenformat",
       "units": "Größen teilen durch",
       "prefixes": "Einheitenpräfixe",
+      "guard": "Fragen-Sperre (ms)",
       "about": "Was die Dateipanels zeigen und in welcher Reihenfolge."
     },
     "editor": {

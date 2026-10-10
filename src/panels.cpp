@@ -69,6 +69,19 @@ namespace twa::ui {
 
 namespace {
 
+// Every button inside a window, at any depth, in tree order.
+[[nodiscard]] std::vector<std::shared_ptr<talcite::ui::Button>> buttons_of(const talcite::ui::Node& one) {
+    std::vector<std::shared_ptr<talcite::ui::Button>> made;
+
+    for (const std::shared_ptr<talcite::ui::Node>& child : one.children()) {
+        if (auto button = std::dynamic_pointer_cast<talcite::ui::Button>(child)) made.push_back(std::move(button));
+
+        for (std::shared_ptr<talcite::ui::Button>& inner : buttons_of(*child)) made.push_back(std::move(inner));
+    }
+
+    return made;
+}
+
 // How sizes are written, from the settings. A value outside the list means the default, the way
 // MC writes them.
 Sizes sizes_of(const Settings& settings) {
@@ -281,6 +294,114 @@ void Panels::quit() {
     });
 
     modals_->open(asked);
+}
+
+// Opens a window that comes by itself, not as the answer to a key: a question from the queue in the
+// middle of copying, a mailbox asking for consent after a job wrote into it, a friend's delivery.
+// Such a window must not take a key that was meant for something else, so for a moment after it
+// appears it withholds every answer (`panel.guard`, in milliseconds; zero turns it off): keys are
+// swallowed before the focus (`foresee`), and its buttons are dimmed, which also stops a click and
+// shows that the window is not listening yet. The moment counts from the first frame that shows the
+// window on top (`paint`), so a window that opened while another screen was in front waits until it
+// is seen. The button that had the focus gets it back when the guard is lifted.
+void Panels::unbidden(const std::shared_ptr<talcite::ui::Modal>& one) {
+    modals_->open(one);
+
+    const int lasting = std::clamp(settings_.get<int>("panel", "guard"), 0, 5000);
+
+    if (lasting == 0) return;
+
+    Guard made;
+
+    made.window = one;
+    made.lasting = std::chrono::milliseconds{lasting};
+
+    if (talcite::ui::Node* focused = focused_node(); focused != nullptr) made.focus = focused->weak_from_this();
+
+    for (const std::shared_ptr<talcite::ui::Button>& button : buttons_of(*one)) {
+        if (!button->enabled()) continue;
+
+        button->enabled(false);
+
+        made.dimmed.push_back(button);
+    }
+
+    guards_.push_back(std::move(made));
+}
+
+// Lifts the guards whose moment has passed: the dimmed buttons come back and the focus returns where
+// it was. A guard whose window has closed meanwhile simply goes.
+void Panels::lifted(std::chrono::steady_clock::time_point now) {
+    std::erase_if(guards_, [now](Guard& one) {
+        if (one.window.expired()) return true;
+
+        if (!one.since.has_value() || now - *one.since < one.lasting) return false;
+
+        for (const std::weak_ptr<talcite::ui::Button>& each : one.dimmed)
+            if (const auto button = each.lock()) button->enabled(true);
+
+        if (const auto node = one.focus.lock(); node != nullptr && node->focusable()) node->focus();
+
+        return true;
+    });
+}
+
+// Whether the window on top still withholds its answers, after lifting the guards whose moment has
+// passed; a window not yet shown withholds too.
+bool Panels::withheld() {
+    lifted(std::chrono::steady_clock::now());
+
+    return withholding();
+}
+
+// Whether the window on top is guarded and its moment has not passed yet. It does not lift anything,
+// so it can be asked from anywhere.
+bool Panels::withholding() const {
+    const talcite::ui::Modal* top = modals_->current();
+
+    if (top == nullptr) return false;
+
+    const auto now = std::chrono::steady_clock::now();
+
+    for (const Guard& one : guards_) {
+        if (one.window.lock().get() != top) continue;
+
+        return !one.since.has_value() || now - *one.since < one.lasting;
+    }
+
+    return false;
+}
+
+// A frame when the nearest guard ends, so the dimmed buttons light up without waiting for a key.
+std::optional<std::chrono::milliseconds> Panels::due() const {
+    std::optional<std::chrono::milliseconds> made = Root::due();
+
+    const auto now = std::chrono::steady_clock::now();
+
+    for (const Guard& one : guards_) {
+        if (!one.since.has_value()) continue;
+
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(one.lasting - (now - *one.since));
+        const std::chrono::milliseconds wait = std::max(left, std::chrono::milliseconds{1});
+
+        if (!made.has_value() || wait < *made) made = wait;
+    }
+
+    return made;
+}
+
+// Before drawing: guards whose moment has passed are lifted, and the window on top starts its moment
+// with the first frame that shows it. The tree is settled before the drawing begins.
+talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    const auto now = std::chrono::steady_clock::now();
+
+    lifted(now);
+
+    if (const talcite::ui::Modal* top = modals_->current(); top != nullptr)
+        for (Guard& one : guards_)
+            if (one.window.lock().get() == top && !one.since.has_value()) one.since = now;
+
+    return Root::paint(given, seen);
 }
 
 // Stops the file operations after a question: the running one and those waiting behind it. The
@@ -1531,6 +1652,9 @@ void Panels::shown(const std::string& text) {
 // it. The hint line shows the prefix while it waits. With a window open there is no prefix: the
 // window has its own keys.
 bool Panels::foresee(talcite::ui::KeyEvent& what) {
+    // A window that came by itself does not listen yet (`unbidden`).
+    if (withheld()) return true;
+
     if (prefixed_) {
         prefixed_ = false;
 

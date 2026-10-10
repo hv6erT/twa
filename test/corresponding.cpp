@@ -83,8 +83,12 @@ struct Screen {
     twa::Settings settings;
     twa::ui::Panels panels;
 
+    // A screen in a fresh directory whose approval windows answer at once; the pause of sudden
+    // windows has its own trials.
     explicit Screen(const std::string& name)
-        : root(nooked(name)), settings(root / "ustawienia" / "settings.json"), panels(settings, coded()) {}
+        : root(nooked(name)), settings(root / "ustawienia" / "settings.json"), panels(settings, coded()) {
+        settings.set("panel", "guard", 0);
+    }
 
     // Whether the screen, drawn at 120x34, shows the text anywhere.
     [[nodiscard]] bool says(const std::string& what) {

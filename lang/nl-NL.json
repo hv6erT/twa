@@ -775,6 +775,7 @@
       "sizes": "Grootte-notatie",
       "units": "Grootten delen door",
       "prefixes": "Voorvoegsels",
+      "guard": "Vraagpauze (ms)",
       "about": "Wat de bestandspanelen tonen en in welke volgorde."
     },
     "editor": {

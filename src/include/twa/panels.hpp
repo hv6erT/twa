@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "talcite/box.hpp"
+#include "talcite/button.hpp"
 #include "talcite/child.hpp"
 #include "talcite/clipboard.hpp"
 #include "talcite/field.hpp"
@@ -95,6 +97,10 @@ public:
 
     [[nodiscard]] bool hauling() const;
 
+    [[nodiscard]] bool withholding() const;
+
+    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override;
+
     [[nodiscard]] const Shortcuts& shortcuts() const { return shortcuts_; }
 
     void rekeyed();
@@ -107,6 +113,8 @@ protected:
     bool handle(talcite::ui::PasteEvent& what) override;
 
     [[nodiscard]] bool foresee(talcite::ui::KeyEvent& what) override;
+
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
 private:
     class Batch;
@@ -125,6 +133,10 @@ private:
     struct UserMenu;
 
     void quit();
+
+    void unbidden(const std::shared_ptr<talcite::ui::Modal>& one);
+
+    [[nodiscard]] bool withheld();
 
     void halt();
 
@@ -272,6 +284,18 @@ private:
     };
 
     std::vector<Chore> chores_;
+
+    struct Guard {
+        std::weak_ptr<talcite::ui::Modal> window;
+        std::vector<std::weak_ptr<talcite::ui::Button>> dimmed;
+        std::weak_ptr<talcite::ui::Node> focus;
+        std::chrono::milliseconds lasting{0};
+        std::optional<std::chrono::steady_clock::time_point> since;
+    };
+
+    void lifted(std::chrono::steady_clock::time_point now);
+
+    std::vector<Guard> guards_;
 
     std::shared_ptr<Queue> queue_;
     std::weak_ptr<talcite::ui::MenuItem> halting_;

@@ -775,6 +775,7 @@
       "sizes": "Postać rozmiarów",
       "units": "Dziel rozmiary przez",
       "prefixes": "Przedrostki jednostek",
+      "guard": "Zwłoka pytań (ms)",
       "about": "Co pokazują panele plików i w jakim porządku."
     },
     "editor": {

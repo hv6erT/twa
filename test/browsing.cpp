@@ -20,6 +20,7 @@
 #include <thread>
 #include <vector>
 
+#include "talcite/button.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/modal.hpp"
@@ -1706,6 +1707,8 @@ TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") 
 TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question ends the job") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
@@ -1762,6 +1765,92 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
     // The job is over, so the hint line is the panel's again, and both files are still marked.
     ought(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
     same(one.left()->marked().size(), std::size_t{2});
+}
+
+namespace {
+
+// The first button with this text under the node, or null.
+talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
+    if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Button* found = button(*under.children()[at], text); found != nullptr) return found;
+
+    return nullptr;
+}
+
+}
+
+// A question that comes by itself, here from the queue in the middle of copying, does not take a key
+// meant for something else: for a moment after it is first shown, keys go nowhere and its buttons
+// are dimmed, so a click goes nowhere either. The moment starts with the first frame that shows the
+// window, not when it opens, so a question that came while nothing was drawn still waits once it
+// is seen. Afterwards the button that had the focus has it again, and Enter answers. A question the
+// user asked for (F8 and its Yes) answers at once; other trials press it without waiting.
+TRIAL("Screen: a question from the queue holds its answers for a moment after it is shown") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 300);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = nooked("twa-zwloka");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "cel", why);
+
+    std::ofstream{where / "a.txt"} << "nowy";
+    std::ofstream{where / "cel" / "a.txt"} << "stary";
+
+    one.visit(one.left(), where);
+    one.visit(one.right(), where / "cel");
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    // Rows: `..`, cel, a.txt.
+    one.left()->table()->which(2);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    // The question opens while nothing is drawn, and it waits longer than the moment unseen.
+    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+
+    std::this_thread::sleep_for(std::chrono::milliseconds{400});
+
+    ought(one.withholding());
+
+    ought(clashed(loop, one));
+
+    talcite::ui::Button* yes = button(*one.modals()->current(), "Yes");
+
+    ought(yes != nullptr && !yes->enabled());
+
+    // Typing goes nowhere: neither a letter of a button, nor Enter, nor Esc answers.
+    pressed(one, U'n');
+    pressed(one, talcite::ui::Code::enter);
+    pressed(one, talcite::ui::Code::escape);
+
+    ought(one.modals()->current() != nullptr);
+    ought(one.hauling());
+
+    ought(awaited(loop, [&one] { return !one.withholding(); }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    ought(yes->enabled());
+
+    // Yes had the focus when the question opened, so Enter now overwrites.
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    same(inside(where / "cel" / "a.txt"), std::string{"nowy"});
 }
 
 namespace {
@@ -1940,6 +2029,8 @@ TRIAL("Screen: F10 while a job runs asks, No goes on, Yes stops and quits") {
 
 TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing target gives a message") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -2427,6 +2518,8 @@ void twain(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) 
 TRIAL("Screen: overwriting, No skips, Yes overwrites one, the rest ask separately") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
@@ -2521,6 +2614,8 @@ TRIAL("Screen: an F5 target that is a link to a folder copies into it") {
 TRIAL("Screen: All overwrites the rest without asking, None skips the rest") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
@@ -2569,6 +2664,8 @@ TRIAL("Screen: All overwrites the rest without asking, None skips the rest") {
 TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
@@ -2611,6 +2708,8 @@ TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
 TRIAL("Screen: Yes overwrites only one, the next asks again") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
@@ -2648,6 +2747,8 @@ TRIAL("Screen: Yes overwrites only one, the next asks again") {
 TRIAL("Screen: the queue refreshes the target folder after every file") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
@@ -2681,6 +2782,8 @@ TRIAL("Screen: the queue refreshes the target folder after every file") {
 // Retry repeats the same file: once the cause is gone, the file goes through.
 TRIAL("Screen: Retry after an error repeats the same file") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -2719,6 +2822,8 @@ TRIAL("Screen: Retry after an error repeats the same file") {
 // merge into one file named after the destination; copying fails and says why.
 TRIAL("Screen: several files onto a missing target do not merge into one file") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 

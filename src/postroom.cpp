@@ -469,7 +469,7 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
                              return false;
                          });
 
-                         panels_.modals_->open(dialog);
+                         panels_.unbidden(dialog);
                      })
                      .fail([this, forced](const std::exception& why) {
                          if (forced && !cancelled(why)) troubled(why.what());
@@ -566,7 +566,7 @@ void Panels::Postroom::deliver(Pending pending) {
         return false;
     });
 
-    panels_.modals_->open(question);
+    panels_.unbidden(question);
 }
 
 // Scans the arrived files with the antivirus, drops the infected ones from the choices, reports

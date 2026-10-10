@@ -85,6 +85,9 @@ struct Office {
         stdfs::create_directories(here, why);
         stdfs::create_directories(there, why);
         stdfs::create_directories(root / "ustawienia", why);
+
+        // The consent windows answer at once here; the pause of sudden windows has its own trials.
+        settings.set("panel", "guard", 0);
     }
 
     // A new mailbox between the two ends, saved as the only one in the settings.
