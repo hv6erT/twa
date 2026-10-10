@@ -492,6 +492,34 @@ TRIAL("Plan: the status line says which candidate and source the item knows what
     ought(anywhere(stage.seen(), "Zodiac (2007) · recognized from the file name, certainty low · candidates from TMDB: 3, none decides"));
 }
 
+// Why an item waits for a decision: the best candidate scores too little, or the first two stand too
+// close to choose between; a film known by a bare title says that its name has no year.
+TRIAL("Plan: the status line says why nothing decides") {
+    Placement feeble = doubtful("zodiac.mkv", "Zodiac", 2007);
+
+    feeble.candidates = {Ranked{movie("Zodiac", 2007, "1949"), 0.7}, Ranked{movie("Zodiac", 1996, "2"), 0.6}};
+
+    Placement close = doubtful("solaris.mkv", "Solaris", 2002);
+
+    close.candidates = {Ranked{movie("Solaris", 2002, "2103"), 0.93}, Ranked{movie("Solaris", 1972, "593"), 0.88}};
+
+    Placement bare = doubtful("rocky.mkv", "Rocky", 1976);
+
+    bare.recognition->identity.years.from.reset();
+    bare.recognition->certainty = Certainty::low;
+    bare.candidates = {Ranked{movie("Rocky", 1976, "1366"), 0.7}};
+
+    Stage stage{drawn({feeble, close, bare})};
+
+    ought(anywhere(stage.seen(), "candidates from TMDB: 2, none decides (best match 70%)"));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "candidates from TMDB: 2, none decides (two close together: 93% and 88%)"));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "Rocky · recognized from the file name, certainty low · no year in the name"));
+}
+
 // The candidate's name: the original title in parentheses only when it exists and differs from the
 // title; the year when there is one; without both, the title alone. A choice outside the list of
 // candidates means no choice.

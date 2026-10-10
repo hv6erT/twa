@@ -259,10 +259,13 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
     return made;
 }
 
+// Whether a candidate scores enough to decide, were it alone.
+bool assured(const Ranked& best) { return best.score >= enough - slack; }
+
 // Whether the best of the ranked candidates decides: at least `enough`, and either alone or ahead
 // of the second by `ahead`.
 bool decisive(const std::vector<Ranked>& ranked) {
-    if (ranked.empty() || ranked.front().score < enough - slack) return false;
+    if (ranked.empty() || !assured(ranked.front())) return false;
 
     return ranked.size() == 1 || ranked.front().score - ranked[1].score >= ahead - slack;
 }

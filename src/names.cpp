@@ -46,8 +46,19 @@ bool digits(std::string_view given, std::size_t least, std::size_t most) {
 // The decimal number in the text, which the caller has already checked to be digits.
 int number(std::string_view given) { return std::stoi(std::string{given}); }
 
+// Whether the content of square brackets is a plausible year: four digits, 1900 to 2099.
+bool bracketed_year(std::string_view inside) {
+    if (!digits(inside, 4, 4)) return false;
+
+    const int one = number(inside);
+
+    return one >= 1900 && one <= 2099;
+}
+
 // Removes brackets with foreign identifiers, such as `{tmdb-1396}` and `[tmdbid=1396]`, from the
 // name before it is read. They are not part of the identity, and not only our program writes them.
+// A year in square brackets ("Dyrygent [1979]") is the film's year, not an identifier, so it stays
+// as a plain word, and the scene reading finds it.
 std::string stripped(std::string_view given) {
     std::string made;
 
@@ -69,6 +80,9 @@ std::string stripped(std::string_view given) {
         }
 
         while (!made.empty() && blank(made.back())) made.pop_back();
+
+        if (const std::string inside = trimmed(given.substr(at + 1, shut - at - 1)); open == '[' && bracketed_year(inside))
+            made += " " + inside;
 
         at = shut;
     }
@@ -646,9 +660,11 @@ std::string identifiers(std::string_view name) {
 namespace {
 
 // Words followed by a part number in a video name: those Jellyfin, Plex, Emby and Kodi all read, and
-// the Polish ones that rips are named with ("Część 1", "cz. 2"). The plan writes every part the
-// servers' way, " - partN", so the Polish word is only read, never written.
-constexpr std::array<std::string_view, 8> pieces{"part", "disc", "disk", "dvd", "cd", "pt", "część", "cz"};
+// those that rips are named with in the languages of twa ("Część 1", "cz. 2", "Teil 2", "Parte 1",
+// "Часть 1"). The plan writes every part the servers' way, " - partN", so the other words are only
+// read, never written.
+constexpr std::array<std::string_view, 16> pieces{"part", "disc", "disk", "dvd", "cd", "pt", "część", "cz",
+                                                  "teil", "partie", "parte", "deel", "díl", "část", "часть", "частина"};
 
 // Whether the character separates a part tag from what precedes it.
 bool parted(char sign) { return blank(sign) || sign == '.' || sign == '-' || sign == '_'; }

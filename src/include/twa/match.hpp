@@ -19,6 +19,8 @@ struct Ranked {
 
 [[nodiscard]] std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> theirs);
 
+[[nodiscard]] bool assured(const Ranked& best);
+
 [[nodiscard]] bool decisive(const std::vector<Ranked>& ranked);
 
 [[nodiscard]] Identity adopted(const Candidate& one);

@@ -1041,6 +1041,8 @@
     "matched": "{} — von {}, Übereinstimmung {}%",
     "picked": "{} — von {}, von Hand gewählt",
     "undecided": "{} · Kandidaten von {}: {}, keiner entscheidet",
+    "feeble": " (beste Übereinstimmung {}%)",
+    "close": " (zwei dicht beieinander: {}% und {}%)",
     "hitch": {
       "keyless": "Ohne {}-Schlüssel sind Filme nur unter ihren Namen auf der Festplatte bekannt.",
       "refused": "{} hat den Schlüssel abgelehnt.",
@@ -1083,7 +1085,8 @@
       "many": " · Plex spielt höchstens 8 Teile ab",
       "mixed": " · Plex braucht alle Teile im selben Format",
       "discord": " · die Titel sind sich beim Album uneinig",
-      "unlike": " · die Tags widersprechen dem Ordnernamen"
+      "unlike": " · die Tags widersprechen dem Ordnernamen",
+      "yearless": " · im Namen fehlt das Jahr"
     }
   },
   "undo": {

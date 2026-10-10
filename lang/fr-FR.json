@@ -1041,6 +1041,8 @@
     "matched": "{} — de {}, correspondance {} %",
     "picked": "{} — de {}, choisi à la main",
     "undecided": "{} · candidats de {} : {}, aucun ne l'emporte",
+    "feeble": " (meilleure correspondance {} %)",
+    "close": " (deux très proches : {} % et {} %)",
     "hitch": {
       "keyless": "Sans clé {}, les films ne sont connus que par leurs noms sur le disque.",
       "refused": "{} a refusé la clé.",
@@ -1083,7 +1085,8 @@
       "many": " · Plex lit au plus 8 parties",
       "mixed": " · Plex exige toutes les parties dans un même format",
       "discord": " · les pistes ne s'accordent pas sur l'album",
-      "unlike": " · les étiquettes contredisent le nom du dossier"
+      "unlike": " · les étiquettes contredisent le nom du dossier",
+      "yearless": " · pas d’année dans le nom"
     }
   },
   "undo": {

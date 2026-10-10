@@ -1041,6 +1041,8 @@
     "matched": "{} — da {}, corrispondenza {}%",
     "picked": "{} — da {}, scelto a mano",
     "undecided": "{} · candidati da {}: {}, nessuno decide",
+    "feeble": " (migliore corrispondenza {}%)",
+    "close": " (due molto vicini: {}% e {}%)",
     "hitch": {
       "keyless": "Senza chiave {} i film sono noti solo con i nomi sul disco.",
       "refused": "{} ha rifiutato la chiave.",
@@ -1083,7 +1085,8 @@
       "many": " · Plex riproduce al massimo 8 parti",
       "mixed": " · Plex vuole tutte le parti nello stesso formato",
       "discord": " · le tracce non concordano sull'album",
-      "unlike": " · i tag non corrispondono al nome della cartella"
+      "unlike": " · i tag non corrispondono al nome della cartella",
+      "yearless": " · nel nome manca l’anno"
     }
   },
   "undo": {

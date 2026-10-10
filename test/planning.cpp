@@ -242,6 +242,23 @@ TRIAL("Recognition: dots followed by spaces separate words, an abbreviation amon
     }
 }
 
+// A year in square brackets is the film's year; other brackets are identifiers and tags, and they go.
+TRIAL("Recognition: a year in square brackets counts, other brackets go") {
+    const stdfs::path root = nooked("twa-rozpoznanie-nawiasy");
+    const Library on = film(root);
+
+    const Recognition dated = known(put(root, "Dyrygent [1979].avi"), on);
+
+    same(dated.identity.title, std::string{"Dyrygent"});
+    same(dated.identity.years.from, std::optional<int>{1979});
+    same(dated.certainty, Certainty::fair);
+
+    const Recognition tagged = known(put(root, "Movie [1080p] [PL].mkv"), on);
+
+    same(tagged.identity.title, std::string{"Movie"});
+    ought(!tagged.identity.years.from.has_value());
+}
+
 // Without a year the title ends at the first release marker, also one stuck to the group. A number at
 // the start and a number before 1900 are part of the title. A name with nothing left after the tail
 // is cut is the title as a whole. A proper name is taken literally: a word that would be a tail in a
@@ -1025,6 +1042,36 @@ TRIAL("Plan: Polish part words make parts, written the servers' way") {
     same(steps_of("twa-plan-czesc-skrot", {"Potop (1974)/Potop (1974) cz.1.avi", "Potop (1974)/Potop (1974) cz.2.avi"}),
          std::string{"Potop (1974)/Potop (1974) cz.1.avi -> Potop (1974)/Potop (1974) - part1.avi"
                      " | Potop (1974)/Potop (1974) cz.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
+}
+
+// A lone part read from a messy name keeps its number when its word is never a piece of a title:
+// the film's name replaces the guessed base, and without the number the part would pass for the
+// whole film. A lone "Part 2" still stays a piece of the title. Part words of the other languages
+// of twa make parts like the Polish ones.
+TRIAL("Plan: a lone disc or Polish part keeps its number, part words of other languages") {
+    const auto steps_of = [](const std::string& name, const std::vector<std::string>& files) {
+        const stdfs::path root = nooked(name);
+
+        for (const std::string& one : files) put(root, one);
+
+        return told(plan(film(root)).placements.front().steps);
+    };
+
+    same(steps_of("twa-plan-sama-czesc", {"Potop.1974.CZĘŚĆ.1.avi"}),
+         std::string{"made Potop (1974) | Potop.1974.CZĘŚĆ.1.avi -> Potop (1974)/Potop (1974) - part1.avi"});
+    same(steps_of("twa-plan-sama-plyta", {"Heat.1995.CD2.avi"}),
+         std::string{"made Heat (1995) | Heat.1995.CD2.avi -> Heat (1995)/Heat (1995) - part2.avi"});
+    same(steps_of("twa-plan-sama-part", {"Kill.Bill.Vol.2.2004.Part.2.mkv"}),
+         std::string{"made Kill Bill Vol 2 (2004) | Kill.Bill.Vol.2.2004.Part.2.mkv -> Kill Bill Vol 2 (2004)/Kill Bill Vol 2 (2004).mkv"});
+
+    same(steps_of("twa-plan-teil", {"Das.Boot.1981.Teil.1.mkv", "Das.Boot.1981.Teil.2.mkv"}),
+         std::string{"made Das Boot (1981)"
+                     " | Das.Boot.1981.Teil.1.mkv -> Das Boot (1981)/Das Boot (1981) - part1.mkv"
+                     " | Das.Boot.1981.Teil.2.mkv -> Das Boot (1981)/Das Boot (1981) - part2.mkv"});
+    same(steps_of("twa-plan-chast", {"Война и мир 1966 Часть 1.mkv", "Война и мир 1966 Часть 2.mkv"}),
+         std::string{"made Война и мир (1966)"
+                     " | Война и мир 1966 Часть 1.mkv -> Война и мир (1966)/Война и мир (1966) - part1.mkv"
+                     " | Война и мир 1966 Часть 2.mkv -> Война и мир (1966)/Война и мир (1966) - part2.mkv"});
 }
 
 // Siblings make a part. "…Part 2 (2011)" is a title; `cd1` and `cd3` without `cd2` are not parts but

@@ -1041,6 +1041,8 @@
     "matched": "{} — z {}, shoda {} %",
     "picked": "{} — z {}, vybráno ručně",
     "undecided": "{} · kandidáti z {}: {}, žádný nerozhoduje",
+    "feeble": " (nejlepší shoda {} %)",
+    "close": " (dva těsně u sebe: {} % a {} %)",
     "hitch": {
       "keyless": "Bez klíče {} jsou filmy známy jen podle názvů na disku.",
       "refused": "{} klíč nepřijala.",
@@ -1083,7 +1085,8 @@
       "many": " · Plex přehraje nejvýše 8 částí",
       "mixed": " · Plex vyžaduje všechny části ve stejném formátu",
       "discord": " · skladby se neshodují v albu",
-      "unlike": " · štítky říkají něco jiného než název složky"
+      "unlike": " · štítky říkají něco jiného než název složky",
+      "yearless": " · v názvu chybí rok"
     }
   },
   "undo": {

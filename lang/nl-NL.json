@@ -1041,6 +1041,8 @@
     "matched": "{} — van {}, overeenkomst {}%",
     "picked": "{} — van {}, met de hand gekozen",
     "undecided": "{} · kandidaten van {}: {}, geen ervan beslist",
+    "feeble": " (beste overeenkomst {}%)",
+    "close": " (twee dicht bij elkaar: {}% en {}%)",
     "hitch": {
       "keyless": "Zonder {}-sleutel zijn films alleen bekend onder hun namen op schijf.",
       "refused": "{} heeft de sleutel geweigerd.",
@@ -1083,7 +1085,8 @@
       "many": " · Plex speelt hoogstens 8 delen af",
       "mixed": " · Plex wil alle delen in hetzelfde formaat",
       "discord": " · de nummers zijn het niet eens over het album",
-      "unlike": " · de tags spreken de mapnaam tegen"
+      "unlike": " · de tags spreken de mapnaam tegen",
+      "yearless": " · geen jaartal in de naam"
     }
   },
   "undo": {

@@ -1041,6 +1041,8 @@
     "matched": "{} — z {}, zgodność {}%",
     "picked": "{} — z {}, wybór ręczny",
     "undecided": "{} · kandydaci z {}: {}, żaden nie rozstrzyga",
+    "feeble": " (najlepsza zgodność {}%)",
+    "close": " (dwaj blisko siebie: {}% i {}%)",
     "hitch": {
       "keyless": "Bez klucza {} filmy znane są tylko z nazw na dysku.",
       "refused": "{} nie przyjęło klucza.",
@@ -1083,7 +1085,8 @@
       "many": " · Plex odtworzy najwyżej 8 części",
       "mixed": " · Plex chce wszystkich części w jednym formacie",
       "discord": " · utwory mają niezgodne znaczniki albumu",
-      "unlike": " · znaczniki mówią co innego niż nazwa katalogu"
+      "unlike": " · znaczniki mówią co innego niż nazwa katalogu",
+      "yearless": " · w nazwie nie ma roku"
     }
   },
   "undo": {

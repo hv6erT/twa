@@ -319,12 +319,24 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
     // disagree between tracks or differ from the folder name.
     for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
 
+    // A film known by a bare title waits for a confirmation because its name has no year.
+    if (one.standing == shelf::Standing::doubtful && known.identity.kind == shelf::Kind::movie && !known.identity.years.from)
+        made += said.get("plan", "doubt", "yearless");
+
     if (one.confirmed && !one.candidates.empty())
         return filled(said.get("plan", "rejected"), {made, sourced(one.candidates, said)});
 
-    if (!one.candidates.empty())
+    if (!one.candidates.empty()) {
         made = filled(said.get("plan", "undecided"),
                       {made, sourced(one.candidates, said), std::to_string(one.candidates.size())});
+
+        // Why none decides: the best is too weak, or the first two are too close to choose between.
+        const auto percent = [](const shelf::Ranked& each) { return std::to_string(std::lround(each.score * 100.0)); };
+        const shelf::Ranked& best = one.candidates.front();
+
+        if (!shelf::assured(best) || one.candidates.size() < 2) made += filled(said.get("plan", "feeble"), {percent(best)});
+        else made += filled(said.get("plan", "close"), {percent(best), percent(one.candidates[1])});
+    }
 
     return made;
 }

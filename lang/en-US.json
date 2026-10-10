@@ -1041,6 +1041,8 @@
     "matched": "{} — from {}, match {}%",
     "picked": "{} — from {}, chosen by hand",
     "undecided": "{} · candidates from {}: {}, none decides",
+    "feeble": " (best match {}%)",
+    "close": " (two close together: {}% and {}%)",
     "hitch": {
       "keyless": "Without a {} key films are known only by their names on disk.",
       "refused": "{} refused the key.",
@@ -1083,7 +1085,8 @@
       "many": " · Plex plays at most 8 parts",
       "mixed": " · Plex needs every part in one format",
       "discord": " · the tracks disagree on the album",
-      "unlike": " · the tags disagree with the folder name"
+      "unlike": " · the tags disagree with the folder name",
+      "yearless": " · no year in the name"
     }
   },
   "undo": {
