@@ -571,6 +571,8 @@
     "enter": "Verzeichnis betreten, Datei ausführen",
     "mark": "Eintrag markieren und weiter",
     "group": "Nach Muster markieren, nach Muster abwählen, umkehren",
+    "range": "Bereich beim Bewegen markieren",
+    "all": "Alles markieren",
     "seek": "Beim Tippen nach Namen suchen",
     "back": "Das Gesuchte kürzen",
     "stop": "Suche oder Warten auf einen Ordner beenden",

@@ -571,6 +571,8 @@
     "enter": "Wejście do katalogu, uruchomienie pliku",
     "mark": "Zaznaczenie wpisu i zejście o wiersz",
     "group": "Zaznaczenie wzorcem, odznaczenie wzorcem, odwrócenie",
+    "range": "Zaznaczenie zakresu przy przesuwaniu",
+    "all": "Zaznaczenie wszystkiego",
     "seek": "Szukanie po nazwie w miarę pisania",
     "back": "Skrócenie szukanego napisu",
     "stop": "Koniec szukania albo czekania na katalog",

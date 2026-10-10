@@ -571,6 +571,8 @@
     "enter": "Vstup do složky, spuštění souboru",
     "mark": "Označení položky a posun o řádek dolů",
     "group": "Označení vzorem, zrušení označení vzorem, převrácení",
+    "range": "Označit rozsah při pohybu",
+    "all": "Označit vše",
     "seek": "Hledání podle jména během psaní",
     "back": "Zkrácení hledaného textu",
     "stop": "Konec hledání nebo čekání na složku",

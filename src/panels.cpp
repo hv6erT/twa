@@ -1495,7 +1495,8 @@ void Panels::shown(const std::string& text) {
     else hint_->text(text);
 }
 
-// The Ctrl+X prefix, as in MC (mc.default.keymap: PanelQuickView = q, PanelInfo = i under ctrl-x).
+// Keys the screen takes before the focus: Shift marking in the panel (see below) and the Ctrl+X
+// prefix, as in MC (mc.default.keymap: PanelQuickView = q, PanelInfo = i under ctrl-x).
 // The key after the prefix belongs to the prefix, not to the focus, hence here in `foresee`,
 // before the panel sees it, which would take the letter for searching. The prefix lasts one key:
 // the letter does its thing, Esc and any other key just abandon it. The hint line says that we
@@ -1528,6 +1529,11 @@ bool Panels::foresee(talcite::ui::KeyEvent& what) {
 
         return true;
     }
+
+    // Shift with the cursor keys marks in the active panel (`Panel::stretched`). It has to be
+    // here, before the focus: the table lies closer to the focus and would take Shift with an arrow
+    // for a plain arrow.
+    if (modals_->current() == nullptr && active_->table()->focused() && active_->stretched(what)) return true;
 
     return false;
 }

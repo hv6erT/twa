@@ -47,9 +47,11 @@ constexpr std::array<Said, 10> board{{{"F1", "self"},
                                       {"F9", "pull"},
                                       {"F10", "quit"}}};
 
-constexpr std::array<Said, 11> panel{{{"Tab", "other"},
+constexpr std::array<Said, 13> panel{{{"Tab", "other"},
                                       {"Enter", "enter"},
-                                      {"Insert", "mark"},
+                                      {"Insert Ctrl+T", "mark"},
+                                      {"Shift+↑ ↓ PgUp PgDn", "range"},
+                                      {"Ctrl+A", "all"},
                                       {"+  -  *", "group"},
                                       {"a-z 0-9", "seek"},
                                       {"Backspace", "back"},

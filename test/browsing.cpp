@@ -1949,6 +1949,60 @@ TRIAL("Panel: Insert toggles the selection and moves down, .. is never selected,
     ought(read(top.render({{0, 0}, {40, 10}}), 9).find("2,000 in 2 files") != std::string::npos);
 }
 
+// Marking with the keyboard beyond Insert, as in Midnight Commander: Shift with an arrow toggles
+// and moves, Shift with End marks everything down to the end, Ctrl+T is Insert for keyboards
+// without one, and Ctrl+A marks every entry. `..` is never marked.
+TRIAL("Screen: Shift with the cursor keys, Ctrl+T and Ctrl+A mark in the panel") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = nooked("twa-zaznaczanie-klawisze");
+
+    for (const char* name : {"a.txt", "b.txt", "c.txt", "d.txt"}) std::ofstream{where / name} << "x";
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    // `..`, a.txt, b.txt, c.txt, d.txt; the cursor on `..`.
+    one.left()->table()->which(0);
+
+    pressed(one, talcite::ui::Code::down, talcite::ui::Mods{.shift = true});
+    pressed(one, talcite::ui::Code::down, talcite::ui::Mods{.shift = true});
+    pressed(one, talcite::ui::Code::down, talcite::ui::Mods{.shift = true});
+    same(one.left()->marked().size(), std::size_t{2});
+    same(*one.left()->table()->which(), std::size_t{3});
+
+    // Going back up toggles each row before leaving it: c.txt goes in, b.txt goes out.
+    pressed(one, talcite::ui::Code::up, talcite::ui::Mods{.shift = true});
+    pressed(one, talcite::ui::Code::up, talcite::ui::Mods{.shift = true});
+    same(one.left()->marked().size(), std::size_t{2});
+    same(talcite::fs::to_string(one.left()->marked()[0]->where.filename()), std::string{"a.txt"});
+    same(talcite::fs::to_string(one.left()->marked()[1]->where.filename()), std::string{"c.txt"});
+
+    // From b.txt, unmarked, Shift+End marks b.txt to d.txt.
+    one.left()->table()->which(2);
+    pressed(one, talcite::ui::Code::end, talcite::ui::Mods{.shift = true});
+    same(one.left()->marked().size(), std::size_t{4});
+    same(*one.left()->table()->which(), std::size_t{4});
+
+    // Ctrl+T toggles like Insert and steps down.
+    one.left()->table()->which(1);
+    pressed(one, U't', talcite::ui::Mods{.ctrl = true});
+    same(one.left()->marked().size(), std::size_t{3});
+    same(*one.left()->table()->which(), std::size_t{2});
+
+    // Ctrl+A marks all four, never `..`.
+    pressed(one, U'a', talcite::ui::Mods{.ctrl = true});
+    same(one.left()->marked().size(), std::size_t{4});
+    same(one.left()->footer(), std::string{"4 in 4 files"});
+}
+
 TRIAL("Panel: mark by pattern, invert, the selection survives sorting and refresh by name") {
     talcite::ui::Root top;
 

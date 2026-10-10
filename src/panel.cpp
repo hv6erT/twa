@@ -275,6 +275,45 @@ Panel::Panel(stdfs::path where)
         return true;
     });
 
+    // Marking with the mouse, as in Midnight Commander: the right button toggles the entry under it,
+    // and dragging with the right button paints every row passed over with the state the first row
+    // got. Ctrl with the left button toggles too, the habit from Explorer. The right button is
+    // taken at the press, so the click that follows the release does not toggle a second time.
+    (void)table_->on<talcite::ui::MouseEvent>([this](talcite::ui::MouseEvent& what) {
+        if (computer_) return false;
+
+        if (what.button() == talcite::ui::Mouse::right && what.press() == talcite::ui::Press::down) {
+            const std::optional<std::size_t> at = row_at(what.where());
+
+            if (!at.has_value()) return false;
+
+            toggled(*at);
+
+            painted_ = at;
+            painting_ = table_->chosen().contains(*at);
+
+            return true;
+        }
+
+        if (painted_.has_value() && what.press() == talcite::ui::Press::move) {
+            if (const std::optional<std::size_t> at = row_at(what.where())) spread_marks(*painted_, *at, painting_);
+
+            return true;
+        }
+
+        if (what.press() == talcite::ui::Press::up) painted_.reset();
+
+        return false;
+    });
+
+    (void)table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
+        if (what.button() != talcite::ui::Mouse::left || !what.mods().ctrl) return false;
+
+        if (const std::optional<std::size_t> at = row_at(what.where())) toggled(*at);
+
+        return true;
+    });
+
     // A move in the table ends the search: the arrows reach the table before the panel, so this is
     // how the panel learns about them. A cursor move made by the search itself lands here too, but
     // then `search_` is empty for the moment (see `search`), so only a move from elsewhere ends it.
@@ -953,6 +992,89 @@ void Panel::pick() {
     (void)trigger(one);
 }
 
+// Toggles the mark of one row. `..` is never marked, and This computer has nothing to mark.
+void Panel::toggled(std::size_t at) {
+    if (computer_ || (upward_ && at == 0)) return;
+
+    if (table_->chosen().contains(at)) table_->chosen().remove(at);
+    else table_->chosen().add(at);
+
+    totaled(*this);
+}
+
+// Sets the mark of every row from `from` to `to` (in either order) to `on`, `..` aside.
+void Panel::spread_marks(std::size_t from, std::size_t to, bool on) {
+    if (computer_) return;
+
+    const std::size_t low = std::min(from, to);
+    const std::size_t high = std::max(from, to);
+
+    for (std::size_t at = low; at <= high && at < table_->rows(); ++at) {
+        if (upward_ && at == 0) continue;
+
+        if (on) table_->chosen().add(at);
+        else table_->chosen().remove(at);
+    }
+
+    totaled(*this);
+}
+
+// The row of the table under a screen cell, or nothing on the heading and below the last row. The
+// same count as the table's own: the rows start at `first`, under the heading.
+std::optional<std::size_t> Panel::row_at(talcite::ui::Spot where) const {
+    const int y = table_->local(where).y - (table_->heading() ? 1 : 0);
+
+    if (y < 0) return std::nullopt;
+
+    const std::size_t at = table_->first() + static_cast<std::size_t>(y);
+
+    if (at >= table_->rows()) return std::nullopt;
+
+    return at;
+}
+
+// Marking with Shift, as in Midnight Commander (MarkUp, MarkDown, MarkPageUp and the rest): Shift
+// with an arrow toggles the current entry and moves one row; Shift with Page Up, Page Down, Home or
+// End moves there and sets every row passed over, the current one included, to the opposite of the
+// current one's mark. The screen calls this before the table sees the key, because the table would
+// take Shift with an arrow for a plain arrow. Returns whether the key was one of these.
+bool Panel::stretched(const talcite::ui::KeyEvent& what) {
+    const talcite::ui::Mods mods = what.mods();
+
+    if (!mods.shift || mods.ctrl || mods.alt) return false;
+
+    const talcite::ui::Code code = what.key().code();
+
+    const bool arrow = code == talcite::ui::Code::up || code == talcite::ui::Code::down;
+    const bool far = code == talcite::ui::Code::pageup || code == talcite::ui::Code::pagedown ||
+                     code == talcite::ui::Code::home || code == talcite::ui::Code::end;
+
+    if (!arrow && !far) return false;
+
+    const std::optional<std::size_t> from = table_->which();
+
+    if (!from.has_value()) return true;
+
+    if (arrow) {
+        toggled(*from);
+
+        table_->step(code == talcite::ui::Code::up ? -1 : 1);
+
+        return true;
+    }
+
+    const bool on = !table_->chosen().contains(*from);
+
+    if (code == talcite::ui::Code::pageup) table_->page(-1);
+    else if (code == talcite::ui::Code::pagedown) table_->page(1);
+    else if (code == talcite::ui::Code::home) table_->which(0);
+    else table_->end();
+
+    spread_marks(*from, table_->which().value_or(*from), on);
+
+    return true;
+}
+
 namespace {
 
 // Whether a character starts or extends a quick search: an ASCII letter or digit, a dot, an
@@ -1004,19 +1126,23 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
         }
     }
 
-    if (what.key() == talcite::ui::Code::insert) {
+    // Ctrl+T does what Insert does, as in Midnight Commander, for keyboards without Insert.
+    if (what.key() == talcite::ui::Code::insert ||
+        (mods.ctrl && !mods.alt && (what.key().letter() == U't' || what.key().letter() == U'T'))) {
         const std::optional<std::size_t> which = table_->which();
 
         if (!which.has_value()) return true;
 
-        if (!computer_ && !(upward_ && *which == 0)) {
-            if (table_->chosen().contains(*which)) table_->chosen().remove(*which);
-            else table_->chosen().add(*which);
-
-            totaled(*this);
-        }
+        toggled(*which);
 
         table_->step(1);
+
+        return true;
+    }
+
+    // Ctrl+A marks every entry, files and folders, except `..`.
+    if (mods.ctrl && !mods.alt && (what.key().letter() == U'a' || what.key().letter() == U'A')) {
+        if (!computer_ && table_->rows() > 0) spread_marks(0, table_->rows() - 1, true);
 
         return true;
     }

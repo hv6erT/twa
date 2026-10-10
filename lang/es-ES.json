@@ -571,6 +571,8 @@
     "enter": "Entrar en un directorio, ejecutar un archivo",
     "mark": "Marcar el elemento y bajar",
     "group": "Marcar por patrón, desmarcar por patrón, invertir",
+    "range": "Marcar un rango al moverse",
+    "all": "Marcar todo",
     "seek": "Buscar por nombre al escribir",
     "back": "Acortar lo que se busca",
     "stop": "Dejar de buscar o de esperar una carpeta",

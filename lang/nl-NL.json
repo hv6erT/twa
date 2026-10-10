@@ -571,6 +571,8 @@
     "enter": "Map openen, bestand uitvoeren",
     "mark": "Item markeren en omlaag",
     "group": "Markeren op patroon, demarkeren op patroon, omkeren",
+    "range": "Bereik markeren tijdens het bewegen",
+    "all": "Alles markeren",
     "seek": "Zoeken op naam tijdens het typen",
     "back": "Zoekterm inkorten",
     "stop": "Zoeken of wachten op een map stoppen",

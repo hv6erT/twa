@@ -571,6 +571,8 @@
     "enter": "Entra in una directory, avvia un file",
     "mark": "Segna la voce e scendi",
     "group": "Segna per modello, togli per modello, inverti",
+    "range": "Segna un intervallo spostandoti",
+    "all": "Segna tutto",
     "seek": "Cerca per nome mentre scrivi",
     "back": "Accorcia ciò che cerchi",
     "stop": "Smetti di cercare o di attendere una cartella",

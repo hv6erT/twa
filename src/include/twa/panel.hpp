@@ -127,6 +127,8 @@ public:
 
     void invert();
 
+    bool stretched(const talcite::ui::KeyEvent& what);
+
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;
 
@@ -135,6 +137,12 @@ protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
 private:
+    void toggled(std::size_t at);
+
+    void spread_marks(std::size_t from, std::size_t to, bool on);
+
+    [[nodiscard]] std::optional<std::size_t> row_at(talcite::ui::Spot where) const;
+
     struct Hashed {
         std::size_t operator()(const std::filesystem::path& one) const { return std::filesystem::hash_value(one); }
     };
@@ -166,6 +174,8 @@ private:
     Filter filter_;
     Trail trail_;
     std::string search_;
+    std::optional<std::size_t> painted_;
+    bool painting_ = false;
     std::vector<std::string> columns_;
     std::vector<std::string> shelf_columns_;
     bool hidden_ = false;

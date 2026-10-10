@@ -247,6 +247,68 @@ TRIAL("Size: OK in Options switches the writing on the panel") {
 
 // A double click on a row does what Enter does: a folder is entered, `..` goes up. On the column
 // header, nothing happens.
+// Marking with the mouse, as in Midnight Commander: the right button toggles the row under it,
+// dragging with it paints the rows passed over with the state of the first one, and Ctrl with the
+// left button toggles as well. `..` is never marked.
+TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles") {
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-mysz-zaznaczanie");
+
+    for (const char* name : {"a.txt", "b.txt", "c.txt", "d.txt"}) std::ofstream{base / name} << "x";
+
+    twa::Settings settings;
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+
+    const int a = line_of(shown, "a.txt");
+    const int c = line_of(shown, "c.txt");
+    const int up = line_of(shown, "..");
+
+    ought(a > 0 && c > a && up > 0);
+
+    const auto pressed_at = [&one](int y, talcite::ui::Press press, talcite::ui::Mouse button) {
+        talcite::ui::MouseEvent what{{5, y}, press, button};
+
+        (void)one.dispatch(what);
+    };
+
+    // A right click toggles: on, then off.
+    pressed_at(a, talcite::ui::Press::down, talcite::ui::Mouse::right);
+    pressed_at(a, talcite::ui::Press::up, talcite::ui::Mouse::right);
+    same(one.left()->marked().size(), std::size_t{1});
+
+    pressed_at(a, talcite::ui::Press::down, talcite::ui::Mouse::right);
+    pressed_at(a, talcite::ui::Press::up, talcite::ui::Mouse::right);
+    ought(one.left()->marked().empty());
+
+    // A drag from a.txt to c.txt marks all three.
+    pressed_at(a, talcite::ui::Press::down, talcite::ui::Mouse::right);
+    pressed_at(a + 1, talcite::ui::Press::move, talcite::ui::Mouse::right);
+    pressed_at(c, talcite::ui::Press::move, talcite::ui::Mouse::right);
+    pressed_at(c, talcite::ui::Press::up, talcite::ui::Mouse::right);
+    same(one.left()->marked().size(), std::size_t{3});
+
+    // `..` stays unmarked under the right button.
+    pressed_at(up, talcite::ui::Press::down, talcite::ui::Mouse::right);
+    pressed_at(up, talcite::ui::Press::up, talcite::ui::Mouse::right);
+    same(one.left()->marked().size(), std::size_t{3});
+
+    // Ctrl with the left button takes b.txt out again.
+    for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
+        talcite::ui::MouseEvent what{{5, a + 1}, press, talcite::ui::Mouse::left, talcite::ui::Mods{.ctrl = true}};
+
+        (void)one.dispatch(what);
+    }
+
+    same(one.left()->marked().size(), std::size_t{2});
+}
+
 TRIAL("Mouse: a double click in a panel is Enter on the clicked row") {
     talcite::Loop loop;
 

@@ -571,6 +571,8 @@
     "enter": "Enter a directory, run a file",
     "mark": "Mark the entry and step down",
     "group": "Mark by pattern, unmark by pattern, invert",
+    "range": "Mark a range while moving",
+    "all": "Mark everything",
     "seek": "Seek by name as you type",
     "back": "Shorten what you are seeking",
     "stop": "Stop seeking or waiting for a folder",
