@@ -468,8 +468,9 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 
     ought(pressed(top, talcite::ui::Code::escape));
 
-    // Insert marks nothing, since places are not files.
-    ought(pressed(top, talcite::ui::Code::insert));
+    // Marking marks nothing, since places are not files.
+    one->flip();
+    one->mark_all();
     ought(one->table()->chosen().empty());
 
     // Enter on a place asks to enter it, like Enter on a folder.

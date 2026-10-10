@@ -412,6 +412,9 @@ struct Program::Held {
             adopted(view_screen);
         }
 
+        // The viewer's help lists the panel keys, which may have changed in the options since.
+        view_screen->shortcuts(panels->shortcuts());
+
         term.show(screens->add(view_screen));
 
         return *view_screen;

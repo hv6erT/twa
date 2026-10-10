@@ -16,6 +16,7 @@
 #include "twa/event.hpp"
 #include "twa/layout.hpp"
 #include "twa/lang.hpp"
+#include "twa/shortcuts.hpp"
 #include "cells.hpp"
 #include "names.hpp"
 #include "text.hpp"
@@ -128,17 +129,16 @@ std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::
 
     talcite::utf8::encode(one.sign(std::string{"twa.state."} + state_name(judgment.standing)), mark);
 
-    const std::string shortcut = key_shown(said.get("command", "tidy", "shortcut"));
-
     switch (judgment.standing) {
         case shelf::Standing::certain:
             plain = filled(said.get("lens", "certain"), {talcite::fs::to_string(judgment.to)});
             break;
         case shelf::Standing::doubtful:
-            plain = judgment.candidates > 0 ? filled(said.get("lens", "doubtful"), {std::to_string(judgment.candidates), shortcut})
-                                            : filled(said.get("lens", "lonely"), {shortcut});
+            plain = judgment.candidates > 0
+                        ? filled(said.get("lens", "doubtful"), {std::to_string(judgment.candidates), one.tidied_by()})
+                        : filled(said.get("lens", "lonely"), {one.tidied_by()});
             break;
-        case shelf::Standing::clashing: plain = filled(said.get("lens", "clashing"), {shortcut}); break;
+        case shelf::Standing::clashing: plain = filled(said.get("lens", "clashing"), {one.tidied_by()}); break;
         case shelf::Standing::tidy:
         case shelf::Standing::unknown: break;
     }
@@ -705,6 +705,17 @@ void Panel::reword() {
     sift();
 }
 
+// The key of Tidy up, which the status line names in the lens sentences; the screen gives it from
+// its keys (`Shortcuts`), and the status line says it at once.
+void Panel::tidied_by(std::string shown) {
+    tidied_by_ = std::move(shown);
+
+    told();
+}
+
+// The key of Tidy up as given by the screen; a panel on its own names the built-in one.
+std::string Panel::tidied_by() const { return tidied_by_.has_value() ? *tidied_by_ : Shortcuts::built().shown(Act::tidy); }
+
 // Shows only shelf items. As with `hidden`, it is a switch on the panel, and the screen sets it on
 // both panels from the settings (`shelf.only`). Outside a shelf it changes nothing, so there is
 // nothing to sift.
@@ -1090,8 +1101,8 @@ bool seekable(char32_t one) {
 }
 
 // The panel's keys. Searchable characters start and extend the quick search, Backspace shortens it,
-// and an empty text or Esc ends it. Insert toggles the mark of the current entry and moves one row
-// down, as in Midnight Commander; `..` is never marked, but the cursor still moves. Enter picks.
+// and an empty text or Esc ends it. Enter picks. Marking with Insert and the other keys of the
+// screen live in `Shortcuts`, so they can be changed in the settings.
 bool Panel::handle(talcite::ui::KeyEvent& what) {
     const talcite::ui::Mods mods = what.mods();
 
@@ -1126,32 +1137,29 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
         }
     }
 
-    // Ctrl+T does what Insert does, as in Midnight Commander, for keyboards without Insert.
-    if (what.key() == talcite::ui::Code::insert ||
-        (mods.ctrl && !mods.alt && (what.key().letter() == U't' || what.key().letter() == U'T'))) {
-        const std::optional<std::size_t> which = table_->which();
-
-        if (!which.has_value()) return true;
-
-        toggled(*which);
-
-        table_->step(1);
-
-        return true;
-    }
-
-    // Ctrl+A marks every entry, files and folders, except `..`.
-    if (mods.ctrl && !mods.alt && (what.key().letter() == U'a' || what.key().letter() == U'A')) {
-        if (!computer_ && table_->rows() > 0) spread_marks(0, table_->rows() - 1, true);
-
-        return true;
-    }
-
     if (what.key() != talcite::ui::Code::enter) return Frame::handle(what);
 
     pick();
 
     return true;
+}
+
+// Toggles the mark of the current entry and moves one row down, as Insert does in Midnight
+// Commander; `..` is never marked, but the cursor still moves. The keys come from the screen
+// (`Shortcuts`).
+void Panel::flip() {
+    const std::optional<std::size_t> which = table_->which();
+
+    if (!which.has_value()) return;
+
+    toggled(*which);
+
+    table_->step(1);
+}
+
+// Marks every entry, files and folders, except `..`; This computer has nothing to mark.
+void Panel::mark_all() {
+    if (!computer_ && table_->rows() > 0) spread_marks(0, table_->rows() - 1, true);
 }
 
 // A double click on a row means Enter. The table lets it through only from a data row and makes

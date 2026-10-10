@@ -235,48 +235,4 @@ std::string filled(std::string said, std::initializer_list<std::string_view> wit
     return said;
 }
 
-// A shortcut in a language file is one key or several, separated by a comma and a space:
-// "Alt+K, Alt+Л". Russian and Ukrainian need two: someone with the ЙЦУКЕН layout presses the same
-// physical key, but the terminal sends Cyrillic, not Latin, so the shortcut holds both letters. The
-// separator is a comma with a space, not a bare comma, so that "Ctrl+," can be written one day.
-//
-// A part that cannot be read invalidates the whole entry, as in `Key::from_string`: half a shortcut
-// would be a different shortcut, and an entry without keys leaves the action in the menu only.
-std::vector<talcite::ui::Key> keys_from(std::string_view written) {
-    std::vector<talcite::ui::Key> made;
-
-    while (!written.empty()) {
-        const std::size_t cut = written.find(", ");
-
-        const std::optional<talcite::ui::Key> one = talcite::ui::Key::from_string(written.substr(0, cut));
-
-        if (!one.has_value()) return {};
-
-        made.push_back(*one);
-
-        if (cut == std::string_view::npos) break;
-
-        written.remove_prefix(cut + 2);
-
-        if (written.empty()) return {};
-    }
-
-    return made;
-}
-
-// The hint in menus, in help and in messages shows the first key, the Latin one printed on the
-// keyboard. The second one works too, but neither a menu nor a sentence has room for two.
-std::string key_shown(std::string_view written) {
-    const std::vector<talcite::ui::Key> keys = keys_from(written);
-
-    return keys.empty() ? std::string{} : talcite::ui::to_string(keys.front());
-}
-
-// Whether the pressed key is one of the entry's keys, by the `alike` rule like every talcite shortcut.
-bool struck(std::string_view written, talcite::ui::Key pressed) {
-    const std::vector<talcite::ui::Key> keys = keys_from(written);
-
-    return std::any_of(keys.begin(), keys.end(), [pressed](talcite::ui::Key one) { return talcite::ui::alike(one, pressed); });
-}
-
 }

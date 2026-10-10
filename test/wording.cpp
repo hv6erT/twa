@@ -19,6 +19,8 @@
 #include "talcite/json.hpp"
 #include "talcite/loop.hpp"
 #include "twa/codecs.hpp"
+#include "twa/settings.hpp"
+#include "twa/shortcuts.hpp"
 
 #include "talcite/encoding.hpp"
 #include "twa/paths.hpp"
@@ -82,6 +84,27 @@ void planted(std::string_view code, std::string_view what) {
     std::ofstream output{Lang::where() / (std::string{code} + ".json"), std::ios::binary};
 
     output << what;
+}
+
+// The keys of a shortcut entry as the program reads it (`Shortcuts::parsed`), the first key of each
+// alternative; none for an entry that cannot be read.
+std::vector<talcite::ui::Key> keyed_from(std::string_view written) {
+    std::vector<talcite::ui::Key> made;
+
+    if (const std::optional<std::vector<twa::ui::Chord>> got = twa::ui::Shortcuts::parsed(written))
+        for (const twa::ui::Chord& one : *got) made.push_back(one.first);
+
+    return made;
+}
+
+// The panel keys with the shortcut of the card written as given, the way a language file gives it to
+// an "auto" key.
+twa::ui::Shortcuts carded(const char* written) {
+    twa::Settings settings{stdfs::path{}};
+
+    settings.set("shortcuts", "panels", "card", std::string{written});
+
+    return twa::ui::Shortcuts::read(settings);
 }
 
 }
@@ -386,44 +409,48 @@ TRIAL("Language: filled inserts values in turn and does not look for places in w
 }
 
 // A shortcut entry is one key or several separated by a comma and a space (Cyrillic next to
-// Latin, for example). A malformed or empty part invalidates the whole entry; the hint shows the
-// first key, and each one works, also with a Cyrillic capital letter, because `alike` folds case
-// beyond ASCII too.
+// Latin, for example). A malformed part invalidates the whole entry; the hint shows the first key,
+// and each one works, also with a Cyrillic capital letter, because `alike` folds case beyond ASCII
+// too.
 TRIAL("Language: a shortcut of several keys is read whole or not at all") {
     const talcite::ui::Mods alt{.alt = true};
 
-    const std::vector<talcite::ui::Key> two = twa::keys_from("Alt+K, Alt+\xd0\x9b");
+    const std::vector<talcite::ui::Key> two = keyed_from("Alt+K, Alt+\xd0\x9b");
 
     same(two.size(), std::size_t{2});
     ought(two.size() == 2 && two[0] == talcite::ui::Key{U'k', alt} && two[1] == talcite::ui::Key{U'л', alt});
 
-    same(twa::keys_from("Ctrl+Z").size(), std::size_t{1});
+    same(keyed_from("Ctrl+Z").size(), std::size_t{1});
 
     // The separator is a comma followed by a space, so a comma alone can be a key.
-    same(twa::keys_from("Ctrl+,").size(), std::size_t{1});
-    same(twa::keys_from("Ctrl+,, Alt+K").size(), std::size_t{2});
+    same(keyed_from("Ctrl+,").size(), std::size_t{1});
+    same(keyed_from("Ctrl+,, Alt+K").size(), std::size_t{2});
 
-    for (const char* bad : {"", "Alt+K,", "Alt+K, ", "Alt+K,Alt+L", "Alt+K, Foo", ", Alt+K", "Alt+K, , Alt+L"})
-        ought(twa::keys_from(bad).empty());
+    for (const char* bad : {"Alt+K,", "Alt+K, ", "Alt+K,Alt+L", "Alt+K, Foo", ", Alt+K", "Alt+K, , Alt+L"})
+        ought(!twa::ui::Shortcuts::parsed(bad).has_value());
 
-    same(twa::key_shown("Alt+K, Alt+\xd0\x9b"), std::string{"Alt+K"});
-    same(twa::key_shown("alt+u"), std::string{"Alt+U"});
-    same(twa::key_shown("Alt+K, Foo"), std::string{});
+    const twa::ui::Shortcuts cyrillic = carded("Alt+K, Alt+\xd0\x9b");
 
-    ought(twa::struck("Alt+K, Alt+\xd0\x9b", talcite::ui::Key{U'k', alt}));
-    ought(twa::struck("Alt+K, Alt+\xd0\x9b", talcite::ui::Key{U'л', alt}));
-    ought(twa::struck("Alt+K, Alt+\xd0\x9b", talcite::ui::Key{U'Л', talcite::ui::Mods{.alt = true, .shift = true}}));
-    ought(!twa::struck("Alt+K, Alt+\xd0\x9b", talcite::ui::Key{U'к', alt}));
-    ought(!twa::struck("Alt+K, Alt+\xd0\x9b", talcite::ui::Key{U'k'}));
-    ought(!twa::struck("Alt+K, Foo", talcite::ui::Key{U'k', alt}));
+    same(cyrillic.shown(twa::ui::Act::card), std::string{"Alt+K"});
+    same(carded("alt+u").shown(twa::ui::Act::card), std::string{"Alt+U"});
+
+    ought(cyrillic.struck(talcite::ui::Key{U'k', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    ought(cyrillic.struck(talcite::ui::Key{U'л', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    ought(cyrillic.struck(talcite::ui::Key{U'Л', talcite::ui::Mods{.alt = true, .shift = true}}) ==
+          std::optional<twa::ui::Act>{twa::ui::Act::card});
+    ought(cyrillic.struck(talcite::ui::Key{U'к', alt}) != std::optional<twa::ui::Act>{twa::ui::Act::card});
+    ought(!cyrillic.struck(talcite::ui::Key{U'k'}).has_value());
 
     // Korean: with the IME on, the terminal sends the jamo of the same key, ㅊ for C.
-    const std::vector<talcite::ui::Key> jamo = twa::keys_from("Alt+C, Alt+\xe3\x85\x8a");
+    const std::vector<talcite::ui::Key> jamo = keyed_from("Alt+C, Alt+\xe3\x85\x8a");
 
     ought(jamo.size() == 2 && jamo[1] == talcite::ui::Key{U'\u314A', alt});
-    ought(twa::struck("Alt+C, Alt+\xe3\x85\x8a", talcite::ui::Key{U'\u314A', alt}));
-    ought(twa::struck("Alt+C, Alt+\xe3\x85\x8a", talcite::ui::Key{U'c', alt}));
-    ought(!twa::struck("Alt+C, Alt+\xe3\x85\x8a", talcite::ui::Key{U'\u3145', alt}));
+
+    const twa::ui::Shortcuts korean = carded("Alt+C, Alt+\xe3\x85\x8a");
+
+    ought(korean.struck(talcite::ui::Key{U'\u314A', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    ought(korean.struck(talcite::ui::Key{U'c', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    ought(korean.struck(talcite::ui::Key{U'\u3145', alt}) != std::optional<twa::ui::Act>{twa::ui::Act::card});
 }
 
 // twa's own shortcuts in the language files ("shortcut"): each one reads, none repeats within one
@@ -460,7 +487,7 @@ TRIAL("Language: the shortcuts in every language file read, do not repeat and av
 
             for (const talcite::json::Member& member : *members) {
                 if (member.name == "shortcut" && member.value.string() != nullptr) {
-                    const std::vector<talcite::ui::Key> keys = twa::keys_from(*member.value.string());
+                    const std::vector<talcite::ui::Key> keys = keyed_from(*member.value.string());
 
                     ought(!keys.empty());
 

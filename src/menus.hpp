@@ -18,6 +18,8 @@ struct Panels::Menus {
 
     static void governed(Panels& one);
 
+    static void did(Panels& one, Act act);
+
     static void stored(Panels& panels);
 
     static void settle(Panels& panels, const Sort& given);

@@ -1650,8 +1650,8 @@ TRIAL("Screen: in Polish the card is under Alt+K, and the menu and the help say 
     one.modals()->close();
 
     ought(pressed(one, talcite::ui::Code::f1));
-    ought(anywhere(one.render({{0, 0}, {80, 40}}), "Alt+K"));
-    ought(anywhere(one.render({{0, 0}, {80, 40}}), "Karta pozycji pod wskazaniem"));
+    ought(anywhere(one.render({{0, 0}, {80, 50}}), "Alt+K"));
+    ought(anywhere(one.render({{0, 0}, {80, 50}}), "Karta pozycji pod wskazaniem"));
 
     one.modals()->close();
 
@@ -1705,9 +1705,9 @@ TRIAL("Screen: in every shipped language the screen comes up, and the card is un
 
         ought(one.left()->item() != nullptr);
 
-        // Every key of the entry; in Russian and Ukrainian the second one is the Cyrillic letter on
-        // the same physical key.
-        const std::vector<talcite::ui::Key> cards = twa::keys_from(twa::Lang::instance().get("command", "card", "shortcut"));
+        // Every key of the card, which by default is the language's own; in Russian and Ukrainian
+        // the second one is the Cyrillic letter on the same physical key.
+        const std::vector<talcite::ui::Key> cards = one.shortcuts().keys(twa::ui::Act::card);
 
         ought(!cards.empty());
 

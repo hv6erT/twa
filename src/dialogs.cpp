@@ -18,6 +18,7 @@
 #include "talcite/span.hpp"
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
+#include "twa/panels.hpp"
 #include "twa/source.hpp"
 
 // The small dialogs hand over their result like every window of twa: through `value()` and
@@ -323,12 +324,15 @@ talcite::ui::Modals* layered(talcite::ui::Node& one) {
 }
 
 // F1 in the window opens the help at the window's own chapter, above the window; closing the help
-// returns to the window.
+// returns to the window. The panel keys in it come from the panel screen the window stands on.
 void helpful(talcite::ui::Modal& one, std::string section) {
     (void)one.on<talcite::ui::KeyEvent>([&one, section](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::f1) return false;
 
-        if (talcite::ui::Modals* modals = layered(one)) modals->open(std::make_shared<Help>(section));
+        const auto* panels = dynamic_cast<const Panels*>(one.root());
+
+        if (talcite::ui::Modals* modals = layered(one))
+            modals->open(std::make_shared<Help>(section, panels != nullptr ? panels->shortcuts() : Shortcuts::built()));
 
         return true;
     });

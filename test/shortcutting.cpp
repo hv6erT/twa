@@ -1,0 +1,292 @@
+#include "twa/shortcuts.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include "talcite/event.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/legend.hpp"
+#include "talcite/legenditem.hpp"
+#include "talcite/loop.hpp"
+#include "talcite/menu.hpp"
+#include "talcite/menubar.hpp"
+#include "talcite/menuitem.hpp"
+#include "talcite/modals.hpp"
+#include "twa/event.hpp"
+#include "twa/help.hpp"
+#include "twa/lang.hpp"
+#include "twa/panel.hpp"
+#include "twa/panels.hpp"
+#include "twa/settings.hpp"
+
+#include "proving.hpp"
+#include "stage.hpp"
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+using twa::ui::Act;
+using twa::ui::Shortcuts;
+using talcite::ui::Code;
+using talcite::ui::Key;
+using talcite::ui::Mods;
+
+constexpr Mods ctrl{.ctrl = true};
+
+// Settings that hold only the built-in values and never touch the disk.
+twa::Settings blank() { return twa::Settings{stdfs::path{}}; }
+
+// The keys of the panel screen with one value of the settings changed.
+Shortcuts with(const char* name, const char* value) {
+    twa::Settings settings = blank();
+
+    settings.set("shortcuts", "panels", name, std::string{value});
+
+    return Shortcuts::read(settings);
+}
+
+// A folder with one file, for the screen trials.
+stdfs::path room() {
+    const stdfs::path made = nooked("twa-skroty");
+
+    std::ofstream{made / "plik.txt"} << "abc";
+
+    return made;
+}
+
+}
+
+// The built-in keys have to work in every shipped language: each action has a key, "auto" finds
+// the shortcut of the language, and no two actions want the same key.
+TRIAL("Shortcuts: the built-in keys read in every language and clash nowhere") {
+    const stdfs::path root = stdfs::path{__FILE__}.parent_path().parent_path();
+
+    std::error_code why;
+
+    int seen = 0;
+
+    for (const auto& file : stdfs::directory_iterator{root / "lang", why}) {
+        if (file.path().extension() != ".json") continue;
+
+        const std::string code = talcite::fs::to_string(file.path().stem());
+
+        // English is in place already, and a bundled copy would take it away again.
+        std::optional<Bundled> tongue;
+
+        if (code != "en-US") tongue.emplace(code);
+
+        talcite::Loop loop;
+
+        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+
+        const Shortcuts keys = Shortcuts::built();
+
+        for (const Act act : Shortcuts::acts())
+            if (keys.chords(act).empty())
+                ::proving::fell(__FILE__, __LINE__, code + ": " + std::string{Shortcuts::name(act)} + " has no key");
+
+        for (const twa::ui::Clash& one : keys.clashes())
+            ::proving::fell(__FILE__, __LINE__,
+                            code + ": " + std::string{Shortcuts::name(one.lost)} + " loses " + Shortcuts::written(one.chord) +
+                                " to " + std::string{Shortcuts::name(one.kept)});
+
+        ++seen;
+    }
+
+    ought(seen >= 2);
+
+    talcite::Loop loop;
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+}
+
+// The written form: alternatives after a comma and a space, the two steps of a chord after a space.
+// What cannot be read in full is refused whole, and an empty text is an action without keys.
+TRIAL("Shortcuts: the written form reads alternatives and chords and refuses the rest") {
+    const std::optional<std::vector<twa::ui::Chord>> two = Shortcuts::parsed("Ins, Ctrl+T");
+
+    ought(two.has_value() && two->size() == 2);
+    ought(two.has_value() && two->size() == 2 && (*two)[0].first == Key{Code::insert} && !(*two)[0].then.has_value());
+    ought(two.has_value() && two->size() == 2 && talcite::ui::alike((*two)[1].first, Key{U't', ctrl}));
+
+    const std::optional<std::vector<twa::ui::Chord>> chord = Shortcuts::parsed("Ctrl+X X");
+
+    ought(chord.has_value() && chord->size() == 1 && (*chord)[0].then.has_value());
+    same(chord.has_value() && !chord->empty() ? Shortcuts::written(chord->front()) : std::string{}, std::string{"Ctrl+X X"});
+
+    ought(Shortcuts::parsed("").has_value() && Shortcuts::parsed("")->empty());
+
+    for (const char* wrong : {"Ctrl+", "F5, ", "Ctrl+X X Y", "Ctrl+X  X", "Nonsense", ", F5"})
+        ought(!Shortcuts::parsed(wrong).has_value());
+}
+
+// A value in the settings replaces the built-in keys of its action; a value that cannot be read
+// keeps the built-in ones, so a typo costs nothing; "auto" is the shortcut of the language.
+TRIAL("Shortcuts: a setting changes the keys, an unreadable one keeps the built-in, auto speaks the language") {
+    twa::Settings settings = blank();
+
+    settings.set("shortcuts", "panels", "menu", std::string{});
+    settings.set("shortcuts", "panels", "copy", std::string{"F2, Ctrl+K"});
+    settings.set("shortcuts", "panels", "move", std::string{"Ctrl+"});
+
+    const Shortcuts keys = Shortcuts::read(settings);
+
+    ought(keys.chords(Act::menu).empty());
+    same(keys.listed(Act::copy), std::string{"F2, Ctrl+K"});
+    same(keys.shown(Act::copy), std::string{"F2"});
+    same(keys.listed(Act::move), std::string{"F6"});
+    same(keys.listed(Act::card), std::string{"Alt+C"});
+    ought(keys.struck(Key{U'k', ctrl}) == std::optional<Act>{Act::copy});
+    ought(keys.barred(2) == std::optional<Act>{Act::copy});
+    ought(!keys.barred(5).has_value());
+    ought(keys.clashes().empty());
+}
+
+// Of two actions that want the same key the one earlier in the settings keeps it, and the clash is
+// recorded for the options to show. A single key that is also a prefix clashes too: the screen
+// could not tell whether to act or to wait.
+TRIAL("Shortcuts: of two actions with one key the earlier keeps it, and the clash is recorded") {
+    const Shortcuts same_key = with("rescan", "F5, Ctrl+R");
+
+    same(same_key.listed(Act::copy), std::string{"F5"});
+    same(same_key.listed(Act::rescan), std::string{"Ctrl+R"});
+    ought(same_key.clashes().size() == 1 && same_key.clashes()[0].kept == Act::copy &&
+          same_key.clashes()[0].lost == Act::rescan);
+
+    const Shortcuts prefix = with("hidden", "Ctrl+X, Alt+.");
+
+    same(prefix.listed(Act::hidden), std::string{"Alt+."});
+    ought(prefix.clashes().size() == 1 && prefix.clashes()[0].kept == Act::cut);
+}
+
+// The second key of a chord counts with Ctrl still held, as fingers stay on it; other keys after the
+// prefix do nothing.
+TRIAL("Shortcuts: after a prefix the key counts with or without Ctrl") {
+    const Shortcuts keys = Shortcuts::built();
+
+    ought(keys.prefix(Key{U'x', ctrl}));
+    ought(!keys.prefix(Key{U'c', ctrl}));
+    ought(keys.struck(Key{U'c', ctrl}) == std::optional<Act>{Act::clip});
+    ought(keys.after(Key{U'x', ctrl}, Key{U'q'}) == std::optional<Act>{Act::quick});
+    ought(keys.after(Key{U'x', ctrl}, Key{U'q', ctrl}) == std::optional<Act>{Act::quick});
+    ought(keys.after(Key{U'x', ctrl}, Key{U'v'}) == std::optional<Act>{Act::paste});
+    ought(!keys.after(Key{U'x', ctrl}, Key{U'z'}).has_value());
+    ought(!keys.after(Key{U'c', ctrl}, Key{U'q'}).has_value());
+}
+
+// The key bar, the menu hints, help and the key handling follow the settings together: copy moved
+// to F2 and Ctrl+K stands at 2 on the bar, the field 5 stays empty in its place, the File menu says
+// F2, help lists both keys, and Ctrl+K asks where to copy.
+TRIAL("Screen: the key bar, the menus, help and the keys follow the settings") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "panels", "menu", std::string{});
+    settings.set("shortcuts", "panels", "copy", std::string{"F2, Ctrl+K"});
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = room();
+
+    one.visit(one.left(), where);
+    ought(awaited(loop, [&one, where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const auto& items = one.legend()->items();
+
+    ought(items.size() == 10);
+
+    if (items.size() != 10) return;
+
+    same(items[1]->text(), std::string{"Copy"});
+    same(items[4]->text(), std::string{});
+    ought(!items[4]->enabled());
+
+    const talcite::ui::Menu& file = *one.menubar()->menus()[1];
+    const auto* copy = dynamic_cast<const talcite::ui::MenuItem*>(file.children()[2].get());
+
+    ought(copy != nullptr && copy->text() == "Copy" && copy->hint() == "F2");
+
+    ought(pressed(one, Code::f1));
+    ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {100, 50}}), "F2, Ctrl+K"));
+
+    one.modals()->close();
+
+    one.left()->table()->which(1);
+
+    ought(pressed(one, U'k', ctrl));
+    ought(one.modals()->current() != nullptr);
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Copy file \"plik.txt\" to:"));
+}
+
+// A prefix of the user's own: the key waits, the hint line shows it, and its chord works; the old
+// chord of the action does nothing any more.
+TRIAL("Screen: a prefix from the settings waits, and its chord works") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "panels", "quick", std::string{"Ctrl+B Q"});
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = room();
+
+    one.visit(one.left(), where);
+    ought(awaited(loop, [&one, where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'q'));
+    ought(one.look(1) == twa::ui::Look::listing);
+
+    ought(pressed(one, U'b', ctrl));
+    ought(one.prefixed());
+    same(one.hint()->text(), std::string{"Ctrl+B…"});
+
+    ought(pressed(one, U'q'));
+    ought(!one.prefixed());
+    ought(one.look(1) == twa::ui::Look::quick);
+}
+
+// The keys are read again on demand (`rekeyed`), as after OK in the options: the bar and the keys
+// change at once.
+TRIAL("Screen: reading the keys again changes the bar and the keys at once") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    same(one.legend()->items()[9]->text(), std::string{"Quit"});
+
+    settings.set("shortcuts", "panels", "quit", std::string{"Ctrl+Q"});
+    settings.set("shortcuts", "panels", "rescan", std::string{"F10"});
+
+    one.rekeyed();
+
+    same(one.legend()->items()[9]->text(), std::string{"Rescan"});
+
+    int ended = 0;
+
+    (void)one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    ought(pressed(one, U'q', ctrl));
+    same(ended, 1);
+}

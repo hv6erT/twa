@@ -8,7 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include "talcite/event.hpp"
 #include "talcite/promise.hpp"
 #include "twa/store.hpp"
 
@@ -64,10 +63,5 @@ private:
 
 [[nodiscard]] std::string filled(std::string said, std::initializer_list<std::string_view> with);
 
-[[nodiscard]] std::vector<talcite::ui::Key> keys_from(std::string_view written);
-
-[[nodiscard]] std::string key_shown(std::string_view written);
-
-[[nodiscard]] bool struck(std::string_view written, talcite::ui::Key pressed);
 
 }

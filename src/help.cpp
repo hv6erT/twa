@@ -23,51 +23,66 @@ namespace twa::ui {
 
 namespace {
 
-// A line of the list: the key is written in the code, its description in the translation. F5, Alt+.
-// and Ctrl+R are names of keys, not sentences; there is nothing in them to translate, and in the
+// A line of a fixed list: the key is written in the code, its description in the translation. Esc
+// and Tab are names of keys, not sentences; there is nothing in them to translate, and in the
 // language file they would only be one more place where they could drift apart from what the
-// program really reads. The hint column of the File menu does the same. The exception is twa's own
-// shortcuts (`owned`): they depend on the language, so they live in it, but the key handling reads
-// them from the same entry, so they cannot drift apart.
+// program really reads. These keys belong to the widgets and the dialogs and do not change.
 struct Said {
     const char* press;
     const char* key;
 };
 
-// Keys listed here must work: the list leads to actions and does not announce intentions, just like
-// the menu.
-constexpr std::array<Said, 10> board{{{"F1", "self"},
-                                      {"F2", "menu"},
-                                      {"F3", "view"},
-                                      {"F4", "edit"},
-                                      {"F5", "copy"},
-                                      {"F6", "move"},
-                                      {"F7", "mkdir"},
-                                      {"F8", "delete"},
-                                      {"F9", "pull"},
-                                      {"F10", "quit"}}};
+// A line of the screen's actions: the description in the translation, the keys from the settings
+// (`Shortcuts`), so help names exactly the keys that work. Several actions on one line (+, - and *)
+// show their keys side by side.
+struct Acted {
+    std::array<std::optional<Act>, 3> acts;
+    const char* key;
+};
 
-constexpr std::array<Said, 15> panel{{{"Tab", "other"},
-                                      {"Enter", "enter"},
-                                      {"Insert Ctrl+T", "mark"},
-                                      {"Shift+↑ ↓ PgUp PgDn", "range"},
-                                      {"Ctrl+A", "all"},
-                                      {"Ctrl+C Ctrl+X X", "clip"},
-                                      {"Ctrl+V Ctrl+X V", "paste"},
-                                      {"+  -  *", "group"},
-                                      {"a-z 0-9", "seek"},
-                                      {"Backspace", "back"},
-                                      {"Esc", "stop"},
-                                      {"Ctrl+R", "rescan"},
-                                      {"Alt+.", "hidden"},
-                                      {"Alt+↑ Alt+↓", "trail"},
-                                      {"Alt+F1 Alt+F2", "computer"}}};
+// The key bar's actions, in the bar's order.
+constexpr std::array<Acted, 10> board{{{{Act::help}, "self"},
+                                       {{Act::menu}, "menu"},
+                                       {{Act::view}, "view"},
+                                       {{Act::edit}, "edit"},
+                                       {{Act::copy}, "copy"},
+                                       {{Act::move}, "move"},
+                                       {{Act::mkdir}, "mkdir"},
+                                       {{Act::erase}, "delete"},
+                                       {{Act::pull}, "pull"},
+                                       {{Act::quit}, "quit"}}};
 
-constexpr std::array<Said, 5> menus{{{"F9", "bar"},
-                                     {"← →", "sides"},
-                                     {"↓", "drop"},
-                                     {"a-z", "letter"},
-                                     {"Esc", "close"}}};
+// The panel's keys in the order of the list on screen: the table's own keys, written here (`press`),
+// and the screen's actions among them, whose keys come from the settings (`press` is null).
+struct Mixed {
+    const char* press;
+    Acted acted;
+};
+
+constexpr std::array<Mixed, 22> panel{{{"Tab", {{}, "other"}},
+                                       {"Enter", {{}, "enter"}},
+                                       {nullptr, {{Act::mark}, "mark"}},
+                                       {"Shift+↑ ↓ PgUp PgDn", {{}, "range"}},
+                                       {nullptr, {{Act::all}, "all"}},
+                                       {nullptr, {{Act::clip, Act::cut}, "clip"}},
+                                       {nullptr, {{Act::paste}, "paste"}},
+                                       {nullptr, {{Act::select, Act::unselect, Act::invert}, "group"}},
+                                       {"a-z 0-9", {{}, "seek"}},
+                                       {"Backspace", {{}, "back"}},
+                                       {"Esc", {{}, "stop"}},
+                                       {nullptr, {{Act::rescan}, "rescan"}},
+                                       {nullptr, {{Act::hidden}, "hidden"}},
+                                       {nullptr, {{Act::back, Act::forward}, "trail"}},
+                                       {nullptr, {{Act::left, Act::right}, "computer"}},
+                                       {nullptr, {{Act::quick}, "quick"}},
+                                       {nullptr, {{Act::info}, "info"}},
+                                       {nullptr, {{Act::card}, "card"}},
+                                       {nullptr, {{Act::tidy}, "tidy"}},
+                                       {nullptr, {{Act::undo}, "undo"}},
+                                       {nullptr, {{Act::redo}, "redo"}},
+                                       {nullptr, {{Act::destination}, "destination"}}}};
+
+constexpr std::array<Said, 4> menus{{{"← →", "sides"}, {"↓", "drop"}, {"a-z", "letter"}, {"Esc", "close"}}};
 
 // Chapters for dialogs: F1 in the plan, candidates, card and options dialogs opens help right at
 // that dialog's chapter. The keys are the ones the dialog really takes, as above.
@@ -92,8 +107,7 @@ constexpr std::array<Said, 5> optioned{{{"a-z", "sift"},
                                         {"Ctrl+D", "restore"},
                                         {"Esc", "unsift"}}};
 
-// A line ready to be written out. The key is a string because not all of them are in the code: twa's
-// own shortcuts come from `Lang` and depend on the language.
+// A line ready to be written out: the keys as shown and the description's key in the translation.
 struct Line {
     std::string press;
     const char* key;
@@ -109,18 +123,57 @@ std::vector<Line> lined(const std::array<Said, Many>& from) {
     return made;
 }
 
-// Adds twa's own shortcuts to the list, from the same entry the key handling reads, and only when
-// they can be read: the list leads to actions, and a malformed entry starts none.
-void owned(std::vector<Line>& into, const Lang& said) {
-    const std::array<std::pair<const char*, const char*>, 5> entries{{{"command", "card"},
-                                                                    {"command", "tidy"},
-                                                                    {"command", "undo"},
-                                                                    {"command", "redo"},
-                                                                    {"panel", "destination"}}};
+// Adds the line of the screen's actions with their keys from the settings, the keys of several
+// actions two spaces apart. An action without keys is only in the menu, and a line whose actions
+// all have none is left out: the list leads to actions and does not announce intentions.
+void acted(std::vector<Line>& into, const Acted& one, const Shortcuts& keys) {
+    std::string press;
 
-    for (const auto& [section, item] : entries)
-        if (std::string shown = key_shown(said.get(section, item, "shortcut")); !shown.empty())
-            into.push_back({std::move(shown), item});
+    for (const std::optional<Act> act : one.acts) {
+        if (!act.has_value()) continue;
+
+        const std::string shown = keys.listed(*act);
+
+        if (shown.empty()) continue;
+
+        if (!press.empty()) press += "  ";
+
+        press += shown;
+    }
+
+    if (!press.empty()) into.push_back({std::move(press), one.key});
+}
+
+// The key bar's lines.
+std::vector<Line> barred(const Shortcuts& keys) {
+    std::vector<Line> made;
+
+    for (const Acted& one : board) acted(made, one, keys);
+
+    return made;
+}
+
+// The panel's lines, the fixed ones and the screen's actions in their order.
+std::vector<Line> paneled(const Shortcuts& keys) {
+    std::vector<Line> made;
+
+    for (const Mixed& one : panel) {
+        if (one.press != nullptr) made.push_back({one.press, one.acted.key});
+        else acted(made, one.acted, keys);
+    }
+
+    return made;
+}
+
+// The menu bar's lines: the key that opens it, then the fixed keys inside it.
+std::vector<Line> menued(const Shortcuts& keys) {
+    std::vector<Line> made;
+
+    acted(made, {{Act::pull}, "bar"}, keys);
+
+    for (const Said one : menus) made.push_back({one.press, one.key});
+
+    return made;
 }
 
 // The width of the key column is computed, not fixed: the widest key in the whole list sets the
@@ -316,15 +369,12 @@ struct Text {
 std::size_t lines_in(const std::string& made) { return static_cast<std::size_t>(std::count(made.begin(), made.end(), '\n')); }
 
 // The whole help text laid out for the width `wide`, with the starting line of every chapter.
-Text help_text(int wide) {
+Text help_text(int wide, const Shortcuts& shortcuts) {
     const Lang& said = Lang::instance();
 
-    std::vector<Line> panels = lined(panel);
-
-    owned(panels, said);
-
-    const std::vector<Line> keys = lined(board);
-    const std::vector<Line> bar = lined(menus);
+    const std::vector<Line> panels = paneled(shortcuts);
+    const std::vector<Line> keys = barred(shortcuts);
+    const std::vector<Line> bar = menued(shortcuts);
     const std::vector<Line> plan = lined(planned);
     const std::vector<Line> candidates = lined(chosen);
     const std::vector<Line> card = lined(carded);
@@ -461,8 +511,10 @@ private:
 
 }
 
-// Builds the help dialog, opened at the chapter `section` (empty or unknown: at the start).
-Help::Help(std::string_view section) : viewer_(std::make_shared<talcite::ui::Viewer>(talcite::ui::ScrollShape{true, true})) {
+// Builds the help dialog, opened at the chapter `section` (empty or unknown: at the start), with the
+// keys of the panel screen from `shortcuts`.
+Help::Help(std::string_view section, Shortcuts shortcuts)
+    : shortcuts_(std::move(shortcuts)), viewer_(std::make_shared<talcite::ui::Viewer>(talcite::ui::ScrollShape{true, true})) {
     const Lang& said = Lang::instance();
 
     section_ = std::string{section};
@@ -514,7 +566,7 @@ Help::Help(std::string_view section) : viewer_(std::make_shared<talcite::ui::Vie
 void Help::composed(int wide) {
     wide_ = wide;
 
-    Text text = help_text(wide);
+    Text text = help_text(wide, shortcuts_);
 
     viewer_->hold(std::move(text.bytes));
 

@@ -158,7 +158,7 @@ TRIAL("Help: the list names the keys of the bar, the panel and the menus") {
     ought(anywhere(said, told.get("help", "hidden")));
 
     // This computer under the side keys, and Go to... under its shortcut from `Lang`.
-    ought(anywhere(said, "Alt+F1 Alt+F2"));
+    ought(anywhere(said, "Alt+F1  Alt+F2"));
     ought(anywhere(said, told.get("help", "computer")));
     ought(anywhere(said, "Ctrl+G"));
     ought(anywhere(said, told.get("help", "destination")));

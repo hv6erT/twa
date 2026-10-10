@@ -42,6 +42,10 @@ public:
 
     void reword();
 
+    void tidied_by(std::string shown);
+
+    [[nodiscard]] std::string tidied_by() const;
+
     [[nodiscard]] const std::filesystem::path& where() const { return where_; }
 
     void hold(std::filesystem::path where, std::vector<talcite::fs::Entry> given,
@@ -127,6 +131,10 @@ public:
 
     void invert();
 
+    void flip();
+
+    void mark_all();
+
     bool stretched(const talcite::ui::KeyEvent& what);
 
 protected:
@@ -174,6 +182,7 @@ private:
     Filter filter_;
     Trail trail_;
     std::string search_;
+    std::optional<std::string> tidied_by_;
     std::optional<std::size_t> painted_;
     bool painting_ = false;
     std::vector<std::string> columns_;

@@ -104,8 +104,6 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
       right_(std::make_shared<Panel>()), active_(left_),
       hint_(std::make_shared<talcite::ui::Span>("")),
       command_(std::make_shared<talcite::ui::Field>(0)) {
-    menubar_->keys().add(talcite::ui::Key{talcite::ui::Code::f9});
-
     mailroom_ = std::make_shared<Mailroom>(*this);
     shareroom_ = std::make_shared<Shareroom>(*this);
     postroom_ = std::make_shared<Postroom>(*this);
@@ -149,8 +147,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
     children().add(modals_);
 
-    Menus::penned(*this);
-    Menus::legended(*this);
+    rekeyed();
 
     // Sort order, hiding, "shelf only" and the columns come from the settings, the same for both
     // panels, from birth, before anything is entered; dropping menus down from F9 (like "Drop down
@@ -528,7 +525,7 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
             const Lang& said = Lang::instance();
 
             tell(side, filled(said.get("panel", "proposal"),
-                              {std::to_string(positions), key_shown(said.get("command", "tidy", "shortcut"))}));
+                              {std::to_string(positions), shortcuts_.shown(Act::tidy)}));
 
             return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
         })
@@ -959,7 +956,7 @@ void Panels::library_written(const talcite::Promise<void>& write) { library_writ
 // A new one on every opening, not one kept for good: the content is built from `Lang`, and the
 // language changes in the options without a restart, so a window kept in a field would go on
 // speaking the old one.
-void Panels::open_help() { modals_->open(std::make_shared<Help>()); }
+void Panels::open_help() { modals_->open(std::make_shared<Help>(std::string_view{}, shortcuts_)); }
 
 // The About window with the image seam: the logo is read from its file only now and is always
 // drawn as well as the terminal allows, which talcite decides.
@@ -1146,6 +1143,10 @@ void Panels::open_options(std::string section) {
 
                      Menus::stored(*this);
 
+                     // The keys may have changed; with a new language, "auto" keys change again
+                     // once it is read.
+                     rekeyed();
+
                      const Settings& now = settings_;
 
                      // The options also concern screens the panels do not know, such as an editor
@@ -1170,10 +1171,9 @@ void Panels::open_options(std::string section) {
                                                   .read(language)
                                                   .here()
                                                   .then([this] {
-                                                      menubar_->clear();
-                                                      Menus::penned(*this);
-                                                      Menus::legended(*this);
-                                                      Menus::governed(*this);
+                                                      shortcuts_ = Shortcuts::read(settings_);
+
+                                                      rebuilt();
 
                                                       for (const std::shared_ptr<Panel>& one : {left_, right_})
                                                           one->reword();
@@ -1238,33 +1238,11 @@ void Panels::open_user_menu() {
     UserMenu::open(*this);
 }
 
-// F10 quits from anywhere, also when the focus is in the command line, which does not take function
-// keys. Tab moves to the other panel, as in MC, without walking through everything that takes the
-// focus: the command line gets it another way. Both arrive here only when nobody lower down took
-// the key, so an open menu still gets Tab and F10 first.
+// The keys of the screen. Esc and Tab are fixed; every action has its keys in the settings
+// (`Shortcuts`), and the key bar answers its own function keys before they get here. A key arrives
+// here only when nobody lower down took it, so an open menu still gets its keys first, and the
+// table's own keys (arrows, Enter, the quick search) stay with the table.
 bool Panels::handle(talcite::ui::KeyEvent& what) {
-    // Alt+F1 and Alt+F2 open "This computer" in the left and right panel, like the drive choice in
-    // Far. The key is fixed, not from `Lang`, because it names a side, not an action. The panel
-    // also gets the focus.
-    if (what.mods().alt && !what.mods().ctrl &&
-        (what.key().code() == talcite::ui::Code::f1 || what.key().code() == talcite::ui::Code::f2)) {
-        const std::shared_ptr<Panel>& one = what.key().code() == talcite::ui::Code::f1 ? left_ : right_;
-
-        shown(one);
-        one->table()->focus();
-
-        visit(one, {});
-
-        return true;
-    }
-
-    // "Go to..." under a shortcut from `Lang`, like the card and tidying up.
-    if (struck(Lang::instance().get("panel", "destination", "shortcut"), what.key())) {
-        open_destination();
-
-        return true;
-    }
-
     // Esc abandons the wait for a remembered place (`arrive`) and a reading still running: the panel
     // stays where it was, and a panel that has not been anywhere yet goes to "This computer".
     if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl) {
@@ -1283,100 +1261,10 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         }
     }
 
-    // Ctrl+R refreshes the active panel, like Rescan in the menu, because it is the same action.
-    if (what.key().letter() == U'r' && what.mods().ctrl && !what.mods().alt) {
-        visit(active_, active_->where());
+    if (const std::optional<Act> act = shortcuts_.struck(what.key()); act.has_value() && reachable(*act)) {
+        Menus::did(*this, *act);
 
         return true;
-    }
-
-    // Alt+dot toggles hidden files, as MC has it (ShowHidden = alt-dot); Ctrl+H cannot: on a
-    // terminal it is the same byte as Backspace and arrives as Backspace. In MC this is one setting
-    // for both panels, not a property of a panel, so we switch both and save.
-    if (what.key().letter() == U'.' && what.mods().alt && !what.mods().ctrl) {
-        Settings& settings = settings_;
-
-        const bool wanted = !settings.get<bool>("panel", "hidden");
-
-        settings.set("panel", "hidden", wanted);
-        Menus::stored(*this);
-
-        for (const std::shared_ptr<Panel>& one : {left_, right_}) one->hidden(wanted);
-
-        return true;
-    }
-
-    // Alt+arrow walks the panel's trail, as in MC. The trail knows where the panel has been; reading
-    // the folder belongs to the screen, so we move the position and enter where it says. A folder
-    // that no longer exists leaves the position moved: the trail is a record of the walk, not a
-    // promise that everything still stands.
-    if (what.mods().alt && !what.mods().ctrl) {
-        const talcite::ui::Code code = what.key().code();
-
-        if (code == talcite::ui::Code::up || code == talcite::ui::Code::down) {
-            Trail& trail = active_->trail();
-
-            if (trail.step(code == talcite::ui::Code::up ? -1 : 1))
-                visit(active_, *trail.current());
-
-            return true;
-        }
-    }
-
-    // The card under a shortcut from `Lang`: a key of twa's own, so it speaks the user's language,
-    // Alt+C in English, Alt+K in Polish. It comes after the MC keys, so a shortcut that hits one of
-    // them loses, and the shortcut trial for each language catches that. We ask on every key: the
-    // entry is short, and the language changes in the options without a restart.
-    if (struck(Lang::instance().get("command", "card", "shortcut"), what.key())) {
-        open_card();
-
-        return true;
-    }
-
-    // Tidy up: a shortcut from `Lang`, like the card, Alt+T in English, Alt+U in Polish.
-    if (struck(Lang::instance().get("command", "tidy", "shortcut"), what.key())) {
-        open_tidy();
-
-        return true;
-    }
-
-    // Undo and redo on the library under the active panel: Ctrl+Z and Ctrl+Y, also from `Lang`.
-    if (struck(Lang::instance().get("command", "undo", "shortcut"), what.key())) {
-        undo_library();
-
-        return true;
-    }
-
-    if (struck(Lang::instance().get("command", "redo", "shortcut"), what.key())) {
-        redo_library();
-
-        return true;
-    }
-
-    // Ctrl+C puts the entries the panel works on into the clipboard, and Ctrl+V pastes files from
-    // it, as in a graphical file manager. Only with the focus in the table: the command line keeps
-    // its keys. Windows Terminal turns Ctrl+V into a paste of text, which comes as a `PasteEvent`.
-    if (what.mods().ctrl && !what.mods().alt && active_->table()->focused()) {
-        const char32_t letter = what.key().letter();
-
-        if (letter == U'c' || letter == U'C') {
-            clip(talcite::Handing::copy);
-
-            return true;
-        }
-
-        if (letter == U'v' || letter == U'V') return pasted(true);
-    }
-
-    // +, - and * as in MC: select by pattern, unselect by pattern, invert. They arrive here only when
-    // the table has the focus; the command line takes them as characters.
-    if (!what.mods().ctrl && !what.mods().alt && active_->table()->focused()) {
-        switch (what.key().letter()) {
-            case U'+': Menus::selecting(*this, true); return true;
-            case U'-': Menus::selecting(*this, false); return true;
-            case U'*': active_->invert(); return true;
-            default: break;
-        }
     }
 
     // Tab, with a view in place of the other panel, moves the focus into the view (to scroll the
@@ -1400,6 +1288,60 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
     }
 
     return Root::handle(what);
+}
+
+// Whether the action can run now. Those that work on the entries of a panel need the focus in its
+// table: the command line keeps its characters (+, - and * are typed there) and its keys. Those that
+// work on files have nothing to work on in This computer, which is why the key bar dims them there
+// (`Menus::governed`).
+bool Panels::reachable(Act act) const {
+    switch (act) {
+        case Act::mark:
+        case Act::all:
+        case Act::select:
+        case Act::unselect:
+        case Act::invert:
+        case Act::clip:
+        case Act::cut:
+        case Act::paste: return active_->table()->focused();
+        case Act::menu:
+        case Act::view:
+        case Act::edit:
+        case Act::copy:
+        case Act::move:
+        case Act::mkdir:
+        case Act::erase: return !active_->computer();
+        default: return true;
+    }
+}
+
+// Reads the keys from the settings again and, when they changed, builds everything that shows them
+// (`rebuilt`). Called at birth and after OK in the options. Keys that stayed the same leave the
+// menus alone: a menu rebuilt under someone's hand would be a different menu.
+void Panels::rekeyed() {
+    Shortcuts fresh = Shortcuts::read(settings_);
+
+    if (!menubar_->menus().empty() && fresh == shortcuts_) return;
+
+    shortcuts_ = std::move(fresh);
+
+    rebuilt();
+}
+
+// Builds everything that shows the keys or the language: the menu bar with its hints, the key bar
+// and the key that opens the menu bar. After a change of language the keys are read again first,
+// since "auto" keys come from the language.
+void Panels::rebuilt() {
+    menubar_->keys().clear();
+    menubar_->keys().add(shortcuts_.keys(Act::pull));
+
+    menubar_->clear();
+
+    Menus::penned(*this);
+    Menus::legended(*this);
+    Menus::governed(*this);
+
+    for (const std::shared_ptr<Panel>& one : {left_, right_}) one->tidied_by(shortcuts_.shown(Act::tidy));
 }
 
 // Where the sharing daemon lives, for trials; the program finds it by itself.
@@ -1512,43 +1454,31 @@ void Panels::shown(const std::string& text) {
     else hint_->text(text);
 }
 
-// Keys the screen takes before the focus: Shift marking in the panel (see below) and the Ctrl+X
-// prefix, as in MC (mc.default.keymap: PanelQuickView = q, PanelInfo = i under ctrl-x). Two
-// letters are twa's own: x cuts to the clipboard, since Ctrl+X itself is taken by the prefix, and
-// v pastes files, for terminals that keep Ctrl+V to themselves.
-// The key after the prefix belongs to the prefix, not to the focus, hence here in `foresee`,
-// before the panel sees it, which would take the letter for searching. The prefix lasts one key:
-// the letter does its thing, Esc and any other key just abandon it. The hint line says that we
-// are waiting. With a window open there is no prefix: the window has its own keys.
+// Keys the screen takes before the focus: the prefix of a two-step chord and Shift marking in the
+// panel (see below). A key that starts a chord in the settings (Ctrl+X by default, as in MC's
+// mc.default.keymap) waits for the next one, and the next one belongs to the prefix, not to the
+// focus, which would take a letter for the quick search; hence here, before the panel sees it. The
+// prefix lasts one key: a chord's second key does its action, Esc and any other key just abandon
+// it. The hint line shows the prefix while it waits. With a window open there is no prefix: the
+// window has its own keys.
 bool Panels::foresee(talcite::ui::KeyEvent& what) {
-    const talcite::ui::Mods mods = what.mods();
-
     if (prefixed_) {
         prefixed_ = false;
 
         hint_->text(unhinted_);
 
-        const char32_t letter = what.key().letter();
-        const std::size_t other = active_ == left_ ? 1 : 0;
-
-        if (letter == U'q' || letter == U'Q')
-            look(other, looks_[other] == Look::quick ? Look::listing : Look::quick);
-        else if (letter == U'i' || letter == U'I')
-            look(other, looks_[other] == Look::info ? Look::listing : Look::info);
-        else if (letter == U'x' || letter == U'X')
-            clip(talcite::Handing::cut);
-        else if (letter == U'v' || letter == U'V')
-            (void)pasted(true);
+        if (const std::optional<Act> act = shortcuts_.after(prefix_, what.key()); act.has_value() && reachable(*act))
+            Menus::did(*this, *act);
 
         return true;
     }
 
-    if (mods.ctrl && !mods.alt && (what.key().letter() == U'x' || what.key().letter() == U'X') &&
-        modals_->current() == nullptr) {
+    if (modals_->current() == nullptr && shortcuts_.prefix(what.key())) {
         prefixed_ = true;
+        prefix_ = what.key();
         unhinted_ = hint_->text();
 
-        hint_->text(talcite::ui::to_string(talcite::ui::Key{U'x', talcite::ui::Mods{.ctrl = true}}) + "…");
+        hint_->text(talcite::ui::to_string(prefix_) + "…");
 
         return true;
     }

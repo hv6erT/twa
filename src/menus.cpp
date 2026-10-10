@@ -36,11 +36,6 @@ namespace twa::ui {
 
 namespace {
 
-// The shortcut hint from `Lang`, read from the same entry the key handler reads, so the menu never
-// promises a key other than the one that works. A malformed entry gives an empty hint: the operation
-// is then only in the menu.
-std::string shortcut(const Lang& said, const char* item) { return key_shown(said.get("command", item, "shortcut")); }
-
 // The sort key stands in the settings as a word, not a number, since people read and write the
 // file.
 constexpr std::array<std::pair<Order, const char*>, 5> orders{{{Order::name, "name"},
@@ -258,7 +253,7 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 
     const std::shared_ptr<talcite::ui::MenuItem> made =
-        itemed(said.get("command", "user", "text"), said.get("command", "user", "key"), "F2");
+        itemed(said.get("command", "user", "text"), said.get("command", "user", "key"), panels.shortcuts().shown(Act::menu));
 
     one.children().add(made);
 
@@ -280,7 +275,8 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     });
 
     const std::shared_ptr<talcite::ui::MenuItem> carded =
-        itemed(said.get("command", "card", "text"), said.get("command", "card", "key"), shortcut(said, "card"));
+        itemed(said.get("command", "card", "text"), said.get("command", "card", "key"),
+               panels.shortcuts().shown(Act::card));
 
     one.children().add(carded);
 
@@ -291,7 +287,8 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     });
 
     const std::shared_ptr<talcite::ui::MenuItem> tidied =
-        itemed(said.get("command", "tidy", "text"), said.get("command", "tidy", "key"), shortcut(said, "tidy"));
+        itemed(said.get("command", "tidy", "text"), said.get("command", "tidy", "key"),
+               panels.shortcuts().shown(Act::tidy));
 
     one.children().add(tidied);
 
@@ -302,7 +299,8 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     });
 
     const std::shared_ptr<talcite::ui::MenuItem> undone =
-        itemed(said.get("command", "undo", "text"), said.get("command", "undo", "key"), shortcut(said, "undo"));
+        itemed(said.get("command", "undo", "text"), said.get("command", "undo", "key"),
+               panels.shortcuts().shown(Act::undo));
 
     one.children().add(undone);
 
@@ -313,7 +311,8 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     });
 
     const std::shared_ptr<talcite::ui::MenuItem> redone =
-        itemed(said.get("command", "redo", "text"), said.get("command", "redo", "key"), shortcut(said, "redo"));
+        itemed(said.get("command", "redo", "text"), said.get("command", "redo", "key"),
+               panels.shortcuts().shown(Act::redo));
 
     one.children().add(redone);
 
@@ -455,12 +454,12 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
         return true;
     });
-    (void)put("quick", "C-x q")->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+    (void)put("quick", panels.shortcuts().shown(Act::quick))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
         panels.look(at, Look::quick);
 
         return true;
     });
-    (void)put("info", "C-x i")->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+    (void)put("info", panels.shortcuts().shown(Act::info))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
         panels.look(at, Look::info);
 
         return true;
@@ -487,11 +486,9 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
     (void)put("sftp");
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    // This computer under the key of the side, and Go to... under the shortcut from `Lang`: the
-    // hint says what works without the menu.
-    const talcite::ui::Code side = panel == panels.left() ? talcite::ui::Code::f1 : talcite::ui::Code::f2;
-
-    (void)put("computer", talcite::ui::to_string(talcite::ui::Key{side, talcite::ui::Mods{.alt = true}}))
+    // This computer under the key of the side, and Go to... under its own: the hint says what works
+    // without the menu.
+    (void)put("computer", panels.shortcuts().shown(panel == panels.left() ? Act::left : Act::right))
         ->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
             panels.shown(panel);
             panel->table()->focus();
@@ -500,7 +497,7 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
             return true;
         });
 
-    (void)put("destination", key_shown(said.get("panel", "destination", "shortcut")))
+    (void)put("destination", panels.shortcuts().shown(Act::destination))
         ->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
             panels.shown(panel);
             panel->table()->focus();
@@ -511,7 +508,7 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    (void)put("rescan", "C-r")->on<talcite::ui::PickEvent>(
+    (void)put("rescan", panels.shortcuts().shown(Act::rescan))->on<talcite::ui::PickEvent>(
         [&panels, panel](talcite::ui::PickEvent&) {
             panels.visit(panel, panel->where());
 
@@ -657,71 +654,143 @@ void Panels::Menus::penned(Panels& panels) {
     }
 }
 
-// The key bar of the panels, with the Midnight Commander labels from `Lang`. It is built when the
-// screen is born and after the language changes in the options, together with the menu bar; the
-// viewer and the editor are separate screens with bars of their own.
+// The key bar of the panels, with the Midnight Commander labels from `Lang`. Field N holds the action
+// whose keys in the settings include FN (`Shortcuts::barred`), so the bar follows the settings: copy
+// moved to F2 stands at 2, and a field whose key has no action stays empty in its place, since a
+// key's number must stand where people look for it. It is built when the screen is born and after
+// OK in the options (`rekeyed`); the viewer and the editor are separate screens with bars of their
+// own.
 void Panels::Menus::legended(Panels& one) {
-    using talcite::ui::Code;
-
     talcite::ui::Legend& legend = *one.legend();
 
     legend.clear();
 
-    constexpr std::array<std::pair<Code, const char*>, 10> fields{{{Code::f1, "help"},
-                                                                   {Code::f2, "menu"},
-                                                                   {Code::f3, "view"},
-                                                                   {Code::f4, "edit"},
-                                                                   {Code::f5, "copy"},
-                                                                   {Code::f6, "move"},
-                                                                   {Code::f7, "mkdir"},
-                                                                   {Code::f8, "delete"},
-                                                                   {Code::f9, "pull"},
-                                                                   {Code::f10, "quit"}}};
+    for (int number = 1; number <= 10; ++number) {
+        const auto code = static_cast<talcite::ui::Code>(static_cast<int>(talcite::ui::Code::f1) + number - 1);
+        const std::optional<Act> act = one.shortcuts().barred(number);
 
-    for (const auto& [key, text] : fields)
-        (void)lively(legend, "legend", key, text)->on<talcite::ui::PickEvent>([&one, key](talcite::ui::PickEvent&) {
-            switch (key) {
-                case Code::f1: one.open_help(); break;
-                // F2 is the user menu: `Handbook` from handbook.json, like .mc.menu in Midnight
-                // Commander, only in JSON.
-                case Code::f2: one.open_user_menu(); break;
-                case Code::f3: viewing(one); break;
-                case Code::f4: editing(one); break;
-                case Code::f5: carrying(one, Batch::Action::copy); break;
-                case Code::f6: carrying(one, Batch::Action::move); break;
-                case Code::f7: making(one); break;
-                case Code::f8: erasing(one); break;
-                // The field does exactly what the F9 key does: it toggles the bar. Focusing a menu
-                // instead would open Left, while the key takes the bar folded.
-                case Code::f9:
-                    if (one.menubar()->current() == nullptr) one.menubar()->enter();
-                    else one.menubar()->leave();
+        if (!act.has_value()) {
+            blank(legend, code);
 
-                    break;
-                case Code::f10: one.quit(); break;
-                default: break;
-            }
+            continue;
+        }
+
+        const std::string label{Shortcuts::name(*act)};
+
+        (void)lively(legend, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
+            did(one, done);
 
             return true;
         });
+    }
 }
 
-// The key bar tells the truth about the active panel. This computer has no files, so F2-F8 have
-// nothing to work on: the fields go dim and come back when the active panel stands in a folder
-// again. Called after every change of the active panel and after every visit.
+// The key bar tells the truth about the active panel. This computer has no files, so the fields of
+// actions on files have nothing to work on (`Panels::reachable`): they go dim and come back when the
+// active panel stands in a folder again. Called after every change of the active panel and after
+// every visit.
 void Panels::Menus::governed(Panels& one) {
-    const bool files = !one.active()->computer();
+    for (const std::shared_ptr<talcite::ui::LegendItem>& item : one.legend()->items()) {
+        if (item->keys().empty()) continue;
 
-    const auto& items = one.legend()->items();
+        const int number = static_cast<int>(item->keys().front().code()) - static_cast<int>(talcite::ui::Code::f1) + 1;
 
-    for (std::size_t at = 1; at <= 7 && at < items.size(); ++at) items[at]->enabled(files);
+        if (const std::optional<Act> act = one.shortcuts().barred(number)) item->enabled(one.reachable(*act));
+    }
+}
+
+// The one place that carries out an action of the screen, whichever way it came: a key, a chord
+// after a prefix or a field of the key bar.
+void Panels::Menus::did(Panels& one, Act act) {
+    const std::size_t other = one.active() == one.left() ? 1 : 0;
+
+    switch (act) {
+        case Act::help: one.open_help(); return;
+        // The user menu: `Handbook` from handbook.json, like .mc.menu in Midnight Commander, only
+        // in JSON.
+        case Act::menu: one.open_user_menu(); return;
+        case Act::view: viewing(one); return;
+        case Act::edit: editing(one); return;
+        case Act::copy: carrying(one, Batch::Action::copy); return;
+        case Act::move: carrying(one, Batch::Action::move); return;
+        case Act::mkdir: making(one); return;
+        case Act::erase: erasing(one); return;
+        // The same as the menu bar's own key: it toggles the bar. Focusing a menu instead would open
+        // Left, while the key takes the bar folded.
+        case Act::pull:
+            if (one.menubar()->current() == nullptr) one.menubar()->enter();
+            else one.menubar()->leave();
+
+            return;
+        case Act::quit: one.quit(); return;
+        case Act::mark: one.active()->flip(); return;
+        case Act::all: one.active()->mark_all(); return;
+        case Act::select: selecting(one, true); return;
+        case Act::unselect: selecting(one, false); return;
+        case Act::invert: one.active()->invert(); return;
+        case Act::clip: one.clip(talcite::Handing::copy); return;
+        case Act::cut: one.clip(talcite::Handing::cut); return;
+        case Act::paste: (void)one.pasted(true); return;
+        // Rescan, like the item in the menu, because it is the same action.
+        case Act::rescan: one.visit(one.active(), one.active()->where()); return;
+        // Hidden files as MC has it (ShowHidden = alt-dot); Ctrl+H cannot be the default: on a
+        // terminal it is the same byte as Backspace and arrives as Backspace. In MC this is one
+        // setting for both panels, not a property of a panel, so we switch both and save.
+        case Act::hidden: {
+            Settings& settings = one.settings_;
+
+            const bool wanted = !settings.get<bool>("panel", "hidden");
+
+            settings.set("panel", "hidden", wanted);
+            stored(one);
+
+            for (const std::shared_ptr<Panel>& each : {one.left(), one.right()}) each->hidden(wanted);
+
+            return;
+        }
+        // The panel's trail, as in MC. The trail knows where the panel has been; reading the folder
+        // belongs to the screen, so we move the position and enter where it says. A folder that no
+        // longer exists leaves the position moved: the trail is a record of the walk, not a promise
+        // that everything still stands.
+        case Act::back:
+        case Act::forward: {
+            Trail& trail = one.active()->trail();
+
+            if (trail.step(act == Act::back ? -1 : 1)) one.visit(one.active(), *trail.current());
+
+            return;
+        }
+        // This computer in the left or the right panel, like the drive choice in Far; the panel also
+        // gets the focus.
+        case Act::left:
+        case Act::right: {
+            const std::shared_ptr<Panel> side = act == Act::left ? one.left() : one.right();
+
+            one.shown(side);
+            side->table()->focus();
+
+            one.visit(side, {});
+
+            return;
+        }
+        // Quick view and Info in place of the other panel, as Ctrl+X Q and Ctrl+X I in MC; a second
+        // time brings the listing back.
+        case Act::quick: one.look(other, one.looks_[other] == Look::quick ? Look::listing : Look::quick); return;
+        case Act::info: one.look(other, one.looks_[other] == Look::info ? Look::listing : Look::info); return;
+        case Act::card: one.open_card(); return;
+        case Act::tidy: one.open_tidy(); return;
+        case Act::undo: one.undo_library(); return;
+        case Act::redo: one.redo_library(); return;
+        case Act::destination: one.open_destination(); return;
+    }
 }
 
 // The File menu as in Midnight Commander (create_file_menu in filemanager.c): the same operations as
 // the key bar, plus selecting by groups. It adds no operation of its own; each one works under its
 // key, and the menu is a second entry point.
 //
-// The hint column carries the key that does the same without the menu, like C-r next to Rescan.
+// The hint column carries the first key that does the same without the menu, from the settings
+// (`Shortcuts`), so it changes together with the key.
 // Items that Midnight Commander has but twa cannot do yet (Chmod, Link, Quick cd) are left out: a
 // menu should lead to operations, not announce plans.
 void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
@@ -736,37 +805,37 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
         return made;
     };
 
-    (void)put("view", "F3")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("view", panels.shortcuts().shown(Act::view))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         viewing(panels);
 
         return true;
     });
-    (void)put("edit", "F4")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("edit", panels.shortcuts().shown(Act::edit))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         editing(panels);
 
         return true;
     });
-    (void)put("copy", "F5")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("copy", panels.shortcuts().shown(Act::copy))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         carrying(panels, Batch::Action::copy);
 
         return true;
     });
-    (void)put("move", "F6")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("move", panels.shortcuts().shown(Act::move))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         carrying(panels, Batch::Action::move);
 
         return true;
     });
-    (void)put("paste", "Ctrl+V")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("paste", panels.shortcuts().shown(Act::paste))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         (void)panels.pasted(true);
 
         return true;
     });
-    (void)put("mkdir", "F7")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("mkdir", panels.shortcuts().shown(Act::mkdir))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         making(panels);
 
         return true;
     });
-    (void)put("delete", "F8")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("delete", panels.shortcuts().shown(Act::erase))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         erasing(panels);
 
         return true;
@@ -774,17 +843,17 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    (void)put("select", "+")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("select", panels.shortcuts().shown(Act::select))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         selecting(panels, true);
 
         return true;
     });
-    (void)put("unselect", "-")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("unselect", panels.shortcuts().shown(Act::unselect))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         selecting(panels, false);
 
         return true;
     });
-    (void)put("invert", "*")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    (void)put("invert", panels.shortcuts().shown(Act::invert))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.active()->invert();
 
         return true;
@@ -793,7 +862,7 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
     const auto leaving =
-        std::make_shared<talcite::ui::MenuItem>(said.get("menu", "quit"), "F10");
+        std::make_shared<talcite::ui::MenuItem>(said.get("menu", "quit"), panels.shortcuts().shown(Act::quit));
 
     (void)leaving->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.quit();

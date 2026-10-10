@@ -1877,7 +1877,7 @@ TRIAL("Panel: targets are the selected entries, or else the current one, never .
     same(root->targets().size(), std::size_t{1});
 }
 
-TRIAL("Panel: Insert toggles the selection and moves down, .. is never selected, the footer counts") {
+TRIAL("Panel: flipping toggles the selection and moves down, .. is never selected, the footer counts") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("a.txt", 100), sized("b.txt", 2000), made("kat", Kind::folder)});
@@ -1891,9 +1891,7 @@ TRIAL("Panel: Insert toggles the selection and moves down, .. is never selected,
 
     // On `..` nothing gets selected, also not in the table, which would paint it as selected, but the
     // cursor moves down.
-    talcite::ui::KeyEvent first{talcite::ui::Key{talcite::ui::Code::insert}};
-
-    ought(top.dispatch(first));
+    one->flip();
     ought(one->marked().empty());
     ought(!one->table()->chosen().contains(0));
     same(*one->table()->which(), std::size_t{1});
@@ -1917,11 +1915,8 @@ TRIAL("Panel: Insert toggles the selection and moves down, .. is never selected,
     ought(one->marked().empty());
 
     // Rows: `..`, kat, a.txt, b.txt.
-    talcite::ui::KeyEvent second{talcite::ui::Key{talcite::ui::Code::insert}};
-    talcite::ui::KeyEvent third{talcite::ui::Key{talcite::ui::Code::insert}};
-
-    ought(top.dispatch(second));
-    ought(top.dispatch(third));
+    one->flip();
+    one->flip();
 
     same(one->marked().size(), std::size_t{2});
     same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"kat"});
@@ -1931,18 +1926,14 @@ TRIAL("Panel: Insert toggles the selection and moves down, .. is never selected,
     // Once more on the same entry: deselects it.
     one->table()->which(2);
 
-    talcite::ui::KeyEvent again{talcite::ui::Key{talcite::ui::Code::insert}};
-
-    ought(top.dispatch(again));
+    one->flip();
     same(one->marked().size(), std::size_t{1});
     same(one->footer(), std::string{"0 in 1 file"});
 
     // Large numbers with thousands separated by spaces.
     one->table()->which(3);
 
-    talcite::ui::KeyEvent big{talcite::ui::Key{talcite::ui::Code::insert}};
-
-    ought(top.dispatch(big));
+    one->flip();
     same(one->footer(), std::string{"2,000 in 2 files"});
 
     // It is drawn in the bottom edge.

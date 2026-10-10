@@ -301,8 +301,9 @@ void ViewScreen::leave() {
     (void)trigger(what);
 }
 
-// Help under F1: a window in this screen's overlays, a new one on every opening, as with the panels.
-void ViewScreen::open_help() { modals_->open(std::make_shared<Help>()); }
+// Help under F1: a window in this screen's overlays, a new one on every opening, as with the panels,
+// naming the panel keys the program gave (`shortcuts`).
+void ViewScreen::open_help() { modals_->open(std::make_shared<Help>(std::string_view{}, shortcuts_)); }
 
 // A key with an image may have paused or resumed the animation, so the F2 label follows the state.
 // This is done here and not in an `on<>` handler: the slate takes Space with a handler, and a handler

@@ -34,6 +34,7 @@
 #include "twa/quickview.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
+#include "twa/shortcuts.hpp"
 #include "twa/source.hpp"
 
 namespace twa::ui {
@@ -90,6 +91,10 @@ public:
     [[nodiscard]] const std::shared_ptr<InfoView>& info() const { return info_; }
 
     [[nodiscard]] bool prefixed() const { return prefixed_; }
+
+    [[nodiscard]] const Shortcuts& shortcuts() const { return shortcuts_; }
+
+    void rekeyed();
 
     void sharing_at(std::filesystem::path runtime, std::optional<talcite::Command> daemon);
 
@@ -164,6 +169,10 @@ private:
 
     void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
 
+    [[nodiscard]] bool reachable(Act act) const;
+
+    void rebuilt();
+
     void clip(talcite::Handing how);
 
     bool pasted(bool always);
@@ -221,7 +230,9 @@ private:
     std::array<Look, 2> looks_{Look::listing, Look::listing};
     std::shared_ptr<QuickView> quick_;
     std::shared_ptr<InfoView> info_;
+    Shortcuts shortcuts_;
     bool prefixed_ = false;
+    talcite::ui::Key prefix_;
     std::string unhinted_;
     std::array<std::optional<talcite::Promise<void>>, 2> visits_;
     std::array<std::optional<talcite::Promise<void>>, 2> lenses_;

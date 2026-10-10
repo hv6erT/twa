@@ -491,8 +491,11 @@ void EditScreen::repeat() { kept_->finder.repeat(draft()); }
 // Go to line on the current window's sheet.
 void EditScreen::jump() { kept_->finder.jump(draft()); }
 
-// Help on F1: a window in this screen's curtains, made anew on every opening, as with the panels.
-void EditScreen::open_help() { kept_->modals->open(std::make_shared<Help>()); }
+// Help on F1: a window in this screen's curtains, made anew on every opening, as with the panels,
+// with the panel keys from the settings.
+void EditScreen::open_help() {
+    kept_->modals->open(std::make_shared<Help>(std::string_view{}, Shortcuts::read(kept_->settings)));
+}
 
 // Window → Next: raises the next window.
 void EditScreen::next() { kept_->windows->next(); }
