@@ -135,6 +135,10 @@
       "text": "Löschen",
       "key": "L"
     },
+    "halt": {
+      "text": "Vorgänge abbrechen",
+      "key": "r"
+    },
     "select": {
       "text": "Gruppe auswählen",
       "key": "G"
@@ -255,6 +259,7 @@
     "clip": "Ablage",
     "cut": "Aussch",
     "paste": "Einfüg",
+    "halt": "Abbr",
     "rescan": "Aktual",
     "hidden": "Verst",
     "back": "Zurück",
@@ -400,6 +405,19 @@
     "file": "Datei\n„{}“ löschen?",
     "directory": "Verzeichnis\n„{}“ löschen?",
     "many": "Dateien löschen: {}?"
+  },
+  "halt": {
+    "title": "Abbrechen",
+    "ask": "Den laufenden Dateivorgang abbrechen?",
+    "waiting": "Auch die Wartenden werden verworfen: {}",
+    "quit": "Ein Dateivorgang läuft noch.\nAbbrechen und beenden?"
+  },
+  "queue": {
+    "copy": "Kopiere {}/{}",
+    "move": "Verschiebe {}/{}",
+    "erase": "Lösche {}/{}",
+    "bytes": "{} von {}",
+    "waiting": "+{} wartend"
   },
   "copy": {
     "title": "Kopieren",
@@ -623,6 +641,7 @@
     "all": "Alles markieren",
     "clip": "Markierte in die Zwischenablage kopieren oder ausschneiden",
     "paste": "Dateien aus der Zwischenablage hier einfügen",
+    "halt": "Dateivorgänge abbrechen und die Warteschlange leeren",
     "quick": "Schnellansicht anstelle des anderen Panels",
     "info": "Info anstelle des anderen Panels",
     "seek": "Beim Tippen nach Namen suchen",
@@ -788,6 +807,7 @@
         "clip": "In die Zwischenablage",
         "cut": "Ausschneiden",
         "paste": "Dateien einfügen",
+        "halt": "Vorgänge abbrechen",
         "rescan": "Panel neu lesen",
         "hidden": "Versteckte Dateien",
         "back": "Pfad zurück",

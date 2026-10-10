@@ -135,6 +135,10 @@
       "text": "Borrar",
       "key": "B"
     },
+    "halt": {
+      "text": "Detener operaciones",
+      "key": "t"
+    },
     "select": {
       "text": "Seleccionar grupo",
       "key": "S"
@@ -255,6 +259,7 @@
     "clip": "Portap",
     "cut": "Cortar",
     "paste": "Pegar",
+    "halt": "Parar",
     "rescan": "Releer",
     "hidden": "Ocult",
     "back": "Atrás",
@@ -400,6 +405,19 @@
     "file": "¿Borrar el archivo\n«{}»?",
     "directory": "¿Borrar el directorio\n«{}»?",
     "many": "¿Borrar archivos: {}?"
+  },
+  "halt": {
+    "title": "Detener",
+    "ask": "¿Detener la operación en curso?",
+    "waiting": "También se descartan las que esperan: {}",
+    "quit": "Hay una operación de archivos en curso.\n¿Detenerla y salir?"
+  },
+  "queue": {
+    "copy": "Copiando {}/{}",
+    "move": "Moviendo {}/{}",
+    "erase": "Borrando {}/{}",
+    "bytes": "{} de {}",
+    "waiting": "+{} en cola"
   },
   "copy": {
     "title": "Copiar",
@@ -623,6 +641,7 @@
     "all": "Marcar todo",
     "clip": "Copiar o cortar lo marcado al portapapeles",
     "paste": "Pegar archivos del portapapeles en esta carpeta",
+    "halt": "Detener las operaciones y vaciar la cola",
     "quick": "Vista rápida en lugar del otro panel",
     "info": "Información en lugar del otro panel",
     "seek": "Buscar por nombre al escribir",
@@ -788,6 +807,7 @@
         "clip": "Copiar al portapapeles",
         "cut": "Cortar al portapapeles",
         "paste": "Pegar archivos",
+        "halt": "Detener operaciones",
         "rescan": "Releer el panel",
         "hidden": "Archivos ocultos",
         "back": "Rastro atrás",

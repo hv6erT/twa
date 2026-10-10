@@ -18,6 +18,7 @@
 #include "talcite/form.hpp"
 #include "talcite/legend.hpp"
 #include "talcite/menubar.hpp"
+#include "talcite/menuitem.hpp"
 #include "talcite/message.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
@@ -92,6 +93,8 @@ public:
 
     [[nodiscard]] bool prefixed() const { return prefixed_; }
 
+    [[nodiscard]] bool hauling() const;
+
     [[nodiscard]] const Shortcuts& shortcuts() const { return shortcuts_; }
 
     void rekeyed();
@@ -108,6 +111,8 @@ protected:
 private:
     class Batch;
 
+    class Queue;
+
     class Mailroom;
 
     class Shareroom;
@@ -120,6 +125,10 @@ private:
     struct UserMenu;
 
     void quit();
+
+    void halt();
+
+    void hauled();
 
     void looked();
 
@@ -263,6 +272,9 @@ private:
     };
 
     std::vector<Chore> chores_;
+
+    std::shared_ptr<Queue> queue_;
+    std::weak_ptr<talcite::ui::MenuItem> halting_;
 
     std::shared_ptr<Mailroom> mailroom_;
     std::shared_ptr<Shareroom> shareroom_;

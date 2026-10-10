@@ -135,6 +135,10 @@
       "text": "Elimina",
       "key": "E"
     },
+    "halt": {
+      "text": "Interrompi operazioni",
+      "key": "p"
+    },
     "select": {
       "text": "Seleziona gruppo",
       "key": "S"
@@ -255,6 +259,7 @@
     "clip": "Appunt",
     "cut": "Taglia",
     "paste": "Incoll",
+    "halt": "Ferma",
     "rescan": "Rilegg",
     "hidden": "Nasc",
     "back": "Indiet",
@@ -400,6 +405,19 @@
     "file": "Eliminare il file\n«{}»?",
     "directory": "Eliminare la directory\n«{}»?",
     "many": "Eliminare file: {}?"
+  },
+  "halt": {
+    "title": "Interrompi",
+    "ask": "Interrompere l’operazione in corso?",
+    "waiting": "Anche quelle in coda vengono scartate: {}",
+    "quit": "È in corso un’operazione sui file.\nInterromperla e uscire?"
+  },
+  "queue": {
+    "copy": "Copia {}/{}",
+    "move": "Spostamento {}/{}",
+    "erase": "Eliminazione {}/{}",
+    "bytes": "{} di {}",
+    "waiting": "+{} in coda"
   },
   "copy": {
     "title": "Copia",
@@ -623,6 +641,7 @@
     "all": "Segna tutto",
     "clip": "Copia o taglia le voci segnate negli appunti",
     "paste": "Incolla i file dagli appunti in questa cartella",
+    "halt": "Interrompere le operazioni e svuotare la coda",
     "quick": "Vista rapida al posto dell'altro pannello",
     "info": "Informazioni al posto dell'altro pannello",
     "seek": "Cerca per nome mentre scrivi",
@@ -788,6 +807,7 @@
         "clip": "Copia negli appunti",
         "cut": "Taglia negli appunti",
         "paste": "Incolla i file",
+        "halt": "Interrompi operazioni",
         "rescan": "Rileggi il pannello",
         "hidden": "File nascosti",
         "back": "Percorso indietro",

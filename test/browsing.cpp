@@ -15,6 +15,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <vector>
@@ -1644,8 +1645,8 @@ TRIAL("Screen: F8 asks and deletes, No and Esc keep, on .. nothing") {
     settled(loop);
     ought(stdfs::exists(where / "plik.txt"));
 
-    // Yes deletes, and the panel is read again. The progress window stands while the pool deletes
-    // and goes away at the end.
+    // Yes deletes, and the panel is read again. No window stands while the pool deletes: the
+    // progress is in the hint line.
     pressed(one, talcite::ui::Code::f8);
     pressed(one, U'Y');
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr && !listed(*one.left(), "plik.txt"); }));
@@ -1699,11 +1700,10 @@ TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") 
     ought(stdfs::exists(where / "podkatalog"));
 }
 
-// A queue shows its progress window from the start to the end: which entry out of how many with its
-// name, the bar of the entry and, with more than one entry, the bar of the whole queue. A question
-// about a conflict opens above it, and Esc on the question ends the queue and takes the window
-// away; the entries done before stay done.
-TRIAL("Screen: F5 shows a progress window, and Esc on a question ends the queue with it") {
+// A job shows its progress in the hint line, not in a window: which entry out of how many, the bytes
+// once the pool has weighed them and the bar of the whole job. A question about a conflict is the
+// only window, and Esc on it ends the job; the entries done before stay done, and the marks stay.
+TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question ends the job") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1716,8 +1716,8 @@ TRIAL("Screen: F5 shows a progress window, and Esc on a question ends the queue 
 
     stdfs::create_directories(where / "cel", why);
 
-    std::ofstream{where / "a.txt"} << "aaa";
-    std::ofstream{where / "b.txt"} << "bbb";
+    std::ofstream{where / "a.txt"} << "aaaaaaa";
+    std::ofstream{where / "b.txt"} << "bbbbbbbbbbbbbbbbbbbbbbb";
     std::ofstream{where / "cel" / "b.txt"} << "old";
 
     one.visit(one.left(), where);
@@ -1728,7 +1728,7 @@ TRIAL("Screen: F5 shows a progress window, and Esc on a question ends the queue 
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // The left panel: `..`, cel, a.txt, b.txt. Both files are marked.
+    // The left panel: `..`, cel, a.txt (7 bytes), b.txt (23 bytes). Both files are marked.
     one.left()->table()->which(2);
     pressed(one, talcite::ui::Code::insert);
     pressed(one, talcite::ui::Code::insert);
@@ -1737,20 +1737,205 @@ TRIAL("Screen: F5 shows a progress window, and Esc on a question ends the queue 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    // a.txt goes over at once; b.txt exists in the target, so the question comes, above the
-    // progress window of the second entry.
+    // a.txt goes over at once; b.txt exists in the target, so the question comes. The question is
+    // the only window: there is none beneath it.
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Overwrite this file?"); }));
-
-    // The question covers the caption; the bar of the whole queue sticks out beside it, at one
-    // entry of two.
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "50%"));
     ought(stdfs::exists(where / "cel" / "a.txt"));
+
+    // The hint line, one row above the command line, speaks of the second entry of two. The pool
+    // weighs the entries meanwhile; once it has, the bytes follow (seven of thirty), and the bar
+    // counts by weight: a.txt weighs its 7 bytes and one step, b.txt its 23 bytes and one step, so
+    // the bar stands at 8 of 32, not at one entry of two.
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "7 B of 30 B"); }));
+
+    const View told = one.render({{0, 0}, {80, 24}});
+
+    ought(read(told, 21).find("Copying 2/2") != std::string::npos);
+    ought(read(told, 21).find("25%") != std::string::npos);
+    ought(one.hauling());
 
     pressed(one, talcite::ui::Code::escape);
 
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr && !one.hauling(); }));
     same(inside(where / "cel" / "b.txt"), std::string{"old"});
-    ought(one.left()->marked().empty());
+
+    // The job is over, so the hint line is the panel's again, and both files are still marked.
+    ought(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
+    same(one.left()->marked().size(), std::size_t{2});
+}
+
+namespace {
+
+// A folder with a.txt, b.txt and an empty cel, the left panel in it and the right one in cel, both
+// files marked. A drop into a library is switched off, so F5 queues its job at once, without asking
+// the pool first whether the target lies in a library.
+stdfs::path queued(talcite::Loop& loop, twa::ui::Panels& one, twa::Settings& settings, std::string_view name) {
+    settings.set("shelf", "drop", std::string{"copy"});
+
+    const stdfs::path where = nooked(name);
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "cel", why);
+
+    std::ofstream{where / "a.txt"} << "aaa";
+    std::ofstream{where / "b.txt"} << "bbb";
+
+    one.visit(one.left(), where);
+    one.visit(one.right(), where / "cel");
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    twa::ui::Filter how;
+
+    how.pattern = "*.txt";
+    one.left()->mark(how, true);
+
+    return where;
+}
+
+// The Stop item of the File menu.
+const talcite::ui::MenuItem* stopping(const twa::ui::Panels& one) {
+    return dynamic_cast<const talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[7].get());
+}
+
+}
+
+// Jobs go one after another, in the order they came. Copying and then deleting the source, queued
+// before the loop turns even once, copies first and deletes after: side by side, the deletion could
+// take the files from under the copy. The hint line counts the job that waits, and the File menu's
+// Stop is live only while something runs.
+TRIAL("Screen: copying and then deleting the source wait in one queue and go in that order") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = queued(loop, one, settings, "twa-kolejnosc");
+
+    ought(stopping(one) != nullptr && !stopping(one)->enabled());
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    pressed(one, talcite::ui::Code::f8);
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete 2 files?"));
+    pressed(one, U'Y');
+
+    const std::string told = read(one.render({{0, 0}, {80, 24}}), 21);
+
+    ought(told.find("Copying 1/2") != std::string::npos);
+    ought(told.find("+1 waiting") != std::string::npos);
+    ought(one.hauling());
+    ought(stopping(one)->enabled());
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    same(inside(where / "cel" / "a.txt"), std::string{"aaa"});
+    same(inside(where / "cel" / "b.txt"), std::string{"bbb"});
+    ought(!stdfs::exists(where / "a.txt"));
+    ought(!stdfs::exists(where / "b.txt"));
+    ought(!stopping(one)->enabled());
+
+    // The deleted entries left the panel, and their marks with them.
+    ought(awaited(loop, [&one] { return !listed(*one.left(), "a.txt") && one.left()->marked().empty(); }));
+}
+
+// Stop asks first and names how many jobs wait, since they go too. No leaves everything running; Yes
+// drops the waiting jobs and ends the running one, here before it copied anything.
+TRIAL("Screen: Stop asks, No goes on, Yes drops the waiting jobs and ends the running one") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = queued(loop, one, settings, "twa-przerwanie");
+
+    // With nothing running, Stop has nothing to ask about.
+    pressed(one, U'x', talcite::ui::Mods{.ctrl = true});
+    pressed(one, U'a');
+    ought(one.modals()->current() == nullptr);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+    pressed(one, talcite::ui::Code::f8);
+    pressed(one, U'Y');
+
+    pressed(one, U'x', talcite::ui::Mods{.ctrl = true});
+    pressed(one, U'a');
+
+    View asked = one.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(asked, "Stop the running file operation?"));
+    ought(anywhere(asked, "Dropped from the queue as well: 1"));
+
+    pressed(one, U'N');
+    ought(one.modals()->current() == nullptr);
+    ought(one.hauling());
+
+    pressed(one, U'x', talcite::ui::Mods{.ctrl = true});
+    pressed(one, U'a');
+    pressed(one, U'Y');
+
+    ought(!one.hauling());
+    ought(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
+
+    // The copy was stopped before its first file and the deletion never started: the pool may still
+    // answer the copy's first question, but nobody acts on the answer.
+    settled(loop);
+
+    ought(stdfs::exists(where / "a.txt"));
+    ought(stdfs::exists(where / "b.txt"));
+    ought(!stdfs::exists(where / "cel" / "a.txt"));
+    ought(!stdfs::exists(where / "cel" / "b.txt"));
+    same(one.left()->marked().size(), std::size_t{2});
+}
+
+// Quitting while a job runs would cut a copy in half, so F10 asks first. No goes on without quitting;
+// Yes stops the queue and then quits.
+TRIAL("Screen: F10 while a job runs asks, No goes on, Yes stops and quits") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = queued(loop, one, settings, "twa-wyjscie");
+
+    int ended = 0;
+
+    (void)one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+    pressed(one, talcite::ui::Code::f8);
+    pressed(one, U'Y');
+
+    pressed(one, talcite::ui::Code::f10);
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "A file operation is still running."));
+
+    pressed(one, U'N');
+    same(ended, 0);
+    ought(one.hauling());
+
+    pressed(one, talcite::ui::Code::f10);
+    pressed(one, U'Y');
+    same(ended, 1);
+    ought(!one.hauling());
+
+    settled(loop);
+
+    ought(stdfs::exists(where / "a.txt"));
+    ought(stdfs::exists(where / "b.txt"));
 }
 
 TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing target gives a message") {
@@ -2149,10 +2334,10 @@ TRIAL("Screen: F5 copies the selected entries to the other panel's folder") {
     ought(stdfs::exists(where / "cel" / "drugi.txt"));
 }
 
-// The queue deselects its own panel, not the active one: copying takes time, and meanwhile the user
-// may Tab to the other panel. The source's selection must go, and a selection in the destination,
-// which nobody copied, must stay.
-TRIAL("Screen: the queue deselects the panel it started from, although another one is active now") {
+// The end of a job leaves the marks alone, in the panel it started from and in the other one, also
+// when the user has moved to the other panel meanwhile: copying takes time. The copied entries stay
+// marked in the source, and the mark in the destination, which nobody copied, stays too.
+TRIAL("Screen: the job keeps the marks in both panels, although another one is active now") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2193,14 +2378,16 @@ TRIAL("Screen: the queue deselects the panel it started from, although another o
     same(one.active(), one.right());
 
     ought(awaited(loop, [&one] {
-        return listed(*one.right(), "plik.txt") && listed(*one.right(), "drugi.txt") &&
-               one.left()->marked().empty();
+        return listed(*one.right(), "plik.txt") && listed(*one.right(), "drugi.txt") && !one.hauling();
     }));
 
-    // The right panel was read again as the destination, so its selection goes away with the reading
-    // anyway. The check is therefore on the left one: it is the one to be deselected, although the
-    // right one is active.
-    ought(one.left()->marked().empty());
+    // Both panels were read again (the source after the job, the destination after every file), and
+    // a reading keeps the marks by name.
+    settled(loop);
+
+    same(one.left()->marked().size(), std::size_t{2});
+    same(one.right()->marked().size(), std::size_t{1});
+    same(talcite::fs::to_string(one.right()->marked().front()->where.filename()), std::string{"swoj.txt"});
 }
 
 // --- The queue: overwriting and errors ----------------------------------------------------------
@@ -2285,9 +2472,10 @@ TRIAL("Screen: overwriting, No skips, Yes overwrites one, the rest ask separatel
 
     same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
 
-    // The file on disk is ready before the loop turns the continuation that ends the queue and clears
-    // the selection, so the check has to wait rather than ask at once.
-    ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
+    // The file on disk is ready before the loop turns the continuation that ends the job, so the
+    // check has to wait rather than ask at once. Both files stay marked: the job does not unmark.
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    same(one.left()->marked().size(), std::size_t{2});
 }
 
 #ifndef _WIN32
@@ -2371,7 +2559,7 @@ TRIAL("Screen: All overwrites the rest without asking, None skips the rest") {
     ought(clashed(loop, one));
     pressed(one, U'e');
 
-    ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
 
     same(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
     same(inside(where / "cel" / "b.txt"), std::string{"nowy b"});
@@ -2413,8 +2601,10 @@ TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
     // Ignore all: the second file fails too, but without a question.
     pressed(one, U'g');
 
-    ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
+    // Nothing was copied, so both files are still marked: the panel shows what is left to do.
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
     ought(one.modals()->current() == nullptr);
+    same(one.left()->marked().size(), std::size_t{2});
 }
 
 // "Yes" applies to one file: the next one that collides asks again.
@@ -2447,7 +2637,7 @@ TRIAL("Screen: Yes overwrites only one, the next asks again") {
 
     pressed(one, U'N');
 
-    ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
 
     same(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
     same(inside(where / "cel" / "b.txt"), std::string{"stary b"});

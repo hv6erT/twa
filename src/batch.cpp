@@ -2,43 +2,60 @@
 #include "mailroom.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <optional>
 #include <string>
 #include <utility>
 
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/gauge.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/span.hpp"
+#include "talcite/view.hpp"
 #include "twa/lang.hpp"
+#include "twa/sizes.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
 #include "promises.hpp"
 
-// A queue of operations on files. Like Midnight Commander, it does not do everything at once and
-// does not give up at the first obstacle: it asks and waits for the answer. The answer comes from
-// the drawing loop, so a chain glued together up front (`then` after `then`) is not enough here;
-// the queue goes step by step, and the next step starts only when the previous one ends or a
-// button is pressed.
+// Operations on files. Like Midnight Commander, a job does not do everything at once and does not
+// give up at the first obstacle: it asks and waits for the answer. The answer comes from the
+// drawing loop, so a chain glued together up front (`then` after `then`) is not enough here; the
+// job goes step by step, and the next step starts only when the previous one ends or a button is
+// pressed.
 //
-// The queue keeps itself alive: the continuations of promises and the handlers of windows carry a
-// `shared_ptr` to it, so it lives exactly as long as it has work and needs no place in the screen.
-// It does not keep the promise of a step; `Panels::tend` does that, which is also why the panel is
-// refreshed after every file. The progress window reads the running operation through the meter,
-// which lets go of it as soon as the operation settles, so the queue and the operation never hold
-// each other past a step. The screen outlives the queue, which lives only in its modals and
-// promises, so the screen is held by reference.
+// The jobs stand in one queue (`Queue`): copying, moving and deleting go one after another, never
+// side by side. A disk with platters serves one stream faster than two that make its heads jump,
+// and "copy, then delete the source" queued in that order happens in that order, not in a race.
+// While they run, the panels stay free: the progress stands in the hint line (`Underway`), not in a
+// window, and only a question that needs an answer (the target exists, the operation failed)
+// opens one.
+//
+// A job keeps itself alive: the continuations of promises and the handlers of windows carry a
+// `shared_ptr` to it, and the queue holds the one that runs and those that wait. It does not keep
+// the promise of a step; `Panels::tend` does that, which is also why the panel is refreshed after
+// every file. The bar reads the running operation through the meter, which lets go of it as soon
+// as the operation settles, so the job and the operation never hold each other past a step. The
+// screen outlives the queue and its jobs, so the screen is held by reference.
 //
 // The loop thread does not touch the disk. Whether the target is a folder, whether the target file
-// already exists, whether it is the same file as the source and what sizes both have: the pool
-// answers all of that, and the queue gets the answer through `here()`, so the loop never stands
-// waiting for the disk.
+// already exists, whether it is the same file as the source, what sizes both have and how much the
+// entries weigh: the pool answers all of that, and the job gets the answer through `here()`, so
+// the loop never stands waiting for the disk.
 namespace twa::ui {
 
 namespace {
+
+using Paths = std::vector<std::filesystem::path>;
+using Weights = std::vector<Weight>;
+
+// The width of the bar in the hint line, with its percentage: a nine-cell bar between brackets and
+// " 45%" beside it.
+constexpr int barred = 16;
 
 // A promise already fulfilled with the given value.
 template <typename Value>
@@ -46,59 +63,109 @@ template <typename Value>
     return talcite::Promise<Value>{[given](auto resolve, auto) { resolve(given); }};
 }
 
-// The share of the current entry that is done, read from its operation: bytes for a file, bytes and
-// entries for a folder. Between entries (asking about a conflict) it is zero.
-[[nodiscard]] double current(const Meter& meter) { return meter.now ? meter.now->progress() : 0.0; }
+// The weights of the entries from number `at` on, appended to `made`. An entry weighs what talcite
+// counts while it carries the entry: a file its bytes, a folder the bytes of its files plus one step
+// for every entry inside and one for itself, so the share an operation reports lands on its own
+// slice of the whole. A link, a device or a vanished entry is one step without bytes. Deleting
+// reads only the steps, since removing a large film takes no longer than removing a small one.
+[[nodiscard]] talcite::Promise<Weights> weighed(std::shared_ptr<const Paths> these, std::size_t at, Weights made) {
+    if (at == these->size())
+        return talcite::Promise<Weights>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
 
-// A bar in the progress window. It reads the meter on every frame and asks for a frame every tenth
-// of a second, so it moves while the pool copies; `whole` makes it the bar of the whole queue (the
-// done entries plus the share of the current one), otherwise it is the bar of the current entry.
-class Metered : public talcite::ui::Gauge {
-public:
-    // A bar of the given width over the meter.
-    Metered(int wide, std::shared_ptr<const Meter> meter, bool whole)
-        : talcite::ui::Gauge(wide), meter_(std::move(meter)), whole_(whole) {}
+    const std::filesystem::path root = (*these)[at];
 
-    // A frame every 100 ms while the bar is shown.
-    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override { return std::chrono::milliseconds{100}; }
+    return talcite::fs::entry(root).then(
+        [these, at, made = std::move(made), root](const talcite::fs::Entry& one) mutable -> talcite::Promise<Weights> {
+            if (one.kind != talcite::fs::Kind::folder) {
+                made.push_back(Weight{one.kind == talcite::fs::Kind::file ? one.size : 0, 1});
 
-protected:
-    // Sets the share from the meter before painting.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        const double now = current(*meter_);
-        const double many = static_cast<double>(meter_->many);
+                return weighed(these, at + 1, std::move(made));
+            }
 
-        part(whole_ ? (many == 0 ? 0.0 : (static_cast<double>(meter_->at) + now) / many) : now);
+            return talcite::fs::walk(root).then(
+                [these, at, made = std::move(made)](const std::vector<talcite::fs::Entry>& inside) mutable {
+                    Weight sum;
 
-        return talcite::ui::Gauge::paint(given, seen);
+                    for (const talcite::fs::Entry& each : inside) {
+                        ++sum.steps;
+
+                        if (each.kind == talcite::fs::Kind::file) sum.bytes += each.size;
+                    }
+
+                    made.push_back(sum);
+
+                    return weighed(these, at + 1, std::move(made));
+                });
+        });
+}
+
+// What one weight counts for the share: bytes and steps for carrying, steps alone for deleting.
+[[nodiscard]] double counted(const Weight& one, Operation doing) {
+    if (doing == Operation::erase) return static_cast<double>(one.steps);
+
+    return static_cast<double>(one.bytes) + static_cast<double>(one.steps);
+}
+
+// The share of the running job that is done: the entries behind it plus the share of the current
+// one, which the operation itself reports. With the weights known, every entry counts with its
+// weight, so one large film moves the bar as much as it takes time; until the pool has weighed
+// them, every entry counts as one.
+[[nodiscard]] double share(const Meter& meter) {
+    if (meter.many == 0 || !meter.doing.has_value()) return 0.0;
+
+    const double now = meter.now ? meter.now->progress() : 0.0;
+
+    if (meter.weights.size() != meter.many)
+        return std::min(1.0, (static_cast<double>(meter.at) + now) / static_cast<double>(meter.many));
+
+    double whole = 0.0;
+    double done = 0.0;
+
+    for (std::size_t at = 0; at < meter.weights.size(); ++at) {
+        const double one = counted(meter.weights[at], *meter.doing);
+
+        whole += one;
+
+        if (at < meter.at) done += one;
+        else if (at == meter.at) done += one * now;
     }
 
-private:
-    std::shared_ptr<const Meter> meter_;
-    bool whole_ = false;
-};
+    return whole <= 0.0 ? 0.0 : std::min(1.0, done / whole);
+}
 
-// The caption of the progress window: which entry out of how many, and its name ("3 / 12  Heat
-// (1995)"). Numbers and a name need no words, so the caption needs no text from `Lang`.
-class Stepping : public talcite::ui::Span {
-public:
-    // A caption over the meter.
-    explicit Stepping(std::shared_ptr<const Meter> meter)
-        : talcite::ui::Span(std::string{}), meter_(std::move(meter)) {}
+// The bytes behind the running job and the bytes of the whole job, once the pool has weighed it;
+// the current entry adds its share of its own bytes.
+[[nodiscard]] std::optional<std::pair<std::uintmax_t, std::uintmax_t>> borne(const Meter& meter) {
+    if (meter.weights.size() != meter.many || meter.many == 0) return std::nullopt;
 
-protected:
-    // Refreshes the caption from the meter before painting it.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        const std::size_t shown = std::min(meter_->at + 1, meter_->many);
+    const double now = meter.now ? meter.now->progress() : 0.0;
 
-        text(std::to_string(shown) + " / " + std::to_string(meter_->many) + "  " + meter_->name);
+    std::uintmax_t whole = 0;
+    std::uintmax_t done = 0;
 
-        return talcite::ui::Span::paint(given, seen);
+    for (std::size_t at = 0; at < meter.weights.size(); ++at) {
+        const std::uintmax_t bytes = meter.weights[at].bytes;
+
+        whole += bytes;
+
+        if (at < meter.at) done += bytes;
+        else if (at == meter.at) done += static_cast<std::uintmax_t>(static_cast<double>(bytes) * now);
     }
 
-private:
-    std::shared_ptr<const Meter> meter_;
-};
+    return std::pair{std::min(done, whole), whole};
+}
+
+// The word of an operation in `Lang`: the titles of questions, descriptions, errors and the hint
+// line's progress all stand under the same key.
+[[nodiscard]] const char* worded(Operation one) {
+    switch (one) {
+        case Operation::copy: return "copy";
+        case Operation::move: return "move";
+        case Operation::erase: return "erase";
+    }
+
+    return "copy";
+}
 
 // One line describing a file in the overwrite window: the name and the size, both from the entry
 // the pool brought. Midnight Commander also shows the modification time there; the entry has it, so
@@ -109,20 +176,11 @@ private:
 
 }
 
-// The word of the operation in `Lang`: the titles of questions, descriptions and errors all stand
-// under the same key.
-const char* Panels::Batch::key(Action one) {
-    switch (one) {
-        case Action::copy: return "copy";
-        case Action::move: return "move";
-        case Action::erase: return "erase";
-    }
+// The word of the operation in `Lang`, for the menus and the drop that build their questions.
+const char* Panels::Batch::key(Action one) { return worded(one); }
 
-    return "copy";
-}
-
-// A queue over `these`, run from the given panel or else the active one. Erasing has no target, so
-// the source folder stands in for it.
+// A job over `these`, run from the given panel or else the active one. Erasing has no target, so the
+// source folder stands in for it.
 Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these,
                      std::filesystem::path to, std::shared_ptr<Panel> from)
     : panels_(panels), panel_(from ? std::move(from) : panels.active()), action_(action), these_(std::move(these)),
@@ -135,107 +193,101 @@ Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem:
     }
 }
 
-// Starts a queue. A target that is a folder means "under its own name", and with several entries it
-// must be one; otherwise it is the new path of a single entry. The pool tells whether it is a
-// folder, following links: a link to a folder is a folder, a dangling one is not. The caller names
-// the panel the queue starts from when the start came from the pool (`delivered`), since the
-// active panel may have changed in the meantime.
+// Puts a job into the queue; it starts when the jobs before it have ended. The caller names the
+// panel the job starts from when the start came from the pool (`delivered`), since the active panel
+// may have changed in the meantime.
 void Panels::Batch::start(Panels& panels, Action action, std::vector<std::filesystem::path> these,
                           std::filesystem::path to, std::shared_ptr<Panel> from) {
     if (these.empty()) return;
 
-    const auto made = std::make_shared<Batch>(panels, action, std::move(these), std::move(to), std::move(from));
+    panels.queue_->add(std::make_shared<Batch>(panels, action, std::move(these), std::move(to), std::move(from)));
+}
 
-    made->opened();
+// The job's turn has come. The meter is the queue's, the one the hint line reads; the job writes
+// its count into it and sends the pool to weigh the entries. A target that is a folder means "under
+// its own name", and with several entries it must be one; otherwise it is the new path of a single
+// entry. The pool tells whether it is a folder, following links: a link to a folder is a folder, a
+// dangling one is not.
+void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
+    meter_ = std::move(meter);
 
-    if (action == Action::erase) {
-        made->step();
+    meter_->doing = action_;
+    meter_->now.reset();
+    meter_->at = 0;
+    meter_->many = these_.size();
+    meter_->weights.clear();
+
+    weigh();
+
+    if (action_ == Action::erase) {
+        step();
 
         return;
     }
 
-    const std::filesystem::path target = made->to_;
-
-    panels.tend(talcite::fs::kind(target)
-                    .then([target](talcite::fs::Kind kind) -> talcite::Promise<talcite::fs::Kind> {
-                        if (kind != talcite::fs::Kind::link) return ready(kind);
-
-                        return talcite::fs::canonical(target).then(
-                            [](std::filesystem::path real) { return talcite::fs::kind(real); });
-                    })
-                    .here()
-                    .then([made](talcite::fs::Kind kind) {
-                        made->into_ = kind == talcite::fs::Kind::folder || made->these_.size() > 1;
-
-                        made->step();
-                    })
-                    .fail([made](const std::exception& why) {
-                        if (cancelled(why)) return;
-
-                        made->into_ = made->these_.size() > 1;
-
-                        made->step();
-                    }),
-                {});
-}
-
-// The progress window of the queue, open from the start to the end, as in Midnight Commander: the
-// entry out of how many with its name, the bar of the current entry (bytes, so a large film moves
-// it while it is copied) and, with more than one entry, the bar of the whole queue. Questions about
-// conflicts and errors open above it. Abort, and closing the window with Esc, stop the queue and
-// the operation running now; the entries done so far stay done.
-void Panels::Batch::opened() {
-    const Lang& said = Lang::instance();
-
-    meter_->many = these_.size();
-    meter_->name = talcite::fs::to_string(these_.front().filename());
-
-    const auto window = std::make_shared<talcite::ui::Form>(said.get(key(action_), "title"));
-
-    window->body()->children().add(std::make_shared<Stepping>(meter_));
-    window->body()->children().add(std::make_shared<Metered>(50, meter_, false));
-
-    if (these_.size() > 1) window->body()->children().add(std::make_shared<Metered>(50, meter_, true));
-
-    const auto halt = window->buttons().add(said.get("dialog", "abort", "text"));
-
-    if (std::size_t at = 0; !said.get("dialog", "abort", "key").empty())
-        halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
-
     const auto self = shared_from_this();
+    const std::filesystem::path target = to_;
 
-    (void)halt->on<talcite::ui::PickEvent>([self](talcite::ui::PickEvent&) {
-        self->aborted();
+    panels_.tend(talcite::fs::kind(target)
+                     .then([target](talcite::fs::Kind kind) -> talcite::Promise<talcite::fs::Kind> {
+                         if (kind != talcite::fs::Kind::link) return ready(kind);
 
-        return true;
-    });
+                         return talcite::fs::canonical(target).then(
+                             [](std::filesystem::path real) { return talcite::fs::kind(real); });
+                     })
+                     .here()
+                     .then([self](talcite::fs::Kind kind) {
+                         if (self->over_) return;
 
-    (void)window->on<talcite::ui::CloseEvent>([self](talcite::ui::CloseEvent&) {
-        self->aborted();
+                         self->into_ = kind == talcite::fs::Kind::folder || self->these_.size() > 1;
 
-        return false;
-    });
+                         self->step();
+                     })
+                     .fail([self](const std::exception& why) {
+                         if (cancelled(why) || self->over_) return;
 
-    window_ = window;
+                         self->into_ = self->these_.size() > 1;
 
-    panels_.modals()->open(window);
+                         self->step();
+                     }),
+                 {});
 }
 
-// Stops the queue: the running operation is cancelled (talcite removes a half-copied file) and the
-// queue ends as after the last entry. Once the queue is over, this does nothing, so closing the
-// window from `finish` does not come back here.
+// Sends the pool to weigh the entries while the job already runs: the walk reads only the folders'
+// listings, so it is short beside the copying, and the bar counts entries until it answers. A walk
+// that fails leaves the count by entries; the job does not depend on it.
+void Panels::Batch::weigh() {
+    const std::weak_ptr<Batch> weak = weak_from_this();
+
+    // Weakly, because the job holds this promise: a strong hold would tie the two together.
+    weighing_ = weighed(std::make_shared<const Paths>(these_), 0, {})
+                    .here()
+                    .then([weak](Weights got) {
+                        const std::shared_ptr<Batch> self = weak.lock();
+
+                        if (!self || self->over_ || got.size() != self->these_.size()) return;
+
+                        self->meter_->weights = std::move(got);
+                    })
+                    .fail([](const std::exception&) {});
+
+    weighing_->start();
+}
+
+// Stops the job: the running operation is cancelled (talcite removes a half-copied file) and the job
+// ends as after the last entry. Once the job is over, this does nothing.
 void Panels::Batch::aborted() {
     if (over_) return;
 
-    if (meter_->now) meter_->now->cancel();
+    if (meter_ && meter_->now) meter_->now->cancel();
 
     finish();
 }
 
-// One step of the queue: the next file, or the end. The queue checks whether the target exists
-// itself before it starts, because telling "the target already exists" from other failures by the
-// text of `what()` would be guesswork. Someone may plant a file between the check and the copy;
-// then `fs::Conflict::fail` refuses, the error window comes up, and Retry asks the right question.
+// One step of the job: the next file, or the end. The job checks whether the target exists itself
+// before it starts, because telling "the target already exists" from other failures by the text of
+// `what()` would be guesswork. Someone may plant a file between the check and the copy; then
+// `fs::Conflict::fail` refuses, the error window comes up, and Retry asks the right question.
 // Midnight Commander has the same race and the same way out.
 //
 // Skipping all is not a loop: every skipped file is one turn of the drawing loop, because the
@@ -253,7 +305,6 @@ void Panels::Batch::step() {
     const std::filesystem::path from = these_[at_];
 
     meter_->at = at_;
-    meter_->name = talcite::fs::to_string(from.filename());
 
     if (action_ == Action::erase) {
         act(from, {}, talcite::fs::Conflict::fail);
@@ -292,6 +343,8 @@ void Panels::Batch::step() {
 
     panels_.tend(asked.here()
                      .then([self, looked, from, to] {
+                         if (self->over_) return;
+
                          // A target that is the source itself: asking "overwrite this file?" about
                          // the same file makes no sense. The step goes on, and talcite refuses and
                          // says why, so such a copy cannot truncate the file to zero.
@@ -312,7 +365,7 @@ void Panels::Batch::step() {
                          self->clashed(*looked);
                      })
                      .fail([self, from](const std::exception& why) {
-                         if (cancelled(why)) return;
+                         if (cancelled(why) || self->over_) return;
 
                          self->troubled(from, why.what());
                      }),
@@ -321,7 +374,8 @@ void Panels::Batch::step() {
 
 // Runs one operation as a single promise together with its continuation. In talcite, cancelling
 // the tail reaches the source, so the operation need not be held separately. An interrupted
-// operation is not a failure (`cancelled`).
+// operation is not a failure (`cancelled`). A job that is over touches the meter no more: by then
+// it may belong to the next job in the queue.
 void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, talcite::fs::Conflict how) {
     const auto self = shared_from_this();
 
@@ -332,12 +386,14 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
     const std::filesystem::path touched = action_ == Action::erase ? from.parent_path() : to.parent_path();
 
     // The meter reads the progress of the operation itself, not of its continuation, which only
-    // knows "not yet" and "done". It lets go of the operation when it settles, so the queue and
-    // the operation do not hold each other after the end.
+    // knows "not yet" and "done". It lets go of the operation when it settles, so the job and the
+    // operation do not hold each other after the end.
     meter_->now = what;
 
     panels_.tend(what.here()
                      .then([self] {
+                         if (self->over_) return;
+
                          self->meter_->now.reset();
 
                          ++self->at_;
@@ -345,6 +401,8 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
                          self->step();
                      })
                      .fail([self, from](const std::exception& why) {
+                         if (self->over_) return;
+
                          self->meter_->now.reset();
 
                          if (cancelled(why)) return;
@@ -357,6 +415,8 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 // The target already exists. The question is the one Midnight Commander asks: what to do with this
 // one (Yes, No) and with all of them (All, None), or stop (Abort). Append, Reget and the choices by
 // date or size are left out: nothing could handle them, and a button that lies is worse than none.
+// Abort ends this job; the jobs waiting behind it go on, and stopping them all is the separate
+// action of the screen (`Panels::halt`).
 void Panels::Batch::clashed(const Looked& looked) {
     const Lang& said = Lang::instance();
 
@@ -373,7 +433,7 @@ void Panels::Batch::clashed(const Looked& looked) {
         const auto one = weak.lock();
 
         // Esc closes the question without an answer, and that is Abort, as in Midnight Commander;
-        // otherwise the queue would wait forever behind its progress window.
+        // otherwise the job would wait forever and hold up the queue behind it.
         if (!one || !one->changed()) {
             self->finish();
 
@@ -397,7 +457,7 @@ void Panels::Batch::clashed(const Looked& looked) {
 }
 
 // The operation failed. As in Midnight Commander, the window offers Ignore, Ignore all, Retry and
-// Abort, and this is the only place where an error halfway does not end the whole queue.
+// Abort, and this is the only place where an error halfway does not end the whole job.
 void Panels::Batch::troubled(const std::filesystem::path& where, const std::string& why) {
     if (failing_ == Told::always) {
         ++at_;
@@ -420,7 +480,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
         const auto one = weak.lock();
 
         // Esc closes the question without an answer, and that is Abort, as in Midnight Commander;
-        // otherwise the queue would wait forever behind its progress window.
+        // otherwise the job would wait forever and hold up the queue behind it.
         if (!one || !one->changed()) {
             self->finish();
 
@@ -441,27 +501,20 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
     panels_.modals()->open(asked);
 }
 
-// The end of the queue, also of an aborted one. The selection is cleared, because done means dealt
-// with (Midnight Commander ends every operation this way), and the source folder is read again: a
-// move changes it, while a step refreshes only the folder it wrote to (`tend` with `touched`), so
-// the target already has its refresh and a second one would repeat the same read. The selection is
-// cleared in the panel the queue started from, not the active one: copying takes time, and the
-// user may press Tab to the other panel meanwhile.
+// The end of the job, also of an aborted one. The marks stay: an entry that was moved or deleted
+// leaves the panel by itself, and one that was skipped or failed stays marked, so the panel shows
+// what was not done. The source folder is read again: a move changes it, while a step refreshes
+// only the folder it wrote to (`tend` with `touched`), so the target already has its refresh and a
+// second one would repeat the same read. The queue hears last, because it may hand the meter to the
+// next job at once.
 void Panels::Batch::finish() {
     if (over_) return;
 
     over_ = true;
 
-    meter_->now.reset();
+    dropped(weighing_);
 
-    if (const auto shown = window_.lock()) shown->close();
-
-    Filter whole;
-
-    whole.pattern = "*";
-    whole.only = false;
-
-    panel_->mark(whole, false);
+    if (meter_) meter_->now.reset();
 
     panels_.revisit(from_);
 
@@ -470,6 +523,149 @@ void Panels::Batch::finish() {
     panels_.mailroom_->looked(from_, Mailroom::Why::written);
 
     if (action_ != Action::erase) panels_.mailroom_->looked(into_ ? to_ : to_.parent_path(), Mailroom::Why::written);
+
+    panels_.queue_->ended();
+}
+
+// An empty queue over the screen's jobs.
+Panels::Queue::Queue(Panels& panels) : panels_(panels) {}
+
+// A job joins the queue and starts at once when nothing runs.
+void Panels::Queue::add(std::shared_ptr<Batch> one) {
+    waiting_.push_back(std::move(one));
+
+    if (running_ == nullptr) next();
+    else meter_->waiting = waiting_.size();
+
+    panels_.hauled();
+}
+
+// The running job has ended; the next one in line takes its place. The job calls this as the last
+// thing it does, and it is still held by the continuation that called it.
+void Panels::Queue::ended() {
+    running_.reset();
+
+    next();
+
+    panels_.hauled();
+}
+
+// Stops everything: the waiting jobs are dropped and the running one is aborted. The local copy
+// keeps the running job alive while it ends, because its end takes it out of the queue.
+void Panels::Queue::halt() {
+    waiting_.clear();
+
+    meter_->waiting = 0;
+
+    if (const std::shared_ptr<Batch> one = running_) one->aborted();
+
+    panels_.hauled();
+}
+
+// Starts the first waiting job, or leaves the meter idle when none waits, so the hint line has
+// nothing to show.
+void Panels::Queue::next() {
+    if (waiting_.empty()) {
+        running_.reset();
+
+        meter_->doing.reset();
+        meter_->now.reset();
+        meter_->weights.clear();
+        meter_->waiting = 0;
+
+        return;
+    }
+
+    running_ = std::move(waiting_.front());
+
+    waiting_.pop_front();
+
+    meter_->waiting = waiting_.size();
+
+    const std::shared_ptr<Batch> one = running_;
+
+    one->begin(meter_);
+}
+
+// The progress of the queue at the right end of the hint line: what runs, which entry of how many,
+// the bytes carried for copying and moving, the bar with its percentage, and how many jobs wait.
+// The text and the bar are its children, so they take their colors from the skin like any other
+// node: the text those of the hint line it stands in, the bar its own.
+Underway::Underway(std::shared_ptr<const Meter> meter)
+    : meter_(std::move(meter)), text_(std::make_shared<talcite::ui::Span>(std::string{})),
+      bar_(std::make_shared<talcite::ui::Gauge>(barred)) {
+    text_->role("twa.hint");
+
+    children().add(text_);
+    children().add(bar_);
+}
+
+// The text and the bar.
+int Underway::capacity() const { return 2; }
+
+// Nothing while the queue is idle, so the hint line's sentence has the whole row; otherwise the text,
+// a space and the bar.
+talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
+    if (!meter_->doing.has_value() || room.high <= 0) return {};
+
+    return {std::min(room.wide, talcite::measured(said()).wide + 1 + barred), 1};
+}
+
+// A frame every 100 ms while something runs, so the bar moves while the pool copies.
+std::optional<std::chrono::milliseconds> Underway::due() const {
+    if (!meter_->doing.has_value()) return std::nullopt;
+
+    return std::chrono::milliseconds{100};
+}
+
+// Reads the meter on every frame. When the row is too narrow for both, the bar keeps its place at the
+// right and the text gives way on the left.
+talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    talcite::View made{seen.size};
+
+    made.clear({{0, 0}, seen.size});
+
+    if (!meter_->doing.has_value() || given.wide <= 0 || given.high <= 0) return made;
+
+    text_->text(said());
+    bar_->part(share(*meter_));
+
+    const int bar = std::min(barred, given.wide);
+    const int text = std::max(0, given.wide - bar - 1);
+
+    const std::array<talcite::ui::Area, 2> put{{{{0, 0}, {text, 1}}, {{given.wide - bar, 0}, {bar, 1}}}};
+    const std::array<std::shared_ptr<talcite::ui::Node>, 2> parts{text_, bar_};
+
+    for (std::size_t which = 0; which < 2; ++which) {
+        const talcite::ui::Area part = talcite::ui::Area::crossed(seen, put[which]);
+
+        made.draw(parts[which]->render(put[which], part - put[which].at), part.at - seen.at);
+    }
+
+    return made;
+}
+
+// The text before the bar: "Copying 3/12 · 12.4 GiB of 41.0 GiB · +1 waiting". The bytes come once
+// the pool has weighed the entries, and only for carrying; deleting counts entries.
+std::string Underway::said() const {
+    const Meter& meter = *meter_;
+
+    if (!meter.doing.has_value()) return {};
+
+    const Lang& words = Lang::instance();
+
+    const std::size_t shown = std::min(meter.at + 1, meter.many);
+
+    std::string made = filled(words.get("queue", worded(*meter.doing)),
+                              {std::to_string(shown), std::to_string(meter.many)});
+
+    if (*meter.doing != Operation::erase)
+        if (const auto bytes = borne(meter))
+            made += " · " + filled(words.get("queue", "bytes"), {spoken(bytes->first), spoken(bytes->second)});
+
+    if (meter.waiting > 0) made += " · " + filled(words.get("queue", "waiting"), {std::to_string(meter.waiting)});
+
+    return made;
 }
 
 }

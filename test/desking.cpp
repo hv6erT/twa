@@ -147,7 +147,7 @@ TRIAL("Bar: with a role it fills the whole row, without one it stays transparent
     ought(bare.at({5, 0}).style.background != navy.background);
 }
 
-TRIAL("Desk takes any number of children, a bar only one") {
+TRIAL("Desk takes any number of children, a bar two") {
     const auto desk = std::make_shared<twa::ui::BottomColumn>();
 
     for (int which = 0; which < 5; ++which) desk->children().add(row("wiersz"));
@@ -157,6 +157,7 @@ TRIAL("Desk takes any number of children, a bar only one") {
     const auto one = std::make_shared<twa::ui::Strip>();
 
     one->children().add(std::make_shared<talcite::ui::Span>("pierwszy"));
+    one->children().add(std::make_shared<talcite::ui::Span>("drugi"));
 
-    threw(one->children().add(std::make_shared<talcite::ui::Span>("drugi")));
+    threw(one->children().add(std::make_shared<talcite::ui::Span>("trzeci")));
 }

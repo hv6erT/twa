@@ -135,6 +135,10 @@
       "text": "Supprimer",
       "key": "S"
     },
+    "halt": {
+      "text": "Arrêter les opérations",
+      "key": "e"
+    },
     "select": {
       "text": "Sélectionner un groupe",
       "key": "g"
@@ -255,6 +259,7 @@
     "clip": "PresPp",
     "cut": "Couper",
     "paste": "Coller",
+    "halt": "Arrêt",
     "rescan": "Relire",
     "hidden": "Cachés",
     "back": "Retour",
@@ -400,6 +405,19 @@
     "file": "Supprimer le fichier\n« {} » ?",
     "directory": "Supprimer le répertoire\n« {} » ?",
     "many": "Supprimer des fichiers : {} ?"
+  },
+  "halt": {
+    "title": "Arrêter",
+    "ask": "Arrêter l’opération en cours ?",
+    "waiting": "Les opérations en attente sont aussi abandonnées : {}",
+    "quit": "Une opération sur les fichiers est en cours.\nL’arrêter et quitter ?"
+  },
+  "queue": {
+    "copy": "Copie {}/{}",
+    "move": "Déplacement {}/{}",
+    "erase": "Suppression {}/{}",
+    "bytes": "{} sur {}",
+    "waiting": "+{} en attente"
   },
   "copy": {
     "title": "Copier",
@@ -623,6 +641,7 @@
     "all": "Tout marquer",
     "clip": "Copier ou couper la sélection dans le presse-papiers",
     "paste": "Coller les fichiers du presse-papiers dans ce dossier",
+    "halt": "Arrêter les opérations et vider la file",
     "quick": "Vue rapide à la place de l'autre panneau",
     "info": "Infos à la place de l'autre panneau",
     "seek": "Chercher par nom en tapant",
@@ -788,6 +807,7 @@
         "clip": "Copier pour coller",
         "cut": "Couper pour coller",
         "paste": "Coller les fichiers",
+        "halt": "Arrêter les opérations",
         "rescan": "Relire le panneau",
         "hidden": "Fichiers cachés",
         "back": "Parcours arrière",

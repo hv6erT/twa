@@ -135,6 +135,10 @@
       "text": "Excluir",
       "key": "x"
     },
+    "halt": {
+      "text": "Interromper operações",
+      "key": "p"
+    },
     "select": {
       "text": "Selecionar grupo",
       "key": "S"
@@ -255,6 +259,7 @@
     "clip": "Transf",
     "cut": "Recort",
     "paste": "Colar",
+    "halt": "Parar",
     "rescan": "Reler",
     "hidden": "Ocult",
     "back": "Voltar",
@@ -400,6 +405,19 @@
     "file": "Excluir o arquivo\n“{}”?",
     "directory": "Excluir o diretório\n“{}”?",
     "many": "Excluir arquivos: {}?"
+  },
+  "halt": {
+    "title": "Interromper",
+    "ask": "Interromper a operação em andamento?",
+    "waiting": "As que aguardam na fila também são descartadas: {}",
+    "quit": "Uma operação com arquivos está em andamento.\nInterrompê-la e sair?"
+  },
+  "queue": {
+    "copy": "Copiando {}/{}",
+    "move": "Movendo {}/{}",
+    "erase": "Excluindo {}/{}",
+    "bytes": "{} de {}",
+    "waiting": "+{} na fila"
   },
   "copy": {
     "title": "Copiar",
@@ -623,6 +641,7 @@
     "all": "Marcar tudo",
     "clip": "Copiar ou recortar o marcado para a área de transferência",
     "paste": "Colar arquivos da área de transferência nesta pasta",
+    "halt": "Interromper as operações e esvaziar a fila",
     "quick": "Visão rápida no lugar do outro painel",
     "info": "Informações no lugar do outro painel",
     "seek": "Buscar pelo nome enquanto digita",
@@ -788,6 +807,7 @@
         "clip": "Copiar para colar",
         "cut": "Recortar para colar",
         "paste": "Colar arquivos",
+        "halt": "Interromper operações",
         "rescan": "Reler o painel",
         "hidden": "Arquivos ocultos",
         "back": "Rastro para trás",

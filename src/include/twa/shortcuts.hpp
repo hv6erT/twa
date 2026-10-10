@@ -32,6 +32,7 @@ enum class Act : std::uint8_t {
     clip,
     cut,
     paste,
+    halt,
     rescan,
     hidden,
     back,

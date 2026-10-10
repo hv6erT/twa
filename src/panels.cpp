@@ -53,6 +53,7 @@
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
+#include "batch.hpp"
 #include "menus.hpp"
 #include "scales.hpp"
 #include "dialogs.hpp"
@@ -107,6 +108,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     mailroom_ = std::make_shared<Mailroom>(*this);
     shareroom_ = std::make_shared<Shareroom>(*this);
     postroom_ = std::make_shared<Postroom>(*this);
+    queue_ = std::make_shared<Queue>(*this);
 
     // Two panels side by side: the left one in a box that wants half, the right one in a box with
     // no wish, which takes the rest; `Row` asks its children in turn about what is left. The split
@@ -128,12 +130,16 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     split->children().add(sides_[1]);
 
     hint_->role("twa.hint");
+    hint_->elide(talcite::ui::Elide::right);
     command_->role("twa.command");
 
+    // The hint line: the panel's sentence on the left, the progress of file operations at the right
+    // end while something runs.
     const auto strip = std::make_shared<Strip>();
 
     strip->role("twa.hint");
     strip->children().add(hint_);
+    strip->children().add(std::make_shared<Underway>(queue_->meter()));
 
     column->children().add(split);
     column->children().add(strip);
@@ -242,10 +248,73 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 //
 // `Handler::trigger` is protected, so only `Panels` can call it on itself; the menu and the key
 // bar (`Panels::Menus`) call these methods as a nested class.
+//
+// While file operations run, quitting asks first, because it would cut a copy in half: Yes stops
+// the queue (talcite removes the half-copied file) and then quits, No leaves everything running.
 void Panels::quit() {
-    QuitEvent what;
+    if (!queue_->busy()) {
+        QuitEvent what;
 
-    (void)trigger(what);
+        (void)trigger(what);
+
+        return;
+    }
+
+    const Lang& said = Lang::instance();
+
+    const auto asked = std::make_shared<Question>(said.get("halt", "title"), said.get("halt", "quit"), true,
+                                                  std::vector<const char*>{"yes", "no"});
+    const std::weak_ptr<Question> weak = asked;
+
+    (void)asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+        const auto one = weak.lock();
+
+        if (!one || !one->changed() || one->value() != "yes") return false;
+
+        queue_->halt();
+
+        QuitEvent what;
+
+        (void)trigger(what);
+
+        return false;
+    });
+
+    modals_->open(asked);
+}
+
+// Stops the file operations after a question: the running one and those waiting behind it. The
+// question names how many wait, since they go too. With nothing running there is nothing to ask.
+void Panels::halt() {
+    if (!queue_->busy()) return;
+
+    const Lang& said = Lang::instance();
+
+    std::string text = said.get("halt", "ask");
+
+    if (queue_->waiting() > 0) text += "\n" + filled(said.get("halt", "waiting"), {std::to_string(queue_->waiting())});
+
+    const auto asked = std::make_shared<Question>(said.get("halt", "title"), text, true,
+                                                  std::vector<const char*>{"yes", "no"});
+    const std::weak_ptr<Question> weak = asked;
+
+    (void)asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+        const auto one = weak.lock();
+
+        if (one && one->changed() && one->value() == "yes") queue_->halt();
+
+        return false;
+    });
+
+    modals_->open(asked);
+}
+
+// Whether file operations run or wait in the queue.
+bool Panels::hauling() const { return queue_->busy(); }
+
+// The queue started or ended a job: the File menu's Stop item is live only while something runs.
+void Panels::hauled() {
+    if (const auto item = halting_.lock()) item->enabled(queue_->busy());
 }
 
 // F3 on a file: the viewer is a separate screen the panels do not know, so we say what the user

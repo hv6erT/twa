@@ -135,6 +135,10 @@
       "text": "Verwijderen",
       "key": "V"
     },
+    "halt": {
+      "text": "Bewerkingen stoppen",
+      "key": "t"
+    },
     "select": {
       "text": "Groep selecteren",
       "key": "G"
@@ -255,6 +259,7 @@
     "clip": "Klmbrd",
     "cut": "Knip",
     "paste": "Plak",
+    "halt": "Stop",
     "rescan": "Herlez",
     "hidden": "Verbor",
     "back": "Terug",
@@ -400,6 +405,19 @@
     "file": "Bestand\n“{}” verwijderen?",
     "directory": "Map\n“{}” verwijderen?",
     "many": "{} bestanden verwijderen?"
+  },
+  "halt": {
+    "title": "Stoppen",
+    "ask": "De lopende bewerking stoppen?",
+    "waiting": "Ook de wachtende vervallen: {}",
+    "quit": "Er loopt nog een bewerking op bestanden.\nStoppen en afsluiten?"
+  },
+  "queue": {
+    "copy": "Kopiëren {}/{}",
+    "move": "Verplaatsen {}/{}",
+    "erase": "Verwijderen {}/{}",
+    "bytes": "{} van {}",
+    "waiting": "+{} wachtend"
   },
   "copy": {
     "title": "Kopiëren",
@@ -623,6 +641,7 @@
     "all": "Alles markeren",
     "clip": "Gemarkeerde items naar het klembord kopiëren of knippen",
     "paste": "Bestanden van het klembord in deze map plakken",
+    "halt": "Bewerkingen stoppen en de wachtrij legen",
     "quick": "Snelle weergave in plaats van het andere paneel",
     "info": "Info in plaats van het andere paneel",
     "seek": "Zoeken op naam tijdens het typen",
@@ -788,6 +807,7 @@
         "clip": "Naar het klembord",
         "cut": "Knippen naar klembord",
         "paste": "Bestanden plakken",
+        "halt": "Bewerkingen stoppen",
         "rescan": "Paneel herlezen",
         "hidden": "Verborgen bestanden",
         "back": "Spoor terug",

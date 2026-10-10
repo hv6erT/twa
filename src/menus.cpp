@@ -731,6 +731,7 @@ void Panels::Menus::did(Panels& one, Act act) {
         case Act::clip: one.clip(talcite::Handing::copy); return;
         case Act::cut: one.clip(talcite::Handing::cut); return;
         case Act::paste: (void)one.pasted(true); return;
+        case Act::halt: one.halt(); return;
         // Rescan, like the item in the menu, because it is the same action.
         case Act::rescan: one.visit(one.active(), one.active()->where()); return;
         // Hidden files as MC has it (ShowHidden = alt-dot); Ctrl+H cannot be the default: on a
@@ -840,6 +841,19 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
         return true;
     });
+
+    // Stopping the file operations is live only while one runs (`Panels::hauled`).
+    const std::shared_ptr<talcite::ui::MenuItem> stopping = put("halt", panels.shortcuts().shown(Act::halt));
+
+    (void)stopping->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        panels.halt();
+
+        return true;
+    });
+
+    panels.halting_ = stopping;
+
+    stopping->enabled(panels.queue_->busy());
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 

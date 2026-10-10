@@ -135,6 +135,10 @@
       "text": "Usuń",
       "key": "U"
     },
+    "halt": {
+      "text": "Przerwij operacje",
+      "key": "r"
+    },
     "select": {
       "text": "Zaznacz grupę",
       "key": "a"
@@ -255,6 +259,7 @@
     "clip": "DoSch",
     "cut": "Wytnij",
     "paste": "Wklej",
+    "halt": "Przerw",
     "rescan": "Odśwż",
     "hidden": "Ukryte",
     "back": "Wstecz",
@@ -400,6 +405,19 @@
     "file": "Usunąć plik\n„{}”?",
     "directory": "Usunąć katalog\n„{}”?",
     "many": "Usunąć {} plików?"
+  },
+  "halt": {
+    "title": "Przerwij",
+    "ask": "Przerwać trwającą operację na plikach?",
+    "waiting": "Czekające w kolejce też przepadną: {}",
+    "quit": "Trwa operacja na plikach.\nPrzerwać ją i wyjść?"
+  },
+  "queue": {
+    "copy": "Kopiuję {}/{}",
+    "move": "Przenoszę {}/{}",
+    "erase": "Usuwam {}/{}",
+    "bytes": "{} z {}",
+    "waiting": "+{} w kolejce"
   },
   "copy": {
     "title": "Kopiowanie",
@@ -623,6 +641,7 @@
     "all": "Zaznaczenie wszystkiego",
     "clip": "Kopiowanie lub wycinanie zaznaczonych do schowka",
     "paste": "Wklejenie plików ze schowka do tego katalogu",
+    "halt": "Przerwanie operacji na plikach i opróżnienie kolejki",
     "quick": "Szybki widok w miejscu drugiego panelu",
     "info": "Informacje w miejscu drugiego panelu",
     "seek": "Szukanie po nazwie w miarę pisania",
@@ -788,6 +807,7 @@
         "clip": "Kopia do schowka",
         "cut": "Wycięcie do schowka",
         "paste": "Wklejenie plików",
+        "halt": "Przerwanie operacji",
         "rescan": "Odświeżenie panelu",
         "hidden": "Ukryte pliki",
         "back": "Ślad wstecz",

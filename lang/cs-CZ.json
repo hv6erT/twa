@@ -135,6 +135,10 @@
       "text": "Smazat",
       "key": "S"
     },
+    "halt": {
+      "text": "Přerušit operace",
+      "key": "P"
+    },
     "select": {
       "text": "Vybrat skupinu",
       "key": "V"
@@ -255,6 +259,7 @@
     "clip": "DoSchr",
     "cut": "Vyjmi",
     "paste": "Vlož",
+    "halt": "Přeruš",
     "rescan": "Obnov",
     "hidden": "Skryté",
     "back": "Zpět",
@@ -400,6 +405,19 @@
     "file": "Smazat soubor\n„{}“?",
     "directory": "Smazat složku\n„{}“?",
     "many": "Smazat {} souborů?"
+  },
+  "halt": {
+    "title": "Přerušit",
+    "ask": "Přerušit probíhající operaci se soubory?",
+    "waiting": "Zahozeny budou i čekající ve frontě: {}",
+    "quit": "Probíhá operace se soubory.\nPřerušit ji a ukončit?"
+  },
+  "queue": {
+    "copy": "Kopíruji {}/{}",
+    "move": "Přesouvám {}/{}",
+    "erase": "Mažu {}/{}",
+    "bytes": "{} z {}",
+    "waiting": "+{} ve frontě"
   },
   "copy": {
     "title": "Kopírování",
@@ -623,6 +641,7 @@
     "all": "Označit vše",
     "clip": "Kopírování nebo vyjmutí označených do schránky",
     "paste": "Vložení souborů ze schránky do této složky",
+    "halt": "Přerušení operací se soubory a vyprázdnění fronty",
     "quick": "Rychlé zobrazení místo druhého panelu",
     "info": "Info místo druhého panelu",
     "seek": "Hledání podle jména během psaní",
@@ -788,6 +807,7 @@
         "clip": "Kopírovat do schránky",
         "cut": "Vyjmout do schránky",
         "paste": "Vložit soubory",
+        "halt": "Přerušení operací",
         "rescan": "Znovu načíst panel",
         "hidden": "Skryté soubory",
         "back": "Stopa zpět",

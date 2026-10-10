@@ -135,6 +135,10 @@
       "text": "Delete",
       "key": "D"
     },
+    "halt": {
+      "text": "Stop file operations",
+      "key": "t"
+    },
     "select": {
       "text": "Select group",
       "key": "S"
@@ -255,6 +259,7 @@
     "clip": "Clip",
     "cut": "Cut",
     "paste": "Paste",
+    "halt": "Stop",
     "rescan": "Rescan",
     "hidden": "Hidden",
     "back": "Back",
@@ -400,6 +405,19 @@
     "file": "Delete file\n\"{}\"?",
     "directory": "Delete directory\n\"{}\"?",
     "many": "Delete {} files?"
+  },
+  "halt": {
+    "title": "Stop",
+    "ask": "Stop the running file operation?",
+    "waiting": "Dropped from the queue as well: {}",
+    "quit": "A file operation is still running.\nStop it and quit?"
+  },
+  "queue": {
+    "copy": "Copying {}/{}",
+    "move": "Moving {}/{}",
+    "erase": "Deleting {}/{}",
+    "bytes": "{} of {}",
+    "waiting": "+{} waiting"
   },
   "copy": {
     "title": "Copy",
@@ -623,6 +641,7 @@
     "all": "Mark everything",
     "clip": "Copy or cut the marked entries to the clipboard",
     "paste": "Paste files from the clipboard into this folder",
+    "halt": "Stop file operations and empty the queue",
     "quick": "Quick view in place of the other panel",
     "info": "Information in place of the other panel",
     "seek": "Seek by name as you type",
@@ -788,6 +807,7 @@
         "clip": "Copy to the clipboard",
         "cut": "Cut to the clipboard",
         "paste": "Paste files",
+        "halt": "Stop file operations",
         "rescan": "Reread the panel",
         "hidden": "Hidden files",
         "back": "Trail back",

@@ -58,6 +58,10 @@ talcite::View BottomColumn::paint(Size given, Area seen) {
     return made;
 }
 
+// The sentence on the left and, optionally, something at the right end: the hint line keeps the
+// progress of file operations there (`Underway`).
+int Strip::capacity() const { return 2; }
+
 // One full-width row, even when the child has nothing to say: an empty text wants zero rows, but
 // the hint line and the status line in MC are always there, empty or not.
 Size Strip::wants(Size room) const { return {room.wide, std::min(1, room.high)}; }
@@ -66,19 +70,31 @@ Size Strip::wants(Size room) const { return {room.wide, std::min(1, room.high)};
 // is one band across the screen, not a colored patch under its letters with the terminal's own
 // background beside it. Without a role (the status line inside a panel) it stays transparent and
 // shows what lies behind it.
+//
+// A second child stands at the right end with the width it asks for, and the first gets the rest,
+// two cells short of it, so the two never touch. The right one goes first: when the row is narrow,
+// the sentence gives way, not the progress. A right child that asks for nothing leaves the whole row
+// to the sentence.
 talcite::View Strip::paint(Size given, Area seen) {
-    if (role().empty()) return Node::paint(given, seen);
-
     talcite::View made{seen.size};
 
-    made.fill({{-seen.at.x, -seen.at.y}, given}, skin().style(role()));
+    if (role().empty()) made.clear({{0, 0}, seen.size});
+    else made.fill({{-seen.at.x, -seen.at.y}, given}, skin().style(role()));
 
     if (children().empty()) return made;
 
-    const Area where{{0, 0}, given};
-    const Area part = Area::crossed(seen, where);
+    const int right = children().many() > 1 ? std::clamp(children()[1]->wants(given).wide, 0, given.wide) : 0;
+    const int left = right > 0 ? std::max(0, given.wide - right - 2) : given.wide;
 
-    made.draw(children()[0]->render(where, part - where.at), part.at - seen.at);
+    const auto drawn = [&made, seen](talcite::ui::Node& one, Area where) {
+        const Area part = Area::crossed(seen, where);
+
+        made.draw(one.render(where, part - where.at), part.at - seen.at);
+    };
+
+    drawn(*children()[0], {{0, 0}, {left, given.high}});
+
+    if (right > 0) drawn(*children()[1], {{given.wide - right, 0}, {right, given.high}});
 
     return made;
 }
