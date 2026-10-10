@@ -158,11 +158,13 @@
     "twa.input": {
       "rgb": {
         "foreground": "#000000",
-        "background": "#f3ffe7"
+        "background": "#f3ffe7",
+        "under": true
       },
       "16": {
         "foreground": "black",
-        "background": "white"
+        "background": "white",
+        "under": true
       }
     },
     "twa.input.guess": {
@@ -619,6 +621,16 @@
         "under": true
       }
     },
+    "twa.menu.disabled": {
+      "rgb": {
+        "foreground": "#777777",
+        "background": "#ffc3cb"
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "lightgray"
+      }
+    },
     "twa.menu.frame": {
       "rgb": {
         "foreground": "#000000",
@@ -679,6 +691,14 @@
       "16": {
         "foreground": "black",
         "background": "lightgray"
+      }
+    },
+    "twa.legend.disabled": {
+      "rgb": {
+        "foreground": "#777777"
+      },
+      "16": {
+        "foreground": "gray"
       }
     },
     "twa.viewer": {

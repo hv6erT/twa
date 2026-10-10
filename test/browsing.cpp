@@ -1516,7 +1516,7 @@ talcite::ui::Field* fielded(talcite::ui::Node& under) {
 // Waits for the overwrite question, which comes after a turn of the loop: whether the destination
 // exists is found out on the pool, not on the loop's thread.
 bool clashed(talcite::Loop& loop, twa::ui::Panels& one) {
-    return awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Overwrite this file?"); });
+    return awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "The file already exists."); });
 }
 
 // The whole content of a file.
@@ -1742,7 +1742,7 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
 
     // a.txt goes over at once; b.txt exists in the target, so the question comes. The question is
     // the only window: there is none beneath it.
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Overwrite this file?"); }));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "The file already exists."); }));
     ought(stdfs::exists(where / "cel" / "a.txt"));
 
     // The hint line, one row above the command line, speaks of the second entry of two. The pool
@@ -1828,12 +1828,12 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
 
     ought(clashed(loop, one));
 
-    talcite::ui::Button* yes = button(*one.modals()->current(), "Yes");
+    talcite::ui::Button* overwrite = button(*one.modals()->current(), "Overwrite");
 
-    ought(yes != nullptr && !yes->enabled());
+    ought(overwrite != nullptr && !overwrite->enabled());
 
     // Typing goes nowhere: neither a letter of a button, nor Enter, nor Esc answers.
-    pressed(one, U'n');
+    pressed(one, U'S');
     pressed(one, talcite::ui::Code::enter);
     pressed(one, talcite::ui::Code::escape);
 
@@ -1844,9 +1844,9 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(yes->enabled());
+    ought(overwrite->enabled());
 
-    // Yes had the focus when the question opened, so Enter now overwrites.
+    // Overwrite had the focus when the question opened, so Enter now overwrites.
     pressed(one, talcite::ui::Code::enter);
 
     ought(awaited(loop, [&one] { return !one.hauling(); }));
@@ -2369,6 +2369,9 @@ TRIAL("Screen: * inverts, + selects by pattern, F8 deletes the selected with a q
     ought(one.modals()->current() != nullptr);
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Select"));
 
+    // The field has its label, as in F5 and F7, and the focus starts in the field all the same.
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Pattern:"));
+
     // The field starts with *, and .txt is typed after it.
     typed(one, ".txt");
     pressed(one, talcite::ui::Code::enter);
@@ -2515,7 +2518,7 @@ void twain(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) 
 
 }
 
-TRIAL("Screen: overwriting, No skips, Yes overwrites one, the rest ask separately") {
+TRIAL("Screen: overwriting, Skip skips, Overwrite overwrites one, the rest ask separately") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -2541,7 +2544,7 @@ TRIAL("Screen: overwriting, No skips, Yes overwrites one, the rest ask separatel
 
     View asked = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(asked, "Overwrite this file?"));
+    ought(anywhere(asked, "The file already exists."));
     ought(anywhere(asked, "New: a.txt"));
     ought(anywhere(asked, "Existing: a.txt"));
 
@@ -2550,15 +2553,15 @@ TRIAL("Screen: overwriting, No skips, Yes overwrites one, the rest ask separatel
     ought(anywhere(asked, "New: a.txt 6"));
     ought(anywhere(asked, "Existing: a.txt 7"));
 
-    pressed(one, U'N');
+    pressed(one, U'S');
 
-    // The second one asks separately: "no" applied to one file.
+    // The second one asks separately: Skip applied to one file.
     ought(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
                anywhere(one.render({{0, 0}, {80, 24}}), "New: b.txt");
     }));
 
-    pressed(one, U'Y');
+    pressed(one, U'v');
 
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
     ought(awaited(loop, [where] { return inside(where / "cel" / "b.txt") == "nowy b"; }));
@@ -2611,7 +2614,7 @@ TRIAL("Screen: an F5 target that is a link to a folder copies into it") {
 }
 #endif
 
-TRIAL("Screen: All overwrites the rest without asking, None skips the rest") {
+TRIAL("Screen: Overwrite all overwrites the rest without asking, Skip all skips the rest") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -2643,7 +2646,7 @@ TRIAL("Screen: All overwrites the rest without asking, None skips the rest") {
 
     ought(one.modals()->current() == nullptr);
 
-    // Now the other way round: None asks no more and touches nothing.
+    // Now the other way round: Skip all asks no more and touches nothing.
     std::ofstream{where / "a.txt"} << "jeszcze nowszy";
     std::ofstream{where / "b.txt"} << "jeszcze nowszy";
 
@@ -2652,7 +2655,7 @@ TRIAL("Screen: All overwrites the rest without asking, None skips the rest") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
     ought(clashed(loop, one));
-    pressed(one, U'e');
+    pressed(one, U'k');
 
     ought(awaited(loop, [&one] { return !one.hauling(); }));
 
@@ -2704,8 +2707,8 @@ TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
     same(one.left()->marked().size(), std::size_t{2});
 }
 
-// "Yes" applies to one file: the next one that collides asks again.
-TRIAL("Screen: Yes overwrites only one, the next asks again") {
+// Overwrite applies to one file: the next one that collides asks again.
+TRIAL("Screen: Overwrite overwrites only one, the next asks again") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -2728,13 +2731,13 @@ TRIAL("Screen: Yes overwrites only one, the next asks again") {
 
     ought(clashed(loop, one));
 
-    pressed(one, U'Y');
+    pressed(one, U'v');
 
     ought(awaited(loop, [&one] {
         return one.modals()->current() != nullptr && anywhere(one.render({{0, 0}, {80, 24}}), "New: b.txt");
     }));
 
-    pressed(one, U'N');
+    pressed(one, U'S');
 
     ought(awaited(loop, [&one] { return !one.hauling(); }));
 
@@ -2882,7 +2885,7 @@ TRIAL("Screen: copying onto itself does not ask and does not destroy the file") 
     pressed(one, talcite::ui::Code::enter);
 
     // No question about replacing: it is clear at once that this cannot be done.
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Overwrite this file?"));
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "The file already exists."));
     ought(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
                anywhere(one.render({{0, 0}, {80, 24}}), "onto itself");

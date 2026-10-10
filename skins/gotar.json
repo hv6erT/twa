@@ -63,7 +63,8 @@
     },
     "twa.input": {
       "foreground": "brightgreen",
-      "background": "black"
+      "background": "black",
+      "under": true
     },
     "twa.input.disabled": {
       "foreground": "gray",
@@ -221,6 +222,10 @@
       "foreground": "brightred",
       "background": "black"
     },
+    "twa.menu.disabled": {
+      "foreground": "gray",
+      "background": "black"
+    },
     "twa.menu.frame": {
       "foreground": "brightgreen",
       "background": "black"
@@ -244,6 +249,9 @@
     "twa.legend.text": {
       "foreground": "white",
       "background": "blue"
+    },
+    "twa.legend.disabled": {
+      "foreground": "gray"
     },
     "twa.viewer": {
       "foreground": "lightgray",

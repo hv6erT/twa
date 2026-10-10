@@ -452,6 +452,45 @@ TRIAL("Editor: a click on the text raises the window") {
     same(one.draft()->where(), where / "plik.txt");
 }
 
+// The mouse wheel over the text moves the view three rows a notch and leaves the cursor in place,
+// as in the viewer: the event goes from the screen's root through the window to the editor.
+TRIAL("Editor: the mouse wheel over the text scrolls it") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    {
+        std::ofstream output{where / "dlugi.txt"};
+
+        for (int at = 0; at < 100; ++at) output << "wiersz " << at << "\n";
+    }
+
+    EditScreen one{settings};
+
+    one.edit(where / "dlugi.txt");
+    ought(edited(loop, one));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const talcite::ui::Editor& editor = *one.draft()->editor();
+
+    same(*editor.first(), std::size_t{0});
+
+    talcite::ui::WheelEvent down{{10, 10}, -1};
+
+    ought(one.dispatch(down));
+    (void)one.render({{0, 0}, {80, 24}});
+    same(*editor.first(), std::size_t{3});
+    same(editor.cursor(), std::size_t{0});
+
+    talcite::ui::WheelEvent up{{10, 10}, 1};
+
+    ought(one.dispatch(up));
+    same(*editor.first(), std::size_t{0});
+}
+
 // Window → Close closes the current window, asking about unsaved changes; closing the last one is
 // leaving the screen, because an editor without a file has nothing to show.
 TRIAL("Editor: Close closes the window, and the last one closes the screen") {

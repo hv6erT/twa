@@ -348,13 +348,13 @@
       "text": "Nee",
       "key": "N"
     },
-    "all": {
-      "text": "Alle",
-      "key": "l"
+    "overwrite": {
+      "text": "Overschrijven",
+      "key": "c"
     },
-    "none": {
-      "text": "Geen",
-      "key": "G"
+    "overwriteall": {
+      "text": "Alles overschrijven",
+      "key": "h"
     },
     "abort": {
       "text": "Afbreken",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Overslaan",
       "key": "v"
+    },
+    "skipall": {
+      "text": "Alles overslaan",
+      "key": "l"
     }
   },
   "filter": {
     "title": "Filter",
+    "pattern": "Patroon:",
     "only": {
       "text": "Alleen bestanden",
       "key": "b"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "Nieuw:",
     "existing": "Bestaand:",
-    "one": "Dit bestand overschrijven?",
-    "many": "Alle bestanden overschrijven?"
+    "exists": "Het bestand bestaat al."
   },
   "edit": {
     "saving": "opslaan…",
@@ -681,7 +685,9 @@
     "aside": "Volgend veld of volgende knop",
     "back_aside": "Vorig veld of vorige knop",
     "sift": "Getypt in “Zoeken”: toont de passende instellingen van alle pagina's",
-    "flip": "In “Zoeken”: de volgende of vorige pagina",
+    "flip": "In “Zoeken”: de volgende of vorige pagina, elders de volgende of vorige regel",
+    "turn": "De waarde van een keuze wijzigen",
+    "keyed": "  Op de pagina Sneltoetsen staan alternatieven na een komma, de twee toetsen van een reeks na een spatie (Ctrl+X X); auto neemt de toets van de taal, een leeg veld laat de actie alleen in het menu.",
     "restore": "Standaardwaarde van de instelling herstellen",
     "unsift": "“Zoeken” wissen, daarna sluiten",
     "sharing": "Delen",
@@ -725,8 +731,8 @@
     "direct": "Ter plekke"
   },
   "sizes": {
-    "long": "Volledig: 3601G",
-    "short": "Kort: 3,5T"
+    "long": "Volledig: 1234567",
+    "short": "Kort: 1,2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Opties",
     "find": "Zoeken:",
     "hint": "Ctrl+D herstelt de standaard",
+    "secret": {
+      "stored": "opgeslagen",
+      "missing": "ontbreekt"
+    },
     "reverts": "Ctrl+D herstelt de standaard: {}",
     "unread": "Deze toetsen zijn niet leesbaar: {}",
     "kept": "{} wil ook “{}”; de toets blijft hier",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Sneltoetsen",
-      "about": "Toetsen van de panelen, de editor en de viewer. Alternatieven na een komma, de twee toetsen van een reeks na een spatie (Ctrl+X X); auto neemt de toets van de taal, een leeg veld laat de actie alleen in het menu.",
+      "about": "Toetsen van de panelen, de editor en de viewer. F1 legt uit hoe je ze schrijft.",
       "panels": {
         "title": "Panelen",
         "help": "Help",

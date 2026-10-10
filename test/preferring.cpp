@@ -14,6 +14,7 @@
 #include "talcite/button.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
+#include "talcite/field.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/root.hpp"
 #include "talcite/modals.hpp"
@@ -91,6 +92,16 @@ std::size_t choices(talcite::ui::Node& under) {
     return made;
 }
 
+// The first list choice under the node, or null.
+talcite::ui::Select* first_select(talcite::ui::Node& under) {
+    if (auto* one = dynamic_cast<talcite::ui::Select*>(&under)) return one;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Select* found = first_select(*under.children()[at]); found != nullptr) return found;
+
+    return nullptr;
+}
+
 // A press the way a person makes it: focus on the button and Enter through the root. `Root` then
 // keeps removed nodes alive until the end of the event, and Forget rebuilds the page in its own
 // handler, together with the row it stands in. Calling `pick()` directly would bypass the root, and
@@ -154,6 +165,39 @@ twa::ui::Setting<std::string>* setting(talcite::ui::Node& under, const std::vect
     return nullptr;
 }
 
+// The ellipses on the screen, cell by cell.
+int ellipses(const View& shown) {
+    int made = 0;
+
+    for (int y = 0; y < shown.size().high; ++y)
+        for (int x = 0; x < shown.size().wide; ++x)
+            if (shown.at({x, y}).letter == U'…') ++made;
+
+    return made;
+}
+
+// The fields without the focus whose text is wider than the field: each of them ends with an
+// ellipsis on purpose, and that is no label cut short.
+int resting(const talcite::ui::Node& under) {
+    int made = 0;
+
+    if (const auto* one = dynamic_cast<const talcite::ui::Field*>(&under);
+        one != nullptr && !one->focused() && talcite::measured(one->text()).wide > one->area().size.wide)
+        ++made;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) made += resting(*under.children()[at]);
+
+    return made;
+}
+
+// The row of the screen that holds the TMDB key, or an empty text.
+std::string keyline(const View& shown) {
+    for (int y = 0; y < shown.size().high; ++y)
+        if (const std::string row = read(shown, y); row.find("TMDB") != std::string::npos) return row;
+
+    return {};
+}
+
 // The field of an action on the keys page.
 twa::ui::Setting<std::string>* keyed(Stage& stage, const char* name) {
     return setting(*stage.window, {"shortcuts", "panels", name});
@@ -200,6 +244,42 @@ TRIAL("Options: sections in file order, opening on appearance") {
     ought(anywhere(shown, "Sharing"));
     ought(!anywhere(shown, "Log"));
     ought(anywhere(shown, "Ctrl+D"));
+}
+
+// On a page the up and down arrows move between the rows, as in the dialogs of Midnight Commander,
+// also from a choice: the choice keeps its value. The side arrows change the value.
+TRIAL("Options: up and down move between the rows, the side arrows change a choice") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("panel");
+
+    (void)stage.render({{0, 0}, {80, 24}});
+
+    talcite::ui::Select* sort = first_select(*stage.window);
+
+    ought(sort != nullptr);
+
+    if (sort == nullptr) return;
+
+    const std::optional<std::size_t> was = sort->which();
+
+    sort->focus();
+
+    pressed(stage, talcite::ui::Code::down);
+
+    ought(!sort->focused());
+    same(sort->which(), was);
+
+    pressed(stage, talcite::ui::Code::up);
+
+    ought(sort->focused());
+    same(sort->which(), was);
+
+    pressed(stage, talcite::ui::Code::right);
+
+    ought(sort->which() != was);
 }
 
 // An arrow in the Find field switches the page, and `show()` does the same from the program; an
@@ -356,6 +436,7 @@ TRIAL("Options: a key on the keys page stands as dots, Find does not give it awa
     ought(anywhere(shown, "TMDB"));
     ought(anywhere(shown, "•••••••••••"));
     ought(!anywhere(shown, "sekretny"));
+    same(keyline(shown).find("saved") != std::string::npos, true);
 
     stage.window->find("sekretny");
 
@@ -370,6 +451,66 @@ TRIAL("Options: a key on the keys page stands as dots, Find does not give it awa
 
     ought(anywhere(shown, "Keys ·"));
     ought(!anywhere(shown, "sekretny"));
+}
+
+// The window keeps its height while the pages are turned: the frame and the buttons stand in the
+// same rows on a short page and on the long keys page.
+TRIAL("Options: the window does not change its height between pages") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    // The rows of the window's upper edge and of its buttons on the page shown now.
+    const auto edges = [&stage] {
+        const View shown = stage.render({{0, 0}, {80, 24}});
+
+        int top = -1;
+        int buttons = -1;
+
+        for (int y = 0; y < shown.size().high; ++y) {
+            const std::string row = read(shown, y);
+
+            if (top < 0 && row.find("╔") != std::string::npos) top = y;
+            if (row.find("[< OK >]") != std::string::npos) buttons = y;
+        }
+
+        return std::pair{top, buttons};
+    };
+
+    stage.window->show("editor");
+
+    const auto shorter = edges();
+
+    stage.window->show("shortcuts");
+
+    const auto longer = edges();
+
+    ought(shorter.first >= 0 && shorter.second > shorter.first);
+    same(shorter.first, longer.first);
+    same(shorter.second, longer.second);
+}
+
+// Empty dots say nothing, so the row of a key says whether the settings hold one. It speaks of the
+// stored key, not of the draft: typing into the field leaves the word as it was until OK.
+TRIAL("Options: the row of a key says whether one is stored") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("keys");
+
+    View shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(keyline(shown).find("none") != std::string::npos);
+    ought(keyline(shown).find("saved") == std::string::npos);
+
+    settings.set("keys", "tmdb", "abc");
+    stage.window->revert();
+
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(keyline(shown).find("saved") != std::string::npos);
+    ought(anywhere(shown, "•••"));
 }
 
 // Images: pixels by default, and that is a list choice with its own text, not a word from the file.
@@ -658,8 +799,9 @@ std::vector<std::string> shipped_tongues() {
 // The texts fit in the window in every language, including the hint line with the default and every
 // single-line text that would be cut without an ellipsis. A choice field has a fixed width, and the
 // labels of a page stand in one column, so a long label narrows every field on the page, and a cut
-// text ends with an ellipsis. Every page of the options, every item of every choice, in every
-// shipped language, at 80×24.
+// text ends with an ellipsis. A field at rest whose value is longer than the field ends with one on
+// purpose (a long list of sources), so only ellipses beyond those count. Every page of the options,
+// every item of every choice, in every shipped language, at 80×24.
 TRIAL("Options: in every language the texts fit on every page") {
     talcite::Loop loop;
 
@@ -693,7 +835,7 @@ TRIAL("Options: in every language the texts fit on every page") {
 
             const View shown = stage.render({{0, 0}, {80, 24}});
 
-            if (anywhere(shown, "…"))
+            if (ellipses(shown) > resting(*stage.window))
                 ::proving::fell(__FILE__, __LINE__, code + ": cut text on page " + section + ": " + row(shown, "…"));
 
             if (const std::string cut = clipped(*stage.window); !cut.empty())
@@ -730,13 +872,13 @@ TRIAL("Options: in every language the texts fit on every page") {
                 pressed(stage, talcite::ui::Code::home);
 
                 for (std::size_t at = 0; at < one->options().many(); ++at) {
-                    if (at > 0) pressed(stage, talcite::ui::Code::down);
+                    if (at > 0) pressed(stage, talcite::ui::Code::right);
 
                     same(one->which(), std::optional<std::size_t>{at});
 
                     const View picked = stage.render({{0, 0}, {80, 24}});
 
-                    if (anywhere(picked, "…"))
+                    if (ellipses(picked) > resting(*stage.window))
                         ::proving::fell(__FILE__, __LINE__,
                                         code + ": cut choice on page " + section + ": " + row(picked, "…"));
 

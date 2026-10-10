@@ -299,6 +299,7 @@ private:
 
     std::shared_ptr<Queue> queue_;
     std::weak_ptr<talcite::ui::MenuItem> halting_;
+    std::vector<std::weak_ptr<talcite::ui::MenuItem>> filed_;
 
     std::shared_ptr<Mailroom> mailroom_;
     std::shared_ptr<Shareroom> shareroom_;

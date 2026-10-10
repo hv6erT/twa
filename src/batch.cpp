@@ -413,9 +413,11 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
                  touched);
 }
 
-// The target already exists. The question is the one Midnight Commander asks: what to do with this
-// one (Yes, No) and with all of them (All, None), or stop (Abort). Append, Reget and the choices by
-// date or size are left out: nothing could handle them, and a button that lies is worse than none.
+// The target already exists. The choices are the ones Midnight Commander offers: what to do with
+// this one and with all of them, or stop. The buttons say what they do (Overwrite, Skip, Overwrite
+// all, Skip all, Abort) and the window states one fact instead of asking two questions, so nobody
+// has to work out that None means skipping the rest. Append, Reget and the choices by date or size
+// are left out: nothing could handle them, and a button that lies is worse than none.
 // Abort ends this job; the jobs waiting behind it go on, and stopping them all is the separate
 // action of the screen (`Panels::halt`).
 void Panels::Batch::clashed(const Looked& looked) {
@@ -423,11 +425,11 @@ void Panels::Batch::clashed(const Looked& looked) {
 
     const std::string text = sided(said.get("clash", "new"), looked.mine) + "\n" +
                              sided(said.get("clash", "existing"), looked.theirs) + "\n\n" +
-                             said.get("clash", "one") + "   " + said.get("clash", "many");
+                             said.get("clash", "exists");
 
     const auto self = shared_from_this();
     const auto asked = std::make_shared<Question>(said.get(key(action_), "title"), text, true,
-                                                  std::vector<const char*>{"yes", "no", "all", "none", "abort"});
+                                                  std::vector<const char*>{"overwrite", "skip", "overwriteall", "skipall", "abort"});
     const std::weak_ptr<Question> weak = asked;
 
     (void)asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
@@ -443,10 +445,10 @@ void Panels::Batch::clashed(const Looked& looked) {
 
         const std::string told = one->value();
 
-        if (told == "yes") self->once_ = true;
-        if (told == "no" || told == "none") ++self->at_;
-        if (told == "all") self->clash_ = Told::always;
-        if (told == "none") self->clash_ = Told::never;
+        if (told == "overwrite") self->once_ = true;
+        if (told == "skip" || told == "skipall") ++self->at_;
+        if (told == "overwriteall") self->clash_ = Told::always;
+        if (told == "skipall") self->clash_ = Told::never;
 
         if (told == "abort") self->finish();
         else self->step();

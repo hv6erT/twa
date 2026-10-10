@@ -1469,6 +1469,11 @@ TRIAL("Question: the title on the frame, no boxes inside") {
 
     for (int y = title; y < title + 5; ++y) ought(read(asked, y).find("║┌") == std::string::npos);
 
+    // The first answer, where the focus starts, carries the mark of the default button as in a
+    // form; the other answers do not.
+    ought(anywhere(asked, "[< Yes >]"));
+    ought(anywhere(asked, "[ No ]"));
+
     one.modals()->close();
     settled(loop);
 }

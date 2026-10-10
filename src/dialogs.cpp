@@ -37,12 +37,19 @@ namespace twa::ui {
 // A question with buttons, each with its label and hot key from `Lang` (the dialog section, by
 // key), drawn in the error colors when the question warns (overwrite, removal, unsaved changes).
 // `value()` is the key of the button picked.
+//
+// The first button is the answer Enter gives, since the focus starts on it, and it carries the
+// same mark as OK in a form ([< Yes >]), so a question shows what Enter does just like a form.
 Question::Question(std::string title, std::string said, bool alarming, const std::vector<const char*>& keys)
     : talcite::ui::Message(std::move(title), std::move(said), unboxed) {
     if (alarming) role("twa.error");
 
     for (const char* key : keys) {
-        (void)buttoned(*this, key)->on<talcite::ui::PickEvent>([this, key](talcite::ui::PickEvent&) {
+        const std::shared_ptr<talcite::ui::Button> made = buttoned(*this, key);
+
+        made->primary(buttons().many() == 1);
+
+        (void)made->on<talcite::ui::PickEvent>([this, key](talcite::ui::PickEvent&) {
             const auto kept = shared_from_this();
 
             value_ = key;
@@ -106,8 +113,8 @@ Destination::Destination(std::string title, const std::string& prompt, const std
 }
 
 // The pattern window. Filter, Select and Unselect in Midnight Commander are this same window: a
-// field for the pattern (`*`, `?`, `[…]`), the switches Files only and Case sensitive, OK and
-// Cancel. Enter in the field means OK.
+// field for the pattern (`*`, `?`, `[…]`) under its label, as in F5 and F7, the switches Files only
+// and Case sensitive, OK and Cancel. Enter in the field means OK.
 Pattern::Pattern(std::string title, const Filter& given)
     : talcite::ui::Form(std::move(title)), field_(std::make_shared<talcite::ui::Field>(40, given.pattern)) {
     const Lang& said = Lang::instance();
@@ -116,6 +123,7 @@ Pattern::Pattern(std::string title, const Filter& given)
     only_ = ticked(said, "filter", "only", given.only);
     exact_ = ticked(said, "filter", "exact", given.exact);
 
+    body()->children().add(std::make_shared<talcite::ui::Span>(said.get("filter", "pattern")));
     body()->children().add(field_);
     body()->children().add(only_);
     body()->children().add(exact_);

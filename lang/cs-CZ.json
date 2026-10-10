@@ -348,13 +348,13 @@
       "text": "Ne",
       "key": "N"
     },
-    "all": {
-      "text": "Vše",
-      "key": "V"
+    "overwrite": {
+      "text": "Přepsat",
+      "key": "t"
     },
-    "none": {
-      "text": "Žádný",
-      "key": "d"
+    "overwriteall": {
+      "text": "Přepsat vše",
+      "key": "v"
     },
     "abort": {
       "text": "Přerušit",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Přeskočit",
       "key": "k"
+    },
+    "skipall": {
+      "text": "Přeskočit vše",
+      "key": "e"
     }
   },
   "filter": {
     "title": "Filtr",
+    "pattern": "Vzor:",
     "only": {
       "text": "Pouze soubory",
       "key": "P"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "Nový:",
     "existing": "Stávající:",
-    "one": "Přepsat tento soubor?",
-    "many": "Přepsat všechny soubory?"
+    "exists": "Soubor již existuje."
   },
   "edit": {
     "saving": "ukládám…",
@@ -681,7 +685,9 @@
     "aside": "Další pole nebo tlačítko",
     "back_aside": "Předchozí pole nebo tlačítko",
     "sift": "Text v poli Hledat ukáže odpovídající nastavení ze všech stránek",
-    "flip": "V poli Hledat další nebo předchozí stránka",
+    "flip": "V poli Hledat další nebo předchozí stránka, jinde další nebo předchozí řádek",
+    "turn": "Změna hodnoty výběru",
+    "keyed": "  Na stránce Zkratky jsou alternativy za čárkou, dvě klávesy jedné zkratky za mezerou (Ctrl+X X); auto vezme klávesu jazyka a prázdné pole nechá akci jen v nabídce.",
     "restore": "Obnovení výchozí hodnoty nastavení",
     "unsift": "Vymazání pole Hledat, potom zavření",
     "sharing": "Sdílení",
@@ -725,8 +731,8 @@
     "direct": "Přímo"
   },
   "sizes": {
-    "long": "Celé: 3601G",
-    "short": "Krátké: 3,5T"
+    "long": "Celé: 1234567",
+    "short": "Krátké: 1,2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Nastavení",
     "find": "Hledat:",
     "hint": "Ctrl+D obnoví výchozí",
+    "secret": {
+      "stored": "uložen",
+      "missing": "chybí"
+    },
     "reverts": "Ctrl+D obnoví výchozí: {}",
     "unread": "Tyto klávesy nelze přečíst: {}",
     "kept": "{} chce také „{}“; klávesa zůstává zde",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Zkratky",
-      "about": "Klávesy panelů, editoru a prohlížeče. Alternativy za čárkou, dvě klávesy jedné zkratky za mezerou (Ctrl+X X); auto vezme klávesu jazyka a prázdné pole nechá akci jen v nabídce.",
+      "about": "Klávesy panelů, editoru a prohlížeče. Jak je zapsat, řekne F1.",
       "panels": {
         "title": "Panely",
         "help": "Nápověda",

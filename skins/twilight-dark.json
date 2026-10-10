@@ -856,6 +856,20 @@
         "background": "black"
       }
     },
+    "twa.menu.disabled": {
+      "rgb": {
+        "foreground": "#6f7599",
+        "background": "#2a2d45"
+      },
+      "256": {
+        "foreground": "color103",
+        "background": "color236"
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "black"
+      }
+    },
     "twa.menu.frame": {
       "rgb": {
         "foreground": "#6f7599",
@@ -938,6 +952,17 @@
       "16": {
         "foreground": "white",
         "background": "blue"
+      }
+    },
+    "twa.legend.disabled": {
+      "rgb": {
+        "foreground": "#6f7599"
+      },
+      "256": {
+        "foreground": "color103"
+      },
+      "16": {
+        "foreground": "gray"
       }
     },
     "twa.viewer": {

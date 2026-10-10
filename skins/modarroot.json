@@ -430,7 +430,8 @@
     "twa.input": {
       "16": {
         "foreground": "color15",
-        "background": "color0"
+        "background": "color0",
+        "under": true
       },
       "256": {
         "foreground": "color187",
@@ -478,6 +479,14 @@
       "256": {
         "foreground": "color253",
         "background": "color236"
+      }
+    },
+    "twa.legend.disabled": {
+      "16": {
+        "foreground": "color8"
+      },
+      "256": {
+        "foreground": "color246"
       }
     },
     "twa.list": {
@@ -562,6 +571,16 @@
       },
       "256": {
         "foreground": "color214",
+        "background": "color239"
+      }
+    },
+    "twa.menu.disabled": {
+      "16": {
+        "foreground": "color8",
+        "background": "color7"
+      },
+      "256": {
+        "foreground": "color246",
         "background": "color239"
       }
     },

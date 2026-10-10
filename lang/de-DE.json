@@ -348,13 +348,13 @@
       "text": "Nein",
       "key": "N"
     },
-    "all": {
-      "text": "Alle",
-      "key": "l"
+    "overwrite": {
+      "text": "Überschreiben",
+      "key": "c"
     },
-    "none": {
-      "text": "Keine",
-      "key": "K"
+    "overwriteall": {
+      "text": "Alle überschreiben",
+      "key": "e"
     },
     "abort": {
       "text": "Abbruch",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Überspringen",
       "key": "p"
+    },
+    "skipall": {
+      "text": "Alle überspringen",
+      "key": "l"
     }
   },
   "filter": {
     "title": "Filter",
+    "pattern": "Muster:",
     "only": {
       "text": "Nur Dateien",
       "key": "N"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "Neu:",
     "existing": "Vorhanden:",
-    "one": "Diese Datei überschreiben?",
-    "many": "Alle Dateien überschreiben?"
+    "exists": "Die Datei existiert bereits."
   },
   "edit": {
     "saving": "speichere…",
@@ -681,7 +685,9 @@
     "aside": "Nächstes Feld oder nächste Schaltfläche",
     "back_aside": "Voriges Feld oder vorige Schaltfläche",
     "sift": "In „Suchen“ getippt, zeigt die passenden Einstellungen aller Seiten",
-    "flip": "In „Suchen“ die nächste oder vorige Seite",
+    "flip": "In „Suchen“ die nächste oder vorige Seite, sonst die nächste oder vorige Zeile",
+    "turn": "Wert einer Auswahl ändern",
+    "keyed": "  Auf der Seite Tastenkürzel stehen Alternativen nach einem Komma, die zwei Tasten einer Folge nach einem Leerzeichen (Ctrl+X X); auto nimmt die Taste der Sprache, ein leeres Feld lässt die Aktion nur im Menü.",
     "restore": "Standardwert der Einstellung wiederherstellen",
     "unsift": "„Suchen“ leeren, dann schließen",
     "sharing": "Freigabe",
@@ -725,8 +731,8 @@
     "direct": "An Ort und Stelle"
   },
   "sizes": {
-    "long": "Ganz: 3601G",
-    "short": "Kurz: 3,5T"
+    "long": "Ganz: 1234567",
+    "short": "Kurz: 1,2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Optionen",
     "find": "Suchen:",
     "hint": "Strg+D stellt den Standard wieder her",
+    "secret": {
+      "stored": "gespeichert",
+      "missing": "fehlt"
+    },
     "reverts": "Strg+D stellt den Standard wieder her: {}",
     "unread": "Diese Tasten sind nicht lesbar: {}",
     "kept": "{} will auch „{}“; die Taste bleibt hier",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Tastenkürzel",
-      "about": "Tasten der Panels, des Editors und des Betrachters. Alternativen nach einem Komma, die zwei Tasten einer Folge nach einem Leerzeichen (Ctrl+X X); auto nimmt die Taste der Sprache, ein leeres Feld lässt die Aktion nur im Menü.",
+      "about": "Tasten der Panels, des Editors und des Betrachters. Wie man sie schreibt, sagt F1.",
       "panels": {
         "title": "Panels",
         "help": "Hilfe",

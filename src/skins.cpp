@@ -320,13 +320,26 @@ Made gathered(const Value& doc) {
     return made;
 }
 
-// Fills the empty levels of a style from the layer underneath. `fitted` steps down from the wanted
-// level, so a filled lower level is exactly what was missing.
+// Fills the levels of a style below the lowest one the skin gives, from the layer underneath. The
+// levels above it stay empty: `fitted` steps down from the wanted level and finds the skin's own,
+// so a skin written for 256 colors keeps its colors on a terminal with 24-bit color instead of
+// taking the colorless style of the layer there.
 void under(Shades& made, const Shades& plain) {
-    if (!made.mono) made.mono = plain.mono;
-    if (!made.ansi) made.ansi = plain.ansi;
-    if (!made.palette) made.palette = plain.palette;
-    if (!made.rgb) made.rgb = plain.rgb;
+    if (made.mono) return;
+
+    made.mono = plain.mono;
+
+    if (made.ansi) return;
+
+    made.ansi = plain.ansi;
+
+    if (made.palette) return;
+
+    made.palette = plain.palette;
+
+    if (made.rgb) return;
+
+    made.rgb = plain.rgb;
 }
 
 // Fills the empty levels of a glyph from the layer underneath.

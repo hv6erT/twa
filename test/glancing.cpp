@@ -219,6 +219,39 @@ TRIAL("Preview: view reads in the background, shows text with the MC bar, F10 an
     same(talcite::fs::to_string(one.preview()->where()), std::string{""});
 }
 
+// The mouse wheel over the text moves it three rows a notch, as in a list: the event goes from the
+// screen's root to the viewer under the mouse, past the status line and the frame of the page.
+TRIAL("Preview: the mouse wheel over the text scrolls it") {
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    {
+        std::ofstream output{where / "dlugi.txt"};
+
+        for (int at = 0; at < 100; ++at) output << "wiersz " << at << "\n";
+    }
+
+    ViewScreen one;
+
+    one.view(where / "dlugi.txt");
+
+    // The wait is for the first rows on the screen, as a person sees them.
+    ought(awaited(loop, [&one] {
+        return !one.preview()->awaiting() && read(one.render({{0, 0}, {80, 24}}), 1) == "wiersz 0";
+    }));
+
+    talcite::ui::WheelEvent down{{5, 5}, -1};
+
+    ought(one.dispatch(down));
+    same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"wiersz 3"});
+
+    talcite::ui::WheelEvent up{{5, 5}, 1};
+
+    ought(one.dispatch(up));
+    same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"wiersz 0"});
+}
+
 // Another file replaces the shown one without asking, since the preview has nothing to lose.
 TRIAL("Preview: view of another file replaces the shown one") {
     talcite::Loop loop;

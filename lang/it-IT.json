@@ -348,13 +348,13 @@
       "text": "No",
       "key": "N"
     },
-    "all": {
-      "text": "Tutti",
-      "key": "T"
+    "overwrite": {
+      "text": "Sovrascrivi",
+      "key": "v"
     },
-    "none": {
-      "text": "Nessuno",
-      "key": "e"
+    "overwriteall": {
+      "text": "Sovrascrivi tutti",
+      "key": "u"
     },
     "abort": {
       "text": "Interrompi",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Salta",
       "key": "l"
+    },
+    "skipall": {
+      "text": "Salta tutti",
+      "key": "t"
     }
   },
   "filter": {
     "title": "Filtro",
+    "pattern": "Modello:",
     "only": {
       "text": "Solo file",
       "key": "S"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "Nuovo:",
     "existing": "Esistente:",
-    "one": "Sovrascrivere questo file?",
-    "many": "Sovrascrivere tutti i file?"
+    "exists": "Il file esiste già."
   },
   "edit": {
     "saving": "salvataggio…",
@@ -681,7 +685,9 @@
     "aside": "Campo o pulsante successivo",
     "back_aside": "Campo o pulsante precedente",
     "sift": "Ciò che scrivi in Trova mostra le impostazioni corrispondenti di tutte le pagine",
-    "flip": "In Trova, la pagina successiva o precedente",
+    "flip": "In Trova, la pagina successiva o precedente; altrove la riga successiva o precedente",
+    "turn": "Cambiare il valore di una scelta",
+    "keyed": "  Nella pagina Scorciatoie le alternative vanno dopo una virgola, i due tasti di una scorciatoia dopo uno spazio (Ctrl+X X); auto prende il tasto della lingua, un campo vuoto lascia l'azione solo nel menu.",
     "restore": "Ripristina il valore predefinito dell'impostazione",
     "unsift": "Svuota Trova, poi chiudi",
     "sharing": "Condivisione",
@@ -725,8 +731,8 @@
     "direct": "Sul posto"
   },
   "sizes": {
-    "long": "Intero: 3601G",
-    "short": "Breve: 3,5T"
+    "long": "Intero: 1234567",
+    "short": "Breve: 1,2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Opzioni",
     "find": "Trova:",
     "hint": "Ctrl+D ripristina il predefinito",
+    "secret": {
+      "stored": "salvata",
+      "missing": "assente"
+    },
     "reverts": "Ctrl+D ripristina il predefinito: {}",
     "unread": "Questi tasti non si possono leggere: {}",
     "kept": "{} è voluto anche da «{}»; il tasto resta qui",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Scorciatoie",
-      "about": "Tasti dei pannelli, dell'editor e del visualizzatore. Le alternative dopo una virgola, i due tasti di una scorciatoia dopo uno spazio (Ctrl+X X); auto prende il tasto della lingua, un campo vuoto lascia l'azione solo nel menu.",
+      "about": "Tasti dei pannelli, dell'editor e del visualizzatore. F1 spiega come scriverli.",
       "panels": {
         "title": "Pannelli",
         "help": "Aiuto",

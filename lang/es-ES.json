@@ -348,13 +348,13 @@
       "text": "No",
       "key": "N"
     },
-    "all": {
-      "text": "Todos",
-      "key": "T"
+    "overwrite": {
+      "text": "Sobrescribir",
+      "key": "e"
     },
-    "none": {
-      "text": "Ninguno",
-      "key": "g"
+    "overwriteall": {
+      "text": "Sobrescribir todos",
+      "key": "t"
     },
     "abort": {
       "text": "Abortar",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Omitir",
       "key": "m"
+    },
+    "skipall": {
+      "text": "Omitir todos",
+      "key": "d"
     }
   },
   "filter": {
     "title": "Filtro",
+    "pattern": "Patrón:",
     "only": {
       "text": "Solo archivos",
       "key": "S"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "Nuevo:",
     "existing": "Existente:",
-    "one": "¿Sobrescribir este archivo?",
-    "many": "¿Sobrescribir todos los archivos?"
+    "exists": "El archivo ya existe."
   },
   "edit": {
     "saving": "guardando…",
@@ -681,7 +685,9 @@
     "aside": "Campo o botón siguiente",
     "back_aside": "Campo o botón anterior",
     "sift": "Lo escrito en Buscar muestra los ajustes coincidentes de todas las páginas",
-    "flip": "En Buscar, la página siguiente o anterior",
+    "flip": "En Buscar, la página siguiente o anterior; en otro sitio, la fila siguiente o anterior",
+    "turn": "Cambiar el valor de una lista",
+    "keyed": "  En la página Atajos las alternativas van tras una coma y las dos teclas de un atajo, tras un espacio (Ctrl+X X); auto toma la tecla del idioma y un campo vacío deja la acción solo en el menú.",
     "restore": "Restaurar el valor predeterminado del ajuste",
     "unsift": "Vaciar Buscar y luego cerrar",
     "sharing": "Compartir",
@@ -725,8 +731,8 @@
     "direct": "En el sitio"
   },
   "sizes": {
-    "long": "Entero: 3601G",
-    "short": "Corto: 3,5T"
+    "long": "Entero: 1234567",
+    "short": "Corto: 1,2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Opciones",
     "find": "Buscar:",
     "hint": "Ctrl+D restaura el valor predeterminado",
+    "secret": {
+      "stored": "guardada",
+      "missing": "falta"
+    },
     "reverts": "Ctrl+D restaura el valor predeterminado: {}",
     "unread": "Estas teclas no se pueden leer: {}",
     "kept": "{} también la quiere «{}»; la tecla se queda aquí",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Atajos",
-      "about": "Teclas de los paneles, el editor y el visor. Las alternativas van tras una coma y las dos teclas de un atajo, tras un espacio (Ctrl+X X); auto toma la tecla del idioma y un campo vacío deja la acción solo en el menú.",
+      "about": "Teclas de los paneles, el editor y el visor. F1 explica cómo escribirlas.",
       "panels": {
         "title": "Paneles",
         "help": "Ayuda",

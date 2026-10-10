@@ -17,6 +17,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/view.hpp"
 #include "twa/help.hpp"
+#include "twa/lang.hpp"
 #include "twa/panel.hpp"
 #include "twa/panels.hpp"
 #include "twa/preferences.hpp"
@@ -97,6 +98,18 @@ TRIAL("Size: the whole number while it fits, then a unit, in every writing") {
     same(twa::ui::sized(12345678, 7, mc, "."), std::string{"12056K"});
     same(twa::ui::sized(12345678, 7, mc_thousand, "."), std::string{"12345k"});
     same(twa::ui::sized(12345678, 7, norm_thousand, "."), std::string{"12345k"});
+}
+
+// The two forms in the options show one size written both ways, as the column of seven cells writes
+// it: the whole form keeps every byte of 1234567, the short form rounds it to 1.2M. An example that
+// the program would not write would teach the wrong thing.
+TRIAL("Size: the examples of the two forms in the options are what the column writes") {
+    const twa::Lang& said = twa::Lang::instance();
+    const std::string point = said.get("meta", "decimal");
+
+    ought(said.get("sizes", "long").ends_with(twa::ui::sized(1234567, 7, mc, point)));
+    ought(said.get("sizes", "short").ends_with(twa::ui::sized(1234567, 7, brief(mc), point)));
+    same(twa::ui::sized(1234567, 7, brief(mc), point), std::string{"1.2M"});
 }
 
 TRIAL("Size: the short form has three digits, the language's decimal mark, rounding across a boundary") {

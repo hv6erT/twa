@@ -645,6 +645,18 @@
         "under": true
       }
     },
+    "twa.menu.disabled": {
+      "256": {
+        "foreground": "gray",
+        "background": "rgb452",
+        "italic": true
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "lightgray",
+        "italic": true
+      }
+    },
     "twa.menu.frame": {
       "256": {
         "foreground": "black",
@@ -715,6 +727,14 @@
         "foreground": "black",
         "background": "lightgray",
         "italic": true
+      }
+    },
+    "twa.legend.disabled": {
+      "256": {
+        "foreground": "gray"
+      },
+      "16": {
+        "foreground": "gray"
       }
     },
     "twa.viewer": {

@@ -348,13 +348,13 @@
       "text": "No",
       "key": "N"
     },
-    "all": {
-      "text": "All",
-      "key": "l"
+    "overwrite": {
+      "text": "Overwrite",
+      "key": "v"
     },
-    "none": {
-      "text": "None",
-      "key": "e"
+    "overwriteall": {
+      "text": "Overwrite all",
+      "key": "l"
     },
     "abort": {
       "text": "Abort",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Skip",
       "key": "S"
+    },
+    "skipall": {
+      "text": "Skip all",
+      "key": "k"
     }
   },
   "filter": {
     "title": "Filter",
+    "pattern": "Pattern:",
     "only": {
       "text": "Files only",
       "key": "F"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "New:",
     "existing": "Existing:",
-    "one": "Overwrite this file?",
-    "many": "Overwrite all files?"
+    "exists": "The file already exists."
   },
   "edit": {
     "saving": "saving…",
@@ -681,7 +685,9 @@
     "aside": "Next field or button",
     "back_aside": "Previous field or button",
     "sift": "Typed in Find, shows the matching settings of every page",
-    "flip": "In Find, the next or previous page",
+    "flip": "In Find, the next or previous page; elsewhere the next or previous row",
+    "turn": "Change the value of a choice",
+    "keyed": "  On the Shortcuts page alternatives go after a comma, the two keys of a chord after a space (Ctrl+X X); auto takes the key of the language, and an empty field leaves the action in the menu only.",
     "restore": "Restore the default of the setting",
     "unsift": "Clear Find, then close",
     "sharing": "Sharing",
@@ -725,8 +731,8 @@
     "direct": "In place"
   },
   "sizes": {
-    "long": "Whole: 3601G",
-    "short": "Short: 3.5T"
+    "long": "Whole: 1234567",
+    "short": "Short: 1.2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Options",
     "find": "Find:",
     "hint": "Ctrl+D restores the default",
+    "secret": {
+      "stored": "saved",
+      "missing": "none"
+    },
     "reverts": "Ctrl+D restores the default: {}",
     "unread": "These keys cannot be read: {}",
     "kept": "{} is also wanted by \"{}\"; the key stays here",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Shortcuts",
-      "about": "Keys of the panels, the editor and the viewer. Alternatives go after a comma, the two keys of a chord after a space (Ctrl+X X); auto takes the key of the language, and an empty field leaves the action in the menu only.",
+      "about": "Keys of the panels, the editor and the viewer. F1 tells how to write them.",
       "panels": {
         "title": "Panels",
         "help": "Help",

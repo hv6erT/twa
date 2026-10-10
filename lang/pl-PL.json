@@ -348,13 +348,13 @@
       "text": "Nie",
       "key": "N"
     },
-    "all": {
-      "text": "Wszystkie",
-      "key": "W"
+    "overwrite": {
+      "text": "Nadpisz",
+      "key": "z"
     },
-    "none": {
-      "text": "Brak",
-      "key": "B"
+    "overwriteall": {
+      "text": "Nadpisz wszystkie",
+      "key": "w"
     },
     "abort": {
       "text": "Przerwij",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Pomiń",
       "key": "m"
+    },
+    "skipall": {
+      "text": "Pomiń wszystkie",
+      "key": "s"
     }
   },
   "filter": {
     "title": "Filtr",
+    "pattern": "Wzorzec:",
     "only": {
       "text": "Tylko pliki",
       "key": "T"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "Nowy:",
     "existing": "Istniejący:",
-    "one": "Zastąpić ten plik?",
-    "many": "Zastąpić wszystkie pliki?"
+    "exists": "Plik już istnieje."
   },
   "edit": {
     "saving": "zapisuję…",
@@ -681,7 +685,9 @@
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
     "sift": "Wpisane w polu Find pokazuje pasujące ustawienia ze wszystkich stron",
-    "flip": "W polu Find następna albo poprzednia strona",
+    "flip": "W polu Szukaj następna albo poprzednia strona, gdzie indziej następny albo poprzedni wiersz",
+    "turn": "Zmiana wartości wyboru",
+    "keyed": "  Na stronie Skróty zamienniki idą po przecinku, dwa klawisze jednego skrótu po spacji (Ctrl+X X); auto bierze klawisz języka, a puste pole zostawia czynność tylko w menu.",
     "restore": "Przywrócenie wartości domyślnej ustawienia",
     "unsift": "Wyczyszczenie Find, potem zamknięcie",
     "sharing": "Udostępnianie",
@@ -725,8 +731,8 @@
     "direct": "Wprost"
   },
   "sizes": {
-    "long": "Pełna: 3601G",
-    "short": "Krótka: 3,5T"
+    "long": "Pełna: 1234567",
+    "short": "Krótka: 1,2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Opcje",
     "find": "Szukaj:",
     "hint": "Ctrl+D przywraca domyślne",
+    "secret": {
+      "stored": "zapisany",
+      "missing": "brak"
+    },
     "reverts": "Ctrl+D przywraca domyślne: {}",
     "unread": "Tych klawiszy nie da się odczytać: {}",
     "kept": "{} ma też „{}”; klawisz zostaje tutaj",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Skróty",
-      "about": "Klawisze paneli, edytora i podglądu. Zamienniki po przecinku, dwa klawisze jednego skrótu po spacji (Ctrl+X X); auto bierze klawisz języka, a puste pole zostawia czynność tylko w menu.",
+      "about": "Klawisze paneli, edytora i podglądu. Jak je zapisywać, mówi F1.",
       "panels": {
         "title": "Panele",
         "help": "Pomoc",

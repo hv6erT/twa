@@ -470,20 +470,14 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     // child's wish. The page sits in a scroller with a bar, and the focus from Tab and the arrows
     // follows the field by itself.
     const auto whole = std::make_shared<talcite::ui::Column>();
-    const std::weak_ptr<talcite::ui::Column> inside = whole;
 
-    // Width as in the help: up to eighty columns, with a margin from the edge. Height from the
-    // content (as much as the column wants, plus the frame), because the pages are short and a
-    // full-screen window would be mostly empty; the room is the upper limit.
-    const talcite::ui::Box::Wish wish = [inside](talcite::ui::Size room) {
-        const int wide = std::min(80, room.wide - 8);
-        const int most = std::max(room.high - 2, 6);
-
-        const auto kept = inside.lock();
-
-        if (!kept) return talcite::ui::Size{wide, most};
-
-        return talcite::ui::Size{wide, std::min(kept->wants({wide - 2, most}).high + 2, most)};
+    // Width as in the help: up to eighty columns, with a margin from the edge. The height stays the
+    // same on every page, that of the tallest one, so the window does not jump up and down while
+    // the pages are turned. The tallest page is the keys page, longer than any screen, so the
+    // window takes the height of the room less a margin, and a shorter page leaves empty rows at
+    // its bottom.
+    const talcite::ui::Box::Wish wish = [](talcite::ui::Size room) {
+        return talcite::ui::Size{std::min(80, room.wide - 8), std::max(room.high - 2, 6)};
     };
 
     const auto box = std::make_shared<talcite::ui::Box>(wish);
@@ -547,20 +541,13 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     middle->children().add(stretched);
 
     // A scroller wants as much as it gets, and a column gives to its children in turn, so a tall
-    // page would push the buttons past the frame. The middle therefore sits in a box that wants as
-    // much as the middle, but no more than what is left minus three rows: a gap, the hint and the
-    // buttons. `room` in the wish is the free space from the column, so the box knows how much is
-    // left even though it knows nothing about the siblings below.
-    const std::weak_ptr<talcite::ui::Row> midst = middle;
-
-    const auto bounded = std::make_shared<talcite::ui::Box>([midst](talcite::ui::Size room) {
-        const auto kept = midst.lock();
-        const int most = std::max(room.high - 3, 0);
-
-        if (!kept) return talcite::ui::Size{room.wide, most};
-
-        return talcite::ui::Size{room.wide, std::min(kept->wants({room.wide, most}).high, most)};
-    });
+    // page would push the buttons past the frame. The middle therefore sits in a box that takes what
+    // is left minus three rows: a gap, the hint and the buttons. A short page leaves its empty rows
+    // there, so the hint and the buttons stand at the bottom of the window on every page. `room` in
+    // the wish is the free space from the column, so the box knows how much is left even though it
+    // knows nothing about the siblings below.
+    const auto bounded = std::make_shared<talcite::ui::Box>(
+        [](talcite::ui::Size room) { return talcite::ui::Size{room.wide, std::max(room.high - 3, 0)}; });
 
     bounded->children().add(middle);
 
@@ -681,23 +668,9 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     });
 
     // On opening the focus lands on Find, the first taker, and that is intended: letters go
-    // straight into the search, as in any settings window with a search field. To keep the list of
-    // sections at hand anyway, the up and down arrows go from the field to the list, and Enter
-    // means OK (below).
-    (void)kept_->find->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
-        const talcite::ui::Code code = what.key().code();
-
-        if (code == talcite::ui::Code::up || code == talcite::ui::Code::down) {
-            const auto found = std::find(kept_->sections.begin(), kept_->sections.end(), kept_->shown);
-            const int at = found == kept_->sections.end() ? 0 : static_cast<int>(found - kept_->sections.begin());
-            const int many = static_cast<int>(kept_->sections.size());
-            const int next = ((at + (code == talcite::ui::Code::down ? 1 : -1)) % many + many) % many;
-
-            show(kept_->sections[static_cast<std::size_t>(next)]);
-
-            return true;
-        }
-
+    // straight into the search, as in any settings window with a search field. The up and down
+    // arrows in Find turn the pages (`handle`), and Enter means OK (below).
+    (void)kept_->find->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent&) {
         if (kept_->find->text() != kept_->found) find(kept_->find->text());
 
         return false;
@@ -911,6 +884,27 @@ void Preferences::apply(Settings& into) const {
 // Whether the window was closed through OK. The screen asks after `CloseEvent`, because it cannot
 // tell OK from Cancel itself, and it applies the changes and puts on the skin only after OK.
 bool Preferences::changed() const { return kept_->changed; }
+
+// The up and down arrows in Find turn the pages, to keep the list of sections at hand while the
+// focus waits in the search. Here, in the window's own handling and not in a handler on the field,
+// so that the arrow ends with the page: past the field the window would move the focus with it, as
+// it does everywhere else on the pages.
+bool Preferences::handle(talcite::ui::KeyEvent& what) {
+    const talcite::ui::Code code = what.key().code();
+    const bool arrow = code == talcite::ui::Code::up || code == talcite::ui::Code::down;
+
+    if (!arrow || what.mods().shift || what.mods().ctrl || what.mods().alt || !kept_->find->focused())
+        return talcite::ui::Dialog::handle(what);
+
+    const auto found = std::find(kept_->sections.begin(), kept_->sections.end(), kept_->shown);
+    const int at = found == kept_->sections.end() ? 0 : static_cast<int>(found - kept_->sections.begin());
+    const int many = static_cast<int>(kept_->sections.size());
+    const int next = ((at + (code == talcite::ui::Code::down ? 1 : -1)) % many + many) % many;
+
+    show(kept_->sections[static_cast<std::size_t>(next)]);
+
+    return true;
+}
 
 // The root for which the libraries page asks for the library window (empty means the directory of
 // the active panel); nothing when the window was closed otherwise.

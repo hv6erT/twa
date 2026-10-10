@@ -64,6 +64,8 @@ private:
 
     void noted();
 
+    void stated();
+
     std::unique_ptr<Held> kept_;
 };
 

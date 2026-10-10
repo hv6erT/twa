@@ -102,8 +102,9 @@ constexpr std::array<Said, 5> chosen{{{"↑ ↓", "walk"},
 
 constexpr std::array<Said, 3> carded{{{"Tab", "aside"}, {"Shift+Tab", "back_aside"}, {"Esc", "shut"}}};
 
-constexpr std::array<Said, 5> optioned{{{"a-z", "sift"},
+constexpr std::array<Said, 6> optioned{{{"a-z", "sift"},
                                         {"↑ ↓", "flip"},
+                                        {"← →", "turn"},
                                         {"Tab", "aside"},
                                         {"Ctrl+D", "restore"},
                                         {"Esc", "unsift"}}};
@@ -396,6 +397,11 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
 
         listed(made, said, said.get("help", "chapter", chapter), *lines, column, wide);
     }
+
+    // The options chapter ends with how keys are written on the Shortcuts page, which the page
+    // itself only points to: a paragraph of rules above the fields would push them down at once.
+    paragraphs(made, said.get("help", "keyed"), wide);
+    made += '\n';
 
     // The Mailboxes chapter: what a mailbox is, its kinds and modes, and the consent dialog; taken
     // whole from the translation, like the sources below.

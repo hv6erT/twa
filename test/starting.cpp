@@ -588,8 +588,9 @@ TRIAL("Panel: This computer, volume names, the same path twice, the color of an 
 // --- Screen --------------------------------------------------------------------------------------
 
 // .. in a root leads to This computer with the cursor on the volume we came from; the bar disables
-// F2 to F8, and switching to the other panel, which is in a folder, enables them.
-TRIAL("Screen: .. from a root opens This computer, the bar disables file actions") {
+// F2 to F8, and switching to the other panel, which is in a folder, enables them. The File menu
+// dims its actions on files and its selections the same way, and keeps Stop and Quit as they were.
+TRIAL("Screen: .. from a root opens This computer, the bar and the File menu disable file actions") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -633,6 +634,20 @@ TRIAL("Screen: .. from a root opens This computer, the bar disables file actions
 
     ought(items[8]->enabled() && items[9]->enabled());
 
+    const talcite::ui::Menu& file = *one.menubar()->menus()[1];
+
+    // Whether the File menu item at `at` can be picked.
+    const auto live = [&file](std::size_t at) {
+        const auto* item = dynamic_cast<const talcite::ui::MenuItem*>(file.children()[at].get());
+
+        return item != nullptr && item->enabled();
+    };
+
+    for (const std::size_t at : {0, 1, 2, 3, 4, 5, 6, 9, 10, 11}) ought(!live(at));
+
+    ought(!live(7));
+    ought(live(13));
+
     // F7 and F2 on This computer open nothing.
     (void)pressed(one, talcite::ui::Code::f7);
     (void)pressed(one, talcite::ui::Code::f2);
@@ -641,6 +656,8 @@ TRIAL("Screen: .. from a root opens This computer, the bar disables file actions
     ought(pressed(one, talcite::ui::Code::tab));
 
     for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
+
+    for (const std::size_t at : {0, 1, 2, 3, 4, 5, 6, 9, 10, 11}) ought(live(at));
 
     ought(pressed(one, talcite::ui::Code::tab));
 
@@ -659,6 +676,8 @@ TRIAL("Screen: .. from a root opens This computer, the bar disables file actions
     ought(awaited(loop, [&one] { return !one.left()->computer() && !one.left()->entries().empty(); }));
 
     for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
+
+    for (const std::size_t at : {0, 1, 2, 3, 4, 5, 6, 9, 10, 11}) ought(live(at));
 
     ought(placed > before);
 }

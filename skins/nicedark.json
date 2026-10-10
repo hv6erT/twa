@@ -63,7 +63,8 @@
     },
     "twa.input": {
       "foreground": "lightgray",
-      "background": "black"
+      "background": "black",
+      "under": true
     },
     "twa.input.guess": {
       "foreground": "gray",
@@ -241,6 +242,10 @@
       "foreground": "brown",
       "background": "black"
     },
+    "twa.menu.disabled": {
+      "foreground": "gray",
+      "background": "black"
+    },
     "twa.menu.frame": {
       "foreground": "lightgray",
       "background": "black"
@@ -264,6 +269,9 @@
     "twa.legend.text": {
       "foreground": "lightgray",
       "background": "black"
+    },
+    "twa.legend.disabled": {
+      "foreground": "gray"
     },
     "twa.viewer": {
       "foreground": "lightgray",

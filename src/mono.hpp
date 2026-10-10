@@ -68,10 +68,16 @@ inline constexpr const char* mono = R"json({
     "twa.menu.key": {
       "bold": true
     },
+    "twa.menu.disabled": {
+      "faint": true
+    },
     "twa.legend.tag": {
       "reverse": true
     },
     "twa.legend.text": {},
+    "twa.legend.disabled": {
+      "faint": true
+    },
     "twa.message.title": {
       "bold": true
     },

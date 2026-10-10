@@ -601,6 +601,16 @@
         "background": "lightgray"
       }
     },
+    "twa.menu.disabled": {
+      "256": {
+        "foreground": "color244",
+        "background": "color250"
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "lightgray"
+      }
+    },
     "twa.menu.frame": {
       "256": {
         "foreground": "black",
@@ -661,6 +671,14 @@
       "16": {
         "foreground": "black",
         "background": "lightgray"
+      }
+    },
+    "twa.legend.disabled": {
+      "256": {
+        "foreground": "color244"
+      },
+      "16": {
+        "foreground": "gray"
       }
     },
     "twa.viewer": {

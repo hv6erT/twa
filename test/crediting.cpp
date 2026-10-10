@@ -334,7 +334,7 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
 
     std::vector<std::string> said;
 
-    for (int page = 0; page < 14; ++page) {
+    for (int page = 0; page < 20; ++page) {
         const talcite::View seen = one.render({{0, 0}, {80, 24}});
 
         for (int y = 0; y < seen.size().high; ++y) said.push_back(read(seen, y));

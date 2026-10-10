@@ -348,13 +348,13 @@
       "text": "Non",
       "key": "N"
     },
-    "all": {
-      "text": "Tous",
-      "key": "T"
-    },
-    "none": {
-      "text": "Aucun",
+    "overwrite": {
+      "text": "Écraser",
       "key": "c"
+    },
+    "overwriteall": {
+      "text": "Tout écraser",
+      "key": "T"
     },
     "abort": {
       "text": "Abandonner",
@@ -383,10 +383,15 @@
     "skip": {
       "text": "Passer",
       "key": "P"
+    },
+    "skipall": {
+      "text": "Tout passer",
+      "key": "s"
     }
   },
   "filter": {
     "title": "Filtre",
+    "pattern": "Motif :",
     "only": {
       "text": "Fichiers seulement",
       "key": "F"
@@ -438,8 +443,7 @@
   "clash": {
     "new": "Nouveau :",
     "existing": "Existant :",
-    "one": "Écraser ce fichier ?",
-    "many": "Écraser tous les fichiers ?"
+    "exists": "Le fichier existe déjà."
   },
   "edit": {
     "saving": "enregistrement…",
@@ -681,7 +685,9 @@
     "aside": "Champ ou bouton suivant",
     "back_aside": "Champ ou bouton précédent",
     "sift": "Tapé dans Chercher, montre les réglages correspondants de toutes les pages",
-    "flip": "Dans Chercher, la page suivante ou précédente",
+    "flip": "Dans Chercher, la page suivante ou précédente ; ailleurs, la ligne suivante ou précédente",
+    "turn": "Changer la valeur d’une liste",
+    "keyed": "  Sur la page Raccourcis, les variantes suivent une virgule, les deux touches d'un raccourci un espace (Ctrl+X X) ; auto prend la touche de la langue, un champ vide laisse l'action dans le menu seulement.",
     "restore": "Rétablir la valeur par défaut du réglage",
     "unsift": "Vider Chercher, puis fermer",
     "sharing": "Partage",
@@ -725,8 +731,8 @@
     "direct": "Sur place"
   },
   "sizes": {
-    "long": "Entier : 3601G",
-    "short": "Court : 3,5T"
+    "long": "Entier : 1234567",
+    "short": "Court : 1,2M"
   },
   "units": {
     "binary": "1024",
@@ -744,6 +750,10 @@
     "title": "Options",
     "find": "Chercher :",
     "hint": "Ctrl+D rétablit la valeur par défaut",
+    "secret": {
+      "stored": "enregistrée",
+      "missing": "absente"
+    },
     "reverts": "Ctrl+D rétablit la valeur par défaut : {}",
     "unread": "Ces touches sont illisibles : {}",
     "kept": "{} est aussi voulue par « {} » ; la touche reste ici",
@@ -787,7 +797,7 @@
     },
     "shortcuts": {
       "title": "Raccourcis",
-      "about": "Touches des panneaux, de l'éditeur et de la visionneuse. Les variantes suivent une virgule, les deux touches d'un raccourci un espace (Ctrl+X X) ; auto prend la touche de la langue, un champ vide laisse l'action dans le menu seulement.",
+      "about": "Touches des panneaux, de l'éditeur et de la visionneuse. F1 explique comment les écrire.",
       "panels": {
         "title": "Panneaux",
         "help": "Aide",

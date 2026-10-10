@@ -93,7 +93,9 @@ struct Setting<T>::Held {
     std::shared_ptr<talcite::ui::Field> field;
     std::shared_ptr<talcite::ui::Select> select;
     std::shared_ptr<talcite::ui::Span> mark;
+    std::shared_ptr<talcite::ui::Span> told;
     bool flagged = false;
+    bool stored = false;
 
     std::vector<std::string> options;
     std::vector<std::string> labels;
@@ -181,9 +183,10 @@ struct Setting<T>::Held {
     }
 };
 
-// The row is rebuilt from scratch at every change of shape (`options`, `range`), because the control
-// changes its class, not just its state. The value survives the rebuild: what was in the old control
-// goes into the new one.
+// The row is rebuilt from scratch at every change of shape (`options`, `range`, `concealed`), because
+// the control changes its class or its drawing, not just its state. The value survives the rebuild:
+// what was in the old control goes into the new one. A concealed setting is the one with the word
+// about the stored value (`told`), so its field draws dots and the word stands after the mark.
 template <typename T>
 void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
     row = std::make_shared<talcite::ui::Row>(2);
@@ -220,6 +223,7 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
     } else {
         if (options.empty()) {
             field = std::make_shared<talcite::ui::Field>(letters);
+            field->concealed(told != nullptr);
             row->children().add(field);
         } else {
             // The selection is as wide as a text field rather than its longest entry, so the
@@ -236,6 +240,8 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
     mark = std::make_shared<talcite::ui::Span>(std::string{});
     mark->role("twa.setting.plain");
     row->children().add(mark);
+
+    if (told) row->children().add(told);
 
     owner.children().clear();
     owner.children().add(row);
@@ -258,6 +264,7 @@ Setting<T>::Setting(const Settings& from, std::string label, std::vector<std::st
     const T now = from.get<T>(Store::Road{kept_->roaded()});
 
     kept_->plain = from.plain<T>(Store::Road{kept_->roaded()});
+    kept_->stored = now != kept_->plain;
 
     kept_->built(*this, now);
     hinted();
@@ -376,8 +383,27 @@ void Setting<T>::concealed(bool on) {
     } else {
         if (!kept_->options.empty()) throw std::logic_error{"A setting with options cannot be concealed."};
 
-        kept_->field->concealed(on);
+        if (on) {
+            kept_->told = std::make_shared<talcite::ui::Span>(std::string{});
+            kept_->told->role("twa.setting.plain");
+        } else {
+            kept_->told.reset();
+        }
+
+        kept_->built(*this, value());
+        hinted();
+        stated();
     }
+}
+
+// The dots say nothing when the field is empty, and the eye cannot tell a key from a typo, so a
+// concealed setting says next to the field whether the settings hold a value. It speaks of what is
+// stored, not of the draft: until OK the stored key is what the program uses.
+template <typename T>
+void Setting<T>::stated() {
+    if (!kept_->told) return;
+
+    kept_->told->text(Lang::instance().get("settings", "secret", kept_->stored ? "stored" : "missing"));
 }
 
 // Marks the row with an exclamation mark, for a value the window warns about (keys that cannot be
@@ -457,6 +483,10 @@ void Setting<T>::apply(Settings& into) const {
 template <typename T>
 void Setting<T>::revert(const Settings& from) {
     const T stored = from.get<T>(Store::Road{kept_->roaded()});
+
+    kept_->stored = stored != kept_->plain;
+
+    stated();
 
     if (value() != stored) value(stored);
 }

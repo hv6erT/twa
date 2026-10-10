@@ -44,6 +44,9 @@ public:
 
     [[nodiscard]] const std::optional<std::filesystem::path>& shelved() const;
 
+protected:
+    bool handle(talcite::ui::KeyEvent& what) override;
+
 private:
     struct Held;
 

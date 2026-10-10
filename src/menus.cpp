@@ -431,7 +431,8 @@ void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
 // The Left and Right menus as in Midnight Commander (create_panel_menu in filemanager.c): the panel
 // modes, then format, sort order, filter and encoding, then connections, and refreshing last. The
 // modes, Sort order..., Filter..., This computer, Go to... and Rescan work; the rest stands in its
-// place and waits for something to do.
+// place, dimmed, so that the menu keeps the shape of MC's and still promises nothing that does not
+// work: a dimmed item answers neither its letter nor a click.
 void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel) {
     const Lang& said = Lang::instance();
 
@@ -464,10 +465,10 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
         return true;
     });
-    (void)put("tree");
-    (void)put("panelize");
+    put("tree")->enabled(false);
+    put("panelize")->enabled(false);
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
-    (void)put("format");
+    put("format")->enabled(false);
 
     (void)put("sort")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         sorting(panels);
@@ -479,11 +480,11 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
         return true;
     });
-    (void)put("encoding");
+    put("encoding")->enabled(false);
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
-    (void)put("ftp");
-    (void)put("shell");
-    (void)put("sftp");
+    put("ftp")->enabled(false);
+    put("shell")->enabled(false);
+    put("sftp")->enabled(false);
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
     // This computer under the key of the side, and Go to... under its own: the hint says what works
@@ -689,7 +690,14 @@ void Panels::Menus::legended(Panels& one) {
 // actions on files have nothing to work on (`Panels::reachable`): they go dim and come back when the
 // active panel stands in a folder again. Called after every change of the active panel and after
 // every visit.
+//
+// The File menu follows the same truth: its actions on files, and the selections, go dim on This
+// computer. Not by `reachable`, which also asks for the focus in the table: while a menu is open the
+// focus is in the menu, and the item must still work.
 void Panels::Menus::governed(Panels& one) {
+    for (const std::weak_ptr<talcite::ui::MenuItem>& item : one.filed_)
+        if (const auto held = item.lock()) held->enabled(!one.active()->computer());
+
     for (const std::shared_ptr<talcite::ui::LegendItem>& item : one.legend()->items()) {
         if (item->keys().empty()) continue;
 
@@ -797,11 +805,16 @@ void Panels::Menus::did(Panels& one, Act act) {
 void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 
-    const auto put = [&one, &said](const char* key, std::string hint = {}) {
+    panels.filed_.clear();
+
+    // Every item made here works on files or on the selection, so `governed` dims it on This
+    // computer; the Stop item is the exception and leaves the list again below.
+    const auto put = [&one, &said, &panels](const char* key, std::string hint = {}) {
         const std::shared_ptr<talcite::ui::MenuItem> made =
             itemed(said.get("file", key, "text"), said.get("file", key, "key"), std::move(hint));
 
         one.children().add(made);
+        panels.filed_.push_back(made);
 
         return made;
     };
@@ -844,6 +857,8 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
     // Stopping the file operations is live only while one runs (`Panels::hauled`).
     const std::shared_ptr<talcite::ui::MenuItem> stopping = put("halt", panels.shortcuts().shown(Act::halt));
+
+    panels.filed_.pop_back();
 
     (void)stopping->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.halt();

@@ -493,6 +493,10 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(line_of(seen, "Restore the default of the setting") > 0);
     ought(line_of(seen, "Function keys") < 0);
 
+    // The rules for writing keys stand in the options chapter, since the Shortcuts page only points
+    // to them.
+    ought(line_of(seen, "On the Shortcuts page alternatives go after a comma") > 0);
+
     twa::shelf::Plan plan;
 
     plan.library = twa::shelf::Library{nooked("twa-ksztalt-f1"), twa::shelf::Layout::jellyfin, twa::shelf::Realm::film};

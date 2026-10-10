@@ -241,6 +241,10 @@
       "foreground": "white",
       "background": "blue"
     },
+    "twa.menu.disabled": {
+      "foreground": "gray",
+      "background": "blue"
+    },
     "twa.menu.frame": {
       "foreground": "lightgray",
       "background": "blue"
@@ -264,6 +268,9 @@
     "twa.legend.text": {
       "foreground": "black",
       "background": "lightgray"
+    },
+    "twa.legend.disabled": {
+      "foreground": "gray"
     },
     "twa.viewer": {
       "foreground": "lightgray",

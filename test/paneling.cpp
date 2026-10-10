@@ -422,6 +422,20 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         same(destination->text(), std::string{"Go to..."});
         same(destination->hint(), std::string{"Ctrl+G"});
         ought(destination->keys().contains(talcite::ui::Key{U'o'}));
+
+        // Tree, Panelize, Listing format, Encoding and the three connections do nothing yet, so
+        // they stand dimmed; the working items stay live.
+        for (const std::size_t at : {3, 4, 6, 9, 11, 12, 13}) {
+            const auto* dead = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
+
+            ought(dead != nullptr && !dead->enabled());
+        }
+
+        for (const std::size_t at : {0, 1, 2, 7, 8, 15, 16, 18}) {
+            const auto* working = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
+
+            ought(working != nullptr && working->enabled());
+        }
     }
 
     // `Command` has thirteen items: User menu (a second way to F2), Library settings..., Card...

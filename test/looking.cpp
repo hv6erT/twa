@@ -231,6 +231,27 @@ TRIAL("Appearance: variants by level, the highest one not above the terminal's")
     same(made.style("twa.x"), Style{});
 }
 
+// A role the layer below also has, written by the skin only for 16 colors: a terminal with more
+// colors steps down to the skin's own level and does not take the colorless style of the layer.
+// Most skins ported from Midnight Commander have no rgb level at all.
+TRIAL("Appearance: a role written for fewer colors keeps them on a richer terminal") {
+    fresh();
+
+    planted("niski", R"({"styles":{"twa.menu":{"16":{"foreground":"red","background":"blue"}}}})");
+
+    talcite::ui::Skin made = skins::read("niski").await();
+
+    for (const Colors level : {Colors::ansi, Colors::palette, Colors::rgb}) {
+        made.colors(level);
+
+        same(made.style("talcite.menu").foreground, solid(128, 0, 0));
+    }
+
+    // Below the skin's lowest level the layer underneath still speaks.
+    made.colors(Colors::mono);
+    ought(made.style("talcite.menu").foreground.transparent);
+}
+
 TRIAL("Appearance: a glyph with an ASCII and a unicode version") {
     fresh();
 
@@ -448,6 +469,93 @@ TRIAL("Appearance: shipped skins stay within ASCII on a terminal without unicode
                 ::proving::fell(__FILE__, __LINE__,
                                 name + ": " + key + " gives U+" + std::to_string(got) +
                                     " on a terminal without unicode");
+        }
+
+        ++seen;
+    }
+
+    ought(seen > 20);
+}
+
+// A dimmed menu item and key-bar field have a style of their own in every shipped skin, like a
+// disabled button: the item keeps the menu's background and changes the text color, and the
+// dimmed color stays visible on the menu and on both parts of a key-bar field. The built-in black
+// and white skin dims with faint text.
+TRIAL("Appearance: shipped skins dim menu items and key-bar fields with a visible color") {
+    fresh();
+
+    std::error_code why;
+
+    int seen = 0;
+
+    for (const auto& file : stdfs::directory_iterator{root() / "skins", why}) {
+        if (file.path().extension() != ".json") continue;
+
+        const std::string name = talcite::fs::to_string(file.path().stem());
+
+        shipped(name);
+
+        talcite::ui::Skin made = skins::read(name).await();
+
+        for (const Colors level : {Colors::ansi, Colors::palette, Colors::rgb}) {
+            made.colors(level);
+
+            const Style menu = made.style("talcite.menu");
+            const Style dimmed = made.style("talcite.menu.disabled");
+            const Style gone = made.style("talcite.legend.disabled");
+            const Style tag = Style::merge(made.style("talcite.legend.tag"), gone);
+            const Style text = Style::merge(made.style("talcite.legend.text"), gone);
+
+            const std::string where = name + " at level " + std::to_string(static_cast<int>(level));
+
+            if (dimmed.background != menu.background || dimmed.foreground == menu.foreground ||
+                dimmed.foreground == dimmed.background)
+                ::proving::fell(__FILE__, __LINE__, where + ": the dimmed menu item");
+
+            if (gone.foreground.transparent || tag.foreground == tag.background ||
+                text.foreground == text.background)
+                ::proving::fell(__FILE__, __LINE__, where + ": the dimmed key-bar field");
+        }
+
+        ++seen;
+    }
+
+    ought(seen > 20);
+
+    talcite::ui::Skin plain = skins::read("mono").await();
+
+    ought(plain.style("talcite.menu.disabled").faint);
+    ought(plain.style("talcite.legend.disabled").faint);
+}
+
+// A text field must not look like the text around it. In every shipped skin it stands out from the
+// window it lies in, by its own background or, where the skin gives it the window's background,
+// by an underline as in talcite's built-in skin.
+TRIAL("Appearance: shipped skins set a text field off from its window") {
+    fresh();
+
+    std::error_code why;
+
+    int seen = 0;
+
+    for (const auto& file : stdfs::directory_iterator{root() / "skins", why}) {
+        if (file.path().extension() != ".json") continue;
+
+        const std::string name = talcite::fs::to_string(file.path().stem());
+
+        shipped(name);
+
+        talcite::ui::Skin made = skins::read(name).await();
+
+        for (const Colors level : {Colors::ansi, Colors::palette, Colors::rgb}) {
+            made.colors(level);
+
+            const Style field = made.style("talcite.input");
+
+            if (field.background == made.style("talcite.frame").background && !field.under)
+                ::proving::fell(__FILE__, __LINE__,
+                                name + " at level " + std::to_string(static_cast<int>(level)) +
+                                    ": the field looks like the window");
         }
 
         ++seen;
