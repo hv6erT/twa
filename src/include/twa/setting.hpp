@@ -33,6 +33,8 @@ public:
 
     void concealed(bool on);
 
+    void flagged(bool on);
+
     [[nodiscard]] const std::string& label() const;
 
     [[nodiscard]] const std::vector<std::string>& road() const;

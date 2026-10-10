@@ -140,6 +140,17 @@ std::optional<Act> Shortcuts::named(std::string_view name) {
     return std::nullopt;
 }
 
+// Whether the action can take "auto": only those whose shortcut the language files hold.
+bool Shortcuts::automatic(Act act) { return row(act).section != nullptr; }
+
+// Whether a value in the settings means something for the action: keys that read, or "auto" where
+// the language has a shortcut. The options window refuses OK on anything else.
+bool Shortcuts::readable(Act act, std::string_view written) {
+    if (written == "auto") return automatic(act);
+
+    return parsed(written).has_value();
+}
+
 // Reads the written form, also of the shortcuts in the language files: alternatives separated by a
 // comma and a space, each one key or two separated by a space ("Ins, Ctrl+T", "Ctrl+X X"). Russian
 // and Ukrainian need two alternatives for one action, "Alt+K, Alt+Л": with the ЙЦУКЕН layout the

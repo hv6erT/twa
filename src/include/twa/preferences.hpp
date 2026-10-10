@@ -49,6 +49,12 @@ private:
 
     void paged();
 
+    void checked();
+
+    void hinted();
+
+    [[nodiscard]] bool readable();
+
     std::unique_ptr<Held> kept_;
 };
 

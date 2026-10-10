@@ -30,6 +30,7 @@
 #include "twa/setting.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
+#include "twa/shortcuts.hpp"
 #include "dialogs.hpp"
 #include "shelves.hpp"
 #include "text.hpp"
@@ -71,7 +72,7 @@ namespace twa::ui {
 
 namespace {
 
-enum class Kind : std::uint8_t { flag, number, secret, choice, list };
+enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys };
 
 // One row of the table of pages: the key in the section, the type, and what the type needs: a range
 // for a number, a list of values with labels for a choice, a dictionary for a word list (without a
@@ -88,17 +89,30 @@ enum class Offered : std::uint8_t {
 };
 
 struct Entry {
-    const char* key;
+    std::string_view key;
     Kind kind;
     int least = 0;
     int most = 0;
     Offered offered = Offered::none;
 };
 
+// A page's settings live under `section`, or one level deeper, under `inner`: the keys of the panel
+// screen are shortcuts.panels.copy, while their labels stay under settings.shortcuts.
 struct Page {
     const char* section;
     std::vector<Entry> entries;
+    const char* inner = nullptr;
 };
+
+// The page of keys: one field for every action of the panel screen, in the order of the settings.
+// The field holds the written form of `Shortcuts`, so what one types here is what stands in the file.
+Page keyed() {
+    Page made{"shortcuts", {}, "panels"};
+
+    for (const Act act : Shortcuts::acts()) made.entries.push_back({Shortcuts::name(act), Kind::keys});
+
+    return made;
+}
 
 // Labels beside values for lists written into the program: the value goes to the store, the label
 // to the screen.
@@ -222,6 +236,7 @@ std::vector<Page> tabled() {
          {{"wrap", Kind::flag},
           {"scrollbar", Kind::flag},
           {"save", Kind::choice, 0, 0, Offered::saves}}},
+        keyed(),
         {"libraries", {}},
         {"shelf",
          {{"confirm_erase", Kind::flag},
@@ -262,6 +277,12 @@ struct Made {
     std::shared_ptr<Knob> node;
 };
 
+// A field of the keys page with its action, for the checks of the draft (`Preferences::checked`).
+struct Keyed {
+    Act act;
+    std::shared_ptr<Setting<std::string>> node;
+};
+
 }
 
 struct Preferences::Held {
@@ -278,6 +299,8 @@ struct Preferences::Held {
     const Knob* aimed = nullptr;
 
     std::vector<std::shared_ptr<talcite::ui::Row>> rows;
+    std::vector<Keyed> keyed;
+    std::map<const Knob*, std::string> warned;
 
     std::string shown;
     std::string found;
@@ -289,11 +312,17 @@ struct Preferences::Held {
 
 namespace {
 
-// A `Setting<T>` node for one entry of the table, bound to the key section.key.
+// A `Setting<T>` node for one entry of the table, bound to the key section.key, or
+// section.inner.key on a page with an inner level.
 template <typename T>
-std::shared_ptr<Setting<T>> made(const Settings& from, const std::string& section, const Entry& one,
-                                 const std::string& label) {
-    return std::make_shared<Setting<T>>(from, label, std::vector<std::string>{section, one.key});
+std::shared_ptr<Setting<T>> made(const Settings& from, const Page& page, const Entry& one, const std::string& label) {
+    std::vector<std::string> road{page.section};
+
+    if (page.inner != nullptr) road.emplace_back(page.inner);
+
+    road.emplace_back(one.key);
+
+    return std::make_shared<Setting<T>>(from, label, std::move(road));
 }
 
 }
@@ -319,23 +348,23 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
             std::shared_ptr<Knob> node;
 
             switch (one.kind) {
-                case Kind::flag: node = made<bool>(settings, page.section, one, label); break;
+                case Kind::flag: node = made<bool>(settings, page, one, label); break;
                 case Kind::number: {
-                    const auto shaped = made<int>(settings, page.section, one, label);
+                    const auto shaped = made<int>(settings, page, one, label);
 
                     shaped->range(one.least, one.most);
                     node = shaped;
                     break;
                 }
                 case Kind::secret: {
-                    const auto shaped = made<std::string>(settings, page.section, one, label);
+                    const auto shaped = made<std::string>(settings, page, one, label);
 
                     shaped->concealed(true);
                     node = shaped;
                     break;
                 }
                 case Kind::choice: {
-                    const auto shaped = made<std::string>(settings, page.section, one, label);
+                    const auto shaped = made<std::string>(settings, page, one, label);
                     auto [values, labels] = offered(one.offered, offers);
 
                     shaped->options(std::move(values), std::move(labels));
@@ -343,16 +372,28 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                     break;
                 }
                 case Kind::list: {
-                    const auto shaped = made<std::vector<std::string>>(settings, page.section, one, label);
+                    const auto shaped = made<std::vector<std::string>>(settings, page, one, label);
 
                     shaped->options(offered(one.offered, offers).first);
 
                     node = shaped;
                     break;
                 }
+                case Kind::keys: {
+                    const auto shaped = made<std::string>(settings, page, one, label);
+
+                    if (const std::optional<Act> act = Shortcuts::named(one.key)) kept_->keyed.push_back({*act, shaped});
+
+                    node = shaped;
+                    break;
+                }
             }
 
-            kept_->all.push_back(Made{page.section, one.key, label, node});
+            // Find matches the path of the file too, so the keys answer to "panels.copy" as well.
+            const std::string key = page.inner != nullptr ? std::string{page.inner} + "." + std::string{one.key}
+                                                          : std::string{one.key};
+
+            kept_->all.push_back(Made{page.section, key, label, node});
         }
 
         if (page.entries.empty()) kept_->all.push_back(Made{page.section, {}, {}, std::make_shared<Shelves>(settings)});
@@ -494,7 +535,11 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     box->children().add(frame);
     children().add(box);
 
+    // OK waits while some keys cannot be read: the window shows the field and says why
+    // (`readable`).
     (void)ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        if (!readable()) return true;
+
         kept_->changed = true;
         close();
 
@@ -548,19 +593,10 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return false;
     });
 
-    // The hint line tells the default of the focused setting: "Ctrl+D restores the default:
-    // Unicode". The setting's own row has only a star for it, as the label and the field fill the
-    // window. The focus is on a control, and the setting above it knows the default, so we go up. A
-    // change of value (Ctrl+D too) updates the text, always for the focused setting, whichever one
-    // changed.
-    const auto hinted = [this] {
-        const std::string fallback = kept_->aimed != nullptr ? kept_->aimed->fallback() : std::string{};
-        const Lang& said = Lang::instance();
-
-        kept_->hint->text(fallback.empty() ? said.get("settings", "hint") : filled(said.get("settings", "reverts"), {fallback}));
-    };
-
-    (void)on<talcite::ui::FocusEvent>([this, hinted](talcite::ui::FocusEvent& what) {
+    // The focus is on a control, and the setting above it is the one the hint line speaks of
+    // (`hinted`), so we go up. A change of value (Ctrl+D too) checks the keys again and updates the
+    // text, always for the focused setting, whichever one changed.
+    (void)on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent& what) {
         const talcite::ui::Node* one = dynamic_cast<const talcite::ui::Node*>(what.target());
 
         while (one != nullptr && one != this && dynamic_cast<const Knob*>(one) == nullptr) one = one->parent();
@@ -571,7 +607,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return false;
     });
 
-    (void)on<SettingEvent>([hinted](SettingEvent&) {
+    (void)on<SettingEvent>([this](SettingEvent&) {
+        checked();
         hinted();
 
         return false;
@@ -616,10 +653,86 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return false;
     });
 
+    checked();
+
     show(kept_->sections.front());
 }
 
 Preferences::~Preferences() = default;
+
+// Checks the draft of the keys page, as the panel screen would read it: a field that cannot be read
+// and two actions that want one key get an exclamation mark, and the hint line says why when the
+// field has the focus. The draft goes into settings of its own, so nothing reaches the real ones
+// before OK; a field that cannot be read stays out of it, as the screen would ignore it too.
+void Preferences::checked() {
+    const Lang& said = Lang::instance();
+
+    Settings draft{std::filesystem::path{}};
+
+    kept_->warned.clear();
+
+    for (const Keyed& one : kept_->keyed) {
+        one.node->flagged(false);
+
+        if (Shortcuts::readable(one.act, one.node->value())) one.node->apply(draft);
+        else kept_->warned[one.node.get()] = filled(said.get("settings", "unread"), {one.node->value()});
+    }
+
+    const Shortcuts keys = Shortcuts::read(draft);
+
+    // The label of an action, without the padding that aligns the fields.
+    const auto labeled = [&said](Act act) { return said.get("settings", "shortcuts", Shortcuts::name(act)); };
+
+    for (const Clash& one : keys.clashes()) {
+        const std::string chord = Shortcuts::written(one.chord);
+
+        for (const Keyed& each : kept_->keyed) {
+            if (each.act == one.kept)
+                kept_->warned.try_emplace(each.node.get(), filled(said.get("settings", "kept"), {chord, labeled(one.lost)}));
+
+            if (each.act == one.lost)
+                kept_->warned.try_emplace(each.node.get(), filled(said.get("settings", "lost"), {chord, labeled(one.kept)}));
+        }
+    }
+
+    for (const Keyed& one : kept_->keyed)
+        if (kept_->warned.contains(one.node.get())) one.node->flagged(true);
+}
+
+// The hint line for the focused setting: why it has an exclamation mark, when it has one, or what
+// Ctrl+D would bring back: "Ctrl+D restores the default: Unicode". The setting's own row has only a
+// star for the default, as the label and the field fill the window.
+void Preferences::hinted() {
+    const Lang& said = Lang::instance();
+
+    if (const auto found = kept_->warned.find(kept_->aimed); found != kept_->warned.end()) {
+        kept_->hint->text(found->second);
+
+        return;
+    }
+
+    const std::string fallback = kept_->aimed != nullptr ? kept_->aimed->fallback() : std::string{};
+
+    kept_->hint->text(fallback.empty() ? said.get("settings", "hint") : filled(said.get("settings", "reverts"), {fallback}));
+}
+
+// Whether every field of the keys page can be read. When one cannot, the window goes to its page,
+// the field gets the focus and the hint line says what is wrong, so OK has nothing to save yet.
+bool Preferences::readable() {
+    for (const Keyed& one : kept_->keyed) {
+        if (Shortcuts::readable(one.act, one.node->value())) continue;
+
+        if (!kept_->found.empty()) find({});
+
+        show("shortcuts");
+
+        one.node->focus();
+
+        return false;
+    }
+
+    return true;
+}
 
 // The names of all sections, in the order of the pages.
 std::vector<std::string> Preferences::sections() const { return kept_->sections; }

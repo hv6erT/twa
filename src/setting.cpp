@@ -37,7 +37,8 @@ namespace twa::ui {
 // (`std::vector<std::string>`) is a wider field with comma-separated words, as on the item card, and
 // its list of values is then a dictionary rather than a choice. The row holds the label, the control
 // and an asterisk that appears only when the value differs from the built-in one, so a single glance
-// shows what the user changed. What they would get back (`fallback`) is shown in the window's hint
+// shows what the user changed; a value the window warns about has an exclamation mark in place of
+// the asterisk (`flagged`). What they would get back (`fallback`) is shown in the window's hint
 // line for the focused setting. The row itself has no room for it: a label, a 24-column field and the
 // built-in value do not fit in an 80-column window.
 //
@@ -92,6 +93,7 @@ struct Setting<T>::Held {
     std::shared_ptr<talcite::ui::Field> field;
     std::shared_ptr<talcite::ui::Select> select;
     std::shared_ptr<talcite::ui::Span> mark;
+    bool flagged = false;
 
     std::vector<std::string> options;
     std::vector<std::string> labels;
@@ -370,6 +372,17 @@ void Setting<T>::concealed(bool on) {
     }
 }
 
+// Marks the row with an exclamation mark, for a value the window warns about (keys that cannot be
+// read or that another action takes); the window says why in its hint line. The mark takes the place
+// of the asterisk, since a warning matters more than a changed value, and survives a rebuild of the
+// row.
+template <typename T>
+void Setting<T>::flagged(bool on) {
+    kept_->flagged = on;
+
+    hinted();
+}
+
 // The label shown in front of the control.
 template <typename T>
 const std::string& Setting<T>::label() const {
@@ -468,12 +481,20 @@ std::string Setting<T>::fallback() const {
     return said;
 }
 
-// Shows the asterisk after the control when the value differs from the built-in one. The built-in
-// value itself is shown in the window's hint line for the focused setting, since the setting's row
-// has no room for it.
+// Shows the asterisk after the control when the value differs from the built-in one, or the
+// exclamation mark of a warning in its place (`flagged`). The built-in value itself is shown in the
+// window's hint line for the focused setting, since the setting's row has no room for it.
 template <typename T>
 void Setting<T>::hinted() {
+    if (kept_->flagged) {
+        kept_->mark->text("!");
+        kept_->mark->role("twa.state.clashing");
+
+        return;
+    }
+
     kept_->mark->text(differs() ? std::string{"*"} : std::string{});
+    kept_->mark->role("twa.setting.plain");
 }
 
 // A change from the control: a value other than the last known one is announced with

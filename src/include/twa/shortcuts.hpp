@@ -75,6 +75,10 @@ public:
 
     [[nodiscard]] static std::optional<Act> named(std::string_view name);
 
+    [[nodiscard]] static bool automatic(Act act);
+
+    [[nodiscard]] static bool readable(Act act, std::string_view written);
+
     [[nodiscard]] static std::optional<std::vector<Chord>> parsed(std::string_view written);
 
     [[nodiscard]] static std::string written(const Chord& chord);

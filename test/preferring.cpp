@@ -22,8 +22,10 @@
 #include "talcite/view.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
+#include "twa/setting.hpp"
 #include "twa/skins.hpp"
 #include "twa/settings.hpp"
+#include "twa/shortcuts.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"
@@ -105,6 +107,55 @@ void pressed(Stage& stage, talcite::ui::Code code) {
     (void)stage.dispatch(one);
 }
 
+// The label of the first setting row whose mark (the asterisk or the exclamation mark) got no room,
+// or empty. A row hands its children what is left in turn, so the mark at its end is the one that
+// loses when a long label and the control take everything.
+std::string squeezed(const talcite::ui::Node& under) {
+    if (dynamic_cast<const twa::ui::Knob*>(&under) != nullptr && under.children().many() == 1) {
+        const talcite::ui::Node& row = *under.children()[0];
+
+        if (row.area().size.wide > 0 && row.area().size.high > 0 && row.children().many() >= 3) {
+            const auto* mark = dynamic_cast<const talcite::ui::Span*>(row.children()[2].get());
+            const auto* label = dynamic_cast<const talcite::ui::Span*>(row.children()[0].get());
+
+            if (mark != nullptr && !mark->text().empty() && mark->area().size.wide < 1)
+                return label != nullptr ? label->text() : std::string{"?"};
+        }
+    }
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (std::string found = squeezed(*under.children()[at]); !found.empty()) return found;
+
+    return {};
+}
+
+// Puts the exclamation mark on every setting under the node, or takes it away, so that every row
+// shows a mark: the widest the rows ever get.
+void flagged(talcite::ui::Node& under, bool on) {
+    if (auto* one = dynamic_cast<twa::ui::Setting<std::string>*>(&under)) one->flagged(on);
+    if (auto* one = dynamic_cast<twa::ui::Setting<bool>*>(&under)) one->flagged(on);
+    if (auto* one = dynamic_cast<twa::ui::Setting<int>*>(&under)) one->flagged(on);
+    if (auto* one = dynamic_cast<twa::ui::Setting<std::vector<std::string>>*>(&under)) one->flagged(on);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) flagged(*under.children()[at], on);
+}
+
+// The text setting at the given path, anywhere under the node, or null.
+twa::ui::Setting<std::string>* setting(talcite::ui::Node& under, const std::vector<std::string>& road) {
+    if (auto* mine = dynamic_cast<twa::ui::Setting<std::string>*>(&under); mine != nullptr && mine->road() == road)
+        return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (twa::ui::Setting<std::string>* found = setting(*under.children()[at], road); found != nullptr) return found;
+
+    return nullptr;
+}
+
+// The field of an action on the keys page.
+twa::ui::Setting<std::string>* keyed(Stage& stage, const char* name) {
+    return setting(*stage.window, {"shortcuts", "panels", name});
+}
+
 // A single-line text that does not fit is cut without an ellipsis and without a trace; this is how
 // the default of a setting shown in its row can vanish. We look for nodes that want more room than
 // they got.
@@ -130,10 +181,11 @@ TRIAL("Options: sections in file order, opening on appearance") {
 
     const std::vector<std::string> sections = stage.window->sections();
 
-    same(sections.size(), std::size_t{8});
+    same(sections.size(), std::size_t{9});
     same(sections.front(), std::string{"appearance"});
     same(sections[2], std::string{"editor"});
-    same(sections[6], std::string{"share"});
+    same(sections[3], std::string{"shortcuts"});
+    same(sections[7], std::string{"share"});
     same(sections.back(), std::string{"keys"});
     same(stage.window->shown(), std::string{"appearance"});
 
@@ -644,6 +696,23 @@ TRIAL("Options: in every language the texts fit on every page") {
             if (const std::string cut = clipped(*stage.window); !cut.empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
 
+            // The keys page warns with the mark at the end of a row, so there every row with its
+            // mark, on a screen tall enough to lay out the lower rows, must leave the mark its room.
+            flagged(*stage.window, true);
+
+            (void)stage.render({{0, 0}, {80, 60}});
+
+            if (section == "shortcuts")
+                if (const std::string tight = squeezed(*stage.window); !tight.empty())
+                    ::proving::fell(__FILE__, __LINE__, code + ": no room for the mark on page " + section + ": " + tight);
+
+            if (const std::string cut = clipped(*stage.window); !cut.empty())
+                ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
+
+            flagged(*stage.window, false);
+
+            (void)stage.render({{0, 0}, {80, 24}});
+
             std::vector<talcite::ui::Select*> found;
 
             selects(*stage.window, found);
@@ -772,4 +841,143 @@ TRIAL("Options: the hint line tells the default of the focused setting") {
     shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, plain));
+}
+
+// The keys page: a field for every action of the panel screen in the written form of the settings,
+// and OK writes a changed field under shortcuts.panels, the path the screen reads.
+TRIAL("Options: the keys page has a field for every action, and OK writes it under shortcuts.panels") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("shortcuts");
+
+    const View shown = stage.render({{0, 0}, {80, 40}});
+
+    ought(anywhere(shown, "Copy"));
+    ought(anywhere(shown, "Ins, Ctrl+T"));
+
+    for (const twa::ui::Act act : twa::ui::Shortcuts::acts())
+        ought(setting(*stage.window, {"shortcuts", "panels", std::string{twa::ui::Shortcuts::name(act)}}) != nullptr);
+
+    twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
+    twa::ui::Setting<std::string>* menu = keyed(stage, "menu");
+
+    ought(copy != nullptr && menu != nullptr);
+
+    if (copy == nullptr || menu == nullptr) return;
+
+    same(copy->value(), std::string{"F5"});
+
+    menu->value({});
+    copy->value("F2, Ctrl+K");
+
+    talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
+
+    ought(ok != nullptr);
+
+    if (ok != nullptr) pressed(stage, *ok);
+
+    ought(stage.modals->current() == nullptr);
+    same(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F2, Ctrl+K"});
+    same(settings.get<std::string>("shortcuts", "panels", "menu"), std::string{});
+    ought(!settings.changed("shortcuts", "panels", "move"));
+}
+
+// Keys that cannot be read get an exclamation mark, the hint line says why when the field has the
+// focus, and OK does not close until they are fixed; "auto" counts only where the language has a
+// key.
+TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK waits") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    // The fields stand in the tree only while their page is shown; the window keeps them all.
+    stage.window->show("shortcuts");
+
+    twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
+    twa::ui::Setting<std::string>* card = keyed(stage, "card");
+    talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
+
+    ought(copy != nullptr && card != nullptr && ok != nullptr);
+
+    if (copy == nullptr || card == nullptr || ok == nullptr) return;
+
+    same(card->value(), std::string{"auto"});
+
+    copy->value("auto");
+
+    // OK from another page goes back to the field that holds it up.
+    stage.window->show("appearance");
+
+    pressed(stage, *ok);
+
+    ought(stage.modals->current() == stage.window.get());
+    ought(!stage.window->changed());
+    same(stage.window->shown(), std::string{"shortcuts"});
+
+    View shown = stage.render({{0, 0}, {80, 40}});
+
+    ought(anywhere(shown, "These keys cannot be read: auto"));
+    ought(anywhere(shown, "!"));
+
+    copy->value("Ctrl+");
+
+    shown = stage.render({{0, 0}, {80, 40}});
+
+    ought(anywhere(shown, "These keys cannot be read: Ctrl+"));
+
+    copy->value("F5, Ctrl+K");
+
+    shown = stage.render({{0, 0}, {80, 40}});
+
+    ought(!anywhere(shown, "cannot be read"));
+
+    pressed(stage, *ok);
+
+    ought(stage.modals->current() == nullptr);
+    same(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F5, Ctrl+K"});
+}
+
+// Two actions that want one key both get a mark, and each says who the other one is: the earlier
+// keeps the key. A clash is a warning, not an error, so OK still closes.
+TRIAL("Options: two actions with one key both get a mark, and the hint names the other") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("shortcuts");
+
+    twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
+    twa::ui::Setting<std::string>* rescan = keyed(stage, "rescan");
+
+    ought(copy != nullptr && rescan != nullptr);
+
+    if (copy == nullptr || rescan == nullptr) return;
+
+    rescan->value("F5");
+
+    rescan->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "F5 stays with \"Copy\", which is higher on the list"));
+
+    copy->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "F5 is also wanted by \"Reread the panel\"; the key stays here"));
+
+    rescan->value("Ctrl+R");
+    copy->focus();
+
+    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "wanted by"));
+
+    rescan->value("F5");
+
+    talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
+
+    ought(ok != nullptr);
+
+    if (ok != nullptr) pressed(stage, *ok);
+
+    ought(stage.modals->current() == nullptr);
+    same(settings.get<std::string>("shortcuts", "panels", "rescan"), std::string{"F5"});
 }
