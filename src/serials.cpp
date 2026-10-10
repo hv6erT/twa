@@ -98,7 +98,7 @@ void collected(const stdfs::path& folder, const Identity& show, std::vector<Part
         episode.through = coded->through;
         episode.parent = std::make_shared<const Identity>(season_under(show, coded->season));
 
-        if (valid(episode)) into.push_back(Part{one.path, std::move(episode)});
+        if (valid(episode)) into.push_back(Part{.from = one.path, .identity = std::move(episode)});
     }
 }
 
@@ -604,7 +604,7 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
             return made;
         case Kind::episode:
             made.show = *found->parent->parent;
-            made.parts.push_back(Part{path, *found});
+            made.parts.push_back(Part{.from = path, .identity = *found});
 
             return made;
         default:
@@ -699,7 +699,7 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
             one.recognition->evidence.push_back(stdfs::is_directory(first.path, why) ? Evidence::folder : Evidence::name);
 
             for (const Serial& member : members)
-                for (const Part& part : member.parts) one.parts.push_back(Part{where(part.from), reparented(part.identity, group.show)});
+                for (const Part& part : member.parts) one.parts.push_back(Part{.from = where(part.from), .identity = reparented(part.identity, group.show)});
 
             return one;
         };

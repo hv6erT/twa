@@ -46,9 +46,9 @@ struct Taking {
     std::shared_ptr<const Agreements> agreements;
     talcite::Seam<talcite::CipherProvider> cipher;
     std::uint16_t beacon = beacon_port;
-    std::vector<talcite::net::Address> beacon_to;
+    std::vector<talcite::net::Address> beacon_to{};
     talcite::net::Patience seeking{1500};
-    Sieve sieve;
+    Sieve sieve{};
 };
 
 enum class Ending : std::uint8_t { finished, already, failed };

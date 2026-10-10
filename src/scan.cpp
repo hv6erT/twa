@@ -448,7 +448,7 @@ std::optional<Identity> played(const Visited& one, const Library& on, std::size_
 
 // Recognition in a book library: a book on the first level, a cycle or a book under an author on
 // the second, and numbered books inside a cycle on the third.
-std::optional<Identity> read(const Visited& one, const Library& on, std::size_t depth, const Above& up) {
+std::optional<Identity> read(const Visited& one, std::size_t depth, const Above& up) {
     const stdfs::path& path = one.path();
     const bool folder = one.folder();
     const std::string name = text(path.filename());
@@ -518,7 +518,7 @@ std::optional<Identity> recognized(const Visited& one, const Library& on, const 
             found = played(one, on, depth, up);
             break;
         case Realm::book:
-            found = read(one, on, depth, up);
+            found = read(one, depth, up);
             break;
     }
 

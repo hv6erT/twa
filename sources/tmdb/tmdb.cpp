@@ -536,7 +536,7 @@ private:
 
                 if (!id) continue;
 
-                made.push_back(Candidate{show ? showed(one) : carded(one), source, std::to_string(*id), pictured(text_of(one, "poster_path"))});
+                made.push_back(Candidate{.card = show ? showed(one) : carded(one), .source = source, .id = std::to_string(*id), .poster = pictured(text_of(one, "poster_path"))});
             }
 
             return made;

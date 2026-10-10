@@ -1444,7 +1444,7 @@ std::size_t undecided(const Plan& plan) {
 void hindered(Plan& plan, std::string source, const std::exception& why) {
     const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
 
-    Hitch made{std::move(source), trouble != nullptr ? trouble->why() : SourceTrouble::Why::broken, why.what()};
+    Hitch made{.source = std::move(source), .why = trouble != nullptr ? trouble->why() : SourceTrouble::Why::broken, .said = why.what()};
 
     if (const talcite::net::TlsTrouble* tls = insecure(why)) {
         made.secure = tls->why();

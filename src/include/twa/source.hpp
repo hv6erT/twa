@@ -35,10 +35,10 @@ struct Candidate {
     Card card;
     std::string source;
     std::string id;
-    std::string poster;
-    std::vector<std::string> also;
-    std::vector<std::string> filled;
-    std::string pictured;
+    std::string poster{};
+    std::vector<std::string> also{};
+    std::vector<std::string> filled{};
+    std::string pictured{};
 
     friend bool operator==(const Candidate&, const Candidate&) = default;
 };

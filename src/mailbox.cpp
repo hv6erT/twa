@@ -257,7 +257,7 @@ std::vector<Mailbox> mailboxes(const Settings& settings) {
 
         if (!name || name->empty() || !here || here->empty() || !there || there->empty() || !kind || !mode) continue;
 
-        Mailbox box{*name, talcite::fs::restored(*here), talcite::fs::restored(*there), *kind, *mode, {}, false};
+        Mailbox box{.name = *name, .here = talcite::fs::restored(*here), .there = talcite::fs::restored(*there), .kind = *kind, .mode = *mode};
 
         const std::string media = field("media").value_or("");
 
@@ -317,7 +317,7 @@ Mailbox fresh(stdfs::path here, stdfs::path there, Kind kind) {
         name += hex[std::to_integer<unsigned>(one) & 15];
     }
 
-    return Mailbox{std::move(name), std::move(here), std::move(there), kind, Mode::asking, {}, false};
+    return Mailbox{.name = std::move(name), .here = std::move(here), .there = std::move(there), .kind = kind, .mode = Mode::asking};
 }
 
 // The mailboxes one of whose ends is this place or lies above it.
@@ -500,7 +500,7 @@ std::vector<shelf::Plan> planned(const Survey& survey, std::span<const Choice> c
 
         shelf::Plan plan;
 
-        plan.library = library ? *library : shelf::Library{end, shelf::Layout::neutral, shelf::Realm::film};
+        plan.library = library ? *library : shelf::Library{.root = end, .layout = shelf::Layout::neutral, .realm = shelf::Realm::film};
         plan.cause = shelf::Cause::sync;
 
         const stdfs::path root = plan.library.root;

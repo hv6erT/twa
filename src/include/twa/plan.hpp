@@ -29,7 +29,7 @@ enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unli
 struct Part {
     std::filesystem::path from;
     Identity identity;
-    std::vector<Card> described;
+    std::vector<Card> described{};
 };
 
 struct Placement {
@@ -58,7 +58,7 @@ struct Hitch {
     SourceTrouble::Why why;
     std::string said;
     talcite::net::TlsTrouble::Why secure = talcite::net::TlsTrouble::Why::other;
-    std::string host;
+    std::string host{};
 
     friend bool operator==(const Hitch&, const Hitch&) = default;
 };

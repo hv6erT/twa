@@ -34,9 +34,9 @@ struct Mailbox {
     std::filesystem::path there;
     Kind kind = Kind::sending;
     Mode mode = Mode::asking;
-    std::vector<shelf::Media> media;
+    std::vector<shelf::Media> media{};
     bool moving = false;
-    std::string far;
+    std::string far{};
 
     friend bool operator==(const Mailbox&, const Mailbox&) = default;
 };

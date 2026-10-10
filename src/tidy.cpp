@@ -266,7 +266,9 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
 talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where, shelf::Inspection guess) {
     const codecs::Json json = codecs::json();
 
-    const shelf::Library made{where, guess.layout.value_or(shelf::Layout::neutral), guess.realm.value_or(shelf::Realm::film)};
+    const shelf::Library made{.root = where,
+                              .layout = guess.layout.value_or(shelf::Layout::neutral),
+                              .realm = guess.realm.value_or(shelf::Realm::film)};
 
     talcite::Promise<void> written = after_library_writes().then([made, json] { return shelf::founded(made, json); });
 

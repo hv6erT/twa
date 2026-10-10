@@ -409,7 +409,7 @@ public:
 
                             if (!card || card->identity.kind != wanted.kind) continue;
 
-                            made.push_back(Candidate{std::move(*card), source, one, {}, {}});
+                            made.push_back(Candidate{.card = std::move(*card), .source = source, .id = one});
                         }
 
                         return made;

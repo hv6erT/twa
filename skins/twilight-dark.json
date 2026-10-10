@@ -1154,6 +1154,17 @@
     },
     "twa.state.tidy": {
       "rgb": {
+        "foreground": "#8a919c"
+      },
+      "256": {
+        "foreground": "color246"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.state.certain": {
+      "rgb": {
         "foreground": "#8fd18f"
       },
       "256": {
@@ -1163,7 +1174,7 @@
         "foreground": "brightgreen"
       }
     },
-    "twa.state.certain": {
+    "twa.state.doubtful": {
       "rgb": {
         "foreground": "#e5c07b"
       },
@@ -1172,17 +1183,6 @@
       },
       "16": {
         "foreground": "yellow"
-      }
-    },
-    "twa.state.doubtful": {
-      "rgb": {
-        "foreground": "#56b6c2"
-      },
-      "256": {
-        "foreground": "color73"
-      },
-      "16": {
-        "foreground": "cyan"
       }
     },
     "twa.state.clashing": {

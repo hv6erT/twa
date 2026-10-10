@@ -64,7 +64,7 @@ std::vector<Library> libraries(const std::vector<std::map<std::string, std::stri
 
         if (!shaped || !realmed) continue;
 
-        made.push_back(Library{talcite::fs::restored(root->second), *shaped, *realmed});
+        made.push_back(Library{.root = talcite::fs::restored(root->second), .layout = *shaped, .realm = *realmed});
     }
 
     return made;

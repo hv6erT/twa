@@ -256,7 +256,6 @@ struct SyncDialog::Held {
 SyncDialog::SyncDialog(mail::Survey survey)
     : talcite::ui::Form(filled(Lang::instance().get("mail", "title"), {addressed(survey.box)})),
       kept_(std::make_unique<Held>()) {
-    const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
     kept.survey = std::move(survey);

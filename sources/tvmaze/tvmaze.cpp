@@ -317,7 +317,7 @@ public:
 
                 if (!number) continue;
 
-                made.push_back(Candidate{showed(*show), source, std::to_string(*number), pictured(*show)});
+                made.push_back(Candidate{.card = showed(*show), .source = source, .id = std::to_string(*number), .poster = pictured(*show)});
             }
 
             return made;

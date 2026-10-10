@@ -23,7 +23,7 @@ struct Library {
     Layout layout = Layout::jellyfin;
     Realm realm = Realm::film;
     bool described = true;
-    std::optional<Tidy> tidy;
+    std::optional<Tidy> tidy{};
     bool trusted = false;
 };
 
