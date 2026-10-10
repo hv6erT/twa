@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Přeskočit vše",
       "key": "e"
+    },
+    "version": {
+      "text": "Přidat vedle",
+      "key": "d"
+    },
+    "replace": {
+      "text": "Nahradit",
+      "key": "h"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Enter: kandidáti"
     },
     "target": "Přesune se do: {}",
+    "rival": {
+      "title": "Jiná verze",
+      "asked": "Knihovna už obsahuje {}.\nNový soubor: {}\n\nPřidat ho vedle jako další verzi, dát ho na místo starého (starý půjde do koše), nebo přeskočit?",
+      "version": "Vedle {} jako {}",
+      "replace": "Místo {}, starý do koše"
+    },
     "nfo": {
       "fresh": " · nové NFO: {}",
       "filled": " · NFO se doplní: {}",
@@ -1282,6 +1296,7 @@
     "after": "V knihovně",
     "certain": "Na místo ({})",
     "doubtful": "K potvrzení ({}) — vloží se tak, jak jsou, dokud nevyberete kandidáta (Enter)",
+    "rival": "Jiná verze v knihovně ({}) — Enter: vedle, místo ní nebo přeskočit",
     "clashing": "Kolize ({}) — na místě už něco je",
     "unknown": "Neznámé ({}) — vloží se tak, jak jsou",
     "tidy": "Už na místě ({})",

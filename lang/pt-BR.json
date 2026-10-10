@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Pular todos",
       "key": "d"
+    },
+    "version": {
+      "text": "Adicionar ao lado",
+      "key": "l"
+    },
+    "replace": {
+      "text": "Substituir",
+      "key": "t"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Enter: candidatos"
     },
     "target": "Vai para: {}",
+    "rival": {
+      "title": "Outra versão",
+      "asked": "A biblioteca já tem {}.\nO arquivo novo: {}\n\nAdicioná-lo ao lado como outra versão, colocá-lo no lugar do antigo (o antigo vai para a lixeira) ou pulá-lo?",
+      "version": "Ao lado de {} como {}",
+      "replace": "No lugar de {}, o antigo para a lixeira"
+    },
     "nfo": {
       "fresh": " · NFO novos: {}",
       "filled": " · NFO completados: {}",
@@ -1282,6 +1296,7 @@
     "after": "Na biblioteca",
     "certain": "No lugar ({})",
     "doubtful": "A confirmar ({}) — chegam como estão até você escolher um candidato (Enter)",
+    "rival": "Outra versão na biblioteca ({}) — Enter: ao lado, no lugar ou pular",
     "clashing": "Conflitos ({}) — já há algo lá",
     "unknown": "Desconhecidos ({}) — chegam como estão",
     "tidy": "Já lá ({})",

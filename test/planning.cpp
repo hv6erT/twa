@@ -242,6 +242,31 @@ TRIAL("Recognition: dots followed by spaces separate words, an abbreviation amon
     }
 }
 
+// A release tag or an edition in two words ends the title also without a year, so a rip named
+// without one is still asked about by its title; a year after an edition is still found. The first
+// word never starts the tail, and a word that is an edition only in a pair stays in a title.
+TRIAL("Recognition: release tags and editions end the title also without a year") {
+    const stdfs::path root = nooked("twa-rozpoznanie-wydania");
+    const Library on = film(root);
+
+    const std::vector<std::tuple<std::string, std::string, std::optional<int>>> table = {
+        {"Dyrygent.Film-edited.avi", "Dyrygent", std::nullopt},
+        {"Alien Directors Cut.mkv", "Alien", std::nullopt},
+        {"Alien Directors Cut 1979 1080p.mkv", "Alien", 1979},
+        {"Blade.Runner.The.Final.Cut.1982.mkv", "Blade Runner The Final Cut", 1982},
+        {"Amadeus.Collector's.Edition.1984.mkv", "Amadeus", 1984},
+        {"Uncut Gems 2019.mkv", "Uncut Gems", 2019},
+        {"Brazil.UNCUT.mkv", "Brazil", std::nullopt},
+    };
+
+    for (const auto& [name, title, year] : table) {
+        const Recognition one = known(put(root, name), on);
+
+        same(one.identity.title, title);
+        same(one.identity.years.from, year);
+    }
+}
+
 // A year in square brackets is the film's year; other brackets are identifiers and tags, and they go.
 TRIAL("Recognition: a year in square brackets counts, other brackets go") {
     const stdfs::path root = nooked("twa-rozpoznanie-nawiasy");

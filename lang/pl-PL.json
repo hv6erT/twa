@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Pomiń wszystkie",
       "key": "s"
+    },
+    "version": {
+      "text": "Dodaj obok",
+      "key": "b"
+    },
+    "replace": {
+      "text": "Zamień",
+      "key": "e"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Enter: kandydaci"
     },
     "target": "Trafi do: {}",
+    "rival": {
+      "title": "Inna wersja",
+      "asked": "W bibliotece jest już {}.\nNowy plik: {}\n\nDodać go obok jako drugą wersję, wstawić w miejsce starego (stary trafi do kosza) czy pominąć?",
+      "version": "Obok {} jako {}",
+      "replace": "W miejsce {}, stary do kosza"
+    },
     "nfo": {
       "fresh": " · nowe NFO: {}",
       "filled": " · NFO uzupełni się: {}",
@@ -1282,6 +1296,7 @@
     "after": "W bibliotece",
     "certain": "Na miejsce ({})",
     "doubtful": "Do potwierdzenia ({}) — lądują tak, jak są, póki nie wybierzesz kandydata (Enter)",
+    "rival": "Inna wersja w bibliotece ({}) — Enter: obok, w miejsce albo pomiń",
     "clashing": "Kolizje ({}) — coś już tam stoi",
     "unknown": "Nieznane ({}) — lądują tak, jak są",
     "tidy": "Już na miejscu ({})",

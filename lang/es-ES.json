@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Omitir todos",
       "key": "d"
+    },
+    "version": {
+      "text": "Añadir al lado",
+      "key": "l"
+    },
+    "replace": {
+      "text": "Reemplazar",
+      "key": "z"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Enter: candidatos"
     },
     "target": "Va a: {}",
+    "rival": {
+      "title": "Otra versión",
+      "asked": "La biblioteca ya tiene {}.\nEl archivo nuevo: {}\n\n¿Añadirlo al lado como otra versión, ponerlo en lugar del antiguo (el antiguo va a la papelera) u omitirlo?",
+      "version": "Junto a {} como {}",
+      "replace": "En lugar de {}, el antiguo a la papelera"
+    },
     "nfo": {
       "fresh": " · NFO nuevos: {}",
       "filled": " · NFO completados: {}",
@@ -1282,6 +1296,7 @@
     "after": "En la biblioteca",
     "certain": "En su sitio ({})",
     "doubtful": "Por confirmar ({}) — llegan tal cual hasta que elija un candidato (Intro)",
+    "rival": "Otra versión en la biblioteca ({}) — Enter: al lado, en su lugar u omitir",
     "clashing": "Conflictos ({}) — ya hay algo ahí",
     "unknown": "Desconocidos ({}) — llegan tal cual",
     "tidy": "Ya ahí ({})",

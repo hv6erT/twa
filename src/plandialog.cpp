@@ -133,21 +133,30 @@ struct Section {
     const char* key;
     const char* role;
     bool tickable;
+    bool rivals;
 };
 
-constexpr std::array<Section, 4> sections{{
-    {shelf::Standing::certain, "certain", "", true},
-    {shelf::Standing::doubtful, "doubtful", "twa.plan.doubtful", true},
-    {shelf::Standing::clashing, "clashing", "twa.plan.clash", false},
-    {shelf::Standing::unknown, "unknown", "twa.plan.unknown", false},
+// Items to confirm stand in two sections: those waiting for a candidate, and the films a drop
+// found in the library in another version (`Placement::rival`), which wait for another answer.
+constexpr std::array<Section, 5> sections{{
+    {shelf::Standing::certain, "certain", "", true, false},
+    {shelf::Standing::doubtful, "doubtful", "twa.plan.doubtful", true, false},
+    {shelf::Standing::doubtful, "rival", "twa.plan.doubtful", true, true},
+    {shelf::Standing::clashing, "clashing", "twa.plan.clash", false, false},
+    {shelf::Standing::unknown, "unknown", "twa.plan.unknown", false, false},
 }};
+
+// Whether the item belongs to the section.
+bool sectioned(const shelf::Placement& one, const Section& section) {
+    return one.standing == section.standing && one.rival.has_value() == section.rivals;
+}
 
 // The section heading with its count of items, the same for the dialog and the report. A drop,
 // and the certain and unknown sections, speak with the cause's branch; the sections to confirm and
 // the clashes with the plan's shared texts.
 std::string headed(const shelf::Plan& plan, const Section& section, std::size_t many) {
     const bool own = plan.cause == shelf::Cause::drop || section.standing == shelf::Standing::certain ||
-                     section.standing == shelf::Standing::unknown;
+                     section.standing == shelf::Standing::unknown || section.rivals;
 
     return filled(Lang::instance().get(own ? branch(plan.cause) : "plan", section.key), {std::to_string(many)});
 }
@@ -444,6 +453,10 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
         }
     }
 
+    // What goes to the trash first (an old version a new one replaces) is carried out first, but
+    // the item's own first row is what it brings: the rows of the trash stand after the rest.
+    std::stable_partition(made.begin(), made.end(), [](const talcite::ui::DiffRow& row) { return row.right.has_value(); });
+
     return made;
 }
 
@@ -570,10 +583,22 @@ struct PlanDialog::Held {
 
         std::string made;
 
+        // Another version of a film already in the library says what it does about the old file:
+        // stands beside it under its own name, or takes its place.
+        std::string video;
+
+        for (const shelf::Step& step : one.steps)
+            if (const auto* file = std::get_if<shelf::Brought>(&step); file != nullptr && shelf::media(file->at) == shelf::Media::video)
+                video = spelled(file->at.filename());
+
+        if (one.rival)
+            made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", "replace"), {spelled(*one.rival)})
+                                                          : filled(said.get("plan", "rival", "version"), {spelled(*one.rival), video});
+
         // The destination is that of the item's first move as the view shows it, in full: for a
         // loose film the file in its new folder, which is where the view cuts at eighty columns.
         if ((plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) &&
-            one.standing != shelf::Standing::clashing)
+            one.standing != shelf::Standing::clashing && !one.rival)
             for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
                 if (row.right.has_value() && !row.right->text.empty()) {
                     // A drop brings the thing from outside, so the same name on both sides is still
@@ -643,7 +668,7 @@ struct PlanDialog::Held {
             std::vector<std::size_t> these;
 
             for (std::size_t at = 0; at < plan.placements.size(); ++at)
-                if (plan.placements[at].standing == section.standing) these.push_back(at);
+                if (sectioned(plan.placements[at], section)) these.push_back(at);
 
             if (these.empty()) continue;
 
@@ -719,6 +744,69 @@ struct PlanDialog::Held {
         if (landing) viewer->which(*landing);
     }
 
+    // The question about another version of the film at `which`, and what follows the answer: the
+    // plan computed anew on the pool for "beside" or "in its place", with the item ticked; "skip"
+    // only unticks the item, so nothing happens to it. Esc changes nothing.
+    void rivalry(std::size_t which, talcite::ui::Modals& modals) {
+        const Lang& said = Lang::instance();
+        const shelf::Placement& one = plan.placements[which];
+
+        std::string brought;
+
+        for (const shelf::Step& step : one.steps)
+            if (const auto* file = std::get_if<shelf::Brought>(&step); file != nullptr && shelf::media(file->at) == shelf::Media::video)
+                brought = spelled(file->origin.filename());
+
+        const auto asked = std::make_shared<Question>(said.get("plan", "rival", "title"),
+                                                      filled(said.get("plan", "rival", "asked"), {spelled(*one.rival), brought}),
+                                                      false, std::vector<const char*>{"version", "replace", "skip"});
+        const std::weak_ptr<Question> weak = asked;
+
+        (void)asked->on<talcite::ui::CloseEvent>([this, weak, which](talcite::ui::CloseEvent&) {
+            const auto answered = weak.lock();
+
+            if (!answered || !answered->changed() || choosing) return false;
+
+            std::vector<std::size_t> ticked = marked();
+
+            std::erase(ticked, which);
+
+            if (answered->value() == "skip") {
+                drawn(ticked, which);
+                counted();
+                told();
+
+                return false;
+            }
+
+            ticked.push_back(which);
+
+            const shelf::Rivalry how = answered->value() == "replace" ? shelf::Rivalry::replace : shelf::Rivalry::version;
+
+            choosing.emplace(shelf::rivaled(plan, which, how)
+                                 .here()
+                                 .then([this, ticked, which](shelf::Plan made) {
+                                     plan = std::move(made);
+                                     drawn(ticked, which);
+                                     counted();
+                                     told();
+                                     choosing.reset();
+                                 })
+                                 .fail([this](const std::exception& why) {
+                                     if (cancelled(why)) return;
+
+                                     status->text(why.what());
+                                     choosing.reset();
+                                 }));
+
+            choosing->start();
+
+            return false;
+        });
+
+        modals.open(asked);
+    }
+
     // The items ticked now, as plan item numbers.
     [[nodiscard]] std::vector<std::size_t> marked() const {
         std::vector<std::size_t> made;
@@ -788,7 +876,7 @@ std::string reported(const shelf::Plan& plan) {
         std::vector<const shelf::Placement*> these;
 
         for (const shelf::Placement& one : plan.placements)
-            if (one.standing == section.standing) these.push_back(&one);
+            if (sectioned(one, section)) these.push_back(&one);
 
         if (these.empty()) continue;
 
@@ -988,16 +1076,14 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     });
 
     // Enter: the candidates of the item under the cursor, when tidying or dropping and when the
-    // dialog was given a search. A choice computes the plan anew on the pool; then the view is
+    // dialog was given a search; for another version of a film, the question about it. A choice computes the plan anew on the pool; then the view is
     // rebuilt with the same ticks, and the item whose candidate the user picked joins the ticked.
     (void)kept.viewer->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         Held& mine = *kept_;
 
         if (what.key().code() != talcite::ui::Code::enter) return false;
 
-        if (!mine.search || (mine.plan.cause != shelf::Cause::tidy && mine.plan.cause != shelf::Cause::drop) ||
-            mine.choosing)
-            return true;
+        if ((mine.plan.cause != shelf::Cause::tidy && mine.plan.cause != shelf::Cause::drop) || mine.choosing) return true;
 
         const std::optional<std::size_t> at = mine.current();
         talcite::ui::Modals* modals = layered(*this);
@@ -1006,6 +1092,16 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
         const std::size_t which = *at;
         const shelf::Placement& one = mine.plan.placements[which];
+
+        // Another version of a film already in the library asks a question of its own instead of
+        // the candidates: beside the old file, in its place, or not at all. It needs no search.
+        if (one.rival) {
+            mine.rivalry(which, *modals);
+
+            return true;
+        }
+
+        if (!mine.search) return true;
 
         const auto dialog = std::make_shared<CandidatesDialog>(wanted_for(one), one.candidates, *mine.search, mine.images, true);
         const std::weak_ptr<CandidatesDialog> held = dialog;

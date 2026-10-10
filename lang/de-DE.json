@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Alle überspringen",
       "key": "l"
+    },
+    "version": {
+      "text": "Daneben hinzufügen",
+      "key": "D"
+    },
+    "replace": {
+      "text": "Ersetzen",
+      "key": "t"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Enter: Kandidaten"
     },
     "target": "Ziel: {}",
+    "rival": {
+      "title": "Andere Version",
+      "asked": "Die Bibliothek hat bereits {}.\nDie neue Datei: {}\n\nAls weitere Version daneben hinzufügen, an die Stelle der alten setzen (die alte kommt in den Papierkorb) oder überspringen?",
+      "version": "Neben {} als {}",
+      "replace": "Anstelle von {}, die alte in den Papierkorb"
+    },
     "nfo": {
       "fresh": " · neue NFO: {}",
       "filled": " · NFO wird ergänzt: {}",
@@ -1282,6 +1296,7 @@
     "after": "In der Bibliothek",
     "certain": "An Ort und Stelle ({})",
     "doubtful": "Zu bestätigen ({}) — sie landen unverändert, bis Sie einen Kandidaten wählen (Enter)",
+    "rival": "Andere Version in der Bibliothek ({}) — Enter: daneben, an ihre Stelle oder überspringen",
     "clashing": "Kollisionen ({}) — dort steht schon etwas",
     "unknown": "Unbekannt ({}) — sie landen unverändert",
     "tidy": "Schon dort ({})",

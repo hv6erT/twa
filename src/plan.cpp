@@ -1,8 +1,11 @@
 #include "twa/plan.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <string>
@@ -857,6 +860,232 @@ struct Aimed {
     std::vector<std::size_t> which;
 };
 
+// Whether two files hold the same bytes, as far as a plan can afford to read. The sizes come
+// first, and different sizes settle it. A file up to `whole` is compared in full; a larger one, a
+// film of gigabytes, by `samples` blocks spread evenly from its first byte to its last, the first
+// and the last among them. Two encodings of a film are never of one size to the byte, and a change
+// of tags inside a container shows at its head, so the samples tell a copy from another file, and
+// the plan does not read two films through before it can be shown. A file that cannot be read is
+// not the same as anything.
+bool same_bytes(const stdfs::path& one, const stdfs::path& two) {
+    constexpr std::uintmax_t whole = 64ULL << 20;
+    constexpr std::uintmax_t block = 1ULL << 20;
+    constexpr std::uintmax_t samples = 16;
+
+    std::error_code why;
+
+    const std::uintmax_t size = stdfs::file_size(one, why);
+
+    if (why || stdfs::file_size(two, why) != size || why) return false;
+
+    std::ifstream left{one, std::ios::binary};
+    std::ifstream right{two, std::ios::binary};
+
+    if (!left || !right) return false;
+
+    std::vector<char> mine(block);
+    std::vector<char> theirs(block);
+
+    // Compares `much` bytes at `at` in both files.
+    const auto alike = [&](std::uintmax_t at, std::uintmax_t much) {
+        left.seekg(static_cast<std::streamoff>(at));
+        right.seekg(static_cast<std::streamoff>(at));
+
+        left.read(mine.data(), static_cast<std::streamsize>(much));
+        right.read(theirs.data(), static_cast<std::streamsize>(much));
+
+        return left.gcount() == static_cast<std::streamsize>(much) && right.gcount() == static_cast<std::streamsize>(much) &&
+               std::equal(mine.begin(), mine.begin() + static_cast<std::ptrdiff_t>(much), theirs.begin());
+    };
+
+    if (size <= whole) {
+        for (std::uintmax_t at = 0; at < size; at += block)
+            if (!alike(at, std::min(block, size - at))) return false;
+
+        return true;
+    }
+
+    for (std::uintmax_t at = 0; at < samples; ++at)
+        if (!alike((size - block) * at / (samples - 1), block)) return false;
+
+    return true;
+}
+
+// The label of a version of a film, from the name of its file: the resolution when the name has
+// one (1080p, 2160p, 4K), otherwise the first release tag (BluRay, WEB-DL), otherwise "2". Jellyfin
+// and Plex take the files "Heat (1995).mkv" and "Heat (1995) - 1080p.mkv" in one folder as two
+// versions of one film.
+std::string labelled(const stdfs::path& video) {
+    std::string name = text(video.stem());
+
+    for (char& sign : name)
+        if (sign == '.' || sign == '_') sign = ' ';
+
+    std::vector<std::string> tokens;
+
+    for (std::size_t at = 0; at < name.size();) {
+        while (at < name.size() && name[at] == ' ') ++at;
+
+        const std::size_t from = at;
+
+        while (at < name.size() && name[at] != ' ') ++at;
+
+        if (at > from) tokens.push_back(name.substr(from, at - from));
+    }
+
+    static constexpr std::array<std::string_view, 8> resolutions{"480p", "576p", "720p", "1080p", "1080i", "2160p", "4k", "uhd"};
+
+    for (const std::string& one : tokens)
+        if (std::find(resolutions.begin(), resolutions.end(), lowered(one)) != resolutions.end()) return one;
+
+    // A tag with its release group after a dash (x264-GRP) gives the tag alone.
+    for (std::size_t at = 1; at < tokens.size(); ++at)
+        if (tagged(tokens[at])) {
+            const std::string head = tokens[at].substr(0, tokens[at].find('-'));
+
+            return tagged(head) ? head : tokens[at];
+        }
+
+    return "2";
+}
+
+// The file name with its start `stem` replaced by `fresh`, when it starts with it: a video's
+// companions are named after it ("Heat (1995).pl.srt"), so they follow its new name.
+stdfs::path restemmed(const stdfs::path& at, const std::string& stem, const std::string& fresh) {
+    const std::string name = text(at.filename());
+
+    if (!name.starts_with(stem)) return at;
+
+    return at.parent_path() / talcite::fs::from_string(fresh + name.substr(stem.size()));
+}
+
+// What already stands in the library where a dropped film goes, and what the plan does about it.
+// Every file the item brings onto a taken place is compared with the one there (`same_bytes`):
+//
+// - Everything taken holds the same bytes: the film is already in the library. The copies are left
+//   out together with the folders that already stand; what is new (a subtitle the library lacks)
+//   still comes, and when nothing is, the item is present (`present`) and nothing happens to it:
+//   the source stays where it was, also when moving, since the program deletes nothing on its own.
+// - The film's one video differs from the video standing there: it is another version of the same
+//   film, because its place in the layout comes from the same title and year. The video standing
+//   there is the rival (`rival`), and `rivalry` says what happens: the new file joins as a version
+//   beside it, under the name with a label (`labelled`), its companions following, or it takes the
+//   place of the old one, which goes to the library's trash with the companions it would cover.
+// - Anything else (two videos, a companion that differs while the video is the same) stays a clash,
+//   for the person to sort out.
+//
+// A folder that already stands is not made again. Called once for a fresh item, its steps as the
+// layout gave them; an item already present or with a rival is left as it is.
+void faced(const stdfs::path& root, Placement& one) {
+    std::error_code why;
+
+    std::vector<std::size_t> same;
+    std::vector<std::size_t> other;
+
+    for (std::size_t at = 0; at < one.steps.size(); ++at) {
+        const auto* brought = std::get_if<Brought>(&one.steps[at]);
+
+        if (brought == nullptr || !stdfs::is_regular_file(root / brought->at, why)) continue;
+
+        (same_bytes(brought->origin, root / brought->at) ? same : other).push_back(at);
+    }
+
+    if (same.empty() && other.empty()) return;
+
+    const auto standing = [&root](const Step& step) {
+        std::error_code why;
+
+        const auto* made = std::get_if<Made>(&step);
+
+        return made != nullptr && stdfs::is_directory(root / made->at, why);
+    };
+
+    const auto video = [&one](std::size_t at) { return media(std::get<Brought>(one.steps[at]).at) == Media::video; };
+
+    const std::size_t videos = static_cast<std::size_t>(std::count_if(one.steps.begin(), one.steps.end(), [](const Step& step) {
+        const auto* brought = std::get_if<Brought>(&step);
+
+        return brought != nullptr && media(brought->at) == Media::video;
+    }));
+
+    if (other.empty()) {
+        std::vector<Step> kept;
+
+        for (std::size_t at = 0; at < one.steps.size(); ++at)
+            if (std::find(same.begin(), same.end(), at) == same.end() && !standing(one.steps[at])) kept.push_back(one.steps[at]);
+
+        const bool bringing = std::any_of(kept.begin(), kept.end(), [](const Step& step) { return std::holds_alternative<Brought>(step); });
+
+        one.steps = bringing ? std::move(kept) : std::vector<Step>{};
+        one.present = !bringing;
+
+        return;
+    }
+
+    const std::size_t differing_videos = static_cast<std::size_t>(std::count_if(other.begin(), other.end(), video));
+
+    if (videos != 1 || differing_videos != 1) return;
+
+    const std::size_t main = *std::find_if(other.begin(), other.end(), video);
+    const Brought film = std::get<Brought>(one.steps[main]);
+    const std::string stem = text(film.at.stem());
+
+    // A differing companion that is not named after the video cannot follow it under a new name,
+    // nor be covered without asking: that stays a clash.
+    for (const std::size_t at : other)
+        if (at != main && !text(std::get<Brought>(one.steps[at]).at.filename()).starts_with(stem)) return;
+
+    one.rival = film.at;
+
+    std::vector<Step> made;
+
+    if (one.rivalry == Rivalry::replace) {
+        for (std::size_t at = 0; at < one.steps.size(); ++at) {
+            if (standing(one.steps[at])) continue;
+
+            if (std::find(same.begin(), same.end(), at) != same.end()) continue;
+
+            if (std::find(other.begin(), other.end(), at) != other.end()) made.push_back(Trashed{std::get<Brought>(one.steps[at]).at});
+
+            made.push_back(one.steps[at]);
+        }
+
+        one.steps = std::move(made);
+
+        return;
+    }
+
+    // A version: the label, with a number after it while that name is taken too.
+    const std::string label = labelled(film.origin);
+
+    std::string fresh = stem + " - " + label;
+
+    for (int count = 2; stdfs::exists(root / film.at.parent_path() / talcite::fs::from_string(fresh + text(film.at.extension())), why); ++count)
+        fresh = stem + " - " + label + " " + std::to_string(count);
+
+    for (std::size_t at = 0; at < one.steps.size(); ++at) {
+        Step step = one.steps[at];
+
+        if (standing(step)) continue;
+
+        if (auto* brought = std::get_if<Brought>(&step)) {
+            const stdfs::path renamed = restemmed(brought->at, stem, fresh);
+
+            // An identical companion that keeps its name is already there.
+            if (renamed == brought->at && std::find(same.begin(), same.end(), at) != same.end()) continue;
+
+            brought->at = renamed;
+        } else if (auto* wrote = std::get_if<Wrote>(&step)) {
+            wrote->at = restemmed(wrote->at, stem, fresh);
+            wrote->fresh = !stdfs::exists(root / wrote->at, why);
+        }
+
+        made.push_back(std::move(step));
+    }
+
+    one.steps = std::move(made);
+}
+
 // The standings of a drop. A certain item (following a candidate, or from a certain recognition)
 // goes to its place from the layout; items to confirm and unknown items go as they are into the
 // folder pointed at, until the user picks a candidate. A clash: any target already stands on disk,
@@ -876,7 +1105,14 @@ void settle_dropped(Plan& plan) {
         // A certain series knows the clashes of its episodes; it already has its steps from `redrawn`.
         if (wanted[at] == Standing::certain && serialized(one)) own[at] = shelved(plan.library, one, *followed(one)).clashes;
 
-        if (wanted[at] != Standing::certain) as_is(one, plan.into);
+        // A certain film goes to its place from the layout, where the library may already hold it
+        // (`faced`): then it is there already, or it is another version, which the person settles.
+        if (wanted[at] == Standing::certain && !serialized(one) && !one.present && !one.rival) faced(root, one);
+
+        if (one.present) wanted[at] = Standing::tidy;
+        else if (one.rival) wanted[at] = Standing::doubtful;
+
+        if (wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !one.rival) as_is(one, plan.into);
 
         for (Step& step : one.steps)
             if (auto* file = std::get_if<Brought>(&step)) file->moved = plan.moving;
@@ -903,12 +1139,24 @@ void settle_dropped(Plan& plan) {
     for (std::vector<Clash>& some : own)
         for (Clash& one : some) plan.clashes.push_back(std::move(one));
 
+    // A place the item itself clears first (a version that replaces the old file) is not taken.
+    const auto clears = [&plan](std::size_t at, const stdfs::path& where) {
+        const std::string key = unicode::caseless(text(where));
+
+        return std::any_of(plan.placements[at].steps.begin(), plan.placements[at].steps.end(), [&key](const Step& step) {
+            const auto* thrown = std::get_if<Trashed>(&step);
+
+            return thrown != nullptr && unicode::caseless(text(thrown->from)) == key;
+        });
+    };
+
     for (const auto& [key, slot] : aimed) {
         const std::vector<std::size_t>& which = slot.which;
 
         std::error_code why;
 
-        const bool stood = stdfs::exists(stdfs::symlink_status(root / slot.where, why));
+        const bool stood = stdfs::exists(stdfs::symlink_status(root / slot.where, why)) &&
+                           !std::all_of(which.begin(), which.end(), [&](std::size_t at) { return clears(at, slot.where); });
 
         if (!stood && which.size() < 2) continue;
 

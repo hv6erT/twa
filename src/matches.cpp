@@ -834,6 +834,30 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
         one.confirmed = true;
         one = redrawn(plan.library, std::move(one));
 
+        // A new identity has a new place, so what stood at the old one says nothing any more.
+        one.rival.reset();
+        one.present = false;
+
+        settle(plan.library, plan);
+
+        resolve(std::move(plan));
+    }};
+}
+
+// The person's answer about a version (`Placement::rival`): beside the old file, or in its place.
+// The item gets its steps from the layout anew, and `settle` faces the library with them the way
+// the answer says.
+talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how) {
+    return talcite::Promise<Plan>{[plan = std::move(plan), placement, how](auto resolve, auto) mutable {
+        if (placement >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
+
+        Placement& one = plan.placements[placement];
+
+        one = redrawn(plan.library, std::move(one));
+        one.rival.reset();
+        one.present = false;
+        one.rivalry = how;
+
         settle(plan.library, plan);
 
         resolve(std::move(plan));

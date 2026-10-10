@@ -244,15 +244,23 @@ namespace {
 
 // Release tags that start the tail of a scene-style name: resolution, source, codec, audio, picture
 // and edition. The comparison ignores case; for a tag with a group (x264-GRP) the part before the
-// dash counts.
-constexpr std::array<std::string_view, 58> released{{
+// dash counts, so a tag written with a dash of its own ("film-edited") is matched whole.
+constexpr std::array<std::string_view, 65> released{{
     "480p",   "576p",    "720p",   "1080p",  "1080i", "2160p",   "4k",      "uhd",     "bluray",   "blu-ray",
     "bdrip",  "brrip",   "bdremux", "remux", "webrip", "web-dl", "webdl",   "web",     "hdtv",     "dvdrip",
     "dvd",    "hdrip",   "hdtvrip", "x264",  "x265",  "h264",    "h265",    "hevc",    "avc",      "xvid",
     "divx",   "10bit",   "8bit",   "aac",    "ac3",   "dts",     "dd5",     "ddp5",    "eac3",     "atmos",
     "truehd", "flac",    "mp3",    "hdr",    "hdr10", "dv",      "sdr",     "extended", "unrated", "remastered",
     "proper", "repack",  "internal", "limited", "multi", "dual", "lektor",  "dubbing",
+    "film-edited", "hdcam", "dvdscr", "telesync", "uncut", "uncensored", "rerip",
 }};
+
+// Editions written in two words, "Directors Cut", "Collector's Edition": the first word says which,
+// the second that it is an edition. Neither is a tag alone ("Cut" and "Special" are words of
+// titles), so only the pair starts the tail.
+constexpr std::array<std::string_view, 8> editions{
+    {"directors", "director's", "theatrical", "ultimate", "special", "collectors", "collector's", "anniversary"}};
+constexpr std::array<std::string_view, 3> editioned{{"cut", "edition", "version"}};
 
 // Whether the token is a release tag from `released`, alone or with a group after a dash.
 bool tailing(std::string_view token) {
@@ -263,6 +271,15 @@ bool tailing(std::string_view token) {
         if (low == one || head == one) return true;
 
     return false;
+}
+
+// Whether the two words make an edition (`editions`, `editioned`), ignoring case.
+bool edition(std::string_view first, std::string_view second) {
+    const std::string one = lowered(std::string{first});
+    const std::string two = lowered(std::string{second});
+
+    return std::find(editions.begin(), editions.end(), one) != editions.end() &&
+           std::find(editioned.begin(), editioned.end(), two) != editioned.end();
 }
 
 // Whether the token is a plausible year, 1900 to 2099, bare or in parentheses.
@@ -302,7 +319,9 @@ bool tagged(std::string_view token) { return tailing(token); }
 // separators (`dotted`); underscores always are. The year is the last four-digit word from 1900 to
 // 2099 followed only by the tail or nothing, and never the first word: "1917 2019 1080p" is the film
 // "1917" from 2019, while "1917" alone is a title without a year. Without a year the title ends at
-// the first release tag. An empty title gives nothing.
+// the first release tag or two-word edition ("Dyrygent.Film-edited", "Alien Directors Cut"). Nor
+// does the tail start at the first word: a name starts with its title, so "Uncut Gems" keeps it. An
+// empty title gives nothing.
 std::optional<Named> scened(std::string_view given) {
     std::string bare = stripped(given);
 
@@ -325,9 +344,20 @@ std::optional<Named> scened(std::string_view given) {
 
     std::size_t cut = tokens.size();
 
-    for (std::size_t at = 0; at < tokens.size(); ++at)
+    for (std::size_t at = 1; at < tokens.size(); ++at)
         if (tailing(tokens[at])) {
             cut = at;
+
+            break;
+        }
+
+    // An edition ends the title but not the search for the year, which may stand after it
+    // ("Alien Directors Cut 1979 1080p").
+    std::size_t edited = cut;
+
+    for (std::size_t at = 1; at + 1 < cut; ++at)
+        if (edition(tokens[at], tokens[at + 1])) {
+            edited = at;
 
             break;
         }
@@ -341,7 +371,7 @@ std::optional<Named> scened(std::string_view given) {
             break;
         }
 
-    const std::size_t end = year ? *year : cut;
+    const std::size_t end = std::min(year ? *year : cut, edited);
 
     std::string title;
 

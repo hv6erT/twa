@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Salta tutti",
       "key": "t"
+    },
+    "version": {
+      "text": "Aggiungi accanto",
+      "key": "c"
+    },
+    "replace": {
+      "text": "Rimpiazza",
+      "key": "z"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Invio: candidati"
     },
     "target": "Va in: {}",
+    "rival": {
+      "title": "Altra versione",
+      "asked": "La libreria ha già {}.\nIl nuovo file: {}\n\nAggiungerlo accanto come altra versione, metterlo al posto del vecchio (il vecchio va nel cestino) o saltarlo?",
+      "version": "Accanto a {} come {}",
+      "replace": "Al posto di {}, il vecchio nel cestino"
+    },
     "nfo": {
       "fresh": " · NFO nuovi: {}",
       "filled": " · NFO completati: {}",
@@ -1282,6 +1296,7 @@
     "after": "Nella biblioteca",
     "certain": "Al loro posto ({})",
     "doubtful": "Da confermare ({}) — arrivano così come sono finché non scegli un candidato (Invio)",
+    "rival": "Altra versione nella libreria ({}) — Invio: accanto, al suo posto o salta",
     "clashing": "Conflitti ({}) — lì c'è già qualcosa",
     "unknown": "Sconosciuti ({}) — arrivano così come sono",
     "tidy": "Già lì ({})",

@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Skip all",
       "key": "k"
+    },
+    "version": {
+      "text": "Add beside",
+      "key": "b"
+    },
+    "replace": {
+      "text": "Replace",
+      "key": "e"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Enter: candidates"
     },
     "target": "Goes to: {}",
+    "rival": {
+      "title": "Another version",
+      "asked": "The library already has {}.\nThe new file: {}\n\nAdd it beside the old one as another version, put it in the old one's place (the old one goes to the trash), or skip it?",
+      "version": "Beside {} as {}",
+      "replace": "In place of {}, the old one to the trash"
+    },
     "nfo": {
       "fresh": " · new NFO: {}",
       "filled": " · NFO gets filled in: {}",
@@ -1282,6 +1296,7 @@
     "after": "In the library",
     "certain": "In place ({})",
     "doubtful": "To confirm ({}) — they land as they are until you pick a candidate (Enter)",
+    "rival": "Another version in the library ({}) — Enter: beside, in its place or skip",
     "clashing": "Clashes ({}) — something already stands there",
     "unknown": "Unknown ({}) — they land as they are",
     "tidy": "Already there ({})",

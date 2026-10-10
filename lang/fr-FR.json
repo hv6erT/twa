@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Tout passer",
       "key": "s"
+    },
+    "version": {
+      "text": "Ajouter à côté",
+      "key": "j"
+    },
+    "replace": {
+      "text": "Remplacer",
+      "key": "e"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Entrée : candidats"
     },
     "target": "Va dans : {}",
+    "rival": {
+      "title": "Autre version",
+      "asked": "La bibliothèque contient déjà {}.\nLe nouveau fichier : {}\n\nL'ajouter à côté comme autre version, le mettre à la place de l'ancien (l'ancien va à la corbeille) ou le passer ?",
+      "version": "À côté de {} sous le nom {}",
+      "replace": "À la place de {}, l'ancien à la corbeille"
+    },
     "nfo": {
       "fresh": " · nouveaux NFO : {}",
       "filled": " · NFO complétés : {}",
@@ -1282,6 +1296,7 @@
     "after": "Dans la bibliothèque",
     "certain": "En place ({})",
     "doubtful": "À confirmer ({}) — ils arrivent tels quels tant que vous ne choisissez pas de candidat (Entrée)",
+    "rival": "Autre version dans la bibliothèque ({}) — Entrée : à côté, à sa place ou passer",
     "clashing": "Conflits ({}) — quelque chose s'y trouve déjà",
     "unknown": "Inconnus ({}) — ils arrivent tels quels",
     "tidy": "Déjà là ({})",

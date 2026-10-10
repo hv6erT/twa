@@ -431,6 +431,179 @@ TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is")
     same(kept.placements.front().steps, (std::vector<Step>{Brought{notes, pathed("notes.txt"), false}}));
 }
 
+// The same film dropped a second time, after it was put in place: the files hold the same bytes as
+// those in the library, so the film is already there and nothing happens to it, not even when moving,
+// since the program deletes nothing on its own. A subtitle the library lacks still comes, alone,
+// into the folder that already stands.
+TRIAL("Drop in: the same film dropped again is already there, and only what is new comes") {
+    const Ground ground{"twa-wrzut-powtorka"};
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Heat (1995).pl.srt", "napisy");
+
+    const Plan first = ticked(dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).await());
+
+    ought(carried(chronicle(ground.root), first, {}, coded()).await().has_value());
+    ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
+
+    const Plan again = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, true, coded()).await();
+    const Placement& same_one = again.placements.front();
+
+    ought(same_one.standing == Standing::tidy);
+    ought(same_one.present);
+    ought(same_one.steps.empty());
+    ought(again.clashes.empty());
+
+    // A new subtitle beside it: only that one comes, and the folder is not made again.
+    const stdfs::path english = put(ground.down, "Heat (1995).en.srt", "angielskie");
+
+    const Plan more = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).await();
+    const Placement& added = more.placements.front();
+
+    ought(added.standing == Standing::certain);
+    ought(!added.present);
+    same(added.steps, (std::vector<Step>{Brought{english, pathed("Heat (1995)/Heat (1995).en.srt"), false}}));
+    ought(more.clashes.empty());
+
+    ought(carried(chronicle(ground.root), ticked(more), {}, coded()).await().has_value());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).en.srt"), std::string{"angielskie"});
+    same(inside(ground.down / "Heat (1995).mkv"), std::string{"wideo"});
+}
+
+// Another file of a film the library already holds is another version of it, since its place in the
+// layout comes from the same title and year. It waits for the person, set to join beside the old
+// file under a label from its name (1080p), its subtitle following it; the answer "in its place"
+// sends the old video and the subtitle it would cover to the trash first, and the place it clears
+// is no clash. Carried out, the version stands beside the old file; undone, the old file is back.
+TRIAL("Drop in: another version waits, beside the old file under a label or in its place") {
+    const Ground ground{"twa-wrzut-wersja"};
+
+    put(ground.root, "Heat (1995)/Heat (1995).mkv", "stare");
+    put(ground.root, "Heat (1995)/Heat (1995).pl.srt", "stare napisy");
+
+    const stdfs::path video = put(ground.down, "heat.1995.1080p.mkv", "nowe");
+    const stdfs::path subs = put(ground.down, "heat.1995.1080p.pl.srt", "nowe napisy");
+
+    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).await();
+
+    plan.placements.front().candidates = {Ranked{heat(), 1.0}};
+
+    const Plan beside = chosen(plan, 0, 0).await();
+    const Placement& one = beside.placements.front();
+
+    ought(one.standing == Standing::doubtful);
+    same(one.rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    ought(one.rivalry == Rivalry::version);
+    ought(has(one.steps, Brought{video, pathed("Heat (1995)/Heat (1995) - 1080p.mkv"), false}));
+    ought(has(one.steps, Brought{subs, pathed("Heat (1995)/Heat (1995) - 1080p.pl.srt"), false}));
+    ought(!has(one.steps, Made{pathed("Heat (1995)")}));
+    ought(beside.clashes.empty());
+
+    const Plan instead = rivaled(beside, 0, Rivalry::replace).await();
+    const Placement& other = instead.placements.front();
+
+    ought(other.standing == Standing::doubtful);
+    ought(other.rivalry == Rivalry::replace);
+    ought(has(other.steps, Brought{video, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+    ought(place_of(other.steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}) <
+          place_of(other.steps, Brought{video, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+    ought(has(other.steps, Trashed{pathed("Heat (1995)/Heat (1995).pl.srt")}));
+    ought(instead.clashes.empty());
+
+    // Back to "beside", and carried out: both versions stand in the folder.
+    const Plan back = rivaled(instead, 0, Rivalry::version).await();
+
+    const std::optional<Entry> entry = carried(chronicle(ground.root), ticked(back), {}, coded()).await();
+
+    ought(entry.has_value());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995) - 1080p.mkv"), std::string{"nowe"});
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995) - 1080p.pl.srt"), std::string{"nowe napisy"});
+
+    // In its place: the old video goes to the trash, the new one stands under its name, and undo
+    // brings the old one back.
+    const Ground fresh{"twa-wrzut-wersja-zamiast"};
+
+    put(fresh.root, "Heat (1995)/Heat (1995).mkv", "stare");
+
+    const stdfs::path newer = put(fresh.down, "heat.1995.2160p.mkv", "nowe");
+
+    Plan drop = dropped(fresh.on, {newer}, fresh.root, false, coded()).await();
+
+    drop.placements.front().candidates = {Ranked{heat(), 1.0}};
+
+    const Plan replaced = rivaled(chosen(drop, 0, 0).await(), 0, Rivalry::replace).await();
+
+    const std::optional<Entry> done = carried(chronicle(fresh.root), ticked(replaced), {}, coded()).await();
+
+    ought(done.has_value());
+    ought(done->missed.empty());
+    same(inside(fresh.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"nowe"});
+
+    const Plan undo = reversed(chronicle(fresh.root), *done).await();
+
+    ought(carried(chronicle(fresh.root), undo, {}, coded()).await().has_value());
+    same(inside(fresh.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
+}
+
+// In the window another version stands in a section of its own, ticked, set to join beside the old
+// file; Enter asks about it instead of opening candidates, "Replace" computes the plan anew with the
+// old file to the trash, and "Skip" unticks it.
+TRIAL("Drop in: the window asks about another version, Replace and Skip answer it") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-wersja-okno"};
+
+    put(ground.root, "Heat (1995)/Heat (1995).mkv", "stare");
+
+    const stdfs::path video = put(ground.down, "heat.1995.1080p.mkv", "nowe");
+
+    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).await();
+
+    plan.placements.front().candidates = {Ranked{heat(), 1.0}};
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::PlanDialog>(chosen(plan, 0, 0).await());
+
+    modals->open(window);
+
+    const talcite::View seen = top.render({{0, 0}, {120, 40}});
+
+    ought(anywhere(seen, "Another version in the library (1) — Enter: beside, in its place or skip"));
+    ought(anywhere(seen, "[x] heat.1995.1080p.mkv"));
+    ought(anywhere(seen, native("Beside Heat (1995)/Heat (1995).mkv as Heat (1995) - 1080p.mkv")));
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(dynamic_cast<twa::ui::PlanDialog*>(modals->current()) == nullptr);
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "Another version"));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[< Add beside >]"));
+
+    // Replace, by its letter: the plan comes back from the pool with the old file to the trash.
+    talcite::ui::KeyEvent replace{talcite::ui::Key{U'e'}};
+
+    ought(top.dispatch(replace));
+    ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::replace; }));
+    ought(has(window->plan().placements.front().steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), native("In place of Heat (1995)/Heat (1995).mkv, the old one to the trash")));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[x] heat.1995.1080p.mkv"));
+
+    // Skip: the item stays in the plan unticked, so nothing happens to it.
+    ought(top.dispatch(enter));
+
+    talcite::ui::KeyEvent skip{talcite::ui::Key{U'S'}};
+
+    ought(top.dispatch(skip));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[ ] heat.1995.1080p.mkv"));
+}
+
 // F6: files move one by one, the record has them as `Brought` with `moved` (also when read back from
 // disk), and the empty source folder goes. F5 leaves the source.
 TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the source") {

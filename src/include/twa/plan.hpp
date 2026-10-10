@@ -26,6 +26,8 @@ enum class Standing : std::uint8_t { tidy, certain, doubtful, unknown, clashing 
 
 enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike };
 
+enum class Rivalry : std::uint8_t { version, replace };
+
 struct Part {
     std::filesystem::path from;
     Identity identity;
@@ -46,6 +48,9 @@ struct Placement {
     bool confirmed = false;
     std::optional<Card> described;
     bool pictured = false;
+    std::optional<std::filesystem::path> rival{};
+    Rivalry rivalry = Rivalry::version;
+    bool present = false;
 };
 
 struct Clash {
@@ -122,6 +127,8 @@ void hindered(Plan& plan, std::string source, const std::exception& why);
                                              std::shared_ptr<Tally> tally = {});
 
 [[nodiscard]] talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<std::size_t> candidate);
+
+[[nodiscard]] talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how);
 
 [[nodiscard]] talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec);
 

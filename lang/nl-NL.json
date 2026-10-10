@@ -387,6 +387,14 @@
     "skipall": {
       "text": "Alles overslaan",
       "key": "l"
+    },
+    "version": {
+      "text": "Ernaast toevoegen",
+      "key": "t"
+    },
+    "replace": {
+      "text": "Vervangen",
+      "key": "g"
     }
   },
   "filter": {
@@ -1068,6 +1076,12 @@
       "enter": " — Enter: kandidaten"
     },
     "target": "Gaat naar: {}",
+    "rival": {
+      "title": "Andere versie",
+      "asked": "De bibliotheek heeft al {}.\nHet nieuwe bestand: {}\n\nErnaast toevoegen als andere versie, in de plaats van het oude zetten (het oude gaat naar de prullenbak) of overslaan?",
+      "version": "Naast {} als {}",
+      "replace": "In de plaats van {}, het oude naar de prullenbak"
+    },
     "nfo": {
       "fresh": " · nieuwe NFO: {}",
       "filled": " · NFO wordt aangevuld: {}",
@@ -1282,6 +1296,7 @@
     "after": "In de bibliotheek",
     "certain": "Op hun plaats ({})",
     "doubtful": "Te bevestigen ({}) — ze komen ongewijzigd binnen tot je een kandidaat kiest (Enter)",
+    "rival": "Andere versie in de bibliotheek ({}) — Enter: ernaast, in de plaats of overslaan",
     "clashing": "Conflicten ({}) — daar staat al iets",
     "unknown": "Onbekend ({}) — ze komen ongewijzigd binnen",
     "tidy": "Al daar ({})",
