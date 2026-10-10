@@ -42,6 +42,7 @@
 #include "dialogs.hpp"
 #include "pictures.hpp"
 #include "promises.hpp"
+#include "strokes.hpp"
 #include "text.hpp"
 
 namespace twa::ui {
@@ -94,7 +95,7 @@ std::string texted(const shelf::Description& what, Trait trait) {
 class Slot : public talcite::ui::Node {
 public:
     // Builds the control that fits the rule's type, filled from the description.
-    Slot(const Rule& rule, const shelf::Description& given, const Lang& said)
+    Slot(const Rule& rule, const shelf::Description& given, const Lang& said, const Keys<Deed>& keys)
         : trait_(rule.trait), had_(given.has(rule.trait)) {
         const std::string text = texted(given, rule.trait);
 
@@ -114,6 +115,7 @@ public:
                 talcite::ui::Size{talcite::ui::plenty, rule.trait == Trait::plot ? 8 : 6});
 
             editor->hold(talcite::bytes(text));
+            clipping(editor, keys);
             box->children().add(editor);
             children().add(box);
 
@@ -413,11 +415,13 @@ std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector
 
 // Builds the dialog for the item: the identity fields, a field for every trait the kind has, the
 // status and sources lines, the poster field when it can be used, and Write, Search the web and
-// Cancel.
-CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml codec, std::optional<shelf::Search> search,
-                       talcite::Seam<talcite::ImageProvider> images)
+// Cancel. The settings give the clipboard keys of the editors (the plot and the cast), the same as
+// in the editor; the dialog reads them once and keeps no hold on the settings.
+CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
+                       std::optional<shelf::Search> search, talcite::Seam<talcite::ImageProvider> images)
     : talcite::ui::Form(Lang::instance().get("card", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
+    const Keys<Deed> keys = Keys<Deed>::read(settings);
 
     kept_->item = std::move(item);
     kept_->on = std::move(library);
@@ -438,7 +442,7 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
     // The trait fields in the order of the rules table, only for the traits the kind has.
     for (const Rule& rule : shelf::rules())
         if (shelf::has(rule.kinds, who.kind))
-            kept_->slots.push_back(std::make_shared<Slot>(rule, kept_->item.card.description, said));
+            kept_->slots.push_back(std::make_shared<Slot>(rule, kept_->item.card.description, said, keys));
 
     Lines lines;
 

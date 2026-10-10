@@ -13,6 +13,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <variant>
@@ -144,7 +145,11 @@ Plan chose(const Library& on, const std::string& relative, Candidate one = heat(
 }
 
 // The placement coming from the given relative path.
-const Placement& at(const Plan& from, const std::string& relative) { return from.placements[index_of(from, relative)]; }
+// The name comes as a view: a string made from a literal would be a temporary, and the compiler would
+// suspect the returned reference of pointing into it.
+const Placement& at(const Plan& from, std::string_view relative) {
+    return from.placements[index_of(from, std::string{relative})];
+}
 
 // A plan ready for execution: just the one item, certain, the way the plan window hands it over.
 Plan only(Plan from, const std::string& relative) {

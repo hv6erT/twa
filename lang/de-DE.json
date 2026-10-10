@@ -689,6 +689,7 @@
     "tick": "Eintrag an- oder abhaken",
     "choose": "Kandidaten für den Eintrag",
     "shut": "Ohne Änderungen schließen",
+    "planned": "  Das Planfenster teilt die Einträge in Abschnitte, und jede Überschrift sagt, was mit ihren Einträgen geschieht. Bei Einträgen zum Bestätigen ist unsicher, was sie sind: Die Zeile sagt warum, und Enter zeigt die Kandidaten.\n\n  Das Ablegen in eine Bibliothek fügt zwei Abschnitte hinzu. Schon dort: Dieselbe Datei, gleich in Größe und Inhalt, steht schon am Ziel, also wird nichts kopiert; beim Verschieben bleibt die Quelle, wo sie war. Andere Version: Die Bibliothek hat denselben Film in einer anderen Datei. Enter fragt, ob die neue Datei neben die alte kommt, mit einer Kennung im Namen wie Heat (1995) - 1080p.mkv, ob sie an die Stelle der alten tritt (die alte geht in den Papierkorb) oder ob sie übersprungen wird.",
     "take": "Den Kandidaten wählen",
     "aside": "Nächstes Feld oder nächste Schaltfläche",
     "back_aside": "Voriges Feld oder vorige Schaltfläche",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Versteckte Dateien",
-      "sort": "Sortieren nach",
+      "sort": "Standardsortierung",
       "reverse": "Umgekehrte Reihenfolge",
       "exact": "Groß/klein beachten",
       "runnable": "Ausführbare zuerst",

@@ -232,7 +232,7 @@ TRIAL("Language: without en-US, read rejects and changes nothing") {
 }
 
 TRIAL("Language: the list is en-US first, then the files in alphabetical order") {
-    Lang& one = fresh();
+    (void)fresh();
 
     planted("pl-PL", R"({})");
     planted("de-DE", R"({})");

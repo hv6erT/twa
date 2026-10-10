@@ -13,6 +13,7 @@
 #include <system_error>
 #include <vector>
 
+#include "talcite/bytes.hpp"
 #include "talcite/clipboard.hpp"
 #include "talcite/editor.hpp"
 #include "talcite/event.hpp"
@@ -38,6 +39,7 @@
 
 #include "proving.hpp"
 #include "stage.hpp"
+#include "strokes.hpp"
 
 using talcite::View;
 using twa::ui::EditScreen;
@@ -1809,9 +1811,9 @@ TRIAL("Editor: the message about a file outlives its window") {
 
 // --- Clipboard -----------------------------------------------------------------------------------
 
-// The talcite editor handles Ctrl+Ins, Shift+Del and Shift+Ins itself; the key table holds them only
-// for the menus and the hints. If the screen's handler took them as well, a clipboard key pressed
-// in the search window would reach the draft underneath: copy its selection and paste into it.
+// Ctrl+Ins, Shift+Del and Shift+Ins come from the key table like every action; the talcite editor
+// binds none of them. A key pressed in the search window must not reach the draft underneath: it
+// would copy its selection and paste into it.
 TRIAL("Editor: the draft handles the clipboard keys, and in the search window they leave the draft alone") {
     twa::Settings settings;
 
@@ -1853,6 +1855,80 @@ TRIAL("Editor: the draft handles the clipboard keys, and in the search window th
 
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
+}
+
+// The clipboard keys are only the defaults in the settings: a key moved elsewhere works there, and
+// the old one does nothing, also Shift+Del, which the editor no longer turns into a deletion.
+TRIAL("Editor: the clipboard keys follow the settings, and a key taken away does nothing") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "editor", "clip", std::string{"Ctrl+K"});
+    settings.set("shortcuts", "editor", "cut", std::string{});
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    const auto pocket = std::make_shared<Pocket>();
+
+    EditScreen one{settings, talcite::Seam<talcite::Clipboard>{pocket}};
+
+    one.edit(where / "plik.txt");
+    ought(edited(loop, one));
+
+    const std::shared_ptr<talcite::ui::Editor>& page = one.draft()->editor();
+
+    page->selection().set(0, 2);
+
+    (void)pressed(one, talcite::ui::Code::insert, talcite::ui::Mods{.ctrl = true});
+    same(pocket->copies, 0);
+
+    ought(pressed(one, U'k', talcite::ui::Mods{.ctrl = true}));
+    same(pocket->kept.value_or(""), std::string{"ab"});
+    same(pocket->copies, 1);
+
+    page->cursor(0);
+
+    (void)pressed(one, talcite::ui::Code::remove, talcite::ui::Mods{.shift = true});
+    same(page->text(), std::string{"abc"});
+
+    ought(pressed(one, talcite::ui::Code::insert, talcite::ui::Mods{.shift = true}));
+    same(page->text(), std::string{"ababc"});
+}
+
+// An editor outside the screen (the plot and the cast in the card) gets the same clipboard keys from
+// the settings through `clipping`; other keys stay with the editor.
+TRIAL("Editor: an editor outside the screen takes the clipboard keys of the settings") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "editor", "paste", std::string{"Ctrl+B"});
+
+    const auto pocket = std::make_shared<Pocket>();
+    const auto editor = std::make_shared<talcite::ui::Editor>(talcite::Seam<talcite::Clipboard>{pocket});
+
+    talcite::ui::Root top;
+
+    top.children().add(editor);
+    editor->hold(talcite::bytes("abc"));
+    editor->focus();
+    (void)top.render({{0, 0}, {20, 3}});
+
+    twa::ui::clipping(editor, twa::ui::Keys<twa::ui::Deed>::read(settings));
+
+    editor->selection().set(1, 3);
+
+    ought(pressed(top, talcite::ui::Code::remove, talcite::ui::Mods{.shift = true}));
+    same(pocket->kept.value_or(""), std::string{"bc"});
+    same(editor->text(), std::string{"a"});
+
+    ought(!pressed(top, talcite::ui::Code::insert, talcite::ui::Mods{.shift = true}));
+    same(editor->text(), std::string{"a"});
+
+    ought(pressed(top, U'b', talcite::ui::Mods{.ctrl = true}));
+    same(editor->text(), std::string{"abc"});
+
+    ought(pressed(top, U'x'));
+    same(editor->text(), std::string{"abcx"});
 }
 
 // --- The mouse on the frame: icons, double click, dragging ---------------------------------------

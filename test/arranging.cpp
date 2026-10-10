@@ -8,6 +8,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <variant>
@@ -81,11 +82,13 @@ Library music(const stdfs::path& root, Layout layout = Layout::plex) { return Li
 Plan drawn(const Library& on) { return planned(on, faked(coded())).await(); }
 
 // The item that comes from this relative path; throws when there is none.
-const Placement& at(const Plan& from, const std::string& relative) {
+// The name comes as a view: a string made from a literal would be a temporary, and the compiler would
+// suspect the returned reference of pointing into it.
+const Placement& at(const Plan& from, std::string_view relative) {
     for (const Placement& one : from.placements)
         if (slashed(one.from) == relative) return one;
 
-    throw std::runtime_error{"There is no item " + relative + "."};
+    throw std::runtime_error{"There is no item " + std::string{relative} + "."};
 }
 
 // The index of the item that comes from this relative path; throws when there is none.

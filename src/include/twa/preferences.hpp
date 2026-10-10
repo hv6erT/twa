@@ -14,10 +14,10 @@
 namespace twa::ui {
 
 struct Offers {
-    std::vector<std::string> skins;
-    std::vector<Spoken> languages;
-    std::vector<std::string> films;
-    std::vector<std::string> music;
+    std::vector<std::string> skins{};
+    std::vector<Spoken> languages{};
+    std::vector<std::string> films{};
+    std::vector<std::string> music{};
 };
 
 class Preferences : public talcite::ui::Dialog {

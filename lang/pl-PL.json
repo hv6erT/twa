@@ -689,6 +689,7 @@
     "tick": "Zaznaczenie lub odznaczenie pozycji",
     "choose": "Kandydaci dla pozycji",
     "shut": "Zamknięcie bez zmian",
+    "planned": "  Okno planu dzieli pozycje na sekcje, a nagłówek każdej mówi, co stanie się z jej pozycjami. Przy pozycjach do potwierdzenia nie wiadomo na pewno, czym są: wiersz mówi dlaczego, a Enter pokazuje kandydatów.\n\n  Wrzucanie do biblioteki dodaje dwie sekcje. Już na miejscu: ten sam plik, równy rozmiarem i treścią, stoi już w celu, więc nic się nie kopiuje; przy przenoszeniu źródło zostaje tam, gdzie było. Inna wersja: biblioteka ma ten sam film w innym pliku. Enter pyta, czy dodać nowy plik obok starego, z etykietą w nazwie, np. Heat (1995) - 1080p.mkv, postawić go w miejscu starego (stary idzie do kosza), czy go pominąć.",
     "take": "Wybór kandydata",
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Pokazuj ukryte",
-      "sort": "Porządek",
+      "sort": "Domyślny porządek",
       "reverse": "Odwrotnie",
       "exact": "Wielkość liter ważna",
       "runnable": "Wykonywalne najpierw",

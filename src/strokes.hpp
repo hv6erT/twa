@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 
+#include "talcite/editor.hpp"
 #include "talcite/event.hpp"
 #include "twa/editscreen.hpp"
 #include "twa/shortcuts.hpp"
@@ -24,7 +26,6 @@ struct Stroke {
     const char* menu;
     const char* item;
     Deed deed;
-    std::optional<talcite::ui::Key> inborn = std::nullopt;
 };
 
 [[nodiscard]] Board<Deed> board(Deed);
@@ -44,5 +45,7 @@ void legended(EditScreen& one);
 [[nodiscard]] bool struck(EditScreen& one, const talcite::ui::KeyEvent& what);
 
 [[nodiscard]] bool chorded(EditScreen& one, const talcite::ui::KeyEvent& what, std::optional<talcite::ui::Key>& waiting);
+
+void clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys);
 
 }

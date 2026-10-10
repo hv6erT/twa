@@ -61,6 +61,12 @@ std::shared_ptr<twa::ui::Preferences> options(const twa::Settings& settings) {
                                                   twa::ui::Offers{twa::skins::all().await(), twa::Lang::named().await()});
 }
 
+// The card window for the item, with the built-in settings and the XML codec of pugixml.
+std::shared_ptr<twa::ui::CardDialog> carded(const twa::shelf::Item& item, const twa::shelf::Library& on) {
+    return std::make_shared<twa::ui::CardDialog>(twa::Settings{}, item, on,
+                                                 twa::codecs::Xml{talcite::adapters::pugixml::codec()});
+}
+
 // The columns where the character stands in the row.
 std::vector<int> columns(const talcite::View& seen, int y, char32_t letter) {
     std::vector<int> made;
@@ -208,8 +214,7 @@ TRIAL("Large windows leave the menu row and the key row free") {
     const twa::shelf::Library on{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film};
 
     for (const talcite::ui::Size size : {talcite::ui::Size{80, 24}, talcite::ui::Size{100, 30}}) {
-        Shown card{std::make_shared<twa::ui::CardDialog>(item, on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
-                   size};
+        Shown card{carded(item, on), size};
 
         const auto [top, bottom] = framed(card.seen());
 
@@ -240,8 +245,7 @@ TRIAL("Large windows leave the menu row and the key row free") {
     ought(bottom <= 28);
 
     // A small screen: there is no gap, and the content gets the rows.
-    Shown small{std::make_shared<twa::ui::CardDialog>(item, on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
-                {80, 14}};
+    Shown small{carded(item, on), {80, 14}};
 
     ought(anywhere(small.seen(), "Title"));
 }
@@ -397,13 +401,11 @@ TRIAL("Card: a small screen gives the content, a tall one the page without a bar
 
     const twa::shelf::Library on{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film};
 
-    Shown tiny{std::make_shared<twa::ui::CardDialog>(item, on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
-               {80, 11}};
+    Shown tiny{carded(item, on), {80, 11}};
 
     ought(anywhere(tiny.seen(), "Title"));
 
-    Shown tall{std::make_shared<twa::ui::CardDialog>(item, on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
-               {100, 80}};
+    Shown tall{carded(item, on), {100, 80}};
 
     const talcite::View seen = tall.seen();
 
@@ -427,8 +429,7 @@ TRIAL("Card: traits stand in sections under separators") {
 
     const twa::shelf::Library on{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film};
 
-    Shown card{std::make_shared<twa::ui::CardDialog>(item, on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
-               {100, 120}};
+    Shown card{carded(item, on), {100, 120}};
 
     const talcite::View seen = card.seen();
 
@@ -456,8 +457,7 @@ TRIAL("Card: traits stand in sections under separators") {
     album.path = root / "Album (1999)";
     album.nfo = album.path / "album.nfo";
 
-    Shown other{std::make_shared<twa::ui::CardDialog>(album, on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
-                {100, 120}};
+    Shown other{carded(album, on), {100, 120}};
 
     ought(line_of(other.seen(), "─ Description ─") > 0);
     ought(line_of(other.seen(), "─ People ─") < 0);
@@ -507,6 +507,12 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(line_of(planned.seen(), "Plan window") > 0);
     ought(line_of(planned.seen(), "Function keys") < 0);
 
+    // The plan chapter says what its sections mean, the two of a drop as well, below its keys.
+    const talcite::View chapter = planned.seen();
+
+    ought(line_of(chapter, "The plan window sorts the items into sections") > line_of(chapter, "Plan window"));
+    ought(line_of(chapter, "Dropping into a library adds two sections") > 0);
+
     const stdfs::path root = nooked("twa-ksztalt-f1-karta");
 
     twa::shelf::Item item;
@@ -515,9 +521,7 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     item.path = root / "Heat (1995)";
     item.nfo = item.path / "movie.nfo";
 
-    Shown card{std::make_shared<twa::ui::CardDialog>(
-                   item, twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film},
-                   twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
+    Shown card{carded(item, twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}),
                {100, 30}};
 
     ought(pressed(card, talcite::ui::Code::f1));

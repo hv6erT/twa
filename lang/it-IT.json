@@ -689,6 +689,7 @@
     "tick": "Spunta o togli la spunta alla voce",
     "choose": "Candidati per la voce",
     "shut": "Chiudi senza modifiche",
+    "planned": "  La finestra del piano divide le voci in sezioni, e l'intestazione di ciascuna dice che cosa succede alle sue voci. Delle voci da confermare non si sa con certezza che cosa siano: la riga dice perché, e Invio mostra i candidati.\n\n  Rilasciare in una libreria aggiunge due sezioni. Già lì: lo stesso file, uguale per dimensione e contenuto, è già nella destinazione, quindi non si copia nulla; spostando, l'origine resta dov'era. Altra versione: la libreria ha lo stesso film in un altro file. Invio chiede se aggiungere il nuovo file accanto al vecchio con un'etichetta nel nome, come Heat (1995) - 1080p.mkv, metterlo al posto del vecchio (il vecchio va nel cestino) o saltarlo.",
     "take": "Scegli il candidato",
     "aside": "Campo o pulsante successivo",
     "back_aside": "Campo o pulsante precedente",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Pannello",
       "hidden": "Mostra i file nascosti",
-      "sort": "Ordina per",
+      "sort": "Ordine predefinito",
       "reverse": "Ordine inverso",
       "exact": "Maiuscole/minuscole",
       "runnable": "Eseguibili prima",

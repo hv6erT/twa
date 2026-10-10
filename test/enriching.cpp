@@ -289,7 +289,7 @@ struct Stage : talcite::ui::Root {
 
     // Opens the card dialog for the item over a modal layer and renders it once at 100 by 30.
     Stage(Item item, Library on, std::optional<Search> search, talcite::Seam<talcite::ImageProvider> images = {})
-        : window(std::make_shared<twa::ui::CardDialog>(std::move(item), std::move(on),
+        : window(std::make_shared<twa::ui::CardDialog>(twa::Settings{}, std::move(item), std::move(on),
                                                        twa::codecs::Xml{talcite::adapters::pugixml::codec()},
                                                        std::move(search), std::move(images))) {
         children().add(modals);

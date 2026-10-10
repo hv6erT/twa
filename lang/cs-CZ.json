@@ -689,6 +689,7 @@
     "tick": "Označení nebo zrušení označení položky",
     "choose": "Kandidáti pro položku",
     "shut": "Zavření beze změn",
+    "planned": "  Okno plánu dělí položky do oddílů a nadpis každého říká, co se s jeho položkami stane. U položek k potvrzení není jisté, čím jsou: řádek říká proč a Enter ukáže kandidáty.\n\n  Vkládání do knihovny přidává dva oddíly. Už na místě: tentýž soubor, stejný velikostí i obsahem, už v cíli stojí, takže se nic nekopíruje; při přesunu zůstává zdroj tam, kde byl. Jiná verze: knihovna má tentýž film v jiném souboru. Enter se zeptá, zda nový soubor přidat vedle starého se štítkem v názvu, např. Heat (1995) - 1080p.mkv, dát ho na místo starého (starý jde do koše), nebo ho přeskočit.",
     "take": "Výběr kandidáta",
     "aside": "Další pole nebo tlačítko",
     "back_aside": "Předchozí pole nebo tlačítko",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Zobrazit skryté",
-      "sort": "Řadit podle",
+      "sort": "Výchozí řazení",
       "reverse": "Obráceně",
       "exact": "Rozlišovat velikost písmen",
       "runnable": "Spustitelné první",

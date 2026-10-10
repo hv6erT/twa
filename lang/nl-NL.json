@@ -689,6 +689,7 @@
     "tick": "Item aan- of afvinken",
     "choose": "Kandidaten voor het item",
     "shut": "Sluiten zonder wijzigingen",
+    "planned": "  Het planvenster deelt de items in secties, en elke kop zegt wat er met de items gebeurt. Van items om te bevestigen is niet zeker wat ze zijn: de regel zegt waarom, en Enter toont de kandidaten.\n\n  Neerzetten in een bibliotheek voegt twee secties toe. Al daar: hetzelfde bestand, gelijk in grootte en inhoud, staat al op het doel, dus er wordt niets gekopieerd; bij verplaatsen blijft de bron waar hij was. Andere versie: de bibliotheek heeft dezelfde film in een ander bestand. Enter vraagt of het nieuwe bestand naast het oude komt met een label in de naam, zoals Heat (1995) - 1080p.mkv, of het de plaats van het oude inneemt (het oude gaat naar de prullenbak), of dat het wordt overgeslagen.",
     "take": "De kandidaat kiezen",
     "aside": "Volgend veld of volgende knop",
     "back_aside": "Vorig veld of vorige knop",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Paneel",
       "hidden": "Verborgen tonen",
-      "sort": "Sorteren op",
+      "sort": "Standaardvolgorde",
       "reverse": "Omgekeerde volgorde",
       "exact": "Hoofdlettergevoelig",
       "runnable": "Uitvoerbare eerst",

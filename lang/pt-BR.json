@@ -689,6 +689,7 @@
     "tick": "Marcar ou desmarcar o item",
     "choose": "Candidatos para o item",
     "shut": "Fechar sem alterações",
+    "planned": "  A janela do plano divide os itens em seções, e o título de cada uma diz o que acontece com seus itens. Dos itens a confirmar não se sabe ao certo o que são: a linha diz por quê, e Enter mostra os candidatos.\n\n  Soltar numa biblioteca acrescenta duas seções. Já lá: o mesmo arquivo, igual em tamanho e conteúdo, já está no destino, então nada é copiado; ao mover, a origem fica onde estava. Outra versão: a biblioteca tem o mesmo filme em outro arquivo. Enter pergunta se o arquivo novo vai ao lado do antigo com um rótulo no nome, como Heat (1995) - 1080p.mkv, se fica no lugar do antigo (o antigo vai para a lixeira) ou se é pulado.",
     "take": "Escolher o candidato",
     "aside": "Próximo campo ou botão",
     "back_aside": "Campo ou botão anterior",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Painel",
       "hidden": "Exibir ocultos",
-      "sort": "Ordenar por",
+      "sort": "Ordem padrão",
       "reverse": "Ordem inversa",
       "exact": "Diferenciar maiúsculas",
       "runnable": "Executáveis primeiro",

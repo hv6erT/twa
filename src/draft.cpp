@@ -25,8 +25,9 @@ Draft::Draft(std::shared_ptr<talcite::ui::Editor> editor) : Slate(editor), edito
 
     // Esc with a block clears the block, and only then; without a block Esc goes on as usual. That
     // is the behavior of the content itself. The action keys (Ctrl+U undoes and Alt+R redoes, as in
-    // mcedit; talcite has undo and redo but binds no key to them, because that is the application's
-    // choice) are bound by the editor screen from one table (`strokes.cpp`).
+    // mcedit, Ctrl+Ins copies, Shift+Del cuts and Shift+Ins pastes; talcite has these actions but
+    // binds no key to them, because that is the application's choice) are bound by the editor
+    // screen from one table (`strokes.cpp`).
     (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() == talcite::ui::Code::escape && !editor_->block().empty()) {
             editor_->block().clear();

@@ -42,8 +42,8 @@ void written(const std::filesystem::path& where, const std::string& what);
 
 struct Arranged {
     std::uint16_t fixed = 0;
-    std::optional<std::uint16_t> beacon;
-    std::shared_ptr<twa::share::Porter> porter;
+    std::optional<std::uint16_t> beacon{};
+    std::shared_ptr<twa::share::Porter> porter{};
     std::chrono::milliseconds retry{300'000};
     bool taking = false;
 };

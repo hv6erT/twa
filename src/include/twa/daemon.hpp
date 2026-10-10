@@ -24,7 +24,7 @@ inline constexpr std::int64_t talk_version = 1;
 struct Place {
     std::filesystem::path state;
     std::filesystem::path runtime;
-    std::optional<talcite::Command> again;
+    std::optional<talcite::Command> again{};
     bool autostart = true;
 };
 
@@ -38,8 +38,8 @@ struct Serving {
     std::shared_ptr<const Agreements> agreements;
     talcite::Seam<talcite::CipherProvider> cipher;
     talcite::net::Address where;
-    std::optional<std::uint16_t> beacon;
-    std::shared_ptr<Porter> porter;
+    std::optional<std::uint16_t> beacon{};
+    std::shared_ptr<Porter> porter{};
 };
 
 struct Taking {

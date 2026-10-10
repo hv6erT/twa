@@ -24,16 +24,16 @@
 // An action is a name (`Deed`), not a function: the menu, the bar and the key say the same name,
 // and one place does it (`did`). The bar handles the bar's keys (`Legend` binds them itself); one
 // handler on top of the screen takes the rest (`struck`), and a chord of two steps waits in
-// `EditScreen::foresee` (`chorded`). Three keys belong to the talcite editor (Ctrl+Ins, Shift+Del,
-// Shift+Ins, `inborn` in the table): the handler does not take them, since the editor already did
-// the same thing. They work whatever the settings say; the settings can only add keys beside them.
+// `EditScreen::foresee` (`chorded`). The clipboard keys are ordinary actions too: the talcite editor
+// binds no key to its methods (`copy`, `cut`, `paste`), so Ctrl+Ins, Shift+Del and Shift+Ins are
+// only the defaults in the settings, and a key taken away there stops working. The plot and the cast
+// in the card are editors outside this screen; `clipping` gives them the same clipboard keys.
 namespace twa::ui {
 
 namespace {
 
 using talcite::ui::Code;
 using talcite::ui::Key;
-using talcite::ui::Mods;
 
 constexpr std::array<Stroke, 30> table{{
     {"file", "open", Deed::open},
@@ -49,9 +49,9 @@ constexpr std::array<Stroke, 30> table{{
     {"edit", "move", Deed::move},
     {"edit", "delete", Deed::erase},
     {"edit", nullptr, Deed::none},
-    {"edit", "clip", Deed::clip, Key{Code::insert, Mods{.ctrl = true}}},
-    {"edit", "cut", Deed::cut, Key{Code::remove, Mods{.shift = true}}},
-    {"edit", "paste", Deed::paste, Key{Code::insert, Mods{.shift = true}}},
+    {"edit", "clip", Deed::clip},
+    {"edit", "cut", Deed::cut},
+    {"edit", "paste", Deed::paste},
 
     {"search", "find", Deed::find},
     {"search", "again", Deed::again},
@@ -278,27 +278,15 @@ void legended(EditScreen& one) {
     one.menubar()->keys().add(keys.keys(Deed::pull));
 }
 
-namespace {
-
-// Whether the pressed key is the editor's own for the action (`inborn`): talcite took it already.
-bool inborn(Deed deed, talcite::ui::Key pressed) {
-    for (const Stroke& stroke : table)
-        if (stroke.deed == deed && stroke.inborn.has_value() && talcite::ui::alike(*stroke.inborn, pressed)) return true;
-
-    return false;
-}
-
-}
-
-// A key outside the bar: an action from the settings, unless the key belongs to talcite or to the
-// bar. The bar takes its own keys (a plain F1 to F10 that holds a field); taking them here as well
-// would do the action twice.
+// A key outside the bar: an action from the settings, unless the key belongs to the bar. The bar
+// takes its own keys (a plain F1 to F10 that holds a field); taking them here as well would do the
+// action twice. An open window lets no key through to here: its curtain swallows what it leaves.
 bool struck(EditScreen& one, const talcite::ui::KeyEvent& what) {
     const Keys<Deed> keys = Keys<Deed>::read(one.settings());
 
     const std::optional<Deed> deed = keys.struck(what.key());
 
-    if (!deed.has_value() || inborn(*deed, what.key())) return false;
+    if (!deed.has_value()) return false;
 
     const talcite::ui::Key pressed = what.key();
     const int number = static_cast<int>(pressed.code()) - static_cast<int>(Code::f1) + 1;
@@ -332,6 +320,29 @@ bool chorded(EditScreen& one, const talcite::ui::KeyEvent& what, std::optional<t
     waiting = what.key();
 
     return true;
+}
+
+
+// The clipboard keys from the settings (shortcuts.editor) on an editor outside the editor screen,
+// such as the plot and the cast in the card: the same keys as on the screen, so a key changed in the
+// options works the same way there. A two-step chord has no place here: the card waits for no second
+// key. The key is taken even when there is nothing to copy or paste, as on the screen.
+void clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys) {
+    const std::weak_ptr<talcite::ui::Editor> weak = editor;
+
+    (void)editor->on<talcite::ui::KeyEvent>([weak, keys](talcite::ui::KeyEvent& what) {
+        const std::optional<Deed> deed = keys.struck(what.key());
+        const std::shared_ptr<talcite::ui::Editor> mine = weak.lock();
+
+        if (!deed.has_value() || mine == nullptr) return false;
+
+        switch (*deed) {
+            case Deed::clip: (void)mine->copy(); return true;
+            case Deed::cut: (void)mine->cut(); return true;
+            case Deed::paste: (void)mine->paste(); return true;
+            default: return false;
+        }
+    });
 }
 
 }

@@ -689,6 +689,7 @@
     "tick": "Tick or untick the item",
     "choose": "Candidates for the item",
     "shut": "Close without changes",
+    "planned": "  The plan window sorts the items into sections, and each heading says what happens to its items. Items to confirm are in doubt about what they are: the row says why, and Enter lists the candidates.\n\n  Dropping into a library adds two sections. Already there: the same file, equal in size and contents, already stands at the target, so nothing is copied; when moving, the source stays where it was. Another version: the library has the same film in a different file. Enter asks whether to add the new file beside the old one with a label in its name, such as Heat (1995) - 1080p.mkv, to put it in the old one's place (the old one goes to the trash), or to skip it.",
     "take": "Pick the candidate",
     "aside": "Next field or button",
     "back_aside": "Previous field or button",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Show hidden files",
-      "sort": "Sort by",
+      "sort": "Default order",
       "reverse": "Reverse order",
       "exact": "Case-sensitive sort",
       "runnable": "Executables first",

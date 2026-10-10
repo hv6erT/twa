@@ -689,6 +689,7 @@
     "tick": "Cocher ou décocher l'élément",
     "choose": "Candidats pour l'élément",
     "shut": "Fermer sans modifications",
+    "planned": "  La fenêtre du plan range les éléments en sections, et le titre de chacune dit ce qu'il advient de ses éléments. Pour les éléments à confirmer, on ne sait pas au juste ce qu'ils sont : la ligne dit pourquoi, et Entrée montre les candidats.\n\n  Déposer dans une bibliothèque ajoute deux sections. Déjà là : le même fichier, égal en taille et en contenu, se trouve déjà à la cible, donc rien n'est copié ; lors d'un déplacement, la source reste où elle était. Autre version : la bibliothèque a le même film dans un autre fichier. Entrée demande s'il faut ajouter le nouveau fichier à côté de l'ancien avec une étiquette dans son nom, comme Heat (1995) - 1080p.mkv, le mettre à la place de l'ancien (l'ancien va à la corbeille) ou le passer.",
     "take": "Choisir le candidat",
     "aside": "Champ ou bouton suivant",
     "back_aside": "Champ ou bouton précédent",
@@ -785,7 +786,7 @@
     "panel": {
       "title": "Panneau",
       "hidden": "Montrer les cachés",
-      "sort": "Trier par",
+      "sort": "Ordre par défaut",
       "reverse": "Ordre inverse",
       "exact": "Respecter la casse",
       "runnable": "Exécutables d'abord",

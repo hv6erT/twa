@@ -10,13 +10,14 @@
 #include "twa/codecs.hpp"
 #include "twa/plan.hpp"
 #include "twa/shelf.hpp"
+#include "twa/store.hpp"
 
 namespace twa::ui {
 
 class CardDialog : public talcite::ui::Form {
 public:
-    CardDialog(shelf::Item item, shelf::Library library, codecs::Xml codec, std::optional<shelf::Search> search = {},
-               talcite::Seam<talcite::ImageProvider> images = {});
+    CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
+               std::optional<shelf::Search> search = {}, talcite::Seam<talcite::ImageProvider> images = {});
 
     ~CardDialog() override;
 

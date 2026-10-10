@@ -46,13 +46,13 @@ struct Years {
 
 struct Identity {
     Kind kind = Kind::movie;
-    std::string title;
-    std::string by;
-    Years years;
-    std::optional<int> number;
-    std::optional<int> through;
-    std::optional<int> disc;
-    std::shared_ptr<const Identity> parent;
+    std::string title{};
+    std::string by{};
+    Years years{};
+    std::optional<int> number{};
+    std::optional<int> through{};
+    std::optional<int> disc{};
+    std::shared_ptr<const Identity> parent{};
 
     friend bool operator==(const Identity& left, const Identity& right);
 };

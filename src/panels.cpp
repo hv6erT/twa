@@ -1258,7 +1258,7 @@ void Panels::open_card() {
 
     // Without sources (an empty list for the realm in the metadata settings) the card hides the web
     // search by itself.
-    const auto made = std::make_shared<CardDialog>(*item, *on, readers_.xml, searched(settings_, sources_, on->realm), images_);
+    const auto made = std::make_shared<CardDialog>(settings_, *item, *on, readers_.xml, searched(settings_, sources_, on->realm), images_);
     const std::weak_ptr<CardDialog> weak = made;
 
     (void)made->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {

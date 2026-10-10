@@ -13,6 +13,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -89,8 +90,8 @@ Candidate movie(std::string title, std::optional<int> year, std::string id, std:
 // The fake's answer to one title: candidates, a source trouble, or a TLS handshake refusal.
 struct Answer {
     std::vector<Candidate> candidates;
-    std::optional<SourceTrouble::Why> trouble;
-    std::optional<talcite::net::TlsTrouble::Why> handshake;
+    std::optional<SourceTrouble::Why> trouble{};
+    std::optional<talcite::net::TlsTrouble::Why> handshake{};
 };
 
 // A fake source answering from a table by title; it counts the searches and records the titles
@@ -290,11 +291,13 @@ Plan hunted(const Library& on, const std::shared_ptr<Scripted>& one, std::shared
 }
 
 // The item that starts at the relative path; throws when there is none.
-const Placement& at(const Plan& from, const std::string& relative) {
+// The name comes as a view: a string made from a literal would be a temporary, and the compiler would
+// suspect the returned reference of pointing into it.
+const Placement& at(const Plan& from, std::string_view relative) {
     for (const Placement& one : from.placements)
         if (slashed(one.from) == relative) return one;
 
-    throw std::runtime_error{"There is no item " + relative + "."};
+    throw std::runtime_error{"There is no item " + std::string{relative} + "."};
 }
 
 // The index of the item that starts at the relative path; throws when there is none.

@@ -396,6 +396,13 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
         text.chapters.emplace_back(chapter, lines_in(made));
 
         listed(made, said, said.get("help", "chapter", chapter), *lines, column, wide);
+
+        // The plan chapter ends with what its sections mean, the two of a drop among them: the
+        // headings name a section, while the keys alone do not say why an item waits there.
+        if (std::string_view{chapter} == "plan") {
+            paragraphs(made, said.get("help", "planned"), wide);
+            made += '\n';
+        }
     }
 
     // The options chapter ends with how keys are written on the Shortcuts page, which the page

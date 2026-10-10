@@ -25,6 +25,7 @@
 #include "talcite/view.hpp"
 #include "twa/card.hpp"
 #include "twa/codecs.hpp"
+#include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
 #include "proving.hpp"
@@ -139,7 +140,7 @@ struct Stage : talcite::ui::Root {
 
     // Opens the card window for the item on an 80x24 screen.
     Stage(Item item, Library on, twa::codecs::Xml with = codec())
-        : window(std::make_shared<twa::ui::CardDialog>(std::move(item), std::move(on), std::move(with))) {
+        : window(std::make_shared<twa::ui::CardDialog>(twa::Settings{}, std::move(item), std::move(on), std::move(with))) {
         children().add(modals);
         (void)render({{0, 0}, {80, 24}});
         modals->open(window);
