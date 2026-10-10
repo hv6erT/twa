@@ -466,8 +466,8 @@ TRIAL("Mouse: [✕] on the frame closes help") {
 
 // --- Column header -------------------------------------------------------------------------------
 
-// A click on a column header sorts both panels by that column and saves the order; a second click
-// reverses it. The sorted column carries a direction mark before its title. A click on the header
+// A click on a column header sorts the panel clicked by that column, and the other panel and the
+// default in the settings stay; a second click reverses it. The sorted column carries a direction mark before its title. A click on the header
 // of a column without an order does nothing.
 TRIAL("Mouse: a header click sorts, a second reverses, the direction mark is in the header") {
     talcite::Loop loop;
@@ -505,8 +505,8 @@ TRIAL("Mouse: a header click sorts, a second reverses, the direction mark is in 
 
     ought(one.left()->sort().order == twa::ui::Order::size);
     ought(!one.left()->sort().reverse);
-    ought(one.right()->sort().order == twa::ui::Order::size);
-    same(settings.get<std::string>("panel", "sort"), std::string{"size"});
+    ought(one.right()->sort().order == twa::ui::Order::name);
+    same(settings.get<std::string>("panel", "sort"), std::string{"name"});
 
     // The smaller first: b.txt before a.txt.
     shown = one.render({{0, 0}, {80, 24}});
@@ -525,7 +525,8 @@ TRIAL("Mouse: a header click sorts, a second reverses, the direction mark is in 
     settled(loop);
 
     ought(one.left()->sort().reverse);
-    ought(settings.get<bool>("panel", "reverse"));
+    ought(!one.right()->sort().reverse);
+    ought(!settings.get<bool>("panel", "reverse"));
 
     shown = one.render({{0, 0}, {80, 24}});
 

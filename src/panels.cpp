@@ -237,13 +237,13 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         return false;
     });
 
-    // A click on a column header sets the sort order of both panels and saves it, like OK in the
-    // sort window.
+    // A click on a column header sets the sort order of the panel clicked, like OK in the sort
+    // window of its side, and the state keeps it.
     (void)on<SortEvent>([this](SortEvent& what) {
-        left_->sort(what.sort());
-        right_->sort(what.sort());
+        for (const std::shared_ptr<Panel>& one : {left_, right_})
+            if (what.target() == one.get()) one->sort(what.sort());
 
-        Menus::settle(*this, what.sort());
+        placed();
 
         return true;
     });
@@ -1313,14 +1313,15 @@ void Panels::open_options(std::string section) {
                  const std::string lettered = settings_.get<std::string>("appearance", "glyphs");
                  const std::string pictured = settings_.get<std::string>("appearance", "pictures");
                  const std::string spoken = settings_.get<std::string>("appearance", "language");
+                 const Sort ordered = settled(settings_);
 
                  const auto made = std::make_shared<Preferences>(settings_, std::move(*offers));
                  const std::weak_ptr<Preferences> weak = made;
 
                  if (!section.empty()) made->show(section);
 
-                 (void)made->on<talcite::ui::CloseEvent>([this, weak, colored, lettered, pictured,
-                                                          spoken](talcite::ui::CloseEvent&) {
+                 (void)made->on<talcite::ui::CloseEvent>([this, weak, colored, lettered, pictured, spoken,
+                                                          ordered](talcite::ui::CloseEvent&) {
                      const auto kept = weak.lock();
 
                      if (!kept || !kept->changed()) return false;
@@ -1396,8 +1397,14 @@ void Panels::open_options(std::string section) {
 
                      const bool resized = was.brief != wanted.brief || was.thousand != wanted.thousand || was.norm != wanted.norm;
 
+                     // A new default order is a decision about both panels, so it replaces the
+                     // order each of them kept; an unchanged default leaves them as they are.
+                     const bool reordered = settled(now) != ordered;
+
                      for (const std::shared_ptr<Panel>& one : {left_, right_}) {
                          if (resized) one->reword();
+
+                         if (reordered) one->sort(settled(now));
 
                          one->hidden(now.get<bool>("panel", "hidden"));
                          one->only(now.get<bool>("shelf", "only"));
@@ -1408,6 +1415,8 @@ void Panels::open_options(std::string section) {
                      menubar_->dropdown(now.get<bool>("appearance", "dropdown"));
                      shareroom_->autostart(now.get<bool>("share", "autostart"));
                      shareroom_->sieved(share::sieve_of(now));
+
+                     if (reordered) placed();
 
                      if (const std::optional<std::filesystem::path>& root = kept->shelved(); root.has_value())
                          open_library(*root);

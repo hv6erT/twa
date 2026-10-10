@@ -1,9 +1,11 @@
 #include "twa/order.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -69,6 +71,34 @@ int compared(const Keyed& one, const Keyed& two, const Entry& first, const Entry
     return one.name.compare(two.name);
 }
 
+}
+
+// The sort key stands in the settings and in the state as a word, not a number, since people read
+// and write those files. The words in the order of the sort window.
+const std::array<std::pair<Order, const char*>, 5>& order_words() {
+    static constexpr std::array<std::pair<Order, const char*>, 5> words{{{Order::name, "name"},
+                                                                         {Order::extension, "extension"},
+                                                                         {Order::size, "size"},
+                                                                         {Order::modified, "written"},
+                                                                         {Order::none, "none"}}};
+
+    return words;
+}
+
+// The order named by a word; an unknown word means by name.
+Order worded_order(std::string_view said) {
+    for (const auto& [order, name] : order_words())
+        if (said == name) return order;
+
+    return Order::name;
+}
+
+// The word for an order.
+const char* order_word(Order order) {
+    for (const auto& [one, name] : order_words())
+        if (one == order) return name;
+
+    return "name";
 }
 
 // The order of MC: folders before files (and executables before the others, when so set), within a

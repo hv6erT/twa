@@ -25,6 +25,7 @@
 #include "twa/codecs.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
+#include "twa/order.hpp"
 #include "twa/viewscreen.hpp"
 #include "bars.hpp"
 #include "twa/skins.hpp"
@@ -536,6 +537,12 @@ struct Program::Held {
             const std::shared_ptr<Panel>& panel = at == 0 ? one.left() : one.right();
             const char* side = at == 0 ? "left" : "right";
 
+            // The order of each panel is its own and comes back whatever folder the panel starts
+            // in; a panel the state knows no order of keeps the default the screen gave it.
+            if (const std::string order = session.get<std::string>(side, "sort", "order"); !order.empty())
+                panel->sort(Sort{worded_order(order), session.get<bool>(side, "sort", "reverse"),
+                                 session.get<bool>(side, "sort", "exact"), session.get<bool>(side, "sort", "runnable")});
+
             if (start == "here") wanted[at] = here;
             else if (start == "last" && first) wanted[at] = at == 0 ? talcite::fs::home() : std::filesystem::path{};
             else if (start == "last") {
@@ -586,6 +593,10 @@ struct Program::Held {
                 session.set(side, "filter", panel->filter().pattern);
                 session.set(side, "files", panel->filter().only);
                 session.set(side, "exact", panel->filter().exact);
+                session.set(side, "sort", "order", std::string{order_word(panel->sort().order)});
+                session.set(side, "sort", "reverse", panel->sort().reverse);
+                session.set(side, "sort", "exact", panel->sort().exact);
+                session.set(side, "sort", "runnable", panel->sort().runnable);
             }
 
             session.set("panels", "active", std::string{one.active() == one.right() ? "right" : "left"});

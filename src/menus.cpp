@@ -36,30 +36,6 @@ namespace twa::ui {
 
 namespace {
 
-// The sort key stands in the settings as a word, not a number, since people read and write the
-// file.
-constexpr std::array<std::pair<Order, const char*>, 5> orders{{{Order::name, "name"},
-                                                              {Order::extension, "extension"},
-                                                              {Order::size, "size"},
-                                                              {Order::modified, "written"},
-                                                              {Order::none, "none"}}};
-
-// The order named by a word from the settings; an unknown word means by name.
-Order ordered(const std::string& said) {
-    for (const auto& [order, name] : orders)
-        if (said == name) return order;
-
-    return Order::name;
-}
-
-// The settings word for an order.
-const char* named(Order order) {
-    for (const auto& [one, name] : orders)
-        if (one == order) return name;
-
-    return "name";
-}
-
 // The message about a failed operation: the sentence from `Lang` (`error.copy` and so on) with the
 // path, and below it `what()`, in English like every error. It returns just the handler for the
 // promise's `fail`, a talcite mechanism, not a function to be passed further.
@@ -97,13 +73,14 @@ std::string phrased(const char* what, const std::vector<const talcite::fs::Entry
 
 }
 
-// The sort order from the settings: `panel.sort` as a word, with three flags beside it. One setting
-// serves both panels, like sort_order in Midnight Commander; a separate order per panel is kept
-// only by the session.
+// The default sort order from the settings: `panel.sort` as a word, with three flags beside it. Each
+// panel keeps an order of its own in the state, as each panel of Midnight Commander keeps its own in
+// panels.ini; the default is where a panel starts without one, and it applies to both panels when
+// Options changes it.
 Sort settled(const Settings& settings) {
     Sort made;
 
-    made.order = ordered(settings.get<std::string>("panel", "sort"));
+    made.order = worded_order(settings.get<std::string>("panel", "sort"));
     made.reverse = settings.get<bool>("panel", "reverse");
     made.exact = settings.get<bool>("panel", "exact");
     made.runnable = settings.get<bool>("panel", "runnable");
@@ -125,26 +102,15 @@ void Panels::Menus::stored(Panels& panels) {
                 {});
 }
 
-// Puts the sort order into the settings and writes them.
-void Panels::Menus::settle(Panels& panels, const Sort& given) {
-    Settings& settings = panels.settings_;
-
-    settings.set("panel", "sort", std::string{named(given.order)});
-    settings.set("panel", "reverse", given.reverse);
-    settings.set("panel", "exact", given.exact);
-    settings.set("panel", "runnable", given.runnable);
-
-    stored(panels);
-}
-
 // The Sort order window as in Midnight Commander: a choice of key, three switches, OK and Cancel.
-// OK sets the order on both panels and saves it in the settings; Cancel and Esc change nothing. The
-// caller closes the window, as with a message; the handlers hold a weak pointer, because a strong
-// one would make a cycle.
-void Panels::Menus::sorting(Panels& panels) {
+// It belongs to the side whose menu opened it: OK sets the order of that panel alone, and the state
+// keeps it (the same notice that a folder change sends asks for the save); the default in the
+// settings stays. Cancel and Esc change nothing. The caller closes the window, as with a message;
+// the handlers hold a weak pointer, because a strong one would make a cycle.
+void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel) {
     const Lang& said = Lang::instance();
 
-    const Sort now = panels.active()->sort();
+    const Sort now = panel->sort();
 
     const Boxed made = boxed(said, said.get("sort", "title"));
     const auto row = std::make_shared<talcite::ui::Row>(2);
@@ -153,11 +119,11 @@ void Panels::Menus::sorting(Panels& panels) {
 
     std::vector<std::string> options;
 
-    for (const auto& [order, name] : orders) options.push_back(said.get("sort", name));
+    for (const auto& [order, name] : order_words()) options.push_back(said.get("sort", name));
 
     const auto choice = std::make_shared<talcite::ui::Choice>(std::move(options));
 
-    choice->value(said.get("sort", named(now.order)));
+    choice->value(said.get("sort", order_word(now.order)));
 
     const auto runnable = ticked(said, "sort", "runnable", now.runnable);
     const auto exact = ticked(said, "sort", "exact", now.exact);
@@ -176,22 +142,20 @@ void Panels::Menus::sorting(Panels& panels) {
     const std::weak_ptr<talcite::ui::Form> weak = made.form;
 
     (void)made.ok->on<talcite::ui::PickEvent>(
-        [weak, &panels, choice, runnable, exact, reverse](talcite::ui::PickEvent&) {
+        [weak, &panels, panel, choice, runnable, exact, reverse](talcite::ui::PickEvent&) {
             const Lang& told = Lang::instance();
 
             Sort chosen;
 
-            for (const auto& [order, name] : orders)
+            for (const auto& [order, name] : order_words())
                 if (choice->value() == told.get("sort", name)) chosen.order = order;
 
             chosen.runnable = runnable->ticked();
             chosen.exact = exact->ticked();
             chosen.reverse = reverse->ticked();
 
-            panels.left()->sort(chosen);
-            panels.right()->sort(chosen);
-
-            settle(panels, chosen);
+            panel->sort(chosen);
+            panels.placed();
 
             if (const auto kept = weak.lock()) kept->close();
 
@@ -470,8 +434,8 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
     put("format")->enabled(false);
 
-    (void)put("sort")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        sorting(panels);
+    (void)put("sort")->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
+        sorting(panels, panel);
 
         return true;
     });

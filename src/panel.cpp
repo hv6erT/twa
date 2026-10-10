@@ -247,9 +247,9 @@ Panel::Panel(stdfs::path where)
     });
 
     // A click on a column header sorts, as in Midnight Commander: by that column, and a second click
-    // on the same one reverses the order. The panel does not store settings and does not know the
-    // other panel, so it announces a `SortEvent`, and the screen sorts both panels and stores the
-    // choice, the same way as the sort window does. The card's columns have no order and a click on
+    // on the same one reverses the order. The panel does not store its state, so it announces a
+    // `SortEvent`, and the screen sorts this panel and has the state keep it, the same way as the
+    // sort window of its side does. The card's columns have no order and a click on
     // them does nothing; the table takes the click anyway (for the focus).
     (void)table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
         if (computer_) return false;

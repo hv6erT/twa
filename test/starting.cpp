@@ -1102,6 +1102,70 @@ TRIAL("Program: last brings the filter back with the folder") {
     ought(read.get<bool>("left", "exact"));
 }
 
+// Each panel keeps its own sort order in the state, as each panel of Midnight Commander keeps its
+// own: it comes back after the start, and a header click on one panel goes into the state of that
+// panel alone. A side the state knows no order of starts with the default from the settings.
+TRIAL("Program: each panel's sort order comes back from the state, and a change goes into it") {
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-start-porzadek");
+
+    std::ofstream{base / "a.txt"} << "x";
+
+    const stdfs::path file = nooked("twa-start-ustawienia") / "settings.json";
+    const stdfs::path state = file.parent_path() / "state.json";
+
+    std::ofstream{file, std::ios::binary}
+        << R"({"appearance": {"language": "en-US"}, "panel": {"start": "last", "sort": "written"}})" << "\n";
+
+    stated(file, "{\"left\": {\"where\": " + quoted(base) +
+                     ", \"sort\": {\"order\": \"size\", \"reverse\": true}}, \"right\": {\"where\": " + quoted(base) +
+                     "}}");
+
+    twa::Settings settings{file};
+
+    talcite::Term term{{}, muted()};
+    twa::ui::Program program{term, settings, {}, {}, pocketed()};
+
+    twa::ui::Panels& one = begun(loop, term, program);
+
+    ought(stood(loop, *one.left(), base));
+
+    ought(one.left()->sort().order == twa::ui::Order::size);
+    ought(one.left()->sort().reverse);
+    ought(one.right()->sort().order == twa::ui::Order::modified);
+    ought(!one.right()->sort().reverse);
+
+    // Sort order from the Right menu, Reverse ticked: the right panel alone changes.
+    auto* sorting = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[7].get());
+
+    ought(sorting != nullptr);
+
+    sorting->pick();
+
+    talcite::ui::KeyEvent reverse{talcite::ui::Key{U'R'}};
+    talcite::ui::KeyEvent ok{talcite::ui::Key{U'O'}};
+
+    ought(one.dispatch(reverse));
+    ought(one.dispatch(ok));
+
+    ought(one.right()->sort().order == twa::ui::Order::modified);
+    ought(one.right()->sort().reverse);
+    ought(one.left()->sort().order == twa::ui::Order::size);
+
+    // The state is written a second after the change; before it the file knows no "written".
+    ought(awaited(loop, [&] { return peeked(state).find("written") != std::string::npos; }));
+
+    twa::Session read{state};
+
+    same(outcome(loop, read.read()), std::string{});
+    same(read.get<std::string>("right", "sort", "order"), std::string{"written"});
+    ought(read.get<bool>("right", "sort", "reverse"));
+    same(read.get<std::string>("left", "sort", "order"), std::string{"size"});
+    ought(read.get<bool>("left", "sort", "reverse"));
+    same(settings.get<std::string>("panel", "sort"), std::string{"written"});
+}
+
 // A folder with a name outside UTF-8 (Latin-1 from an old archive): the state holds it in stored
 // form, the panel stands in it after start, and writing the state gives that form again rather than
 // refusing the whole write.

@@ -1280,14 +1280,23 @@ TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
     same(one.left()->entries().size(), std::size_t{5});
 }
 
-// The Sort order window: from the Left menu, OK sets both panels and the settings, Esc touches
-// nothing.
-TRIAL("Screen: Sort order from the menu sets the order of both panels and saves it") {
+// The Sort order window: from the Left menu, OK sets the left panel alone and asks for the state to
+// be saved; the default in the settings stays. Esc touches nothing. The Right menu's window sorts
+// the right panel, whichever panel is active.
+TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone") {
     twa::Settings settings;
 
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
+
+    int placed = 0;
+
+    (void)one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
+        ++placed;
+
+        return true;
+    });
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -1341,22 +1350,30 @@ TRIAL("Screen: Sort order from the menu sets the order of both panels and saves 
     ought(one.dispatch(ok));
     ought(one.modals()->current() == nullptr);
     ought(one.left()->sort().reverse);
+    ought(!one.right()->sort().reverse);
+    ought(!settings.changed("panel", "reverse"));
+    same(placed, 1);
+
+    // The Right menu with the left panel still active: the right panel takes the order.
+    const auto& right = *one.menubar()->menus().back();
+
+    auto* other = dynamic_cast<talcite::ui::MenuItem*>(right.children()[7].get());
+
+    ought(other != nullptr && one.active() == one.left());
+
+    other->pick();
+
+    talcite::ui::KeyEvent again{talcite::ui::Key{U'R'}};
+
+    ought(one.dispatch(again));
+
+    talcite::ui::KeyEvent confirmed{talcite::ui::Key{U'O'}};
+
+    ought(one.dispatch(confirmed));
     ought(one.right()->sort().reverse);
-    ought(settings.get<bool>("panel", "reverse"));
-    ought(settings.changed("panel", "reverse"));
-
-    // Saving runs on the pool, so the file arrives after a few turns of the loop.
-    ought(awaited(loop, [&settings] {
-        std::ifstream input{settings.where(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        return text.find("\"reverse\"") != std::string::npos;
-    }));
-
-    std::error_code gone;
-
-    stdfs::remove(settings.where(), gone);
+    ought(one.left()->sort().reverse);
+    same(placed, 2);
+    ought(!settings.changed("panel", "reverse"));
 }
 
 TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {

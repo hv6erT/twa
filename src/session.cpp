@@ -18,8 +18,9 @@ namespace stdfs = std::filesystem;
 constexpr const char* named = "state.json";
 
 // State is not settings. Settings say what the user wants; state says what happened: where the
-// panels stood, which one was active, where the user went and which network shares were visited.
-// It is a separate file because state changes on every directory change, while the settings file
+// panels stood, how each one was sorted, which one was active, where the user went and which
+// network shares were visited. An empty order means a panel that follows the default of the
+// settings. It is a separate file because state changes on every directory change, while the settings file
 // is read and edited by hand; mixing the two would turn that file into a log. An empty path means
 // "This computer".
 constexpr const char* plain_text = R"({
@@ -28,14 +29,26 @@ constexpr const char* plain_text = R"({
     "trail": [],
     "filter": "",
     "files": true,
-    "exact": false
+    "exact": false,
+    "sort": {
+      "order": "",
+      "reverse": false,
+      "exact": false,
+      "runnable": false
+    }
   },
   "right": {
     "where": "",
     "trail": [],
     "filter": "",
     "files": true,
-    "exact": false
+    "exact": false,
+    "sort": {
+      "order": "",
+      "reverse": false,
+      "exact": false,
+      "runnable": false
+    }
   },
   "panels": {
     "active": "left",

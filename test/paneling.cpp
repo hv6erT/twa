@@ -816,6 +816,55 @@ TRIAL("Screen: OK in Options with new columns changes the panel's header") {
     ought(header().find("Size") == std::string::npos);
 }
 
+// The default order in Options is a decision about both panels: a new one replaces the order each
+// panel kept, while OK with the default unchanged leaves the order of each panel as it was.
+TRIAL("Screen: a new default order in Options sorts both panels, an unchanged one leaves them") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    one.left()->sort(twa::ui::Sort{twa::ui::Order::size, true, false, false});
+
+    // Opens Options from the menu and confirms them, after `changed` has its say on the draft.
+    const auto confirmed = [&](const std::function<void()>& changed) {
+        auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
+
+        ought(wanted != nullptr);
+
+        wanted->pick();
+
+        ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+
+        auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
+
+        ought(window != nullptr);
+
+        changed();
+        window->revert();
+
+        talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
+
+        ought(one.dispatch(ok));
+        ought(one.modals()->current() == nullptr);
+    };
+
+    confirmed([] {});
+
+    ought(one.left()->sort().order == twa::ui::Order::size);
+    ought(one.left()->sort().reverse);
+    ought(one.right()->sort().order == twa::ui::Order::name);
+
+    confirmed([&settings] { settings.set("panel", "sort", std::string{"written"}); });
+
+    ought(one.left()->sort().order == twa::ui::Order::modified);
+    ought(!one.left()->sort().reverse);
+    ought(one.right()->sort().order == twa::ui::Order::modified);
+}
+
 // "Drop down menus" as in MC: by default F9 takes the bar with the title alone; with the flag it
 // unfolds the first menu at once, and the flag takes effect after OK in the options, without a
 // restart.

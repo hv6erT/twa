@@ -22,9 +22,7 @@ struct Panels::Menus {
 
     static void stored(Panels& panels);
 
-    static void settle(Panels& panels, const Sort& given);
-
-    static void sorting(Panels& panels);
+    static void sorting(Panels& panels, const std::shared_ptr<Panel>& panel);
 
     static void filtering(Panels& panels);
 
