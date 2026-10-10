@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -55,59 +54,83 @@ struct Chord {
     friend bool operator==(const Chord&, const Chord&) = default;
 };
 
-struct Clash {
-    Act kept;
-    Act lost;
-    Chord chord;
+template <typename Action>
+struct Bound {
+    Action act;
+    std::string_view name;
+    const char* section = nullptr;
+    const char* item = nullptr;
+    const char* label = nullptr;
 };
 
-class Shortcuts {
+template <typename Action>
+struct Board {
+    std::string_view branch;
+    std::span<const Bound<Action>> rows;
+};
+
+[[nodiscard]] Board<Act> board(Act);
+
+template <typename Action>
+class Keys {
 public:
-    static constexpr std::size_t many = static_cast<std::size_t>(Act::destination) + 1;
+    struct Clash {
+        Action kept;
+        Action lost;
+        Chord chord;
+    };
 
-    [[nodiscard]] static Shortcuts built();
+    [[nodiscard]] static Keys built();
 
-    [[nodiscard]] static Shortcuts read(const Store& from);
+    [[nodiscard]] static Keys read(const Store& from);
 
-    [[nodiscard]] static std::span<const Act> acts();
+    [[nodiscard]] static std::string_view branch();
 
-    [[nodiscard]] static std::string_view name(Act act);
+    [[nodiscard]] static std::vector<Action> acts();
 
-    [[nodiscard]] static std::optional<Act> named(std::string_view name);
+    [[nodiscard]] static std::string_view name(Action act);
 
-    [[nodiscard]] static bool automatic(Act act);
+    [[nodiscard]] static std::string_view label(Action act);
 
-    [[nodiscard]] static bool readable(Act act, std::string_view written);
+    [[nodiscard]] static std::optional<Action> named(std::string_view name);
+
+    [[nodiscard]] static bool automatic(Action act);
+
+    [[nodiscard]] static bool readable(Action act, std::string_view written);
 
     [[nodiscard]] static std::optional<std::vector<Chord>> parsed(std::string_view written);
 
     [[nodiscard]] static std::string written(const Chord& chord);
 
-    [[nodiscard]] const std::vector<Chord>& chords(Act act) const;
+    [[nodiscard]] const std::vector<Chord>& chords(Action act) const;
 
-    [[nodiscard]] std::optional<Act> struck(talcite::ui::Key pressed) const;
+    [[nodiscard]] std::optional<Action> struck(talcite::ui::Key pressed) const;
 
     [[nodiscard]] bool prefix(talcite::ui::Key pressed) const;
 
-    [[nodiscard]] std::optional<Act> after(talcite::ui::Key prefix, talcite::ui::Key pressed) const;
+    [[nodiscard]] std::optional<Action> after(talcite::ui::Key prefix, talcite::ui::Key pressed) const;
 
-    [[nodiscard]] std::optional<Act> barred(int number) const;
+    [[nodiscard]] std::optional<Action> barred(int number) const;
 
-    [[nodiscard]] std::vector<talcite::ui::Key> keys(Act act) const;
+    [[nodiscard]] std::vector<talcite::ui::Key> keys(Action act) const;
 
-    [[nodiscard]] std::string shown(Act act) const;
+    [[nodiscard]] std::string shown(Action act) const;
 
-    [[nodiscard]] std::string listed(Act act) const;
+    [[nodiscard]] std::string listed(Action act) const;
 
     [[nodiscard]] const std::vector<Clash>& clashes() const { return clashes_; }
 
-    [[nodiscard]] bool operator==(const Shortcuts& other) const { return chords_ == other.chords_; }
+    [[nodiscard]] bool operator==(const Keys& other) const { return chords_ == other.chords_; }
 
 private:
-    void put(Act act, std::vector<Chord> given);
+    [[nodiscard]] static std::size_t at(Action act);
 
-    std::array<std::vector<Chord>, many> chords_;
+    void put(std::size_t slot, std::vector<Chord> given);
+
+    std::vector<std::vector<Chord>> chords_;
     std::vector<Clash> clashes_;
 };
+
+using Shortcuts = Keys<Act>;
 
 }

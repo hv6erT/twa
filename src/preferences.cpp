@@ -31,6 +31,8 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/shortcuts.hpp"
+#include "sights.hpp"
+#include "strokes.hpp"
 #include "dialogs.hpp"
 #include "shelves.hpp"
 #include "text.hpp"
@@ -72,7 +74,7 @@ namespace twa::ui {
 
 namespace {
 
-enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys };
+enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, heading };
 
 // One row of the table of pages: the key in the section, the type, and what the type needs: a range
 // for a number, a list of values with labels for a choice, a dictionary for a word list (without a
@@ -88,28 +90,41 @@ enum class Offered : std::uint8_t {
     sizes, units, prefixes, scans
 };
 
+// An entry lives under its page's section, or one level deeper, under `inner`: the keys of the
+// editor are shortcuts.editor.copy, and their labels settings.shortcuts.editor.copy. A heading
+// names a group of entries under the same inner level (`Kind::heading`, its text the group's title).
 struct Entry {
     std::string_view key;
     Kind kind;
     int least = 0;
     int most = 0;
     Offered offered = Offered::none;
+    std::string_view inner = {};
 };
 
-// A page's settings live under `section`, or one level deeper, under `inner`: the keys of the panel
-// screen are shortcuts.panels.copy, while their labels stay under settings.shortcuts.
 struct Page {
     const char* section;
     std::vector<Entry> entries;
-    const char* inner = nullptr;
 };
 
-// The page of keys: one field for every action of the panel screen, in the order of the settings.
-// The field holds the written form of `Shortcuts`, so what one types here is what stands in the file.
-Page keyed() {
-    Page made{"shortcuts", {}, "panels"};
+// The entries of one screen's keys under a heading: one field for every action, in the order of the
+// settings. The field holds the written form of `Keys`, so what one types here is what stands in
+// the file.
+template <typename Action>
+void grouped(Page& into) {
+    into.entries.push_back({Keys<Action>::branch(), Kind::heading});
 
-    for (const Act act : Shortcuts::acts()) made.entries.push_back({Shortcuts::name(act), Kind::keys});
+    for (const Action act : Keys<Action>::acts())
+        into.entries.push_back({Keys<Action>::name(act), Kind::keys, 0, 0, Offered::none, Keys<Action>::branch()});
+}
+
+// The page of keys: the panel screen, the editor and the viewer, each under its heading.
+Page keyed() {
+    Page made{"shortcuts", {}};
+
+    grouped<Act>(made);
+    grouped<Deed>(made);
+    grouped<Sight>(made);
 
     return made;
 }
@@ -278,10 +293,51 @@ struct Made {
 };
 
 // A field of the keys page with its action, for the checks of the draft (`Preferences::checked`).
+template <typename Action>
 struct Keyed {
-    Act act;
+    Action act;
     std::shared_ptr<Setting<std::string>> node;
 };
+
+// The fields of the keys page, one list for each screen.
+struct Keyboards {
+    std::vector<Keyed<Act>> panels;
+    std::vector<Keyed<Deed>> editor;
+    std::vector<Keyed<Sight>> viewer;
+};
+
+// A heading between groups of settings on one page: text only, nothing to apply or revert.
+class Heading final : public Knob {
+public:
+    // A heading with the text in the role of a frame's title, which stands out on every skin.
+    explicit Heading(const std::string& text) {
+        const auto made = std::make_shared<talcite::ui::Span>(text);
+
+        made->role("twa.frame.title");
+
+        children().add(made);
+    }
+
+    void apply(Settings&) const override {}
+
+    void revert(const Settings&) override {}
+};
+
+// Adds a field to the list of its screen, when the name is one of that screen's actions.
+template <typename Action>
+void enlisted(std::vector<Keyed<Action>>& into, std::string_view name, const std::shared_ptr<Setting<std::string>>& node) {
+    if (const std::optional<Action> act = Keys<Action>::named(name)) into.push_back({*act, node});
+}
+
+// The label of an entry in the language file: settings.section.key, one level deeper for an entry
+// under an inner level, and a heading's title under its group.
+std::string labeled(const Lang& said, const Page& page, const Entry& one) {
+    if (one.kind == Kind::heading) return said.get("settings", page.section, one.key, "title");
+
+    if (!one.inner.empty()) return said.get("settings", page.section, one.inner, one.key);
+
+    return said.get("settings", page.section, one.key);
+}
 
 }
 
@@ -299,7 +355,7 @@ struct Preferences::Held {
     const Knob* aimed = nullptr;
 
     std::vector<std::shared_ptr<talcite::ui::Row>> rows;
-    std::vector<Keyed> keyed;
+    Keyboards keyed;
     std::map<const Knob*, std::string> warned;
 
     std::string shown;
@@ -313,12 +369,12 @@ struct Preferences::Held {
 namespace {
 
 // A `Setting<T>` node for one entry of the table, bound to the key section.key, or
-// section.inner.key on a page with an inner level.
+// section.inner.key for an entry under an inner level.
 template <typename T>
 std::shared_ptr<Setting<T>> made(const Settings& from, const Page& page, const Entry& one, const std::string& label) {
     std::vector<std::string> road{page.section};
 
-    if (page.inner != nullptr) road.emplace_back(page.inner);
+    if (!one.inner.empty()) road.emplace_back(one.inner);
 
     road.emplace_back(one.key);
 
@@ -340,14 +396,21 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         int widest = 0;
 
         for (const Entry& one : page.entries)
-            widest = std::max(widest, talcite::measured(said.get("settings", page.section, one.key)).wide);
+            if (one.kind != Kind::heading) widest = std::max(widest, talcite::measured(labeled(said, page, one)).wide);
 
         for (const Entry& one : page.entries) {
-            const std::string label = aligned(said.get("settings", page.section, one.key), widest);
+            if (one.kind == Kind::heading) {
+                kept_->all.push_back(Made{page.section, {}, {}, std::make_shared<Heading>(labeled(said, page, one))});
+
+                continue;
+            }
+
+            const std::string label = aligned(labeled(said, page, one), widest);
 
             std::shared_ptr<Knob> node;
 
             switch (one.kind) {
+                case Kind::heading: break;
                 case Kind::flag: node = made<bool>(settings, page, one, label); break;
                 case Kind::number: {
                     const auto shaped = made<int>(settings, page, one, label);
@@ -382,16 +445,18 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                 case Kind::keys: {
                     const auto shaped = made<std::string>(settings, page, one, label);
 
-                    if (const std::optional<Act> act = Shortcuts::named(one.key)) kept_->keyed.push_back({*act, shaped});
+                    if (one.inner == Keys<Act>::branch()) enlisted(kept_->keyed.panels, one.key, shaped);
+                    if (one.inner == Keys<Deed>::branch()) enlisted(kept_->keyed.editor, one.key, shaped);
+                    if (one.inner == Keys<Sight>::branch()) enlisted(kept_->keyed.viewer, one.key, shaped);
 
                     node = shaped;
                     break;
                 }
             }
 
-            // Find matches the path of the file too, so the keys answer to "panels.copy" as well.
-            const std::string key = page.inner != nullptr ? std::string{page.inner} + "." + std::string{one.key}
-                                                          : std::string{one.key};
+            // Find matches the path of the file too, so the keys answer to "editor.copy" as well.
+            const std::string key =
+                one.inner.empty() ? std::string{one.key} : std::string{one.inner} + "." + std::string{one.key};
 
             kept_->all.push_back(Made{page.section, key, label, node});
         }
@@ -660,43 +725,67 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
 Preferences::~Preferences() = default;
 
-// Checks the draft of the keys page, as the panel screen would read it: a field that cannot be read
-// and two actions that want one key get an exclamation mark, and the hint line says why when the
-// field has the focus. The draft goes into settings of its own, so nothing reaches the real ones
-// before OK; a field that cannot be read stays out of it, as the screen would ignore it too.
-void Preferences::checked() {
+namespace {
+
+// Checks the draft of one screen's keys, as that screen would read it: a field that cannot be read
+// and two actions that want one key get an exclamation mark, and `warned` says why. The draft goes
+// into settings of its own, so nothing reaches the real ones before OK; a field that cannot be read
+// stays out of it, as the screen would ignore it too.
+template <typename Action>
+void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*, std::string>& warned) {
     const Lang& said = Lang::instance();
 
     Settings draft{std::filesystem::path{}};
 
-    kept_->warned.clear();
-
-    for (const Keyed& one : kept_->keyed) {
+    for (const Keyed<Action>& one : fields) {
         one.node->flagged(false);
 
-        if (Shortcuts::readable(one.act, one.node->value())) one.node->apply(draft);
-        else kept_->warned[one.node.get()] = filled(said.get("settings", "unread"), {one.node->value()});
+        if (Keys<Action>::readable(one.act, one.node->value())) one.node->apply(draft);
+        else warned[one.node.get()] = filled(said.get("settings", "unread"), {one.node->value()});
     }
 
-    const Shortcuts keys = Shortcuts::read(draft);
+    const Keys<Action> keys = Keys<Action>::read(draft);
 
     // The label of an action, without the padding that aligns the fields.
-    const auto labeled = [&said](Act act) { return said.get("settings", "shortcuts", Shortcuts::name(act)); };
+    const auto named = [&said](Action act) {
+        return said.get("settings", "shortcuts", Keys<Action>::branch(), Keys<Action>::name(act));
+    };
 
-    for (const Clash& one : keys.clashes()) {
-        const std::string chord = Shortcuts::written(one.chord);
+    for (const typename Keys<Action>::Clash& one : keys.clashes()) {
+        const std::string chord = Keys<Action>::written(one.chord);
 
-        for (const Keyed& each : kept_->keyed) {
+        for (const Keyed<Action>& each : fields) {
             if (each.act == one.kept)
-                kept_->warned.try_emplace(each.node.get(), filled(said.get("settings", "kept"), {chord, labeled(one.lost)}));
+                warned.try_emplace(each.node.get(), filled(said.get("settings", "kept"), {chord, named(one.lost)}));
 
             if (each.act == one.lost)
-                kept_->warned.try_emplace(each.node.get(), filled(said.get("settings", "lost"), {chord, labeled(one.kept)}));
+                warned.try_emplace(each.node.get(), filled(said.get("settings", "lost"), {chord, named(one.kept)}));
         }
     }
 
-    for (const Keyed& one : kept_->keyed)
-        if (kept_->warned.contains(one.node.get())) one.node->flagged(true);
+    for (const Keyed<Action>& one : fields)
+        if (warned.contains(one.node.get())) one.node->flagged(true);
+}
+
+// The first field of one screen's keys that cannot be read, or null.
+template <typename Action>
+Setting<std::string>* unread(const std::vector<Keyed<Action>>& fields) {
+    for (const Keyed<Action>& one : fields)
+        if (!Keys<Action>::readable(one.act, one.node->value())) return one.node.get();
+
+    return nullptr;
+}
+
+}
+
+// Checks the drafts of the keys page, screen by screen (`checked_keys`); the hint line says why a
+// field has its exclamation mark when the field has the focus.
+void Preferences::checked() {
+    kept_->warned.clear();
+
+    checked_keys(kept_->keyed.panels, kept_->warned);
+    checked_keys(kept_->keyed.editor, kept_->warned);
+    checked_keys(kept_->keyed.viewer, kept_->warned);
 }
 
 // The hint line for the focused setting: why it has an exclamation mark, when it has one, or what
@@ -719,19 +808,20 @@ void Preferences::hinted() {
 // Whether every field of the keys page can be read. When one cannot, the window goes to its page,
 // the field gets the focus and the hint line says what is wrong, so OK has nothing to save yet.
 bool Preferences::readable() {
-    for (const Keyed& one : kept_->keyed) {
-        if (Shortcuts::readable(one.act, one.node->value())) continue;
+    Setting<std::string>* wrong = unread(kept_->keyed.panels);
 
-        if (!kept_->found.empty()) find({});
+    if (wrong == nullptr) wrong = unread(kept_->keyed.editor);
+    if (wrong == nullptr) wrong = unread(kept_->keyed.viewer);
 
-        show("shortcuts");
+    if (wrong == nullptr) return true;
 
-        one.node->focus();
+    if (!kept_->found.empty()) find({});
 
-        return false;
-    }
+    show("shortcuts");
 
-    return true;
+    wrong->focus();
+
+    return false;
 }
 
 // The names of all sections, in the order of the pages.

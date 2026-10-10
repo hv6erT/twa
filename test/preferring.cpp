@@ -27,6 +27,9 @@
 #include "twa/settings.hpp"
 #include "twa/shortcuts.hpp"
 
+#include "sights.hpp"
+#include "strokes.hpp"
+
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -701,7 +704,7 @@ TRIAL("Options: in every language the texts fit on every page") {
             // and a warning would not show.
             flagged(*stage.window, true);
 
-            (void)stage.render({{0, 0}, {80, 60}});
+            (void)stage.render({{0, 0}, {80, 100}});
 
             if (const std::string tight = squeezed(*stage.window); !tight.empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": no room for the mark on page " + section + ": " + tight);
@@ -860,6 +863,12 @@ TRIAL("Options: the keys page has a field for every action, and OK writes it und
     for (const twa::ui::Act act : twa::ui::Shortcuts::acts())
         ought(setting(*stage.window, {"shortcuts", "panels", std::string{twa::ui::Shortcuts::name(act)}}) != nullptr);
 
+    for (const twa::ui::Deed act : twa::ui::Keys<twa::ui::Deed>::acts())
+        ought(setting(*stage.window, {"shortcuts", "editor", std::string{twa::ui::Keys<twa::ui::Deed>::name(act)}}) != nullptr);
+
+    for (const twa::ui::Sight act : twa::ui::Keys<twa::ui::Sight>::acts())
+        ought(setting(*stage.window, {"shortcuts", "viewer", std::string{twa::ui::Keys<twa::ui::Sight>::name(act)}}) != nullptr);
+
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
     twa::ui::Setting<std::string>* menu = keyed(stage, "menu");
 
@@ -980,4 +989,47 @@ TRIAL("Options: two actions with one key both get a mark, and the hint names the
 
     ought(stage.modals->current() == nullptr);
     same(settings.get<std::string>("shortcuts", "panels", "rescan"), std::string{"F5"});
+}
+
+// The page holds the keys of the panels, the editor and the viewer under three headings; a clash is
+// checked within one screen, so the editor's F2 does not clash with the panels' F2, and the hint names
+// the other action by the editor's own label.
+TRIAL("Options: the keys page has the panels, the editor and the viewer, each checked on its own") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("shortcuts");
+
+    const View shown = stage.render({{0, 0}, {80, 100}});
+
+    ought(anywhere(shown, "Panels"));
+    ought(anywhere(shown, "Editor"));
+    ought(anywhere(shown, "Viewer"));
+    ought(anywhere(shown, "Mark block"));
+    ought(anywhere(shown, "Pause or play"));
+
+    twa::ui::Setting<std::string>* copy = setting(*stage.window, {"shortcuts", "editor", "copy"});
+    twa::ui::Setting<std::string>* save = setting(*stage.window, {"shortcuts", "editor", "save"});
+
+    ought(copy != nullptr && save != nullptr);
+
+    if (copy == nullptr || save == nullptr) return;
+
+    copy->value("F2");
+    copy->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 100}}), "F2 stays with \"Save\", which is higher on the list"));
+
+    save->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 100}}), "F2 is also wanted by \"Copy block\"; the key stays here"));
+
+    talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
+
+    ought(ok != nullptr);
+
+    if (ok != nullptr) pressed(stage, *ok);
+
+    same(settings.get<std::string>("shortcuts", "editor", "copy"), std::string{"F2"});
 }

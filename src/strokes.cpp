@@ -16,15 +16,17 @@
 #include "twa/lang.hpp"
 #include "bars.hpp"
 
-// One table of editor actions. From this table come the menus (in its order), the key bar and the
-// key handler, and a menu hint is `spelled` from the key itself, so a hint always names the key
-// that really works.
+// One table of editor actions for the menus (in its order), and the keys of the actions from the
+// settings (shortcuts.editor, read through `Keys`), from which come the key bar, the key handler
+// and the menu hints, `spelled` from the key itself, so a hint always names the key that really
+// works.
 //
 // An action is a name (`Deed`), not a function: the menu, the bar and the key say the same name,
 // and one place does it (`did`). The bar handles the bar's keys (`Legend` binds them itself); one
-// handler on top of the screen takes the rest (`struck`). Three keys belong to the talcite editor
-// (Ctrl+Ins, Shift+Del, Shift+Ins, marked `inborn`): they are in the table for the menu item and
-// its hint, but the handler does not take them, since it would do the same thing a second time.
+// handler on top of the screen takes the rest (`struck`), and a chord of two steps waits in
+// `EditScreen::foresee` (`chorded`). Three keys belong to the talcite editor (Ctrl+Ins, Shift+Del,
+// Shift+Ins, `inborn` in the table): the handler does not take them, since the editor already did
+// the same thing. They work whatever the settings say; the settings can only add keys beside them.
 namespace twa::ui {
 
 namespace {
@@ -34,44 +36,41 @@ using talcite::ui::Key;
 using talcite::ui::Mods;
 
 constexpr std::array<Stroke, 30> table{{
-    {"file", "open", std::nullopt, nullptr, Deed::open},
-    {"file", "save", Key{Code::f2}, "save", Deed::save},
-    {"file", nullptr, std::nullopt, nullptr, Deed::none},
-    {"file", "quit", Key{Code::f10}, "quit", Deed::quit},
+    {"file", "open", Deed::open},
+    {"file", "save", Deed::save},
+    {"file", nullptr, Deed::none},
+    {"file", "quit", Deed::quit},
 
-    {"edit", "undo", Key{U'u', Mods{.ctrl = true}}, nullptr, Deed::undo},
-    {"edit", "redo", Key{U'r', Mods{.alt = true}}, nullptr, Deed::redo},
-    {"edit", nullptr, std::nullopt, nullptr, Deed::none},
-    {"edit", "mark", Key{Code::f3}, "mark", Deed::mark},
-    {"edit", "copy", Key{Code::f5}, "copy", Deed::copy},
-    {"edit", "move", Key{Code::f6}, "move", Deed::move},
-    {"edit", "delete", Key{Code::f8}, "delete", Deed::erase},
-    {"edit", nullptr, std::nullopt, nullptr, Deed::none},
-    {"edit", "clip", Key{Code::insert, Mods{.ctrl = true}}, nullptr, Deed::clip, true},
-    {"edit", "cut", Key{Code::remove, Mods{.shift = true}}, nullptr, Deed::cut, true},
-    {"edit", "paste", Key{Code::insert, Mods{.shift = true}}, nullptr, Deed::paste, true},
+    {"edit", "undo", Deed::undo},
+    {"edit", "redo", Deed::redo},
+    {"edit", nullptr, Deed::none},
+    {"edit", "mark", Deed::mark},
+    {"edit", "copy", Deed::copy},
+    {"edit", "move", Deed::move},
+    {"edit", "delete", Deed::erase},
+    {"edit", nullptr, Deed::none},
+    {"edit", "clip", Deed::clip, Key{Code::insert, Mods{.ctrl = true}}},
+    {"edit", "cut", Deed::cut, Key{Code::remove, Mods{.shift = true}}},
+    {"edit", "paste", Deed::paste, Key{Code::insert, Mods{.shift = true}}},
 
-    {"search", "find", Key{Code::f7}, "search", Deed::find},
-    {"search", "again", Key{Code::f7, Mods{.shift = true}}, nullptr, Deed::again},
-    {"search", "replace", Key{Code::f4}, "replace", Deed::replace},
-    {"search", nullptr, std::nullopt, nullptr, Deed::none},
-    {"search", "jump", Key{U'l', Mods{.alt = true}}, nullptr, Deed::jump},
+    {"search", "find", Deed::find},
+    {"search", "again", Deed::again},
+    {"search", "replace", Deed::replace},
+    {"search", nullptr, Deed::none},
+    {"search", "jump", Deed::jump},
 
-    {"window", "move", std::nullopt, nullptr, Deed::drag},
-    {"window", "resize", std::nullopt, nullptr, Deed::resize},
-    {"window", "full", std::nullopt, nullptr, Deed::full},
-    {"window", nullptr, std::nullopt, nullptr, Deed::none},
-    {"window", "next", std::nullopt, nullptr, Deed::next},
-    {"window", "previous", std::nullopt, nullptr, Deed::previous},
-    {"window", "list", std::nullopt, nullptr, Deed::list},
-    {"window", nullptr, std::nullopt, nullptr, Deed::none},
-    {"window", "close", std::nullopt, nullptr, Deed::close},
+    {"window", "move", Deed::drag},
+    {"window", "resize", Deed::resize},
+    {"window", "full", Deed::full},
+    {"window", nullptr, Deed::none},
+    {"window", "next", Deed::next},
+    {"window", "previous", Deed::previous},
+    {"window", "list", Deed::list},
+    {"window", nullptr, Deed::none},
+    {"window", "close", Deed::close},
 
-    {nullptr, "help", Key{Code::f1}, "help", Deed::help},
+    {nullptr, "help", Deed::help},
 }};
-
-// Outside the menu table, because mcedit's menu does not have it: F9 toggles the menu bar itself.
-constexpr Stroke pull{nullptr, "pull", Key{Code::f9}, "pull", Deed::pull};
 
 // Lower-cases an ASCII letter for a hint; other characters stay as they are.
 [[nodiscard]] char32_t folded(char32_t one) {
@@ -81,8 +80,52 @@ constexpr Stroke pull{nullptr, "pull", Key{Code::f9}, "pull", Deed::pull};
 
 }
 
+// The editor's actions in the order of the settings, with the keys of their key-bar labels in the
+// edit section of the language file; the order also decides clashes. F9 toggles the menu bar, which
+// mcedit's menu does not list, so it is here and not in the table.
+Board<Deed> board(Deed) {
+    static constexpr std::array<Bound<Deed>, 25> made{{
+        {Deed::open, "open"},
+        {Deed::save, "save"},
+        {Deed::quit, "quit"},
+        {Deed::undo, "undo"},
+        {Deed::redo, "redo"},
+        {Deed::mark, "mark"},
+        {Deed::copy, "copy"},
+        {Deed::move, "move"},
+        {Deed::erase, "delete"},
+        {Deed::clip, "clip"},
+        {Deed::cut, "cut"},
+        {Deed::paste, "paste"},
+        {Deed::find, "find", nullptr, nullptr, "search"},
+        {Deed::again, "again"},
+        {Deed::replace, "replace"},
+        {Deed::jump, "jump"},
+        {Deed::drag, "drag"},
+        {Deed::resize, "resize"},
+        {Deed::full, "full"},
+        {Deed::next, "next"},
+        {Deed::previous, "previous"},
+        {Deed::list, "list"},
+        {Deed::close, "close"},
+        {Deed::help, "help"},
+        {Deed::pull, "pull"},
+    }};
+
+    return {"editor", made};
+}
+
 // The whole table of editor actions.
 std::span<const Stroke> strokes() { return table; }
+
+// The keys of a chord the way mcedit writes hints: two steps with a space between, C-x q.
+std::string spelled(const Chord& chord) {
+    std::string made = spelled(chord.first);
+
+    if (chord.then.has_value()) made += " " + spelled(*chord.then);
+
+    return made;
+}
 
 // A hint as in mcedit: C- for Ctrl, M- for Alt, S- for Shift, then the letter in lower case or the
 // key's name, such as C-u, M-r, S-F7, F2, C-Ins, S-Del.
@@ -103,7 +146,8 @@ std::string spelled(Key key) {
     if (code == Code::insert) return made + "Ins";
     if (code == Code::remove) return made + "Del";
 
-    return made;
+    // Any other key under the name it has in the settings: C-Up, M-PgDn.
+    return made + talcite::ui::to_string(Key{code});
 }
 
 // The one place that carries out an action. Actions on the text go to the current window's page;
@@ -153,6 +197,7 @@ void did(EditScreen& one, Deed deed) {
 // the editfile, editedit, editsearch and editwindow sections.
 void penned(EditScreen& one) {
     const Lang& said = Lang::instance();
+    const Keys<Deed> keys = Keys<Deed>::read(one.settings());
     talcite::ui::Menubar& bar = *one.menubar();
 
     std::shared_ptr<talcite::ui::Menu> menu;
@@ -180,9 +225,11 @@ void penned(EditScreen& one) {
 
         const std::string section = std::string{"edit"} + stroke.menu;
 
+        const std::vector<Chord>& chords = keys.chords(stroke.deed);
+
         const std::shared_ptr<talcite::ui::MenuItem> made =
             itemed(said.get(section, stroke.item, "text"), said.get(section, stroke.item, "key"),
-                   stroke.key ? spelled(*stroke.key) : std::string{});
+                   chords.empty() ? std::string{} : spelled(chords.front()));
 
         const Deed deed = stroke.deed;
 
@@ -196,47 +243,95 @@ void penned(EditScreen& one) {
     }
 }
 
-// The editor's key bar: Midnight Commander's labels from `Lang`, in key order. The block works as
-// in mcedit: F3 starts and ends it (`Editor::block`), F5 inserts the block at the cursor, F6 moves
-// it, F8 deletes it; an action without a block does nothing, as in mcedit. F7 and F4 open the
-// search and replace window, F1 is help, F9 the menu bar, F10 ends the screen.
+// The editor's key bar: Midnight Commander's labels from `Lang`. Field N holds the action whose keys
+// in the settings include FN, as on the panels' bar, and a field without one stays empty in its
+// place. By default the block works as in mcedit: F3 starts and ends it (`Editor::block`), F5
+// inserts the block at the cursor, F6 moves it, F8 deletes it; an action without a block does
+// nothing, as in mcedit. F7 and F4 open the search and replace window, F1 is help, F9 the menu bar,
+// F10 ends the screen. The menu bar answers its own key the same way.
 void legended(EditScreen& one) {
+    const Keys<Deed> keys = Keys<Deed>::read(one.settings());
     talcite::ui::Legend& legend = *one.legend();
 
     legend.clear();
 
-    for (Code code = Code::f1; code <= Code::f10; code = static_cast<Code>(static_cast<int>(code) + 1)) {
-        const Stroke* found = code == Code::f9 ? &pull : nullptr;
+    for (int number = 1; number <= 10; ++number) {
+        const auto code = static_cast<Code>(static_cast<int>(Code::f1) + number - 1);
+        const std::optional<Deed> deed = keys.barred(number);
 
-        for (const Stroke& stroke : table)
-            if (stroke.legend != nullptr && stroke.key == Key{code}) found = &stroke;
+        if (!deed.has_value()) {
+            blank(legend, code);
 
-        if (found == nullptr) continue;
+            continue;
+        }
 
-        const std::shared_ptr<talcite::ui::LegendItem> made = lively(legend, "edit", code, found->legend);
-        const Deed deed = found->deed;
+        const std::string label{Keys<Deed>::label(*deed)};
 
-        (void)made->on<talcite::ui::PickEvent>([&one, deed](talcite::ui::PickEvent&) {
-            did(one, deed);
+        (void)lively(legend, "edit", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *deed](talcite::ui::PickEvent&) {
+            did(one, done);
 
             return true;
         });
     }
+
+    one.menubar()->keys().clear();
+    one.menubar()->keys().add(keys.keys(Deed::pull));
 }
 
-// A key outside the bar: from the table, unless it belongs to talcite. The bar takes its own keys.
+namespace {
+
+// Whether the pressed key is the editor's own for the action (`inborn`): talcite took it already.
+bool inborn(Deed deed, talcite::ui::Key pressed) {
+    for (const Stroke& stroke : table)
+        if (stroke.deed == deed && stroke.inborn.has_value() && talcite::ui::alike(*stroke.inborn, pressed)) return true;
+
+    return false;
+}
+
+}
+
+// A key outside the bar: an action from the settings, unless the key belongs to talcite or to the
+// bar. The bar takes its own keys (a plain F1 to F10 that holds a field); taking them here as well
+// would do the action twice.
 bool struck(EditScreen& one, const talcite::ui::KeyEvent& what) {
-    for (const Stroke& stroke : table) {
-        if (!stroke.key || stroke.legend != nullptr || stroke.inborn || stroke.deed == Deed::none) continue;
+    const Keys<Deed> keys = Keys<Deed>::read(one.settings());
 
-        if (!talcite::ui::alike(*stroke.key, what.key())) continue;
+    const std::optional<Deed> deed = keys.struck(what.key());
 
-        did(one, stroke.deed);
+    if (!deed.has_value() || inborn(*deed, what.key())) return false;
+
+    const talcite::ui::Key pressed = what.key();
+    const int number = static_cast<int>(pressed.code()) - static_cast<int>(Code::f1) + 1;
+
+    if (pressed == Key{pressed.code()} && keys.barred(number) == deed) return false;
+
+    did(one, *deed);
+
+    return true;
+}
+
+// A chord of two steps, before the focus sees the key: a key that starts one waits (`waiting`), and
+// the next key belongs to the chord, not to the text, which would take a letter. The chord lasts one
+// key: its second key does the action, any other key just abandons it. With a window open there is
+// no chord: the window has its own keys. True when the key was the chord's.
+bool chorded(EditScreen& one, const talcite::ui::KeyEvent& what, std::optional<talcite::ui::Key>& waiting) {
+    const Keys<Deed> keys = Keys<Deed>::read(one.settings());
+
+    if (waiting.has_value()) {
+        const talcite::ui::Key prefix = *waiting;
+
+        waiting.reset();
+
+        if (const std::optional<Deed> deed = keys.after(prefix, what.key())) did(one, *deed);
 
         return true;
     }
 
-    return false;
+    if (one.modals()->current() != nullptr || !keys.prefix(what.key())) return false;
+
+    waiting = what.key();
+
+    return true;
 }
 
 }

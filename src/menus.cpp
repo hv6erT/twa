@@ -655,7 +655,7 @@ void Panels::Menus::penned(Panels& panels) {
 }
 
 // The key bar of the panels, with the Midnight Commander labels from `Lang`. Field N holds the action
-// whose keys in the settings include FN (`Shortcuts::barred`), so the bar follows the settings: copy
+// whose keys in the settings include FN (`barred`), so the bar follows the settings: copy
 // moved to F2 stands at 2, and a field whose key has no action stays empty in its place, since a
 // key's number must stand where people look for it. It is built when the screen is born and after
 // OK in the options (`rekeyed`); the viewer and the editor are separate screens with bars of their

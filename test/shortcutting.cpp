@@ -8,6 +8,7 @@
 #include <system_error>
 #include <vector>
 
+#include "talcite/bytes.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/legend.hpp"
@@ -18,14 +19,18 @@
 #include "talcite/menuitem.hpp"
 #include "talcite/modals.hpp"
 #include "twa/event.hpp"
+#include "twa/editscreen.hpp"
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
 #include "twa/panel.hpp"
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
+#include "twa/viewscreen.hpp"
 
 #include "proving.hpp"
+#include "sights.hpp"
 #include "stage.hpp"
+#include "strokes.hpp"
 
 namespace {
 
@@ -91,10 +96,17 @@ TRIAL("Shortcuts: the built-in keys read in every language and clash nowhere") {
             if (keys.chords(act).empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": " + std::string{Shortcuts::name(act)} + " has no key");
 
-        for (const twa::ui::Clash& one : keys.clashes())
+        for (const Shortcuts::Clash& one : keys.clashes())
             ::proving::fell(__FILE__, __LINE__,
                             code + ": " + std::string{Shortcuts::name(one.lost)} + " loses " + Shortcuts::written(one.chord) +
                                 " to " + std::string{Shortcuts::name(one.kept)});
+
+        // The editor and the viewer have actions reached only from the menu, so only clashes count.
+        if (!twa::ui::Keys<twa::ui::Deed>::built().clashes().empty())
+            ::proving::fell(__FILE__, __LINE__, code + ": the editor's keys clash");
+
+        if (!twa::ui::Keys<twa::ui::Sight>::built().clashes().empty())
+            ::proving::fell(__FILE__, __LINE__, code + ": the viewer's keys clash");
 
         ++seen;
     }
@@ -289,4 +301,91 @@ TRIAL("Screen: reading the keys again changes the bar and the keys at once") {
 
     ought(pressed(one, U'q', ctrl));
     same(ended, 1);
+}
+
+// The editor follows its keys in the settings like the panels: help moved from F1 to Alt+H leaves
+// the field 1 empty and opens under the new key, and the menu hints spell the keys as mcedit does.
+TRIAL("Editor: the keys, the key bar and the menu hints follow the settings") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "editor", "help", std::string{"Alt+H"});
+    settings.set("shortcuts", "editor", "save", std::string{"Ctrl+S, F2"});
+
+    twa::ui::EditScreen one{settings, pocketed()};
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const auto& items = one.legend()->items();
+
+    ought(items.size() == 10);
+
+    if (items.size() != 10) return;
+
+    same(items[0]->text(), std::string{});
+    same(items[1]->text(), std::string{"Save"});
+
+    const auto* save = dynamic_cast<const talcite::ui::MenuItem*>(one.menubar()->menus()[0]->children()[1].get());
+
+    ought(save != nullptr && save->hint() == "C-s");
+
+    (void)pressed(one, Code::f1);
+    ought(one.modals()->current() == nullptr);
+
+    ought(pressed(one, U'h', Mods{.alt = true}));
+    ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+}
+
+// A chord of two steps in the editor: the first key waits before the document sees it, and the
+// second does the action.
+TRIAL("Editor: a chord from the settings waits, and its second key does the action") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "editor", "help", std::string{"Ctrl+X H"});
+
+    twa::ui::EditScreen one{settings, pocketed()};
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    ought(pressed(one, U'x', ctrl));
+    ought(one.modals()->current() == nullptr);
+    ought(pressed(one, U'h'));
+    ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+}
+
+// The viewer follows its keys too: Quit moved to Ctrl+Q leaves F3 and F10 empty on the text bar,
+// MC's dead labels stay where no working action stands, and Ctrl+Q leaves.
+TRIAL("Viewer: the keys and the key bar follow the settings") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "viewer", "quit", std::string{"Ctrl+Q"});
+
+    twa::ui::ViewScreen one;
+
+    one.settings(settings);
+
+    int done = 0;
+
+    (void)one.on<twa::ui::DoneEvent>([&done](twa::ui::DoneEvent&) {
+        ++done;
+
+        return true;
+    });
+
+    one.show("tekst", talcite::bytes("abc"));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const auto& items = one.legend()->items();
+
+    ought(items.size() == 10);
+
+    if (items.size() != 10) return;
+
+    same(items[0]->text(), std::string{"Help"});
+    same(items[1]->text(), std::string{"UnWrap"});
+    same(items[2]->text(), std::string{});
+    same(items[9]->text(), std::string{});
+
+    ought(pressed(one, U'q', ctrl));
+    same(done, 1);
 }

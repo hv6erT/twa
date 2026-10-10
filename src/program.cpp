@@ -407,13 +407,14 @@ struct Program::Held {
         if (!view_screen) {
             view_screen = std::make_shared<ViewScreen>(images);
 
+            // The viewer reads its keys and the panel keys of its help from the settings.
+            view_screen->settings(settings);
+
             view_screen->tune(panels->skin());
 
             adopted(view_screen);
         }
 
-        // The viewer's help lists the panel keys, which may have changed in the options since.
-        view_screen->shortcuts(panels->shortcuts());
 
         term.show(screens->add(view_screen));
 

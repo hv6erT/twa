@@ -21,6 +21,7 @@
 #include "dialogs.hpp"
 #include "loading.hpp"
 #include "promises.hpp"
+#include "sights.hpp"
 
 namespace twa::ui {
 
@@ -33,138 +34,145 @@ namespace twa::ui {
 // decides whether to show a file as an image (only when something can decode it), and it builds the
 // `Figure` whose `fetch` the widget calls later with the size it learns when painting.
 
+// The viewer's actions in the order of the settings (shortcuts.viewer), with the keys of their
+// key-bar labels in the preview section of the language file.
+Board<Sight> board(Sight) {
+    static constexpr std::array<Bound<Sight>, 6> made{{
+        {Sight::help, "help"},
+        {Sight::quit, "quit"},
+        {Sight::pause, "pause"},
+        {Sight::previous, "previous", nullptr, nullptr, "prev"},
+        {Sight::next, "next"},
+        {Sight::first, "first"},
+    }};
+
+    return {"viewer", made};
+}
+
 namespace {
-
-// The action of a bar field is a name, not a function, like the editor's `Deed`. The three bars of
-// the viewer speak in the same names, and one place carries them out (`did`).
-enum class Deed : std::uint8_t { none, help, leave, pause, previous, next, first };
-
-// A bar field: the key, the text from `Lang` (none means an empty field, like F6 in MC) and the
-// action (none means a field with text that stays dead until its action exists).
-struct Field {
-    talcite::ui::Code key;
-    const char* text;
-    Deed deed;
-};
 
 using talcite::ui::Code;
 
-// While the frame shows there is something to look at but nothing to act on: Help, two Quit, the
-// rest empty.
-constexpr std::array<Field, 10> at_frame{{{Code::f1, "help", Deed::help},
-                                          {Code::f2, nullptr, Deed::none},
-                                          {Code::f3, "quit", Deed::leave},
-                                          {Code::f4, nullptr, Deed::none},
-                                          {Code::f5, nullptr, Deed::none},
-                                          {Code::f6, nullptr, Deed::none},
-                                          {Code::f7, nullptr, Deed::none},
-                                          {Code::f8, nullptr, Deed::none},
-                                          {Code::f9, nullptr, Deed::none},
-                                          {Code::f10, "quit", Deed::leave}}};
+// The state of the slate decides which actions mean something: while the frame shows there is
+// something to look at but nothing to act on, an image can be paused and stepped through, and text
+// has only help and leaving so far.
+enum class Shown : std::uint8_t { frame, image, text };
 
-// With an image: `Help Pause Quit  Prev Next First   Quit`. F2 is Space, F5/F6 the arrows, F7 Home;
-// these are the slate's keys, so a field sends the slate the very key it already listens to instead
-// of stepping through frames again here. With a single frame the slate lets these keys pass and the
-// fields do nothing; there is no way to disable them, because the frame count comes from the pool
-// after the first paint, while the bar is built on fulfillment.
-constexpr std::array<Field, 10> at_image{{{Code::f1, "help", Deed::help},
-                                          {Code::f2, "pause", Deed::pause},
-                                          {Code::f3, "quit", Deed::leave},
-                                          {Code::f4, nullptr, Deed::none},
-                                          {Code::f5, "prev", Deed::previous},
-                                          {Code::f6, "next", Deed::next},
-                                          {Code::f7, "first", Deed::first},
-                                          {Code::f8, nullptr, Deed::none},
-                                          {Code::f9, nullptr, Deed::none},
-                                          {Code::f10, "quit", Deed::leave}}};
+// A field of MC's text bar for an action that does not exist yet: the label stands dead in its place
+// (UnWrap, Hex, Goto, Search, Raw, Format), unless the settings put a working action on that key.
+struct Dead {
+    Code key;
+    const char* text;
+};
 
-// With text, as in MC: `Help UnWrap Quit Hex Goto  Search Raw Format Quit`. F1, F3 and F10 work
-// (the last two close the viewer, as in MC); the rest stay idle until their actions exist. The F6
-// field is empty in MC and here too.
-constexpr std::array<Field, 10> at_text{{{Code::f1, "help", Deed::help},
-                                         {Code::f2, "unwrap", Deed::none},
-                                         {Code::f3, "quit", Deed::leave},
-                                         {Code::f4, "hex", Deed::none},
-                                         {Code::f5, "goto", Deed::none},
-                                         {Code::f6, nullptr, Deed::none},
-                                         {Code::f7, "search", Deed::none},
-                                         {Code::f8, "raw", Deed::none},
-                                         {Code::f9, "format", Deed::none},
-                                         {Code::f10, "quit", Deed::leave}}};
+constexpr std::array<Dead, 6> unfinished{{{Code::f2, "unwrap"},
+                                          {Code::f4, "hex"},
+                                          {Code::f5, "goto"},
+                                          {Code::f7, "search"},
+                                          {Code::f8, "raw"},
+                                          {Code::f9, "format"}}};
 
-// The one place that carries out an action. The slate's keys go through the root's `dispatch` like
-// any other, so the F2 label is then corrected by `handle`.
-void did(ViewScreen& one, Deed deed) {
+// The viewer's keys from the settings the program gave, or the built-in ones.
+Keys<Sight> sights(const ViewScreen& one) {
+    return one.settings() != nullptr ? Keys<Sight>::read(*one.settings()) : Keys<Sight>::built();
+}
+
+// How deep the viewer is in sending the slate a key of its own (`did`). A key that an action sends
+// and the settings also bind to an action must not start that action again.
+int forwarding = 0;
+
+// The state of the slate now.
+Shown shown(const ViewScreen& one) {
+    if (one.preview()->awaiting() || one.preview()->where().empty()) return Shown::frame;
+
+    return one.preview()->format() != talcite::Format::none ? Shown::image : Shown::text;
+}
+
+// Whether the action means something in the state: Help and Quit always, the frames only with an
+// image.
+bool fits(Sight act, Shown state) { return act == Sight::help || act == Sight::quit || state == Shown::image; }
+
+// The one place that carries out an action. Pause and the frames send the slate the very key it
+// already listens to (Space, the arrows, Home) instead of stepping through frames again here; the
+// slate's keys go through the root's `dispatch` like any other, so the F2 label is then corrected by
+// `handle`. With a single frame the slate lets these keys pass and the actions do nothing.
+void did(ViewScreen& one, Sight act) {
     const auto sent = [&one](talcite::ui::Key key) {
         talcite::ui::KeyEvent what{key};
 
-        (void)one.dispatch(what);
+        ++forwarding;
+
+        try {
+            (void)one.dispatch(what);
+        } catch (...) {
+            --forwarding;
+
+            throw;
+        }
+
+        --forwarding;
     };
 
-    switch (deed) {
-        case Deed::none: return;
-        case Deed::help: one.open_help(); return;
-        case Deed::leave: one.leave(); return;
-        case Deed::pause: sent(talcite::ui::Key{U' '}); return;
-        case Deed::previous: sent(talcite::ui::Key{Code::left}); return;
-        case Deed::next: sent(talcite::ui::Key{Code::right}); return;
-        case Deed::first: sent(talcite::ui::Key{Code::home}); return;
-    }
-}
-
-// Lays out the key bar. The bar follows the content, not the slate. The preview slate has three
-// states (frame, text, image) and three bars, chosen at the moment the content arrives: UnWrap and
-// Hex mean nothing with an image, and Pause even less with text. F1 is Help in all three.
-void laid(ViewScreen& one, std::span<const Field> fields) {
-    talcite::ui::Legend& legend = *one.legend();
-
-    legend.clear();
-
-    for (const Field& field : fields) {
-        if (field.text == nullptr) {
-            blank(legend, field.key);
-
-            continue;
-        }
-
-        if (field.deed == Deed::none) {
-            (void)tagged(legend, "preview", field.key, field.text);
-
-            continue;
-        }
-
-        (void)lively(legend, "preview", field.key, field.text)
-            ->on<talcite::ui::PickEvent>([&one, deed = field.deed](talcite::ui::PickEvent&) {
-                did(one, deed);
-
-                return true;
-            });
+    switch (act) {
+        case Sight::help: one.open_help(); return;
+        case Sight::quit: one.leave(); return;
+        case Sight::pause: sent(talcite::ui::Key{U' '}); return;
+        case Sight::previous: sent(talcite::ui::Key{Code::left}); return;
+        case Sight::next: sent(talcite::ui::Key{Code::right}); return;
+        case Sight::first: sent(talcite::ui::Key{Code::home}); return;
     }
 }
 
 // The F2 label with an image follows the animation: Pause while it runs, Play while it stands, like
-// UnWrap/Wrap in MC. Called after every key on the screen (`handle`) and when the bar is built.
+// UnWrap/Wrap in MC. The field is the one that holds Pause, wherever the settings put it. Called
+// after every key on the screen (`handle`) and when the bar is built.
 void relabeled(ViewScreen& one) {
+    if (shown(one) != Shown::image) return;
+
     const Lang& said = Lang::instance();
+    const Keys<Sight> keys = sights(one);
     const std::vector<std::shared_ptr<talcite::ui::LegendItem>>& items = one.legend()->items();
 
-    if (items.size() < 2 || one.preview()->format() == talcite::Format::none) return;
-
-    items[1]->text(said.get("preview", one.preview()->image()->play() ? "pause" : "play"));
+    for (int number = 1; number <= 10 && static_cast<std::size_t>(number) <= items.size(); ++number)
+        if (keys.barred(number) == std::optional<Sight>{Sight::pause})
+            items[static_cast<std::size_t>(number) - 1]->text(said.get("preview", one.preview()->image()->play() ? "pause" : "play"));
 }
 
-// The bar while the slate waits or is empty.
-void awaited(ViewScreen& one) { laid(one, at_frame); }
+// Lays out the key bar for the state of the slate, chosen when the content arrives. Field N holds
+// the action whose keys in the settings include FN, when it means something in this state;
+// otherwise the text bar keeps MC's label of an action that does not exist yet, dead; otherwise the
+// field stays empty in its place, as F6 in MC.
+void laid(ViewScreen& one) {
+    const Keys<Sight> keys = sights(one);
+    const Shown state = shown(one);
+    talcite::ui::Legend& legend = *one.legend();
 
-// The bar for an image, with the F2 label matching the animation.
-void imaged(ViewScreen& one) {
-    laid(one, at_image);
+    legend.clear();
+
+    for (int number = 1; number <= 10; ++number) {
+        const auto code = static_cast<Code>(static_cast<int>(Code::f1) + number - 1);
+
+        if (const std::optional<Sight> act = keys.barred(number); act.has_value() && fits(*act, state)) {
+            const std::string label{Keys<Sight>::label(*act)};
+
+            (void)lively(legend, "preview", code, label.c_str())
+                ->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
+                    did(one, done);
+
+                    return true;
+                });
+
+            continue;
+        }
+
+        const auto dead = std::find_if(unfinished.begin(), unfinished.end(), [code](const Dead& one) { return one.key == code; });
+
+        if (state == Shown::text && dead != unfinished.end()) (void)tagged(legend, "preview", code, dead->text);
+        else blank(legend, code);
+    }
 
     relabeled(one);
 }
-
-// The bar for text.
-void previewed(ViewScreen& one) { laid(one, at_text); }
 
 }
 
@@ -180,20 +188,17 @@ ViewScreen::ViewScreen(talcite::Seam<talcite::ImageProvider> images)
 
     children().add(modals_);
 
-    awaited(*this);
+    laid(*this);
 }
 
 // The skin from the program, the same one the panels wear, at the start and whenever the panels
-// report confirmed options (`PreferencesEvent`); also the key bar from the current `Lang`, since the
-// language may have changed, and the one that suits the content: the frame bar when the slate waits
-// or is empty, the image bar for an image, otherwise the text bar. The viewer's own settings (in MC:
-// wrapping, hex) will come here.
+// report confirmed options (`PreferencesEvent`); also the key bar from the current `Lang` and the
+// keys in the settings, since both may have changed, laid out for the content (`laid`). The viewer's
+// own settings (in MC: wrapping, hex) will come here.
 void ViewScreen::tune(const talcite::ui::Skin& worn) {
     skin(worn);
 
-    if (preview_->awaiting() || preview_->where().empty()) awaited(*this);
-    else if (preview_->format() != talcite::Format::none) imaged(*this);
-    else previewed(*this);
+    laid(*this);
 }
 
 // F3 on a file, as in MC: the whole screen under the key bar. Only one thing happens synchronously:
@@ -229,7 +234,7 @@ void ViewScreen::view(std::filesystem::path where) {
     dropped(viewing_);
 
     preview_->await(where);
-    awaited(*this);
+    laid(*this);
     preview_->focus();
 
     const talcite::Seam<talcite::ImageProvider> images = images_;
@@ -250,13 +255,13 @@ void ViewScreen::view(std::filesystem::path where) {
                 if (made.figure.has_value()) preview_->show(where, std::move(*made.figure));
                 else preview_->show(where, std::move(made.feed), std::move(made.head));
 
-                (preview_->format() != talcite::Format::none ? imaged : previewed)(*this);
+                laid(*this);
             })
             .fail([this, where](const std::exception& why) {
                 if (cancelled(why)) return;
 
                 preview_->clear();
-                awaited(*this);
+                laid(*this);
 
                 (void)failed(*modals_, filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}))
                     ->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
@@ -284,7 +289,7 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
     preview_->announce(title);
     preview_->show(talcite::fs::from_string(title), std::move(what));
 
-    previewed(*this);
+    laid(*this);
     preview_->focus();
 }
 
@@ -294,7 +299,7 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
 void ViewScreen::leave() {
     dropped(viewing_);
     preview_->clear();
-    awaited(*this);
+    laid(*this);
 
     DoneEvent what;
 
@@ -302,17 +307,53 @@ void ViewScreen::leave() {
 }
 
 // Help under F1: a window in this screen's overlays, a new one on every opening, as with the panels,
-// naming the panel keys the program gave (`shortcuts`).
-void ViewScreen::open_help() { modals_->open(std::make_shared<Help>(std::string_view{}, shortcuts_)); }
+// naming the panel keys from the settings the program gave.
+void ViewScreen::open_help() {
+    modals_->open(std::make_shared<Help>(std::string_view{}, settings_ != nullptr ? Shortcuts::read(*settings_) : Shortcuts::built()));
+}
 
 // A key with an image may have paused or resumed the animation, so the F2 label follows the state.
 // This is done here and not in an `on<>` handler: the slate takes Space with a handler, and a handler
 // that takes a key closes the way for the handlers above; the root's `handle` still gets the key,
 // because no widget took it.
+//
+// A key nobody below took may be one the settings bind to an action that means something now; a key
+// the viewer sends the slate itself (`did`) is not looked up again.
 bool ViewScreen::handle(talcite::ui::KeyEvent& what) {
     relabeled(*this);
 
+    if (forwarding == 0 && modals_->current() == nullptr)
+        if (const std::optional<Sight> act = sights(*this).struck(what.key()); act.has_value() && fits(*act, shown(*this))) {
+            did(*this, *act);
+
+            return true;
+        }
+
     return Root::handle(what);
+}
+
+// The keys the screen takes before the focus: a chord of two steps from the settings. Its first key
+// waits, and the next one belongs to the chord, not to the slate; the chord lasts one key, and any
+// other key just abandons it. With a window open there is no chord.
+bool ViewScreen::foresee(talcite::ui::KeyEvent& what) {
+    const Keys<Sight> keys = sights(*this);
+
+    if (waiting_.has_value()) {
+        const talcite::ui::Key prefix = *waiting_;
+
+        waiting_.reset();
+
+        if (const std::optional<Sight> act = keys.after(prefix, what.key()); act.has_value() && fits(*act, shown(*this)))
+            did(*this, *act);
+
+        return true;
+    }
+
+    if (forwarding > 0 || modals_->current() != nullptr || !keys.prefix(what.key())) return false;
+
+    waiting_ = what.key();
+
+    return true;
 }
 
 }

@@ -3,7 +3,6 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <utility>
 
 #include "talcite/bytes.hpp"
 #include "talcite/event.hpp"
@@ -14,7 +13,7 @@
 #include "talcite/modals.hpp"
 #include "twa/preview.hpp"
 #include "twa/screen.hpp"
-#include "twa/shortcuts.hpp"
+#include "twa/settings.hpp"
 
 namespace twa::ui {
 
@@ -30,7 +29,9 @@ public:
 
     void open_help();
 
-    void shortcuts(Shortcuts given) { shortcuts_ = std::move(given); }
+    void settings(const Settings& given) { settings_ = &given; }
+
+    [[nodiscard]] const Settings* settings() const { return settings_; }
 
     void tune(const talcite::ui::Skin& worn) override;
 
@@ -43,9 +44,12 @@ public:
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;
 
+    [[nodiscard]] bool foresee(talcite::ui::KeyEvent& what) override;
+
 private:
     talcite::Seam<talcite::ImageProvider> images_;
-    Shortcuts shortcuts_ = Shortcuts::built();
+    const Settings* settings_ = nullptr;
+    std::optional<talcite::ui::Key> waiting_;
     std::shared_ptr<talcite::ui::Modals> modals_;
     std::shared_ptr<talcite::ui::Legend> legend_;
     std::shared_ptr<Preview> preview_;

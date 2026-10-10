@@ -7,6 +7,7 @@
 
 #include "talcite/event.hpp"
 #include "twa/editscreen.hpp"
+#include "twa/shortcuts.hpp"
 
 namespace twa::ui {
 
@@ -22,15 +23,17 @@ enum class Deed : std::uint8_t {
 struct Stroke {
     const char* menu;
     const char* item;
-    std::optional<talcite::ui::Key> key;
-    const char* legend;
     Deed deed;
-    bool inborn = false;
+    std::optional<talcite::ui::Key> inborn = std::nullopt;
 };
+
+[[nodiscard]] Board<Deed> board(Deed);
 
 [[nodiscard]] std::span<const Stroke> strokes();
 
 [[nodiscard]] std::string spelled(talcite::ui::Key key);
+
+[[nodiscard]] std::string spelled(const Chord& chord);
 
 void did(EditScreen& one, Deed deed);
 
@@ -39,5 +42,7 @@ void penned(EditScreen& one);
 void legended(EditScreen& one);
 
 [[nodiscard]] bool struck(EditScreen& one, const talcite::ui::KeyEvent& what);
+
+[[nodiscard]] bool chorded(EditScreen& one, const talcite::ui::KeyEvent& what, std::optional<talcite::ui::Key>& waiting);
 
 }

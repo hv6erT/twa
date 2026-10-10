@@ -85,6 +85,9 @@ struct EditScreen::Held {
     std::weak_ptr<FileWindow> aimed;
     Aim aim = Aim::none;
 
+    // The first key of a chord of two steps while the screen waits for the second (`chorded`).
+    std::optional<talcite::ui::Key> waiting;
+
     // Keeps the owning screen, the settings and the shared clipboard.
     Held(EditScreen& given, const Settings& read, talcite::Seam<talcite::Clipboard> kept)
         : owner(given), settings(read), clipboard(std::move(kept)) {}
@@ -304,7 +307,6 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
     : kept_(std::make_unique<Held>(*this, settings, std::move(clipboard))) {
     Held& held = *kept_;
 
-    held.menubar->keys().add(talcite::ui::Key{talcite::ui::Code::f9});
     held.menubar->content(held.windows);
     held.top->children().add(held.menubar);
     held.top->children().add(std::make_shared<WindowIcons>(held.windows));
@@ -395,6 +397,12 @@ const std::shared_ptr<talcite::ui::Legend>& EditScreen::legend() const { return 
 
 // The curtains of this screen, where questions and dialogs open.
 const std::shared_ptr<talcite::ui::Modals>& EditScreen::modals() const { return kept_->modals; }
+
+// The settings the screen was given, for the keys of its actions (`Keys`).
+const Settings& EditScreen::settings() const { return kept_->settings; }
+
+// The keys the screen takes before the focus: a chord of two steps from the settings (`chorded`).
+bool EditScreen::foresee(talcite::ui::KeyEvent& what) { return chorded(*this, what, kept_->waiting); }
 
 // After the options are confirmed: the skin from the program (the same one the panels wear, so the
 // editor does not read it) and what the screen takes from the settings: menus dropping down on F9,

@@ -260,21 +260,27 @@ TRIAL("Language: shipped translations have only keys that English knows") {
         shipped.disk().take(shipped.disk().read().await());
 
         // `plain` throws on a key outside English, so every key of the translation must pass
-        // through it; a typo in a shipped file must not go unnoticed. Keys have two or three parts
-        // (`menu.file`, `panel.rescan.key`); nobody writes more, and `plain` takes the parts as
-        // separate arguments.
+        // through it; a typo in a shipped file must not go unnoticed. Keys have two to four parts
+        // (`menu.file`, `panel.rescan.key`, the labels of the keys of a screen under
+        // settings.shortcuts), and `plain` takes the parts as separate arguments.
         for (const std::string& key : shipped.keys()) {
-            const std::size_t first = key.find('.');
+            std::vector<std::string> parts;
 
-            ought(first != std::string::npos);
+            for (std::size_t from = 0;;) {
+                const std::size_t dot = key.find('.', from);
 
-            const std::size_t second = key.find('.', first + 1);
+                parts.push_back(key.substr(from, dot - from));
 
-            if (second == std::string::npos)
-                (void)one.plain(key.substr(0, first), key.substr(first + 1));
-            else
-                (void)one.plain(key.substr(0, first), key.substr(first + 1, second - first - 1),
-                                key.substr(second + 1));
+                if (dot == std::string::npos) break;
+
+                from = dot + 1;
+            }
+
+            ought(parts.size() >= 2 && parts.size() <= 4);
+
+            if (parts.size() == 2) (void)one.plain(parts[0], parts[1]);
+            if (parts.size() == 3) (void)one.plain(parts[0], parts[1], parts[2]);
+            if (parts.size() == 4) (void)one.plain(parts[0], parts[1], parts[2], parts[3]);
         }
 
         ++seen;
