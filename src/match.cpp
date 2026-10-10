@@ -12,15 +12,23 @@
 #include "talcite/encoding.hpp"
 
 // Candidates are scored here, not by the source. Sources have different relevance scales or none
-// at all, so every candidate is compared with what was recognized locally, by one measure:
+// at all, so every candidate is compared with what was recognized locally, by one measure: a
+// weighted mean of the evidence our side knows,
 //
-//     score = 0.6 * title + 0.3 * year + 0.1 * kind,   each term in [0, 1].
+//     score = sum(w_i * z_i) / sum(w_i),   over the features we know,   each z_i in [0, 1],
 //
-// A candidate is decisive when it has at least 0.85 and leads the second by at least 0.10 (or is the
-// only one). A matching title and year give 1; a matching title alone, with no year on our side,
-// gives 0.85, which decides only when nobody else is close, so a remake under the same title stays
-// "to confirm". The weights and thresholds are a starting point for tuning against recorded
-// responses, not settled truth.
+// with the weights title 0.6, year 0.3 and kind 0.1. A feature we do not know (a name without a
+// year) is no evidence for or against any candidate, so it leaves both sums; a feature we know and
+// the candidate does not counts as half alike, since the candidate cannot confirm it while another
+// one may. Beside the score stands the coverage, the share of the whole weight our side knows; it
+// is the same for every candidate of an item. A new feature (a running time, a director) is a new
+// term with its weight, and the thresholds stay.
+//
+// A candidate is decisive when it has at least 0.85, the coverage is at least 0.7 (the title and the
+// kind), and it leads the second by at least 0.10 or is the only one. A matching title and year give
+// 1, and so does a matching title for a name without a year; a remake under the same title then
+// ties and stays "to confirm". The weights and thresholds are a starting point for tuning against
+// recorded responses, not settled truth.
 namespace twa::shelf {
 
 namespace {
@@ -31,6 +39,7 @@ constexpr double kind_weight = 0.1;
 
 constexpr double enough = 0.85;
 constexpr double ahead = 0.10;
+constexpr double covered = 0.7;
 
 // Comparisons of scores carry rounding error: 0.6 + 0.15 + 0.1 in floating point need not give
 // exactly 0.85, and a threshold has to work as a threshold.
@@ -222,7 +231,8 @@ double titled(const Recognition& ours, const Candidate& theirs) {
 }
 
 // The year term of the score: 1 for the same first year, 0.6 for one year apart, 0 otherwise, and
-// 0.5 when either side does not know the year.
+// 0.5 when the candidate does not know the year we know. Without a year on our side there is no
+// term (`ranked`).
 double dated(const Recognition& ours, const Candidate& theirs) {
     const std::optional<int> mine = ours.identity.years.from;
     const std::optional<int> other = theirs.card.identity.years.from;
@@ -261,13 +271,24 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
 
     made.reserve(theirs.size());
 
+    // What our side knows decides which terms there are; it is the same for every candidate.
+    const bool named = !ours.identity.title.empty();
+    const bool yeared = ours.identity.years.from.has_value();
+
+    const double known = (named ? title_weight : 0.0) + (yeared ? year_weight : 0.0) + kind_weight;
+    const double coverage = known / (title_weight + year_weight + kind_weight);
+
     for (Candidate& one : theirs) {
         const double kind = one.card.identity.kind == ours.identity.kind ? 1.0 : 0.0;
-        const double score = identical(ours, one) ? 1.0
-                                                  : title_weight * titled(ours, one) + year_weight * dated(ours, one) +
-                                                        kind_weight * kind;
 
-        made.push_back(Ranked{std::move(one), score});
+        double sum = kind_weight * kind;
+
+        if (named) sum += title_weight * titled(ours, one);
+        if (yeared) sum += year_weight * dated(ours, one);
+
+        const bool same = identical(ours, one);
+
+        made.push_back(Ranked{std::move(one), same ? 1.0 : sum / known, same ? 1.0 : coverage});
     }
 
     std::stable_sort(made.begin(), made.end(), [](const Ranked& one, const Ranked& two) { return one.score > two.score; });
@@ -275,11 +296,12 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
     return made;
 }
 
-// Whether a candidate scores enough to decide, were it alone.
-bool assured(const Ranked& best) { return best.score >= enough - slack; }
+// Whether a candidate scores enough to decide, were it alone: a score of at least `enough` on
+// evidence that covers at least `covered` of the whole weight.
+bool assured(const Ranked& best) { return best.score >= enough - slack && best.coverage >= covered - slack; }
 
-// Whether the best of the ranked candidates decides: at least `enough`, and either alone or ahead
-// of the second by `ahead`.
+// Whether the best of the ranked candidates decides: assured, and either alone or ahead of the
+// second by `ahead`.
 bool decisive(const std::vector<Ranked>& ranked) {
     if (ranked.empty() || !assured(ranked.front())) return false;
 

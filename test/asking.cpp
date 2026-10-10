@@ -715,9 +715,9 @@ TRIAL("Tidy up: after the answer the window with the bar goes away, and the plan
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
     ought(anywhere(plan, "Certain (1)"));
-    // Only the candidate knows the year, so the match is the title and kind alone: 0.6 + 0.3 · 0.5
-    // + 0.1.
-    ought(anywhere(plan, "Gorączka (Heat, 1995) — from TMDB, match 85%"));
+    // Only the candidate knows the year, so the year is no evidence: the title and the kind carry
+    // the score, and both match in full.
+    ought(anywhere(plan, "Gorączka (Heat, 1995) — from TMDB, match 100%"));
     ought(!anywhere(plan, "Matching"));
 
     one.modals()->close();

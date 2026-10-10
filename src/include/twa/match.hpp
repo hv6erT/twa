@@ -13,6 +13,7 @@ namespace twa::shelf {
 struct Ranked {
     Candidate candidate;
     double score = 0;
+    double coverage = 1;
 
     friend bool operator==(const Ranked&, const Ranked&) = default;
 };

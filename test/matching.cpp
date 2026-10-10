@@ -59,11 +59,24 @@ TRIAL("Scoring: a matching title and year score in full and decide") {
     ought(decisive(made));
 }
 
-TRIAL("Scoring: a title without a year decides only when alone") {
+// A name without a year: the year is no evidence for or against anyone, so the title and the kind
+// carry the whole score, on seven tenths of the weight. A matching title alone scores in full and
+// decides when nobody else is close; a title off by a letter still decides on its own.
+TRIAL("Scoring: a title without a year weighs on the title and the kind, and decides when alone") {
     const std::vector<Ranked> alone = ranked(ours("Solaris"), {theirs("Solaris", 1972, "593")});
 
-    ought(near(alone.front().score, 0.85));
+    ought(near(alone.front().score, 1.0));
+    ought(near(alone.front().coverage, 0.7));
     ought(decisive(alone));
+
+    // One letter off in fifteen: (0.6 · 14/15 + 0.1) / 0.7.
+    const std::vector<Ranked> near_by = ranked(ours("Ziemia obiecan"), {theirs("Ziemia obiecana", 1975, "1")});
+
+    ought(near(near_by.front().score, (0.6 * 14.0 / 15.0 + 0.1) / 0.7));
+    ought(decisive(near_by));
+
+    // One letter off in five is too far: (0.6 · 4/5 + 0.1) / 0.7 is below 0.85.
+    ought(!decisive(ranked(ours("Rejs"), {theirs("Rejsy", 1970, "2")})));
 
     // A remake under the same title: two equal scores, nobody leads.
     const std::vector<Ranked> remade = ranked(ours("Solaris"), {theirs("Solaris", 1972, "593"), theirs("Solaris", 2002, "2103")});
@@ -254,9 +267,11 @@ TRIAL("Scoring: a lead equal to the threshold decides") {
 TRIAL("Scoring: nothing and empty titles do not decide") {
     ought(!decisive({}));
 
+    // Without a title and a year only the kind is known: a tenth of the weight, too little to decide
+    // however well it matches.
     const std::vector<Ranked> blank = ranked(ours(""), {theirs("", std::nullopt, "1")});
 
-    ought(near(blank.front().score, 0.3 * 0.5 + 0.1));
+    ought(near(blank.front().coverage, 0.1));
     ought(!decisive(blank));
 }
 

@@ -444,7 +444,7 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
     ought(pressed(panels, U't', talcite::ui::Mods{.alt = true}));
     ought(awaited(loop, [&panels] { return dynamic_cast<twa::ui::PlanDialog*>(panels.modals()->current()) != nullptr; }));
     same(source->calls.load(), 1);
-    ought(anywhere(panels.render({{0, 0}, {140, 30}}), "— from TMDB, match 85%"));
+    ought(anywhere(panels.render({{0, 0}, {140, 30}}), "— from TMDB, match 100%"));
 
     panels.modals()->close();
 
