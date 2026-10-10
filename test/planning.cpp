@@ -219,6 +219,29 @@ TRIAL("Recognition: messy names with a numeric title, a sequel, underscores, spa
     }
 }
 
+// Some ripping tools put a space after every dot. The dots are separators then, as in a name without
+// spaces, so the year is found and the title has no dots; a title with an abbreviation among plain
+// words keeps its dot.
+TRIAL("Recognition: dots followed by spaces separate words, an abbreviation among plain words stays") {
+    const stdfs::path root = nooked("twa-rozpoznanie-kropki");
+    const Library on = film(root);
+
+    const std::vector<std::tuple<std::string, std::string, int>> table = {
+        {"Dyrygent. 1979. Film-edited.avi", "Dyrygent", 1979},
+        {"A.place. in.the. Sun. Miejsce. pod. słońcem. 1951.mkv", "A place in the Sun Miejsce pod słońcem", 1951},
+        {"20. 000. mil. podmorskiej. żeglugi. 1997.avi", "20 000 mil podmorskiej żeglugi", 1997},
+        {"Mr. Smith Goes to Washington 1939.mkv", "Mr. Smith Goes to Washington", 1939},
+    };
+
+    for (const auto& [name, title, year] : table) {
+        const Recognition one = known(put(root, name), on);
+
+        same(one.identity.title, title);
+        same(one.identity.years.from, std::optional<int>{year});
+        same(one.certainty, Certainty::fair);
+    }
+}
+
 // Without a year the title ends at the first release marker, also one stuck to the group. A number at
 // the start and a number before 1900 are part of the title. A name with nothing left after the tail
 // is cut is the title as a whole. A proper name is taken literally: a word that would be a tail in a
@@ -500,6 +523,21 @@ TRIAL("Plan: a tidy film and series without steps, a foreign folder unknown") {
     ought(rocky->steps.empty());
     same(slashed(rocky->to), std::string{"Rocky (1976)"});
     ought(made.clashes.empty());
+}
+
+// A film known only by a bare title has no year in its target, so its name equals the target only
+// because the target was made from it. That is not order: the film is to confirm, and tidying asks
+// the sources about it.
+TRIAL("Plan: a film with a bare title and nothing to do is to confirm, not in order") {
+    const stdfs::path root = nooked("twa-plan-goly-tytul");
+
+    put(root, "Heat/Heat.mkv");
+
+    const Placement* heat = at(plan(film(root)), "Heat");
+
+    ought(heat != nullptr);
+    same(heat->standing, Standing::doubtful);
+    ought(heat->steps.empty());
 }
 
 // Two sources for one target are a clash: both items stand as clashing, and the clash knows the
@@ -960,6 +998,33 @@ TRIAL("Plan: parts get ` - partN`, a version with parts stays") {
     same(told(at(plan(film(letters)), "Alien (1979)")->steps),
          std::string{"Alien (1979)/Alien (1979).disc a.mkv -> Alien (1979)/Alien (1979) - part1.mkv"
                      " | Alien (1979)/Alien (1979).disc b.mkv -> Alien (1979)/Alien (1979) - part2.mkv"});
+}
+
+// The Polish words for a part, in any case, make parts the way cd and part do, also in a name with a
+// space after every dot; the parts are written the servers' way, " - partN".
+TRIAL("Plan: Polish part words make parts, written the servers' way") {
+    const auto steps_of = [](const std::string& name, const std::vector<std::string>& files) {
+        const stdfs::path root = nooked(name);
+
+        for (const std::string& one : files) put(root, one);
+
+        return told(plan(film(root)).placements.front().steps);
+    };
+
+    same(steps_of("twa-plan-czesc-kropki",
+                  {"20. 000. mil. podmorskiej. żeglugi. 1997. Część. 1.avi", "20. 000. mil. podmorskiej. żeglugi. 1997. Część. 2.avi"}),
+         std::string{"made 20 000 mil podmorskiej żeglugi (1997)"
+                     " | 20. 000. mil. podmorskiej. żeglugi. 1997. Część. 1.avi -> 20 000 mil podmorskiej żeglugi (1997)/20 000 mil podmorskiej żeglugi (1997) - part1.avi"
+                     " | 20. 000. mil. podmorskiej. żeglugi. 1997. Część. 2.avi -> 20 000 mil podmorskiej żeglugi (1997)/20 000 mil podmorskiej żeglugi (1997) - part2.avi"});
+
+    same(steps_of("twa-plan-czesc-wielkie", {"Potop.1974.CZĘŚĆ.1.avi", "Potop.1974.CZĘŚĆ.2.avi"}),
+         std::string{"made Potop (1974)"
+                     " | Potop.1974.CZĘŚĆ.1.avi -> Potop (1974)/Potop (1974) - part1.avi"
+                     " | Potop.1974.CZĘŚĆ.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
+
+    same(steps_of("twa-plan-czesc-skrot", {"Potop (1974)/Potop (1974) cz.1.avi", "Potop (1974)/Potop (1974) cz.2.avi"}),
+         std::string{"Potop (1974)/Potop (1974) cz.1.avi -> Potop (1974)/Potop (1974) - part1.avi"
+                     " | Potop (1974)/Potop (1974) cz.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
 }
 
 // Siblings make a part. "…Part 2 (2011)" is a title; `cd1` and `cd3` without `cd2` are not parts but

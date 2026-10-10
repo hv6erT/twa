@@ -616,6 +616,13 @@ Standing standing_of(const Recognition& known) {
     return Standing::doubtful;
 }
 
+// Whether the item is a film the plan cannot vouch for: recognized from a bare title, without a
+// candidate chosen.
+bool unread(const Placement& one) {
+    return !one.chosen && one.recognition && one.recognition->identity.kind == Kind::movie &&
+           one.recognition->certainty == Certainty::low;
+}
+
 // Whether the item clashes on disk. A folder moved as a whole checks only its target, since nothing
 // lies in the new place yet. A folder that stays checks the renames inside it. A loose film that
 // creates a folder has nothing to collide with; one that does not create it lands in a folder that
@@ -928,6 +935,11 @@ void settle_dropped(Plan& plan) {
 // Standing: without a recognition and without a chosen candidate, unknown; without steps, in order;
 // in a clash, clashing; with a candidate the plan follows, certain; otherwise the recognition's
 // certainty says whether certain or to confirm. An item with doubts is at best to confirm.
+//
+// A film recognized only weakly (a bare title, no year) is never in order by itself: its name is
+// the same as its target only because the target was made from that name, so a name the parser
+// could not read would pass as tidy without a single question to a source. Such a film is to
+// confirm, so tidying asks the sources about it.
 void settle(const Library& on, Plan& plan) {
     if (plan.cause == Cause::drop) {
         settle_dropped(plan);
@@ -999,7 +1011,7 @@ void settle(const Library& on, Plan& plan) {
         Placement& one = plan.placements[at];
 
         if (!one.recognition && !one.chosen) one.standing = Standing::unknown;
-        else if (one.steps.empty()) one.standing = own[at].empty() ? Standing::tidy : Standing::clashing;
+        else if (one.steps.empty()) one.standing = !own[at].empty() ? Standing::clashing : unread(one) ? Standing::doubtful : Standing::tidy;
         else if (clashing[at]) one.standing = Standing::clashing;
         else if (one.chosen) one.standing = Standing::certain;
         else one.standing = standing_of(*one.recognition);

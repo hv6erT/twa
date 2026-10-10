@@ -262,6 +262,20 @@ bool yearly(std::string_view token) {
     return one >= 1900 && one <= 2099;
 }
 
+// Whether the dots of a name are separators: when it has no spaces at all
+// ("The.Matrix.1999.1080p"), or when every run of spaces follows a dot, as some ripping tools write
+// it ("Dyrygent. 1979. Film-edited"). A title with an abbreviation among plain words
+// ("Mr. Smith Goes to Washington 1939") keeps its dot.
+bool dotted(std::string_view name) {
+    for (std::size_t at = 0; at < name.size(); ++at) {
+        if (!blank(name[at]) || (at > 0 && blank(name[at - 1]))) continue;
+
+        if (at == 0 || name[at - 1] != '.') return false;
+    }
+
+    return true;
+}
+
 }
 
 // Whether the token is a release tag (1080p, x264, BluRay), the word where the tail of a scene-style
@@ -270,18 +284,18 @@ bool yearly(std::string_view token) {
 bool tagged(std::string_view token) { return tailing(token); }
 
 // Parses a scene-style name: "The.Matrix.1999.1080p.BluRay.x264-GRP", "Heat_1995_DVDRip",
-// "Alien 1979 Directors Cut 720p". Dots are spaces when the name has no other spaces; underscores
-// always are. The year is the last four-digit word from 1900 to 2099 followed only by the tail or
-// nothing, and never the first word: "1917 2019 1080p" is the film "1917" from 2019, while "1917"
-// alone is a title without a year. Without a year the title ends at the first release tag. An empty
-// title gives nothing.
+// "Alien 1979 Directors Cut 720p", "Dyrygent. 1979. Film-edited". Dots are spaces when they are
+// separators (`dotted`); underscores always are. The year is the last four-digit word from 1900 to
+// 2099 followed only by the tail or nothing, and never the first word: "1917 2019 1080p" is the film
+// "1917" from 2019, while "1917" alone is a title without a year. Without a year the title ends at
+// the first release tag. An empty title gives nothing.
 std::optional<Named> scened(std::string_view given) {
     std::string bare = stripped(given);
 
-    const bool dotted = bare.find(' ') == std::string::npos;
+    const bool separating = dotted(bare);
 
     for (char& sign : bare)
-        if (sign == '_' || (dotted && sign == '.')) sign = ' ';
+        if (sign == '_' || (separating && sign == '.')) sign = ' ';
 
     std::vector<std::string> tokens;
 
@@ -631,8 +645,10 @@ std::string identifiers(std::string_view name) {
 
 namespace {
 
-// Words followed by a part number in a video name, as Jellyfin, Plex, Emby and Kodi all write it.
-constexpr std::array<std::string_view, 6> pieces{"part", "disc", "disk", "dvd", "cd", "pt"};
+// Words followed by a part number in a video name: those Jellyfin, Plex, Emby and Kodi all read, and
+// the Polish ones that rips are named with ("Część 1", "cz. 2"). The plan writes every part the
+// servers' way, " - partN", so the Polish word is only read, never written.
+constexpr std::array<std::string_view, 8> pieces{"part", "disc", "disk", "dvd", "cd", "pt", "część", "cz"};
 
 // Whether the character separates a part tag from what precedes it.
 bool parted(char sign) { return blank(sign) || sign == '.' || sign == '-' || sign == '_'; }
@@ -665,10 +681,11 @@ std::optional<std::pair<int, std::size_t>> part_at(std::string_view given) {
 
     while (at > 0 && parted(given[at - 1])) --at;
 
-    const std::string low = lowered(std::string{given.substr(0, at)});
-
+    // Case is folded on the word's own length of bytes: a Polish capital takes as many bytes as its
+    // small letter, so "CZĘŚĆ" is "część" too.
     for (const std::string_view word : pieces) {
-        if (!low.ends_with(word)) continue;
+        if (at < word.size() || unicode::caseless(given.substr(at - word.size(), word.size())) != unicode::caseless(word))
+            continue;
 
         std::size_t from = at - word.size();
 
