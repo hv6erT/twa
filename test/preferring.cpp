@@ -696,15 +696,15 @@ TRIAL("Options: in every language the texts fit on every page") {
             if (const std::string cut = clipped(*stage.window); !cut.empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
 
-            // The keys page warns with the mark at the end of a row, so there every row with its
-            // mark, on a screen tall enough to lay out the lower rows, must leave the mark its room.
+            // Every row with its mark, on a screen tall enough to lay out the lower rows of a long
+            // page: a long label and the control must leave the mark its room, or a changed value
+            // and a warning would not show.
             flagged(*stage.window, true);
 
             (void)stage.render({{0, 0}, {80, 60}});
 
-            if (section == "shortcuts")
-                if (const std::string tight = squeezed(*stage.window); !tight.empty())
-                    ::proving::fell(__FILE__, __LINE__, code + ": no room for the mark on page " + section + ": " + tight);
+            if (const std::string tight = squeezed(*stage.window); !tight.empty())
+                ::proving::fell(__FILE__, __LINE__, code + ": no room for the mark on page " + section + ": " + tight);
 
             if (const std::string cut = clipped(*stage.window); !cut.empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);

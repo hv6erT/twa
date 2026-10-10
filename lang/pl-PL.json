@@ -735,7 +735,7 @@
       "hidden": "Pokazuj ukryte",
       "sort": "Porządek",
       "reverse": "Odwrotnie",
-      "exact": "Rozróżniaj wielkość liter",
+      "exact": "Wielkość liter ważna",
       "runnable": "Wykonywalne najpierw",
       "columns": "Kolumny",
       "sizes": "Postać rozmiarów",
@@ -746,7 +746,7 @@
     "editor": {
       "title": "Edytor",
       "wrap": "Zawijaj długie wiersze",
-      "scrollbar": "Pokazuj pasek przewijania",
+      "scrollbar": "Pasek przewijania",
       "save": "Zapis plików",
       "about": "Jak wbudowany edytor zawija wiersze i zapisuje pliki."
     },
@@ -795,21 +795,21 @@
     "shelf": {
       "title": "Półka",
       "confirm_erase": "Potwierdzaj kasowanie",
-      "least_room": "Min. wolnego miejsca (MB)",
-      "only": "Tylko rozpoznane pozycje",
+      "least_room": "Min. wolnego (MB)",
+      "only": "Tylko rozpoznane",
       "columns": "Kolumny",
       "about": "Jak panel działa w bibliotece: co pokazuje, w jakich kolumnach i kiedy pyta.",
-      "drop": "Kopiowanie do biblioteki",
+      "drop": "Do biblioteki",
       "recognize": "Katalogi z filmami",
-      "tidy": "Porządkowanie (Alt+U)"
+      "tidy": "Porządkowanie"
     },
     "metadata": {
       "title": "Metadane",
       "results": "Pokazywanych wyników",
       "language": "Język",
       "fallback": "Język zapasowy",
-      "films": "Źródła filmów, w kolejności pytania",
-      "music": "Źródła muzyki, w kolejności pytania",
+      "films": "Źródła filmów",
+      "music": "Źródła muzyki",
       "about": "Skąd biorą się opisy i w jakim języku."
     },
     "keys": {
@@ -823,10 +823,10 @@
       "port": "Port",
       "limit": "Ograniczenie prędkości (KB/s)",
       "discovery": "Serwery odkrywania",
-      "autostart": "Uruchamiaj przy logowaniu",
-      "scan": "Skanuj przychodzące pliki",
-      "blocked": "Nigdy nie przyjmuj plików",
-      "largest": "Plik najwyżej (GB, 0: bez)"
+      "autostart": "Start przy logowaniu",
+      "scan": "Skanuj przychodzące",
+      "blocked": "Nigdy nie przyjmuj",
+      "largest": "Pliki do GB (0: bez)"
     },
     "log": {
       "title": "Dziennik",

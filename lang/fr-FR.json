@@ -727,27 +727,27 @@
       "colors": "Couleurs",
       "glyphs": "Caractères",
       "pictures": "Images",
-      "dropdown": "Menus déroulés aussitôt",
+      "dropdown": "Dérouler les menus",
       "about": "L'aspect et la langue du programme : thème, langue, couleurs et caractères."
     },
     "panel": {
       "title": "Panneau",
-      "hidden": "Fichiers cachés visibles",
+      "hidden": "Montrer les cachés",
       "sort": "Trier par",
       "reverse": "Ordre inverse",
       "exact": "Respecter la casse",
       "runnable": "Exécutables d'abord",
       "columns": "Colonnes",
       "sizes": "Format des tailles",
-      "units": "Diviser les tailles par",
+      "units": "Tailles divisées par",
       "prefixes": "Préfixes d'unités",
       "about": "Ce que montrent les panneaux de fichiers, et dans quel ordre."
     },
     "editor": {
       "title": "Éditeur",
-      "wrap": "Couper les lignes longues",
+      "wrap": "Lignes longues coupées",
       "scrollbar": "Barre de défilement",
-      "save": "Enregistrer les fichiers",
+      "save": "Enregistrement",
       "about": "Comment l'éditeur intégré coupe les lignes et enregistre les fichiers."
     },
     "shortcuts": {
@@ -794,22 +794,22 @@
     },
     "shelf": {
       "title": "Étagère",
-      "confirm_erase": "Confirmer la suppression",
-      "least_room": "Espace libre minimal (Mo)",
+      "confirm_erase": "Confirmer l'effacement",
+      "least_room": "Espace libre min. (Mo)",
       "only": "Seulement les reconnus",
       "columns": "Colonnes",
       "about": "Comment le panneau travaille dans une bibliothèque : ce qu'il montre, quelles colonnes et quand il demande.",
       "drop": "Dépôt en bibliothèque",
       "recognize": "Dossiers de films",
-      "tidy": "Rangement (Alt+R)"
+      "tidy": "Rangement"
     },
     "metadata": {
       "title": "Métadonnées",
       "results": "Résultats affichés",
       "language": "Langue",
       "fallback": "Langue de secours",
-      "films": "Sources des films (dans l'ordre)",
-      "music": "Sources de la musique (dans l'ordre)",
+      "films": "Sources des films",
+      "music": "Sources de musique",
       "about": "D'où viennent les descriptions, et en quelle langue."
     },
     "keys": {
@@ -825,8 +825,8 @@
       "discovery": "Serveurs de découverte",
       "autostart": "Démarrer à l’ouverture",
       "scan": "Analyser ce qui arrive",
-      "blocked": "Fichiers jamais acceptés",
-      "largest": "Fichier max. (Go, 0 : tous)"
+      "blocked": "Noms jamais acceptés",
+      "largest": "Go max. (0 : illimité)"
     },
     "log": {
       "title": "Journal",

@@ -745,7 +745,7 @@
     },
     "editor": {
       "title": "Editor",
-      "wrap": "A capo nelle righe lunghe",
+      "wrap": "A capo righe lunghe",
       "scrollbar": "Barra di scorrimento",
       "save": "Salvataggio dei file",
       "about": "Come l'editor integrato manda a capo le righe e salva i file."
@@ -795,21 +795,21 @@
     "shelf": {
       "title": "Scaffale",
       "confirm_erase": "Conferma l'eliminazione",
-      "least_room": "Spazio libero minimo (MB)",
+      "least_room": "Spazio libero min. (MB)",
       "only": "Solo voci riconosciute",
       "columns": "Colonne",
       "about": "Come lavora il pannello in una biblioteca: cosa mostra, quali colonne e quando chiede.",
       "drop": "Copia in una biblioteca",
-      "recognize": "Cartelle che sembrano film",
-      "tidy": "Riordino (Alt+R)"
+      "recognize": "Cartelle simili a film",
+      "tidy": "Riordino"
     },
     "metadata": {
       "title": "Metadati",
       "results": "Risultati mostrati",
       "language": "Lingua",
       "fallback": "Lingua di riserva",
-      "films": "Fonti dei film (in ordine)",
-      "music": "Fonti della musica (in ordine)",
+      "films": "Fonti dei film",
+      "music": "Fonti della musica",
       "about": "Da dove vengono le descrizioni e in quale lingua."
     },
     "keys": {
@@ -824,9 +824,9 @@
       "limit": "Limite di velocità (KB/s)",
       "discovery": "Server di rilevamento",
       "autostart": "Avvia all’accesso",
-      "scan": "Analizza i file in arrivo",
-      "blocked": "Non accettare mai i file",
-      "largest": "File massimo (GB, 0: tutti)"
+      "scan": "Analizza in arrivo",
+      "blocked": "Mai accettare i file",
+      "largest": "Max GB (0: illimitato)"
     },
     "log": {
       "title": "Registro",

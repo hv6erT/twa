@@ -208,7 +208,15 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
         row->children().add(field);
     } else if constexpr (std::is_same_v<T, Words>) {
         field = std::make_shared<talcite::ui::Field>(wordy);
-        row->children().add(field);
+
+        // A word list is wide, and next to a long label it would take the place of the mark after
+        // it: the row hands its children what is left in turn. The field gives way instead, keeping
+        // the gap and the mark their three cells, and shows the start of the list (`shown`).
+        const auto sized = std::make_shared<talcite::ui::Box>(
+            [](talcite::ui::Size room) { return talcite::ui::Size{std::clamp(room.wide - 3, 1, wordy), 1}; });
+
+        sized->children().add(field);
+        row->children().add(sized);
     } else {
         if (options.empty()) {
             field = std::make_shared<talcite::ui::Field>(letters);

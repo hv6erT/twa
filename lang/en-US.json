@@ -801,15 +801,15 @@
       "about": "How the panel works in a library: what it shows, which columns, and when it asks.",
       "drop": "Copying into a library",
       "recognize": "Film-like folders",
-      "tidy": "Tidying up (Alt+T)"
+      "tidy": "Tidying up"
     },
     "metadata": {
       "title": "Metadata",
       "results": "Results shown",
       "language": "Language",
       "fallback": "Fallback language",
-      "films": "Film sources, in the order asked",
-      "music": "Music sources, in the order asked",
+      "films": "Film sources, in order",
+      "music": "Music sources, in order",
       "about": "Where descriptions come from and in which language."
     },
     "keys": {
@@ -823,7 +823,7 @@
       "port": "Port",
       "limit": "Speed limit (KB/s)",
       "discovery": "Discovery servers",
-      "autostart": "Start at login when sharing",
+      "autostart": "Start at login to share",
       "scan": "Scan incoming files",
       "blocked": "Never accept files named",
       "largest": "Largest file (GB, 0: any)"

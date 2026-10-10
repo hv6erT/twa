@@ -727,12 +727,12 @@
       "colors": "Kleuren",
       "glyphs": "Tekens",
       "pictures": "Afbeeldingen",
-      "dropdown": "Menu's direct openklappen",
+      "dropdown": "Menu's meteen open",
       "about": "Hoe het programma eruitziet en spreekt: thema, taal, kleuren en tekens."
     },
     "panel": {
       "title": "Paneel",
-      "hidden": "Verborgen bestanden tonen",
+      "hidden": "Verborgen tonen",
       "sort": "Sorteren op",
       "reverse": "Omgekeerde volgorde",
       "exact": "Hoofdlettergevoelig",
@@ -799,17 +799,17 @@
       "only": "Alleen herkende items",
       "columns": "Kolommen",
       "about": "Hoe het paneel in een bibliotheek werkt: wat het toont, welke kolommen en wanneer het iets vraagt.",
-      "drop": "Kopiëren naar bibliotheek",
+      "drop": "Naar bibliotheek",
       "recognize": "Filmachtige mappen",
-      "tidy": "Opruimen (Alt+O)"
+      "tidy": "Opruimen"
     },
     "metadata": {
       "title": "Metadata",
       "results": "Getoonde resultaten",
       "language": "Taal",
       "fallback": "Reservetaal",
-      "films": "Filmbronnen, in volgorde",
-      "music": "Muziekbronnen, in volgorde",
+      "films": "Filmbronnen, volgorde",
+      "music": "Muziekbronnen, volgorde",
       "about": "Waar de beschrijvingen vandaan komen en in welke taal."
     },
     "keys": {
@@ -825,7 +825,7 @@
       "discovery": "Detectieservers",
       "autostart": "Starten bij aanmelden",
       "scan": "Binnenkomst scannen",
-      "blocked": "Nooit bestanden aannemen",
+      "blocked": "Geweigerde namen",
       "largest": "Grootste (GB, 0: elk)"
     },
     "log": {

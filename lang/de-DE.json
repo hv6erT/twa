@@ -732,7 +732,7 @@
     },
     "panel": {
       "title": "Panel",
-      "hidden": "Versteckte Dateien zeigen",
+      "hidden": "Versteckte Dateien",
       "sort": "Sortieren nach",
       "reverse": "Umgekehrte Reihenfolge",
       "exact": "Groß/klein beachten",
@@ -801,15 +801,15 @@
       "about": "Wie das Panel in einer Bibliothek arbeitet: was es zeigt, welche Spalten und wann es fragt.",
       "drop": "In Bibliothek kopieren",
       "recognize": "Filmartige Ordner",
-      "tidy": "Aufräumen (Alt+A)"
+      "tidy": "Aufräumen"
     },
     "metadata": {
       "title": "Metadaten",
       "results": "Angezeigte Ergebnisse",
       "language": "Sprache",
       "fallback": "Ersatzsprache",
-      "films": "Filmquellen (Reihenfolge)",
-      "music": "Musikquellen (Reihenfolge)",
+      "films": "Filmquellen (Folge)",
+      "music": "Musikquellen (Folge)",
       "about": "Woher die Beschreibungen kommen und in welcher Sprache."
     },
     "keys": {
@@ -826,7 +826,7 @@
       "autostart": "Beim Anmelden starten",
       "scan": "Eingänge prüfen",
       "blocked": "Nie annehmen",
-      "largest": "Größte Datei (GB, 0: alle)"
+      "largest": "Max. Datei GB (0: alle)"
     },
     "log": {
       "title": "Protokoll",

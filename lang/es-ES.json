@@ -727,7 +727,7 @@
       "colors": "Colores",
       "glyphs": "Caracteres",
       "pictures": "Imágenes",
-      "dropdown": "Desplegar menús en seguida",
+      "dropdown": "Abrir menús al instante",
       "about": "Cómo se ve y habla el programa: tema, idioma, colores y caracteres."
     },
     "panel": {
@@ -795,21 +795,21 @@
     "shelf": {
       "title": "Estantería",
       "confirm_erase": "Confirmar el borrado",
-      "least_room": "Espacio libre mínimo (MB)",
+      "least_room": "Espacio libre mín. (MB)",
       "only": "Solo los reconocidos",
       "columns": "Columnas",
       "about": "Cómo trabaja el panel en una biblioteca: qué muestra, qué columnas y cuándo pregunta.",
       "drop": "Copiar a una biblioteca",
       "recognize": "Carpetas de películas",
-      "tidy": "Ordenación (Alt+O)"
+      "tidy": "Ordenación"
     },
     "metadata": {
       "title": "Metadatos",
       "results": "Resultados mostrados",
       "language": "Idioma",
       "fallback": "Idioma de reserva",
-      "films": "Fuentes de películas (en orden)",
-      "music": "Fuentes de música (en orden)",
+      "films": "Fuentes de películas",
+      "music": "Fuentes de música",
       "about": "De dónde vienen las descripciones y en qué idioma."
     },
     "keys": {
@@ -823,10 +823,10 @@
       "port": "Puerto",
       "limit": "Límite de velocidad (KB/s)",
       "discovery": "Servidores de descubrimiento",
-      "autostart": "Iniciar al entrar en sesión",
+      "autostart": "Iniciar con la sesión",
       "scan": "Analizar lo que llega",
-      "blocked": "No aceptar nunca archivos",
-      "largest": "Mayor archivo (GB, 0: todos)"
+      "blocked": "Nunca aceptar archivos",
+      "largest": "Máx. GB (0: sin límite)"
     },
     "log": {
       "title": "Registro",

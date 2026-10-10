@@ -801,15 +801,15 @@
       "about": "Jak panel funguje v knihovně: co ukazuje, jaké sloupce a kdy se ptá.",
       "drop": "Kopírování do knihovny",
       "recognize": "Složky s filmy",
-      "tidy": "Uspořádání (Alt+U)"
+      "tidy": "Uspořádání"
     },
     "metadata": {
       "title": "Metadata",
       "results": "Zobrazených výsledků",
       "language": "Jazyk",
       "fallback": "Náhradní jazyk",
-      "films": "Zdroje filmů v pořadí dotazů",
-      "music": "Zdroje hudby v pořadí dotazů",
+      "films": "Zdroje filmů (pořadí)",
+      "music": "Zdroje hudby (pořadí)",
       "about": "Odkud se berou popisy a v jakém jazyce."
     },
     "keys": {
@@ -826,7 +826,7 @@
       "autostart": "Spouštět po přihlášení",
       "scan": "Skenovat příchozí soubory",
       "blocked": "Nikdy nepřijímat soubory",
-      "largest": "Největší soubor (GB, 0: vše)"
+      "largest": "Max. soubor (GB, 0: vše)"
     },
     "log": {
       "title": "Protokol",

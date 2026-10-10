@@ -732,7 +732,7 @@
     },
     "panel": {
       "title": "Painel",
-      "hidden": "Mostrar arquivos ocultos",
+      "hidden": "Exibir ocultos",
       "sort": "Ordenar por",
       "reverse": "Ordem inversa",
       "exact": "Diferenciar maiúsculas",
@@ -795,21 +795,21 @@
     "shelf": {
       "title": "Estante",
       "confirm_erase": "Confirmar exclusão",
-      "least_room": "Espaço livre mínimo (MB)",
+      "least_room": "Espaço livre mín. (MB)",
       "only": "Só itens reconhecidos",
       "columns": "Colunas",
       "about": "Como o painel trabalha numa biblioteca: o que mostra, quais colunas e quando pergunta.",
       "drop": "Copiar para biblioteca",
-      "recognize": "Pastas que parecem filmes",
-      "tidy": "Organização (Alt+O)"
+      "recognize": "Pastas como filmes",
+      "tidy": "Organização"
     },
     "metadata": {
       "title": "Metadados",
       "results": "Resultados exibidos",
       "language": "Idioma",
       "fallback": "Idioma reserva",
-      "films": "Fontes de filmes (em ordem)",
-      "music": "Fontes de música (em ordem)",
+      "films": "Fontes de filmes",
+      "music": "Fontes de música",
       "about": "De onde vêm as descrições e em que idioma."
     },
     "keys": {
@@ -826,7 +826,7 @@
       "autostart": "Iniciar ao entrar",
       "scan": "Verificar o que chega",
       "blocked": "Nunca aceitar arquivos",
-      "largest": "Maior arquivo (GB, 0: todos)"
+      "largest": "Máx. GB (0: sem limite)"
     },
     "log": {
       "title": "Registro",
