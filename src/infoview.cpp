@@ -25,7 +25,8 @@ namespace {
 
 using Lines = std::vector<std::pair<std::string, std::string>>;
 
-// Czas pełny, w strefie komputera: w Info liczy się dokładność, nie miejsce w kolumnie.
+// The full date and time in the computer's time zone, or empty for no time: in Info precision
+// matters, not room in a column. The time is already shifted to local, so it is formatted as UTC.
 std::string dated(std::chrono::sys_seconds when) {
     if (when == std::chrono::sys_seconds{}) return {};
 
@@ -46,7 +47,7 @@ std::string dated(std::chrono::sys_seconds when) {
     return made;
 }
 
-// Prawa jak w `ls -l` i ósemkowo, jak w Info MC.
+// The permissions as in ls -l and in octal, as in MC's Info; empty when unknown.
 std::string righted(std::filesystem::perms rights) {
     using std::filesystem::perms;
 
@@ -67,6 +68,7 @@ std::string righted(std::filesystem::perms rights) {
     return made + " (" + octal + ")";
 }
 
+// Free and total space with the free percentage, or empty when the size of the volume is unknown.
 std::string spaced(const talcite::fs::Space& space) {
     if (space.total == 0) return {};
 
@@ -76,7 +78,8 @@ std::string spaced(const talcite::fs::Space& space) {
                   {spoken(space.free), spoken(space.total), std::to_string(std::min<std::uintmax_t>(percent, 100))});
 }
 
-// Rozmiar dokładnie, w bajtach z odstępami tysięcy, a obok zapisem z U5 — chyba że to to samo.
+// The exact size in bytes with thousands separated, and next to it the size as the panel writes it,
+// unless the two are the same.
 std::string weighed(std::uintmax_t much) {
     const std::string exact = cells::grouped(much) + " B";
     const std::string brief = spoken(much);
@@ -84,7 +87,8 @@ std::string weighed(std::uintmax_t much) {
     return brief == exact || brief == std::to_string(much) + " B" ? exact : exact + " (" + brief + ")";
 }
 
-// Etykiety wyrównane do najszerszej, jak na stronie karty; pusta wartość nie daje wiersza.
+// The sections as text, with labels padded to the widest one, as on a card page; an empty value
+// gives no row, an empty section no paragraph.
 std::string laid(const std::vector<Lines>& sections) {
     int widest = 0;
 
@@ -119,11 +123,12 @@ std::string laid(const std::vector<Lines>& sections) {
 
 }
 
-// **Info (U6), jak `Info` w MC** — w miejscu drugiego panelu mówi o tym, co jest pod wskazaniem
-// czynnego: plik (nazwa, rozmiar dokładnie i zapisem z U5, czasy, prawa, właściciel, dowiązanie),
-// nośnik (wolne i całość, system plików), udział (serwer i nazwa), a dla pozycji półki — to, co
-// o niej wie panel: wiersz stanu z soczewką i skład. Część od razu, z wpisu; nośnik i nazwy
-// właściciela z puli, dopisywane, gdy dojdą — tak jak MC dopisuje je po `stat`.
+// Info, like Info in MC: in place of the other panel it tells about what is under the active
+// panel's cursor. The file (name, exact size and the panel's writing of it, times, permissions,
+// owner, link), the volume (free and total, file system), the share (server and name), and for a
+// shelf item what the panel knows of it: the status line with the lens, and the composition. Part
+// comes at once from the entry; the volume and the owner's names come from the pool and are added
+// when they arrive, just as MC adds them after stat.
 InfoView::InfoView()
     : Frame(Lang::instance().get("info", "title")), viewer_(std::make_shared<talcite::ui::Viewer>()) {
     role("twa.panel");
@@ -132,12 +137,14 @@ InfoView::InfoView()
     children().add(viewer_);
 }
 
+// Drops the pending volume and owner lookups, so that none of them calls back into a dead view.
 InfoView::~InfoView() {
     dropped(volumed_);
     dropped(owned_);
     dropped(grouped_);
 }
 
+// Shows what the panel now points at, starting the volume and owner lookups for a new entry.
 void InfoView::look(const Pointed& what) {
     const std::filesystem::path was = pointed_.entry ? pointed_.entry->where
                                       : pointed_.place ? pointed_.place->where
@@ -147,8 +154,8 @@ void InfoView::look(const Pointed& what) {
 
     const std::filesystem::path now = what.entry ? what.entry->where : what.place ? what.place->where : std::filesystem::path{};
 
-    // Nośnik i właściciel liczą się od nowa tylko przy innym wpisie: panel mówi `PointedEvent`
-    // także przy soczewce i ważeniu, a wtedy wystarczy przepisać tekst.
+    // The volume and the owner are looked up again only for another entry: the panel also sends
+    // `PointedEvent` on a lens change and on weighing, and then rewriting the text is enough.
     if (now != was || now.empty()) {
         dropped(volumed_);
         dropped(owned_);
@@ -199,6 +206,7 @@ void InfoView::look(const Pointed& what) {
     told();
 }
 
+// Rebuilds the text from what is known now and hands it to the viewer, only when it changed.
 void InfoView::told() {
     const Lang& said = Lang::instance();
 
@@ -276,6 +284,7 @@ void InfoView::told() {
     viewer_->hold(talcite::bytes(text_));
 }
 
+// Entering the view focuses its viewer, so that the text can be scrolled.
 void InfoView::enter() {
     if (root() != nullptr) viewer_->focus();
 }

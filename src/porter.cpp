@@ -6,11 +6,12 @@
 
 #include "talcite/address.hpp"
 
-// **Port otwierany na routerze** (S1b) — szew `Porter`, żeby demon dał się sprawdzić bez routera.
-// W programie: `routed`, czyli `talcite::net::Router` — PCP, NAT-PMP, UPnP IGD, po kolei. Bramę
-// i nasz adres w jej stronę szukamy przy pierwszym otwarciu i trzymamy razem z routerem, bo router
-// pamięta drogę, która zadziałała (odnowienie i zamknięcie idą wtedy od razu). Nieudane otwarcie
-// zapomina router: komputer mógł zmienić sieć, a w nowej brama jest inna.
+// A port opened on the router, behind the `Porter` seam so that the daemon can be tested without a
+// router. In the program it is `routed`, that is `talcite::net::Router`, which tries PCP, NAT-PMP
+// and UPnP IGD in turn. The gateway and our address towards it are looked up at the first opening
+// and kept together with the router, because the router remembers the protocol that worked (renewal
+// and closing then go straight to it). A failed opening forgets the router: the computer may have
+// moved to another network, where the gateway is different.
 namespace twa::share {
 
 namespace {
@@ -19,6 +20,8 @@ class Routed : public Porter, public std::enable_shared_from_this<Routed> {
 public:
     explicit Routed(codecs::Xml xml) : xml_(std::move(xml)) {}
 
+    // Opens the TCP port `inside` on the router for `lasting`. On failure the remembered router is
+    // forgotten, so the next attempt looks for the gateway again.
     [[nodiscard]] talcite::Promise<talcite::net::Opening> opened(std::uint16_t inside, std::chrono::seconds lasting) override {
         const std::weak_ptr<Routed> weak = weak_from_this();
 
@@ -31,11 +34,15 @@ public:
             });
     }
 
+    // Closes an opening made earlier, through the same router.
     [[nodiscard]] talcite::Promise<void> closed(talcite::net::Opening one) override {
         return found().then([one](const talcite::net::Router& router) { return router.close(one); });
     }
 
 private:
+    // The router: the remembered one at once, or a new one built from the gateway and our address
+    // towards it, which is then remembered. The lock guards only the remembered router, because the
+    // lookup itself runs on the pool.
     [[nodiscard]] talcite::Promise<talcite::net::Router> found() {
         {
             const std::scoped_lock hold{guard_};
@@ -73,6 +80,7 @@ private:
             });
     }
 
+    // Forgets the remembered router, so the next opening looks for the gateway again.
     void forgotten() {
         const std::scoped_lock hold{guard_};
 
@@ -86,6 +94,7 @@ private:
 
 }
 
+// The program's porter, on the real router; `xml` reads the UPnP device descriptions.
 std::shared_ptr<Porter> routed(codecs::Xml xml) { return std::make_shared<Routed>(std::move(xml)); }
 
 }

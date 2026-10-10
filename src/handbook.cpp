@@ -25,30 +25,34 @@ using talcite::fs::Kind;
 
 constexpr const char* named = "handbook.json";
 
-// **Warunek to jedna scena: bieżący panel albo drugi.** Przedrostek `other.` przełącza całą
-// trójkę — wpis, zaznaczone, katalog — więc reszta języka nie wie, o który panel pyta.
+// A condition looks at one scene: the current panel or the other one. The `other.` prefix
+// switches all three (entry, marked, folder), so the rest of the language does not need to know
+// which panel it asks about.
 struct Side {
     const Entry* entry;
     const std::vector<const Entry*>& marked;
     const stdfs::path& where;
 };
 
+// The current panel's side of the scene, or the other panel's when `other` is set.
 Side sided(const Scene& scene, bool other) {
     if (other) return {scene.other, scene.other_marked, scene.other_where};
 
     return {scene.entry, scene.marked, scene.where};
 }
 
+// The entry's file name, as a string.
 std::string called(const Entry& one) { return talcite::fs::to_string(one.where.filename()); }
 
+// Whether anyone (owner, group or others) may execute the entry.
 bool runnable(const Entry& one) {
     using stdfs::perms;
 
     return (one.rights & (perms::owner_exec | perms::group_exec | perms::others_exec)) != perms::none;
 }
 
-// Słowa warunku rozdzielone odstępami. `!` przyklejone do słowa to to samo, co osobne — ludzie
-// piszą i tak, i tak.
+// The words of a condition, separated by spaces or tabs. A `!` stuck to a word means the same as
+// a separate one, because people write it both ways.
 std::vector<std::string> words_of(std::string_view said) {
     std::vector<std::string> made;
 
@@ -79,8 +83,8 @@ std::vector<std::string> words_of(std::string_view said) {
     return made;
 }
 
-// Jeden atom: `marked`, `file WZÓR`, `folder WZÓR`, `kind RODZAJ` — z przedrostkiem `other.`
-// albo bez. Zjada tyle słów, ile bierze, i mówi, ile zjadł.
+// One atom: `marked`, `file PATTERN`, `folder PATTERN` or `kind KIND`, with or without the
+// `other.` prefix. It consumes as many words as it takes and advances `at` past them.
 bool atomed(const std::vector<std::string>& words, std::size_t& at, const Scene& scene) {
     std::string_view word = words[at];
 
@@ -116,8 +120,9 @@ bool atomed(const std::vector<std::string>& words, std::size_t& at, const Scene&
 
         ++at;
 
-        // Wzorzec katalogu pisze się ukośnikami (`*/sub`), jak w MC, i taki działa wszędzie; na
-        // Windows pasuje też zapis z ukośnikiem wstecznym, bo tak ścieżkę widzi człowiek.
+        // A folder pattern is written with slashes (`*/sub`), as in Midnight Commander, and such a
+        // pattern works everywhere; on Windows a pattern with backslashes matches too, because that
+        // is how the user sees the path.
         const std::string native = talcite::fs::to_string(side.where);
 
         std::string forward = native;
@@ -132,8 +137,8 @@ bool atomed(const std::vector<std::string>& words, std::size_t& at, const Scene&
 
         ++at;
 
-        // Nazwę rodzaju sprawdzamy **przed** pytaniem o wpis: literówka ma rzucić także
-        // w pustym katalogu, a nie dopiero wtedy, gdy będzie na czym ją sprawdzić.
+        // The kind name is checked before looking at the entry: a typo must throw in an empty folder
+        // as well, not only once there is something to check it on.
         if (which != "file" && which != "folder" && which != "link" && which != "exec")
             throw std::runtime_error{"Unknown kind in a condition: '" + which + "'."};
 
@@ -149,7 +154,7 @@ bool atomed(const std::vector<std::string>& words, std::size_t& at, const Scene&
     throw std::runtime_error{"Unknown word in a condition: '" + std::string{words[at]} + "'."};
 }
 
-// Człon: dowolnie wiele `!` przed atomem.
+// A term: any number of `!` before an atom; each one flips the result.
 bool termed(const std::vector<std::string>& words, std::size_t& at, const Scene& scene) {
     bool negated = false;
 
@@ -164,6 +169,7 @@ bool termed(const std::vector<std::string>& words, std::size_t& at, const Scene&
     return atomed(words, at, scene) != negated;
 }
 
+// The entries' names, each quoted for the shell, separated by spaces.
 std::string listed(const std::vector<const Entry*>& these) {
     std::string made;
 
@@ -176,8 +182,9 @@ std::string listed(const std::vector<const Entry*>& these) {
     return made;
 }
 
-// Jedno makro po nazwie. Pustka w scenie daje pusty napis, nie błąd: skrypt ma się wykonać
-// z tym, co jest, a warunek `when` jest od tego, żeby nie pokazać polecenia bez sensu.
+// One macro by name. Something missing from the scene gives an empty string, not an error: the
+// script runs with what there is, and the `when` condition is there to hide a command that makes
+// no sense.
 std::string macroed(std::string_view name, const Scene& scene) {
     const bool other = name.starts_with("other.");
 
@@ -185,7 +192,7 @@ std::string macroed(std::string_view name, const Scene& scene) {
 
     const Side side = sided(scene, other);
 
-    // Część ścieżki bieżącego wpisu, a bez wpisu — pusty napis.
+    // A part of the current entry's path, quoted; without an entry, an empty quoted string.
     const auto piece = [&side](std::filesystem::path (std::filesystem::path::*part)() const) {
         return side.entry != nullptr ? twa::quoted(talcite::fs::to_string((side.entry->where.*part)()))
                                      : twa::quoted("");
@@ -210,21 +217,21 @@ std::string macroed(std::string_view name, const Scene& scene) {
 
 }
 
-// **Jedno słowo dla powłoki.** Nazwa z odstępem, apostrofem czy gwiazdką ma wejść do skryptu jako
-// jeden argument — nie rozsypać się na kilka ani nie zadziałać jak wzorzec. Na POSIX-ie apostrofy,
-// w których `sh` nie tłumaczy niczego; apostrof w środku zamyka, wstawia się z ukośnikiem i otwiera
-// na nowo (`it's` → `'it'\''s'`). W `cmd` cudzysłowy, a cudzysłów i procent w środku podwojone.
+// One word for the shell. A name with a space, an apostrophe or an asterisk must reach the script
+// as a single argument, neither split into several nor acting as a pattern. On POSIX it goes in
+// single quotes, inside which `sh` interprets nothing; an apostrophe inside closes the quotes, is
+// added escaped with a backslash, and opens them again (`it's` → `'it'\''s'`). For `cmd` it goes
+// in double quotes, with a double quote or a percent sign inside doubled.
 //
-// Wołania stoją z `twa::` — dawniej z konieczności, bo nlohmann ciągnął `<iomanip>` i `std::quoted`
-// przez ADL na `std::string` wygrywało z naszym `string_view`, a skrypt dostawał cytowanie
-// strumieniowe C++, nie powłoki. nlohmanna już tu nie ma, kwalifikator zostaje: każdy inny
-// nagłówek może `<iomanip>` przynieść z powrotem, a ta pomyłka nie miałaby prawa wrócić po cichu.
+// Calls to it are qualified with `twa::` on purpose: if any header brings in <iomanip>,
+// std::quoted found through ADL on a `std::string` would beat this `string_view` overload, and
+// the script would get C++ stream quoting instead of shell quoting, silently.
 std::string quoted(std::string_view said) {
 #ifdef _WIN32
     std::string made = "\"";
 
-    // Skrypt to plik `.cmd`, a tam `%NAZWA%` rozwija się także w cudzysłowie — nazwa pliku z `%`
-    // weszłaby zmieniona. `%%` to w pliku wsadowym sam znak procentu.
+    // The script is a `.cmd` file, where `%NAME%` expands even inside double quotes, so a file
+    // name containing `%` would come out changed. In a batch file `%%` is a literal percent sign.
     for (const char one : said) {
         if (one == '"' || one == '%') made += one;
 
@@ -248,8 +255,10 @@ std::string quoted(std::string_view said) {
 #endif
 }
 
-// **Spójniki idą od lewej, bez pierwszeństwa** — `a | b & c` to `(a | b) & c`. Nawiasów nie ma,
-// bo warunek ma być jednym wierszem w JSON-ie; kto potrzebuje więcej, dzieli polecenie na dwa.
+// Whether the scene meets the condition; an empty condition always does. The connectives go from
+// left to right with no precedence: `a | b & c` is `(a | b) & c`. There are no parentheses,
+// because a condition is meant to be one line in JSON; whoever needs more splits the command in
+// two.
 bool fits(std::string_view when, const Scene& scene) {
     const std::vector<std::string> words = words_of(when);
 
@@ -277,9 +286,9 @@ bool fits(std::string_view when, const Scene& scene) {
     return made;
 }
 
-// Pytania `{ask:…}` wiersza, w kolejności i każde raz — tyle trzeba wiedzieć, zanim ktokolwiek
-// zapyta człowieka. Tylko kształt: niezamknięte makro rzuca, jak w `expanded`, ale nazw makr nie
-// sprawdzamy, bo to robi `expanded` przy podstawieniu.
+// The `{ask:...}` questions of a line, in order and each once: what has to be known before anyone
+// asks the user. Only the shape is checked: an unclosed macro throws, as in `expanded`, but macro
+// names are not checked, because `expanded` does that when it substitutes.
 std::vector<std::string> questions(std::string_view line) {
     std::vector<std::string> made;
 
@@ -317,10 +326,10 @@ std::vector<std::string> questions(std::string_view line) {
     return made;
 }
 
-// Makra w nawiasach klamrowych, jak miejsca w `Lang`; `{{` i `}}` to nawiasy same w sobie.
-// `{ask:Pytanie}` bierze odpowiedź z `answers` — pytania zadaje wołający, zanim podstawi (`questions`),
-// bo okno nie zatrzymuje programu. Makro bez odpowiedzi rzuca. Dawniej `expanded` brało funkcję,
-// która pytała, a pustka z niej odwoływała cały wiersz; dziś odwołanie jest sprawą okna pytania.
+// Expands the macros in braces, like the placeholders in `Lang`; `{{` and `}}` are literal braces.
+// `{ask:Question}` takes its answer from `answers`: the caller asks the questions before
+// substituting (`questions`), because a window does not stop the program. A macro without an
+// answer throws; cancelling is the business of the question window.
 std::string expanded(std::string_view line, const Scene& scene, const Answers& answers) {
     std::string made;
 
@@ -374,10 +383,11 @@ std::string expanded(std::string_view line, const Scene& scene, const Answers& a
     return made;
 }
 
-// Kształt pliku sprawdzamy przy czytaniu, a nie przy użyciu: człowiek edytuje ten plik ręcznie
-// i ma usłyszeć o literówce od razu, a nie przy trzecim poleceniu od góry. Wartość, nie napis:
-// parsuje wołający przez szew programu, a krzywy tekst zatrzymuje się tam jako `Refused` ze
-// zdaniem przejściówki — tu przychodzi już drzewo i tu sprawdza się tylko jego kształt.
+// The handbook from its JSON document. The file's shape is checked when it is read, not when it is
+// used: the user edits this file by hand and should hear about a typo at once, not at the third
+// command from the top. It takes a value, not text: the caller parses through the program's seam,
+// where malformed text stops as `Refused` with the adapter's message, so what arrives here is
+// already a tree, and only its shape is checked.
 Handbook::Handbook(const talcite::json::Value& given) {
     if (given.object() == nullptr) throw std::runtime_error{"The handbook is not a JSON object."};
 
@@ -438,10 +448,11 @@ Handbook::Handbook(const talcite::json::Value& given) {
     }
 }
 
-// Miejsce podręcznika użytkownika — tam go kładzie człowiek i tam go nazywa komunikat. Czytanie
-// zagląda jeszcze obok programu (`paths::fetched`), ale to robi pula, nie to pytanie.
+// Where the user's handbook lives: the user puts it there, and messages name this place. Reading
+// also looks next to the program (`paths::fetched`), but that is the pool's job, not this one's.
 stdfs::path Handbook::where() { return paths::user() / named; }
 
+// The commands whose `when` condition the scene meets, in the file's order.
 std::vector<const Handbook::Command*> Handbook::shown(const Scene& scene) const {
     std::vector<const Command*> made;
 
@@ -451,7 +462,8 @@ std::vector<const Handbook::Command*> Handbook::shown(const Scene& scene) const 
     return made;
 }
 
-// Domyślne: pierwsze pokazane, którego `chosen` przechodzi; gdy żadne — pierwsze pokazane.
+// The default command: the first shown one whose `chosen` condition holds; when none does, the
+// first shown one.
 const Handbook::Command* Handbook::preferred(const Scene& scene) const {
     const std::vector<const Command*> these = shown(scene);
 

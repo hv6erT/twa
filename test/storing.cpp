@@ -25,25 +25,25 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Warstwa dolna wchodzi przez chronione `lay()`, bo podaje ją **program**, a nie ktokolwiek
-// z zewnątrz. Próba staje więc tam, gdzie stoją `Settings` i `Lang` — w podklasie. Gdyby `lay()`
-// było publiczne, każdy kod w programie mógłby podmienić wartości domyślne w locie i `changed()`
-// przestałoby cokolwiek znaczyć. Tak samo plik (`disk()`): przestawić go może tylko podklasa —
-// dawniej każdy mógł podmienić plik ustawień bez `reset`.
+// The lower layer comes in through the protected `lay()`, because the program supplies it, not
+// anyone from outside. So the trial stands where `Settings` and `Lang` stand: in a subclass. If
+// `lay()` were public, any code in the program could swap the defaults on the fly and `changed()`
+// would stop meaning anything. The same holds for the file (`disk()`): only a subclass can switch
+// it, so nobody can swap the settings file without a `reset`.
 class Kept : public twa::Store {
 public:
     using twa::Store::Store;
 
-    // Alias, a nie `using twa::Store::Reach;` — deklaracji using dla typu wyliczeniowego z części
-    // chronionej MSVC nie przepuszcza (C2248), choć GCC i Clang tak.
+    // An alias, not a using-declaration of twa::Store::Reach: MSVC rejects a using-declaration of
+    // an enumeration type from the protected part (C2248), although GCC and Clang accept it.
     using Reach = twa::Store::Reach;
     using twa::Store::disk;
     using twa::Store::lay;
     using twa::Store::text;
 };
 
-// Osobny plik na każdą próbę. Licznik, a nie nazwa próby, bo nazwa jest po polsku i trafiłaby do
-// ścieżki, a ścieżki w próbach mają być nudne.
+// A separate file for every trial. A counter, not the trial's name, because the name would bring
+// spaces and punctuation into the path, and paths in trials should be boring.
 stdfs::path nearby(std::string_view what) {
     static std::atomic<int> counted{0};
 
@@ -52,6 +52,7 @@ stdfs::path nearby(std::string_view what) {
             ".json");
 }
 
+// The whole content of the file; empty when there is none.
 std::string slurped(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
@@ -67,10 +68,11 @@ constexpr const char* spare =
 
 }
 
-// Cała reguła magazynu w jednej próbie: **warstwy się nie scalają**. Dolna daje wartość, górna
-// ją przesłania, a plik dostaje samo odstępstwo. Bez tej ostatniej części zmiana wartości domyślnej
-// w nowej wersji programu nie doszłaby do nikogo, kto raz zapisał ustawienia.
-TRIAL("Magazyn: dolna warstwa daje wartość, górna ją przesłania, a plik trzyma samą różnicę") {
+// The whole rule of the store in one trial: the layers do not merge. The lower one gives the value,
+// the upper one covers it, and the file gets only the deviation. Without that last part, a changed
+// default in a new version of the program would never reach anyone who had saved their settings
+// once.
+TRIAL("Store: the lower layer gives the value, the upper one covers it, and the file holds only the difference") {
     const stdfs::path where = nearby("warstwy");
 
     Kept one{where, twa::codecs::json()};
@@ -91,9 +93,10 @@ TRIAL("Magazyn: dolna warstwa daje wartość, górna ją przesłania, a plik trz
     stdfs::remove(where);
 }
 
-// `changed` odróżnia „człowiek to ruszył" od „program tak ma", a `reset` **zdejmuje odstępstwo**,
-// zamiast wpisywać wartość domyślną — to nie to samo, bo wpisana przestałaby nadążać za programem.
-TRIAL("Magazyn: changed pokazuje ruszone, a reset zdejmuje odstępstwo, nie wpisuje domyślne") {
+// `changed` tells "a person touched this" from "the program has it so", and `reset` removes the
+// deviation instead of writing the default; that is not the same, because a written default would
+// stop keeping up with the program.
+TRIAL("Store: changed shows what was touched, and reset removes the deviation rather than writing the default") {
     Kept one{nearby("ruszone"), twa::codecs::json()};
 
     one.lay(spare);
@@ -112,7 +115,7 @@ TRIAL("Magazyn: changed pokazuje ruszone, a reset zdejmuje odstępstwo, nie wpis
     same(one.get<int>("panel", "width"), 80);
 }
 
-TRIAL("Magazyn: reset bez argumentów zdejmuje wszystkie odstępstwa, a dolnej nie rusza") {
+TRIAL("Store: reset without arguments removes all deviations and leaves the lower layer alone") {
     Kept one{nearby("wszystkie"), twa::codecs::json()};
 
     one.lay(spare);
@@ -129,9 +132,10 @@ TRIAL("Magazyn: reset bez argumentów zdejmuje wszystkie odstępstwa, a dolnej n
     same(one.get<std::string>("log", "level"), std::string{"warned"});
 }
 
-// Klucza nie ma w warstwie dolnej, czyli nie ma go w programie — to pomyłka programisty i ma boleć
-// od razu. Komunikat nazywa klucz, bo inaczej trzeba by go szukać po całym drzewie.
-TRIAL("Magazyn: klucz spoza dolnej warstwy rzuca, a has o nim milczy") {
+// A key missing from the lower layer is missing from the program: that is a programmer's mistake
+// and must hurt at once. The message names the key, because otherwise it would have to be searched
+// for in the whole tree.
+TRIAL("Store: a key missing from the lower layer throws, and has denies it") {
     Kept one{nearby("nieznany"), twa::codecs::json()};
 
     one.lay(spare);
@@ -141,8 +145,9 @@ TRIAL("Magazyn: klucz spoza dolnej warstwy rzuca, a has o nim milczy") {
     threw((void)one.get<int>("panel", "nie-ma"));
     threw((void)one.plain<int>("panel", "nie-ma"));
 
-    // Zapisany klucz cudzy **jest** — to najpewniej ustawienie nowszej wersji programu i nie do
-    // nas należy jego kasowanie. Wartości domyślnej jednak nie ma, więc `plain` dalej rzuca.
+    // A stored foreign key does exist: it is most likely a setting of a newer version of the
+    // program, and erasing it is not our business. There is still no default, so `plain` keeps
+    // throwing.
     one.set("panel", "nie-ma", 1);
 
     ought(one.has("panel", "nie-ma"));
@@ -152,11 +157,11 @@ TRIAL("Magazyn: klucz spoza dolnej warstwy rzuca, a has o nim milczy") {
     threw((void)one.plain<int>("panel", "nie-ma"));
 }
 
-// **Plik pisze człowiek**, więc może w nim stać napis tam, gdzie ma być liczba. Taki wpis nie ma
-// prawa wywrócić programu przy starcie — ustępuje wartości dolnej, tak jakby go nie było.
-// Odczyt oddaje wartość i niczego nie zmienia; warstwę nakłada dopiero `take`, tam, gdzie magazyn
-// się czyta. Nie-obiekt `take` odrzuca, zanim cokolwiek ruszy.
-TRIAL("Magazyn: read oddaje warstwę, a nakłada ją dopiero take") {
+// A person writes the file, so a string may stand where a number belongs. Such an entry must not
+// break the program at startup; it gives way to the lower value as if it were not there. A read
+// returns the value and changes nothing; only `take` applies the layer, where the store is read.
+// `take` rejects a non-object before touching anything.
+TRIAL("Store: read returns the layer, and only take applies it") {
     const stdfs::path where = nearby("wartosc");
 
     {
@@ -186,9 +191,9 @@ TRIAL("Magazyn: read oddaje warstwę, a nakłada ją dopiero take") {
     stdfs::remove(where);
 }
 
-// Liczba spoza `int` w pliku to zły kształt: ustępuje dolnej warstwie, zamiast przejść przez
-// rzutowanie, które dla niej jest zachowaniem niezdefiniowanym.
-TRIAL("Magazyn: liczba spoza int ustępuje dolnej, a graniczna przechodzi") {
+// A number outside int in the file is a wrong shape: it gives way to the lower layer instead of
+// going through a cast, which for it is undefined behavior.
+TRIAL("Store: a number outside int gives way to the lower layer, while a boundary one passes") {
     const stdfs::path where = nearby("zakres");
 
     {
@@ -210,7 +215,7 @@ TRIAL("Magazyn: liczba spoza int ustępuje dolnej, a graniczna przechodzi") {
     stdfs::remove(where);
 }
 
-TRIAL("Magazyn: wartość złego typu w górnej warstwie ustępuje dolnej") {
+TRIAL("Store: a value of the wrong type in the upper layer gives way to the lower one") {
     const stdfs::path where = nearby("typ");
 
     {
@@ -228,20 +233,19 @@ TRIAL("Magazyn: wartość złego typu w górnej warstwie ustępuje dolnej") {
     same(one.get<int>("panel", "width"), 80);
     same(one.get<int>("panel", "rows"), 3);
 
-    // Klucz **jest** ruszony, choć wartości z niego nie da się wziąć — inaczej okno ustawień
-    // pokazywałoby domyślną i cichcem nadpisałoby to, co człowiek wpisał ręcznie do pliku.
+    // The key is changed, although no value can be taken from it; otherwise the settings window
+    // would show the default and silently overwrite what a person typed into the file by hand.
     ought(one.changed("panel", "width"));
 
     stdfs::remove(where);
 }
 
-// `text` istnieje wyłącznie po to, żeby `Lang` nie kopiował każdej etykiety programu przy każdym
-// budowaniu ekranu. Wołanie o ten sam klucz musi oddać **ten sam** obiekt — ale sama ta równość
-// niczego nie dowodzi: przechodzi ją także kod kopiujący napis do jednego wspólnego miejsca, i taka
-// właśnie mutacja przeszła przez pierwszą wersję tej próby. Własnością, która o tym rozstrzyga,
-// jest **dwa napisy trzymane naraz**: ekran trzyma odwołania do wielu etykiet jednocześnie, więc
-// wspólne miejsce zamieniłoby je wszystkie w ostatnią pobraną.
-TRIAL("Magazyn: worded oddaje odwołanie w dokument, a nie napis skądinąd") {
+// `text` exists only so that `Lang` does not copy every label of the program each time a screen is
+// built. Asking for the same key must return the same object, but that equality alone proves
+// nothing: code that copies the string into one shared place passes it too. The property that
+// decides is two strings held at once: a screen holds references to many labels at the same time,
+// so a shared place would turn them all into the last one fetched.
+TRIAL("Store: text returns a reference into the document, not a string from elsewhere") {
     Kept one{nearby("napis"), twa::codecs::json()};
 
     one.lay(spare);
@@ -265,9 +269,10 @@ TRIAL("Magazyn: worded oddaje odwołanie w dokument, a nie napis skądinąd") {
     same(one.text(level, Kept::Reach::plain), std::string{"warned"});
 }
 
-// Wartość, która nie jest napisem, liczy się dla `text` jak brak — w górnej warstwie ustępuje
-// dolnej, w dolnej rzuca. To jest ta sama reguła co przy `get`, tylko bez próby konwersji.
-TRIAL("Magazyn: worded omija wartość, która napisem nie jest") {
+// A value that is not a string counts as absent for `text`: in the upper layer it gives way to the
+// lower one, in the lower one it throws. This is the same rule as for `get`, only without an
+// attempt at conversion.
+TRIAL("Store: text skips a value that is not a string") {
     Kept one{nearby("nienapis"), twa::codecs::json()};
 
     one.lay(R"({"log":{"level":"warned","keep":1}})");
@@ -282,10 +287,10 @@ TRIAL("Magazyn: worded omija wartość, która napisem nie jest") {
     threw((void)one.text(keep, Kept::Reach::whole));
 }
 
-// Droga bez członów nie skompiluje się wcale — pilnuje tego `static_assert`, a to mocniejsze niż
-// jakakolwiek próba. Zostaje człon pusty, który da się wpisać z klawiatury i który w JSON-ie wolno
-// zapisać; tu jest odrzucany tam, gdzie wchodzi, a nie tam, gdzie boli.
-TRIAL("Magazyn: pusty człon nie jest drogą") {
+// A path with no parts does not compile at all; a static_assert guards that, which is stronger
+// than any trial. What remains is an empty part, which can be typed on a keyboard and which JSON
+// allows; here it is rejected where it comes in, not where it hurts.
+TRIAL("Store: an empty part is not a path") {
     Kept one{nearby("pusty"), twa::codecs::json()};
 
     one.lay(spare);
@@ -303,8 +308,9 @@ TRIAL("Magazyn: pusty człon nie jest drogą") {
     same(one.get<int>("panel", "width"), 40);
 }
 
-// Po drodze może stać wartość, a nie gałąź — wtedy wygrywa nowy kształt, bo to on wie, czego chce.
-TRIAL("Magazyn: wartość po drodze ustępuje gałęzi") {
+// A value rather than a branch may stand on the way; then the new shape wins, because it knows
+// what it wants.
+TRIAL("Store: a value on the way gives way to a branch") {
     Kept one{nearby("galaz"), twa::codecs::json()};
 
     one.lay(spare);
@@ -315,7 +321,7 @@ TRIAL("Magazyn: wartość po drodze ustępuje gałęzi") {
     same(one.get<int>("panel", "width"), 40);
 }
 
-TRIAL("Magazyn: wczytanie nakłada na górną warstwę, a nie zastępuje jej") {
+TRIAL("Store: loading overlays the upper layer rather than replacing it") {
     const stdfs::path where = nearby("naklada");
 
     {
@@ -339,9 +345,9 @@ TRIAL("Magazyn: wczytanie nakłada na górną warstwę, a nie zastępuje jej") {
     stdfs::remove(where);
 }
 
-// Brak pliku to nie kłopot, tylko stan — i od pytania o niego jest `talcite::fs::kind`. Odczyt
-// tego, czego nie ma, jest pomyłką wołającego i dlatego rzuca.
-TRIAL("Magazyn: odczyt bez pliku rzuca i niczego nie rusza") {
+// A missing file is not a trouble but a state, and `talcite::fs::kind` is there to ask about it.
+// Reading what is not there is the caller's mistake and therefore throws.
+TRIAL("Store: reading without a file throws and touches nothing") {
     Kept one{nearby("brak"), twa::codecs::json()};
 
     one.lay(spare);
@@ -354,7 +360,7 @@ TRIAL("Magazyn: odczyt bez pliku rzuca i niczego nie rusza") {
     same(one.get<int>("panel", "width"), 40);
 }
 
-TRIAL("Magazyn: zepsuty plik rzuca i niczego nie rusza") {
+TRIAL("Store: a broken file throws and touches nothing") {
     const stdfs::path where = nearby("zepsuty");
 
     {
@@ -377,10 +383,10 @@ TRIAL("Magazyn: zepsuty plik rzuca i niczego nie rusza") {
     stdfs::remove(where);
 }
 
-// Treść, która nie jest obiektem, jest zepsuciem: `items()` na napisie oddaje jedną parę z pustym
-// kluczem, więc plik z samym `42` wstawiłby do dokumentu klucz `""` — ten sam, który `set` i `get`
-// odrzucają wszędzie indziej. To samo dotyczy tekstu podanego do `lay()`.
-TRIAL("Magazyn: treść, która nie jest obiektem, rzuca zamiast wstawić pusty klucz") {
+// Content that is not an object is breakage: treated as an object, a file holding just 42 could put
+// the key "" into the document, the same key that `set` and `get` reject everywhere else. The same
+// applies to text given to `lay()`.
+TRIAL("Store: content that is not an object throws instead of inserting an empty key") {
     for (const char* what : {"42", "\"napis\"", "[1,2,3]", "true", ""}) {
         const stdfs::path where = nearby("nieobiekt");
 
@@ -404,9 +410,9 @@ TRIAL("Magazyn: treść, która nie jest obiektem, rzuca zamiast wstawić pusty 
     }
 }
 
-// Wykaz jest do pokazania człowiekowi: same liście, obie warstwy razem, bez powtórzeń. Gałąź
-// `panel` nie jest ustawieniem, a `panel.width` jest.
-TRIAL("Magazyn: wykaz łączy obie warstwy, oddaje same liście i nie powtarza") {
+// The listing is for showing to a person: only leaves, both layers together, without repeats. The
+// branch panel is not a setting, while panel.width is.
+TRIAL("Store: the key listing joins both layers, returns only leaves and has no repeats") {
     Kept one{nearby("wykaz"), twa::codecs::json()};
 
     one.lay(R"({"panel":{"width":80,"sort":"name"},"pusty":{}})");
@@ -423,7 +429,7 @@ TRIAL("Magazyn: wykaz łączy obie warstwy, oddaje same liście i nie powtarza")
     same(made[3], std::string{"pusty"});
 }
 
-TRIAL("Magazyn: usunięcie klucza zabiera po sobie puste gałęzie") {
+TRIAL("Store: removing a key takes the empty branches with it") {
     const stdfs::path where = nearby("sprzatanie");
 
     Kept one{where, twa::codecs::json()};
@@ -444,9 +450,9 @@ TRIAL("Magazyn: usunięcie klucza zabiera po sobie puste gałęzie") {
     stdfs::remove(where);
 }
 
-// Przestawienie na inny plik zostawia dokument nietknięty — `Lang` tak zmienia język i czyści
-// warstwę osobno, przez `reset()`.
-TRIAL("Magazyn: aim przestawia plik, a zawartości nie rusza") {
+// Switching to another file leaves the document untouched; `Lang` changes the language this way
+// and clears the layer separately, through `reset()`.
+TRIAL("Store: where switches the file and leaves the content alone") {
     const stdfs::path first = nearby("aim-pierwszy");
     const stdfs::path second = nearby("aim-drugi");
 
@@ -470,7 +476,7 @@ TRIAL("Magazyn: aim przestawia plik, a zawartości nie rusza") {
     stdfs::remove(second);
 }
 
-TRIAL("Magazyn: po zapisie nie zostaje plik obok") {
+TRIAL("Store: no file beside is left after a save") {
     const stdfs::path where = nearby("obok");
 
     Kept one{where, twa::codecs::json()};
@@ -499,9 +505,9 @@ TRIAL("Magazyn: po zapisie nie zostaje plik obok") {
     stdfs::remove(where);
 }
 
-// Nieudanego przemianowania nie da się wywołać przerwaniem programu, ale da się katalogiem stojącym
-// tam, gdzie ma stanąć plik. Zapis ma wtedy rzucić **i nie zostawić po sobie pliku obok**.
-TRIAL("Magazyn: nieudany zapis nie zostawia pliku obok") {
+// A failed rename cannot be caused by interrupting the program, but it can by a folder standing
+// where the file is to go. The save must then throw and leave no file beside behind.
+TRIAL("Store: a failed save leaves no file beside") {
     const stdfs::path where = nearby("nieudany");
 
     std::error_code why;
@@ -525,18 +531,21 @@ TRIAL("Magazyn: nieudany zapis nie zostawia pliku obok") {
     stdfs::remove_all(where, why);
 }
 
-// Koder, który odmawia zapisu (napis, którego adapter nie przyjmie): odmowa przychodzi obietnicą, a nie
-// wyjątkiem z samego wołania — okno, które zapisuje ustawienia, czeka na obietnicę i pokazuje kłopot.
-// Pliku nie ma, bo zapis nie ruszył.
-TRIAL("Magazyn: odmowa kodera to odmowa obietnicy, nie wyjątek z wołania") {
+// An encoder that refuses to save (a string the adapter does not accept): the refusal comes as a
+// promise, not as an exception from the call itself, because the window that saves the settings
+// waits for the promise and shows the trouble. There is no file, because the save never started.
+TRIAL("Store: an encoder refusal is a rejected promise, not an exception from the call") {
     class Refusing : public talcite::Codec<talcite::json::Value> {
     public:
+        // The codec's name.
         [[nodiscard]] std::string_view name() const override { return "refusing"; }
 
+        // Decodes with the program's real JSON codec.
         [[nodiscard]] std::string decode(const talcite::Bytes& given, talcite::json::Value& into) override {
             return twa::codecs::json().provider().decode(given, into);
         }
 
+        // Refuses every encoding.
         [[nodiscard]] std::string encode(const talcite::json::Value&, talcite::Bytes&) override { return "no"; }
     };
 
@@ -567,11 +576,11 @@ TRIAL("Magazyn: odmowa kodera to odmowa obietnicy, nie wyjątek z wołania") {
     ought(!stdfs::exists(where, why));
 }
 
-// **Zapisy idą po kolei, w porządku wołań.** Czterdzieści zapisów puszczonych naraz, każdy z inną
-// migawką: na dysku zostaje ostatnia, a żaden nie kończy się błędem. Bez kolejki przemianowania
-// biegły w puli równolegle i wygrywał ten, który później doszedł do dysku — a na Windows drugie
-// przemianowanie na ten sam plik dostawało odmowę.
-TRIAL("Magazyn: zapisy idą po kolei i na dysku zostaje ostatni") {
+// Saves run one after another, in the order of calls. Forty saves started at once, each with a
+// different snapshot: the last one stays on disk, and none ends in an error. Without the queue the
+// renames would run in parallel on the pool, the one that reached the disk later would win, and on
+// Windows a second rename onto the same file would be refused.
+TRIAL("Store: saves run in order and the last one stays on disk") {
     const stdfs::path where = nearby("kolejka");
 
     Kept one{where, twa::codecs::json()};
@@ -600,8 +609,8 @@ TRIAL("Magazyn: zapisy idą po kolei i na dysku zostaje ostatni") {
     stdfs::remove(where);
 }
 
-// Kolejka czeka na poprzedni zapis **jakkolwiek się skończył**: nieudany nie blokuje następnych.
-TRIAL("Magazyn: nieudany zapis nie zatrzymuje następnego") {
+// The queue waits for the previous save however it ended: a failed one does not block the next.
+TRIAL("Store: a failed save does not stop the next one") {
     const stdfs::path where = nearby("po-nieudanym");
 
     std::error_code why;
@@ -625,8 +634,8 @@ TRIAL("Magazyn: nieudany zapis nie zatrzymuje następnego") {
     stdfs::remove(where);
 }
 
-// Odczyt katalogu **nie** zakłada — pytanie ma odpowiadać, a nie zmieniać świat.
-TRIAL("Magazyn: odczyt nie zakłada katalogu") {
+// A read does not create the folder: a question should answer, not change the world.
+TRIAL("Store: reading does not create the folder") {
     const stdfs::path where =
         stdfs::temp_directory_path() / "twa-magazyn-odczyt" / "glebiej" / "settings.json";
 
@@ -643,7 +652,7 @@ TRIAL("Magazyn: odczyt nie zakłada katalogu") {
     stdfs::remove_all(where.parent_path().parent_path(), why);
 }
 
-TRIAL("Magazyn: katalog powstaje przy zapisie") {
+TRIAL("Store: the folder is created on save") {
     const stdfs::path where =
         stdfs::temp_directory_path() / "twa-magazyn-zapis" / "glebiej" / "settings.json";
 
@@ -666,9 +675,9 @@ TRIAL("Magazyn: katalog powstaje przy zapisie") {
 
 #ifndef _WIN32
 
-// Prawa mają sens tam, gdzie o dostępie rozstrzyga tryb pliku. Na Windows rozstrzyga lista
-// kontroli dostępu katalogu i tej próby nie ma czego pytać.
-TRIAL("Magazyn: zapisanego pliku nie czyta byle kto") {
+// Permissions make sense where the file mode decides access. On Windows the folder's access
+// control list decides, and this trial has nothing to ask.
+TRIAL("Store: the saved file cannot be read by just anyone") {
     const stdfs::path where = nearby("prawa");
 
     Kept one{where, twa::codecs::json()};
@@ -689,7 +698,7 @@ TRIAL("Magazyn: zapisanego pliku nie czyta byle kto") {
 
 #endif
 
-TRIAL("Magazyn: obiekt w pliku tam, gdzie stoi wartość, nie wywraca odczytu") {
+TRIAL("Store: an object in the file where a value belongs does not break the read") {
     const stdfs::path where = nearby("ksztalt");
 
     {
@@ -710,10 +719,11 @@ TRIAL("Magazyn: obiekt w pliku tam, gdzie stoi wartość, nie wywraca odczytu") 
     same(one.get<std::string>("log", "level"), std::string{"warned"});
 }
 
-// Bez dostawcy JSON magazyn nie ma czym czytać ani pisać: `read`, `write` i `lay` rzucają
-// `Unbound`, a plik zostaje nietknięty — także katalog nad nim, bo kodowanie idzie przed
-// założeniem katalogu. Dokument w pamięci działa dalej, bo do niego szew nie jest potrzebny.
-TRIAL("Magazyn: bez dostawcy JSON dysk odmawia Unbound, a pamięć działa") {
+// Without a JSON provider the store has nothing to read or write with: `read`, `write` and `lay`
+// throw `talcite::Unbound`, and the file stays untouched, as does the folder above it, because the
+// encoding comes before the folder is created. The document in memory keeps working, since it does
+// not need the seam.
+TRIAL("Store: without a JSON provider the disk refuses with Unbound, while memory works") {
     const stdfs::path where = nearby("bez-dostawcy");
 
     std::error_code why;

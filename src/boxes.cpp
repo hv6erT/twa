@@ -9,17 +9,21 @@
 #include "twa/visit.hpp"
 #include "twa/wire.hpp"
 
-// **Skrzynki ze znajomymi w demonie** (S2d). Pytania twa:
+// Boxes shared with friends, in the daemon. The asks from twa:
 //
-// - `boxes` — wykaz;
-// - `offer-box` — propozycja znajomemu: nasz koniec, nazwa, kierunek z naszej strony i rodzaje
-//   plików; odpowiedź dopiero, gdy propozycja do niego doszła — inaczej skrzynki nie ma;
-// - `accept-box` — zgoda na propozycję od znajomego z naszym końcem; tak samo dopiero, gdy zgoda doszła;
-// - `close-box` — zamknięcie u nas od razu, a znajomemu w miarę możliwości;
-// - `news-box` — „mam coś nowego": znajomy, do którego płynie, przejrzy skrzynkę przy następnej okazji;
-// - `survey-box` — las skrzynki u znajomego, do porównania po stronie twa; wiadomość o nowym schodzi.
+// - `boxes`: the list;
+// - `offer-box`: a proposal to a friend: our end, a name, the direction from our side and the
+//   kinds of files; the answer comes only once the proposal has reached the friend, otherwise
+//   there is no box;
+// - `accept-box`: agreeing to a friend's proposal with our end; likewise answered only once the
+//   agreement has reached the friend;
+// - `close-box`: closes the box here at once, and at the friend's whenever possible;
+// - `news-box`: "I have something new": the friend the box flows to will look through it at the
+//   next opportunity;
+// - `survey-box`: the forest of the box at the friend's, for twa to compare; the news flag clears.
 //
-// Pobranie wybranych plików (`pull-box`) zleca demon, bo zlecenia należą do pobierania.
+// Pulling the chosen files (`pull-box`) is ordered by the daemon, because orders belong to
+// downloading.
 namespace twa::share {
 
 namespace {
@@ -31,39 +35,53 @@ using talcite::json::Value;
 
 constexpr std::size_t longest_name = 200;
 
+// The text of a JSON member, or empty when it is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The reason to hand to twa: a friend's refusal gives its own reason word, anything else its
+// message.
 std::string reason_of(const std::exception& why) {
     if (const auto* refusal = dynamic_cast<const Refused*>(&why)) return refusal->reason();
 
     return why.what();
 }
 
+// An answer ready right away. A `Reply` is either that or a promise of one, when a friend has to
+// be asked first.
 Reply now(Handled one) { return Reply{std::move(one)}; }
 
 }
 
+// The boxes shared with friends, as the daemon keeps them: the list with its saving, the asks of
+// twa about boxes, and what friends send through the server (a proposal, an agreement, a closing,
+// news). Conversations with a friend go through `Circle` by way of the friends (`Friendships`),
+// and downloading through `Fetcher`.
 Boxes::Boxes(Herald& herald, Friendships& friends, talcite::Loop& loop) : herald_(herald), friends_(friends), loop_(loop) {}
 
+// Takes the list of boxes read back from the saved state.
 void Boxes::recalled(std::vector<Box> all) { boxes_ = std::move(all); }
 
+// The box with the given id, or `nullptr`.
 Box* Boxes::box(const std::string& id) {
     const auto found = std::find_if(boxes_.begin(), boxes_.end(), [&id](const Box& one) { return one.id == id; });
 
     return found == boxes_.end() ? nullptr : &*found;
 }
 
+// After any change: saves the state and tells every twa the new list of boxes.
 void Boxes::boxed() {
     herald_.stored();
     herald_.told(Value{Object{{"event", Value{"boxes"}}, {"boxes", listing()}}});
 }
 
-// Propozycja od znajomego; znak, który już znamy, odrzuca rozmowa wcześniej.
+// A proposal from a friend; an id we already know has been turned away earlier by the
+// conversation.
 void Boxes::proposed(Box made) {
     boxes_.push_back(std::move(made));
     boxed();
 }
 
+// Drops the box with the given id, if there is one, and announces the change.
 void Boxes::unboxed(const std::string& id) {
     if (box(id) == nullptr) return;
 
@@ -71,6 +89,7 @@ void Boxes::unboxed(const std::string& id) {
     boxed();
 }
 
+// A friend is gone: their boxes go with them.
 void Boxes::forgotten(const std::string& kin) {
     const auto before = boxes_.size();
 
@@ -79,6 +98,7 @@ void Boxes::forgotten(const std::string& kin) {
     if (boxes_.size() != before) boxed();
 }
 
+// The list of boxes as a JSON array, for the asks and the events.
 Value Boxes::listing() const {
     Array made;
 
@@ -87,7 +107,8 @@ Value Boxes::listing() const {
     return Value{std::move(made)};
 }
 
-// Wiadomość do znajomego, a odpowiedź twa dopiero po niej — z wynikiem albo z powodem kłopotu.
+// Sends a message to a friend and answers twa only after it, with the result or with the reason
+// for the trouble.
 Reply Boxes::told(const std::string& kin, Object head, Value reply) {
     std::optional<talcite::Promise<void>> telling = friends_.told(kin, std::move(head));
 
@@ -96,6 +117,8 @@ Reply Boxes::told(const std::string& kin, Object head, Value reply) {
     return Reply{telling->on(loop_).then([reply = std::move(reply)] { return Handled{reply, {}}; })};
 }
 
+// Answers one ask of twa about boxes (see the list at the top of this file), or nothing when the
+// ask is not about boxes.
 std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) {
     if (ask == "boxes") return now(Handled{Value{Object{{"boxes", listing()}}}, {}});
 
@@ -133,7 +156,7 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
         boxes_.push_back(std::move(made));
         boxed();
 
-        // Propozycja, która nie doszła, to nie skrzynka — znika i twa dostaje powód.
+        // A proposal that did not get through is not a box: it disappears and twa gets the reason.
         return Reply{talcite::Promise<void>::all_settled(*telling).on(loop_).then([this, id, telling = *telling]() mutable {
             try {
                 telling.await();
@@ -165,7 +188,8 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
 
         if (!telling) return now(Handled{Value{Object{}}, {}});
 
-        // Zamknięcie u nas już jest; znajomy, do którego nie doszło, dowie się przy następnej rozmowie.
+        // The box is already closed here; a friend the message did not reach learns of it at the
+        // next conversation.
         return Reply{talcite::Promise<void>::all_settled(*telling).then([] { return Handled{Value{Object{}}, {}}; })};
     }
 
@@ -181,7 +205,8 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
 
         if (!telling) return now(Handled{std::nullopt, "unknown-friend"});
 
-        // Zgoda, która nie doszła, zostawia propozycję jak była — twa dostaje powód i może spróbować znowu.
+        // An agreement that did not get through leaves the proposal as it was: twa gets the reason
+        // and can try again.
         return Reply{talcite::Promise<void>::all_settled(*telling).on(loop_).then([this, id, end, telling = *telling]() mutable {
             try {
                 telling.await();
@@ -205,7 +230,8 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
 
     if (ask == "news-box") return told(kin, Object{{"ask", Value{"news"}}, {"id", Value{id}}}, Value{Object{}});
 
-    // `survey-box`: las skrzynki u znajomego; wiadomość o nowym schodzi, gdy las przyszedł.
+    // `survey-box`: the forest of the box at the friend's; the news flag clears once the forest
+    // has arrived.
     std::optional<talcite::Promise<std::vector<Shared>>> looking = friends_.surveyed(kin, id);
 
     if (!looking) return now(Handled{std::nullopt, "unknown-friend"});

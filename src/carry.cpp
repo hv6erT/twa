@@ -22,29 +22,32 @@
 #include "serials.hpp"
 #include "text.hpp"
 
-// **Wykonanie planu i cofnięcie wpisu.** Wykonanie idzie przez obietnice `talcite::fs`, bo tam
-// przeniesienie nie nadpisuje niepodzielnie; wprost na dysk zagląda tylko po odmowie, żeby nazwać jej
-// powód, i przy cofaniu, które liczy plan względem dzisiejszego dysku. Wszystko biegnie w puli.
+// Carrying out a plan and undoing an entry. Execution goes through `talcite::fs` promises, because
+// there a move never overwrites, atomically. It looks at the disk directly only after a refusal, to
+// name its reason, and when undoing, which computes the plan against today's disk. Everything runs
+// in the pool.
 namespace twa::shelf {
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
+// A promise that is already resolved, for steps that have nothing to do.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
-// **Stan jednego wykonania i jego pompa.** Kroków jest tyle, ile plan ma — przy tysiącu filmów kilka
-// tysięcy — więc nie składamy z nich jednego łańcucha obietnic: łańcuch trzyma całą swoją historię
-// do końca. Zamiast tego pompa: każdy krok to osobna obietnica, którą uruchamia ciąg dalszy
-// poprzedniej. Trzymamy tylko bieżącą (`flight`; obserwatorzy w bilecie są słabi, upuszczona
-// obietnica urwałaby wykonanie) — następna zastępuje ją w ciągu dalszym, a ogniwo, które właśnie
-// biegnie, trzyma przy życiu samo budzenie. Obietnice wskazują stan słabo — inaczej stan i jego
-// obietnica trzymałyby się nawzajem bez końca. Stan żyje, dopóki żyje obietnica oddana wołającemu;
-// upuszczona zatrzymuje pompę po bieżącym kroku. Kroki biegną jeden po drugim, więc stan ma naraz
-// jednego użytkownika.
+// The state of one execution and its pump. There are as many steps as the plan has (a few thousand
+// for a thousand films), so we do not build one promise chain out of them: a chain keeps its whole
+// history until it ends. Instead there is a pump: each step is a separate promise, started by the
+// continuation of the previous one. Only the current one is held (`flight`; observers in the ticket
+// are weak, so a dropped promise would cut the execution short). The next one replaces it in the
+// continuation, and the link that is running at the moment is kept alive by the wake-up itself. The
+// promises point to the state weakly; otherwise the state and its promise would hold each other
+// forever. The state lives as long as the promise handed to the caller; dropping it stops the pump
+// after the current step. Steps run one after another, so the state has one user at a time.
 struct Run {
+    // Takes over everything one execution needs.
     Run(History given, Plan wanted, std::shared_ptr<Tally> counted, codecs::Xml xml)
         : history(std::move(given)), plan(std::move(wanted)), tally(std::move(counted)), codec(std::move(xml)) {}
 
@@ -65,8 +68,10 @@ struct Run {
     talcite::Promise<void>::Resolve resolve;
     std::optional<talcite::Reject> reject;
 
+    // The absolute path of a path relative to the library.
     [[nodiscard]] stdfs::path at(const stdfs::path& relative) const { return history.root() / relative; }
 
+    // Records a step that failed at `where`; the rest of the current placement is skipped.
     void missed(const stdfs::path& where, Amiss why) {
         entry.missed.push_back(Missed{where, why});
         broken = true;
@@ -76,8 +81,9 @@ struct Run {
 using Ran = std::shared_ptr<Run>;
 using Weak = std::weak_ptr<Run>;
 
-// Powód odmowy, nazwany po fakcie: źródła nie ma — `gone`; cel stoi — `taken`; inaczej system
-// odmówił z własnego powodu — `refused`.
+// Names the reason for a refusal after the fact: the source is missing gives `gone`, the target
+// already stands gives `taken`, and otherwise the system refused for a reason of its own,
+// `refused`.
 Amiss why_not(const stdfs::path& from, const stdfs::path& to) {
     std::error_code why;
 
@@ -88,8 +94,8 @@ Amiss why_not(const stdfs::path& from, const stdfs::path& to) {
     return Amiss::refused;
 }
 
-// Przeniesienie jako krok, który nie odrzuca nigdy: udane staje we wpisie jako `step`, nieudane —
-// jako pominięte pod `noted`, a pozycja staje.
+// A move as a step that never rejects: a successful one is recorded in the entry as `step`, a
+// failed one as missed under `noted`, and the placement stops.
 talcite::Promise<void> shifted(const Ran& run, const stdfs::path& from, const stdfs::path& to, const Step& step,
                                const stdfs::path& noted) {
     const Weak weak = run;
@@ -110,8 +116,9 @@ talcite::Promise<void> shifted(const Ran& run, const stdfs::path& from, const st
     });
 }
 
-// Katalog, który już stoi, nie trafia do wpisu — cofnięcie wyrzuciłoby cudzy katalog. To, co stoi
-// w tym miejscu, a katalogiem nie jest, zajmuje cel.
+// Creates a folder. A folder that already stands does not go into the entry, since undoing would
+// then throw away a folder that is not ours. Something standing in that place that is not a folder
+// occupies the target.
 talcite::Promise<void> made(const Ran& run, const Made& step) {
     const Weak weak = run;
     const stdfs::path where = run->at(step.at);
@@ -148,11 +155,12 @@ talcite::Promise<void> made(const Ran& run, const Made& step) {
         });
 }
 
-// Do kosza wpisu, pod tą samą ścieżką względną. Katalog idzie tylko pusty: `Trashed` katalogu
-// w planie powstaje wyłącznie z cofnięcia `Made`, a katalog, w którym coś przybyło, nie jest już tym,
-// który twa założyło. Plik (NFO, plakat — L7) idzie zawsze. Pusty katalog, którego miejsce w koszu
-// już stoi — bo ten sam wpis włożył tam wcześniej coś z jego środka — po prostu znika: to, co było
-// w nim, i tak leży w koszu pod jego nazwą, a wyjęcie katalogu wyjmie je razem z nim.
+// Moves into the entry's trash, under the same relative path. A folder goes only when it is empty:
+// a `Trashed` folder in a plan comes only from undoing `Made`, and a folder that has gained
+// something is no longer the one twa created. A file (an NFO, a poster) always goes. An empty
+// folder whose place in the trash is already taken, because the same entry put something from
+// inside it there earlier, simply disappears: what was in it already lies in the trash under its
+// name, and taking the folder out takes that out with it.
 talcite::Promise<void> trashed(const Ran& run, const Trashed& step) {
     const Weak weak = run;
     const stdfs::path where = run->at(step.from);
@@ -204,14 +212,7 @@ talcite::Promise<void> trashed(const Ran& run, const Trashed& step) {
         });
 }
 
-// **Opis ze źródła, dopisany do NFO.** Karta z `readied` (szczegóły), a bez niej — karta kandydata
-// z wyszukiwania. NFO, które już jest, **tylko się uzupełnia**: cechy, które w nim stoją, zostają,
-// tytuł i rok też, a identyfikatory łączą się z naszymi. Nadpisuje wyłącznie okno karty, jawnie.
-// Poprzednia wersja idzie przed zapisem do `kept/` wpisu — cofnięcie wraca do niej. Plik zapisuje się
-// przez `Rewrite`, jak z karty, więc przerwany zapis nie zostawia połowy. NFO, którego nie da się
-// przeczytać, zostaje nietknięte, a pozycja staje — NFO bez zmian to nie porażka, tylko brak kroku.
-// Bez szwu XML dokumentu nie da się złożyć w bajty, więc krok pada tą samą drogą co zły plik.
-// Co z karty dochodzi do NFO: pusto, gdy nic — wtedy pliku nie ruszamy.
+// What the card adds to the NFO; nothing when it adds nothing, and then the file stays untouched.
 std::optional<Card> filled(const Card& card, const Nfo& was) {
     using Ids = std::map<std::string, std::string>;
 
@@ -228,8 +229,9 @@ std::optional<Card> filled(const Card& card, const Nfo& was) {
 
     const Description there = was.description();
 
-    // Cecha, której ten rodzaj w NFO nie nosi (tytuł oryginalny odcinka), nie jest „brakująca" —
-    // inaczej każde porządkowanie pisałoby plik od nowa, choć nic by w nim nie przybyło.
+    // A trait that this kind does not carry in an NFO (an episode's original title) is not
+    // "missing"; otherwise every tidy-up would write the file anew, although nothing would be added
+    // to it.
     for (const auto& [trait, value] : card.description.all()) {
         if (!has(rule(trait).kinds, card.identity.kind)) continue;
 
@@ -254,6 +256,15 @@ std::optional<Card> filled(const Card& card, const Nfo& was) {
     return made;
 }
 
+// Writes the description from a source into the NFO. The card comes from `readied` (the details),
+// and without it, the candidate's card from the search. An NFO that already exists is only
+// completed: traits that stand in it stay, so do the title and the year, and the ids merge with
+// ours. Only the card window overwrites, and explicitly. The previous version goes to the entry's
+// `kept/` before the write, and undoing returns to it. The file is written through `Rewrite`, as
+// from the card, so an interrupted write never leaves half a file. An NFO that cannot be read stays
+// untouched and the placement stops; an NFO without changes is not a failure, just a missing step.
+// Without the XML seam the document cannot be turned into bytes, so the step fails the same way as
+// with a bad file.
 talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
     const Placement& placement = run->plan.placements[run->placement];
 
@@ -268,8 +279,9 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
         return done();
     }
 
-    // Serial (L9b2) ma wiele plików NFO: serialu, sezonów i odcinków. Karty do pliku odnajduje ta
-    // sama ścieżka, z której plan postawił krok — plik z kilkoma odcinkami dostaje kartę na każdy.
+    // A series has many NFO files: the series', the seasons' and the episodes'. The cards for a
+    // file are found by the same path from which the plan set up the step, so a file holding
+    // several episodes gets a card for each.
     std::vector<Card> cards{*card};
 
     if (episodic(placement) && placement.chosen && *placement.chosen < placement.candidates.size()) {
@@ -347,9 +359,9 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
     });
 }
 
-// **Przyniesione spoza biblioteki** (L8): kopia (F5) albo przeniesienie (F6) na miejsce z planu, bez
-// nadpisywania. Przeniesienie między nośnikami to w talcite kopia i dopiero po niej usunięcie źródła,
-// a kopia przerwana w połowie nie zostawia celu — więc porażka nie gubi niczego.
+// Brought in from outside the library: a copy (F5) or a move (F6) to the place from the plan,
+// without overwriting. In talcite a move between volumes is a copy followed by removing the source,
+// and a copy interrupted halfway leaves no target, so a failure loses nothing.
 talcite::Promise<void> brought(const Ran& run, const Brought& step) {
     const Weak weak = run;
     const stdfs::path to = run->at(step.at);
@@ -367,6 +379,7 @@ talcite::Promise<void> brought(const Ran& run, const Brought& step) {
     });
 }
 
+// Carries out one step of any kind. A `Seen` step has nothing to carry out and counts as refused.
 talcite::Promise<void> performed(const Ran& run, const Step& step) {
     if (const auto* one = std::get_if<Made>(&step)) return made(run, *one);
 
@@ -383,18 +396,19 @@ talcite::Promise<void> performed(const Ran& run, const Step& step) {
     return done();
 }
 
-// Systemowe śmieci, które nie czynią katalogu niepustym: miniatury Windows, ustawienia widoku
-// Eksploratora i Findera. Jadą do kosza razem z katalogiem.
+// System clutter that does not make a folder non-empty: Windows thumbnails and the view settings of
+// Explorer and Finder. It goes to the trash together with the folder.
 bool litter(const std::string& low) { return low == "thumbs.db" || low == "desktop.ini" || low == ".ds_store"; }
 
-// Jeden katalog po pozycji: do kosza, gdy nie zostało w nim nic poza śmieciami — najpierw one, potem on.
+// One folder after a placement: into the trash when nothing but clutter is left in it, first the
+// clutter, then the folder.
 talcite::Promise<void> cleared(const Ran& run, const stdfs::path& folder) {
     const Weak weak = run;
     const stdfs::path where = run->at(folder);
 
     return talcite::Promise<std::optional<std::vector<stdfs::path>>>{[where, folder](auto resolve, auto) {
-               // Katalogu, którego już nie ma (wyjechał albo poszedł do kosza z poprzednim), nie da się
-               // przeczytać — to też nie jest katalog do kosza.
+               // A folder that no longer exists (it moved away, or went to the trash with the
+               // previous one) cannot be read, and it is not a folder to trash either.
                std::error_code why;
                std::vector<stdfs::path> junk;
 
@@ -430,10 +444,11 @@ talcite::Promise<void> cleared(const Ran& run, const stdfs::path& folder) {
         });
 }
 
-// **Katalogi, które opustoszały** (L12d): po pozycji porządkowania każdy katalog, z którego coś
-// wyjechało, idzie do kosza, gdy nie zostało w nim nic poza śmieciami (`litter`). Rozstrzyga wykonanie, nie plan: plan nie wie, które pozycje człowiek zaznaczy,
-// więc katalog wykonawcy, z którego wyjechał ostatni zaznaczony album, widać dopiero na dysku. Kroki
-// idą do wpisu tej pozycji, więc cofnięcie wyjmuje katalog z kosza, zanim wróci do niego to, co wyjechało.
+// Folders that have emptied: after a tidy-up placement, every folder something moved out of goes to
+// the trash when nothing but clutter (`litter`) is left in it. The execution decides, not the plan:
+// the plan does not know which placements the user will tick, so an artist folder whose last ticked
+// album moved out shows up only on disk. The steps go to that placement's entry, so undoing takes
+// the folder out of the trash before what moved out of it comes back.
 talcite::Promise<void> emptied(const Ran& run) {
     std::set<stdfs::path> folders;
 
@@ -457,6 +472,7 @@ talcite::Promise<void> emptied(const Ran& run) {
     return made;
 }
 
+// Opens the current placement: its steps start from the first, and the entry marks where it begins.
 void opening(Run& run) {
     run.opened = true;
     run.step = 0;
@@ -465,11 +481,12 @@ void opening(Run& run) {
     run.entry.starts.push_back(run.entry.steps.size());
 }
 
-// **Wpis powstaje przy pierwszej pozycji, która rusza** — wciąż zanim cokolwiek stanie się na dysku,
-// ale nie na zapas: Abort przed startem i plan bez pozycji pewnych nie zostawiają pustego wpisu.
-// Ta sama jednostka pompy otwiera pierwszą pozycję, więc Abort w trakcie zakładania wpisu nie zostawi
-// wpisu bez pozycji. Numer cofanego wpisu idzie na dysk od razu: wpis cofnięcia przerwany w pierwszej
-// pozycji ma w historii mówić, który wpis cofał.
+// The entry is created at the first placement that starts, still before anything happens on disk,
+// but not in advance: an Abort before the start and a plan without certain placements leave no
+// empty entry. The same pump unit opens the first placement, so an Abort while the entry is being
+// created leaves no entry without a placement. The number of the entry being undone goes to disk at
+// once: an undo entry interrupted in its first placement has to say in the history which entry it
+// was undoing.
 talcite::Promise<void> entered(const Ran& run) {
     const Weak weak = run;
 
@@ -489,8 +506,9 @@ talcite::Promise<void> entered(const Ran& run) {
     });
 }
 
-// Następny krok pompy: założenie wpisu, krok pozycji, zapis wpisu po pozycji albo nic, gdy wszystko
-// zrobione. Pozycja otwiera się sprawdzeniem `halted`; porażka w niej omija resztę jej kroków.
+// The pump's next unit: creating the entry, a step of a placement, saving the entry after a
+// placement, or nothing when everything is done. A placement opens with a check of `halted`; a
+// failure in it skips the rest of its steps.
 std::optional<talcite::Promise<void>> next(const Ran& run) {
     const std::vector<Placement>& places = run->plan.placements;
 
@@ -523,7 +541,8 @@ std::optional<talcite::Promise<void>> next(const Ran& run) {
     run->opened = false;
     ++run->placement;
 
-    // Pozycja, z której nic się nie udało, nie jest pozycją wpisu — nie ma czego cofać ani liczyć.
+    // A placement in which nothing succeeded is not a placement of the entry: there is nothing to
+    // undo or count.
     if (run->entry.starts.back() == run->entry.steps.size()) run->entry.starts.pop_back();
 
     const std::shared_ptr<Tally> tally = run->tally;
@@ -531,6 +550,8 @@ std::optional<talcite::Promise<void>> next(const Ran& run) {
     return run->history.noted(run->entry).then([tally] { tally->done.fetch_add(1); });
 }
 
+// Starts the next unit and holds it in `flight`; its continuation pumps again, a failure rejects
+// the whole execution, and with nothing left the execution resolves.
 void pumped(const Ran& run) {
     std::optional<talcite::Promise<void>> unit = next(run);
 
@@ -552,6 +573,7 @@ void pumped(const Ran& run) {
     run->flight->start();
 }
 
+// The promise of the whole execution: it resolves when the pump runs out of units.
 talcite::Promise<void> pumping(const Ran& run) {
     return talcite::Promise<void>{[run](auto resolve, auto reject) {
         run->resolve = std::move(resolve);
@@ -561,12 +583,13 @@ talcite::Promise<void> pumping(const Ran& run) {
     }};
 }
 
+// Whether two paths name the same place once normalized.
 bool alike(const stdfs::path& one, const stdfs::path& two) { return one.lexically_normal() == two.lexically_normal(); }
 
-// **Po F6 katalog źródłowy znika, gdy jest pusty** (L8) — jak w MC. Pliki przeniosły się po jednym,
-// więc zostały po nich puste katalogi; usuwamy tylko puste, od najgłębszych, a tylko katalogi —
-// plik, który nie przeszedł, zostaje. Czego nie da się usunąć
-// albo w czym coś zostało, to zostaje: to już nie jest sprawa wpisu.
+// After F6 the source folder disappears when it is empty, as in Midnight Commander. The files moved
+// one at a time, so empty folders remain after them; we remove only empty ones, deepest first, and
+// only folders, so a file that did not go across stays. Whatever cannot be removed, or still holds
+// something, stays: that is no longer the entry's business.
 void pruned(const stdfs::path& folder) {
     std::error_code why;
 
@@ -579,14 +602,14 @@ void pruned(const stdfs::path& folder) {
 
     for (const stdfs::path& one : inner) pruned(one);
 
-    // Usunięcie katalogu nie schodzi w głąb: niepusty zostaje sam z siebie.
+    // Removing a folder does not descend: a non-empty one stays by itself.
     stdfs::remove(folder, why);
 }
 
-// Gdzie dziś leży to, co w chwili swojego kroku będzie pod `relative`. Przeniesienia zaplanowane
-// wcześniej jeszcze się nie stały, więc ścieżkę spod celu każdego z nich cofa się na jego źródło, od
-// ostatnio zaplanowanego. Bez tego ponowienie zmiany nazwy katalogu nie widziało plików w środku:
-// ich kroki mówią o nowej nazwie, a na dysku stoi jeszcze stara.
+// Where the thing that will be under `relative` at the moment of its step lies today. Moves planned
+// earlier have not happened yet, so a path under the target of each of them is turned back to its
+// source, from the last planned one. This matters when redoing a folder rename: the steps of the
+// files inside name the new folder, while the disk still holds the old one.
 stdfs::path located(stdfs::path relative, const std::vector<Moved>& planned) {
     for (auto one = planned.rbegin(); one != planned.rend(); ++one) {
         const stdfs::path inner = relative.lexically_normal().lexically_relative(one->to.lexically_normal());
@@ -599,11 +622,11 @@ stdfs::path located(stdfs::path relative, const std::vector<Moved>& planned) {
     return relative;
 }
 
-// Czy to, co dziś leży pod `relative`, zdąży przed krokiem wyjechać — przeniesienie zaplanowane
-// wcześniej ma je za źródło. Idziemy od ostatniego jak `located`: przeniesienie, które coś pod tę
-// ścieżkę przyniosło, przesuwa pytanie na swoje źródło; to, które stąd wynosi, rozstrzyga. Bez tego
-// ponowienie cofniętego NFO widziało jego miejsce zajęte przez wersję, którą samo przedtem wynosi
-// z powrotem do `kept/`.
+// Whether what lies under `relative` today will move away before the step, because a move planned
+// earlier has it as its source. We go from the last one, as `located` does: a move that brought
+// something to this path shifts the question to its source, and one that takes it away from here
+// decides. This matters when redoing an undone NFO: its place is still taken by the version that
+// the plan itself moves back to `kept/` first.
 bool vacated(stdfs::path relative, const std::vector<Moved>& planned) {
     const auto under = [](const stdfs::path& one, const stdfs::path& folder) {
         const stdfs::path inner = one.lexically_normal().lexically_relative(folder.lexically_normal());
@@ -624,12 +647,14 @@ bool vacated(stdfs::path relative, const std::vector<Moved>& planned) {
     return false;
 }
 
-// Cofnięcie jednego kroku względem dzisiejszego dysku i przeniesień zaplanowanych przed nim.
+// The undoing of one step, against today's disk and the moves planned before it.
 struct Undone {
     Placement placement;
     std::optional<Clash> clash;
 };
 
+// Undoes one step: the placement that reverses it and its standing, plus the clash if there is one;
+// nothing for a step that has no reverse (`Seen`).
 std::optional<Undone> undone(const History& history, const Entry& entry, const Step& step,
                              const std::vector<Moved>& planned) {
     std::error_code why;
@@ -639,7 +664,7 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
                stdfs::exists(stdfs::symlink_status(history.root() / located(relative, planned), why));
     };
 
-    // Rzecz wraca z `now` na `then`.
+    // The thing goes back from `now` to `then`.
     const auto back = [&](const stdfs::path& now, const stdfs::path& then) {
         Undone made;
         made.placement.from = now;
@@ -664,8 +689,8 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
         return made;
     };
 
-    // Plakat przyszedł z `incoming` — cofnięcie nie wkłada go tam z powrotem, tylko do kosza, jak
-    // każdą rzecz, którą twa dołożyło.
+    // A poster came from `incoming`; undoing does not put it back there but into the trash, like
+    // anything twa added.
     const auto dropped = [&](const stdfs::path& at) {
         Undone made;
         made.placement.from = at;
@@ -685,12 +710,14 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
 
     if (const auto* one = std::get_if<Moved>(&step)) return back(one->to, one->from);
 
-    // Przyniesione spoza biblioteki (L8) idzie do kosza, także po F6: historia jedzie z dyskiem, więc
-    // miejsce, skąd rzecz przyszła, na innym komputerze nic nie znaczy. Kosz trzyma ją `library.trash` dni.
+    // Things brought in from outside the library go to the trash, also after F6: the history
+    // travels with the disk, so the place a thing came from means nothing on another computer. The
+    // trash keeps it for as many days as the library's trash setting says.
     if (const auto* one = std::get_if<Brought>(&step)) return dropped(one->at);
 
-    // NFO założone przez twa idzie do kosza; uzupełnione — do kosza, a na jego miejsce wraca wersja
-    // z `kept/` tamtego wpisu. Bez tej wersji nie ma do czego wracać.
+    // An NFO that twa created goes to the trash; a completed one goes to the trash too, and the
+    // version from that entry's `kept/` comes back in its place. Without that version there is
+    // nothing to go back to.
     if (const auto* one = std::get_if<Wrote>(&step)) {
         if (one->fresh) return dropped(one->at);
 
@@ -735,12 +762,13 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
 
 }
 
-// **Wykonanie.** Najpierw zmiany spoza twa (`noticed`), żeby weszły do historii przed naszymi; potem
-// pozycje pewne po kolei, pompą, a przy pierwszej z nich wpis niedokończony (`begun`). Pierwsza
-// porażka zatrzymuje pozycję — kroki w katalogu mówią już o jego nowym miejscu — a to, co się udało,
-// zostaje we wpisie i da się cofnąć. Wpis zapisuje się po każdej pozycji; `halted` zatrzymuje przed
-// następną. Na koniec wpis zamknięty i nowy spis, żeby własne zmiany nie wróciły jako cudze. Gdy
-// żadna pozycja nie ruszyła, wpisu nie ma — jak w `noticed` bez zmian.
+// Execution. First the changes made outside twa (`noticed`), so that they enter the history before
+// ours; then the certain placements one by one, by the pump, with an unfinished entry (`begun`) at
+// the first of them. The first failure stops the placement, because the steps inside a folder
+// already refer to its new place; what succeeded stays in the entry and can be undone. The entry is
+// saved after every placement; `halted` stops before the next one. At the end the entry is closed
+// and a new inventory taken, so that our own changes do not come back as someone else's. When no
+// placement started, there is no entry, as with `noticed` and no changes.
 talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::shared_ptr<Tally> tally,
                                                codecs::Xml codec) {
     if (!alike(history.root(), plan.library.root))
@@ -775,22 +803,24 @@ talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::
         });
 }
 
-// **Cofnięcie to plan liczony względem dzisiejszego dysku**, od końca wpisu, **po jednej pozycji
-// planu na pozycję wpisu** (`starts`) — film wraca w całości, razem z napisami i plakatem, więc pole
-// wyboru w oknie cofa albo zostawia go całego. Kolejność pozycji i kroków w nich jest odwrotna do
-// wykonania, a dysk ocenia się taki, jaki będzie w chwili kroku — po przeniesieniach zaplanowanych
-// przed nim (`located`). `Moved` wraca, gdy rzecz dalej leży tam, dokąd poszła, a jej dawne miejsce
-// jest wolne; inaczej to kolizja. Rzeczy, której nie ma, nie ma czego cofać: gdy leży już u siebie — porządek,
-// gdy nigdzie — nieznane. `Made` idzie do kosza (wykonanie ruszy go tylko pustego, a idzie po
-// wyniesieniu tego, co w nim), `Trashed` wraca z kosza tamtego wpisu. `Wrote` dostanie odwrotność
-// z NFO (L7), `Seen` nie ma jej wcale. Wpis sprzed granic pozycji — i wpis spoza twa — to pozycja na
-// krok, jak dawniej. Wpis niedokończony cofa się tak samo.
+// Undoing is a plan computed against today's disk, from the end of the entry, with one plan
+// placement per placement of the entry (`starts`): a film comes back whole, together with its
+// subtitles and poster, so the tick box in the window undoes or keeps all of it. The order of
+// placements and of the steps in them is the reverse of the execution, and the disk is judged as it
+// will be at the moment of the step, after the moves planned before it (`located`). `Moved` goes
+// back when the thing still lies where it went and its old place is free; otherwise it is a clash.
+// A thing that is missing has nothing to undo: when it already lies in its place, the placement is
+// tidy; when it is nowhere, it is unknown. `Made` goes to the trash (execution takes it only when
+// empty, and it comes after moving out what was in it), and `Trashed` comes back from that entry's
+// trash. `Wrote` drops the NFO twa created, or brings back the version kept before completing it;
+// `Seen` has no reverse at all. An entry without placement boundaries, such as one from outside
+// twa, gets one placement per step. An unfinished entry is undone the same way.
 //
-// Pozycja z kilku kroków: miejscem „skąd" i „dokąd" jest przeniesienie samej pozycji (katalog
-// filmu albo samo wideo — we wpisie cofnięcia ostatnie z przeniesień, w każdym innym pierwsze),
-// kroki to cofnięcia wszystkich jej kroków od końca, a stan — kolizja, gdy którykolwiek krok
-// koliduje; pewna, gdy jest co cofać; nieznana, gdy czegoś nie ma nigdzie; porządek, gdy wszystko
-// już wróciło.
+// A placement of several steps: its "from" and "to" are the move of the placement itself (the
+// film's folder or the video alone; in an undo entry the last of the moves, in any other the
+// first), its steps are the reversals of all its steps from the end, and its standing is clashing
+// when any step clashes, certain when there is something to undo, unknown when something is
+// nowhere, and tidy when everything has already come back.
 talcite::Promise<Plan> reversed(History history, Entry entry) {
     return talcite::Promise<Plan>{[history = std::move(history), entry = std::move(entry)](auto resolve, auto) {
         Plan made;
@@ -823,16 +853,18 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
 
                 any = true;
 
-                // Przeniesienie pozycji: we wpisie porządkowania i ponowienia to pierwsze z jej
-                // przeniesień (katalog filmu, a bez niego wideo), we wpisie cofnięcia — ostatnie,
-                // bo cofnięcie wynosi najpierw to, co w katalogu, a sam katalog na końcu. Wyjęcie
-                // z kosza i włożenie do niego nie jest przeniesieniem pozycji, tylko jej katalogu.
+                // The placement's move: in a tidy-up or redo entry it is the first of its moves
+                // (the film's folder, or the video without one), in an undo entry the last, because
+                // undoing first moves out what is in the folder and the folder itself at the end.
+                // Taking out of the trash or putting into it is not the placement's move, only its
+                // folder's.
                 if (const auto* move = std::get_if<Moved>(&entry.steps[at - 1]);
                     move != nullptr && !inside_den(move->from) && !inside_den(move->to) &&
                     (entry.cause != Cause::undo || !main))
                     main = one->placement;
 
-                // We wpisie wrzucenia (L8) pozycją jest jej pierwszy krok: katalog z układu albo jedyny plik.
+                // In a drop-in or sync entry the placement is its first step: the folder from the
+                // layout or the only file.
                 if ((entry.cause == Cause::drop || entry.cause == Cause::sync) && at - 1 == from) main = one->placement;
 
                 clashing = clashing || one->placement.standing == Standing::clashing;
@@ -842,9 +874,10 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
                 for (Step& step : one->placement.steps) {
                     if (const auto* move = std::get_if<Moved>(&step)) planned.push_back(*move);
 
-                    // Kosz też opróżnia miejsce: wrzutka skrzynki (S2) kładzie nową wersję tam, skąd
-                    // starą wyniosła do kosza, więc cofnięcie najpierw wynosi nową, a dopiero potem
-                    // stara wraca na wolne już miejsce — bez tego to była kolizja.
+                    // The trash empties a place too: a mailbox drop-in puts the new version where
+                    // it moved the old one to the trash from, so undoing first moves the new one
+                    // out, and only then does the old one come back to the place, now free.
+                    // Otherwise the two would clash.
                     if (const auto* thrown = std::get_if<Trashed>(&step))
                         planned.push_back(Moved{thrown->from, stdfs::path{".twa"} / "trash" / thrown->from});
 

@@ -19,11 +19,13 @@ using twa::ui::Roster;
 
 namespace {
 
-// Okno żyje w zasłonach nad korzeniem, jak w programie — inaczej nie ma ogniska ani klawiszy.
+// The dialog lives in the modal layer above the root, as in the program; otherwise it has no focus
+// and no keys.
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<Roster> window;
 
+    // Opens a screen list with the titles and the shown screen, rendering once before and once after.
     Stage(std::vector<std::string> titles, std::size_t shown)
         : window(std::make_shared<Roster>(std::move(titles), shown)) {
         children().add(modals);
@@ -33,6 +35,7 @@ struct Stage : talcite::ui::Root {
     }
 };
 
+// The first list found under the node, depth first, or null when there is none.
 talcite::ui::List* listed(talcite::ui::Node& under) {
     if (auto* one = dynamic_cast<talcite::ui::List*>(&under)) return one;
 
@@ -44,9 +47,9 @@ talcite::ui::List* listed(talcite::ui::Node& under) {
 
 }
 
-// Okno dostaje same napisy i numer pokazanego; kursor stoi na nim, więc Enter bez ruchu niczego
-// nie zmienia. Wybór to numer wiersza — okno nie zna ekranów.
-TRIAL("Lista ekranów: napisy, kursor na pokazanym, Enter oddaje numer") {
+// The dialog gets only the titles and the number of the shown screen; the cursor stands on it, so
+// Enter without moving changes nothing. The choice is a row number: the dialog knows no screens.
+TRIAL("Screen list: titles, cursor on the shown screen, Enter returns its number") {
     Stage stage{{"Panels", "Edit: /tmp/plik.txt", "View: /tmp/obraz.png"}, 1};
 
     const View made = stage.render({{0, 0}, {80, 24}});
@@ -64,8 +67,8 @@ TRIAL("Lista ekranów: napisy, kursor na pokazanym, Enter oddaje numer") {
     ought(stage.modals->current() == nullptr);
 }
 
-// Kursor chodzi po liście, a Enter oddaje ten wiersz, na którym stanął.
-TRIAL("Lista ekranów: strzałka przestawia wybór") {
+// The cursor moves along the list, and Enter returns the row it stopped on.
+TRIAL("Screen list: an arrow moves the choice") {
     Stage stage{{"Panels", "Edit: a", "View: b"}, 0};
 
     ought(pressed(stage, talcite::ui::Code::down));
@@ -75,8 +78,8 @@ TRIAL("Lista ekranów: strzałka przestawia wybór") {
     same(*stage.window->which(), std::size_t{2});
 }
 
-// Esc zamyka i nie wybiera niczego.
-TRIAL("Lista ekranów: Esc nie wybiera") {
+// Esc closes the dialog and chooses nothing.
+TRIAL("Screen list: Esc chooses nothing") {
     Stage stage{{"Panels", "Edit: a"}, 0};
 
     ought(pressed(stage, talcite::ui::Code::escape));
@@ -85,8 +88,8 @@ TRIAL("Lista ekranów: Esc nie wybiera") {
     ought(stage.modals->current() == nullptr);
 }
 
-// Jeden ekran to też lista: pokazuje jeden wiersz i daje się wybrać.
-TRIAL("Lista ekranów: same panele to jeden wiersz") {
+// A single screen is still a list: it shows one row, and the row can be chosen.
+TRIAL("Screen list: panels alone make one row") {
     Stage stage{{"Panels"}, 0};
 
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Panels"));

@@ -17,8 +17,8 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Katalog użytkownika, jaki widzi próba: podstawiony w `settling.cpp` zanim ruszyła pierwsza
-// próba, więc tu czytamy go ze środowiska tą samą zmienną, którą czyta program.
+// The user folder as the test sees it: it is substituted in `settling.cpp` before the first trial
+// starts, so here we read it from the environment through the same variable the program reads.
 stdfs::path told() {
 #ifdef _WIN32
     const wchar_t* given = ::_wgetenv(L"APPDATA");
@@ -31,6 +31,7 @@ stdfs::path told() {
 #endif
 }
 
+// Writes a file with this text, creating its folders first.
 void planted(const stdfs::path& where, const std::string& text) {
     std::error_code why;
 
@@ -41,18 +42,18 @@ void planted(const stdfs::path& where, const std::string& text) {
 
 }
 
-// Katalog użytkownika bierze się ze środowiska — `%APPDATA%` na Windows, `$XDG_CONFIG_HOME` na
-// POSIX — z dopisanym `twa`, bo tak nazywa się polecenie.
-TRIAL("Ścieżki: katalog użytkownika idzie ze środowiska z nazwą programu") {
+// The user folder comes from the environment (`%APPDATA%` on Windows, `$XDG_CONFIG_HOME` on
+// POSIX) with `twa` appended, because that is the name of the command.
+TRIAL("Paths: the user folder comes from the environment with the program name") {
     const stdfs::path base = told();
 
     ought(!base.empty());
     same(talcite::fs::to_string(twa::paths::user()), talcite::fs::to_string(base / "twa"));
 }
 
-// Katalog obok programu to katalog, w którym leży plik wykonywalny — z systemu, nie z `argv[0]`.
-// Próba pyta o swój własny plik, bo tylko o nim wie na pewno.
-TRIAL("Ścieżki: obok programu leży plik wykonywalny") {
+// The folder beside the program is the one holding the executable, as the system reports it, not
+// from `argv[0]`. The test asks about its own file, because that is the only one it knows for sure.
+TRIAL("Paths: beside the program lies the executable") {
     const stdfs::path beside = twa::paths::shipped();
 
     ought(!beside.empty());
@@ -65,10 +66,10 @@ TRIAL("Ścieżki: obok programu leży plik wykonywalny") {
 #endif
 }
 
-// Plik dołączony szuka się najpierw u użytkownika, potem obok programu — użytkownik przykrywa
-// dołączone. Gdy nie ma go nigdzie, obietnica oddaje pustkę; co ona znaczy, wie wołający. Szuka
-// i czyta pula.
-TRIAL("Ścieżki: fetched woli plik użytkownika, potem dołączony, a bez obu oddaje pustkę") {
+// A shipped file is looked for first in the user folder, then beside the program, so the user's
+// copy covers the shipped one. When it is nowhere, the promise gives nothing; what that means is
+// the caller's business. The pool does the searching and reading.
+TRIAL("Paths: fetched prefers the user's file, then the shipped one, and gives nothing without both") {
     const stdfs::path relative = stdfs::path{"twa-proby-found"} / "one.txt";
     const stdfs::path own = twa::paths::user() / relative;
     const stdfs::path beside = twa::paths::shipped() / relative;
@@ -99,18 +100,19 @@ TRIAL("Ścieżki: fetched woli plik użytkownika, potem dołączony, a bez obu o
     stdfs::remove_all(beside.parent_path(), why);
 }
 
-// Po `cmake --install` program leży w `bin/`, a dane w `share/twa` obok — tam szuka ich trzecie
-// miejsce. Ścieżka wynika z położenia programu, nie z przedrostka wpisanego przy budowaniu, więc
-// przeniesiona instalacja dalej znajduje swoje pliki.
-TRIAL("Ścieżki: dane zainstalowane leżą w share/twa obok katalogu programu") {
+// After `cmake --install` the program lies in `bin/` and its data in `share/twa` next to it, which
+// is the third place searched. The path follows from where the program is, not from a prefix
+// written in at build time, so a moved installation still finds its files.
+TRIAL("Paths: installed data lies in share/twa next to the program's folder") {
     const stdfs::path from = twa::paths::shipped();
 
     same(talcite::fs::to_string(twa::paths::installed()),
          talcite::fs::to_string(from.parent_path() / "share" / "twa"));
 }
 
-// Plik obok programu przykrywa zainstalowany, a zainstalowany wystarcza, gdy innego nie ma.
-TRIAL("Ścieżki: fetched sięga po dane zainstalowane, gdy nie ma ich obok programu") {
+// A file beside the program covers the installed one, and the installed one is enough when there
+// is no other.
+TRIAL("Paths: fetched reaches for installed data when there is none beside the program") {
     const stdfs::path relative = stdfs::path{"twa-proby-share"} / "one.txt";
     const stdfs::path beside = twa::paths::shipped() / relative;
     const stdfs::path kept = twa::paths::installed() / relative;
@@ -140,9 +142,10 @@ TRIAL("Ścieżki: fetched sięga po dane zainstalowane, gdy nie ma ich obok prog
     stdfs::remove(twa::paths::installed().parent_path(), why);
 }
 
-// Wykaz nazw ze wszystkich trzech katalogów: bez rozszerzenia, po alfabecie, ta sama nazwa raz, tylko
-// pliki o podanym rozszerzeniu; katalogu, którego nie ma, nie widać — ani jako błędu.
-TRIAL("Ścieżki: listed zbiera nazwy ze wszystkich katalogów, po alfabecie i bez powtórzeń") {
+// A list of names from all three folders: without the extension, in alphabetical order, each name
+// once, only files with the given extension; a folder that does not exist is not seen, not even as
+// an error.
+TRIAL("Paths: listed gathers names from all folders, alphabetically and without repeats") {
     const stdfs::path relative = stdfs::path{"twa-proby-listed"};
     const stdfs::path own = twa::paths::user() / relative;
     const stdfs::path beside = twa::paths::shipped() / relative;
@@ -175,10 +178,9 @@ TRIAL("Ścieżki: listed zbiera nazwy ze wszystkich katalogów, po alfabecie i b
     stdfs::remove(twa::paths::installed().parent_path(), why);
 }
 
-// Katalog zakłada się **osobno i jawnie**; dawniej robił to po cichu każdy odczyt magazynu.
-// Program woła to raz na starcie, żeby użytkownik miał gdzie dołożyć swoje `lang/` i `skins/`,
-// zanim cokolwiek zapisze.
-TRIAL("Ścieżki: made zakłada katalog w głąb i milczy, gdy już stoi") {
+// The folder is created separately and explicitly. The program calls this once at the start, so
+// that the user has a place to add their own `lang/` and `skins/` before anything is written.
+TRIAL("Paths: made creates nested folders and stays silent when they exist") {
     const stdfs::path where = stdfs::temp_directory_path() / "twa-proby-made" / "glebiej";
 
     std::error_code why;

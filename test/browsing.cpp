@@ -42,12 +42,13 @@ using talcite::View;
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
+// An entry under /dom with the given name, kind, size and modification time.
 Entry made(const char* name, Kind kind, std::uintmax_t size = 0,
            std::chrono::sys_seconds written = {}) {
     Entry one;
 
-    // Nazwa przez `from_string`: `path` z gołego `const char*` MSVC czyta w stronie kodowej ANSI,
-    // więc „Abecadło" wychodziło jako „AbecadĹ‚o".
+    // The name goes through `from_string`: MSVC reads a `path` made from a bare `const char*` in the
+    // ANSI code page, so "Abecadło" would come out as "AbecadĹ‚o".
     one.where = stdfs::path{"/dom"} / talcite::fs::from_string(name);
     one.kind = kind;
     one.size = size;
@@ -56,8 +57,8 @@ Entry made(const char* name, Kind kind, std::uintmax_t size = 0,
     return one;
 }
 
-// Panel na korzeniu 40×10: wiersz 0 to ramka, 1 nagłówek, 2–6 wpisy, 7 kreska, 8 wiersz stanu,
-// 9 ramka — jak w MC.
+// A panel holding the entries, added to the root. At 40×10, row 0 is the frame, 1 the header, 2–6
+// the entries, 7 the rule, 8 the status line and 9 the frame, as in Midnight Commander.
 std::shared_ptr<twa::ui::Panel> shown(talcite::ui::Root& top, std::vector<Entry> given,
                                      const char* where = "/dom") {
     const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{where});
@@ -69,8 +70,8 @@ std::shared_ptr<twa::ui::Panel> shown(talcite::ui::Root& top, std::vector<Entry>
     return one;
 }
 
-// Chwila, która **na zegarze tego komputera** wypada o podanej porze — panel pokazuje czas lokalny,
-// więc próba nie może zależeć od strefy, w której biegnie.
+// The moment that falls at the given time on this computer's clock. The panel shows local time, so
+// the trial must not depend on the time zone it runs in.
 std::chrono::sys_seconds dated(int year, unsigned month, unsigned day, int hour, int minute) {
     std::tm local{};
 
@@ -86,7 +87,7 @@ std::chrono::sys_seconds dated(int year, unsigned month, unsigned day, int hour,
 
 }
 
-TRIAL("Panel: katalogi przed plikami, po nazwie bez wielkości liter, .. na czele") {
+TRIAL("Panel: folders before files, by name ignoring case, .. first") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("b.txt", Kind::file), made("A.txt", Kind::file),
@@ -102,9 +103,9 @@ TRIAL("Panel: katalogi przed plikami, po nazwie bez wielkości liter, .. na czel
     same(talcite::fs::to_string(held[4].where.filename()), std::string{"b.txt"});
 }
 
-// `..` stoi w każdym katalogu, także w korzeniu — tam prowadzi na „Ten komputer" (pusta ścieżka),
-// jak w Eksploratorze; dawniej w korzeniu go nie było i z `C:\` nie dało się dojść do `D:\`.
-TRIAL("Panel: w korzeniu .. prowadzi na Ten komputer") {
+// `..` stands in every folder, the root included, where it leads to This computer (the empty path),
+// as in Explorer, so that one can get from C:\ to D:\.
+TRIAL("Panel: in the root .. leads to This computer") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("x", Kind::file)}, "/");
@@ -114,7 +115,7 @@ TRIAL("Panel: w korzeniu .. prowadzi na Ten komputer") {
     same(talcite::fs::to_string(one->entries()[1].where.filename()), std::string{"x"});
 }
 
-TRIAL("Panel: wiersze jak w MC — ukośnik przed katalogiem, UP--DIR i SUB-DIR") {
+TRIAL("Panel: rows as in MC, a slash before a folder, UP--DIR and SUB-DIR") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("obraz", Kind::folder), made("plik.txt", Kind::file, 1234,
@@ -134,19 +135,20 @@ TRIAL("Panel: wiersze jak w MC — ukośnik przed katalogiem, UP--DIR i SUB-DIR"
     ought(third.find("1234") != std::string::npos);
     ought(third.find("Jun  7  2020") != std::string::npos);
 
-    // Rozmiar i czas stoją w prawo w kolumnach stałej szerokości, jak w MC — liczba przylega do
-    // czasu, a czas do ramki, a nie do nazwy.
+    // The size and the time are right-aligned in fixed-width columns, as in Midnight Commander: the
+    // number sits against the time and the time against the frame, not against the name.
     ought(third.find("   1234 Jun  7  2020│") != std::string::npos);
 }
 
-// Słownik kolumn dla okna opcji: wszystkie dziewięć, w porządku tabeli — okno nie przepisuje go u siebie.
-// Stan z soczewki (L4) stoi na końcu słownika, choć na półce domyślnie idzie pierwszy.
-TRIAL("Panel: columns — słownik wszystkich kolumn, jakie panel zna") {
+// The dictionary of columns for the options window: all nine, in table order, so the window does not
+// keep its own copy. The lens state comes last in the dictionary, although on a shelf it is first by
+// default.
+TRIAL("Panel: columns is the dictionary of every column the panel knows") {
     same(twa::ui::Panel::columns(), (std::vector<std::string>{"name", "size", "written", "title", "year", "genre",
                                                               "runtime", "rated", "state"}));
 }
 
-TRIAL("Panel: rozmiar mieści się w siedmiu kratkach — bajty, potem K, M, G") {
+TRIAL("Panel: the size fits in seven cells, bytes, then K, M, G") {
     talcite::ui::Root top;
 
     const auto one =
@@ -160,7 +162,7 @@ TRIAL("Panel: rozmiar mieści się w siedmiu kratkach — bajty, potem K, M, G")
     ought(read(view, 5).find("117737M") != std::string::npos);
 }
 
-TRIAL("Panel: czas z bieżącego roku pokazuje godzinę, starszy rok") {
+TRIAL("Panel: a time in the current year shows the hour, an older one the year") {
     talcite::ui::Root top;
 
     const std::chrono::year_month_day today{
@@ -179,10 +181,10 @@ TRIAL("Panel: czas z bieżącego roku pokazuje godzinę, starszy rok") {
 
 #ifndef _WIN32
 
-// Czas w panelu i w oknie historii jest lokalny, z przesunięciem dla **tamtej** chwili: 8:09 UTC to
-// w Warszawie 10:09 w czerwcu (czas letni) i 9:09 w styczniu. Strefa jako reguła POSIX, bez plików
-// stref — próba nie zależy od tego, co zainstalowano.
-TRIAL("Panel: czas pliku po lokalnemu, z czasem letnim tamtej chwili") {
+// Time in the panel and in the history window is local, with the offset of that moment: 8:09 UTC is
+// 10:09 in Warsaw in June (summer time) and 9:09 in January. The zone is given as a POSIX rule, without
+// zone files, so the trial does not depend on what is installed.
+TRIAL("Panel: a file time in local time, with the summer time of that moment") {
     const char* was = std::getenv("TZ");
     const std::string kept = was != nullptr ? was : "";
 
@@ -222,7 +224,7 @@ TRIAL("Panel: czas pliku po lokalnemu, z czasem letnim tamtej chwili") {
 
 #endif
 
-TRIAL("Panel: wykonywalny i wiszące dowiązanie przed rozszerzeniem, jak w MC") {
+TRIAL("Panel: executable and stale link come before the extension, as in MC") {
     talcite::ui::Root top;
 
     talcite::Style red;
@@ -249,13 +251,13 @@ TRIAL("Panel: wykonywalny i wiszące dowiązanie przed rozszerzeniem, jak w MC")
 
     const View view = top.render({{0, 0}, {40, 10}});
 
-    // `skrypt.sh` ma rozszerzenie ze źródeł, ale bit wykonywania jest przed rozszerzeniem. Wiersz
-    // pierwszy to `..`.
+    // skrypt.sh has a source-code extension, but the executable bit comes before the extension. The
+    // first row is `..`.
     same(view.at({1, 3}).style.foreground, red.foreground);
     same(view.at({1, 4}).style.foreground, green.foreground);
 }
 
-TRIAL("Panel: rola nazwy po rodzaju i po rozszerzeniu") {
+TRIAL("Panel: the name role by kind and by extension") {
     talcite::ui::Root top;
 
     talcite::Style red;
@@ -282,14 +284,15 @@ TRIAL("Panel: rola nazwy po rodzaju i po rozszerzeniu") {
 
     const View view = top.render({{0, 0}, {40, 10}});
 
-    // Kolejność: `..`, katalog, potem pliki po nazwie — `paczka.TAR` przed `skrot` przed `zwykly.xyz`.
+    // The order: `..`, the folder, then the files by name, paczka.TAR before skrot before
+    // zwykly.xyz.
     same(view.at({1, 3}).style.foreground, red.foreground);
     same(view.at({1, 4}).style.foreground, green.foreground);
     same(view.at({1, 5}).style.foreground, blue.foreground);
     ought(view.at({1, 6}).style.foreground.transparent);
 }
 
-TRIAL("Panel: entry() to bieżący wpis, Enter na katalogu prosi o wejście, na pliku milczy") {
+TRIAL("Panel: entry() is the current entry, Enter on a folder asks to enter, on a file stays silent") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("kat", Kind::folder), made("plik", Kind::file)});
@@ -308,7 +311,7 @@ TRIAL("Panel: entry() to bieżący wpis, Enter na katalogu prosi o wejście, na 
 
     one->table()->focus();
 
-    // Wiersz 0 to `..` — prosi o katalog nadrzędny.
+    // Row 0 is `..`, which asks for the parent folder.
     ought(one->current() != nullptr);
     same(talcite::fs::to_string(one->current()->where), std::string{"/"});
 
@@ -334,7 +337,7 @@ TRIAL("Panel: entry() to bieżący wpis, Enter na katalogu prosi o wejście, na 
     same(asked.size(), std::size_t{2});
 }
 
-TRIAL("Panel: rola idzie za ogniskiem tabeli — twa.panel bez, twa.panel.focus z ogniskiem") {
+TRIAL("Panel: the role follows the table focus, twa.panel without, twa.panel.focus with focus") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("plik", Kind::file)});
@@ -350,8 +353,9 @@ TRIAL("Panel: rola idzie za ogniskiem tabeli — twa.panel bez, twa.panel.focus 
     same(one->role(), std::string{"twa.panel"});
 }
 
-// Tytuł czynnego panelu ma własną barwę — w MC odwrotną (`reverse`), gdy bierny idzie zwyczajnie.
-TRIAL("Panel: tytuł czynnego panelu bierze twa.panel.focus.title, biernego twa.panel.title") {
+// The active panel's title has its own color (reverse video in Midnight Commander), while the passive
+// one's is plain.
+TRIAL("Panel: the active panel title takes twa.panel.focus.title, the passive one twa.panel.title") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("plik", Kind::file)});
@@ -364,8 +368,9 @@ TRIAL("Panel: tytuł czynnego panelu bierze twa.panel.focus.title, biernego twa.
 
     top.skin(talcite::ui::Skin{{{"twa.panel.title", still}, {"twa.panel.focus.title", lit}}});
 
-    // Tytuł `/dom` stoi gdzieś na środku górnej krawędzi — szukamy kratki z ukośnikiem, bo
-    // krawędź jest z liter wielobajtowych i pozycja w napisie nie jest numerem kolumny.
+    // The title /dom stands somewhere in the middle of the top edge. The cell with the slash is looked
+    // up, because the edge is made of multibyte characters and a position in the string is not a
+    // column number.
     const View first = top.render({{0, 0}, {40, 10}});
 
     int x = 0;
@@ -380,8 +385,9 @@ TRIAL("Panel: tytuł czynnego panelu bierze twa.panel.focus.title, biernego twa.
     same(top.render({{0, 0}, {40, 10}}).at({x, 0}).style.foreground.red, static_cast<std::uint8_t>(40));
 }
 
-// Wiersz stanu MC: nad dolną krawędzią, pod kreską ze złączkami — nie w krawędzi.
-TRIAL("Panel: wiersz stanu pod kreską pokazuje bieżący wpis — UP--DIR, /katalog, plik, -> cel") {
+// The status line of Midnight Commander: above the bottom edge, below a rule with junctions, not in
+// the edge.
+TRIAL("Panel: the status line below the rule shows the current entry, UP--DIR, /folder, file, -> target") {
     talcite::ui::Root top;
 
     Entry link = made("skrot", Kind::link);
@@ -408,14 +414,14 @@ TRIAL("Panel: wiersz stanu pod kreską pokazuje bieżący wpis — UP--DIR, /kat
 
     same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│-> /gdzie/indziej                     │"});
 
-    // Nowa treść stawia wskazanie na pierwszym wierszu — wiersz stanu ma iść za treścią, nie za
-    // ruchem, bo tabela ruchu tu nie zgłasza.
+    // New content puts the cursor on the first row. The status line has to follow the content, not
+    // the movement, because the table reports no movement here.
     one->hold("/", {made("inny", Kind::file)});
 
     same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│UP--DIR                               │"});
 
-    // Bez wierszy nie ma czego pokazać, ale wiersz stanu zostaje — jak w MC. Wierszy nie ma tylko
-    // „Ten komputer" bez miejsc, bo katalog ma zawsze `..`.
+    // Without rows there is nothing to show, but the status line stays, as in Midnight Commander. Only
+    // This computer without places has no rows, since a folder always has `..`.
     one->hold(std::vector<twa::Place>{});
 
     view = top.render({{0, 0}, {40, 10}});
@@ -424,10 +430,10 @@ TRIAL("Panel: wiersz stanu pod kreską pokazuje bieżący wpis — UP--DIR, /kat
     same(read(view, 8), std::string{"│                                      │"});
 }
 
-// Pozycja półki pod wskazaniem: dopasowana po ścieżce wpisu, milczy dla `..` i dla wpisu, którego
-// półka nie rozpoznaje; przeżywa przesianie, bo dopasowanie idzie po ścieżce, nie po numerze
-// wiersza. Wiersz stanu mówi wtedy, czym pozycja jest, zamiast powtarzać nazwę.
-TRIAL("Panel: item() to pozycja pod wskazaniem, a wiersz stanu mówi, czym jest") {
+// The shelf item under the cursor: matched by the entry's path, nothing for `..` and for an entry the
+// shelf does not recognize. It survives filtering, because matching goes by path, not by row number.
+// The status line then says what the item is instead of repeating the name.
+TRIAL("Panel: item() is the item under the cursor, and the status line says what it is") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
@@ -482,7 +488,8 @@ TRIAL("Panel: item() to pozycja pod wskazaniem, a wiersz stanu mówi, czym jest"
 
     same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Series · 2001-2004                    │"});
 
-    // Sezon zerowy słowem, nie „Season 0" (katalogi przed plikami: `Specials` jest trzeci).
+    // Season zero is shown as a word, not "Season 0" (folders come before files, so Specials is
+    // third).
     one->table()->which(3);
 
     ought(one->item() != nullptr);
@@ -511,7 +518,8 @@ TRIAL("Panel: item() to pozycja pod wskazaniem, a wiersz stanu mówi, czym jest"
 
     ought(one->item() == nullptr);
 
-    // Odcinek pod sezonem mówi kodem, jak w nazwie pliku (L9a), a plik z dwoma odcinkami — zakresem.
+    // An episode under a season is shown by its code, as in the file name, and a file with two
+    // episodes by a range.
     twa::shelf::Identity season;
 
     season.kind = twa::shelf::Kind::season;
@@ -543,11 +551,12 @@ TRIAL("Panel: item() to pozycja pod wskazaniem, a wiersz stanu mówi, czym jest"
     same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Episode S01E06-E07                    │"});
 }
 
-// Pozycje jako `optional`: pustka to „nie półka", pusty wektor to półka bez rozpoznanych pozycji.
-// `only` na półce zostawia tylko wpisy z pozycją i `..`; poza półką nic nie zmienia, także gdy
-// półka jest pusta — wtedy nie ma czego ukrywać, ale wszystko znika, bo tak brzmi przełącznik.
-// Wskazanie i zaznaczenie przeżywają przesianie po nazwach, jak przy filtrze.
-TRIAL("Panel: shelved mówi o półce, a only zostawia na niej tylko rozpoznane pozycje") {
+// Items as an optional: nothing means "not a shelf", an empty vector means a shelf without recognized
+// items. On a shelf, `only` keeps just the entries with an item, and `..`; outside a shelf it changes
+// nothing. On an empty shelf there is nothing to hide, yet everything disappears, because that is
+// what the switch says. The cursor and the selection survive the filtering by name, as with a
+// filter.
+TRIAL("Panel: shelved tells of a shelf, and only keeps just the recognized items on it") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
@@ -607,11 +616,11 @@ TRIAL("Panel: shelved mówi o półce, a only zostawia na niej tylko rozpoznane 
     same(one->entries().size(), std::size_t{4});
 }
 
-// Waga pojemnika dochodzi po skanie: do tego czasu katalog pozycji ma w kolumnie rozmiaru napis
-// katalogu, potem swoją wagę — jak katalog w MC po Ctrl+Space. Waga dla ścieżki, której panel nie
-// zna (poprzednie odwiedziny), nie zmienia niczego. Na półce kolumny idą z `shelf.columns`, gdzie
-// rozmiaru domyślnie nie ma — próba go dokłada.
-TRIAL("Panel: waga pojemnika staje w kolumnie rozmiaru, gdy dojdzie") {
+// A container's weight arrives after the scan: until then the item's folder shows the folder caption
+// in the size column, then its weight, like a folder in Midnight Commander after Ctrl+Space. A weight
+// for a path the panel does not know (from an earlier visit) changes nothing. On a shelf the columns
+// come from `shelf.columns`, which has no size by default, so the trial adds it.
+TRIAL("Panel: a container weight goes into the size column when it arrives") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
@@ -644,15 +653,16 @@ TRIAL("Panel: waga pojemnika staje w kolumnie rozmiaru, gdy dojdzie") {
     same(one->items().front().size.value_or(0), std::uintmax_t{12345});
 }
 
-// Kolumny z ustawień: poza półką `panel.columns`, na półce `shelf.columns` — tytuł i rok z karty,
-// wpis bez pozycji ma pustkę. Nazwa nieznana schodzi, pusty wykaz daje trzy kolumny z MC. Wykazy
-// podaje panelowi ekran (`columns`), a nowe wchodzą od razu — panel przesiewa, katalogu nie czyta.
-TRIAL("Panel: kolumny z ustawień, na półce z karty, nieznane schodzą, puste dają domyślne") {
+// Columns from the settings: `panel.columns` outside a shelf, `shelf.columns` on a shelf, with the
+// title and year from the card and blanks for an entry without an item. An unknown name is dropped,
+// and an empty list gives the three columns of Midnight Commander. The screen hands the lists to the
+// panel (`columns`), and new ones apply at once: the panel refilters without reading the folder.
+TRIAL("Panel: columns from the settings, from the card on a shelf, unknown ones dropped, empty gives the defaults") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
 
-    // Wykazy wbudowane — panel ustawień nie zna, podaje mu je ekran.
+    // The built-in lists: the panel does not know the settings, the screen hands them over.
     one->columns({"name", "size", "written"}, {"name", "title", "year"});
 
     top.children().add(one);
@@ -704,7 +714,7 @@ TRIAL("Panel: kolumny z ustawień, na półce z karty, nieznane schodzą, puste 
     ought(read(view, 5).find("notes.txt") == read(view, 5).rfind("notes.txt"));
     same(read(view, 5), std::string{"│notes.txt                                                 │"});
 
-    // Serial, który trwa, ma zakres otwarty — w kolumnie tak samo jak w polu karty: `2001-`.
+    // A running series has an open range, shown in the column as in the card field: 2001-.
     show.card.identity.years = {2001, std::nullopt};
 
     one->hold(stdfs::path{"/dom"}, entries, std::vector<twa::shelf::Item>{film, show});
@@ -744,8 +754,9 @@ TRIAL("Panel: kolumny z ustawień, na półce z karty, nieznane schodzą, puste 
     ought(read(view, 1).find("Size") == std::string::npos);
 }
 
-// Kreska nad wierszem stanu jest kawałkiem ramki i idzie za jej rolą; wiersz stanu ma własną.
-TRIAL("Panel: kreska bierze rolę panelu, wiersz stanu twa.panel.status") {
+// The rule above the status line is part of the frame and follows its role; the status line has its
+// own.
+TRIAL("Panel: the rule takes the panel role, the status line twa.panel.status") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("plik", Kind::file)});
@@ -776,8 +787,8 @@ TRIAL("Panel: kreska bierze rolę panelu, wiersz stanu twa.panel.status") {
 
 namespace {
 
-// Nazwy wpisów pod `..` — `..` stoi na czele każdego katalogu, także korzenia, więc pomijamy
-// pierwszy wiersz; tam, gdzie chodzi o samo `..`, próba pyta o nie wprost.
+// The names of the entries below `..`. Since `..` heads every folder, the root included, the first row
+// is skipped; where `..` itself matters, the trial asks for it directly.
 std::vector<std::string> names(const twa::ui::Panel& one) {
     std::vector<std::string> made;
 
@@ -787,24 +798,25 @@ std::vector<std::string> names(const twa::ui::Panel& one) {
     return made;
 }
 
+// A file of the given size, modified at noon on the given day of January 2024.
 Entry sized(const char* name, std::uintmax_t size, int day = 1) {
     return made(name, Kind::file, size, dated(2024, 1, static_cast<unsigned>(day), 12, 0));
 }
 
 }
 
-// Równe rozszerzenia idą po nazwie — i to jest widoczne tylko wtedy, gdy wejście stoi w odwrotnej
-// kolejności, bo sortowanie jest stabilne i bez tej reguły zostawiłoby je, jak były. Rozszerzenie
-// porównuje się bez wielkości liter, chyba że `exact`: wtedy `.TXT` stoi przed `.txt`.
-TRIAL("Panel: równe rozszerzenia idą po nazwie, a wielkość liter rozszerzenia liczy się przy exact") {
+// Equal extensions go by name, which shows only when the input is in the opposite order, since the
+// sort is stable and without this rule would leave them as they were. Extensions are compared without
+// case unless `exact` is set: then .TXT comes before .txt.
+TRIAL("Panel: equal extensions go by name, and extension case counts with exact") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("b.TXT", 1), sized("a.txt", 2), sized("c.md", 3)}, "/");
 
     twa::ui::Sort how;
 
-    // Najpierw po rozmiarze, żeby równe rozszerzenia stały w kolejności innej niż po nazwie —
-    // inaczej stabilne sortowanie ukryłoby brak reguły „a przy równych — nazwa".
+    // By size first, so that equal extensions stand in an order other than by name; otherwise the
+    // stable sort would hide a missing "then by name" rule.
     how.order = twa::ui::Order::size;
     one->sort(how);
     same(names(*one), (std::vector<std::string>{"b.TXT", "a.txt", "c.md"}));
@@ -818,9 +830,9 @@ TRIAL("Panel: równe rozszerzenia idą po nazwie, a wielkość liter rozszerzeni
     same(names(*one), (std::vector<std::string>{"b.TXT", "c.md", "a.txt"}));
 }
 
-// Porządek jak w MC: katalogi zawsze przed plikami, klucz w obrębie stopnia, `reverse` odwraca
-// sam klucz — nie podział na katalogi i pliki.
-TRIAL("Panel: sorting — klucze, odwrócenie, wielkość liter, wykonywalne najpierw") {
+// The order of Midnight Commander: folders always before files, the key within each group, and
+// `reverse` reverses only the key, not the split into folders and files.
+TRIAL("Panel: sorting by keys, reversed, by case, executables first") {
     talcite::ui::Root top;
 
     Entry program = sized("run.sh", 5, 3);
@@ -861,17 +873,17 @@ TRIAL("Panel: sorting — klucze, odwrócenie, wielkość liter, wykonywalne naj
     one->sort(how);
     same(names(*one), (std::vector<std::string>{"kat", "run.sh", "a.md", "b.txt", "C.txt"}));
 
-    // Ustawiony porządek obowiązuje też dla nowej treści.
+    // The order set also applies to new content.
     one->hold(one->where(), {sized("z", 1), sized("y", 2)});
     same(names(*one), (std::vector<std::string>{"y", "z"}));
 }
 
-TRIAL("Panel: sorting — none zostawia kolejność z dysku, .. zostaje na czele") {
+TRIAL("Panel: sorting with none keeps the order from the disk, .. stays first") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("c", 1), sized("a", 2), sized("b", 3)});
 
-    // Pierwszy to `..` — jego ścieżka to korzeń.
+    // The first is `..`, whose path is the root.
     same(talcite::fs::to_string(one->entries().front().where), std::string{"/"});
     same(names(*one), (std::vector<std::string>{"a", "b", "c"}));
 
@@ -880,14 +892,14 @@ TRIAL("Panel: sorting — none zostawia kolejność z dysku, .. zostaje na czele
     how.order = twa::ui::Order::none;
     one->sort(how);
 
-    // Przesortowanie po nazwie nie zna już kolejności z dysku — stabilne sortowanie zostawia
-    // to, co było; dopiero nowa treść wchodzi w kolejności podania.
+    // Content already sorted by name no longer knows the order from the disk, so the stable sort
+    // keeps what was there; only new content comes in the order given.
     one->hold(one->where(), {sized("c", 1), sized("a", 2), sized("b", 3)});
     same(talcite::fs::to_string(one->entries().front().where), std::string{"/"});
     same(names(*one), (std::vector<std::string>{"c", "a", "b"}));
 }
 
-TRIAL("Panel: sorting zostawia wskazanie na tym samym wpisie") {
+TRIAL("Panel: sorting keeps the cursor on the same entry") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("a", 3), sized("b", 2), sized("c", 1)}, "/");
@@ -908,10 +920,11 @@ TRIAL("Panel: sorting zostawia wskazanie na tym samym wpisie") {
     same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│c                                     │"});
 }
 
-// --- Ekran czyta katalog naprawdę ---------------------------------------------------------------
+// --- The screen reads real folders --------------------------------------------------------------
 
 namespace {
 
+// A fresh temporary folder with a file and a subfolder holding one file.
 stdfs::path nook() {
     const stdfs::path made = nooked("twa-przegladanie");
 
@@ -923,9 +936,10 @@ stdfs::path nook() {
     return made;
 }
 
-// Ciąg dalszy obietnicy wraca **na pętlę bieżącego wątku** — więc dopóki jej nie obrócimy, panel
-// ma prawo się nie zmienić, choćby katalog był dawno przeczytany. Najpierw to sprawdzamy, czekając
-// bez obracania; dopiero potem obracamy, aż panel się zapełni.
+// The promise's continuation comes back on the current thread's loop, so until the loop is turned the
+// panel must not change, even when the folder was read long ago. This checks that first by waiting
+// without turning (false if the panel changed anyway), and only then turns the loop until the panel
+// fills.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     for (int tries = 0; tries < 20; ++tries) {
         if (one.where() == until) return false;
@@ -938,7 +952,7 @@ bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& u
 
 }
 
-TRIAL("Ekran: visit czyta katalog w tle i wypełnia panel na pętli") {
+TRIAL("Screen: visit reads the folder in the background and fills the panel on the loop") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -959,7 +973,7 @@ TRIAL("Ekran: visit czyta katalog w tle i wypełnia panel na pętli") {
     same(held[2].size, std::uintmax_t{3});
 }
 
-TRIAL("Ekran: Enter w panelu wchodzi do katalogu") {
+TRIAL("Screen: Enter in the panel enters the folder") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -987,10 +1001,10 @@ TRIAL("Ekran: Enter w panelu wchodzi do katalogu") {
     same(one.left()->title(), talcite::fs::to_string((where / "podkatalog")));
 }
 
-// Dowiązanie do katalogu to katalog do wejścia, jak w MC: talcite podaje, dokąd wpis prowadzi
-// (`Entry::reach`), a panel prosi o wejście także wtedy. Dowiązanie do pliku milczy jak plik.
-// Dawniej panel przepuszczał tylko prawdziwe katalogi, a talcite i tak odmawiał listy.
-TRIAL("Ekran: Enter na dowiązaniu do katalogu wchodzi, na dowiązaniu do pliku milczy") {
+// A link to a folder is a folder to enter, as in Midnight Commander: talcite says where an entry
+// leads (`Entry::reach`), and the panel asks to enter in that case too. A link to a file stays silent,
+// like a file.
+TRIAL("Screen: Enter on a link to a folder enters it, on a link to a file stays silent") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1008,7 +1022,7 @@ TRIAL("Ekran: Enter na dowiązaniu do katalogu wchodzi, na dowiązaniu do pliku 
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // `..`, `podkatalog`, `plik.txt`, `skrót`, `zakładka`.
+    // `..`, podkatalog, plik.txt, skrót, zakładka.
     one.left()->table()->which(4);
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
@@ -1027,10 +1041,11 @@ TRIAL("Ekran: Enter na dowiązaniu do katalogu wchodzi, na dowiązaniu do pliku 
     same(talcite::fs::to_string(one.left()->entries()[1].where.filename()), std::string{"wewnatrz.md"});
 }
 
-// Pojemniki półki ważą się **po** pokazaniu pozycji: w chwili, gdy panel dostaje pozycje, żaden
-// katalog nie ma jeszcze rozmiaru, a wagi dochodzą w kolejnych obrotach pętli — wszystkie, choć
-// katalogów jest więcej niż szalek (`Scales::most`). Pozycja-plik ma rozmiar od razu, ze skanu.
-TRIAL("Ekran: pojemniki półki ważą się po pokazaniu pozycji, wszystkie, po kilka naraz") {
+// The shelf's containers are weighed after the items are shown: when the panel gets the items, no
+// folder has a size yet, and the weights arrive over the following turns of the loop, all of them,
+// although there are more folders than scales (`most` in `Scales`). An item that is a file has its size
+// at once, from the scan.
+TRIAL("Screen: shelf containers are weighed after the items are shown, all of them, a few at a time") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1058,8 +1073,8 @@ TRIAL("Ekran: pojemniki półki ważą się po pokazaniu pozycji, wszystkie, po 
         "libraries", std::vector<std::map<std::string, std::string>>{
                          {{"root", talcite::fs::to_string(where)}, {"layout", "jellyfin"}, {"realm", "film"}}});
 
-    // Panel w osobnym bloku: obserwuje katalog, a usuwanie katalogu spod otwartej obserwacji
-    // zapętlało `remove_all` z MinGW pod Wine na zawsze.
+    // The panel lives in its own block: it watches the folder, and removing a folder from under an
+    // open watch makes `remove_all` from MinGW under Wine loop forever.
     {
         twa::ui::Panels one{settings};
 
@@ -1091,9 +1106,9 @@ TRIAL("Ekran: pojemniki półki ważą się po pokazaniu pozycji, wszystkie, po 
     stdfs::remove_all(where, why);
 }
 
-// --- Podgląd F3 i komunikaty --------------------------------------------------------------------
+// --- The F3 preview and messages ----------------------------------------------------------------
 
-TRIAL("Ekran: F3 na pliku mówi ViewEvent ze ścieżką, panele zostają, F10 dalej kończy") {
+TRIAL("Screen: F3 on a file sends ViewEvent with the path, the panels stay, F10 still quits") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1124,14 +1139,14 @@ TRIAL("Ekran: F3 na pliku mówi ViewEvent ze ścieżką, panele zostają, F10 da
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Wiersz 2 to `plik.txt` (po `..` i `podkatalog`).
+    // Row 2 is plik.txt (after `..` and podkatalog).
     one.left()->table()->which(2);
 
     talcite::ui::KeyEvent view{talcite::ui::Key{talcite::ui::Code::f3}};
 
     ought(one.dispatch(view));
 
-    // Podgląd to osobny ekran: panele mówią, który plik, i zostają, jak były.
+    // The preview is a separate screen: the panels say which file and stay as they were.
     same(asked.size(), std::size_t{1});
     same(asked[0], where / "plik.txt");
     ought(one.left()->table()->focused());
@@ -1147,7 +1162,7 @@ TRIAL("Ekran: F3 na pliku mówi ViewEvent ze ścieżką, panele zostają, F10 da
     same(ended, 1);
 }
 
-TRIAL("Ekran: F3 na katalogu i na .. nic nie robi") {
+TRIAL("Screen: F3 on a folder and on .. does nothing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1182,7 +1197,7 @@ TRIAL("Ekran: F3 na katalogu i na .. nic nie robi") {
     same(asked, 0);
 }
 
-TRIAL("Ekran: katalog, którego nie da się przeczytać, daje komunikat i zostawia panel") {
+TRIAL("Screen: a folder that cannot be read gives a message and leaves the panel") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1199,7 +1214,7 @@ TRIAL("Ekran: katalog, którego nie da się przeczytać, daje komunikat i zostaw
 
     one.visit(one.left(), where / "nie-ma-takiego");
 
-    // Komunikat wraca na pętlę tak samo jak treść: bez obrotu nic się nie dzieje.
+    // The message comes back on the loop just like content: without a turn nothing happens.
     ought(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
     same(one.left()->where(), where);
 
@@ -1209,7 +1224,7 @@ TRIAL("Ekran: katalog, którego nie da się przeczytać, daje komunikat i zostaw
     ought(anywhere(made, "Cannot change directory to"));
     ought(anywhere(made, "OK"));
 
-    // Esc zamyka komunikat, ognisko wraca do panelu.
+    // Esc closes the message and the focus returns to the panel.
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
     ought(one.dispatch(escape));
@@ -1221,7 +1236,7 @@ TRIAL("Ekran: katalog, którego nie da się przeczytać, daje komunikat i zostaw
     ought(!anywhere(made, "Error"));
 }
 
-TRIAL("Ekran: Rescan z menu i Ctrl+R czytają czynny panel na nowo") {
+TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1238,7 +1253,7 @@ TRIAL("Ekran: Rescan z menu i Ctrl+R czytają czynny panel na nowo") {
 
     std::ofstream{where / "nowy.txt"} << "x";
 
-    // Ctrl+R: panel czyta katalog jeszcze raz i widzi nowy plik.
+    // Ctrl+R: the panel reads the folder again and sees the new file.
     talcite::ui::KeyEvent again{talcite::ui::Key{U'r', talcite::ui::Mods{.ctrl = true}}};
 
     ought(one.dispatch(again));
@@ -1247,7 +1262,7 @@ TRIAL("Ekran: Rescan z menu i Ctrl+R czytają czynny panel na nowo") {
 
     same(one.left()->entries().size(), std::size_t{4});
 
-    // Z menu `Left`: ostatnia pozycja to `Rescan`.
+    // From the Left menu: the last item is Rescan.
     std::ofstream{where / "drugi.txt"} << "y";
 
     const auto& menu = *one.menubar()->menus().front();
@@ -1263,8 +1278,9 @@ TRIAL("Ekran: Rescan z menu i Ctrl+R czytają czynny panel na nowo") {
     same(one.left()->entries().size(), std::size_t{5});
 }
 
-// Okno `Sort order`: z menu `Left`, OK ustawia oba panele i ustawienia, Esc niczego nie rusza.
-TRIAL("Ekran: Sort order z menu ustawia porządek obu paneli i zapisuje go") {
+// The Sort order window: from the Left menu, OK sets both panels and the settings, Esc touches
+// nothing.
+TRIAL("Screen: Sort order from the menu sets the order of both panels and saves it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1284,21 +1300,21 @@ TRIAL("Ekran: Sort order z menu ustawia porządek obu paneli i zapisuje go") {
 
     ought(one.modals()->current() != nullptr);
 
-    // OK jest podstawowy (klamra ze strzałkami), Cancel zwykły — jak w MC.
+    // OK is the default button (with arrow brackets), Cancel a plain one, as in Midnight Commander.
     const View shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Sort order"));
     ought(anywhere(shown, "[< OK >]"));
     ought(anywhere(shown, "[ Cancel ]"));
 
-    // Esc: nic się nie zmienia.
+    // Esc: nothing changes.
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
     ought(one.dispatch(escape));
     ought(one.modals()->current() == nullptr);
     ought(one.left()->sort().order == twa::ui::Order::name);
 
-    // Cancel literą: też zamyka i też niczego nie rusza — po przełączeniu „Reverse".
+    // Cancel by its letter also closes and also touches nothing, after Reverse has been toggled.
     sort->pick();
 
     talcite::ui::KeyEvent flipped{talcite::ui::Key{U'R'}};
@@ -1311,7 +1327,7 @@ TRIAL("Ekran: Sort order z menu ustawia porządek obu paneli i zapisuje go") {
     ought(one.modals()->current() == nullptr);
     ought(!one.left()->sort().reverse);
 
-    // Jeszcze raz: litera `R` przełącza „Reverse", `O` naciska OK.
+    // Once more: the letter R toggles Reverse, and O presses OK.
     sort->pick();
 
     talcite::ui::KeyEvent reverse{talcite::ui::Key{U'R'}};
@@ -1327,7 +1343,7 @@ TRIAL("Ekran: Sort order z menu ustawia porządek obu paneli i zapisuje go") {
     ought(settings.get<bool>("panel", "reverse"));
     ought(settings.changed("panel", "reverse"));
 
-    // Zapis idzie w puli, więc plik dochodzi po kilku obrotach pętli.
+    // Saving runs on the pool, so the file arrives after a few turns of the loop.
     ought(awaited(loop, [&settings] {
         std::ifstream input{settings.where(), std::ios::binary};
 
@@ -1341,7 +1357,7 @@ TRIAL("Ekran: Sort order z menu ustawia porządek obu paneli i zapisuje go") {
     stdfs::remove(settings.where(), gone);
 }
 
-TRIAL("Panel: filter — wzorce powłoki, tylko pliki, wielkość liter, wskazanie zostaje") {
+TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("Notes.TXT", 1), sized("a.txt", 2), sized("b.md", 3),
@@ -1358,11 +1374,12 @@ TRIAL("Panel: filter — wzorce powłoki, tylko pliki, wielkość liter, wskazan
     how.pattern = "*.txt";
     one->filter(how);
 
-    // Katalog przechodzi, bo filtr jest na same pliki; wielkość liter bez znaczenia.
+    // The folder passes, because the filter applies to files only; case does not matter.
     same(names(*one), (std::vector<std::string>{"kat", "a.txt", "Notes.TXT", "łódź.txt"}));
     same(one->filter().pattern, std::string{"*.txt"});
 
-    // Wpis pod wskazaniem odpadł — wskazanie na pierwszym, czyli na `..`.
+    // The entry under the cursor was filtered out, so the cursor goes to the first one, which is
+    // `..`.
     ought(one->current()->where.empty());
 
     how.exact = true;
@@ -1373,7 +1390,8 @@ TRIAL("Panel: filter — wzorce powłoki, tylko pliki, wielkość liter, wskazan
     one->filter(how);
     same(names(*one), (std::vector<std::string>{"a.txt", "łódź.txt"}));
 
-    // `?` zjada cały znak, także wielobajtowy; `[…]` jeden z podanych, `[!…]` spoza.
+    // ? takes a whole character, multibyte ones too; […] matches one of those listed, [!…] one
+    // outside them.
     how = twa::ui::Filter{};
     how.pattern = "????.txt";
     one->filter(how);
@@ -1391,21 +1409,22 @@ TRIAL("Panel: filter — wzorce powłoki, tylko pliki, wielkość liter, wskazan
     one->filter(how);
     same(names(*one), (std::vector<std::string>{"kat", "Notes.TXT"}));
 
-    // Pusty wzorzec zdejmuje filtr — wraca całość, bez czytania dysku.
+    // An empty pattern removes the filter: everything comes back, without reading the disk.
     one->table()->which(2);
     one->filter(twa::ui::Filter{});
     same(one->entries().size(), std::size_t{6});
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"Notes.TXT"});
 
-    // Filtr obowiązuje też dla nowej treści.
+    // The filter also applies to new content.
     how.pattern = "*.md";
     one->filter(how);
     one->hold(one->where(), {sized("x.md", 1), sized("y.txt", 2)});
     same(names(*one), (std::vector<std::string>{"x.md"}));
 }
 
-// Okno `Filter`: z menu, Enter w polu przyjmuje, filtr jest na czynny panel i nie idzie do ustawień.
-TRIAL("Ekran: Filter z menu przesiewa czynny panel") {
+// The Filter window: from the menu, Enter in the field accepts, and the filter applies to the active
+// panel and does not go into the settings.
+TRIAL("Screen: Filter from the menu filters the active panel") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1427,7 +1446,8 @@ TRIAL("Ekran: Filter z menu przesiewa czynny panel") {
     ought(filter != nullptr);
     same(filter->text(), std::string{"Filter..."});
 
-    // Zmieniony filtr idzie do stanu paneli (U6): ekran ogłasza zapis tak, jak po wejściu.
+    // A changed filter goes into the panels' state: the screen announces a save just as after entering
+    // a folder.
     int placed = 0;
 
     (void)one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
@@ -1459,7 +1479,8 @@ TRIAL("Ekran: Filter z menu przesiewa czynny panel") {
     ought(one.right()->filter().pattern.empty());
     ought(!settings.changed("panel", "sort"));
 
-    // Przełącznik „tylko pliki" idzie z okna do panelu: Tab na niego, spacja, dwa Taby do OK, Enter.
+    // The Files only switch goes from the window to the panel: Tab to it, space, two Tabs to OK,
+    // Enter.
     filter->pick();
 
     talcite::ui::KeyEvent tab{talcite::ui::Key{talcite::ui::Code::tab}};
@@ -1476,11 +1497,11 @@ TRIAL("Ekran: Filter z menu przesiewa czynny panel") {
     same(one.left()->filter().pattern, std::string{"*.md"});
 }
 
-// --- F5–F8 -------------------------------------------------------------------------------------
+// --- F5–F8 --------------------------------------------------------------------------------------
 
 namespace {
 
-// Pierwsze pole pod węzłem — pole celu w oknie F5 i F6.
+// The first field under the node: the destination field in the F5 and F6 windows.
 talcite::ui::Field* fielded(talcite::ui::Node& under) {
     if (auto* one = dynamic_cast<talcite::ui::Field*>(&under)) return one;
 
@@ -1490,11 +1511,13 @@ talcite::ui::Field* fielded(talcite::ui::Node& under) {
     return nullptr;
 }
 
-// Pytanie o nadpisanie przychodzi po obrocie pętli: czy cel jest, mówi pula, a nie wątek pętli.
+// Waits for the overwrite question, which comes after a turn of the loop: whether the destination
+// exists is found out on the pool, not on the loop's thread.
 bool clashed(talcite::Loop& loop, twa::ui::Panels& one) {
     return awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Overwrite this file?"); });
 }
 
+// The whole content of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
@@ -1505,6 +1528,7 @@ std::string inside(const stdfs::path& where) {
     return held.str();
 }
 
+// Whether the panel lists an entry with the given name.
 bool listed(const twa::ui::Panel& one, const char* name) {
     for (const Entry& each : one.entries())
         if (each.where.filename() == name) return true;
@@ -1514,9 +1538,10 @@ bool listed(const twa::ui::Panel& one, const char* name) {
 
 }
 
-// Nowe odwiedziny panelu anulują poprzednie, a przerwanie nie jest awarią: pierwsze szło do katalogu,
-// którego nie ma, i gdyby dobiegło, stanęłoby okno błędu. Panel stoi tam, dokąd poszedł ostatnio.
-TRIAL("Ekran: nowe odwiedziny anulują poprzednie bez okna błędu") {
+// A new visit of the panel cancels the previous one, and the interruption is not a failure: the first
+// visit went to a folder that does not exist, and had it finished, an error window would appear. The
+// panel stays where it went last.
+TRIAL("Screen: a new visit cancels the previous one without an error window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1536,7 +1561,7 @@ TRIAL("Ekran: nowe odwiedziny anulują poprzednie bez okna błędu") {
     same(one.left()->where(), where);
 }
 
-TRIAL("Ekran: F7 tworzy katalog i panel go widzi") {
+TRIAL("Screen: F7 makes a folder and the panel sees it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1563,7 +1588,8 @@ TRIAL("Ekran: F7 tworzy katalog i panel go widzi") {
     ought(awaited(loop, [&one] { return listed(*one.left(), "nowy"); }));
     ought(stdfs::is_directory(where / "nowy"));
 
-    // Pusta nazwa nic nie robi — ani katalogu, ani okna błędu po obrocie pętli; Esc też.
+    // An empty name does nothing: neither a folder nor an error window after a turn of the loop; the
+    // same goes for Esc.
     pressed(one, talcite::ui::Code::f7);
     pressed(one, talcite::ui::Code::enter);
     ought(one.modals()->current() == nullptr);
@@ -1579,7 +1605,7 @@ TRIAL("Ekran: F7 tworzy katalog i panel go widzi") {
     ought(!stdfs::exists(where / "drugi"));
 }
 
-TRIAL("Ekran: F8 pyta i usuwa, No i Esc zostawiają, na .. nic") {
+TRIAL("Screen: F8 asks and deletes, No and Esc keep, on .. nothing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1594,18 +1620,19 @@ TRIAL("Ekran: F8 pyta i usuwa, No i Esc zostawiają, na .. nic") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Na `..` F8 nic nie robi.
+    // On `..`, F8 does nothing.
     pressed(one, talcite::ui::Code::f8);
     ought(one.modals()->current() == nullptr);
 
-    // Wiersz 2: `plik.txt`. Pytanie z nazwą, `No` zostawia.
+    // Row 2: plik.txt. The question carries the name, and No leaves the file.
     one.left()->table()->which(2);
     pressed(one, talcite::ui::Code::f8);
     ought(one.modals()->current() != nullptr);
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete file"));
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "\"plik.txt\"?"));
 
-    // Usuwanie idzie przez pulę, więc „zostawia" sprawdzamy po obrotach pętli, a nie od razu.
+    // Deleting goes through the pool, so "leaves the file" is checked after turns of the loop, not at
+    // once.
     pressed(one, U'N');
     ought(one.modals()->current() == nullptr);
     settled(loop);
@@ -1617,14 +1644,14 @@ TRIAL("Ekran: F8 pyta i usuwa, No i Esc zostawiają, na .. nic") {
     settled(loop);
     ought(stdfs::exists(where / "plik.txt"));
 
-    // `Yes` usuwa; panel czyta się na nowo.
+    // Yes deletes, and the panel is read again.
     pressed(one, talcite::ui::Code::f8);
     pressed(one, U'Y');
     ought(one.modals()->current() == nullptr);
     ought(awaited(loop, [&one] { return !listed(*one.left(), "plik.txt"); }));
     ought(!stdfs::exists(where / "plik.txt"));
 
-    // Katalog: inne pytanie, ten sam skutek.
+    // A folder: a different question, the same result.
     one.left()->table()->which(1);
     pressed(one, talcite::ui::Code::f8);
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete directory"));
@@ -1633,9 +1660,9 @@ TRIAL("Ekran: F8 pyta i usuwa, No i Esc zostawiają, na .. nic") {
     ought(!stdfs::exists(where / "podkatalog"));
 }
 
-// Rodzaj w pytaniu idzie z samego wpisu, także zaznaczonego. Przedtem brany był z wpisu pod
-// wskazaniem i tylko bez zaznaczenia — jeden zaznaczony katalog dawał `Delete file`.
-TRIAL("Ekran: jeden zaznaczony katalog to katalog w pytaniu F8, F5 i F6") {
+// The kind named in the question comes from the entry itself, also when it is selected, so a single
+// selected folder is asked about as a folder.
+TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1650,7 +1677,7 @@ TRIAL("Ekran: jeden zaznaczony katalog to katalog w pytaniu F8, F5 i F6") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Wiersze: `..`, `podkatalog`, `plik.txt`. Zaznaczony katalog, wskazanie na pliku.
+    // Rows: `..`, podkatalog, plik.txt. The folder is selected and the cursor is on the file.
     one.left()->table()->chosen().add(1);
     one.left()->table()->which(2);
 
@@ -1672,7 +1699,7 @@ TRIAL("Ekran: jeden zaznaczony katalog to katalog w pytaniu F8, F5 i F6") {
     ought(stdfs::exists(where / "podkatalog"));
 }
 
-TRIAL("Ekran: F5 kopiuje do katalogu drugiego panelu, F6 przenosi, istniejący cel daje komunikat") {
+TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing target gives a message") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1693,7 +1720,7 @@ TRIAL("Ekran: F5 kopiuje do katalogu drugiego panelu, F6 przenosi, istniejący c
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Lewy: `..`, `cel`, `podkatalog`, `plik.txt`.
+    // The left panel: `..`, cel, podkatalog, plik.txt.
     one.left()->table()->which(3);
     same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"plik.txt"});
 
@@ -1704,8 +1731,9 @@ TRIAL("Ekran: F5 kopiuje do katalogu drugiego panelu, F6 przenosi, istniejący c
 
     ought(anywhere(asked, "Copy file \"plik.txt\" to:"));
 
-    // Cel sprawdzamy w polu, nie na ekranie: długa ścieżka katalogu tymczasowego na Windows
-    // (`C:\Users\…\AppData\Local\Temp\…`) nie mieści się w polu i przewija się poza widok.
+    // The destination is checked in the field, not on the screen: the long path of the temporary
+    // folder on Windows (C:\Users\…\AppData\Local\Temp\…) does not fit in the field and scrolls out
+    // of view.
     const talcite::ui::Field* aim = fielded(*one.modals()->current());
 
     ought(aim != nullptr);
@@ -1717,14 +1745,16 @@ TRIAL("Ekran: F5 kopiuje do katalogu drugiego panelu, F6 przenosi, istniejący c
     ought(stdfs::exists(where / "cel" / "plik.txt"));
     ought(stdfs::exists(where / "plik.txt"));
 
-    // Drugi raz: cel już jest — pytanie o nadpisanie zamiast komunikatu, bo istnienie sprawdzamy
-    // przed ruszeniem. Sprawdza pula, więc pytanie staje po obrocie pętli. Esc niczego nie rusza.
+    // The second time the destination exists: the overwrite question comes instead of a message,
+    // because existence is checked before anything moves. The pool does the check, so the question
+    // appears after a turn of the loop. Esc touches nothing.
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
     ought(clashed(loop, one));
     pressed(one, talcite::ui::Code::escape);
 
-    // Przeniesienie pyta o istniejący cel tak samo jak kopia — tylko usuwanie celu nie ma.
+    // A move asks about an existing destination just like a copy; only the destination is never
+    // deleted.
     one.left()->table()->which(3);
     pressed(one, talcite::ui::Code::f6);
     pressed(one, talcite::ui::Code::enter);
@@ -1732,7 +1762,8 @@ TRIAL("Ekran: F5 kopiuje do katalogu drugiego panelu, F6 przenosi, istniejący c
     pressed(one, talcite::ui::Code::escape);
     ought(stdfs::exists(where / "plik.txt"));
 
-    // F6: przeniesienie znika ze źródła i pojawia się w celu; oba panele czytają się na nowo.
+    // F6: the moved file disappears from the source and appears in the destination; both panels are
+    // read again.
     one.left()->table()->which(2);
     same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"podkatalog"});
 
@@ -1746,18 +1777,18 @@ TRIAL("Ekran: F5 kopiuje do katalogu drugiego panelu, F6 przenosi, istniejący c
     ought(!stdfs::exists(where / "podkatalog"));
 }
 
-// --- Zaznaczanie -------------------------------------------------------------------------------
+// --- Selection ----------------------------------------------------------------------------------
 
-// Na czym idzie czynność, wie panel: zaznaczone, a bez zaznaczenia wpis pod wskazaniem — nigdy
-// `..`. Ekran odtwarzał to wcześniej po ścieżce.
-TRIAL("Panel: targets — zaznaczone, a bez nich bieżący, nigdy ..") {
+// The panel knows what an action works on: the selected entries, or without a selection the entry
+// under the cursor, never `..`.
+TRIAL("Panel: targets are the selected entries, or else the current one, never ..") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("a.txt", Kind::file), made("b.txt", Kind::file), made("kat", Kind::folder)});
 
     (void)top.render({{0, 0}, {40, 10}});
 
-    // Wiersze: `..`, `kat`, `a.txt`, `b.txt`. Na `..` nie ma czego ruszać.
+    // Rows: `..`, kat, a.txt, b.txt. On `..` there is nothing to act on.
     one->table()->which(0);
     ought(one->targets().empty());
 
@@ -1765,7 +1796,8 @@ TRIAL("Panel: targets — zaznaczone, a bez nich bieżący, nigdy ..") {
     same(one->targets().size(), std::size_t{1});
     same(talcite::fs::to_string(one->targets().front()->where.filename()), std::string{"a.txt"});
 
-    // Zaznaczone wygrywają z bieżącym; `..` zaznaczone wprost w tabeli się nie liczy.
+    // The selected entries win over the current one; `..` selected directly in the table does not
+    // count.
     one->table()->chosen().add(0);
     one->table()->chosen().add(1);
     one->table()->chosen().add(3);
@@ -1776,7 +1808,8 @@ TRIAL("Panel: targets — zaznaczone, a bez nich bieżący, nigdy ..") {
     same(talcite::fs::to_string(marked[0]->where.filename()), std::string{"kat"});
     same(talcite::fs::to_string(marked[1]->where.filename()), std::string{"b.txt"});
 
-    // W korzeniu `..` też jest (prowadzi na „Ten komputer") i też nie jest celem; wpis pod nim jest.
+    // In the root `..` exists too (it leads to This computer) and is not a target either; the entry
+    // below it is.
     talcite::ui::Root other;
 
     const auto root = shown(other, {made("a.txt", Kind::file)}, "/");
@@ -1790,7 +1823,7 @@ TRIAL("Panel: targets — zaznaczone, a bez nich bieżący, nigdy ..") {
     same(root->targets().size(), std::size_t{1});
 }
 
-TRIAL("Panel: Insert przełącza zaznaczenie i schodzi, .. się nie zaznacza, stopka liczy") {
+TRIAL("Panel: Insert toggles the selection and moves down, .. is never selected, the footer counts") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("a.txt", 100), sized("b.txt", 2000), made("kat", Kind::folder)});
@@ -1802,8 +1835,8 @@ TRIAL("Panel: Insert przełącza zaznaczenie i schodzi, .. się nie zaznacza, st
     ought(one->marked().empty());
     same(one->footer(), std::string{""});
 
-    // Na `..`: nic się nie zaznacza — także w tabeli, która malowałaby je jako zaznaczone —
-    // ale wskazanie schodzi.
+    // On `..` nothing gets selected, also not in the table, which would paint it as selected, but the
+    // cursor moves down.
     talcite::ui::KeyEvent first{talcite::ui::Key{talcite::ui::Code::insert}};
 
     ought(top.dispatch(first));
@@ -1811,15 +1844,15 @@ TRIAL("Panel: Insert przełącza zaznaczenie i schodzi, .. się nie zaznacza, st
     ought(!one->table()->chosen().contains(0));
     same(*one->table()->which(), std::size_t{1});
 
-    // Zaznaczone z zewnątrz, wprost w tabeli, `..` i tak nie liczy się jako zaznaczone.
+    // Selected from outside, directly in the table, `..` still does not count as selected.
     one->table()->chosen().add(0);
 
     ought(one->marked().empty());
 
     one->table()->chosen().remove(0);
 
-    // Odwrócenie też omija `..` — w tabeli, nie tylko w `marked()`, bo tabela malowałaby je
-    // jako zaznaczone. Dwa odwrócenia wracają do stanu sprzed.
+    // Inverting skips `..` too, in the table and not only in `marked()`, since the table would paint
+    // it as selected. Two inversions return to the state before.
     one->invert();
 
     ought(!one->table()->chosen().contains(0));
@@ -1829,7 +1862,7 @@ TRIAL("Panel: Insert przełącza zaznaczenie i schodzi, .. się nie zaznacza, st
 
     ought(one->marked().empty());
 
-    // Wiersze: `..`, `kat`, `a.txt`, `b.txt`.
+    // Rows: `..`, kat, a.txt, b.txt.
     talcite::ui::KeyEvent second{talcite::ui::Key{talcite::ui::Code::insert}};
     talcite::ui::KeyEvent third{talcite::ui::Key{talcite::ui::Code::insert}};
 
@@ -1841,7 +1874,7 @@ TRIAL("Panel: Insert przełącza zaznaczenie i schodzi, .. się nie zaznacza, st
     same(talcite::fs::to_string(one->marked()[1]->where.filename()), std::string{"a.txt"});
     same(one->footer(), std::string{"100 in 2 files"});
 
-    // Jeszcze raz na tym samym — odznacza.
+    // Once more on the same entry: deselects it.
     one->table()->which(2);
 
     talcite::ui::KeyEvent again{talcite::ui::Key{talcite::ui::Code::insert}};
@@ -1850,7 +1883,7 @@ TRIAL("Panel: Insert przełącza zaznaczenie i schodzi, .. się nie zaznacza, st
     same(one->marked().size(), std::size_t{1});
     same(one->footer(), std::string{"0 in 1 file"});
 
-    // Duże liczby z odstępami tysięcy.
+    // Large numbers with thousands separated by spaces.
     one->table()->which(3);
 
     talcite::ui::KeyEvent big{talcite::ui::Key{talcite::ui::Code::insert}};
@@ -1858,11 +1891,11 @@ TRIAL("Panel: Insert przełącza zaznaczenie i schodzi, .. się nie zaznacza, st
     ought(top.dispatch(big));
     same(one->footer(), std::string{"2,000 in 2 files"});
 
-    // Rysuje się w dolnej krawędzi.
+    // It is drawn in the bottom edge.
     ought(read(top.render({{0, 0}, {40, 10}}), 9).find("2,000 in 2 files") != std::string::npos);
 }
 
-TRIAL("Panel: mark po wzorcu, invert, zaznaczenie przeżywa sortowanie i odświeżenie po nazwach") {
+TRIAL("Panel: mark by pattern, invert, the selection survives sorting and refresh by name") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("a.txt", 1), sized("b.md", 2), sized("c.txt", 3),
@@ -1877,7 +1910,7 @@ TRIAL("Panel: mark po wzorcu, invert, zaznaczenie przeżywa sortowanie i odświe
     same(one->marked().size(), std::size_t{2});
     same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"a.txt"});
 
-    // `only` omija katalogi przy zaznaczaniu — inaczej niż filtr, który je przepuszcza.
+    // `only` skips folders when selecting, unlike the filter, which lets them through.
     how.pattern = "*";
     one->mark(how, true);
     same(one->marked().size(), std::size_t{3});
@@ -1895,7 +1928,7 @@ TRIAL("Panel: mark po wzorcu, invert, zaznaczenie przeżywa sortowanie i odświe
     same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
 
 
-    // Sortowanie przestawia wiersze — zaznaczenie idzie za nazwą.
+    // Sorting rearranges the rows, and the selection follows the name.
     twa::ui::Sort order;
 
     order.reverse = true;
@@ -1903,7 +1936,7 @@ TRIAL("Panel: mark po wzorcu, invert, zaznaczenie przeżywa sortowanie i odświe
     same(one->marked().size(), std::size_t{1});
     same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
 
-    // Nowa treść z tą samą nazwą — zaznaczona; bez niej — nic.
+    // New content with the same name is selected; without it, nothing is.
     one->hold(one->where(), {sized("b.md", 9), sized("z", 1)});
     same(one->marked().size(), std::size_t{1});
     same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
@@ -1913,7 +1946,7 @@ TRIAL("Panel: mark po wzorcu, invert, zaznaczenie przeżywa sortowanie i odświe
     same(one->footer(), std::string{""});
 }
 
-TRIAL("Ekran: * odwraca, + zaznacza po wzorcu, F8 usuwa zaznaczone z pytaniem o liczbę") {
+TRIAL("Screen: * inverts, + selects by pattern, F8 deletes the selected with a question giving the count") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1930,25 +1963,25 @@ TRIAL("Ekran: * odwraca, + zaznacza po wzorcu, F8 usuwa zaznaczone z pytaniem o 
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // `*`: wszystko poza `..` — katalog i dwa pliki.
+    // *: everything except `..`, which is the folder and two files.
     pressed(one, U'*');
     same(one.left()->marked().size(), std::size_t{3});
 
     pressed(one, U'*');
     ought(one.left()->marked().empty());
 
-    // `+` z wzorcem `*.txt`.
+    // + with the pattern *.txt.
     pressed(one, U'+');
     ought(one.modals()->current() != nullptr);
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Select"));
 
-    // Pole zaczyna od `*`; dopisujemy `.txt`.
+    // The field starts with *, and .txt is typed after it.
     typed(one, ".txt");
     pressed(one, talcite::ui::Code::enter);
     ought(one.modals()->current() == nullptr);
     same(one.left()->marked().size(), std::size_t{2});
 
-    // F8: `Delete 2 files?`, `Yes` usuwa oba.
+    // F8: "Delete 2 files?", and Yes deletes both.
     pressed(one, talcite::ui::Code::f8);
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete 2 files?"));
     pressed(one, U'Y');
@@ -1959,7 +1992,7 @@ TRIAL("Ekran: * odwraca, + zaznacza po wzorcu, F8 usuwa zaznaczone z pytaniem o 
     ought(one.left()->marked().empty());
 }
 
-TRIAL("Ekran: F5 kopiuje zaznaczone do katalogu drugiego panelu") {
+TRIAL("Screen: F5 copies the selected entries to the other panel's folder") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1998,10 +2031,10 @@ TRIAL("Ekran: F5 kopiuje zaznaczone do katalogu drugiego panelu") {
     ought(stdfs::exists(where / "cel" / "drugi.txt"));
 }
 
-// Kolejka odznacza **swój** panel, nie czynny: kopiowanie trwa, a człowiek ma prawo przejść
-// w tym czasie Tabem na drugi. Odznaczało wtedy tamten, a zaznaczenie źródła zostawało — i
-// odwrotnie, zaznaczenie w celu, którego nikt nie kopiował, znikało.
-TRIAL("Ekran: kolejka odznacza panel, z którego ruszyła, choć czynny jest już inny") {
+// The queue deselects its own panel, not the active one: copying takes time, and meanwhile the user
+// may Tab to the other panel. The source's selection must go, and a selection in the destination,
+// which nobody copied, must stay.
+TRIAL("Screen: the queue deselects the panel it started from, although another one is active now") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2037,7 +2070,7 @@ TRIAL("Ekran: kolejka odznacza panel, z którego ruszyła, choć czynny jest ju�
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    // Zanim kolejka skończy, ognisko przechodzi na prawy panel.
+    // Before the queue finishes, the focus moves to the right panel.
     one.right()->table()->focus();
     same(one.active(), one.right());
 
@@ -2046,16 +2079,17 @@ TRIAL("Ekran: kolejka odznacza panel, z którego ruszyła, choć czynny jest ju�
                one.left()->marked().empty();
     }));
 
-    // Prawy panel czytał się na nowo jako cel, więc jego zaznaczenie i tak schodzi z odczytem —
-    // pytamy więc o lewy: to on ma być odznaczony, choć czynny jest prawy.
+    // The right panel was read again as the destination, so its selection goes away with the reading
+    // anyway. The check is therefore on the left one: it is the one to be deselected, although the
+    // right one is active.
     ought(one.left()->marked().empty());
 }
 
-// --- Kolejka: nadpisanie i błędy ---------------------------------------------------------------
+// --- The queue: overwriting and errors ----------------------------------------------------------
 
 namespace {
 
-// Katalog z dwoma plikami i podkatalogiem `cel`, w którym stoją pliki o tych samych nazwach.
+// A folder with two files and a subfolder cel holding files with the same names.
 stdfs::path twinned() {
     const stdfs::path made = stdfs::temp_directory_path() / "twa-kolejka";
 
@@ -2072,7 +2106,7 @@ stdfs::path twinned() {
     return made;
 }
 
-// Ekran z lewym panelem w `where` i prawym w `where/cel`, oba wczytane.
+// Puts the left panel in `where` and the right one in where/cel, and waits until both are read.
 void twain(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) {
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
@@ -2085,7 +2119,7 @@ void twain(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) 
 
 }
 
-TRIAL("Ekran: nadpisanie — No pomija, Yes nadpisuje jeden, reszta pyta osobno") {
+TRIAL("Screen: overwriting, No skips, Yes overwrites one, the rest ask separately") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2104,7 +2138,7 @@ TRIAL("Ekran: nadpisanie — No pomija, Yes nadpisuje jeden, reszta pyta osobno"
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    // Pierwszy: pytanie z oboma rozmiarami i nazwą.
+    // The first one: the question with both sizes and the name.
     ought(clashed(loop, one));
 
     View asked = one.render({{0, 0}, {80, 24}});
@@ -2113,13 +2147,14 @@ TRIAL("Ekran: nadpisanie — No pomija, Yes nadpisuje jeden, reszta pyta osobno"
     ought(anywhere(asked, "New: a.txt"));
     ought(anywhere(asked, "Existing: a.txt"));
 
-    // Rozmiary z wpisów, które przyniosła pula: sześć bajtów nowego, siedem starego.
+    // The sizes come from the entries the pool brought: six bytes for the new one, seven for the
+    // old.
     ought(anywhere(asked, "New: a.txt 6"));
     ought(anywhere(asked, "Existing: a.txt 7"));
 
     pressed(one, U'N');
 
-    // Drugi pyta osobno — „nie" dotyczyło jednego pliku.
+    // The second one asks separately: "no" applied to one file.
     ought(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
                anywhere(one.render({{0, 0}, {80, 24}}), "New: b.txt");
@@ -2132,15 +2167,15 @@ TRIAL("Ekran: nadpisanie — No pomija, Yes nadpisuje jeden, reszta pyta osobno"
 
     same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
 
-    // Plik na dysku jest gotowy, zanim pętla obróci ciąg dalszy, który kończy kolejkę i zdejmuje
-    // zaznaczenie — pytanie bez czekania trafiało w tę szczelinę raz na kilkadziesiąt biegów.
+    // The file on disk is ready before the loop turns the continuation that ends the queue and clears
+    // the selection, so the check has to wait rather than ask at once.
     ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
 }
 
 #ifndef _WIN32
-// Cel F5 będący dowiązaniem do katalogu to katalog — jak dawne `is_directory`, które szło za
-// dowiązaniem. Pula mówi `link`, więc pytamy dalej o to, na co wskazuje.
-TRIAL("Ekran: cel F5 będący dowiązaniem do katalogu kopiuje do środka") {
+// An F5 destination that is a link to a folder is a folder, following the link. The pool reports a
+// link, so what it points to is asked next.
+TRIAL("Screen: an F5 target that is a link to a folder copies into it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2158,7 +2193,7 @@ TRIAL("Ekran: cel F5 będący dowiązaniem do katalogu kopiuje do środka") {
 
     twain(loop, one, where);
 
-    // Wiersze: `..`, `cel`, `gdzie`, `a.txt`, `b.txt`.
+    // Rows: `..`, cel, gdzie, a.txt, b.txt.
     one.left()->table()->which(3);
     same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
 
@@ -2177,7 +2212,7 @@ TRIAL("Ekran: cel F5 będący dowiązaniem do katalogu kopiuje do środka") {
 }
 #endif
 
-TRIAL("Ekran: All nadpisuje resztę bez pytania, None pomija resztę") {
+TRIAL("Screen: All overwrites the rest without asking, None skips the rest") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2207,7 +2242,7 @@ TRIAL("Ekran: All nadpisuje resztę bez pytania, None pomija resztę") {
 
     ought(one.modals()->current() == nullptr);
 
-    // Teraz na odwrót: `None` nie pyta więcej i nie rusza niczego.
+    // Now the other way round: None asks no more and touches nothing.
     std::ofstream{where / "a.txt"} << "jeszcze nowszy";
     std::ofstream{where / "b.txt"} << "jeszcze nowszy";
 
@@ -2225,7 +2260,7 @@ TRIAL("Ekran: All nadpisuje resztę bez pytania, None pomija resztę") {
     ought(one.modals()->current() == nullptr);
 }
 
-TRIAL("Ekran: błąd w połowie pyta, Ignore all dokańcza bez pytań") {
+TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2243,7 +2278,7 @@ TRIAL("Ekran: błąd w połowie pyta, Ignore all dokańcza bez pytań") {
 
     pressed(one, talcite::ui::Code::f5);
 
-    // Katalog, którego nie ma — kopiowanie musi paść na obu plikach.
+    // A folder that does not exist: copying has to fail on both files.
     for (const char letter : talcite::fs::to_string((where / "nie-ma" / "takiego"))) {
         talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
@@ -2257,15 +2292,15 @@ TRIAL("Ekran: błąd w połowie pyta, Ignore all dokańcza bez pytań") {
                anywhere(one.render({{0, 0}, {80, 24}}), "Cannot copy");
     }));
 
-    // `Ignore all` — drugi plik też padnie, ale bez pytania.
+    // Ignore all: the second file fails too, but without a question.
     pressed(one, U'g');
 
     ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
     ought(one.modals()->current() == nullptr);
 }
 
-// „Yes" dotyczy jednego pliku: następny kolidujący znów pyta.
-TRIAL("Ekran: Yes nadpisuje tylko jeden, następny znów pyta") {
+// "Yes" applies to one file: the next one that collides asks again.
+TRIAL("Screen: Yes overwrites only one, the next asks again") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2300,9 +2335,9 @@ TRIAL("Ekran: Yes nadpisuje tylko jeden, następny znów pyta") {
     same(inside(where / "cel" / "b.txt"), std::string{"stary b"});
 }
 
-// Cel czyta się na nowo po każdym pliku, nie dopiero na końcu kolejki — widać, jak przybywa, także
-// wtedy, gdy kolejka stoi na pytaniu o następny.
-TRIAL("Ekran: kolejka odświeża katalog celu po każdym pliku") {
+// The destination is read again after every file, not only at the end of the queue, so it can be
+// seen filling up, also while the queue waits on a question about the next file.
+TRIAL("Screen: the queue refreshes the target folder after every file") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2325,7 +2360,8 @@ TRIAL("Ekran: kolejka odświeża katalog celu po każdym pliku") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    // `a.txt` przeszło bez pytania, `b.txt` czeka na odpowiedź — a prawy panel już widzi `a.txt`.
+    // a.txt went through without a question, b.txt waits for an answer, and the right panel already
+    // sees a.txt.
     ought(clashed(loop, one));
     ought(awaited(loop, [&one] { return listed(*one.right(), "a.txt"); }));
 
@@ -2334,8 +2370,8 @@ TRIAL("Ekran: kolejka odświeża katalog celu po każdym pliku") {
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 }
 
-// `Retry` powtarza ten sam plik — gdy przyczyna zniknęła, plik przechodzi.
-TRIAL("Ekran: Retry po błędzie powtarza ten sam plik") {
+// Retry repeats the same file: once the cause is gone, the file goes through.
+TRIAL("Screen: Retry after an error repeats the same file") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2346,7 +2382,7 @@ TRIAL("Ekran: Retry po błędzie powtarza ten sam plik") {
 
     twain(loop, one, where);
 
-    // Wiersze: `..`, `cel`, `a.txt`, `b.txt`.
+    // Rows: `..`, cel, a.txt, b.txt.
     one.left()->table()->which(2);
 
     pressed(one, talcite::ui::Code::f5);
@@ -2371,9 +2407,9 @@ TRIAL("Ekran: Retry po błędzie powtarza ten sam plik") {
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 }
 
-// Wiele plików to zawsze „do katalogu" — także gdy celu jeszcze nie ma. Nie zlewają się w jeden plik
-// o nazwie celu; kopiowanie pada i mówi dlaczego.
-TRIAL("Ekran: wiele plików na cel, którego nie ma, nie zlewa się w jeden plik") {
+// Several files always go "into a folder", also when the destination does not exist yet. They do not
+// merge into one file named after the destination; copying fails and says why.
+TRIAL("Screen: several files onto a missing target do not merge into one file") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2407,9 +2443,9 @@ TRIAL("Ekran: wiele plików na cel, którego nie ma, nie zlewa się w jeden plik
     ought(!stdfs::exists(where / "nowe"));
 }
 
-// Kopiowanie pliku na samego siebie kasowało go — talcite odmawia od tej zmiany, a ekran nie
-// pyta o zastąpienie pliku nim samym, tylko od razu pokazuje, co jest nie tak.
-TRIAL("Ekran: kopiowanie na samego siebie nie pyta i nie kasuje pliku") {
+// Copying a file onto itself would destroy it, so talcite refuses, and the screen does not ask about
+// replacing the file with itself but shows at once what is wrong.
+TRIAL("Screen: copying onto itself does not ask and does not destroy the file") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2420,19 +2456,19 @@ TRIAL("Ekran: kopiowanie na samego siebie nie pyta i nie kasuje pliku") {
 
     twain(loop, one, where);
 
-    // Oba panele w tym samym katalogu — cel wypada na źródle.
+    // Both panels are in the same folder, so the destination falls on the source.
     one.visit(one.right(), where);
 
     ought(awaited(loop, [&one, where] { return one.right()->where() == where; }));
 
-    // Wiersze: `..`, `/cel`, `a.txt`, `b.txt`.
+    // Rows: `..`, /cel, a.txt, b.txt.
     one.left()->table()->which(2);
     same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    // Bez pytania o zastąpienie — od razu wiadomo, że tak się nie da.
+    // No question about replacing: it is clear at once that this cannot be done.
     ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Overwrite this file?"));
     ought(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
@@ -2444,10 +2480,11 @@ TRIAL("Ekran: kopiowanie na samego siebie nie pyta i nie kasuje pliku") {
     same(inside(where / "a.txt"), std::string{"nowy a"});
 }
 
-// --- Ukryte, szukanie, ślad --------------------------------------------------------------------
+// --- Hidden files, search, trail ----------------------------------------------------------------
 
 namespace {
 
+// A hidden one-byte file.
 Entry secret(const char* name) {
     Entry one = sized(name, 1);
 
@@ -2458,7 +2495,7 @@ Entry secret(const char* name) {
 
 }
 
-TRIAL("Panel: ukryte pliki przechodzą dopiero na życzenie, bez czytania dysku") {
+TRIAL("Panel: hidden files pass only on request, without reading the disk") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("widok.txt", 1), secret(".skryty"), secret(".drugi"),
@@ -2470,8 +2507,8 @@ TRIAL("Panel: ukryte pliki przechodzą dopiero na życzenie, bez czytania dysku"
     one->hidden(true);
     same(names(*one), (std::vector<std::string>{"kat", ".drugi", ".skryty", "widok.txt"}));
 
-    // Wskazanie zostaje na tym samym wpisie, choć numer wiersza się zmienił: `widok.txt` stał
-    // za `..` i katalogiem, a teraz stoi jeszcze za dwoma ukrytymi.
+    // The cursor stays on the same entry although its row number changed: widok.txt stood after `..`
+    // and the folder, and now it also stands after the two hidden files.
     one->table()->which(4);
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"widok.txt"});
 
@@ -2479,7 +2516,7 @@ TRIAL("Panel: ukryte pliki przechodzą dopiero na życzenie, bez czytania dysku"
     same(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"widok.txt"});
 
-    // Ukryte wracają razem z filtrem — jedno sito, dwa pytania.
+    // Hidden files come back together with the filter: one sieve, two questions.
     twa::ui::Filter how;
 
     how.pattern = "*.txt";
@@ -2489,12 +2526,12 @@ TRIAL("Panel: ukryte pliki przechodzą dopiero na życzenie, bez czytania dysku"
     same(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
 }
 
-TRIAL("Panel: szukanie skacze na wpis, Backspace skraca, Esc i ruch kończą") {
+TRIAL("Panel: search jumps to the entry, Backspace shortens, Esc and movement end it") {
     talcite::ui::Root top;
 
-    // Wskazanie stoi na `..`, a `_notes.txt` pierwsze pod nim, więc skok na `Abecadło.txt` jest
-    // naprawdę skokiem — mutant szukający z wielkością liter zostawiał wskazanie na pierwszym wierszu
-    // i tego nie było widać, dopóki pierwszym wierszem był sam cel.
+    // The cursor stands on `..` with _notes.txt first below it, so the move to Abecadło.txt is a real
+    // jump: a case-sensitive search would leave the cursor on the first row, which would not show if
+    // the first row were the target itself.
     const auto one = shown(top, {sized("Abecadło.txt", 1), sized("brzask.md", 2),
                                  sized("brzoza.txt", 3), sized("cis.txt", 4), sized("_notes.txt", 5)},
                            "/");
@@ -2507,17 +2544,17 @@ TRIAL("Panel: szukanie skacze na wpis, Backspace skraca, Esc i ruch kończą") {
     ought(one->current()->where.empty());
     same(names(*one).front(), std::string{"_notes.txt"});
 
-    // Litera zaczyna — bez wielkości liter: małe `a` trafia w wielkie `A`.
+    // A letter starts the search, ignoring case: a lowercase a finds an uppercase A.
     talcite::ui::KeyEvent first{talcite::ui::Key{U'a'}};
 
     ought(top.dispatch(first));
     same(one->search(), std::string{"a"});
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"Abecadło.txt"});
 
-    // Wiersz stanu pokazuje szukane po ukośniku, jak w MC.
+    // The status line shows the search text after a slash, as in Midnight Commander.
     same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/a                                    │"});
 
-    // Dalsze litery przedłużają; nic pasującego zostawia wskazanie.
+    // Further letters extend the search; when nothing matches, the cursor stays.
     for (const char32_t letter : {U'b', U'e', U'x'}) {
         talcite::ui::KeyEvent next{talcite::ui::Key{letter}};
 
@@ -2527,20 +2564,20 @@ TRIAL("Panel: szukanie skacze na wpis, Backspace skraca, Esc i ruch kończą") {
     same(one->search(), std::string{"abex"});
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"Abecadło.txt"});
 
-    // Backspace skraca — także o cały znak wielobajtowy.
+    // Backspace shortens it, by a whole multibyte character too.
     talcite::ui::KeyEvent shorter{talcite::ui::Key{talcite::ui::Code::backspace}};
 
     ought(top.dispatch(shorter));
     same(one->search(), std::string{"abe"});
 
-    // Esc kończy, a wiersz stanu wraca do wpisu.
+    // Esc ends it, and the status line goes back to the entry.
     talcite::ui::KeyEvent done{talcite::ui::Key{talcite::ui::Code::escape}};
 
     ought(top.dispatch(done));
     ought(one->search().empty());
     same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Abecadło.txt                          │"});
 
-    // Podkreślenie też szuka — nazwy plików zaczynają się od niego częściej, niż by się chciało.
+    // An underscore searches too: file names start with one more often than one would like.
     talcite::ui::KeyEvent underscore{talcite::ui::Key{U'_'}};
 
     ought(top.dispatch(underscore));
@@ -2549,7 +2586,7 @@ TRIAL("Panel: szukanie skacze na wpis, Backspace skraca, Esc i ruch kończą") {
 
     ought(top.dispatch(done));
 
-    // Nowe szukanie i ruch po tabeli, który je kończy.
+    // A new search, and a move in the table that ends it.
     talcite::ui::KeyEvent again{talcite::ui::Key{U'b'}};
 
     ought(top.dispatch(again));
@@ -2563,7 +2600,7 @@ TRIAL("Panel: szukanie skacze na wpis, Backspace skraca, Esc i ruch kończą") {
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzoza.txt"});
 }
 
-TRIAL("Panel: szukanie nie zjada + - i *, bo one zaznaczają") {
+TRIAL("Panel: search does not swallow + - and *, because they select") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("a.txt", 1)}, "/");
@@ -2580,7 +2617,7 @@ TRIAL("Panel: szukanie nie zjada + - i *, bo one zaznaczają") {
     }
 }
 
-TRIAL("Panel: ślad wędrówki dopisuje nowe miejsca, a odświeżenie nie jest wędrówką") {
+TRIAL("Panel: the trail adds new places, and a refresh is not a journey") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
@@ -2590,7 +2627,8 @@ TRIAL("Panel: ślad wędrówki dopisuje nowe miejsca, a odświeżenie nie jest w
     same(one->trail().many(), std::size_t{0});
     ought(one->trail().empty());
 
-    // Pusty ślad nie ma kursora: nic zamiast umownego zera, które wskazywałoby miejsce, którego nie ma.
+    // An empty trail has no cursor: nothing, rather than a conventional zero pointing at a place that
+    // does not exist.
     ought(!one->trail().which().has_value());
     ought(one->trail().current() == nullptr);
 
@@ -2612,7 +2650,7 @@ TRIAL("Panel: ślad wędrówki dopisuje nowe miejsca, a odświeżenie nie jest w
     ought(one->trail().contains(stdfs::path{"/dom/kat"}));
     ought(!one->trail().contains(stdfs::path{"/gdzie/indziej"}));
 
-    // Cofnięcie przestawia numer, ale nic nie kasuje; `current()` idzie za numerem.
+    // Going back moves the index but erases nothing; `current()` follows the index.
     ought(one->trail().step(-1));
     same(one->trail().which(), std::optional<std::size_t>{1});
     ought(one->trail().current() != nullptr);
@@ -2624,14 +2662,14 @@ TRIAL("Panel: ślad wędrówki dopisuje nowe miejsca, a odświeżenie nie jest w
 
     ought(!one->trail().step(1));
 
-    // Krok o zero nie jest ruchem, a krok poza ślad staje na jego brzegu.
+    // A step of zero is not a move, and a step beyond the trail stops at its edge.
     ought(!one->trail().step(0));
     ought(one->trail().step(-9));
     same(one->trail().which(), std::optional<std::size_t>{0});
     ought(one->trail().step(9));
     same(one->trail().which(), std::optional<std::size_t>{2});
 
-    // Wejście gdzie indziej po cofnięciu ucina gałąź, którą zostawiliśmy.
+    // Entering somewhere else after going back cuts off the branch that was left behind.
     ought(one->trail().step(-1));
     one->hold("/dom/kat", {});
     one->hold("/dom/inny", {});
@@ -2643,14 +2681,15 @@ TRIAL("Panel: ślad wędrówki dopisuje nowe miejsca, a odświeżenie nie jest w
 
     threw((void)one->trail()[9]);
 
-    // Wyczyszczony ślad znów nie ma kursora — choć wektor pod spodem ma już zarezerwowane miejsce.
+    // A cleared trail again has no cursor, although the vector underneath already has room
+    // reserved.
     one->trail().clear();
 
     ought(!one->trail().which().has_value());
     ought(one->trail().current() == nullptr);
 }
 
-TRIAL("Ekran: Alt+kropka przestawia oba panele i zapisuje, Alt+strzałka chodzi po śladzie") {
+TRIAL("Screen: Alt+period switches both panels and saves, Alt+arrow walks the trail") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2662,7 +2701,7 @@ TRIAL("Ekran: Alt+kropka przestawia oba panele i zapisuje, Alt+strzałka chodzi 
     std::ofstream{where / ".skryty"} << "x";
 
 #ifdef _WIN32
-    // Na Windows ukrywa atrybut, nie kropka — jak w Eksploratorze i na udziale z Samby.
+    // On Windows the attribute hides a file, not a leading dot, as in Explorer and on a Samba share.
     talcite::fs::Attributes veiled = talcite::fs::attributes(where / ".skryty").await();
 
     veiled.hidden = true;
@@ -2689,7 +2728,7 @@ TRIAL("Ekran: Alt+kropka przestawia oba panele i zapisuje, Alt+strzałka chodzi 
     ought(!listed(*one.left(), ".skryty"));
     ought(!settings.get<bool>("panel", "hidden"));
 
-    // Ślad: wejście do podkatalogu i z powrotem Alt+↑, potem Alt+↓.
+    // The trail: into the subfolder and back with Alt+↑, then Alt+↓.
     one.left()->table()->which(1);
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
@@ -2705,7 +2744,7 @@ TRIAL("Ekran: Alt+kropka przestawia oba panele i zapisuje, Alt+strzałka chodzi 
     ought(one.dispatch(back));
     ought(awaited(loop, [&one, where] { return one.left()->where() == where; }));
 
-    // Cofnięcie nie jest nową wędrówką — ślad ma dalej dwa miejsca.
+    // Going back is not a new journey: the trail still has two places.
     same(one.left()->trail().many(), std::size_t{2});
     same(one.left()->trail().which(), std::optional<std::size_t>{0});
 
@@ -2716,14 +2755,16 @@ TRIAL("Ekran: Alt+kropka przestawia oba panele i zapisuje, Alt+strzałka chodzi 
     ought(awaited(loop, [&one, where] { return one.left()->where() == where / "podkatalog"; }));
     same(one.left()->trail().many(), std::size_t{2});
 
-    // Dalej wstecz już nie ma dokąd — ale klawisz jest wzięty, żeby nie poszedł gdzie indziej.
+    // There is nowhere further back, but the key is still taken, so that it does not go anywhere
+    // else.
     ought(one.dispatch(ahead));
     same(one.left()->trail().which(), std::optional<std::size_t>{1});
 }
 
-// Szukanie, które tylko urosło o znak, idzie od bieżącego trafienia; skrócone szuka od początku —
-// inaczej po `bc` i Backspace zostałoby na `bc`, a pierwszym `b` jest `ba`.
-TRIAL("Panel: dłuższe szukanie idzie od trafienia, krótsze od początku") {
+// A search that only grew by a character continues from the current hit; a shortened one searches
+// from the start. Otherwise after bc and Backspace the cursor would stay on bc, while the first b is
+// ba.
+TRIAL("Panel: a longer search goes from the hit, a shorter one from the start") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("ba.txt", 1), sized("bb.txt", 2), sized("bc.txt", 3), sized("cd.txt", 4)}, "/");
@@ -2747,9 +2788,9 @@ TRIAL("Panel: dłuższe szukanie idzie od trafienia, krótsze od początku") {
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"ba.txt"});
 }
 
-// Nazwy do szukania liczą się na nowo po każdym przesianiu — po zmianie porządku te same wiersze
-// stoją gdzie indziej.
-TRIAL("Panel: szukanie po zmianie porządku trafia w nowe miejsce") {
+// The names to search are recomputed after every refiltering, since after a change of order the same
+// rows stand elsewhere.
+TRIAL("Panel: search after a change of order finds the new place") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("ab.txt", 1), sized("ba.txt", 2), sized("cc.txt", 3)}, "/");
@@ -2774,9 +2815,9 @@ TRIAL("Panel: szukanie po zmianie porządku trafia w nowe miejsce") {
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"ab.txt"});
 }
 
-// Po zapisie w edytorze — który leży w innym korzeniu — panele stojące w katalogu pliku czytają się
-// na nowo (`revisit`); panel stojący gdzie indziej zostaje, jak był.
-TRIAL("Ekran: revisit czyta na nowo panele stojące w katalogu, inne zostawia") {
+// After a save in the editor, which lives under another root, the panels standing in the file's folder
+// are read again (`revisit`); a panel standing elsewhere stays as it was.
+TRIAL("Screen: revisit reads again the panels standing in the folder and leaves the others") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2803,11 +2844,11 @@ TRIAL("Ekran: revisit czyta na nowo panele stojące w katalogu, inne zostawia") 
     ought(!listed(*one.right(), "nowy.txt"));
 }
 
-// **Prośby o odświeżenie w trakcie odczytu sklejają się w jeden odczyt po nim.** Odczyt przeczytał już
-// katalog (pula stoi), ale jego wynik czeka na pętli; plik, który pojawił się potem, i dwie prośby
-// o odświeżenie dają jeszcze jeden odczyt — dawniej każda prośba przerywała poprzedni i zaczynała od
-// nowa, przy F5 na tysiąc plików tysiąc razy.
-TRIAL("Ekran: prośby o odświeżenie w trakcie odczytu dają jeden odczyt po nim") {
+// Refresh requests made during a reading merge into one reading after it. The reading has already
+// read the folder (the pool is idle), but its result waits on the loop; a file that appeared later
+// and two refresh requests give one more reading. A request does not interrupt the reading and start
+// over, which would mean a thousand readings for F5 on a thousand files.
+TRIAL("Screen: refresh requests during a reading give one reading after it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2831,9 +2872,9 @@ TRIAL("Ekran: prośby o odświeżenie w trakcie odczytu dają jeden odczyt po ni
     ought(awaited(loop, [&one] { return listed(*one.left(), "pozny.txt"); }));
 }
 
-// Zaległe odświeżenie należy do odczytu, który przerwano — nowe odwiedziny gdzie indziej zabierają je
-// ze sobą, a panel zostaje tam, dokąd wszedł.
-TRIAL("Ekran: odwiedziny gdzie indziej w trakcie odczytu nie wracają po zaległe odświeżenie") {
+// A pending refresh belongs to the reading that was interrupted: a new visit elsewhere takes it away
+// with it, and the panel stays where it went.
+TRIAL("Screen: a visit elsewhere during a reading does not come back for the pending refresh") {
     twa::Settings settings;
 
     talcite::Loop loop;

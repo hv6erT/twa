@@ -31,16 +31,17 @@
 #include "dialogs.hpp"
 #include "planrows.hpp"
 
-// **Okno historii biblioteki**: u góry wpisy od najnowszego, pod nimi kroki wpisu pod kursorem w tym
-// samym widoku różnic co okno planu — po pozycji na kawałek, film razem z napisami. Okno tylko
-// wybiera: „Cofnij wpis" i „Wróć do tego stanu" oddają numer wpisu (`reverting`, `returning`),
-// a cofa ekran, przez okno planu i wykonanie.
+// The library history window: entries at the top, newest first; below them, the steps of the entry
+// under the cursor, in the same diff view as the plan window (one hunk per item, a film together
+// with its subtitles). The window only chooses: "Undo entry" and "Return to this state" hand back
+// the entry number (`reverting`, `returning`), and the screen does the undoing, through the plan
+// window and execution.
 namespace twa::ui {
 
 namespace {
 
-// Ścieżka tak, jak pisze ją system — na Windows z ukośnikiem wstecznym, także wtedy, gdy przyszła
-// zapisana ukośnikami (z pliku wpisu historii albo z przenośnej nazwy).
+// The path as the system spells it: with backslashes on Windows, even when it arrived written with
+// forward slashes (from a history entry file or from a portable name).
 std::string spelled(const std::filesystem::path& one) {
     std::filesystem::path made = one;
 
@@ -49,10 +50,12 @@ std::string spelled(const std::filesystem::path& one) {
     return talcite::fs::to_string(made);
 }
 
+// One side of a diff row that shows just the path, spelled the system's way.
 talcite::ui::DiffSide side(const std::filesystem::path& one) { return talcite::ui::DiffSide{spelled(one), {}, {}}; }
 
-// Granice pozycji wpisu; wpis sprzed nich to pozycja na krok. Granica równa liczbie kroków to
-// pozycja, którą przerwany program zdążył otworzyć, ale nic w niej nie zrobił — odpada.
+// The indices of the steps where each item of the entry starts; an entry written without item
+// bounds counts every step as its own item. A bound equal to the number of steps is an item that an
+// interrupted program opened but did nothing in, so it is dropped.
 std::vector<std::size_t> bounds(const shelf::Entry& one) {
     std::vector<std::size_t> made = one.starts;
 
@@ -66,8 +69,11 @@ std::vector<std::size_t> bounds(const shelf::Entry& one) {
 
 }
 
+// The number of items in an entry: from its item bounds, or, in an entry without them, one per step.
 std::size_t counted(const shelf::Entry& one) { return bounds(one).size(); }
 
+// A sentence describing a history entry, used in the history window and in the title of the undo
+// window. An unfinished entry gets the "(unfinished)" suffix.
 std::string told(const shelf::Entry& one) {
     const Lang& said = Lang::instance();
 
@@ -99,10 +105,12 @@ std::string told(const shelf::Entry& one) {
     return made;
 }
 
-// Zmiany spoza twa to po kawałku na rzecz: pojawiła się — sama prawa strona, zniknęła — sama lewa,
-// zmieniła się — obie. Reszta idzie pozycjami, a pozycja wyświetla się jak w oknie planu: jej
-// miejscem jest przeniesienie samej pozycji (we wpisie cofnięcia ostatnie z przeniesień, w innych
-// pierwsze; kosz się nie liczy).
+// The steps of an entry as diff hunks, one per item. Changes made outside twa give one hunk per
+// thing: something that appeared has only a right side, something that vanished only a left side,
+// something that changed both. Everything else goes by item, and an item is shown as in the plan
+// window: its place is the move of the item itself (in an undo entry the last of its moves, in
+// other entries the first; moves into or out of twa's own folder, where the trash lives, do not
+// count).
 std::vector<talcite::ui::DiffHunk> hunked(const shelf::Entry& one) {
     std::vector<talcite::ui::DiffHunk> made;
 
@@ -142,9 +150,9 @@ std::vector<talcite::ui::DiffHunk> hunked(const shelf::Entry& one) {
             }
         }
 
-        // Wrzucenie (L8): przyniesione pliki wierszami, jak w oknie planu, ale bez katalogu, z którego
-        // przyszły — tego historia nie zna, więc lewa strona to sama nazwa.
-        // Wrzutka skrzynki (S2) tak samo — przyniesione pliki i to, co poszło do kosza.
+        // A drop in shows the brought files as rows, as in the plan window, but without the folder
+        // they came from: history does not know it, so the left side is just the name. A mailbox
+        // sync is shown the same way: the brought files and what went to the trash.
         if (one.cause == shelf::Cause::drop || one.cause == shelf::Cause::sync) {
             if (const auto* built = std::get_if<shelf::Made>(&one.steps[from])) placement.to = built->at;
 
@@ -153,7 +161,7 @@ std::vector<talcite::ui::DiffHunk> hunked(const shelf::Entry& one) {
             continue;
         }
 
-        // Pozycja bez przeniesień (samo założone katalogi albo kosz) — pierwszy krok mówi, gdzie.
+        // An item without moves (only created folders, or only the trash): its first step says where.
         if (placement.from.empty()) {
             if (const auto* built = std::get_if<shelf::Made>(&one.steps[from])) {
                 made.push_back(
@@ -163,8 +171,8 @@ std::vector<talcite::ui::DiffHunk> hunked(const shelf::Entry& one) {
             }
         }
 
-        // Miejsce pozycji jest tu już przeniesieniem, więc wiersze liczą się jak w oknie cofnięcia:
-        // katalog poznaje się po krokach pod nim, a nie po przyczynie wpisu.
+        // Here the item's place is already a move, so the rows are worked out as in the undo
+        // window: a folder is recognized by the steps under it, not by the cause of the entry.
         made.push_back(talcite::ui::DiffHunk{{}, rowed(placement, shelf::Cause::undo), false, {}});
     }
 
@@ -182,7 +190,7 @@ struct HistoryDialog::Held {
     std::optional<std::uint64_t> reverting;
     std::optional<std::uint64_t> returning;
 
-    // Wpis pod kursorem; wiersze idą od najnowszego.
+    // The entry under the cursor, or null when there is none; the rows run from the newest.
     [[nodiscard]] const shelf::Entry* current() const {
         const std::optional<std::size_t> at = table->which();
 
@@ -191,8 +199,8 @@ struct HistoryDialog::Held {
         return &entries[entries.size() - 1 - *at];
     }
 
-    // Podgląd i przyciski za kursorem: wpisu spoza twa nie da się cofnąć (nie ma odwrotności), a do
-    // stanu po najnowszym nie ma po co wracać.
+    // Makes the preview and the buttons follow the cursor. An entry from outside twa cannot be
+    // undone (it has no inverse), and there is no point returning to the state after the newest.
     void followed() {
         const shelf::Entry* one = current();
 
@@ -214,6 +222,8 @@ struct HistoryDialog::Held {
     }
 };
 
+// Builds the history window for the library at `root`: the table of entries, the diff view of the
+// selected entry and the "Undo entry", "Return to this state" and "Close" buttons.
 HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem::path root)
     : talcite::ui::Form(filled(Lang::instance().get("history", "title"), {spelled(root.filename())})),
       kept_(std::make_unique<Held>()) {
@@ -251,8 +261,8 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
     kept.viewer->role("twa.plan");
     kept.viewer->titles(said.get("history", "before"), said.get("history", "after"));
 
-    // Wpisy u góry na trzecią część okna, kroki pod nimi na resztę. Oba życzenia liczą się z pokoju
-    // całej kolumny, więc drugie pytanie przy malowaniu daje te same odpowiedzi.
+    // The entries take the top third of the window, the steps the rest. Both requests are computed
+    // from the room of the whole column, so asking again while painting gives the same answers.
     const auto upper = std::make_shared<talcite::ui::Box>([](talcite::ui::Size room) {
         return talcite::ui::Size{room.wide, std::max(room.high / 3, 3)};
     });
@@ -343,8 +353,11 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
 
 HistoryDialog::~HistoryDialog() = default;
 
+// The number of the entry to undo, if the window was closed with "Undo entry".
 std::optional<std::uint64_t> HistoryDialog::reverting() const { return kept_->reverting; }
 
+// The number of the entry whose state to return to, if the window was closed with "Return to this
+// state".
 std::optional<std::uint64_t> HistoryDialog::returning() const { return kept_->returning; }
 
 }

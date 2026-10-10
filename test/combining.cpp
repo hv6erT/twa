@@ -43,10 +43,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Rekombinacja źródeł**: szczegóły kandydata składają się z kilku źródeł w kolejności z ustawień —
-// prowadzące, wchłonięte przy zlewaniu, dopełniające po identyfikatorach — a każde dokłada tylko to,
-// czego brak. Przy podpowiedzi stoi, skąd ją wzięliśmy („Źródła:" z adresami), plakat idzie od tego,
-// kto go ma, a lista źródeł jest osobna dla każdej dziedziny. Wszystko na atrapach źródeł.
+// Recombining sources: a candidate's details are put together from several sources in the order
+// from the settings (the leading one, those absorbed at merging, and those that fill in by ids), and
+// each adds only what is missing. A hint says where it came from ("Sources:" with addresses), the
+// poster comes from whoever has it, and each realm has its own list of sources. All on fake sources.
 
 using namespace twa::shelf;
 
@@ -56,6 +56,7 @@ namespace stdfs = std::filesystem;
 
 using Ids = std::map<std::string, std::string>;
 
+// A film card with a title, a year and ids.
 Card carded(std::string title, std::optional<int> year, Ids ids) {
     Card made;
 
@@ -67,10 +68,12 @@ Card carded(std::string title, std::optional<int> year, Ids ids) {
     return made;
 }
 
-// Atrapa źródła: szczegóły to karta podana przy budowie, dopełnianie — opis podany przy budowie,
-// gdy karta ma identyfikator `knowing`. `refusing` odmawia wszystkiego. Adres to „https://<id>/<numer>".
+// A fake source: its details are the card given at construction; filling in gives the description
+// given at construction when the card has the id `knowing`. `refusing` refuses everything. The
+// address is "https://<id>/<number>".
 class Scripted final : public Source {
 public:
+    // A fake source with this id and these answers.
     Scripted(std::string id, Card detail = {}, std::string knowing = {}, Description adding = {}, bool refusing = false)
         : id_(std::move(id)), detail_(std::move(detail)), knowing_(std::move(knowing)), adding_(std::move(adding)),
           refusing_(refusing) {}
@@ -81,16 +84,21 @@ public:
     std::atomic<int> additions{0};
     std::atomic<int> posters{0};
 
+    // The name, the same as the id.
     [[nodiscard]] std::string_view name() const override { return id_; }
 
+    // The id given at construction.
     [[nodiscard]] std::string_view id() const override { return id_; }
 
+    // Whether the kind is one of `kinds`.
     [[nodiscard]] bool suits(Kind kind) const override { return std::find(kinds.begin(), kinds.end(), kind) != kinds.end(); }
 
+    // Finds nothing; these trials do not search.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
     }
 
+    // Counts the call and gives the card from construction, or refuses.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
         ++details;
 
@@ -99,6 +107,7 @@ public:
         return talcite::Promise<Card>{[made = detail_](auto resolve, auto) { resolve(made); }};
     }
 
+    // Counts the call and gives `poster_bytes`, refusing when there are none.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         ++posters;
 
@@ -107,14 +116,17 @@ public:
         return talcite::Promise<talcite::Bytes>{[made = talcite::bytes(poster_bytes)](auto resolve, auto) { resolve(made); }};
     }
 
+    // Whether the card carries the id this source fills in by.
     [[nodiscard]] bool knows(const Card& one) const override {
         const Ids* ids = one.description.get<Ids>(Trait::ids);
 
         return !knowing_.empty() && ids != nullptr && ids->contains(knowing_);
     }
 
+    // A source has a picture for exactly the cards it knows.
     [[nodiscard]] bool pictures(const Card& one) const override { return knows(one); }
 
+    // Counts the call and gives the description from construction, or refuses.
     [[nodiscard]] talcite::Promise<Description> added(Card, Tongue) override {
         ++additions;
 
@@ -123,6 +135,7 @@ public:
         return talcite::Promise<Description>{[made = adding_](auto resolve, auto) { resolve(made); }};
     }
 
+    // "https://<id>/<number>" when the card has this source's id, otherwise empty.
     [[nodiscard]] std::string address(const Card& one) const override {
         const Ids* ids = one.description.get<Ids>(Trait::ids);
 
@@ -132,9 +145,10 @@ public:
     }
 
 private:
+    // A promise that rejects at once.
     template <typename T>
     static talcite::Promise<T> refused() {
-        return talcite::Promise<T>{[](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"Atrapa odmawia."})); }};
+        return talcite::Promise<T>{[](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"The fake refuses."})); }};
     }
 
     std::string id_;
@@ -144,6 +158,7 @@ private:
     bool refusing_;
 };
 
+// A search over these sources, in this order.
 Search ordered(std::vector<std::shared_ptr<Scripted>> these) {
     Search made;
 
@@ -152,6 +167,7 @@ Search ordered(std::vector<std::shared_ptr<Scripted>> these) {
     return made;
 }
 
+// A candidate for Heat (1995) from the leading source, with the ids it absorbed in `also`.
 Candidate leading(std::string source, std::string id, std::vector<std::string> also = {}) {
     Candidate made;
 
@@ -163,6 +179,7 @@ Candidate leading(std::string source, std::string id, std::vector<std::string> a
     return made;
 }
 
+// A description with a single trait.
 Description told(Trait trait, Value value) {
     Description made;
 
@@ -173,7 +190,7 @@ Description told(Trait trait, Value value) {
 
 }
 
-TRIAL("Rekombinacja: prowadzący wygrywa, braki dokładają wchłonięty i dopełniający w kolejności z ustawień") {
+TRIAL("Recombination: the leading source wins, absorbed and filling sources add what is missing in the settings order") {
     Card first = carded("Gorączka", 1995, {{"pierwsze", "1"}, {"imdb", "tt0113277"}});
 
     first.description.set(Trait::tagline, std::string{"z pierwszego"});
@@ -205,15 +222,16 @@ TRIAL("Rekombinacja: prowadzący wygrywa, braki dokładają wchłonięty i dope�
     same(two->details.load(), 1);
     same(three->additions.load(), 1);
 
-    // Dopełniający przed wchłoniętym w ustawieniach — zarys jest jego.
+    // With the filling source before the absorbed one in the settings, the outline is its.
     const Candidate back = detailed(ordered({one, three, two}), leading("pierwsze", "1", {"drugie:7"})).await();
 
     same(*back.card.description.get<std::string>(Trait::outline), std::string{"zarys z trzeciego"});
 }
 
-// Dopełniający pytamy o kartę już po szczegółach prowadzącego: dopiero one niosą identyfikatory, po
-// których się ją poznaje. Źródło spoza listy nie odpowiada wcale, choć kandydat je wchłonął.
-TRIAL("Rekombinacja: dopełniający poznaje kartę po szczegółach prowadzącego, wyłączony nie odpowiada") {
+// A filling source is asked about the card only after the leading source's details, since only
+// they carry the ids by which the card is known. A source off the list does not answer at all, even
+// though the candidate absorbed it.
+TRIAL("Recombination: a filling source knows the card from the leading details, a disabled one does not answer") {
     const auto one = std::make_shared<Scripted>("pierwsze", carded("Heat", 1995, {{"pierwsze", "1"}, {"imdb", "tt0113277"}}));
     const auto three = std::make_shared<Scripted>("trzecie", Card{}, "imdb", told(Trait::tagline, std::string{"z trzeciego"}));
 
@@ -224,8 +242,8 @@ TRIAL("Rekombinacja: dopełniający poznaje kartę po szczegółach prowadząceg
     same(made.also, std::vector<std::string>{"drugie:7"});
 }
 
-// Prowadzący, który zna własną kartę po swoim identyfikatorze, nie dopełnia sam siebie.
-TRIAL("Rekombinacja: prowadzący nie dopełnia sam siebie") {
+// A leading source that knows its own card by its own id does not fill in for itself.
+TRIAL("Recombination: the leading source does not fill in for itself") {
     const auto one = std::make_shared<Scripted>("pierwsze", carded("Heat", 1995, {{"pierwsze", "1"}}), "pierwsze",
                                                 told(Trait::tagline, std::string{"od siebie"}));
 
@@ -235,8 +253,9 @@ TRIAL("Rekombinacja: prowadzący nie dopełnia sam siebie") {
     ought(made.filled.empty());
 }
 
-// Dopełniający, który powtórzył tylko to, co karta już miała, w źródłach nie staje — nic z niej nie jest jego.
-TRIAL("Rekombinacja: odmowa dopełniającego nie psuje karty, pusty i powtarzający nie stają w źródłach") {
+// A filling source that only repeated what the card already had is not listed among the sources:
+// nothing on the card is its.
+TRIAL("Recombination: a refusing filler does not spoil the card, an empty or repeating one is not listed") {
     const auto one = std::make_shared<Scripted>("pierwsze", carded("Heat", 1995, {{"pierwsze", "1"}, {"imdb", "x"}}));
     const auto refusing = std::make_shared<Scripted>("odmowa", Card{}, "imdb", Description{}, true);
     const auto empty = std::make_shared<Scripted>("pusty", Card{}, "imdb");
@@ -253,7 +272,7 @@ TRIAL("Rekombinacja: odmowa dopełniającego nie psuje karty, pusty i powtarzaj�
     same(absorbed->details.load(), 1);
 }
 
-TRIAL("Rekombinacja: odmowa prowadzącego to odmowa szczegółów, a dopełniających się nie pyta") {
+TRIAL("Recombination: a refusing leading source refuses the details, and the fillers are not asked") {
     const auto one = std::make_shared<Scripted>("pierwsze", Card{}, "", Description{}, true);
     const auto three = std::make_shared<Scripted>("trzecie", Card{}, "pierwsze", told(Trait::tagline, std::string{"x"}));
 
@@ -262,7 +281,7 @@ TRIAL("Rekombinacja: odmowa prowadzącego to odmowa szczegółów, a dopełniaj�
     same(three->additions.load(), 0);
 }
 
-TRIAL("Rekombinacja: tożsamość dopełnia wykonawcę i lata, koniec lat tylko przy tym samym początku") {
+TRIAL("Recombination: the identity gains the artist and years, the end year only with the same start") {
     Card into = carded("Fargo", std::nullopt, {});
 
     Card from = carded("Fargo", 2014, {});
@@ -300,7 +319,7 @@ TRIAL("Rekombinacja: tożsamość dopełnia wykonawcę i lata, koniec lat tylko 
     same(named.identity.by, std::string{"ktoś"});
 }
 
-TRIAL("Źródła: prowadzący, wchłonięci i dopełniający, każdy raz, z adresem; źródła spoza listy nie ma") {
+TRIAL("Sources: leading, absorbed and filling, each once, with an address; a source off the list is absent") {
     const auto one = std::make_shared<Scripted>("pierwsze");
     const auto two = std::make_shared<Scripted>("drugie");
     const auto three = std::make_shared<Scripted>("trzecie");
@@ -315,13 +334,13 @@ TRIAL("Źródła: prowadzący, wchłonięci i dopełniający, każdy raz, z adre
 
     const twa::Lang& said = twa::Lang::instance();
 
-    // Nazwy z `Lang`, adres za nazwą, źródło bez adresu samą nazwą.
+    // Names from `Lang`, the address after the name, a source without an address by name alone.
     same(twa::ui::credited({{"tmdb", "https://www.themoviedb.org/movie/949"}, {"wikidata", ""}}, said),
          std::string{"Sources: TMDB https://www.themoviedb.org/movie/949 · Wikidata"});
     same(twa::ui::credited({}, said), std::string{});
 }
 
-TRIAL("Plakat: od źródła swojego adresu, bez adresu od pierwszego, które ma obraz dla karty, po odmowie od następnego") {
+TRIAL("Poster: from the source of its address, else from the first with a picture for the card, after a refusal the next") {
     const auto one = std::make_shared<Scripted>("pierwsze");
     const auto two = std::make_shared<Scripted>("drugie");
     const auto knowing = std::make_shared<Scripted>("zna", Card{}, "imdb");
@@ -345,13 +364,13 @@ TRIAL("Plakat: od źródła swojego adresu, bez adresu od pierwszego, które ma 
     same(talcite::text(posted(ordered({one, refusing, knowing}), bare).await()), std::string{"ze znającego"});
     same(refusing->posters.load(), 1);
 
-    // Źródło, które karty nie zna, nie dostaje pytania o plakat.
+    // A source that does not know the card is not asked for a poster.
     same(one->posters.load(), 0);
 
     threw(posted(ordered({one, refusing}), bare).await());
 }
 
-TRIAL("Ustawienia: każda dziedzina ma swoją listę źródeł, książki żadnej") {
+TRIAL("Settings: every realm has its own list of sources, books none") {
     twa::Settings settings;
 
     const auto film = std::make_shared<Scripted>("filmowe");
@@ -374,21 +393,23 @@ TRIAL("Ustawienia: każda dziedzina ma swoją listę źródeł, książki żadne
     same(ids(twa::ui::searched(settings, sources, Realm::music)), (std::vector<std::string>{"drugie", "filmowe"}));
     ought(twa::ui::searched(settings, sources, Realm::book).sources.empty());
 
-    // Atrapa zna tylko filmy — strona opcji nie zaproponuje jej w liście muzyki.
+    // The fake knows only films, so the options page does not offer it in the music list.
     ought(twa::ui::serves(*film, Realm::film));
     ought(!twa::ui::serves(*film, Realm::music));
 }
 
 namespace {
 
-// Pobieranie, które zapisuje chwilę każdego pytania.
+// A fetcher that records the moment of every request.
 class Clocked final : public Fetcher {
 public:
     std::mutex guard;
     std::vector<std::chrono::steady_clock::time_point> asked;
 
+    // The fetcher's name.
     [[nodiscard]] std::string_view name() const override { return "clocked"; }
 
+    // Records the moment and answers 200 with no body.
     [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request) override {
         {
             const std::lock_guard<std::mutex> held{guard};
@@ -408,9 +429,9 @@ public:
 
 }
 
-// MusicBrainz i ListenBrainz chcą jednego zapytania na sekundę: kolejka trzyma odstęp między startami,
-// także przy kilku zapytaniach w locie naraz.
-TRIAL("Kolejka: odstęp między zapytaniami, także kilku naraz") {
+// MusicBrainz and ListenBrainz want one request per second: the queue keeps a gap between starts,
+// also with several requests in flight at once.
+TRIAL("Queue: a gap between requests, also with several at once") {
     const auto clock = std::make_shared<Clocked>();
 
     twa::sources::kit::Queue queue{talcite::Seam<Fetcher>{clock}, twa::sources::kit::Pace{4, 1, std::chrono::milliseconds{10}, std::chrono::milliseconds{60}}};
@@ -427,7 +448,7 @@ TRIAL("Kolejka: odstęp między zapytaniami, także kilku naraz") {
 
     for (std::size_t at = 1; at < clock->asked.size(); ++at) ought(clock->asked[at] - clock->asked[at - 1] >= std::chrono::milliseconds{55});
 
-    // Bez odstępu — wszystkie naraz.
+    // Without a gap, all go at once.
     const auto free = std::make_shared<Clocked>();
 
     twa::sources::kit::Queue loose{talcite::Seam<Fetcher>{free}, twa::sources::kit::Pace{4, 1, std::chrono::milliseconds{10}}};
@@ -441,7 +462,7 @@ TRIAL("Kolejka: odstęp między zapytaniami, także kilku naraz") {
     ought(free->asked.back() - free->asked.front() < std::chrono::milliseconds{50});
 }
 
-TRIAL("Adresy: TMDB po rodzaju, TVmaze i Wikidata po swoim numerze, bez numeru pusto") {
+TRIAL("Addresses: TMDB by kind, TVmaze and Wikidata by their own number, empty without a number") {
     const talcite::Seam<Fetcher> web{std::make_shared<Clocked>()};
 
     const std::shared_ptr<Source> tmdb = twa::sources::tmdb::source(web, {}, {});
@@ -463,9 +484,9 @@ TRIAL("Adresy: TMDB po rodzaju, TVmaze i Wikidata po swoim numerze, bez numeru p
     ought(tmdb->address(carded("Heat", 1995, {})).empty());
 }
 
-// Strona opcji dostaje od ekranu wykaz źródeł na każdą dziedzinę: źródło filmów nie staje w liście
-// muzyki, więc zatwierdzenie zdejmuje je stamtąd, a w liście filmów zostaje.
-TRIAL("Opcje: lista dziedziny przyjmuje tylko źródła, które tę dziedzinę znają") {
+// The options page gets from the screen the list of sources for each realm: a film source does not
+// appear in the music list, so confirming removes it from there, while it stays in the film list.
+TRIAL("Options: a realm's list takes only sources that know that realm") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -507,8 +528,8 @@ TRIAL("Opcje: lista dziedziny przyjmuje tylko źródła, które tę dziedzinę z
     same(settings.get<std::vector<std::string>>("metadata", "music"), (std::vector<std::string>{"oba", "muzyczne"}));
 }
 
-// Karta pyta listę dziedziny swojej półki: w bibliotece muzyki lista filmów nie daje szukania w sieci.
-TRIAL("Karta: w bibliotece muzyki szuka listą muzyki, nie filmów") {
+// A card asks the list of its shelf's realm: in a music library the film list gives no web search.
+TRIAL("Card: in a music library it searches with the music list, not the film list") {
     twa::Settings settings;
 
     talcite::Loop loop;

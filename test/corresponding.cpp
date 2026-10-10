@@ -29,9 +29,10 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// **Skrzynki ze znajomymi na ekranie** (S2d): dwa ekrany z prawdziwymi demonami na pętli zwrotnej —
-// propozycja z okna, zgoda tutaj, wejście do skrzynki, okno zgody na pliki od znajomego, pobranie
-// i wrzutka z poczekalni na miejsce; drugie wejście nie ma już o co pytać.
+// Mailboxes with friends on screen: two screens with real daemons on the loopback, a proposal from
+// the window, the agreement here, entering the mailbox, the approval window for files from the
+// friend, the download and the transfer from the waiting room into place; a second entry has
+// nothing left to ask about.
 
 namespace {
 
@@ -43,6 +44,7 @@ using namespace std::chrono_literals;
 using talcite::json::Object;
 using talcite::json::Value;
 
+// Collects every node of type `T` in the tree under `under`, depth first.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* mine = dynamic_cast<T*>(&under)) into.push_back(mine);
@@ -50,6 +52,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered(*under.children()[at], into);
 }
 
+// The first button under the node whose text starts with `start`, or `nullptr`.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& start) {
     std::vector<talcite::ui::Button*> all;
 
@@ -61,6 +64,8 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& start) 
     return nullptr;
 }
 
+// Presses the button whose text starts with `start` in the window, if both exist; the window is
+// kept alive while its handler runs.
 void picked(talcite::ui::Node* window, const std::string& start) {
     if (window == nullptr) return;
 
@@ -69,8 +74,10 @@ void picked(talcite::ui::Node* window, const std::string& start) {
     if (talcite::ui::Button* one = button(*window, start)) one->pick();
 }
 
+// The XML codec the screens read NFO files with.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// One screen of twa with its own settings in a fresh directory.
 struct Screen {
     stdfs::path root;
     twa::Settings settings;
@@ -79,12 +86,14 @@ struct Screen {
     explicit Screen(const std::string& name)
         : root(nooked(name)), settings(root / "ustawienia" / "settings.json"), panels(settings, coded()) {}
 
+    // Whether the screen, drawn at 120x34, shows the text anywhere.
     [[nodiscard]] bool says(const std::string& what) {
         const talcite::View made = panels.render({{0, 0}, {120, 34}});
 
         return anywhere(made, what);
     }
 
+    // Picks an item of the Command menu by its letter: F9, then C, then the letter.
     void commanded(char32_t letter) {
         (void)panels.render({{0, 0}, {120, 34}});
         ought(pressed(panels, talcite::ui::Code::f9));
@@ -92,13 +101,16 @@ struct Screen {
         ought(pressed(panels, letter));
     }
 
+    // The window on top of the screen's overlays, or `nullptr`.
     [[nodiscard]] talcite::ui::Node* top() { return panels.modals()->current(); }
 
+    // Waits on the loop until the top window is of type `T`.
     template <typename T>
     [[nodiscard]] bool showing(talcite::Loop& loop) {
         return awaited(loop, [this] { return dynamic_cast<T*>(top()) != nullptr; });
     }
 
+    // Opens the mailboxes window: Command, Friends..., then Mailboxes....
     void boxes(talcite::Loop& loop) {
         commanded(U'F');
 
@@ -110,8 +122,11 @@ struct Screen {
     }
 };
 
+// A daemon at the root on any free port, without a beacon or a porter, retrying after 300 ms,
+// and taking files as well as sharing them.
 Giving both(const stdfs::path& root) { return Giving{root, Arranged{0, std::nullopt, nullptr, 300ms, true}}; }
 
+// The array `field` from the daemon's answer to `ask`, or empty when the answer has none.
 std::vector<Value> listed(const Giving& one, const char* ask, const char* field) {
     const twa::share::Answer got = one.asked(ask);
     const Value* list = got.ok ? talcite::json::member(*got.ok, field) : nullptr;
@@ -123,7 +138,7 @@ std::vector<Value> listed(const Giving& one, const char* ask, const char* field)
 
 }
 
-TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki na miejscu") {
+TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window and files in place") {
     talcite::Loop loop;
 
     const Giving giver = both(nooked("twa-skrzynki-ekran-daje"));
@@ -154,7 +169,8 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
 
     stdfs::create_directories(taken, why);
 
-    // Udostępniający: nowa skrzynka z okna, koniec w katalogu czynnego panelu.
+    // The sharing side: a new mailbox from the window, its end in the directory of the active
+    // panel.
     Screen giving{"twa-skrzynki-ekran-daje-biurko"};
 
     giving.panels.sharing_at(giver.runtime(), std::nullopt);
@@ -180,7 +196,7 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
 
     giving.panels.modals()->close();
 
-    // Biorący: propozycja przyjęta tutaj.
+    // The taking side: the proposal is accepted here.
     Screen taking{"twa-skrzynki-ekran-bierze-biurko"};
 
     taking.panels.sharing_at(taker.runtime(), std::nullopt);
@@ -199,7 +215,8 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
 
     taking.panels.modals()->close();
 
-    // Wejście do skrzynki: okno zgody na to, co ma znajomy, potem pobranie i wrzutka na miejsce.
+    // Entering the mailbox: the approval window for what the friend has, then the download and the
+    // transfer into place.
     taking.panels.visit(taking.panels.left(), taken.parent_path());
 
     ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
@@ -216,7 +233,7 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
 
     same(talcite::fs::modified(taken / "Heat (1995)" / "Heat.mkv").await(), talcite::fs::modified(given / "Heat (1995)" / "Heat.mkv").await());
 
-    // Poczekalnia pusta, zlecenie pobrania zapomniane.
+    // The waiting room is empty and the download order forgotten.
     ought(awaited(loop, [&taker] {
         for (const Value& each : listed(taker, "fetches", "fetches"))
             if (!text_of(talcite::json::member(each, "box")).empty()) return false;
@@ -226,8 +243,8 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
 
     taking.panels.modals()->close();
 
-    // Drugie wejście: nic nowego, nic nie pyta — także o plik, który przybył tylko u nas: skrzynka płynie
-    // do nas, więc nasze zmiany weźmie znajomy, nie to okno.
+    // The second entry: nothing new, nothing asked, not even about a file that arrived only here:
+    // the mailbox flows to us, so our changes are for the friend to take, not for this window.
     written(taken / "Heat (1995)" / "Moje notatki.srt", "1\n00:00:01,000 --> 00:00:02,000\nNotatka\n");
 
     taking.panels.visit(taking.panels.left(), taken.parent_path());
@@ -245,8 +262,9 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
     ought(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr);
 
 #ifndef _WIN32
-    // Trzecie wejście (S2e): napisów, których sito nie wpuszcza, okno w ogóle nie pokazuje; plik, który
-    // program antywirusowy uznał za groźny, zostaje w poczekalni, a reszta idzie na miejsce. Skan po pytaniu.
+    // The third entry: subtitles the sieve does not let in are not shown in the window at all; a
+    // file the antivirus program flagged as dangerous stays in the waiting room, and the rest goes
+    // into place. The scan comes after a question.
     taking.settings.set("share", "blocked", std::vector<std::string>{"*.EN.srt"});
     taking.settings.set("share", "scan", std::string{"ask"});
 
@@ -278,9 +296,10 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
     ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"));
     ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.en.srt"));
 
-    // Czwarte: skan po pytaniu, ale „nie" — to, co czekało w poczekalni, idzie bez skanu.
-    // Wejście, które pyta. Poprzednia wrzutka mogła jeszcze kończyć księgę — skrzynka robi jedno
-    // naraz i wtedy wejście nic nie otwiera — więc wchodzimy jeszcze raz, aż okno stanie.
+    // The fourth: a scan after a question, but "no", so what waited in the waiting room goes
+    // without a scan. The entry asks. The previous transfer may still be finishing the ledger (a
+    // mailbox does one thing at a time, and then entering opens nothing), so we enter again until
+    // the window appears.
     const auto entered = [&taking, &taken, &loop] {
         if (const auto* message = taking.top(); message != nullptr) taking.panels.modals()->close();
 
@@ -312,8 +331,8 @@ TRIAL("Skrzynki ze znajomymi na ekranie: propozycja, zgoda, okno zgody i pliki n
 
     ought(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"); }));
 
-    // Piąte: skan wyłączony — nowy plik idzie bez pytania; plik z bitem wykonania okno pokazuje osobno
-    // i nie zaznacza.
+    // The fifth: the scan is off, so a new file goes without asking; a file with the execute bit is
+    // shown separately in the window and not checked.
     taking.settings.set("share", "scan", std::string{"off"});
 
     written(given / "Heat (1995)" / "Heat.it.srt", "1\n00:00:01,000 --> 00:00:02,000\nCaldo\n");

@@ -9,21 +9,22 @@
 #include <variant>
 #include <vector>
 
-// **Znaczenie znaczników muzycznych.** talcite oddaje pola w pisowni formatu — TPE2, ALBUMARTIST,
-// aART — i niczego nie tłumaczy; tu dopiero pole dostaje znaczenie. Funkcja jest czysta: bierze opis
-// z szwu metadanych i nie dotyka dysku, więc próbuje się ją bez plików dźwiękowych.
+// The meaning of music tags. talcite hands over fields in the spelling of their format (TPE2,
+// ALBUMARTIST, aART) and translates nothing; this is where a field gets its meaning. The function is
+// pure: it takes the description from the metadata seam and does not touch the disk, so it can be
+// tested without audio files.
 //
-// **Jedna tabela, kolejność to pierwszeństwo.** Wiersz to (znaczenie, schemat, klucz); dla każdego
-// znaczenia wygrywa pierwszy wiersz, który w pliku jest, i daje wszystkie swoje wartości — schematów
-// nie mieszamy, bo trzy znaczniki w jednym MP3 mówią zwykle to samo trzy razy, czasem w trzech
-// stanach aktualności. Schematy idą od własnego dla kontenera (niżej, `order_of`), a ID3v1 zawsze
-// na końcu — ucina do 30 znaków i nie zna wielu wartości. Klucze za dokumentacją MusicBrainz Picard (mapowanie znaczników): to, co
-// pisze Picard, piszą też foobar2000, Mp3tag i beets.
+// One table, where order is precedence. A row is (meaning, scheme, key); for each meaning the first
+// row present in the file wins and gives all its values. Schemes are not mixed, because three tags
+// in one MP3 usually say the same thing three times, sometimes in three states of freshness. Schemes
+// start with the container's own (below, `order_of`), and ID3v1 always comes last: it cuts values to
+// 30 characters and knows no multiple values. The keys follow the MusicBrainz Picard documentation
+// (tag mapping): what Picard writes, foobar2000, Mp3tag and beets write too.
 //
-// **Wierność, nie domysły.** Wykonawca albumu zostaje pusty, gdy go nie ma — o „pierwszy wykonawca
-// utworu" i „Various Artists" przy składance rozstrzyga rozpoznanie albumu, które widzi wszystkie
-// utwory, a nie jeden. Rok wydania i rok pierwszego wydania stoją osobno (DATE 2011 przy ORIGINALDATE
-// 1973 to remaster), a który pójdzie do nazwy, mówi rozpoznanie.
+// Faithful, not guessing. The album artist stays empty when there is none: whether to use "the first
+// track artist" or "Various Artists" for a compilation is decided by album recognition, which sees
+// all tracks rather than one. The release year and the original release year stand apart (DATE 2011
+// with ORIGINALDATE 1973 is a remaster), and recognition decides which goes into the name.
 namespace twa::shelf {
 
 namespace {
@@ -60,7 +61,8 @@ struct Row {
     std::string_view key;
 };
 
-// Identyfikatory MusicBrainz pod kluczami, którymi twa zapisuje je w NFO (`musicbrainzalbum`…).
+// MusicBrainz identifiers under the keys twa writes them with in NFO files (musicbrainzalbum and so
+// on).
 constexpr std::array<std::pair<Want, std::string_view>, 6> named_ids{{
     {Want::album_id, "musicbrainzalbum"},
     {Want::group_id, "musicbrainzreleasegroup"},
@@ -77,7 +79,8 @@ constexpr auto rows = std::to_array<Row>({
     {Want::title, Scheme::ape, "TITLE"},
     {Want::title, Scheme::id3v1, "title"},
 
-    // Lista wykonawców osobno (Picard: ARTISTS) — gdy jest, mówi więcej niż jeden napis „A feat. B".
+    // A separate list of artists (Picard: ARTISTS); when present, it says more than one string "A
+    // feat. B".
     {Want::artists, Scheme::id3v2, "TXXX:Artists"},
     {Want::artists, Scheme::id3v2, "TXXX:ARTISTS"},
     {Want::artists, Scheme::vorbis, "ARTISTS"},
@@ -167,7 +170,8 @@ constexpr auto rows = std::to_array<Row>({
     {Want::album_artist_id, Scheme::itunes, "----:com.apple.iTunes:MusicBrainz Album Artist Id"},
     {Want::album_artist_id, Scheme::ape, "MUSICBRAINZ_ALBUMARTISTID"},
 
-    // Uwaga na nazwy: w Vorbis i MP4 „track id" to nagranie, a utwór wydania ma „release track".
+    // Mind the names: in Vorbis and MP4 "track id" is the recording, while the track of a release is
+    // the "release track".
     {Want::recording_id, Scheme::id3v2, "UFID:http://musicbrainz.org"},
     {Want::recording_id, Scheme::vorbis, "MUSICBRAINZ_TRACKID"},
     {Want::recording_id, Scheme::itunes, "----:com.apple.iTunes:MusicBrainz Track Id"},
@@ -179,8 +183,8 @@ constexpr auto rows = std::to_array<Row>({
     {Want::track_id, Scheme::ape, "MUSICBRAINZ_RELEASETRACKID"},
 });
 
-// Gatunki ID3v1 z rozszerzeniem Winampa, numerowane od zera — ten sam słownik czyta „(13)" w TCON,
-// bajt gatunku w ID3v1 i „gnre" w MP4 (tam od jedynki).
+// The ID3v1 genres with the Winamp extension, numbered from zero. The same list reads "(13)" in
+// TCON, the genre byte in ID3v1 and "gnre" in MP4 (numbered from one there).
 constexpr auto genres = std::to_array<std::string_view>({
     "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz", "Metal",
     "New Age", "Oldies", "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno", "Industrial",
@@ -209,11 +213,12 @@ constexpr auto genres = std::to_array<std::string_view>({
     "Indie Rock", "G-Funk", "Dubstep", "Garage Rock", "Psybient",
 });
 
-// **Schemat własny kontenera pierwszy.** ID3v2 przed strumieniem FLAC to obcy znacznik (zostawiony przez
-// program, który FLAC-a nie znał), a komentarze Vorbis — jego własne; w WavPacku własny jest APE,
-// w MP4 — iTunes. Dla MP3 i nieznanych zostaje porządek z tabeli. ID3v1 zawsze na końcu.
+// The schemes of one file, in order of precedence.
 using Order = std::array<Scheme, 5>;
 
+// The container's own scheme comes first. ID3v2 in front of a FLAC stream is a foreign tag (left by
+// a program that did not know FLAC), while Vorbis comments are its own; in WavPack the own one is
+// APE, in MP4 iTunes. MP3 and unknown types keep the order of the table. ID3v1 always comes last.
 [[nodiscard]] Order order_of(std::string_view type) {
     if (type == "audio/flac" || type == "audio/ogg") return {Scheme::vorbis, Scheme::id3v2, Scheme::ape, Scheme::itunes, Scheme::id3v1};
 
@@ -226,8 +231,8 @@ using Order = std::array<Scheme, 5>;
     return {Scheme::id3v2, Scheme::ape, Scheme::vorbis, Scheme::itunes, Scheme::id3v1};
 }
 
-// Wiersze danego znaczenia w porządku pierwszeństwa dla tego pliku: schematami według kontenera,
-// w schemacie — według tabeli.
+// The rows of one meaning in order of precedence for this file: schemes by the container, and
+// within a scheme by the table.
 [[nodiscard]] std::vector<const Row*> ranked(const talcite::meta::Description& told, Want want) {
     std::vector<const Row*> made;
 
@@ -238,7 +243,7 @@ using Order = std::array<Scheme, 5>;
     return made;
 }
 
-// Wartości pierwszego wiersza, który w pliku jest, w kolejności z pliku.
+// The values of the first row present in the file, in the file's order.
 [[nodiscard]] std::vector<const Value*> values(const talcite::meta::Description& told, Want want) {
     std::vector<const Value*> made;
 
@@ -252,6 +257,7 @@ using Order = std::array<Scheme, 5>;
     return made;
 }
 
+// The text without blanks (spaces, tabs, line ends) at either end.
 [[nodiscard]] std::string trimmed(std::string_view given) {
     const auto blank = [](char one) { return one == ' ' || one == '\t' || one == '\r' || one == '\n'; };
 
@@ -262,12 +268,14 @@ using Order = std::array<Scheme, 5>;
     return std::string{given};
 }
 
+// A value as text: a string trimmed, a number in decimal.
 [[nodiscard]] std::string text_of(const Value& one) {
     if (const std::string* said = std::get_if<std::string>(&one)) return trimmed(*said);
 
     return std::to_string(std::get<std::int64_t>(one));
 }
 
+// The nonempty texts of a meaning, without repeats, in the file's order.
 [[nodiscard]] std::vector<std::string> texts(const talcite::meta::Description& told, Want want) {
     std::vector<std::string> made;
 
@@ -278,13 +286,15 @@ using Order = std::array<Scheme, 5>;
     return made;
 }
 
+// The first text of a meaning, or an empty string when there is none.
 [[nodiscard]] std::string first(const talcite::meta::Description& told, Want want) {
     std::vector<std::string> all = texts(told, want);
 
     return all.empty() ? std::string{} : std::move(all.front());
 }
 
-// Liczba naturalna z początku napisu; reszta napisu nie przeszkadza („05", „5/12", „5 of 12").
+// A positive number at `at` in the text, at most six digits; `at` moves past the digits. The rest
+// of the text does not matter ("05", "5/12", "5 of 12").
 [[nodiscard]] std::optional<int> leading(std::string_view given, std::size_t& at) {
     int made = 0;
     std::size_t digits = 0;
@@ -305,7 +315,7 @@ struct Counted {
     std::optional<int> all;
 };
 
-// Numer i liczba: „5/12" (ID3, APE, trkn z talcite), „5" albo liczba wprost.
+// A number and a count: "5/12" (ID3, APE, trkn from talcite), "5", or a plain number.
 [[nodiscard]] Counted counted(const talcite::meta::Description& told, Want want) {
     const std::vector<const Value*> found = values(told, want);
 
@@ -328,11 +338,12 @@ struct Counted {
     return made;
 }
 
+// Just the number of a meaning, without the count.
 [[nodiscard]] std::optional<int> lone(const talcite::meta::Description& told, Want want) {
     return counted(told, want).one;
 }
 
-// Rok z daty w każdej spotykanej postaci: „1999", „1999-03-04", „1999-03-04T12:00".
+// The year of a date in any form met in practice: "1999", "1999-03-04", "1999-03-04T12:00".
 [[nodiscard]] std::optional<int> year(const talcite::meta::Description& told, Want want) {
     const std::vector<const Value*> found = values(told, want);
 
@@ -350,6 +361,7 @@ struct Counted {
     return made >= 1000 ? std::optional<int>{made} : std::nullopt;
 }
 
+// Whether a flag is set: a nonzero number, or the text "1", "true" or "yes" in any letter case.
 [[nodiscard]] bool yes(const talcite::meta::Description& told, Want want) {
     const std::vector<const Value*> found = values(told, want);
 
@@ -365,14 +377,16 @@ struct Counted {
     return said == "1" || said == "true" || said == "yes";
 }
 
+// The genre with the given ID3v1 number, or an empty string outside the list.
 [[nodiscard]] std::string genre_at(std::int64_t index) {
     if (index < 0 || static_cast<std::size_t>(index) >= genres.size()) return {};
 
     return std::string{genres[static_cast<std::size_t>(index)]};
 }
 
-// TCON: „(13)" to numer z ID3v1, „(13)Pop" — numer z doprecyzowaniem (wygrywa napis), „(RX)" i „(CR)"
-// to remiks i przeróbka, „((" — nawias dosłowny. Sama liczba („13", tak pisze 2.4) też jest numerem.
+// Reads TCON: "(13)" is an ID3v1 number, "(13)Pop" a number refined by text (the text wins), "(RX)"
+// and "(CR)" are remix and cover, and "((" is a literal parenthesis. A bare number ("13", as ID3v2.4
+// writes it) is a number too.
 [[nodiscard]] std::string genre_of(std::string said) {
     if (!said.empty() && said.size() <= 3 && std::all_of(said.begin(), said.end(), [](char one) { return one >= '0' && one <= '9'; }))
         if (std::string name = genre_at(std::stoi(said)); !name.empty()) return name;
@@ -393,7 +407,7 @@ struct Counted {
         else if (!inside.empty() && inside.size() <= 3 && std::all_of(inside.begin(), inside.end(), [](char one) { return one >= '0' && one <= '9'; }))
             name = genre_at(std::stoi(inside));
 
-        // Nawias, którego słownik nie zna, nie jest odnośnikiem — zostaje napisem, jak stoi.
+        // A parenthesis the list does not know is not a reference; it stays as text, as it is.
         if (name.empty()) break;
 
         last = std::move(name);
@@ -406,6 +420,7 @@ struct Counted {
     return said.empty() ? last : said;
 }
 
+// The genres of the file, without repeats, with genre numbers turned into names.
 [[nodiscard]] std::vector<std::string> genres_of(const talcite::meta::Description& told) {
     std::vector<std::string> made;
 
@@ -413,7 +428,7 @@ struct Counted {
         if (!one.empty() && std::find(made.begin(), made.end(), one) == made.end()) made.push_back(std::move(one));
     };
 
-    // Numer gatunku zależy od schematu: ID3v1 liczy od zera, „gnre" w MP4 — od jedynki.
+    // A genre number depends on the scheme: ID3v1 counts from zero, "gnre" in MP4 from one.
     for (const Row* found : ranked(told, Want::genre)) {
         const Row& row = *found;
         bool any = false;
@@ -441,6 +456,8 @@ struct Counted {
 
 }
 
+// What the tags of a file say: title, artists, album, years, track and disc numbers, genres and
+// MusicBrainz identifiers, plus the duration. Artists come from the separate list when there is one.
 Tagged tags_of(const talcite::meta::Description& told) {
     Tagged made;
 

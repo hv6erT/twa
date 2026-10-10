@@ -41,22 +41,25 @@
 #include "serials.hpp"
 #include "text.hpp"
 
-// **Okno planu to widok różnic**: po lewej, co jest teraz, po prawej, co będzie po wykonaniu — jak
-// przegląd zmian w GitHubie. Pozycja to kawałek widoku (`DiffHunk`): pierwszy wiersz to przenosiny
-// samej pozycji (katalogu filmu albo pliku wideo), następne — plików towarzyszących, schowane za
-// „+N" do rozwinięcia. Pozycje stoją w sekcjach: pewne, do potwierdzenia, kolizje, nieznane; te,
-// które są w porządku, mają sam nagłówek z liczbą. Pewne startują zaznaczone, do potwierdzenia nie,
-// kolizje i nieznane nie mają pola — nie ma czego wykonać. Wiersz pod widokiem mówi, skąd wzięło
-// się rozpoznanie pozycji pod kursorem.
+// The plan dialog is a diff view: on the left what is there now, on the right what will be there
+// after execution, like a change review on GitHub. An item is a hunk of the view (`DiffHunk`): the
+// first row is the move of the item itself (a film folder or a video file), the next ones are the
+// companion files, folded behind "+N" to expand. The items stand in sections: certain, to confirm,
+// clashes, unknown; those already in order get only a heading with their count. Certain items
+// start ticked, items to confirm do not, and clashes and unknown items have no box, since there is
+// nothing to carry out. The line below the view says where the recognition of the item under the
+// cursor came from.
 //
-// Okno plan tylko **wybiera**: `chosen()` oddaje kopię planu z samymi zaznaczonymi pozycjami jako
-// pewnymi, bo `carried` wykonuje wyłącznie pewne, a `plan()` — cały plan z wyborami człowieka, do
-// pamięci dopasowania. Wykonuje wołający. Enter na pozycji otwiera kandydatów (`CandidatesDialog`),
-// gdy okno dostało szukanie; wybór liczy plan od nowa (`chosen`) i widok staje na nowo.
+// The dialog only chooses: `chosen()` returns a copy of the plan with only the ticked items, all
+// as certain, because `carried` carries out only certain items, and `plan()` returns the whole
+// plan with the user's choices, for the match cache. The caller carries it out. Enter on an item
+// opens its candidates (`CandidatesDialog`) when the dialog was given a search; a choice computes
+// the plan anew (`chosen`) and the view is rebuilt.
 namespace twa::ui {
 
-// Gałąź napisów: porządkowanie mówi swoimi (`plan`), cofnięcie i ponowienie — swoimi tam, gdzie
-// mówią co innego (sekcja pewnych, prawa strona, przycisk, wynik); reszta jest wspólna.
+// The `Lang` branch of texts for the plan's cause: "plan", "undo", "redo" or "drop". Tidying speaks
+// with its own texts ("plan"), and undo and redo with theirs where they say something different
+// (the certain section, the right side, the button, the result); the rest is shared.
 const char* branch(shelf::Cause cause) {
     switch (cause) {
         case shelf::Cause::undo: return "undo";
@@ -68,14 +71,14 @@ const char* branch(shelf::Cause cause) {
 
 namespace {
 
-// Nagłówek sekcji nie jest pozycją planu.
+// Marks a section heading, which is not an item of the plan.
 constexpr std::size_t heading = SIZE_MAX;
 
-// Najmniej wierszy widoku planu — krótki plan nie zmienia okna w pasek.
+// The fewest rows of the plan view, so that a short plan does not turn the dialog into a bar.
 constexpr int plan_least = 8;
 
-// Ścieżka tak, jak pisze ją system — na Windows z ukośnikiem wstecznym, także wtedy, gdy przyszła
-// zapisana ukośnikami (z pliku wpisu historii albo z przenośnej nazwy).
+// A path as the system writes it: on Windows with backslashes, also when it came written with
+// forward slashes (from a history entry file or from a portable name).
 std::string spelled(const std::filesystem::path& one) {
     std::filesystem::path made = one;
 
@@ -84,13 +87,14 @@ std::string spelled(const std::filesystem::path& one) {
     return talcite::fs::to_string(made);
 }
 
+// A diff row with both sides, their differences marked.
 talcite::ui::DiffRow paired(const std::string& left, const std::string& right) {
     auto [one, two] = talcite::ui::diffed(left, right);
 
     return talcite::ui::DiffRow{std::move(one), std::move(two)};
 }
 
-// Ścieżka spod katalogu `was` przeniesiona pod `now`; spoza niego — bez zmian.
+// A path under the folder `was` moved under `now`; a path outside it stays unchanged.
 std::filesystem::path moved_under(const std::filesystem::path& one, const std::filesystem::path& was,
                                   const std::filesystem::path& now) {
     const std::filesystem::path relative = one.lexically_relative(was);
@@ -100,22 +104,23 @@ std::filesystem::path moved_under(const std::filesystem::path& one, const std::f
     return now / relative;
 }
 
-// Plik (NFO, plakat) od katalogu odróżnia rodzaj z rozszerzenia — katalog pozycji go nie ma.
+// A path written so that a folder ends with a separator: a file (NFO, poster) is told from a
+// folder by the media type of its extension, which an item's folder does not have.
 std::string named_as(const std::filesystem::path& one) {
     return shelf::media(one) == shelf::Media::other ? spelled(one / "") : spelled(one);
 }
 
-// Wiersz tego, co znika z drzewa — do kosza.
+// The row of something that leaves the tree: into the trash.
 talcite::ui::DiffRow gone(const std::filesystem::path& one) {
     return talcite::ui::DiffRow{talcite::ui::diffed(named_as(one), "").first, std::nullopt};
 }
 
-// Wiersz tego, co przybywa — z kosza, z `incoming`, nowe NFO.
+// The row of something that arrives: from the trash, from `incoming`, a new NFO.
 talcite::ui::DiffRow arrived(const std::filesystem::path& one) {
     return talcite::ui::DiffRow{std::nullopt, talcite::ui::diffed("", named_as(one)).second};
 }
 
-// Czy krok leży pod ścieżką (w katalogu, który ona nazywa).
+// Whether a path lies beneath the folder the other path names.
 bool beneath(const std::filesystem::path& one, const std::filesystem::path& folder) {
     const std::filesystem::path relative = one.lexically_relative(folder);
 
@@ -137,8 +142,9 @@ constexpr std::array<Section, 4> sections{{
     {shelf::Standing::unknown, "unknown", "twa.plan.unknown", false},
 }};
 
-// Nagłówek sekcji z liczbą pozycji — jeden dla okna i raportu. Wrzucenie (L8), pewne i nieznane
-// mówią gałęzią przyczyny; do potwierdzenia i kolizje — wspólnymi napisami planu.
+// The section heading with its count of items, the same for the dialog and the report. A drop,
+// and the certain and unknown sections, speak with the cause's branch; the sections to confirm and
+// the clashes with the plan's shared texts.
 std::string headed(const shelf::Plan& plan, const Section& section, std::size_t many) {
     const bool own = plan.cause == shelf::Cause::drop || section.standing == shelf::Standing::certain ||
                      section.standing == shelf::Standing::unknown;
@@ -146,6 +152,7 @@ std::string headed(const shelf::Plan& plan, const Section& section, std::size_t 
     return filled(Lang::instance().get(own ? branch(plan.cause) : "plan", section.key), {std::to_string(many)});
 }
 
+// The `Lang` key for a certainty.
 const char* certainty_key(shelf::Certainty one) {
     switch (one) {
         case shelf::Certainty::high: return "high";
@@ -156,6 +163,7 @@ const char* certainty_key(shelf::Certainty one) {
     return "low";
 }
 
+// The `Lang` key for a doubt.
 const char* doubt_key(shelf::Doubt one) {
     switch (one) {
         case shelf::Doubt::parts_many: return "many";
@@ -167,6 +175,7 @@ const char* doubt_key(shelf::Doubt one) {
     return "many";
 }
 
+// The `Lang` key for a piece of evidence.
 const char* evidence_key(shelf::Evidence one) {
     switch (one) {
         case shelf::Evidence::name: return "name";
@@ -179,9 +188,10 @@ const char* evidence_key(shelf::Evidence one) {
     return "name";
 }
 
-// Kandydat w wierszu pochodzenia: tytuł, a w nawiasie oryginalny, gdy inny, i rok —
-// „Gorączka (Heat, 1995)", a album z wykonawcą przed tytułem — „Pink Floyd — The Wall (1979)". Pusty
-// oryginalny nie dokłada do nawiasu nic, więc nie trzeba go osobno odsiewać.
+// A candidate in the origin line: the title, and in parentheses the original title when it differs,
+// and the year: "The Lives of Others (Das Leben der Anderen, 2006)"; an album has the artist before
+// the title: "Pink Floyd — The Wall (1979)". An empty original adds nothing to the parentheses, so
+// it needs no separate filtering.
 std::string named(const shelf::Candidate& one) {
     std::string inside;
 
@@ -201,7 +211,8 @@ std::string named(const shelf::Candidate& one) {
     return inside.empty() ? title : title + " (" + inside + ")";
 }
 
-// Źródła kandydatów pozycji nazwami z `Lang`, każde raz, w kolejności pierwszego wystąpienia.
+// The sources of an item's candidates by their names from `Lang`, each once, in order of first
+// appearance.
 std::string sourced(const std::vector<shelf::Ranked>& all, const Lang& said) {
     std::vector<std::string> seen;
     std::string made;
@@ -219,7 +230,8 @@ std::string sourced(const std::vector<shelf::Ranked>& all, const Lang& said) {
     return made;
 }
 
-// Skąd kandydat: źródło prowadzące i te, które zlały się w niego, nazwami z `Lang`, każde raz.
+// Where a candidate comes from: the leading source and those merged into it, by their names from
+// `Lang`, each once.
 std::string whence_of(const shelf::Candidate& one, const Lang& said) {
     std::vector<std::string> seen{one.source};
 
@@ -234,19 +246,20 @@ std::string whence_of(const shelf::Candidate& one, const Lang& said) {
     return made;
 }
 
-// Wiersz pod widokiem dla pozycji pod kursorem: czym jest i skąd to wiadomo, dokąd nie da się jej
-// przenieść albo że nie wiadomo, czym jest. Pozycja idąca za kandydatem ze źródła mówi, za którym,
-// skąd i czy wybrał go program (ze zgodnością), czy człowiek; pozycja z kandydatami, z których
-// żaden nie rozstrzyga, mówi o nich po rozpoznaniu z dysku.
+// The line below the view for the item under the cursor: what it is and how that is known, where
+// it cannot be moved, or that it is not known what it is. An item following a candidate from a
+// source says which one, from where, and whether the program chose it (with the match score) or
+// the user did; an item with candidates none of which decides says so after the recognition from
+// disk.
 std::string described(const shelf::Placement& one, const shelf::Plan& plan, const Lang& said) {
     const shelf::Cause cause = plan.cause;
 
-    // Kolizja jest zawsze w miejscu docelowym pozycji: plan zbiera je po `to`. Serial ma kolizje
-    // odcinków — mówi o nich niżej, liczbą.
+    // A clash is always at the item's destination: the plan gathers clashes by `to`. A series has
+    // episode clashes, told below as a count.
     if (one.standing == shelf::Standing::clashing && !shelf::episodic(one))
         return filled(said.get("plan", "clash"), {spelled(one.to)});
 
-    // Cofnięcie i ponowienie nie rozpoznają niczego — mówią, dokąd rzecz wraca, albo że jej już nie ma.
+    // Undo and redo recognize nothing: they say where a thing goes back to, or that it is gone.
     if (cause != shelf::Cause::tidy && cause != shelf::Cause::drop) {
         if (one.standing == shelf::Standing::unknown) return said.get("plan", "vanished");
 
@@ -267,7 +280,8 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
 
     const shelf::Recognition& known = *one.recognition;
 
-    // Album mówi też wykonawcą — „Pink Floyd — The Wall (1979)", bo sam tytuł nie odróżnia albumów.
+    // An album also gives its artist, "Pink Floyd — The Wall (1979)", because the title alone does
+    // not tell albums apart.
     std::string title = known.identity.by.empty() ? known.identity.title : known.identity.by + " — " + known.identity.title;
 
     if (known.identity.years.from.has_value()) title += " (" + std::to_string(*known.identity.years.from) + ")";
@@ -280,15 +294,15 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
         whence += said.get("plan", "evidence", evidence_key(evidence));
     }
 
-    // Zdanie dla człowieka (U2): najpierw skąd to wiadomo, potem jak pewnie — „rozpoznane z nazwy
-    // pliku, pewność średnia", a nie słowa programu.
+    // A sentence for people: first how it is known, then how certainly ("recognized from the file
+    // name, certainty medium"), not the program's words.
     std::string made = filled(said.get("plan", "described"),
                               {title, whence, said.get("plan", "certainty", certainty_key(known.certainty))});
 
-    // Album (L12d): ile utworów niesie.
+    // An album: how many tracks it carries.
     if (!one.parts.empty() && !shelf::episodic(one)) made += filled(said.get("plan", "tracks"), {std::to_string(one.parts.size())});
 
-    // Serial (L9a): ile odcinków niesie i ile z nich zostaje, bo ich miejsce jest zajęte.
+    // A series: how many episodes it carries, and how many of them stay because their place is taken.
     if (shelf::episodic(one)) {
         made += filled(said.get("plan", "episodes"), {std::to_string(one.parts.size())});
 
@@ -301,8 +315,8 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
         if (collided > 0) made += filled(said.get("plan", "collided"), {std::to_string(collided)});
     }
 
-    // Zatory Pleksa (L11c): za dużo części albo części w różnych formatach; przy albumie (L12d) —
-    // znaczniki niezgodne między utworami albo inne niż nazwa katalogu.
+    // Plex stumbling blocks: too many parts, or parts in different formats; for an album, tags that
+    // disagree between tracks or differ from the folder name.
     for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
 
     if (one.confirmed && !one.candidates.empty())
@@ -315,14 +329,15 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
     return made;
 }
 
-// Kłopoty ze źródłami jednym zdaniem każdy, w kolejności, w jakiej przyszły.
+// The problems with the sources, one sentence each, in the order they came.
 std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said) {
     std::string made;
 
     for (const shelf::Hitch& one : all) {
         if (!made.empty()) made += '\n';
 
-        // Uścisk TLS z powodem: źródło, zdanie o serwerze i to, co zostało z planem.
+        // A TLS handshake with a known reason: the source, a sentence about the server, and what
+        // became of the plan.
         if (one.secure != talcite::net::TlsTrouble::Why::other) {
             made += filled(said.get("plan", "hitch", "secured"), {one.source, handshaken(one.secure, one.host, said)});
 
@@ -341,10 +356,11 @@ std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said) {
 
 }
 
-// **Wiersze wrzucenia** (L8): pozycja to jej przyniesione pliki, każdy wierszem „skąd → dokąd".
-// Lewa strona mówi ścieżką od katalogu, w którym rzecz leżała (`Heat.1995/heat.mkv`), a gdy pozycji
-// nie znamy — jak w historii — samą nazwą. Katalog przyniesiony w całości stoi pierwszym wierszem
-// „katalog → katalog"; podkatalogi wynikają z plików. Plakat z `incoming` i nowe NFO przybywają.
+// The rows of a drop: an item is its brought files, each as a row "from -> to". The left side gives
+// the path from the folder the thing lay in (Heat.1995/heat.mkv), and when we do not know the
+// item's origin (as in history), the name alone. A folder brought as a whole stands as the first
+// row "folder -> folder"; subfolders follow from the files. A poster from `incoming` and a new NFO
+// arrive.
 std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
     const std::filesystem::path base = one.from.parent_path();
 
@@ -352,7 +368,8 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
         return base.empty() ? spelled(origin.filename()) : spelled(origin.lexically_relative(base));
     };
 
-    // Katalog poznaje się po krokach, nie po dysku — okno dysku nie czyta: pliki pod źródłem pozycji.
+    // A folder is recognized by the steps, not by the disk, since the dialog does not read the disk:
+    // files beneath the item's origin.
     const bool folder = std::any_of(one.steps.begin(), one.steps.end(), [&one](const shelf::Step& step) {
         const auto* file = std::get_if<shelf::Brought>(&step);
 
@@ -363,15 +380,16 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
 
     for (const shelf::Step& step : one.steps) {
         if (const auto* built = std::get_if<shelf::Made>(&step); built != nullptr && built->at == one.to) {
-            // Film luzem zaczyna się swoim wideo — katalog z układu widać w jego ścieżce po prawej.
-            // W historii, gdzie źródła nie ma, katalog stoi wierszem, bo pliki mówią samymi nazwami.
+            // A loose film starts with its video: the layout's folder shows in its path on the right.
+            // In history, where there is no origin, the folder stands as a row, because the files
+            // give only their names.
             if (folder) made.push_back(paired(spelled(std::filesystem::path{talcite::fs::from_string(side(one.from))} / ""),
                                               spelled(one.to / "")));
             else if (one.from.empty()) made.push_back(arrived(one.to / ""));
         } else if (const auto* file = std::get_if<shelf::Brought>(&step)) {
             made.push_back(paired(side(file->origin), spelled(file->at)));
         } else if (const auto* thrown = std::get_if<shelf::Trashed>(&step)) {
-            // Wrzutka skrzynki (S2): stara wersja albo usunięty plik idzie do kosza wpisu.
+            // A mailbox delivery: an old version or a removed file goes to the entry's trash.
             made.push_back(gone(thrown->from));
         } else if (const auto* moved = std::get_if<shelf::Moved>(&step)) {
             made.push_back(arrived(moved->to));
@@ -383,14 +401,15 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
     return made;
 }
 
-// Wiersze pozycji z jej kroków. Pierwszy wiersz to przenosiny samej pozycji — tego przeniesienia,
-// które mówi „skąd" i „dokąd" pozycji; dalej pliki towarzyszące, w kolejności kroków. Gdy pozycją
-// jest katalog, kroki w nim mówią o jednym z jego dwóch miejsc, zależnie od tego, czy idą przed
-// przeniesieniem katalogu, czy po nim: przy porządkowaniu po (`plan.cpp`, `boxed`), przy cofaniu
-// przed. Lewa strona ma pokazywać to, co jest teraz, a prawa — to, co będzie na końcu, więc
-// ścieżki wracają pod właściwą nazwę katalogu po każdej stronie. Katalog, który zniknie (cofnięte
-// założenie, powrót do kosza), to wiersz z samą lewą stroną, a wyjęty z kosza — z samą prawą.
-// Pozycja bez przenosin (nieznana) to jeden wiersz „zostaje".
+// The diff rows of one plan item, built from its steps; used in the plan dialog and in the preview
+// of the history dialog. The first row is the move of the item itself, the move that gives the
+// item's "from" and "to"; then the companion files, in the order of the steps. When the item is a
+// folder, the steps inside it refer to one of its two places, depending on whether they come before
+// or after the folder's move: after it when tidying (plan.cpp, `boxed`), before it when undoing.
+// The left side must show what is there now and the right side what will be there at the end, so
+// paths are put back under the right folder name on each side. A folder that will vanish (an undone
+// creation, a return to the trash) is a row with only the left side, and one taken out of the trash
+// a row with only the right side. An item without a move (unknown) is a single row "stays".
 std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause) {
     if (cause == shelf::Cause::drop) return brought_rows(one);
 
@@ -401,8 +420,8 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
             moved != nullptr && moved->from == one.from && moved->to == one.to)
             main = at;
 
-    // Katalogiem jest pozycja, która przy porządkowaniu idzie pod swoją nazwę katalogu, albo taka,
-    // pod którą leżą inne jej kroki.
+    // An item is a folder when tidying moves it under its folder name, or when its other steps lie
+    // beneath it.
     bool folder = false;
 
     if (main) {
@@ -420,8 +439,8 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
         made.push_back(folder ? paired(spelled(one.from / ""), spelled(one.to / ""))
                               : paired(spelled(one.from), spelled(one.to)));
 
-    // Serial, którego katalog już stoi na swoim miejscu (L9a), zaczyna się nim — inaczej pierwszym
-    // wierszem byłaby paczka albo odcinek, który do niego jedzie.
+    // A series whose folder already stands in its place starts with that folder; otherwise the first
+    // row would be a pack or an episode travelling into it.
     if (!main && !one.parts.empty() && one.from == one.to) made.push_back(paired(spelled(one.from / ""), spelled(one.to / "")));
 
     for (std::size_t at = 0; at < one.steps.size(); ++at) {
@@ -444,12 +463,13 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
         } else if (const auto* trashed = std::get_if<shelf::Trashed>(&one.steps[at])) {
             made.push_back(gone(trashed->from));
         } else if (const auto* wrote = std::get_if<shelf::Wrote>(&one.steps[at]); wrote != nullptr && wrote->fresh) {
-            // Uzupełniane NFO już stoi w wierszach — jedzie z wideo albo leży w katalogu; nowe przybywa.
+            // An NFO being filled in already stands in the rows (it travels with the video or lies in
+            // the folder); a new one arrives.
             made.push_back(arrived(wrote->at));
         }
     }
 
-    // Pozycja, której jedynym krokiem jest nowe NFO, stoi pierwszym wierszem, jak każda — „zostaje".
+    // An item whose only step is a new NFO gets a first row like any other: "stays".
     if (made.empty() || (!main && made.size() == 1 && !one.steps.empty() && std::holds_alternative<shelf::Wrote>(one.steps.back()) &&
                          one.steps.size() == 1))
         made.insert(made.begin(), paired(spelled(one.from), spelled(one.from)));
@@ -464,7 +484,7 @@ struct PlanDialog::Held {
 
     std::shared_ptr<std::vector<talcite::ui::DiffHunk>> hunks = std::make_shared<std::vector<talcite::ui::DiffHunk>>();
 
-    // Numer pozycji planu dla każdego kawałka; `heading` dla nagłówka sekcji.
+    // The plan item number of each hunk; `heading` for a section heading.
     std::vector<std::size_t> placed;
 
     std::shared_ptr<talcite::ui::DiffViewer> viewer;
@@ -474,19 +494,20 @@ struct PlanDialog::Held {
 
     std::optional<shelf::Plan> chosen;
 
-    // Wybór kandydata liczy plan od nowa na puli; do tego czasu okno nie przyjmuje następnego.
+    // A candidate choice computes the plan anew on the pool; until then the dialog takes no other.
     std::optional<talcite::Promise<void>> choosing;
 
-    // Zapis raportu na puli; drugi przycisk w tym czasie nic nie robi.
+    // The report being written on the pool; meanwhile a second press does nothing.
     std::optional<talcite::Promise<void>> reporting;
 
+    // Fills the line below the view for the item under the cursor, including what happens to its NFO.
     void told() {
         const Lang& said = Lang::instance();
 
         const std::optional<std::size_t> at = viewer->which();
 
-        // Kursor staje tylko na pozycjach — nagłówki sekcji przeskakuje sam widok — więc pustka
-        // znaczy tu tylko „nie ma czego pokazać".
+        // The cursor stands only on items (the view itself skips section headings), so nothing here
+        // means only "there is nothing to show".
         if (!at.has_value()) {
             status->text(" ");
 
@@ -497,8 +518,8 @@ struct PlanDialog::Held {
 
         std::string made = described(one, plan, said);
 
-        // NFO z opisu źródła (L7): nowe albo uzupełniane — tego widok różnic nie mówi sam. Serial
-        // (L9b2) ma ich tyle, ile odcinków, więc mówi liczbami.
+        // An NFO from the source's description, new or filled in: the diff view does not say that by
+        // itself. A series has as many as it has episodes, so it gives counts.
         if (plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) {
             std::size_t fresh = 0;
             std::size_t refilled = 0;
@@ -519,6 +540,7 @@ struct PlanDialog::Held {
         status->text(made);
     }
 
+    // Shows the number of ticked items on the carry-out button and enables it only when there are any.
     void counted() {
         const std::size_t many = viewer->chosen().many();
 
@@ -526,7 +548,7 @@ struct PlanDialog::Held {
         carry->enabled(many > 0);
     }
 
-    // Pozycja pod kursorem, gdy jest.
+    // The plan item under the cursor, if there is one.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = viewer->which();
 
@@ -535,9 +557,9 @@ struct PlanDialog::Held {
         return placed[*at];
     }
 
-    // **Widok z planu**: sekcje, kawałki i zaznaczenia. Przy otwarciu zaznaczone są pozycje pewne; po
-    // wyborze kandydata — te same pozycje co przed nim (`ticked`, numery pozycji planu), a kursor
-    // staje na pozycji, której dotyczył wybór.
+    // The view from the plan: sections, hunks and ticks. At opening the certain items are ticked;
+    // after a candidate choice, the same items as before it (`ticked`, plan item numbers), and the
+    // cursor stands on the item the choice was about.
     void drawn(const std::vector<std::size_t>& ticked, std::optional<std::size_t> cursor) {
         const Lang& said = Lang::instance();
 
@@ -555,8 +577,8 @@ struct PlanDialog::Held {
 
             if (these.empty()) continue;
 
-            // Wrzucenie (L8) zaznacza wszystko poza kolizjami: nieznane i do potwierdzenia też
-            // lądują — tak, jak są — bo po to człowiek je wrzucał.
+            // A drop ticks everything except clashes: unknown items and items to confirm land too, as
+            // they are, because that is why the user dropped them.
             const bool dropping = plan.cause == shelf::Cause::drop;
             const bool tickable = section.tickable || (dropping && section.standing != shelf::Standing::clashing);
 
@@ -604,7 +626,7 @@ struct PlanDialog::Held {
         if (landing) viewer->which(*landing);
     }
 
-    // Pozycje zaznaczone teraz, numerami pozycji planu.
+    // The items ticked now, as plan item numbers.
     [[nodiscard]] std::vector<std::size_t> marked() const {
         std::vector<std::size_t> made;
 
@@ -617,7 +639,7 @@ struct PlanDialog::Held {
 
 namespace {
 
-// Czego szukać dla pozycji: rozpoznanie, a bez niego — nazwa z dysku bez rozszerzenia.
+// What to search for an item: its recognition, or without one the name on disk without extension.
 shelf::Identity wanted_for(const shelf::Placement& one) {
     if (one.recognition) return one.recognition->identity;
 
@@ -628,8 +650,9 @@ shelf::Identity wanted_for(const shelf::Placement& one) {
     return made;
 }
 
-// Chwila w nazwie raportu: `20261009-153000`. `std::format` z C++20; libc++ Apple daje go dopiero od
-// macOS 13.3 (twa celuje w 11) i wtedy nie ogłasza `__cpp_lib_format` — tam składamy ręcznie.
+// The moment in a report's name: 20261009-153000. `std::format` is C++20; Apple's libc++ provides
+// it only from macOS 13.3 (twa targets 11) and otherwise does not define __cpp_lib_format, so there
+// we build it by hand.
 std::string compacted(std::chrono::sys_seconds when) {
 #if defined(__cpp_lib_format)
     return std::format("{:%Y%m%d-%H%M%S}", when);
@@ -646,12 +669,12 @@ std::string compacted(std::chrono::sys_seconds when) {
 
 }
 
-// **Raport planu do pliku** (przed próbą na NAS-ie): przy tysiącu pozycji okno planu to za mało, żeby
-// spokojnie przejrzeć, co się stanie. Raport mówi to samo co okno, w tej samej kolejności sekcji
-// i tymi samymi zdaniami z `Lang`, ale cały naraz: pozycja, skąd i dokąd, zdanie o rozpoznaniu
-// i każdy krok. Kroki znakami, nie słowami — `+` katalog, `→` przeniesienie, `×` do kosza,
-// `✎` NFO — żeby raport był ten sam w każdym języku i dawał się przeszukiwać. Pozycje w porządku
-// tylko liczymy, jak okno.
+// The plan report as text for a file: with a thousand items the plan dialog is not enough to review
+// calmly what will happen. The report says the same as the dialog, in the same order of sections
+// and with the same sentences from `Lang`, but all at once: the item, from and to, the sentence
+// about the recognition, and every step. Steps are signs, not words (+ folder, → move, × to the
+// trash, ✎ NFO), so that the report is the same in every language and can be searched. Items in
+// order are only counted, as in the dialog.
 std::string reported(const shelf::Plan& plan) {
     const Lang& said = Lang::instance();
 
@@ -698,6 +721,9 @@ std::string reported(const shelf::Plan& plan) {
     return made;
 }
 
+// Builds the dialog: the diff view with the certain items ticked (every item for a drop), the
+// sources' problems above it, the status line and the poster box below, and the carry-out, Report
+// and Cancel buttons.
 PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
                        talcite::Seam<talcite::ImageProvider> images)
     : talcite::ui::Form(filled(Lang::instance().get("plan", "title"), {spelled(plan.library.root.filename())})),
@@ -723,9 +749,9 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     kept.drawn(certain, std::nullopt);
 
-    // Plakaty (L7) i okładki albumów (L12d) — na życzenie, dla zaznaczonych pozycji, które idą za
-    // kandydatem z obrazem. Pole stoi przy porządkowaniu i wrzucaniu ze źródłami, gdy któryś kandydat
-    // w planie obraz ma — także niewybrany, bo człowiek może go jeszcze wybrać Enterem.
+    // Posters and album covers, on request, for the ticked items that follow a candidate with a
+    // picture. The box stands when tidying or dropping with sources, when some candidate in the plan
+    // has a picture, even one not chosen, because the user may still choose it with Enter.
     const bool postered =
         kept.search && !kept.search->sources.empty() &&
         (kept.plan.cause == shelf::Cause::tidy || kept.plan.cause == shelf::Cause::drop) &&
@@ -736,13 +762,12 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     const int below = postered ? 2 : 1;
 
-    // **Okno tak wysokie jak plan** (U1), ale nie wyższe niż pokój (`spare` odjął od niego wiersz
-    // menu i klawiszy):
-    // wiersz tytułów stron i po wierszu na nagłówek i zwinięty kawałek, a rozwinięty — tyle, ile ma
-    // wierszy; rozwinięcie okno podnosi. Życzenie musi dawać tę samą odpowiedź przy pytaniu
-    // o rozmiar i przy malowaniu (`Footed` w talcite), więc odejmuje tylko to, co stoi pod widokiem
-    // w tej samej kolumnie — inaczej każde pytanie odejmowałoby od mniejszego pokoju, a nadmiar
-    // szedłby w puste wiersze przy przyciskach.
+    // The dialog is as tall as the plan, but not taller than the room (`spare` has taken the menu and
+    // key bar rows from it): a row for the side titles and a row for each heading and folded hunk,
+    // and as many rows as an expanded hunk has; expanding raises the dialog. The wish must give the
+    // same answer when asked for the size and when painting (`Footed` in talcite), so it subtracts
+    // only what stands below the view in the same column; otherwise every question would subtract
+    // from a smaller room, and the excess would go into empty rows by the buttons.
     const Held* mine = &kept;
 
     const auto box = std::make_shared<talcite::ui::Box>([below, mine](talcite::ui::Size room) {
@@ -764,7 +789,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
     kept.status->role("twa.hint");
 
-    // Kłopot ze źródłem stoi nad widokiem, zawinięty: kolumna daje widokowi to, co zostało.
+    // A problem with a source stands above the view, wrapped: the column gives the view what is left.
     if (!kept.plan.hitches.empty()) {
         const auto hitch = std::make_shared<talcite::ui::Span>(hitched(kept.plan.hitches, said));
 
@@ -808,10 +833,10 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     kept.carry->primary(true);
 
-    // Raport idzie do `.twa/reports` w korzeniu biblioteki, pod datą i godziną — obok historii, którą
-    // twa i tak tam trzyma, i bez pytania o miejsce. Piszemy na puli; wiersz stanu mówi, gdzie leży.
-    // Obietnicę zwalniamy w ostatnim ogniwie, jak przy wyborze kandydata — nie w `finally`, bo to
-    // ogniwo samo należy do zwalnianej obietnicy.
+    // The report goes to .twa/reports in the library root, under the date and time, next to the
+    // history twa keeps there anyway, without asking for a place. It is written on the pool; the
+    // status line says where it lies. The promise is released in the last link, as with a candidate
+    // choice, not in `finally`, because that link itself belongs to the promise being released.
     (void)report->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         Held& mine = *kept_;
 
@@ -866,9 +891,9 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
         return true;
     });
 
-    // **Enter: kandydaci pozycji pod kursorem** (L6c2a) — przy porządkowaniu i wrzucaniu (L8), gdy okno
-    // dostało szukanie. Wybór liczy plan od nowa na puli; potem widok staje z tymi samymi
-    // zaznaczeniami, a pozycja, za której kandydatem poszedł człowiek, dochodzi do zaznaczonych.
+    // Enter: the candidates of the item under the cursor, when tidying or dropping and when the
+    // dialog was given a search. A choice computes the plan anew on the pool; then the view is
+    // rebuilt with the same ticks, and the item whose candidate the user picked joins the ticked.
     (void)kept.viewer->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         Held& mine = *kept_;
 
@@ -911,7 +936,8 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
             const std::optional<std::size_t> candidate =
                 answer->kind == CandidatesDialog::Answer::Kind::picked ? std::optional{answer->chosen} : std::nullopt;
 
-            // Serial za wybranym kandydatem bierze jeszcze ze źródła lata i tytuły odcinków (L9b).
+            // A series following the chosen candidate also takes the years and episode titles from
+            // the source.
             const std::optional<shelf::Search> search = self.search;
 
             self.choosing.emplace(shelf::chosen(std::move(given), which, candidate)
@@ -992,8 +1018,11 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
 PlanDialog::~PlanDialog() = default;
 
+// The plan to carry out: only the ticked items, all as certain; nothing when the dialog was
+// cancelled.
 std::optional<shelf::Plan> PlanDialog::chosen() const { return kept_->chosen; }
 
+// The whole plan with the user's candidate choices, for the match cache.
 const shelf::Plan& PlanDialog::plan() const { return kept_->plan; }
 
 }

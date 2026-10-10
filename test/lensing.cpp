@@ -26,9 +26,9 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Soczewka** (L4): plan bez sieci przy wejściu do korzenia biblioteki — znaczki stanu w kolumnie,
-// tytuł kandydata, za którym pozycja pójdzie, i wiersz stanu, który mówi, co zrobi Alt+U. Źródło to
-// atrapa pod nazwą TMDB, która liczy pytania: soczewka nie ma prawa jej pytać.
+// The lens: a plan made without the network on entering a library root, shown as state marks in a
+// column, the title of the candidate the item will follow, and a status line saying what Alt+U will
+// do. The source is a fake named TMDB that counts the questions it gets: the lens must never ask it.
 
 using namespace twa::shelf;
 
@@ -36,10 +36,13 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// The XML codec on pugixml.
 twa::codecs::Xml xml() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// A Jellyfin film library at `root`.
 Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
 
+// Writes a file at a path relative to `root`, creating the folders on the way.
 void put(const stdfs::path& root, const std::string& relative, const std::string& content = "wideo") {
     const stdfs::path where = root / talcite::fs::from_string(relative);
 
@@ -50,6 +53,7 @@ void put(const stdfs::path& root, const std::string& relative, const std::string
     std::ofstream{where, std::ios::binary} << content;
 }
 
+// A TMDB film candidate with a title, year, number and original title.
 Candidate movie(std::string title, int year, std::string id, std::string original) {
     Candidate made;
 
@@ -66,12 +70,16 @@ class Counted : public Source {
 public:
     explicit Counted(std::map<std::string, std::vector<Candidate>> answers) : answers_(std::move(answers)) {}
 
+    // The fake goes by the name TMDB.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The fake's id is that of TMDB.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // Only films are looked up.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie; }
 
+    // Counts the question and answers with the candidates recorded for the title, or none.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
         calls.fetch_add(1);
 
@@ -81,10 +89,12 @@ public:
         return talcite::Promise<std::vector<Candidate>>{[given](auto resolve, auto) { resolve(given); }};
     }
 
+    // Gives the candidate's own card as the details.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
 
+    // Gives an empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
     }
@@ -95,8 +105,10 @@ private:
     std::map<std::string, std::vector<Candidate>> answers_;
 };
 
+// The fake as the only source.
 std::vector<talcite::Seam<Source>> sourced(const std::shared_ptr<Counted>& one) { return {talcite::Seam<Source>{one}}; }
 
+// A search over the fake, in Polish with English as the fallback.
 Search search(const std::shared_ptr<Counted>& one) {
     Search made;
 
@@ -106,21 +118,25 @@ Search search(const std::shared_ptr<Counted>& one) {
     return made;
 }
 
+// The library's match cache as it is on disk, or empty when there is none.
 std::string remembered(const stdfs::path& root) {
     std::ifstream input{root / ".twa" / "matches.json", std::ios::binary};
 
     return std::string{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Turns the loop until the panel shows `until` with its entries; says whether that happened.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
+// Turns the loop until the lens has finished and the panel has a judgment for `at`; says whether
+// that happened.
 bool judged(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& at) {
     return awaited(loop, [&one, &at] { return !one.lens_due() && one.judgment(at) != nullptr; });
 }
 
-// Wiersz panelu, który niesie nazwę; pusto, gdy go nie ma.
+// The screen row that carries the text, or empty when there is none.
 std::string line_with(const talcite::View& seen, const std::string& said) {
     for (int y = 0; y < seen.size().high; ++y)
         if (const std::string one = read(seen, y); one.find(said) != std::string::npos) return one;
@@ -128,10 +144,12 @@ std::string line_with(const talcite::View& seen, const std::string& said) {
     return {};
 }
 
+// The panel's mark for a lens state, as UTF-8.
 std::string sign(const twa::ui::Panel& one, const char* state) {
     return talcite::utf8::encode(one.sign(std::string{"twa.state."} + state));
 }
 
+// Puts the left panel's cursor on the entry at `at`.
 void stand(twa::ui::Panels& one, const stdfs::path& at) {
     for (std::size_t row = 0; row < one.left()->entries().size(); ++row)
         if (one.left()->entries()[row].where == at) one.left()->table()->which(row);
@@ -139,9 +157,10 @@ void stand(twa::ui::Panels& one, const stdfs::path& at) {
 
 }
 
-// Z planu na wiersze: stan, ilu kandydatów, dokąd i tożsamość — tylko gdy jest wybrany kandydat, w jego
-// języku. Pozycja z kilku miejsc daje wiersz każdemu.
-TRIAL("Soczewka: judged — stan, kandydaci, cel, tożsamość wybranego i wiersz dla każdej części") {
+// From a plan to rows: the state, how many candidates, the destination and the identity, the last
+// only when a candidate is chosen, and in its language. An item made of several places gives a row to
+// each of them.
+TRIAL("Lens: judged gives the state, candidates, destination, identity of the chosen one and a row for each part") {
     Plan plan;
 
     Placement doubtful;
@@ -183,9 +202,9 @@ TRIAL("Soczewka: judged — stan, kandydaci, cel, tożsamość wybranego i wiers
     same(made[3].standing, Standing::certain);
 }
 
-// Plan bez sieci: pamięć odpowiada, źródło nie słyszy pytania, a pamięć na dysku się nie zmienia —
-// także wpis pozycji, której w planie już nie ma, zostaje.
-TRIAL("Soczewka: reckoned nie pyta źródeł i nie rusza pamięci na dysku") {
+// A plan without the network: the cache answers, the source hears no question, and the cache on disk
+// does not change; even the entry of an item no longer in the plan stays.
+TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
     const stdfs::path root = nooked("twa-soczewka-pamiec");
 
     put(root, "heat.mkv");
@@ -217,10 +236,11 @@ TRIAL("Soczewka: reckoned nie pyta źródeł i nie rusza pamięci na dysku") {
     same(made.placements.front().candidates.front().candidate.card.identity.title, std::string{"Gorączka"});
 }
 
-// Panel w korzeniu biblioteki: „…" przy pozycjach, dopóki soczewka liczy, potem znaczki — w porządku,
-// pewna, do potwierdzenia — tytuł kandydata z pamięci w języku z ustawień, a wiersz stanu mówi, dokąd
-// pewna pójdzie i ilu kandydatów czeka. Źródło nie słyszy pytania.
-TRIAL("Soczewka: panel w korzeniu biblioteki — znaczki, tytuł kandydata i wiersz stanu") {
+// The panel in a library root: "…" next to the items while the lens is working, then the marks (in
+// order, certain, to confirm), the title of the candidate from the cache in the configured language,
+// and a status line saying where a certain item will go and how many candidates are waiting. The
+// source hears no question.
+TRIAL("Lens: the panel in a library root shows marks, the candidate title and the status line") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -277,7 +297,7 @@ TRIAL("Soczewka: panel w korzeniu biblioteki — znaczki, tytuł kandydata i wie
 
     ought(anywhere(one.render({{0, 0}, {140, 30}}), "→ The Matrix (1999)"));
 
-    // Odświeżenie liczy od nowa, a dawne znaczki stoją, dopóki nie przyjdą nowe.
+    // A refresh computes everything again, and the old marks stay until the new ones arrive.
     put(root, "Obcy.mkv");
 
     one.revisit(root);
@@ -288,10 +308,11 @@ TRIAL("Soczewka: panel w korzeniu biblioteki — znaczki, tytuł kandydata i wie
 
 }
 
-// Wynik soczewki w panelu: kilka pozycji pod jednym wierszem daje stan najpilniejszy, pozycja w środku
-// wiersza nie daje mu tożsamości ani celu, wpis bez pozycji półki też ma zdanie w wierszu stanu,
-// a liczenie w toku znaczy „…" pozycje, o których soczewka jeszcze nic nie wie.
-TRIAL("Soczewka: worek bierze stan najpilniejszy, a liczenie w toku ma znak") {
+// The lens result in the panel: several items under one row give the most urgent state, an item
+// inside the row gives it neither an identity nor a destination, an entry with no shelf item also
+// gets a sentence in the status line, and work in progress marks with "…" the items the lens knows
+// nothing about yet.
+TRIAL("Lens: a folder of several items takes the most urgent state, and work in progress has a mark") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -341,15 +362,15 @@ TRIAL("Soczewka: worek bierze stan najpilniejszy, a liczenie w toku ma znak") {
     same(worek->candidates, std::size_t{0});
     same(talcite::fs::to_string(worek->to), std::string{"Worek"});
 
-    // Ścieżka spoza katalogu panelu nie ma wyniku, choćby nazwa się zgadzała.
+    // A path outside the panel's folder has no result, even when the name matches.
     ought(left.judgment(root.parent_path() / "notatki.txt") == nullptr);
 
-    // Wpis, którego półka nie poznała, z wynikiem soczewki: zdanie o kolizji.
+    // An entry the shelf did not recognize, with a lens result: a sentence about the collision.
     stand(one, root / "notatki.txt");
 
     ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " collides; Alt+T shows the plan"));
 
-    // Pozycja bez wyniku nie ma znaku, dopóki soczewka nie liczy — potem „…".
+    // An item without a result has no mark until the lens is working, then "…".
     ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(sign(left, "pending")) == std::string::npos);
 
     left.lensed();
@@ -357,9 +378,10 @@ TRIAL("Soczewka: worek bierze stan najpilniejszy, a liczenie w toku ma znak") {
     ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(sign(left, "pending")) != std::string::npos);
 }
 
-// Soczewka jest tylko w korzeniu biblioteki filmów: w jej podkatalogu i poza biblioteką znaczków nie
-// ma. Wejście gdzie indziej w trakcie liczenia zrywa je — wynik nie trafia do panelu.
-TRIAL("Soczewka: tylko w korzeniu biblioteki, a odejście zrywa liczenie") {
+// The lens works only in the root of a film library: in its subfolders and outside the library there
+// are no marks. Entering another folder while the lens is working cancels it, and the result never
+// reaches the panel.
+TRIAL("Lens: only in a library root, and leaving cancels the work") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -385,7 +407,7 @@ TRIAL("Soczewka: tylko w korzeniu biblioteki, a odejście zrywa liczenie") {
 
     ought(!one.left()->lens_due());
     ought(one.left()->judgment(root / "Heat (1995)" / "Heat (1995).mkv") == nullptr);
-    // Wiersz podkatalogu o nazwie pozycji z korzenia nie bierze jej znaczka.
+    // A subfolder row named like an item in the root does not take that item's mark.
     ought(one.left()->judgment(root / "Heat (1995)" / "solaris.mkv") == nullptr);
 
     one.visit(one.left(), outside);
@@ -397,7 +419,7 @@ TRIAL("Soczewka: tylko w korzeniu biblioteki, a odejście zrywa liczenie") {
     ought(!one.left()->lens_due());
     ought(one.left()->judgment(outside / "solaris.mkv") == nullptr);
 
-    // Korzeń, a zaraz potem gdzie indziej: liczenie korzenia nie dochodzi.
+    // The root and right after it somewhere else: the root's computation never arrives.
     one.visit(one.left(), root);
     one.visit(one.left(), outside);
 
@@ -408,13 +430,13 @@ TRIAL("Soczewka: tylko w korzeniu biblioteki, a odejście zrywa liczenie") {
     ought(one.left()->judgment(root / "solaris.mkv") == nullptr);
     ought(!one.left()->lens_due());
 
-    // Z powrotem w korzeniu: znaczki są.
+    // Back in the root: the marks are there.
     one.visit(one.left(), root);
 
     ought(turned(loop, *one.left(), root));
     ought(judged(loop, *one.left(), root / "solaris.mkv"));
 
-    // I znów w podkatalogu: znaczki korzenia zostają w korzeniu.
+    // In the subfolder again: the root's marks stay in the root.
     one.visit(one.left(), root / "Heat (1995)");
 
     ought(turned(loop, *one.left(), root / "Heat (1995)"));
@@ -422,9 +444,9 @@ TRIAL("Soczewka: tylko w korzeniu biblioteki, a odejście zrywa liczenie") {
 
 }
 
-// Biblioteka muzyki (L12d) też ma soczewkę: wiersz wykonawcy bierze stan swojego albumu, a ten idzie
-// pod nazwę z układu.
-TRIAL("Soczewka: biblioteka muzyki ma znaczki, katalog wykonawcy bierze stan albumu") {
+// A music library has a lens too: the artist's row takes the state of its album, which goes under the
+// name the layout gives it.
+TRIAL("Lens: a music library has marks, and an artist folder takes the state of its album") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -449,9 +471,10 @@ TRIAL("Soczewka: biblioteka muzyki ma znaczki, katalog wykonawcy bierze stan alb
     if (band != nullptr) same(band->standing, Standing::certain);
 }
 
-// Tani sprawdzian propozycji: trzy rzeczy, które wyglądają na film — wideo albo katalog z rokiem
-// 1900–2099 w nazwie, oddzielonym od innych cyfr. Ukryte się nie liczą; inne pliki też nie.
-TRIAL("Propozycja: promising — trzy rzeczy, które wyglądają na film") {
+// The cheap test for a proposal: three things that look like a film, either a video or a folder with a
+// year 1900–2099 in its name, set apart from other digits. Hidden entries do not count, and neither
+// do other files.
+TRIAL("Proposal: promising means three things that look like films") {
     const auto entry = [](const std::string& name, talcite::fs::Kind kind) {
         talcite::fs::Entry made;
 
@@ -476,10 +499,10 @@ TRIAL("Propozycja: promising — trzy rzeczy, które wyglądają na film") {
                                                     entry("b.mp4", Kind::file)}));
 }
 
-// Katalog spoza biblioteki, który wygląda na filmy, dostaje zdanie w wierszu podpowiedzi z liczbą
-// pozycji i skrótem; zdanie schodzi przy następnym wejściu panelu. Katalog z dwoma filmami, katalog
-// z muzyką i biblioteka — zdania nie dostają. Nic z tego nie pisze na dysk.
-TRIAL("Propozycja: katalog z filmami dostaje zdanie, a pozostałe nie") {
+// A folder outside any library that looks like films gets a sentence in the hint line with the number
+// of items and the shortcut; the sentence goes away when the panel next enters a folder. A folder with
+// two films, a folder of music and a library get no sentence. None of this writes to disk.
+TRIAL("Proposal: a folder of films gets a sentence and the others do not") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -502,7 +525,8 @@ TRIAL("Propozycja: katalog z filmami dostaje zdanie, a pozostałe nie") {
     put(music, "b.mp3");
     put(music, "c.mp3");
 
-    // Trzy katalogi z rokiem, a w nich muzyka: sprawdzian tani przechodzi, zajrzenie mówi „nie filmy".
+    // Three folders with a year, holding music: the cheap test passes, and looking inside says "not
+    // films".
     const stdfs::path albums = nooked("twa-propozycja-albumy");
 
     put(albums, "Band - First (1999)/01.mp3");
@@ -541,9 +565,9 @@ TRIAL("Propozycja: katalog z filmami dostaje zdanie, a pozostałe nie") {
     ought(!stdfs::exists(albums / ".twa"));
 }
 
-// `auto`: katalog, który wygląda na filmy, staje się biblioteką przy samym wejściu i dostaje
-// soczewkę. `menu`: nic — ani zdania, ani biblioteki.
-TRIAL("Propozycja: auto zakłada bibliotekę przy wejściu, menu milczy") {
+// With "auto", a folder that looks like films becomes a library on mere entry and gets the lens. With
+// "menu", nothing happens: neither a sentence nor a library.
+TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -592,10 +616,10 @@ TRIAL("Propozycja: auto zakłada bibliotekę przy wejściu, menu milczy") {
     }));
 }
 
-// `auto` na nośniku, na którym `.twa` nie da się założyć (tu w jego miejscu stoi plik): biblioteka
-// nie powstaje, wiersz podpowiedzi mówi dlaczego, korzeń nie trafia do spisu znanych bibliotek,
-// a odwiedziny innych katalogów idą dalej — dawniej każde następne wejście w obu panelach padało.
-TRIAL("Propozycja: auto bez możliwości zapisu mówi to i nie psuje odwiedzin") {
+// "auto" on a medium where the .twa folder cannot be created (here a file stands in its place): no
+// library is made, the hint line says why, the root does not go into the list of known libraries,
+// and visits to other folders carry on in both panels.
+TRIAL("Proposal: auto without write access says so and does not break visits") {
     talcite::Loop loop;
 
     const stdfs::path home = nooked("twa-propozycja-oporna-ust");

@@ -15,19 +15,21 @@
 
 #include "den.hpp"
 
-// **Udostępnianie między komputerami — to, co oba końce muszą wiedzieć tak samo** (S1b).
+// Sharing between computers: what both ends must know in the same way.
 //
-// Rozmowa zaczyna się jawnie: biorący przedstawia się jedną ramką (wersje, które zna, etykieta
-// zaproszenia, stały znak swojego komputera), udostępniający odpowiada wersją albo powodem odmowy.
-// Dopiero potem uzgodnienie klucza na słowie — droga ze szwu `Agreements`, w rozmowie CPace, w próbach
-// cokolwiek — i kanał szyfrowany. Kontekst uzgodnienia wiąże wersję i etykietę.
+// The exchange starts in the clear: the taker introduces itself with one frame (the versions it
+// knows, the invitation's label, the permanent mark of its computer), and the sharer answers with a
+// version or a reason for refusing. Only then come the key agreement on the word (taken from the
+// `Agreements` seam: CPace in real use, anything in tests) and the encrypted channel. The agreement
+// context binds the version and the label.
 //
-// W kanale każda wiadomość to koperta: długość nagłówka w czterech bajtach, nagłówek JSON i treść
-// binarna (kawałek pliku). Biorący pyta o las (`open`: pliki z rozmiarem, czasem i rodzajem, każdy
-// pod numerem) i o kawałki (`read`: numer, od którego bajtu, ile); kawałek idzie paczkami po
-// mebibajcie, każda z SHA-256 w nagłówku, żeby biorący przy wznawianiu wiedział, co ma dobre.
-// Pliki adresuje numer serwera, nigdy nazwa — nazwa od obcego służy tylko do pokazania i ułożenia,
-// a biorący sprawdza las twardo (`checked`), zanim cokolwiek z niego weźmie.
+// In the channel every message is an envelope: the length of the head in four bytes, a JSON head and
+// a binary body (a piece of a file). The taker asks for the forest (open: the files with size, time
+// and kind, each under a number) and for pieces (read: number, starting byte, how many); a piece
+// travels in parcels of one mebibyte, each with its SHA-256 in the head, so that on resuming the
+// taker knows what it already has intact. Files are addressed by the server's number, never by name:
+// a name from a stranger is only for showing and arranging, and the taker checks the forest strictly
+// (`checked`) before it takes anything from it.
 namespace twa::share {
 
 namespace {
@@ -45,6 +47,7 @@ constexpr std::size_t longest_name = 255;
 
 constexpr std::size_t deepest = 32;
 
+// The text with ASCII capitals made lowercase, for comparing names the way Windows does.
 std::string lowered(std::string text) {
     for (char& one : text)
         if (one >= 'A' && one <= 'Z') one = static_cast<char>(one - 'A' + 'a');
@@ -52,7 +55,7 @@ std::string lowered(std::string text) {
     return text;
 }
 
-// Ścieżka do pokazania zawsze z ukośnikiem — biorący może stać na innym systemie.
+// A path for showing, always with forward slashes, since the taker may run on another system.
 std::string slashed(const stdfs::path& relative) {
     std::string made;
 
@@ -65,8 +68,9 @@ std::string slashed(const stdfs::path& relative) {
     return made;
 }
 
-// Część ścieżki od obcego: niepusta, nie `.` ani `..`, bez ukośników obu rodzajów, dwukropka
-// i znaków sterujących (żaden z nich nie przeżyje drogi na dysk Windows), nie za długa.
+// Whether a path part from a stranger is acceptable: not empty, not `.` or `..`, free of both kinds
+// of slash, of the colon and of control characters (none of them survives the way onto a Windows
+// disk), and not longer than `longest_name` bytes.
 bool decent(const std::string& part) {
     if (part.empty() || part == "." || part == ".." || part.size() > longest_name) return false;
 
@@ -77,19 +81,24 @@ bool decent(const std::string& part) {
     });
 }
 
+// A non-negative JSON integer, or nothing for a missing, non-integer or negative value.
 std::optional<std::uint64_t> whole(const Value* one) {
     if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
 
     return static_cast<std::uint64_t>(*one->integer());
 }
 
+// Rejects the whole forest, saying why.
 [[noreturn]] void refused(const std::string& why) { throw talcite::Trouble{"The shared forest is malformed: " + why + "."}; }
 
-// Słowo zaproszenia jako hasło CPace, kontekst z wersją i etykietą (`context_of`).
+// Uses the invitation's word as the CPace password, with the context carrying the version and the
+// label (`context_of`).
 class Paced : public Agreements {
 public:
+    // Agreements made with the given cipher provider.
     explicit Paced(talcite::Seam<talcite::CipherProvider> cipher) : cipher_(std::move(cipher)) {}
 
+    // A CPace handshake for one side of the exchange.
     [[nodiscard]] std::shared_ptr<talcite::net::Handshake> made(talcite::net::Side side, const std::string& word,
                                                                 const std::string& context) const override {
         return talcite::net::cpace(side, talcite::bytes(word), context, cipher_);
@@ -101,23 +110,30 @@ private:
 
 }
 
+// The context of the key agreement: the protocol version and the invitation's label, so that both
+// ends agree only when they speak the same version about the same invitation.
 std::string context_of(const std::string& label) { return "twa share " + std::to_string(wire_version) + " " + label; }
 
+// The key agreements used outside tests: CPace.
 std::shared_ptr<const Agreements> paced(talcite::Seam<talcite::CipherProvider> cipher) {
     return std::make_shared<Paced>(std::move(cipher));
 }
 
-// Majak w sieci lokalnej: znacznik to skrót kontekstu (wersja i etykieta), nie sama etykieta —
-// majak ich nie zna, a obcy w sieci widzi tylko skrót. Odpowiedź: wersja i port serwera; adres
-// pytający bierze z nadawcy odpowiedzi.
+// The tag a beacon in the local network looks for: the hash of the context (version and label), not
+// the label itself. The beacon does not know them, and a stranger in the network sees only the hash.
+// The answer carries the version and the server's port; the asker takes the address from the
+// answer's sender.
 talcite::Bytes beacon_tag(const std::string& label) {
     return talcite::summed(talcite::Sum::sha256, talcite::bytes(context_of(label)));
 }
 
+// The beacon's answer: the protocol version and the server's port, as JSON.
 talcite::Bytes beaconed(const codecs::Json& json, std::uint16_t port) {
     return json.encoded(Value{Object{{"version", Value{wire_version}}, {"port", Value{static_cast<std::int64_t>(port)}}}});
 }
 
+// The server's port from a beacon's answer, or nothing when the answer is not JSON, speaks another
+// version or carries a port outside 1 to 65535.
 std::optional<std::uint16_t> unbeaconed(const codecs::Json& json, const talcite::Bytes& payload) {
     Value told;
 
@@ -137,8 +153,8 @@ std::optional<std::uint16_t> unbeaconed(const codecs::Json& json, const talcite:
     return static_cast<std::uint16_t>(*port->integer());
 }
 
-// Koperta: długość nagłówka w czterech bajtach, nagłówek, treść. Całość ogranicza kanał (cztery
-// mebibajty), więc nagłówek nie ma tu osobnej granicy poza tą.
+// An envelope: the head's length in four bytes (big-endian), the head, the body. The channel limits
+// the whole message (four mebibytes), so the head has no separate limit here.
 talcite::Bytes enveloped(const codecs::Json& json, const Value& head, const talcite::Bytes& body) {
     const talcite::Bytes told = json.encoded(head);
 
@@ -153,6 +169,8 @@ talcite::Bytes enveloped(const codecs::Json& json, const Value& head, const talc
     return made;
 }
 
+// Opens an envelope. Throws when the message is shorter than its declared head or the head is not a
+// JSON object.
 Envelope unenveloped(const codecs::Json& json, const talcite::Bytes& message) {
     if (message.size() < 4) throw talcite::Trouble{"The message has no head."};
 
@@ -172,6 +190,8 @@ Envelope unenveloped(const codecs::Json& json, const talcite::Bytes& message) {
     return made;
 }
 
+// The forest as the sharer sends it: for each file its number, slash-separated path, size, change
+// time in seconds, media kind and, for a runnable file only, the x flag.
 Value described(const std::vector<Shared>& forest) {
     Array made;
 
@@ -190,11 +210,11 @@ Value described(const std::vector<Shared>& forest) {
     return Value{std::move(made)};
 }
 
-// Las od udostępniającego, sprawdzony, zanim biorący cokolwiek z niego weźmie: numery po kolei,
-// ścieżki względne z przyzwoitych części, bez `.twa`, bez powtórzeń (także różniących się samą
-// wielkością liter — Windows ich nie rozróżni), rodzaj zgodny z rozszerzeniem liczonym u nas,
-// rozmiar w granicach rozsądku. Jedna wada odrzuca cały las: udostępniający, który się myli w
-// jednym miejscu, nie zasługuje na zaufanie w pozostałych.
+// The sharer's forest, checked before the taker takes anything from it: numbers in order, relative
+// paths made of acceptable parts, nothing inside .twa, no repeats (also none that differ only in
+// letter case, which Windows does not tell apart), a kind that matches the extension as we judge
+// it, and a sane size. A single flaw rejects the whole forest: a sharer that is wrong in one place
+// deserves no trust in the others.
 std::vector<Shared> checked(const Value& forest, bool gapless) {
     const talcite::json::Array* list = forest.array();
 
@@ -214,8 +234,8 @@ std::vector<Shared> checked(const Value& forest, bool gapless) {
         const Value* changed = talcite::json::member(each, "changed");
         const Value* media = talcite::json::member(each, "media");
 
-        // Las z rozmowy ma numery po kolei; zapisane zlecenie ze skrzynki trzyma tylko wybrane pliki,
-        // więc numery rosną, ale z przerwami.
+        // A forest from the exchange is numbered consecutively; a stored order from a mailbox keeps
+        // only the chosen files, so its numbers grow but with gaps.
         if (!index || (gapless ? *index != made.size() : !made.empty() && *index <= made.back().index)) refused("files out of order");
 
         if (!size || *size > biggest_file) refused("a size out of range");
@@ -266,6 +286,7 @@ std::vector<Shared> checked(const Value& forest, bool gapless) {
     return made;
 }
 
+// The bytes as lowercase hexadecimal digits.
 std::string hex_of(const talcite::Bytes& bytes) {
     static constexpr char digits[] = "0123456789abcdef";
 
@@ -279,8 +300,8 @@ std::string hex_of(const talcite::Bytes& bytes) {
     return made;
 }
 
-// Dokładnie tyle bajtów, ile trzeba — ani jednego więcej: po przywitaniu ten sam strumień bierze
-// kanał szyfrowany, a bajt przeczytany za daleko przepadłby mu z uzgodnienia.
+// Reads exactly as many bytes as needed and not one more: after the greeting the encrypted channel
+// takes over the same stream, and a byte read too far would be lost from its key agreement.
 talcite::Promise<talcite::Bytes> exactly(talcite::net::Stream stream, std::size_t much, talcite::net::Patience patience) {
     if (much == 0) return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
 
@@ -299,7 +320,7 @@ talcite::Promise<talcite::Bytes> exactly(talcite::net::Stream stream, std::size_
     });
 }
 
-// Jedna jawna ramka przywitania: długość, najwyżej cztery kilobajty, i JSON.
+// Reads one clear greeting frame: its length (at most `widest_greeting`, 4096 bytes) and the JSON.
 talcite::Promise<Value> greeted(talcite::net::Stream stream, codecs::Json json, talcite::net::Patience patience) {
     return exactly(stream, 4, patience).then([stream, json, patience](const talcite::Bytes& head) {
         std::size_t much = 0;
@@ -312,6 +333,8 @@ talcite::Promise<Value> greeted(talcite::net::Stream stream, codecs::Json json, 
     });
 }
 
+// Sends one clear greeting frame. An encoding failure comes back as a rejected promise, not as an
+// exception.
 talcite::Promise<void> greet(talcite::net::Stream stream, const codecs::Json& json, const Value& what,
                              talcite::net::Patience patience) {
     talcite::Bytes made;

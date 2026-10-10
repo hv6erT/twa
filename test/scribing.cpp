@@ -44,7 +44,8 @@ using twa::ui::EditScreen;
 
 namespace {
 
-// Rozwinięte menu paska: pasek mówi, które menu jest bieżące, a menu — czy jest rozwinięte.
+// The bar's unfolded menu, or null: the bar tells which menu is current, and the menu whether it is
+// unfolded.
 talcite::ui::Menu* unfolded(const talcite::ui::Menubar& bar) {
     talcite::ui::Menu* one = bar.current();
 
@@ -53,7 +54,7 @@ talcite::ui::Menu* unfolded(const talcite::ui::Menubar& bar) {
 
 namespace stdfs = std::filesystem;
 
-// Katalog z plikiem `plik.txt` (`abc`), świeży przy każdym wołaniu.
+// A folder with the file plik.txt holding `abc`, fresh on every call.
 stdfs::path nook() {
     const stdfs::path made = nooked("twa-edytor");
 
@@ -62,6 +63,7 @@ stdfs::path nook() {
     return made;
 }
 
+// The raw contents of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
@@ -72,7 +74,7 @@ std::string inside(const stdfs::path& where) {
     return held.str();
 }
 
-// Obracamy pętlę i malujemy, aż kartka przestanie czekać: plik czyta pula.
+// Turns the loop and paints until the draft stops waiting; the pool reads the file.
 bool edited(talcite::Loop& loop, EditScreen& one) {
     return awaited(loop, [&one] {
         (void)one.render({{0, 0}, {80, 24}});
@@ -81,6 +83,7 @@ bool edited(talcite::Loop& loop, EditScreen& one) {
     });
 }
 
+// Collects every node of type `T` in the tree under `under`, the node itself included.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* one = dynamic_cast<T*>(&under)) into.push_back(one);
@@ -88,6 +91,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
 }
 
+// Every node of type `T` in the tree under `under`.
 template <typename T>
 std::vector<T*> all(talcite::ui::Node& under) {
     std::vector<T*> made;
@@ -97,12 +101,13 @@ std::vector<T*> all(talcite::ui::Node& under) {
     return made;
 }
 
-// Ekran edytora z licznikami tego, co zgłosił — tak, jak słucha go `Program`.
+// Counters of what the editor screen reported, listening to it the way `Program` does.
 struct Heard {
     int done = 0;
     int stay = 0;
     std::vector<stdfs::path> saved;
 
+    // Starts listening to the screen's done, stay and saved events.
     explicit Heard(EditScreen& one) {
         (void)one.on<twa::ui::DoneEvent>([this](twa::ui::DoneEvent&) {
             ++done;
@@ -126,11 +131,11 @@ struct Heard {
 
 }
 
-// --- Otwarcie, zapis, wyjście ---------------------------------------------------------------------
+// --- Opening, saving, leaving ---------------------------------------------------------------------
 
-// Podpowiedzi w menu liczy `spelled` z klawisza w tabeli czynności — tego samego, który działa.
-// Napisy są dokładnie takie jak w mcedicie i jak te, które dawniej stały w menu wpisane ręką.
-TRIAL("Edytor: podpowiedzi w menu to klawisze z tabeli czynności") {
+// `spelled` works out the menu hints from the key in the table of actions, the same key that works.
+// The captions are exactly as in mcedit.
+TRIAL("Editor: menu hints are the keys from the table of actions") {
     twa::Settings settings;
 
     EditScreen one{settings};
@@ -146,7 +151,7 @@ TRIAL("Edytor: podpowiedzi w menu to klawisze z tabeli czynności") {
                                           "S-Ins", "F7", "S-F7", "F4", "M-l", "", "", "", "", "", "", ""}));
 }
 
-TRIAL("Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi DoneEvent") {
+TRIAL("Editor: edit reads the file in the background, F2 saves and sends SavedEvent, F10 sends DoneEvent") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -156,16 +161,16 @@ TRIAL("Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi 
     EditScreen one{settings};
     Heard heard{one};
 
-    // Plik czyta pula: do przyjścia kartka stoi ramką i sama trzyma ognisko, potem ognisko
-    // przechodzi do dokumentu.
+    // The pool reads the file: until it arrives, the draft stands as a frame and holds the focus
+    // itself, then the focus moves to the document.
     one.edit(where / "plik.txt");
 
     same(one.draft()->where(), where / "plik.txt");
     ought(one.draft()->awaiting());
     ought(one.draft()->focused());
 
-    // Póki plik nie doszedł, czynności na treści nic nie robią: nie ma okna szukania ani skoku,
-    // a zapis nie zaczyna się.
+    // Until the file has arrived, actions on the content do nothing: no search or jump window, and
+    // no save starts.
     one.search(twa::ui::SearchDialog::Mode::find);
     one.jump();
     one.save();
@@ -173,7 +178,7 @@ TRIAL("Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi 
     ought(one.modals()->current() == nullptr);
     ought(!one.draft()->editor()->busy());
 
-    // Wiersz 0 to pasek menu edytora, wiersz stanu pod nim.
+    // Row 0 is the editor's menu bar, with the status row below it.
     ought(read(one.render({{0, 0}, {80, 24}}), 0).find("File  Edit  Search") != std::string::npos);
     ought(read(one.render({{0, 0}, {80, 24}}), 1).starts_with("plik.txt   loading"));
 
@@ -186,13 +191,13 @@ TRIAL("Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi 
     same(read(made, 2), std::string{"abc"});
     ought(read(made, 23).find("Save") != std::string::npos);
 
-    // Czynności na treści czekają, póki treści nie ma — tu już jest.
+    // Actions on the content wait while there is no content; here it has arrived.
     typed(one, "X");
     ought(one.draft()->editor()->dirty());
 
-    // F2 zapisuje przez pulę: w trakcie edytor jest zajęty i brudny, a wiersz stanu mówi o zapisie;
-    // dziennik pierze się po spełnieniu, gdy plik już stoi na dysku. Wtedy — i tylko wtedy —
-    // ekran mówi `SavedEvent` ze ścieżką.
+    // F2 saves through the pool: meanwhile the editor is busy and dirty, and the status row speaks of
+    // saving; the journal is cleaned once the save is fulfilled, when the file is on disk. Then, and
+    // only then, the screen sends `SavedEvent` with the path.
     ought(pressed(one, talcite::ui::Code::f2));
 
     ought(one.draft()->editor()->busy());
@@ -200,7 +205,7 @@ TRIAL("Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi 
     ought(heard.saved.empty());
     ought(read(one.render({{0, 0}, {80, 24}}), 1).find("saving") != std::string::npos);
 
-    // Drugie F2 w trakcie nie zaczyna drugiego zapisu.
+    // A second F2 meanwhile does not start a second save.
     ought(pressed(one, talcite::ui::Code::f2));
 
     same(one.draft()->where(), where / "plik.txt");
@@ -211,13 +216,13 @@ TRIAL("Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi 
     same(inside(where / "plik.txt"), std::string{"Xabc"});
     ought(!stdfs::exists(where / "plik.txt.new"));
 
-    // Pętla obraca się dalej, a zdarzenie było jedno — drugie F2 nie zaczęło drugiego zapisu.
+    // The loop keeps turning, and there was one event: the second F2 did not start a second save.
     for (int turns = 0; turns < 20; ++turns) (void)loop.turn();
 
     same(heard.saved.size(), std::size_t{1});
     same(heard.saved[0], where / "plik.txt");
 
-    // F10 bez zmian odchodzi bez pytania: dokument zwolniony, `DoneEvent` raz.
+    // F10 without changes leaves without asking: the document is released, `DoneEvent` once.
     ought(pressed(one, talcite::ui::Code::f10));
 
     ought(one.modals()->current() == nullptr);
@@ -225,7 +230,7 @@ TRIAL("Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi 
     same(heard.done, 1);
 }
 
-TRIAL("Edytor: F10 z niezapisanymi zmianami pyta — No odchodzi, Yes zapisuje i odchodzi, Esc zostaje") {
+TRIAL("Editor: F10 with unsaved changes asks, No leaves, Yes saves and leaves, Esc stays") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -240,7 +245,7 @@ TRIAL("Edytor: F10 z niezapisanymi zmianami pyta — No odchodzi, Yes zapisuje i
 
     typed(one, "X");
 
-    // Esc zostawia w edytorze.
+    // Esc stays in the editor.
     ought(pressed(one, talcite::ui::Code::f10));
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "File was modified"));
 
@@ -249,7 +254,7 @@ TRIAL("Edytor: F10 z niezapisanymi zmianami pyta — No odchodzi, Yes zapisuje i
     same(one.draft()->where(), where / "plik.txt");
     same(heard.done, 0);
 
-    // `No` odchodzi bez zapisu.
+    // No leaves without saving.
     ought(pressed(one, talcite::ui::Code::f10));
     ought(pressed(one, U'N'));
 
@@ -258,8 +263,8 @@ TRIAL("Edytor: F10 z niezapisanymi zmianami pyta — No odchodzi, Yes zapisuje i
     same(heard.done, 1);
     ought(heard.saved.empty());
 
-    // Jeszcze raz, tym razem `Yes`: zapisuje i odchodzi — dopiero po spełnieniu zapisu, więc tuż
-    // po `Y` edytor jeszcze stoi, zajęty, a F10 w trakcie nic nie robi.
+    // Once more, this time Yes: it saves and leaves, but only once the save is fulfilled, so right
+    // after Y the editor is still there, busy, and F10 meanwhile does nothing.
     one.edit(where / "plik.txt");
     ought(edited(loop, one));
     typed(one, "X");
@@ -280,10 +285,10 @@ TRIAL("Edytor: F10 z niezapisanymi zmianami pyta — No odchodzi, Yes zapisuje i
     same(heard.saved.size(), std::size_t{1});
 }
 
-// Każdy plik dostaje **własne okno**, jak w mcedicie: pierwszy wchodzi do okna, które już jest,
-// każdy następny otwiera nowe. Plik już otwarty wraca na wierzch, zamiast otwierać się drugi raz,
-// a każde okno pamięta swoją treść i swoje zmiany.
-TRIAL("Edytor: drugi plik to drugie okno, a otwarty wraca na wierzch") {
+// Every file gets its own window, as in mcedit: the first one goes into the window that is already
+// there, each next one opens a new window. A file that is already open comes back to the top
+// instead of opening a second time, and each window remembers its own content and changes.
+TRIAL("Editor: a second file is a second window, and an open one comes back to the top") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -305,7 +310,7 @@ TRIAL("Edytor: drugi plik to drugie okno, a otwarty wraca na wierzch") {
 
     ought(one.draft()->editor()->dirty());
 
-    // Drugi plik: drugie okno, na wierzchu, z własną treścią.
+    // A second file: a second window, on top, with its own content.
     one.edit(where / "drugi.txt");
 
     same(one.many(), std::size_t{2});
@@ -316,7 +321,7 @@ TRIAL("Edytor: drugi plik to drugie okno, a otwarty wraca na wierzch") {
     same(one.draft()->editor()->text(), std::string{"def"});
     ought(!one.draft()->editor()->dirty());
 
-    // Ten sam plik jeszcze raz: wraca na wierzch, bez trzeciego okna i bez czytania z dysku.
+    // The same file again: it comes back to the top, with no third window and no reading from disk.
     one.edit(where / "plik.txt");
 
     same(one.many(), std::size_t{2});
@@ -325,7 +330,7 @@ TRIAL("Edytor: drugi plik to drugie okno, a otwarty wraca na wierzch") {
     ought(one.draft()->editor()->dirty());
     same(one.draft()->editor()->text(), std::string{"Xabc"});
 
-    // Window → Next i Previous chodzą po kolejności otwarcia, w obie strony i w kółko.
+    // Window → Next and Previous follow the order of opening, both ways and round.
     std::ofstream{where / "trzeci.txt"} << "ghi";
 
     one.edit(where / "trzeci.txt");
@@ -342,7 +347,7 @@ TRIAL("Edytor: drugi plik to drugie okno, a otwarty wraca na wierzch") {
     one.previous();
     same(one.draft()->where(), where / "plik.txt");
 
-    // Window → List: okno z nazwami plików, wybór podnosi to okno.
+    // Window → List...: a window with the file names; choosing one raises that window.
     one.list();
 
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "drugi.txt"));
@@ -354,10 +359,10 @@ TRIAL("Edytor: drugi plik to drugie okno, a otwarty wraca na wierzch") {
     same(heard.done, 0);
 }
 
-// `Window → Fullscreen` zdejmuje pełnię i zakłada: okno postawione dostaje ramkę z nazwą pliku,
-// pełne nie ma ani krawędzi, ani tytułu. Ustawienia edytora dotyczą **wszystkich** okien, bo są
-// ustawieniem edytora, a nie pliku.
-TRIAL("Edytor: Fullscreen przełącza ramkę, a ustawienia idą do każdego okna") {
+// Window → Fullscreen turns full screen off and on: a window that is not full gets a frame with the
+// file name, a full one has neither border nor title. The editor settings apply to all windows,
+// because they belong to the editor, not to the file.
+TRIAL("Editor: Fullscreen toggles the frame, and settings go to every window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -391,7 +396,7 @@ TRIAL("Edytor: Fullscreen przełącza ramkę, a ustawienia idą do każdego okna
     same(framed->title(), std::string{"drugi.txt"});
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "drugi.txt"));
 
-    // I z powrotem.
+    // And back.
     one.fullscreen();
 
     ought(window->full());
@@ -399,7 +404,7 @@ TRIAL("Edytor: Fullscreen przełącza ramkę, a ustawienia idą do każdego okna
     ought(!framed->top());
     same(framed->title(), std::string{});
 
-    // Zawijanie z ustawień wchodzi do obu okien naraz.
+    // Wrapping from the settings reaches both windows at once.
     ought(!one.draft(0)->editor()->wrapped());
     ought(!one.draft(1)->editor()->wrapped());
 
@@ -411,9 +416,9 @@ TRIAL("Edytor: Fullscreen przełącza ramkę, a ustawienia idą do każdego okna
     ought(one.draft(1)->editor()->wrapped());
 }
 
-// Kliknięcie w tekst okna pod spodem podnosi je — okno samo tego kliknięcia nie widzi, bo bierze
-// je kartka, więc podnosi ją uchwyt założony przez ekran.
-TRIAL("Edytor: kliknięcie w tekst podnosi okno") {
+// A click on the text of a window underneath raises it. The window itself does not see that click,
+// because the draft takes it, so a handler installed by the screen raises the window.
+TRIAL("Editor: a click on the text raises the window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -431,14 +436,15 @@ TRIAL("Edytor: kliknięcie w tekst podnosi okno") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Drugie okno na wierzchu, ale małe — spod niego widać pierwsze.
+    // The second window on top, but small, so the first one shows from under it.
     one.fullscreen();
 
     (void)one.render({{0, 0}, {80, 24}});
 
     same(one.draft()->where(), where / "drugi.txt");
 
-    // Klik w dolny prawy róg ekranu, poza małym oknem: trafia w kartkę pierwszego okna.
+    // A click in the bottom right corner of the screen, outside the small window, hits the draft of
+    // the first window.
     talcite::ui::ClickEvent what{{78, 21}, talcite::ui::Mouse::left};
 
     (void)one.dispatch(what);
@@ -446,9 +452,9 @@ TRIAL("Edytor: kliknięcie w tekst podnosi okno") {
     same(one.draft()->where(), where / "plik.txt");
 }
 
-// `Window → Close` zamyka bieżące okno z pytaniem o niezapisane zmiany; zamknięcie **ostatniego**
-// jest odejściem ekranu, bo edytor bez pliku nie ma czego pokazać.
-TRIAL("Edytor: Close zamyka okno, a ostatnie zamyka ekran") {
+// Window → Close closes the current window, asking about unsaved changes; closing the last one is
+// leaving the screen, because an editor without a file has nothing to show.
+TRIAL("Editor: Close closes the window, and the last one closes the screen") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -467,14 +473,14 @@ TRIAL("Edytor: Close zamyka okno, a ostatnie zamyka ekran") {
 
     typed(one, "Z");
 
-    // Brudne pyta; Cancel zostawia okno.
+    // A dirty window asks; Cancel keeps it.
     one.close();
 
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "File was modified"));
     ought(pressed(one, U'C'));
     same(one.many(), std::size_t{2});
 
-    // `No` zamyka okno i zostawia ekran z pierwszym plikiem.
+    // No closes the window and leaves the screen with the first file.
     one.close();
     ought(pressed(one, U'N'));
 
@@ -483,16 +489,16 @@ TRIAL("Edytor: Close zamyka okno, a ostatnie zamyka ekran") {
     same(heard.done, 0);
     same(inside(where / "drugi.txt"), std::string{"def"});
 
-    // Ostatnie okno: ekran odchodzi.
+    // The last window: the screen leaves.
     one.close();
 
     same(heard.done, 1);
 }
 
-// F10 zamyka **po kolei wszystkie okna**, a każde pyta o swoje niezapisane zmiany. „Cancel"
-// przerywa wychodzenie i ekran to mówi (`StayEvent`); każde wychodzenie kończy się dokładnie jednym
-// z dwóch zdarzeń — na tym stoi wyjście z programu.
-TRIAL("Edytor: F10 zamyka okna po kolei, każde ze swoim pytaniem") {
+// F10 closes all windows one after another, and each asks about its own unsaved changes. Cancel
+// breaks off leaving, and the screen says so (`StayEvent`); every attempt to leave ends with exactly
+// one of the two events, which is what quitting the program relies on.
+TRIAL("Editor: F10 closes the windows one by one, each with its own question") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -514,7 +520,7 @@ TRIAL("Edytor: F10 zamyka okna po kolei, każde ze swoim pytaniem") {
 
     same(one.many(), std::size_t{2});
 
-    // Pierwsze pytanie dotyczy ostatniego okna; Cancel przerywa wszystko.
+    // The first question is about the last window; Cancel breaks off everything.
     ought(pressed(one, talcite::ui::Code::f10));
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "File was modified"));
     ought(pressed(one, U'C'));
@@ -523,7 +529,7 @@ TRIAL("Edytor: F10 zamyka okna po kolei, każde ze swoim pytaniem") {
     same(heard.done, 0);
     same(heard.stay, 1);
 
-    // Teraz dwa razy `No`: oba okna schodzą, ekran odchodzi raz.
+    // Now No twice: both windows close, and the screen leaves once.
     ought(pressed(one, talcite::ui::Code::f10));
     ought(pressed(one, U'N'));
     ought(pressed(one, U'N'));
@@ -533,7 +539,7 @@ TRIAL("Edytor: F10 zamyka okna po kolei, każde ze swoim pytaniem") {
     same(inside(where / "plik.txt"), std::string{"abc"});
     same(inside(where / "drugi.txt"), std::string{"def"});
 
-    // Ekran bez zmian odchodzi od razu: jedno `DoneEvent`, żadnego `StayEvent`.
+    // A screen without changes leaves at once: one `DoneEvent`, no `StayEvent`.
     one.leave();
 
     same(heard.done, 2);
@@ -542,10 +548,10 @@ TRIAL("Edytor: F10 zamyka okna po kolei, każde ze swoim pytaniem") {
 
 #ifndef _WIN32
 
-// Zapis edytora przez `Rewrite`: skrypt nie traci `+x`, dowiązanie symboliczne zostaje dowiązaniem,
-// cudzy plik `nazwa.new` jest nietknięty, a twarde dowiązanie — zależnie od `editor.save`. Dawniej
-// „obok i przemianuj" wprost na ścieżkę gubiło wszystkie cztery.
-TRIAL("Edytor: zapis zachowuje prawa, dowiązania i cudzy plik obok, a sposób mówi editor.save") {
+// The editor saves through `Rewrite`: a script keeps its `+x`, a symbolic link stays a link, someone
+// else's file name.new is left untouched, and a hard link depends on `editor.save`. Writing a file
+// alongside and renaming it straight onto the path would lose all four.
+TRIAL("Editor: saving keeps rights, links and a foreign file alongside, and editor.save sets the method") {
     twa::Settings settings;
 
     const auto saved = [&settings](talcite::Loop& loop, const stdfs::path& file, const std::string& added) {
@@ -567,7 +573,7 @@ TRIAL("Edytor: zapis zachowuje prawa, dowiązania i cudzy plik obok, a sposób m
 
     const stdfs::path where = nook();
 
-    // Prawa i cudzy `.new`.
+    // Rights and someone else's `.new`.
     const stdfs::path script = where / "skrypt.sh";
 
     std::ofstream{script} << "echo";
@@ -583,7 +589,7 @@ TRIAL("Edytor: zapis zachowuje prawa, dowiązania i cudzy plik obok, a sposób m
     same(stdfs::status(script).permissions(), wanted);
     same(inside(where / "skrypt.sh.new"), std::string{"cudzy"});
 
-    // Dowiązanie symboliczne.
+    // A symbolic link.
     stdfs::create_symlink(where / "plik.txt", where / "skrót.txt");
 
     ought(saved(loop, where / "skrót.txt", "S"));
@@ -591,7 +597,8 @@ TRIAL("Edytor: zapis zachowuje prawa, dowiązania i cudzy plik obok, a sposób m
     ought(stdfs::is_symlink(where / "skrót.txt"));
     same(inside(where / "plik.txt"), std::string{"Sabc"});
 
-    // Twarde dowiązanie: domyślnie (`auto`) obie nazwy widzą zapis, przy `safe` druga zostaje stara.
+    // A hard link: by default (`auto`) both names see the save; with `safe` the other one keeps the
+    // old content.
     stdfs::create_hard_link(where / "plik.txt", where / "druga.txt");
 
     ought(saved(loop, where / "plik.txt", "H"));
@@ -610,9 +617,10 @@ TRIAL("Edytor: zapis zachowuje prawa, dowiązania i cudzy plik obok, a sposób m
 
 #endif
 
-// „Yes" zapisuje okno, **o które pytano**, nie to, które jest bieżące w chwili odpowiedzi. Pytanie
-// nie trzyma ekranu w miejscu: F4 w panelach na innym pliku podnosi jego okno, zanim padnie odpowiedź.
-TRIAL("Edytor: Yes zapisuje okno, o które pytano, choć podniesiono inne") {
+// Yes saves the window the question was about, not the one that is current at the moment of the
+// answer. The question does not hold the screen in place: F4 in the panels on another file raises
+// that file's window before the answer comes.
+TRIAL("Editor: Yes saves the window asked about even though another was raised") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -636,7 +644,7 @@ TRIAL("Edytor: Yes zapisuje okno, o które pytano, choć podniesiono inne") {
 
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "File was modified"));
 
-    // Pytanie wisi nad drugim; pierwszy wraca na wierzch.
+    // The question hangs over the second file; the first comes back to the top.
     one.edit(where / "plik.txt");
 
     same(one.draft()->where(), where / "plik.txt");
@@ -649,14 +657,15 @@ TRIAL("Edytor: Yes zapisuje okno, o które pytano, choć podniesiono inne") {
     same(inside(where / "drugi.txt"), std::string{"Ydef"});
     same(inside(where / "plik.txt"), std::string{"abc"});
 
-    // Zamknęło się pytane, a pierwsze zostało ze swoją zmianą.
+    // The window asked about closed, and the first one stayed with its change.
     same(one.many(), std::size_t{1});
     same(one.draft()->where(), where / "plik.txt");
     ought(one.draft()->editor()->dirty());
 }
 
-// „No" też dotyczy okna, o które pytano: zamyka je bez zapisu, a podniesione w międzyczasie zostaje.
-TRIAL("Edytor: No zamyka okno, o które pytano, choć podniesiono inne") {
+// No also applies to the window the question was about: it closes that one without saving, and the
+// one raised meanwhile stays.
+TRIAL("Editor: No closes the window asked about even though another was raised") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -689,9 +698,9 @@ TRIAL("Edytor: No zamyka okno, o które pytano, choć podniesiono inne") {
     same(inside(where / "drugi.txt"), std::string{"def"});
 }
 
-// Odejście w trakcie czytania urywa czytanie, jak w podglądzie: plik, który dojdzie po odejściu,
-// nie ma prawa wrócić na pustą kartkę. Dawniej wracał — ciąg dalszy stawiał zapowiedź od nowa.
-TRIAL("Edytor: F10 w trakcie czytania urywa czytanie") {
+// Leaving during a read cuts the read off, as in the preview: a file that arrives after leaving
+// must not come back onto the empty draft.
+TRIAL("Editor: F10 during a read cuts the read off") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -714,14 +723,13 @@ TRIAL("Edytor: F10 w trakcie czytania urywa czytanie") {
     ought(talcite::fs::to_string(one.draft()->where()).empty());
     ought(!one.draft()->awaiting());
 
-    // Przerwanie czytania to nie awaria: okna „Cannot open" nie ma.
+    // A cut-off read is not a failure: there is no "Cannot open" window.
     ought(one.modals()->current() == nullptr);
 }
 
-// Pliku nie da się otworzyć: kartka pusta, komunikat, a po jego zamknięciu ekran odchodzi — pusty
-// edytor nie ma czego pokazać.
-// Drugie okno z plikiem nie do otwarcia znika samo; ekran zostaje z pierwszym.
-TRIAL("Edytor: plik nie do otwarcia w drugim oknie zdejmuje tylko to okno") {
+// A second window with a file that cannot be opened goes away by itself; the screen stays with the
+// first one.
+TRIAL("Editor: a file that cannot be opened in a second window removes only that window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -745,9 +753,9 @@ TRIAL("Edytor: plik nie do otwarcia w drugim oknie zdejmuje tylko to okno") {
     same(heard.done, 0);
 }
 
-// Każde odejście kończy się `DoneEvent` albo `StayEvent`. Zostaje się, gdy zapis trwa bez żadnego
-// zamiaru (F10 tuż po F2) albo gdy zapis po „Yes" się nie udał.
-TRIAL("Edytor: F10 w trakcie zapisu i nieudany zapis po Yes mówią StayEvent") {
+// Every attempt to leave ends with `DoneEvent` or `StayEvent`. The screen stays when a save is in
+// progress with no intent attached (F10 right after F2) or when the save after Yes failed.
+TRIAL("Editor: F10 during a save and a failed save after Yes send StayEvent") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -770,7 +778,8 @@ TRIAL("Edytor: F10 w trakcie zapisu i nieudany zapis po Yes mówią StayEvent") 
 
     ought(awaited(loop, [&heard] { return !heard.saved.empty(); }));
 
-    // Katalogu już nie ma: zapis po „Yes" pada, ekran zostaje z oknem i zmianami.
+    // The folder is gone: the save after Yes fails, and the screen stays with the window and the
+    // changes.
     typed(one, "Y");
 
     std::error_code why;
@@ -786,7 +795,9 @@ TRIAL("Edytor: F10 w trakcie zapisu i nieudany zapis po Yes mówią StayEvent") 
     ought(one.draft()->editor()->dirty());
 }
 
-TRIAL("Edytor: plik nie do otwarcia — komunikat, po nim DoneEvent") {
+// The file cannot be opened: an empty draft, a message, and after the message is closed the screen
+// leaves, since an empty editor has nothing to show.
+TRIAL("Editor: a file that cannot be opened gives a message, then DoneEvent") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -807,7 +818,7 @@ TRIAL("Edytor: plik nie do otwarcia — komunikat, po nim DoneEvent") {
 
     same(heard.done, 1);
 
-    // Ostatnie szukanie zostaje w pamięci ekranu, ale na pustej kartce się nie powtarza.
+    // The last search stays in the screen's memory, but it is not repeated on an empty draft.
     one.edit(where / "plik.txt");
     ought(edited(loop, one));
     ought(pressed(one, talcite::ui::Code::f7));
@@ -821,7 +832,7 @@ TRIAL("Edytor: plik nie do otwarcia — komunikat, po nim DoneEvent") {
     one.repeat();
     ought(one.modals()->current() == nullptr);
 
-    // Czynności na pustej kartce nic nie robią — nie ma na czym.
+    // Actions on an empty draft do nothing; there is nothing to act on.
     ought(pressed(one, talcite::ui::Code::f7));
     ought(one.modals()->current() == nullptr);
     (void)pressed(one, U'l', talcite::ui::Mods{.alt = true});
@@ -831,8 +842,9 @@ TRIAL("Edytor: plik nie do otwarcia — komunikat, po nim DoneEvent") {
     ought(!one.draft()->editor()->busy());
 }
 
-// Ramka z długością stoi między skokiem po rozmiar a skokiem z treścią.
-TRIAL("Edytor: długość w ramce, zanim dojdzie plik") {
+// The frame with the length shows between the hop that learns the size and the hop that brings the
+// content.
+TRIAL("Editor: the length in the frame before the file arrives") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -875,13 +887,13 @@ TRIAL("Edytor: długość w ramce, zanim dojdzie plik") {
     ought(anywhere(shown, "abc"));
 }
 
-// --- Blok, szukanie, skok ------------------------------------------------------------------------
+// --- Block, search, jump -------------------------------------------------------------------------
 
-// Blok mcedit z paska klawiszy: F3 zaczyna i kończy, F5 wstawia przy kursorze, F6 przenosi,
-// F8 usuwa; Esc przy bloku zdejmuje go, a wiersz stanu mówi `Mark`, póki blok się rozciąga.
-// Mechanizm jest w talcite (`Editor::block`, próby tam) — tu sprawdzamy, że klawisze do
-// niego trafiają, przez `dispatch`, jak naciska je człowiek.
-TRIAL("Edytor: F3, F5, F6, F8 to blok mcedit, Esc go zdejmuje") {
+// The mcedit block from the key bar: F3 starts and ends it, F5 inserts it at the cursor, F6 moves
+// it, F8 deletes it; Esc with a block clears it, and the status row says Mark while the block is
+// being stretched. The mechanism lives in talcite (`Editor::block`, tested there); here we check
+// that the keys reach it, through `dispatch`, as a person presses them.
+TRIAL("Editor: F3, F5, F6, F8 are the mcedit block, Esc clears it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -903,7 +915,7 @@ TRIAL("Edytor: F3, F5, F6, F8 to blok mcedit, Esc go zdejmuje") {
     ought(pressed(one, talcite::ui::Code::f3));
     ought(block.pending());
 
-    // W wierszu stanu (wiersz 1, pod paskiem menu), nie w pasku klawiszy, gdzie `Mark` stoi zawsze.
+    // In the status row (row 1, under the menu bar), not in the key bar, where Mark always stands.
     ought(read(one.render({{0, 0}, {80, 24}}), 1).find("blok.txt   Mark") != std::string::npos);
 
     ought(pressed(one, talcite::ui::Code::right));
@@ -937,17 +949,18 @@ TRIAL("Edytor: F3, F5, F6, F8 to blok mcedit, Esc go zdejmuje") {
 
     ought(!block.empty());
 
-    // Esc przy bloku: blok schodzi, kartka zostaje.
+    // Esc with a block: the block goes, the draft stays.
     ought(pressed(one, talcite::ui::Code::escape));
     ought(block.empty());
     ought(page->focused());
 }
 
-// Szukanie i zamiana z paska klawiszy: F7 otwiera okno, Enter szuka od kursora i zaznacza
-// trafienie, Shift+F7 powtarza bez okna, koniec dokumentu mówi „nie znaleziono" oknem
-// komunikatu; F4 zamienia — bez „wszystkie" pierwsze od kursora (albo to, co świeci) i pokazuje
-// następne, ze „wszystkie" każde i mówi, ile. Okno pamięta ostatni wzorzec.
-TRIAL("Edytor: F7 szuka, Shift+F7 powtarza, F4 zamienia jedno i wszystkie") {
+// Search and replace from the key bar: F7 opens the window, Enter searches from the cursor and
+// selects the hit, Shift+F7 repeats without the window, and the end of the document says "not found"
+// in a message window. F4 replaces: without "all", the first hit from the cursor (or whatever is
+// highlighted), then it shows the next one; with "all", every hit, and it says how many. The window
+// remembers the last pattern.
+TRIAL("Editor: F7 searches, Shift+F7 repeats, F4 replaces one and all") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -963,7 +976,7 @@ TRIAL("Edytor: F7 szuka, Shift+F7 powtarza, F4 zamienia jedno i wszystkie") {
 
     const std::shared_ptr<talcite::ui::Editor>& page = one.draft()->editor();
 
-    // Shift+F7 bez ostatniego wzorca: okno, jak F7 — szukania, nie zamiany.
+    // Shift+F7 without a last pattern: a window, as with F7, for searching, not replacing.
     ought(pressed(one, talcite::ui::Code::f7, {.shift = true}));
 
     auto* first = dynamic_cast<twa::ui::SearchDialog*>(one.modals()->current());
@@ -972,7 +985,7 @@ TRIAL("Edytor: F7 szuka, Shift+F7 powtarza, F4 zamienia jedno i wszystkie") {
     ought(first->mode() == twa::ui::SearchDialog::Mode::find);
     ought(pressed(one, talcite::ui::Code::escape));
 
-    // F7: okno, wzorzec, Enter — pierwsze trafienie zaznaczone.
+    // F7: the window, the pattern, Enter, and the first hit is selected.
     ought(pressed(one, talcite::ui::Code::f7));
 
     auto* window = dynamic_cast<twa::ui::SearchDialog*>(one.modals()->current());
@@ -987,12 +1000,12 @@ TRIAL("Edytor: F7 szuka, Shift+F7 powtarza, F4 zamienia jedno i wszystkie") {
     same(page->selection().text(), std::string{"igla"});
     same(page->selection().anchor(), std::size_t{6});
 
-    // Shift+F7: następne, bez okna.
+    // Shift+F7: the next one, without the window.
     ought(pressed(one, talcite::ui::Code::f7, {.shift = true}));
     ought(one.modals()->current() == nullptr);
     same(page->selection().anchor(), std::size_t{17});
 
-    // Trzeci raz: koniec dokumentu — komunikat, zaznaczenie zostaje.
+    // A third time: the end of the document, a message, and the selection stays.
     ought(pressed(one, talcite::ui::Code::f7, {.shift = true}));
 
     ought(dynamic_cast<talcite::ui::Message*>(one.modals()->current()) != nullptr);
@@ -1000,13 +1013,13 @@ TRIAL("Edytor: F7 szuka, Shift+F7 powtarza, F4 zamienia jedno i wszystkie") {
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
 
-    // F7 raz jeszcze: okno stoi na ostatnim wzorcu.
+    // F7 once more: the window holds the last pattern.
     ought(pressed(one, talcite::ui::Code::f7));
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "igla"));
     ought(pressed(one, talcite::ui::Code::escape));
 
-    // F4 bez „wszystkie" i bez zaznaczenia: najpierw szuka od kursora, potem zamienia to, co
-    // znalazło, i pokazuje następne.
+    // F4 without "all" and without a selection: first it searches from the cursor, then it replaces
+    // what it found and shows the next one.
     page->cursor(0);
 
     ought(page->selection().empty());
@@ -1017,16 +1030,16 @@ TRIAL("Edytor: F7 szuka, Shift+F7 powtarza, F4 zamienia jedno i wszystkie") {
     ought(window != nullptr);
     ought(window->mode() == twa::ui::SearchDialog::Mode::replace);
 
-    // Pole wzorca ma „igla"; Tab do pola zamiany, wpisujemy.
+    // The pattern field holds "igla"; Tab to the replacement field, and we type.
     ought(pressed(one, talcite::ui::Code::tab));
     typed(one, "szpilka");
     ought(pressed(one, talcite::ui::Code::enter));
 
-    // Zaznaczenie przed `text()`, bo `text()` je zdejmuje.
+    // The selection is checked before `text()`, because `text()` clears it.
     same(page->selection().text(), std::string{"igla"});
     same(page->text(), std::string{"siano szpilka siano igla siano"});
 
-    // F4 ze „wszystkie": od początku, każde, i liczba w komunikacie.
+    // F4 with "all": from the start, every hit, and the count in a message.
     page->cursor(0);
 
     ought(pressed(one, talcite::ui::Code::f4));
@@ -1047,9 +1060,10 @@ TRIAL("Edytor: F7 szuka, Shift+F7 powtarza, F4 zamienia jedno i wszystkie") {
     same(page->text(), std::string{"siano szpilka siano szpilka siano"});
 }
 
-// Alt+L: okno z numerem bieżącego wiersza (od jedynki, jak w wierszu stanu), Enter skacze;
-// za końcem na ostatni, nie-liczba nic. Ctrl+U cofa, Alt+R ponawia — klawisze mcedit.
-TRIAL("Edytor: Alt+L skacze do wiersza, Ctrl+U cofa, Alt+R ponawia") {
+// Alt+L: a window with the number of the current line (counted from one, as in the status row), and
+// Enter jumps; past the end to the last line, a non-number does nothing. Ctrl+U undoes, Alt+R
+// redoes, as in mcedit.
+TRIAL("Editor: Alt+L jumps to a line, Ctrl+U undoes, Alt+R redoes") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1069,7 +1083,7 @@ TRIAL("Edytor: Alt+L skacze do wiersza, Ctrl+U cofa, Alt+R ponawia") {
 
     const std::shared_ptr<talcite::ui::Editor>& page = one.draft()->editor();
 
-    // Okno stoi na bieżącym wierszu: pierwszym.
+    // The window holds the current line: the first.
     ought(pressed(one, U'l', talcite::ui::Mods{.alt = true}));
     ought(one.modals()->current() != nullptr);
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Go to line"));
@@ -1082,7 +1096,7 @@ TRIAL("Edytor: Alt+L skacze do wiersza, Ctrl+U cofa, Alt+R ponawia") {
     same(page->line(), std::size_t{29});
     ought(read(one.render({{0, 0}, {80, 24}}), 1).find("30:1") != std::string::npos);
 
-    // Za końcem: ostatni wiersz z treścią (plik kończy się enterem, więc to `w50`).
+    // Past the end: the last line with content (the file ends with a newline, so that is w50).
     ought(pressed(one, U'l', talcite::ui::Mods{.alt = true}));
     ought(pressed(one, talcite::ui::Code::backspace));
     ought(pressed(one, talcite::ui::Code::backspace));
@@ -1091,8 +1105,8 @@ TRIAL("Edytor: Alt+L skacze do wiersza, Ctrl+U cofa, Alt+R ponawia") {
 
     same(page->line(), std::size_t{49});
 
-    // Nie-liczba i zero: nic. Ze środka dokumentu — z końca „x" przeliczone na liczbę też
-    // wylądowałoby na ostatnim wierszu i próba by tego nie odróżniła.
+    // A non-number and zero: nothing. From the middle of the document, because from the end an "x"
+    // turned into a number would also land on the last line and the test could not tell.
     page->line(9);
 
     for (const char* wrong : {"x", "0"}) {
@@ -1105,7 +1119,7 @@ TRIAL("Edytor: Alt+L skacze do wiersza, Ctrl+U cofa, Alt+R ponawia") {
         same(page->line(), std::size_t{9});
     }
 
-    // Ctrl+U i Alt+R.
+    // Ctrl+U and Alt+R.
     page->line(0);
     typed(one, "Z");
 
@@ -1117,8 +1131,8 @@ TRIAL("Edytor: Alt+L skacze do wiersza, Ctrl+U cofa, Alt+R ponawia") {
     ought(pressed(one, U'u', talcite::ui::Mods{.ctrl = true}));
     ought(!page->dirty());
 
-    // Klawisze z tabeli czynności: przy literze Shift się nie liczy (wielka litera to ta sama
-    // czynność), a Ctrl i Alt — dokładnie: ani Alt+U, ani Ctrl+Alt+U nie cofa.
+    // Keys from the table of actions: with a letter, Shift does not count (a capital letter is the
+    // same action), but Ctrl and Alt count exactly: neither Alt+U nor Ctrl+Alt+U undoes.
     typed(one, "Z");
 
     const std::string before = page->text();
@@ -1132,12 +1146,12 @@ TRIAL("Edytor: Alt+L skacze do wiersza, Ctrl+U cofa, Alt+R ponawia") {
     ought(!page->dirty());
 }
 
-// --- Ustawienia i menu ---------------------------------------------------------------------------
+// --- Settings and menus --------------------------------------------------------------------------
 
-// Zawijanie i pasek przewijania idą na stronę talcite z urodzenia, przy każdym czytaniu pliku
-// i przy `tune` — to woła `Program`, gdy panele zgłoszą zatwierdzone opcje. Rozwijanie menu
-// od F9 tak samo. Domyślnie wszystko wyłączone.
-TRIAL("Edytor: ustawienia przy urodzeniu, przy czytaniu pliku i przy tune") {
+// Wrapping and the scrollbar reach the talcite page at construction, on every file read and on
+// `tune`, which `Program` calls when the panels report confirmed options. Unfolding menus on F9
+// works the same way. Everything is off by default.
+TRIAL("Editor: settings at construction, on a file read and on tune") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1152,7 +1166,7 @@ TRIAL("Edytor: ustawienia przy urodzeniu, przy czytaniu pliku i przy tune") {
     ought(!page->scrollbar());
     ought(!one.menubar()->dropdown());
 
-    // Przy czytaniu pliku — z magazynu.
+    // On a file read, from the store.
     settings.set("editor", "wrap", true);
 
     one.edit(where / "plik.txt");
@@ -1160,7 +1174,7 @@ TRIAL("Edytor: ustawienia przy urodzeniu, przy czytaniu pliku i przy tune") {
     ought(page->wrapped());
     ought(!page->scrollbar());
 
-    // Przy `tune` — od razu, bez ponownego czytania.
+    // On `tune`, at once, without reading again.
     settings.set("editor", "scrollbar", true);
     settings.set("editor", "wrap", false);
     settings.set("appearance", "dropdown", true);
@@ -1173,7 +1187,7 @@ TRIAL("Edytor: ustawienia przy urodzeniu, przy czytaniu pliku i przy tune") {
 
     ought(one.skin().style("talcite.normal").foreground.transparent);
 
-    // Skórkę daje program — ta sama, którą noszą panele; edytor jej nie czyta.
+    // The program supplies the skin, the same one the panels wear; the editor does not read it.
     one.tune(twa::skins::read("proba-edytor").await());
 
     ought(page->scrollbar());
@@ -1187,14 +1201,14 @@ TRIAL("Edytor: ustawienia przy urodzeniu, przy czytaniu pliku i przy tune") {
 
     std::filesystem::remove(twa::skins::where() / "proba-edytor.json", why);
 
-    // Rozwijanie działa: F9 otwiera od razu pierwsze menu.
+    // Unfolding works: F9 opens the first menu at once.
     ought(pressed(one, talcite::ui::Code::f9));
     ought(unfolded(*one.menubar()) == one.menubar()->menus()[0].get());
     ought(pressed(one, talcite::ui::Code::escape));
 
     settings.reset();
 
-    // Urodzenie z ustawieniami, które już są.
+    // Construction with settings that are already there.
     settings.set("editor", "scrollbar", true);
     settings.set("appearance", "dropdown", true);
 
@@ -1204,10 +1218,10 @@ TRIAL("Edytor: ustawienia przy urodzeniu, przy czytaniu pliku i przy tune") {
     ought(other.menubar()->dropdown());
 }
 
-// Menu edytora: własny pasek nad kartką (`File Edit Search`). F9 bierze pasek, litera tytułu
-// rozwija menu, pozycja robi to samo, co jej klawisz — tu cofanie, skok do wiersza i wyjście.
-// F1 to pomoc, jak w mcedit.
-TRIAL("Edytor: menu — F9, litery tytułów, pozycje wołają te same czynności co klawisze; F1 pomoc") {
+// The editor's menus: its own bar above the draft (File Edit Search). F9 takes the bar, a title's
+// letter unfolds its menu, and an item does the same as its key; here undo, jump to line and quit.
+// F1 is help, as in mcedit.
+TRIAL("Editor: menus, F9, title letters, items call the same actions as keys; F1 help") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1225,7 +1239,7 @@ TRIAL("Edytor: menu — F9, litery tytułów, pozycje wołają te same czynnośc
     ought(read(one.render({{0, 0}, {80, 24}}), 0).find("File  Edit  Search") != std::string::npos);
     same(one.menubar()->menus().size(), std::size_t{4});
 
-    // Pozycja `Undo` cofa to, co wpisano: F9, `E`, `U`.
+    // The Undo item undoes what was typed: F9, E, U.
     page->insert("Z");
 
     ought(page->dirty());
@@ -1240,7 +1254,7 @@ TRIAL("Edytor: menu — F9, litery tytułów, pozycje wołają te same czynnośc
     ought(one.menubar()->current() == nullptr);
     ought(page->focused());
 
-    // `Search` → `Go to line...`: to samo okno, co Alt+L.
+    // Search → Go to line...: the same window as Alt+L.
     ought(pressed(one, talcite::ui::Code::f9));
     ought(pressed(one, U'S'));
     ought(pressed(one, U'G'));
@@ -1248,7 +1262,7 @@ TRIAL("Edytor: menu — F9, litery tytułów, pozycje wołają te same czynnośc
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
 
-    // Pola F1 i F9 w pasku klawiszy działają.
+    // The F1 and F9 fields in the key bar work.
     const auto& items = one.legend()->items();
 
     ought(items.size() > 8 && items[0]->enabled() && items[8]->enabled());
@@ -1263,16 +1277,16 @@ TRIAL("Edytor: menu — F9, litery tytułów, pozycje wołają te same czynnośc
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
 
-    // `File` → `Quit`: to samo, co F10.
+    // File → Quit: the same as F10.
     ought(pressed(one, talcite::ui::Code::f9));
     ought(pressed(one, U'F'));
     ought(pressed(one, U'Q'));
     same(heard.done, 1);
 }
 
-// Kartka edytora mieszka w oknie, a okno w pojemniku okien — dziś jedno i pełne, więc na ekranie
-// nie widać różnicy. Miejsce na drugie okno jest już zrobione.
-TRIAL("Edytor: kartka siedzi w pełnym oknie") {
+// The editor's draft lives in a window, and the window in a window container; a single full window
+// shows no difference on screen.
+TRIAL("Editor: the draft sits in a full window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1288,8 +1302,8 @@ TRIAL("Edytor: kartka siedzi w pełnym oknie") {
     ought(window != nullptr);
     ought(window->full());
 
-    // Okno → ramka → kartka. Pełne okno ramki nie rysuje: krawędzie są wyłączone, więc widać sam
-    // tekst i wiersz stanu, jak przy jednym pliku.
+    // Window, then frame, then draft. A full window draws no frame: the borders are off, so only the
+    // text and the status row show, as with a single file.
     ought(window->children().many() == 1);
 
     auto* framed = dynamic_cast<talcite::ui::Frame*>(window->children()[0].get());
@@ -1302,15 +1316,16 @@ TRIAL("Edytor: kartka siedzi w pełnym oknie") {
     one.edit(where / "plik.txt");
     ought(edited(loop, one));
 
-    // Kartka dostaje cały pokój pod paskiem menu i nad paskiem klawiszy, tak jak przedtem.
+    // The draft gets the whole room below the menu bar and above the key bar.
     same(read(one.render({{0, 0}, {80, 24}}), 2), std::string{"abc"});
     ought(one.draft()->editor()->focused());
 }
 
-// Tytuł ramki staje **razem z zapowiedzią**, a nie dopiero wtedy, gdy plik dojdzie: okno ma
-// mówić, na co czeka. Widać to w oknie postawionym, bo pełne tytułu nie rysuje. Wygląd ramki
-// liczy klatka, więc sprawdzamy go po narysowaniu.
-TRIAL("Edytor: postawione okno nazywa plik, zanim ten dojdzie") {
+// The frame's title appears together with the placeholder, not only once the file arrives: the
+// window should say what it is waiting for. This shows in a window that is not full, because a full
+// one draws no title. The frame's looks are worked out while drawing, so we check them after a
+// render.
+TRIAL("Editor: a window that is not full names the file before it arrives") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1319,11 +1334,11 @@ TRIAL("Edytor: postawione okno nazywa plik, zanim ten dojdzie") {
 
     EditScreen one{settings};
 
-    // Okno siada w pokoju, który już zna swój rozmiar — inaczej dostałoby rozmiar najmniejszy
-    // z możliwych i tytuł nie miałby się gdzie zmieścić.
+    // The window sits in a room that already knows its size; otherwise it would get the smallest
+    // possible size and the title would have nowhere to fit.
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Pusta kartka w postawionym oknie przyjmuje pierwszy plik u siebie.
+    // An empty draft in a window that is not full takes the first file in itself.
     one.fullscreen();
 
     talcite::ui::Window* window = one.windows()->current();
@@ -1345,12 +1360,13 @@ TRIAL("Edytor: postawione okno nazywa plik, zanim ten dojdzie") {
     same(framed->title(), std::string{"plik.txt"});
 }
 
-// --- Tryb strzałek: Window → Move i Window → Resize ----------------------------------------------
+// --- Arrow mode: Window → Move and Window → Resize -----------------------------------------------
 
 namespace {
 
-// Postawione okno z plikiem, na ekranie 80×24: pokój okien to 80×22 (pasek menu i pasek klawiszy),
-// okno staje w lewym górnym rogu na trzech czwartych pokoju.
+// A window that is not full, holding a file, on an 80×24 screen: the windows' room is 80×22 (minus
+// the menu bar and the key bar), and the window stands in the top left corner over three quarters
+// of the room. Returns its frame.
 talcite::ui::Frame* seated(talcite::Loop& loop, EditScreen& one) {
     one.edit(nook() / "plik.txt");
     ought(edited(loop, one));
@@ -1364,9 +1380,10 @@ talcite::ui::Frame* seated(talcite::Loop& loop, EditScreen& one) {
 
 }
 
-// Strzałka przesuwa okno o kratkę, Enter kończy, a póki tryb trwa, **nic innego nie dochodzi**:
-// ani pisanie, ani strzałka z Shiftem, ani F9, ani F10. Ramka ma na ten czas barwę trybu.
-TRIAL("Edytor: Move — strzałki przesuwają okno, reszta przepada, Enter kończy") {
+// An arrow moves the window by one cell, Enter ends the mode, and while the mode lasts nothing else
+// gets through: no typing, no Shift+arrow, no F9, no F10. Meanwhile the frame wears the mode's
+// color.
+TRIAL("Editor: Move, arrows move the window, everything else is lost, Enter ends") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1399,10 +1416,10 @@ TRIAL("Edytor: Move — strzałki przesuwają okno, reszta przepada, Enter końc
     same(window->seat().at.x, 0);
     same(window->seat().at.y, 1);
 
-    // Przesuwanie nie rusza rozmiaru.
+    // Moving leaves the size alone.
     same(window->seat().size.wide, 60);
 
-    // Strzałka z Shiftem, litera, F9 i F10 — wszystko połknięte.
+    // Shift+arrow, a letter, F9 and F10 are all swallowed.
     ought(pressed(one, talcite::ui::Code::right, {.shift = true}));
     same(window->seat().at.x, 0);
 
@@ -1417,7 +1434,8 @@ TRIAL("Edytor: Move — strzałki przesuwają okno, reszta przepada, Enter końc
     same(one.modals()->many(), std::size_t{1});
     same(one.many(), std::size_t{1});
 
-    // Enter kończy: ramka wraca do swojej barwy, ognisko do kartki, a strzałka idzie już do tekstu.
+    // Enter ends the mode: the frame gets its color back, the focus returns to the draft, and an
+    // arrow now goes to the text.
     ought(pressed(one, talcite::ui::Code::enter));
 
     ought(one.modals()->current() == nullptr);
@@ -1430,9 +1448,9 @@ TRIAL("Edytor: Move — strzałki przesuwają okno, reszta przepada, Enter końc
     same(one.draft()->editor()->cursor(), std::size_t{1});
 }
 
-// Zmiana rozmiaru trzyma lewy górny róg i nie schodzi poniżej 12×4 — tyle, co najmniejsze okno
-// mcedita. Esc tylko kończy tryb; edytora nie zamyka.
-TRIAL("Edytor: Resize — strzałki zmieniają rozmiar do 12×4, Esc kończy i nic więcej") {
+// Resizing keeps the top left corner and goes no lower than 12×4, the smallest window in mcedit.
+// Esc only ends the mode; it does not close the editor.
+TRIAL("Editor: Resize, arrows resize down to 12×4, Esc ends and does nothing more") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1460,7 +1478,7 @@ TRIAL("Edytor: Resize — strzałki zmieniają rozmiar do 12×4, Esc kończy i n
     same(window->seat().size.wide, 13);
     same(window->seat().size.high, 5);
 
-    // Róg stoi.
+    // The corner stays put.
     same(window->seat().at.x, 0);
     same(window->seat().at.y, 0);
 
@@ -1473,9 +1491,9 @@ TRIAL("Edytor: Resize — strzałki zmieniają rozmiar do 12×4, Esc kończy i n
     same(one.draft()->where().filename(), stdfs::path{"plik.txt"});
 }
 
-// Pełne okno w tryb nie wchodzi — jak w mcedicie. Postawione wchodzi, a kliknięcie gdziekolwiek
-// tryb kończy.
-TRIAL("Edytor: pełne okno nie wchodzi w tryb, a kliknięcie go kończy") {
+// A full window does not enter the mode, as in mcedit. One that is not full does, and a click
+// anywhere ends the mode.
+TRIAL("Editor: a full window does not enter the mode, and a click ends it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1502,7 +1520,7 @@ TRIAL("Edytor: pełne okno nie wchodzi w tryb, a kliknięcie go kończy") {
 
     ought(one.modals()->current() != nullptr);
 
-    // Mysz trafia w to, co stoi na ekranie, więc zasłona musi być raz narysowana.
+    // The mouse hits what is on the screen, so the curtain has to be drawn once.
     (void)one.render({{0, 0}, {80, 24}});
 
     talcite::ui::ClickEvent what{{70, 20}, talcite::ui::Mouse::left};
@@ -1514,8 +1532,8 @@ TRIAL("Edytor: pełne okno nie wchodzi w tryb, a kliknięcie go kończy") {
     same(frame->role(), std::string{"twa.editor.frame.active"});
 }
 
-// Obie pozycje stoją w menu `Window`, z literami z `Lang`.
-TRIAL("Edytor: Window → Move i Resize z menu") {
+// Both items stand in the Window menu, with letters from `Lang`.
+TRIAL("Editor: Window → Move and Resize from the menu") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1550,9 +1568,9 @@ TRIAL("Edytor: Window → Move i Resize z menu") {
     ought(one.modals()->current() == nullptr);
 }
 
-// Na ciasnym ekranie trzy czwarte pokoju to mniej niż najmniejsze okno — wtedy okno staje
-// w najmniejszym rozmiarze, a nie mniejszym.
-TRIAL("Edytor: postawione okno nie jest mniejsze niż 12×4") {
+// On a cramped screen three quarters of the room is less than the smallest window; then the window
+// takes the smallest size, not less.
+TRIAL("Editor: a window that is not full is no smaller than 12×4") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1570,15 +1588,17 @@ TRIAL("Edytor: postawione okno nie jest mniejsze niż 12×4") {
     same(one.windows()->current()->seat().size.high, 4);
 }
 
-// --- Okno bieżące i pozostałe --------------------------------------------------------------------
+// --- The current window and the others ----------------------------------------------------------
 
 namespace {
 
+// The frame around the given window's draft.
 talcite::ui::Frame* frame(EditScreen& one, std::size_t which) {
     return dynamic_cast<talcite::ui::Frame*>(one.draft(which)->parent());
 }
 
-// Dwa pliki, każdy w oknie postawionym; drugi otwarty jest bieżący i stoi schodkiem niżej.
+// Two files, each in a window that is not full; the second one opened is current and stands one
+// step lower.
 void pair(talcite::Loop& loop, EditScreen& one) {
     const stdfs::path where = nook();
 
@@ -1599,9 +1619,10 @@ void pair(talcite::Loop& loop, EditScreen& one) {
 
 }
 
-// Jak w mcedicie: ramka okna bieżącego ma podwójną linię i barwę `editframeactive`, pozostałe —
-// pojedynczą i `editframe`. Zmiana bieżącego przestawia obie przy najbliższej klatce.
-TRIAL("Edytor: bieżące okno ma podwójną linię i swoją barwę, pozostałe pojedynczą") {
+// As in mcedit: the current window's frame has a double line and the editframeactive color, the
+// others a single line and editframe. Changing the current window switches both on the next
+// render.
+TRIAL("Editor: the current window has a double line and its own color, the others a single line") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1624,7 +1645,7 @@ TRIAL("Edytor: bieżące okno ma podwójną linię i swoją barwę, pozostałe p
     same(frame(one, 1)->role(), std::string{"twa.editor.frame"});
     ought(frame(one, 1)->border() == talcite::ui::Border::thin);
 
-    // W trybie strzałek okno jest bieżące, więc linia zostaje podwójna — zmienia się barwa.
+    // In arrow mode the window is current, so the line stays double; the color changes.
     one.move();
 
     (void)one.render({{0, 0}, {80, 24}});
@@ -1639,9 +1660,10 @@ TRIAL("Edytor: bieżące okno ma podwójną linię i swoją barwę, pozostałe p
     same(frame(one, 0)->role(), std::string{"twa.editor.frame.active"});
 }
 
-// Bieżące okno zmienia także talcite, bez wiedzy twa: kliknięcie w ramkę niższego okna podnosi
-// je w `Window::handle`. Ramki i tak idą za tym, bo liczy je klatka.
-TRIAL("Edytor: kliknięcie w ramkę niższego okna przestawia ramki bez udziału twa") {
+// talcite also changes the current window, without twa knowing: a click on the frame of a lower
+// window raises it in `Window::handle`. The frames follow anyway, because they are worked out on
+// every render.
+TRIAL("Editor: a click on a lower window's frame switches the frames without twa") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1650,7 +1672,8 @@ TRIAL("Edytor: kliknięcie w ramkę niższego okna przestawia ramki bez udziału
 
     pair(loop, one);
 
-    // Lewa krawędź pierwszego okna: drugie stoi dwie kolumny dalej, więc jej nie zakrywa.
+    // The left edge of the first window: the second stands two columns further, so it does not cover
+    // it.
     talcite::ui::ClickEvent what{{0, 5}, talcite::ui::Mouse::left};
 
     (void)one.dispatch(what);
@@ -1664,9 +1687,10 @@ TRIAL("Edytor: kliknięcie w ramkę niższego okna przestawia ramki bez udziału
     ought(frame(one, 1)->border() == talcite::ui::Border::thin);
 }
 
-// Zamknięte okno ginie razem ze swoją kartką. Uchwyt kliknięcia na kartce trzymał kiedyś okno
-// mocno, a okno trzymało kartkę — i przez to koło zamknięte okno żyło do końca programu.
-TRIAL("Edytor: zamknięte okno ginie razem z kartką") {
+// A closed window dies together with its draft. The window holds the draft, so the click handler
+// on the draft must not hold the window strongly; such a cycle would keep a closed window alive
+// until the program ends.
+TRIAL("Editor: a closed window dies together with its draft") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1687,9 +1711,10 @@ TRIAL("Edytor: zamknięte okno ginie razem z kartką") {
     ought(gone.expired());
 }
 
-// Ekran ginie razem ze swoimi oknami. Okno trzymało kiedyś zasłony mocno, a zasłony — przez
-// legendę, stos i pojemnik okien — trzymają okno; przez to koło żaden ekran edytora nie ginął.
-TRIAL("Edytor: ekran ginie razem ze swoimi oknami") {
+// The screen dies together with its windows. The curtains hold the window (through the legend, the
+// stack and the window container), so the window must not hold the curtains strongly; such a cycle
+// would keep every editor screen alive.
+TRIAL("Editor: the screen dies together with its windows") {
     const twa::Settings settings;
 
     talcite::Loop loop;
@@ -1709,10 +1734,10 @@ TRIAL("Edytor: ekran ginie razem ze swoimi oknami") {
     ought(second.expired());
 }
 
-// Komunikat o pliku nie do otwarcia żyje na zasłonach, nie w oknie, więc okno może zejść przed
-// nim — tu ekran odchodzi i zamyka okna po kolei. Zamknięcie komunikatu zastaje wtedy pustkę
-// i nic nie robi.
-TRIAL("Edytor: komunikat o pliku przeżywa swoje okno") {
+// The message about a file that cannot be opened lives on the curtains, not in the window, so the
+// window can go before it; here the screen leaves and closes the windows one by one. Closing the
+// message then finds nothing and does nothing.
+TRIAL("Editor: the message about a file outlives its window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1743,12 +1768,12 @@ TRIAL("Edytor: komunikat o pliku przeżywa swoje okno") {
     same(heard.done, 1);
 }
 
-// --- Schowek -------------------------------------------------------------------------------------
+// --- Clipboard -----------------------------------------------------------------------------------
 
-// Ctrl+Ins, Shift+Del i Shift+Ins robi sam edytor talcite; tabela klawiszy ma je tylko dla menu
-// i podpowiedzi. Gdyby uchwyt ekranu brał je także, klawisz schowka wciśnięty w oknie szukania
-// sięgałby do kartki pod spodem: kopiował jej zaznaczenie i wklejał w nią.
-TRIAL("Edytor: klawisze schowka robi kartka, a w oknie szukania kartki nie ruszają") {
+// The talcite editor handles Ctrl+Ins, Shift+Del and Shift+Ins itself; the key table holds them only
+// for the menus and the hints. If the screen's handler took them as well, a clipboard key pressed
+// in the search window would reach the draft underneath: copy its selection and paste into it.
+TRIAL("Editor: the draft handles the clipboard keys, and in the search window they leave the draft alone") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1791,20 +1816,23 @@ TRIAL("Edytor: klawisze schowka robi kartka, a w oknie szukania kartki nie rusza
     ought(one.modals()->current() == nullptr);
 }
 
-// --- Mysz na ramce: ikony, dwuklik, ciągnięcie ----------------------------------------------------
+// --- The mouse on the frame: icons, double click, dragging ---------------------------------------
 //
-// Układ z `pair`: pokój okien zaczyna się w wierszu 1 (nad nim pasek menu). Pierwsze okno stoi
-// w (0, 1), drugie — bieżące — schodkiem niżej, w (2, 2); oba mają 60×16. Ikony drugiego leżą
-// w wierszu 2: `[` w kolumnie 54, pełnia w 55, `][` w 56–57, zamknięcie w 58, `]` w 59.
+// The layout from `pair`: the windows' room starts at row 1 (the menu bar is above it). The first
+// window stands at (0, 1), the second, current one a step lower at (2, 2); both are 60×16. The
+// second one's icons lie in row 2: `[` in column 54, full screen in 55, `][` in 56–57, close in 58,
+// `]` in 59.
 
 namespace {
 
+// A left click at the given spot.
 void clicked(EditScreen& one, talcite::ui::Spot where) {
     talcite::ui::ClickEvent what{where, talcite::ui::Mouse::left};
 
     (void)one.dispatch(what);
 }
 
+// A left-button press, move or release at the given spot.
 void mouse(EditScreen& one, talcite::ui::Spot where, talcite::ui::Press press) {
     talcite::ui::MouseEvent what{where, press, talcite::ui::Mouse::left};
 
@@ -1813,9 +1841,10 @@ void mouse(EditScreen& one, talcite::ui::Spot where, talcite::ui::Press press) {
 
 }
 
-// Ikony stoją na górnej krawędzi okna postawionego, w barwie jego ramki; prawy dolny róg niesie
-// znacznik — pojedynczy róg w barwie trybu. Pełne okno nie ma ani jednego, ani drugiego.
-TRIAL("Edytor: ikony i znacznik rogu na oknie postawionym, pełne ich nie ma") {
+// The icons stand on the top edge of a window that is not full, in its frame's color; the bottom
+// right corner carries a marker, a single-line corner in the mode's color. A full window has
+// neither.
+TRIAL("Editor: icons and a corner marker on a window that is not full, a full one has none") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1847,9 +1876,9 @@ TRIAL("Edytor: ikony i znacznik rogu na oknie postawionym, pełne ich nie ma") {
     ought(whole.at({79, 22}).letter != look.glyph("talcite.line.thin.lower.right"));
 }
 
-// Klik w `X` zamyka okno — z pytaniem, gdy plik jest brudny — a klik w `*` przełącza pełnię.
-// Każda ikona łapie też kratkę obok z każdej strony, jak w mcedicie.
-TRIAL("Edytor: klik w X zamyka okno, klik w gwiazdkę przełącza pełnię") {
+// A click on X closes the window (asking first when the file is dirty), and a click on * toggles
+// full screen. Each icon also catches the cell next to it on either side, as in mcedit.
+TRIAL("Editor: a click on X closes the window, a click on the star toggles full screen") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1858,14 +1887,14 @@ TRIAL("Edytor: klik w X zamyka okno, klik w gwiazdkę przełącza pełnię") {
 
     pair(loop, one);
 
-    // Klik w dolną krawędź pod ikoną to nie ikona.
+    // A click on the bottom edge below an icon is not the icon.
     clicked(one, {58, 17});
 
     ought(one.modals()->current() == nullptr);
     same(one.many(), std::size_t{2});
 
-    // Brudny plik: zamknięcie pyta i nic nie zamyka, póki nie padnie odpowiedź. Kratka przed
-    // ikoną i kratka za nią łapią tak samo.
+    // A dirty file: closing asks and closes nothing until the answer comes. The cell before the
+    // icon and the cell after it catch the same way.
     typed(one, "Z");
     clicked(one, {57, 2});
 
@@ -1879,12 +1908,12 @@ TRIAL("Edytor: klik w X zamyka okno, klik w gwiazdkę przełącza pełnię") {
 
     ought(one.modals()->current() != nullptr);
 
-    // „Nie" — wyjdź, tracąc zmiany.
+    // "No": leave, losing the changes.
     ought(pressed(one, U'n'));
 
     same(one.many(), std::size_t{1});
 
-    // Zostało pierwsze okno, w (0, 1): jego gwiazdka leży w kolumnie 53, łapie od 52 do 54.
+    // The first window is left, at (0, 1): its star lies in column 53 and catches from 52 to 54.
     (void)one.render({{0, 0}, {80, 24}});
 
     clicked(one, {54, 1});
@@ -1892,9 +1921,9 @@ TRIAL("Edytor: klik w X zamyka okno, klik w gwiazdkę przełącza pełnię") {
     ought(one.windows()->current()->full());
 }
 
-// Wciśnięcie na ikonie nie zaczyna przesuwania: okno stoi, a puszczenie gdzie indziej nie jest
-// kliknięciem, więc okno zostaje otwarte.
-TRIAL("Edytor: wciśnięcie na ikonie nie ciągnie okna") {
+// A press on an icon does not start moving: the window stays put, and a release elsewhere is not a
+// click, so the window stays open.
+TRIAL("Editor: a press on an icon does not drag the window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1917,8 +1946,9 @@ TRIAL("Edytor: wciśnięcie na ikonie nie ciągnie okna") {
     same(one.many(), std::size_t{2});
 }
 
-// Dwuklik w górny wiersz przełącza pełnię; dwuklik w tekst należy do edytora.
-TRIAL("Edytor: dwuklik w górny wiersz przełącza pełnię") {
+// A double click on the top row toggles full screen; a double click in the text belongs to the
+// editor.
+TRIAL("Editor: a double click on the top row toggles full screen") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1935,7 +1965,7 @@ TRIAL("Edytor: dwuklik w górny wiersz przełącza pełnię") {
 
     ought(!window->full());
 
-    // Lewa krawędź to też ramka, ale nie górna.
+    // The left edge is part of the frame too, but not the top.
     talcite::ui::DoubleClickEvent edge{{2, 5}, talcite::ui::Mouse::left};
 
     (void)one.dispatch(edge);
@@ -1949,9 +1979,9 @@ TRIAL("Edytor: dwuklik w górny wiersz przełącza pełnię") {
     ought(window->full());
 }
 
-// Ciągnięcie za górną krawędź przesuwa okno, a na jego czas ramka ma barwę trybu i znacznika rogu
-// nie ma — cała ramka jest w tej barwie.
-TRIAL("Edytor: ciągnięcie za krawędź przesuwa okno w barwie trybu") {
+// Dragging by the top edge moves the window; meanwhile the frame wears the mode's color and there
+// is no corner marker, since the whole frame is in that color.
+TRIAL("Editor: dragging by the edge moves the window in the mode's color") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1982,10 +2012,10 @@ TRIAL("Edytor: ciągnięcie za krawędź przesuwa okno w barwie trybu") {
     same(frame(one, 1)->role(), std::string{"twa.editor.frame.active"});
 }
 
-// Barwy ikon i znacznika na skórce, w której role ramki są różne: ikony mają barwę ramki swojego
-// okna, znacznik — barwę trybu, a w trakcie ciągnięcia znacznika nie ma, bo cała ramka ma tę barwę
-// i róg jest zwykłym rogiem.
-TRIAL("Edytor: ikony w barwie ramki, znacznik w barwie trybu i nie w trakcie ciągnięcia") {
+// The colors of the icons and the marker on a skin whose frame roles differ: the icons take the
+// color of their window's frame, the marker the mode's color, and while dragging there is no marker,
+// because the whole frame has that color and the corner is an ordinary corner.
+TRIAL("Editor: icons in the frame's color, the marker in the mode's color and not while dragging") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2013,15 +2043,15 @@ TRIAL("Edytor: ikony w barwie ramki, znacznik w barwie trybu i nie w trakcie ci�
     ought(made.at({61, 17}).style == tinted(30));
     same(made.at({61, 17}).letter, one.skin().glyph("talcite.line.thin.lower.right"));
 
-    // Po przejściu na pierwsze okno — w (0, 1), zamknięcie w kolumnie 56 — jego ikony mają barwę
-    // okna bieżącego.
+    // After switching to the first window (at (0, 1), close in column 56), its icons have the
+    // current window's color.
     one.previous();
 
     made = one.render({{0, 0}, {80, 24}});
 
     ought(made.at({56, 1}).style == tinted(20));
 
-    // Ciągnięcie: znacznika nie ma, róg jest rogiem ramki bieżącego okna.
+    // Dragging: no marker, and the corner is the current window's frame corner.
     mouse(one, {20, 1}, talcite::ui::Press::down);
 
     made = one.render({{0, 0}, {80, 24}});
@@ -2033,13 +2063,14 @@ TRIAL("Edytor: ikony w barwie ramki, znacznik w barwie trybu i nie w trakcie ci�
     mouse(one, {20, 1}, talcite::ui::Press::up);
 }
 
-// --- Ikony pełnego okna w wierszu paska menu -----------------------------------------------------
+// --- A full window's icons in the menu bar row ---------------------------------------------------
 //
-// Ekran 80×24: ikony pełnego okna stoją w wierszu 0, w kolumnach 74–79 — `[` 74, pełnia 75,
-// `][` 76–77, zamknięcie 78, `]` 79.
+// An 80×24 screen: a full window's icons stand in row 0, in columns 74–79: `[` 74, full screen 75,
+// `][` 76–77, close 78, `]` 79.
 
-// Pełne okno ma ikony w pasku menu, w barwie paska stanu; postawione — na ramce, a pasek jest pusty.
-TRIAL("Edytor: pełne okno ma ikony w wierszu paska menu") {
+// A full window has its icons in the menu bar, in the status bar's color; a window that is not full
+// has them on its frame, and the bar is empty.
+TRIAL("Editor: a full window has icons in the menu bar row") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2075,9 +2106,10 @@ TRIAL("Edytor: pełne okno ma ikony w wierszu paska menu") {
     ought(made.at({74, 0}).letter != U'[' || made.at({79, 0}).letter != U']');
 }
 
-// Klik w pierwsze trzy kratki przełącza pełnię, w ostatnie trzy zamyka — z pytaniem przy brudnym
-// pliku. Klik w pasek poza ikonami nie robi nic nowego, a bez pełnego okna ikony nic nie łapią.
-TRIAL("Edytor: ikony w pasku przełączają pełnię i zamykają") {
+// A click on the first three cells toggles full screen, on the last three it closes, asking first
+// when the file is dirty. A click on the bar outside the icons does nothing new, and without a full
+// window the icons catch nothing.
+TRIAL("Editor: the icons in the bar toggle full screen and close") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2088,7 +2120,7 @@ TRIAL("Edytor: ikony w pasku przełączają pełnię i zamykają") {
 
     talcite::ui::Window* two = one.windows()->current();
 
-    // Oba postawione: w pasku nic.
+    // Both windows are not full: nothing in the bar.
     clicked(one, {76, 0});
 
     ought(!two->full());
@@ -2124,9 +2156,9 @@ TRIAL("Edytor: ikony w pasku przełączają pełnię i zamykają") {
     same(one.many(), std::size_t{1});
 }
 
-// Pełne okno pod postawionym dalej ma swoje ikony w pasku — jak w mcedicie — a klik w nie
-// podnosi je, zanim coś zrobi.
-TRIAL("Edytor: ikony w pasku należą do najwyższego pełnego okna, nawet pod postawionym") {
+// A full window under one that is not full still has its icons in the bar, as in mcedit, and a
+// click on them raises it before doing anything.
+TRIAL("Editor: the icons in the bar belong to the top full window, even under one that is not full") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2154,10 +2186,10 @@ TRIAL("Edytor: ikony w pasku należą do najwyższego pełnego okna, nawet pod p
     ought(!under->full());
 }
 
-// Dwa pełne okna: ikony należą do wierzchniego. Prawy przycisk nic nie robi; dwuklik to drugie
-// kliknięcie, więc po pierwszym, które zdjęło pełnię z wierzchniego, drugie trafia w ikony tego,
-// które zostało pełne — jak w mcedicie, gdzie działa każde wciśnięcie.
-TRIAL("Edytor: ikony w pasku przy dwóch pełnych oknach, prawy przycisk i dwuklik") {
+// Two full windows: the icons belong to the top one. The right button does nothing; a double click
+// is a second click, so after the first one took full screen off the top window, the second hits
+// the icons of the one still full, as in mcedit, where every press acts.
+TRIAL("Editor: the icons in the bar with two full windows, the right button and a double click") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2199,9 +2231,9 @@ TRIAL("Edytor: ikony w pasku przy dwóch pełnych oknach, prawy przycisk i dwukl
     ought(!lower->full());
 }
 
-// Język na żywo: `tune` składa pasek menu i pasek klawiszy z bieżącego `Lang` — nie dokłada, tylko
-// składa od nowa, więc menu i pól jest tyle, ile było.
-TRIAL("Edytor: tune składa menu i pasek klawiszy z bieżącego języka") {
+// Live language change: `tune` builds the menu bar and the key bar from the current `Lang`. It does
+// not add to them but builds them anew, so there are as many menus and fields as before.
+TRIAL("Editor: tune builds the menus and the key bar from the current language") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2230,7 +2262,7 @@ TRIAL("Edytor: tune składa menu i pasek klawiszy z bieżącego języka") {
     same(one.menubar()->menus().size(), menus);
     same(one.legend()->items().size(), fields);
 
-    // Pozycje menu działają i po złożeniu: F10 z paska kończy ekran jak przedtem.
+    // Menu items still work after the rebuild: F10 from the bar ends the screen as before.
     int done = 0;
 
     (void)one.on<twa::ui::DoneEvent>([&done](twa::ui::DoneEvent&) {

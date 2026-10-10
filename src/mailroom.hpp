@@ -17,13 +17,8 @@
 
 namespace twa::ui {
 
-// **Skrzynki na ekranie** (S2b): kiedy przejrzeć, kogo zapytać i co pokazać. Klasa ekranu jak
-// `Batch` — zagnieżdżona, bo prowadzi okna ekranu i jego wrzucenie do biblioteki (L8).
 class Panels::Mailroom {
 public:
-    // Powód przejrzenia, od najsłabszego: odświeżenie panelu liczy tylko, co czeka; wejście
-    // i zapis przez twa pytają według trybu; reszta po trybie *sama* pyta o to, czego tryb nie
-    // przeniósł; wymuszenie pyta zawsze, także w trybie *ręcznie* i po „Nie teraz".
     enum class Why : std::uint8_t { refresh, arrival, written, rest, forced };
 
     explicit Mailroom(Panels& panels);

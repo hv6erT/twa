@@ -24,30 +24,20 @@
 
 namespace twa::ui {
 
-// **Duże okno zostawia wiersz menu i wiersz klawiszy** (U1): karta, plan i historia z treścią na
-// cały ekran nie zasłaniają ani jednego, ani drugiego. Okno pyta o rozmiar z pokojem o dwa wiersze
-// niższym niż ekran — zasłona liczy pokój od ekranu, więc odpowiedź jest ta sama przy każdym
-// pytaniu. Na bardzo małym ekranie treść wygrywa z odstępem: gdy zostałoby mniej niż dziesięć
-// wierszy, okno bierze cały pokój.
 void spare(talcite::ui::Modal& one);
 
-// **Komunikat bez pudełek** (U2): treść i przyciski stoją wprost w ramce okna, pośrodku, jak
-// w formularzach. Pudełka w środku to spadek po MC; w jednym programie dawały dwa wyglądy okien.
 inline constexpr talcite::ui::MessageShape unboxed{talcite::ui::Border::twin, false, true};
 
 void escapable(talcite::ui::Modal& one);
 
-// **F1 w oknie** (U2) otwiera pomoc na rozdziale tego okna, nad nim; zamknięcie pomocy wraca do okna.
 void helpful(talcite::ui::Modal& one, std::string section);
 
 [[nodiscard]] talcite::ui::Modals* layered(talcite::ui::Node& one);
 
 [[nodiscard]] std::string troubled(const std::exception& why, const Lang& said);
 
-// Odmowa uścisku TLS jednym zdaniem z nazwą serwera — gdy przejściówka rozpoznała powód.
 [[nodiscard]] std::string handshaken(talcite::net::TlsTrouble::Why why, const std::string& host, const Lang& said);
 
-// Kłopot do pokazania wprost: odmowa uścisku z powodem — zdaniem z `Lang`, reszta — tym, co powiedziała.
 [[nodiscard]] std::string explained(const std::exception& why, const Lang& said);
 
 [[nodiscard]] std::string credited(const std::vector<shelf::Origin>& from, const Lang& said);
@@ -59,7 +49,6 @@ std::shared_ptr<talcite::ui::Message> failed(talcite::ui::Modals& modals, const 
 
 [[nodiscard]] std::shared_ptr<talcite::ui::Button> buttoned(talcite::ui::Message& one, const char* key);
 
-// Przycisk okna — komunikatu albo formularza — z napisem i literą z dowolnej gałęzi `Lang`.
 template <typename Window>
 std::shared_ptr<talcite::ui::Button> buttoned_as(Window& one, const char* section, const char* key) {
     const Lang& said = Lang::instance();
@@ -93,7 +82,6 @@ Okayed okayed(talcite::ui::Form& form, const Lang& said);
 [[nodiscard]] std::shared_ptr<talcite::ui::Tick> ticked(const Lang& said, const char* section, const char* key,
                                                         bool on);
 
-// Dziecko na środku w poziomie — rząd przycisków w oknie, które nie jest formularzem talcite.
 class Centered : public talcite::ui::Node {
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
@@ -157,9 +145,6 @@ private:
     bool changed_ = false;
 };
 
-// **Pytanie przed porządkowaniem bez planu** (L10): ile pozycji pewnych pójdzie, pole „Nie pytaj więcej
-// o tę bibliotekę" i trzy odpowiedzi — Wykonaj (`true`), Pokaż plan (`false`), Anuluj i Esc (pusto).
-// Okno tylko pyta; zapis zgody w `library.json` i wykonanie należą do ekranu.
 class Unshown : public talcite::ui::Form {
 public:
     Unshown(std::string title, std::size_t many);

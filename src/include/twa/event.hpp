@@ -74,8 +74,6 @@ private:
     std::filesystem::path where_;
 };
 
-// Plan wykonany: wpis historii, który z niego powstał, i biblioteka, w której leży. Słucha skrzynka
-// (S2), której wrzucenie do biblioteki szło planem L8 — z wpisu wie, co z niej już przeszło.
 class CarriedEvent : public talcite::ui::Event {
 public:
     CarriedEvent(std::filesystem::path root, shelf::Entry entry) : root_(std::move(root)), entry_(std::move(entry)) {}

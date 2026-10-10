@@ -7,15 +7,15 @@
 
 namespace twa {
 
-// Małe litery ASCII — tyle zna MC bez współpracy z locale i tyle potrzeba nazwom plików przy
-// porównaniu bez wielkości liter.
+// Lowercases ASCII letters only. That is what MC knows without help from the locale, and all that
+// file names need for a case-insensitive comparison.
 std::string lowered(std::string said) {
     for (char& one : said) one = static_cast<char>(std::tolower(static_cast<unsigned char>(one)));
 
     return said;
 }
 
-// Bez odstępów, tabulatorów i końców wiersza po obu stronach — w środku zostaje wszystko.
+// Strips spaces, tabs and line ends from both sides; everything in the middle stays.
 std::string trimmed(std::string_view given) {
     const std::size_t from = given.find_first_not_of(" \t\r\n");
 
@@ -26,8 +26,9 @@ std::string trimmed(std::string_view given) {
     return std::string{given.substr(from, upto - from + 1)};
 }
 
-// Kawałki po rozdzielaczu, przycięte, bez pustych — tak wchodzą listy, identyfikatory i wiersze
-// obsady w karcie, i słowa w polu ustawień: „a,, b" to dwa słowa.
+// Splits at the separator into trimmed pieces and drops the empty ones. Lists, identifiers and cast
+// lines on the card are read this way, and so are the words of a settings field: "a,, b" is two
+// words.
 std::vector<std::string> split(std::string_view given, char by) {
     std::vector<std::string> made;
 
@@ -47,7 +48,7 @@ std::vector<std::string> split(std::string_view given, char by) {
     return made;
 }
 
-// Odwrotność `split` po przecinku: słowa rozdzielone przecinkiem i odstępem.
+// The inverse of `split` at a comma: the words separated by a comma and a space.
 std::string joined(const std::vector<std::string>& these) {
     std::string made;
 
@@ -56,7 +57,7 @@ std::string joined(const std::vector<std::string>& these) {
     return made;
 }
 
-// Liczba całkowita i nic poza nią — znak po cyfrach albo pusty napis to pustka.
+// An integer and nothing else: a character after the digits or an empty string gives nothing.
 std::optional<int> counted(std::string_view given) {
     int made = 0;
 
@@ -67,19 +68,20 @@ std::optional<int> counted(std::string_view given) {
     return made;
 }
 
-// Co najmniej dwie cyfry: `05`, `12`, `123` — numery sezonów, odcinków, miesięcy i dni.
+// At least two digits: 05, 12, 123. Used for the numbers of seasons, episodes, months and days.
 std::string padded(int value) {
     const std::string made = std::to_string(value);
 
     return made.size() < 2 ? "0" + made : made;
 }
 
+// The date as yyyy-mm-dd, the form `undated` reads back.
 std::string dated(const std::chrono::year_month_day& given) {
     return std::to_string(static_cast<int>(given.year())) + "-" + padded(static_cast<int>(static_cast<unsigned>(given.month()))) +
            "-" + padded(static_cast<int>(static_cast<unsigned>(given.day())));
 }
 
-// `yyyy-mm-dd` i nic innego; data, której kalendarz nie zna (`2023-02-30`), nie wchodzi.
+// Reads yyyy-mm-dd and nothing else; a date the calendar does not know (2023-02-30) gives nothing.
 std::optional<std::chrono::year_month_day> undated(std::string_view given) {
     if (given.size() != 10 || given[4] != '-' || given[7] != '-') return std::nullopt;
 

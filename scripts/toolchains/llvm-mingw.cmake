@@ -1,15 +1,16 @@
-# Windows z llvm-mingw (clang, lld, libc++, mingw-w64). Ustawia ten, kto włącza plik (toolchain
-# złożony przez scripts/build.cmake albo własny):
-#   TWA_LLVM_MINGW — katalog llvm-mingw (z bin/ w środku),
-#   TWA_WINDOWS_ARCH — x86_64 albo aarch64.
+# Windows with llvm-mingw (clang, lld, libc++, mingw-w64). Whoever includes this file (the
+# toolchain file written by scripts/build.cmake, or one's own) sets:
+#   TWA_LLVM_MINGW: the llvm-mingw directory (with bin/ inside),
+#   TWA_WINDOWS_ARCH: x86_64 or aarch64.
 #
-# Nagłówki mingw-w64 chowają nowsze deklaracje za _WIN32_WINNT, a llvm-mingw ma domyślnie 0x601
-# (Windows 7). Kod sięga po stałe Windows 10 (CNG z krzywą 25519, łańcuch świadectw) i sam sprawdza,
-# czy system je ma — więc nagłówki Windows 10 w obu wariantach; czego starszy system nie ma, pilnuje
-# przegląd importów, nie nagłówek.
+# The mingw-w64 headers hide newer declarations behind _WIN32_WINNT, and llvm-mingw defaults to
+# 0x601 (Windows 7). The code uses Windows 10 constants (CNG with curve 25519, the certificate
+# chain) and checks by itself whether the system has them, so both variants get the Windows 10
+# headers.
+# What an older system lacks is guarded by the check of imports, not by the headers.
 #
-# Wszystko statycznie (`-static`): libc++, libunwind i winpthreads wchodzą do programu, obok niego
-# nie leży żadna DLL spoza systemu.
+# Everything is linked statically (`-static`): libc++, libunwind and winpthreads go into the
+# program, and no DLL from outside the system lies next to it.
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR ${TWA_WINDOWS_ARCH})
 

@@ -21,26 +21,28 @@
 #include "text.hpp"
 #include "unicode.hpp"
 
-// **Plan porządkowania filmów** — co trzeba zrobić, żeby biblioteka stała tak, jak chce jej układ,
-// i nic poza tym: plan niczego nie pisze. Wykonanie przyjdzie osobno, a kroki planu są tymi samymi
-// krokami, które potem staną we wpisie historii.
+// The plan for tidying up films: what has to be done so that the library stands as its layout
+// wants, and nothing more. The plan writes nothing. Execution comes separately, and the plan's steps
+// are the same steps that later stand in the history entry.
 namespace twa::shelf {
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
+// The path as UTF-8 text.
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
 }
 
-// Film to wideo, które nie jest dodatkiem — zwiastun i próbka idą z filmem, ale filmem nie są.
+// A film is a video that is not an extra: a trailer and a sample travel with the film but are not
+// films.
 bool film(const stdfs::path& one) { return media(one) == Media::video && !extra(one); }
 
-// **Spis katalogu, raz.** Dawniej każdy film luzem czytał swój katalog od nowa, żeby znaleźć pliki
-// towarzyszące — w korzeniu z tysiącem filmów to tysiąc odczytów tysiąca wpisów — a o rodzaj wpisu
-// pytał dysk drugi raz. Dziś katalog czyta się raz, z rodzajem z samego odczytu, a towarzyszące
-// szuka się binarnie w kluczach nazw bez wielkości liter (`unicode::caseless`).
+// The listing of a folder, read once. The folder is read a single time, with each entry's type
+// taken from the read itself, and companion files are found by binary search in the caseless keys
+// of the names (`unicode::caseless`), so that a root with a thousand loose films costs one read, not
+// a thousand reads of a thousand entries. Symbolic links are skipped.
 Folder listed(const stdfs::path& folder) {
     Folder made;
 
@@ -72,7 +74,7 @@ Folder listed(const stdfs::path& folder) {
     return made;
 }
 
-// Filmy w spisie katalogu, w jego porządku.
+// The films in a folder listing, in its order.
 std::vector<stdfs::path> films_in(const Folder& folder) {
     std::vector<stdfs::path> made;
 
@@ -82,15 +84,14 @@ std::vector<stdfs::path> films_in(const Folder& folder) {
     return made;
 }
 
-// **Pliki towarzyszące**: obok filmu, o tym samym trzonie i z dowolnym dalszym ciągiem po kropce albo
-// myślniku — `film.srt`, `film.pl.forced.srt`, `film.nfo`, `film-poster.jpg`, `film-trailer.mkv`.
-// Trzon porównujemy bez wielkości liter i bez różnicy postaci Unicode, bo `Film.srt` przy `film.mkv`
-// to ten sam komplet, a `Żywot.pl.srt` przy `żywot.mkv` i „Amélie" rozłożone przez macOS przy
-// złożonym — też. Dawniej porównanie znało tylko ASCII. Klucz nazwy zaczyna się od klucza trzonu, bo
-// kropka i myślnik są bazami, przy których nic się nie składa ani nie rozkłada. Inny film
-// o dłuższym trzonie (`film-2.mkv`) nie jest towarzyszącym. Nazwy zaczynające się od trzonu leżą
-// w spisie małymi literami jedna przy drugiej, więc wystarcza ich przedział; oddajemy je w porządku
-// nazw, jak dawniej.
+// Companion files: next to the film, with the same stem and any continuation after a dot or a
+// hyphen: film.srt, film.pl.forced.srt, film.nfo, film-poster.jpg, film-trailer.mkv. The stem is
+// compared without case and without regard to the Unicode normalization form, because Film.srt next
+// to film.mkv is the same set, and so are Żywot.pl.srt next to żywot.mkv and "Amélie" decomposed by
+// macOS next to the composed one. The key of a name starts with the key of the stem, because a dot
+// and a hyphen are base characters at which nothing composes or decomposes. Another film with a
+// longer stem (film-2.mkv) is not a companion. Names starting with the stem lie next to each other in
+// the caseless listing, so their range is enough; they are returned in the order of names.
 std::vector<stdfs::path> companions(const stdfs::path& video, const Folder& around) {
     const std::string stem = unicode::caseless(text(video.stem()));
 
@@ -116,9 +117,10 @@ std::vector<stdfs::path> companions(const stdfs::path& video, const Folder& arou
     return made;
 }
 
-// Nowa nazwa towarzyszącego: nowy trzon i ten sam dalszy ciąg — `film.pl.srt` → `Heat (1995).pl.srt`.
-// Dalszy ciąg zaczyna się na pierwszej kropce albo myślniku, przed którymi stoi trzon wideo co do
-// klucza — nie po tylu bajtach, ile ma trzon wideo, bo „é" złożone i rozłożone ma ich różnie.
+// The new name of a companion: the new stem and the same continuation, film.pl.srt ->
+// Heat (1995).pl.srt. The continuation starts at the first dot or hyphen preceded by the video's
+// stem up to the key, not after as many bytes as the video's stem has, because a composed and a
+// decomposed "é" have different numbers of them.
 stdfs::path renamed(const stdfs::path& companion, const stdfs::path& video, const std::string& stem) {
     const std::string name = text(companion.filename());
     const std::string wanted = unicode::caseless(text(video.stem()));
@@ -129,9 +131,9 @@ stdfs::path renamed(const stdfs::path& companion, const stdfs::path& video, cons
     return talcite::fs::from_string(stem + name.substr(std::min(name.size(), text(video.stem()).size())));
 }
 
-// Cel zajęty przez coś innego niż samo źródło. „To samo" rozstrzyga system plików (`equivalent`),
-// nie napis: na Windows `heat (1995)` i `Heat (1995)` to jeden katalog i zmiana samej wielkości liter
-// nie jest kolizją.
+// Whether the target is taken by something other than the source itself. "The same" is decided by
+// the file system (equivalent), not by the text: on Windows "heat (1995)" and "Heat (1995)" are one
+// folder, and a change of case alone is not a clash.
 bool occupied(const stdfs::path& root, const stdfs::path& from, const stdfs::path& to) {
     std::error_code why;
 
@@ -144,17 +146,17 @@ bool occupied(const stdfs::path& root, const stdfs::path& from, const stdfs::pat
 
 namespace {
 
-// **Znaczniki z nazwy źródła zostają** (`marks`): katalog `Heat {tmdb-949}` idzie pod `Heat (1995)
-// {tmdb-949}`, a nie pod gołą nazwę z układu — inaczej porządkowanie kasowałoby identyfikator, który
-// człowiek wpisał dla Plexa albo Jellyfina, a katalog, który już ma dobrą nazwę i znacznik, wiecznie
-// czekałby na zmianę nazwy.
+// The marks in the source's name stay (`marks`): the folder "Heat {tmdb-949}" goes to
+// "Heat (1995) {tmdb-949}", not to the bare name from the layout. Otherwise tidying would erase an
+// identifier the user wrote for Plex or Jellyfin, and a folder that already has a good name and a
+// mark would wait forever for a rename.
 stdfs::path marked(const stdfs::path& to, const stdfs::path& from) {
     const std::string kept = marks(text(from.filename()));
 
     return kept.empty() ? to : to.parent_path() / talcite::fs::from_string(text(to.filename()) + kept);
 }
 
-// To samo dla nazwy pliku wideo: znaczniki z trzonu źródła wchodzą przed rozszerzenie.
+// The same for a video file name: the marks from the source's stem go before the extension.
 std::string marked_file(const std::string& wanted, const stdfs::path& video) {
     const std::string kept = marks(text(video.stem()));
 
@@ -165,12 +167,12 @@ std::string marked_file(const std::string& wanted, const stdfs::path& video) {
     return text(name.stem()) + kept + text(name.extension());
 }
 
-// **Nazwa wideo pozycji według układu** (L11). Film bez etykiety i części — jak dotąd: nazwa z układu
-// ze znacznikami źródła. Wersja niesie etykietę tak, jak czyta ją serwer z układu: `{edition-…}`
-// w Pleksie, po myślniku wszędzie indziej (Jellyfin, Emby, Kodi, bez systemu) — z identyfikatorami
-// przed nią, jak w przykładach Jellyfina. Część to ` - partN` w każdym układzie, bo ten zapis czytają
-// wszystkie cztery serwery. Wersja z częściami zostaje przy swojej nazwie (pustka): ani Plex, ani
-// Jellyfin nie mówią, jak je razem zapisać.
+// The name of an item's video according to the layout. A film without a label or part gets the
+// layout's name with the source's marks. A version carries its label the way the layout's server
+// reads it: {edition-...} in Plex, after a hyphen everywhere else (Jellyfin, Emby, Kodi, no system),
+// with the identifiers before it, as in Jellyfin's examples. A part is " - partN" in every layout,
+// because all four servers read that form. A version with parts keeps its name (nothing): neither
+// Plex nor Jellyfin says how to write the two together.
 std::optional<std::string> member_name(const Member& one, const Identity& identity, const Library& on) {
     const std::string ending = text(one.video.extension());
 
@@ -186,11 +188,11 @@ std::optional<std::string> member_name(const Member& one, const Identity& identi
     return on.layout == Layout::plex ? stem + " {edition-" + one.label + "}" + ending : stem + " - " + one.label + ending;
 }
 
-// --- Dodatki według układu (L11c) ----------------------------------------------------------------
+// --- Extras by layout ----------------------------------------------------------------------------
 
-// Katalog dodatków, który serwer z układu zna, dla rodzaju; pustka — rodzaju nie przenosimy. Próbek
-// nie pokazuje żaden serwer, więc zostają, gdzie są; bez systemu nic się nie przenosi. Kodi widzi
-// tylko `Extras`. Plex nie ma osobnego miejsca na klipy i resztę — idą do `Other`; Emby — do `Extras`.
+// The extras folder the layout's server knows for the kind; nothing means the kind is not moved. No
+// server shows samples, so they stay where they are; with no system nothing is moved. Kodi sees only
+// Extras. Plex has no separate place for clips and the rest, so they go to Other; in Emby to Extras.
 std::string_view home_of(Layout layout, Bonus kind) {
     if (kind == Bonus::sample || layout == Layout::neutral) return {};
 
@@ -212,7 +214,8 @@ std::string_view home_of(Layout layout, Bonus kind) {
     }
 }
 
-// Katalogi dodatków, które serwer z układu widzi — według jego dokumentacji, bez wielkości liter.
+// Whether the layout's server sees an extras folder of this name, per its documentation, without
+// case.
 bool seen_folder(Layout layout, std::string_view name) {
     const std::string low = lowered(std::string{name});
 
@@ -236,9 +239,9 @@ bool seen_folder(Layout layout, std::string_view name) {
     return true;
 }
 
-// Przyrostek, który serwer z układu zna w nazwie pliku: Jellyfin wszystkie, Plex osiem po myślniku.
-// Emby i Kodi znają tylko zwiastun po myślniku — a ten `inline_for` pisze tak samo, jak stoi, więc
-// tu nie trzeba go wymieniać. Próbka zostaje zawsze.
+// Whether the layout's server knows a suffix in a file name: Jellyfin knows all, Plex eight after a
+// hyphen. Emby and Kodi know only the trailer after a hyphen, and `inline_for` writes that one just
+// as it stands, so it need not be listed here. A sample always stays.
 bool seen_inline(Layout layout, const Suffix& one) {
     if (one.kind == Bonus::sample || layout == Layout::neutral || layout == Layout::jellyfin) return true;
 
@@ -249,8 +252,9 @@ bool seen_inline(Layout layout, const Suffix& one) {
     return std::find(std::begin(known), std::end(known), one.mark) != std::end(known);
 }
 
-// Przyrostek dla układu, gdy serwer zna rodzaj w nazwie, a obca jest tylko pisownia — Plex nie zna
-// `-deletedscene`, `-extra`, `-clip` ani zwiastuna po kropce; Emby i Kodi znają tylko `-trailer`.
+// The suffix for the layout when the server knows the kind in a name and only the spelling is
+// foreign: Plex knows neither -deletedscene, -extra, -clip, nor a trailer after a dot; Emby and Kodi
+// know only -trailer.
 std::optional<std::string> inline_for(Layout layout, const Suffix& one) {
     if (one.head.empty()) return std::nullopt;
 
@@ -274,10 +278,10 @@ std::optional<std::string> inline_for(Layout layout, const Suffix& one) {
     return std::nullopt;
 }
 
-// **Dodatek w nazwie pliku, którego serwer z układu nie zobaczy** (decyzja Huberta: poprawiamy tylko
-// to): najpierw pisownia, którą serwer zna (`-deletedscene` → `-deleted` w Pleksie), a gdy rodzaju
-// w nazwie nie zna wcale — do katalogu dodatków, już bez przyrostku, jak w przykładach Pleksa
-// (`Trailers/Teaser.mkv`). Ścieżka względem katalogu pozycji; pustka — zostaje, jak jest.
+// An extra in a file name that the layout's server will not see; only that is corrected. First the
+// spelling the server knows (-deletedscene -> -deleted in Plex), and when it does not know the kind
+// in a name at all, into the extras folder, now without the suffix, as in Plex's examples
+// (Trailers/Teaser.mkv). The path is relative to the item's folder; nothing means it stays as it is.
 std::optional<stdfs::path> rehomed(const stdfs::path& name, Layout layout) {
     const std::optional<Suffix> found = suffixed(name);
 
@@ -296,9 +300,9 @@ std::optional<stdfs::path> rehomed(const stdfs::path& name, Layout layout) {
            (found->head.empty() ? name.filename() : talcite::fs::from_string(found->head + ending));
 }
 
-// Towarzyszące każdego wideo pozycji. Plik, który pasuje do kilku — `Heat (1995)-DC.pl.srt` zaczyna
-// się i od `Heat (1995)`, i od `Heat (1995)-DC` — należy do wideo o najdłuższym trzonie, a przy równych
-// (`Heat (1995).mkv` i `Heat (1995).avi`) do pierwszego, żeby nie jechał dwa razy.
+// The companions of each video of an item. A file that fits several (Heat (1995)-DC.pl.srt starts
+// with both "Heat (1995)" and "Heat (1995)-DC") belongs to the video with the longest stem, and among
+// equal ones (Heat (1995).mkv and Heat (1995).avi) to the first, so that it does not travel twice.
 std::vector<std::vector<stdfs::path>> owned(const std::vector<Member>& members, const Folder& around) {
     std::vector<std::vector<stdfs::path>> made;
 
@@ -321,8 +325,8 @@ std::vector<std::vector<stdfs::path>> owned(const std::vector<Member>& members, 
     return made;
 }
 
-// Nowe nazwy plików pozycji, po kolei: każde wideo i za nim jego towarzyszące. Wideo, które zostaje
-// przy swojej nazwie, zostawia przy swoich i towarzyszące.
+// The new names of an item's files, in order: each video followed by its companions. A video that
+// keeps its name lets its companions keep theirs too.
 std::vector<std::pair<stdfs::path, stdfs::path>> renames(const std::vector<Member>& members, const Folder& around,
                                                         const Identity& identity, const Library& on) {
     std::vector<std::pair<stdfs::path, stdfs::path>> made;
@@ -349,8 +353,8 @@ std::vector<std::pair<stdfs::path, stdfs::path>> renames(const std::vector<Membe
     return made;
 }
 
-// Dodatki z przyrostkiem, które nie towarzyszą żadnemu wideo (`Making of-featurette.mkv`, z napisami),
-// też idą tam, gdzie serwer je zobaczy — w katalogu pozycji i w katalogu wrzucanym.
+// Extras with a suffix that accompany no video (Making of-featurette.mkv, with subtitles) also go
+// where the server will see them, in the item's folder and in a dropped folder.
 void unowned(std::vector<std::pair<stdfs::path, stdfs::path>>& names, const Folder& around, Layout layout) {
     for (const Listed& one : around.all) {
         if (!one.file || (media(one.path) != Media::video && media(one.path) != Media::subtitle) || !extra(one.path)) continue;
@@ -361,9 +365,9 @@ void unowned(std::vector<std::pair<stdfs::path, stdfs::path>>& names, const Fold
     }
 }
 
-// Katalogi, które trzeba założyć w katalogu pozycji, zanim pliki do nich pojadą — po kolei, raz.
-// Katalog, który już stoi pod inną wielkością liter (`extras` wobec `Extras`), bierzemy taki, jaki
-// jest: na Linuksie to byłyby dwa katalogi, a serwer i tak czyta je bez wielkości liter.
+// The folders to create in the item's folder before files travel into them, in order, once each. A
+// folder that already stands under a different case (extras versus Extras) is taken as it is: on
+// Linux these would be two folders, and the server reads them without case anyway.
 void homes(std::vector<std::pair<stdfs::path, stdfs::path>>& names, const stdfs::path& to, const Folder& around,
            std::vector<Step>& into) {
     std::vector<std::string> made;
@@ -388,8 +392,8 @@ void homes(std::vector<std::pair<stdfs::path, stdfs::path>>& names, const stdfs:
         into.push_back(Made{to / name.parent_path()});
     }
 }
-// **Zatory z dokumentacji Pleksa** (L11c): najwyżej osiem części i wszystkie w jednym formacie.
-// Pozycja z zatorem jest co najwyżej wątpliwa — plan nic tu nie naprawi, ale człowiek ma wiedzieć.
+// Stumbling blocks from Plex's documentation: at most eight parts, all in one format. An item with
+// such a block is at best doubtful; the plan cannot fix anything here, but the user must know.
 std::vector<Doubt> doubted(const std::vector<Member>& members, const Library& on) {
     std::vector<Doubt> made;
 
@@ -412,10 +416,10 @@ std::vector<Doubt> doubted(const std::vector<Member>& members, const Library& on
     return made;
 }
 
-// Film w katalogu, w którym jest jedynym filmem — jedną wersją albo kilkoma, w częściach albo nie
-// (L11): katalog idzie w całości pod nazwą z układu, a w nim wideo i towarzyszące dostają nazwy
-// z układu. Kroki w środku mówią już o nowym miejscu katalogu. Pozycja dostaje miejsce i kroki;
-// rozpoznanie i stan dokłada wołający.
+// A film in a folder where it is the only film, in one version or several, in parts or not: the
+// whole folder goes under the layout's name, and inside it the videos and companions get the
+// layout's names. The steps inside already refer to the folder's new place. The item gets its place
+// and steps; the caller adds the recognition and the standing.
 Placement boxed(const stdfs::path& root, const stdfs::path& folder, const std::vector<Member>& members,
                 const Folder& around, const Identity& identity, const Library& on) {
     Placement placement;
@@ -436,9 +440,9 @@ Placement boxed(const stdfs::path& root, const stdfs::path& folder, const std::v
 
     placement.doubts = doubted(members, on);
 
-    // Katalogi dodatków, których serwer z układu nie zna: w Kodi pod `Extras` z własną nazwą, gdzie
-    // indziej pod katalog, który serwer zna dla tego rodzaju. Katalog docelowy, który już stoi, i drugi
-    // katalog do tego samego celu zostają — scalanie katalogów to nie przemianowanie.
+    // Extras folders the layout's server does not know: in Kodi under Extras with their own name,
+    // elsewhere into the folder the server knows for that kind. A target folder that already stands,
+    // and a second folder aimed at the same target, stay: merging folders is not renaming.
     std::vector<std::string> aimed;
     bool extras = false;
 
@@ -493,12 +497,11 @@ Placement boxed(const stdfs::path& root, const stdfs::path& folder, const std::v
     return placement;
 }
 
-// **Film na płytach w podkatalogach** (L11d): katalog idzie pod nazwę z układu jak każdy katalog
-// filmu, a każda płyta oddaje swoje wideo do katalogu filmu jako ` - partN` — z towarzyszącymi ze
-// swojego podkatalogu (`heat-a.srt` → `Heat (1995) - part1.srt`). Podkatalog, w którym po tym nic nie
-// zostaje, idzie do kosza (`Trashed`, cofalne jak każdy krok historii); taki, w którym coś zostaje
-// (próbka, okładka płyty, plik tekstowy), stoi dalej. Zatory Pleksa liczą się jak dla części obok
-// siebie.
+// A film on discs in subfolders: the folder goes under the layout's name like any film folder, and
+// each disc gives its video to the film folder as " - partN", with the companions from its own
+// subfolder (heat-a.srt -> Heat (1995) - part1.srt). A subfolder left empty by this goes to the trash
+// (`Trashed`, undoable like any history step); one where something remains (a sample, a disc cover,
+// a text file) stays. Plex's stumbling blocks count as for parts side by side.
 Placement disced(const stdfs::path& root, const stdfs::path& folder, const std::vector<Disc>& found,
                  const Identity& identity, const Library& on) {
     Placement placement;
@@ -534,9 +537,9 @@ Placement disced(const stdfs::path& root, const stdfs::path& folder, const std::
     return placement;
 }
 
-// Film luzem — w korzeniu albo w katalogu z kilkoma filmami: dostaje własny katalog z układu,
-// a towarzyszące idą z nim. Wersje i części jednego filmu (L11) idą razem, jako jedna pozycja:
-// źródłem jest pierwsze wideo, reszta stoi w `along`.
+// A loose film, in the root or in a folder with several films: it gets its own folder from the
+// layout, and the companions go with it. Versions and parts of one film go together as one item:
+// the source is the first video, and the rest stands in `along`.
 Placement loose(const stdfs::path& root, const std::vector<Member>& members, const Folder& around,
                 const Identity& identity, const Library& on) {
     Placement placement;
@@ -565,10 +568,11 @@ Placement loose(const stdfs::path& root, const std::vector<Member>& members, con
     return placement;
 }
 
-// **NFO filmu po wykonaniu** — ostatni krok pozycji, po przenosinach, bo stare NFO jedzie z wideo
-// jako plik towarzyszący i dopiero na nowym miejscu da się je uzupełnić. `movie.nfo`, które już leży
-// w katalogu filmu, zostaje sobą; inaczej NFO pod nową nazwą wideo — to, które przyjechało, albo nowe
-// (`fresh`). Film luzem nie ma katalogu, więc cudze `movie.nfo` obok go nie dotyczy.
+// The film's NFO after execution: the item's last step, after the moves, because an old NFO travels
+// with the video as a companion and can be filled in only at its new place. A movie.nfo that already
+// lies in the film folder stays itself; otherwise the NFO is under the video's new name, either the
+// one that came along or a new one (`fresh`). A loose film has no folder, so a foreign movie.nfo
+// next to it does not concern it.
 Wrote noted(const Placement& placement, const stdfs::path& video, const Folder& around, bool folder,
             const Identity& identity, const Library& on) {
     if (folder)
@@ -585,7 +589,7 @@ Wrote noted(const Placement& placement, const stdfs::path& video, const Folder& 
     return Wrote{placement.to / talcite::fs::from_string(wanted), !there};
 }
 
-// Tożsamość, za którą pozycja dziś idzie: wybranego kandydata albo rozpoznania.
+// The identity the item follows now: that of the chosen candidate, or of the recognition.
 std::optional<Identity> followed(const Placement& one) {
     if (one.chosen && *one.chosen < one.candidates.size()) return adopted(one.candidates[*one.chosen].candidate);
 
@@ -594,12 +598,14 @@ std::optional<Identity> followed(const Placement& one) {
     return std::nullopt;
 }
 
+// Whether the item follows a series.
 bool serialized(const Placement& one) {
     const std::optional<Identity> show = followed(one);
 
     return show && show->kind == Kind::series;
 }
 
+// The standing a recognition earns by itself: certain only with high certainty, doubtful otherwise.
 Standing standing_of(const Recognition& known) {
     switch (known.certainty) {
         case Certainty::high: return Standing::certain;
@@ -610,10 +616,11 @@ Standing standing_of(const Recognition& known) {
     return Standing::doubtful;
 }
 
-// Katalog przenoszony w całości sprawdza tylko swój cel — w nowym miejscu nic jeszcze nie leży.
-// Katalog, który zostaje, sprawdza zmiany nazw w środku. Film luzem, który zakłada katalog, nie ma
-// z czym się zderzyć; który go nie zakłada, trafia do katalogu, który już jest — i to jest kolizja,
-// chyba że to jego własny katalog, a wtedy liczą się same nazwy plików.
+// Whether the item clashes on disk. A folder moved as a whole checks only its target, since nothing
+// lies in the new place yet. A folder that stays checks the renames inside it. A loose film that
+// creates a folder has nothing to collide with; one that does not create it lands in a folder that
+// already exists, and that is a clash, unless it is its own folder, in which case only the file
+// names count.
 bool taken(const stdfs::path& root, const Placement& placement, bool boxed) {
     if (boxed && placement.from != placement.to) return occupied(root, placement.from, placement.to);
 
@@ -631,13 +638,14 @@ bool taken(const stdfs::path& root, const Placement& placement, bool boxed) {
     return false;
 }
 
-// --- Wrzucanie z zewnątrz (L8) -------------------------------------------------------------------
+// --- Dropping in from outside --------------------------------------------------------------------
 //
-// Rzecz spoza biblioteki przychodzi **plik po pliku** (`Brought`): katalog to jego założenie
-// (`Made`) i każdy plik w nim osobno, podkatalogi przed swoimi plikami. Dzięki temu wpis historii
-// zna każdy przyniesiony plik, a cofnięcie wkłada do kosza dokładnie je — i katalog tylko wtedy, gdy
-// nic innego w nim nie przybyło, jak przy `Made` z porządkowania. Nazwy z układu dostają wideo
-// i jego towarzyszące (`names`); reszta idzie pod swoją. Flagę `moved` stawia `settle` z planu.
+// Something from outside the library comes in file by file (`Brought`): a folder is its creation
+// (`Made`) and each file in it separately, subfolders before their files. So the history entry knows
+// every brought file, and undo puts exactly those into the trash, and the folder only when nothing
+// else arrived in it, as with `Made` from tidying. The video and its companions get the layout's
+// names (`names`); the rest goes under its own. The `moved` flag is set by `settle_dropped` from the
+// plan.
 void itemized(const stdfs::path& origin, const stdfs::path& to, const std::map<stdfs::path, stdfs::path>& names,
               std::vector<Step>& into) {
     std::error_code why;
@@ -659,8 +667,8 @@ void itemized(const stdfs::path& origin, const stdfs::path& to, const std::map<s
     }
 }
 
-// Wideo pozycji wrzucanej (L8, z wersjami od L11c): katalog, którego filmy składają się w jeden
-// film, albo plik razem z wersjami i częściami wskazanymi obok niego (`along`).
+// The videos of a dropped item: a folder whose films make up one film, or a file together with the
+// versions and parts pointed at next to it (`along`). Nothing when they are not one film.
 std::vector<Member> members_of(const stdfs::path& origin, const std::vector<stdfs::path>& along) {
     std::error_code why;
 
@@ -683,17 +691,17 @@ std::vector<Member> members_of(const stdfs::path& origin, const std::vector<stdf
     return {};
 }
 
-// Wideo pozycji wrzucanej: ona sama, gdy jest filmem, albo jedyny film w jej katalogu.
+// The video of a dropped item: the item itself when it is a film, or the only film in its folder.
 std::optional<stdfs::path> video_of(const stdfs::path& origin) {
     const std::vector<Member> found = members_of(origin, {});
 
     return found.empty() ? std::nullopt : std::optional{found.front().video};
 }
 
-// Miejsce i kroki z układu dla rzeczy wrzucanej: katalog z jednym filmem idzie pod katalog z układu
-// razem z resztą swojej treści, film luzem — do własnego katalogu z towarzyszącymi spod tego samego
-// katalogu źródłowego. Katalog z układu zawsze powstaje: taki, który już stoi, jest kolizją, jak
-// przy filmie luzem w porządkowaniu.
+// The place and steps from the layout for a dropped thing: a folder with one film goes under the
+// layout's folder together with the rest of its content, a loose film into its own folder with the
+// companions from the same source folder. The layout's folder is always created: one that already
+// stands is a clash, as for a loose film when tidying.
 Placement laid(const stdfs::path& origin, const std::vector<Member>& members, const Folder& around,
                const Identity& identity, const Library& on) {
     std::error_code why;
@@ -708,7 +716,7 @@ Placement laid(const stdfs::path& origin, const std::vector<Member>& members, co
 
     if (folder) unowned(listed_names, around, on.layout);
 
-    // Katalogi dodatków, których jeszcze nie ma, powstają zaraz za katalogiem pozycji (L11c).
+    // Extras folders that do not exist yet are created right after the item's folder.
     std::vector<Step> homed;
 
     homes(listed_names, made.to, folder ? around : Folder{}, homed);
@@ -734,9 +742,9 @@ Placement laid(const stdfs::path& origin, const std::vector<Member>& members, co
     return made;
 }
 
-// Reszta katalogu płyty przy wrzucaniu: to, czego nie wzięły płyty, w tym samym układzie
-// podkatalogów. Katalog powstaje tylko wtedy, gdy coś do niego przychodzi — płyta, z której wyjechało
-// wszystko, po drugiej stronie nie zostawia pustego `CD1`.
+// The rest of a disc folder when dropping: what the discs did not take, in the same arrangement of
+// subfolders. A folder is created only when something comes into it, so a disc that gave away
+// everything leaves no empty CD1 on the other side.
 void remainder_of(const stdfs::path& origin, const stdfs::path& to, const std::vector<stdfs::path>& taken,
                   std::vector<Step>& into) {
     std::vector<Step> mine;
@@ -755,10 +763,10 @@ void remainder_of(const stdfs::path& origin, const stdfs::path& to, const std::v
     for (Step& one : mine) into.push_back(std::move(one));
 }
 
-// **Film na płytach wrzucany z zewnątrz** (L11d przy L8, U6): ta sama robota co `disced`
-// w porządkowaniu, tylko krokami przyniesienia. Katalog filmu z układu, w nim wideo każdej płyty jako
-// ` - partN` z towarzyszącymi z jej podkatalogu; reszta treści (okładka, NFO, próbka w podkatalogu
-// płyty) jedzie pod swoją nazwą i na swoje miejsce.
+// A film on discs dropped in from outside: the same work as `disced` when tidying, only with
+// bringing steps. The film's folder from the layout, and in it each disc's video as " - partN" with
+// the companions from its subfolder; the rest of the content (a cover, an NFO, a sample in a disc's
+// subfolder) travels under its own name to its own place.
 Placement brought_discs(const stdfs::path& origin, const std::vector<Disc>& found, const Identity& identity,
                         const Library& on) {
     Placement made;
@@ -795,9 +803,9 @@ Placement brought_discs(const stdfs::path& origin, const std::vector<Disc>& foun
     return made;
 }
 
-// Tak, jak jest: pod swoją nazwą w katalogu, który wskazał człowiek. Film luzem bierze ze sobą
-// towarzyszące spod swojego katalogu — pod ich własnymi nazwami, obok siebie — bo wskazany jako
-// osobna pozycja towarzyszący jedzie z filmem (`dropped`).
+// As it is: under its own name in the folder the user pointed at. A loose film takes the companions
+// from its folder along, under their own names, next to it, because a companion pointed at as a
+// separate item travels with the film (`dropped`).
 void as_is(Placement& one, const stdfs::path& into) {
     one.to = into / one.from.filename();
     one.steps.clear();
@@ -808,7 +816,8 @@ void as_is(Placement& one, const stdfs::path& into) {
 
     if (!film(one.from) || stdfs::is_directory(one.from, why)) return;
 
-    // Wersje i części wskazane razem (L11c) jadą obok, każda z własnymi towarzyszącymi (`owned`).
+    // Versions and parts pointed at together travel alongside, each with its own companions
+    // (`owned`).
     std::vector<Member> members{Member{one.from, {}, std::nullopt}};
 
     for (const stdfs::path& also : one.along) members.push_back(Member{also, {}, std::nullopt});
@@ -822,7 +831,7 @@ void as_is(Placement& one, const stdfs::path& into) {
     }
 }
 
-// Gdzie wrzucana pozycja kładzie cokolwiek — katalogi i pliki.
+// Everywhere a dropped item puts anything: folders and files.
 std::vector<stdfs::path> targets(const Placement& one) {
     std::vector<stdfs::path> made;
 
@@ -834,16 +843,17 @@ std::vector<stdfs::path> targets(const Placement& one) {
     return made;
 }
 
-// Cel planu i pozycje, które w niego celują — pod kluczem bez wielkości liter; `where` to pisownia
-// pierwszej z nich.
+// A target of the plan and the items aiming at it, under a caseless key; `where` is the spelling of
+// the first of them.
 struct Aimed {
     stdfs::path where;
     std::vector<std::size_t> which;
 };
 
-// **Stany wrzucenia.** Pewna — za kandydatem albo z rozpoznania pewnego — idzie na miejsce z układu;
-// do potwierdzenia i nieznana idą tak, jak są, do wskazanego katalogu, dopóki człowiek nie wybierze
-// kandydata. Kolizja: którykolwiek cel już stoi na dysku albo dwie pozycje celują w to samo.
+// The standings of a drop. A certain item (following a candidate, or from a certain recognition)
+// goes to its place from the layout; items to confirm and unknown items go as they are into the
+// folder pointed at, until the user picks a candidate. A clash: any target already stands on disk,
+// or two items aim at the same one.
 void settle_dropped(Plan& plan) {
     const stdfs::path root = plan.library.root;
 
@@ -856,7 +866,7 @@ void settle_dropped(Plan& plan) {
         if (one.chosen && !one.steps.empty()) wanted[at] = Standing::certain;
         else if (one.recognition) wanted[at] = standing_of(*one.recognition);
 
-        // Serial pewny (L9a) zna kolizje swoich odcinków; kroki ma już z `redrawn`.
+        // A certain series knows the clashes of its episodes; it already has its steps from `redrawn`.
         if (wanted[at] == Standing::certain && serialized(one)) own[at] = shelved(plan.library, one, *followed(one)).clashes;
 
         if (wanted[at] != Standing::certain) as_is(one, plan.into);
@@ -865,9 +875,9 @@ void settle_dropped(Plan& plan) {
             if (auto* file = std::get_if<Brought>(&step)) file->moved = plan.moving;
     }
 
-    // Cele grupujemy po kluczu bez wielkości liter i postaci Unicode: `Heat (1995)` i `heat (1995)`
-    // to na Windows i macOS jeden katalog, a biblioteka bywa dzielona z nimi przez sieć — więc dwa
-    // takie cele są kolizją także na Linuksie.
+    // Targets are grouped by a key without case and Unicode form: "Heat (1995)" and "heat (1995)"
+    // are one folder on Windows and macOS, and a library is often shared with them over the network,
+    // so two such targets are a clash on Linux too.
     std::map<std::string, Aimed> aimed;
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at)
@@ -903,7 +913,7 @@ void settle_dropped(Plan& plan) {
         }
     }
 
-    // Serial, z którego nic nie przyjdzie, bo każdy odcinek ma zajęte miejsce, jest kolizją.
+    // A series from which nothing will come, because every episode's place is taken, is a clash.
     for (std::size_t at = 0; at < plan.placements.size(); ++at)
         plan.placements[at].standing =
             clashing[at] || (plan.placements[at].steps.empty() && !own[at].empty()) ? Standing::clashing : wanted[at];
@@ -911,13 +921,13 @@ void settle_dropped(Plan& plan) {
 
 }
 
-// Kolizje i stany całego planu, od nowa. Pozycja z krokami zderza się z inną, gdy obie celują
-// w to samo miejsce, albo gdy jej cel zajmuje coś innego. Katalog w całości od filmu luzem odróżnia
-// dysk: pozycja z katalogu ma za źródło katalog.
+// The clashes and standings of the whole plan, anew. An item with steps collides with another when
+// both aim at the same place, or when its target is taken by something else. The disk tells a whole
+// folder from a loose film: an item from a folder has the folder as its source.
 //
-// Stan: bez rozpoznania i bez wybranego kandydata — nieznana; bez kroków — w porządku; w kolizji —
-// kolizja; z kandydatem, za którym idzie plan — pewna; inaczej pewność rozpoznania mówi, czy pewna,
-// czy do potwierdzenia.
+// Standing: without a recognition and without a chosen candidate, unknown; without steps, in order;
+// in a clash, clashing; with a candidate the plan follows, certain; otherwise the recognition's
+// certainty says whether certain or to confirm. An item with doubts is at best to confirm.
 void settle(const Library& on, Plan& plan) {
     if (plan.cause == Cause::drop) {
         settle_dropped(plan);
@@ -927,8 +937,8 @@ void settle(const Library& on, Plan& plan) {
 
     const stdfs::path root = on.root;
 
-    // Serial (L9a) zna kolizje swoich odcinków — kroki ma już z `redrawn`; zajęty katalog serialu
-    // kolizją nie jest, bo serial się do niego dokłada.
+    // A series knows the clashes of its episodes and already has its steps from `redrawn`; a taken
+    // series folder is not a clash, because the series adds to it.
     std::vector<std::vector<Clash>> own(plan.placements.size());
     std::vector<bool> serials(plan.placements.size(), false);
 
@@ -999,9 +1009,9 @@ void settle(const Library& on, Plan& plan) {
     }
 }
 
-// Miejsce i kroki pozycji od nowa, dla tożsamości, za którą plan dziś idzie: kandydata wybranego
-// albo rozpoznania. Dysk mówi, czy źródło to katalog w całości, czy film luzem, i daje spis dla
-// towarzyszących. Pozycja bez żadnej tożsamości nie ma dokąd iść.
+// The item's place and steps anew, for the identity the plan follows now: the chosen candidate's or
+// the recognition's. The disk tells whether the source is a whole folder or a loose film, and gives
+// the listing for the companions. An item without any identity has nowhere to go.
 Placement redrawn(const Library& on, Placement given) {
     const stdfs::path root = on.root;
 
@@ -1015,8 +1025,8 @@ Placement redrawn(const Library& on, Placement given) {
         return given;
     }
 
-    // Album (L12d) idzie pod nowe miejsce z tymi samymi nazwami utworów, a za kandydatem dokłada
-    // `album.nfo` w katalogu albumu — to, które stoi, uzupełnia się, jak NFO filmu.
+    // An album goes to its new place with the same track names, and following a candidate it adds
+    // album.nfo in the album folder; one that already stands is filled in, like a film's NFO.
     if (identity->kind == Kind::album) {
         Placement made = arranged(on, std::move(given), *identity);
 
@@ -1031,8 +1041,8 @@ Placement redrawn(const Library& on, Placement given) {
         return made;
     }
 
-    // Serial (L9a) ma kroki ze swoich odcinków, w bibliotece i spoza niej, a za kandydatem — na końcu
-    // kroki NFO serialu, sezonów i odcinków (L9b2), jak film.
+    // A series has the steps of its episodes, in the library and from outside it, and following a
+    // candidate, at the end, the NFO steps of the series, seasons and episodes, like a film.
     if (identity->kind == Kind::series) {
         Laid laid = shelved(on, given, *identity);
 
@@ -1045,15 +1055,15 @@ Placement redrawn(const Library& on, Placement given) {
         return given;
     }
 
-    // Wrzucana pozycja (L8) ma źródło spoza biblioteki, więc ścieżkę bezwzględną. Bez wideo, z którym
-    // dałoby się ją ułożyć, zostaje bez kroków — `settle` położy ją tak, jak jest.
+    // A dropped item has its source outside the library, so an absolute path. Without a video to
+    // arrange it by, it stays without steps, and `settle` will lay it down as it is.
     if (given.from.is_absolute()) {
         const std::vector<Member> members = members_of(given.from, given.along);
 
         given.to.clear();
         given.steps.clear();
 
-        // Katalog z płytami w podkatalogach (L11d) — bez filmu na wierzchu, jak przy porządkowaniu.
+        // A folder with discs in subfolders, with no film on top, as when tidying.
         if (std::error_code why; members.empty() && stdfs::is_directory(given.from, why)) {
             const Folder around = listed(given.from);
             const std::vector<Disc> found = films_in(around).empty() ? discs(given.from) : std::vector<Disc>{};
@@ -1113,7 +1123,7 @@ Placement redrawn(const Library& on, Placement given) {
                 members = group.members;
     }
 
-    // Płyty w podkatalogach (L11d) — tylko w katalogu bez filmu na wierzchu, jak przy rysowaniu.
+    // Discs in subfolders, only in a folder with no film on top, as when drawing the plan.
     const std::vector<Disc> found = folder && members.empty() && films_in(around).empty() ? discs(at) : std::vector<Disc>{};
 
     Placement fresh = !found.empty() ? disced(root, at, found, *identity, on)
@@ -1123,8 +1133,9 @@ Placement redrawn(const Library& on, Placement given) {
     given.to = std::move(fresh.to);
     given.steps = std::move(fresh.steps);
 
-    // Opis ze źródła idzie do NFO tylko za kandydatem — rozpoznanie z dysku nie ma czego dopisać.
-    // Film na płytach pisze NFO pod nazwą z układu w katalogu filmu, jak każdy.
+    // The description from a source goes into the NFO only following a candidate: a recognition from
+    // disk has nothing to add. A film on discs writes its NFO under the layout's name in the film
+    // folder, like any other.
     const std::optional<stdfs::path> video = !members.empty() ? std::optional{members.front().video}
                                              : !found.empty() ? std::optional{found.front().video}
                                                               : std::nullopt;
@@ -1137,14 +1148,16 @@ Placement redrawn(const Library& on, Placement given) {
 
 namespace {
 
+// Draws the tidying plan of the library from the disk: every film or album found, recognized,
+// placed and settled.
 Plan drawn(const Library& on, const codecs::Readers& readers) {
     const stdfs::path root = on.root;
 
     Plan made;
     made.library = on;
 
-    // Muzyka (L12d) ma własne pozycje — albumy — i niczego z filmów nie dzieli poza stanami. Przychodzą
-    // w porządku spisu katalogów, piętro po piętrze, więc sortować ich nie trzeba.
+    // Music has its own items, albums, and shares nothing with films except the standings. They come
+    // in the order of the folder listings, level by level, so they need no sorting.
     if (on.realm == Realm::music) {
         made.placements = albums(on, readers);
 
@@ -1153,8 +1166,8 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
         return made;
     }
 
-    // Worek — katalog z kilkoma filmami — wie o sobie plan, więc rozpoznanie nie liczy go od nowa dla
-    // każdego filmu w środku.
+    // The plan knows a bag (a folder with several films) for what it is, so the recognition does not
+    // work it out anew for each film inside.
     const auto consider = [&](const stdfs::path& video, bool folder, const std::vector<Member>& members,
                               const Folder& around, bool bagged) {
         const std::optional<Recognition> known = recognition(video, on, readers, bagged);
@@ -1196,7 +1209,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
                     continue;
                 }
 
-            // Wersje i części jednego filmu to jeden film (L11); worek to kilka filmów.
+            // Versions and parts of one film are one film; a bag is several films.
             const std::vector<Group> groups = grouped(films_in(inner), text(one.path.filename()));
 
             if (groups.size() >= 2) {
@@ -1205,7 +1218,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
                 continue;
             }
 
-            // Bez filmu w samym katalogu — może płyty w podkatalogach (L11d).
+            // No film in the folder itself: perhaps discs in subfolders.
             if (groups.empty())
                 if (const std::vector<Disc> found = discs(one.path); !found.empty()) {
                     const std::optional<Recognition> known = recognition(one.path, on, readers, false);
@@ -1242,13 +1255,13 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
         loose_films.push_back(one.path);
     }
 
-    // Filmy luzem w korzeniu, z wersjami i częściami razem — korzeń jest workiem bez nazwy.
+    // Loose films in the root, with versions and parts together: the root is a bag without a name.
     for (const Group& group : grouped(loose_films, {})) consider(group.members.front().video, false, group.members, top, false);
 
     for (Placement& one : gathered(std::move(serials), on, false)) made.placements.push_back(redrawn(on, std::move(one)));
 
-    // Porządek przed stanami: kolizja wymienia źródła w porządku planu, a filmy luzem z korzenia
-    // dochodzą na końcu, po zebraniu ich w wersje (L11).
+    // The order before the standings: a clash lists its sources in the plan's order, and the loose
+    // films from the root join at the end, after they are gathered into versions.
     std::sort(made.placements.begin(), made.placements.end(),
               [](const Placement& one, const Placement& two) { return one.from < two.from; });
 
@@ -1259,9 +1272,9 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
 
 }
 
-// **Plan wrzucenia** (L8) na puli: każda wskazana rzecz z rozpoznaniem — film luzem albo katalog
-// z jednym filmem — i miejscem z układu albo tak, jak jest. Plik, który jest towarzyszącym innego
-// wskazanego filmu z tego samego katalogu, jedzie z nim i nie jest osobną pozycją. Niczego nie pisze.
+// The drop plan, on the pool: every thing pointed at, with its recognition (a loose film or a folder
+// with one film) and its place from the layout, or as it is. A file that is a companion of another
+// film pointed at in the same folder travels with it and is not a separate item. Writes nothing.
 talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs::path into, bool moving,
                                codecs::Readers readers) {
     return talcite::Promise<Plan>{[on = std::move(on), these = std::move(these), into = std::move(into), moving,
@@ -1275,8 +1288,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
         made.into = relative == "." ? stdfs::path{} : relative;
 
-        // Muzyka (L12d): każdy wskazany katalog, który jest albumem, idzie pod miejsce z układu ze swoimi
-        // utworami; reszta — utwór luzem, katalog wykonawcy — tak, jak jest, do wskazanego katalogu.
+        // Music: every folder pointed at that is an album goes to its place from the layout with its
+        // tracks; the rest (a loose track, an artist folder) goes as it is into the folder pointed at.
         if (on.realm == Realm::music) {
             for (const stdfs::path& one : these) {
                 std::optional<Placement> album = dropped_album(one, on, readers);
@@ -1322,8 +1335,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
             if (film(one))
                 for (const stdfs::path& companion : companions(one, around(one.parent_path()))) riding.push_back(companion);
 
-        // Wskazane razem wersje i części jednego filmu (L11c) jadą jako jedna pozycja: pierwsza niesie
-        // resztę, a reszta nie jest osobną pozycją.
+        // Versions and parts of one film pointed at together travel as one item: the first carries the
+        // rest, and the rest are not separate items.
         std::map<stdfs::path, std::vector<stdfs::path>> beside;
 
         for (const stdfs::path& one : sorted)
@@ -1344,8 +1357,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         for (const stdfs::path& one : sorted) {
             if (std::find(riding.begin(), riding.end(), one) != riding.end()) continue;
 
-            // Serial (L9a) — katalog serialu, paczka sezonu albo odcinek — rozpoznaje się tak samo, jakby
-            // leżał w korzeniu, a składa w pozycje dopiero razem z resztą.
+            // A series (a series folder, a season pack or an episode) is recognized just as if it lay
+            // in the root, and is assembled into items only together with the rest.
             Library above = on;
 
             above.root = one.parent_path();
@@ -1361,9 +1374,9 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
             if (const auto found = along.find(one); found != along.end()) placement.along = found->second;
 
-            // Rozpoznanie tak, jakby rzecz leżała już w korzeniu biblioteki: nazwa i NFO mówią o niej
-            // to samo, a głębokość wobec korzenia — prawdziwego, poza nią — nic by nie znaczyła.
-            // Katalog z płytami (L11d) rozpoznaje się po swojej nazwie, jak przy porządkowaniu.
+            // Recognized as if the thing already lay in the library root: its name and NFO say the
+            // same about it, and the depth relative to the real root, outside it, would mean nothing.
+            // A folder with discs is recognized by its name, as when tidying.
             std::error_code why;
 
             const bool disced_folder = !video_of(one) && stdfs::is_directory(one, why) &&
@@ -1390,29 +1403,32 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
     }};
 }
 
-// Plan całej biblioteki na puli. **Nie pisze niczego** — to jest sprawdzane wprost, spisem przed i po.
+// The plan of the whole library, on the pool. It writes nothing; this is checked directly, with a
+// listing before and after.
 talcite::Promise<Plan> planned(Library on, codecs::Readers readers) {
     return talcite::Promise<Plan>{[on = std::move(on), readers = std::move(readers)](auto resolve, auto) {
         resolve(drawn(on, readers));
     }};
 }
 
-// **Pewne same** (L10): ile pozycji wykonałoby się bez okna planu i ile czeka na człowieka — do
-// potwierdzenia, kolizje i nieznane, bo wszystkie trzy idą potem do okna planu. Te w porządku nie
-// liczą się nigdzie: nie ma przy nich czego robić.
+// Certain by themselves: how many items would be carried out without the plan dialog. Items in
+// order count nowhere: there is nothing to do with them.
 std::size_t certain(const Plan& plan) {
     return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(),
                                                   [](const Placement& one) { return one.standing == Standing::certain; }));
 }
 
+// How many items wait for the user: to confirm, clashes and unknown, since all three then go to the
+// plan dialog. Items in order do not count.
 std::size_t undecided(const Plan& plan) {
     return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(), [](const Placement& one) {
         return one.standing != Standing::certain && one.standing != Standing::tidy;
     }));
 }
 
-// Kłopot ze źródłem w planie raz na źródło i powód. Powodem jest odmowa źródła, a przy uścisku TLS,
-// któremu przejściówka podała powód, także ten powód — razem z nazwą serwera, bo okno mówi o niej.
+// Records a problem with a source in the plan, once per source and reason. The reason is the
+// source's refusal, and for a TLS handshake for which the adapter gave a reason, that reason too,
+// together with the server's name, because the dialog mentions it.
 void hindered(Plan& plan, std::string source, const std::exception& why) {
     const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
 

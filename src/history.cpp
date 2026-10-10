@@ -31,10 +31,10 @@ using talcite::json::Member;
 using talcite::json::Object;
 using talcite::json::Value;
 
-// **Katalog twa w korzeniu biblioteki.** Kropka chowa go przed człowiekiem i przed Jellyfinem, który
-// katalogi z kropką pomija sam; Plex, Emby i Kodi tego nie obiecują, więc w środku leżą ich pliki
-// wykluczeń. To nie jest ostrożność na zapas: w koszu leżą prawdziwe filmy, a skaner, który by tam
-// zajrzał, dołożyłby usunięte pozycje z powrotem do biblioteki.
+// The twa directory in the library root. The dot hides it from people and from Jellyfin, which
+// skips dot directories by itself; Plex, Emby and Kodi promise no such thing, so their exclusion
+// files lie inside it. This is not caution for its own sake: the trash holds real films, and a
+// scanner that looked in there would add the deleted items back to the library.
 constexpr std::string_view den = ".twa";
 
 struct Marker {
@@ -42,8 +42,8 @@ struct Marker {
     std::string_view text;
 };
 
-// Plex i Emby 4.9 czytają wzorce — gwiazdka to wszystko w głąb; Jellyfin i Emby 4.8 wykluczają
-// katalog pustym `.ignore`, Kodi pustym `.nomedia`.
+// Plex and Emby 4.9 read patterns, where a star means everything at any depth; Jellyfin and Emby
+// 4.8 exclude a directory with an empty .ignore file, Kodi with an empty .nomedia file.
 constexpr std::array<Marker, 4> markers{{
     {".plexignore", "*\n"},
     {".embyignore", "*\n"},
@@ -53,15 +53,18 @@ constexpr std::array<Marker, 4> markers{{
 
 constexpr int version = 1;
 
+// The twa directory of a library with the given root.
 stdfs::path den_of(const stdfs::path& root) { return root / stdfs::path{den}; }
 
-// Ścieżka w historii jest **względna wobec korzenia i zawsze z ukośnikiem**: dysk podpięty na innym
-// komputerze albo pod inną literą ma tę samą historię. Na Windows odwrotny ukośnik nie może stać
-// w nazwie, więc zamiana jest bezpieczna; na POSIX-ie może, więc tam nic nie zamieniamy.
+// A path in the history is relative to the root and always uses forward slashes, so a disk mounted
+// on another computer or under another drive letter has the same history. On Windows a backslash
+// cannot appear in a name, so the replacement is safe; on POSIX it can, so nothing is replaced
+// there.
 //
-// Tekst bierze się z `fs::stored`, nie z `to_string`: nazwa spoza UTF-8 (Latin-1 ze starego
-// archiwum) wywracała zapis całego wpisu i spisu, a postać przechowana jest zawsze poprawna
-// i wraca dokładnie tą samą ścieżką — cofnięcie trafia w ten plik, który zapisano.
+// The text comes from `fs::stored`, not from `to_string`: a name that is not UTF-8 (Latin-1 from an
+// old archive) would break the writing of the whole entry and inventory, while the stored form is
+// always valid and comes back as exactly the same path, so an undo hits the very file that was
+// recorded.
 std::string spelled(const stdfs::path& relative) {
     std::string made = talcite::fs::stored(relative);
 
@@ -72,10 +75,11 @@ std::string spelled(const stdfs::path& relative) {
     return made;
 }
 
+// The path back from its spelling in the history; the reverse of `spelled`.
 stdfs::path unspelled(const std::string& said) { return talcite::fs::restored(said); }
 
-// Ścieżka względna, o ile leży pod korzeniem; inaczej pusta — historia niczego spoza biblioteki nie
-// zapisuje.
+// The path relative to the root, as long as it lies under the root; otherwise empty, since the
+// history records nothing outside the library.
 stdfs::path relative_to(const stdfs::path& root, const stdfs::path& where) {
     const stdfs::path made = where.lexically_normal().lexically_relative(root.lexically_normal());
 
@@ -84,12 +88,13 @@ stdfs::path relative_to(const stdfs::path& root, const stdfs::path& where) {
     return made;
 }
 
+// A promise that is already resolved, to start a chain with.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
-// Zapis pliku twa: obok i przemianowanie, zawsze. To są nasze pliki, więc nie ma dowiązań ani
-// cudzego właściciela, którego `auto` musiałoby oszczędzać.
+// Writes a file of twa: always to a file beside it and then a rename. These are our own files, so
+// there are no links and no foreign owner that `auto` would have to spare.
 talcite::Promise<void> put(stdfs::path where, talcite::Bytes what) {
     const Rewrite one{where, Rewrite::Way::safe};
 
@@ -100,6 +105,7 @@ talcite::Promise<void> put(stdfs::path where, talcite::Bytes what) {
         .fail([one](const std::exception&) { one.drop(); });
 }
 
+// A JSON value encoded for a file, with a closing newline.
 talcite::Bytes coded(const codecs::Json& codec, const Value& value) {
     talcite::Bytes made = codec.encoded(value);
 
@@ -108,6 +114,7 @@ talcite::Bytes coded(const codecs::Json& codec, const Value& value) {
     return made;
 }
 
+// The text of a member, or `nullptr` when it is missing or not a string.
 const std::string* text_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
 
@@ -118,6 +125,7 @@ const std::string* text_of(const Value& one, std::string_view name) {
     return made;
 }
 
+// The integer value of a member, or nothing when it is missing or not an integer.
 std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
 
@@ -126,20 +134,22 @@ std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     return *got->integer();
 }
 
+// The value of a boolean member; missing or of another type counts as false.
 bool flag_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
 
     return got != nullptr && got->boolean() != nullptr && *got->boolean();
 }
 
-// --- Biblioteka ----------------------------------------------------------------------------------
+// --- Library -------------------------------------------------------------------------------------
 
 struct Claim {
     Library library;
     bool forgotten = false;
 };
 
-// Wyjątek od `shelf.tidy` (L10) stoi w opisie tylko wtedy, gdy jest — brak znaczy „jak w ustawieniach".
+// The library description written to library.json. The exception to `shelf.tidy` appears only when
+// there is one; its absence means "as in the settings".
 Value described(const Library& one, bool forgotten) {
     Object made{
         {"version", Value{version}},
@@ -155,9 +165,9 @@ Value described(const Library& one, bool forgotten) {
     return Value{std::move(made)};
 }
 
-// Odczyt `library.json` — na puli, wprost. Plik nie do odczytu albo z nieznanym słowem to brak
-// biblioteki, a nie wyjątek: katalog z uszkodzonym opisem zachowuje się jak zwykły katalog, zamiast
-// zatrzymywać panel.
+// Reads library.json, on the pool, directly. A file that cannot be read, or one with an unknown
+// word, means there is no library rather than an exception: a directory with a damaged description
+// behaves like an ordinary directory instead of stopping the panel.
 std::optional<Claim> claimed(const stdfs::path& root, const codecs::Json& codec) {
     std::error_code why;
 
@@ -178,8 +188,9 @@ std::optional<Claim> claimed(const stdfs::path& root, const codecs::Json& codec)
 
         if (!which || !how) return std::nullopt;
 
-        // `described` przyszło z L7; opis sprzed niego pisze NFO, jak każda nowa biblioteka. `tidy`
-        // i `trusted` z L10: bez nich — jak w ustawieniach i z pytaniem; nieznane słowo `tidy` też.
+        // A description without `described` gets its NFO written, like every new library. Without
+        // `tidy` and `trusted` the library behaves as in the settings and asks first; an unknown
+        // `tidy` word counts as missing too.
         const Value* described = talcite::json::member(told, "described");
         const std::string* tidied = text_of(told, "tidy");
 
@@ -191,10 +202,12 @@ std::optional<Claim> claimed(const stdfs::path& root, const codecs::Json& codec)
     }
 }
 
+// Writes the library description to library.json in its twa directory.
 talcite::Promise<void> declared(const Library& one, bool forgotten, const codecs::Json& codec) {
     return put(den_of(one.root) / "library.json", coded(codec, described(one, forgotten)));
 }
 
+// Writes the exclusion files of the media servers into the twa directory, one after another.
 talcite::Promise<void> marked(const stdfs::path& root) {
     talcite::Promise<void> made = done();
 
@@ -211,8 +224,9 @@ talcite::Promise<void> marked(const stdfs::path& root) {
     return made;
 }
 
-// --- Wpisy ---------------------------------------------------------------------------------------
+// --- Entries -------------------------------------------------------------------------------------
 
+// The words that stand for causes, misses and notices in the history files.
 constexpr std::array<std::pair<Cause, std::string_view>, 6> causes{{
     {Cause::tidy, "tidy"},
     {Cause::undo, "undo"},
@@ -234,6 +248,7 @@ constexpr std::array<std::pair<Noticed, std::string_view>, 3> notices{{
     {Noticed::altered, "altered"},
 }};
 
+// The word for an enum value in one of the tables above, or empty when it is not there.
 template <typename Enum, std::size_t Many>
 std::string_view word(const std::array<std::pair<Enum, std::string_view>, Many>& table, Enum one) {
     for (const auto& [value, name] : table)
@@ -242,6 +257,7 @@ std::string_view word(const std::array<std::pair<Enum, std::string_view>, Many>&
     return {};
 }
 
+// The enum value for a word in one of the tables above, or nothing when the word is unknown.
 template <typename Enum, std::size_t Many>
 std::optional<Enum> unword(const std::array<std::pair<Enum, std::string_view>, Many>& table, std::string_view said) {
     for (const auto& [value, name] : table)
@@ -250,31 +266,38 @@ std::optional<Enum> unword(const std::array<std::pair<Enum, std::string_view>, M
     return std::nullopt;
 }
 
+// Turns each kind of step into its JSON record for the history file.
 struct Encoder {
+    // A created file or directory: where.
     Value operator()(const Made& one) const {
         return Value{Object{{"kind", Value{"made"}}, {"at", Value{spelled(one.at)}}}};
     }
 
+    // A move or rename: from where and to where.
     Value operator()(const Moved& one) const {
         return Value{Object{{"kind", Value{"moved"}}, {"from", Value{spelled(one.from)}}, {"to", Value{spelled(one.to)}}}};
     }
 
+    // A written file: where, and whether it was new rather than overwritten.
     Value operator()(const Wrote& one) const {
         return Value{Object{{"kind", Value{"wrote"}}, {"at", Value{spelled(one.at)}}, {"fresh", Value{one.fresh}}}};
     }
 
+    // A file sent to the trash: where it came from.
     Value operator()(const Trashed& one) const {
         return Value{Object{{"kind", Value{"trashed"}}, {"from", Value{spelled(one.from)}}}};
     }
 
+    // A change noticed on the disk outside twa: what happened and where.
     Value operator()(const Seen& one) const {
         return Value{Object{{"kind", Value{"seen"}},
                             {"how", Value{std::string{word(notices, one.how)}}},
                             {"at", Value{spelled(one.at)}}}};
     }
 
-    // Przyniesione spoza biblioteki (L8): skąd — ścieżka bezwzględna, tylko na pamiątkę, bo historia
-    // jedzie z dyskiem na inny komputer — dokąd i czy źródło zniknęło (F6), czy zostało (F5).
+    // Brought in from outside the library: from where (an absolute path, kept only as a record,
+    // since the history travels with the disk to other computers), to where, and whether the source
+    // went away (F6) or stayed (F5).
     Value operator()(const Brought& one) const {
         return Value{Object{{"kind", Value{"brought"}},
                             {"origin", Value{spelled(one.origin)}},
@@ -283,6 +306,8 @@ struct Encoder {
     }
 };
 
+// A step read back from its JSON record, or nothing when the record is incomplete or of an unknown
+// kind.
 std::optional<Step> stepped(const Value& one) {
     const std::string* kind = text_of(one, "kind");
 
@@ -324,12 +349,13 @@ std::optional<Step> stepped(const Value& one) {
     return std::nullopt;
 }
 
+// A missed item as a JSON record: where, and why it was missed.
 Value written(const Missed& one) {
     return Value{Object{{"at", Value{spelled(one.at)}}, {"why", Value{std::string{word(amisses, one.why)}}}}};
 }
 
-// Pominięte i numer cofniętego wpisu stoją w pliku tylko wtedy, gdy są — wpis sprzed nich czyta się
-// tak samo jak dawniej.
+// An entry as JSON. The missed items and the number of the reverted entry appear in the file only
+// when there are any, so an entry without them reads the same as before.
 Value written(const Entry& one) {
     Array steps;
 
@@ -365,6 +391,7 @@ Value written(const Entry& one) {
     return Value{std::move(made)};
 }
 
+// A missed item read back from its JSON record, or nothing when the record is incomplete.
 std::optional<Missed> missed_of(const Value& one) {
     const std::string* at = text_of(one, "at");
     const std::string* why = text_of(one, "why");
@@ -378,8 +405,9 @@ std::optional<Missed> missed_of(const Value& one) {
     return Missed{unspelled(*at), *told};
 }
 
-// Początek pozycji: numer kroku, rosnąco. Początek równy liczbie kroków jest dozwolony w dzienniku
-// — pozycja się zaczęła, a jej pierwszy krok jeszcze nie doszedł — ale nie dalej.
+// The start of an item: a step number, in ascending order. A start equal to the number of steps is
+// allowed in the journal (the item has started and its first step has not arrived yet), but nothing
+// beyond.
 std::optional<std::size_t> started(const Value& one, std::size_t steps) {
     const std::int64_t* got = one.integer();
 
@@ -388,20 +416,23 @@ std::optional<std::size_t> started(const Value& one, std::size_t steps) {
     return static_cast<std::size_t>(*got);
 }
 
-// Granice pozycji: pierwsza to zero, każda następna dalej niż poprzednia.
+// The boundaries of the items: the first one is zero, every next one lies past the previous one.
 bool follows(const std::vector<std::size_t>& starts, std::size_t next) {
     return starts.empty() ? next == 0 : next > starts.back();
 }
 
-// **Dziennik wpisu** (`00000001.steps` obok `00000001.json`): kroki, pominięte i granice pozycji
-// dopisywane w trakcie wykonania, zamiast przepisywać cały wpis po każdej pozycji — przy tysiącu
-// filmów to był kwadrat bajtów na dysku. Rekord to tekst JSON poprzedzony znakiem RS (0x1E), jak
-// w RFC 7464: koder pisze z wcięciami, więc wierszy nie da się użyć, a RS nie może stać w JSON-ie
-// inaczej niż zakodowany. Rekord niesie swój numer kolejny (`at`), więc powtórzony albo zbędny — ten,
-// który wpis już ma — odpada, a przerwa kończy czytanie. Ucięty ostatni rekord, po przerwanym
-// zapisie, nie odczyta się i też kończy czytanie.
+// The journal of an entry (00000001.steps beside 00000001.json): steps, missed items and item
+// boundaries appended during the run, instead of rewriting the whole entry after each item, which
+// for a thousand films would cost a square of bytes on the disk. A record is JSON text preceded by
+// the RS character (0x1E), as in RFC 7464: the encoder writes with indentation, so lines cannot be
+// used, and RS cannot appear in JSON other than escaped. A record carries its sequence number
+// (`at`), so a repeated or redundant one (one the entry already has) is dropped, and a gap ends the
+// reading. A cut-off last record, after an interrupted write, does not decode and also ends the
+// reading.
 constexpr std::byte separator{0x1E};
 
+// Appends one journal record to `into`: the separator, then the sequence number with the value of
+// the given kind ("step", "start" or "missed").
 void recorded(talcite::Bytes& into, const codecs::Json& codec, std::size_t at, std::string_view kind, Value what) {
     into.push_back(separator);
 
@@ -410,7 +441,7 @@ void recorded(talcite::Bytes& into, const codecs::Json& codec, std::size_t at, s
     into.insert(into.end(), one.begin(), one.end());
 }
 
-// Dopisanie dziennika do wpisu niedokończonego.
+// Applies the journal to an unfinished entry, stopping at the first gap or unreadable record.
 void journaled(Entry& entry, const codecs::Json& codec, const talcite::Bytes& bytes) {
     std::size_t from = 0;
 
@@ -477,8 +508,8 @@ void journaled(Entry& entry, const codecs::Json& codec, const talcite::Bytes& by
     }
 }
 
-// Wpis, którego nie da się przeczytać w całości, nie jest wpisem: krok zgubiony przy odczycie
-// zmieniłby to, co cofnięcie zrobi z dyskiem.
+// Reads an entry. An entry that cannot be read in full is not an entry: a step lost on reading
+// would change what an undo does to the disk.
 std::optional<Entry> read_entry(const Value& one) {
     const std::optional<std::int64_t> number = number_of(one, "number");
     const std::optional<std::int64_t> when = number_of(one, "when");
@@ -541,7 +572,8 @@ std::optional<Entry> read_entry(const Value& one) {
     return made;
 }
 
-// Nazwa pliku wpisu to jego numer, dopełniony zerami — kolejność plików to kolejność wpisów.
+// The file name of an entry is its number padded with zeros, so the order of the files is the order
+// of the entries.
 std::string file_of(std::uint64_t number) {
     std::string made = std::to_string(number);
 
@@ -550,6 +582,7 @@ std::string file_of(std::uint64_t number) {
     return made + ".json";
 }
 
+// The number of an entry from its file name, or nothing for a file that is not an entry.
 std::optional<std::uint64_t> number_in(const stdfs::path& file) {
     if (file.extension() != ".json") return std::nullopt;
 
@@ -565,8 +598,8 @@ std::optional<std::uint64_t> number_in(const stdfs::path& file) {
     }
 }
 
-// Najwyższy numer **po nazwach plików**, nie po treści: wpis uszkodzony dalej zajmuje swój numer,
-// więc nowy go nie nadpisze.
+// The highest number by file names, not by content: a damaged entry still holds its number, so a
+// new one does not overwrite it.
 std::uint64_t highest(const stdfs::path& root) {
     std::uint64_t most = 0;
 
@@ -578,8 +611,10 @@ std::uint64_t highest(const stdfs::path& root) {
     return most;
 }
 
-// --- Spis ----------------------------------------------------------------------------------------
+// --- Inventory -----------------------------------------------------------------------------------
 
+// The inventory as JSON: every piece with its path, size, change time and whether it is a
+// directory.
 Value written(const Inventory& one) {
     Array pieces;
 
@@ -594,6 +629,7 @@ Value written(const Inventory& one) {
     return Value{Object{{"version", Value{version}}, {"pieces", Value{std::move(pieces)}}}};
 }
 
+// Reads an inventory back; any incomplete piece makes the whole inventory unreadable.
 std::optional<Inventory> read_inventory(const Value& one) {
     const Value* pieces = talcite::json::member(one, "pieces");
 
@@ -615,9 +651,9 @@ std::optional<Inventory> read_inventory(const Value& one) {
     return made;
 }
 
-// Spis z odczytu całej biblioteki: pliki i katalogi, bez `.twa`, po ścieżce. Rozmiar i czas zmiany
-// wystarczą — skrót dziesięciu gigabajtów wideo kosztowałby minuty, a wykrywa to samo, co człowiek
-// może zrobić z plikiem poza twa.
+// The inventory from a reading of the whole library: files and directories, without `.twa`, sorted
+// by path. Size and change time are enough: hashing ten gigabytes of video would take minutes and
+// detect the same things a person can do to a file outside twa.
 Inventory counted(const stdfs::path& root, const std::vector<talcite::fs::Entry>& found) {
     Inventory made;
 
@@ -638,11 +674,12 @@ Inventory counted(const stdfs::path& root, const std::vector<talcite::fs::Entry>
     return made;
 }
 
-// Ten sam czas zapisu z tolerancją nośnika. FAT zapisuje czas co dwie sekundy; FAT32 trzyma czas
-// lokalny, więc po zmianie czasu letniego Windows pokazuje każdy plik przesunięty o godzinę —
-// i cała biblioteka na pendrivie wyglądała na zmienioną spoza twa. Tak samo robi robocopy z `/DST`.
-// Rozmiar i tak musi się zgadzać, a podmiana pliku na inny tej samej długości dokładnie o godzinę
-// jest mniej prawdopodobna niż zmiana czasu, którą widzi każdy właściciel takiego dysku.
+// The same write time, within the tolerance of the medium. FAT records time in steps of two
+// seconds; FAT32 keeps local time, so after a daylight saving change Windows shows every file
+// shifted by an hour, and a whole library on a pen drive would look changed outside twa. Robocopy
+// does the same with /DST. The size must match anyway, and swapping a file for another of the same
+// length exactly one hour apart is less likely than the time change every owner of such a disk
+// sees.
 bool alike(std::chrono::sys_seconds one, std::chrono::sys_seconds two) {
     constexpr std::chrono::seconds grain{2};
 
@@ -651,9 +688,9 @@ bool alike(std::chrono::sys_seconds one, std::chrono::sys_seconds two) {
     return apart <= grain || std::chrono::abs(apart - std::chrono::seconds{std::chrono::hours{1}}) <= grain;
 }
 
-// Różnica dwóch spisów, oba po ścieżce. Katalog tylko się pojawia albo znika — jego czas zmiany
-// rusza się przy każdym pliku w środku, więc „zmieniony katalog" byłby echem zmian, które i tak
-// widać przy plikach.
+// The difference between two inventories, both sorted by path. A directory only appears or
+// vanishes: its change time moves with every file inside, so a "changed directory" would only echo
+// changes already visible on the files.
 std::vector<Step> compared(const Inventory& was, const Inventory& now) {
     std::vector<Step> made;
 
@@ -688,23 +725,31 @@ std::vector<Step> compared(const Inventory& was, const Inventory& now) {
 
 }
 
+// Whether a path relative to the library root lies in the twa directory, in the trash or in the
+// history.
 bool inside_den(const std::filesystem::path& relative) {
     return !relative.empty() && *relative.begin() == std::filesystem::path{den};
 }
 
+// The `incoming` directory of a library, relative to its root.
 std::filesystem::path incoming() { return std::filesystem::path{den} / "incoming"; }
 
+// Whether a relative path lies in .twa/incoming, where posters wait to be checked before they enter
+// the library.
 bool inside_incoming(const std::filesystem::path& relative) {
     const std::filesystem::path inner = relative.lexically_normal().lexically_relative(incoming());
 
     return !inner.empty() && inner != "." && *inner.begin() != "..";
 }
 
-// --- Historia ------------------------------------------------------------------------------------
+// --- History -------------------------------------------------------------------------------------
 
-// Stan wspólny kopii: numery wpisów rozdaje się pod zamkiem, żeby dwa `begun` naraz nie dostały
-// tego samego — dysk mówi, jaki numer był ostatni, a pamięć pilnuje tych, które właśnie się piszą.
-// Ile czego wpis ma już na dysku — od tego miejsca dopisuje się dziennik.
+// The state shared by copies of a history: entry numbers are handed out under the lock, so that two
+// `begun` calls at once do not get the same one. The disk tells which number was last, and memory
+// keeps track of those being written right now.
+//
+// `Grown` says how much of each part an entry already has on the disk: the journal is appended from
+// that point on.
 struct Grown {
     std::size_t steps = 0;
     std::size_t missed = 0;
@@ -718,6 +763,7 @@ struct History::Held {
     std::mutex guard;
     std::uint64_t last = 0;
 
+    // Hands out the next entry number: one past the highest on the disk or in memory.
     std::uint64_t next() {
         const std::lock_guard<std::mutex> held{guard};
 
@@ -726,25 +772,30 @@ struct History::Held {
         return last;
     }
 
+    // The file of the entry with the given number.
     [[nodiscard]] stdfs::path entry_file(std::uint64_t number) const {
         return den_of(root) / "history" / stdfs::path{file_of(number)};
     }
 
+    // The file of the library's inventory.
     [[nodiscard]] stdfs::path inventory_file() const { return den_of(root) / "inventory.json"; }
 
+    // The journal file of the entry with the given number, beside the entry file.
     [[nodiscard]] stdfs::path journal_file(std::uint64_t number) const {
         return stdfs::path{entry_file(number)}.replace_extension(".steps");
     }
 
+    // Writes the whole entry to its file.
     [[nodiscard]] talcite::Promise<void> stored(const Entry& one) const {
         return put(entry_file(one.number), coded(codec, written(one)));
     }
 
-    // **Numer wpisu zajmuje się na dysku, a nie w pamięci.** Zamek wyżej pilnuje tylko jednego
-    // programu; dwa okna twa albo dwa komputery na tej samej bibliotece w udziale sieciowym liczyły
-    // ten sam „najwyższy + 1" i drugi wpis po cichu zastępował pierwszy — a z nim możliwość cofnięcia
-    // tamtych przeniesień. Plik wpisu powstaje więc **wyłącznie nowy** (`Mode::exclusive`; przez SMB
-    // też niepodzielnie), a numer zajęty w międzyczasie przechodzi na następny.
+    // An entry number is claimed on the disk, not in memory. The lock above guards only one
+    // program; two twa windows, or two computers on the same library in a network share, would
+    // count the same "highest + 1", and the second entry would silently replace the first, and with
+    // it the chance to undo those moves. So the entry file is created only as a new file
+    // (`Mode::exclusive`, atomic over SMB too), and a number taken in the meantime passes on to the
+    // next one, at most `left` times.
     static talcite::Promise<Entry> claimed(const std::shared_ptr<Held>& held, Entry made, int left) {
         const stdfs::path file = held->entry_file(made.number);
         const talcite::Bytes bytes = coded(held->codec, written(made));
@@ -756,8 +807,8 @@ struct History::Held {
             talcite::fs::make_folder(file.parent_path())
                 .then([file] { return talcite::fs::open(file, talcite::fs::Mode::exclusive); })
                 .then([bytes](talcite::fs::File one) {
-                    // Zamknięty od razu po utrwaleniu: zaraz zastąpi go zapis obok z `stored`,
-                    // a Windows nie zastępuje pliku, który ktoś trzyma otwartym.
+                    // Closed right after it is flushed: the write beside it from `stored` replaces
+                    // it at once, and Windows does not replace a file someone holds open.
                     return one.write(0, bytes).then([one](std::size_t) { return one.sync(); }).then([one]() mutable {
                         one.close();
                     });
@@ -778,12 +829,12 @@ struct History::Held {
             });
     }
 
-    // Wpisy niedokończone w takim stanie, w jakim leżą na dysku (plik wpisu i dziennik razem).
+    // Unfinished entries as they lie on the disk (the entry file and the journal together).
     std::map<std::uint64_t, Entry> open;
 
-    // Wpis da się dopisać, gdy jest tym samym wpisem co na dysku, tylko dłuższym: ta sama chwila,
-    // przyczyna i cofany numer, a zapisane kroki, pominięte i początki pozycji stoją w nim bez zmian
-    // na początku. Oddaje, od których zaczyna się nowe.
+    // An entry can be appended to when it is the same entry as on the disk, only longer: the same
+    // moment, cause and reverted number, with the recorded steps, missed items and item starts
+    // unchanged at its beginning. Returns where the new parts begin.
     [[nodiscard]] std::optional<Grown> appendable(const Entry& one) {
         const std::lock_guard<std::mutex> held{guard};
 
@@ -807,6 +858,8 @@ struct History::Held {
         return Grown{was.steps.size(), was.missed.size(), was.starts.size()};
     }
 
+    // Records what is now on the disk for an entry: a finished entry is forgotten, an unfinished
+    // one grows by its new parts, or is taken whole when it does not continue the known one.
     void remembered(const Entry& one) {
         const std::lock_guard<std::mutex> held{guard};
 
@@ -835,16 +888,18 @@ struct History::Held {
     }
 };
 
+// A history of the library with the given root, reading and writing JSON with the given codec.
 History::History(stdfs::path root, codecs::Json codec) : kept_(std::make_shared<Held>()) {
     kept_->root = std::move(root);
     kept_->codec = std::move(codec);
 }
 
+// The root of the library this history belongs to.
 const stdfs::path& History::root() const { return kept_->root; }
 
-// Wszystkie wpisy od najstarszego. **Wpis uszkodzony jest pomijany, a jego plik zostaje nietknięty**
-// — jeden zepsuty plik nie zabiera całej historii, a numer dalej należy do niego. Zgłosi go okno
-// historii; tu nie ma komu.
+// All entries, oldest first. A damaged entry is skipped and its file left untouched: one broken
+// file does not take the whole history with it, and the number still belongs to it. The history
+// window reports it; here there is nobody to tell.
 talcite::Promise<std::vector<Entry>> History::entries() const {
     const std::shared_ptr<Held> held = kept_;
 
@@ -880,9 +935,9 @@ talcite::Promise<std::vector<Entry>> History::entries() const {
     }};
 }
 
-// **Wpis powstaje, zanim cokolwiek się stanie** — niedokończony, bez kroków. Wykonawca dopisuje
-// kroki `noted` po każdym, więc przerwany program zostawia historię, z której wiadomo, co zdążyło
-// się stać.
+// The entry is created before anything happens: unfinished, with no steps. The executor appends the
+// steps with `noted` after each one, so an interrupted program leaves a history that tells what
+// managed to happen.
 talcite::Promise<Entry> History::begun(Cause cause) {
     const std::shared_ptr<Held> held = kept_;
 
@@ -902,11 +957,12 @@ talcite::Promise<Entry> History::begun(Cause cause) {
         });
 }
 
-// **Zapis wpisu.** Wpis, który tylko urósł, dopisuje do dziennika same nowe kroki i pominięte —
-// dopisanie zostawia to, co już leży, nietknięte. Każdy inny zapisuje się w całości: zamknięty (a jego
-// dziennik schodzi, bo plik wpisu ma już wszystko — dziennik, który by został, i tak nie liczy się
-// przy wpisie zamkniętym) albo zmieniony inaczej niż przez dopisanie (dziennik schodzi przed zapisem,
-// bo jego rekordy mówiłyby o innych krokach).
+// Writes an entry. An entry that has only grown appends just its new steps and missed items to the
+// journal; appending leaves what is already there untouched. Any other entry is written whole:
+// either finished (and its journal is removed, because the entry file now has everything; a journal
+// left behind would not count for a finished entry anyway), or changed in some way other than by
+// appending (the journal is removed before the write, because its records would describe other
+// steps).
 talcite::Promise<void> History::noted(Entry entry) {
     const std::shared_ptr<Held> held = kept_;
     const stdfs::path journal = held->journal_file(entry.number);
@@ -944,9 +1000,10 @@ talcite::Promise<void> History::noted(Entry entry) {
     });
 }
 
-// **Zmiany spoza twa.** Spis bieżący porównany z zapisanym; różnica staje się osobnym wpisem, a spis
-// — nowym. Pierwsze spisanie niczego nie zgłasza, bo nie ma z czym porównać: to jest punkt wyjścia.
-// Bez zmian nie ma wpisu ani zapisu.
+// Changes made outside twa. The current inventory is compared with the saved one; the difference
+// becomes an entry of its own, and the inventory becomes the new saved one. The first inventory
+// reports nothing, since there is nothing to compare with: it is the starting point. Without
+// changes there is no entry and nothing is written.
 talcite::Promise<std::optional<Entry>> History::noticed() {
     const std::shared_ptr<Held> held = kept_;
 
@@ -986,7 +1043,8 @@ talcite::Promise<std::optional<Entry>> History::noticed() {
     });
 }
 
-// Spis po wykonaniu planu: to, co zrobiło twa, nie ma wracać jako „zmiana spoza twa".
+// The inventory after a plan has run: what twa did itself must not come back as "a change from
+// outside twa".
 talcite::Promise<void> History::inventoried() {
     const std::shared_ptr<Held> held = kept_;
 
@@ -995,17 +1053,21 @@ talcite::Promise<void> History::inventoried() {
     });
 }
 
+// Where a file kept aside by the entry lies: .twa/kept/<number>/ followed by its relative path.
 stdfs::path History::kept(const Entry& entry, const stdfs::path& at) const {
     return den_of(kept_->root) / "kept" / std::to_string(entry.number) / at;
 }
 
+// Where a file the entry sent to the trash lies: .twa/trash/<number>/ followed by its relative
+// path.
 stdfs::path History::trash(const Entry& entry, const stdfs::path& at) const {
     return den_of(kept_->root) / "trash" / std::to_string(entry.number) / at;
 }
 
-// Kosz wpisu starszego niż `keep` znika na dobre; sam wpis zostaje, a jego `Trashed` stają się nie
-// do cofnięcia. Wiek liczy się z chwili wpisu; katalog kosza bez czytelnego wpisu — z jego własnego
-// czasu zmiany, żeby porzucony kosz też kiedyś zniknął. Oddaje, ile katalogów zdjął.
+// The trash of an entry older than `keep` goes for good; the entry itself stays, and its `Trashed`
+// steps can no longer be undone. The age counts from the moment of the entry; a trash directory
+// without a readable entry counts from its own change time, so that an abandoned trash also goes
+// away in time. Returns how many directories were removed.
 talcite::Promise<std::size_t> History::swept(std::chrono::days keep) {
     const std::shared_ptr<Held> held = kept_;
 
@@ -1057,10 +1119,11 @@ talcite::Promise<std::size_t> History::swept(std::chrono::days keep) {
     }};
 }
 
-// --- Biblioteka na dysku -------------------------------------------------------------------------
+// --- Library on the disk -------------------------------------------------------------------------
 
-// **Biblioteka to katalog z `.twa`.** Szukamy od podanego katalogu w górę; wygrywa najgłębsza.
-// Zapomniana nie zasłania tej, w której leży — szukanie idzie dalej, jakby jej nie było.
+// A library is a directory with `.twa`. The search goes up from the given directory, and the
+// deepest one wins. A forgotten library does not hide the one it lies in: the search goes on as if
+// it were not there.
 talcite::Promise<std::optional<Library>> found(stdfs::path where, codecs::Json codec) {
     return talcite::Promise<std::optional<Library>>{[where = std::move(where), codec](auto resolve, auto) {
         stdfs::path at = where.lexically_normal();
@@ -1083,11 +1146,13 @@ talcite::Promise<std::optional<Library>> found(stdfs::path where, codecs::Json c
     }};
 }
 
-// Założenie albo zmiana biblioteki: `.twa`, opis i pliki wykluczeń. Powtórzone niczego nie psuje —
-// istniejąca historia zostaje, a opis dostaje to, co podano, także po wcześniejszym zapomnieniu.
+// Creates or changes a library: `.twa`, its description and the exclusion files. Repeating it
+// breaks nothing: the existing history stays, and the description gets what was given, also after
+// the library was forgotten.
 //
-// Na Windows `.twa` dostaje atrybut ukrycia — tak jak `.git` u Gita dla Windows. Kropka ukrywa tylko na
-// POSIX-ie; bez atrybutu katalog stał w panelu, w Eksploratorze i w serwerach multimediów na widoku.
+// On Windows `.twa` gets the hidden attribute, like `.git` in Git for Windows. The dot hides it
+// only on POSIX; without the attribute the directory would be in plain view in the panel, in
+// Explorer and in media servers.
 talcite::Promise<void> founded(Library made, codecs::Json codec) {
     return declared(made, false, codec).then([root = made.root] { return marked(root); }).then([root = made.root] {
 #ifdef _WIN32
@@ -1106,8 +1171,9 @@ talcite::Promise<void> founded(Library made, codecs::Json codec) {
     });
 }
 
-// **Zapomnienie nie niszczy historii**: opis dostaje znacznik, soczewka gaśnie, a ponowne założenie
-// wraca razem ze wszystkim, co było. Korzeń bez `.twa` nie ma czego zapominać.
+// Forgetting does not destroy the history: the description gets a flag, the lens goes dark, and
+// founding the library again brings back everything that was there. A root without `.twa` has
+// nothing to forget.
 talcite::Promise<void> forgotten(stdfs::path root, codecs::Json codec) {
     return talcite::Promise<std::optional<Claim>>{[root, codec](auto resolve, auto) { resolve(claimed(root, codec)); }}
         .then([codec](std::optional<Claim> got) -> talcite::Promise<void> {
@@ -1117,13 +1183,13 @@ talcite::Promise<void> forgotten(stdfs::path root, codecs::Json codec) {
         });
 }
 
-// **Przejście ze spisu w ustawieniach.** Dawniej biblioteka była wpisem w ustawieniach; dziś jest
-// katalogiem z `.twa`, a spis zostaje spisem znanych korzeni. Korzeń ze spisu, który istnieje, a nie
-// ma jeszcze `library.json`, dostaje je teraz. Korzeń nieistniejący — dysk odpięty — czeka do
-// następnego razu; korzeń z opisem, także zapomnianym, zostaje, jak jest; korzeń, w którym opisu
-// nie da się zapisać, czeka tak samo. Pytamy o opis, nie o sam
-// `.twa`: założenie kładzie katalog, zanim opis stanie na miejscu, więc drugie odwiedziny w tej samej
-// chwili widziały `.twa`, pomijały założenie i szukały biblioteki, której opis jeszcze się pisał.
+// Moves the list from the settings. A library is a directory with `.twa`, and the list in the
+// settings is a list of known roots. A root from the list that exists but has no library.json yet
+// gets one now. A root that does not exist (an unplugged disk) waits for the next time; a root with
+// a description, even a forgotten one, stays as it is; a root where the description cannot be
+// written waits likewise. We ask about the description, not about `.twa` alone: founding puts the
+// directory in place before the description, so a second visit at the same moment would see `.twa`,
+// skip founding and look for a library whose description is still being written.
 talcite::Promise<void> migrated(std::vector<Library> known, codecs::Json codec) {
     return talcite::Promise<std::vector<Library>>{[known = std::move(known)](auto resolve, auto) {
                std::vector<Library> wanted;
@@ -1140,8 +1206,9 @@ talcite::Promise<void> migrated(std::vector<Library> known, codecs::Json codec) 
         .then([codec](std::vector<Library> wanted) {
             talcite::Promise<void> made = done();
 
-            // Korzeń, któremu nie da się założyć `.twa` (płyta, udział tylko do odczytu), nie zatrzymuje
-            // reszty ani wołającego — przejście jest tłem odwiedzin, a odwiedziny nie mogą od niego paść.
+            // A root where `.twa` cannot be created (a disc, a read-only share) stops neither the
+            // rest nor the caller: the move runs in the background of a visit, and the visit must
+            // not fail because of it.
             for (const Library& one : wanted)
                 made = made.then([one, codec] { return talcite::Promise<void>::all_settled(founded(one, codec)); });
 

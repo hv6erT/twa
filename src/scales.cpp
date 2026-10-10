@@ -6,33 +6,38 @@
 #include "twa/shelf.hpp"
 #include "promises.hpp"
 
-// **Wagi pozycji półki, po skanie.** Skan daje panelowi pozycje od razu, bez rozmiarów pojemników
-// (A2.16), a wagi dochodzą tu: każdy katalog pozycji waży `shelf::weighed`, obietnicą z puli,
-// a wynik wraca na pętlę i staje w kolumnie rozmiaru (`Panel::weighed`).
+// Sizes of shelf items, after the scan. The scan gives the panel its items at once, without the
+// sizes of containers, and the sizes arrive here: each item folder is weighed by `shelf::weighed`,
+// a promise on the pool, and the result comes back to the loop and lands in the size column
+// (`Panel::weighed`).
 //
-// **W locie jest stale `most` obietnic** — tyle, ile szalek. Jedna obietnica na całą półkę nie
-// dałaby się przerwać w połowie; wszystkie naraz (`Promise::all`) to wątek na każdy katalog, bo
-// pas `io` puli rodzi wątek na zadanie; ciąg `then` sklejony z góry schodzi przy starcie
-// i anulowaniu rekurencyjnie przez wszystkie ogniwa. Tu każda zważona szalka zwalnia miejsce
-// następnemu katalogowi, dopóki są katalogi.
+// There are always `most` promises in flight, one per pan. A single promise for the whole shelf
+// could not be stopped half way; all of them at once (`Promise::all`) would be a thread per folder,
+// because the pool's io lane starts a thread per job; and a chain of `then` built up front would
+// recurse through all its links on start and on cancel. Here each weighed pan frees its place for
+// the next folder, as long as folders remain.
 //
-// Szalki trzymają obietnice, bo porzucona nigdy by nie zadziałała. Skończoną szalkę zdejmujemy
-// dopiero przy następnym obrocie (`start` i `freed`), a nie w jej własnym ciągu dalszym — ten
-// niszczyłby ogniwo w środku jego biegu, tak jak w `Panels::tend`: szalka jest skończona po
-// `finally`, a `freed` woła się wcześniej, z `then` albo `fail`.
+// The pans hold their promises, because an abandoned promise would never run. A finished pan is
+// removed only on the next turn (`start` and `freed`), not in its own continuation: that would
+// destroy a link in the middle of its run, as in `Panels::tend`. A pan is finished after `finally`,
+// while `freed` is called earlier, from `then` or `fail`.
 //
-// Wagi należą do jednych odwiedzin: `Panels::visit` zdejmuje poprzednie wagi panelu razem z jego
-// odczytem, a zniszczenie wag **anuluje** ważenie w puli — `walk` sprawdza anulowanie po drodze.
-// Panel wagi trzymają słabo.
+// The scales belong to one visit: `Panels::visit` drops the panel's previous scales together with
+// its reading, and destroying the scales cancels the weighing on the pool (`walk` checks for
+// cancellation along the way). The scales hold the panel weakly.
 namespace twa::ui {
 
+// Prepares to weigh `folders` for `panel`; nothing starts until `start`.
 Panels::Scales::Scales(const std::shared_ptr<Panel>& panel, std::vector<std::filesystem::path> folders)
     : panel_(panel), folders_(std::move(folders)) {}
 
+// Cancels every weighing still in flight.
 Panels::Scales::~Scales() {
     for (Pan& one : pans_) one.promise.cancel();
 }
 
+// Removes finished pans and starts weighing further folders until `most` are in flight or none
+// are left.
 void Panels::Scales::start() {
     std::erase_if(pans_, [](const Pan& one) { return *one.done; });
 
@@ -68,7 +73,8 @@ void Panels::Scales::start() {
     }
 }
 
-// Katalog, którego nie da się zważyć, zostaje bez rozmiaru — i też zwalnia szalkę.
+// Frees a pan and starts the next folder. A folder that cannot be weighed stays without a size and
+// frees its pan as well.
 void Panels::Scales::freed() {
     --busy_;
 

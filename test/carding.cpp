@@ -15,6 +15,7 @@ using namespace twa::shelf;
 
 namespace {
 
+// A film with a title and a year.
 Identity movie(std::string title, int year) {
     Identity made;
 
@@ -25,6 +26,7 @@ Identity movie(std::string title, int year) {
     return made;
 }
 
+// A series running from one year, open or up to another.
 Identity series(std::string title, int from, std::optional<int> to = {}) {
     Identity made;
 
@@ -35,6 +37,7 @@ Identity series(std::string title, int from, std::optional<int> to = {}) {
     return made;
 }
 
+// An identity of the given kind with a number inside a parent.
 Identity within(Kind kind, std::string title, int number, Identity parent) {
     Identity made;
 
@@ -46,6 +49,7 @@ Identity within(Kind kind, std::string title, int number, Identity parent) {
     return made;
 }
 
+// An album with a title, an artist and a year.
 Identity album(std::string title, std::string by, int year) {
     Identity made;
 
@@ -57,6 +61,7 @@ Identity album(std::string title, std::string by, int year) {
     return made;
 }
 
+// An episode with the given number in the given season of the series "Show" (2001-2004).
 Identity episode(int season, int number) {
     return within(Kind::episode, "Pilot", number,
                   within(Kind::season, "Season", season, series("Show", 2001, 2004)));
@@ -64,11 +69,12 @@ Identity episode(int season, int number) {
 
 }
 
-// --- Tabela rodzajów --------------------------------------------------------------------------
+// --- Table of kinds ---------------------------------------------------------------------------
 
-// Osiem wierszy i każdy sprawdzony w całości: kto w kim, czyj twórca jest kluczem, czyj rok jest
-// zakresem, jaki korzeń NFO. Utwór i książki nie mają NFO — pusty korzeń znaczy „nie pisz".
-TRIAL("Karta: tabela rodzajów mówi, kto w kim, kto z twórcą, kto z zakresem lat") {
+// Eight rows, each checked in full: what lies in what, whose creator is part of the key, whose year
+// is a range, and what NFO root it has. Tracks and books have no NFO; an empty root means "do not
+// write".
+TRIAL("Card: the table of kinds says what lies in what, what has a creator and what has a range of years") {
     const auto row = [](Kind kind, std::optional<Kind> parent, bool by, bool ranged,
                         std::string_view nfo) {
         const Nature& one = nature(kind);
@@ -90,7 +96,7 @@ TRIAL("Karta: tabela rodzajów mówi, kto w kim, kto z twórcą, kto z zakresem 
     row(Kind::cycle, std::nullopt, true, true, "");
 }
 
-TRIAL("Karta: maska rodzajów rozróżnia osiem bitów") {
+TRIAL("Card: the mask of kinds tells eight bits apart") {
     const Kinds two = bit(Kind::movie) | bit(Kind::cycle);
 
     ought(has(two, Kind::movie));
@@ -100,9 +106,9 @@ TRIAL("Karta: maska rodzajów rozróżnia osiem bitów") {
     ought(!has(Kinds{0}, Kind::movie));
 }
 
-// --- Poprawność tożsamości --------------------------------------------------------------------
+// --- Validity of identities -------------------------------------------------------------------
 
-TRIAL("Karta: film to tytuł i rok, bez twórcy, bez zakresu, bez rodzica") {
+TRIAL("Card: a film is a title and a year, with no creator, no range and no parent") {
     ought(valid(movie("Heat", 1995)));
 
     Identity titled = movie("", 1995);
@@ -126,15 +132,14 @@ TRIAL("Karta: film to tytuł i rok, bez twórcy, bez zakresu, bez rodzica") {
     ought(!valid(parented));
 }
 
-TRIAL("Karta: serial ma zakres lat, otwarty albo domknięty, ale nie wsteczny") {
+TRIAL("Card: a series has a range of years, open or closed, but not backward") {
     ought(valid(series("Show", 2001)));
     ought(valid(series("Show", 2001, 2004)));
     ought(!valid(series("Show", 2004, 2001)));
     ought(valid(series("Show", 2001, 2001)));
 
-    // Brak roku to brak, a nie zero: rok zero, ujemny i koniec bez początku odpadają. Dawniej zero
-    // było znakiem braku, a trzy miejsca sprawdzały go po swojemu (`== 0`, `<= 0`, `> 0`) — rok
-    // ujemny wpisany w oknie karty stał w oknie, a nie trafiał ani do nazwy katalogu, ani do NFO.
+    // A missing year is missing, not zero: a year zero, a negative year and an end without a start
+    // are rejected, so a negative year typed in the card window cannot pass as valid.
     Identity odd = series("Show", 2001);
 
     odd.years = Years{0, std::nullopt};
@@ -150,7 +155,7 @@ TRIAL("Karta: serial ma zakres lat, otwarty albo domknięty, ale nie wsteczny") 
     ought(valid(odd));
 }
 
-TRIAL("Karta: sezon musi być w serialu, odcinek w sezonie") {
+TRIAL("Card: a season must be in a series, an episode in a season") {
     ought(valid(episode(1, 1)));
 
     Identity lone;
@@ -165,9 +170,10 @@ TRIAL("Karta: sezon musi być w serialu, odcinek w sezonie") {
     ought(!valid(within(Kind::episode, "Pilot", 1, series("Show", 2001))));
 }
 
-// Tytuł obowiązkowy tam, gdzie nie ma numeru: sezon i odcinek są tożsame przez numer w rodzicu,
-// a dysk częściej nie zna ich tytułu, niż zna. Film bez tytułu nie jest niczym.
-TRIAL("Karta: bez tytułu wolno stać tylko temu, kto ma numer") {
+// A title is required where there is no number: a season and an episode are identified by their
+// number in the parent, and the disk more often does not know their title than knows it. A film
+// without a title is nothing.
+TRIAL("Card: only what has a number may stand without a title") {
     ought(valid(within(Kind::season, "", 2, series("Show", 2001))));
     ought(valid(within(Kind::episode, "", 5, within(Kind::season, "", 2, series("Show", 2001)))));
     ought(valid(within(Kind::track, "", 3, album("Album", "Band", 1999))));
@@ -176,9 +182,9 @@ TRIAL("Karta: bez tytułu wolno stać tylko temu, kto ma numer") {
     ought(!valid(album("", "Band", 1999)));
 }
 
-// Brak to brak, zero to zero: sezon zerowy jest poprawny (specjalne), odcinek zerowy nie —
-// odcinki liczą się od jedynki. Numer bez rodzica i rodzic bez numeru to pomyłka.
-TRIAL("Karta: numer jest dokładnie wtedy, gdy jest rodzic; sezon od zera, reszta od jedynki") {
+// Missing is missing and zero is zero: season zero is valid (specials), episode zero is not, since
+// episodes count from one. A number without a parent and a parent without a number are mistakes.
+TRIAL("Card: there is a number exactly when there is a parent; seasons count from zero, the rest from one") {
     Identity zero = episode(1, 0);
 
     ought(!valid(zero));
@@ -207,13 +213,13 @@ TRIAL("Karta: numer jest dokładnie wtedy, gdy jest rodzic; sezon od zera, reszt
     ought(!valid(negative));
 }
 
-TRIAL("Karta: niepoprawny rodzic psuje potomka") {
+TRIAL("Card: an invalid parent spoils the child") {
     Identity broken = within(Kind::season, "Season", 1, series("", 2001));
 
     ought(!valid(broken));
 }
 
-TRIAL("Karta: album ma twórcę, utwór go nie powtarza") {
+TRIAL("Card: an album has a creator, and a track does not repeat it") {
     ought(valid(album("Album", "Band", 1999)));
     ought(valid(album("Album", "", 1999)));
     ought(valid(within(Kind::track, "Song", 3, album("Album", "Band", 1999))));
@@ -225,9 +231,9 @@ TRIAL("Karta: album ma twórcę, utwór go nie powtarza") {
     ought(!valid(credited));
 }
 
-// Numer płyty ma tylko utwór i liczy się od jedynki (L12); dwa utwory różnych płyt to różne utwory,
-// choć numer i tytuł mają te same.
-TRIAL("Karta: numer płyty ma tylko utwór, od jedynki, i rozróżnia utwory") {
+// Only a track has a disc number, and it counts from one; two tracks on different discs are
+// different tracks, even with the same number and title.
+TRIAL("Card: only a track has a disc number, counted from one, and it tells tracks apart") {
     Identity first = within(Kind::track, "Intro", 1, album("Album", "Band", 1999));
     Identity second = first;
 
@@ -250,9 +256,9 @@ TRIAL("Karta: numer płyty ma tylko utwór, od jedynki, i rozróżnia utwory") {
     ought(!valid(whole));
 }
 
-// Książka to jedyny rodzaj, w którym rodzic jest wolny: sama albo w cyklu. Tom nie jest osobnym
-// rodzajem — to książka z rodzicem i numerem.
-TRIAL("Karta: książka stoi sama albo w cyklu, nigdy w serialu") {
+// A book is the only kind whose parent is optional: alone or in a cycle. A volume is not a separate
+// kind; it is a book with a parent and a number.
+TRIAL("Card: a book stands alone or in a cycle, never in a series") {
     Identity alone;
 
     alone.kind = Kind::book;
@@ -274,10 +280,11 @@ TRIAL("Karta: książka stoi sama albo w cyklu, nigdy w serialu") {
     ought(!valid(within(Kind::book, "Dune Messiah", 2, series("Show", 2001))));
 }
 
-// --- Równość i zawieranie ---------------------------------------------------------------------
+// --- Equality and containment -----------------------------------------------------------------
 
-// Rodzic porównywany w głąb, nie po adresie — dwa odcinki z osobno wczytanych serii są równe.
-TRIAL("Karta: tożsamości równe w głąb, przez osobno zbudowanych rodziców") {
+// The parent is compared in depth, not by address: two episodes from separately loaded series are
+// equal.
+TRIAL("Card: identities are equal in depth, through separately built parents") {
     ought(episode(1, 1) == episode(1, 1));
     ought(!(episode(1, 1) == episode(1, 2)));
     ought(!(episode(1, 1) == episode(2, 1)));
@@ -296,7 +303,7 @@ TRIAL("Karta: tożsamości równe w głąb, przez osobno zbudowanych rodziców")
     ought(!(album("X", "A", 1999) == album("X", "B", 1999)));
 }
 
-TRIAL("Karta: under idzie po rodzicach do samej góry") {
+TRIAL("Card: under follows the parents all the way up") {
     const Identity one = episode(2, 5);
 
     ought(under(series("Show", 2001, 2004), one));
@@ -307,9 +314,9 @@ TRIAL("Karta: under idzie po rodzicach do samej góry") {
     ought(!under(series("Show", 2001, 2004), movie("Heat", 1995)));
 }
 
-// --- Tabela cech ------------------------------------------------------------------------------
+// --- Table of traits --------------------------------------------------------------------------
 
-TRIAL("Karta: każda cecha ma regułę z typem, maską i znacznikiem") {
+TRIAL("Card: every trait has a rule with a type, a mask and a tag") {
     same(rules().size(), std::size_t{24});
 
     for (const Rule& one : rules()) same(&rule(one.trait), &one);
@@ -330,7 +337,7 @@ TRIAL("Karta: każda cecha ma regułę z typem, maską i znacznikiem") {
     same(rule(Trait::ids).tag, std::string_view{"uniqueid"});
 }
 
-TRIAL("Karta: maska cechy mówi, kto ją niesie") {
+TRIAL("Card: the mask of a trait says which kinds carry it") {
     for (const Kind kind : {Kind::movie, Kind::series, Kind::season, Kind::episode, Kind::album,
                             Kind::track, Kind::book, Kind::cycle}) {
         ought(has(rule(Trait::plot).kinds, kind));
@@ -371,9 +378,9 @@ TRIAL("Karta: maska cechy mówi, kto ją niesie") {
     }
 }
 
-// --- Opis -------------------------------------------------------------------------------------
+// --- Description ------------------------------------------------------------------------------
 
-TRIAL("Karta: opis oddaje cechę pod jej typem, a pod innym nic") {
+TRIAL("Card: a description gives a trait under its type and nothing under another") {
     Description one;
 
     ought(one.empty());
@@ -389,8 +396,9 @@ TRIAL("Karta: opis oddaje cechę pod jej typem, a pod innym nic") {
     same(one.all().size(), std::size_t{1});
 }
 
-// Jedyne miejsce sprawdzania typu — zły typ nie wchodzi ani z formularza, ani z drutu.
-TRIAL("Karta: opis odrzuca wartość złego typu") {
+// The only place where the type is checked: a wrong type gets in neither from the form nor from the
+// wire.
+TRIAL("Card: a description rejects a value of the wrong type") {
     Description one;
 
     threw(one.set(Trait::plot, std::vector<std::string>{"x"}));
@@ -401,7 +409,7 @@ TRIAL("Karta: opis odrzuca wartość złego typu") {
     ought(one.empty());
 }
 
-TRIAL("Karta: set zastępuje, drop zabiera") {
+TRIAL("Card: set replaces, drop removes") {
     Description one;
 
     one.set(Trait::genre, std::vector<std::string>{"Crime"});
@@ -421,8 +429,8 @@ TRIAL("Karta: set zastępuje, drop zabiera") {
     same(one.all().size(), std::size_t{1});
 }
 
-// „Uzupełnij puste": to, co mamy, zostaje; to, czego nie mamy, przychodzi.
-TRIAL("Karta: += dopisuje tylko brakujące cechy") {
+// "Fill in the empty ones": what is there stays, what is missing comes in.
+TRIAL("Card: += adds only the missing traits") {
     Description mine;
 
     mine.set(Trait::plot, std::string{"Mine"});
@@ -442,8 +450,9 @@ TRIAL("Karta: += dopisuje tylko brakujące cechy") {
     same(mine.all().size(), std::size_t{3});
 }
 
-// Ta sama treść wstawiona w innej kolejności to ten sam opis — wpisy leżą w porządku cech.
-TRIAL("Karta: opisy równe po treści, karta równa po obu połowach") {
+// The same contents set in a different order make the same description; entries lie in the order
+// of traits.
+TRIAL("Card: descriptions are equal by contents, a card by both halves") {
     Description left;
     Description right;
 
@@ -479,12 +488,12 @@ TRIAL("Karta: opisy równe po treści, karta równa po obu połowach") {
     ought(!(one == other));
 }
 
-// --- Karta jako tekst -----------------------------------------------------------------------------
+// --- Card as text ---------------------------------------------------------------------------------
 
-// Każdy typ cechy, który ma tekst, wraca z niego równy: napis, minuty, data, lista po przecinku,
-// obsada wiersz na aktora, identyfikatory `rodzaj=wartość`. Wartość logiczna tekstu nie ma — w oknie
-// to wybór tak/nie.
-TRIAL("Karta jako tekst: texted i valued są swoją odwrotnością dla każdego typu z tekstem") {
+// Every trait type that has text comes back from it equal: a string, minutes, a date, a
+// comma-separated list, the cast one line per actor, identifiers as kind=value. A boolean has no
+// text; in the window it is a yes/no choice.
+TRIAL("Card as text: texted and valued are inverses for every type that has text") {
     const std::vector<std::pair<Trait, Value>> these{
         {Trait::rated, Value{std::string{"R"}}},
         {Trait::runtime, Value{std::chrono::minutes{170}}},
@@ -512,9 +521,9 @@ TRIAL("Karta jako tekst: texted i valued są swoją odwrotnością dla każdego 
     same(texted(Value{true}), std::string{});
 }
 
-// Tekst przycięty i bez pustych kawałków; zły tekst to `nullopt`. Miniatura aktora zostaje, gdy
-// nazwisko zgadza się z tym, co było.
-TRIAL("Karta jako tekst: valued tnie, odrzuca zły tekst i zostawia miniaturę znanego aktora") {
+// The text is trimmed and empty pieces drop out; bad text gives `nullopt`. An actor's thumbnail
+// stays when the name matches what was there.
+TRIAL("Card as text: valued trims, rejects bad text and keeps the thumbnail of a known actor") {
     ought(*valued(rule(Trait::genre), " Crime ,, Drama ") == Value{std::vector<std::string>{"Crime", "Drama"}});
     ought(*valued(rule(Trait::genre), "\tCrime\r\n,\n Drama\t") == Value{std::vector<std::string>{"Crime", "Drama"}});
     ought(!valued(rule(Trait::runtime), "12a").has_value());
@@ -532,9 +541,10 @@ TRIAL("Karta jako tekst: valued tnie, odrzuca zły tekst i zostawia miniaturę z
     ought(*cast == Value{std::vector<Actor>{{"Al Pacino", "Hanna", "pacino.jpg"}, {"Val Kilmer", "", ""}}});
 }
 
-// Lata tak, jak stoją w nazwie katalogu: zakres otwarty `2001-`, domknięty `2001-2004`, bez zakresu
-// sam rok. Odwrotność czyta wszystkie trzy, pusty tekst to brak lat, inny tekst — `nullopt`.
-TRIAL("Karta jako tekst: yeared i unyeared — rok, zakres otwarty i domknięty") {
+// Years as they stand in a folder name: an open range "2001-", a closed one "2001-2004", and without
+// a range the year alone. The inverse reads all three; an empty text means no years, any other text
+// gives `nullopt`.
+TRIAL("Card as text: yeared and unyeared handle a year, an open range and a closed range") {
     same(yeared(Years{1995, std::nullopt}, false), std::string{"1995"});
     same(yeared(Years{2001, std::nullopt}, true), std::string{"2001-"});
     same(yeared(Years{2001, 2004}, true), std::string{"2001-2004"});

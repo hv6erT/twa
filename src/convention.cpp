@@ -3,17 +3,18 @@
 #include <array>
 #include <stdexcept>
 
-// **Układy półek.** Tabela i słowa, pod którymi układy i dziedziny stoją w ustawieniach. Osobno od
-// półki, bo potrzebuje ich także NFO (`Nfo::layout`, `Nfo::describe`), które półki nie zna.
+// Shelf layouts: the table, and the words under which layouts and realms appear in the settings.
+// Kept apart from the shelf because NFO needs them too (`Nfo::layout`, `Nfo::describe`), and NFO
+// does not know the shelf.
 namespace twa::shelf {
 
 namespace {
 
-// **Tabela konwencji.** Pięć układów i wszystko, czym różnią się na dysku: czy rok serialu jest
-// zakresem, czy „Sezon 01" uchodzi za sezon, przyrostki plakatu i miniatury przy
-// pliku, gdzie leży plakat sezonu: w katalogu sezonu, obok z numerem w nazwie (Plex), obok
-// z przyrostkiem (Kodi). Muzyka i książki mają w każdym układzie ten sam kształt, więc kolumn
-// na nie nie ma.
+// The table of conventions: five layouts and everything in which they differ on disk. Whether a
+// series year is a range, whether "Season 01" counts as a season, the poster and thumbnail
+// suffixes next to a file, and where a season poster lies: in the season folder, next to it with
+// the number in the name (Plex), or next to it with a suffix (Kodi). Music and books have the same
+// shape in every layout, so there are no columns for them.
 constexpr std::array<Convention, 5> conventioned{{
     {Layout::plex, "plex", false, false, "", "", Seasoned::stamped, "Season 00"},
     {Layout::jellyfin, "jellyfin", true, true, "-poster", "-thumb", Seasoned::inside, "Season 00"},
@@ -24,15 +25,17 @@ constexpr std::array<Convention, 5> conventioned{{
 
 }
 
+// All five conventions, in the order of the table.
 std::span<const Convention> conventions() { return conventioned; }
 
-// Dziedziny w porządku, w jakim okno biblioteki je proponuje: filmy, muzyka, książki.
+// The realms in the order the library dialog offers them: films, music, books.
 std::span<const Realm> realms() {
     static constexpr std::array<Realm, 3> made{Realm::film, Realm::music, Realm::book};
 
     return made;
 }
 
+// The word under which a realm is stored in the settings.
 std::string_view name_of(Realm one) {
     switch (one) {
         case Realm::film:
@@ -46,6 +49,7 @@ std::string_view name_of(Realm one) {
     return "";
 }
 
+// The realm stored under the word, or nothing for an unknown word.
 std::optional<Realm> realm(std::string_view name) {
     for (const Realm one : realms())
         if (name_of(one) == name) return one;
@@ -53,6 +57,7 @@ std::optional<Realm> realm(std::string_view name) {
     return std::nullopt;
 }
 
+// The layout stored under the word, or nothing for an unknown word.
 std::optional<Layout> layout(std::string_view name) {
     for (const Convention& one : conventioned)
         if (one.name == name) return one.layout;
@@ -60,6 +65,7 @@ std::optional<Layout> layout(std::string_view name) {
     return std::nullopt;
 }
 
+// The table row of a layout; throws `std::invalid_argument` for a layout not in the table.
 const Convention& convention(Layout one) {
     for (const Convention& row : conventioned)
         if (row.layout == one) return row;
@@ -67,10 +73,12 @@ const Convention& convention(Layout one) {
     throw std::invalid_argument("twa::shelf::convention: unknown layout");
 }
 
-// Jak Alt+U porządkuje bibliotekę (L10): `plan` — zawsze okno planu, `certain` — pewne wykonują się
-// same, reszta czeka w oknie planu. Słowa są te same w ustawieniach i w `library.json`.
+// The word for how Alt+U tidies up a library: "plan" always opens the plan dialog, "certain" runs
+// the certain moves by itself and leaves the rest waiting in the plan dialog. The words are the
+// same in the settings and in library.json.
 std::string_view name_of(Tidy one) { return one == Tidy::certain ? "certain" : "plan"; }
 
+// The tidying mode stored under the word, or nothing for an unknown word.
 std::optional<Tidy> tidy(std::string_view name) {
     for (const Tidy one : {Tidy::plan, Tidy::certain})
         if (name_of(one) == name) return one;

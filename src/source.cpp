@@ -10,47 +10,56 @@
 #include "talcite/loop.hpp"
 #include "twa/settings.hpp"
 
-// **Szwy źródeł danych o pozycjach**: `Source` mówi, co źródło umie, `Fetcher` pobiera po HTTP,
-// a `Vault` trzyma sekrety — klucze do usług. Rdzeń twa zna tylko szwy; źródła (TMDB, a potem
-// TVmaze i Wikidata) żyją obok, w `sources/`, i dostają `Fetcher` i `Vault` od tego, kto składa
-// program. Dzięki temu próba źródła idzie na atrapie pobierania z nagranymi odpowiedziami, a próba
-// ekranu — na atrapie źródła, i żadna nie idzie do sieci.
+// The seams of the metadata sources: `Source` says what a source can do, `Fetcher` downloads over
+// HTTP, and `Vault` keeps secrets, the keys to services. The core of twa knows only the seams; the
+// sources (TMDB, TVmaze, Wikidata and others) live beside it, in sources/, and get a `Fetcher` and
+// a `Vault` from whoever assembles the program. That way a source's trial runs on a fake fetcher
+// with recorded answers and a screen's trial on a fake source, and neither goes to the network.
 namespace twa::shelf {
 
-// Źródło, które seriali nie zna, nie zna też ich odcinków — odpowiada pustą listą, a nie odmową:
-// brak odcinków nie jest kłopotem źródła, tylko granicą tego, co umie.
+// A source that does not know series does not know their episodes either, so by default it answers
+// with an empty list rather than a refusal: missing episodes are not a fault of the source, only
+// the limit of what it can do.
 talcite::Promise<std::vector<Card>> Source::episodes(Candidate, int, Tongue) {
     return talcite::Promise<std::vector<Card>>{[](auto resolve, auto) { resolve(std::vector<Card>{}); }};
 }
 
-// **Dopełnianie po identyfikatorze.** Źródło, które nie szuka albo szuka czego innego, może dołożyć do już
-// rozpoznanej karty to, co wie po jej identyfikatorach (`knows`, `added`). Domyślnie nie wie nic.
+// Completion by identifier: a source that does not search, or searches for something else, can add
+// to an already recognized card what it knows from the card's identifiers (`knows`, `added`). By
+// default a source knows nothing about a card.
 bool Source::knows(const Card&) const { return false; }
 
+// What the source adds to a card it knows; by default an empty description.
 talcite::Promise<Description> Source::added(Card, Tongue) {
     return talcite::Promise<Description>{[](auto resolve, auto) { resolve(Description{}); }};
 }
 
-// **Obraz po identyfikatorze** (L12d): źródło, które trzyma obrazy pod identyfikatorami karty (okładki
-// Cover Art Archive), mówi tu „tak” i daje obraz bez adresu w kandydacie. Domyślnie nie — plakaty
-// filmów przychodzą adresem od źródła, które kandydata znalazło.
+// Picture by identifier: a source that keeps pictures under the card's identifiers (Cover Art
+// Archive covers) says yes here and provides the picture without an address in the candidate. By
+// default it says no: film posters come as an address from the source that found the candidate.
 bool Source::pictures(const Card&) const { return false; }
 
-// Adres wpisu karty u źródła — do „Źródła:" przy podpowiedzi. Pusty, gdy źródło karty nie zna.
+// The address of the card's entry at the source, for "Sources:" next to a suggestion. Empty when the
+// source does not know the card.
 std::string Source::address(const Card&) const { return {}; }
 
 namespace {
 
-// `HttpClient` z talcite pod szwem — domyślny sposób pobierania. **User-Agent** idzie z każdym
-// zapytaniem do każdego źródła, chyba że źródło podało własny: Wikimedia wymaga go z nazwą, wersją
-// i kontaktem, a zapytania bez niego trafiają do najciaśniejszego limitu i dostają 429. Napis składa
-// ten, kto składa program (wersja i kontakt z CMake), więc rdzeń nie zna ani jednego, ani drugiego.
+// talcite's `HttpClient` behind the seam, the default way of fetching. A User-Agent goes with every
+// request to every source, unless the source gave its own: Wikimedia requires one with a name, a
+// version and a contact, and requests without it fall under the tightest rate limit and get 429.
+// Whoever assembles the program builds the string (version and contact come from CMake), so the
+// core knows neither.
 class Http : public Fetcher {
 public:
+    // Wraps `client` and remembers the User-Agent string to add; an empty one adds nothing.
     Http(talcite::net::HttpClient client, std::string agent) : client_(std::move(client)), agent_(std::move(agent)) {}
 
+    // The fetcher's name for diagnostics.
     [[nodiscard]] std::string_view name() const override { return "talcite HTTP"; }
 
+    // Sends a GET, adding the User-Agent header unless the request already has one (the header
+    // name is compared case-insensitively).
     [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request request) override {
         const bool told = std::any_of(request.headers.begin(), request.headers.end(), [](const talcite::net::Header& one) {
             constexpr std::string_view wanted = "user-agent";
@@ -70,21 +79,26 @@ private:
     std::string agent_;
 };
 
-// **Sekrety w ustawieniach**, w sekcji `keys`: jeden wpis na usługę, a nazwa w sejfie to nazwa
-// wpisu. Plik ustawień jest dzięki temu jeden, z prawami tylko dla właściciela zakładanymi przed
-// pierwszym bajtem, a klucz wpisuje się na stronie „Klucze" w oknie opcji, gdzie stoi w kropkach.
+// Secrets kept in the settings, in the keys section: one entry per service, and the name in the
+// vault is the name of the entry. So there is a single settings file, created with owner-only
+// permissions before its first byte, and a key is entered on the "Keys" page of the options window,
+// where it is shown as dots.
 //
-// Magazyn ustawień czyta się i pisze **na wątku pętli**, a źródło pyta sejf skądkolwiek — także
-// z puli, po ponowieniu. Sejf pamięta więc pętlę, na której powstał, i każde pytanie przenosi na
-// nią. Pusty wpis to brak klucza, tak jak wpis, którego nie ma.
+// The settings store is read and written on the loop thread, while a source asks the vault from
+// anywhere, also from the pool after a retry. So the vault remembers the loop it was created on and
+// moves every question onto it. An empty entry means no key, just like a missing entry.
 class Keyring : public Vault {
 public:
+    // Binds the vault to `settings` and to the current loop; throws `std::logic_error` when there is
+    // no loop on this thread.
     explicit Keyring(Settings& settings) : settings_(&settings), loop_(talcite::Loop::current()) {
         if (loop_ == nullptr) throw std::logic_error{"The settings vault needs the loop that reads the settings."};
     }
 
+    // The vault's name for diagnostics.
     [[nodiscard]] std::string_view name() const override { return "settings"; }
 
+    // The key stored under `name`, read on the loop; nothing when the entry is missing or empty.
     [[nodiscard]] talcite::Promise<std::optional<std::string>> secret(std::string name) override {
         Settings* const settings = settings_;
 
@@ -99,6 +113,7 @@ public:
         });
     }
 
+    // Stores `value` under `name` and writes the settings, on the loop.
     [[nodiscard]] talcite::Promise<void> keep(std::string name, std::string value) override {
         Settings* const settings = settings_;
 
@@ -110,6 +125,7 @@ public:
     }
 
 private:
+    // An already resolved promise, used as the start of a chain moved onto the loop.
     [[nodiscard]] static talcite::Promise<void> arrived() {
         return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
     }
@@ -120,20 +136,24 @@ private:
 
 }
 
+// A failure of a source, with its kind and the message for the user.
 SourceTrouble::SourceTrouble(Why why, const std::string& said) : talcite::Trouble(said), why_(why) {}
 
-// Uścisk TLS, któremu przejściówka umiała podać powód (szyfry, zaufanie, termin, nazwa) — albo nic.
-// Kłopot bez powodu mówi się jak każda inna zepsuta rozmowa ze źródłem.
+// The TLS handshake failure for which the adapter could give a reason (ciphers, trust, expiry,
+// name), or null. A failure without a reason is reported like any other broken exchange with the
+// source.
 const talcite::net::TlsTrouble* insecure(const std::exception& why) {
     const auto* made = dynamic_cast<const talcite::net::TlsTrouble*>(&why);
 
     return made != nullptr && made->why() != talcite::net::TlsTrouble::Why::other ? made : nullptr;
 }
 
+// The default fetcher: talcite's HTTP client, sending `agent` as the User-Agent.
 std::shared_ptr<Fetcher> fetcher(talcite::net::HttpClient client, std::string agent) {
     return std::make_shared<Http>(std::move(client), std::move(agent));
 }
 
+// The default vault: keys kept in the keys section of `settings`.
 std::shared_ptr<Vault> vault(Settings& settings) { return std::make_shared<Keyring>(settings); }
 
 }

@@ -7,12 +7,14 @@
 
 namespace twa::ui {
 
-// **Jedna droga od ścieżki do treści** dla F3 i dla szybkiego podglądu (U6). Dawniej stała
-// w `ViewScreen::view`; szybki podgląd potrzebuje tych samych dwóch skoków, a dwie kopie
-// rozjechałyby się przy pierwszej zmianie granicy obrazu.
+// The single path from a file path to its content, shared by F3 and the quick view, so that both
+// always agree on what counts as a picture and how large it may be.
 //
-// Pierwszy skok: otwarcie, rozmiar i nagłówek oknem 64 KB — wszystko na puli, bo plik sieciowy
-// nie ma prawa zatrzymać pętli.
+// First hop: open the file, take its size and read its header (the first `heading` bytes, 64 KB,
+// one spool window). The kind of a picture shows in a few bytes, but JPEG dimensions sit behind
+// EXIF blocks that can be long. Everything runs on the pool, because a network file must never stop
+// the loop. The resulting `Headed` is the open file plus its `Head`, which goes on to the view as an
+// announcement.
 talcite::Promise<Headed> headed(const std::filesystem::path& where) {
     return talcite::fs::open(where)
         .then([](talcite::fs::File file) {
@@ -27,10 +29,12 @@ talcite::Promise<Headed> headed(const std::filesystem::path& where) {
         });
 }
 
-// Drugi skok, po zapowiedzi: **czy to obraz, decyduje się tu, raz** — po nagłówku, nie po
-// nazwie. Obraz przy związanym szwie i nie większy niż `pictured` czyta się w całości na puli
-// i idzie jako źródło (`figured`); wszystko inne to tekst — `Feed` na `File::read`, z nagłówkiem
-// jako pierwszym oknem.
+// Second hop, after the announcement: whether the file is a picture is decided here, once, from its
+// header and not from its name. A picture, with the image seam bound and no larger than `pictured`
+// (32 MB, because the whole file goes into memory), is read whole on the pool and passed on as a
+// picture source (`figured`) with the seam inside the closure: the widget decodes it on the pool, to
+// a size only it knows. Everything else is text: a `Feed` over `File::read`, with
+// the header as its first window.
 talcite::Promise<Loaded> loaded(const Headed& got, const talcite::Seam<talcite::ImageProvider>& images) {
     Loaded made;
 
@@ -49,8 +53,9 @@ talcite::Promise<Loaded> loaded(const Headed& got, const talcite::Seam<talcite::
     });
 }
 
-// Plakat pozycji półki w szybkim podglądzie: cały plik na puli i od razu źródło obrazu. Plik,
-// który obrazem nie jest albo jest za duży, to odmowa — podgląd pokaże wtedy samą kartę.
+// The poster of a shelf item in the quick view: the whole file is read on the pool and turned
+// straight into a picture source. A file that is not a picture, or is too large, rejects the
+// promise, and the quick view then shows the card alone.
 talcite::Promise<talcite::Figure> drawn(const std::filesystem::path& where,
                                         const talcite::Seam<talcite::ImageProvider>& images) {
     return talcite::fs::read(where).then([images](talcite::Bytes raw) {

@@ -7,16 +7,23 @@
 #include "twa/fetch.hpp"
 #include "twa/invitation.hpp"
 
-// **Znajomi w demonie** (S2c). Pytania twa:
+// Friends in the daemon: the list with its record, the questions twa asks about friends, and the
+// talks with friends from our side (`Circle`). The server reaches in here through the daemon, for a
+// friend who has come to call and with a new friend from a request on an invitation. What the
+// friends need from the daemon itself (saving the state, telling an event to everyone connected,
+// this computer's mark and addresses) comes through `Herald`. The questions twa asks:
 //
-// - `friends` — wykaz, każdy z więzią (`asking`, `agreed`, `refused`) i odciskiem, gdy jest klucz;
-// - `befriend` — prośba o znajomość: kod zaproszenia, adresy jak w pobraniu (puste — majak w tej
-//   sieci) i nazwa, pod którą znajomy będzie u nas; prośbę zanosi `Circle`, gdy tylko może;
-// - `friend` — nowa nazwa albo znak „to mój komputer";
-// - `call` — zawołaj teraz: gdzie jest, czy wciąż nas zna;
-// - `unfriend` — usuń od razu, z kluczem; drugiej stronie pożegnanie idzie w tle, na kopii.
+// - `friends`: the list, each friend with a bond (`asking`, `agreed`, `refused`) and a fingerprint
+//   when there is a key;
+// - `befriend`: a friendship request with an invitation code, addresses as in a download (empty
+//   means the same network) and the name the friend will have here; `Circle` delivers the request
+//   as soon as it can;
+// - `friend`: a new name, or the mark "this is my computer";
+// - `call`: call now, to learn where the friend is and whether they still know us;
+// - `unfriend`: remove at once, key included; the goodbye to the other side goes in the background,
+//   on a copy.
 //
-// Każda zmiana to zapis całego stanu demona i zdarzenie `friends` do wszystkich rozmówców.
+// Every change saves the whole daemon state and sends the event `friends` to everyone connected.
 namespace twa::share {
 
 namespace {
@@ -28,15 +35,19 @@ using talcite::json::Value;
 
 constexpr std::size_t longest_name = 200;
 
+// The string in a JSON value, or an empty one when the value is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The current time, in whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
+// Overwrites a secret with zeros before emptying it, so that it does not linger in memory.
 void wiped(std::string& one) {
     one.assign(one.size(), '\0');
     one.clear();
 }
 
+// Overwrites secret bytes with zeros before emptying them.
 void wiped(talcite::Bytes& one) {
     std::fill(one.begin(), one.end(), std::byte{0});
     one.clear();
@@ -44,42 +55,50 @@ void wiped(talcite::Bytes& one) {
 
 }
 
+// A friend as twa sees it: the description plus the bond and, for an agreed friend, the fingerprint.
 Value shown(const Friend& one) {
     Value made = described(one);
 
     made.object()->push_back(Member{"bond", Value{std::string{named(bond(one))}}});
 
-    // Odcisk pokazuje się, gdy jest klucz; sam klucz nigdy nie wychodzi z demona.
+    // The fingerprint shows when there is a key; the key itself never leaves the daemon.
     if (bond(one) == Bond::agreed) made.object()->push_back(Member{"print", Value{fingerprint(one.key)}});
 
     return made;
 }
 
+// Friends of a daemon that speaks for `herald`; talks with friends happen only when the daemon takes
+// connections (`how`).
 Friendships::Friendships(Herald& herald, std::optional<Taking> how, codecs::Json json, Pace pace, talcite::Loop& loop)
     : herald_(herald) {
     if (how) circle_.emplace(*this, std::move(*how), std::move(json), pace, loop);
 }
 
+// Puts back the friends read from the saved state.
 void Friendships::recalled(std::vector<Friend> all) { friends_ = std::move(all); }
 
+// The friend with this id, in any bond, or null.
 Friend* Friendships::kin(const std::string& id) {
     const auto found = std::find_if(friends_.begin(), friends_.end(), [&id](const Friend& one) { return one.id == id; });
 
     return found == friends_.end() ? nullptr : &*found;
 }
 
+// Something about the friends changed: save the state and tell everyone connected the new list.
 void Friendships::friended() {
     herald_.stored();
     herald_.told(Value{Object{{"event", Value{"friends"}}, {"friends", listing()}}});
 }
 
-// Nowy znajomy z prośby na naszym zaproszeniu; znak, który już znamy, odrzuca rozmowa wcześniej.
+// Adds a new friend from a request on our invitation; a mark we already know is turned away earlier,
+// in the talk.
 void Friendships::befriended(Friend made) {
     friends_.push_back(std::move(made));
     friended();
 }
 
-// Druga strona skończyła znajomość: znajomy znika u nas tak samo, jak przy usunięciu.
+// The other side ended the friendship: the friend goes here just as on removal, and whatever
+// depended on the friendship goes with it (`Herald::parted`).
 void Friendships::unfriended(const std::string& id) {
     Friend* one = kin(id);
 
@@ -91,11 +110,13 @@ void Friendships::unfriended(const std::string& id) {
     herald_.parted(id);
 }
 
+// Whether a friendship request is still waiting to be delivered; the daemon does not go idle then.
 bool Friendships::busy() const {
     return circle_ && std::any_of(friends_.begin(), friends_.end(),
                                   [](const Friend& one) { return bond(one) == Bond::asking; });
 }
 
+// The labels under which the agreed friends look for this computer; the daemon announces them.
 std::set<std::string> Friendships::labels() const {
     std::set<std::string> made;
 
@@ -105,6 +126,8 @@ std::set<std::string> Friendships::labels() const {
     return made;
 }
 
+// Asks an agreed friend, at twa's request, what they share in `box`; nothing when there is no such
+// friend or the daemon takes no connections.
 std::optional<talcite::Promise<std::vector<Shared>>> Friendships::surveyed(const std::string& kin, std::string box) {
     const Friend* one = kin_of(kin);
 
@@ -113,6 +136,8 @@ std::optional<talcite::Promise<std::vector<Shared>>> Friendships::surveyed(const
     return circle_->surveyed(*one, std::move(box));
 }
 
+// Sends `head` to an agreed friend; nothing when there is no such friend or the daemon takes no
+// connections.
 std::optional<talcite::Promise<void>> Friendships::told(const std::string& kin, Object head) {
     const Friend* one = kin_of(kin);
 
@@ -121,6 +146,7 @@ std::optional<talcite::Promise<void>> Friendships::told(const std::string& kin, 
     return circle_->told(*one, std::move(head));
 }
 
+// The agreed friend with this id, or null.
 const Friend* Friendships::kin_of(const std::string& id) const {
     const auto found = std::find_if(friends_.begin(), friends_.end(),
                                     [&id](const Friend& one) { return one.id == id && bond(one) == Bond::agreed; });
@@ -128,14 +154,17 @@ const Friend* Friendships::kin_of(const std::string& id) const {
     return found == friends_.end() ? nullptr : &*found;
 }
 
+// Lets the talks send the friendship requests that are still waiting and due for another try.
 void Friendships::synced() {
     if (circle_) circle_->synced(friends_);
 }
 
+// Ends all talks with friends.
 void Friendships::close() {
     if (circle_) circle_->close();
 }
 
+// All friends as twa sees them.
 Value Friendships::listing() const {
     Array made;
 
@@ -144,6 +173,9 @@ Value Friendships::listing() const {
     return Value{std::move(made)};
 }
 
+// Answers one of twa's questions about friends with a result or a refusal code (`Handled`); nothing
+// when the question is not about friends. Removing a friend also drops whatever depended on the
+// friendship (`Herald::parted`).
 std::optional<Handled> Friendships::handled(const std::string& ask, const Value& asked) {
     if (ask == "friends") return Handled{Value{Object{{"friends", listing()}}}, {}};
 

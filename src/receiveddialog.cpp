@@ -18,15 +18,17 @@
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 
-// **Przyjęte zaproszenia** (S1c): pobrania demona — etykieta kodu, etap (z „pobiera", gdy właśnie
-// to zlecenie idzie), postęp i powód, gdy coś stoi. Przyciski: przyjmij nowe zaproszenie,
-// wstrzymaj, wznów (także po odmowie — próba od razu), odwołaj, zapomnij (z tym, co przyszło)
-// i „Do biblioteki" — wrzucenie gotowego przez plan (L8). Postęp płynie zdarzeniami demona
-// (`refreshed`). Okno oddaje tylko odpowiedź; czynność należy do ekranu.
+// Accepted invitations: the daemon's fetches, each with the label of its code, its stage ("fetching"
+// while that very fetch is running), its progress and the reason when something is stuck. Buttons:
+// accept a new invitation, pause, resume (also after a refusal, which retries at once), stop,
+// forget (together with what has arrived) and "Into the library", which drops a finished fetch in
+// through the plan. Progress arrives with the daemon's events (`refreshed`). The dialog only
+// returns the answer; acting on it belongs to the screen.
 namespace twa::ui {
 
 namespace {
 
+// The stage column of a fetch: "fetching" while it runs, otherwise the name of its stage.
 std::string staged(const Received& one) {
     const Lang& said = Lang::instance();
 
@@ -35,6 +37,8 @@ std::string staged(const Received& one) {
     return said.get("received", "stage", std::string{share::named(share::stage(one.fetch))});
 }
 
+// The progress column: the percentage of bytes fetched and the total size, or a dash while the
+// list of files is not known yet.
 std::string progress_of(const share::Fetch& one) {
     if (!one.listed) return "—";
 
@@ -47,8 +51,8 @@ std::string progress_of(const share::Fetch& one) {
 
 }
 
-// Powód odmowy albo kłopotu po ludzku; nieznany kod (zdanie systemu, kłopot sieci) i pusty — tak,
-// jak przyszedł.
+// The reason for a refusal or a trouble in words for a person; an unknown code (a system message,
+// a network trouble) and an empty one are returned as they came.
 std::string reason_of(const std::string& code) {
     static const std::set<std::string_view> known{
         "bad",     "unknown",  "revoked",   "expired",   "exhausted", "denied",      "version",   "forgotten",
@@ -72,12 +76,14 @@ struct ReceivedDialog::Held {
 
     std::optional<Answer> answer;
 
+    // The row under the cursor, if it stands on a received fetch.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
         return at && *at < received.size() ? at : std::nullopt;
     }
 
+    // Rebuilds the table rows from `received`.
     void listed() {
         rows->clear();
 
@@ -103,6 +109,8 @@ struct ReceivedDialog::Held {
             all->size());
     }
 
+    // Brings the lines under the table and the buttons up to date with the current row: where the
+    // fetch goes, where it comes from, and which actions its stage allows.
     void followed() {
         const Lang& said = Lang::instance();
         const std::optional<std::size_t> at = current();
@@ -131,6 +139,8 @@ struct ReceivedDialog::Held {
     }
 };
 
+// Builds the dialog over the given fetches, with the cursor on the fetch whose id is `cursor`, if
+// there is one.
 ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std::string> cursor)
     : talcite::ui::Form(Lang::instance().get("received", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -212,6 +222,7 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
 
 ReceivedDialog::~ReceivedDialog() = default;
 
+// Replaces the list with fresh fetches from the daemon, keeping the cursor on the same fetch.
 void ReceivedDialog::refreshed(std::vector<Received> received) {
     Held& kept = *kept_;
 
@@ -229,6 +240,7 @@ void ReceivedDialog::refreshed(std::vector<Received> received) {
     kept.followed();
 }
 
+// The button chosen and the fetch it applies to; empty when the dialog was closed without one.
 std::optional<ReceivedDialog::Answer> ReceivedDialog::answer() const { return kept_->answer; }
 
 }

@@ -30,9 +30,9 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Skrzynki na ekranie** (S2b): kiedy skrzynka pyta, co pokazuje okno zgody, co robią tryby, „Nie
-// teraz" i „Synchronizuj teraz", nowa skrzynka z wykazu i skrzynka do biblioteki przez plan
-// wrzucenia. Ustawienia leżą w katalogu próby — obok nich księgi skrzynek.
+// Mailboxes on screen: when a mailbox asks, what the consent window shows, what the modes do, "Not
+// now" and "Sync now", a new mailbox from the list, and a mailbox into a library through the drop-in
+// plan. The settings lie in the trial's folder, and the mailbox ledgers beside them.
 
 using namespace twa::mail;
 
@@ -40,6 +40,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// Writes a file under `root`, creating its folders, and gives its path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / talcite::fs::from_string(relative);
 
@@ -52,27 +53,31 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// The whole contents of a file; empty when it cannot be read.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Whether anything, a dangling link included, stands at the path.
 bool there(const stdfs::path& where) {
     std::error_code why;
 
     return stdfs::exists(stdfs::symlink_status(where, why));
 }
 
+// The XML codec over pugixml, for NFO files.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
-// Katalog próby z ustawieniami i dwoma końcami skrzynki.
+// A trial folder with settings and the two ends of a mailbox: "tu" (here) and "tam" (there).
 struct Office {
     stdfs::path root;
     stdfs::path here;
     stdfs::path there;
     twa::Settings settings;
 
+    // Makes the folders of both ends and of the settings.
     explicit Office(const std::string& name)
         : root(nooked(name)), here(root / "tu"), there(root / "tam"), settings(root / "ustawienia" / "settings.json") {
         std::error_code why;
@@ -82,6 +87,7 @@ struct Office {
         stdfs::create_directories(root / "ustawienia", why);
     }
 
+    // A new mailbox between the two ends, saved as the only one in the settings.
     Mailbox opened(Kind kind, Mode mode) {
         Mailbox made = fresh(here, there, kind);
 
@@ -93,15 +99,18 @@ struct Office {
     }
 };
 
+// Waits until the topmost window over the panels is a `T`.
 template <typename T>
 bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
 }
 
+// Waits until the panel shows `until` with its entries read.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
+// The first button with this text under the node, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
 
@@ -111,6 +120,7 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
+// The first field under the node, or null.
 talcite::ui::Field* field(talcite::ui::Node& under) {
     if (auto* mine = dynamic_cast<talcite::ui::Field*>(&under); mine != nullptr) return mine;
 
@@ -120,14 +130,16 @@ talcite::ui::Field* field(talcite::ui::Node& under) {
     return nullptr;
 }
 
-// Przycisk okna na wierzchu naciśnięty wprost. Okno trzymamy na czas naciśnięcia, jak trzyma je droga
-// klawisza i myszy: przycisk, który okno zamyka, inaczej ginąłby razem z nim w środku własnego zdarzenia.
+// Presses a button of the topmost window directly. The window is held for the press, as the key and
+// mouse paths hold it: otherwise a button that closes the window would die with it in the middle of
+// its own event.
 void picked(twa::ui::Panels& one, const std::string& text) {
     const std::shared_ptr<talcite::ui::Node> window = one.modals()->current()->shared_from_this();
 
     if (talcite::ui::Button* found = button(*window, text); found != nullptr) found->pick();
 }
 
+// The panels rendered at 120x34, as text with one line per row.
 std::string screen(twa::ui::Panels& one) {
     const talcite::View made = one.render({{0, 0}, {120, 34}});
 
@@ -138,13 +150,15 @@ std::string screen(twa::ui::Panels& one) {
     return all;
 }
 
+// Whether the rendered screen contains the text.
 bool says(twa::ui::Panels& one, const std::string& what) { return screen(one).find(what) != std::string::npos; }
 
 }
 
-// Wejście do skrzynki nadawczej z nowym plikiem: tytuł panelu mówi, ile czeka, okno zgody pokazuje
-// plik zaznaczony w sekcji nowych, a Synchronizuj kopiuje go na drugi koniec. Potem nic nie czeka.
-TRIAL("Skrzynka na ekranie: wejście pyta, Synchronizuj kopiuje, tytuł gaśnie") {
+// Entering an outgoing mailbox with a new file: the panel title says how many wait, the consent
+// window shows the file ticked in the new section, and Sync copies it to the other end. Afterwards
+// nothing waits.
+TRIAL("Mailbox on screen: entering asks, Sync copies, the title clears") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-wejscie"};
@@ -181,10 +195,11 @@ TRIAL("Skrzynka na ekranie: wejście pyta, Synchronizuj kopiuje, tytuł gaśnie"
     settled(loop);
 }
 
-// „Nie teraz" pamięta, co czekało: wyjście i powrót nie pytają drugi raz, tytuł dalej mówi, ile
-// czeka. Wykaz skrzynek (F9, Command, Mailboxes) pokazuje skrzynkę z liczbą, a Synchronizuj teraz
-// pyta znowu. Nowy plik w skrzynce to nowy stan — pyta znowu sam.
-TRIAL("Skrzynka na ekranie: Nie teraz pamięta, Synchronizuj teraz pyta znowu") {
+// "Not now" remembers what was waiting: leaving and coming back do not ask a second time, and the
+// title still says how many wait. The mailbox list (F9, Command, Mailboxes) shows the mailbox with
+// the count, and Sync now asks again. A new file in the mailbox is a new state, so it asks again by
+// itself.
+TRIAL("Mailbox on screen: Not now remembers, Sync now asks again") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-pozniej"};
@@ -205,7 +220,7 @@ TRIAL("Skrzynka na ekranie: Nie teraz pamięta, Synchronizuj teraz pyta znowu") 
 
     one.visit(one.left(), office.root);
     ought(turned(loop, *one.left(), office.root));
-    // Poza skrzynką tytuł nie mówi o niej nic.
+    // Outside the mailbox the title says nothing about it.
     same(one.left()->waiting(), std::size_t{0});
     one.visit(one.left(), office.here);
     ought(turned(loop, *one.left(), office.here));
@@ -228,7 +243,7 @@ TRIAL("Skrzynka na ekranie: Nie teraz pamięta, Synchronizuj teraz pyta znowu") 
     ought(pressed(one, U'n'));
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 
-    // Nowy plik — inny stan niż ten, o którym powiedziano „Nie teraz".
+    // A new file: a state other than the one "Not now" was said about.
     put(office.here, "drugi.mkv");
 
     one.visit(one.left(), office.root);
@@ -241,9 +256,9 @@ TRIAL("Skrzynka na ekranie: Nie teraz pamięta, Synchronizuj teraz pyta znowu") 
     settled(loop);
 }
 
-// Tryb *sama*: bezpieczny plik przechodzi bez okna, a plik, który się uruchamia, czeka na zgodę
-// w swojej sekcji, niezaznaczony. Wiersz podpowiedzi mówi, ile przeszło samo.
-TRIAL("Skrzynka na ekranie: sama przenosi bezpieczne i pyta o plik uruchamiany") {
+// The mode "by itself": a safe file goes through without a window, while a runnable file waits for
+// consent in its own section, unticked. The hint line says how many went by themselves.
+TRIAL("Mailbox on screen: by itself moves safe files and asks about a runnable one") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-sama"};
@@ -265,7 +280,7 @@ TRIAL("Skrzynka na ekranie: sama przenosi bezpieczne i pyta o plik uruchamiany")
     ought(!says(one, "New ("));
     ought(says(one, "files that went by themselves: 1"));
 
-    // Pusty wybór gasi przycisk: zero zaznaczonych to nie jest zgoda.
+    // An empty choice disables the button: zero ticked is not consent.
     auto* sync = button(*one.modals()->current(), "Sync 0");
 
     ought(sync != nullptr && !sync->enabled());
@@ -280,8 +295,8 @@ TRIAL("Skrzynka na ekranie: sama przenosi bezpieczne i pyta o plik uruchamiany")
     settled(loop);
 }
 
-// Tryb *ręcznie*: wejście tylko liczy — tytuł mówi, ile czeka, okna nie ma.
-TRIAL("Skrzynka na ekranie: ręcznie tylko liczy") {
+// The mode "manually": entering only counts; the title says how many wait, and no window shows.
+TRIAL("Mailbox on screen: manually only counts") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-recznie"};
@@ -302,8 +317,9 @@ TRIAL("Skrzynka na ekranie: ręcznie tylko liczy") {
     ought(says(one, "Mailbox: 2 waiting ·"));
 }
 
-// F5 do skrzynki: po kopiowaniu skrzynka sama pyta o wrzutkę — człowiek nie musi do niej wchodzić.
-TRIAL("Skrzynka na ekranie: F5 do skrzynki pyta po kopiowaniu") {
+// F5 into a mailbox: after copying, the mailbox asks about the new files by itself; the user need
+// not enter it.
+TRIAL("Mailbox on screen: F5 into a mailbox asks after copying") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-f5"};
@@ -341,9 +357,9 @@ TRIAL("Skrzynka na ekranie: F5 do skrzynki pyta po kopiowaniu") {
     settled(loop);
 }
 
-// Konflikt w dwustronnej: dwie pozycje — wygrywa tu, wygrywa tam — i zaznaczenie drugiej zdejmuje
-// pierwszą. Wybrana strona przechodzi, stara wersja drugiej idzie do kosza.
-TRIAL("Skrzynka na ekranie: konflikt to jedna z dwóch stron") {
+// A conflict in a two-way mailbox: two items (here wins, there wins), and ticking the second unticks
+// the first. The chosen side goes through, and the old version of the other goes to the trash.
+TRIAL("Mailbox on screen: a conflict is one of two sides") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-konflikt"};
@@ -353,7 +369,7 @@ TRIAL("Skrzynka na ekranie: konflikt to jedna z dwóch stron") {
 
     const Mailbox box = office.opened(Kind::both, Mode::asking);
 
-    // Księga z chwili, gdy oba końce były takie same.
+    // A ledger from the moment both ends were the same.
     const Post post{office.settings.where().parent_path() / "mailboxes", {}, twa::codecs::json()};
     const Survey first = surveyed(post, box).await();
 
@@ -385,7 +401,7 @@ TRIAL("Skrzynka na ekranie: konflikt to jedna z dwóch stron") {
     const std::string here_now = inside(office.here / "spor.txt");
     const std::string there_now = inside(office.there / "spor.txt");
 
-    // Druga zaznaczona — „wygrywa tam" — zdjęła pierwszą.
+    // The second one ticked, "there wins", unticked the first.
     same(here_now, std::string{"tam"});
     same(there_now, std::string{"tam"});
     ought(there(office.here / ".twa") || there(office.there / ".twa"));
@@ -394,10 +410,10 @@ TRIAL("Skrzynka na ekranie: konflikt to jedna z dwóch stron") {
     settled(loop);
 }
 
-// Nowa skrzynka z wykazu: koniec „tu" to katalog czynnego panelu, „tam" — drugiego. Koniec
-// wewnątrz drugiego OK odrzuca zdaniem; poprawiony zapisuje się w ustawieniach, a skrzynka od razu
-// mówi, co czeka.
-TRIAL("Skrzynka na ekranie: nowa skrzynka z wykazu") {
+// A new mailbox from the list: the here end is the active panel's folder, the there end the other
+// panel's. OK rejects an end inside the other one with a sentence; once corrected, it is saved in the
+// settings, and the mailbox says at once what waits.
+TRIAL("Mailbox on screen: a new mailbox from the list") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-nowa"};
@@ -458,10 +474,11 @@ TRIAL("Skrzynka na ekranie: nowa skrzynka z wykazu") {
     settled(loop);
 }
 
-// Nadawcza do biblioteki filmów: jedno zdanie zamiast okna zgody, a zgoda otwiera zwykłe okno planu
-// wrzucenia (L8). Biblioteki nie ma w spisie ustawień — skrzynka poznaje ją z dysku. Po wrzuceniu
-// księga wie, co przeszło: następne wejście nie pyta.
-TRIAL("Skrzynka na ekranie: do biblioteki przez plan wrzucenia") {
+// An outgoing mailbox into a film library: one sentence instead of the consent window, and consent
+// opens the usual drop-in plan window. The library is not in the settings list; the mailbox
+// recognizes it from the disk. After the drop in the ledger knows what went through, so the next
+// entry does not ask.
+TRIAL("Mailbox on screen: into a library through the drop-in plan") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-biblioteka"};
@@ -510,9 +527,10 @@ TRIAL("Skrzynka na ekranie: do biblioteki przez plan wrzucenia") {
     same(one.left()->waiting(), std::size_t{0});
 }
 
-// Jedno okno naraz: druga skrzynka czeka w kolejce, aż pierwsza skończy. Odświeżenie panelu w drugiej
-// w tym czasie nie osłabia jej wejścia — po „Nie teraz" w pierwszej pyta druga.
-TRIAL("Skrzynka na ekranie: kolejka — jedno okno naraz, wejście nie słabnie od odświeżenia") {
+// One window at a time: the second mailbox waits in the queue until the first is done. A panel
+// refresh in the second meanwhile does not weaken its entry: after "Not now" in the first, the second
+// asks.
+TRIAL("Mailbox on screen: a queue of one window at a time, a refresh does not weaken an entry") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-kolejka"};
@@ -561,9 +579,9 @@ TRIAL("Skrzynka na ekranie: kolejka — jedno okno naraz, wejście nie słabnie 
     settled(loop);
 }
 
-// Odświeżenie panelu — tu po pliku, który dopisał inny program — tylko liczy: tytuł mówi, ile czeka,
-// okna nie ma.
-TRIAL("Skrzynka na ekranie: odświeżenie tylko liczy") {
+// A panel refresh (here after a file added by another program) only counts: the title says how many
+// wait, and no window shows.
+TRIAL("Mailbox on screen: a refresh only counts") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-odswiezenie"};
@@ -595,9 +613,9 @@ TRIAL("Skrzynka na ekranie: odświeżenie tylko liczy") {
     ought(one.modals()->current() == nullptr);
 }
 
-// Tryb *sama* przy „Synchronizuj teraz": wymuszenie zawsze pokazuje okno — także to, co tryb
-// przeniósłby sam — bo człowiek prosił o zgodę, a nie o tło.
-TRIAL("Skrzynka na ekranie: Synchronizuj teraz w trybie sama pokazuje okno") {
+// The mode "by itself" with "Sync now": forcing always shows the window, also with what the mode
+// would move by itself, since the user asked to consent, not for background work.
+TRIAL("Mailbox on screen: Sync now in the by itself mode shows the window") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-sama-teraz"};
@@ -630,8 +648,9 @@ TRIAL("Skrzynka na ekranie: Synchronizuj teraz w trybie sama pokazuje okno") {
     settled(loop);
 }
 
-// Odbiorcza do biblioteki: biblioteka leży na końcu „tu", a pozycje przychodzą z drugiego.
-TRIAL("Skrzynka na ekranie: odbiorcza do biblioteki tu") {
+// An incoming mailbox into a library: the library lies at the here end, and the items come from the
+// other.
+TRIAL("Mailbox on screen: an incoming one into a library at the here end") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-biblioteka-tu"};
@@ -661,9 +680,9 @@ TRIAL("Skrzynka na ekranie: odbiorcza do biblioteki tu") {
     settled(loop);
 }
 
-// Plan wrzucenia do innej biblioteki, choć z plikami ze skrzynki — tu zwykłe F5 po porzuconym oknie
-// skrzynki — nie jest odpowiedzią skrzynce: jej biblioteka dalej czeka.
-TRIAL("Skrzynka na ekranie: wrzucenie do innej biblioteki nie zamyka skrzynki") {
+// A drop-in plan into another library, even with files from the mailbox (here a plain F5 after the
+// mailbox window was abandoned), is no answer to the mailbox: its library still waits.
+TRIAL("Mailbox on screen: a drop in into another library does not settle the mailbox") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-inna-biblioteka"};
@@ -712,9 +731,9 @@ TRIAL("Skrzynka na ekranie: wrzucenie do innej biblioteki nie zamyka skrzynki") 
     same(one.left()->waiting(), std::size_t{1});
 }
 
-// Zamknięcie skrzynki z jej okna: wpis schodzi z ustawień, księga z dysku, tytuł panelu gaśnie,
-// a pliki zostają, jakie były.
-TRIAL("Skrzynka na ekranie: zamknięcie skrzynki") {
+// Closing a mailbox from its window: the record leaves the settings, the ledger leaves the disk, the
+// panel title clears, and the files stay as they were.
+TRIAL("Mailbox on screen: closing a mailbox") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-zamkniecie"};
@@ -749,8 +768,9 @@ TRIAL("Skrzynka na ekranie: zamknięcie skrzynki") {
     same(inside(office.here / "film.mkv"), std::string{"wideo"});
 }
 
-// Konflikt w nadawczej: jedna pozycja — wygrywa tu; nadawcza nie nadpisuje siebie wersją z drugiego końca.
-TRIAL("Skrzynka na ekranie: konflikt w nadawczej ma jedną stronę") {
+// A conflict in an outgoing mailbox: one item, here wins; an outgoing mailbox does not overwrite
+// itself with the version from the other end.
+TRIAL("Mailbox on screen: a conflict in an outgoing one has one side") {
     talcite::Loop loop;
 
     Office office{"twa-poczta-konflikt-nadawcza"};

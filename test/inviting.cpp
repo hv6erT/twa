@@ -21,8 +21,8 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Zaproszenia — rdzeń** (S1b). Kody, stan z faktów, granice i próby liczą się bez dysku;
-// zapis i odczyt — na prawdziwym katalogu.
+// The core of invitations. Codes, the state from facts, limits and attempts are computed without
+// the disk; saving and loading run on a real folder.
 
 namespace {
 
@@ -32,8 +32,10 @@ using namespace twa::share;
 
 using Seconds = std::chrono::sys_seconds;
 
+// The moment the given number of seconds after the epoch.
 Seconds at(long long seconds) { return Seconds{std::chrono::seconds{seconds}}; }
 
+// Writes a file with the given contents, creating its folders.
 void written(const stdfs::path& where, const std::string& what) {
     std::error_code why;
 
@@ -42,16 +44,19 @@ void written(const stdfs::path& where, const std::string& what) {
     std::ofstream{where, std::ios::binary} << what;
 }
 
+// The whole contents of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Whether every character of the text comes from the given set.
 bool within(const std::string& text, std::string_view from) {
     return std::all_of(text.begin(), text.end(), [from](char one) { return from.find(one) != std::string_view::npos; });
 }
 
+// A simple invitation made at second 1000, with the usual kinds and the given limits.
 Invitation plain(Limits limits = {}) {
     Invitation made;
 
@@ -68,9 +73,9 @@ Invitation plain(Limits limits = {}) {
 
 }
 
-// --- Kody ----------------------------------------------------------------------------------------
+// --- Codes ---------------------------------------------------------------------------------------
 
-TRIAL("Zaproszenie: kod z każdego alfabetu ma swoją długość i tylko swoje znaki") {
+TRIAL("Invitation: a code from each alphabet has its own length and only its own characters") {
     const Code mixed = coined(Alphabet::mixed, {});
     const Code letters = coined(Alphabet::letters, {});
     const Code digits = coined(Alphabet::digits, {});
@@ -87,11 +92,11 @@ TRIAL("Zaproszenie: kod z każdego alfabetu ma swoją długość i tylko swoje z
     same(digits.word.size(), std::size_t{15});
     ought(within(digits.label + digits.word, "0123456789"));
 
-    // Dwa kody z rzędu to dwa różne słowa — przy 48 bitach powtórka byłaby cudem.
+    // Two codes in a row have two different words; with 48 bits a repeat would be a miracle.
     ought(coined(Alphabet::mixed, {}).word != coined(Alphabet::mixed, {}).word);
 }
 
-TRIAL("Zaproszenie: etykieta omija zajęte, choćby została jedna wolna") {
+TRIAL("Invitation: a label avoids the taken ones, even when only one is left free") {
     std::set<std::string> taken;
 
     for (int one = 0; one < 10000; ++one) {
@@ -105,10 +110,10 @@ TRIAL("Zaproszenie: etykieta omija zajęte, choćby została jedna wolna") {
     same(coined(Alphabet::digits, taken).label, std::string{"4711"});
 }
 
-// Bajt spoza ostatniej pełnej wielokrotności odpada: bez tego cyfry 0–5 wypadałyby z 26 bajtów,
-// a 6–9 z 25 — udział pierwszych sześciu rósłby z 0,600 do 0,609. Przy 300 tysiącach znaków to
-// dziesięć odchyleń; próg leży pośrodku.
-TRIAL("Zaproszenie: znaki losują się równo z całego alfabetu") {
+// A byte beyond the last full multiple is dropped: without that, the digits 0-5 would come from 26
+// byte values and 6-9 from 25, and the share of the first six would grow from 0.600 to 0.609. With
+// 300 thousand characters that is ten standard deviations; the threshold lies halfway.
+TRIAL("Invitation: characters are drawn evenly from the whole alphabet") {
     std::uint64_t low = 0;
     std::uint64_t all = 0;
 
@@ -123,13 +128,13 @@ TRIAL("Zaproszenie: znaki losują się równo z całego alfabetu") {
     ought(share > 0.595 && share < 0.6047);
 }
 
-TRIAL("Zaproszenie: kod do podyktowania i z powrotem") {
+TRIAL("Invitation: a code spelled out for dictation and back") {
     const Code one{"k7mx", "ab3cd4ef5g"};
 
     same(spelled(one), std::string{"k7mx-ab3cd-4ef5g"});
     ought(heard(spelled(one)) == one);
 
-    // Wielkość liter, odstępy i dodatkowe kreski w słowie nie mają znaczenia.
+    // Letter case, spaces and extra dashes in the word do not matter.
     ought(heard(" K7MX - AB3 CD-4EF\t5G ") == one);
     ought(heard("k7mx-ab3cd4ef5g") == one);
 
@@ -144,24 +149,24 @@ TRIAL("Zaproszenie: kod do podyktowania i z powrotem") {
     ought(heard(spelled(letters)) == letters);
 }
 
-TRIAL("Zaproszenie: kod nie z tego świata nie jest kodem") {
+TRIAL("Invitation: a code from another world is not a code") {
     ought(!heard(""));
-    ought(!heard("k7mxab3cd4ef5g"));          // bez kreski
-    ought(!heard("k7m-ab3cd-4ef5g"));         // etykieta za krótka
-    ought(!heard("k7mxx-ab3cd-4ef5g"));       // etykieta za długa
-    ought(!heard("k7mx-ab3cd-4ef5"));         // słowo za krótkie
-    ought(!heard("k7mx-ab3cd-4ef5gh"));       // słowo za długie
-    ought(!heard("k7mx-ab0cd-4ef5g"));        // zero myli się z o
-    ought(!heard("k7mx-ab1cd-4ef5g"));        // jedynka myli się z l
+    ought(!heard("k7mxab3cd4ef5g"));          // no dash
+    ought(!heard("k7m-ab3cd-4ef5g"));         // label too short
+    ought(!heard("k7mxx-ab3cd-4ef5g"));       // label too long
+    ought(!heard("k7mx-ab3cd-4ef5"));         // word too short
+    ought(!heard("k7mx-ab3cd-4ef5gh"));       // word too long
+    ought(!heard("k7mx-ab0cd-4ef5g"));        // zero is confused with o
+    ought(!heard("k7mx-ab1cd-4ef5g"));        // one is confused with l
     ought(!heard("k7mx-abicd-4ef5g"));
     ought(!heard("k7mx-ablcd-4ef5g"));
     ought(!heard("k7mx-abocd-4ef5g"));
-    ought(!heard("abcd-012345678901234"));    // cyfrowe słowo przy literowej etykiecie
-    ought(!heard("0815-1234567890abcde"));    // litery w słowie cyfrowym
+    ought(!heard("abcd-012345678901234"));    // a digit word with a letter label
+    ought(!heard("0815-1234567890abcde"));    // letters in a digit word
     ought(!heard("ąbcd-ab3cd-4ef5g"));
 }
 
-TRIAL("Zaproszenie: nowe ma znak, swoją etykietę i zwykłe rodzaje") {
+TRIAL("Invitation: a new one has an id, its own label and the usual kinds") {
     std::vector<Invitation> others;
 
     for (int one = 0; one < 50; ++one)
@@ -197,9 +202,9 @@ TRIAL("Zaproszenie: nowe ma znak, swoją etykietę i zwykłe rodzaje") {
     ought(!one.paused && !one.revoked && one.log.empty() && one.use == Use{});
 }
 
-// --- Stan, wpuszczenie, granice --------------------------------------------------------------------
+// --- State, admission, limits ----------------------------------------------------------------------
 
-TRIAL("Zaproszenie: stan z faktów, od najmocniejszego") {
+TRIAL("Invitation: the state follows from the facts, the strongest first") {
     Limits limits;
 
     limits.until = at(500);
@@ -240,11 +245,11 @@ TRIAL("Zaproszenie: stan z faktów, od najmocniejszego") {
 
     ought(state(one, at(499)) == State::revoked);
 
-    // Bez granic czynne zawsze.
+    // Without limits it is always active.
     ought(state(plain(), at(1'000'000'000)) == State::active);
 }
 
-TRIAL("Zaproszenie: pięć nieudanych prób w dziesięć minut wstrzymuje etykietę") {
+TRIAL("Invitation: five failed attempts in ten minutes stall the label") {
     Invitation one = plain();
 
     for (int each = 0; each < 4; ++each) failed(one, at(1000 + each * 60));
@@ -259,7 +264,7 @@ TRIAL("Zaproszenie: pięć nieudanych prób w dziesięć minut wstrzymuje etykie
     ought(state(one, at(1900)) == State::active);
     ought(admitted(one, "ktoś", at(1500)) == Verdict::stalled);
 
-    // Po spokojnych dziesięciu minutach licznik zaczyna od zera.
+    // After ten calm minutes the counter starts from zero.
     Invitation calm = plain();
 
     for (int each = 0; each < 4; ++each) failed(calm, at(1000 + each));
@@ -278,7 +283,7 @@ TRIAL("Zaproszenie: pięć nieudanych prób w dziesięć minut wstrzymuje etykie
     ought(later.use.failed == at(1603));
 }
 
-TRIAL("Zaproszenie: granica osób liczy różne komputery") {
+TRIAL("Invitation: the limit of persons counts different computers") {
     Invitation one = plain();
 
     ought(admitted(one, "anna", at(0)) == Verdict::granted);
@@ -306,7 +311,7 @@ TRIAL("Zaproszenie: granica osób liczy różne komputery") {
 
     ought(admitted(one, "celina", at(0)) == Verdict::granted);
 
-    // Stan przed osobami: wyczerpane, wygasłe, wstrzymane i odwołane mówią swoje.
+    // The state comes before persons: exhausted, expired, paused and revoked each say so.
     Invitation used = plain();
 
     used.limits.files = 1;
@@ -327,7 +332,7 @@ TRIAL("Zaproszenie: granica osób liczy różne komputery") {
     ought(admitted(used, "anna", at(0)) == Verdict::revoked);
 }
 
-TRIAL("Zaproszenie: zaczęty plik można dokończyć, choć zaproszenie się wyczerpało") {
+TRIAL("Invitation: a started file can be finished even though the invitation is exhausted") {
     Invitation one = plain();
 
     one.limits.files = 1;
@@ -352,7 +357,7 @@ TRIAL("Zaproszenie: zaczęty plik można dokończyć, choć zaproszenie się wyc
     ought(continued(one, "anna", at(0), &ran) == Verdict::exhausted);
     ought(continued(one, "bartek", at(0), nullptr) == Verdict::exhausted);
 
-    // Wstrzymanie i odwołanie nie mają wyjątków.
+    // Pausing and revoking have no exceptions.
     one.paused = true;
 
     ought(continued(one, "anna", at(0), &heat) == Verdict::paused);
@@ -361,14 +366,14 @@ TRIAL("Zaproszenie: zaczęty plik można dokończyć, choć zaproszenie się wyc
 
     ought(continued(one, "anna", at(0), &heat) == Verdict::revoked);
 
-    // Czynne zaproszenie — jak zwykłe wpuszczenie.
+    // An active invitation behaves like an ordinary admission.
     Invitation open = plain();
 
     ought(continued(open, "anna", at(0), &heat) == Verdict::granted);
     ought(continued(open, "bartek", at(0), nullptr) == Verdict::granted);
 }
 
-TRIAL("Zaproszenie: plik mieści się rodzajem i tym, co zostało z granic") {
+TRIAL("Invitation: a file fits by its kind and by what is left of the limits") {
     Invitation one = plain();
 
     ought(fits(one, "Heat.mkv", 1'000'000));
@@ -393,7 +398,7 @@ TRIAL("Zaproszenie: plik mieści się rodzajem i tym, co zostało z granic") {
     ought(fits(bytes, "Heat.mkv", 40));
     ought(!fits(bytes, "Heat.mkv", 41));
 
-    // Rozmiar ponad całą granicę i rozmiar na krawędzi zakresu nie przekręcają licznika.
+    // A size above the whole limit and a size at the edge of the range do not wrap the counter.
     bytes.use.bytes = 0;
 
     ought(fits(bytes, "Heat.mkv", 100));
@@ -405,7 +410,7 @@ TRIAL("Zaproszenie: plik mieści się rodzajem i tym, co zostało z granic") {
     ought(!fits(bytes, "Heat.mkv", std::numeric_limits<std::uint64_t>::max() - 30));
 }
 
-TRIAL("Zaproszenie: dziennik trzyma pięćset ostatnich wpisów") {
+TRIAL("Invitation: the log keeps the last five hundred entries") {
     Invitation one = plain();
 
     for (int each = 0; each < 503; ++each) noted(one, at(each), "anna", "plik " + std::to_string(each));
@@ -417,9 +422,9 @@ TRIAL("Zaproszenie: dziennik trzyma pięćset ostatnich wpisów") {
     same(one.log.back().who, std::string{"anna"});
 }
 
-// --- Zapis -----------------------------------------------------------------------------------------
+// --- Saving ----------------------------------------------------------------------------------------
 
-TRIAL("Zaproszenie: na dysk i z powrotem, słowa osobno i tylko dla właściciela") {
+TRIAL("Invitation: to disk and back, with the words apart and for the owner only") {
     const stdfs::path root = nooked("twa-zaproszenia");
 
     Limits limits;
@@ -460,7 +465,7 @@ TRIAL("Zaproszenie: na dysk i z powrotem, słowa osobno i tylko dla właściciel
     same(back.size(), std::size_t{2});
     ought(back.size() == 2 && back[0] == first && back[1] == second);
 
-    // Słowo nie trafia do pliku zaproszeń.
+    // The word does not get into the invitations file.
     const std::string open = inside(root / "share" / "invitations.json");
 
     ought(open.find(first.code.word) == std::string::npos);
@@ -473,13 +478,13 @@ TRIAL("Zaproszenie: na dysk i z powrotem, słowa osobno i tylko dla właściciel
     ought((rights & stdfs::perms::all) == (stdfs::perms::owner_read | stdfs::perms::owner_write));
 #endif
 
-    // Pusta lista to puste pliki, nie brak plików.
+    // An empty list means empty files, not missing files.
     kept(root / "share", twa::codecs::json(), {}).await();
 
     ought(recalled(root / "share", twa::codecs::json()).await().empty());
 }
 
-TRIAL("Zaproszenie: bez słowa wraca odwołane, zepsuty zapis to brak zaproszeń") {
+TRIAL("Invitation: without its word it comes back revoked, and a damaged file means no invitations") {
     const stdfs::path root = nooked("twa-zaproszenia-zgubione");
     const stdfs::path folder = root / "share";
 
@@ -489,7 +494,7 @@ TRIAL("Zaproszenie: bez słowa wraca odwołane, zepsuty zapis to brak zaproszeń
 
     kept(folder, twa::codecs::json(), {one}).await();
 
-    // Zgubiony plik sekretów.
+    // A lost secrets file.
     stdfs::remove(folder / "secrets.json");
 
     std::vector<Invitation> back = recalled(folder, twa::codecs::json()).await();
@@ -498,14 +503,14 @@ TRIAL("Zaproszenie: bez słowa wraca odwołane, zepsuty zapis to brak zaproszeń
     ought(!back.empty() && back.front().revoked && back.front().code.word.empty() &&
           back.front().code.label == one.code.label);
 
-    // Zepsuty plik sekretów.
+    // A damaged secrets file.
     written(folder / "secrets.json", "{ zepsute");
 
     back = recalled(folder, twa::codecs::json()).await();
 
     ought(back.size() == 1 && back.front().revoked && back.front().code.word.empty());
 
-    // Słowo nie w base64 i słowo innego zaproszenia.
+    // A word not in base64, and the word of another invitation.
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"" + one.id + "\": \"!!\"}}");
 
     back = recalled(folder, twa::codecs::json()).await();
@@ -518,14 +523,14 @@ TRIAL("Zaproszenie: bez słowa wraca odwołane, zepsuty zapis to brak zaproszeń
 
     ought(back.size() == 1 && back.front().revoked);
 
-    // Dobre słowo wraca, a zaproszenie znów jest czynne.
+    // A good word comes back, and the invitation is active again.
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"" + one.id + "\": \"YWJj\"}}");
 
     back = recalled(folder, twa::codecs::json()).await();
 
     ought(back.size() == 1 && !back.front().revoked && back.front().code.word == "abc");
 
-    // Wpis bez znaku, bez etykiety albo z nieznanym alfabetem wypada; reszta zostaje.
+    // An entry without an id, without a label or with an unknown alphabet drops out; the rest stays.
     written(folder / "invitations.json",
             "{\"version\": 1, \"invitations\": [{\"label\": \"aaaa\", \"alphabet\": \"mixed\"},"
             " {\"id\": \"b\", \"alphabet\": \"mixed\"}, {\"id\": \"c\", \"label\": \"cccc\", \"alphabet\": \"runy\"},"
@@ -538,7 +543,7 @@ TRIAL("Zaproszenie: bez słowa wraca odwołane, zepsuty zapis to brak zaproszeń
     ought(back.size() == 1 && back.front().code.label == "dddd" && back.front().alphabet == Alphabet::letters &&
           back.front().media == std::vector<twa::shelf::Media>{twa::shelf::Media::video, twa::shelf::Media::book});
 
-    // Inna wersja i zepsuty plik zaproszeń — nic.
+    // Another version and a damaged invitations file give nothing.
     written(folder / "invitations.json",
             "{\"version\": 2, \"invitations\": [{\"id\": \"" + one.id + "\", \"label\": \"dddd\", \"alphabet\": \"mixed\"}]}");
 
@@ -549,7 +554,7 @@ TRIAL("Zaproszenie: bez słowa wraca odwołane, zepsuty zapis to brak zaproszeń
     ought(recalled(folder, twa::codecs::json()).await().empty());
 }
 
-TRIAL("Zaproszenie: zapis tam, gdzie leży plik, to odmowa") {
+TRIAL("Invitation: saving where a file lies is refused") {
     const stdfs::path root = nooked("twa-zaproszenia-odmowa");
 
     written(root / "share", "plik, nie katalog");
@@ -557,7 +562,7 @@ TRIAL("Zaproszenie: zapis tam, gdzie leży plik, to odmowa") {
     threw(kept(root / "share", twa::codecs::json(), {plain()}).await());
 }
 
-TRIAL("Zaproszenie: prośba w rozmowie tam i z powrotem, bez zakresu to nie prośba") {
+TRIAL("Invitation: a request in the talk goes there and back, and without a scope it is no request") {
     Limits limits;
 
     limits.until = at(9000);
@@ -570,14 +575,16 @@ TRIAL("Zaproszenie: prośba w rozmowie tam i z powrotem, bez zakresu to nie pro�
 
     const twa::codecs::Json json = twa::codecs::json();
 
-    // Bez rodzajów — zwykłe, bez alfabetu — litery i cyfry, bez granic — jedna osoba.
+    // Without kinds the usual ones, without an alphabet letters and digits, without limits one
+    // person.
     const std::optional<Proposal> plain_one = proposed(json.decoded(talcite::bytes("{\"scope\": [\"/filmy\"]}")));
 
     ought(plain_one.has_value());
     ought(plain_one && plain_one->media == usual_media() && plain_one->alphabet == Alphabet::mixed &&
           plain_one->limits == Limits{} && plain_one->name.empty());
 
-    // Puste rodzaje to puste rodzaje — prośba o zaproszenie, które niczego nie odda, ale o to poproszono.
+    // Empty kinds are empty kinds: a request for an invitation that gives nothing, but that is what
+    // was asked for.
     const std::optional<Proposal> bare = proposed(json.decoded(talcite::bytes("{\"scope\": [\"/filmy\"], \"media\": \"\"}")));
 
     ought(bare && bare->media.empty());
@@ -587,13 +594,13 @@ TRIAL("Zaproszenie: prośba w rozmowie tam i z powrotem, bez zakresu to nie pro�
     ought(!proposed(json.decoded(talcite::bytes("{\"scope\": [\"/a\"], \"alphabet\": \"runy\"}"))));
     ought(!proposed(json.decoded(talcite::bytes("[\"/a\"]"))));
 
-    // Stan po nazwie, do rozmowy z twa.
+    // The state by name, for the talk with twa.
     same(named(State::active), std::string_view{"active"});
     same(named(State::stalled), std::string_view{"stalled"});
     same(named(State::exhausted), std::string_view{"exhausted"});
 }
 
-TRIAL("Zaproszenie: wpis dziennika spoza kształtu wypada, reszta zostaje") {
+TRIAL("Invitation: a log entry of the wrong shape drops out, the rest stays") {
     const twa::codecs::Json json = twa::codecs::json();
 
     const std::optional<Invitation> one = understood(json.decoded(talcite::bytes(
@@ -605,7 +612,7 @@ TRIAL("Zaproszenie: wpis dziennika spoza kształtu wypada, reszta zostaje") {
     ought(one && one->use.failures == 0xffffffffu);
 }
 
-TRIAL("Zaproszenie: port demona wraca z zapisu, a zapis spoza kształtu to brak portu") {
+TRIAL("Invitation: the daemon's port comes back from the file, and a file of the wrong shape means no port") {
     const stdfs::path root = nooked("twa-zaproszenia-port");
     const twa::codecs::Json json = twa::codecs::json();
 

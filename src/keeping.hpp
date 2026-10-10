@@ -11,7 +11,6 @@
 #include "talcite/promise.hpp"
 #include "twa/codecs.hpp"
 
-// Zapis stanu udostępniania na dysk — wspólny dla zaproszeń i pobrań.
 namespace twa::share {
 
 inline constexpr std::filesystem::perms owner_only = std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
@@ -28,8 +27,6 @@ inline constexpr std::filesystem::perms owner_only = std::filesystem::perms::own
 
 [[nodiscard]] std::map<std::string, std::string> unhidden(const codecs::Json& json, const talcite::Bytes& got);
 
-// Znak pochodzenia z sieci na pliku, który przyszedł od kogoś innego. Nie odmawia: dysk bez
-// strumieni (FAT, udział sieciowy) po prostu znaku nie dostanie.
 [[nodiscard]] talcite::Promise<void> zoned(std::filesystem::path where);
 
 }

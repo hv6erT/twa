@@ -20,25 +20,28 @@
 
 namespace twa::ui {
 
-// **Okno `Library settings`: moment, w którym katalog przestaje być katalogiem, a staje się
-// biblioteką.** Korzeń pokazany, nie do zmiany — korzeń jest tam, gdzie człowiek stoi. Dziedzina
-// i układ do wyboru, wstępnie z rozpoznania (`shelf::inspected`), które robi wołający na puli
-// i podaje gotowe: okno nie ma prawa czytać dysku przy otwarciu. Obok każdego wyboru słowo, skąd
-// się wziął — „guessed from content", „found in 12 NFO files", „no NFO files found" — bo człowiek
-// ma widzieć zgadnięcie i móc je poprawić, a nie odgadywać, czy program coś wie.
+// The Library settings dialog: the moment a directory stops being a directory and becomes a
+// library. The root is shown and cannot be changed, since the root is where the user stands. The
+// realm and the layout are chosen, preset from the inspection (`shelf::inspected`), which the caller
+// runs on the pool and passes in finished: the dialog must not read the disk when it opens. Next to
+// each choice stands a word on where it came from ("guessed from content", "found in 12 NFO
+// files", "no NFO files found"), because the user should see a guess and be able to correct it,
+// rather than wonder whether the program knows anything.
 //
-// OK to biblioteka z pól (`value`), Forget — zdjęcie wpisu (`forgotten`; przycisk jest tylko
-// wtedy, gdy korzeń już jest biblioteką), Cancel nic. **Okno nie pisze**: jak każde okno oddaje
-// wartość, a listę w ustawieniach przestawia ekran, który trzyma `Settings&` — dopisuje albo
-// zastępuje wpis tego korzenia, albo go zdejmuje. Wpis, który już jest, podaje ekran przy
-// otwarciu (`known`). **Plików nie rusza nigdy** — deklaracja to wpis w ustawieniach, dlatego Forget jest bezpieczny. NFO nie pisze się
-// tu wcale: to osobne, jawne polecenie, które dojdzie z oknem karty. Katalog leżący w głębi cudzej
-// biblioteki dostaje własną — zagnieżdżone korzenie są dozwolone, `around` bierze głębszy.
+// OK gives the library from the fields (`value`), Forget removes the entry (`forgotten`; the button
+// exists only when the root is already a library), Cancel does nothing. The dialog does not write:
+// like every dialog it returns a value, and the screen that holds `Settings&` updates the list in
+// the settings, adding or replacing the entry of this root or removing it. The screen passes an
+// existing entry in when it opens the dialog (`known`). The dialog never touches files: a
+// declaration is an entry in the settings, which is why Forget is safe. NFO files are not written
+// here at all; that is a separate, explicit command. A directory deep inside another library gets
+// its own: nested roots are allowed, and the lookup takes the deeper one.
 
 namespace {
 
-// Wybór z listy nazw w `Lang` pod jedną gałęzią (`layout.jellyfin`, `realm.film`) ze wskazaniem
-// na bieżącą; wartość wraca po etykiecie, bo `Select` zna tylko napisy.
+// A choice from a list of names under one branch of `Lang` (`layout.jellyfin`, `realm.film`), set to
+// the current one. The value comes back by its label (`unpicked`), because `Select` knows only
+// strings.
 std::shared_ptr<talcite::ui::Select> picked(const Lang& said, const char* branch,
                                             const std::vector<std::string>& names, const std::string& now) {
     std::vector<std::string> options;
@@ -53,6 +56,7 @@ std::shared_ptr<talcite::ui::Select> picked(const Lang& said, const char* branch
     return made;
 }
 
+// The name behind the chosen label; the first name if no label matches.
 std::string unpicked(const Lang& said, const char* branch, const std::vector<std::string>& names,
                      const talcite::ui::Select& one) {
     for (const std::string& name : names)
@@ -80,6 +84,8 @@ struct LibraryDialog::Held {
     std::shared_ptr<talcite::ui::Tick> ask;
 };
 
+// Builds the dialog for one root, from the inspection `guess` and the existing entry `known`, if
+// there is one.
 LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess, std::optional<shelf::Library> known)
     : talcite::ui::Form(std::string{}), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -89,9 +95,10 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
     for (const shelf::Convention& one : shelf::conventions()) kept_->layouts.emplace_back(one.name);
     for (const shelf::Realm one : shelf::realms()) kept_->realms.emplace_back(shelf::name_of(one));
 
-    // Wpis, który już jest, wygrywa z rozpoznaniem: okno na bibliotece pokazuje to, co człowiek
-    // wybrał, a nie to, co program by zgadł drugi raz. Bez wpisu: rozpoznanie, a bez rozpoznania
-    // — filmy i `neutral`, bo układu nie ma z czego zgadnąć.
+    // An existing entry wins over the inspection: the dialog on a library shows what the user
+    // chose, not what the program would guess a second time. Without an entry the inspection
+    // decides, and without an inspection it is films and `neutral`, because there is nothing to
+    // guess the layout from.
     kept_->known = known.has_value();
 
     const shelf::Realm realm = known ? known->realm : guess.realm.value_or(shelf::Realm::film);
@@ -99,7 +106,7 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
 
     kept_->realm = picked(said, "realm", kept_->realms, std::string{shelf::name_of(realm)});
     kept_->layout = picked(said, "layout", kept_->layouts, std::string{shelf::convention(layout).name});
-    // Porządkowanie (L10): wyjątek od `shelf.tidy` albo „jak w opcjach" — brak wyjątku.
+    // Tidying up: an exception to `shelf.tidy`, or "As in the options", which means no exception.
     kept_->tidy = picked(said, "tidy", kept_->tidies,
                          known && known->tidy ? std::string{shelf::name_of(*known->tidy)} : std::string{"settings"});
 
@@ -138,10 +145,11 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
 
     body()->children().add(rows);
 
-    // NFO z dopasowania (L7): biblioteka pod Plex może go nie chcieć — Plex NFO nie czyta.
+    // NFO files from the match: a library for Plex may not want them, since Plex does not read NFO.
     kept_->described = std::make_shared<talcite::ui::Tick>(said.get("library", "described"), !known || known->described);
 
-    // Odwrotność `trusted`: tu wraca pytanie, które „Nie pytaj więcej" wyłączyło.
+    // The inverse of `trusted`: this brings back the question that "Don't ask again for this
+    // library" turned off.
     kept_->ask = std::make_shared<talcite::ui::Tick>(said.get("library", "ask"), !known || !known->trusted);
 
     body()->children().add(kept_->described);
@@ -150,8 +158,9 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
     body()->children().add(std::make_shared<talcite::ui::Span>(filled(
         said.get("library", "stats"), {std::to_string(guess.folders), std::to_string(guess.described)})));
 
-    // Szkielet to `Form`: ramka z tytułem, przyciski pośrodku. OK, [Forget], Cancel — w tej kolejności,
-    // więc przyciski dokładamy sami, a nie przez `okayed`, które stawia dwa. Esc jak Cancel.
+    // The frame is a `Form`: a border with a title and the buttons in the middle. The buttons are
+    // OK, [Forget], Cancel in this order, so they are added here rather than through `okayed`, which
+    // adds two. Esc acts as Cancel.
     title(said.get("library", kept_->known ? "existing" : "title"));
 
     const auto ok = buttons().add(said.get("dialog", "ok", "text"));
@@ -209,6 +218,8 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
 
 LibraryDialog::~LibraryDialog() = default;
 
+// The library as the fields describe it: the root, the chosen layout and realm, the NFO tick, the
+// tidying exception, and trust as the inverse of the ask tick.
 shelf::Library LibraryDialog::value() const {
     const Lang& said = Lang::instance();
 
@@ -220,10 +231,10 @@ shelf::Library LibraryDialog::value() const {
                           !kept_->ask->ticked()};
 }
 
-// Forget zamiast OK: ekran zdejmuje wpis tego korzenia i niczego w jego miejsce nie stawia.
+// Forget instead of OK: the screen removes the entry of this root and puts nothing in its place.
 bool LibraryDialog::forgotten() const { return kept_->forgotten; }
 
-// Zamknięte przez OK albo Forget — tylko wtedy ekran ma co przestawiać.
+// Closed with OK or Forget; only then does the screen have something to change.
 bool LibraryDialog::changed() const { return kept_->changed; }
 
 }

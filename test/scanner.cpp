@@ -14,6 +14,7 @@ namespace stdfs = std::filesystem;
 
 #ifndef _WIN32
 
+// Writes an executable shell script with this body.
 void program(const stdfs::path& where, const std::string& body) {
     std::ofstream{where, std::ios::binary} << "#!/bin/sh\n" << body;
 
@@ -24,6 +25,10 @@ void program(const stdfs::path& where, const std::string& body) {
 
 }
 
+// An antivirus scanner substituted in PATH for the duration of a trial (POSIX): a ClamAV daemon
+// that is not running, and a clamscan that reports any file containing the text "ZARAZA".
+// Without a scanner (`present` false), PATH holds only the empty folder. On Windows nothing is
+// substituted: there the system's attachment service does the scanning.
 Scanner::Scanner(const stdfs::path& bin, bool present) {
 #ifndef _WIN32
     std::error_code why;
@@ -46,6 +51,7 @@ Scanner::Scanner(const stdfs::path& bin, bool present) {
 #endif
 }
 
+// Puts the original PATH back, or removes it when there was none.
 Scanner::~Scanner() {
 #ifndef _WIN32
     if (was_) ::setenv("PATH", was_->c_str(), 1);

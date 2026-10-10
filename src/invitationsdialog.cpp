@@ -17,11 +17,12 @@
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 
-// **Wykaz zaproszeń** (S1c): każde w jednym wierszu — nazwa, etykieta kodu, stan, ile wzięto —
-// a pod wykazem zakres i dziennik pozycji pod kursorem. Przyciski działają na tę pozycję:
-// wstrzymaj, wznów, przedłuż o tydzień, odwołaj (od razu, także trwające pobieranie), pokaż kod,
-// zapomnij. Okno oddaje tylko odpowiedź (`answer`); czynność i nowy wykaz należą do ekranu.
-// Zdarzenie od demona odświeża wykaz w otwartym oknie (`refreshed`), kursor zostaje na pozycji.
+// The list of invitations: each on one line (name, code label, state, how much was taken), and under
+// the list the scope and the log of the item under the cursor. The buttons act on that item: Pause,
+// Resume, Extend by a week, Revoke (at once, including a download in progress), Show code, Forget.
+// The dialog only returns the answer (`answer`); the action and the new list belong to the screen.
+// An event from the daemon refreshes the list in an open dialog (`refreshed`), and the cursor stays
+// on its item.
 namespace twa::ui {
 
 struct InvitationsDialog::Held {
@@ -36,12 +37,14 @@ struct InvitationsDialog::Held {
 
     std::optional<Answer> answer;
 
+    // The index of the invitation under the cursor, or nothing when the list is empty.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
         return at && *at < invitations.size() ? at : std::nullopt;
     }
 
+    // Rebuilds the table rows from the invitations, with each state as of `now`.
     void listed() {
         const Lang& said = Lang::instance();
 
@@ -71,6 +74,9 @@ struct InvitationsDialog::Held {
             all->size());
     }
 
+    // Follows the cursor: shows the scope and the last log entry of the current invitation, and
+    // enables only the buttons that fit its state (Pause for an active one, Resume for a paused one,
+    // nothing but Forget for a revoked one).
     void followed() {
         const Lang& said = Lang::instance();
         const std::optional<std::size_t> at = current();
@@ -105,6 +111,8 @@ struct InvitationsDialog::Held {
     }
 };
 
+// Builds the dialog over the invitations, with the cursor on the invitation whose id is `cursor`,
+// if it is still there.
 InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations, std::chrono::sys_seconds now,
                                      std::optional<std::string> cursor)
     : talcite::ui::Form(Lang::instance().get("invitations", "title")), kept_(std::make_unique<Held>()) {
@@ -190,6 +198,8 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
 
 InvitationsDialog::~InvitationsDialog() = default;
 
+// Replaces the list with a fresh one in the open dialog; the cursor stays on the same invitation
+// when it is still listed.
 void InvitationsDialog::refreshed(std::vector<share::Invitation> invitations, std::chrono::sys_seconds now) {
     Held& kept = *kept_;
 
@@ -208,6 +218,7 @@ void InvitationsDialog::refreshed(std::vector<share::Invitation> invitations, st
     kept.followed();
 }
 
+// The chosen action and the invitation it concerns; nothing when the dialog was closed without one.
 std::optional<InvitationsDialog::Answer> InvitationsDialog::answer() const { return kept_->answer; }
 
 }

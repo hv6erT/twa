@@ -1,9 +1,10 @@
-# Paczki z drzewa instalacji (`cmake --install` do stage/): bin/twa i bin/twad, share/twa (języki,
-# skórki, obrazy), share/doc/twa (licencje). Program szuka danych w ../share/twa od siebie, więc ten
-# sam układ działa wszędzie — w archiwum, w /usr, w /usr/local i w Program Files.
+# Packages from the install tree (`cmake --install` into stage/): bin/twa and bin/twad, share/twa
+# (languages, skins, images), share/doc/twa (licenses). The program looks for its data in ../share/twa
+# relative to itself, so the same layout works everywhere: in an archive, in /usr, in /usr/local and
+# in Program Files.
 #
-# Opis paczek jest jeden, po angielsku, jak domyślny język programu. Autor występuje pod pseudonimem
-# (decyzja Huberta) — także tam, gdzie paczka chce dostawcy, wydawcy albo identyfikatora.
+# There is one package description, in English, the program's default language. The author appears
+# under a pseudonym, also where a package asks for a vendor, publisher or identifier.
 set(twa_author "hv6erT")
 set(twa_copyright "Copyright © 2026 ${twa_author}")
 set(twa_license "GPL-3.0-or-later")
@@ -32,12 +33,12 @@ function(twa_package kind name stage root)
   elseif(kind STREQUAL "dmg")
     twa_package_dmg(${name} "${stage}" "${root}")
   else()
-    message(FATAL_ERROR "Nie znam paczki ${kind}.")
+    message(FATAL_ERROR "Unknown package kind ${kind}.")
   endif()
 endfunction()
 
-# --- Archiwa ----------------------------------------------------------------------------------------------
-# Katalog twa-<wersja> na wierzchu: rozpakowany obok innych nie miesza się z nimi.
+# --- Archives ---------------------------------------------------------------------------------------------
+# A top-level twa-<version> directory, so that the archive unpacked next to others does not mix with them.
 function(twa_package_archive kind name stage root)
   set(top "twa-${twa_version}")
   set(holder "${root}/archive")
@@ -56,13 +57,14 @@ function(twa_package_archive kind name stage root)
 
   file(REMOVE_RECURSE "${holder}")
 
-  message(STATUS "Paczka: ${made}")
+  message(STATUS "Package: ${made}")
 endfunction()
 
-# --- .deb i .rpm (nfpm) -------------------------------------------------------------------------------------
-# Jedna binarka dla wszystkich (glibc 2.31, libc++ w środku); zależności to OpenSSL 3 i glibc. Ubuntu
-# 24.04 nazwało pakiet libssl3t64, więc .deb przyjmuje obie nazwy.
-# Opis: pierwszy wiersz to streszczenie (Debian i rpm pokazują je w spisach), drugi — ciąg dalszy.
+# --- .deb and .rpm (nfpm) -----------------------------------------------------------------------------------
+# One binary for all distributions (glibc 2.31, libc++ built in); the dependencies are OpenSSL 3 and
+# glibc. Ubuntu 24.04 renamed the package to libssl3t64, so the .deb accepts both names.
+# Description: the first line is the summary (Debian and rpm show it in listings), the second its
+# continuation.
 function(twa_package_nfpm kind name stage root)
   twa_host_tool(nfpm nfpm)
   twa_target_get(${name} ARCH arch)
@@ -75,7 +77,8 @@ function(twa_package_nfpm kind name stage root)
 
   set(config "${root}/nfpm.yaml")
 
-  # Debian chce w paczce /usr/share/doc/<paczka>/copyright; pełny tekst GPL ma system w common-licenses.
+  # Debian wants /usr/share/doc/<package>/copyright in the package; the full GPL text is in the
+  # system's common-licenses.
   file(WRITE "${root}/copyright"
        "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n"
        "Upstream-Name: twa\n"
@@ -132,13 +135,14 @@ function(twa_package_nfpm kind name stage root)
   twa_run(COMMAND "${nfpm}" package --config "${config}" --packager ${kind} --target "${twa_packages}"
           WORKING_DIRECTORY "${root}")
 
-  message(STATUS "Paczka ${kind} dla ${name} w ${twa_packages}")
+  message(STATUS "${kind} package for ${name} in ${twa_packages}")
 endfunction()
 
-# --- Instalator Windows (NSIS) -------------------------------------------------------------------------------
-# Instaluje do Program Files\twa w tym samym układzie (bin, share), wpisuje się do „Aplikacji”
-# z odinstalowaniem, a skrót w menu Start otwiera twa w konsoli. makensis z PATH ma pierwszeństwo;
-# inaczej NSIS z deps.cmake — na Windows wprost, na Linuksie przez Wine.
+# --- Windows installer (NSIS) --------------------------------------------------------------------------------
+# Installs into Program Files\twa with the same layout (bin, share), registers itself in the list of
+# installed apps with an uninstaller, and adds a Start menu shortcut that opens twa in a console.
+# makensis from PATH takes precedence; otherwise NSIS from deps.cmake, run directly on Windows and
+# through Wine on Linux.
 function(twa_package_nsis name stage root)
   twa_target_get(${name} ARCH arch)
 
@@ -156,7 +160,7 @@ function(twa_package_nsis name stage root)
       twa_which(wine wine)
 
       if(NOT wine)
-        message(STATUS "Instalator ${name} pominięty: nie ma makensis ani Wine, którym puściłbym NSIS.")
+        message(STATUS "Skipping the ${name} installer: no makensis, and no Wine to run NSIS.")
         return()
       endif()
 
@@ -176,28 +180,28 @@ function(twa_package_nsis name stage root)
   file(TO_NATIVE_PATH "${made}" made_native)
 
   if(NOT CMAKE_HOST_WIN32 AND NOT makensis_path)
-    # makensis.exe pod Wine widzi ścieżki Linuksa przez dysk Z:.
+    # Under Wine, makensis.exe sees Linux paths through drive Z:.
     string(REPLACE "/" "\\" stage_native "Z:${stage}")
     string(REPLACE "/" "\\" made_native "Z:${made}")
   endif()
 
   configure_file("${twa_scripts}/package/twa.nsi.in" "${root}/twa.nsi" @ONLY)
 
-  # Szablon jest w UTF-8 bez BOM („©” w prawach autorskich); bez wskazania makensis czytałby go
-  # stroną kodową systemu.
+  # The template is UTF-8 without a BOM ("©" in the copyright); unless told so, makensis would read
+  # it in the system code page.
   twa_run(COMMAND ${run} -V2 -INPUTCHARSET UTF8 "${root}/twa.nsi" WORKING_DIRECTORY "${root}")
 
-  message(STATUS "Paczka: ${made}")
+  message(STATUS "Package: ${made}")
 endfunction()
 
 # --- FreeBSD (.pkg) ----------------------------------------------------------------------------------------------
-# Paczkę składa `pkg create` — narzędzie FreeBSD. Na innym hoście zostaje archiwum, a .pkg powstaje
-# przy próbach na FreeBSD (ten sam skrypt, kroki test i package).
+# The package is assembled by `pkg create`, a FreeBSD tool. On another host only the archive is made,
+# and the .pkg is produced when the tests run on FreeBSD (the same script, steps test and package).
 function(twa_package_freebsd name stage root)
   twa_which(pkg pkg)
 
   if(NOT twa_host_os STREQUAL "freebsd" OR NOT pkg)
-    message(STATUS "Paczka .pkg dla ${name} pominięta: składa ją tylko FreeBSD (pkg create).")
+    message(STATUS "Skipping the .pkg package for ${name}: only FreeBSD can assemble it (pkg create).")
     return()
   endif()
 
@@ -229,7 +233,7 @@ function(twa_package_freebsd name stage root)
        "prefix: /usr/local\n"
        "abi: \"FreeBSD:${branch}:${abi_arch}\"\n")
 
-  # Wykaz plików względem przedrostka (/usr/local), jak w portach.
+  # File list relative to the prefix (/usr/local), as in ports.
   file(GLOB_RECURSE files LIST_DIRECTORIES false RELATIVE "${tree}/usr/local" "${tree}/usr/local/*")
   list(JOIN files "\n" listed)
   file(WRITE "${root}/plist" "${listed}\n")
@@ -237,12 +241,13 @@ function(twa_package_freebsd name stage root)
   twa_run(COMMAND "${pkg}" create -M "${root}/+MANIFEST" -p "${root}/plist" -r "${tree}" -o "${twa_packages}"
           WORKING_DIRECTORY "${root}")
 
-  message(STATUS "Paczka pkg dla ${name} w ${twa_packages}")
+  message(STATUS "pkg package for ${name} in ${twa_packages}")
 endfunction()
 
-# --- macOS (.pkg i .dmg) — tylko na Macu, nie sprawdzane ---------------------------------------------------------
-# Bez podpisu: Gatekeeper ostrzeże przy otwarciu. Podpis i notaryzacja to konto Apple Developer —
-# gdy będzie, dojdą tu `codesign` i `notarytool` (zmienne TWA_SIGN_IDENTITY i TWA_NOTARY_PROFILE).
+# --- macOS (.pkg and .dmg): only on a Mac, untested --------------------------------------------------------------
+# Unsigned: Gatekeeper warns when the package is opened. Signing and notarization need an Apple
+# Developer account; with one, `codesign` and `notarytool` belong here (variables TWA_SIGN_IDENTITY
+# and TWA_NOTARY_PROFILE).
 function(twa_package_macos_pkg name stage root)
   set(made "${twa_packages}/twa-${twa_version}-${name}.pkg")
 
@@ -250,7 +255,7 @@ function(twa_package_macos_pkg name stage root)
                   --install-location /usr/local "${made}"
           WORKING_DIRECTORY "${root}")
 
-  message(STATUS "Paczka: ${made}")
+  message(STATUS "Package: ${made}")
 endfunction()
 
 function(twa_package_dmg name stage root)
@@ -265,5 +270,5 @@ function(twa_package_dmg name stage root)
 
   file(REMOVE_RECURSE "${holder}")
 
-  message(STATUS "Paczka: ${made}")
+  message(STATUS "Package: ${made}")
 endfunction()

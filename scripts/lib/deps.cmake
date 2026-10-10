@@ -1,14 +1,14 @@
-# Wszystko, co skrypt pobiera: plik, skrót SHA-256 i adresy (pierwszy, który odpowie, wygrywa).
-# Nic nie trafia do systemu — pliki leżą w pamięci podręcznej (`out/cache`), rozpakowane narzędzia
-# w `out/tools`. Plik, którego skrót się nie zgadza, nie przechodzi dalej.
+# Everything the script downloads: file, SHA-256 hash and URLs (the first one that answers wins).
+# Nothing goes into the system: files stay in the cache (`out/cache`), unpacked tools in
+# `out/tools`. A file whose hash does not match goes no further.
 #
-# Wersje wybrane tak, żeby nie były świeższe niż dwa tygodnie w chwili przypięcia — świeże wydanie
-# narzędzia bywa poprawiane jeszcze w pierwszych dniach. Skrót bez wartości znaczy „jeszcze nie
-# przypięty": skrypt pobiera plik, pokazuje jego skrót i stoi, dopóki ktoś nie sprawdzi go i nie wpisze
-# tutaj (dziś tylko NSIS — SourceForge, skąd idzie, jest poza zasięgiem miejsca, w którym to pisano).
+# Each version was at least two weeks old when it was pinned, since a fresh tool release is often
+# patched in its first days. An empty hash means "not pinned yet": the script downloads the file,
+# prints its hash and stops until someone verifies it and enters it here (currently only NSIS: its
+# source, SourceForge, could not be reached when the other hashes were pinned).
 
-# --- llvm-mingw 20260922: Windows 10–11 (UCRT) i Windows 7–8.1 (msvcrt) ----------------------------
-# Wydania: https://github.com/mstorsjo/llvm-mingw/releases/tag/20260922 — skróty z wydania.
+# --- llvm-mingw 20260922: Windows 10–11 (UCRT) and Windows 7–8.1 (msvcrt) --------------------------
+# Release: https://github.com/mstorsjo/llvm-mingw/releases/tag/20260922; hashes from the release.
 set(twa_llvm_mingw_version 20260922)
 set(twa_llvm_mingw_base "https://github.com/mstorsjo/llvm-mingw/releases/download/${twa_llvm_mingw_version}")
 
@@ -32,9 +32,9 @@ twa_dep(llvm-mingw-msvcrt-windows-x86_64
         SHA256 1e936a4a694fc27f9625e3311f5ec5d6d99abfeaa514fd41c52a4f8347145d1a
         URLS "${twa_llvm_mingw_base}/llvm-mingw-${twa_llvm_mingw_version}-msvcrt-x86_64.zip")
 
-# --- Zig 0.16.0: Linux (glibc 2.31) i FreeBSD 14–15, krzyżowo z każdego hosta -------------------------
-# Z PyPI (pakiet ziglang wydawany przez projekt Zig): pliki niezmienne, skróty z indeksu PyPI. Koło to
-# zwykłe archiwum zip z kompilatorem w środku.
+# --- Zig 0.16.0: Linux (glibc 2.31) and FreeBSD 14–15, cross-compiled from any host -------------------
+# From PyPI (the ziglang package published by the Zig project): immutable files, hashes from the PyPI
+# index. A wheel is a plain zip archive with the compiler inside.
 set(twa_zig_version 0.16.0)
 set(twa_zig_base "https://files.pythonhosted.org/packages/py3/z/ziglang")
 
@@ -58,7 +58,7 @@ twa_dep(zig-windows-aarch64
         SHA256 e44a5271f7b72f7980017bb615823ed52e765f96b6482d93a2fd338cd53101bf
         URLS "${twa_zig_base}/ziglang-${twa_zig_version}-py3-none-win_arm64.whl")
 
-# --- Ninja 1.13.2: ten sam generator na każdym hoście ---------------------------------------------
+# --- Ninja 1.13.2: the same generator on every host -----------------------------------------------
 set(twa_ninja_base "https://github.com/ninja-build/ninja/releases/download/v1.13.2")
 
 twa_dep(ninja-linux-x86_64 FILE ninja-1.13.2-linux.zip
@@ -81,7 +81,7 @@ twa_dep(ninja-darwin FILE ninja-1.13.2-mac.zip
         SHA256 c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b
         URLS "${twa_ninja_base}/ninja-mac.zip")
 
-# --- nfpm 2.47.0: .deb i .rpm z jednego opisu, na każdym hoście ---------------------------------------
+# --- nfpm 2.47.0: .deb and .rpm from one description, on every host -----------------------------------
 set(twa_nfpm_base "https://github.com/goreleaser/nfpm/releases/download/v2.47.0")
 
 twa_dep(nfpm-linux-x86_64 FILE nfpm_2.47.0_Linux_x86_64.tar.gz
@@ -96,17 +96,18 @@ twa_dep(nfpm-windows-x86_64 FILE nfpm_2.47.0_Windows_x86_64.zip
         SHA256 788f88a3bba0d89baa639aba54ba28b384958878700d440ce199a7ff4a567f11
         URLS "${twa_nfpm_base}/nfpm_2.47.0_Windows_x86_64.zip")
 
-# --- NSIS 3.10: instalator Windows ----------------------------------------------------------------
-# Na hoście Windows wprost, na Linuksie przez Wine; `makensis` z PATH ma pierwszeństwo. Skrót jeszcze
-# nie przypięty (patrz wyżej).
+# --- NSIS 3.10: Windows installer -----------------------------------------------------------------
+# Run directly on a Windows host and through Wine on Linux; `makensis` from PATH takes precedence. The
+# hash is not pinned yet (see above).
 twa_dep(nsis FILE nsis-3.10.zip
         SHA256 ""
         URLS "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.10/nsis-3.10.zip")
 
-# --- OpenSSL 3.0 dla Linuksa: nagłówki i lista symboli ------------------------------------------------
-# Linkujemy z systemową libssl.so.3, której nie wozimy. Do budowy wystarczą nagłówki 3.0 (Ubuntu 22.04,
-# najstarsze API, jakie spotka program) i biblioteki-zaślepki z listy symboli w scripts/openssl — ta
-# sama lista dla x86_64 i aarch64. Pool Ubuntu wycofuje stare wersje, więc obok stoi Launchpad.
+# --- OpenSSL 3.0 for Linux: headers and symbol list ---------------------------------------------------
+# We link against the system libssl.so.3, which we do not ship. The build needs only the 3.0 headers
+# (Ubuntu 22.04, the oldest API the program meets) and stub libraries made from the symbol list in
+# scripts/openssl, the same list for x86_64 and aarch64. The Ubuntu pool drops old versions, so
+# Launchpad is listed as a second source.
 set(twa_openssl_linux_version 3.0.2-0ubuntu1.30)
 
 twa_dep(openssl-linux-headers FILE "libssl-dev_${twa_openssl_linux_version}_amd64.deb"
@@ -114,13 +115,13 @@ twa_dep(openssl-linux-headers FILE "libssl-dev_${twa_openssl_linux_version}_amd6
         URLS "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl-dev_${twa_openssl_linux_version}_amd64.deb"
              "https://launchpad.net/ubuntu/+archive/primary/+files/libssl-dev_${twa_openssl_linux_version}_amd64.deb")
 
-# --- FreeBSD: nagłówki i biblioteki OpenSSL z systemu bazowego --------------------------------------
-# base.txz sprawdzamy skrótem z MANIFEST tego samego wydania (tak robi instalator FreeBSD), więc tu
-# stoją tylko wydania; adresy składa `twa_freebsd_base`.
+# --- FreeBSD: OpenSSL headers and libraries from the base system ------------------------------------
+# base.txz is verified with the hash from the MANIFEST of the same release (as the FreeBSD installer
+# does), so only the releases are listed here; `twa_openssl_freebsd` builds the URLs.
 set(twa_freebsd_14 14.4-RELEASE)
 set(twa_freebsd_15 15.1-RELEASE)
 
-# --- OpenSSL 3.5 LTS dla macOS: statycznie, ze źródeł ------------------------------------------------
+# --- OpenSSL 3.5 LTS for macOS: static, built from source --------------------------------------------
 twa_dep(openssl-source FILE openssl-3.5.9.tar.gz
         SHA256 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
         URLS "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz")

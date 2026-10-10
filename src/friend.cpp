@@ -15,22 +15,24 @@
 
 #include "keeping.hpp"
 
-// **Znajomi** (S2c, rdzeń bez sieci). Znajomym zostaje się przez zaproszenie, które na to pozwala,
-// i za zgodą obu stron: udostępniający zgodził się, zaznaczając to w zaproszeniu, biorący — prosząc.
-// W rozmowie na kodzie zaproszenia (CPace) każda strona dokłada 32 losowe bajty, a klucz przyjaźni
-// to skrót obu połówek i znaku przyjaźni (`friend_key`). Od tej chwili rozmowa idzie drogą
-// z długim kluczem (`keyed`), bez kodu i bez ważności.
+// Friends (the core, without the network). One becomes a friend through an invitation that allows
+// it, with the consent of both sides: the sharing side agreed by marking it in the invitation, the
+// receiving side by asking. In the exchange over the invitation code (CPace) each side contributes 32
+// random bytes, and the friendship key is a hash of both halves and the friendship's id
+// (`friend_key`). From then on the two talk over the long-key path (`keyed`), with no code and no
+// expiry.
 //
-// **Stan z faktów**: prośba w drodze (`asking` — kod jeszcze jest, demon ponawia po kłopocie),
-// zgoda (`agreed` — jest klucz) albo odmowa na stałe (`refused` — z powodem do pokazania).
+// The state follows from the facts: a request on its way (`asking`: the code is still there and the
+// daemon retries after trouble), consent (`agreed`: there is a key), or a permanent refusal
+// (`refused`: with a reason to show).
 //
-// **Odcisk** do porównania na głos: dziesięć bajtów skrótu klucza w szesnastu znakach bez liter,
-// które się mylą. Obie strony liczą go z tego samego klucza, więc ten sam odcisk po obu stronach
-// znaczy, że to ta sama przyjaźń.
+// The fingerprint, for comparing aloud: ten bytes of a hash of the key, written as sixteen characters
+// without the letters that are easily confused. Both sides compute it from the same key, so the same
+// fingerprint on both sides means it is the same friendship.
 //
-// **Zapis** jak pobrania: wykaz jawnie, a klucze i słowa osobno, tylko dla właściciela, na Windows
-// zaszyfrowane kluczem konta. Znajomy bez klucza (plik sekretów zgubiony) wraca jako odmowa
-// `forgotten` — do usunięcia i ponownego zaproszenia.
+// Storage works like downloads: the list in the clear, the keys and words separately, readable by the
+// owner only, and on Windows encrypted with the account's key. A friend without a key (the secrets
+// file was lost) comes back as the refusal "forgotten", to be removed and invited again.
 namespace twa::share {
 
 namespace {
@@ -52,19 +54,24 @@ constexpr std::size_t longest_person = 64;
 
 constexpr std::string_view print_symbols = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+// The string held by `one`, or empty when it is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The boolean held by `one`; false when it is missing or not a boolean.
 bool flag_of(const Value* one) { return one != nullptr && one->boolean() != nullptr && *one->boolean(); }
 
+// A moment stored as whole seconds since the epoch, or nothing when `one` is missing or not an integer.
 std::optional<std::chrono::sys_seconds> moment(const Value* one) {
     if (one == nullptr || one->integer() == nullptr) return std::nullopt;
 
     return std::chrono::sys_seconds{std::chrono::seconds{*one->integer()}};
 }
 
+// A moment as whole seconds since the epoch, the way it is stored.
 Value seconds_of(std::chrono::sys_seconds when) { return Value{static_cast<std::int64_t>(when.time_since_epoch().count())}; }
 
-// Napis z długością przed nim — dwa różne podziały tej samej sklejki dają różne skróty.
+// Appends `what` preceded by its length as eight big-endian bytes, so that two different splits of
+// the same concatenation give different hashes.
 void framed(talcite::Bytes& into, const talcite::Bytes& what) {
     const std::uint64_t size = what.size();
 
@@ -73,7 +80,8 @@ void framed(talcite::Bytes& into, const talcite::Bytes& what) {
     into.insert(into.end(), what.begin(), what.end());
 }
 
-// Adres od człowieka albo od drugiej strony w jednej postaci, jak w zleceniu; krzywy wypada.
+// An address typed by the user or sent by the other side, in a single form, as in a download order.
+// A malformed address, or text holding more than one, gives nothing.
 std::optional<std::string> reach_of(const std::string& one) {
     const std::optional<std::vector<std::string>> parsed = reaches_of(one);
 
@@ -82,12 +90,15 @@ std::optional<std::string> reach_of(const std::string& one) {
     return parsed->front();
 }
 
+// The name under which the friend's key is kept among the secrets.
 std::string secret_of(const std::string& id) { return id + "/key"; }
 
+// The name under which the friend's code word is kept among the secrets.
 std::string word_of(const std::string& id) { return id + "/word"; }
 
 }
 
+// The state of a friendship, derived from the facts: a refusal wins, then a full-size key.
 Bond bond(const Friend& one) {
     if (!one.refusal.empty()) return Bond::refused;
 
@@ -96,6 +107,7 @@ Bond bond(const Friend& one) {
     return Bond::asking;
 }
 
+// The state's name as stored and sent.
 std::string_view named(Bond one) {
     switch (one) {
         case Bond::asking: return "asking";
@@ -106,17 +118,21 @@ std::string_view named(Bond one) {
     return "asking";
 }
 
+// A new random friend id: `id_length` lowercase hexadecimal digits.
 std::string friend_id() { return hex_of(talcite::random(id_length / 2)); }
 
+// Whether `id` looks like an id made by `friend_id`.
 bool decent_friend_id(std::string_view id) {
     return id.size() == id_length &&
            std::all_of(id.begin(), id.end(), [](char one) { return (one >= '0' && one <= '9') || (one >= 'a' && one <= 'f'); });
 }
 
-// Etykieta przyjaźni dla majaka i kontekstu uzgodnienia: inna przestrzeń niż etykiety zaproszeń,
-// bo te nie mają kreski.
+// The friendship's label for the beacon and the key agreement context. It lies in a different space
+// from invitation labels, because those contain no hyphen.
 std::string friend_label(const std::string& id) { return "friend-" + id; }
 
+// The friendship key: SHA-256 of a fixed tag followed by the id and both sides' random halves, each
+// framed with its length.
 talcite::Bytes friend_key(const std::string& id, const talcite::Bytes& calling, const talcite::Bytes& answering) {
     talcite::Bytes all = talcite::bytes("twa friend key 1");
 
@@ -127,6 +143,8 @@ talcite::Bytes friend_key(const std::string& id, const talcite::Bytes& calling, 
     return talcite::summed(talcite::Sum::sha256, all);
 }
 
+// The fingerprint of a friendship key, for comparing aloud: sixteen characters from `print_symbols`
+// in four groups of four separated by hyphens.
 std::string fingerprint(const talcite::Bytes& key) {
     talcite::Bytes all = talcite::bytes("twa friend print 1");
 
@@ -134,7 +152,7 @@ std::string fingerprint(const talcite::Bytes& key) {
 
     const talcite::Bytes sum = talcite::summed(talcite::Sum::sha256, all);
 
-    // Dziesięć bajtów to 80 bitów — szesnaście znaków po pięć bitów.
+    // Ten bytes are 80 bits: sixteen characters of five bits each.
     std::string made;
     std::uint32_t pending = 0;
     int bits = 0;
@@ -155,7 +173,8 @@ std::string fingerprint(const talcite::Bytes& key) {
     return made;
 }
 
-// Adresy znajomego: świeże z przodu, bez powtórek i krzywych, najwyżej `most_friend_reaches`.
+// A friend's addresses: the newly told ones first, then the earlier ones, without repeats or
+// malformed ones, at most `most_friend_reaches`.
 std::vector<std::string> remembered(const std::vector<std::string>& before, const std::vector<std::string>& told) {
     std::vector<std::string> made;
 
@@ -173,6 +192,8 @@ std::vector<std::string> remembered(const std::vector<std::string>& before, cons
     return made;
 }
 
+// A new friend in the asking state, made when the user asks for a friendship with an invitation's
+// code at the given addresses.
 Friend asked_for(Code code, std::vector<std::string> reaches, std::string name, std::chrono::sys_seconds now) {
     Friend made;
 
@@ -185,6 +206,7 @@ Friend asked_for(Code code, std::vector<std::string> reaches, std::string name, 
     return made;
 }
 
+// A friend as a JSON object for the list, without the key and the code word, which are kept apart.
 Value described(const Friend& one) {
     Array reaches;
 
@@ -205,7 +227,8 @@ Value described(const Friend& one) {
     return Value{std::move(made)};
 }
 
-// Znajomy z zapisu albo z rozmowy, bez klucza i słowa. Wpis bez porządnego znaku wypada.
+// A friend read from storage or from the other side, without the key and the word. An entry without
+// a proper id gives nothing; overlong names are cut short.
 std::optional<Friend> friend_of(const Value& one) {
     Friend made;
 
@@ -233,6 +256,9 @@ std::optional<Friend> friend_of(const Value& one) {
     return made;
 }
 
+// Reads the friends from `folder`: the list from friends.json and the keys and words from
+// friend-secrets.json. A missing or unreadable list, or one of another version, gives no friends;
+// duplicate ids are skipped.
 talcite::Promise<std::vector<Friend>> recalled_friends(stdfs::path folder, codecs::Json json) {
     const auto secrets = std::make_shared<talcite::Bytes>();
 
@@ -273,7 +299,8 @@ talcite::Promise<std::vector<Friend>> recalled_friends(stdfs::path folder, codec
 
                 if (const auto word = kept.find(word_of(one->id)); word != kept.end()) one->code.word = word->second;
 
-                // Bez klucza i bez słowa nie ma ani przyjaźni, ani prośby — tylko wpis do usunięcia.
+                // Without a key and without a word there is neither a friendship nor a request, only
+                // an entry to remove.
                 if (bond(*one) == Bond::asking && one->code.word.empty()) one->refusal = "forgotten";
 
                 made.push_back(std::move(*one));
@@ -283,6 +310,8 @@ talcite::Promise<std::vector<Friend>> recalled_friends(stdfs::path folder, codec
         });
 }
 
+// Writes the friends into `folder`: first the secrets file, readable by the owner only, then the
+// list. An encoding failure rejects the promise before anything is written.
 talcite::Promise<void> kept_friends(stdfs::path folder, codecs::Json json, std::vector<Friend> these) {
     talcite::Bytes open;
     talcite::Bytes secret;

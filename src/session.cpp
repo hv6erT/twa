@@ -17,11 +17,11 @@ namespace stdfs = std::filesystem;
 
 constexpr const char* named = "state.json";
 
-// **Stan to nie ustawienia.** Ustawienia mówią, czego człowiek chce; stan mówi, co się stało —
-// gdzie stały panele, który był czynny, dokąd się chodziło i które udziały sieciowe odwiedzone.
-// Osobny plik, bo stan zmienia się przy każdym wejściu do katalogu, a plik ustawień człowiek
-// czyta i poprawia ręcznie; mieszanie obu robiłoby z jego pliku dziennik. Pusta ścieżka to
-// „Ten komputer".
+// State is not settings. Settings say what the user wants; state says what happened: where the
+// panels stood, which one was active, where the user went and which network shares were visited.
+// It is a separate file because state changes on every directory change, while the settings file
+// is read and edited by hand; mixing the two would turn that file into a log. An empty path means
+// "This computer".
 constexpr const char* plain_text = R"({
   "left": {
     "where": "",
@@ -46,17 +46,20 @@ constexpr const char* plain_text = R"({
 
 }
 
+// The session kept in state.json in the user's directory.
 Session::Session() : Session(paths::user() / named) {}
 
+// A session kept in the given file, starting from the built-in state until it is read.
 Session::Session(stdfs::path where) : Store(std::move(where), codecs::json()) { lay(plain_text); }
 
 Session::~Session() = default;
 
+// The file the state lives in.
 const stdfs::path& Session::where() const { return disk().where(); }
 
-// Odczyt jak w ustawieniach — dysk na puli, warstwa na pętli — z jedną różnicą: **zepsuty stan
-// się nie naprawia**. Nie ma w nim nic, czego człowiek by żałował; program staje jak za pierwszym
-// razem, a pierwszy zapis kładzie plik na nowo. Obietnica spełnia się zawsze.
+// Reads the way the settings do (the disk on the pool, the layer on the loop), with one difference:
+// a broken state is not repaired. It holds nothing the user would miss; the program starts as it
+// does the first time, and the first write lays the file down anew. The promise always resolves.
 talcite::Promise<void> Session::read() {
     const auto layer = std::make_shared<std::optional<talcite::json::Value>>();
 
@@ -77,6 +80,7 @@ talcite::Promise<void> Session::read() {
     });
 }
 
+// Writes the state to disk.
 talcite::Promise<void> Session::write() const { return disk().write(); }
 
 }

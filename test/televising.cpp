@@ -16,8 +16,9 @@
 
 #include "proving.hpp"
 
-// Źródło TVmaze na atrapie pobierania: odpowiedzi według celu żądania, cel bez nagrania dostaje 404.
-// Kształty odpowiedzi z dokumentacji TVmaze, skrócone do tego, co źródło czyta. Nic nie idzie do sieci.
+// The TVmaze source on a fake fetcher: answers by request target, and a target without a recording
+// gets 404. The response shapes come from the TVmaze documentation, cut down to what the source
+// reads. Nothing goes to the network.
 
 using namespace twa::shelf;
 
@@ -25,6 +26,7 @@ namespace {
 
 namespace tvmaze = twa::sources::tvmaze;
 
+// A response with the status and the body.
 talcite::net::Response answer(int status, const std::string& body) {
     talcite::net::Response made;
 
@@ -34,16 +36,20 @@ talcite::net::Response answer(int status, const std::string& body) {
     return made;
 }
 
+// A fake fetcher that answers from recordings by request target and keeps every request.
 class Recorded : public Fetcher {
 public:
+    // The fetcher's name.
     [[nodiscard]] std::string_view name() const override { return "recorded"; }
 
+    // Records the answers for a target, given in turn; the last one repeats.
     void said(const std::string& target, std::vector<talcite::net::Response> answers) {
         const std::lock_guard<std::mutex> held{guard_};
 
         answers_[target] = std::move(answers);
     }
 
+    // Keeps the request and answers with the next recording for its target, or 404 without one.
     [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request request) override {
         talcite::net::Response got = answer(404, "{}");
 
@@ -79,6 +85,7 @@ struct Stage {
 
 const Tongue polish{"pl-PL", "en-US"};
 
+// A series identity with the title.
 Identity series(std::string title) {
     Identity made;
 
@@ -111,6 +118,7 @@ constexpr const char* episodes = R"([
   {"id": 14, "name": "", "season": 2, "number": 0}
 ])";
 
+// The TVmaze candidate for The Wire, id 179.
 Candidate wire() {
     Candidate made;
 
@@ -124,13 +132,14 @@ Candidate wire() {
 
 }
 
-// Szukanie idzie do `search/shows` z zakodowaną nazwą (roku TVmaze nie przyjmuje); kandydat to serial
-// z rokiem premiery, zakresem tylko dla zakończonego (trwający z datą końca zakresu nie ma, koniec
-// przed początkiem też nie), zarysem bez znaczników HTML (niedomknięty znacznik ucina resztę),
-// gatunkami, stacją — a bez niej serwisem — jako wytwórnią, krajem stacji, IMDb i TVDB, plakatem
-// w wersji `original`, a bez niej `medium`. Wynik bez numeru odpada. Tytuł jest zarazem oryginalnym.
-// Inny rodzaj niż serial i pusta nazwa nie pytają wcale.
-TRIAL("TVmaze: szukanie seriali daje kandydatów") {
+// The search goes to search/shows with the encoded name (TVmaze does not take a year); a candidate
+// is a series with its premiere year, a range only for a finished one (a running series with an end
+// date gets no range, and neither does an end before the start), an outline without HTML tags (an
+// unclosed tag cuts off the rest), genres, the network (or, without one, the web channel) as the
+// studio, the network's country, IMDb and TVDB ids, and the poster in the original size, or
+// without it the medium one. A result without an id drops out. The title is also the original
+// title. A kind other than a series and an empty name ask nothing.
+TRIAL("TVmaze: a series search gives candidates") {
     Stage stage;
 
     stage.web->said("/search/shows?q=The%20Wire", {answer(200, searched)});
@@ -184,9 +193,9 @@ TRIAL("TVmaze: szukanie seriali daje kandydatów") {
     same(stage.source->id(), std::string_view{"tvmaze"});
 }
 
-// Szczegóły z obsadą (`embed=cast`): osoba, rola i zdjęcie osoby, osoba bez nazwiska odpada, najwyżej
-// dwadzieścia osób.
-TRIAL("TVmaze: szczegóły z obsadą") {
+// Details with the cast (embed=cast): the person, the role and the person's photo; a person without
+// a name drops out, and there are at most twenty people.
+TRIAL("TVmaze: details with the cast") {
     Stage stage;
 
     std::string crowd;
@@ -212,12 +221,9 @@ TRIAL("TVmaze: szczegóły z obsadą") {
     same(card.identity.years, (Years{2002, std::nullopt}));
 }
 
-// **Odcinki** z jednej listy na serial: dwa sezony to jedno zapytanie. Odcinek bez numeru (specjalny)
-// i z zerem odpada, kolejność po numerze, tytuł jest oryginalnym, zarys bez znaczników, czas zero to
-// brak czasu. Sezonu zerowego TVmaze nie zna i o niego nie pyta.
-// **Odpowiedź z nagrania na żywo** (The Wire, przycięta): czas odcinka z `runtime`, a gdy serial
-// ma odcinki różnej długości i `runtime` jest pusty — z `averageRuntime`.
-TRIAL("TVmaze: serial z nagrania na żywo — czas odcinka") {
+// A response recorded live (The Wire, trimmed): the episode runtime comes from runtime, and when the
+// series has episodes of different lengths and runtime is empty, from averageRuntime.
+TRIAL("TVmaze: a series from a live recording, the episode runtime") {
     Stage stage;
 
     stage.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "language": "English", "genres": ["Drama", "Crime"], "status": "Ended", "runtime": 60, "averageRuntime": 60, "premiered": "2002-06-02", "ended": "2008-03-09", "network": {"name": "HBO", "country": {"name": "United States"}}, "webChannel": null, "externals": {"imdb": "tt0306414", "thetvdb": 79126}, "summary": "<p>The first season of <b>The Wire</b> (2002) concentrated on the often-futile efforts of police to infiltrate a West Baltimore drug ring headed by Avon Barksda</p>", "_embedded": {"cast": [{"person": {"name": "Lance Reddick"}, "character": {"name": "Lt. Cedric Daniels"}}, {"person": {"name": "Sonja Sohn"}, "character": {"name": "Det. Shakima \"Kima\" Greggs"}}]}})json")});
@@ -245,7 +251,11 @@ TRIAL("TVmaze: serial z nagrania na żywo — czas odcinka") {
     ought(none.source->detail(wire(), polish).await().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
 }
 
-TRIAL("TVmaze: odcinki sezonu z jednej listy na serial") {
+// Episodes come from one list per series: two seasons are one request. An episode without a number
+// (a special) or with zero drops out; the order is by number, the title is also the original one,
+// the outline has no tags, and a runtime of zero means no runtime. TVmaze does not know season zero,
+// and the source does not ask for it.
+TRIAL("TVmaze: the episodes of a season from one list per series") {
     Stage stage;
 
     stage.web->said("/shows/179/episodes", {answer(200, episodes)});
@@ -276,9 +286,9 @@ TRIAL("TVmaze: odcinki sezonu z jednej listy na serial") {
     same(stage.web->requests.size(), std::size_t{1});
 }
 
-// Odpowiedź inna niż 200 to zepsuta rozmowa — bez klucza nie ma odmowy klucza; 429 i 5xx ponawia
-// kolejka. Odpowiedź, która nie jest listą, też jest zepsuta.
-TRIAL("TVmaze: 404 i nie-lista to zepsuta rozmowa, 429 ponawia") {
+// A response other than 200 is a broken exchange; without a key there is no key refusal. The queue
+// retries 429 and 5xx. A response that is not a list is broken too.
+TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
     Stage stage;
 
     try {
@@ -328,9 +338,10 @@ TRIAL("TVmaze: 404 i nie-lista to zepsuta rozmowa, 429 ponawia") {
     }
 }
 
-// Plakat tylko z hosta obrazów TVmaze, przez HTTPS, pod ścieżką z adresu; adres obcy, z `..` albo ze
-// znakami spoza zestawu jest odrzucany bez pytania.
-TRIAL("TVmaze: plakat z hosta obrazów, obcy adres odrzucony") {
+// A poster only from the TVmaze image host, over HTTPS, at the path from the address; a foreign
+// address, one with "..", or one with characters outside the allowed set is rejected without
+// asking.
+TRIAL("TVmaze: a poster from the image host, a foreign address is rejected") {
     Stage stage;
 
     stage.web->said("/uploads/images/original_untouched/1/2.jpg", {answer(200, "obraz")});

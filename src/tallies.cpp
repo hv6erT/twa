@@ -7,10 +7,15 @@
 
 namespace twa::ui {
 
+// A progress bar that refreshes itself every tenth of a second by reading a `Tally` written by the
+// pool. The loop has no clock of its own, so the bar asks for frames through `due()`, as the
+// animation in the preview does.
 Tallied::Tallied(int wide, std::shared_ptr<shelf::Tally> tally) : talcite::ui::Gauge(wide), tally_(std::move(tally)) {}
 
+// Asks the loop for a frame every 100 ms while the bar is shown.
 std::optional<std::chrono::milliseconds> Tallied::due() const { return std::chrono::milliseconds{100}; }
 
+// Reads the tally on every frame and sets the fraction done; an empty tally shows zero.
 talcite::View Tallied::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const std::size_t whole = tally_->whole.load();
 
@@ -19,6 +24,12 @@ talcite::View Tallied::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     return talcite::ui::Gauge::paint(given, seen);
 }
 
+// The caption above the bar, such as "Matching 12 of 40..." or "Fetching descriptions and covers
+// 3 of 8...", worked out from the `Tally` on every frame, like the bar itself: the pool writes, the
+// loop reads. The bar below it orders a frame every tenth of a second. With `over`, the caption
+// turns into `after` once the caller flips the stage; this lets the execution window speak first of
+// descriptions and covers and then of moving files, on one bar. The text comes from the "plan"
+// section unless the caller names another one (`section`).
 Counted::Counted(std::shared_ptr<shelf::Tally> tally, const char* key, std::shared_ptr<const std::atomic<bool>> over,
                  std::string after, const char* section)
     : talcite::ui::Span(std::string{}), tally_(std::move(tally)), key_(key), section_(section), over_(std::move(over)),
@@ -26,12 +37,15 @@ Counted::Counted(std::shared_ptr<shelf::Tally> tally, const char* key, std::shar
     text(said());
 }
 
+// Refreshes the caption from the tally before painting it.
 talcite::View Counted::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     text(said());
 
     return talcite::ui::Span::paint(given, seen);
 }
 
+// The current caption: `after` once the stage is over, otherwise the language entry filled with the
+// done and whole counts.
 std::string Counted::said() const {
     if (over_ && over_->load()) return after_;
 

@@ -29,8 +29,9 @@
 #include "reach.hpp"
 #include "stage.hpp"
 
-// **Znajomi** (S2c): rdzeń bez sieci — klucz, odcisk, adresy, zapis — i dwa demony na pętli zwrotnej,
-// z których każdy i udostępnia, i pobiera: prośba na zaproszeniu, zawołanie, zły klucz, usunięcie.
+// Friends: the core without a network (key, fingerprint, addresses, saving), and two daemons on the
+// loopback, each of which both shares and fetches: a request on an invitation, a call, a wrong key,
+// removal.
 
 namespace {
 
@@ -45,9 +46,10 @@ using talcite::json::Value;
 
 const std::chrono::sys_seconds noon{std::chrono::sys_days{std::chrono::year{2026} / 10 / 8} + 12h};
 
-// Demon, który i udostępnia, i pobiera — tak stoi twad w programie.
+// A daemon that both shares and fetches, the way twad runs in the program.
 Giving both(const stdfs::path& root) { return Giving{root, Arranged{0, std::nullopt, nullptr, 300ms, true}}; }
 
+// The daemon's list of friends; empty when the request fails.
 std::vector<Value> friends_of(const Giving& one) {
     const Answer listed = one.asked("friends");
     const Value* list = listed.ok ? talcite::json::member(*listed.ok, "friends") : nullptr;
@@ -57,14 +59,17 @@ std::vector<Value> friends_of(const Giving& one) {
     return *list->array();
 }
 
+// The daemon's only friend, or nothing unless there is exactly one.
 std::optional<Value> only_friend(const Giving& one) {
     const std::vector<Value> all = friends_of(one);
 
     return all.size() == 1 ? std::optional{all.front()} : std::nullopt;
 }
 
+// A string field of a friend; empty when there is no friend.
 std::string field(const std::optional<Value>& one, const char* name) { return one ? text_of(talcite::json::member(*one, name)) : std::string{}; }
 
+// Polls the condition every 20 ms until it holds or `times` patiences pass; false on timeout.
 bool eventually(const std::function<bool()>& holds, int times = 3) {
     const auto until = std::chrono::steady_clock::now() + patience * times;
 
@@ -77,6 +82,7 @@ bool eventually(const std::function<bool()>& holds, int times = 3) {
     return true;
 }
 
+// An invitation to the film that also lets the taker become a friend.
 Proposal friendly(const Film& film) {
     Proposal made = proposed_for(film);
 
@@ -85,6 +91,7 @@ Proposal friendly(const Film& film) {
     return made;
 }
 
+// An invitation to friendship alone, with nothing to share.
 Proposal friends_only() {
     Proposal made;
 
@@ -94,8 +101,9 @@ Proposal friends_only() {
     return made;
 }
 
-// Znajomi z dysku, gdy zapis dogonił zgodę: klucz jest, słowa prośby już nie. Zapis idzie po
-// zdarzeniu, więc zaraz po zgodzie dysk potrafi mieć jeszcze prośbę.
+// The friends on disk once the saved state has caught up with the agreement: the key is there, the
+// request's word no longer. The save follows the event, so right after the agreement the disk may
+// still hold the request.
 std::vector<Friend> stored_agreed(const stdfs::path& state) {
     std::vector<Friend> made;
 
@@ -108,7 +116,7 @@ std::vector<Friend> stored_agreed(const stdfs::path& state) {
     return made;
 }
 
-// Kłopot, jakim kończy się obietnica — albo to, że się nie skończyła kłopotem.
+// The failure a promise ends with, or a note that it did not fail.
 template <typename T>
 std::string failure(talcite::Promise<T> one) {
     try {
@@ -117,41 +125,47 @@ std::string failure(talcite::Promise<T> one) {
         return why.what();
     }
 
-    return "bez kłopotu";
+    return "no failure";
 }
 
-// Znajomi rozmów bez demona — próba sama układa, kogo rozmowy znają, i liczy zmiany.
+// Friends for the talks without a daemon: the test itself sets whom the talks know, and counts the
+// changes.
 class Kindred final : public Kith {
 public:
     std::vector<Friend> all;
     int changes = 0;
 
+    // The friend with the given mark, or null.
     Friend* kin(const std::string& id) override {
         const auto found = std::find_if(all.begin(), all.end(), [&id](const Friend& one) { return one.id == id; });
 
         return found == all.end() ? nullptr : &*found;
     }
 
+    // The test computer's identity.
     [[nodiscard]] const std::string& person() const override { return person_; }
 
+    // No port and no addresses to give.
     [[nodiscard]] Bearings bearings() override { return {}; }
 
+    // Counts a change to the friends.
     void friended() override { ++changes; }
 
 private:
     std::string person_ = "komputer-proby";
 };
 
+// Asks the daemon to befriend the owner of the code; the new friend's id, or the refusal code.
 std::string befriended(const Giving& asker, const Code& code, const std::string& reaches, const std::string& name) {
     const Answer made = asker.asked("befriend", Object{{"code", Value{spelled(code)}}, {"reaches", Value{reaches}}, {"name", Value{name}}});
     const Value* one = made.ok ? talcite::json::member(*made.ok, "friend") : nullptr;
 
-    return one != nullptr ? text_of(talcite::json::member(*one, "id")) : "odmowa: " + made.error;
+    return one != nullptr ? text_of(talcite::json::member(*one, "id")) : "refused: " + made.error;
 }
 
 }
 
-TRIAL("Znajomi: klucz z obu połówek jest ten sam po obu stronach, odcisk do porównania na głos") {
+TRIAL("Friends: the key from both halves is the same on both sides, a fingerprint to compare aloud") {
     const talcite::Bytes calling = talcite::random(32);
     const talcite::Bytes answering = talcite::random(32);
     const std::string id = friend_id();
@@ -183,15 +197,16 @@ TRIAL("Znajomi: klucz z obu połówek jest ten sam po obu stronach, odcisk do po
         ought(std::string_view{"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"}.find(print[at]) != std::string_view::npos);
     }
 
-    // Wektory przypięte, policzone niezależnie (Python, hashlib): ta sama przyjaźń w innej wersji
-    // programu musi dać ten sam klucz i ten sam odcisk.
+    // Pinned vectors, computed independently (Python, hashlib): the same friendship in another version
+    // of the program must give the same key and the same fingerprint.
     const talcite::Bytes pinned =
         friend_key("0123456789abcdef0123456789abcdef", talcite::Bytes(32, std::byte{0}), talcite::Bytes(32, std::byte{1}));
 
     same(hex_of(pinned), std::string{"db2ec55697245fe18a2c88b3f18bce1642aa225b0aad14ca483397cae5a917b4"});
     same(fingerprint(pinned), std::string{"FQ89-232M-8NYL-F4CT"});
 
-    // Znak przyjaźni: dokładnie 32 małe cyfry szesnastkowe; klucz krótszy niż pełny to jeszcze nie zgoda.
+    // A friendship mark is exactly 32 lowercase hex digits; a key shorter than full is not yet an
+    // agreement.
     ought(!decent_friend_id(id + "0"));
     ought(!decent_friend_id("0123456789abcdefg123456789abcdef"));
 
@@ -202,7 +217,7 @@ TRIAL("Znajomi: klucz z obu połówek jest ten sam po obu stronach, odcisk do po
     ought(bond(half) == Bond::asking);
 }
 
-TRIAL("Znajomi: adresy — świeże z przodu, bez powtórek i krzywych, najwyżej osiem") {
+TRIAL("Friends: addresses, fresh ones first, no repeats or malformed ones, at most eight") {
     same(remembered({"10.0.0.2:5000"}, {"203.0.113.7:50000", "10.0.0.2:5000"}),
          (std::vector<std::string>{"203.0.113.7:50000", "10.0.0.2:5000"}));
     same(remembered({}, {"bez-portu", "203.0.113.7:0", "203.0.113.7:50000"}), (std::vector<std::string>{"203.0.113.7:50000"}));
@@ -217,7 +232,7 @@ TRIAL("Znajomi: adresy — świeże z przodu, bez powtórek i krzywych, najwyże
     same(kept.front(), std::string{"10.0.0.1:5000"});
 }
 
-TRIAL("Znajomi: zapis trzyma klucz i słowo osobno, a bez sekretów prośba wraca jako zapomniana") {
+TRIAL("Friends: saving keeps the key and the word apart, and without secrets a request comes back forgotten") {
     const stdfs::path folder = nooked("twa-znajomi-zapis");
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -236,7 +251,7 @@ TRIAL("Znajomi: zapis trzyma klucz i słowo osobno, a bez sekretów prośba wrac
 
     asking.trouble = "unreachable";
 
-    // Wpis z krzywym znakiem i powtórzony znak nie wracają.
+    // An entry with a malformed mark and a repeated mark do not come back.
     Friend crooked = agreed;
 
     crooked.id = "krzywy";
@@ -245,7 +260,7 @@ TRIAL("Znajomi: zapis trzyma klucz i słowo osobno, a bez sekretów prośba wrac
 
     same(recalled_friends(folder, json).await(), (std::vector<Friend>{agreed, asking}));
 
-    // Plik zamknięty przed następnym zapisem — na Windows otwarty plik nie daje się zastąpić.
+    // The file is closed before the next save; on Windows an open file cannot be replaced.
     const std::string plain = [&folder] {
         std::ifstream open{folder / "friends.json", std::ios::binary};
 
@@ -274,7 +289,7 @@ TRIAL("Znajomi: zapis trzyma klucz i słowo osobno, a bez sekretów prośba wrac
         ought(bond(lost[1]) == Bond::refused);
     }
 
-    // Klucz nie tej długości w pliku sekretów to brak klucza; za długa nazwa przycięta.
+    // A key of the wrong length in the secrets file counts as no key; a name that is too long is cut.
     Friend named = agreed;
 
     named.name = std::string(300, 'a');
@@ -294,7 +309,7 @@ TRIAL("Znajomi: zapis trzyma klucz i słowo osobno, a bez sekretów prośba wrac
         ought(shortened.front().key.empty());
     }
 
-    // Wykaz innej wersji zapisu to nie nasz wykaz — choćby wpis w nim był w porządku.
+    // A list in another version of the format is not our list, even if its entry is fine.
     std::ofstream{folder / "friends.json", std::ios::binary}
         << text(encoded(json, Value{Object{{"version", Value{std::int64_t{2}}}, {"friends", Value{talcite::json::Array{described(named)}}}}}));
 
@@ -305,9 +320,10 @@ TRIAL("Znajomi: zapis trzyma klucz i słowo osobno, a bez sekretów prośba wrac
     ought(recalled_friends(folder, json).await().empty());
 }
 
-// Jak trafić do drugiej strony: podane adresy, a na życzenie także majak w tej sieci; odmowa na
-// chwilę pod jedynym adresem to kłopot, nie odmowa na stałe; bez adresów i bez odpowiedzi — `nowhere`.
-TRIAL("Znajomi: adresy i majak, odmowa na chwilę to kłopot, nikogo — nowhere") {
+// How to reach the other side: the given addresses, and on request also the beacon on the local
+// network. A temporary refusal at the only address is a trouble, not a lasting refusal; with no
+// addresses and no answer the result is `nowhere`.
+TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody gives nowhere") {
     const Film film = filmed("twa-znajomi-trafianie");
     const Giving giver{film.root, Arranged{0, std::uint16_t{0}, nullptr}};
 
@@ -332,7 +348,7 @@ TRIAL("Znajomi: adresy i majak, odmowa na chwilę to kłopot, nikogo — nowhere
     same(also.size(), std::size_t{2});
     ought(std::find(also.begin(), also.end(), giver.address()) != also.end());
 
-    // Wstrzymane zaproszenie: odmowa `paused` przychodzi jako kłopot, nie jako odmowa na stałe.
+    // A paused invitation: the refusal `paused` arrives as a trouble, not as a lasting refusal.
     ought(giver.asked("pause", Object{{"invitation", Value{invitation}}}).ok.has_value());
 
     try {
@@ -353,24 +369,25 @@ TRIAL("Znajomi: adresy i majak, odmowa na chwilę to kłopot, nikogo — nowhere
         same(std::string{why.what()}, std::string{"nowhere"});
     }
 
-    // Odwołane: odmowa na stałe.
+    // Revoked: a lasting refusal.
     ought(giver.asked("revoke", Object{{"invitation", Value{invitation}}}).ok.has_value());
     same(refusal(visited({giver.address()}, code, "komputer-ani", how, twa::codecs::json())), std::string{"revoked"});
 
-    // Kilka odmów na stałe: liczy się pierwsza — pod pierwszym adresem był ktoś, kto zaproszenia nie zna.
+    // Several lasting refusals: the first one counts; at the first address was someone who does not
+    // know the invitation.
     const Giving stranger{nooked("twa-znajomi-trafianie-obcy")};
 
     same(refusal(visited({stranger.address(), giver.address()}, code, "komputer-ani", how, twa::codecs::json())), std::string{"unknown"});
 }
 
-TRIAL("Znajomi: prośba na zaproszeniu, które na nią pozwala — obie strony mają ten sam odcisk") {
+TRIAL("Friends: a request on an invitation that allows it gives both sides the same fingerprint") {
     const Film film = filmed("twa-znajomi-prosba");
     const stdfs::path asking = nooked("twa-znajomi-prosba-prosi");
     const Giving giver = both(nooked("twa-znajomi-prosba-daje"));
     const Giving asker = both(asking);
     const auto [invitation, code] = giver.invited(friendly(film));
 
-    const std::string id = befriended(asker, code, giver.address().spelled(), "Komputer Huberta");
+    const std::string id = befriended(asker, code, giver.address().spelled(), "Kitchen computer");
 
     ought(decent_friend_id(id));
     ought(eventually([&asker] { return field(only_friend(asker), "bond") == "agreed"; }));
@@ -381,12 +398,13 @@ TRIAL("Znajomi: prośba na zaproszeniu, które na nią pozwala — obie strony m
 
     same(field(mine, "id"), id);
     same(field(theirs, "id"), id);
-    same(field(mine, "name"), std::string{"Komputer Huberta"});
+    same(field(mine, "name"), std::string{"Kitchen computer"});
     same(field(theirs, "name"), std::string{"Dla Ani"});
     ought(!field(mine, "print").empty());
     same(field(mine, "print"), field(theirs, "print"));
 
-    // Kto pyta, pamięta adres, który przyjął; kto odpowiada — adres, z którego przyszło, z portem serwera.
+    // The asker remembers the address that accepted it; the answerer remembers the address the request
+    // came from, with the server's port.
     const Value* reaches = mine ? talcite::json::member(*mine, "reaches") : nullptr;
 
     ought(reaches != nullptr && reaches->array() != nullptr && !reaches->array()->empty() &&
@@ -397,7 +415,7 @@ TRIAL("Znajomi: prośba na zaproszeniu, które na nią pozwala — obie strony m
     ought(back != nullptr && back->array() != nullptr && !back->array()->empty() &&
           text_of(&back->array()->front()) == asker.address().spelled());
 
-    // Dziennik zaproszenia mówi, kto został znajomym; słowa u proszącego już nie ma.
+    // The invitation's log tells who became a friend; the asker no longer holds the word.
     const std::optional<Invitation> given = giver.invitation(invitation);
 
     ought(given && std::any_of(given->log.begin(), given->log.end(), [](const Note& one) { return one.what == "befriended"; }));
@@ -409,7 +427,7 @@ TRIAL("Znajomi: prośba na zaproszeniu, które na nią pozwala — obie strony m
     ought(stored.size() == 1 && stored.front().code.word.empty() && stored.front().key.size() == friend_key_size);
 }
 
-TRIAL("Znajomi: zaproszenie bez zgody na znajomość odmawia, a prośba zostaje z powodem") {
+TRIAL("Friends: an invitation without friendship refuses, and the request stays with the reason") {
     const Film film = filmed("twa-znajomi-bez");
     const Giving giver = both(nooked("twa-znajomi-bez-daje"));
     const Giving asker = both(nooked("twa-znajomi-bez-prosi"));
@@ -421,7 +439,7 @@ TRIAL("Znajomi: zaproszenie bez zgody na znajomość odmawia, a prośba zostaje 
     same(field(only_friend(asker), "refusal"), std::string{"no-friendship"});
     ought(friends_of(giver).empty());
 
-    // Zły kod to też odmowa na stałe — i dalej żadnego znajomego po drugiej stronie.
+    // A wrong code is a lasting refusal too, and there is still no friend on the other side.
     const Giving other = both(nooked("twa-znajomi-bez-inny"));
     const auto [second, right] = giver.invited(friendly(film));
 
@@ -436,7 +454,7 @@ TRIAL("Znajomi: zaproszenie bez zgody na znajomość odmawia, a prośba zostaje 
     ought(friends_of(giver).empty());
 }
 
-TRIAL("Znajomi: zawołanie w obie strony odświeża adresy i ostatnią rozmowę") {
+TRIAL("Friends: a call either way refreshes the addresses and the last talk") {
     const Giving giver = both(nooked("twa-znajomi-wolanie-daje"));
     const Giving asker = both(nooked("twa-znajomi-wolanie-prosi"));
     const auto [invitation, code] = giver.invited(friends_only());
@@ -460,7 +478,7 @@ TRIAL("Znajomi: zawołanie w obie strony odświeża adresy i ostatnią rozmowę"
     ought(eventually([&asker, &seen, before] { return seen(only_friend(asker)) > before; }));
     same(field(only_friend(asker), "trouble"), std::string{});
 
-    // Odpowiadający też umie zawołać — pod adresem, z którego przyszła prośba.
+    // The answerer can call too, at the address the request came from.
     ought(giver.asked("call", Object{{"friend", Value{id}}}).ok.has_value());
 
     const std::int64_t asked_at = seen(only_friend(asker));
@@ -471,7 +489,7 @@ TRIAL("Znajomi: zawołanie w obie strony odświeża adresy i ostatnią rozmowę"
     ought(eventually([&asker, &seen, asked_at] { return seen(only_friend(asker)) > asked_at; }));
     same(field(only_friend(giver), "trouble"), std::string{});
 
-    // Nowa nazwa i „to mój komputer" — tylko u siebie.
+    // A new name and "this is my computer" change only our own side.
     ought(asker.asked("friend", Object{{"friend", Value{id}}, {"name", Value{"Mój NAS"}}, {"mine", Value{true}}}).ok.has_value());
     same(field(only_friend(asker), "name"), std::string{"Mój NAS"});
 
@@ -485,7 +503,7 @@ TRIAL("Znajomi: zawołanie w obie strony odświeża adresy i ostatnią rozmowę"
     same(asker.asked("call", Object{{"friend", Value{"0123"}}}).error, std::string{"unknown"});
 }
 
-TRIAL("Znajomi: zły klucz to odmowa, a obcy znak przyjaźni — nieznany") {
+TRIAL("Friends: a wrong key is refused, and a strange friendship mark is unknown") {
     const Giving giver = both(nooked("twa-znajomi-klucz-daje"));
     const Giving asker = both(nooked("twa-znajomi-klucz-prosi"));
     const auto [invitation, code] = giver.invited(friends_only());
@@ -501,7 +519,7 @@ TRIAL("Znajomi: zły klucz to odmowa, a obcy znak przyjaźni — nieznany") {
     ought(field(only_friend(giver), "bond") == "agreed");
 }
 
-TRIAL("Znajomi: usunięcie wymazuje u siebie od razu, a druga strona dowiaduje się pożegnaniem") {
+TRIAL("Friends: removal erases our side at once, and the other side learns of it from a farewell") {
     const stdfs::path leaving = nooked("twa-znajomi-koniec-prosi");
     const Giving giver = both(nooked("twa-znajomi-koniec-daje"));
     const Giving asker = both(leaving);
@@ -515,7 +533,7 @@ TRIAL("Znajomi: usunięcie wymazuje u siebie od razu, a druga strona dowiaduje s
     ought(friends_of(asker).empty());
     ought(eventually([&giver] { return friends_of(giver).empty(); }));
 
-    // Klucz zniknął z dysku razem ze znajomym.
+    // The key is gone from disk along with the friend.
     const std::optional<std::string> kept = [&leaving]() -> std::optional<std::string> {
         std::ifstream secrets{leaving / "stan" / "friend-secrets.json", std::ios::binary};
 
@@ -530,7 +548,7 @@ TRIAL("Znajomi: usunięcie wymazuje u siebie od razu, a druga strona dowiaduje s
     same(asker.asked("unfriend", Object{{"friend", Value{id}}}).error, std::string{"unknown"});
 }
 
-TRIAL("Znajomi: prośba bez drugiej strony czeka i trzyma demona, póki jest słowo") {
+TRIAL("Friends: a request without the other side waits and keeps the daemon up while the word is kept") {
     const Giving asker = both(nooked("twa-znajomi-czeka"));
     const auto spare = talcite::net::Address::loopback(talcite::net::Family::four, 9);
 
@@ -540,11 +558,11 @@ TRIAL("Znajomi: prośba bez drugiej strony czeka i trzyma demona, póki jest sł
     same(field(only_friend(asker), "bond"), std::string{"asking"});
     same(field(only_friend(asker), "trouble"), std::string{"unreachable"});
 
-    // Zawołać da się tylko znajomego, z którym jest zgoda.
+    // Only a friend with an agreement can be called.
     same(asker.asked("call", Object{{"friend", Value{nobody}}}).error, std::string{"unknown"});
 
-    // Kłopot wraca po przerwie, nie w kółko: strona, która przyjmuje i od razu się rozłącza, widzi
-    // kilka prób w półtorej sekundy przy przerwie 300 ms — nie dziesiątki.
+    // After a trouble the retry waits, it does not spin: a side that accepts and hangs up at once sees
+    // a few attempts in a second and a half with a 300 ms pause, not dozens.
     {
         talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
         std::atomic<int> knocks{0};
@@ -574,8 +592,8 @@ TRIAL("Znajomi: prośba bez drugiej strony czeka i trzyma demona, póki jest sł
         ought(knocks.load() <= 10);
     }
 
-    // Pod pierwszym adresem nikt, pod drugim ktoś, kto zaproszenia nie zna: nie wszyscy odmówili,
-    // więc to kłopot na chwilę, a prośba czeka dalej.
+    // Nobody at the first address, someone who does not know the invitation at the second: not
+    // everyone refused, so it is a temporary trouble and the request keeps waiting.
     const Giving stranger = both(nooked("twa-znajomi-czeka-obcy"));
     const std::string mixed = befriended(asker, coined(Alphabet::mixed, {}), spare.spelled() + ", " + stranger.address().spelled(), "Obcy");
 
@@ -598,7 +616,7 @@ TRIAL("Znajomi: prośba bez drugiej strony czeka i trzyma demona, póki jest sł
          std::string{"not-taking"});
 }
 
-TRIAL("Znajomi: zawołanie szuka też majakiem, jedno naraz, a odmowa mówi, kto kogo nie zna") {
+TRIAL("Friends: a call also seeks with the beacon, one at a time, and a refusal says who does not know whom") {
     const stdfs::path asking = nooked("twa-znajomi-krag-prosi");
     const Giving giver{nooked("twa-znajomi-krag-daje"), Arranged{0, std::uint16_t{0}, nullptr, 300ms, true}};
     const Giving asker = both(asking);
@@ -625,14 +643,14 @@ TRIAL("Znajomi: zawołanie szuka też majakiem, jedno naraz, a odmowa mówi, kto
     how.beacon_to = {talcite::net::Address::loopback(talcite::net::Family::four, *giver.beacon())};
     how.seeking = talcite::net::Patience{1500};
 
-    // Majak odpowiada tylko za znajomych, z którymi jest zgoda — nie za prośbę, która czeka.
+    // The beacon answers only for friends with an agreement, not for a request that is waiting.
     const std::string waiting =
         befriended(giver, coined(Alphabet::mixed, {}), talcite::net::Address::loopback(talcite::net::Family::four, 9).spelled(), "Nikt");
 
     ought(decent_friend_id(waiting));
     ought(whereabouts({}, friend_label(waiting), false, how, twa::codecs::json()).await().empty());
 
-    // Znak prośby, która czeka, nie otwiera rozmowy znajomego — klucza jeszcze nie ma.
+    // The mark of a waiting request does not open a friend's talk; there is no key yet.
     same(refusal(Visit::called(giver.address(), Kin{waiting, talcite::random(friend_key_size)}, "obcy-komputer", ciphers(),
                                twa::codecs::json())),
          std::string{"unknown"});
@@ -641,8 +659,8 @@ TRIAL("Znajomi: zawołanie szuka też majakiem, jedno naraz, a odmowa mówi, kto
     Kindred kith;
     Circle circle{kith, how, twa::codecs::json(), Pace{}, loop};
 
-    // Zapamiętany adres już nieważny — znajomego znajduje majak w tej sieci. Drugie zawołanie
-    // w trakcie pierwszego to to samo zawołanie.
+    // The remembered address is no longer valid, so the beacon finds the friend on the local network.
+    // A second call during the first one is the same call.
     Friend moved = stored.front();
 
     moved.reaches = {talcite::net::Address::loopback(talcite::net::Family::four, 9).spelled()};
@@ -659,7 +677,8 @@ TRIAL("Znajomi: zawołanie szuka też majakiem, jedno naraz, a odmowa mówi, kto
     ought(std::find(kith.all.front().reaches.begin(), kith.all.front().reaches.end(), giver.address().spelled()) !=
           kith.all.front().reaches.end());
 
-    // Znak, którego druga strona nie zna — nas już tam nie ma; ten sam znak z innym kluczem — klucze się rozeszły.
+    // A mark the other side does not know means we are gone there; the same mark with another key
+    // means the keys have diverged.
     Friend forgotten = stored.front();
 
     forgotten.id = friend_id();
@@ -684,7 +703,7 @@ TRIAL("Znajomi: zawołanie szuka też majakiem, jedno naraz, a odmowa mówi, kto
     circle.close();
 }
 
-TRIAL("Znajomi: krzywa prośba — krótka połowa klucza, znak, który już jest, i przywitanie z dwoma znakami") {
+TRIAL("Friends: a malformed request, a short key half, a mark already taken and a greeting with two marks") {
     const Giving giver = both(nooked("twa-znajomi-krzywe-daje"));
     const auto [invitation, code] = giver.invited(friends_only());
     const std::string id = friend_id();
@@ -703,7 +722,7 @@ TRIAL("Znajomi: krzywa prośba — krótka połowa klucza, znak, który już jes
 
     visit.close();
 
-    // Przywitanie ze znakiem zaproszenia i znakiem przyjaźni naraz to odmowa, nie wybór jednego z nich.
+    // A greeting with both an invitation label and a friendship mark is refused; neither is chosen.
     const twa::codecs::Json json = twa::codecs::json();
 
     talcite::net::Stream stream = talcite::net::Stream::connect(giver.address(), patience).await();

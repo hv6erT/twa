@@ -17,31 +17,38 @@
 
 #include "keeping.hpp"
 
-// **Pobieranie w tle** (S1b, strona biorącego). Jedno zlecenie naraz, po kolei — łącze jest jedno,
-// a dwa pobrania naraz skończyłyby się oba później niż po kolei. Krok po kroku, każdy na wątku pętli
-// demona (`on(loop)`):
+// Fetching in the background, on the taking side. The `Fetcher` takes the daemon's fetches one at a
+// time, in order: there is a single link, and two fetches at once would both finish later than one
+// after the other. Step by step, each on the daemon loop's thread (`on(loop)`):
 //
-// 1. **Gdzie**: adresy podane przez człowieka, każdy rozwiązany (nazwa może mieć kilka adresów);
-//    bez adresów — majak w tej sieci (`nearby`).
-// 2. **Rozmowa**: adresy po kolei, aż któryś przyjmie. Odmowa na stałe (zły kod, odwołane…) kończy
-//    zlecenie tylko wtedy, gdy odmówiły wszystkie — inny komputer pod jednym z adresów mógł nie znać
-//    etykiety, a udostępniający jest pod następnym.
-// 3. **Las** z udostępniającego, zestawiony z tym, co już sprawdzone (`relisted`), i miejsce na dysku:
-//    za mało — kłopot, nie odmowa; człowiek może zrobić miejsce.
-// 4. **Pliki** po kolei, kawałkami po 8 MiB od pierwszego niesprawdzonego bajtu, do `.twa/fetched`.
-//    Plik krótszy na dysku niż to, co zapisano jako sprawdzone (ktoś go ruszył), zaczyna od zera —
-//    zapis za końcem zostawiłby dziurę zer w środku filmu. Zmieniony u źródła (`changed`) — nowa
-//    rozmowa i nowy las, ten plik od zera; najwyżej trzy razy, potem kłopot i przerwa.
-// 5. **Gotowe**: puste pliki z lasu na dysk, czas zmiany każdego pliku taki jak u źródła (porównanie
-//    skrzynki widzi wtedy po obu stronach to samo), na Windows znak pochodzenia z sieci przy pliku
-//    ze skrzynki znajomego, zlecenie gotowe, słowo wyzerowane.
+// 1. Where: the addresses the user gave, each resolved (a name can have several addresses); with no
+//    addresses, the beacon in this network (`nearby`).
+// 2. Talk: the addresses in turn, until one accepts. A lasting refusal (a wrong code, a cancelled
+//    invitation, ...) ends the fetch only when all of them refused: another computer at one of the
+//    addresses may not have known the label, while the sharing one is at the next.
+// 3. The forest from the sharing side, matched against what is already verified (`relisted`), and
+//    the space on disk: too little is a trouble, not a refusal, since the user can make room.
+// 4. The files in turn, in chunks of 8 MiB from the first unverified byte, into .twa/fetched. A
+//    file shorter on disk than what was recorded as verified (someone touched it) starts from zero:
+//    writing past the end would leave a hole of zeros in the middle of a film. A file changed at
+//    the source (`changed`) means a new talk and a new forest, and that file from zero; at most
+//    three times, then a trouble and a pause.
+// 5. Done: the empty files from the forest go to disk, each file's modification time is set to the
+//    source's (so comparing a mailbox sees the same on both sides), on Windows each file gets the
+//    mark of coming from the internet, the fetch is finished and the code word wiped.
 //
-// Pobranie ze skrzynki znajomego (S2d) idzie tą samą drogą, tylko rozmowa uzgadnia klucz przyjaźni,
-// a las jest lasem skrzynki.
+// A fetch from a friend's mailbox goes the same way, except that the talk agrees on the friendship
+// key and the forest is the mailbox's.
 //
-// Kłopot (sieć, odmowa na chwilę, brak miejsca) zapisuje się w zleceniu i wraca po `Pace::retry`.
-// Wstrzymanie, odwołanie i zapomnienie zlecenia przerywają rozmowę od razu: każdy krok sprawdza swoje
-// pokolenie (`generation`) i to, czy zlecenie wciąż czeka, zanim ruszy dalej.
+// A trouble (the network, a refusal for the moment, no space) is recorded in the fetch and comes
+// back after `Pace::retry`. Pausing, cancelling or forgetting a fetch interrupts the talk at once:
+// every step checks its generation (`generation`) and whether the fetch is still waiting before it
+// moves on.
+//
+// The fetcher reaches the daemon's fetches through a `Holder`, from the loop's thread; a pointer it
+// returns lives until the end of the current step. `Holder::kin` gives the friend of a mailbox
+// fetch by its key, and `Holder::touched` saves a fetch that changed and raises the event; its
+// `lasting` says the state changed, not only the progress.
 namespace twa::share {
 
 namespace {
@@ -52,7 +59,8 @@ using Clock = std::chrono::steady_clock;
 
 constexpr int changes_allowed = 3;
 
-// `host:port` albo `[IPv6]:port` — w postaci z `reaches_of`, więc rozbiór nie musi niczego sprawdzać.
+// "host:port" or "[IPv6]:port", in the form that `reaches_of` produces, so taking it apart needs no
+// checks.
 std::pair<std::string, std::uint16_t> split(const std::string& reach) {
     const std::size_t colon = reach.rfind(':');
 
@@ -66,10 +74,13 @@ std::pair<std::string, std::uint16_t> split(const std::string& reach) {
 }
 
 struct Fetcher::Held : std::enable_shared_from_this<Held> {
+    // Keeps what one fetcher needs: its holder, the way of taking, the JSON seam, the pace and the
+    // loop.
     Held(Holder& holder_given, Taking how_given, codecs::Json json_given, Pace pace_given, talcite::Loop& loop_given)
         : holder(holder_given), how(std::move(how_given)), json(std::move(json_given)), pace(pace_given), loop(loop_given) {}
 
-    // Zlecenie bieżące, jeśli to wciąż ten krok i zlecenie czeka; inaczej koniec rozmowy.
+    // The current fetch, if this is still the same step and the fetch is waiting; otherwise the
+    // talk ends.
     [[nodiscard]] Fetch* alive(std::uint64_t which) {
         if (!current || generation != which) return nullptr;
 
@@ -84,6 +95,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         return one;
     }
 
+    // Follows the daemon's list of fetches. With a fetch running it only checks that it still
+    // waits; otherwise it starts the first waiting fetch whose pause after a trouble has passed.
     void synced(const std::vector<Fetch>& all) {
         if (current) {
             static_cast<void>(alive(generation));
@@ -105,6 +118,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         }
     }
 
+    // Starts a fetch in a new generation: by its given addresses, or, without any, by the beacon.
     void started(const std::string& id) {
         current = id;
 
@@ -133,6 +147,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         resolved(which, 0, {});
     }
 
+    // Resolves the given addresses one by one and gathers the results without repeats; an address
+    // that does not resolve is skipped. Then the talk begins.
     void resolved(std::uint64_t which, std::size_t at, std::vector<talcite::net::Address> found) {
         Fetch* one = alive(which);
 
@@ -157,6 +173,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // Tries the addresses in turn until one accepts. With none left it is a refusal when every
+    // address refused for good, and a trouble otherwise.
     void connected(std::uint64_t which, std::vector<talcite::net::Address> candidates, std::size_t at,
                    std::vector<std::string> refusals) {
         Fetch* one = alive(which);
@@ -178,7 +196,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         const auto shared_refusals = std::make_shared<std::vector<std::string>>(std::move(refusals));
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        // Ze skrzynki: klucz przyjaźni zamiast kodu; znajomego, którego już nie ma, nie ma jak zawołać.
+        // From a mailbox: the friendship key instead of the code; a friend who is gone cannot be
+        // called.
         talcite::Promise<Visit> knocking = [&]() {
             if (one->kin.empty()) return Visit::made((*shared_candidates)[at], one->code, holder.person(), how.agreements, how.cipher, json);
 
@@ -219,6 +238,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // Asks for the forest of the shared folder (or of the mailbox) and matches it with what is
+    // verified.
     void listed(std::uint64_t which) {
         if (alive(which) == nullptr) return;
 
@@ -235,7 +256,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
 
                      if (one == nullptr) return;
 
-                     // Sito przed wszystkim: plik zatrzymany regułą człowieka nie trafia na dysk wcale.
+                     // The sieve comes before everything: a file stopped by the user's rule never
+                     // reaches the disk.
                      relisted(*one, sifted(forest, self->how.sieve));
                      self->holder.touched(true);
                      self->spaced(which);
@@ -245,7 +267,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
-    // Miejsce na dysku na resztę. System, który nie umie powiedzieć, ile ma miejsca, nie zatrzymuje.
+    // Space on disk for the rest. A system that cannot say how much space it has does not stop the
+    // fetch.
     void spaced(std::uint64_t which) {
         Fetch* one = alive(which);
 
@@ -271,6 +294,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // Opens the first file that is not fully verified and goes on with its chunks; with every file
+    // done, moves on to the empty ones.
     void next_file(std::uint64_t which) {
         Fetch* one = alive(which);
 
@@ -312,6 +337,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // Reads and writes the next chunk of a file, at most `widest_read` bytes, and records it as
+    // verified. A `changed` refusal starts the file over in a new talk.
     void chunk(std::uint64_t which, std::size_t at) {
         Fetch* one = alive(which);
 
@@ -364,8 +391,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
-    // Plik zmieniony u źródła: od zera, w nowej rozmowie — las liczy się raz na rozmowę, więc tylko
-    // nowa pokaże plik takim, jaki jest teraz.
+    // A file changed at the source: from zero, in a new talk. The forest is taken once per talk, so
+    // only a new one shows the file as it is now.
     void changed(std::uint64_t which) {
         Fetch* one = alive(which);
 
@@ -373,8 +400,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
 
         if (++changes > changes_allowed) return troubled(which, "changed");
 
-        // Sprawdzone bajty tego pliku przepadną same: nowy las ma inny rozmiar albo czas, a `relisted`
-        // zachowuje tylko plik taki sam co do joty.
+        // The verified bytes of this file are dropped on their own: the new forest has another size
+        // or time, and `relisted` keeps only a file that is exactly the same.
         one->listed = false;
 
         const std::string id = one->id;
@@ -384,7 +411,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         started(id);
     }
 
-    // Puste pliki z lasu: kawałków nie mają, więc na dysk idą na końcu, każdy osobno.
+    // The empty files of the forest: they have no chunks, so they go to disk at the end, each on
+    // its own.
     void emptied(std::uint64_t which, std::size_t at) {
         Fetch* one = alive(which);
 
@@ -408,14 +436,16 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // The mailbox the fetch takes from, or nothing for a fetch by invitation.
     [[nodiscard]] std::optional<std::string> one_box(std::uint64_t which) {
         const Fetch* one = alive(which);
 
         return one == nullptr || one->box.empty() ? std::nullopt : std::optional<std::string>{one->box};
     }
 
-    // Czas zmiany jak u źródła i znak pochodzenia z sieci, plik po pliku — z zaproszenia i ze skrzynki
-    // znajomego tak samo: jedno i drugie przyszło z innego komputera.
+    // The modification time as at the source and the mark of coming from the internet, file by
+    // file; the same for an invitation and a friend's mailbox, since both came from another
+    // computer.
     void stamped(std::uint64_t which, std::size_t at) {
         Fetch* one = alive(which);
 
@@ -438,6 +468,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // Marks the fetch as finished and ends the talk.
     void completed(std::uint64_t which) {
         Fetch* one = alive(which);
 
@@ -448,7 +479,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         holder.touched(true);
     }
 
-    // Odmowa w trakcie rozmowy: na stałe kończy zlecenie, na chwilę — kłopot.
+    // A refusal during the talk: a lasting one ends the fetch, one for the moment is a trouble.
     void missed(std::uint64_t which, const std::exception& why) {
         const auto* refusal = dynamic_cast<const Refused*>(&why);
 
@@ -457,6 +488,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         troubled(which, refusal != nullptr ? refusal->reason() : std::string{why.what()});
     }
 
+    // Records a trouble in the current fetch and schedules the next try after `Pace::retry`.
     void troubled(std::uint64_t which, const std::string& what) {
         if (!current || generation != which) return;
 
@@ -469,6 +501,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         holder.touched(true);
     }
 
+    // Records a lasting refusal in the current fetch; it is not tried again.
     void refused(std::uint64_t which, const std::string& reason) {
         if (!current || generation != which) return;
 
@@ -481,6 +514,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         holder.touched(true);
     }
 
+    // Ends the current talk: a new generation, so late answers of the old steps are ignored, and
+    // the connection and the open file are closed.
     void stopped() {
         ++generation;
         current.reset();
@@ -496,6 +531,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         }
     }
 
+    // Holds the step's promise until the next one replaces it, and starts it.
     void step(talcite::Promise<void> next) {
         flight.emplace(std::move(next));
         flight->start();
@@ -516,17 +552,23 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
     std::map<std::string, Clock::time_point> next_try;
 };
 
+// Creates a fetcher over the daemon's fetches; it does nothing until the first `synced`.
 Fetcher::Fetcher(Holder& holder, Taking how, codecs::Json json, Pace pace, talcite::Loop& loop)
     : held_(std::make_shared<Held>(holder, std::move(how), std::move(json), pace, loop)) {}
 
+// Takes in the daemon's current list of fetches and starts the next one when nothing runs.
 void Fetcher::synced(const std::vector<Fetch>& all) { held_->synced(all); }
 
+// The id of the fetch in progress, if any.
 std::optional<std::string> Fetcher::running() const { return held_->current; }
 
+// The user asks for a try now: the pause after a fetch's trouble is dropped.
 void Fetcher::hurried(const std::string& id) { held_->next_try.erase(id); }
 
+// A new sieve from twa's settings, for every following forest.
 void Fetcher::sieved(Sieve sieve) { held_->how.sieve = std::move(sieve); }
 
+// Stops the current talk, if one is running.
 void Fetcher::close() { held_->stopped(); }
 
 }

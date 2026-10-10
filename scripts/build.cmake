@@ -1,24 +1,25 @@
-# Budowa wydań twa dla wszystkich systemów — jeden skrypt na hoście Linux i Windows (a dla macOS na
-# Macu), bez maszyn wirtualnych tam, gdzie się da.
+# Builds twa releases for all systems: one script on a Linux or Windows host (and on a Mac for
+# macOS), without virtual machines wherever possible.
 #
-#   cmake -P scripts/build.cmake <cel>... [opcje]
+#   cmake -P scripts/build.cmake <target>... [options]
 #   cmake -P scripts/build.cmake list
 #
-# Cele: windows-x86_64, windows-aarch64, windows7-x86_64, linux-x86_64, linux-aarch64,
+# Targets: windows-x86_64, windows-aarch64, windows7-x86_64, linux-x86_64, linux-aarch64,
 # freebsd14-x86_64, freebsd14-aarch64, freebsd15-x86_64, freebsd15-aarch64, macos-universal,
-# a także `all` — wszystkie, które ten host zbuduje.
+# and `all`: every target this host can build.
 #
-# Opcje:
-#   --steps=fetch,build,test,package   które kroki (domyślnie wszystkie po kolei)
-#   --out=<katalog>                    gdzie budować (domyślnie out/release obok źródeł)
-#   --jobs=<n>                         ile zadań naraz (domyślnie liczba rdzeni)
-#   --contact=<adres>                  kontakt w User-Agencie (jak TWA_CONTACT w CMake)
-#   --maintainer=<kto>                 opiekun w paczkach .deb, .rpm i .pkg (domyślnie autor, „hv6erT”)
-#   --no-tests                         bez budowania i uruchamiania prób
+# Options:
+#   --steps=fetch,build,test,package   which steps to run (default: all of them, in order)
+#   --out=<dir>                        where to build (default: out/release next to the sources)
+#   --jobs=<n>                         how many jobs at once (default: the number of cores)
+#   --contact=<address>                contact in the User-Agent (like TWA_CONTACT in CMake)
+#   --maintainer=<who>                 maintainer of .deb/.rpm/.pkg (default: the author, "hv6erT")
+#   --no-tests                         neither build nor run the tests
 #
-# Narzędzia (llvm-mingw, Zig, Ninja, nfpm, NSIS) i to, czego potrzebuje OpenSSL, skrypt pobiera sam
-# — z przypiętym skrótem SHA-256 (scripts/lib/deps.cmake) — do out/release/cache i out/release/tools.
-# Do systemu nie trafia nic. Potrzebny jest tylko CMake 3.21+ i — dla prób Windows na Linuksie — Wine.
+# The script downloads the tools (llvm-mingw, Zig, Ninja, nfpm, NSIS) and what OpenSSL needs by
+# itself, each with a pinned SHA-256 digest (scripts/lib/deps.cmake), into out/release/cache and
+# out/release/tools. Nothing is installed into the system. Only CMake 3.21+ is needed, plus Wine
+# for the Windows tests on Linux.
 cmake_minimum_required(VERSION 3.21)
 
 get_filename_component(twa_scripts "${CMAKE_CURRENT_LIST_DIR}" ABSOLUTE)
@@ -33,7 +34,7 @@ include("${twa_scripts}/lib/windows7.cmake")
 
 twa_detect_host()
 
-# --- Polecenie ------------------------------------------------------------------------------------------
+# --- Command line ---------------------------------------------------------------------------------------
 set(wanted "")
 set(steps fetch build test package)
 set(twa_out "${twa_source}/out/release")
@@ -74,7 +75,7 @@ foreach(at RANGE 0 ${last})
   elseif(one STREQUAL "--no-tests")
     set(with_tests FALSE)
   elseif(one MATCHES "^-")
-    message(FATAL_ERROR "Nie znam opcji ${one}. Opis na początku scripts/build.cmake.")
+    message(FATAL_ERROR "Unknown option ${one}. The options are described at the top of scripts/build.cmake.")
   else()
     list(APPEND wanted "${one}")
   endif()
@@ -82,7 +83,7 @@ endforeach()
 
 foreach(step IN LISTS steps)
   if(NOT step MATCHES "^(fetch|build|test|package)$")
-    message(FATAL_ERROR "Nie znam kroku ${step}. Kroki: fetch, build, test, package.")
+    message(FATAL_ERROR "Unknown step ${step}. Steps: fetch, build, test, package.")
   endif()
 endforeach()
 
@@ -97,30 +98,30 @@ set(twa_packages "${twa_out}/packages")
 get_property(all_targets GLOBAL PROPERTY twa_targets)
 
 if(wanted STREQUAL "list" OR NOT wanted)
-  message("Host: ${twa_host_os} ${twa_host_arch}, rdzenie: ${twa_host_cores}.")
-  message("Cele (zbuduje / próby):")
+  message("Host: ${twa_host_os} ${twa_host_arch}, cores: ${twa_host_cores}.")
+  message("Targets (builds / tests):")
 
   foreach(name IN LISTS all_targets)
     twa_target_buildable(${name} can why)
     twa_target_runner(${name} runner run_why)
 
     if(can)
-      set(build_said "tak")
+      set(build_said "yes")
     else()
-      set(build_said "nie — ${why}")
+      set(build_said "no, ${why}")
     endif()
 
     if(runner)
       set(run_said "${runner}")
     else()
-      set(run_said "nie — ${run_why}")
+      set(run_said "no, ${run_why}")
     endif()
 
     message("  ${name}: ${build_said} / ${run_said}")
   endforeach()
 
   if(NOT wanted)
-    message("\nUżycie: cmake -P scripts/build.cmake <cel>... [--steps=…] — opis na początku skryptu.")
+    message("\nUsage: cmake -P scripts/build.cmake <target>... [--steps=...]; the options are described at the top of the script.")
   endif()
 
   return()
@@ -135,18 +136,18 @@ if(wanted STREQUAL "all")
     if(can)
       list(APPEND wanted ${name})
     else()
-      message(STATUS "Pomijam ${name}: ${why}.")
+      message(STATUS "Skipping ${name}: ${why}.")
     endif()
   endforeach()
 endif()
 
-# --- Źródła i wersja --------------------------------------------------------------------------------------
+# --- Sources and version ----------------------------------------------------------------------------------
 get_filename_component(talcite_dir "${twa_source}/../talcite" ABSOLUTE)
 get_filename_component(adapters_dir "${twa_source}/../talcite-adapters" ABSOLUTE)
 
 foreach(needed "${talcite_dir}" "${adapters_dir}")
   if(NOT EXISTS "${needed}/CMakeLists.txt")
-    message(FATAL_ERROR "Nie znajduję ${needed} — talcite i talcite-adapters leżą obok twa.")
+    message(FATAL_ERROR "Cannot find ${needed}: talcite and talcite-adapters must lie next to twa.")
   endif()
 endforeach()
 
@@ -154,10 +155,10 @@ file(STRINGS "${twa_source}/CMakeLists.txt" declared REGEX "^project\\(twa VERSI
 string(REGEX REPLACE "^project\\(twa VERSION ([0-9.]+).*$" "\\1" twa_version "${declared}")
 
 if(NOT twa_version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-  message(FATAL_ERROR "Nie odczytałem wersji twa z CMakeLists.txt.")
+  message(FATAL_ERROR "Could not read the twa version from CMakeLists.txt.")
 endif()
 
-# --- Narzędzia hosta ----------------------------------------------------------------------------------------
+# --- Host tools ---------------------------------------------------------------------------------------------
 function(twa_host_tool kind result)
   if(twa_host_os STREQUAL "darwin")
     set(host darwin)
@@ -178,10 +179,11 @@ function(twa_host_tool kind result)
     twa_unpack(nfpm-${host} where)
     set(made "${where}/nfpm${twa_exe}")
   else()
-    message(FATAL_ERROR "Nie znam narzędzia ${kind}.")
+    message(FATAL_ERROR "Unknown tool ${kind}.")
   endif()
 
-  # Zip nie niesie praw wykonania — po rozpakowaniu na Linuksie program trzeba nimi oznaczyć.
+  # A zip archive does not carry execute permissions, so after unpacking outside Windows the program
+# has to be marked executable.
   if(NOT kind MATCHES "^llvm-mingw-" AND NOT CMAKE_HOST_WIN32)
     file(CHMOD "${made}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
   endif()
@@ -189,12 +191,12 @@ function(twa_host_tool kind result)
   set(${result} "${made}" PARENT_SCOPE)
 endfunction()
 
-# --- Jeden cel ----------------------------------------------------------------------------------------------
+# --- One target ---------------------------------------------------------------------------------------------
 function(twa_one name)
   twa_target_buildable(${name} can why)
 
   if(NOT can)
-    message(FATAL_ERROR "${name} nie zbuduje się na tym hoście: ${why}.")
+    message(FATAL_ERROR "${name} cannot be built on this host: ${why}.")
   endif()
 
   twa_target_get(${name} SYSTEM system)
@@ -247,7 +249,7 @@ function(twa_one name)
 
       list(APPEND configure "-DCMAKE_TOOLCHAIN_FILE=${toolchain_file}")
 
-      # Pamięć podręczna Ziga w drzewie budowy, nie w katalogu domowym.
+      # Zig's cache lives in the build tree, not in the home directory.
       list(APPEND environment "ZIG_GLOBAL_CACHE_DIR=${twa_cache}/zig" "ZIG_LOCAL_CACHE_DIR=${build}/zig-cache")
 
       set(ENV{ZIG_GLOBAL_CACHE_DIR} "${twa_cache}/zig")
@@ -306,16 +308,16 @@ function(twa_one name)
   endif()
 endfunction()
 
-# --- Próby ------------------------------------------------------------------------------------------------
-# Trzy zestawy: twa, talcite i przejściówki. Natywnie każdy ma przejść cały.
+# --- Tests ------------------------------------------------------------------------------------------------
+# Three suites: twa, talcite and the adapters. Natively each one has to pass in full.
 #
-# Pod Wine część prób pada przez sam Wine (zastępowanie otwartego pliku, obserwowanie drzewa, listy
-# dostępu) — spis z powodami w scripts/wine-known.txt. Te krok wybacza i wymienia; każdą inną porażkę
-# powtarza osobno (`--only`) do dwóch razy, bo pod Wine czasy bywają chwiejne. Próba, która pada
-# i wtedy, zatrzymuje budowę.
+# Under Wine some tests fail because of Wine itself (replacing an open file, watching a tree, access
+# control lists); scripts/wine-known.txt lists them with the reasons. This step forgives and lists
+# those. It reruns every other failure on its own (`--only`) up to two times, because timing under
+# Wine can be unsteady. A test that still fails stops the build.
 
-# Nazwy prób niosą średniki i nawiasy kwadratowe, których listy CMake nie znoszą — na czas obróbki
-# stoją za nie znaki sterujące.
+# Test names contain semicolons and square brackets, which CMake lists cannot hold, so control
+# characters stand in for them while the names are processed.
 string(ASCII 1 twa_semicolon)
 string(ASCII 2 twa_open)
 string(ASCII 3 twa_close)
@@ -335,7 +337,7 @@ function(twa_shown text result)
   set(${result} "${text}" PARENT_SCOPE)
 endfunction()
 
-# Wiersze „zestaw: nazwa” z wine-known.txt, bez komentarzy.
+# The "suite: name" lines of wine-known.txt, without the comments.
 function(twa_wine_known result)
   file(READ "${twa_scripts}/wine-known.txt" text)
   twa_hidden("${text}" text)
@@ -352,8 +354,9 @@ function(twa_wine_known result)
   set(${result} "${known}" PARENT_SCOPE)
 endfunction()
 
-# Jeden bieg zestawu (albo jednej próby): kod wyjścia, czy zestaw doszedł do podsumowania (bez niego
-# program padł w biegu i nazwy porażek nie mówią wszystkiego) i nazwy prób, które padły (ukryte).
+# One run of a suite (or of a single test). Returns the exit code, whether the suite reached the
+# summary (without it the program died mid-run and the failure names do not tell everything), and
+# the names of the failed tests, with control characters standing in (see twa_hidden).
 function(twa_suite_run runner program where code ended failed)
   set(command "${program}" ${ARGN})
 
@@ -395,7 +398,7 @@ function(twa_test name build)
   twa_target_runner(${name} runner why)
 
   if(NOT runner)
-    message(STATUS "Próby ${name} pominięte: ${why}.")
+    message(STATUS "Tests of ${name} skipped: ${why}.")
     return()
   endif()
 
@@ -412,15 +415,15 @@ function(twa_test name build)
     list(FILTER found EXCLUDE REGEX "/CMakeFiles/")
 
     if(NOT found)
-      message(STATUS "Nie ma ${suite} w ${build}.")
-      list(APPEND broken "${suite}: nie zbudowany")
+      message(STATUS "No ${suite} in ${build}.")
+      list(APPEND broken "${suite}: not built")
       continue()
     endif()
 
     list(GET found 0 program)
     get_filename_component(where "${program}" DIRECTORY)
 
-    message(STATUS "Próby ${name}: ${suite} (${runner})")
+    message(STATUS "Tests of ${name}: ${suite} (${runner})")
 
     twa_suite_run(${runner} "${program}" "${where}" code ended fell)
 
@@ -429,7 +432,7 @@ function(twa_test name build)
     endif()
 
     if(NOT ended OR NOT fell)
-      list(APPEND broken "${suite}: wyszedł kodem ${code}, nie doszedłszy do końca albo bez nazwanej porażki")
+      list(APPEND broken "${suite}: exited with code ${code} without reaching the summary or without naming a failure")
       continue()
     endif()
 
@@ -452,7 +455,7 @@ function(twa_test name build)
       set(again 1)
 
       foreach(turn 1 2)
-        message(STATUS "Powtarzam osobno (${turn}/2): ${asked}")
+        message(STATUS "Rerunning on its own (${turn}/2): ${asked}")
 
         twa_suite_run(${runner} "${program}" "${where}" again again_ended ignored --only "${asked}")
 
@@ -475,9 +478,9 @@ function(twa_test name build)
     endif()
 
     if(kind STREQUAL "forgiven")
-      set(heading "Pod Wine padły przez sam Wine (wine-known.txt)")
+      set(heading "Failed under Wine because of Wine itself (wine-known.txt)")
     else()
-      set(heading "Pod Wine padły i przeszły przy powtórce")
+      set(heading "Failed under Wine and passed on a rerun")
     endif()
 
     list(JOIN ${kind} "\n  " listed)
@@ -488,7 +491,7 @@ function(twa_test name build)
   if(broken)
     list(JOIN broken "\n  " listed)
     twa_shown("${listed}" listed)
-    message(FATAL_ERROR "Próby ${name} nie przeszły:\n  ${listed}\nPaczek z tego nie robię.")
+    message(FATAL_ERROR "Tests of ${name} failed:\n  ${listed}\nNo packages are made from this build.")
   endif()
 endfunction()
 
@@ -497,5 +500,5 @@ foreach(name IN LISTS wanted)
 endforeach()
 
 if("package" IN_LIST steps)
-  message(STATUS "Paczki w ${twa_packages}")
+  message(STATUS "Packages in ${twa_packages}")
 endif()

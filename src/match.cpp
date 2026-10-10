@@ -11,15 +11,16 @@
 
 #include "talcite/encoding.hpp"
 
-// **Ocena kandydatów — u nas, nie u źródła.** Źródła mają różne skale trafności albo żadnej, więc
-// porównujemy każdego kandydata z tym, co rozpoznaliśmy lokalnie, jedną miarą:
+// Candidates are scored here, not by the source. Sources have different relevance scales or none
+// at all, so every candidate is compared with what was recognized locally, by one measure:
 //
-//     wynik = 0,6 · tytuł + 0,3 · rok + 0,1 · rodzaj,   każdy składnik w [0, 1].
+//     score = 0.6 * title + 0.3 * year + 0.1 * kind,   each term in [0, 1].
 //
-// Kandydat **rozstrzyga**, gdy ma co najmniej 0,85 i o co najmniej 0,10 wyprzedza drugiego (albo jest
-// jedyny). Zgodny tytuł i rok to 1; sam zgodny tytuł bez roku po naszej stronie to 0,85 — rozstrzyga
-// tylko wtedy, gdy nikt inny nie stoi blisko, więc przeróbka pod tym samym tytułem zostaje „do
-// potwierdzenia". Wagi i progi to punkt wyjścia do strojenia na nagraniach, nie prawda objawiona.
+// A candidate is decisive when it has at least 0.85 and leads the second by at least 0.10 (or is the
+// only one). A matching title and year give 1; a matching title alone, with no year on our side,
+// gives 0.85, which decides only when nobody else is close, so a remake under the same title stays
+// "to confirm". The weights and thresholds are a starting point for tuning against recorded
+// responses, not settled truth.
 namespace twa::shelf {
 
 namespace {
@@ -31,25 +32,27 @@ constexpr double kind_weight = 0.1;
 constexpr double enough = 0.85;
 constexpr double ahead = 0.10;
 
-// Porównania wyników niosą błąd zaokrąglenia: 0,6 + 0,15 + 0,1 w liczbach zmiennoprzecinkowych nie
-// musi dać dokładnie 0,85, a próg ma być progiem.
+// Comparisons of scores carry rounding error: 0.6 + 0.15 + 0.1 in floating point need not give
+// exactly 0.85, and a threshold has to work as a threshold.
 constexpr double slack = 1e-9;
 
-// Kandydat z innym numerem w tytule traci tyle: „Obcy" i „Obcy 3" to różne filmy, choć litery prawie
-// te same.
+// The factor a candidate with a different number in its title is scaled by: "Alien" and "Alien 3"
+// are different films, though their letters are nearly the same.
 constexpr double numbered = 0.4;
 
-// Album (L12d): w zgodności tytułu waży też wykonawca, gdy znają go obie strony — „The Wall" Pink
-// Floyd i „The Wall" kogoś innego to różne albumy pod tym samym tytułem.
+// For an album the artist also weighs in the title match when both sides know it: "The Wall" by
+// Pink Floyd and "The Wall" by someone else are different albums under the same title.
 constexpr double by_share = 0.25;
 
-// Litery łacińskie z Latin-1 i Latin Extended-A sprowadzone do liter bez znaków. Znak w tablicy to
-// litera; `A` znaczy „ae", `T` — „th", `S` — „ss", `J` — „ij", `Q` — „oe", a odstęp — rozdzielnik.
+// The Latin letters of Latin-1 and Latin Extended-A reduced to plain letters. A character in the
+// table is a letter; `A` means "ae", `T` "th", `S` "ss", `J` "ij", `Q` "oe", and a space means a
+// separator.
 constexpr std::string_view latin1 = "aaaaaaAceeeeiiiidnooooo ouuuuyTSaaaaaaAceeeeiiiidnooooo ouuuuyTy";
 constexpr std::string_view extended =
     "aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiiiJJjjkkkllllllllllnnnnnnnnnooooooQQrrrrrrssssssssttttttuuuuuuuuuuuu"
     "wwyyyzzzzzzs";
 
+// Appends the plain spelling of one table mark: a letter as is, the capitals for their pairs.
 void spelled(char mark, std::u32string& into) {
     switch (mark) {
         case 'A': into += U"ae"; return;
@@ -61,8 +64,8 @@ void spelled(char mark, std::u32string& into) {
     }
 }
 
-// Liczby rzymskie od II do IX jako cyfry, żeby „Rocky II" i „Rocky 2" były jednym tytułem.
-// Pojedyncze I, V i X zostają słowami — to zbyt często zwykłe słowa („I", „X-Men").
+// Roman numerals from II to IX as digits, so that "Rocky II" and "Rocky 2" are one title. A single
+// I, V or X stays a word, since these are too often ordinary words ("I", "X-Men").
 std::u32string arabic(const std::u32string& word) {
     static const std::vector<std::pair<std::u32string, std::u32string>> roman{
         {U"ii", U"2"}, {U"iii", U"3"}, {U"iv", U"4"}, {U"vi", U"6"}, {U"vii", U"7"}, {U"viii", U"8"}, {U"ix", U"9"}};
@@ -73,9 +76,9 @@ std::u32string arabic(const std::u32string& word) {
     return word;
 }
 
-// **Tytuł w postaci do porównania**: małe litery, łacińskie bez znaków diakrytycznych, cyrylica
-// małymi literami, liczby rzymskie cyframi, a interpunkcja i symbole jako odstęp; odstępy sklejone,
-// bez brzegów. Pozostałe pisma zostają, jakie są — porównują się same ze sobą.
+// A title in the form used for comparison: lowercase, Latin letters without diacritics, Cyrillic in
+// lowercase, Roman numerals as digits, punctuation and symbols as spaces; runs of spaces collapsed,
+// none at the edges. Other scripts stay as they are and compare only with themselves.
 std::u32string plain(std::string_view title) {
     std::u32string made;
 
@@ -113,7 +116,7 @@ std::u32string plain(std::string_view title) {
         }
     }
 
-    // Słowa od nowa, z liczbami rzymskimi jako cyframi; odstęp na końcu nie daje słowa.
+    // The words again, with Roman numerals as digits; a trailing space makes no word.
     std::u32string words;
     std::size_t from = 0;
 
@@ -132,7 +135,7 @@ std::u32string plain(std::string_view title) {
     return words;
 }
 
-// Odległość edycyjna Levenshteina, w znakach, jednym wierszem tablicy.
+// The Levenshtein edit distance, in characters, computed with a single row of the table.
 std::size_t distance(const std::u32string& one, const std::u32string& two) {
     std::vector<std::size_t> row(two.size() + 1);
 
@@ -155,7 +158,8 @@ std::size_t distance(const std::u32string& one, const std::u32string& two) {
     return row[two.size()];
 }
 
-// Numery w tytule, w kolejności: słowa z samych cyfr (liczby rzymskie są nimi już po `plain`).
+// The numbers in a title, in order: words made of digits only (Roman numerals already are digits
+// after `plain`).
 std::vector<std::u32string> numbers(const std::u32string& title) {
     std::vector<std::u32string> made;
     std::size_t at = 0;
@@ -176,6 +180,8 @@ std::vector<std::u32string> numbers(const std::u32string& title) {
     return made;
 }
 
+// How alike two titles are, in [0, 1]: one minus the edit distance over the longer length, scaled
+// down by `numbered` when the numbers in them differ. Two empty titles are not alike at all.
 double likeness(const std::u32string& ours, const std::string& theirs) {
     const std::u32string other = plain(theirs);
 
@@ -190,6 +196,8 @@ double likeness(const std::u32string& ours, const std::string& theirs) {
     return made;
 }
 
+// The title term of the score: the better likeness to the candidate's title or its original title,
+// blended with the artist's likeness when the kind has an artist and both sides know it.
 double titled(const Recognition& ours, const Candidate& theirs) {
     const std::u32string mine = plain(ours.identity.title);
 
@@ -204,6 +212,8 @@ double titled(const Recognition& ours, const Candidate& theirs) {
     return made;
 }
 
+// The year term of the score: 1 for the same first year, 0.6 for one year apart, 0 otherwise, and
+// 0.5 when either side does not know the year.
 double dated(const Recognition& ours, const Candidate& theirs) {
     const std::optional<int> mine = ours.identity.years.from;
     const std::optional<int> other = theirs.card.identity.years.from;
@@ -221,6 +231,7 @@ double dated(const Recognition& ours, const Candidate& theirs) {
 
 }
 
+// The candidates scored against our recognition, best first; equal scores keep the sources' order.
 std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> theirs) {
     std::vector<Ranked> made;
 
@@ -239,15 +250,18 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
     return made;
 }
 
+// Whether the best of the ranked candidates decides: at least `enough`, and either alone or ahead
+// of the second by `ahead`.
 bool decisive(const std::vector<Ranked>& ranked) {
     if (ranked.empty() || ranked.front().score < enough - slack) return false;
 
     return ranked.size() == 1 || ranked.front().score - ranked[1].score >= ahead - slack;
 }
 
-// Tożsamość do nazwy na dysku z kandydata: tytuł oryginalny, a gdy go brak — tytuł; lata — rok
-// premiery, a serialu zakończonego cały zakres; wykonawca albumu, bo on stoi w ścieżce nad tytułem.
-// Tak samo jak rozpoznanie lokalne, które bierze oryginalny tytuł z NFO przed przetłumaczonym.
+// The identity for the name on disk, taken from a candidate: the original title, or the title when
+// there is none; as years the release year, or the whole range for a finished series; the album
+// artist, because it stands in the path above the title. This matches local recognition, which
+// takes the original title from an NFO file before the translated one.
 Identity adopted(const Candidate& one) {
     Identity made;
 
@@ -264,11 +278,12 @@ Identity adopted(const Candidate& one) {
     return made;
 }
 
-// **Ten sam utwór z dwóch źródeł** (L4). Wspólny identyfikator rozstrzyga w obie strony: ta sama
-// wartość pod tym samym kluczem to ten sam utwór, inna — na pewno inny. Identyfikatory porównujemy
-// tylko przy tym samym rodzaju, bo TMDB numeruje filmy i seriale osobno. Bez wspólnego klucza zostaje
-// tytuł po ujednoliceniu (`plain`, zwykły albo oryginalny z każdej strony) i ten sam pierwszy rok —
-// po obu stronach znany. Różne lata to różne utwory, więc remake się nie zleje.
+// Whether two candidates from two sources are the same work. A shared identifier decides both ways:
+// the same value under the same key is the same work, a different value is certainly another one.
+// Identifiers are compared only for the same kind, because TMDB numbers films and series
+// separately. Without a shared key what remains is the normalized title (`plain`, the plain or the
+// original one from either side) and the same first year, known on both sides. Different years are
+// different works, so a remake does not merge.
 bool alike(const Candidate& one, const Candidate& two) {
     if (one.card.identity.kind != two.card.identity.kind) return false;
 
@@ -314,10 +329,11 @@ bool alike(const Candidate& one, const Candidate& two) {
     return false;
 }
 
-// **Rekombinacja**: karta późniejszego źródła dopełnia kartę wcześniejszego tym, czego jej brak — cechy
-// opisu, identyfikatory klucz po kluczu, a w tożsamości wykonawcę i lata. Niczego, co wcześniejsze już
-// powiedziało, nie nadpisuje; tytuł zostaje zawsze jego. Koniec lat bierze tylko przy tym samym początku,
-// bo inny początek to inne liczenie, a nie brakujący kawałek.
+// Recombination: the card of a later source completes the card of an earlier one with what it lacks,
+// that is description traits, identifiers key by key, and in the identity the artist and the years.
+// It overwrites nothing the earlier one has already said; the title always stays the earlier one's.
+// The end of the years is taken only with the same start, because a different start is a different
+// count, not a missing piece.
 void completed(Card& into, const Card& from) {
     using Ids = std::map<std::string, std::string>;
 
@@ -341,15 +357,15 @@ void completed(Card& into, const Card& from) {
     else if (!mine.years.to && theirs.years.from == mine.years.from) mine.years.to = theirs.years.to;
 }
 
-// **Kandydaci z kilku źródeł zlewają się w jednego na utwór** (L4). Bez tego ten sam serial z TMDB
-// i z TVmaze stał na liście dwa razy z równą oceną, przewagi nie było i nic nie rozstrzygało. Prowadzi
-// źródło wcześniejsze w kolejności z ustawień (`order`), także dla odpowiedzi z pamięci zapisanych
-// w innej kolejności; późniejsze dopełniają to, czego prowadzącemu brak (`completed`). Plakat zostaje
-// przy prowadzącym, a gdy ten go nie ma — przechodzi od pierwszego, który ma, razem z nazwą swojego
-// źródła (`pictured`), bo adres plakatu umie pobrać tylko ono.
-// Klucze wchłoniętych (`also`) zostają przy prowadzącym — wybór człowieka zapisany pod którymkolwiek
-// z nich dalej trafia. Dwa wpisy jednego źródła nie zlewają się nigdy: źródło samo mówi, że to dwie
-// rzeczy (dwa seriale „Fargo" z jednego roku).
+// Candidates from several sources merge into one per work. Otherwise the same series from TMDB and
+// TVmaze would stand on the list twice with equal scores, neither would lead and nothing would
+// decide. The source earlier in the order from the settings (`order`) leads, also for cached answers
+// saved in another order; later ones complete what the leader lacks (`completed`). The poster stays
+// with the leader, and when it has none, it comes from the first one that has it, together with the
+// name of its source (`pictured`), because only that source can fetch the poster's address.
+// The keys of the absorbed candidates (`also`) stay with the leader, so a user's choice saved under
+// any of them still finds its target. Two entries of one source never merge: the source itself says
+// they are two things (two series "Fargo" from the same year).
 std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std::string> order) {
     const auto rank = [order](const Candidate& one) {
         return static_cast<std::size_t>(std::find(order.begin(), order.end(), one.source) - order.begin());
@@ -361,7 +377,8 @@ std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std
     std::vector<Candidate> made;
 
     for (Candidate& one : theirs) {
-        // Dwa wpisy jednego źródła to dla tego źródła dwie różne rzeczy — zlewamy tylko między źródłami.
+        // Two entries of one source are two different things to that source; merging happens only
+        // between sources.
         const auto twin = std::find_if(made.begin(), made.end(), [&one](const Candidate& each) {
             const auto same_source = [&one](const std::string& key) { return key.starts_with(one.source + ":"); };
 

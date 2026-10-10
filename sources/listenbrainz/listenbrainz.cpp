@@ -12,13 +12,14 @@
 #include "kit/kit.hpp"
 #include "talcite/json.hpp"
 
-// **Źródło ListenBrainz** (L12c) — to, co słuchacze mówią o albumie, po numerze grupy wydań MusicBrainz;
-// poza rdzeniem twa, na szwie `Fetcher`. Nie szuka: dopełnia kartę, która niesie numer (`knows`,
-// `added`). Bierze tagi słuchaczy, które MusicBrainz uznaje za gatunki (mają numer gatunku), od
-// najczęstszego — tagi luźne („seen live") zostają u nich. Popularność czeka, aż będzie ją co pokazać.
+// The ListenBrainz source: what listeners say about an album, looked up by its MusicBrainz release
+// group id. It lives outside the twa core, behind the `Fetcher` seam. It does not search; it only
+// completes a card that already carries the id (`knows`, `added`). It takes the listener tags that
+// MusicBrainz recognizes as genres (they carry a genre id), most frequent first; loose tags ("seen
+// live") are left out. Popularity is not taken until there is somewhere to show it.
 //
-// Tak jak MusicBrainz, z którego pochodzi, ListenBrainz chce jednego zapytania na sekundę i User-Agenta
-// z nazwą programu; odstęp trzyma kolejka, 429 i 5xx ponawia sama.
+// Like MusicBrainz, which it comes from, ListenBrainz wants one request per second and a User-Agent
+// naming the program. The queue keeps the spacing and retries 429 and 5xx on its own.
 namespace twa::sources::listenbrainz {
 
 namespace {
@@ -38,7 +39,8 @@ constexpr std::size_t genres_most = 8;
 
 constexpr std::string_view group_key = "musicbrainzreleasegroup";
 
-// Gatunki grupy z odpowiedzi metadanych: wpis pod numerem grupy, w nim tagi grupy (nie wykonawcy).
+// The group's genres from a metadata answer: the entry under the group id, and in it the tags of
+// the release group (not those of the artist).
 shelf::Description told(const json::Value& got, const std::string& group) {
     shelf::Description made;
 
@@ -72,34 +74,44 @@ shelf::Description told(const json::Value& got, const std::string& group) {
 
 class Listenbrainz : public shelf::Source, public std::enable_shared_from_this<Listenbrainz> {
 public:
+    // Builds the source over the shared fetcher, pacing requests as the setting says.
     Listenbrainz(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting)
         : codec_(std::move(codec)),
           queue_(std::move(fetcher), kit::Pace{setting.together, setting.attempts, setting.pause, setting.spacing}) {}
 
+    // The name shown to the user.
     [[nodiscard]] std::string_view name() const override { return "ListenBrainz"; }
 
+    // The source's fixed id, as settings and stored cards name it.
     [[nodiscard]] std::string_view id() const override { return "listenbrainz"; }
 
+    // The album's ListenBrainz page, or an empty string when the card carries no release group id.
     [[nodiscard]] std::string address(const Card& one) const override {
         const std::string* group = kit::known_as(one, group_key);
 
         return group == nullptr ? std::string{} : "https://listenbrainz.org/album/" + *group + "/";
     }
 
+    // ListenBrainz describes albums only.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::album; }
 
+    // Whether the card is an album that carries a MusicBrainz release group id.
     [[nodiscard]] bool knows(const Card& one) const override {
         return one.identity.kind == Kind::album && kit::known_as(one, group_key) != nullptr;
     }
 
+    // ListenBrainz does not search, so a search always finds nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
     }
 
+    // Nothing to detail: the candidate's card is handed back as it is.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[card = std::move(one.card)](auto resolve, auto) mutable { resolve(std::move(card)); }};
     }
 
+    // Looks up the album's genres by its release group id. A card without the id gets an empty
+    // description; an answer other than 200, or one that is not JSON, rejects with a message.
     [[nodiscard]] talcite::Promise<shelf::Description> added(Card known, Tongue) override {
         const std::string* found = kit::known_as(known, group_key);
 
@@ -125,6 +137,7 @@ public:
             });
     }
 
+    // ListenBrainz keeps no covers, so asking for one always rejects.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(broken("ListenBrainz keeps no covers."))); }};
@@ -137,6 +150,7 @@ private:
 
 }
 
+// Creates the ListenBrainz source.
 std::shared_ptr<shelf::Source> source(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting) {
     return std::make_shared<Listenbrainz>(std::move(fetcher), std::move(codec), setting);
 }

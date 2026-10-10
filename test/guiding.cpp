@@ -33,6 +33,7 @@ namespace {
 
 using talcite::View;
 
+// Every row of a frame as text.
 std::vector<std::string> whole(const View& one) {
     std::vector<std::string> made;
 
@@ -41,8 +42,8 @@ std::vector<std::string> whole(const View& one) {
     return made;
 }
 
-// Wykaz jest dłuższy od okna, więc próba patrząca na jedną klatkę widzi dwie sekcje z trzech.
-// Zbieramy całość, przewijając go tak, jak zrobiłby to człowiek.
+// The list is longer than the window, so a trial looking at a single frame sees two of the three
+// sections. This collects the whole of it, scrolling the way a user would.
 std::vector<std::string> gathered(twa::ui::Panels& one) {
     std::vector<std::string> made;
 
@@ -57,6 +58,7 @@ std::vector<std::string> gathered(twa::ui::Panels& one) {
     return made;
 }
 
+// Whether any of the rows contains `said`.
 bool anywhere(const std::vector<std::string>& these, const std::string& said) {
     for (const std::string& one : these)
         if (one.find(said) != std::string::npos) return true;
@@ -64,16 +66,17 @@ bool anywhere(const std::vector<std::string>& these, const std::string& said) {
     return false;
 }
 
+// The help window open over the panels, or null when there is none.
 twa::ui::Help* opened(twa::ui::Panels& one) {
     return dynamic_cast<twa::ui::Help*>(one.modals()->current());
 }
 
 }
 
-// **Okno, nie tryb.** Panele zostają pod spodem i widać je dookoła — to jest cała różnica wobec
-// podglądu, który je zastępuje. Pierwsza wersja tej pomocy była kartką na cały ekran; przeniesiona,
-// bo człowiek w pomoc zerka i wraca, zamiast przechodzić w inny tryb pracy.
-TRIAL("Pomoc: F1 otwiera okno, panele zostają pod spodem") {
+// A window, not a mode. The panels stay underneath and can be seen around it; that is the whole
+// difference from the preview, which replaces them. The user glances at the help and goes back,
+// rather than switching to another way of working.
+TRIAL("Help: F1 opens a window and the panels stay underneath") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -92,15 +95,15 @@ TRIAL("Pomoc: F1 otwiera okno, panele zostają pod spodem") {
 
     const std::vector<std::string> said = whole(one.render({{0, 0}, {80, 24}}));
 
-    // Pasek menu u góry i **pasek klawiszy paneli** u dołu stoją tam, gdzie stały. Drugi jest tu
-    // rozstrzygający: `RenMov` należy do paneli i podgląd wymieniłby go na swój zestaw.
+    // The menu bar at the top and the panels' key bar at the bottom stay where they were. The second
+    // one decides it: RenMov belongs to the panels, and the preview would swap it for its own set.
     ought(anywhere(said, "Options"));
     ought(anywhere(said, "RenMov"));
 }
 
-// Esc zamyka, jak każde okno w programie. Zasłona sama tego nie robi: `Modal::handle` klawisz połyka,
-// a zamknięcie należy do wołającego.
-TRIAL("Pomoc: Esc zamyka okno i oddaje ognisko panelowi") {
+// Esc closes it, like every window in the program. The modal layer does not do that by itself:
+// `Modal::handle` swallows the key, and closing is up to the caller.
+TRIAL("Help: Esc closes the window and gives the focus back to the panel") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -119,9 +122,10 @@ TRIAL("Pomoc: Esc zamyka okno i oddaje ognisko panelowi") {
     ought(one.left()->table()->focused());
 }
 
-// **Wykaz mówi to, co program naprawdę robi.** Próba pyta o klawisze z trzech różnych stron
-// programu — pasek, panel, menu — bo wykaz zbudowany z jednego źródła zestarzałby się razem z nim.
-TRIAL("Pomoc: wykaz wymienia klawisze paska, panelu i menu") {
+// The list says what the program really does. The trial asks for keys from three different parts of
+// the program (the bar, the panel, the menus), because a list built from a single source would grow
+// stale along with it.
+TRIAL("Help: the list names the keys of the bar, the panel and the menus") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -143,7 +147,7 @@ TRIAL("Pomoc: wykaz wymienia klawisze paska, panelu i menu") {
     ought(anywhere(said, "F5"));
     ought(anywhere(said, told.get("help", "copy")));
 
-    // F2 stoi w wykazie, odkąd ma co robić.
+    // F2 is in the list, since it has a job to do.
     ought(anywhere(said, "F2"));
     ought(anywhere(said, told.get("help", "menu")));
 
@@ -153,17 +157,18 @@ TRIAL("Pomoc: wykaz wymienia klawisze paska, panelu i menu") {
     ought(anywhere(said, "Alt+."));
     ought(anywhere(said, told.get("help", "hidden")));
 
-    // „Ten komputer" pod klawiszami stron i „Przejdź do…" pod skrótem z `Lang` (U3).
+    // This computer under the side keys, and Go to... under its shortcut from `Lang`.
     ought(anywhere(said, "Alt+F1 Alt+F2"));
     ought(anywhere(said, told.get("help", "computer")));
     ought(anywhere(said, "Ctrl+G"));
     ought(anywhere(said, told.get("help", "destination")));
 }
 
-// Wcięcie opisów. Kolumna klawiszy jest liczona z najszerszego zapisu — **`measured`, nie
-// `size()`**: `← →` to siedem bajtów na trzy miejsca, a `↓` trzy na jedno. Pierwsza wersja tej
-// próby pytała tylko o wiersze ASCII i przeszła podmianę `measured` na `size()`.
-TRIAL("Pomoc: opisy stoją w jednej kolumnie, także przy klawiszach spoza ASCII") {
+// The indentation of the descriptions. The key column is computed from the widest key text with
+// `measured`, not `size()`: "← →" is seven bytes in three cells, and "↓" three bytes in one. The
+// trial therefore checks rows with non-ASCII keys too, since ASCII rows alone cannot tell the two
+// apart.
+TRIAL("Help: descriptions stand in one column, also next to non-ASCII keys") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -197,10 +202,11 @@ TRIAL("Pomoc: opisy stoją w jednej kolumnie, także przy klawiszach spoza ASCII
     same(column(told.get("help", "drop")), first);
 }
 
-// **Bez `Box`-a okno rozdęłoby się na cały ekran**, bo zasłona liczy pudełko z życzenia dziecka,
-// a `Page::wants` oddaje cały pokój. Próba pyta o rozmiar ramki i o to, że zostaje odstęp od
-// każdej krawędzi — czyli dokładnie o to, po co `Box` w tym drzewie stoi.
-TRIAL("Pomoc: okno ma odstęp od krawędzi i nie zajmuje całego ekranu") {
+// Without the `Box` the window would swell to the whole screen, because the modal layer sizes its
+// box from what the child wants, and `Page::wants` asks for all the room. The trial checks the size
+// of the frame and that a margin remains on every edge, which is exactly what the `Box` in this tree
+// is for.
+TRIAL("Help: the window keeps a margin from the edges and does not fill the screen") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -211,7 +217,8 @@ TRIAL("Pomoc: okno ma odstęp od krawędzi i nie zajmuje całego ekranu") {
 
     ought(one.dispatch(open));
 
-    // Obszar liczy się przy malowaniu, więc pytamy o niego po klatce, a nie zaraz po klawiszu.
+    // The area is computed while painting, so it is read after a frame rather than right after the
+    // key.
     (void)one.render({{0, 0}, {80, 24}});
 
     const talcite::ui::Area where = opened(one)->children().front()->area();
@@ -219,16 +226,17 @@ TRIAL("Pomoc: okno ma odstęp od krawędzi i nie zajmuje całego ekranu") {
     ought(where.at.x > 0 && where.at.y > 0);
     ought(where.at.x + where.size.wide < 80);
 
-    // Pokój to nie ekran: zasłona odejmuje cień, zanim zapyta o życzenie, więc odstęp liczy się
-    // od 78 kolumn, nie od 80.
+    // The room is not the screen: the modal layer subtracts the shadow before asking what the child
+    // wants, so the margin counts from 78 columns, not 80.
     same(where.size.wide, 70);
 }
 
 namespace {
 
-// Słowa z wiersza ekranu: po białych znakach, a ramki i paski (znaki od U+2500) też dzielą — tekst
-// może dochodzić do samego paska, a panel pod oknem do jego ramki. Znak pisma bez spacji (C3) jest
-// słowem sam dla siebie, bo między takimi znakami pomoc wolno łamać.
+// Adds the words of a screen row to `into`. Words are split at white space, and frames and bars
+// (characters from U+2500) split them too, since text may run right up to a bar and the panel under
+// the window up to its frame. A character of a script without spaces is a word on its own, because
+// the help may break between such characters.
 void worded(const std::string& row, std::set<std::string>& into) {
     std::string plain;
 
@@ -252,10 +260,10 @@ void worded(const std::string& row, std::set<std::string>& into) {
 }
 }
 
-// **Pomoc zawija opisy po słowach** (C2). Przeglądarka tnie po kolumnach, więc opis dłuższy od okna
-// łamał się w środku słowa — po polsku „z pla/nem" przy F6. Każde słowo każdego napisu pomocy, w każdym
-// dołączonym języku i przy kilku szerokościach ekranu, ma stać na ekranie w całości.
-TRIAL("Pomoc: opisy zawijają się po słowach w każdym języku i przy każdej szerokości") {
+// The help wraps descriptions at words. The viewer cuts at columns, so without that a description
+// longer than the window would break in the middle of a word. Every word of every help text, in each
+// bundled language and at several screen widths, must appear whole on the screen.
+TRIAL("Help: descriptions wrap at words in every language and at every width") {
     talcite::Loop loop;
 
     const std::filesystem::path lang = std::filesystem::path{__FILE__}.parent_path().parent_path() / "lang";
@@ -336,7 +344,7 @@ TRIAL("Pomoc: opisy zawijają się po słowach w każdym języku i przy każdej 
             for (const std::string& word : wanted)
                 if (seen.count(word) == 0)
                     ::proving::fell(__FILE__, __LINE__,
-                                    code + " " + std::to_string(screen.wide) + ": słowo nie stoi w całości: " + word);
+                                    code + " " + std::to_string(screen.wide) + ": a word is not shown whole: " + word);
         }
     }
 
@@ -345,9 +353,10 @@ TRIAL("Pomoc: opisy zawijają się po słowach w każdym języku i przy każdej 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// Opis, który się nie mieści, ciągnie się w następnym wierszu **pod początkiem opisu**, nie pod
-// klawiszem — wcięcie wiszące. Po angielsku na 64 kolumnach opis F6 jest za długi na jeden wiersz.
-TRIAL("Pomoc: dalszy ciąg opisu stoi pod jego początkiem") {
+// A description that does not fit continues on the next line under the start of the description,
+// not under the key: a hanging indent. In English at 64 columns the description of F6 is too long for
+// one line.
+TRIAL("Help: the rest of a description stands under its start") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -389,8 +398,8 @@ TRIAL("Pomoc: dalszy ciąg opisu stoi pod jego początkiem") {
 
     ought(start > 0);
 
-    // Wiersz pod F6 nie ma klawisza, a jego pierwszy znak stoi w kolumnie początku opisu. Liczymy
-    // od lewej ramki okna — na lewo od niej widać panel.
+    // The line below F6 has no key, and its first character is in the column where the description
+    // starts. Counting starts at the window's left frame, since the panel shows to the left of it.
     int edge = 0;
 
     while (edge < 63 && shown.at({edge, found + 1}).letter != U'║') ++edge;
@@ -407,10 +416,10 @@ TRIAL("Pomoc: dalszy ciąg opisu stoi pod jego początkiem") {
     same(next, start);
 }
 
-// **Pismo bez spacji** (C3): po chińsku i japońsku pomoc łamie się między znakami, a znak zamykający
-// — przecinek, kropka, nawias — nie zaczyna wiersza. Każdy wiersz w oknie mieści się w ramce, czyli
-// przeglądarka niczego nie tnie po kolumnach.
-TRIAL("Pomoc: chiński i japoński łamią się między znakami, bez zamykającego na początku") {
+// Scripts without spaces: in Chinese and Japanese the help breaks between characters, and a closing
+// character (comma, full stop, closing bracket) never starts a line. Every line in the window fits in
+// the frame, so the viewer cuts nothing at columns.
+TRIAL("Help: Chinese and Japanese break between characters, with no closing character first") {
     talcite::Loop loop;
 
     ought(twa::ui::ideographic(U'文'));
@@ -419,14 +428,15 @@ TRIAL("Pomoc: chiński i japoński łamią się między znakami, bez zamykające
     ought(!twa::ui::ideographic(U'한'));
     ought(!twa::ui::ideographic(U'\u314A'));
 
-    // Zawijanie wprost: między znakami pisma, na styku z łaciną i bez zamykającego na początku.
+    // Wrapping directly: between characters of the script, where it meets Latin text, and with no
+    // closing character at the start of a line.
     std::string made;
 
     twa::ui::wrapped(made, "按F1键打开帮助窗口，再按一次关闭。然后继续工作吧", 0, 14);
 
     same(made, std::string{"按F1键打开帮助\n窗口，再按一次\n关闭。然后继续\n工作吧\n"});
 
-    // Przecinek, który nie zmieściłby się w wierszu, ciągnie ze sobą znak przed nim.
+    // A comma that would not fit on the line takes the character before it along.
     made.clear();
 
     twa::ui::wrapped(made, "一二三四五六，七八九", 0, 12);
@@ -479,7 +489,7 @@ TRIAL("Pomoc: chiński i japoński łamią się między znakami, bez zamykające
                 const char32_t letter = shown.at({first, y}).letter;
 
                 if (std::u32string_view{U"、。，．：；？！）」』】"}.find(letter) != std::u32string_view::npos)
-                    ::proving::fell(__FILE__, __LINE__, std::string{code} + ": wiersz zaczyna się znakiem zamykającym");
+                    ::proving::fell(__FILE__, __LINE__, std::string{code} + ": a line starts with a closing character");
             }
 
             talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::pagedown}};
@@ -493,9 +503,10 @@ TRIAL("Pomoc: chiński i japoński łamią się między znakami, bez zamykające
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// Rozdział o starej konsoli Windows: czcionka rastrowa, przełączenie na TrueType i to, co zrobić,
-// gdy się nie uda. Stoi przed źródłami metadanych, które kończą pomoc zdaniem wymaganym przez TMDB.
-TRIAL("Pomoc: rozdział o starej konsoli Windows mówi, co zrobić z czcionką rastrową") {
+// The section on the old Windows console: the raster font, switching to TrueType, and what to do when
+// that fails. It comes before the metadata sources, which end the help with the sentence TMDB
+// requires.
+TRIAL("Help: the section on the old Windows console says what to do about the raster font") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};

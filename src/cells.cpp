@@ -15,8 +15,8 @@
 
 namespace twa::ui::cells {
 
-// Liczba z odstępami tysięcy, jak `size_trunc_sep` w MC: `1,234,567`. Liczy ją i stopka panelu,
-// i okno nadpisania w ekranie — przedtem stała w obu plikach jako ta sama funkcja.
+// A number with thousands separators, like size_trunc_sep in Midnight Commander: 1,234,567. Both
+// the panel footer and the screen's overwrite dialog use it.
 std::string grouped(std::uintmax_t much) {
     std::string made = std::to_string(much);
 
@@ -31,12 +31,13 @@ namespace {
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
-// **Kolumny z ustawień**: `panel.columns` poza półką, `shelf.columns` na półce — bo kolumna
-// tytułu w zwykłym katalogu byłaby pusta. Trzy jak w Midnight Commanderze (nazwa bierze resztę
-// szerokości, rozmiar i czas w prawo o stałej szerokości) i pięć z karty pozycji; wpis bez pozycji
-// ma w nich pustkę. Nazwa nieznana w wykazie schodzi po cichu, pusty wykaz daje trzy z MC, bo panel
-// bez kolumn nie jest panelem. Porządek zostaje po nazwie, rozmiarze i czasie — sortowanie po
-// tytule to osobna sprawa. Nagłówki idą z `Lang`.
+// The columns come from the settings: `panel.columns` outside a shelf and `shelf.columns` on one,
+// because a title column would be empty in an ordinary directory. Three are as in Midnight Commander
+// (the name takes the remaining width, size and time are right-aligned with a fixed width), five
+// come from the item's card, and one shows the lens state; an entry without an item has them empty.
+// An unknown name in the list is dropped silently, and an empty list gives the three from Midnight
+// Commander, because a panel without columns is no panel. Sorting stays by name, size and time;
+// sorting by title is a separate matter. The headers come from `Lang`.
 constexpr int sizing = 7;
 constexpr int timing = 12;
 
@@ -60,6 +61,7 @@ constexpr std::array<Columned, 9> columned{{
     {"state", Column::state, "lens", 1, talcite::ui::Justify::left},
 }};
 
+// The table entry of a column; the name column if the column is somehow missing.
 const Columned& entry_of(Column one) {
     for (const Columned& each : columned)
         if (each.column == one) return each;
@@ -67,7 +69,8 @@ const Columned& entry_of(Column one) {
     return columned.front();
 }
 
-// Komórka kolumny z karty; rok serialu to zakres, jak w polu karty — otwarty to `2001-`.
+// The cell of a card column. The year of a series is a range, as in the card field; an open one is
+// 2001-.
 std::string carded(Column one, const shelf::Item& item) {
     const shelf::Card& card = item.card;
 
@@ -91,8 +94,8 @@ std::string carded(Column one, const shelf::Item& item) {
     }
 }
 
-// Rodzaje plików po rozszerzeniu — listy z `misc/filehighlight.ini` Midnight Commandera,
-// przepisane w całości, żeby ten sam plik był tego samego koloru tu i tam.
+// File kinds by extension: the lists from misc/filehighlight.ini of Midnight Commander, copied in
+// full, so that the same file has the same color here and there.
 struct Kinded {
     const char* role;
     std::string_view extensions;
@@ -119,8 +122,9 @@ constexpr std::array<Kinded, 6> kinded{{
     {"twa.file.database", ";cdx;dat;db;dbf;dbi;dbx;fox;mdb;mdn;mdx;msql;mssql;pgsql;sql;ssql;"},
 }};
 
-// Rola nazwy w kolejności z `filehighlight.ini` MC: rodzaj wpisu (katalog, dowiązanie wiszące,
-// dowiązanie, urządzenie, specjalny), potem wykonywalny, potem nazwa i rozszerzenie.
+// The role of a name, in the order of filehighlight.ini in Midnight Commander: the kind of entry
+// first (directory, dangling link, link, device, special), then executable, then name and
+// extension.
 std::string roled(const Entry& one) {
     switch (one.kind) {
         case Kind::folder: return "twa.file.directory";
@@ -151,9 +155,9 @@ std::string roled(const Entry& one) {
     return {};
 }
 
-// Czas jak w MC: `Sep  8 05:40` dla bieżącego roku, `Sep  8  2025` dla starszych — dwanaście
-// kratek. Nazwy miesięcy angielskie, jak wszystko, co nie idzie przez `Lang`; to jest zapis daty,
-// nie napis interfejsu.
+// The time as in Midnight Commander: "Sep  8 05:40" for the current year, "Sep  8  2025" for older
+// ones, twelve cells wide. The month names are English, like everything that does not go through
+// `Lang`; this is a date format, not interface text.
 std::string timed(std::chrono::sys_seconds when, std::chrono::sys_seconds now) {
     constexpr std::array<const char*, 12> months{"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -181,10 +185,11 @@ std::string timed(std::chrono::sys_seconds when, std::chrono::sys_seconds now) {
 
 }
 
-// **Czas na zegarze człowieka.** System podaje czas pliku w UTC; panel pokazywał go wprost, więc
-// w Polsce rozjeżdżał się o godzinę zimą i o dwie latem, a plik zapisany o 00:30 stał we wczorajszej
-// dacie. Przesunięcie bierzemy **dla tamtej chwili**, nie dla dzisiejszej — plik z lipca pokazuje
-// czas letni także w grudniu — z tablic stref systemu, tych samych, których używa Eksplorator i `ls`.
+// A time on the user's local clock. The system gives a file's time in UTC; shown as is, it would be
+// off by the zone offset (in Poland one hour in winter and two in summer), and a file written at
+// 00:30 would carry the previous day's date. The offset is taken for that moment, not for today, so
+// a file from July shows summer time in December too. It comes from the system's zone tables, the
+// same ones Explorer and ls use. On failure the time stays in UTC.
 std::chrono::sys_seconds localized(std::chrono::sys_seconds when) {
     const std::time_t at = static_cast<std::time_t>(when.time_since_epoch().count());
 
@@ -205,14 +210,15 @@ std::chrono::sys_seconds localized(std::chrono::sys_seconds when) {
     return when + std::chrono::seconds{back - at};
 }
 
-// Czas zapisu jak w kolumnie panelu — okno historii mówi o wpisach tym samym zapisem, co panel o plikach.
+// A time written as in the panel column, so that the history dialog dates its entries the same way
+// the panel dates files.
 std::string stamped(std::chrono::sys_seconds when, std::chrono::sys_seconds now) {
     return timed(localized(when), localized(now));
 }
 
-// **„Ten komputer" w trzech kolumnach**: nazwa, wolne miejsce i rozmiar — jak wykaz dysków
-// w Eksploratorze i w Farze. Rozmiar mówi też to, czego nie da się zmierzyć: niedostępny nośnik
-// i dziedzinę biblioteki.
+// "This computer" in three columns: name, free space and size, like the list of drives in Explorer
+// and in Far. The size column also tells what cannot be measured: an unreachable volume and the
+// domain of a library.
 std::vector<talcite::ui::TableColumn> place_headers() {
     const Lang& said = Lang::instance();
 
@@ -231,7 +237,8 @@ constexpr std::array<std::pair<talcite::fs::Known, const char*>, 7> knowns{{{tal
                                                                            {talcite::fs::Known::pictures, "pictures"},
                                                                            {talcite::fs::Known::videos, "videos"}}};
 
-// Korzeń tak, jak go człowiek nazywa: `C:` bez ukośnika, `/` jako `/`, reszta bez ukośnika na końcu.
+// A root as a person names it: C: without a slash, / as /, anything else without a trailing
+// slash.
 std::string shown(const std::filesystem::path& where) {
     std::string made = talcite::fs::to_string(where);
 
@@ -242,10 +249,10 @@ std::string shown(const std::filesystem::path& where) {
 
 }
 
-// Nazwa miejsca w pierwszej kolumnie. Folder znany mówi nazwą z `Lang` i ukośnikiem z przodu, jak
-// katalog. Nośnik — korzeniem, a obok tym, co o nim wiadomo: za literą dysku sieciowego jego udział,
-// przy dysku etykieta (ale nie nazwa urządzenia `/dev/…`, która człowiekowi nic nie mówi).
-// Biblioteka — nazwą swojego katalogu.
+// The name of a place in the first column. A known folder shows its name from `Lang` with a leading
+// slash, like a directory. A volume shows its root and next to it what is known about it: after the
+// letter of a network drive its share, next to a disk its label (but not a device name such as
+// /dev/..., which tells a person nothing). A library shows the name of its directory.
 std::string place_name(const Place& one) {
     switch (one.group) {
         case Place::Group::folder:
@@ -275,8 +282,8 @@ std::string place_name(const Place& one) {
     return shown(one.where);
 }
 
-// Wiersz miejsca. Nośnik bez odpowiedzi stoi w barwie zerwanego dowiązania — tam, gdzie człowiek
-// szuka czegoś, czego nie ma.
+// The row of a place. A volume that does not answer takes the color of a dangling link, which is
+// where a person looks for something that is not there.
 talcite::ui::TableRow place_row(const Place& one) {
     const Lang& said = Lang::instance();
 
@@ -298,8 +305,8 @@ talcite::ui::TableRow place_row(const Place& one) {
             talcite::ui::TableCell{size, {}}};
 }
 
-// Nazwy kolumn, jakie panel zna — słownik dla okna opcji (`Panel::columns()`), żeby nie
-// przepisywało tabeli.
+// The names of the columns the panel knows: the vocabulary for the options dialog
+// (`Panel::columns()`), so that it does not copy the table.
 std::vector<std::string> names() {
     std::vector<std::string> made;
 
@@ -308,8 +315,9 @@ std::vector<std::string> names() {
     return made;
 }
 
-// Kolumny po nazwach, w podanym porządku — wykaz podaje panel, a panelowi ekran z ustawień.
-// Nazwa nieznana schodzi po cichu, pusty wykaz daje trzy z MC, bo panel bez kolumn nie jest panelem.
+// The columns by name, in the given order; the panel gives the list, and the screen gives it to the
+// panel from the settings. An unknown name is dropped silently, and an empty list gives the three
+// from Midnight Commander, because a panel without columns is no panel.
 std::vector<Column> picked(const std::vector<std::string>& keys) {
     std::vector<Column> made;
 
@@ -322,18 +330,17 @@ std::vector<Column> picked(const std::vector<std::string>& keys) {
     return made;
 }
 
-// Wiersze jednego przesiania. Napisy `UP--DIR` i `SUB-DIR` oraz „teraz" dla kolumny czasu bierzemy
-// raz, przy narodzinach, a nie przy każdym wierszu — źródło tabeli woła `row` przy każdym
-// malowaniu.
+// The rows of one sifting. The labels UP--DIR and SUB-DIR and "now" for the time column are taken
+// once, at construction, not for every row, because the table's source calls `row` on every
+// paint.
 Rows::Rows(std::vector<Column> these)
     : these_(std::move(these)),
       updir_(Lang::instance().get("panel", "updir")),
       subdir_(Lang::instance().get("panel", "subdir")),
       now_(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())) {}
 
-// Nagłówki z `Lang`, szerokość i wyrównanie z tabeli kolumn.
-// Porządek, który daje klik w nagłówek kolumny (U6): nazwa, rozmiar i czas — te, które MC też
-// sortuje. Kolumny karty porządku nie mają: panel sortuje wpisy na dysku, nie pozycje półki.
+// The order a click on a column header gives: name, size and time, the ones Midnight Commander
+// sorts by too. The card columns have no order: the panel sorts entries on disk, not shelf items.
 std::optional<Order> order_of(Column one) {
     switch (one) {
         case Column::name: return Order::name;
@@ -343,6 +350,7 @@ std::optional<Order> order_of(Column one) {
     }
 }
 
+// The headers from `Lang`, with the width and alignment from the table of columns.
 std::vector<talcite::ui::TableColumn> Rows::headers() const {
     const Lang& said = Lang::instance();
 
@@ -357,10 +365,16 @@ std::vector<talcite::ui::TableColumn> Rows::headers() const {
     return made;
 }
 
-// Katalog nosi ukośnik z przodu, jak w MC — to informacja, nie ozdoba: rozróżnia katalog od pliku
-// także na terminalu bez barw. Kolumny karty biorą z pozycji półki, a wpis bez pozycji ma w nich
-// pustkę. Katalog pozycji półki ma w kolumnie rozmiaru swoją wagę, gdy już doszła (`Panels::Scales`)
-// — jak katalog w MC po policzeniu rozmiaru (Ctrl+Space); do tego czasu napis katalogu.
+// The row of one entry. A directory carries a leading slash, as in Midnight Commander; that is
+// information, not decoration, since it tells a directory from a file on a terminal without colors
+// too. The card columns take their values from the shelf item, and an entry without an item has them
+// empty. The directory of a shelf item shows its weight in the size column once it has arrived
+// (`Panels::Scales`), like a directory in Midnight Commander after its size is counted
+// (Ctrl+Space); until then it shows the directory label.
+//
+// `seen` is what the lens says about the row: its judgment of the item, the state mark from the
+// skin and the mark's role. A zero mark means no mark: an entry that is not an item, or a panel
+// outside the root of a library.
 talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool up, const Seen& seen) const {
     const bool folder = one.kind == Kind::folder;
 
@@ -394,8 +408,9 @@ talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool 
             }
             case Column::title:
             case Column::year:
-                // Soczewka mówi tytułem kandydata, za którym pozycja pójdzie — w języku z ustawień,
-                // a przy pozycji do potwierdzenia dopisuje, ilu jest kandydatów.
+                // The lens shows the title of the candidate the item will follow, in the language
+                // from the settings, and for an item awaiting confirmation it adds how many
+                // candidates there are.
                 if (!up && seen.judgment != nullptr && seen.judgment->identity) {
                     const shelf::Identity& known = *seen.judgment->identity;
 

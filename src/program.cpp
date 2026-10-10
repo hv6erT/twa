@@ -37,25 +37,24 @@
 
 namespace twa::ui {
 
-// **Złożenie aplikacji.** `Program` jest jedynym miejscem, które zna wszystkie ekrany naraz i wie,
-// co znaczy to, co mówią: F4 rodzi edytor, F3 podgląd, `DoneEvent` je odsyła, zapis odświeża
-// panele, zatwierdzone opcje stroją wszystkich. Zna też `Term`, ale tylko po to, żeby powiedzieć
-// mu `show`, `stop` albo `reconfigure` — rysowania i klawiszy nie dotyka.
+// Assembling the application. `Program` is the only place that knows all the screens at once and
+// knows what their events mean: F4 brings up the editor, F3 the viewer, `DoneEvent` sends them
+// away, a save refreshes the panels, and confirmed options retune everyone. It also knows `Term`,
+// but only to tell it `show`, `stop` or `reconfigure`; it touches neither drawing nor keys.
 //
-// **Program nie ma własnego interfejsu**: ani widżetu, ani napisu, ani klawisza z własnej głowy.
-// Cokolwiek takiego urośnie, należy do ekranu. Dawniej to wszystko leżało luzem w `app/twa.cpp`,
-// więc nie miało właściciela i nie dawało się sprawdzić próbą; `Term` da się postawić bez
-// terminala, więc teraz daje się.
+// The program has no interface of its own: no widget, no text and no key of its own invention.
+// Anything like that belongs to a screen. Since `Term` can be set up without a terminal, the whole
+// assembly can be checked by a test.
 //
-// Granica z `Term` przebiega tak: `Term` to urządzenie (tryb surowy, dekoder, klatki, pętla)
-// i wie, **który** korzeń rysuje; `Program` wie, **jakie** korzenie w ogóle są i który powinien
-// być pokazany po czym. Talcite nie zna ani paneli, ani edytora — i tak zostaje.
+// The border with `Term` runs like this: `Term` is the device (raw mode, decoder, frames, loop)
+// and knows which root it draws; `Program` knows which roots exist at all and which one should be
+// shown after what. talcite knows neither the panels nor the editor, and that stays so.
 
 namespace {
 
-// Ustawienia `appearance.colors` i `appearance.glyphs` idą do `Setup` biblioteki. `auto` znaczy
-// „nie mów nic" — wtedy `Term` sam rozpoznaje terminal; każda inna wartość jest życzeniem, które
-// `Term` spełnia, a `Root` przekazuje skórce jako fakt.
+// The `appearance.colors` setting, for the library's `Setup`. `auto` means "say nothing", and then
+// `Term` detects the terminal itself; any other value is a wish that `Term` fulfills and `Root`
+// passes on to the skin as a fact.
 [[nodiscard]] std::optional<talcite::Colors> wished(const std::string& said) {
     if (said == "mono") return talcite::Colors::mono;
     if (said == "16") return talcite::Colors::ansi;
@@ -65,6 +64,8 @@ namespace {
     return std::nullopt;
 }
 
+// The `appearance.glyphs` setting, in the same way: "ascii" or "unicode" is a wish, anything else
+// (`auto`) leaves the choice to `Term`.
 [[nodiscard]] std::optional<bool> lettered(const std::string& said) {
     if (said == "ascii") return false;
     if (said == "unicode") return true;
@@ -72,17 +73,20 @@ namespace {
     return std::nullopt;
 }
 
-// **Obrazy** (`appearance.pictures`, G1). `pixels` — domyślnie — nie mówi terminalowi nic o grafice:
-// piksele są, gdy sonda talcite znajdzie sixel i wymiar kratki, a znaki obrazu (gdy obraz zasłonięty
-// albo pikseli brak) to sekstanty. `sextants` i `blocks` wyłączają piksele jawnie i wybierają znaki.
-// Sekstanty są zawsze tylko życzeniem: sonda bierze mniejsze z życzenia i sufitu terminala, a mierzy
-// szerokość znaku, nie to, czy font go ma — `blocks` zostaje dla fontu bez sekstantów.
+// Pictures (`appearance.pictures`). `pixels`, the default, tells the terminal nothing about
+// graphics: there are pixels when talcite's probe finds sixel support and the cell size, and the
+// picture's characters (when the picture is covered or there are no pixels) are sextants.
+// `sextants` and `blocks` turn pixels off explicitly and choose the characters. Sextants are
+// always only a wish: the probe takes the lesser of the wish and the terminal's ceiling, and it
+// measures the character's width, not whether the font has it, so `blocks` remains for a font
+// without sextants.
 void pictured(const std::string& said, talcite::Setup& into) {
     into.blocks = said == "blocks" ? talcite::ui::Blocks::basic : talcite::ui::Blocks::sextants;
 
     if (said == "sextants" || said == "blocks") into.graphics = talcite::Graphics::none;
 }
 
+// The terminal setup that the appearance settings ask for.
 [[nodiscard]] talcite::Setup told(const Settings& settings) {
     talcite::Setup made;
 
@@ -103,37 +107,39 @@ struct Program::Held {
     talcite::Seam<talcite::Clipboard> clipboard;
     std::vector<talcite::Seam<shelf::Source>> sources;
 
-    // Ekrany rodzą się dopiero z rozstrzygniętymi ustawieniami (`started`) — przy uszkodzonym pliku
-    // najpierw stoi ekran pytania (`Mend`), a panele przestrajane po naprawie byłyby drugą drogą do
-    // tego samego, co daje zwykły start. Ekran pytania zostaje w pamięci do końca programu: mówi
-    // `DoneEvent` z własnego uchwytu, a korzeń nie może zginąć w środku swojego `dispatch`.
+    // The screens are made only once the settings are settled (`started`). With a damaged file the
+    // question screen (`Mend`) comes first, and retuning panels after the repair would be a second
+    // route to what an ordinary start gives. The question screen stays in memory until the program
+    // ends: it emits `DoneEvent` from its own handler, and a root must not die in the middle of its
+    // own `dispatch`.
     std::shared_ptr<Panels> panels;
     std::optional<Screens> screens;
 
     std::shared_ptr<Mend> mend;
 
-    // Do końca startu terminal pokazuje pusty korzeń — `Term::run` bez korzenia rzuca, a pętla musi
-    // chodzić, żeby obietnice startu wróciły. Awaria bez angielskiego stawia własny korzeń z samym
-    // komunikatem (`fatal`); oba żyją tyle co program.
+    // Until the start is over the terminal shows an empty root: `Term::run` throws without a root,
+    // and the loop must run for the start's promises to come back. A failure that happens without
+    // English sets up its own root with nothing but the message (`fatal`); both live as long as the
+    // program.
     talcite::ui::Root blank;
     std::shared_ptr<talcite::ui::Root> fallen;
     std::optional<talcite::Promise<void>> starting;
     int code = 0;
 
-    // Po jednym, leniwie: edytor rodzi się przy pierwszym F4, podgląd przy pierwszym F3. Po
-    // odejściu giną — zdjęty z listy żyje jeszcze do najbliższego obrotu pętli, bo mówi o odejściu
-    // z własnego uchwytu.
+    // One of each, made lazily: the editor at the first F4, the viewer at the first F3. They die
+    // when they leave; once taken off the list, a screen still lives until the next turn of the
+    // loop, because it announces its leaving from its own handler.
     std::shared_ptr<EditScreen> edit_screen;
     std::shared_ptr<ViewScreen> view_screen;
 
-    // Program wychodzi przez ekrany (`leaving`). Stan trwa od prośby o koniec do chwili, gdy zostaną
-    // same panele — albo gdy któryś ekran powie, że zostaje (`StayEvent`).
+    // The program quits through its screens (`leaving`). This state lasts from the request to quit
+    // until only the panels are left, or until some screen says it stays (`StayEvent`).
     bool quitting = false;
 
-    // **Stan programu** (`state.json` obok pliku ustawień): gdzie stały panele, ślady, „Przejdź do…"
-    // i odwiedzone udziały.
-    // Panele mówią `PlacedEvent`, a zapis idzie sekundę później — po serii wejść jeden, nie kilka —
-    // i jeszcze raz przy wyjściu. Ścieżki podane przy uruchomieniu (`asked`) wygrywają ze wszystkim.
+    // The program's state (state.json next to the settings file): where the panels stood, their
+    // trails, "Go to..." and the visited shares. The panels emit `PlacedEvent`, and the write
+    // happens a second later (one write after a series of moves, not several), and once more on
+    // exit. Paths given on the command line (`asked`) win over everything.
     Session session;
     std::vector<std::filesystem::path> asked;
     std::optional<talcite::Promise<void>> noted;
@@ -145,11 +151,11 @@ struct Program::Held {
         : term(given), settings(kept), readers(std::move(made)), images(std::move(seen)), clipboard(std::move(copied)),
           sources(std::move(told)), session(kept.where().parent_path() / "state.json"), asked(std::move(wanted)) {}
 
-    // Skórka z ustawień, a gdy tej nie da się wczytać — wbudowana. Jedyne miejsce, które to
-    // niepowodzenie łyka, i jedyne, które ma do tego prawo: startu nie ma komu przerwać. Nazwy
-    // w ustawieniach nie ruszamy — to, że plik skórki zniknął, nie jest powodem, żeby zapomnieć,
-    // którą człowiek wybrał. Obietnica spełnia się zawsze: `all_settled` czeka na odczyt, jakkolwiek
-    // się skończy, a skórka wbudowana stoi w zapasie od początku.
+    // The skin from the settings, or the built-in one when that cannot be loaded. This is the only
+    // place that swallows that failure, and the only one entitled to: there is nobody to abort the
+    // start. The name in the settings stays untouched: a skin file that has gone missing is no
+    // reason to forget which one the user chose. The promise always fulfills: `all_settled` waits
+    // for the read however it ends, and the built-in skin is in reserve from the beginning.
     [[nodiscard]] talcite::Promise<talcite::ui::Skin> worn() const {
         const auto made = std::make_shared<talcite::ui::Skin>(skins::plain());
 
@@ -159,11 +165,12 @@ struct Program::Held {
         return talcite::Promise<void>::all_settled(std::move(reading)).then([made] { return *made; });
     }
 
-    // **Start jako łańcuch obietnic**: plik ustawień, język z ustawień, skórka z ustawień — dysk
-    // czyta pula, a wątek główny nie czeka na nic; do tego czasu terminal pokazuje pusty korzeń.
-    // Przy uszkodzonym pliku najpierw pytanie (`Mend`), a po nim ten sam łańcuch od języka, bo plik
-    // mógł mówić o innym. Brak angielskiego — i każdy wyjątek ze składania ekranów — kończy się
-    // komunikatem bez `Lang` (`fatal`).
+    // The start as a chain of promises: the settings file, the language from the settings, the skin
+    // from the settings. The pool reads the disk and the main thread waits for nothing; until then
+    // the terminal shows the empty root. With a damaged file the question (`Mend`) comes first, and
+    // after it the same chain from the language on, because the file may have named a different
+    // one. A missing English language file, or any exception while assembling the screens, ends in
+    // a message without `Lang` (`fatal`).
     void begun() {
         starting.emplace(settings.read()
                              .then([this] { return session.read(); })
@@ -178,15 +185,16 @@ struct Program::Held {
         starting->start();
     }
 
-    // Język i skórka z bieżących ustawień — na starcie i po naprawie pliku.
+    // The language and the skin from the current settings, at the start and after repairing the
+    // file.
     [[nodiscard]] talcite::Promise<talcite::ui::Skin> dressed() {
         return Lang::instance()
             .read(settings.get<std::string>("appearance", "language"))
             .then([this] { return worn(); });
     }
 
-    // Ekran pytania o uszkodzony plik. Po rozstrzygnięciu język i skórka czytają się na nowo — plik
-    // mógł mówić o innych — i dopiero wtedy stają ekrany.
+    // The screen asking about the damaged file. Once it is resolved, the language and the skin are
+    // read again (the file may have named other ones), and only then do the screens come up.
     void mended(talcite::ui::Skin skin) {
         mend = std::make_shared<Mend>(settings, skin);
 
@@ -204,10 +212,10 @@ struct Program::Held {
         term.show(*mend);
     }
 
-    // Komunikat, zanim program ma czym mówić, i po awarii z pętli: skórka wbudowana, po angielsku
-    // i **bez `Lang`** — bo to `Lang` mógł zawieść. Nie `std::cerr`: terminal jest w trybie
-    // programu, a napis na surowym wyjściu ginąłby pod nim. Kończy przycisk, Enter i Esc; program
-    // kończy się wtedy kodem 1.
+    // A message for when the program has nothing to speak with yet, and after a failure from the
+    // loop: the built-in skin, in English and without `Lang`, because `Lang` may be what failed.
+    // Not `std::cerr`: the terminal is in the program's mode, and text on the raw output would be
+    // buried under it. The button, Enter and Esc close it; the program then exits with code 1.
     void fatal(const std::string& said) {
         code = 1;
 
@@ -240,8 +248,8 @@ struct Program::Held {
         term.show(*fallen);
     }
 
-    // Napis ekranu na liście, jak w MC: `Panels`, `Edit: <plik>`, `View: <plik>`. Zna je ten, kto
-    // te ekrany tworzył — okno listy dostaje same napisy.
+    // The title of a screen in the list, as in Midnight Commander: "Panels", "Edit: <file>",
+    // "View: <file>". Whoever made the screens knows these; the list window gets only the titles.
     [[nodiscard]] std::string titled(const talcite::ui::Root& one) const {
         const Lang& said = Lang::instance();
 
@@ -254,8 +262,8 @@ struct Program::Held {
         return said.get("screens", "panels");
     }
 
-    // Alt+` — okno listy ekranów w zasłonach tego ekranu, który widać. Okno oddaje numer, a tu
-    // wiadomo, co ten numer znaczy.
+    // Alt+` opens the screen list window in the modals of the screen that is visible. The window
+    // returns a number, and here it is known what that number means.
     void rostered(talcite::ui::Modals& modals) {
         std::vector<std::string> these;
         std::size_t shown = 0;
@@ -283,8 +291,8 @@ struct Program::Held {
         modals.open(made);
     }
 
-    // Alt+}, Alt+{ i Alt+` na każdym ekranie, który dochodzi do listy. Klawisz dochodzi do korzenia
-    // dopiero wtedy, gdy nikt niżej go nie wziął — tak samo jak Tab w panelach.
+    // Alt+}, Alt+{ and Alt+` on every screen that joins the list. A key reaches the root only when
+    // nobody below has taken it, just like Tab in the panels.
     void switching(talcite::ui::Root& one, talcite::ui::Modals& modals) {
         (void)one.on<talcite::ui::KeyEvent>([this, &one, &modals](talcite::ui::KeyEvent& what) {
             if (!what.mods().alt || what.mods().ctrl) return false;
@@ -298,25 +306,25 @@ struct Program::Held {
         });
     }
 
-    // **Wyjście z programu po kolei przez ekrany**, jak w MC: panele proszą o koniec, a każdy
-    // otwarty ekran dostaje szansę odejść po swojemu — edytor pyta o niezapisane pliki własnym
-    // oknem. Gdy zostaną same panele, terminal się zatrzymuje.
+    // Quitting the program goes through the screens in turn, as in Midnight Commander: the panels
+    // ask to quit, and each open screen gets the chance to leave in its own way; the editor asks
+    // about unsaved files in its own window. When only the panels are left, the terminal stops.
     //
-    // **Ekrany mówią zdarzeniami**, nie wołają podanej funkcji: każde `leave()` kończy się dokładnie
-    // jednym z dwóch — `DoneEvent` (odszedł; program idzie do następnego) albo `StayEvent` (zostaje;
-    // „Cancel" w pytaniu albo nieudany zapis — wychodzenie się kończy). Program rejestruje się na oba
-    // przy narodzinach ekranu i pamięta tylko, że wychodzi (`quitting`). Dawniej `leave` brało
-    // funkcję `after`, a „Cancel" przerywał wychodzenie tym, że jej nie wołał.
+    // Screens speak through events rather than calling a given function: each `leave()` ends in
+    // exactly one of two, `DoneEvent` (it left; the program goes on to the next one) or `StayEvent`
+    // (it stays, after "Cancel" in the question or a failed save, and quitting ends). The program
+    // subscribes to both when a screen is born and remembers only that it is quitting
+    // (`quitting`).
     //
-    // Ekran, którego się pyta, najpierw staje na terminalu — inaczej pytanie wisiałoby tam, gdzie
-    // nikt go nie widzi.
+    // The screen being asked comes to the terminal first; otherwise the question would hang where
+    // nobody sees it.
     void leaving() {
         if (screens->many() == 1) {
             quitting = false;
 
-            // Stan przy wyjściu czekamy do końca: pula po zatrzymaniu pętli może nie zdążyć z zapisem,
-            // a to ostatni moment, kiedy wiadomo, gdzie panele stały. Kłopot z dyskiem nie zatrzymuje
-            // wyjścia — stan to wygoda, nie dane człowieka.
+            // We wait for the state to be written on exit: after the loop stops the pool might not
+            // finish the write, and this is the last moment it is known where the panels stood. A
+            // disk problem does not stop the exit: the state is a convenience, not the user's data.
             try {
                 kept().await();
             } catch (const std::exception&) {
@@ -333,22 +341,23 @@ struct Program::Held {
 
         term.show(one);
 
-        // Drugi na liście nigdy nie jest panelami — te stoją pierwsze od urodzenia — więc to ekran,
-        // który umie odejść po swojemu. Dawniej wybór szedł po adresie: edytor albo podgląd.
+        // The second one on the list is never the panels, which stand first from birth, so it is a
+        // screen that can leave in its own way.
         if (auto* screen = dynamic_cast<Screen*>(&one)) screen->leave();
     }
 
-    // Ekran odszedł: zdjęty z listy, a przy wychodzeniu program idzie do następnego.
+    // A screen has left: it comes off the list, and while quitting the program goes on to the next
+    // one.
     void gone(talcite::ui::Root& one) {
         term.show(screens->remove(one));
 
         if (quitting) leaving();
     }
 
-    // Ekran przyjęty do programu: jego koniec (`DoneEvent` — zdjęty z listy, a przy wychodzeniu
-    // następny; `StayEvent` — wychodzenie się kończy) i klawisze listy ekranów. Wspólne dla edytora
-    // i podglądu — dawniej dwie kopie. Uchwyt końca zabiera własność z pola programu, zanim ekran
-    // zejdzie z listy, a zdjęty ekran ginie po obrocie pętli (`Screens::remove`).
+    // Takes a screen into the program: its end (`DoneEvent`: off the list, and the next one while
+    // quitting; `StayEvent`: quitting ends) and the screen list keys. Shared by the editor and the
+    // viewer. The end handler takes ownership away from the program's field before the screen
+    // comes off the list, and a removed screen dies after a turn of the loop (`Screens::remove`).
     template <typename Shown>
     void adopted(std::shared_ptr<Shown>& held) {
         (void)held->template on<DoneEvent>([this, &held](DoneEvent&) {
@@ -368,17 +377,18 @@ struct Program::Held {
         switching(*held, *held->modals());
     }
 
-    // Edytor na żądanie: tworzy, zakłada uchwyty, dopisuje do listy i pokazuje.
+    // The editor on demand: made on first use with its handlers, then added to the list and shown.
     EditScreen& opened_edit_screen() {
         if (!edit_screen) {
             edit_screen = std::make_shared<EditScreen>(settings, clipboard);
 
-            // Skórka ta sama, którą noszą panele — edytor jej nie czyta.
+            // The same skin the panels wear; the editor does not read it itself.
             edit_screen->tune(panels->skin());
 
             adopted(edit_screen);
 
-            // Zapis zmienia rozmiar i czas pliku, a panele leżą w innym korzeniu i o tym nie wiedzą.
+            // A save changes the file's size and time, and the panels live in another root and do
+            // not know about it.
             (void)edit_screen->on<SavedEvent>([this](SavedEvent& saved) {
                 panels->revisit(saved.where().parent_path());
 
@@ -391,7 +401,8 @@ struct Program::Held {
         return *edit_screen;
     }
 
-    // Podgląd na żądanie, tą samą drogą. Szew obrazów idzie tutaj, bo tylko podgląd dekoduje.
+    // The viewer on demand, the same way. The image seam goes here, because only the viewer decodes
+    // images.
     ViewScreen& opened_view_screen() {
         if (!view_screen) {
             view_screen = std::make_shared<ViewScreen>(images);
@@ -406,40 +417,42 @@ struct Program::Held {
         return *view_screen;
     }
 
-    // **Zwykły start**: panele, ich uchwyty i terminal nastawiony z ustawień — już rozstrzygniętych.
+    // The ordinary start: the panels, their handlers and the terminal set up from the settings,
+    // which are settled by now.
     void started(talcite::ui::Skin skin) {
         panels = std::make_shared<Panels>(settings, readers, sources, images);
         screens.emplace(panels);
 
         Panels& one = *panels;
 
-        // Barwność i znaki z ustawień — terminal nastawia się z magazynu, a nie odwrotnie.
+        // Colors and glyphs from the settings: the terminal is set from the store, not the other way
+        // around.
         term.reconfigure(told(settings));
 
-        // Ekran mówi, **co się stało**, a nie komu ma to zrobić. Zdarzenia wędrują w górę drzewa, więc
-        // wystarczy nasłuchiwać na korzeniu.
+        // A screen says what happened, not who should act on it. Events travel up the tree, so
+        // listening at the root is enough.
         (void)one.on<QuitEvent>([this](QuitEvent&) {
             leaving();
 
             return true;
         });
 
-        // `Setup` składa się na nowo; przy `auto` `Term` znów rozpoznaje terminal sam. Skórka korzenia
-        // zostaje, bo `Term` kładzie na niej tylko fakty o terminalu.
+        // `Setup` is put together again; with `auto`, `Term` detects the terminal by itself once
+        // more. The root's skin stays, because `Term` only lays facts about the terminal over it.
         (void)one.on<SetupEvent>([this](SetupEvent&) {
             term.reconfigure(told(settings));
 
             return true;
         });
 
-        // F4 na pliku. Ten sam plik tylko wraca do ekranu edytora — rozstrzyga to `EditScreen::edit`.
+        // F4 on a file. The same file only returns to the editor screen; `EditScreen::edit` decides.
         (void)one.on<EditEvent>([this](EditEvent& what) {
             opened_edit_screen().edit(what.where());
 
             return true;
         });
 
-        // F3 na pliku i wyjście polecenia z podręcznika — oba idą do podglądu.
+        // F3 on a file and the output of a handbook command both go to the viewer.
         (void)one.on<ViewEvent>([this](ViewEvent& what) {
             opened_view_screen().view(what.where());
 
@@ -452,7 +465,7 @@ struct Program::Held {
             return true;
         });
 
-        // Opcje zatwierdzone przy panelach dotyczą też ekranów, które stoją na liście.
+        // Options confirmed at the panels also concern the screens on the list.
         (void)one.on<PreferencesEvent>([this](PreferencesEvent&) {
             if (edit_screen) edit_screen->tune(panels->skin());
             if (view_screen) view_screen->tune(panels->skin());
@@ -460,18 +473,20 @@ struct Program::Held {
             return true;
         });
 
-        // Klawisze listy ekranów — na panelach od urodzenia, na pozostałych przy ich urodzeniu.
+        // The screen list keys: on the panels from birth, on the other screens when they are born.
         switching(one, *one.modals());
 
-        // Polecenie z podręcznika dostaje terminal tą samą drogą: ekran mówi „oddaj" (`HandEvent`),
-        // a kto trzyma `Term`, ten oddaje. Wołanie trwa, aż polecenie się skończy — pętla stoi, jak w MC.
+        // A handbook command gets the terminal the same way: the screen says "hand it over"
+        // (`HandEvent`), and whoever holds `Term` hands it over. The call lasts until the command
+        // ends; the loop stands still, as in Midnight Commander.
         (void)one.on<HandEvent>([this](HandEvent& what) {
             (void)term.execute(what.command());
 
             return true;
         });
 
-        // Skórka z wariantami; poziom nastawi jej korzeń z faktów, które `Term` położy w `show`.
+        // The skin with its variants; its root sets the level from the facts `Term` lays down in
+        // `show`.
         one.skin(std::move(skin));
 
         (void)one.on<PlacedEvent>([this](PlacedEvent&) {
@@ -485,12 +500,13 @@ struct Program::Held {
         term.show(one);
     }
 
-    // **Gdzie panele stają na starcie.** Ścieżki podane przy uruchomieniu — lewy, potem prawy; dalej
-    // ustawienie `panel.start`: `last` — tam, gdzie były przy wyjściu, ze śladem i czynnym panelem;
-    // `here` — katalog bieżący, jak MC; `computer` — „Ten komputer". Za pierwszym razem przy `last`
-    // (stanu jeszcze nie ma) lewy w domu, prawy na „Ten komputer": dom to miejsce człowieka, a obok
-    // wszystko, do czego może pójść. Wejście idzie przez `arrive`, więc miejsce, którego już nie ma,
-    // prowadzi do najbliższego, które jest.
+    // Where the panels stand at the start. Paths given on the command line come first, left then
+    // right; after that the `panel.start` setting: `last` is where they were on exit, with the
+    // trail and the active panel; `here` is the current folder, as in Midnight Commander;
+    // `computer` is "This computer". The first time with `last` (there is no state yet) the left
+    // panel goes home and the right one to "This computer": home is the user's place, and next to
+    // it is everything they can go to. Entering goes through `arrive`, so a place that no longer
+    // exists leads to the nearest one that does.
     void opened(Panels& one) {
         const std::string start = settings.get<std::string>("panel", "start");
 
@@ -525,8 +541,9 @@ struct Program::Held {
 
                 if (!trail.empty()) panel->trail(std::move(trail));
 
-                // Filtr wraca razem z katalogiem (U6) — panel, który przy wyjściu pokazywał same
-                // `*.mkv`, nie może po starcie udawać, że w katalogu nic więcej nie ma, ani że jest.
+                // The filter comes back together with the folder: a panel that showed only `*.mkv`
+                // on exit must not pretend after the start that the folder holds nothing more, nor
+                // that it holds more.
                 panel->filter(Filter{session.get<std::string>(side, "filter"), session.get<bool>(side, "files"),
                                      session.get<bool>(side, "exact")});
             }
@@ -542,8 +559,9 @@ struct Program::Held {
             one.right()->table()->focus();
     }
 
-    // Stan z paneli do magazynu stanu i na dysk. Ślad najwyżej trzydzieści miejsc, ostatnich. Ścieżki
-    // w postaci przechowanej (`fs::stored`) — nazwa spoza UTF-8 nie wywraca zapisu sesji.
+    // The state from the panels into the state store and onto the disk. A trail keeps at most the
+    // last thirty places. Paths are in their stored form (`fs::stored`), so a name outside UTF-8
+    // does not break writing the session.
     [[nodiscard]] talcite::Promise<void> kept() {
         if (panels) {
             const Panels& one = *panels;
@@ -574,7 +592,8 @@ struct Program::Held {
         return session.write();
     }
 
-    // Zapis stanu sekundę po wejściu; wejścia w tym czasie dołączają do tego samego zapisu.
+    // Writes the state a second after entering a folder; entries made in the meantime join the same
+    // write.
     void remembered() {
         if (due) return;
 
@@ -593,10 +612,11 @@ struct Program::Held {
     }
 };
 
-// **Program rozdaje ustawienia.** Dostaje je od `main`, które tworzy je jak `Term`, i podaje w dół
-// o jeden krok: `Settings&` ekranowi paneli i ekranowi naprawy — tym, które piszą — a `const
-// Settings&` edytorowi. Okna dostają je od ekranu, który je otwiera. `Lang` i skórki ustawień nie
-// znają: kod języka i nazwę skórki czyta stąd program i podaje wartość.
+// The program hands out the settings. It gets them from `main`, which makes them like `Term`, and
+// passes them down one step: `Settings&` to the panels screen and the repair screen, the ones that
+// write, and a const `Settings&` to the editor. Windows get them from the screen that opens them.
+// `Lang` and skins do not know the settings: the program reads the language code and the skin
+// name here and passes on the value.
 Program::Program(talcite::Term& term, Settings& settings, codecs::Readers readers,
                  talcite::Seam<talcite::ImageProvider> images, talcite::Seam<talcite::Clipboard> clipboard,
                  std::vector<talcite::Seam<shelf::Source>> sources, std::vector<std::filesystem::path> asked)
@@ -609,17 +629,20 @@ Program::Program(talcite::Term& term, Settings& settings, codecs::Readers reader
 
 Program::~Program() = default;
 
+// Shows the fatal message screen; the program then exits with code 1.
 void Program::fatal(const std::string& said) { kept_->fatal(said); }
 
+// The code the program exits with: 0, or 1 after a fatal message.
 int Program::exit_code() const { return kept_->code; }
 
-// Przed rozstrzygnięciem ustawień ekranów jeszcze nie ma — pytanie o nie to pomyłka wołającego.
+// Before the settings are settled there are no screens yet; asking for them is the caller's mistake.
 Panels& Program::panels() const {
     if (!kept_->panels) throw std::logic_error{"Program: the screens start after the settings are settled"};
 
     return *kept_->panels;
 }
 
+// The list of screens; like `panels`, it exists only once the settings are settled.
 const Screens& Program::screens() const {
     if (!kept_->screens) throw std::logic_error{"Program: the screens start after the settings are settled"};
 

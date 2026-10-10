@@ -13,10 +13,10 @@ namespace twa::ui {
 
 namespace {
 
-// Wiersz stanu jak w `mcview_display_status`: **nazwa pliku** (ostatni człon, jak MC; ścieżka
-// stoi w tytule terminala i w panelu), dalej wiersz/wiersze, bajt/rozmiar i procent. Liczba
-// wierszy jest znana dopiero, gdy szpula doszła do końca — do tej pory pytajnik (MC stawia tam
-// `+`). Bez dokumentu wiersz jest pusty.
+// The status line of text, as in MC's mcview_display_status: the file name (the last component,
+// as in MC; the path is in the terminal title and in the panel), then line/lines, byte/size and the
+// percentage. The number of lines is known only once the spool has reached the end; until then it
+// shows a question mark (MC puts `+` there). Without a document the line holds only the name.
 std::string stated(const std::string& name, const talcite::ui::Viewer& one) {
 
     const std::optional<std::size_t> first = one.first();
@@ -43,6 +43,7 @@ std::string stated(const std::string& name, const talcite::ui::Viewer& one) {
     return name + "   " + made;
 }
 
+// The name of an image format as the status line shows it; empty for no format.
 [[nodiscard]] const char* name_of(talcite::Format kind) {
     switch (kind) {
         case talcite::Format::gif: return "GIF";
@@ -54,8 +55,8 @@ std::string stated(const std::string& name, const talcite::ui::Viewer& one) {
 
     return "";
 }
-// Wiersz stanu obrazu: nazwa, rodzaj i wymiary w pikselach; przy animacji klatka/klatki i słowo
-// o zatrzymaniu.
+// The status line of an image: name, format and size in pixels; for an animation also frame/frames
+// and a word when it is paused.
 std::string stated(const std::string& name, const talcite::ui::Image& one) {
     const Lang& said = Lang::instance();
 
@@ -73,25 +74,29 @@ std::string stated(const std::string& name, const talcite::ui::Image& one) {
 
 }
 
-// Podgląd jak F3 w MC: wiersz stanu u góry, treść pod nim. Kształt, pola, zapowiedź i zamykanie
-// ma ze `Slate` wspólne z edytorem; własne zostaje to, co pisze wiersz stanu, i to, że treści są
-// trzy — tyle, ile umie przeglądarka, plus obraz. **Podgląd nie robi wejścia-wyjścia, nie dekoduje
-// i nie decyduje, czy plik jest obrazem.** Bajty to wartość: `Viewer` liczy wiersze przy podaniu
-// i nic nie idzie przez pulę — tak wchodzi wyjście polecenia. `Feed` to źródło tekstu, `Figure`
-// źródło obrazu — oba oddają obietnice, które rozstrzygają się na puli i wracają przez pętlę.
-// Kto woła `show(Figure)`, ten zdecydował, że to obraz, i przyniósł źródło z szwem w domknięciu
-// (`figured`); podgląd nie zna szwu wcale.
+// The viewer, as F3 in MC: the status line on top, the content below. The shape, the fields, the
+// foretelling and the closing come from `Slate`, shared with the editor; what stays here is what
+// the status line says and that there are three kinds of content: the two the text viewer knows,
+// plus an image. The preview does no I/O, does no decoding and does not decide whether a file is an
+// image. Bytes are a value: `Viewer` counts lines when they are handed over and nothing goes through
+// the pool; that is how command output comes in. `Feed` is a source of text and `Figure` a source of
+// an image; both give promises that settle on the pool and come back through the loop. Whoever calls
+// `show(Figure)` has decided it is an image and brings a source with the seam in its closure
+// (`figured`); the preview does not know the seam at all.
 //
-// Obraz nie bierze ogniska (nie ma czym odpowiadać na klawisze), więc przy obrazie ognisko bierze
-// kartka i to ona słucha: spacja zatrzymuje i puszcza animację, `←`/`→` klatka wstecz i naprzód
-// (z zatrzymaniem, bo krok w chodzącej animacji nie miałby sensu), Home pierwsza klatka. Przy
-// tekście ognisko idzie do przeglądarki. „Co jest treścią" nie jest osobnym stanem: mówi o tym
-// pudełko (`content()`), a rodzaj obrazu — widżet.
+// An image takes no focus (it has nothing to answer keys with), so with an image the slate takes
+// focus and listens: Space pauses and resumes the animation, Left/Right step a frame back and forward
+// (pausing, since a step in a running animation would make no sense), Home goes to the first frame.
+// With text the focus goes to the viewer. Which content is shown is not a separate state: the box
+// tells it (`content()`), and the image format comes from the widget.
+//
+// This constructor starts the preview with an empty text viewer.
 Preview::Preview() : Preview(std::make_shared<talcite::ui::Viewer>()) {}
 
-// Konstruktor delegujący: ten sam wskaźnik idzie w górę do kartki i do własnego pola o właściwym
-// typie. Inaczej trzeba by albo rzutować w dół to, co trzyma kartka, albo dokładać treść osobnym
-// wołaniem po zbudowaniu — i wracać do niezmiennika trzymanego kolejnością.
+// The delegated constructor: the same pointer goes up to the slate and into our own field of the
+// right type. Otherwise we would have to either downcast what the slate holds or add the content with
+// a separate call after construction, with an invariant kept only by the order of calls. It also sets
+// the roles and the keys that drive an animation.
 Preview::Preview(std::shared_ptr<talcite::ui::Viewer> viewer)
     : Slate(viewer), viewer_(std::move(viewer)), image_(std::make_shared<talcite::ui::Image>()) {
     status()->role("twa.status");
@@ -131,6 +136,7 @@ Preview::Preview(std::shared_ptr<talcite::ui::Viewer> viewer)
     });
 }
 
+// Text given as bytes, for the path the slate is waiting for.
 void Preview::show(std::filesystem::path where, talcite::Bytes what) {
     if (!expects(where)) return;
 
@@ -139,9 +145,10 @@ void Preview::show(std::filesystem::path where, talcite::Bytes what) {
     content(viewer_);
 }
 
-// Źródło tekstu z tym, co o pliku wiadomo: długość i pierwsze bajty — te same, które poszły do
-// `await` — rozgrzewają szpulę, więc pierwsza klatka ma wiersze od razu, a nie pustkę do pierwszego
-// okna z puli. Plik sieciowy ładuje się chwilę; nagłówek już mamy, szkoda go czytać drugi raz.
+// A source of text, with what is known about the file: the length and the first bytes, the same ones
+// that went to `await`, warm up the spool, so the first frame has lines right away instead of
+// nothing until the first window arrives from the pool. A network file takes a moment to load; we
+// already have the header and there is no point reading it twice.
 void Preview::show(std::filesystem::path where, talcite::Feed feed, Head head) {
     if (!expects(where)) return;
 
@@ -150,9 +157,9 @@ void Preview::show(std::filesystem::path where, talcite::Feed feed, Head head) {
     content(viewer_);
 }
 
-// Źródło obrazu: widżet sam zamawia piksele, na puli, w rozmiarze, którego dowie się przy malowaniu.
-// Obraz, którego źródło nie przyjęło, zostaje pustym obrazem z rodzajem z nagłówka, nie tekstem:
-// widżet pokazuje, co może, a odmowa przychodzi po czasie, gdy pasek klawiszy już stoi.
+// A source of an image: the widget orders the pixels itself, on the pool, at the size it learns when
+// painting. An image whose source has refused stays an empty image with the format from the header,
+// not text: the widget shows what it can, and the refusal comes later, once the key bar is in place.
 void Preview::show(std::filesystem::path where, talcite::Figure figure) {
     if (!expects(where)) return;
 
@@ -162,9 +169,9 @@ void Preview::show(std::filesystem::path where, talcite::Figure figure) {
     content(image_);
 }
 
-// Zapowiedź: między `await` a `show` ramka mówi „1920x1080" — to, co wiadomo z nagłówka, zanim
-// piksele dojdą z puli. Nagłówek bez wymiarów (tekst, JPEG z wymiarami za blokami EXIF dłuższymi
-// niż okno) dostaje to, co każda kartka: długość.
+// The foretelling: between `await` and `show` the frame says "1920x1080", what the header tells
+// before the pixels arrive from the pool. A header without dimensions (text, a JPEG whose dimensions
+// lie behind EXIF blocks longer than the window) gets what every slate gets: the length.
 std::string Preview::foretold(const Head& head) const {
     if (const std::optional<talcite::ui::Size> shape = talcite::size_of(head.bytes); shape.has_value())
         return std::to_string(shape->wide) + "x" + std::to_string(shape->high);
@@ -172,22 +179,25 @@ std::string Preview::foretold(const Head& head) const {
     return Slate::foretold(head);
 }
 
+// The format of the image shown, or none when the content is not an image.
 talcite::Format Preview::format() const { return content() == image_.get() ? image_->format() : talcite::Format::none; }
 
+// The slate itself holds focus while waiting and while it shows an image.
 bool Preview::focusable() const { return Slate::focusable() || content() == image_.get(); }
 
+// With text shown, focus goes to the viewer.
 void Preview::entered() { viewer_->focus(); }
 
-// Zwolnienie treści: `Feed` trzyma otwarty plik, źródło obrazu cały plik w domknięciu, widżet
-// klatki — zamknięta kartka nie ma trzymać niczego z tego; zapowiedź nowego pliku też zaczyna
-// od pustki.
+// Lets go of the content: `Feed` holds an open file, an image source holds the whole file in its
+// closure, the widget holds frames; a closed slate must hold none of it, and the foretelling of a new
+// file starts from nothing too.
 void Preview::emptied() {
     viewer_->hold(talcite::Bytes{});
     image_->clear();
 }
 
-// Wiersz stanu składany przy każdej klatce: tekstowi okna dochodzą z pętli bez zdarzenia, a klatka
-// animacji zmienia się z zegara — w obu razach tylko malowanie wie, że coś się zmieniło.
+// The status line is built on every frame: windows of text come from the loop without an event and
+// an animation frame changes with a clock; either way only painting knows that something changed.
 std::string Preview::says(int) const {
     if (awaiting()) return title() + "   " + Lang::instance().get("preview", "loading");
 

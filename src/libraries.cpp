@@ -12,14 +12,14 @@ using Listed = std::vector<std::map<std::string, std::string>>;
 
 }
 
-// Biblioteki z ustawień, jedną drogą dla ekranu i strony opcji.
+// The libraries from the settings, read in one place for the screen and for the options page.
 std::vector<shelf::Library> libraries(const Settings& settings) {
     return shelf::libraries(settings.get<Listed>("libraries"));
 }
 
-// Plik trzyma same odstępstwa: lista równa wbudowanej (pusta) zdejmuje wpis, zamiast zapisać
-// `"libraries": []` — jak każde inne ustawienie w `Setting::apply`. Lista równa obecnej nie
-// pisze nic.
+// Stores the libraries in the settings. The file keeps only departures from the defaults: a list
+// equal to the built-in one (empty) removes the entry instead of writing `"libraries": []`, just as
+// `Setting::apply` does for every other setting. A list equal to the current one writes nothing.
 void set_libraries(Settings& settings, const std::vector<shelf::Library>& these) {
     const Listed made = shelf::listed(these);
 

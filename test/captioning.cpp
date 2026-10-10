@@ -31,9 +31,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// NFO seriali (L9b2): `tvshow.nfo`, `season.nfo` w układach z sezonem w katalogu i NFO każdego
-// odcinka — w planie za kandydatem, po szczegółach serialu i odcinków z przygotowania, z kilkoma
-// korzeniami w pliku z kilkoma odcinkami — i plakat serialu w jego katalogu. Źródło to atrapa.
+// NFO for series: tvshow.nfo, season.nfo in layouts with a season directory, and the NFO of every
+// episode, added to the plan after the candidate, from the series and episode details gathered by
+// readying, with several roots in a file holding several episodes; and the series poster in its
+// directory. The source is a fake.
 
 using namespace twa::shelf;
 
@@ -41,8 +42,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path from its UTF-8 spelling.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// A path as text with forward slashes, for comparing on every system.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
 
@@ -51,8 +54,10 @@ std::string slashed(const stdfs::path& one) {
     return made;
 }
 
+// The XML codec the NFO files are read and written with.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Creates a file under the root with the given content, making its directories; returns its path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / pathed(relative);
 
@@ -65,24 +70,29 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// The whole content of a file, or empty when it cannot be read.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Whether a path relative to the root exists.
 bool there(const stdfs::path& root, const std::string& relative) {
     std::error_code why;
 
     return stdfs::exists(root / pathed(relative), why);
 }
 
+// A film library at the root, in the given layout, writing NFO unless told otherwise.
 Library shelf_of(const stdfs::path& root, Layout layout = Layout::jellyfin, bool described = true) {
     return Library{root, layout, Realm::film, described};
 }
 
+// The history of the library at the root.
 History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
 
+// The search candidate for Breaking Bad, with a poster address and its id in the fake source.
 Candidate breaking() {
     Candidate made;
 
@@ -97,6 +107,8 @@ Candidate breaking() {
     return made;
 }
 
+// The series card from the fake source's details: the candidate's card with a plot, a studio and
+// the original language.
 Card show_card() {
     Card made = breaking().card;
 
@@ -107,7 +119,8 @@ Card show_card() {
     return made;
 }
 
-// Karta odcinka ze źródła: tytuł, oryginalny, zarys — tak oddaje `Source::episodes`.
+// An episode card from the source: title, original title, outline, as `Source::episodes` returns
+// it.
 Card episode_card(int season, int number, const std::string& title) {
     Card made;
 
@@ -121,7 +134,7 @@ Card episode_card(int season, int number, const std::string& title) {
     return made;
 }
 
-// PNG 20×8 — ten sam co w próbach plakatów filmu.
+// A 20x8 PNG, the same as in the film poster trials.
 talcite::Bytes picture() {
     constexpr unsigned char png[] = {
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x14,
@@ -136,25 +149,33 @@ talcite::Bytes picture() {
     return made;
 }
 
-// Atrapa: szczegóły serialu, odcinki sezonów (albo odmowa) i plakat; liczy pytania.
+// The fake source: series details, the episodes of seasons (or a refusal) and a poster; it counts
+// the questions.
 class Captioned : public Source {
 public:
+    // The display name of the fake source.
     [[nodiscard]] std::string_view name() const override { return "Atrapa"; }
 
+    // The id of the fake source.
     [[nodiscard]] std::string_view id() const override { return "atrapa"; }
 
+    // The fake source knows every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Every search finds Breaking Bad.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{breaking()}); }};
     }
 
+    // The series details, counted in `details`.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
         details.fetch_add(1);
 
         return talcite::Promise<Card>{[](auto resolve, auto) { resolve(show_card()); }};
     }
 
+    // The episodes of a season, recording which seasons and languages were asked for; refuses while
+    // `failing` is set.
     [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue) override {
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -168,14 +189,14 @@ public:
 
         return talcite::Promise<std::vector<Card>>{[this, season](auto resolve, auto reject) {
             if (failing.load()) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa milczy."}));
+                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
 
                 return;
             }
 
             std::vector<Card> made;
 
-            // Źródło nie zna tytułu odcinka 2x1 — wtedy zostaje tytuł z dysku.
+            // The source does not know the title of episode 2x1, so the title from the disk stays.
             for (int number = 1; number <= 3; ++number)
                 made.push_back(episode_card(season, number,
                                             season == 2 && number == 1 ? std::string{}
@@ -185,6 +206,7 @@ public:
         }};
     }
 
+    // The poster, counted in `posters`.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
@@ -201,6 +223,7 @@ private:
     std::mutex guard_;
 };
 
+// A search in the one given source, in Polish with English as the fallback.
 Search searched(const std::shared_ptr<Source>& one) {
     Search made;
 
@@ -210,12 +233,13 @@ Search searched(const std::shared_ptr<Source>& one) {
     return made;
 }
 
+// The image provider that decodes posters.
 talcite::Seam<talcite::ImageProvider> images() {
     return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()};
 }
 
-// Plan biblioteki z kandydatem wybranym dla pierwszej pozycji serialowej — tą samą drogą co wybór
-// człowieka — i sam ten serial, pewny, jak go oddaje okno planu.
+// The library's plan with the candidate chosen for the first series item, by the same road as a
+// person's choice, reduced to that series alone, certain, as the plan window returns it.
 Plan chose(const Library& on) {
     Plan made = planned(on, coded()).await();
 
@@ -223,7 +247,7 @@ Plan chose(const Library& on) {
 
     while (at < made.placements.size() && made.placements[at].parts.empty()) ++at;
 
-    if (at == made.placements.size()) throw std::runtime_error{"W planie nie ma serialu."};
+    if (at == made.placements.size()) throw std::runtime_error{"The plan has no series."};
 
     made.placements[at].candidates = {Ranked{breaking(), 1.0}};
 
@@ -239,7 +263,7 @@ Plan chose(const Library& on) {
     return picked;
 }
 
-// Kroki NFO pozycji jednym napisem: `+` nowe, `~` uzupełniane.
+// The NFO steps of an item as one text: `+` for new, `~` for filled in.
 std::string notes(const Placement& one) {
     std::string made;
 
@@ -250,12 +274,13 @@ std::string notes(const Placement& one) {
     return made;
 }
 
-// Odcinek z pliku NFO: tytuł i zarys korzenia o tym numerze.
+// An episode from an NFO file: the title and plot of the root with that number.
 struct Episode {
     std::string title;
     std::string plot;
 };
 
+// Reads the episode with the given number from an NFO file.
 Episode episode_in(const stdfs::path& where, int number) {
     Nfo one{coded()};
 
@@ -268,6 +293,7 @@ Episode episode_in(const stdfs::path& where, int number) {
     return Episode{one.title(), plot != nullptr ? *plot : std::string{}};
 }
 
+// How many episode roots an NFO file has.
 std::size_t roots_in(const stdfs::path& where) {
     const std::string text = inside(where);
 
@@ -280,11 +306,12 @@ std::size_t roots_in(const stdfs::path& where) {
 
 }
 
-// --- Kroki NFO w planie --------------------------------------------------------------------------
+// --- NFO steps in the plan ----------------------------------------------------------------------
 
-// Za kandydatem serial dostaje na końcu kroki NFO: serialu, sezonu w jego katalogu (Jellyfin) i każdego
-// odcinka obok wideo, pod tym samym trzonem — także odcinka, który już stoi na miejscu.
-TRIAL("Seriale: NFO serialu, sezonów i odcinków za kandydatem") {
+// After the candidate, a series gets NFO steps at the end: for the series, for each season in its
+// directory (Jellyfin) and for every episode beside its video, under the same stem, including an
+// episode that already stands in place.
+TRIAL("Series: NFO for the series, seasons and episodes after the candidate") {
     const stdfs::path root = nooked("twa-l9b2-kroki");
 
     put(root, "Breaking.Bad.S01E01.720p.mkv", "e1");
@@ -296,9 +323,10 @@ TRIAL("Seriale: NFO serialu, sezonów i odcinków za kandydatem") {
     same(notes(one), std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | + Breaking Bad (2008-2013)/Season 02/season.nfo | + Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Grilled.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E02-E03.nfo"});
 }
 
-// Kodi opisuje sezony w NFO serialu, więc `season.nfo` nie ma (i pisze serial samym rokiem); biblioteka bez NFO (Plex) nie dostaje
-// żadnego kroku, a rozpoznanie z dysku — bez kandydata — nie ma czego dopisać.
-TRIAL("Seriale: bez season.nfo w Kodi, bez NFO w bibliotece bez opisów i bez kandydata") {
+// Kodi describes seasons in the series NFO, so there is no season.nfo (and it names the series by
+// its first year alone); a library without NFO (Plex) gets no step at all, and recognition from the
+// disk, without a candidate, has nothing to add.
+TRIAL("Series: no season.nfo in Kodi, no NFO in a library without descriptions or without a candidate") {
     const stdfs::path root = nooked("twa-l9b2-uklady");
 
     put(root, "Breaking.Bad.S01E01.720p.mkv", "e1");
@@ -311,10 +339,10 @@ TRIAL("Seriale: bez season.nfo w Kodi, bez NFO w bibliotece bez opisów i bez ka
     for (const Placement& each : planned(shelf_of(root), coded()).await().placements) ought(notes(each).empty());
 }
 
-// NFO, które już jest, uzupełnia się (`~`): `tvshow.nfo` w katalogu serialu, który zmienia nazwę —
-// dysk pyta się o nie pod nazwą sprzed przenosin — i NFO odcinka, które jedzie z wideo jako plik
-// towarzyszący.
-TRIAL("Seriale: NFO uzupełniane — w przemianowanym katalogu i jadące z wideo") {
+// An NFO that already exists is filled in (`~`): tvshow.nfo in a series directory that is being
+// renamed (the disk is asked for it under the name from before the move), and an episode NFO that
+// travels with its video as a companion file.
+TRIAL("Series: NFO filled in, in a renamed directory and travelling with the video") {
     const stdfs::path root = nooked("twa-l9b2-uzupelniane");
 
     put(root, "Breaking.Bad.2008.1080p/tvshow.nfo", "<tvshow><title>Breaking Bad</title></tvshow>");
@@ -325,8 +353,9 @@ TRIAL("Seriale: NFO uzupełniane — w przemianowanym katalogu i jadące z wideo
          std::string{"~ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | ~ Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
 }
 
-// Odcinek, który zostaje przez kolizję, nie ma NFO, a jego sezon — gdy nic w nim nie idzie.
-TRIAL("Seriale: odcinek w kolizji i jego pusty sezon bez NFO") {
+// An episode that stays behind because of a clash gets no NFO, and neither does its season when
+// nothing in it moves.
+TRIAL("Series: an episode in a clash and its empty season get no NFO") {
     const stdfs::path root = nooked("twa-l9b2-kolizja");
 
     put(root, "Breaking.Bad.S01E01.mkv", "e1");
@@ -337,8 +366,9 @@ TRIAL("Seriale: odcinek w kolizji i jego pusty sezon bez NFO") {
          std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
 }
 
-// Plik albo film w miejscu katalogu serialu blokuje cały serial — wtedy żadnego NFO.
-TRIAL("Seriale: serial zablokowany w całości nie ma kroków NFO") {
+// A file or film in place of the series directory blocks the whole series, and then there is no NFO
+// at all.
+TRIAL("Series: a fully blocked series has no NFO steps") {
     const stdfs::path root = nooked("twa-l9b2-zablokowany");
 
     put(root, "Breaking.Bad.S01E01.mkv", "e1");
@@ -355,14 +385,14 @@ TRIAL("Seriale: serial zablokowany w całości nie ma kroków NFO") {
     ought(notes(chosen(std::move(made), at, 0).await().placements[at]).empty());
 }
 
-// --- Przygotowanie i wykonanie -------------------------------------------------------------------
+// --- Readying and running -----------------------------------------------------------------------
 
-// Przygotowanie: szczegóły serialu, potem jedno pytanie na sezon — z kartą serialu, która zna język
-// oryginału — i każdy odcinek bierze swoje karty: plik z dwoma odcinkami dwie. Wykonanie pisze
-// `tvshow.nfo` z opisem serialu, `season.nfo` z numerem i tytułem sezonu i NFO odcinków z tytułem
-// i zarysem ze źródła; plik z dwoma odcinkami ma dwa korzenie `<episodedetails>`, jak u Kodi.
-// Cofnięcie zdejmuje wszystkie nowe NFO.
-TRIAL("Seriale: przygotowanie daje szczegóły odcinków, wykonanie pisze NFO, cofnięcie je zdejmuje") {
+// Readying: the series details, then one question per season (with the series card, which knows the
+// original language), and every episode takes its cards: a file with two episodes takes two. The
+// run writes tvshow.nfo with the series description, season.nfo with the season's number and title,
+// and the episode NFO with the title and outline from the source; a file with two episodes has two
+// `<episodedetails>` roots, as in Kodi. Undo removes all the new NFO files.
+TRIAL("Series: readying gives episode details, the run writes NFO, undo removes them") {
     const stdfs::path root = nooked("twa-l9b2-wykonanie");
 
     put(root, "Breaking.Bad.S01E01.720p.mkv", "e1");
@@ -426,9 +456,10 @@ TRIAL("Seriale: przygotowanie daje szczegóły odcinków, wykonanie pisze NFO, c
     ought(there(root, "Breaking.Bad.S01E02E03.mkv"));
 }
 
-// Sezon, który nie przyszedł, zostawia odcinki bez szczegółów — ich NFO powstaje z samej tożsamości
-// (sezon, numer, tytuł z dysku). Wykonanie drugi raz nie ma czego dopisać i niczego nie rusza.
-TRIAL("Seriale: odcinki bez szczegółów mają NFO z tożsamości, a drugie wykonanie nie zmienia nic") {
+// A season that did not arrive leaves its episodes without details; their NFO is written from the
+// identity alone (season, number, title from the disk). A second run has nothing to add and touches
+// nothing.
+TRIAL("Series: episodes without details get NFO from their identity, and a second run changes nothing") {
     const stdfs::path root = nooked("twa-l9b2-bez-szczegolow");
 
     put(root, "Breaking.Bad.S01E01.Pilot.720p.mkv", "e1");
@@ -458,16 +489,17 @@ TRIAL("Seriale: odcinki bez szczegółów mają NFO z tożsamości, a drugie wyk
     const Plan again = readied(chose(shelf_of(root)), searched(source), images()).await();
     const std::optional<Entry> second = carried(history, again, {}, coded()).await();
 
-    // Szczegóły przyszły tym razem, więc dochodzi zarys — ale tytuł z dysku zostaje, bo NFO tylko się
-    // uzupełnia.
+    // The details arrived this time, so the outline is added, but the title from the disk stays,
+    // because an NFO is only filled in.
     same(episode_in(nfo, 1).title, std::string{"Pilot"});
     same(episode_in(nfo, 1).plot, std::string{"Zarys 1x1."});
     ought(inside(nfo) != before);
 
     const std::string after = inside(nfo);
 
-    // Trzecie wykonanie nie ma czego dopisać: żadnego zapisu NFO we wpisie i plik co do bajtu ten sam.
-    // Samo porównanie bajtów nie wystarcza, bo podpis niesie czas tylko z dokładnością do sekundy.
+    // A third run has nothing to add: no NFO write in the entry, and the file the same to the byte.
+    // Comparing bytes alone is not enough, because the signature carries the time only to the
+    // second.
     const std::optional<Entry> third =
         carried(history, readied(chose(shelf_of(root)), searched(source), images()).await(), {}, coded()).await();
 
@@ -478,9 +510,9 @@ TRIAL("Seriale: odcinki bez szczegółów mają NFO z tożsamości, a drugie wyk
     ought(second.has_value());
 }
 
-// Plik z dwoma odcinkami, którego NFO opisuje tylko pierwszy: drugi dochodzi jako kolejny korzeń,
-// a pierwszy tylko się uzupełnia.
-TRIAL("Seriale: NFO pliku z dwoma odcinkami dostaje drugi korzeń") {
+// A file with two episodes whose NFO describes only the first: the second is added as another root,
+// and the first is only filled in.
+TRIAL("Series: the NFO of a file with two episodes gets a second root") {
     const stdfs::path root = nooked("twa-l9b2-drugi-korzen");
 
     put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E02-E03.mkv", "e2");
@@ -501,9 +533,10 @@ TRIAL("Seriale: NFO pliku z dwoma odcinkami dostaje drugi korzeń") {
     same(episode_in(nfo, 3).title, std::string{"Odcinek 1x3"});
 }
 
-// Plakat serialu leży w jego katalogu jako `poster`. Serial, który plakat już ma — choćby pozycja
-// zaczynała się paczką sezonu, a plakat leżał w katalogu serialu w bibliotece — nie pobiera drugiego.
-TRIAL("Seriale: plakat serialu w jego katalogu, a ten, który jest, wystarcza") {
+// The series poster lies in its directory as "poster". A series that already has a poster, even if
+// the item starts as a season pack while the poster lies in the series directory in the library,
+// does not download a second one.
+TRIAL("Series: the series poster goes in its directory, and an existing one is enough") {
     const stdfs::path root = nooked("twa-l9b2-plakat");
 
     put(root, "Breaking.Bad.S01.720p/Breaking.Bad.S01E01.mkv", "e1");
@@ -538,12 +571,13 @@ TRIAL("Seriale: plakat serialu w jego katalogu, a ten, który jest, wystarcza") 
     ought(!second.placements.front().pictured);
 }
 
-// --- NFO z kilkoma odcinkami ---------------------------------------------------------------------
+// --- NFO with several episodes ------------------------------------------------------------------
 
-// `aim` wskazuje korzeń odcinka o tym numerze: tytuł, opis i `drop` mówią o nim. Odcinka, którego
-// plik nie opisuje, nie ma — `describe` dopisuje go na końcu, a podpis staje raz, przed pierwszym
-// korzeniem. Jedyny korzeń bez numeru jest odcinkiem, o który pytamy. Bez `aim` — pierwszy korzeń.
-TRIAL("NFO: aim wskazuje korzeń odcinka, a brakujący dopisuje się na końcu") {
+// `aim` points at the root of the episode with that number: the title, the description and `drop`
+// speak of it. An episode the file does not describe is absent; `describe` appends it at the end,
+// and the signature appears once, before the first root. A single root without a number is the
+// episode asked for. Without `aim`, the first root.
+TRIAL("NFO: aim points at the episode's root, and a missing one is appended at the end") {
     Nfo one{coded()};
 
     one.bytes(talcite::bytes("<episodedetails><title>A</title><episode>1</episode><plot>Pierwszy.</plot></episodedetails>"
@@ -597,7 +631,7 @@ TRIAL("NFO: aim wskazuje korzeń odcinka, a brakujący dopisuje się na końcu")
 
     same(bare.title(), std::string{"Bez numeru"});
 
-    // Korzeń innego rodzaju niż odcinek nie przyjmie dopisanego odcinka.
+    // A root of a kind other than an episode does not accept an appended episode.
     Nfo show{coded()};
 
     show.bytes(talcite::bytes("<tvshow><title>Serial</title></tvshow>"));
@@ -606,9 +640,9 @@ TRIAL("NFO: aim wskazuje korzeń odcinka, a brakujący dopisuje się na końcu")
     threw(show.describe(episode_card(1, 1, "X"), Layout::jellyfin));
 }
 
-// Odcinek, którego tytułu źródło nie zna, zostaje przy tytule z dysku — pusty tytuł ze źródła go nie
-// zastępuje.
-TRIAL("Seriale: pusty tytuł ze źródła zostawia tytuł z dysku") {
+// An episode whose title the source does not know keeps the title from the disk: an empty title
+// from the source does not replace it.
+TRIAL("Series: an empty title from the source keeps the title from the disk") {
     const stdfs::path root = nooked("twa-l9b2-pusty-tytul");
 
     put(root, "Breaking.Bad.S02E01.Grilled.720p.mkv", "e4");

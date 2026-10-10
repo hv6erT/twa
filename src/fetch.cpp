@@ -15,27 +15,29 @@
 
 #include "keeping.hpp"
 
-// **Pobranie z zaproszenia** (S1b, strona biorącego, rdzeń bez sieci). Zlecenie pamięta kod
-// (etykietę i słowo), adresy podane przez człowieka (puste — szukaj majakiem w tej sieci),
-// bibliotekę, do której ma trafić, i las z udostępniającego, plik po pliku z tym, ile bajtów już
-// sprawdzono — od tego miejsca idzie wznowienie, także po ponownym uruchomieniu komputera.
+// A download from an invitation: the receiving side, the core without the network. An order
+// remembers the code (label and word), the addresses the user gave (empty means look for the other
+// side with a beacon in this network), the library it is meant for, and the forest from the sharing
+// side, file by file with how many bytes have been verified so far; a resume starts from there, also
+// after the computer restarts.
 //
-// **Gdzie leży, zanim trafi do biblioteki**: `.twa/fetched/<znak>` w bibliotece, pod ścieżkami
-// z lasu (sprawdzonymi twardo, `checked`). Nie `.twa/incoming`: tam sprząta się resztki starsze niż
-// doba, a pobieranie potrafi trwać dłużej. Do biblioteki rzecz kładzie dopiero wrzucenie (L8) —
-// swoim układem, swoim NFO — gdy człowiek je zatwierdzi.
+// Where it lies before it reaches the library: `.twa/fetched/<id>` in the library, under the paths
+// from the forest (strictly checked, `checked`). Not `.twa/incoming`: leftovers older than a day are
+// cleaned up there, and a download can take longer. Only a drop in puts the thing into the library,
+// with its own layout and its own NFO, once the user confirms it.
 //
-// **Stan z faktów**, jak w zaproszeniu: odwołane przez człowieka, gotowe, odmowa na stałe (zły kod,
-// zaproszenie odwołane, wygasłe, wyczerpane, nieznane), wstrzymane, czekające. Odmowa na chwilę
-// (wstrzymane u udostępniającego, za dużo prób, za dużo osób, zerwana sieć) zostaje jako kłopot
-// i nie zmienia stanu — demon spróbuje znowu.
+// The stage comes from facts, as in an invitation: cancelled by the user, done, refused for good (a
+// wrong code; an invitation revoked, expired, used up or unknown), paused, waiting. A passing
+// refusal (paused on the sharing side, too many tries, too many people, a broken network) stays as
+// a trouble and does not change the stage; the daemon tries again.
 //
-// **Ze skrzynki znajomego** (S2d, `pulled`): to samo pobieranie, tylko zamiast kodu klucz przyjaźni
-// (`kin`), zamiast lasu zaproszenia — las skrzynki (`box`), a z niego tylko wybrane pliki (`only`).
-// Słowa nie ma, więc i nic do zapomnienia.
+// From a friend's box (`pulled`): the same download, only with the friendship key (`kin`) instead
+// of a code, the box's forest (`box`) instead of the invitation's, and only the chosen files from
+// it (`only`). There is no word, so nothing to forget.
 //
-// **Słowo** jest tylko tak długo, jak trzeba: gotowe zlecenie je zeruje, a zapis trzyma słowa osobno,
-// jak zaproszenia (tylko dla właściciela, na Windows zaszyfrowane kluczem konta).
+// The word lives only as long as it is needed: a finished order zeroes it, and the record keeps the
+// words apart, as invitations do (readable only by the owner, on Windows encrypted with the account
+// key).
 namespace twa::share {
 
 namespace {
@@ -55,17 +57,21 @@ constexpr std::size_t longest_host = 253;
 
 constexpr std::size_t person_length = 16;
 
+// The string in a JSON value, or an empty one when the value is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// Whether a JSON value is the boolean true; anything else counts as false.
 bool flag_of(const Value* one) { return one != nullptr && one->boolean() != nullptr && *one->boolean(); }
 
+// A non-negative JSON integer, or nothing.
 std::optional<std::uint64_t> whole(const Value* one) {
     if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
 
     return static_cast<std::uint64_t>(*one->integer());
 }
 
-// Nazwa komputera, jak w DNS: litery, cyfry, kropki i kreski, bez kreski na brzegu części.
+// Whether this is a host name as in DNS: letters, digits, dots and hyphens, labels of 1 to 63
+// characters with no hyphen at either end, 253 characters at most.
 bool named_host(std::string_view host) {
     if (host.empty() || host.size() > longest_host) return false;
 
@@ -86,8 +92,9 @@ bool named_host(std::string_view host) {
     return true;
 }
 
-// Jeden adres z portem: `[IPv6]:port`, `IPv4:port` albo `nazwa:port`. Wynik w jednej postaci —
-// adres liczbowy tak, jak go wypisze `Address::spelled`, nazwa małymi literami.
+// One address with a port: `[IPv6]:port`, `IPv4:port` or `name:port`, the port from 1 to 65535.
+// The result has a single form: a numeric address as `Address::spelled` writes it, a name in lower
+// case. Nothing when the text is none of these.
 std::optional<std::string> reach_of(std::string_view one) {
     std::string_view host;
     std::string_view port;
@@ -131,6 +138,7 @@ std::optional<std::string> reach_of(std::string_view one) {
     return lowered + ":" + std::string{port};
 }
 
+// The chosen files of a box download as JSON, in the stored form of paths.
 Value only_of(const std::vector<stdfs::path>& only) {
     Array made;
 
@@ -139,6 +147,7 @@ Value only_of(const std::vector<stdfs::path>& only) {
     return Value{std::move(made)};
 }
 
+// The files of an order as JSON: the forest and, beside it, the verified bytes of each file.
 Value described_files(const std::vector<Wanted>& files) {
     std::vector<Shared> forest;
     Array verified;
@@ -151,6 +160,8 @@ Value described_files(const std::vector<Wanted>& files) {
     return Value{Object{{"forest", described(forest)}, {"verified", Value{std::move(verified)}}}};
 }
 
+// Reads back what `described_files` wrote. Nothing when the forest fails the check, the two lists
+// differ in length, or a file claims more verified bytes than its size.
 std::optional<std::vector<Wanted>> files_of(const Value* one) {
     if (one == nullptr) return std::nullopt;
 
@@ -182,6 +193,7 @@ std::optional<std::vector<Wanted>> files_of(const Value* one) {
     return made;
 }
 
+// Overwrites the word with zeros before emptying it, so that it does not linger in memory.
 void wiped(std::string& word) {
     word.assign(word.size(), '\0');
     word.clear();
@@ -189,6 +201,9 @@ void wiped(std::string& word) {
 
 }
 
+// The addresses the user typed, separated by commas, spaces, semicolons or line breaks, each in its
+// single form and without repeats. Nothing when one of them is not an address or there are more
+// than 16.
 std::optional<std::vector<std::string>> reaches_of(std::string_view said) {
     std::vector<std::string> made;
 
@@ -214,6 +229,7 @@ std::optional<std::vector<std::string>> reaches_of(std::string_view said) {
     return made;
 }
 
+// A new order for a download from an invitation code, with a fresh random id.
 Fetch ordered(Code code, std::vector<std::string> reaches, stdfs::path library, std::chrono::sys_seconds now) {
     Fetch made;
 
@@ -226,6 +242,7 @@ Fetch ordered(Code code, std::vector<std::string> reaches, stdfs::path library, 
     return made;
 }
 
+// A new order for a download from a friend's box, limited to `only` when that is not empty.
 Fetch pulled(std::string kin, std::string box, std::vector<std::string> reaches, stdfs::path here, std::vector<stdfs::path> only,
              std::chrono::sys_seconds now) {
     Fetch made;
@@ -241,6 +258,7 @@ Fetch pulled(std::string kin, std::string box, std::vector<std::string> reaches,
     return made;
 }
 
+// The stage of an order from its facts, in this precedence: cancelled, done, failed, paused, waiting.
 Stage stage(const Fetch& one) {
     if (one.cancelled) return Stage::cancelled;
 
@@ -253,6 +271,7 @@ Stage stage(const Fetch& one) {
     return Stage::waiting;
 }
 
+// The name of a stage, as twa and the record spell it.
 std::string_view named(Stage one) {
     switch (one) {
         case Stage::waiting: return "waiting";
@@ -265,13 +284,14 @@ std::string_view named(Stage one) {
     return "waiting";
 }
 
-// Odmowy, po których nie ma po co próbować znowu.
+// Whether a refusal is for good, so that trying again is pointless.
 bool lasting(std::string_view refusal) {
     static const std::set<std::string_view> these{"unknown", "revoked", "expired", "exhausted", "denied", "version", "bad", "no-friendship"};
 
     return these.contains(refusal);
 }
 
+// How many bytes of the order have been verified so far.
 std::uint64_t fetched_bytes(const Fetch& one) {
     std::uint64_t made = 0;
 
@@ -280,6 +300,7 @@ std::uint64_t fetched_bytes(const Fetch& one) {
     return made;
 }
 
+// How many bytes the whole order has.
 std::uint64_t wanted_bytes(const Fetch& one) {
     std::uint64_t made = 0;
 
@@ -288,15 +309,17 @@ std::uint64_t wanted_bytes(const Fetch& one) {
     return made;
 }
 
-// Ze skrzynki znajomego do poczekalni skrzynki (`staging_of`): stamtąd bierze ją wrzutka skrzynki.
+// The folder an order downloads into. From a friend's box it goes to the box's staging folder
+// (`staging_of`), where the box's drop in picks it up; otherwise to `.twa/fetched/<id>`.
 stdfs::path fetching_in(const Fetch& one) {
     if (!one.box.empty()) return staging_in(one.library, one.box);
 
     return one.library / ".twa" / "fetched" / talcite::fs::from_string(one.id);
 }
 
-// Las na nowo (wznowienie, zmiana u źródła): plik ten sam co do numeru, ścieżki, rozmiaru, czasu
-// i rodzaju zachowuje to, co już sprawdzone; każdy inny zaczyna od zera.
+// A new forest (a resume, a change at the source): a file that is the same in number, path, size,
+// time and kind keeps what has been verified; every other file starts from zero. A box download
+// keeps only the chosen files.
 void relisted(Fetch& one, const std::vector<Shared>& forest) {
     std::vector<Wanted> made;
 
@@ -313,6 +336,7 @@ void relisted(Fetch& one, const std::vector<Shared>& forest) {
     one.listed = true;
 }
 
+// Marks the order done, clears its trouble and zeroes its word.
 void finished(Fetch& one) {
     one.done = true;
     one.trouble.clear();
@@ -320,6 +344,7 @@ void finished(Fetch& one) {
     wiped(one.code.word);
 }
 
+// An order as JSON for the record, without the word.
 Value described(const Fetch& one) {
     Array reaches;
 
@@ -342,8 +367,8 @@ Value described(const Fetch& one) {
                         {"only", only_of(one.only)}}};
 }
 
-// Zlecenie z zapisu, bez słowa. Bez znaku, etykiety albo biblioteki, z krzywym lasem albo
-// adresami — wypada w całości.
+// An order read from the record, without the word. Without an id, a label (or, from a box, a
+// friend and a box) or a library, or with a malformed forest or addresses, it is dropped whole.
 std::optional<Fetch> fetch_of(const Value& one) {
     Fetch made;
 
@@ -358,7 +383,7 @@ std::optional<Fetch> fetch_of(const Value& one) {
     made.kin = text_of(talcite::json::member(one, "friend"));
     made.box = text_of(talcite::json::member(one, "box"));
 
-    // Zlecenie z kodu ma etykietę; ze skrzynki — znajomego i skrzynkę.
+    // An order from a code has a label; one from a box has a friend and a box.
     const bool coded = made.kin.empty() && made.box.empty();
 
     if (made.id.empty() || (coded ? made.code.label.empty() : made.kin.empty() || made.box.empty()) || library.empty() ||
@@ -390,9 +415,10 @@ std::optional<Fetch> fetch_of(const Value& one) {
     return made;
 }
 
-// Zlecenia z dysku. Znak tego komputera — dla udostępniających to „osoba" — powstaje przy pierwszym
-// odczycie i zostaje na zawsze. Zlecenie bez słowa, które nie jest gotowe ani odwołane, nie ma jak
-// dokończyć — wraca jako odmowa `forgotten`.
+// The orders from disk. This computer's mark (for the sharing side it is the "person") is made on
+// the first read and stays forever. An order from a code without its word that is neither done nor
+// cancelled has no way to finish, so it comes back with the refusal `forgotten`. A record of another
+// version reads as no orders.
 talcite::Promise<Fetches> recalled_fetches(stdfs::path folder, codecs::Json json) {
     const auto secrets = std::make_shared<talcite::Bytes>();
 
@@ -447,6 +473,8 @@ talcite::Promise<Fetches> recalled_fetches(stdfs::path folder, codecs::Json json
         });
 }
 
+// Writes the orders to disk: the words first, into the owner-only secrets file, then the record.
+// An order that cannot be encoded rejects the promise before anything is written.
 talcite::Promise<void> kept_fetches(stdfs::path folder, codecs::Json json, Fetches these) {
     talcite::Bytes open;
     talcite::Bytes secret;

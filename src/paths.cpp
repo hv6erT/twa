@@ -27,12 +27,14 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Nazwa katalogu programu. Jedna, bo i program jeden — polecenie nazywa się `twa`, więc i katalog.
+// The name of the program's folder. There is one program, so one name: the command is called twa,
+// and so is the folder.
 constexpr const char* mine = "twa";
 
 #ifdef _WIN32
-// Zmienna środowiska wprost z Windows, w UTF-16. `_wdupenv_s` było wygodniejsze, ale nie istnieje
-// w starszym środowisku MinGW (msvcrt) i łączenie twa padało tam na brakującym symbolu.
+// An environment variable straight from Windows, in UTF-16; empty when it is not set. Not
+// _wdupenv_s, which does not exist in the older MinGW runtime (msvcrt) and leaves the link without
+// the symbol there.
 std::wstring around(const wchar_t* name) {
     std::wstring made(256, L'\0');
 
@@ -51,6 +53,7 @@ std::wstring around(const wchar_t* name) {
     }
 }
 #else
+// An environment variable, empty when it is not set.
 std::string around(const char* name) {
     const char* given = std::getenv(name);
 
@@ -60,8 +63,8 @@ std::string around(const char* name) {
 
 }
 
-// Katalog, w którym program trzyma swoje pliki: `%APPDATA%\twa` na Windows, `$XDG_CONFIG_HOME/twa`
-// albo `~/.config/twa` na POSIX. Sam go nie zakłada — od tego jest `made`.
+// The folder where the program keeps its files: %APPDATA%\twa on Windows, $XDG_CONFIG_HOME/twa or
+// ~/.config/twa on POSIX. It does not create the folder; `made` does that.
 stdfs::path user() {
 #ifdef _WIN32
     if (const std::wstring roaming = around(L"APPDATA"); !roaming.empty())
@@ -74,9 +77,9 @@ stdfs::path user() {
         return stdfs::path{home} / ".config" / mine;
 #endif
 
-    // Środowisko nie powiedziało nic. Pusta ścieżka byłaby gorsza niż jakakolwiek — plik lądowałby
-    // wtedy w katalogu bieżącym pod gołą nazwą i nikt by go tam nie szukał. Katalog obok wykonania
-    // przynajmniej daje się znaleźć.
+    // The environment said nothing. An empty path would be worse than any other: the file would
+    // land in the current folder under a bare name, where nobody would look for it. A folder in
+    // the working directory can at least be found.
     std::error_code why;
 
     const stdfs::path here = stdfs::current_path(why);
@@ -84,9 +87,9 @@ stdfs::path user() {
     return why ? stdfs::path{mine} : here / mine;
 }
 
-// Katalog obok pliku wykonywalnego — tam leżą pliki dołączone do programu (`lang/`, `skins/`),
-// jak `/usr/share/mc` obok `mc`. Ścieżka z systemu, nie z `argv[0]`, bo tamto może być gołą nazwą
-// znalezioną przez PATH. Pusta, gdy system nie powie.
+// The folder of the executable, where the files shipped with the program lie (lang/, skins/), like
+// /usr/share/mc next to mc. The path comes from the system, not from argv[0], which may be a bare
+// name found through PATH. Empty when the system does not tell.
 stdfs::path shipped() {
 #ifdef _WIN32
     std::wstring made(MAX_PATH, L'\0');
@@ -121,7 +124,7 @@ stdfs::path shipped() {
 
     return why ? stdfs::path{made}.parent_path() : whole.parent_path();
 #elif defined(__FreeBSD__) || defined(__DragonFly__)
-    // FreeBSD nie montuje /proc domyślnie; ścieżkę programu mówi sysctl.
+    // FreeBSD does not mount /proc by default; sysctl tells the program's path.
     int asked[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1};
 
     std::size_t size = 0;
@@ -144,9 +147,10 @@ stdfs::path shipped() {
 #endif
 }
 
-// Katalog danych po instalacji: `share/twa` obok `bin/`, w którym leży program — tak układa pliki
-// `cmake --install` (`/usr/local/bin/twa` i `/usr/local/share/twa/lang`), a na Windows
-// `C:\Program Files\twa\bin` i `...\share\twa`. Pusty, gdy nie wiadomo, skąd program ruszył.
+// The data folder after installation: share/twa next to the bin/ that holds the program. This is
+// how cmake --install lays out the files (/usr/local/bin/twa and /usr/local/share/twa/lang), and on
+// Windows C:\Program Files\twa\bin and ...\share\twa. Empty when it is unknown where the program
+// started from.
 stdfs::path installed() {
     const stdfs::path from = shipped();
 
@@ -155,9 +159,10 @@ stdfs::path installed() {
 
 namespace {
 
-// Miejsca na plik dołączony, w kolejności pierwszeństwa: katalog użytkownika, katalog obok programu
-// (budowanie i rozpakowane archiwum), katalog danych po instalacji. Puste miejsca — gdy system nie
-// powie, skąd program ruszył — wypadają, zamiast znaczyć katalog bieżący.
+// The places for a shipped file, in order of precedence: the user's folder, the folder next to the
+// program (a build or an unpacked archive), the data folder after installation. Empty places, when
+// the system does not tell where the program started from, drop out instead of meaning the current
+// folder.
 std::vector<stdfs::path> places() {
     std::vector<stdfs::path> made{user()};
 
@@ -167,6 +172,7 @@ std::vector<stdfs::path> places() {
     return made;
 }
 
+// Reads the first of the paths from index `at` that exists; nothing when none does.
 talcite::Promise<std::optional<talcite::Bytes>> first_of(std::shared_ptr<const std::vector<stdfs::path>> among,
                                                          std::size_t at) {
     if (at >= among->size())
@@ -184,12 +190,12 @@ talcite::Promise<std::optional<talcite::Bytes>> first_of(std::shared_ptr<const s
 
 }
 
-// Plik dołączony do programu albo dopisany przez użytkownika: ścieżka względna szukana kolejno
-// w miejscach z `places` — użytkownik przykrywa dołączone, a dołączone obok programu przykrywa
-// zainstalowane. **Na puli**, jak każdy dostęp do dysku: dawniej rozstrzygało to `exists` na wątku,
-// który akurat pytał, czyli zwykle na pętli. Pustka znaczy „nie ma nigdzie" — co to znaczy, wie
-// wołający (bez angielskiego nie ma programu, bez wybranego języka zostaje angielski); odrzucenie
-// to plik, który jest, a nie daje się przeczytać.
+// A file shipped with the program or added by the user: the relative path is looked up in the
+// places from `places` in turn, so the user's file covers the shipped one, and the one next to the
+// program covers the installed one. It runs on the pool, like every disk access, never on the loop.
+// Nothing means "nowhere"; the caller knows what that implies (without English there is no
+// program, without the chosen language English stays). A rejection is a file that exists but
+// cannot be read.
 talcite::Promise<std::optional<talcite::Bytes>> fetched(const stdfs::path& relative) {
     auto among = std::make_shared<std::vector<stdfs::path>>();
 
@@ -198,10 +204,11 @@ talcite::Promise<std::optional<talcite::Bytes>> fetched(const stdfs::path& relat
     return first_of(std::move(among), 0);
 }
 
-// Nazwy plików o danym rozszerzeniu ze wszystkich miejsc z `places`, bez rozszerzenia, po
-// alfabecie, ta sama nazwa w kilku liczy się raz — wykazy skórek i języków. Katalog, którego nie ma
-// albo nie daje się przeczytać, wnosi pustkę, a nie błąd: wykaz mówi tym, co leży na dysku. Każdy
-// katalog czyta pula do swojego wektora, więc nie ma czego pilnować.
+// The names of the files with the given extension in all the places from `places`, without the
+// extension, in alphabetical order, the same name in several places counted once: the lists of
+// skins and languages. A folder that is missing or unreadable adds nothing rather than an error,
+// since the list tells what lies on disk. The pool reads each folder into its own vector, so there
+// is nothing to guard.
 talcite::Promise<std::vector<std::string>> listed(const stdfs::path& relative, std::string_view extension) {
     const std::string wanted{extension};
 
@@ -235,11 +242,12 @@ talcite::Promise<std::vector<std::string>> listed(const stdfs::path& relative, s
     });
 }
 
-// Założenie katalogu. **Osobno i jawnie**, bo to sprawa programu, a nie dokumentu: dawniej robił to
-// każdy odczyt każdego magazynu, przy okazji i po cichu. Program woła to raz na starcie, żeby
-// użytkownik miał gdzie dołożyć swoje `lang/` i `skins/`, zanim cokolwiek zapisze; `Disk::write`
-// woła to dla siebie, bo bez katalogu nie ma gdzie pisać. Milczy, gdy katalog już stoi albo gdy
-// się nie udało — to nie jest obietnica, tylko staranie.
+// Creates the folder. This is separate and explicit, because it is a matter of the program, not of
+// a document; reading a store never creates it. The program calls this once at startup, so that
+// the user has somewhere to add their own lang/ and skins/ before anything is saved;
+// `Store::Disk::write` calls it for itself, because without the folder there is nowhere to write.
+// It stays silent when the folder already exists or could not be made: it is a best effort, not a
+// promise.
 void made(const stdfs::path& where) {
     if (where.empty()) return;
 

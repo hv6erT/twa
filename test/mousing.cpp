@@ -26,9 +26,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **U5: mysz i zapis rozmiarów.** Zapis sprawdzamy wprost — każda postać, dzielnik i przedrostki,
-// granice zaokrągleń, siedem kratek — a potem na panelu z ustawień. Mysz: dwuklik w panelu to Enter
-// na klikniętym wierszu, `[✕]` na ramce pomocy zamyka ją jak Esc.
+// The mouse and the writing of sizes. The writing is checked directly (every form, divisor and set
+// of prefixes, the rounding boundaries, seven cells) and then on a panel set up from the settings.
+// Mouse: a double click in a panel is Enter on the clicked row, and [✕] on the help frame closes it
+// like Esc.
 namespace {
 
 namespace stdfs = std::filesystem;
@@ -42,18 +43,20 @@ constexpr Sizes norm_thousand{false, true, true};
 
 constexpr std::uintmax_t gibi = std::uintmax_t{1} << 30;
 
+// The same writing in its short form.
 Sizes brief(Sizes one) {
     one.brief = true;
 
     return one;
 }
 
+// Waits until the panel stands in the folder and has listed its entries.
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
     return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
 }
 
-// Klik tak, jak przychodzi z terminala: wciśnięcie i puszczenie w jednej kratce. Dwa szybko po sobie
-// korzeń składa w dwuklik.
+// A click as it comes from the terminal: a press and a release in one cell. The root turns two in
+// quick succession into a double click.
 void clicked(talcite::ui::Root& top, talcite::ui::Spot at) {
     for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
         talcite::ui::MouseEvent what{at, press, talcite::ui::Mouse::left};
@@ -62,12 +65,13 @@ void clicked(talcite::ui::Root& top, talcite::ui::Spot at) {
     }
 }
 
+// A double click: two clicks in the same cell, one right after the other.
 void doubled(talcite::ui::Root& top, talcite::ui::Spot at) {
     clicked(top, at);
     clicked(top, at);
 }
 
-// Wiersz ekranu, w którym w lewej połowie stoi napis.
+// The screen row whose left half contains the text, or -1.
 int line_of(const talcite::View& shown, std::string_view said) {
     for (int y = 0; y < shown.size().high; ++y)
         if (const std::string row = read(shown, y); row.substr(0, 40).find(said) != std::string::npos) return y;
@@ -77,9 +81,9 @@ int line_of(const talcite::View& shown, std::string_view said) {
 
 }
 
-// --- Zapis rozmiarów ------------------------------------------------------------------------------
+// --- Writing sizes -------------------------------------------------------------------------------
 
-TRIAL("Rozmiar: cała liczba, póki się mieści, potem jednostka — w każdym zapisie") {
+TRIAL("Size: the whole number while it fits, then a unit, in every writing") {
     const std::uintmax_t big = 3601 * gibi;
 
     same(twa::ui::sized(big, 7, mc, "."), std::string{"3601G"});
@@ -87,7 +91,7 @@ TRIAL("Rozmiar: cała liczba, póki się mieści, potem jednostka — w każdym 
     same(twa::ui::sized(big, 7, mc_thousand, "."), std::string{"3866g"});
     same(twa::ui::sized(big, 7, norm_thousand, "."), std::string{"3866G"});
 
-    // Bajty, póki się mieszczą; siedem cyfr to jeszcze bajty.
+    // Bytes while they fit; seven digits are still bytes.
     same(twa::ui::sized(512, 7, mc, "."), std::string{"512"});
     same(twa::ui::sized(1234567, 7, norm, "."), std::string{"1234567"});
     same(twa::ui::sized(12345678, 7, mc, "."), std::string{"12056K"});
@@ -95,7 +99,7 @@ TRIAL("Rozmiar: cała liczba, póki się mieści, potem jednostka — w każdym 
     same(twa::ui::sized(12345678, 7, norm_thousand, "."), std::string{"12345k"});
 }
 
-TRIAL("Rozmiar: postać krótka — trzy cyfry, przecinek z języka, zaokrąglenie przez granicę") {
+TRIAL("Size: the short form has three digits, the language's decimal mark, rounding across a boundary") {
     const std::uintmax_t big = 3601 * gibi;
 
     same(twa::ui::sized(big, 7, brief(mc), ","), std::string{"3,5T"});
@@ -111,7 +115,8 @@ TRIAL("Rozmiar: postać krótka — trzy cyfry, przecinek z języka, zaokrąglen
     same(twa::ui::sized(1000, 7, brief(norm), ","), std::string{"1,0Ki"});
     same(twa::ui::sized(1023, 7, brief(mc), ","), std::string{"1,0K"});
 
-    // 99,949 zostaje z przecinkiem, 99,95 zaokrągla się do stu i traci go; 999,5 idzie do następnej.
+    // 99.949 keeps its decimal comma, 99.95 rounds to a hundred and loses it; 999.5 goes to the next
+    // unit.
     same(twa::ui::sized(99949, 7, brief(norm_thousand), ","), std::string{"99,9k"});
     same(twa::ui::sized(99950, 7, brief(norm_thousand), ","), std::string{"100k"});
     same(twa::ui::sized(999499, 7, brief(norm_thousand), ","), std::string{"999k"});
@@ -119,10 +124,10 @@ TRIAL("Rozmiar: postać krótka — trzy cyfry, przecinek z języka, zaokrąglen
     same(twa::ui::sized(12583 * std::uintmax_t{1024}, 7, brief(norm), ","), std::string{"12,3Mi"});
 }
 
-TRIAL("Rozmiar: żaden zapis nie wychodzi poza siedem kratek") {
+TRIAL("Size: no writing goes beyond seven cells") {
     std::uintmax_t much = 1;
 
-    // Aż do granicy `uintmax_t` — eksabajty mają jeszcze swój przedrostek.
+    // Up to the limit of `uintmax_t`: exabytes still have their prefix.
     while (much < UINTMAX_MAX / 7) {
         for (const Sizes how : {mc, mc_thousand, norm, norm_thousand, brief(mc), brief(mc_thousand), brief(norm),
                                 brief(norm_thousand)}) {
@@ -135,7 +140,7 @@ TRIAL("Rozmiar: żaden zapis nie wychodzi poza siedem kratek") {
     }
 }
 
-TRIAL("Rozmiar: ramka podglądu mówi krótko, z jednostką B") {
+TRIAL("Size: the viewer frame says it briefly, with the unit B") {
     same(twa::ui::spoken(12345, mc, "."), std::string{"12.1 KB"});
     same(twa::ui::spoken(12345, norm, ","), std::string{"12,1 KiB"});
     same(twa::ui::spoken(12345, norm_thousand, ","), std::string{"12,3 kB"});
@@ -143,9 +148,9 @@ TRIAL("Rozmiar: ramka podglądu mówi krótko, z jednostką B") {
     same(twa::ui::spoken(512, norm, ","), std::string{"512 B"});
 }
 
-// Ustawienia trafiają na panel: kolumna rozmiaru mówi zapisem z `panel.sizes`, `panel.units`
-// i `panel.prefixes`. Plik bez treści, ale z długością — rzadki, więc nic nie zajmuje.
-TRIAL("Rozmiar: panel pisze zapisem z ustawień") {
+// The settings reach the panel: the size column writes as `panel.sizes`, `panel.units` and
+// `panel.prefixes` say. The file has a length but no content: it is sparse, so it takes no space.
+TRIAL("Size: the panel writes as the settings say") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-rozmiar-panel");
@@ -185,8 +190,9 @@ TRIAL("Rozmiar: panel pisze zapisem z ustawień") {
     twa::ui::sizes({});
 }
 
-// Zmiana w opcjach przestawia zapis od razu: panel przesiewa się bez czytania katalogu na nowo.
-TRIAL("Rozmiar: OK w Options przestawia zapis na panelu") {
+// A change in the options switches the writing at once: the panel refilters itself without reading
+// the folder again.
+TRIAL("Size: OK in Options switches the writing on the panel") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-rozmiar-opcje");
@@ -237,10 +243,11 @@ TRIAL("Rozmiar: OK w Options przestawia zapis na panelu") {
     twa::ui::sizes({});
 }
 
-// --- Mysz ---------------------------------------------------------------------------------------
+// --- Mouse ---------------------------------------------------------------------------------------
 
-// Dwuklik na wierszu robi to, co Enter: katalog — wejście, `..` — w górę. Na nagłówku kolumn nic.
-TRIAL("Mysz: dwuklik w panelu to Enter na klikniętym wierszu") {
+// A double click on a row does what Enter does: a folder is entered, `..` goes up. On the column
+// header, nothing happens.
+TRIAL("Mouse: a double click in a panel is Enter on the clicked row") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-dwuklik");
@@ -258,7 +265,7 @@ TRIAL("Mysz: dwuklik w panelu to Enter na klikniętym wierszu") {
 
     talcite::View shown = one.render({{0, 0}, {80, 24}});
 
-    // Nagłówek kolumn: nic.
+    // The column header: nothing.
     const int head = line_of(shown, "Name");
 
     ought(head > 0);
@@ -272,7 +279,7 @@ TRIAL("Mysz: dwuklik w panelu to Enter na klikniętym wierszu") {
 
     ought(folder > 0);
 
-    // Dwuklik prawym przyciskiem Enterem nie jest.
+    // A double click with the right button is not Enter.
     talcite::ui::DoubleClickEvent right{{5, folder}, talcite::ui::Mouse::right};
 
     (void)one.dispatch(right);
@@ -294,7 +301,7 @@ TRIAL("Mysz: dwuklik w panelu to Enter na klikniętym wierszu") {
 
     ought(stood(loop, *one.left(), base));
 
-    // Dwa kliki daleko od siebie w czasie to dwa kliki, nie dwuklik.
+    // Two clicks far apart in time are two clicks, not a double click.
     shown = one.render({{0, 0}, {80, 24}});
 
     const int again = line_of(shown, "/kat");
@@ -316,8 +323,8 @@ TRIAL("Mysz: dwuklik w panelu to Enter na klikniętym wierszu") {
     same(one.left()->where(), base);
 }
 
-// Dwuklik w „Ten komputer" wchodzi w miejsce, jak Enter.
-TRIAL("Mysz: dwuklik w Ten komputer wchodzi w miejsce") {
+// A double click in "This computer" enters the place, like Enter.
+TRIAL("Mouse: a double click in This computer enters the place") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -329,7 +336,7 @@ TRIAL("Mysz: dwuklik w Ten komputer wchodzi w miejsce") {
 
     const talcite::View shown = one.render({{0, 0}, {80, 24}});
 
-    // Pierwszy wiersz miejsca: pod nagłówkiem.
+    // The first place row: right below the header.
     const int head = line_of(shown, "Name");
 
     ought(head > 0);
@@ -339,9 +346,10 @@ TRIAL("Mysz: dwuklik w Ten komputer wchodzi w miejsce") {
     ought(awaited(loop, [&one] { return !one.left()->computer() && !one.left()->where().empty(); }));
 }
 
-// `[✕]` stoi w prawym rogu górnej ramki pomocy, tuż przed narożnikiem (znak ze skórki — w próbie
-// bez skórki zastępczy); klik zamyka pomoc, klik obok — nie.
-TRIAL("Mysz: [✕] na ramce zamyka pomoc") {
+// [✕] stands at the right end of the help's top frame, just before the corner (the glyph comes from
+// the skin; in a test without a skin it is the fallback). A click on it closes help; a click next to
+// it does not.
+TRIAL("Mouse: [✕] on the frame closes help") {
     twa::Settings settings;
     twa::ui::Panels one{settings};
 
@@ -371,7 +379,7 @@ TRIAL("Mysz: [✕] na ramce zamyka pomoc") {
 
     if (x < 0) return;
 
-    // Klik na ramce obok znaku nic nie robi.
+    // A click on the frame next to the glyph does nothing.
     clicked(one, {x - 2, y});
 
     ought(one.modals()->current() != nullptr);
@@ -381,11 +389,12 @@ TRIAL("Mysz: [✕] na ramce zamyka pomoc") {
     ought(one.modals()->current() == nullptr);
 }
 
-// --- Nagłówek kolumny (U6) ------------------------------------------------------------------------
+// --- Column header -------------------------------------------------------------------------------
 
-// Klik w nagłówek kolumny sortuje po niej oba panele i zapisuje porządek; drugi klik — odwrotnie.
-// Kolumna porządku niesie znak kierunku przed tytułem. Klik w nagłówek kolumny bez porządku nic.
-TRIAL("Mysz: klik w nagłówek sortuje, drugi odwraca, znak kierunku w nagłówku") {
+// A click on a column header sorts both panels by that column and saves the order; a second click
+// reverses it. The sorted column carries a direction mark before its title. A click on the header
+// of a column without an order does nothing.
+TRIAL("Mouse: a header click sorts, a second reverses, the direction mark is in the header") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-naglowek");
@@ -406,7 +415,7 @@ TRIAL("Mysz: klik w nagłówek sortuje, drugi odwraca, znak kierunku w nagłówk
 
     ought(head > 0);
 
-    // Kolumna rozmiaru: tam, gdzie w nagłówku stoi „Size".
+    // The size column: where the header says "Size".
     const std::string line = read(shown, head);
     const std::size_t at = line.find("Size");
 
@@ -424,19 +433,19 @@ TRIAL("Mysz: klik w nagłówek sortuje, drugi odwraca, znak kierunku w nagłówk
     ought(one.right()->sort().order == twa::ui::Order::size);
     same(settings.get<std::string>("panel", "sort"), std::string{"size"});
 
-    // Mniejszy pierwszy: b.txt przed a.txt.
+    // The smaller first: b.txt before a.txt.
     shown = one.render({{0, 0}, {80, 24}});
 
     ought(line_of(shown, "b.txt") < line_of(shown, "a.txt"));
 
-    // Znak kierunku stoi teraz przed „Size", a nie przed „Name".
+    // The direction mark now stands before "Size", not before "Name".
     const std::string marked = read(shown, head);
     const std::size_t size_at = marked.find("Size");
 
     ought(size_at != std::string::npos && size_at > 0 && marked[size_at - 1] != ' ');
     ought(marked.find(" Name") != std::string::npos || marked.find("│Name") != std::string::npos);
 
-    // Drugi klik w tę samą kolumnę — odwrotnie.
+    // A second click on the same column reverses the order.
     clicked(one, {x + 2, head});
     settled(loop);
 
@@ -447,7 +456,7 @@ TRIAL("Mysz: klik w nagłówek sortuje, drugi odwraca, znak kierunku w nagłówk
 
     ought(line_of(shown, "a.txt") < line_of(shown, "b.txt"));
 
-    // Klik w nagłówek nazwy: po nazwie, znowu w zwykłej kolejności.
+    // A click on the name header: by name, in the normal direction again.
     clicked(one, {3, head});
     settled(loop);
 
@@ -455,8 +464,8 @@ TRIAL("Mysz: klik w nagłówek sortuje, drugi odwraca, znak kierunku w nagłówk
     ought(!one.left()->sort().reverse);
 }
 
-// Na „Ten komputer" nagłówek nie sortuje — porządek dotyczy plików, nie miejsc.
-TRIAL("Mysz: klik w nagłówek Ten komputer nie sortuje") {
+// On "This computer" the header does not sort: the order applies to files, not places.
+TRIAL("Mouse: a header click in This computer does not sort") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -479,8 +488,8 @@ TRIAL("Mysz: klik w nagłówek Ten komputer nie sortuje") {
     same(settings.get<std::string>("panel", "sort"), std::string{"name"});
 }
 
-// Filtr stoi w nagłówku nazwy, dopóki działa; pusty wzorzec go zdejmuje.
-TRIAL("Filtr: wzorzec w nagłówku nazwy") {
+// The filter stands in the name header while it is active; an empty pattern removes it.
+TRIAL("Filter: the pattern in the name header") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-filtr-naglowek");

@@ -25,16 +25,16 @@
 #include "twa/rewrite.hpp"
 #include "guarded.hpp"
 
-// **Dopasowanie planu do źródeł i jego pamięć.** Plan liczy się lokalnie (`planned`); tutaj pozycje
-// „do potwierdzenia" pytają źródła, kandydaci dostają ocenę u nas (`ranked`), a pozycja z kandydatem,
-// który rozstrzyga, idzie za nim: nowy cel, nowe kroki, stan pewny. Rozpoznanie lokalne zostaje, jakie
-// było — cofnięcie wyboru wraca do niego.
+// Matching a plan against the sources, and its memory. The plan is computed locally (`planned`);
+// here the items "to be confirmed" ask the sources, the candidates are scored by us (`ranked`), and
+// an item with a deciding candidate follows it: a new target, new steps, a certain state. The local
+// recognition stays as it was, so undoing the choice returns to it.
 //
-// **Pamięć** leży w `.twa/matches.json`: wpis na pozycję, pod ścieżką względną, z rozmiarem i czasem
-// zmiany wideo. Zgodny wpis zastępuje sieć — drugie wejście do biblioteki, także na innym komputerze,
-// nie pyta nikogo. Oceny w pamięci nie ma: liczy się przy każdym odczycie, więc poprawiona ocena działa
-// i na starych wynikach. Wybór człowieka (`confirmed`) pamięć też trzyma, dopóki L7 nie zapisze
-// identyfikatora w NFO.
+// The memory lives in .twa/matches.json: one entry per item, under its relative path, with the size
+// and change time of the video. A matching entry replaces the network, so entering the library a
+// second time, also on another computer, asks nobody. Scores are not stored: they are computed at
+// every read, so an improved scoring also applies to old results. The memory also keeps the user's
+// choice (`confirmed`).
 namespace twa::shelf {
 
 namespace {
@@ -45,8 +45,8 @@ using talcite::json::Array;
 using talcite::json::Object;
 using talcite::json::Value;
 
-// Ile pozycji pyta źródła naraz. Kolejka źródła i tak pilnuje własnych granic; tu chodzi o to, żeby
-// tysiąc pozycji nie stało naraz w kolejce z tysiącem obietnic.
+// How many items ask the sources at once. A source's queue keeps its own limits anyway; the point
+// here is that a thousand items do not stand in the queue at once with a thousand promises.
 constexpr std::size_t lanes = 4;
 
 constexpr std::int64_t version = 1;
@@ -54,8 +54,8 @@ constexpr std::int64_t version = 1;
 constexpr std::string_view den = ".twa";
 constexpr std::string_view file = "matches.json";
 
-// Klucz pamięci dopasowań jest tą samą postacią co ścieżki historii — `fs::stored`, więc nazwa
-// spoza UTF-8 nie wywraca zapisu `matches.json`.
+// The key of the match memory has the same form as history paths, `fs::stored`, so a name that is
+// not UTF-8 does not break the writing of matches.json. Separators are always forward slashes.
 std::string spelled(const stdfs::path& relative) {
     std::string made = talcite::fs::stored(relative);
 
@@ -66,12 +66,14 @@ std::string spelled(const stdfs::path& relative) {
     return made;
 }
 
+// A point in time as seconds since the epoch.
 std::int64_t seconds(std::chrono::system_clock::time_point when) {
     return std::chrono::duration_cast<std::chrono::seconds>(when.time_since_epoch()).count();
 }
 
-// Znak rozpoznawczy pliku: rozmiar i czas zmiany wideo. Katalog w całości mówi filmem w środku —
-// jedynym, bo katalog z kilkoma filmami nie jest pozycją — a katalog bez filmu samym sobą.
+// The identifying mark of a file: the size and change time of the video. A folder speaks through
+// the film inside it (the only one, since a folder with several films is not an item), and a folder
+// without a film through itself.
 struct Stamp {
     std::int64_t size = 0;
     std::int64_t written = 0;
@@ -79,6 +81,7 @@ struct Stamp {
     friend bool operator==(const Stamp&, const Stamp&) = default;
 };
 
+// The mark of the item at `from` under `root`; nothing when the file cannot be inspected.
 std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
     std::error_code why;
 
@@ -107,10 +110,10 @@ std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
     return made;
 }
 
-// `answered` — źródła, które o tę pozycję już odpowiedziały (L4). Pamięć jest skrótem **na źródło**:
-// włączone później albo dotąd pomijane, bo wcześniejsze rozstrzygnęło, dopytuje się samo, a odpowiedzi
-// pozostałych zostają. Wpis sprzed L4 tego pola nie ma i liczy się tak jak dotąd — jakby odpowiedziały
-// wszystkie.
+// A remembered entry. `answered` lists the sources that have already answered about this item. The
+// memory is a shortcut per source: a source enabled later, or skipped so far because an earlier one
+// decided, is asked on its own, and the answers of the others stay. An entry without this field
+// counts as if all sources had answered.
 struct Remembered {
     Stamp stamp;
     std::int64_t asked = 0;
@@ -121,8 +124,10 @@ struct Remembered {
 
 using Memory = std::map<std::string, Remembered>;
 
+// The key of a candidate across sources: "source:id".
 std::string keyed(const Candidate& one) { return one.source + ":" + one.id; }
 
+// The string member `name`, or null when it is missing or not a string.
 const std::string* text_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
 
@@ -133,6 +138,7 @@ const std::string* text_of(const Value& one, std::string_view name) {
     return made;
 }
 
+// The integer member `name`, or nothing when it is missing or not an integer.
 std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
 
@@ -141,6 +147,8 @@ std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     return *got->integer();
 }
 
+// A candidate as a memory entry: source, id, kind and title, and the original title, year, poster
+// and database ids when known.
 Value written(const Candidate& one) {
     Object made{{"source", Value{one.source}}, {"id", Value{one.id}},
                 {"kind", Value{std::string{nature(one.card.identity.kind).name}}},
@@ -153,7 +161,7 @@ Value written(const Candidate& one) {
 
     if (!one.poster.empty()) made.push_back({"poster", Value{one.poster}});
 
-    // Identyfikatory baz — po nich zlewają się kandydaci z różnych źródeł (L4), także z pamięci.
+    // Database ids: candidates from different sources merge by them, also those from the memory.
     if (const auto* ids = one.card.description.get<std::map<std::string, std::string>>(Trait::ids);
         ids != nullptr && !ids->empty()) {
         Object listed;
@@ -166,6 +174,7 @@ Value written(const Candidate& one) {
     return Value{std::move(made)};
 }
 
+// The kind named as in `nature`; nothing for an unknown name.
 std::optional<Kind> kind_of(std::string_view named) {
     for (int at = 0; at <= static_cast<int>(Kind::cycle); ++at) {
         const auto one = static_cast<Kind>(at);
@@ -176,6 +185,8 @@ std::optional<Kind> kind_of(std::string_view named) {
     return std::nullopt;
 }
 
+// A candidate from a memory entry, the reverse of `written`. An entry without source, id, title or a
+// known kind gives nothing.
 std::optional<Candidate> read(const Value& one) {
     const std::string* source = text_of(one, "source");
     const std::string* id = text_of(one, "id");
@@ -213,8 +224,9 @@ std::optional<Candidate> read(const Value& one) {
     return made;
 }
 
-// Pamięć z dysku. Brak pliku, plik zepsuty albo z innej wersji to pamięć pusta: to tylko skrót przed
-// siecią, a pytanie od nowa niczego nie psuje. Wpis, którego nie da się przeczytać, wypada sam.
+// The memory from the disk. A missing file, a broken one, or one of another version gives an empty
+// memory: it is only a shortcut before the network, and asking again breaks nothing. An entry that
+// cannot be read drops out by itself.
 Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
     Memory made;
 
@@ -271,6 +283,7 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
     return made;
 }
 
+// Writes the memory to .twa/matches.json under `root`, replacing the file safely through `Rewrite`.
 talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const codecs::Json& codec) {
     Object entries;
 
@@ -297,8 +310,9 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
         entries.push_back({name, Value{std::move(entry)}});
     }
 
-    // Odmowa zapisu (np. napis, którego JSON nie przyjmie) jest odmową obietnicy, a nie wyjątkiem
-    // rzuconym, zanim obietnica powstała — wołający zbierają ją przez `all_settled` i plan idzie dalej.
+    // A refusal to encode (for example a string JSON will not accept) rejects the promise rather than
+    // throwing before the promise exists: callers collect it through `all_settled`, and the plan goes
+    // on.
     talcite::Bytes made;
 
     try {
@@ -317,7 +331,7 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
         .fail([one](const std::exception&) { one.drop(); });
 }
 
-// Kandydat z pamięci, za którym człowiek już raz poszedł — o ile źródło nadal go oddaje.
+// The remembered candidate the user once followed, as long as a source still returns it.
 std::optional<std::size_t> confirmed_in(const std::vector<Ranked>& ranked, const std::optional<std::string>& chosen) {
     if (!chosen) return std::nullopt;
 
@@ -330,7 +344,7 @@ std::optional<std::size_t> confirmed_in(const std::vector<Ranked>& ranked, const
     return std::nullopt;
 }
 
-// Źródła z bieżącego szukania, w kolejności z ustawień — ta kolejność prowadzi przy zlewaniu.
+// The sources of the current search, in the order of the settings; this order leads when merging.
 std::vector<std::string> ordered(const Search& search) {
     std::vector<std::string> made;
 
@@ -339,10 +353,10 @@ std::vector<std::string> ordered(const Search& search) {
     return made;
 }
 
-// Odpowiedź z pamięci **tylko od źródeł, które dziś wolno pytać** (L4): kto wyłączył źródło w opcjach,
-// nie dostaje jego kandydatów, choćby leżeli w `.twa/matches.json`. Kandydat wybrany przez człowieka
-// zostaje — to jego decyzja, nie odpowiedź źródła. Wpis w pliku zostaje cały, więc włączone z powrotem
-// źródło wraca bez pytania sieci.
+// The answer from the memory comes only from the sources that may be asked today: whoever disabled a
+// source in the options does not get its candidates, even if they lie in .twa/matches.json. The
+// candidate the user chose stays, as that is the user's decision, not a source's answer. The entry in
+// the file stays whole, so a source enabled again comes back without asking the network.
 std::vector<Candidate> allowed(const std::vector<Candidate>& remembered, const std::vector<std::string>& order,
                                const std::optional<std::string>& chosen) {
     std::vector<Candidate> made;
@@ -354,10 +368,10 @@ std::vector<Candidate> allowed(const std::vector<Candidate>& remembered, const s
     return made;
 }
 
-// **Stan jednego dopasowania.** Pozycje do zapytania ustawiają się w kolejce (`wanted`), a kilka
-// pomp (`lanes`) bierze z niej po jednej; każda trzyma tylko swoją bieżącą obietnicę, jak pompa
-// wykonania. Wynik pozycji ląduje w jej własnym miejscu (`found`), więc pompy nie dzielą danych poza
-// kłopotami ze źródłami i licznikiem — te stoją pod zamkiem albo są atomowe.
+// The state of one matching run. The items to ask line up in a queue (`wanted`), and a few pumps
+// (`lanes`) take one at a time from it; each holds only its current promise, like the execution
+// pump. An item's result lands in its own slot (`found`), so the pumps share no data apart from
+// source troubles and the counter, which are under a lock or atomic.
 struct Hunt {
     Plan plan;
     Search search;
@@ -371,12 +385,12 @@ struct Hunt {
     std::vector<std::size_t> wanted;
     std::vector<std::optional<Stamp>> stamps;
     std::vector<std::vector<Candidate>> found;
-    // Na pozycję: źródła, które odpowiedziały wcześniej (z pamięci, nie pytamy ich), i te, które
-    // odpowiedziały w tym przebiegu. Każdą pozycję prowadzi jedna pompa naraz, więc bez zamka.
+    // Per item: the sources that answered earlier (from the memory, not asked again), and those that
+    // answered in this run. Each item is driven by one pump at a time, so no lock is needed.
     std::vector<std::vector<std::string>> skipped;
     std::vector<std::vector<std::string>> answered;
-    // Bajt, nie bit: `std::vector<bool>` pakuje znaczniki po kilka w jedno słowo, a pompy piszą je
-    // naraz — każda swój, ale w tym samym słowie. TSan to złapał.
+    // A byte, not a bit: std::vector<bool> packs several flags into one word, and the pumps write
+    // them at the same time, each its own, but in the same word, which is a data race.
     std::vector<std::uint8_t> asked;
 
     std::atomic<std::size_t> next{0};
@@ -395,12 +409,13 @@ struct Hunt {
 using Held = std::shared_ptr<Hunt>;
 using Weak = std::weak_ptr<Hunt>;
 
+// A promise that is already resolved.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
-// Kłopot ze źródłem: raz na parę źródło–powód. Brak klucza i klucz odrzucony zamykają źródło do końca
-// przebiegu — każde następne pytanie skończyłoby się tak samo.
+// Records a trouble with a source, once per source and reason. A missing key and a rejected key
+// close the source until the end of the run, since every further question would end the same way.
 void troubled(Hunt& hunt, std::size_t source, const std::exception& why) {
     const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
 
@@ -413,7 +428,7 @@ void troubled(Hunt& hunt, std::size_t source, const std::exception& why) {
     hindered(hunt.plan, std::string{hunt.search.sources[source].provider().name()}, why);
 }
 
-// Źródła po kolei dla jednej pozycji; kandydaci z wszystkich idą do jednej listy.
+// Asks the sources in turn for one item; candidates from all of them go to one list.
 talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_t source) {
     if (source >= hunt->search.sources.size()) return done();
 
@@ -449,9 +464,9 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
                                            if (const Held held = weak.lock()) troubled(*held, source, why);
                                        });
 
-    // **Kolejność to pierwszeństwo** (L4): gdy zebrani dotąd kandydaci, zlani w utwory, już
-    // rozstrzygają, dalszych źródeł nie pytamy. Każde źródło dopisuje do `found` tylko tej pozycji, a tę
-    // pozycję prowadzi jedna pompa naraz, więc czytamy bez zamka.
+    // Order is precedence: when the candidates gathered so far, merged into works, already decide,
+    // the further sources are not asked. Each source appends only to this item's `found`, and this
+    // item is driven by one pump at a time, so it is read without a lock.
     return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, slot, source] {
         const Held held = weak.lock();
 
@@ -467,10 +482,10 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
 
 void finished(const Held& hunt);
 
-// Wpis pamięci po przebiegu, który pytał źródła: kandydaci tego przebiegu (z tym, co pamięć już
-// dała), a do tego kandydaci źródeł dziś wyłączonych ze zgodnego wpisu — wrócą, gdy człowiek źródło
-// włączy. Odpowiedziały te, które odpowiedziały dawniej (`skipped`, wzięte z tego samego wpisu), i te,
-// które odpowiedziały teraz.
+// The memory entry after a run that asked the sources: the candidates of this run (including what
+// the memory already gave), plus the candidates of sources disabled today from a matching entry,
+// which come back when the user enables the source. The sources that answered are those that
+// answered before (`skipped`, taken from the same entry) and those that answered now.
 Remembered renewed(const Hunt& hunt, std::size_t slot, const std::optional<std::string>& chosen) {
     Remembered made{*hunt.stamps[slot], hunt.now, hunt.found[slot], chosen, std::nullopt};
 
@@ -496,9 +511,10 @@ Remembered renewed(const Hunt& hunt, std::size_t slot, const std::optional<std::
     return made;
 }
 
-// Następna pozycja pompy. Pozycja z pamięci nie idzie do sieci, więc pompa bierze kolejne od razu,
-// bez obietnicy; do sieci — oddaje obietnicę pytań. Dysku pompa nie dotyka: znaczniki plików są
-// policzone na starcie, w puli, bo dalszy ciąg odpowiedzi źródła potrafi przyjść na wątku pętli.
+// The pump's next item. An item answered from the memory does not go to the network, so the pump
+// takes the next one at once, without a promise; for the network it returns the promise of the
+// questions. The pump does not touch the disk: the file marks are computed at the start, on the pool,
+// because the continuation of a source's answer can arrive on the loop thread.
 std::optional<talcite::Promise<void>> next(const Held& hunt) {
     for (;;) {
         if (hunt->tally->halted.load()) return std::nullopt;
@@ -509,10 +525,10 @@ std::optional<talcite::Promise<void>> next(const Held& hunt) {
 
         const Placement& one = hunt->plan.placements[hunt->wanted[slot]];
 
-        // Pamięć najpierw: to, co zapamiętane, staje w `found` także wtedy, gdy sieci pytać nie wolno
-        // (`offline`, soczewka L4) albo żadne z włączonych źródeł danego rodzaju nie zna — takie pozycje
-        // kończy dopiero warunek niżej. Odpowiedź, z której po odsianiu wyłączonych źródeł nic nie
-        // zostało, nie jest odpowiedzią — pytamy tych, które wolno.
+        // Memory first: what is remembered goes into `found` even when the network may not be asked
+        // (`offline`, the lens) or none of the enabled sources knows the kind; such items are finished
+        // only by the condition below. An answer with nothing left after filtering out disabled
+        // sources is not an answer, so the allowed sources are asked.
         const auto remembered = hunt->memory.find(spelled(one.from));
 
         const Kind kind = one.recognition->identity.kind;
@@ -523,8 +539,8 @@ std::optional<talcite::Promise<void>> next(const Held& hunt) {
             hunt->found[slot] = allowed(was.candidates, hunt->order, was.chosen);
             hunt->skipped[slot] = was.answered ? *was.answered : hunt->order;
 
-            // Pamięć wystarcza, gdy już rozstrzyga albo gdy odpowiedziały wszystkie włączone źródła,
-            // które ten rodzaj znają — inaczej dopytujemy tylko te, których w niej brak.
+            // The memory is enough when it already decides, or when all enabled sources that know
+            // this kind have answered; otherwise only the missing ones are asked.
             const bool whole = std::all_of(hunt->search.sources.begin(), hunt->search.sources.end(),
                                            [&](const talcite::Seam<Source>& each) {
                                                return !each.provider().suits(kind) ||
@@ -541,8 +557,8 @@ std::optional<talcite::Promise<void>> next(const Held& hunt) {
             }
         }
 
-        // Rodzaj, którego żadne źródło nie zna (serial przed L9b), nie pyta nikogo — i nie zostawia
-        // w pamięci pustej odpowiedzi, która przesłoniłaby źródło dodane później. Bez sieci nie pyta nikt.
+        // A kind no source knows asks nobody, and leaves no empty answer in the memory that would
+        // hide a source added later. Without the network nobody is asked.
 
         if (hunt->search.offline ||
             std::none_of(hunt->search.sources.begin(), hunt->search.sources.end(),
@@ -560,6 +576,8 @@ std::optional<talcite::Promise<void>> next(const Held& hunt) {
     }
 }
 
+// Runs one pump on `lane`: takes the next item and, when its questions are done, takes the next one
+// again. The last pump to run dry finishes the run.
 void pumped(const Held& hunt, std::size_t lane) {
     std::optional<talcite::Promise<void>> unit = next(hunt);
 
@@ -581,8 +599,8 @@ void pumped(const Held& hunt, std::size_t lane) {
     hunt->flights[lane]->start();
 }
 
-// Koniec przebiegu, na puli: ocena, wybór, nowe miejsca, kolizje całego planu i pamięć. Pozycje,
-// do których przerwanie nie dopuściło, zostają, jakie były.
+// The end of the run, on the pool: scoring, choice, new places, collisions of the whole plan, and
+// the memory. Items that an interruption did not let through stay as they were.
 void finished(const Held& hunt) {
     const Weak weak = hunt;
 
@@ -608,8 +626,9 @@ void finished(const Held& hunt) {
                            if (const auto was = one.memory.find(name); was != one.memory.end())
                                remembered = was->second.chosen;
 
-                           // Przebieg z kłopotem ze źródłem nie zapisuje odpowiedzi: pusta lista po
-                           // braku klucza zostałaby w pamięci i po wpisaniu klucza nikt by nie zapytał.
+                           // A run with a source trouble does not store answers: an empty list after
+                           // a missing key would stay in the memory, and nobody would ask once the key
+                           // is entered.
                            if (remembering && one.plan.hitches.empty() && one.asked[slot] != 0 && one.stamps[slot]) {
                                one.memory[name] = renewed(one, slot, remembered);
                                changed = true;
@@ -628,8 +647,8 @@ void finished(const Held& hunt) {
                                placement.chosen = kept;
                                placement.confirmed = true;
                            } else if (remembered && remembered->empty()) {
-                               // „Żaden z nich" — człowiek już raz odrzucił kandydatów, więc program
-                               // nie wybiera za niego, choćby któryś rozstrzygał.
+                               // "None of them": the user already rejected the candidates once, so the
+                               // program does not choose instead, even if one of them decides.
                                placement.confirmed = true;
                            } else if (decisive(placement.candidates)) {
                                placement.chosen = 0;
@@ -638,8 +657,8 @@ void finished(const Held& hunt) {
                            if (placement.chosen) placement = redrawn(one.plan.library, std::move(placement));
                        }
 
-                       // Wpisy dla ścieżek, których w planie już nie ma, schodzą — ale nie bez sieci:
-                       // soczewka (L4) tylko patrzy i dysku nie rusza.
+                       // Entries for paths no longer in the plan are removed, but not when offline:
+                       // the lens only looks and does not touch the disk.
                        std::map<std::string, bool> present;
 
                        for (const Placement& each : one.plan.placements) present[spelled(each.from)] = true;
@@ -668,8 +687,8 @@ void finished(const Held& hunt) {
 
                            stdfs::create_directories(root / den, why);
 
-                           // Pamięć, której nie da się zapisać, nie psuje planu — następny przebieg
-                           // zapyta sieci.
+                           // A memory that cannot be written does not spoil the plan; the next run asks
+                           // the network.
                            return talcite::Promise<void>::all_settled(kept(root, held->memory, held->codec));
                        })
                        .then([weak]() -> talcite::Promise<void> {
@@ -677,14 +696,14 @@ void finished(const Held& hunt) {
 
                            if (!held) return done();
 
-                           // Serial za kandydatem bierze jeszcze ze źródła lata i tytuły odcinków (L9b).
+                           // A series that follows a candidate also takes the years and episode titles
+                           // from the source.
                            return aired(std::move(held->plan), held->search, held->codec, held->tally).then([weak](Plan made) {
                                if (const Held again = weak.lock()) again->resolve(std::move(made));
                            });
                        })
-                       // Kłopot gdziekolwiek na końcu przebiegu to odmowa dopasowania, a nie obietnica,
-                       // która nigdy się nie rozstrzyga — wcześniej zapis pamięci, który rzucił, zostawiał
-                       // okno planu w nieskończonym czekaniu.
+                       // Trouble anywhere at the end of the run rejects the matching, rather than
+                       // leaving a promise that never settles and a plan dialog that waits forever.
                        .fail([weak](const std::exception& why) {
                            if (const Held held = weak.lock()) (*held->reject)(why.what());
                        });
@@ -694,9 +713,9 @@ void finished(const Held& hunt) {
 
 }
 
-// **Dopasowanie** pozycji „do potwierdzenia": pamięć, a bez niej źródła, najwyżej `lanes` pozycji naraz.
-// Postęp i przerwanie idą przez `Tally`, jak przy wykonaniu. Kłopot ze źródłem nie przerywa planu —
-// staje w `hitches`, a pozycje zostają na rozpoznaniu lokalnym.
+// Matches the items "to be confirmed": the memory, and without it the sources, at most `lanes`
+// items at once. Progress and interruption go through `Tally`, as in execution. A source trouble
+// does not interrupt the plan: it goes into `hitches`, and the items stay on the local recognition.
 talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally) {
     auto hunt = std::make_shared<Hunt>();
 
@@ -725,8 +744,9 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
     return talcite::Promise<Plan>{[hunt](auto resolve, auto reject) {
         hunt->resolve = std::move(resolve);
         hunt->reject.emplace(std::move(reject));
-        // Wrzucenie (L8) nie ma pamięci: jego pozycje leżą poza biblioteką, a pamięć zna pozycje po
-        // ich ścieżkach w bibliotece — i zdjęłaby wpisy wszystkich, których w planie wrzucenia nie ma.
+        // A drop-in has no memory: its items lie outside the library, while the memory knows items by
+        // their paths in the library, and would remove the entries of all items missing from the
+        // drop-in plan.
         if (hunt->plan.cause != Cause::drop) hunt->memory = recalled(hunt->plan.library.root, hunt->codec);
 
         for (std::size_t slot = 0; slot < hunt->wanted.size(); ++slot)
@@ -738,9 +758,10 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
     }};
 }
 
-// **Wybór człowieka**: kandydat, za którym pozycja idzie, albo „żaden z nich" — pozycja wraca do
-// rozpoznania lokalnego, a znacznik mówi, że to też decyzja człowieka, i następne dopasowanie jej nie
-// zmieni. Miejsce, kroki i kolizje całego planu liczą się od nowa — kolizje pytają dysk, więc na puli.
+// The user's choice: the candidate the item follows, or "none of them", in which case the item
+// returns to the local recognition, and the flag says this too is the user's decision, which the
+// next matching will not change. The place, steps and collisions of the whole plan are computed
+// again; collisions ask the disk, so this runs on the pool.
 talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<std::size_t> candidate) {
     return talcite::Promise<Plan>{[plan = std::move(plan), placement, candidate](auto resolve, auto) mutable {
         if (placement >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
@@ -760,10 +781,11 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
     }};
 }
 
-// **Wybory człowieka do pamięci.** Pozycja, za której kandydatem poszedł człowiek, zapisuje go przy
-// swoim wpisie jako „źródło:numer", a „żaden z nich" — jako pusty wybór; wpis bierze przy tym
-// kandydatów pozycji, bo po szukaniu ręcznym to już inna lista niż ta z sieci (a gdy wpisu nie było —
-// zakłada go). Pozycja bez decyzji człowieka wybór zdejmuje. Reszta pamięci zostaje.
+// Stores the user's choices in the memory. An item whose candidate the user followed records it in
+// its entry as "source:id", and "none of them" as an empty choice. The entry also takes the item's
+// candidates, because after a manual search the list differs from the one from the network (and
+// when there was no entry, one is created). An item without a user's decision has its choice
+// removed. The rest of the memory stays.
 talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec) {
     const stdfs::path root = plan.library.root;
 
@@ -831,10 +853,10 @@ talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec) {
         });
 }
 
-// **Szukanie ręczne**: wszystkie źródła, które znają rodzaj, naraz; kandydaci do jednej listy, oceniani
-// względem tego, czego szuka człowiek, i przycięci do `most`. Źródło, które odmówi, nie psuje wyniku
-// innych; gdy nie odpowie żadne, a któreś odmówiło — obietnica niesie odmowę, żeby okno powiedziało,
-// czemu nic nie ma: odmowę klucza przed zepsutą rozmową.
+// A manual search: all sources that know the kind, at once; the candidates go into one list, are
+// scored against what the user seeks, and cut to `most`. A source that refuses does not spoil the
+// others' result; when none answers and some refused, the promise carries the refusal so that the
+// dialog can say why there is nothing, preferring a key refusal over a broken exchange.
 talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted) {
     struct Gathered {
         std::mutex guard;
@@ -870,13 +892,14 @@ talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted) {
                                 const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
                                 const SourceTrouble::Why cause = trouble != nullptr ? trouble->why() : SourceTrouble::Why::broken;
 
-                                // Klucz (brak albo odrzucony) mówi człowiekowi więcej niż zepsuta
-                                // rozmowa, bo ma co z nim zrobić — gdy już jest, zostaje; inaczej
-                                // wchodzi ostatnia odmowa.
+                                // A key trouble (missing or rejected) tells the user more than a broken
+                                // exchange, because there is something to do about it: once present, it
+                                // stays; otherwise the latest refusal takes its place.
                                 if (gathered->keyed) return;
 
                                 gathered->keyed = cause != SourceTrouble::Why::broken;
-                                // Uścisk TLS z powodem zostaje sobą — okno powie, czemu serwer nie odpowiedział.
+                                // A TLS handshake failure with a reason stays as it is, so the dialog can
+                                // say why the server did not answer.
                                 const talcite::net::TlsTrouble* tls = insecure(why);
 
                                 gathered->trouble = trouble != nullptr ? std::make_exception_ptr(*trouble)
@@ -908,13 +931,14 @@ talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted) {
         });
 }
 
-// **Szczegóły kandydata, złożone z kilku źródeł.** Najpierw źródło prowadzące — jego odmowa to odmowa
-// szczegółów. Potem, naraz, każde inne włączone źródło, które kandydata zna: wchłonięte przy zlewaniu
-// (`also`) podaje swoje szczegóły, a takie, które kartę rozpoznaje po identyfikatorach (`knows`),
-// dokłada, co wie (`added`). Składamy w kolejności z ustawień (`completed`), więc wynik nie zależy od
-// tego, kto odpowie pierwszy, a wcześniejsze źródło wygrywa z późniejszym. Odmowa źródła dopełniającego
-// niczego nie psuje: karta zostaje z tym, co przyszło. Kto po identyfikatorze dołożył coś, czego karta
-// jeszcze nie miała, staje w `filled` — do „Źródła:" przy podpowiedzi.
+// The details of a candidate, assembled from several sources. First the leading source, whose
+// refusal is a refusal of the details. Then, at once, every other enabled source that knows the
+// candidate: one absorbed when merging (`also`) gives its own details, and one that recognizes the
+// card by its ids (`knows`) adds what it knows (`added`). They are combined in the order of the
+// settings (`completed`), so the result does not depend on who answers first, and an earlier source
+// wins over a later one. A refusal of a completing source spoils nothing: the card keeps what
+// arrived. A source that added by id something the card did not have yet goes into `filled`, for the
+// "Sources:" line of the hint.
 talcite::Promise<Candidate> detailed(Search search, Candidate one) {
     const auto leader = std::find_if(search.sources.begin(), search.sources.end(),
                                      [&one](const talcite::Seam<Source>& each) { return each.provider().id() == one.source; });
@@ -997,9 +1021,9 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
         });
 }
 
-// **Skąd podpowiedź**: źródło prowadzące, wchłonięte przy zlewaniu i te, które dopełniły kartę, każde
-// raz, w tej kolejności, z adresem wpisu, jeśli źródło go zna. Źródło spoza bieżącej listy wypada —
-// nie ma kogo zapytać o adres.
+// Where the hint comes from: the leading source, those absorbed when merging, and those that
+// completed the card, each once, in this order, with the address of the entry if the source knows
+// it. A source outside the current list drops out, as there is nobody to ask for the address.
 std::vector<Origin> origins(const Search& search, const Candidate& one) {
     std::vector<std::string> named{one.source};
 

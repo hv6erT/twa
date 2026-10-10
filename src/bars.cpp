@@ -11,13 +11,13 @@
 
 namespace twa::ui {
 
-// Pola pasków: pozycja menu i pole paska klawiszy, z napisem i literą z `Lang`. Dawniej w talk.cpp
-// razem z oknami rozmowy; paski menu i klawiszy to osobna rzecz, więc i osobny plik.
+// The fields of the bars: a menu item and a field of the key bar, each with its text and letter
+// taken from `Lang`.
 
-// Pozycja menu z napisem i literą aktywną — dwa osobne wpisy w `Lang` (`panel.rescan.text`,
-// `panel.rescan.key`), bo litera jest częścią tłumaczenia: po polsku to inna litera niż po
-// angielsku. Litera idzie do `keys()` pozycji, jak wszędzie w talcite; podkreślenie stawia
-// talcite na pierwszej takiej literze w napisie.
+// A menu item with its text and hot letter. These are two separate entries in `Lang`
+// (`panel.rescan.text`, `panel.rescan.key`), because the letter is part of the translation: in
+// Polish it is a different letter than in English. The letter goes to the item's `keys()`, as
+// everywhere in talcite; talcite underlines the first such letter in the text.
 std::shared_ptr<talcite::ui::MenuItem> itemed(const std::string& said, const std::string& key,
                                               std::string hint) {
     const auto made = std::make_shared<talcite::ui::MenuItem>(said, std::move(hint));
@@ -29,18 +29,17 @@ std::shared_ptr<talcite::ui::MenuItem> itemed(const std::string& said, const std
     return made;
 }
 
-// **Pole bez czynności jest wyłączone.** `tagged` stawia pole martwe, `lively` — włączone,
-// a czynność wiesza na nim wołający (`on<PickEvent>`), osobno od budowy, jak na każdym innym
-// węźle. Dawniej doing brało czynność jako funkcję i gwarantowało budową, że włączone pole ją
-// ma; tę gwarancję trzyma dziś próba, która w każdym ekranie naciska każde włączone pole
-// i sprawdza, że ktoś je wziął. Jedna para dla trzech pasków — paneli, podglądu, edytora —
-// różnych tylko sekcją `Lang`.
+// Adds a key-bar field that is disabled: a field without an action is disabled. `tagged` puts
+// a dead field, `lively` an enabled one, and the caller hangs the action on it (`on<PickEvent>`),
+// separately from building, as on any other node. A test presses every enabled field on every
+// screen and checks that someone takes it. One pair serves three bars (panels, viewer, editor),
+// which differ only in their `Lang` section.
 //
-// Wyłączone pole rysuje się przygasłe (`talcite.legend.disabled` w skórce wbudowanej biblioteki)
-// i **nie odpowiada na swój klawisz** ani na klik. Przedtem pasek obiecywał dziesięć czynności,
-// a miał ich sześć: naciśnięcie F2 wysyłało `PickEvent`, którego nikt nie łapał, i zdarzenie
-// ginęło w korzeniu. Miejsce w pasku zostaje — jak w MC, gdzie pomoc ma pola 4–9 puste, a nie
-// zsunięte — bo numer klawisza ma stać tam, gdzie człowiek go szuka.
+// A disabled field is drawn dimmed (the talcite.legend.disabled role in the library's built-in
+// skin) and answers neither its key nor a click, so the bar never promises an action that a
+// `PickEvent` nobody catches would lose in the root. Its place in the bar stays, as in MC, where
+// help has fields 4-9 empty rather than shifted, because a key's number must stand where people
+// look for it.
 std::shared_ptr<talcite::ui::LegendItem> tagged(talcite::ui::Legend& legend, const char* section,
                                                 talcite::ui::Code key, const char* text) {
     const auto made = legend.add(talcite::ui::Key{key}, Lang::instance().get(section, text));
@@ -50,6 +49,7 @@ std::shared_ptr<talcite::ui::LegendItem> tagged(talcite::ui::Legend& legend, con
     return made;
 }
 
+// Adds an enabled key-bar field; the caller attaches its action with `on<PickEvent>`.
 std::shared_ptr<talcite::ui::LegendItem> lively(talcite::ui::Legend& legend, const char* section,
                                                 talcite::ui::Code key, const char* text) {
     const auto made = tagged(legend, section, key, text);
@@ -59,8 +59,8 @@ std::shared_ptr<talcite::ui::LegendItem> lively(talcite::ui::Legend& legend, con
     return made;
 }
 
-// Pole bez napisu i bez czynności: miejsce zostaje, żeby numery stały tam, gdzie człowiek ich
-// szuka — jak F6 w podglądzie MC albo pola 4–9 w jego pomocy.
+// Adds a field with no text and no action: the place stays so that the numbers stand where people
+// look for them, like F6 in MC's viewer or fields 4-9 in its help.
 void blank(talcite::ui::Legend& legend, talcite::ui::Code key) {
     (void)legend.add(talcite::ui::Key{key}, "")->enabled(false);
 }

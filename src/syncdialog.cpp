@@ -25,16 +25,16 @@
 #include "cells.hpp"
 #include "dialogs.hpp"
 
-// **Okno zgody skrzynki** (S2b). Wszystko, co czeka, w jednym widoku różnic: po lewej koniec
-// skrzynki „tu", po prawej „tam", po pozycji na plik, w sekcjach — nowe, zmienione, usunięte,
-// konflikty i pliki, które się uruchamiają. Podświetlona strona to ta, z której płynie, a `×`
-// stoi przed wersją, która pójdzie do kosza. Na start zaznaczone jest to, co przeszłoby samo
-// (`mail::offered`); usunięcia, konflikty i pliki uruchamiane zaznacza człowiek.
+// The mailbox consent dialog. Everything that waits is shown in one diff view: the mailbox's "here"
+// end on the left, "there" on the right, one item per file, in sections: new, changed, removed,
+// conflicts, and files that run on their own. The highlighted side is the one the file flows from,
+// and × stands before the version that will go to the bin. At first, what would pass on its own is
+// ticked (`mail::offered`); removals, conflicts and runnable files are ticked by the user.
 //
-// **Konflikt to dwie pozycje, z których wolno zaznaczyć jedną**: „wygrywa tu" i „wygrywa tam".
-// Zaznaczenie drugiej zdejmuje pierwszą. Skrzynka jednostronna pokazuje tylko stronę swojego
-// źródła — nadawcza nie nadpisuje siebie. Okno niczego nie wykonuje: oddaje wybór (`chosen`),
-// a wrzutkę robi ekran. Zamknięcie bez wyboru — „Nie teraz" albo Esc — to pustka.
+// A conflict is two items of which only one may be ticked: "here wins" and "there wins". Ticking the
+// second unticks the first. A one-way mailbox shows only its source's side, since a sending mailbox
+// does not overwrite itself. The dialog carries nothing out: it returns the choice (`chosen`), and
+// the screen does the delivery. Closing without a choice (Not now, or Esc) gives nothing.
 namespace twa::ui {
 
 namespace {
@@ -59,6 +59,8 @@ constexpr std::array<Section, 5> sections{{
     {Group::risky, "risky", "twa.plan.clash"},
 }};
 
+// The section a difference belongs to. A conflict or a removal goes to its own section even when
+// the file is runnable; only new and changed runnable files are set apart.
 Group group_of(const mail::Difference& one) {
     if (one.change == mail::Change::clash) return Group::clash;
 
@@ -69,6 +71,7 @@ Group group_of(const mail::Difference& one) {
     return one.change == mail::Change::fresh ? Group::fresh : Group::altered;
 }
 
+// A path as text, with the system's preferred separators.
 std::string spelled(const std::filesystem::path& one) {
     std::filesystem::path made = one;
 
@@ -77,15 +80,17 @@ std::string spelled(const std::filesystem::path& one) {
     return talcite::fs::to_string(made);
 }
 
+// The last part of a path, or the whole path when it has none (a root).
 std::string ended(const std::filesystem::path& one) {
     const std::filesystem::path name = one.filename();
 
     return name.empty() ? spelled(one) : talcite::fs::to_string(name);
 }
 
-// Strona wiersza: ścieżka, rozmiar i czas zmiany. Strona, z której płynie, jest podświetlona,
-// a wersja, która ustąpi i pójdzie do kosza, ma przed sobą `×` — jak w raporcie planu. Dwie
-// pozycje konfliktu różnią się więc tym, po której stronie stoi krzyżyk, a nie samym kolorem.
+// One side of a row: path, size and time of change; nothing when the file is absent on that side.
+// The side the file flows from is highlighted, and the version that gives way and goes to the bin
+// has × before it, as in the plan report. The two items of a conflict thus differ by the side the
+// cross is on, not by color alone.
 std::optional<talcite::ui::DiffSide> side(const std::filesystem::path& at, const std::optional<mail::Stamp>& stamp,
                                          bool source, std::chrono::sys_seconds now) {
     if (!stamp) return std::nullopt;
@@ -101,11 +106,11 @@ std::optional<talcite::ui::DiffSide> side(const std::filesystem::path& at, const
 }
 }
 
-// Nazwa skrzynki dla człowieka: oba końce i kierunek — „Pobrane → Filmy".
+// The mailbox name for people: both ends and the direction, such as "Downloads → Films".
 std::string addressed(const mail::Mailbox& box) {
     const char* arrow = box.kind == mail::Kind::sending ? "→" : box.kind == mail::Kind::receiving ? "←" : "⇄";
 
-    // Skrzynka znajomego: drugi koniec to on, nie poczekalnia.
+    // For a friend's mailbox the other end is the friend, not the staging folder.
     return ended(box.here) + " " + arrow + " " + (box.far.empty() ? ended(box.there) : box.far);
 }
 
@@ -117,16 +122,19 @@ struct SyncDialog::Held {
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<std::vector<talcite::ui::DiffHunk>> hunks = std::make_shared<std::vector<talcite::ui::DiffHunk>>();
 
-    // Dla każdego kawałka: wybór, który niesie, albo nagłówek.
+    // For each hunk: the choice it carries, or nothing for a heading.
     std::vector<std::optional<mail::Choice>> placed;
     std::vector<std::size_t> differences;
 
-    // Pary konfliktu i zaznaczenia sprzed ostatniej zmiany — z nich wiadomo, które z pary zdjąć.
+    // The conflict pairs, and the ticks from before the last change, which tell which of a pair to
+    // untick.
     std::vector<std::pair<std::size_t, std::size_t>> pairs;
     std::vector<bool> was;
 
     std::optional<std::vector<mail::Choice>> chosen;
 
+    // Builds the hunks: a heading per non-empty section, then one item per side that flows (both
+    // sides for a conflict), with the offered choices ticked.
     void drawn() {
         const Lang& said = Lang::instance();
         const std::chrono::sys_seconds now = talcite::Time::stamp();
@@ -204,7 +212,7 @@ struct SyncDialog::Held {
         for (const std::size_t one : marks) was[one] = true;
     }
 
-    // Z pary konfliktu zostaje świeżo zaznaczona: ta, która była zaznaczona wcześniej, schodzi.
+    // Of a conflict pair, the freshly ticked item stays and the one ticked before is unticked.
     void paired() {
         for (const auto& [one, two] : pairs) {
             if (!viewer->chosen().contains(one) || !viewer->chosen().contains(two)) continue;
@@ -215,6 +223,7 @@ struct SyncDialog::Held {
         for (std::size_t at = 0; at < was.size(); ++at) was[at] = viewer->chosen().contains(at);
     }
 
+    // Puts the number of ticked items on the Sync button, which is enabled only when there are some.
     void counted() {
         const std::size_t many = viewer->chosen().many();
 
@@ -222,7 +231,8 @@ struct SyncDialog::Held {
         carry->enabled(many > 0);
     }
 
-    // Wiersz pod widokiem: cała ścieżka pozycji pod kursorem i ostrzeżenie, gdy plik się uruchamia.
+    // The line under the view: the full path of the item under the cursor, and a warning when the
+    // file runs on its own.
     void told() {
         const std::optional<std::size_t> at = viewer->which();
 
@@ -242,6 +252,7 @@ struct SyncDialog::Held {
     }
 };
 
+// Builds the dialog over what a survey of the mailbox found waiting.
 SyncDialog::SyncDialog(mail::Survey survey)
     : talcite::ui::Form(filled(Lang::instance().get("mail", "title"), {addressed(survey.box)})),
       kept_(std::make_unique<Held>()) {
@@ -256,7 +267,7 @@ SyncDialog::SyncDialog(mail::Survey survey)
 
     const Held* mine = &kept;
 
-    // Okno tak wysokie jak to, co czeka, ale nie wyższe niż pokój — jak okno planu.
+    // The window is as tall as what waits, but no taller than the room, like the plan dialog.
     const auto box = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
         int rows = 1;
 
@@ -332,8 +343,10 @@ SyncDialog::SyncDialog(mail::Survey survey)
 
 SyncDialog::~SyncDialog() = default;
 
+// The survey the dialog shows.
 const mail::Survey& SyncDialog::survey() const { return kept_->survey; }
 
+// The ticked choices after Sync; nothing when the dialog was closed without syncing.
 std::optional<std::vector<mail::Choice>> SyncDialog::chosen() const { return kept_->chosen; }
 
 }

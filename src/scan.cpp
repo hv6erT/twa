@@ -25,10 +25,11 @@
 #include "tagged.hpp"
 #include "text.hpp"
 
-// **Skan półki**: rozpoznanie wpisów katalogu po nazwie i po tym, co leży obok, grafiki, miejsce
-// NFO i opis z niego. Czyta dysk wprost, bo biegnie wyłącznie na puli — `Panels::visit` woła go
-// po odczycie katalogu, zanim wynik wróci na pętlę. Rozmiaru pojemnika skan nie liczy: to robi
-// `weighed`, osobną obietnicą, po tym, jak panel już pokazał pozycje.
+// The shelf scan: recognizes the entries of a directory by their names and by what lies next to
+// them, and finds their pictures, the place of their NFO and the description in it. It reads the
+// disk directly because it runs only on the pool: `Panels::visit` calls it after reading the
+// directory, before the result returns to the loop. The scan does not compute the size of a
+// container; `weighed` does that in a separate promise, after the panel has already shown the items.
 namespace twa::shelf {
 
 namespace {
@@ -37,23 +38,25 @@ namespace stdfs = std::filesystem;
 
 constexpr std::array<std::string_view, 3> pictured{".jpg", ".jpeg", ".png"};
 
+// A path as UTF-8 text.
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
-// --- Rozpoznawanie ----------------------------------------------------------------------------
+// --- Recognition ------------------------------------------------------------------------------
 
+// The kind of media a file is, judged by its extension.
 Media mediated(const stdfs::path& one) { return media(one); }
 
-// **Wpis, o który pyta rozpoznanie: ścieżka, rodzaj i spis wnętrza — każde czytane najwyżej raz.**
-// Rozpoznanie katalogu filmu czytało jego wnętrze trzy razy (`seriesish` i dwa razy `holds`), a skan
-// czwarty raz, szukając wideo (`first`); na udziale sieciowym każdy odczyt to osobna podróż. Dziś
-// wszystkie biorą z jednego spisu, czytanego przy pierwszym pytaniu — pliku nikt o wnętrze nie
-// pyta, więc dla pliku nic się nie czyta. Nazwy w UTF-8 liczą się przy odczycie raz, a nie przy
-// każdym porównaniu sortowania.
+// An entry that recognition asks about: its path, its kind and the listing of its contents, each
+// read at most once. Recognizing a film directory asks about its contents several times
+// (`seriesish`, `holds` twice, and the scan looking for the video in `first`), and on a network
+// share every read is a separate round trip; so all of them take from one listing, read on the
+// first question. Nobody asks a file about its contents, so nothing is read for a file. Names are
+// converted to UTF-8 once, when read, not at every comparison while sorting.
 //
-// Rodzaj podaje wołający, gdy go zna — skan ma go ze spisu katalogu. Wpis podany samą ścieżką pyta
-// dysk przy pierwszej potrzebie, przez dowiązania, jak `is_directory`. Grafiki, `tvshow.nfo` i NFO
-// dalej sprawdza się pytaniem o konkretną nazwę: tak odpowiada system plików, bez względu na
-// wielkość liter tam, gdzie on jej nie rozróżnia.
+// The caller gives the kind when it knows it; the scan has it from the directory listing. An entry
+// given by path alone asks the disk when first needed, following links, as `is_directory` does.
+// Pictures, tvshow.nfo and NFO files are still checked by asking for a specific name: that is how
+// the file system answers regardless of case where it does not distinguish case.
 class Visited {
 public:
     struct Seen {
@@ -61,16 +64,23 @@ public:
         std::string name;
     };
 
+    // An entry whose kind is asked of the disk when first needed.
     explicit Visited(stdfs::path path) : path_(std::move(path)) {}
 
+    // An entry whose kind the caller already knows.
     Visited(stdfs::path path, talcite::fs::Kind kind) : path_(std::move(path)), kind_(kind) {}
 
+    // The path of the entry.
     [[nodiscard]] const stdfs::path& path() const { return path_; }
 
+    // Whether the entry is a directory.
     [[nodiscard]] bool folder() const { return kinded() == talcite::fs::Kind::folder; }
 
+    // Whether the entry is a regular file.
     [[nodiscard]] bool file() const { return kinded() == talcite::fs::Kind::file; }
 
+    // The entries inside, with their names in UTF-8, read on the first call; an unreadable
+    // directory gives an empty listing.
     [[nodiscard]] const std::vector<Seen>& seen() const {
         if (read_) return seen_;
 
@@ -85,6 +95,7 @@ public:
     }
 
 private:
+    // The kind of the entry, asked of the disk once if the caller did not give it.
     [[nodiscard]] talcite::fs::Kind kinded() const {
         if (kind_) return *kind_;
 
@@ -103,6 +114,7 @@ private:
     mutable std::vector<Seen> seen_;
 };
 
+// Whether the directory holds a disc image.
 bool imaged(const Visited& folder) {
     std::error_code why;
 
@@ -110,6 +122,7 @@ bool imaged(const Visited& folder) {
                        [&why](const Visited::Seen& one) { return disc_image(one.name, one.entry.is_directory(why)); });
 }
 
+// Whether the directory directly holds a regular file of the wanted media.
 bool holds(const Visited& folder, Media wanted) {
     std::error_code why;
 
@@ -121,8 +134,8 @@ bool holds(const Visited& folder, Media wanted) {
     return false;
 }
 
-// Numer sezonu z nazwy katalogu w serialu: `Season 02`, `Specials`, ale też `S02` albo paczka
-// `Show.S02.1080p` wstawiona do serialu, jak przyszła.
+// The season number from the name of a directory inside a series: "Season 02", "Specials", but
+// also "S02" or a season pack "Show.S02.1080p" put into the series as it came.
 std::optional<int> season_of(std::string_view name, const Convention& how) {
     if (const std::optional<int> count = seasoned(name, how)) return count;
 
@@ -131,7 +144,8 @@ std::optional<int> season_of(std::string_view name, const Convention& how) {
     return std::nullopt;
 }
 
-// Serial poznaje się po sezonach w środku, po `tvshow.nfo` albo po plikach z `S01E05` w nazwie.
+// A series is recognized by seasons inside it, by tvshow.nfo, or by files with "S01E05" in their
+// names.
 bool seriesish(const Visited& folder, const Convention& how) {
     std::error_code why;
 
@@ -150,14 +164,14 @@ bool seriesish(const Visited& folder, const Convention& how) {
     return false;
 }
 
-// **Głos utworów albumu** (L12). Album to to, co mówią jego utwory: najczęstsza para (album,
-// wykonawca albumu), a przy niej najczęstszy rok — pierwszego wydania, gdy znaczniki go znają, inaczej
-// tego wydania (decyzja Huberta: „Album (1973)" to ten sam album bez względu na remaster). Wykonawca
-// albumu, którego znaczniki nie mają, to „Various Artists" przy składance, a bez niej pierwszy wykonawca
-// utworu. `many` — album na kilku płytach: numer albo liczba płyt ponad jeden w którymkolwiek utworze
-// albo płyty w podkatalogach. `agreed` — wszystkie utwory ze znacznikami mówią to samo; `identified` —
-// do tego ten sam identyfikator albumu z MusicBrainz. `sample` to znaczniki pierwszego utworu
-// zgodnego z głosem: z nich album dostaje opis (gatunki, składanka, identyfikatory).
+// The vote of an album's tracks. An album is what its tracks say: the most common pair (album,
+// album artist), and with it the most common year: of the first release when the tags know it,
+// otherwise of this release ("Album (1973)" is the same album regardless of a remaster). An album
+// artist missing from the tags is "Various Artists" for a compilation, otherwise the first artist
+// of the track. `many`: an album on several discs, by a disc number or disc count above one in any
+// track, or by discs in subdirectories. `agreed`: all tagged tracks say the same; `identified`: and
+// they also share the same MusicBrainz album id. `sample` holds the tags of the first track that
+// agrees with the vote; the album's description comes from them (genres, compilation, ids).
 struct Voted {
     std::optional<Identity> album;
     bool many = false;
@@ -166,30 +180,32 @@ struct Voted {
     Tagged sample;
 };
 
-// Znaczniki i głosy jednego biegu skanu, wspólne dla każdego `Above` w nim — utwór przeczytany przy
-// głosie albumu nie jest czytany drugi raz przy własnym rozpoznaniu.
+// The tags and votes of one scan run, shared by every `Above` in it, so a track read for the
+// album's vote is not read a second time for its own recognition.
 struct Heard {
     std::map<stdfs::path, std::optional<Tagged>> tags;
     std::map<stdfs::path, Voted> votes;
 };
 
-// **Tożsamość katalogu nad wpisem, liczona raz.** Rozpoznanie wpisu na głębokości większej niż
-// jeden pyta o rodzica, a rozpoznanie rodzica czyta jego katalog, a przez `seriesish` i `holds`
-// jeszcze katalog wyżej. Dawniej robił to każdy wpis skanu od nowa; teraz skan ma jedno `Above`
-// na cały katalog, a tożsamość rodzica liczy się przy pierwszym pytaniu — leniwie, bo muzyka na
-// drugim poziomie i książki bez cyklu o rodzica nie pytają wcale.
+// The identity of the directory above an entry, computed once. Recognizing an entry deeper than
+// one level asks about its parent, and recognizing the parent reads its directory and, through
+// `seriesish` and `holds`, the directory above it as well. So the scan has one `Above` for the
+// whole directory, and the parent's identity is computed on the first question; lazily, because
+// music on the second level and books outside a cycle never ask about the parent.
 //
-// **Płyta albumu** (L12): katalog `CD1` albo `Disc 2` w albumie nie jest pozycją — jego tożsamość to
-// album wyżej, a `disc()` mówi, którą płytą jest. Szwy (`readers`) idą w dół do każdego rozpoznania,
-// a znaczniki czytają się przez nie raz na bieg (`Heard`).
+// A disc of an album: a directory "CD1" or "Disc 2" inside an album is not an item; its identity
+// is the album above, and `disc()` tells which disc it is. The seams (`readers`) go down to every
+// recognition, and the tags are read through them once per run (`Heard`).
 class Above {
 public:
+    // The directory above the entries being recognized, in the given library.
     Above(stdfs::path folder, const Library& on, codecs::Readers readers = {},
           std::shared_ptr<Heard> heard = std::make_shared<Heard>())
         : folder_(std::move(folder)), on_(on), readers_(std::move(readers)), heard_(std::move(heard)) {}
 
     [[nodiscard]] const std::optional<Identity>& identity() const;
 
+    // The disc number when the directory is a disc of an album, otherwise nothing.
     [[nodiscard]] std::optional<int> disc() const {
         (void)identity();
 
@@ -202,6 +218,7 @@ public:
 
     [[nodiscard]] const Voted* album() const;
 
+    // The directory above, sharing this run's seams and tags.
     [[nodiscard]] Above higher(const stdfs::path& folder) const { return Above{folder, on_, readers_, heard_}; }
 
 private:
@@ -213,6 +230,7 @@ private:
     mutable std::optional<int> disc_;
 };
 
+// An identity of the given kind, title, years and author.
 Identity built(Kind kind, std::string title, Years years = {}, std::string by = {}) {
     Identity one;
 
@@ -224,6 +242,7 @@ Identity built(Kind kind, std::string title, Years years = {}, std::string by = 
     return one;
 }
 
+// A numbered identity under a parent (a season in a series, an episode in a season).
 Identity within(Kind kind, std::string title, int number, Identity above) {
     Identity one = built(kind, std::move(title));
 
@@ -233,14 +252,15 @@ Identity within(Kind kind, std::string title, int number, Identity above) {
     return one;
 }
 
+// The identity if it is valid, otherwise nothing.
 std::optional<Identity> validated(Identity one) {
     if (!valid(one)) return std::nullopt;
 
     return one;
 }
 
-// Tytuł filmu z nazwy: najpierw postać porządna, `Tytuł (Rok)`; bez roku w nawiasie — nazwa
-// z bałaganu (`scened`), `The.Matrix.1999.1080p.BluRay` to „The Matrix" z 1999.
+// A film title from a name: first the tidy form "Title (Year)"; without a year in parentheses, a
+// messy release name (`scened`): "The.Matrix.1999.1080p.BluRay" is "The Matrix" from 1999.
 Named billed(std::string_view given) {
     const Named told = titled(given);
 
@@ -251,7 +271,7 @@ Named billed(std::string_view given) {
     return told;
 }
 
-// Odcinek pod sezonem, z ostatnim odcinkiem pliku, gdy plik ma ich kilka.
+// An episode under a season, with the last episode of the file when the file holds several.
 std::optional<Identity> episode_of(const Episodic& coded, Identity season) {
     Identity one = within(Kind::episode, coded.title, coded.number, std::move(season));
 
@@ -260,8 +280,8 @@ std::optional<Identity> episode_of(const Episodic& coded, Identity season) {
     return validated(std::move(one));
 }
 
-// Serial z nazwy z bałaganu przed kodem albo znacznikiem sezonu: `Breaking.Bad.` → „Breaking Bad",
-// `Doctor.Who.2005.` → „Doctor Who" z 2005. Bez tytułu — nic.
+// A series from the messy name before an episode code or a season mark: "Breaking.Bad." gives
+// "Breaking Bad", "Doctor.Who.2005." gives "Doctor Who" from 2005. Without a title, nothing.
 std::optional<Identity> show_of(std::string_view before) {
     const std::optional<Named> told = scened(before);
 
@@ -270,6 +290,9 @@ std::optional<Identity> show_of(std::string_view before) {
     return validated(built(Kind::series, told->title, {told->years.from, std::nullopt}));
 }
 
+// Recognition in a film library. On the first level: a season pack, a single-episode release, a
+// series, or a film (a directory or a loose video file, possibly a loose episode). Deeper: seasons
+// under a series, a film's video, and episodes under a season or a series.
 std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_t depth, const Above& up) {
     const stdfs::path& path = one.path();
     const bool folder = one.folder();
@@ -279,12 +302,14 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
 
     if (depth == 1) {
         if (folder) {
-            // Paczka sezonu (`Show.S02.1080p`) to sezon pod serialem z jej nazwy — choć leży luzem.
+            // A season pack ("Show.S02.1080p") is a season under the series named in it, even
+            // though it lies loose.
             if (const std::optional<Packed> pack = packed(name); pack && holds(one, Media::video))
                 if (std::optional<Identity> show = show_of(pack->before))
                     return validated(within(Kind::season, {}, pack->season, std::move(*show)));
 
-            // Wydanie jednego odcinka w katalogu (`Show.S02E05.720p/`) to też sezon pod serialem z nazwy.
+            // A release of a single episode in a directory ("Show.S02E05.720p/") is also a season
+            // under the series from its name.
             if (const std::optional<Episodic> coded = episodic(name); coded && holds(one, Media::video))
                 if (std::optional<Identity> show = show_of(coded->before))
                     return validated(within(Kind::season, {}, coded->season, std::move(*show)));
@@ -295,8 +320,8 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
                 return validated(built(Kind::series, told.title, told.years));
             }
 
-            // Film na płytach w podkatalogach albo obraz płyty (L11d) to też film, choć w samym
-            // katalogu wideo nie ma.
+            // A film on discs in subdirectories, or a disc image, is a film too, although the
+            // directory itself holds no video.
             if (!holds(one, Media::video) && !holds(one, Media::nfo) && !imaged(one) && discs(path).empty())
                 return std::nullopt;
 
@@ -307,7 +332,8 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
 
         if (mediated(path) != Media::video) return std::nullopt;
 
-        // Odcinek luzem (`Breaking.Bad.S01E01.Pilot.mkv`): serial z tego, co przed kodem.
+        // A loose episode ("Breaking.Bad.S01E01.Pilot.mkv"): the series comes from what precedes
+        // the code.
         if (const std::optional<Episodic> coded = episodic(stem))
             if (std::optional<Identity> show = show_of(coded->before))
                 return episode_of(*coded, within(Kind::season, {}, coded->season, std::move(*show)));
@@ -346,7 +372,8 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
     return episode_of(*coded, within(Kind::season, {}, coded->season, *above));
 }
 
-// Podkatalogi albumu, które są jego płytami: nazwa płyty (`CD1`, `Disc 2`) i dźwięk w środku.
+// The subdirectories of an album that are its discs: a disc name ("CD1", "Disc 2") and audio
+// inside.
 std::vector<std::pair<int, stdfs::path>> disc_folders(const Visited& album) {
     std::error_code why;
 
@@ -366,8 +393,8 @@ std::vector<std::pair<int, stdfs::path>> disc_folders(const Visited& album) {
     return made;
 }
 
-// Utwór: numer i tytuł ze znaczników, a bez nich z nazwy (`05 - Tytuł`); numer płyty tylko w albumie
-// na kilku płytach — z katalogu płyty, a bez niego ze znaczników.
+// A track: number and title from the tags, or without them from the name ("05 - Title"); a disc
+// number only in an album on several discs, from the disc directory or, without one, from the tags.
 std::optional<Identity> track_of(const Visited& one, const Above& up) {
     const std::optional<Identity>& above = up.identity();
 
@@ -392,6 +419,8 @@ std::optional<Identity> track_of(const Visited& one, const Above& up) {
     return validated(std::move(made));
 }
 
+// Recognition in a music library: tracks under an album, and albums on the first level (by the
+// tracks' vote or the directory name) or on the second, under an artist directory.
 std::optional<Identity> played(const Visited& one, const Library& on, std::size_t depth, const Above& up) {
     (void)on;
 
@@ -400,7 +429,7 @@ std::optional<Identity> played(const Visited& one, const Library& on, std::size_
 
     if (!one.folder()) return mediated(path) == Media::audio ? track_of(one, up) : std::nullopt;
 
-    // Płyta albumu nie jest pozycją — jej utwory należą do albumu wyżej (`Above`).
+    // A disc of an album is not an item; its tracks belong to the album above (`Above`).
     if (depth >= 2 && disc_of(name))
         if (const std::optional<Identity>& above = up.identity(); above && above->kind == Kind::album) return std::nullopt;
 
@@ -417,6 +446,8 @@ std::optional<Identity> played(const Visited& one, const Library& on, std::size_
     return validated(built(Kind::album, told.title, told.years, text(path.parent_path().filename())));
 }
 
+// Recognition in a book library: a book on the first level, a cycle or a book under an author on
+// the second, and numbered books inside a cycle on the third.
 std::optional<Identity> read(const Visited& one, const Library& on, std::size_t depth, const Above& up) {
     const stdfs::path& path = one.path();
     const bool folder = one.folder();
@@ -459,11 +490,11 @@ std::optional<Identity> read(const Visited& one, const Library& on, std::size_t 
     return validated(within(Kind::book, counted->title, counted->number, *above));
 }
 
-// Odwrotność pisowni: z miejsca pod korzeniem tożsamość, z rodzicami z nazw wyżej. Głębokość
-// mówi, czym rzecz może być; treść nazwy i to, co leży obok, rozstrzyga resztą. Poza półką
-// i w samym korzeniu — nic. Za głęboko też nic, ale to wychodzi samo: czwarty poziom pyta
-// o rodzica na trzecim, a ten nie jest już niczym, w co dałoby się wejść. Rodzaje spoza
-// dziedziny też nie wymagają straży — każda dziedzina wytwarza wyłącznie swoje.
+// The inverse of naming: from a place under the root to an identity, with parents from the names
+// above. The depth says what a thing can be; the name and what lies next to it decide the rest.
+// Outside the shelf and at the root itself, nothing. Too deep, nothing either, and that follows by
+// itself: the fourth level asks about its parent on the third, which is no longer anything one
+// could enter. Kinds outside the domain need no guard either: each domain produces only its own.
 std::optional<Identity> recognized(const Visited& one, const Library& on, const Above& up) {
     const stdfs::path& path = one.path();
     const stdfs::path relative = path.lexically_relative(on.root);
@@ -494,8 +525,9 @@ std::optional<Identity> recognized(const Visited& one, const Library& on, const 
     return found;
 }
 
-// Tożsamość katalogu nad wpisem. Płyta albumu bierze tożsamość albumu nad sobą i zapamiętuje swój numer;
-// każdy inny katalog — rozpoznanie jego samego, z rodzicem o poziom wyżej. Wszystko leniwie i raz.
+// The identity of the directory above the entries. A disc of an album takes the identity of the
+// album above it and remembers its own number; any other directory is recognized itself, with its
+// parent one level up. All of it lazily and once.
 const std::optional<Identity>& Above::identity() const {
     if (known_) return *known_;
 
@@ -517,8 +549,8 @@ const std::optional<Identity>& Above::identity() const {
     return *known_;
 }
 
-// Znaczniki pliku przez szew, raz na bieg. Bez szwu, przy błędzie odczytu i przy pliku bez
-// jakiegokolwiek pola — pustka: rozpoznanie idzie wtedy z nazwy, jak bez znaczników.
+// The tags of a file, read through the seam once per run. Without a seam, on a read error and for
+// a file with no field at all, nothing: recognition then goes by the name, as without tags.
 const Tagged* Above::tags(const stdfs::path& file) const {
     const auto known = heard_->tags.find(file);
 
@@ -540,10 +572,14 @@ const Tagged* Above::tags(const stdfs::path& file) const {
     return put->second ? &*put->second : nullptr;
 }
 
-// Ilu utworów pytamy o znaczniki przy głosie albumu: tylu, rozłożonych równo po albumie, bo album na
-// udziale sieciowym z setką utworów nie ma powodu czytać setki plików, żeby poznać swoją nazwę.
+// How many tracks are asked for their tags in an album's vote: this many, spread evenly over the
+// album, because an album with a hundred tracks on a network share has no reason to read a hundred
+// files to learn its own name.
 constexpr std::size_t asked = 8;
 
+// The vote of an album directory's tracks (see `Voted`), counted once per run. The tracks are taken
+// from the directory and its disc subdirectories in UTF-8 byte order; without a tag seam the vote
+// is empty.
 const Voted& Above::voted(const Visited& album) const {
     if (const auto known = heard_->votes.find(album.path()); known != heard_->votes.end()) return known->second;
 
@@ -643,7 +679,8 @@ const Voted& Above::voted(const Visited& album) const {
     return heard_->votes.emplace(album.path(), std::move(made)).first->second;
 }
 
-// Głos albumu, do którego należą wpisy tego katalogu: sam katalog albo — dla płyty — katalog wyżej.
+// The vote of the album the entries of this directory belong to: the directory itself or, for a
+// disc, the directory above.
 const Voted* Above::album() const {
     const std::optional<Identity>& found = identity();
 
@@ -652,10 +689,10 @@ const Voted* Above::album() const {
     return &voted(Visited{disc_ ? folder_.parent_path() : folder_});
 }
 
-// --- Skan -------------------------------------------------------------------------------------
+// --- Scan -------------------------------------------------------------------------------------
 
-// Data pliku z wpisu spisu, bo tam, gdzie system podaje ją razem ze spisem (Windows), wpis ją już
-// ma i nie trzeba pytać dysku drugi raz.
+// The file's date from the listing entry: where the system gives it together with the listing
+// (Windows), the entry already has it and the disk need not be asked a second time.
 std::chrono::sys_seconds dated(const stdfs::directory_entry& one) {
     std::error_code why;
 
@@ -666,11 +703,12 @@ std::chrono::sys_seconds dated(const stdfs::directory_entry& one) {
     return clocked(told);
 }
 
-// Treść filmu w katalogu, tak jak wybierają ją serwery mediów: najpierw plik o nazwie katalogu,
-// potem pierwszy, który nie jest dodatkiem — w porządku bajtów UTF-8, a nie `path::operator<`,
-// który pod Windows porównuje inaczej. Same dodatki to film bez wideo. Dawniej wygrywała najmniejsza
-// ścieżka, a `Heat (1995)-trailer.mkv` jest mniejsza od `Heat (1995).mkv`, bo `-` stoi przed `.` —
-// rozmiar był wtedy zły, a bez `movie.nfo` okno karty zakładało NFO pod nazwą zwiastuna.
+// The content of a film in a directory, chosen the way media servers choose it: first the file
+// named like the directory, then the first one that is not an extra, in UTF-8 byte order rather
+// than by path's operator<, which compares differently on Windows. Only extras means a film without
+// a video. Taking simply the smallest path would be wrong: "Heat (1995)-trailer.mkv" sorts before
+// "Heat (1995).mkv" because "-" comes before ".", which would give the wrong size and, without a
+// movie.nfo, make the card window create the NFO under the trailer's name.
 const Visited::Seen* first(const Visited& folder, Media wanted) {
     std::error_code why;
 
@@ -693,6 +731,8 @@ const Visited::Seen* first(const Visited& folder, Media wanted) {
     return nullptr;
 }
 
+// The first existing picture in the directory with the given stem and a .jpg, .jpeg or .png
+// extension, or an empty path.
 stdfs::path pictured_at(const stdfs::path& folder, std::string_view stem) {
     std::error_code why;
 
@@ -705,9 +745,9 @@ stdfs::path pictured_at(const stdfs::path& folder, std::string_view stem) {
     return {};
 }
 
-// Grafiki obok pozycji, według konwencji: plakat i tło w katalogu pozycji albo przy pliku
-// z przyrostkiem; miniatura odcinka przy pliku; plakat sezonu tam, gdzie każe układ; okładka
-// albumu jako `cover` albo `folder`.
+// The pictures next to an item, by the convention: poster and fanart in the item's directory, or
+// next to the file with a suffix; an episode's thumbnail next to the file; a season's poster where
+// the layout puts it; an album's cover as "cover" or "folder".
 void pictured_in(Item& item, const Library& on, bool folder) {
     const Convention& how = convention(on.layout);
     const stdfs::path& path = item.path;
@@ -717,8 +757,8 @@ void pictured_in(Item& item, const Library& on, bool folder) {
 
     switch (item.card.identity.kind) {
         case Kind::movie:
-            // W katalogu filmu grafiki leżą w nim samym — także wtedy, gdy wideo nie ma, a „plikiem"
-            // byłby sam katalog i `beside` wskazywałoby katalog wyżej.
+            // In a film directory the pictures lie in the directory itself, also when there is no
+            // video and the "file" would be the directory, with `beside` pointing one level up.
             if (folder) {
                 item.poster = pictured_at(path, "poster");
                 item.fanart = pictured_at(path, "fanart");
@@ -734,8 +774,9 @@ void pictured_in(Item& item, const Library& on, bool folder) {
 
             return;
         case Kind::season: {
-            // Sezon zerowy ma w Plex i Kodi plakat pod jednym, osobnym imieniem
-            // (`season-specials-poster`), nie pod numerem; w katalogu sezonu jak każdy.
+            // In Plex and Kodi season zero has its poster under one separate name
+            // ("season-specials-poster"), not under its number; inside the season directory it is
+            // like any other.
             const int count = item.card.identity.number.value_or(0);
             const bool special = count == 0;
 
@@ -762,18 +803,18 @@ void pictured_in(Item& item, const Library& on, bool folder) {
     }
 }
 
-// Gdzie leży NFO pozycji: film w katalogu ma je pod nazwą wideo albo jako `movie.nfo`, serial
-// `tvshow.nfo`, sezon `season.nfo`, album `album.nfo`; plik (odcinek, film bez katalogu) ma je
-// obok siebie pod własną nazwą. Pierwszy istniejący kandydat wygrywa; **bez istniejącego wraca
-// pierwszy kandydat** — miejsce, w którym okno karty NFO założy, bo okno nie ma prawa zgadywać
-// ścieżek. Rodzaj bez NFO (utwór, książka, cykl) oddaje pustkę, sezon w układzie bez NFO sezonu
-// (Kodi, Plex) też.
+// Where an item's NFO lies: a film in a directory has it under the video's name or as movie.nfo, a
+// series as tvshow.nfo, a season as season.nfo, an album as album.nfo; a file (an episode, a film
+// without a directory) has it next to itself under its own name. The first existing candidate
+// wins; when none exists, the first candidate comes back, as the place where the card window will
+// create the NFO, because the window must not guess paths. A kind without NFO (track, book, cycle)
+// gives an empty path, and so does a season in a layout without season NFOs (Kodi, Plex).
 stdfs::path noted(const Item& item, bool boxed, Layout layout) {
     std::error_code why;
 
     if (nature(item.card.identity.kind).root.empty()) return {};
 
-    // NFO sezonu mają tylko układy, które trzymają rzeczy sezonu w jego katalogu.
+    // Only layouts that keep a season's things in its directory have season NFOs.
     if (item.card.identity.kind == Kind::season && convention(layout).seasons != Seasoned::inside) return {};
 
     std::vector<stdfs::path> these;
@@ -801,10 +842,10 @@ stdfs::path noted(const Item& item, bool boxed, Layout layout) {
 }
 
 
-// Opis z NFO nakłada się na to, co wyszło z nazwy: tytuł, gdy NFO go ma, i cały opis. Rodzaj
-// zostaje z nazwy — miejsce w półce mówi, czym rzecz jest, a NFO tylko co o niej wiadomo. NFO,
-// którego nie da się przeczytać (nie-XML, obcy korzeń, brak dostawcy), po prostu nie liczy się:
-// skan nie ma prawa wywrócić panelu przez jeden zepsuty plik.
+// The description from the NFO is laid over what came from the name: the title, when the NFO has
+// one, and the whole description. The kind stays from the name: the place on the shelf says what a
+// thing is, the NFO only what is known about it. An NFO that cannot be read (not XML, a foreign
+// root, no provider) simply does not count: the scan must not break the panel over one bad file.
 void described(Item& item, const stdfs::path& where,
                const codecs::Xml& codec) {
     std::error_code why;
@@ -823,8 +864,8 @@ void described(Item& item, const stdfs::path& where,
     }
 }
 
-// **Opis ze znaczników** (L12) — tylko to, czego NFO nie powiedziało: gatunki, składanka (album),
-// identyfikatory MusicBrainz. Album bierze je z utworu, który głosował za nim; utwór — z siebie.
+// The description from tags, only what the NFO did not say: genres, compilation (album) and
+// MusicBrainz ids. An album takes them from the track that voted for it; a track from itself.
 void told_in(Item& item, const Above& up, const Visited& one) {
     const Kind kind = item.card.identity.kind;
     const Tagged* told = nullptr;
@@ -858,7 +899,7 @@ void told_in(Item& item, const Above& up, const Visited& one) {
 
 }
 
-// Rozpoznanie jednej ścieżki z własnym `Above` — dla wołających spoza skanu.
+// Recognizes one path with its own `Above`, for callers outside the scan.
 std::optional<Identity> guessed(const stdfs::path& path, const Library& on) {
     const Above up{path.parent_path(), on};
 
@@ -867,8 +908,8 @@ std::optional<Identity> guessed(const stdfs::path& path, const Library& on) {
 
 namespace {
 
-// Pewność z nazwy: postać porządna to człowiek, który już nazwał rzecz; nazwa z bałaganu z rokiem to
-// dobre zgadnięcie; sam tytuł — słabe.
+// Certainty from a name: the tidy form means a person has already named the thing; a messy release
+// name with a year is a good guess; a bare title is a weak one.
 Certainty certainty_of(std::string_view said) {
     if (titled(said).years.from) return Certainty::high;
 
@@ -877,7 +918,7 @@ Certainty certainty_of(std::string_view said) {
     return Certainty::low;
 }
 
-// Filmy katalogu — wideo, które nie są dodatkami — w porządku bajtów nazwy.
+// The films of a directory (videos that are not extras), in byte order of their names.
 std::vector<stdfs::path> films_of(const Visited& folder) {
     std::error_code why;
 
@@ -892,12 +933,12 @@ std::vector<stdfs::path> films_of(const Visited& folder) {
     return made;
 }
 
-// Katalog z kilkoma filmami nie jest katalogiem filmu, tylko workiem — każdy film w nim mówi sam za
-// siebie. Wersje i części jednego filmu (L11) to jeden film, nie worek.
+// A directory with several films is not a film directory but a bag: each film in it speaks for
+// itself. Versions and parts of one film are one film, not a bag.
 bool crowded(const Visited& folder) { return grouped(films_of(folder), text(folder.path().filename())).size() >= 2; }
 
-// Wersje, części i dodatki filmu w katalogu (L11): wersje z grupy, gdy wideo składają się w jeden
-// film; dodatki z przyrostków i z katalogów dodatków, jeden poziom w głąb.
+// The versions, parts and extras of a film in a directory: versions from the group when the videos
+// make up one film; extras from suffixes and from extras directories, one level deep.
 void composed(Item& item, const Visited& folder) {
     const std::vector<Group> groups = grouped(films_of(folder), text(folder.path().filename()));
 
@@ -935,12 +976,13 @@ void composed(Item& item, const Visited& folder) {
 
 }
 
-// **Rozpoznanie z pewnością i dowodami.** Tożsamość jak `guessed`, a obok: skąd się wzięła i jak
-// jest pewna. Nazwa pliku albo katalogu (plik w katalogu filmu mówi nazwą katalogu) daje pewność
-// z `certainty_of`; NFO z tytułem i rokiem albo z identyfikatorem bazy — wysoką, bo to już ktoś
-// sprawdził. Tytuł z NFO wygrywa z nazwą — oryginalny przed przetłumaczonym, bo z rozpoznania
-// powstaje nazwa na dysku — a rok, którego nazwa nie ma, bierze się z daty premiery. Film w worku
-// z kilkoma filmami mówi własną nazwą, nie nazwą worka.
+// Recognition with certainty and evidence: the identity as from `guessed`, and next to it where it
+// came from and how certain it is. The name of the file or directory (a file in a film directory
+// speaks by the directory's name) gives the certainty from `certainty_of`; an NFO with a title and
+// a year, or with a database id, gives high certainty, because someone has already checked it. The
+// title from the NFO beats the name (the original before the translated one, because the name on
+// disk is made from the recognition), and a year the name lacks comes from the premiere date. A
+// film in a bag with several films speaks by its own name, not by the bag's.
 std::optional<Recognition> recognition(const stdfs::path& path, const Library& on, const codecs::Readers& readers) {
     std::error_code why;
 
@@ -952,8 +994,8 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     return recognition(path, on, readers, bagged);
 }
 
-// To samo, gdy wołający wie już, czy plik leży w worku — plan zna spis katalogu i nie każe liczyć go
-// od nowa dla każdego filmu w środku.
+// The same, when the caller already knows whether the file lies in a bag: the plan knows the
+// directory listing and does not have it counted again for every film inside.
 std::optional<Recognition> recognition(const stdfs::path& path, const Library& on, const codecs::Readers& readers,
                                        bool bagged) {
     const Visited one{path};
@@ -971,8 +1013,8 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 
     bagged = bagged && found->kind == Kind::movie && !folder && depth == 2;
 
-    // W worku plik mówi swoją podstawą — bez etykiety wersji i znacznika części (L11): `Heat (1995) -
-    // 2009 Remaster` to „Heat" z 1995, nie „Heat (1995)" z 2009.
+    // In a bag a file speaks by its base, without the version label and the part mark:
+    // "Heat (1995) - 2009 Remaster" is "Heat" from 1995, not "Heat (1995)" from 2009.
     const std::string base = bagged ? sliced(text(path.stem()), text(path.parent_path().filename())).base : std::string{};
 
     if (bagged) {
@@ -995,9 +1037,9 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     made.evidence.push_back(inside ? Evidence::folder : Evidence::name);
     made.certainty = certainty_of(said);
 
-    // Muzyka ze znaczników (L12): album, gdy powiedział go głos utworów, utwór — gdy miał własne
-    // znaczniki. Pewność z głosu: ten sam identyfikator MusicBrainz u wszystkich — wysoka, zgodne
-    // wszystkie — średnia, niezgodne — niska; nazwa katalogu przestaje się wtedy liczyć.
+    // Music from tags: an album when the tracks' vote named it, a track when it had its own tags.
+    // Certainty from the vote: the same MusicBrainz id in all of them is high, all in agreement is
+    // fair, disagreement is low; the directory name then no longer counts.
     if (found->kind == Kind::album || found->kind == Kind::track) {
         const Voted* vote = found->kind == Kind::album ? &up.voted(one) : up.album();
         const bool told = found->kind == Kind::album ? vote->album.has_value() : up.tags(path) != nullptr;
@@ -1062,21 +1104,21 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     return made;
 }
 
-// Pozycje jednego poziomu, w porządku nazw. `path` to wpis, jaki skan zobaczył — po nim panel
-// dopasowuje pozycję do wiersza; `content` to główny plik treści: wideo w katalogu filmu, ten sam
-// plik dla odcinka i utworu, nic dla pojemnika. Data idzie z treści. Rozmiar skan daje tylko
-// pozycji-plikowi; pojemnik zostawia bez rozmiaru, bo jego waga to przejście w głąb, a tego skan na
-// swojej drodze nie robi — waży `weighed`, osobną obietnicą (A2.16). Rodzica wpisów rozpoznaje raz
-// (`Above`), a nie przy każdym wpisie. Opis czyta się z NFO od razu przy skanie — to jest ta
-// droższa droga, wybrana świadomie: panel ma pokazywać to, co w NFO stoi, a nie to, co wyszło
-// z nazwy.
+// The items of one level, in name order. `path` is the entry as the scan saw it, and the panel
+// matches an item to a row by it; `content` is the main content file: the video in a film
+// directory, the same file for an episode or a track, nothing for a container. The date comes from
+// the content. The scan gives a size only to an item that is a file; a container is left without
+// one, because weighing it means descending into it, which the scan does not do on its way;
+// `weighed` does it in a separate promise. The parent of the entries is recognized once (`Above`),
+// not for every entry. The description is read from the NFO right during the scan; that is the
+// more expensive path, chosen deliberately: the panel should show what the NFO says, not what came
+// from the name.
 //
-// **Spis poziomu podaje wołający.** Panel ma go już z `talcite::fs::list` — dawniej skan czytał
-// katalog drugi raz i pytał dysk o rodzaj każdego wpisu dwa razy, o rozmiar i o datę, choć spis
-// wiedział to wszystko. Rodzaj, rozmiar i data pliku idą ze spisu. Dowiązania skan pomija, jak
-// dotąd — i nie potrzeba do tego straży: dowiązanie nie jest ani katalogiem, ani plikiem, więc
-// rozpoznanie go nie bierze. Pytanie o dysk zostaje tam, gdzie spisu nie ma: wnętrze katalogu
-// wpisu (raz na katalog, `Visited`), grafiki i NFO.
+// The caller gives the listing of the level. The panel already has it from `talcite::fs::list`, so
+// the kind, size and date of a file come from the listing instead of from the disk. Links are
+// skipped, and no guard is needed for that: a link is neither a directory nor a file, so
+// recognition does not take it. The disk is still asked where there is no listing: the contents of
+// an entry's directory (once per directory, `Visited`), pictures and NFOs.
 std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs::Entry> listed, const Library& on,
                           const codecs::Readers& readers) {
     struct Named {
@@ -1125,7 +1167,7 @@ std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs
 
             composed(item, one);
 
-            // Płyty w podkatalogach (L11d): jedna wersja w częściach, treścią część pierwsza.
+            // Discs in subdirectories: one version in parts, with the first part as the content.
             if (item.content.empty())
                 if (const std::vector<Disc> found = discs(entry.where); !found.empty()) {
                     Cut whole;
@@ -1152,8 +1194,8 @@ std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs
     return made;
 }
 
-// Skan bez spisu z zewnątrz czyta poziom sam, przez `std::filesystem`, i odpowiada tym samym, co
-// z gotowym spisem.
+// A scan without a listing from outside reads the level itself, through `std::filesystem`, and
+// answers the same as with a ready listing.
 std::vector<Item> scanned(const stdfs::path& folder, const Library& on, const codecs::Readers& readers) {
     std::vector<talcite::fs::Entry> listed;
 

@@ -34,7 +34,7 @@ using talcite::fs::Kind;
 using twa::Handbook;
 using twa::Scene;
 
-// Katalog z jednym plikiem i podkatalogiem, świeży przy każdym wołaniu.
+// A folder with one file and one subfolder, fresh on every call.
 stdfs::path nook() {
     const stdfs::path made = nooked("twa-podrecznik");
 
@@ -45,11 +45,12 @@ stdfs::path nook() {
     return made;
 }
 
+// Turns the loop until the panel stands in `until` and has read its entries.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
-// Podręcznik pod ścieżką, o którą pyta ekran — w podstawionym katalogu ustawień.
+// The handbook at the path the screen asks for, in the substituted settings folder.
 void booked(const std::string& json) {
     std::error_code why;
 
@@ -58,19 +59,21 @@ void booked(const std::string& json) {
     std::ofstream{Handbook::where(), std::ios::binary} << json;
 }
 
+// Removes the handbook file, if there is one.
 void unbooked() {
     std::error_code why;
 
     stdfs::remove(Handbook::where(), why);
 }
 
-// Wyjście polecenia: panele nie pokazują go same — podgląd to osobny ekran — tylko mówią
-// `OutputEvent` z tytułem i bajtami. Słuchamy tak, jak słucha `Program`.
+// The output of a command: the panels do not show it themselves (the viewer is a separate screen);
+// they raise `OutputEvent` with a title and bytes. We listen the way `Program` does.
 struct Shown {
     std::string title;
     std::string text;
 };
 
+// Collects every output the panels raise.
 std::shared_ptr<std::vector<Shown>> listened(twa::ui::Panels& one) {
     auto made = std::make_shared<std::vector<Shown>>();
 
@@ -83,12 +86,13 @@ std::shared_ptr<std::vector<Shown>> listened(twa::ui::Panels& one) {
     return made;
 }
 
-// Polecenie biegnie w tle, a wyjście wraca przez pętlę — obracamy, aż przyjdzie.
+// The command runs in the background and its output comes back through the loop, so we turn it
+// until the output arrives.
 bool outputted(talcite::Loop& loop, const std::vector<Shown>& got) {
     return awaited(loop, [&got] { return !got.empty(); });
 }
 
-// F2 i czekanie, aż okno stanie.
+// F2, then waiting until the window stands.
 bool menued(talcite::Loop& loop, twa::ui::Panels& one) {
     talcite::ui::KeyEvent menu{talcite::ui::Key{talcite::ui::Code::f2}};
 
@@ -97,8 +101,9 @@ bool menued(talcite::Loop& loop, twa::ui::Panels& one) {
     return awaited(loop, [&one] { return one.modals()->current() != nullptr; });
 }
 
-// Ile skryptów poleceń leży w katalogu tymczasowym — liczymy, a nie pytamy „czy jakiś", bo
-// cudzy niedokończony bieg mógł zostawić swój, a próba ma pytać tylko o własny.
+// How many command scripts lie in the temporary folder. We count rather than ask "is there any",
+// because an unfinished run of someone else may have left its own, and the trial must ask only
+// about its own.
 std::size_t scripted() {
     std::error_code why;
 
@@ -113,6 +118,7 @@ std::size_t scripted() {
     return many;
 }
 
+// A panel entry with the given name, kind and run permission.
 Entry made(const char* name, Kind kind = Kind::file, bool runnable = false) {
     Entry one;
 
@@ -123,9 +129,10 @@ Entry made(const char* name, Kind kind = Kind::file, bool runnable = false) {
     return one;
 }
 
-// Cytowanie zależy od powłoki systemu, więc próby pytają o **treść** w cudzysłowie, nie o sam
-// cudzysłów: na POSIX-ie apostrofy, w `cmd` cudzysłowy. Własne, nie `twa::quoted` — próba
-// cytowania ma z czym porównać, a reszta prób nie zależy od tego, co ona sprawdza.
+// Quoting depends on the system's shell, so the trials check the content inside the quotes rather
+// than the quotes themselves: apostrophes on POSIX, double quotes in cmd. This is our own function,
+// not `twa::quoted`, so that the quoting trial has something to compare with and the other trials
+// do not depend on what it checks.
 std::string quoted(const std::string& said) {
 #ifdef _WIN32
     return "\"" + said + "\"";
@@ -143,15 +150,16 @@ constexpr std::string_view sample = R"({
   ]
 })";
 
-// Podręcznik z napisu — przez szew programu, jak robi to `Panels::handbook`. Krzywy tekst rzuca
-// tu `Refused` przejściówki, zanim `Handbook` zobaczy cokolwiek; zły kształt rzuca w `Handbook`.
+// A handbook from a string, through the program's seam, as the program builds the user menu.
+// Malformed text throws the adapter's `Refused` here before `Handbook` sees anything; a wrong shape
+// throws in `Handbook`.
 Handbook handbooked(std::string_view text) {
     return Handbook{twa::codecs::json().decoded(talcite::bytes(text))};
 }
 
 }
 
-TRIAL("Podręcznik: plik czyta się na polecenia z klawiszem, warunkami i wierszami") {
+TRIAL("Handbook: the file reads into commands with a key, conditions and lines") {
     const Handbook one = handbooked(sample);
 
     same(one.commands().size(), std::size_t{3});
@@ -164,7 +172,8 @@ TRIAL("Podręcznik: plik czyta się na polecenia z klawiszem, warunkami i wiersz
     ought(one.commands()[2].key.empty());
     ought(one.commands()[2].when.empty());
 
-    // `view` domyślnie fałszywe — program dostaje terminal, jak w MC; prawda kieruje do podglądu.
+    // `view` is false by default, so the program gets the terminal, as in Midnight Commander; true
+    // sends it to the viewer.
     ought(!one.commands()[0].view);
 
     const Handbook viewing = handbooked(R"({"commands": [{"text": "x", "run": ["y"], "view": true}]})");
@@ -172,8 +181,8 @@ TRIAL("Podręcznik: plik czyta się na polecenia z klawiszem, warunkami i wiersz
     ought(viewing.commands()[0].view);
 }
 
-// Zły kształt mówi o sobie przy czytaniu, nie przy użyciu — i po angielsku, jak każdy błąd.
-TRIAL("Podręcznik: zły plik rzuca przy czytaniu") {
+// A wrong shape tells about itself when read, not when used, and in English, like every error.
+TRIAL("Handbook: a bad file throws when read") {
     threw((void)handbooked("not json"));
     threw((void)handbooked("[]"));
     threw((void)handbooked(R"({"commands": 5})"));
@@ -189,7 +198,7 @@ TRIAL("Podręcznik: zły plik rzuca przy czytaniu") {
     ought(none.commands().empty());
 }
 
-TRIAL("Podręcznik: warunki — file, folder, kind, marked i pusty") {
+TRIAL("Handbook: conditions file, folder, kind, marked and empty") {
     const Entry source = made("main.c");
     const Entry folder = made("src", Kind::folder);
     const Entry tool = made("run.sh", Kind::file, true);
@@ -230,8 +239,8 @@ TRIAL("Podręcznik: warunki — file, folder, kind, marked i pusty") {
     ought(!twa::fits("kind file", scene));
 }
 
-// Spójniki od lewej, bez pierwszeństwa; `!` osobno i przyklejone znaczą to samo.
-TRIAL("Podręcznik: spójniki idą od lewej, a przeczenie działa osobno i przyklejone") {
+// Conjunctions go from the left, without precedence; a separate and an attached ! mean the same.
+TRIAL("Handbook: conjunctions go from the left, negation works separate and attached") {
     const Entry source = made("main.c");
 
     Scene scene;
@@ -244,14 +253,14 @@ TRIAL("Podręcznik: spójniki idą od lewej, a przeczenie działa osobno i przyk
     ought(twa::fits("file *.h | file *.c", scene));
     ought(twa::fits("!!file *.c", scene));
 
-    // `a | b & c` to `(a | b) & c`: prawda | prawda & fałsz = fałsz.
+    // "a | b & c" is "(a | b) & c": true | true & false = false.
     ought(!twa::fits("file *.c | file *.c & marked", scene));
 
-    // `a & b | c` to `(a & b) | c`: prawda & fałsz | prawda = prawda.
+    // "a & b | c" is "(a & b) | c": true & false | true = true.
     ought(twa::fits("file *.c & marked | file *.c", scene));
 }
 
-TRIAL("Podręcznik: przedrostek other pyta o drugi panel") {
+TRIAL("Handbook: the other prefix asks about the other panel") {
     const Entry mine = made("a.txt");
     const Entry theirs = made("b.log");
 
@@ -271,7 +280,7 @@ TRIAL("Podręcznik: przedrostek other pyta o drugi panel") {
     ought(twa::fits("other.kind file", scene));
 }
 
-TRIAL("Podręcznik: zły warunek rzuca, a nie milczy") {
+TRIAL("Handbook: a bad condition throws instead of staying silent") {
     Scene scene;
 
     threw((void)twa::fits("nonsense", scene));
@@ -283,9 +292,9 @@ TRIAL("Podręcznik: zły warunek rzuca, a nie milczy") {
     threw((void)twa::fits("other.nonsense", scene));
 }
 
-// Jedno słowo dla powłoki: znak zamykający w środku nie może zamknąć. Na POSIX-ie apostrof wychodzi
-// jako `'\''`, w `cmd` cudzysłów jako `""`.
-TRIAL("Podręcznik: quoted robi z napisu jedno słowo powłoki") {
+// One word for the shell: a closing character inside must not close it. On POSIX an apostrophe
+// comes out as '\'', in cmd a double quote as "".
+TRIAL("Handbook: quoted makes one shell word out of a string") {
     same(twa::quoted("plain"), quoted("plain"));
     same(twa::quoted("with space"), quoted("with space"));
     same(twa::quoted(""), quoted(""));
@@ -301,7 +310,7 @@ TRIAL("Podręcznik: quoted robi z napisu jedno słowo powłoki") {
 #endif
 }
 
-TRIAL("Podręcznik: makra podstawiają nazwy w cudzysłowie") {
+TRIAL("Handbook: macros substitute quoted names") {
     const Entry source = made("my file.c");
     const Entry second = made("two.c");
 
@@ -335,10 +344,10 @@ TRIAL("Podręcznik: makra podstawiają nazwy w cudzysłowie") {
     same(twa::expanded("{file}", scene, nobody), quoted(""));
 }
 
-// `{ask:…}` bierze gotową odpowiedź — pytania zadaje wołający, zanim podstawi, a jakie, mówi
-// `questions`: w kolejności, każde raz, bez nawiasów podwójnych. Makro bez odpowiedzi rzuca, jak
-// niedomknięte makro przy zbieraniu pytań.
-TRIAL("Podręcznik: questions zbiera pytania, ask bierze gotową odpowiedź, bez odpowiedzi rzuca") {
+// {ask:...} takes a ready answer: the caller asks the questions before substituting, and
+// `questions` says which: in order, each once, without double braces. A macro without an answer
+// throws, like an unclosed macro when gathering questions.
+TRIAL("Handbook: questions gathers the questions, ask takes a ready answer, without one it throws") {
     Scene scene;
 
     const std::vector<std::string> asked =
@@ -358,7 +367,7 @@ TRIAL("Podręcznik: questions zbiera pytania, ask bierze gotową odpowiedź, bez
     threw((void)twa::expanded("rm {ask:What}", scene, twa::Answers{}));
 }
 
-TRIAL("Podręcznik: nieznane makro i niedomknięty nawias rzucają") {
+TRIAL("Handbook: an unknown macro and an unclosed brace throw") {
     Scene scene;
 
     threw((void)twa::expanded("{nonsense}", scene, twa::Answers{}));
@@ -366,9 +375,9 @@ TRIAL("Podręcznik: nieznane makro i niedomknięty nawias rzucają") {
     threw((void)twa::expanded("{other.nonsense}", scene, twa::Answers{}));
 }
 
-// `shown` odsiewa po `when`, `preferred` wybiera pierwsze z pasującym `chosen` — a bez takiego
-// pierwsze pokazane. Puste — nic.
-TRIAL("Podręcznik: shown odsiewa po warunku, preferred wskazuje domyślne") {
+// `shown` filters by `when`; `preferred` picks the first with a matching `chosen`, and without such
+// the first shown. Empty gives nothing.
+TRIAL("Handbook: shown filters by condition, preferred points to the default") {
     const Handbook one = handbooked(sample);
     const Entry source = made("main.c");
     const Entry text = made("notes.txt");
@@ -405,8 +414,8 @@ TRIAL("Podręcznik: shown odsiewa po warunku, preferred wskazuje domyślne") {
     ought(none.shown(scene).empty());
     ought(none.preferred(scene) == nullptr);
 
-    // `chosen` wskazuje domyślne także wtedy, gdy nie stoi pierwsze — i tylko wtedy, gdy jego
-    // warunek przechodzi.
+    // `chosen` points to the default also when it does not stand first, and only when its condition
+    // passes.
     const Handbook later = handbooked(R"({"commands": [
         {"text": "First", "run": ["x"]},
         {"text": "Second", "chosen": "file *.c", "run": ["x"]},
@@ -426,12 +435,12 @@ TRIAL("Podręcznik: shown odsiewa po warunku, preferred wskazuje domyślne") {
     same(later.preferred(scene)->text, std::string{"First"});
 }
 
-TRIAL("Podręcznik: plik leży obok ustawień pod swoją nazwą") {
+TRIAL("Handbook: the file lies beside the settings under its own name") {
     same(Handbook::where().filename(), stdfs::path{"handbook.json"});
 }
 
-// Bez pliku F2 mówi, czego brakuje i gdzie — po angielsku w tej części, którą niesie ścieżka.
-TRIAL("Ekran: F2 bez podręcznika pokazuje komunikat ze ścieżką") {
+// Without a file F2 says what is missing and where, in English in the part the path carries.
+TRIAL("Screen: F2 without a handbook shows a message with the path") {
     twa::Settings settings;
 
     unbooked();
@@ -456,7 +465,7 @@ TRIAL("Ekran: F2 bez podręcznika pokazuje komunikat ze ścieżką") {
     ought(one.modals()->current() == nullptr);
 }
 
-TRIAL("Ekran: zepsuty podręcznik mówi, co w nim nie gra") {
+TRIAL("Screen: a broken handbook says what is wrong with it") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"text": "x"}]})");
@@ -474,8 +483,9 @@ TRIAL("Ekran: zepsuty podręcznik mówi, co w nim nie gra") {
     unbooked();
 }
 
-// Okno pokazuje tylko polecenia pasujące do sceny, z klawiszem przed napisem, i staje na domyślnym.
-TRIAL("Ekran: F2 otwiera listę poleceń pasujących do sceny i staje na domyślnym") {
+// The window shows only the commands that fit the scene, with the key before the text, and stands
+// on the default one.
+TRIAL("Screen: F2 opens the list of commands that fit the scene and stands on the default") {
     twa::Settings settings;
 
     booked(R"({"commands": [
@@ -494,7 +504,8 @@ TRIAL("Ekran: F2 otwiera listę poleceń pasujących do sceny i staje na domyśl
 
     const stdfs::path where = nook();
 
-    // Lewy panel w katalogu, prawy w jego podkatalogu — scena ma dwie strony i próba pyta o obie.
+    // The left panel in the folder, the right one in its subfolder: the scene has two sides and the
+    // trial asks about both.
     one.visit(one.left(), where);
     one.visit(one.right(), where / "sub");
 
@@ -503,7 +514,7 @@ TRIAL("Ekran: F2 otwiera listę poleceń pasujących do sceny i staje na domyśl
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Wiersz 2 to `plik.txt` (po `..` i `sub`).
+    // Row 2 is plik.txt (after .. and sub).
     one.left()->table()->which(2);
 
     ought(menued(loop, one));
@@ -516,15 +527,15 @@ TRIAL("Ekran: F2 otwiera listę poleceń pasujących do sceny i staje na domyśl
     ought(anywhere(made, "o  Other in sub"));
     ought(!anywhere(made, "Pack marked"));
 
-    // Esc zamyka i oddaje ognisko tabeli.
+    // Esc closes and gives the focus back to the table.
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
     ought(one.dispatch(escape));
     ought(one.modals()->current() == nullptr);
     ought(one.left()->table()->focused());
 
-    // Domyślne stoi **drugie** w oknie, a Enter wykonuje właśnie je — czyli okno naprawdę na nim
-    // stanęło, a nie na pierwszym z brzegu.
+    // The default stands second in the window, and Enter runs exactly that one, so the window
+    // really stood on it and not on the first one at hand.
     ought(menued(loop, one));
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
@@ -537,7 +548,7 @@ TRIAL("Ekran: F2 otwiera listę poleceń pasujących do sceny i staje na domyśl
     unbooked();
 }
 
-TRIAL("Ekran: gdy nic nie pasuje, F2 mówi o tym oknem") {
+TRIAL("Screen: when nothing fits, F2 says so in a window") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"text": "Only marked", "when": "marked", "run": ["echo x"]}]})");
@@ -555,9 +566,10 @@ TRIAL("Ekran: gdy nic nie pasuje, F2 mówi o tym oknem") {
     unbooked();
 }
 
-// Litera wybiera od razu; polecenie biegnie w tle, a jego wyjście — z nazwą pliku podstawioną
-// przez `{file}` i kodem wyjścia, gdy nie był zerem — trafia do podglądu pod tytułem polecenia.
-TRIAL("Ekran: litera wykonuje polecenie, a wyjście z kodem trafia do podglądu") {
+// A letter picks at once; the command runs in the background, and its output (with the file name
+// substituted for {file}, and the exit code when it was not zero) goes to the viewer under the
+// command's title.
+TRIAL("Screen: a letter runs the command, and the output with the exit code goes to the viewer") {
     twa::Settings settings;
 
     booked(R"({"commands": [
@@ -597,19 +609,19 @@ TRIAL("Ekran: litera wykonuje polecenie, a wyjście z kodem trafia do podglądu"
     ought(made.find("hello") != std::string::npos);
     ought(made.find("plik.txt") != std::string::npos);
 
-    // Strumień błędów idzie razem z wyjściem — jak na ekranie terminala.
+    // The error stream goes along with the output, as on a terminal screen.
     ought(made.find("oops") != std::string::npos);
     ought(made.find("Exit code: 3") != std::string::npos);
 
-    // Skrypt tymczasowy znika po biegu.
+    // The temporary script disappears after the run.
     ought(awaited(loop, [before] { return scripted() == before; }));
 
     unbooked();
 }
 
-// Enter na pozycji robi to samo, co litera — a `{ask:…}` najpierw pyta oknem i dopiero
-// odpowiedź wchodzi do skryptu.
-TRIAL("Ekran: Enter wykonuje bieżące, a ask pyta oknem przed biegiem") {
+// Enter on an item does the same as a letter, and {ask:...} first asks in a window; only the answer
+// goes into the script.
+TRIAL("Screen: Enter runs the current command, and ask asks in a window before the run") {
     twa::Settings settings;
 
     booked(R"({"commands": [
@@ -636,7 +648,7 @@ TRIAL("Ekran: Enter wykonuje bieżące, a ask pyta oknem przed biegiem") {
 
     ought(one.dispatch(enter));
 
-    // Okno pytania z tytułem `Parameter` i treścią z makra.
+    // The question window, titled Parameter, with the text from the macro.
     ought(one.modals()->current() != nullptr);
 
     View made = one.render({{0, 0}, {80, 24}});
@@ -650,7 +662,7 @@ TRIAL("Ekran: Enter wykonuje bieżące, a ask pyta oknem przed biegiem") {
         ought(one.dispatch(typed));
     }
 
-    // To samo pytanie w dwóch wierszach pada **raz**: po Enterze nie ma drugiego okna.
+    // The same question in two lines is asked once: after Enter there is no second window.
     ought(one.dispatch(enter));
     ought(one.modals()->current() == nullptr);
 
@@ -666,8 +678,8 @@ TRIAL("Ekran: Enter wykonuje bieżące, a ask pyta oknem przed biegiem") {
     unbooked();
 }
 
-// Odwołane pytanie odwołuje polecenie: nic nie biegnie, panele zostają.
-TRIAL("Ekran: Esc w pytaniu odwołuje polecenie") {
+// A cancelled question cancels the command: nothing runs, the panels stay.
+TRIAL("Screen: Esc in a question cancels the command") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "g", "text": "Greet", "run": ["echo {ask:Whom}"]}]})");
@@ -699,7 +711,7 @@ TRIAL("Ekran: Esc w pytaniu odwołuje polecenie") {
     unbooked();
 }
 
-TRIAL("Ekran: User menu z menu Command otwiera to samo okno, co F2") {
+TRIAL("Screen: User menu from the Command menu opens the same window as F2") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "a", "text": "Always", "run": ["echo x"]}]})");
@@ -724,9 +736,9 @@ TRIAL("Ekran: User menu z menu Command otwiera to samo okno, co F2") {
     unbooked();
 }
 
-// Gdy nikt nie weźmie `HandEvent`, polecenie terminalowe kończy się oknem błędu — nie przechodzi
-// po cichu na podgląd — a skrypt, napisany już przez pulę, znika.
-TRIAL("Ekran: HandEvent bez słuchacza mówi oknem, że nie ma terminala, i sprząta skrypt") {
+// When nobody takes `HandEvent`, a terminal command ends with an error window (it does not fall
+// back to the viewer quietly), and the script, already written by the pool, disappears.
+TRIAL("Screen: HandEvent without a listener says in a window there is no terminal, and cleans up the script") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "a", "text": "Always", "run": ["echo x"]}]})");
@@ -752,9 +764,10 @@ TRIAL("Ekran: HandEvent bez słuchacza mówi oknem, że nie ma terminala, i sprz
     unbooked();
 }
 
-// Polecenie bez `view` idzie do oddawania terminalu: ten sam skrypt, co w podglądzie, z pauzą na
-// końcu, w katalogu czynnego panelu; wołanie trwa, a po nim skryptu nie ma.
-TRIAL("Ekran: polecenie terminalowe oddaje skrypt z pauzą w katalogu panelu") {
+// A command without `view` goes to handing over the terminal: the same script as for the viewer,
+// with a pause at the end, in the active panel's folder; the call lasts, and after it the script is
+// gone.
+TRIAL("Screen: a terminal command hands over a script with a pause in the panel's folder") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "e", "text": "Echo file", "run": ["echo hello {file}"]}]})");
@@ -779,8 +792,8 @@ TRIAL("Ekran: polecenie terminalowe oddaje skrypt z pauzą w katalogu panelu") {
     bool existed = false;
     bool owned = false;
 
-    // Atrapa czyta skrypt, póki jeszcze jest, i zostawia w katalogu nowy plik — jak program,
-    // który coś zrobił: panel ma go zobaczyć bez odświeżania ręką.
+    // The fake reads the script while it still exists and leaves a new file in the folder, like a
+    // program that did something: the panel must see it without a manual refresh.
     (void)one.on<twa::ui::HandEvent>([&handed, &script, &existed, &owned, where](twa::ui::HandEvent& hand) {
         const talcite::Command& what = hand.command();
 
@@ -791,7 +804,8 @@ TRIAL("Ekran: polecenie terminalowe oddaje skrypt z pauzą w katalogu panelu") {
         existed = stdfs::exists(file);
 
 #ifndef _WIN32
-        // Skrypt czyta tylko właściciel — prawa stoją przed pierwszym bajtem, `Rewrite` z `owner_all`.
+        // Only the owner reads the script: the permissions are set before the first byte, `Rewrite`
+        // with `owner_all`.
         const stdfs::perms rights = stdfs::status(file).permissions();
 
         owned = (rights & (stdfs::perms::group_all | stdfs::perms::others_all)) == stdfs::perms::none;
@@ -816,24 +830,25 @@ TRIAL("Ekran: polecenie terminalowe oddaje skrypt z pauzą w katalogu panelu") {
 
     ought(one.dispatch(letter));
 
-    // Skrypt pisze pula; terminal dostaje go po obrocie pętli, gotowy na dysku.
+    // The pool writes the script; the terminal gets it after a turn of the loop, ready on disk.
     ought(awaited(loop, [&handed] { return !handed.empty(); }));
 
     same(handed.size(), std::size_t{1});
     same(handed[0].where, where);
-    // Na Windows `cmd.exe` z katalogu systemowego, z pełną ścieżką — nie gołe „cmd" szukane po PATH.
+    // On Windows it is cmd.exe from the system folder, with its full path, not a bare "cmd" looked
+    // up on PATH.
     ought(handed[0].program == stdfs::path{"sh"} || handed[0].program.stem() == stdfs::path{"cmd"});
     ought(existed);
     ought(owned);
     ought(script.find("echo hello " + quoted("plik.txt")) != std::string::npos);
     ought(script.find("Press Enter to return") != std::string::npos);
 
-    // Podgląd nie ruszył, okna nie ma, skrypt po biegu zniknął.
+    // The viewer did not start, there is no window, and the script disappeared after the run.
     ought(heard->empty());
     ought(one.modals()->current() == nullptr);
     ought(awaited(loop, [before] { return scripted() == before; }));
 
-    // Panel w katalogu polecenia przeczytał się na nowo i widzi plik zostawiony przez program.
+    // The panel in the command's folder was read anew and sees the file the program left.
     ought(awaited(loop, [&one] {
         for (const Entry& each : one.left()->entries())
             if (each.where.filename() == stdfs::path{"nowy.txt"}) return true;
@@ -844,9 +859,9 @@ TRIAL("Ekran: polecenie terminalowe oddaje skrypt z pauzą w katalogu panelu") {
     unbooked();
 }
 
-// Wyjątek z oddawania — program nie istnieje, powłoka nie wstała — to okno błędu i sprzątnięty
-// skrypt, nie koniec programu.
-TRIAL("Ekran: nieudane oddanie terminalu mówi oknem i sprząta skrypt") {
+// An exception from handing over (the program does not exist, the shell did not start) gives an
+// error window and a cleaned-up script, not the end of the program.
+TRIAL("Screen: a failed terminal handover says so in a window and cleans up the script") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "e", "text": "Echo", "run": ["echo x"]}]})");
@@ -873,12 +888,13 @@ TRIAL("Ekran: nieudane oddanie terminalu mówi oknem i sprząta skrypt") {
     unbooked();
 }
 
-// `{ask}` działa i przed biegiem terminalowym — odpowiedź wchodzi do skryptu tak samo.
-// **Pętla jest tu konieczna, choć próba nie czeka na nic.** Po biegu ekran czyta na nowo panele
-// stojące w katalogu polecenia; bez `Loop` ciąg dalszy `visit` po `here()` biegnie na wątku puli —
-// a tam, na pustej ścieżce panelu bez katalogu, otwierał okno błędu **równolegle** z pytaniem tej
-// próby o `opened()`. Trzy przypadkowe porażki, zanim wyszło, że to wyścig, nie mechanizm.
-TRIAL("Ekran: ask przed biegiem terminalowym") {
+// {ask} works before a terminal run too, and the answer goes into the script the same way. The loop
+// is needed here, although the trial waits for nothing. After the run the screen rereads the panels
+// standing in the command's folder; without a `Loop` the continuation of `visit` after `here()`
+// runs on a pool thread, and there, on the empty path of a panel without a folder, it would open an
+// error window in parallel with this trial's check of `opened()`. That is a race, not part of the
+// mechanism.
+TRIAL("Screen: ask before a terminal run") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "g", "text": "Greet", "run": ["echo {ask:Whom}"]}]})");
@@ -930,10 +946,10 @@ TRIAL("Ekran: ask przed biegiem terminalowym") {
     unbooked();
 }
 
-// Pytania padają po kolei, jedno okno naraz, a następne dopiero po zamknięciu poprzedniego z
-// odpowiedzią. Esc na drugim odwołuje całe polecenie: terminala nikt nie dostaje, skryptu nie ma,
-// a pytanie wspólne dla dwóch wierszy pada raz.
-TRIAL("Ekran: dwa pytania po kolei, Esc na drugim odwołuje polecenie") {
+// The questions come one after another, one window at a time, the next only after the previous one
+// closes with an answer. Esc on the second cancels the whole command: nobody gets the terminal,
+// there is no script, and a question shared by two lines is asked once.
+TRIAL("Screen: two questions in turn, Esc on the second cancels the command") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "g", "text": "Greet", "run": ["echo {ask:Whom} {ask:How}", "echo {ask:Whom}"]}]})");
@@ -991,7 +1007,7 @@ TRIAL("Ekran: dwa pytania po kolei, Esc na drugim odwołuje polecenie") {
     same(scripted(), before);
     ought(one.modals()->current() == nullptr);
 
-    // Pusty napis to nie odpowiedź: Enter bez tekstu na pierwszym pytaniu też odwołuje.
+    // An empty string is not an answer: Enter without text on the first question cancels too.
     ought(menued(loop, one));
     ought(one.dispatch(letter));
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Whom"));
@@ -1006,9 +1022,9 @@ TRIAL("Ekran: dwa pytania po kolei, Esc na drugim odwołuje polecenie") {
     unbooked();
 }
 
-// Zanim ktokolwiek zacznie odpowiadać, bieg próbny z pustymi odpowiedziami sprawdza resztę makr:
-// polecenie z nieznanym makrem mówi o nim od razu, bez pytania.
-TRIAL("Ekran: zepsute makro obok pytania mówi od razu, bez pytania") {
+// Before anyone starts answering, a trial run with empty answers checks the other macros: a command
+// with an unknown macro says so at once, without asking.
+TRIAL("Screen: a broken macro beside a question tells at once, without asking") {
     twa::Settings settings;
 
     booked(R"({"commands": [{"key": "b", "text": "Broken", "run": ["echo {ask:Whom} {nonsense}"]}]})");

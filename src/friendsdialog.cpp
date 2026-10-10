@@ -16,15 +16,17 @@
 #include "cells.hpp"
 #include "dialogs.hpp"
 
-// **Znajomi** (S2c): każdy w jednym wierszu — nazwa (ze znakiem „mój komputer"), więź i ostatnia
-// rozmowa — a pod wykazem odcisk klucza do porównania na głos i to, co wiadomo o drodze do niego:
-// adresy albo ostatni kłopot. Przyciski: zaproś znajomego (kod do podania), dodaj z kodem od
-// znajomego, zmień nazwę, „to mój komputer", zawołaj teraz, usuń — i skrzynki ze znajomymi (S2d). Okno oddaje tylko odpowiedź;
-// czynność należy do ekranu, a zdarzenie od demona odświeża wykaz z kursorem na tej samej pozycji.
+// The friends window: one row per friend with the name (marked "my computer" where it applies), the
+// state and the last talk, and below the list the key's fingerprint for comparing aloud plus what is
+// known about the way to the friend: the addresses or the last trouble. Buttons: Invite a friend (a
+// code to pass on), Add with a code (from a friend), Rename, My computer, Call now, Remove, and
+// Mailboxes shared with friends. The window only gives back an answer; the action belongs to the
+// screen, and an event from the daemon refreshes the list with the cursor on the same friend.
 namespace twa::ui {
 
 namespace {
 
+// The state named `name`, or nothing for a name that is not a state.
 std::optional<share::Bond> bond_of(const std::string& name) {
     for (const share::Bond one : {share::Bond::asking, share::Bond::agreed, share::Bond::refused})
         if (share::named(one) == name) return one;
@@ -32,10 +34,12 @@ std::optional<share::Bond> bond_of(const std::string& name) {
     return std::nullopt;
 }
 
+// The string held by `one`, or empty when it is missing or not a string.
 std::string text_of(const talcite::json::Value* one) {
     return one != nullptr && one->string() != nullptr ? *one->string() : std::string{};
 }
 
+// The texts joined with commas.
 std::string joined(const std::vector<std::string>& these) {
     std::string made;
 
@@ -46,6 +50,8 @@ std::string joined(const std::vector<std::string>& these) {
 
 }
 
+// The friends from the daemon's list, each with its state and fingerprint. Entries that are not a
+// proper friend or carry an unknown state are skipped.
 std::vector<Acquainted> acquainted_of(const talcite::json::Value* list) {
     std::vector<Acquainted> made;
 
@@ -75,12 +81,14 @@ struct FriendsDialog::Held {
 
     std::optional<Answer> answer;
 
+    // The index of the friend under the cursor, or nothing when the list is empty.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
         return at && *at < friends.size() ? at : std::nullopt;
     }
 
+    // Rebuilds the table rows from the friends.
     void listed() {
         const Lang& said = Lang::instance();
 
@@ -108,6 +116,9 @@ struct FriendsDialog::Held {
             all->size());
     }
 
+    // Updates the two lines below the list for the friend under the cursor and enables the buttons
+    // that fit it: Call now and My computer only for an agreed friendship, and Invite, Add and
+    // Mailboxes always.
     void followed() {
         const Lang& said = Lang::instance();
         const std::optional<std::size_t> at = current();
@@ -140,6 +151,7 @@ struct FriendsDialog::Held {
     }
 };
 
+// Builds the window with the cursor on the friend whose id is `cursor`, when there is one.
 FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_seconds now, std::optional<std::string> cursor)
     : talcite::ui::Form(Lang::instance().get("friends", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -222,6 +234,7 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
 
 FriendsDialog::~FriendsDialog() = default;
 
+// Replaces the list with a fresh one from the daemon, keeping the cursor on the same friend.
 void FriendsDialog::refreshed(std::vector<Acquainted> friends, std::chrono::sys_seconds now) {
     Held& kept = *kept_;
 
@@ -240,6 +253,7 @@ void FriendsDialog::refreshed(std::vector<Acquainted> friends, std::chrono::sys_
     kept.followed();
 }
 
+// The button chosen and the friend it applies to, or nothing when the window was just closed.
 std::optional<FriendsDialog::Answer> FriendsDialog::answer() const { return kept_->answer; }
 
 }

@@ -11,15 +11,17 @@
 #include "kit/kit.hpp"
 #include "talcite/json.hpp"
 
-// **Źródło Wikipedia** (L12c) — zarys z artykułu, po numerze Wikidata; poza rdzeniem twa, na szwie
-// `Fetcher`. Nie szuka: dopełnia kartę, która niesie numer Wikidata (`knows`, `added`) — film, serial
-// i album. Artykuł wybiera Wikidata (odnośniki do wersji językowych): w języku z ustawień, zapasowym
-// albo po angielsku. Zarys to streszczenie artykułu z API Wikipedii; film i serial dostają go jako
-// zarys, album — jako opis, bo zarysu album nie ma. Tekst leży na CC BY-SA: przy podpowiedzi stoi
-// „Źródła:" z adresem artykułu, więc numer artykułu („pl:Gorączka (film 1995)") idzie do identyfikatorów.
+// The Wikipedia source: an outline from the article, found by the Wikidata id. It lives outside the
+// core of twa, behind the `Fetcher` seam. It does not search: it completes a card that carries a
+// Wikidata id (`knows`, `added`), for a film, a series or an album. Wikidata picks the article (its
+// links to the language editions): in the language from the settings, the fallback one, or English.
+// The outline is the article summary from the Wikipedia API; a film or a series gets it as the
+// outline, an album as the plot, since an album has no outline. The text is under CC BY-SA: the hint
+// shows "Sources:" with the article's address, so the article id ("en:Heat (1995 film)") goes to the
+// identifiers.
 //
-// Wikimedia chce User-Agenta z nazwą programu i kontaktem; dokłada go `Fetcher`. Zapytania idą przez
-// kolejkę z `kit`: najwyżej `together` naraz, 429 wstrzymuje, 5xx ponawia.
+// Wikimedia wants a User-Agent with the program's name and a contact; `Fetcher` adds it. Requests
+// go through the queue from `kit`: at most `together` at a time, 429 pauses, 5xx retries.
 namespace twa::sources::wikipedia {
 
 namespace {
@@ -35,7 +37,8 @@ using shelf::Tongue;
 
 constexpr std::string_view wikidata = "www.wikidata.org";
 
-// Język Wikipedii z zapisu ustawień: „pl-PL" → „pl", „pt-BR" → „pt" (Wikipedia ma jedną portugalską).
+// The Wikipedia language from the settings' tag: "pl-PL" -> "pl", "pt-BR" -> "pt" (Wikipedia has a
+// single Portuguese edition).
 std::string spoken(const std::string& tongue) {
     std::string made;
 
@@ -44,7 +47,7 @@ std::string spoken(const std::string& tongue) {
     return made;
 }
 
-// Języki po kolei: z ustawień, zapasowy i angielski — bez powtórek.
+// The languages in order: from the settings, the fallback, and English, without repeats.
 std::vector<std::string> languages(const Tongue& tongue) {
     std::vector<std::string> made;
 
@@ -54,7 +57,7 @@ std::vector<std::string> languages(const Tongue& tongue) {
     return made;
 }
 
-// Tytuł artykułu w adresie: odstępy jako podkreślenia, jak pisze je sama Wikipedia.
+// An article title for an address: spaces become underscores, as Wikipedia itself writes them.
 std::string underscored(std::string title) {
     std::replace(title.begin(), title.end(), ' ', '_');
 
@@ -63,13 +66,18 @@ std::string underscored(std::string title) {
 
 class Wikipedia : public shelf::Source, public std::enable_shared_from_this<Wikipedia> {
 public:
+    // A source that asks through the fetcher, paced by the setting's queue limits.
     Wikipedia(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting)
         : codec_(std::move(codec)), queue_(std::move(fetcher), kit::Pace{setting.together, setting.attempts, setting.pause}) {}
 
+    // The name shown to the user.
     [[nodiscard]] std::string_view name() const override { return "Wikipedia"; }
 
+    // The key of the source in the settings and among a card's identifiers.
     [[nodiscard]] std::string_view id() const override { return "wikipedia"; }
 
+    // The article's address from the "wikipedia" identifier ("pl:Title"), or empty when the card
+    // has none or it is malformed.
     [[nodiscard]] std::string address(const Card& one) const override {
         const std::string* article = kit::known_as(one, "wikipedia");
         const std::size_t colon = article != nullptr ? article->find(':') : std::string::npos;
@@ -79,22 +87,26 @@ public:
         return "https://" + article->substr(0, colon) + ".wikipedia.org/wiki/" + underscored(article->substr(colon + 1));
     }
 
+    // Wikipedia completes films, series and albums.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie || kind == Kind::series || kind == Kind::album; }
 
+    // Whether the card is of a suitable kind and carries a Wikidata id to find the article by.
     [[nodiscard]] bool knows(const Card& one) const override {
         return suits(one.identity.kind) && kit::known_as(one, "wikidata") != nullptr;
     }
 
+    // Wikipedia does not search: no candidates, ever.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
     }
 
+    // Nothing to add to a candidate's card: it comes back as it is.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[card = std::move(one.card)](auto resolve, auto) mutable { resolve(std::move(card)); }};
     }
 
-    // Najpierw Wikidata mówi, które wersje językowe artykułu są, potem streszczenie pierwszej z nich.
-    // Strona ujednoznaczniająca zarysem nie jest — wtedy nic.
+    // First Wikidata says which language editions of the article exist, then we take the summary of
+    // the first wanted one. A disambiguation page is not an outline, so then there is nothing.
     [[nodiscard]] talcite::Promise<shelf::Description> added(Card known, Tongue tongue) override {
         const std::string* found = kit::known_as(known, "wikidata");
 
@@ -147,12 +159,15 @@ public:
             });
     }
 
+    // Wikipedia gives no posters: always rejects.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(broken("Wikipedia gives no posters."))); }};
     }
 
 private:
+    // Asks a host through the queue and decodes the JSON answer; anything other than 200, or a body
+    // that is not JSON, rejects with a message.
     [[nodiscard]] talcite::Promise<json::Value> asked(std::string_view on, std::string target) {
         const auto self = shared_from_this();
 
@@ -173,6 +188,7 @@ private:
 
 }
 
+// Makes the Wikipedia source.
 std::shared_ptr<shelf::Source> source(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting) {
     return std::make_shared<Wikipedia>(std::move(fetcher), std::move(codec), setting);
 }

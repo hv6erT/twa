@@ -9,34 +9,37 @@
 #include "twa/lang.hpp"
 #include "libraries.hpp"
 
-// **Strona bibliotek w oknie opcji — wykaz, nie pola.** Dwa wiersze na bibliotekę: korzeń w swoim,
-// bo ścieżki są długie, a pod nim `Edit`, `Forget` i dziedzina z układem — przycisk obcięty przez
-// ścieżkę byłby nie do użycia. Pod spodem `Add`. `Forget` zdejmuje wpis z **brudnopisu**, który
-// OK dopiero zapisuje, a Cancel porzuca — jak każde inne ustawienie, bo strona jest `Knob`
-// i okno idzie po niej tą samą pętlą, co po polach. Dawniej brudnopis i wiersze stały w oknie opcji
-// jako trzy szczególne przypadki (`paged`, `apply`, `revert`).
+// The Libraries page of the options window: a list, not fields. Each library takes two rows: the
+// root on its own row, because paths are long, and below it Edit..., Forget and the realm with the
+// layout, since a button cut off by the path would be unusable. Add... comes last. Forget removes
+// the entry from the draft, which OK saves and Cancel discards, like any other setting: the page is
+// a `Knob`, and the window walks it with the same loop as the fields.
 //
-// `Add` i `Edit` idą przez okno `Library settings`, a to ma tylko ekran. Strona mówi więc
-// `ShelfEvent` z korzeniem (pusty — katalog czynnego panelu), a okno opcji, które go słucha,
-// zapamiętuje korzeń i zamyka się jak po OK; ekran nakłada brudnopis i dopiero wtedy otwiera okno
-// biblioteki. Strona, jak każdy `Knob`, magazynu nie trzyma — dostaje go na czas wołania.
+// Add... and Edit... go through the Library settings window, which only the screen has. So the page
+// raises a `ShelfEvent` with the root (empty means the directory of the active panel), and the
+// options window, which listens for it, remembers the root and closes as after OK; the screen
+// applies the draft and only then opens the library window. Like every `Knob`, the page holds no
+// store; it is handed one for the duration of each call.
 namespace twa::ui {
 
+// The page starts with the libraries currently in the settings.
 Shelves::Shelves(const Settings& from) : draft_(libraries(from)), rows_(std::make_shared<talcite::ui::Column>()) {
     children().add(rows_);
 
     listed();
 }
 
+// Writes the draft list of libraries into the settings.
 void Shelves::apply(Settings& into) const { set_libraries(into, draft_); }
 
+// Throws the draft away and lists the libraries from the settings again.
 void Shelves::revert(const Settings& from) {
     draft_ = libraries(from);
 
     listed();
 }
 
-// Wiersze od nowa, z brudnopisu.
+// Rebuilds the rows from the draft.
 void Shelves::listed() {
     const Lang& said = Lang::instance();
 
@@ -85,8 +88,8 @@ void Shelves::listed() {
         return true;
     });
 
-    // Przycisk w wierszu, jak przyciski wpisów: kolumna dałaby mu całą szerokość strony, a przycisk
-    // ma być tak szeroki jak jego napis (U1).
+    // The button sits in a row, like the buttons of the entries: a column would give it the full
+    // width of the page, while a button should be as wide as its label.
     const auto adding = std::make_shared<talcite::ui::Row>();
 
     adding->children().add(add);

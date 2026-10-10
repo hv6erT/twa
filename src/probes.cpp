@@ -27,14 +27,15 @@
 
 namespace twa::shelf {
 
-// Plik w całości — skan półki i rozpoznanie katalogu biegną na puli, więc wolno im czekać na dysk;
-// `Nfo` samo dysku nie zna.
-//
-// Na Windows plik otwiera się z `FILE_SHARE_DELETE`, a nie przez `std::ifstream`: ten dzieli tylko
-// odczyt i zapis, więc zapis bezpieczny (`Rewrite` — obok i przemianowanie na tę nazwę) trafiający
-// w plik, który właśnie czytamy, dostawał odmowę. Tak ginęło zapomnienie biblioteki, gdy odwiedziny
-// czytały `library.json` w chwili zapisu — Linux zastępuje plik czytany bez pytania i tego nie widział.
 #ifdef _WIN32
+// Reads a whole file. The shelf scan and folder recognition run in the pool, so they may wait for
+// the disk; `Nfo` itself knows nothing of the disk.
+//
+// On Windows the file is opened with `FILE_SHARE_DELETE` rather than through `std::ifstream`, which
+// shares only reading and writing: a safe write (`Rewrite`, a file beside it renamed over this
+// name) hitting the file we are reading would be refused. Forgetting a library would then fail
+// whenever a visit read library.json at the moment of the write. Linux replaces a file being read
+// without asking, so the problem never shows there.
 talcite::Bytes slurped(const std::filesystem::path& where) {
     const HANDLE one = CreateFileW(where.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -61,6 +62,8 @@ talcite::Bytes slurped(const std::filesystem::path& where) {
     return made;
 }
 #else
+// Reads a whole file. On systems other than Windows a file being read can be replaced by a safe
+// write without trouble, so a plain stream does.
 talcite::Bytes slurped(const std::filesystem::path& where) {
     std::ifstream input{where, std::ios::binary};
 
@@ -79,9 +82,9 @@ struct Marked {
     Bonus kind;
 };
 
-// Przyrostki dodatków: Plex (`-behindthescenes`, `-deleted`, `-featurette`, `-interview`, `-scene`,
-// `-short`, `-trailer`, `-other`) i Jellyfin, który zna je wszystkie i dokłada `-sample`, `-clip`,
-// `-deletedscene` i `-extra`.
+// Bonus suffixes: those of Plex ("-behindthescenes", "-deleted", "-featurette", "-interview",
+// "-scene", "-short", "-trailer", "-other") and of Jellyfin, which knows them all and adds
+// "-sample", "-clip", "-deletedscene" and "-extra".
 constexpr std::array<Marked, 12> marked{{{"trailer", Bonus::trailer},
                                          {"sample", Bonus::sample},
                                          {"behindthescenes", Bonus::behind},
@@ -95,8 +98,9 @@ constexpr std::array<Marked, 12> marked{{{"trailer", Bonus::trailer},
                                          {"other", Bonus::other},
                                          {"extra", Bonus::other}}};
 
-// Katalogi dodatków pod katalogiem filmu: część wspólna Pleksa, Jellyfina i Emby, `extras` Kodi i Emby
-// i `specials` Emby. `theme-music` i `backdrops` Jellyfina też są dodatkami — filmem na pewno nie.
+// Bonus folders under a film's folder: the part common to Plex, Jellyfin and Emby, "extras" of Kodi
+// and Emby, and "specials" of Emby. Jellyfin's "theme-music" and "backdrops" are bonuses too, and
+// certainly not films.
 constexpr std::array<Marked, 15> folders{{{"trailers", Bonus::trailer},
                                           {"samples", Bonus::sample},
                                           {"behind the scenes", Bonus::behind},
@@ -115,10 +119,11 @@ constexpr std::array<Marked, 15> folders{{{"trailers", Bonus::trailer},
 
 }
 
-// **Dodatek do filmu** po nazwie pliku (`suffixed` oddaje też przyrostek, separator i to, co przed nim): przyrostek po myślniku z listy Pleksa i Jellyfina, a zwiastun
-// i próbka także po kropce, podkreśleniu i spacji albo jako cała nazwa — tak czyta je Jellyfin.
-// Wielkość liter bez znaczenia. Przyrostek za znacznikiem wydania (`x264-SHORT`) to nazwa grupy,
-// która wydała plik, nie dodatek.
+// A film's bonus by its file name (`suffixed` also returns the suffix, the separator and what comes
+// before it): a suffix after a hyphen from the Plex and Jellyfin list, and for a trailer and a
+// sample also after a dot, an underscore or a space, or as the whole name, which is how Jellyfin
+// reads them. Letter case does not matter. A suffix after a release tag ("x264-SHORT") is the name
+// of the group that released the file, not a bonus.
 std::optional<Suffix> suffixed(const std::filesystem::path& one) {
     const std::string original = talcite::fs::to_string(one.stem());
     const std::string stem = lowered(original);
@@ -147,13 +152,14 @@ std::optional<Suffix> suffixed(const std::filesystem::path& one) {
     return std::nullopt;
 }
 
+// The kind of bonus the file is, by its name, or nothing for an ordinary video.
 std::optional<Bonus> bonus(const std::filesystem::path& one) {
     const std::optional<Suffix> found = suffixed(one);
 
     return found ? std::optional{found->kind} : std::nullopt;
 }
 
-// Katalog dodatków po nazwie, bez względu na wielkość liter.
+// A bonus folder by its name, regardless of letter case.
 std::optional<Bonus> bonus_folder(std::string_view name) {
     const std::string low = lowered(std::string{name});
 
@@ -163,18 +169,19 @@ std::optional<Bonus> bonus_folder(std::string_view name) {
     return std::nullopt;
 }
 
-// Wspólne dla skanu i planu: jedno ma pomijać dodatek przy wyborze treści, drugie — zostawiać go przy
-// filmie.
+// Whether the file is a bonus. Shared by the scan and the plan: the scan skips a bonus when
+// choosing the content, the plan leaves it with the film.
 bool extra(const std::filesystem::path& one) { return bonus(one).has_value(); }
 
 namespace {
 
-// Katalogi i pliki, które system albo NAS zakłada sam w udziałach: kosze, miniatury, migawki, indeksy.
-// Pozycjami biblioteki nie są, a plan zrobiłby z nich nieznane albo worki. Lista z nazw, które
-// zakładają Synology (`#recycle`, `@eaDir`, `#snapshot`), QNAP (`@Recycle`, `.@__thumb`,
-// `@Recently-Snapshot`), Windows i Linux. Nazw UGREEN (UGOS Pro) dokumentacja nie podaje — dopiszemy
-// po próbie na NAS-ie. Bez wielkości liter; ogólnej reguły (wszystko od `@` albo `#`) nie ma, bo
-// „#Alive" to film.
+// Folders and files that the system or a NAS creates in shares by itself: recycle bins, thumbnails,
+// snapshots, indexes. They are not library items, and the plan would turn them into unknowns or
+// bags. The list comes from the names created by Synology ("#recycle", "@eaDir", "#snapshot"), QNAP
+// ("@Recycle", ".@__thumb", "@Recently-Snapshot"), Windows and Linux. The UGREEN (UGOS Pro)
+// documentation does not give its names; they are to be added after a test on such a NAS. Case is
+// ignored. There is no general rule (everything starting with "@" or "#"), because "#Alive" is a
+// film.
 constexpr std::array<std::string_view, 10> systemic{"#recycle",     "@eadir",     "#snapshot",
                                                      "@recycle",     "@recently-snapshot", "$recycle.bin",
                                                      "system volume information", "lost+found", "thumbs.db",
@@ -182,8 +189,8 @@ constexpr std::array<std::string_view, 10> systemic{"#recycle",     "@eadir",   
 
 }
 
-// **Rzeczy, których półka nie widzi**: ukryte (z kropką na początku) i systemowe NAS-a albo systemu.
-// Wspólne dla skanu, planu i seriali — dawniej każdy miał własną kopię samej kropki.
+// Things the shelf does not see: hidden ones (with a leading dot) and the system files of a NAS or
+// of the operating system. Shared by the scan, the plan and series.
 bool unseen(const std::filesystem::path& one) {
     const std::string name = talcite::fs::to_string(one.filename());
 
@@ -196,12 +203,12 @@ bool unseen(const std::filesystem::path& one) {
     return std::find(systemic.begin(), systemic.end(), low) != systemic.end();
 }
 
-// **Film na płytach w podkatalogach** (L11d): `Heat (1995)/CD1/heat-a.avi`, `CD2/heat-b.avi` — układ
-// z czasów CD, którego nie łączy żaden serwer. Płyty to podkatalogi, których **cała nazwa** jest
-// znacznikiem części (`disc_of`), w rzędzie 1…n bez dziury i bez powtórzeń, n ≥ 2, a w każdym
-// dokładnie jeden film (dodatki się nie liczą). Inaczej — nic: katalog z płytami, z których jedna
-// ma dwa filmy, nie jest jednym filmem w częściach. Czytamy tylko wtedy, gdy w samym katalogu filmu
-// filmu nie ma, więc zwykły katalog filmu nie płaci za to ani jednego odczytu.
+// A film on discs in subfolders: "Heat (1995)/CD1/heat-a.avi", "CD2/heat-b.avi", a layout from the
+// CD era that no media server joins. The discs are subfolders whose whole name is a part marker
+// (`disc_of`), numbered 1 to n without gaps or repeats, n >= 2, each holding exactly one film
+// (bonuses do not count). Otherwise nothing: a folder of discs one of which holds two films is not
+// one film in parts. We read only when the film's folder itself holds no film, so an ordinary film
+// folder does not pay a single read for this.
 std::vector<Disc> discs(const std::filesystem::path& folder) {
     std::error_code why;
 
@@ -235,8 +242,9 @@ std::vector<Disc> discs(const std::filesystem::path& folder) {
     return made;
 }
 
-// **Obraz płyty** (L11d): katalog `VIDEO_TS` (DVD) albo `BDMV` (Blu-ray) albo plik `.iso` w katalogu
-// filmu — film, do którego środka się nie zagląda. Katalog idzie pod nazwę z układu w całości.
+// A disc image: a VIDEO_TS folder (DVD), a BDMV folder (Blu-ray) or an .iso file in the film's
+// folder; a film whose inside is not looked into. The folder goes whole under the name from the
+// layout.
 bool disc_image(std::string_view name, bool folder) {
     const std::string low = lowered(std::string{name});
 
@@ -247,17 +255,18 @@ bool disc_image(std::string_view name, bool folder) {
 
 namespace {
 
+// The key that groups videos of one film: the base, without regard to case.
 std::string keyed(const Sliced& one) { return unicode::caseless(one.base); }
 
 }
 
-// **Wersje i części jednego filmu** (L11). Wideo w katalogu dzielą się po podstawie (`sliced`):
-// jedna podstawa to jeden film, choćby wideo było kilka. Część jest częścią tylko w rodzeństwie:
-// w obrębie jednej etykiety numery mają iść 1…n bez dziury i bez powtórzeń, n ≥ 2. Inaczej znacznik
-// wraca do nazwy — przy podstawie wprost jako etykieta (`cd2`), przy zgadniętej jako jej część, bo
-// samotne „Part 2" to kawałek tytułu. Dwa wideo, którym zostałaby ta sama nazwa (etykieta, część
-// i rozszerzenie), nie dadzą się rozróżnić — wtedy każdy idzie osobno, jak przed L11. Etykieta liczy
-// się przy podstawie wprost albo z wydania Plexa, które samo jest jawne.
+// Versions and parts of one film. The videos in a folder are divided by their base (`sliced`): one
+// base is one film, however many videos there are. A part is a part only among siblings: within one
+// label the numbers must run 1 to n without gaps or repeats, n >= 2. Otherwise the marker goes back
+// into the name: with an explicit base as a label ("cd2"), with a guessed one as part of the base,
+// because a lone "Part 2" is a piece of the title. Two videos that would end up with the same name
+// (label, part and extension) cannot be told apart, so each then goes on its own. A label counts
+// with an explicit base or with a Plex edition, which is explicit by itself.
 std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::string_view folder) {
     struct Sorted {
         std::filesystem::path video;
@@ -360,7 +369,7 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
     return made;
 }
 
-// Wersje filmu z grupy: po etykiecie, główna (bez etykiety) pierwsza, części po kolei.
+// The film's versions from a group: by label, the main one (without a label) first, parts in order.
 std::vector<Cut> cut(const Group& one) {
     std::vector<Cut> made;
 

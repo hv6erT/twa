@@ -10,10 +10,11 @@ namespace twa::unicode {
 
 namespace {
 
-// Tablice z danych Unicode 14.0 (moduł unicodedata Pythona 3.11), wygenerowane raz i wklejone:
-// rozkład kanoniczny o jeden krok (`decompositions`; drugi znak zero — rozkład na jeden znak), klasy
-// łączenia różne od zera (`classes`, przedziały) i proste składanie wielkości liter (`foldings`, C+S
-// z CaseFolding.txt: znak na znak, bez „ß" → „ss"). Hangul rozkłada się wzorem, bez tablicy.
+// Tables from the Unicode 14.0 data (Python 3.11's unicodedata module), generated once and pasted
+// in: one step of canonical decomposition (`decompositions`; a zero second character means a
+// decomposition into a single character), the nonzero combining classes (`classes`, as ranges) and
+// simple case folding (`foldings`, the C+S entries of CaseFolding.txt: one character to one, so no
+// "ß" to "ss"). Hangul decomposes by formula, without a table.
 struct Split {
     char32_t whole;
     char32_t first;
@@ -943,12 +944,14 @@ constexpr Fold foldings[] = {
     {0x1E91E, 0x1E940}, {0x1E91F, 0x1E941}, {0x1E920, 0x1E942}, {0x1E921, 0x1E943},
 };
 
-// Bajt, który nie składa się w UTF-8 — nazwa pliku na Linuksie bywa dowolnym ciągiem bajtów — idzie
-// przez całość jako samotny surogat U+DC80…U+DCFF i wraca tym samym bajtem. Surogat nie ma
-// rozkładu, klasy ani wielkości, więc przechodzi nietknięty, a dwie różne nazwy nie zlewają się
-// w jedną przez zastąpienie bajtów jednym znakiem.
+// A byte that does not form valid UTF-8 (a file name on Linux can be any sequence of bytes) travels
+// through the whole process as a lone surrogate U+DC80…U+DCFF and comes back as the same byte. A
+// surrogate has no decomposition, class or case, so it passes untouched, and two different names
+// never merge into one because their bad bytes were replaced by a single character.
 constexpr char32_t escaped = 0xDC00;
 
+// Decodes UTF-8 into code points. Overlong forms, surrogates and values past U+10FFFF count as
+// invalid; each invalid byte becomes `escaped` plus the byte, so that `encoded` can restore it.
 std::u32string decoded(std::string_view text) {
     std::u32string made;
 
@@ -995,6 +998,8 @@ std::u32string decoded(std::string_view text) {
     return made;
 }
 
+// Encodes code points back into UTF-8; an escaped byte (U+DC80…U+DCFF) is written back as the raw
+// byte it stood for.
 std::string encoded(const std::u32string& text) {
     std::string made;
 
@@ -1023,7 +1028,8 @@ std::string encoded(const std::u32string& text) {
     return made;
 }
 
-// Hangul: sylaba to wzór z trzech części, nie wpis w tablicy (Unicode, rozdział 3.12).
+// Hangul: a syllable is computed from three parts by formula, not looked up in a table (Unicode,
+// section 3.12).
 constexpr char32_t syllables = 0xAC00;
 constexpr char32_t leads = 0x1100;
 constexpr char32_t vowels = 0x1161;
@@ -1032,6 +1038,8 @@ constexpr char32_t vowel_count = 21;
 constexpr char32_t tail_count = 28;
 constexpr char32_t syllable_count = 19 * vowel_count * tail_count;
 
+// The canonical combining class of a character: the rank of the range in `classes` that holds it,
+// or 0 for a base character.
 std::uint8_t rank_of(char32_t one) {
     const auto at = std::upper_bound(std::begin(classes), std::end(classes), one,
                                      [](char32_t wanted, const Span& span) { return wanted < span.from; });
@@ -1043,6 +1051,7 @@ std::uint8_t rank_of(char32_t one) {
     return one <= span.to ? span.rank : 0;
 }
 
+// The simple case folding of a character, or the character itself when `foldings` has no entry.
 char32_t folded(char32_t one) {
     const auto at = std::lower_bound(std::begin(foldings), std::end(foldings), one,
                                      [](const Fold& fold, char32_t wanted) { return fold.from < wanted; });
@@ -1050,6 +1059,8 @@ char32_t folded(char32_t one) {
     return at != std::end(foldings) && at->from == one ? at->into : one;
 }
 
+// Appends the full canonical decomposition of a character: Hangul syllables by formula, the rest by
+// applying `decompositions` recursively until nothing decomposes further.
 void spread(char32_t one, std::u32string& into) {
     if (one >= syllables && one < syllables + syllable_count) {
         const char32_t index = one - syllables;
@@ -1076,7 +1087,8 @@ void spread(char32_t one, std::u32string& into) {
     if (at->second != 0) spread(at->second, into);
 }
 
-// Kolejność kanoniczna: znaki łączące między dwiema bazami sortują się stabilnie po klasie.
+// Canonical ordering: the combining characters between two base characters are sorted stably by
+// class.
 void ordered(std::u32string& text) {
     for (std::size_t at = 0; at < text.size();) {
         if (rank_of(text[at]) == 0) {
@@ -1097,6 +1109,8 @@ void ordered(std::u32string& text) {
     }
 }
 
+// The canonical decomposition (NFD) of a whole text: every character decomposed, then put in
+// canonical order.
 std::u32string spread_all(const std::u32string& given) {
     std::u32string made;
 
@@ -1111,15 +1125,22 @@ std::u32string spread_all(const std::u32string& given) {
 
 }
 
-// Klucz bez wielkości liter jak w Unicode (3.13, D145): rozkład kanoniczny w porządku klas, a dopiero
-// potem proste składanie wielkości — „ͅ" (ypogegrammeni) to znak łączący, a jego mała litera „ι" już
-// bazą, więc składanie przed sortowaniem dawało inny klucz. Klucz służy tylko do porównań, więc zostaje
-// w postaci rozłożonej: dwa napisy równoważne kanonicznie mają tę samą postać rozłożoną, a złożenie
-// z powrotem niczego by w równości nie zmieniło. Drugiego rozkładu po składaniu, o którym mówi D145,
-// też nie ma, bo w tych danych niczego nie zmienia: proste składanie znaku rozłożonego daje znak
-// rozłożony, a baza w miejscu znaku łączącego dzieli posortowany ciąg na dwa posortowane.
+// A key for comparing names regardless of case and of Unicode normalization form. macOS returns
+// names decomposed ("e" and the accent apart), Windows and Linux usually composed, so "Amélie" can
+// be two different byte sequences; and "Żywot" and "żywot" are one file on NTFS and APFS. The key
+// is for comparison only, never for display.
+//
+// It follows the Unicode caseless match (3.13, D145): canonical decomposition in class order first,
+// simple case folding after it. The order matters: "ͅ" (ypogegrammeni) is a combining character
+// while its lowercase "ι" is a base, so folding before sorting would give a different key. Since
+// the key is only compared, it stays decomposed: two canonically equivalent texts have the same
+// decomposed form, and composing again would change no equality. The second decomposition after
+// folding that D145 mentions is skipped too, because with this data it changes nothing: simple
+// folding of a decomposed character gives a decomposed character, and a base in place of a
+// combining character splits a sorted run into two sorted runs.
 std::string caseless(std::string_view text) {
-    // Sam ASCII — zdecydowana większość nazw — nie ma czego rozkładać i składa się samą małą literą.
+    // Pure ASCII, by far the most common case for names, has nothing to decompose and folds by
+    // lowering letters alone.
     if (std::all_of(text.begin(), text.end(), [](char one) { return static_cast<unsigned char>(one) < 0x80; })) {
         std::string made{text};
 

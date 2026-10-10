@@ -31,9 +31,9 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// **Znajomi na ekranie** (S2c): okno znajomych samo i z prawdziwymi demonami na pętli zwrotnej —
-// zaproszenie do znajomych, dodanie z kodem, nowa nazwa, „mój komputer", usunięcie — i prośba
-// o znajomość przy przyjmowaniu zaproszenia.
+// Friends on screen: the friends window on its own and with real daemons on the loopback (inviting
+// a friend, adding with a code, renaming, "My computer", removing), and the request for friendship
+// when accepting an invitation.
 
 namespace {
 
@@ -47,6 +47,7 @@ using twa::ui::FriendsDialog;
 
 const std::chrono::sys_seconds noon{std::chrono::sys_days{std::chrono::year{2026} / 10 / 8} + 12h};
 
+// Collects every node of type `T` in the tree under `under`, the node itself included.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* mine = dynamic_cast<T*>(&under)) into.push_back(mine);
@@ -54,6 +55,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered(*under.children()[at], into);
 }
 
+// Every node of type `T` in the tree under `under`.
 template <typename T>
 std::vector<T*> all(talcite::ui::Node& under) {
     std::vector<T*> made;
@@ -63,6 +65,7 @@ std::vector<T*> all(talcite::ui::Node& under) {
     return made;
 }
 
+// The button with the given caption under `under`, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     for (talcite::ui::Button* one : all<talcite::ui::Button>(under))
         if (one->text() == text) return one;
@@ -70,12 +73,14 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
+// Whether the button with the given caption is there and enabled.
 bool on(talcite::ui::Node& under, const std::string& text) {
     const talcite::ui::Button* one = button(under, text);
 
     return one != nullptr && one->enabled();
 }
 
+// Picks the button with the given caption, keeping the window alive while it closes itself.
 void picked(talcite::ui::Node& window, const std::string& text) {
     const auto kept = window.shared_from_this();
 
@@ -85,19 +90,23 @@ void picked(talcite::ui::Node& window, const std::string& text) {
 struct Desk : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
 
+    // A 120×34 screen for a window on its own.
     Desk() {
         children().add(modals);
         (void)render({{0, 0}, {120, 34}});
     }
 
+    // Opens a window on the desk and draws it.
     void opened(const std::shared_ptr<talcite::ui::Form>& one) {
         modals->open(one);
         (void)render({{0, 0}, {120, 34}});
     }
 
+    // Whether the text appears anywhere on the desk.
     [[nodiscard]] bool says(const std::string& what) { return anywhere(render({{0, 0}, {120, 34}}), what); }
 };
 
+// A friend as the window shows it; an agreed friend gets a fingerprint.
 Acquainted acquainted(std::string id, std::string name, twa::share::Bond bond) {
     Acquainted made;
 
@@ -110,17 +119,20 @@ Acquainted acquainted(std::string id, std::string name, twa::share::Bond bond) {
     return made;
 }
 
+// The XML codec the panels need for the router.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
-// Ekran próby z własnymi ustawieniami — i demon, który i udostępnia, i pobiera.
+// A test screen with its own settings.
 struct Screen {
     stdfs::path root;
     twa::Settings settings;
     twa::ui::Panels panels;
 
+    // Panels over settings in a fresh folder of the given name.
     explicit Screen(const std::string& name)
         : root(nooked(name)), settings(root / "ustawienia" / "settings.json"), panels(settings, coded()) {}
 
+    // The whole screen as text, one row per line.
     [[nodiscard]] std::string seen() {
         const talcite::View made = panels.render({{0, 0}, {120, 34}});
 
@@ -131,8 +143,10 @@ struct Screen {
         return text;
     }
 
+    // Whether the text appears anywhere on the screen.
     [[nodiscard]] bool says(const std::string& what) { return seen().find(what) != std::string::npos; }
 
+    // Picks an item of the Command menu by its letter: F9, C, then the letter.
     void commanded(char32_t letter) {
         (void)panels.render({{0, 0}, {120, 34}});
         ought(pressed(panels, talcite::ui::Code::f9));
@@ -140,11 +154,14 @@ struct Screen {
         ought(pressed(panels, letter));
     }
 
+    // The window on top of the panels, or null.
     [[nodiscard]] talcite::ui::Node* top() { return panels.modals()->current(); }
 };
 
+// A daemon that both shares and fetches.
 Giving both(const stdfs::path& root) { return Giving{root, Arranged{0, std::nullopt, nullptr, 300ms, true}}; }
 
+// The daemon's list of friends; empty when the request fails.
 std::vector<talcite::json::Value> friends_of(const Giving& one) {
     const twa::share::Answer listed = one.asked("friends");
     const talcite::json::Value* list = listed.ok ? talcite::json::member(*listed.ok, "friends") : nullptr;
@@ -154,6 +171,7 @@ std::vector<talcite::json::Value> friends_of(const Giving& one) {
     return *list->array();
 }
 
+// The bond of the daemon's only friend; empty unless there is exactly one.
 std::string bond_of(const Giving& one) {
     const std::vector<talcite::json::Value> all = friends_of(one);
 
@@ -162,7 +180,7 @@ std::string bond_of(const Giving& one) {
 
 }
 
-TRIAL("Znajomi na ekranie: okno daje czynności pasujące do więzi i mówi, co wiadomo") {
+TRIAL("Friends on screen: the window offers actions that fit the bond and tells what is known") {
     Acquainted nas = acquainted("nas", "NAS", twa::share::Bond::agreed);
     Acquainted asking = acquainted("prosba", "Ania", twa::share::Bond::asking);
     Acquainted refused = acquainted("odmowa", "Obcy", twa::share::Bond::refused);
@@ -210,7 +228,7 @@ TRIAL("Znajomi na ekranie: okno daje czynności pasujące do więzi i mówi, co 
         ought(!on(*window, "My computer"));
         ought(on(*window, "Remove"));
 
-        // Odświeżenie z innym porządkiem: kursor zostaje na tej samej osobie.
+        // A refresh in a different order: the cursor stays on the same person.
         window->refreshed({refused, asking}, noon);
 
         ought(desk.says("Asking with the code ab12"));
@@ -248,7 +266,7 @@ TRIAL("Znajomi na ekranie: okno daje czynności pasujące do więzi i mówi, co 
     }
 }
 
-TRIAL("Znajomi na ekranie: wykaz od demona — wpis bez znanej więzi wypada") {
+TRIAL("Friends on screen: the list from the daemon drops an entry without a known bond") {
     twa::share::Friend one;
 
     one.id = twa::share::friend_id();
@@ -271,7 +289,7 @@ TRIAL("Znajomi na ekranie: wykaz od demona — wpis bez znanej więzi wypada") {
     ought(twa::ui::acquainted_of(nullptr).empty());
 }
 
-TRIAL("Znajomi na ekranie: okno dodania pilnuje kodu, adresu i nazwy") {
+TRIAL("Friends on screen: the add window checks the code, the address and the name") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::BefriendDialog>();
 
@@ -314,7 +332,7 @@ TRIAL("Znajomi na ekranie: okno dodania pilnuje kodu, adresu i nazwy") {
     }
 }
 
-TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa, mój komputer, usunięcie") {
+TRIAL("Friends on screen: friend invitation, the code on the other side, name, my computer, removal") {
     talcite::Loop loop;
 
     const Giving giver = both(nooked("twa-znajomi-ekran-daje"));
@@ -332,7 +350,7 @@ TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa
 
     ought(awaited(loop, [&giving] { return giving.says("Code: "); }));
 
-    // Kod z zaproszenia do znajomych, które demon właśnie założył: bez zakresu, na znajomość.
+    // The code of the friend invitation the daemon just made: no scope, friendship only.
     const twa::share::Answer listed = giver.asked("list");
     const talcite::json::Value* list = listed.ok ? talcite::json::member(*listed.ok, "invitations") : nullptr;
 
@@ -353,7 +371,7 @@ TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa
 
     giving.panels.modals()->close();
 
-    // Druga strona dodaje znajomego z kodem — przez okno.
+    // The other side adds the friend with the code, through the window.
     Screen asking{"twa-znajomi-ekran-prosi-biurko"};
 
     asking.panels.sharing_at(asker.runtime(), std::nullopt);
@@ -361,7 +379,7 @@ TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa
 
     ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
 
-    // Anulowane dodawanie wraca do wykazu.
+    // Cancelled adding goes back to the list.
     picked(*asking.top(), "Add with a code...");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
@@ -382,21 +400,21 @@ TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa
 
     typed[0]->text(spelled);
     typed[1]->text(giver.address().spelled());
-    typed[2]->text("Komputer Huberta");
+    typed[2]->text("Kitchen computer");
     picked(*asking.top(), "OK");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
     ought(awaited(loop, [&asking] { return asking.says("Fingerprint: "); }));
-    ought(asking.says("Komputer Huberta"));
+    ought(asking.says("Kitchen computer"));
     ought(bond_of(giver) == "agreed");
 
-    // Ten sam odcisk po obu stronach.
+    // The same fingerprint on both sides.
     const std::vector<talcite::json::Value> theirs = friends_of(giver);
     const std::string print = theirs.empty() ? std::string{} : text_of(talcite::json::member(theirs.front(), "print"));
 
     ought(!print.empty() && asking.says("Fingerprint: " + print));
 
-    // Pusta nazwa niczego nie zmienia i nie budzi odmowy demona.
+    // An empty name changes nothing and draws no refusal from the daemon.
     picked(*asking.top(), "Rename...");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
@@ -407,9 +425,9 @@ TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa
     settled(loop);
 
     ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
-    ought(asking.says("Komputer Huberta"));
+    ought(asking.says("Kitchen computer"));
 
-    // Nowa nazwa przez okno z jednym polem.
+    // A new name through the window with one field.
     picked(*asking.top(), "Rename...");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
@@ -433,7 +451,7 @@ TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa
 
     ought(awaited(loop, [&asking] { return asking.says("Mój NAS") && !asking.says("my computer"); }));
 
-    // Usunięcie pyta: „nie" zostawia znajomego, „tak" usuwa po obu stronach.
+    // Removing asks first: "No" keeps the friend, "Yes" removes it on both sides.
     picked(*asking.top(), "Remove");
 
     ought(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
@@ -454,7 +472,7 @@ TRIAL("Znajomi na ekranie: zaproszenie do znajomych, kod u drugiej strony, nazwa
     ought(awaited(loop, [&giver] { return friends_of(giver).empty(); }));
 }
 
-TRIAL("Znajomi na ekranie: przyjęcie zaproszenia z prośbą o znajomość daje i pobranie, i znajomego") {
+TRIAL("Friends on screen: accepting an invitation with a friendship request gives both a fetch and a friend") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-znajomi-ekran-przyjecie");
@@ -504,7 +522,7 @@ TRIAL("Znajomi na ekranie: przyjęcie zaproszenia z prośbą o znajomość daje 
     ought(!mine.empty() && text_of(talcite::json::member(mine.front(), "name")) == "Friend " + code.label);
 }
 
-TRIAL("Znajomi na ekranie: okno zaproszenia zaznacza znajomość, gdy człowiek tego chce") {
+TRIAL("Friends on screen: the invitation window marks friendship when the user wants it") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon);
 

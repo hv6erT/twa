@@ -14,7 +14,6 @@
 
 namespace twa::share {
 
-// Dostęp rozmów ze znajomymi do znajomych demona — z wątku pętli; wskazanie żyje do końca kroku.
 class Kith {
 public:
     virtual ~Kith() = default;
@@ -30,15 +29,12 @@ public:
 
     [[nodiscard]] virtual Bearings bearings() = 0;
 
-    // Znajomy się zmienił: zapis i zdarzenie.
     virtual void friended() = 0;
 
 protected:
     Kith() = default;
 };
 
-// Rozmowy ze znajomymi z naszej strony: prośba o znajomość na kodzie zaproszenia, zawołanie znajomego
-// (`ping` — gdzie jest, czy wciąż nas zna) i pożegnanie przy usunięciu. Jedna rozmowa naraz.
 class Circle {
 public:
     struct Held;
@@ -51,8 +47,6 @@ public:
 
     void farewell(Friend gone);
 
-    // Rozmowy na prośbę twa o skrzynki znajomego — obok kolejki, każda swoim połączeniem: las
-    // skrzynki u znajomego i wiadomość o niej (propozycja, zgoda, zamknięcie, „mam coś nowego").
     [[nodiscard]] talcite::Promise<std::vector<Shared>> surveyed(Friend known, std::string box);
 
     [[nodiscard]] talcite::Promise<void> told(Friend known, talcite::json::Object head);

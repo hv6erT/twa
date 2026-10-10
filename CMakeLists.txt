@@ -1,5 +1,6 @@
-# 3.21: `PROJECT_IS_TOP_LEVEL` i polityki do tej wersji włącznie — w tym CMP0091, czyli wybór
-# biblioteki uruchomieniowej MSVC przez CMAKE_MSVC_RUNTIME_LIBRARY. Visual Studio 2022 ma nowszy.
+# 3.21 gives `PROJECT_IS_TOP_LEVEL` and the policies up to that version, including CMP0091, which
+# selects the MSVC runtime library through CMAKE_MSVC_RUNTIME_LIBRARY. Visual Studio 2022 ships a
+# newer CMake.
 cmake_minimum_required(VERSION 3.21)
 
 if(POLICY CMP0141)
@@ -11,13 +12,14 @@ endif()
 
 project(twa VERSION 0.1.0 LANGUAGES CXX)
 
-# Generator jednokonfiguracyjny (Make, Ninja) bez podanego typu budował bez optymalizacji i bez
-# symboli — ani wydanie, ani próba. Domyślnie Release; tylko gdy projekt buduje się sam, bo jako
-# podkatalog bierze typ od tego, kto go włącza.
+# A single-configuration generator (Make, Ninja) without a build type builds with neither
+# optimization nor symbols, which suits neither a release nor a test run. The default is Release,
+# but only when the project is built on its own; as a subdirectory it takes the type from the
+# project that includes it.
 get_property(multi GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 
 if(PROJECT_IS_TOP_LEVEL AND NOT multi AND NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE Release CACHE STRING "Typ budowania" FORCE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -39,34 +41,35 @@ foreach(chosen IN LISTS CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${loud} "${CMAKE_BINARY_DIR}/bin")
 endforeach()
 
-option(TWA_TESTS "Buduj przypadki testowe" OFF)
+option(TWA_TESTS "Build the tests" OFF)
 
-# talcite wchodzi jako podkatalog, a nie jako pakiet do zainstalowania: obie rzeczy pisze się tu
-# równolegle i biblioteka ma się przebudowywać razem z programem, a nie po ręcznej instalacji.
-set(TALCITE_DIR "${PROJECT_SOURCE_DIR}/../talcite" CACHE PATH "Katalog biblioteki talcite")
+# talcite comes in as a subdirectory, not as an installed package: the two are developed side by
+# side, and the library is rebuilt together with the program rather than after a manual install.
+set(TALCITE_DIR "${PROJECT_SOURCE_DIR}/../talcite" CACHE PATH "Directory of the talcite library")
 
 if(NOT EXISTS "${TALCITE_DIR}/CMakeLists.txt")
-  message(FATAL_ERROR "Nie znajduję biblioteki talcite w \"${TALCITE_DIR}\". "
-                      "Podaj katalog przez -DTALCITE_DIR=...")
+  message(FATAL_ERROR "Cannot find the talcite library in \"${TALCITE_DIR}\". "
+                      "Give its directory with -DTALCITE_DIR=...")
 endif()
 
-# Pokazy biblioteki nie należą do budowania programu — wymuszone. Próby biblioteki domyślnie też nie,
-# ale `-DTALCITE_TESTS=ON` je włącza: skrypty budujące (scripts/build.cmake) puszczają je tym samym
-# toolchainem co program, bo tylko tak wiadomo, że talcite działa z tą biblioteką standardową.
+# The library's demo programs are not part of the program's build, so they are forced off. The
+# library's tests are off by default too, but `-DTALCITE_TESTS=ON` turns them on: the build script
+# (scripts/build.cmake) runs them with the same toolchain as the program, because only that shows
+# that talcite works with this standard library.
 set(TALCITE_DEMOS OFF CACHE BOOL "" FORCE)
-set(TALCITE_TESTS OFF CACHE BOOL "Próby biblioteki talcite")
+set(TALCITE_TESTS OFF CACHE BOOL "Build the tests of the talcite library")
 
 add_subdirectory("${TALCITE_DIR}" talcite)
 
-# Przejściówki do cudzych bibliotek mieszkają obok, w talcite-adapters — talcite nie zawiera
-# cudzego kodu, a twa bierze z tego projektu te cele, których używa: pugixml dla NFO, stb dla obrazów.
-# Katalog `talcite` już istnieje, więc talcite-adapters go nie dodaje drugi raz.
+# Adapters to third-party libraries live next door, in talcite-adapters: talcite contains no
+# third-party code, and twa takes from that project the targets it uses, such as pugixml for NFO and
+# stb for images. The `talcite` target already exists, so talcite-adapters does not add it again.
 set(TALCITE_ADAPTERS_DIR "${PROJECT_SOURCE_DIR}/../talcite-adapters"
-    CACHE PATH "Katalog przejściówek talcite-adapters")
+    CACHE PATH "Directory of the talcite-adapters project")
 
 if(NOT EXISTS "${TALCITE_ADAPTERS_DIR}/CMakeLists.txt")
-  message(FATAL_ERROR "Nie znajduję projektu talcite-adapters w \"${TALCITE_ADAPTERS_DIR}\". "
-                      "Podaj katalog przez -DTALCITE_ADAPTERS_DIR=...")
+  message(FATAL_ERROR "Cannot find the talcite-adapters project in \"${TALCITE_ADAPTERS_DIR}\". "
+                      "Give its directory with -DTALCITE_ADAPTERS_DIR=...")
 endif()
 
 set(ADAPTERS_PUGIXML ON CACHE BOOL "" FORCE)
@@ -74,8 +77,8 @@ set(ADAPTERS_NLOHMANN ON CACHE BOOL "" FORCE)
 set(ADAPTERS_STB ON CACHE BOOL "" FORCE)
 set(ADAPTERS_TAGS ON CACHE BOOL "" FORCE)
 
-# TLS dla źródeł metadanych: na Windows Schannel, wbudowany w system, gdzie indziej OpenSSL
-# z dystrybucji — użytkownik niczego nie instaluje ani nie wskazuje.
+# TLS for the metadata sources: Schannel, built into the system, on Windows; the distribution's
+# OpenSSL elsewhere. The user neither installs nor points to anything.
 if(WIN32)
   set(ADAPTERS_SCHANNEL ON CACHE BOOL "" FORCE)
   set(TWA_TLS talcite-schannel)
@@ -84,8 +87,8 @@ else()
   set(TWA_TLS talcite-openssl)
 endif()
 
-# Szyfry kanału udostępniania (X25519, AES-GCM, HKDF): na Windows CNG, gdzie indziej ta sama
-# libcrypto, która niesie TLS — znowu z systemu.
+# Ciphers of the sharing channel (X25519, AES-GCM, HKDF): CNG on Windows; elsewhere the same
+# libcrypto that provides TLS, again from the system.
 if(WIN32)
   set(ADAPTERS_CNG ON CACHE BOOL "" FORCE)
   set(TWA_CIPHER talcite-cng)
@@ -102,19 +105,21 @@ add_library(twa-core STATIC ${TWA_SOURCES} ${TWA_HEADERS})
 
 target_include_directories(twa-core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/include")
 
-# twa nie ma własnego `third_party`: JSON i XML wchodzą szwem. Przejściówkę nlohmann linkuje
-# twa-core PRIVATE, bo wybiera ją jedno miejsce — `codecs.cpp` — a żaden nagłówek publiczny jej
-# nie zna; przejściówkę pugixml linkuje ten, kto składa program albo próby, bo `Nfo` szew bierze.
+# twa has no third_party directory of its own: JSON and XML come in through seams. twa-core links
+# the nlohmann adapter PRIVATE, because a single place, `codecs.cpp`, chooses it and no public
+# header knows it. The pugixml adapter is linked by whoever assembles the program or the tests,
+# because `Nfo` takes the seam as a parameter.
 target_link_libraries(twa-core PUBLIC talcite PRIVATE talcite-nlohmann)
 
-# Wersja programu raz, w `project()`: okno „O programie" i User-Agent zapytań do źródeł biorą ją stąd.
+# The program version is set once, in `project()`: the About window and the User-Agent of requests
+# to the sources take it from here.
 target_compile_definitions(twa-core PUBLIC TWA_VERSION="${PROJECT_VERSION}")
 
-# Źródła danych o pozycjach żyją obok rdzenia, nie w nim: rdzeń zna tylko szwy (`Source`,
-# `Fetcher`, `Vault` w `source.hpp`), a każde źródło to osobna biblioteka, którą linkuje ten, kto
-# składa program albo próby — jak przejściówki talcite.
-# Narzędzia wspólne źródeł (kolejka zapytań, odczyt JSON) to też biblioteka obok rdzenia: rdzeń ich
-# nie potrzebuje, a każde źródło nad HTTP tak.
+# The metadata sources live next to the core, not in it: the core knows only the seams (`Source`,
+# `Fetcher`, `Vault` in `source.hpp`), and each source is a separate library, linked by whoever
+# assembles the program or the tests, like the talcite adapters.
+# The tools the sources share (the request queue, JSON reading) are also a library next to the core:
+# the core does not need them, but every source that works over HTTP does.
 add_library(twa-source-kit STATIC sources/kit/kit.cpp sources/kit/kit.hpp)
 
 target_include_directories(twa-source-kit PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/sources")
@@ -151,27 +156,29 @@ target_link_libraries(twa-source-wikipedia PUBLIC twa-source-kit)
 
 add_executable(twa app/twa.cpp)
 
-# Demon udostępniania (S1): osobny program obok twa, który twa puszcza wolno, gdy jest coś do
-# roboty. Budowanie twa buduje i jego, bo twa szuka go w swoim katalogu. pugixml — dla opisu
-# routera w UPnP IGD.
+# The sharing daemon: a separate program next to twa, which twa starts and leaves running on its own
+# when there is work for it. Building twa builds it too, because twa looks for it in its own
+# directory. pugixml reads the router description in UPnP IGD.
 add_executable(twad app/twad.cpp)
 
 target_link_libraries(twad PRIVATE twa-core talcite-pugixml ${TWA_CIPHER})
 
 add_dependencies(twa twad)
 
-# Kontakt w User-Agencie (`twa/wersja (kontakt)`): Wikimedia wymaga go od każdego, kto pyta jej API,
-# a bez niego daje najciaśniejszy limit. Wpisuje go ten, kto buduje — adres strony albo poczty;
-# domyślnie pusto, bo program nie wysyła niczyich danych bez wiedzy tego, kto go zbudował.
-set(TWA_CONTACT "" CACHE STRING "Kontakt w User-Agencie zapytań do źródeł metadanych (adres strony albo poczty)")
+# Contact in the User-Agent, which reads "twa/VERSION (CONTACT)": Wikimedia requires one from
+# everyone who queries its API and applies the tightest rate limit without it. Whoever builds the
+# program sets it to a web or e-mail address. It is empty by default, because the program sends no
+# one's data without the knowledge of whoever built it.
+set(TWA_CONTACT "" CACHE STRING "Contact in the User-Agent of requests to metadata sources (web or e-mail address)")
 
 target_compile_definitions(twa PRIVATE TWA_CONTACT="${TWA_CONTACT}")
 
-# Manifest Windows: ścieżki dłuższe niż 260 znaków bez przedrostka `\\?\` (`longPathAware`, gdy
-# system ma włączone LongPathsEnabled), UTF-8 jako strona kodowa ANSI procesu (`activeCodePage`,
-# Windows 10 1903+) — wtedy także cudze biblioteki, które otwierają pliki wąsko, jak stb, dostają
-# polskie nazwy — i Windows 10/11 jako system docelowy. MSVC łączy plik .manifest sam; MinGW
-# dostaje go zasobem. Demon dostaje ten sam — też otwiera pliki z polskimi nazwami.
+# Windows manifest: paths longer than 260 characters without the `\\?\` prefix (`longPathAware`,
+# when the system has LongPathsEnabled on), UTF-8 as the process's ANSI code page (`activeCodePage`,
+# Windows 10 1903+), so that third-party libraries that open files through the narrow API, like
+# stb, also get non-ASCII names right, and Windows 10/11 as the target system. MSVC merges the
+# .manifest file by itself; MinGW gets it as a resource. The daemon gets the same manifest, since it
+# also opens files with non-ASCII names.
 if(WIN32)
   if(MSVC)
     target_sources(twa PRIVATE app/twa.manifest)
@@ -183,14 +190,14 @@ if(WIN32)
   endif()
 endif()
 
-# Program składa ekran z przejściówkami pugixml (NFO), tags (znaczniki muzyki), stb (obrazy w F3) i TLS
-# oraz ze źródłami TMDB, Wikidata i TVmaze — patrz wyżej: szew bierze ten, kto składa.
+# The program is linked with the adapters pugixml (NFO), tags (music tags), stb (images in F3) and
+# TLS, and with the metadata sources; as above, whoever assembles the program supplies the seams.
 target_link_libraries(twa PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-wikidata twa-source-musicbrainz
                       twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-tags talcite-stb ${TWA_TLS})
 
-# Języki, skórki i obrazy (logo TMDB do okna „O programie") lądują obok pliku wykonywalnego przy
-# każdym budowaniu — program szuka ich tam, gdy w katalogu użytkownika ich nie ma, więc z katalogu
-# budowania uruchamia się bez kopiowania.
+# Languages, skins and images (the TMDB logo for the About window) are copied next to the
+# executable on every build. The program looks for them there when the user's directory lacks them,
+# so it runs from the build directory without any copying by hand.
 add_custom_command(TARGET twa POST_BUILD
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang"
           "$<TARGET_FILE_DIR:twa>/lang"
@@ -198,14 +205,14 @@ add_custom_command(TARGET twa POST_BUILD
           "$<TARGET_FILE_DIR:twa>/skins"
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/images"
           "$<TARGET_FILE_DIR:twa>/images"
-  COMMENT "Kopiuję lang/, skins/ i images/ obok twa")
+  COMMENT "Copying lang/, skins/ and images/ next to twa")
 
-# Instalacja (`cmake --install`): program do `bin/`, dane do `share/twa/` — tam szuka ich
-# `paths::installed`, licząc od katalogu programu, więc instalację można przenieść w całości.
-# Licencja twa (GPL 3.0 lub późniejsza) i licencje kodu, który wchodzi do pliku wykonywalnego —
-# talcite i talcite-adapters (MIT), pugixml i nlohmann/json (MIT), stb_image (MIT albo domena
-# publiczna) — idą z programem do `share/doc/twa/`; skórki z Midnight Commandera niosą swoją licencję
-# w `skins/`.
+# Installation (`cmake --install`): the program goes to `bin/` and the data to `share/twa/`, where
+# `paths::installed` looks for them relative to the program's directory, so an installation can be
+# moved as a whole. The twa license (GPL 3.0 or later) and the licenses of the code that goes into
+# the executable go with the program to `share/doc/twa/`: talcite and talcite-adapters, pugixml and
+# nlohmann/json (all MIT), and stb_image (MIT or public domain). The skins taken from Midnight
+# Commander carry their license in `skins/`.
 include(GNUInstallDirs)
 
 install(TARGETS twa twad RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

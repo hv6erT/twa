@@ -28,9 +28,9 @@ using talcite::Colors;
 using talcite::Style;
 namespace skins = twa::skins;
 
-// Katalog skórek stoi pod tym samym podstawionym katalogiem ustawień, co w `settling.cpp` — ten
-// sam obiekt statyczny podstawia środowisko dla obu, zanim ruszy pierwsza próba. Skórki nie mają
-// egzemplarza ani ustawień, więc sprzątać trzeba tylko po dysku.
+// Empties the skins directory. It lies under the same substituted settings directory as in
+// `settling.cpp`: the same static object sets up the environment for both before the first trial
+// runs. Skins have no instance and no settings, so only the disk needs cleaning.
 void fresh() {
     std::error_code why;
 
@@ -38,8 +38,10 @@ void fresh() {
         stdfs::remove(file.path(), why);
 }
 
+// The root of the twa source tree.
 stdfs::path root() { return stdfs::path{__FILE__}.parent_path().parent_path(); }
 
+// Writes a skin file with the given name and content into the skins directory.
 void planted(std::string_view name, std::string_view what) {
     std::error_code why;
 
@@ -50,6 +52,7 @@ void planted(std::string_view name, std::string_view what) {
     output << what;
 }
 
+// An opaque color from its three components.
 Color solid(int red, int green, int blue) {
     Color made;
 
@@ -63,10 +66,9 @@ Color solid(int red, int green, int blue) {
 
 }
 
-// Wykaz liczy się przy każdym wołaniu, a nie raz do pamięci — i to jest cała różnica wobec dawnego
-// singletona z `read()`. Plik wrzucony do katalogu widać **bez żadnego dodatkowego wołania**, więc
-// Opcje z otwartą listą nie mogą pokazywać nieprawdy.
-TRIAL("Wygląd: wykaz widzi plik od razu, wbudowana stoi na czele, reszta po alfabecie") {
+// The list is computed on every call, not once into memory. A file dropped into the directory is
+// visible without any extra call, so Options with the list open cannot show something untrue.
+TRIAL("Appearance: the list sees a file at once, the built-in skin first, the rest alphabetically") {
     fresh();
 
     same(skins::all().await().size(), std::size_t{1});
@@ -83,10 +85,10 @@ TRIAL("Wygląd: wykaz widzi plik od razu, wbudowana stoi na czele, reszta po alf
     same(all[2], std::string{"zmierzch"});
 }
 
-// Dawne `set()` na „nie ma takiej nazwy" i na „plik jest do wyrzucenia" oddawało ten sam fałsz.
-// Teraz rzuca, a komunikat nazywa plik — bo to Opcje mają powiedzieć człowiekowi, że jego plik
-// jest do poprawy, i nie da się tego zrobić z boola.
-TRIAL("Wygląd: read rzuca na brak pliku i na plik zepsuty") {
+// Reading throws, and the message names the file, because Options must tell the user that their
+// file needs fixing, which a bool cannot do. "No such name" and "the file is unusable" must not look
+// the same.
+TRIAL("Appearance: read throws on a missing file and on a broken one") {
     fresh();
 
     threw((void)skins::read("nie-ma-takiej").await());
@@ -100,9 +102,9 @@ TRIAL("Wygląd: read rzuca na brak pliku i na plik zepsuty") {
     threw((void)skins::read("nieobiekt").await());
 }
 
-// Wbudowana nie ma pliku i zawieść nie może — to jedyna nazwa, dla której brak pliku nie jest
-// kłopotem, tylko normą.
-TRIAL("Wygląd: wbudowana czyta się bez pliku i rysuje bez barw, a z unicode też umie") {
+// The built-in skin has no file and cannot fail: it is the only name for which a missing file is
+// not a trouble but the rule.
+TRIAL("Appearance: the built-in skin reads without a file, draws without colors and knows unicode too") {
     fresh();
 
     talcite::ui::Skin made = skins::read("mono").await();
@@ -122,10 +124,10 @@ TRIAL("Wygląd: wbudowana czyta się bez pliku i rysuje bez barw, a z unicode te
     ought(made.style("talcite.legend.tag").reverse);
 }
 
-// Wbudowana bez dysku: `plain` nie czyta niczego, więc plik o nazwie wbudowanej jej nie zmienia —
-// ten przykrywa ją dopiero przez `read("mono")`. Skórkę z ustawień wybiera program (próba
-// w `running.cpp`), Skórki ustawień nie znają.
-TRIAL("Wygląd: plain to wbudowana, bez dysku, nawet gdy leży plik mono") {
+// The built-in skin without the disk: `plain` reads nothing, so a file with the built-in name does
+// not change it; such a file covers it only through `read("mono")`. The program chooses the skin
+// from the settings (a trial in `running.cpp`); the skins do not know the settings.
+TRIAL("Appearance: plain is the built-in skin, without the disk, even when a mono file exists") {
     fresh();
 
     planted("mono", R"({"styles":{"twa.normal":{"foreground":"brightred"}}})");
@@ -145,7 +147,7 @@ TRIAL("Wygląd: plain to wbudowana, bez dysku, nawet gdy leży plik mono") {
     fresh();
 }
 
-TRIAL("Wygląd: rola pod twa. jest widoczna także pod nazwą, której szuka biblioteka") {
+TRIAL("Appearance: a role under twa. is visible also under the name the library looks for") {
     fresh();
 
     planted("proba", R"({"styles":{"twa.list.focus":{"foreground":"brightred","background":"blue"}}})");
@@ -157,7 +159,7 @@ TRIAL("Wygląd: rola pod twa. jest widoczna także pod nazwą, której szuka bib
     same(made.style("twa.list.focus").foreground, solid(255, 0, 0));
 }
 
-TRIAL("Wygląd: barwa w każdej pisowni z Midnight Commandera") {
+TRIAL("Appearance: a color in every spelling of Midnight Commander") {
     fresh();
 
     planted("barwy", R"({"styles":{
@@ -183,7 +185,7 @@ TRIAL("Wygląd: barwa w każdej pisowni z Midnight Commandera") {
     same(made.style("twa.h").foreground, solid(8, 8, 8));
 }
 
-TRIAL("Wygląd: atrybuty słowami z Style") {
+TRIAL("Appearance: attributes as the words of Style") {
     fresh();
 
     planted("cechy", R"({"styles":{"twa.x":{"bold":true,"under":true,"italic":true,"faint":true,
@@ -195,20 +197,20 @@ TRIAL("Wygląd: atrybuty słowami z Style") {
     ought(got.foreground.transparent && got.background.transparent);
 }
 
-TRIAL("Wygląd: nieznana barwa pomija rolę, nie plik") {
+TRIAL("Appearance: an unknown color skips the role, not the file") {
     fresh();
 
     planted("zla", R"({"styles":{"twa.list.focus":{"foreground":"purpura"},"twa.x":{"foreground":"white"}}})");
 
     const talcite::ui::Skin made = skins::read("zla").await();
 
-    // Rola z nieznaną barwą zostaje wbudowana talcite — odwrócenie, bez barw.
+    // A role with an unknown color stays as talcite's built-in one: reversed, without colors.
     ought(made.style("talcite.list.focus").reverse);
     ought(made.style("talcite.list.focus").foreground.transparent);
     same(made.style("twa.x").foreground, solid(255, 255, 255));
 }
 
-TRIAL("Wygląd: warianty po poziomach — najwyższy nieprzekraczający") {
+TRIAL("Appearance: variants by level, the highest one not above the terminal's") {
     fresh();
 
     planted("poziomy", R"({"styles":{"twa.x":{"16":{"foreground":"red"},"rgb":{"foreground":"#123456"}}}})");
@@ -224,12 +226,12 @@ TRIAL("Wygląd: warianty po poziomach — najwyższy nieprzekraczający") {
     made.colors(Colors::rgb);
     same(made.style("twa.x").foreground, solid(0x12, 0x34, 0x56));
 
-    // Na mono nie ma wariantu i rola obca nie ma wbudowanej — pusty styl.
+    // There is no variant for mono, and a foreign role has no built-in style, so the style is empty.
     made.colors(Colors::mono);
     same(made.style("twa.x"), Style{});
 }
 
-TRIAL("Wygląd: znak z wersją ASCII i unicode") {
+TRIAL("Appearance: a glyph with an ASCII and a unicode version") {
     fresh();
 
     planted("znaki", R"({"glyphs":{"twa.line.thin.across":{"ascii":"-","unicode":"═"},
@@ -247,15 +249,15 @@ TRIAL("Wygląd: znak z wersją ASCII i unicode") {
     same(made.glyph("talcite.scroll.up"), U'^');
 }
 
-TRIAL("Wygląd: znak dłuższy niż jeden nie wchodzi, a zapasem jest mono") {
+TRIAL("Appearance: a glyph longer than one character is rejected and mono is the fallback") {
     fresh();
 
     planted("dlugi", R"({"glyphs":{"twa.scroll.up":"^^"}})");
 
     talcite::ui::Skin made = skins::read("dlugi").await();
 
-    // Odrzucony znak spada na warstwę spodnią, czyli na `mono` — **nie** na wbudowaną talcite,
-    // która na tym poziomie oddałaby U+25B2, czyli znak unicode na terminalu bez unicode.
+    // A rejected glyph falls back to the layer below, which is `mono`, not talcite's built-in table,
+    // which at this level would give U+25B2, a unicode character on a terminal without unicode.
     same(made.glyph("talcite.scroll.up"), U'^');
 
     made.unicode(true);
@@ -263,9 +265,9 @@ TRIAL("Wygląd: znak dłuższy niż jeden nie wchodzi, a zapasem jest mono") {
     same(made.glyph("talcite.scroll.up"), U'▲');
 }
 
-// Ta sama nazwa to ta sama skórka, tyle że z pliku użytkownika zamiast z programu — więc wykaz ma
-// ją raz, a czytanie bierze plik.
-TRIAL("Wygląd: plik użytkownika o nazwie wbudowanej przykrywa ją, a wykaz ma ją raz") {
+// The same name is the same skin, only from the user's file instead of the program, so the list has
+// it once and reading takes the file.
+TRIAL("Appearance: a user file with the built-in name covers it and the list has it once") {
     fresh();
 
     planted("mono", R"({"styles":{"twa.normal":{"foreground":"brightred"}}})");
@@ -281,9 +283,9 @@ TRIAL("Wygląd: plik użytkownika o nazwie wbudowanej przykrywa ją, a wykaz ma 
     ought(skins::read("mono").await().style("talcite.normal").foreground.transparent);
 }
 
-// Domyślna `twilight-dark` jest plikiem jak każda inna — w pamięci siedzi tylko wybrana skórka,
-// a bez pliku program zostaje przy wbudowanej czarno-białej.
-TRIAL("Wygląd: dołączona twilight-dark ma ASCII dla każdego znaku i trzy poziomy barw dla tła") {
+// The default twilight-dark is a file like any other: only the chosen skin is held in memory, and
+// without the file the program stays with the built-in black-and-white one.
+TRIAL("Appearance: the shipped twilight-dark has ASCII for every glyph and three color levels for the background") {
     fresh();
 
     threw((void)skins::read("twilight-dark").await());
@@ -310,10 +312,10 @@ TRIAL("Wygląd: dołączona twilight-dark ma ASCII dla każdego znaku i trzy poz
     same(made.style("talcite.normal").background, solid(0x1e, 0x20, 0x30));
 }
 
-// **Jedna tonacja w twilight-dark** (U2): komunikaty i lista sekcji stoją na tle okna, przyciski
-// i wybory na odcień jaśniejszym polu, a nie na jasnoszarym, którego kolor jest kolorem tekstu.
-// Zaznaczenie zostaje fioletowe, błąd — czerwony.
-TRIAL("Wygląd: twilight-dark ma ciemne komunikaty i kontrolki, zaznaczenie fioletowe") {
+// One tone in twilight-dark: messages and the list of sections stand on the window background,
+// buttons and selects on a field one shade lighter, not on light gray, whose color is the text color.
+// The selection stays violet and errors red.
+TRIAL("Appearance: twilight-dark has dark messages and controls and a violet selection") {
     fresh();
 
     shipped("twilight-dark");
@@ -341,11 +343,11 @@ TRIAL("Wygląd: twilight-dark ma ciemne komunikaty i kontrolki, zaznaczenie fiol
     same(made.style("twa.message").background, made.style("twa.normal").background);
 }
 
-// Warstwa spodnia to `mono`, tak samo jak wartości wbudowane leżą pod plikiem ustawień. Rozstrzyga
-// o tym rola, w której `mono` i wbudowana talcite mówią **coś przeciwnego**: dla paska klawiszy
-// talcite odwraca napis, a `mono` odwraca numer — i rację ma `mono`, bo tak robi Midnight Commander.
-// Gdyby zapasem była dalej talcite, ta próba pokazałaby odwrotność.
-TRIAL("Wygląd: pod każdą skórką leży mono, a nie wbudowana talcite") {
+// The layer below is `mono`, just as the built-in values lie under the settings file. The deciding
+// role is one where `mono` and talcite's built-in table say opposite things: for the key bar talcite
+// reverses the label and `mono` reverses the number, and `mono` is right, because that is what
+// Midnight Commander does. If talcite were the fallback, this trial would show the opposite.
+TRIAL("Appearance: mono lies under every skin, not talcite's built-in one") {
     fresh();
 
     planted("niepelna", R"({"styles":{"twa.normal":{"foreground":"white"}}})");
@@ -357,17 +359,17 @@ TRIAL("Wygląd: pod każdą skórką leży mono, a nie wbudowana talcite") {
     ought(made.style("talcite.legend.tag").reverse);
     ought(!made.style("talcite.legend.text").reverse);
 
-    // **Także na terminalu bez barw**, i to nie jest powtórzenie: `Shades::fitted` schodzi z
-    // żądanego szczebla w dół, więc odczyt na `rgb` nie dotyka szczebla `mono` ani razu. Bez tego
-    // wiersza zdjęcie uzupełniania najniższego szczebla nie wywracało żadnej próby — a to właśnie
-    // ten szczebel obsługuje terminal, dla którego cała ta warstwa powstała.
+    // Also on a terminal without colors, and this is no repetition: `Shades::fitted` steps down from
+    // the requested level, so reading at `rgb` never touches the `mono` level. Without these lines
+    // no trial would notice if the lowest level stopped being filled in, and that level serves
+    // exactly the terminal this whole layer exists for.
     made.colors(Colors::mono);
 
     ought(made.style("talcite.legend.tag").reverse);
     ought(made.style("talcite.table.focus").reverse);
     ought(made.style("talcite.hint").faint);
 
-    // Znak, o którym plik nie powiedział ani słowa, też przychodzi z `mono` — w obu wersjach.
+    // A glyph the file says nothing about also comes from `mono`, in both versions.
     same(made.glyph("talcite.scroll.up"), U'^');
 
     made.unicode(true);
@@ -375,9 +377,9 @@ TRIAL("Wygląd: pod każdą skórką leży mono, a nie wbudowana talcite") {
     same(made.glyph("talcite.scroll.up"), U'▲');
 }
 
-// Plik podaje sam `unicode`, czyli mówi „nie mam wersji ASCII". Warstwa spodnia ją dopowiada,
-// a wersji unicode nie rusza — uzupełniamy puste szczeble, nie nadpisujemy pełnych.
-TRIAL("Wygląd: znak z samym unicode dobiera wersję ASCII z mono") {
+// The file gives only `unicode`, which says "I have no ASCII version". The layer below supplies it
+// and leaves the unicode version alone: empty levels are filled in, full ones are not overwritten.
+TRIAL("Appearance: a glyph with only unicode takes its ASCII version from mono") {
     fresh();
 
     planted("sam-unicode", R"({"glyphs":{"twa.scroll.up":{"unicode":"◆"}}})");
@@ -391,11 +393,10 @@ TRIAL("Wygląd: znak z samym unicode dobiera wersję ASCII z mono") {
     same(made.glyph("talcite.scroll.up"), U'◆');
 }
 
-// Przezwiska `twa.X` → `talcite.X` nadajemy osobnym przebiegiem i przez `insert`, więc klucz wpisany
-// w pliku wprost wygrywa. Przedtem przegrywał, i to przypadkiem: wpisy szły po alfabecie, bo dawna
-// biblioteka JSON trzymała obiekt w `std::map`, a `talcite.` stoi przed `twa.`. Dziś obiekt idzie
-// w porządku pliku i próba pilnuje, żeby wynik nie zależał od żadnego porządku.
-TRIAL("Wygląd: klucz talcite. wpisany wprost bije ten wyprowadzony z twa.") {
+// The aliases from twa.X to talcite.X are given in a separate pass and through `insert`, so a key
+// written in the file directly wins. The object is read in file order, and this trial makes sure
+// the result does not depend on any order of the keys.
+TRIAL("Appearance: a talcite. key written directly beats the one derived from twa.") {
     fresh();
 
     planted("jawny", R"({"styles":{"talcite.frame":{"foreground":"red"},"twa.frame":{"foreground":"blue"}}})");
@@ -408,12 +409,11 @@ TRIAL("Wygląd: klucz talcite. wpisany wprost bije ten wyprowadzony z twa.") {
     same(made.style("twa.frame").foreground, solid(0, 0, 128));
 }
 
-// Obietnica dla terminala bez unicode: **żaden znak żadnej dołączonej skórki nie wychodzi poza
-// ASCII**. Sprawdzana jest obietnica, nie droga do niej — znak może mieć wersję ASCII w pliku albo
-// wziąć ją z warstwy spodniej. Przed uzupełnieniem plików i przed warstwą `mono` ta próba padłaby
-// na 28 skórkach z 29: wszystkie definiowały znaki samym `unicode`, a zapasem była wtedy wbudowana
-// tablica talcite, która **oba** swoje szczeble wypełnia tym samym znakiem unicode.
-TRIAL("Wygląd: dołączone skórki nie wychodzą poza ASCII na terminalu bez unicode") {
+// The promise to a terminal without unicode: no glyph of any shipped skin goes beyond ASCII. The
+// promise is checked, not the way to it: a glyph may have its ASCII version in the file or take it
+// from the layer below. talcite's built-in table is no such fallback, because it fills both of its
+// levels with the same unicode character.
+TRIAL("Appearance: shipped skins stay within ASCII on a terminal without unicode") {
     fresh();
 
     std::error_code why;
@@ -442,12 +442,12 @@ TRIAL("Wygląd: dołączone skórki nie wychodzą poza ASCII na terminalu bez un
         for (const auto& [key, one] : *found->object()) {
             const char32_t got = made.glyph(key);
 
-            // `same` pokazałoby „nie do pokazania", a przy padzie chcemy wiedzieć **który** znak
-            // i **w której** skórce wyszedł poza ASCII.
+            // `same` would print "<not printable>", while a failure should tell which glyph in which
+            // skin went beyond ASCII.
             if (got >= 128)
                 ::proving::fell(__FILE__, __LINE__,
-                                name + ": " + key + " daje U+" + std::to_string(got) +
-                                    " na terminalu bez unicode");
+                                name + ": " + key + " gives U+" + std::to_string(got) +
+                                    " on a terminal without unicode");
         }
 
         ++seen;

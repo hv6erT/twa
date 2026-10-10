@@ -9,25 +9,27 @@
 
 #include "flights.hpp"
 
-// **Rozmowa twa z demonem** (S1b): wiadomości JSON w ramkach nad gniazdem lokalnym. Ramka to
-// długość w czterech bajtach (od najstarszego) i treść; ramka dłuższa niż mebibajt to zerwana
-// rozmowa, nie wiadomość — inaczej obcy rozmówca kazałby nam trzymać w pamięci, ile zechce.
+// The talk between twa and the daemon: JSON messages in frames over a local socket. A frame is the
+// length in four bytes (most significant first) followed by the body; a frame longer than a mebibyte
+// is a broken talk, not a message, or else a foreign peer could make us hold as much in memory as it
+// likes.
 //
-// **Pisanie po kolei.** Gniazdo pisze jedno naraz, a demon odpowiada na pytanie i rozsyła zdarzenia
-// z różnych miejsc — więc `said` kładzie ramkę do kolejki od razu, na wątku wołającego, i to
-// kolejność wołań jest kolejnością na drucie. Obietnica mówi, kiedy ramka poszła; kto jej nie
-// potrzebuje, może ją puścić, a ramka i tak pójdzie. Pierwszy kłopot pisania zrywa rozmowę: reszta
-// kolejki dostaje odmowę, a czytający — koniec strumienia albo odmowę.
+// Writing goes in order. The socket writes one thing at a time, while the daemon answers questions
+// and sends events from various places, so `said` puts the frame into the queue at once, on the
+// caller's thread, and the order of calls is the order on the wire. The promise tells when the frame
+// went out; whoever does not need it may drop it, and the frame goes anyway. The first write error
+// breaks the talk: the rest of the queue is rejected, and the reader gets the end of the stream or a
+// rejection.
 //
-// **Czytanie** — jedno naraz, jak w gnieździe. Pustka z `heard` to rozmówca, który skończył po
-// pełnej ramce; urwana ramka to odmowa.
+// Reading is one at a time, as on the socket. Nothing from `heard` means the peer finished after a
+// full frame; a frame cut short is a rejection.
 namespace twa::share {
 
 namespace {
 
 constexpr std::size_t reading = 64 * 1024;
 
-// Wynik jednej wysłanej ramki — czeka na kogoś, kto o niego zapyta, albo na ramkę, która pójdzie.
+// The outcome of one sent frame. It waits for someone to ask for it, or for the frame to go out.
 struct Sent {
     std::mutex guard;
     bool over = false;
@@ -35,6 +37,8 @@ struct Sent {
     std::optional<talcite::Promise<void>::Resolve> resolve;
     std::optional<talcite::Reject> reject;
 
+    // Settles the outcome once: with `failure` a rejection, without it success. A promise already
+    // waiting is told outside the lock; later calls do nothing.
     void settled(std::exception_ptr failure) {
         std::optional<talcite::Promise<void>::Resolve> resolving;
         std::optional<talcite::Reject> rejecting;
@@ -54,6 +58,7 @@ struct Sent {
         else if (!failure && resolving) (*resolving)();
     }
 
+    // A promise of the outcome: it waits when the frame has not gone out yet, or settles at once.
     talcite::Promise<void> promised(const std::shared_ptr<Sent>& self) {
         return talcite::Promise<void>{[self](auto resolve, auto reject) {
             std::unique_lock<std::mutex> kept{self->guard};
@@ -80,6 +85,7 @@ struct Out {
     std::shared_ptr<Sent> sent;
 };
 
+// A promise rejected at once with the given reason.
 talcite::Promise<void> refused(const char* why) {
     return talcite::Promise<void>{[why](auto, auto reject) { reject(why); }};
 }
@@ -98,16 +104,17 @@ struct Talk::Held {
 
     talcite::Bytes pending;
 
+    // The state of a talk over the given socket, with the codec for its messages.
     Held(talcite::net::Stream given, codecs::Json coder) : stream(std::move(given)), json(std::move(coder)) {}
 
     Held(const Held&) = delete;
     Held& operator=(const Held&) = delete;
 
-    // Rozmowa, której nikt już nie trzyma, zamyka gniazdo — drugi koniec dostaje koniec strumienia,
-    // a nie ciszę do końca świata.
+    // A talk no one holds any more closes the socket, so the other end gets the end of the stream
+    // rather than silence forever.
     ~Held() { stream.close(); }
 
-    // Zerwana rozmowa: gniazdo zamknięte, kolejka z odmową.
+    // Breaks the talk: closes the socket and rejects the queue.
     static void broke(const std::shared_ptr<Held>& self, const std::exception_ptr& why) {
         std::deque<Out> left;
 
@@ -119,9 +126,10 @@ struct Talk::Held {
             left.swap(self->queue);
         }
 
-        // Zamyka kopia: zerwanie przychodzi naraz z pompy (w puli) i z `close` (z wątku pętli), a samo
-        // `Stream::close` zeruje uchwyt obiektu, na którym je wołano. Kopia zamyka to samo gniazdo,
-        // a pole, z którego czytają pompa i `kindred`, zostaje nietknięte do końca rozmowy.
+        // A copy does the closing: a break can come at the same time from the pump (in the pool) and
+        // from `close` (on the loop thread), and `Stream::close` clears the handle of the object it is
+        // called on. The copy closes the same socket, while the field read by the pump and `kindred`
+        // stays untouched until the end of the talk.
         talcite::net::Stream closing = self->stream;
 
         closing.close();
@@ -129,7 +137,7 @@ struct Talk::Held {
         for (Out& each : left) each.sent->settled(why);
     }
 
-    // Następna ramka z kolejki; pusta kolejka kończy pisanie, aż `said` je obudzi.
+    // Writes the next frame from the queue; an empty queue ends writing until `said` wakes it.
     static void pumped(const std::shared_ptr<Held>& self) {
         talcite::Bytes next;
 
@@ -183,7 +191,7 @@ struct Talk::Held {
         step.start();
     }
 
-    // Jedna ramka: z tego, co już przyszło, albo po następnym kawałku z gniazda.
+    // One frame: from what has already arrived, or after the next piece from the socket.
     static talcite::Promise<std::optional<talcite::Bytes>> framing(const std::shared_ptr<Held>& self) {
         try {
             if (std::optional<talcite::Bytes> got = unframed(self->pending))
@@ -210,6 +218,7 @@ struct Talk::Held {
     }
 };
 
+// The body with its four-byte length in front. A body longer than `widest_frame` throws.
 talcite::Bytes framed(const talcite::Bytes& body) {
     if (body.size() > widest_frame) throw talcite::Trouble{"The message is too long for one frame."};
 
@@ -223,7 +232,8 @@ talcite::Bytes framed(const talcite::Bytes& body) {
     return made;
 }
 
-// Pełna ramka z początku tego, co przyszło — wyjęta — albo pustka, gdy jeszcze nie cała.
+// Takes a full frame off the front of what has arrived, or gives nothing while it is not complete
+// yet. A length above `widest_frame` throws.
 std::optional<talcite::Bytes> unframed(talcite::Bytes& pending) {
     if (pending.size() < 4) return std::nullopt;
 
@@ -241,9 +251,12 @@ std::optional<talcite::Bytes> unframed(talcite::Bytes& pending) {
     return made;
 }
 
+// A talk over a connected socket, with the codec for its messages.
 Talk::Talk(talcite::net::Stream stream, codecs::Json json)
     : held_(std::make_shared<Held>(std::move(stream), std::move(json))) {}
 
+// Sends one message. The frame joins the queue at once; the promise tells when it went out, and is
+// rejected when the talk is closed or broken.
 talcite::Promise<void> Talk::said(talcite::json::Value what) const {
     if (!held_) return refused("The talk is closed.");
 
@@ -275,6 +288,7 @@ talcite::Promise<void> Talk::said(talcite::json::Value what) const {
     return sent->promised(sent);
 }
 
+// Reads the next message. Nothing means the peer ended the talk after a full frame.
 talcite::Promise<std::optional<talcite::json::Value>> Talk::heard() const {
     if (!held_)
         return talcite::Promise<std::optional<talcite::json::Value>>{[](auto, auto reject) { reject("The talk is closed."); }};
@@ -288,11 +302,13 @@ talcite::Promise<std::optional<talcite::json::Value>> Talk::heard() const {
     });
 }
 
+// Whether the peer runs as the same user on this computer; nothing when the socket cannot tell or
+// the talk has no socket.
 std::optional<bool> Talk::kindred() const { return held_ ? held_->stream.kindred() : std::nullopt; }
 
-// Zamknięcie zrywa rozmowę dla wszystkich kopii uchwytu, ale uchwytu nie zeruje: kopia, której
-// używa w tej chwili inny wątek (pytanie w locie), widzi zerwaną rozmowę i odmawia, zamiast sięgać
-// do pustego wskazania.
+// Closing breaks the talk for all copies of the handle but does not clear the handle: a copy that
+// another thread is using right now (a question in flight) sees a broken talk and refuses, instead
+// of reaching through an empty pointer.
 void Talk::close() {
     if (held_) Held::broke(held_, std::make_exception_ptr(talcite::Trouble{"The talk is closed."}));
 }

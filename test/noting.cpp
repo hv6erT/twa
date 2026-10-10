@@ -24,10 +24,11 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Osobny plik na każdą próbę, sprząta się sam.
+// A separate file for each trial, cleaned up by itself.
 struct Spot {
     stdfs::path where;
 
+    // Picks a fresh file name in the temporary folder and makes sure nothing stands there.
     Spot() {
         static std::atomic<int> counted{0};
 
@@ -38,6 +39,7 @@ struct Spot {
         stdfs::remove(where, why);
     }
 
+    // Removes the file and the one a safe write may have left beside it.
     ~Spot() {
         std::error_code why;
 
@@ -50,8 +52,10 @@ struct Spot {
         stdfs::remove(beside, why);
     }
 
+    // Writes the text into the file as it is.
     void planted(const std::string& text) const { std::ofstream{where, std::ios::binary} << text; }
 
+    // The file's whole content as text.
     [[nodiscard]] std::string slurped() const {
         std::ifstream input{where, std::ios::binary};
         std::ostringstream held;
@@ -61,20 +65,23 @@ struct Spot {
         return held.str();
     }
 
+    // Whether the file exists.
     [[nodiscard]] bool exists() const {
         std::error_code why;
 
         return stdfs::is_regular_file(where, why);
     }
 
-    // `Nfo` jest wartością i dysku nie zna — plik czyta i pisze próba, jak w programie robi to skan
-    // na puli albo okno karty obietnicą. Brak pliku rzuca, jak rzucałby wołający.
+    // `Nfo` is a value and knows nothing of the disk: the trial reads and writes the file, as in
+    // the program the scan does in the pool or the card window through a promise. A missing file
+    // throws, as the caller would.
     [[nodiscard]] talcite::Bytes loaded() const {
         if (!exists()) throw std::runtime_error{"Cannot read the NFO file."};
 
         return talcite::bytes(slurped());
     }
 
+    // Writes the bytes into the file, replacing what was there.
     void saved(const talcite::Bytes& given) const {
         std::ofstream output{where, std::ios::binary | std::ios::trunc};
 
@@ -82,6 +89,7 @@ struct Spot {
     }
 };
 
+// An identity of the given kind, title, years and artist.
 Identity built(Kind kind, std::string title, Years years = {}, std::string by = {}) {
     Identity one;
 
@@ -93,6 +101,7 @@ Identity built(Kind kind, std::string title, Years years = {}, std::string by = 
     return one;
 }
 
+// An identity nested under a parent, such as a season under a series, with its number.
 Identity within(Kind kind, std::string title, int number, Identity above) {
     Identity one = built(kind, std::move(title));
 
@@ -102,6 +111,7 @@ Identity within(Kind kind, std::string title, int number, Identity above) {
     return one;
 }
 
+// A film card with a trait of every form: text, list, cast with role and thumbnail, ids, date.
 Card filmed() {
     Card made;
 
@@ -129,6 +139,7 @@ Card filmed() {
     return made;
 }
 
+// An album card with an artist, a review and a true/false trait.
 Card sung() {
     Card made;
 
@@ -147,6 +158,7 @@ Card sung() {
     return made;
 }
 
+// An episode card under a season and a series, with its air date.
 Card aired() {
     Card made;
 
@@ -160,20 +172,22 @@ Card aired() {
     return made;
 }
 
+// Where the text contains the piece, or npos.
 std::size_t found(const std::string& text, const std::string& what) { return text.find(what); }
 
-// Szew XML na prawdziwej przejściówce: twa nie jest talcite i atrapy parsera nie potrzebuje.
+// The XML seam on a real adapter: twa is not talcite and needs no fake parser.
 twa::codecs::Xml codec() {
     return twa::codecs::Xml{talcite::adapters::pugixml::codec()};
 }
 
 }
 
-// --- W obie strony ----------------------------------------------------------------------------
+// --- Both ways -----------------------------------------------------------------------------------
 
-// Nowy plik: deklaracja, korzeń z tabeli rodzajów, każda forma zapisana i odczytana bez strat —
-// tekst, lista, obsada z rolą i miniaturą, identyfikatory z typem, kolekcja jako set/name.
-TRIAL("NFO: film idzie na dysk i wraca w każdej formie") {
+// A new file: the declaration, the root from the table of kinds, every form written and read back
+// without loss: text, list, cast with role and thumbnail, ids with their type, collection as
+// set/name.
+TRIAL("NFO: a film goes to disk and comes back in every form") {
     const Spot spot;
 
     {
@@ -215,7 +229,7 @@ TRIAL("NFO: film idzie na dysk i wraca w każdej formie") {
     ought(again.description() == filmed().description);
 }
 
-TRIAL("NFO: album pisze review zamiast plot, wykonawcę i wartość logiczną") {
+TRIAL("NFO: an album writes review instead of plot, the artist and a boolean") {
     const Spot spot;
 
     {
@@ -245,7 +259,7 @@ TRIAL("NFO: album pisze review zamiast plot, wykonawcę i wartość logiczną") 
     ought(again.description() == sung().description);
 }
 
-TRIAL("NFO: odcinek niesie numery, serial i datę") {
+TRIAL("NFO: an episode carries its numbers, the series and the date") {
     const Spot spot;
 
     {
@@ -272,7 +286,7 @@ TRIAL("NFO: odcinek niesie numery, serial i datę") {
     ought(again.description() == aired().description);
 }
 
-TRIAL("NFO: serial i sezon mają swoje korzenie") {
+TRIAL("NFO: a series and a season have their own roots") {
     const Spot spot;
 
     Card show;
@@ -316,11 +330,12 @@ TRIAL("NFO: serial i sezon mają swoje korzenie") {
     kodi.describe(part, Layout::neutral);
 }
 
-// --- System docelowy i podpis -----------------------------------------------------------------
+// --- Target system and signature -----------------------------------------------------------------
 
-// Jellyfin i Emby podpisują się w komentarzu; Kodi nie, więc jest nierozpoznawalny; obcy
-// producent (tinyMediaManager) też nic nie mówi o systemie. Nasz podpis mówi, dla kogo plik jest.
-TRIAL("NFO: system poznaje się po komentarzu producenta") {
+// Jellyfin and Emby sign themselves in a comment; Kodi does not, so it cannot be recognized; a
+// foreign producer (tinyMediaManager) says nothing about the system either. Our signature says whom
+// the file is for.
+TRIAL("NFO: the system is recognized by the producer's comment") {
     const Spot spot;
 
     spot.planted("<?xml version=\"1.0\"?>\n<!--created on 2020-05-27 13:44:08 - Jellyfin 10.5.5-->\n<movie><title>X</title></movie>");
@@ -360,7 +375,7 @@ TRIAL("NFO: system poznaje się po komentarzu producenta") {
     ought(!none.layout().has_value());
 }
 
-TRIAL("NFO: nasz podpis wraca jako system, nie dubluje się i nie zabiera cudzego") {
+TRIAL("NFO: our signature comes back as the system, is not doubled and does not take a foreign one") {
     const Spot spot;
 
     spot.planted("<!--created on 2020-05-27 13:44:08 - Jellyfin 10.5.5--><movie><title>X</title></movie>");
@@ -398,7 +413,7 @@ TRIAL("NFO: nasz podpis wraca jako system, nie dubluje się i nie zabiera cudzeg
     same(again.layout(), std::optional{Layout::emby});
 }
 
-TRIAL("NFO: identyfikator główny idzie z kolejności, a bez znanych — pierwszy") {
+TRIAL("NFO: the default id follows the order, and without known ones it is the first") {
     const Spot spot;
 
     Card card;
@@ -426,7 +441,7 @@ TRIAL("NFO: identyfikator główny idzie z kolejności, a bez znanych — pierws
     ought(found(spot.slurped(), "<uniqueid type=\"zzz\">1</uniqueid>") != std::string::npos);
 }
 
-TRIAL("NFO: stare identyfikatory Jellyfina czytają się, gdy nie ma uniqueid") {
+TRIAL("NFO: Jellyfin's old ids are read when there is no uniqueid") {
     const Spot spot;
 
     spot.planted("<movie><title>X</title><tmdbid>949</tmdbid><imdbid>tt0113277</imdbid></movie>");
@@ -435,8 +450,8 @@ TRIAL("NFO: stare identyfikatory Jellyfina czytają się, gdy nie ma uniqueid") 
 
     one.bytes(spot.loaded());
 
-    // Opis trzymamy w zmiennej: `get` oddaje wskazanie do jego środka, a opis tymczasowy ginąłby
-    // z końcem wiersza.
+    // We keep the description in a variable: `get` returns a pointer into it, and a temporary
+    // description would die at the end of the line.
     const twa::shelf::Description told = one.description();
     const std::map<std::string, std::string>* ids = told.get<std::map<std::string, std::string>>(Trait::ids);
 
@@ -453,11 +468,12 @@ TRIAL("NFO: stare identyfikatory Jellyfina czytają się, gdy nie ma uniqueid") 
     same((other.description().get<std::map<std::string, std::string>>(Trait::ids)->size()), std::size_t{1});
 }
 
-// --- Scalanie ---------------------------------------------------------------------------------
+// --- Merging -------------------------------------------------------------------------------------
 
-// Cudze zostaje: stan widza, oceny, grafika, komentarz i znacznik, którego nie znamy — w tej
-// kolejności, w jakiej były. Nasze wchodzi tam, gdzie stało; nieobecna cecha nie rusza pliku.
-TRIAL("NFO: scalanie zostawia cudze elementy na miejscu i w kolejności") {
+// Foreign content stays: the watched state, ratings, artwork, a comment and an element we do not
+// know, in the order they were in. Ours goes where it stood; a trait that is absent does not touch
+// the file.
+TRIAL("NFO: merging leaves foreign elements in place and in order") {
     const Spot spot;
 
     spot.planted(R"(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -516,7 +532,7 @@ TRIAL("NFO: scalanie zostawia cudze elementy na miejscu i w kolejności") {
     ought(found(raw, "<ratings>") < found(raw, "<custom>"));
 }
 
-TRIAL("NFO: forget zabiera cechę, a bez dokumentu milczy") {
+TRIAL("NFO: drop takes a trait away, and without a document does nothing") {
     const Spot spot;
 
     spot.planted("<movie><title>Heat</title><genre>A</genre><plot>P</plot><genre>B</genre></movie>");
@@ -540,7 +556,7 @@ TRIAL("NFO: forget zabiera cechę, a bez dokumentu milczy") {
     ought(!empty.kind().has_value());
 }
 
-TRIAL("NFO: cecha spoza maski rodzaju nie idzie na dysk") {
+TRIAL("NFO: a trait outside the kind's mask does not go to disk") {
     const Spot spot;
 
     Card card;
@@ -558,11 +574,12 @@ TRIAL("NFO: cecha spoza maski rodzaju nie idzie na dysk") {
     ought(found(spot.slurped(), "<plot>P</plot>") != std::string::npos);
 }
 
-// --- Odczyt cudzych plików --------------------------------------------------------------------
+// --- Reading foreign files -----------------------------------------------------------------------
 
-// Plik pisał ktoś inny: zła liczba, zła data, aktor bez nazwiska schodzą po cichu, a stara forma
-// kolekcji (goły tekst w set) i identyfikator bez typu dają się przeczytać.
-TRIAL("NFO: odczyt jest wyrozumiały dla cudzego pliku") {
+// Someone else wrote the file: a bad number, a bad date and an actor without a name drop out
+// quietly, while the old form of a collection (bare text in set) and an id without a type can still
+// be read.
+TRIAL("NFO: reading is lenient with a foreign file") {
     const Spot spot;
 
     spot.planted(R"(<movie>
@@ -594,7 +611,7 @@ TRIAL("NFO: odczyt jest wyrozumiały dla cudzego pliku") {
     same((told.get<std::map<std::string, std::string>>(Trait::ids)->size()), std::size_t{1});
 }
 
-TRIAL("NFO: zła data i ujemny czas nie wchodzą, poprawne wchodzą") {
+TRIAL("NFO: a bad date and a negative runtime are left out, valid ones go in") {
     const Spot spot;
 
     spot.planted("<album><compilation>false</compilation></album>");
@@ -624,12 +641,13 @@ TRIAL("NFO: zła data i ujemny czas nie wchodzą, poprawne wchodzą") {
     same(static_cast<unsigned>(other.description().get<std::chrono::year_month_day>(Trait::aired)->day()), 28u);
 }
 
-// --- Błędy ------------------------------------------------------------------------------------
+// --- Errors --------------------------------------------------------------------------------------
 
-// Bajty, których nie dało się rozebrać, zamykają dokument: po nieudanym `bytes` `describe`
-// odmawia, bo inaczej karta stworzyłaby nowy dokument, a wołający zmiótłby cudzy plik. Brak pliku
-// to sprawa wołającego — `Nfo` bajtów nie dostał, więc został świeży i opisać się da.
-TRIAL("NFO: nie-XML i obcy korzeń rzucają i zamykają dokument, a brak pliku zostawia go świeżym") {
+// Bytes that could not be parsed close the document: after a failed `bytes`, `describe` refuses,
+// because otherwise the card would create a new document and the caller would sweep away someone
+// else's file. A missing file is the caller's business: `Nfo` got no bytes, so it stays fresh and
+// can be described.
+TRIAL("NFO: non-XML and a foreign root throw and close the document, a missing file leaves it fresh") {
     const Spot spot;
 
     Nfo missing{codec()};
@@ -670,7 +688,7 @@ TRIAL("NFO: nie-XML i obcy korzeń rzucają i zamykają dokument, a brak pliku z
     ought(found(spot.slurped(), "<plot>") != std::string::npos);
 }
 
-TRIAL("NFO: korzeń innego rodzaju niż karta rzuca, rodzaj bez NFO też, pusty zapis też") {
+TRIAL("NFO: a root of another kind than the card throws, so do a kind without NFO and an empty write") {
     const Spot spot;
 
     spot.planted("<tvshow><title>Show</title></tvshow>");
@@ -693,7 +711,7 @@ TRIAL("NFO: korzeń innego rodzaju niż karta rzuca, rodzaj bez NFO też, pusty 
     same(spot.slurped(), std::string{"<tvshow><title>Show</title></tvshow>"});
 }
 
-TRIAL("NFO: nowe elementy stają tam, gdzie stał pierwszy stary") {
+TRIAL("NFO: new elements stand where the first old one stood") {
     const Spot spot;
 
     spot.planted("<movie><a>1</a><genre>X</genre><b>2</b><genre>Y</genre><c>3</c></movie>");
@@ -720,9 +738,9 @@ TRIAL("NFO: nowe elementy stają tam, gdzie stał pierwszy stary") {
     ought(raw.find("<!--", found(raw, "<movie>")) == std::string::npos);
 }
 
-// Bez dostawcy XML nic się nie czyta ani nie pisze — brak dostawcy to `Unbound` z talcite,
-// a dokument w pamięci da się dalej składać, bo składanie parsera nie potrzebuje.
-TRIAL("NFO: bez dostawcy XML odczyt i zapis rzucają Unbound, a składanie działa") {
+// Without an XML provider nothing is read or written; a missing provider is talcite's `Unbound`. A
+// document in memory can still be built, because building needs no parser.
+TRIAL("NFO: without an XML provider reading and writing throw Unbound, building works") {
     const Spot spot;
 
     spot.planted("<movie><title>Heat</title></movie>");

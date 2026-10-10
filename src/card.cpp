@@ -9,16 +9,17 @@ namespace twa::shelf {
 
 namespace {
 
-// **Tabela rodzajów.** Osiem wierszy i ani jednego rozgałęzienia poza nią: kto może być w kim,
-// czyj twórca jest kluczem, czyj rok jest zakresem, jaki korzeń ma NFO. Rodzic w wierszu mówi
-// „jaki, jeśli jest" — czy musi być, rozstrzyga `valid()`, bo to zdanie o jednym wierszu
-// (książka), a nie kolumna.
+// The table of kinds. Eight rows and not a single branch outside them: what can be inside what,
+// whose creator is part of the key, whose year is a range, what root element its NFO has. The
+// parent in a row says "which one, if any"; whether it must be there is decided by `valid()`,
+// because that is a statement about one row (the book), not a column.
 //
-// Nazwa rodzaju to jego klucz w `Lang` (`kind.<nazwa>`) — enum nie zna swoich liter, więc zna je
-// wiersz, a nie `switch` w każdym oknie, które rodzaj pokazuje.
+// The name of a kind is its key in `Lang` (kind.<name>). The enum does not know its letters, so
+// the row knows them, rather than a `switch` in every window that shows a kind.
 //
-// Utwór i cykl nie mają NFO: Kodi trzyma utwory w bazie, nie w plikach, a dla książek żadnego
-// NFO nie ma — Calibre pisze `metadata.opf`. Pusty korzeń znaczy „nie pisz", nie „wymyśl".
+// Tracks and cycles have no NFO: Kodi keeps tracks in its database, not in files, and there is no
+// NFO for books at all (Calibre writes metadata.opf). An empty root means "do not write", not
+// "make one up".
 constexpr std::array<Nature, 8> natures{{
     {Kind::movie, "movie", std::nullopt, false, false, "movie"},
     {Kind::series, "series", std::nullopt, false, true, "tvshow"},
@@ -30,9 +31,10 @@ constexpr std::array<Nature, 8> natures{{
     {Kind::cycle, "cycle", std::nullopt, true, true, ""},
 }};
 
-// **Tabela i maska muszą rosnąć razem.** Każdy rodzaj ma w tabeli swój wiersz pod swoim numerem,
-// a w `Kinds` swój bit — dziewiąty rodzaj dostałby z `bit()` zero bez słowa, więc kompilacja ma
-// się wtedy zatrzymać, a nie program pomylić.
+// The table and the mask must grow together. Every kind has its row in the table under its own
+// number, and its bit in `Kinds`; a ninth kind would silently get zero from `bit()`, so the build
+// must stop then instead of the program going wrong. This checks that the rows follow the kinds in
+// order.
 constexpr bool rowed_in_order() {
     for (std::size_t at = 0; at < natures.size(); ++at)
         if (static_cast<std::size_t>(natures[at].kind) != at) return false;
@@ -43,7 +45,8 @@ constexpr bool rowed_in_order() {
 static_assert(rowed_in_order(), "twa::shelf: the kinds table must list every kind in order");
 static_assert(natures.size() <= 8 * sizeof(Kinds), "twa::shelf: more kinds than bits in Kinds");
 
-// Wszystkie rodzaje — z tabeli, a nie z liczby: nowy rodzaj wchodzi do maski razem z wierszem.
+// All kinds, taken from the table rather than from a count: a new kind enters the mask together
+// with its row.
 constexpr Kinds all = [] {
     Kinds made = 0;
 
@@ -57,14 +60,16 @@ constexpr Kinds titled = shown | bit(Kind::book);
 constexpr Kinds directed = bit(Kind::movie) | bit(Kind::episode);
 constexpr Kinds played = bit(Kind::album);
 
-// **Tabela cech.** Czternaście wierszy z forka i dziesięć dopisanych po lekturze wiki Kodi
-// (`outline`, `writer`, `language`, `tag`, `premiered` dla obrazu; `style`, `mood`, `theme`,
-// `label`, `compilation` dla muzyki; `premiered` także dla albumu, jako releasedate). Nazwa (klucz w `Lang`, `card.trait.<nazwa>`), typ jako
-// indeks alternatywy `Value`, maska rodzajów, nazwa znacznika NFO. Maska mówi, co formularz pokazuje i co NFO pisze — `Description::set` jej nie
-// egzekwuje, bo opis z cechą, której nikt nie wyświetli, nie jest błędem, tylko nadmiarem.
+// The table of traits, following the Kodi wiki (among them `outline`, `writer`, `language`, `tag`
+// and `premiered` for screen kinds; `style`, `mood`, `theme`, `label` and `compilation` for music;
+// `premiered` also for an album, as releasedate). Each row holds the name (the key in `Lang`,
+// card.trait.<name>), the type as an index of the `Value` alternative, the mask of kinds, and the
+// name of the NFO tag. The mask says what the form shows and what the NFO writes;
+// `Description::set` does not enforce it, because a description with a trait nobody will display
+// is not an error, only a surplus.
 //
-// Znacznik jest jeden na cechę, a Kodi ma go czasem po jednym na rodzaj (`plot`/`review`,
-// `aired`/`premiered`/`releasedate`, `studio`/`label`); to rozstrzygnie zapis NFO, gdy dojdzie.
+// There is one tag per trait, while Kodi sometimes has one per kind (`plot`/`review`,
+// `aired`/`premiered`/`releasedate`, `studio`/`label`); writing the NFO settles that.
 constexpr std::array<Rule, 24> ruled{{
     {Trait::original, "original", typed<std::string>(), titled, "originaltitle"},
     {Trait::tagline, "tagline", typed<std::string>(), shown, "tagline"},
@@ -94,6 +99,7 @@ constexpr std::array<Rule, 24> ruled{{
 
 }
 
+// The row of the kinds table for a kind; an unknown kind throws std::invalid_argument.
 const Nature& nature(Kind one) {
     for (const Nature& row : natures)
         if (row.kind == one) return row;
@@ -101,8 +107,8 @@ const Nature& nature(Kind one) {
     throw std::invalid_argument("twa::shelf::nature: unknown kind");
 }
 
-// Równość **w głąb**: dwa odcinki z osobno wczytanych serii mają być równe, więc rodzica
-// porównujemy przez wskaźnik, nie po adresie.
+// Deep equality: two episodes from separately loaded series must be equal, so the parent is
+// compared through the pointer, not by address.
 bool operator==(const Identity& left, const Identity& right) {
     if (left.kind != right.kind || left.title != right.title || left.by != right.by ||
         !(left.years == right.years) || left.number != right.number || left.through != right.through ||
@@ -114,16 +120,17 @@ bool operator==(const Identity& left, const Identity& right) {
     return left.parent == nullptr || *left.parent == *right.parent;
 }
 
-// Wszystko, co tabela obiecuje, sprawdzone w jednym miejscu — wołanym przy każdym wejściu:
-// z formularza, z pliku, z drutu. Rodzic jest obowiązkowy tam, gdzie tabela go nazywa,
-// z jednym wyjątkiem: książka może stać sama albo w cyklu. Tytuł jest obowiązkowy tam, gdzie
-// nie ma numeru — sezon `Season 02` i odcinek `S02E05` bez nazwy w pliku są tożsame przez
-// numer w rodzicu, i dysk częściej nie zna ich tytułu, niż zna. Numer jest dokładnie wtedy,
-// gdy jest rodzic; **brak to brak, zero to zero** — sezon zerowy (specjalne w Kodi, Plex, Jellyfin
-// i Emby) jest sezonem o numerze zero, nie osobnym rodzajem; reszta numeruje się od jedynki.
-// Dawniej zero było wartownikiem braku i sezon zerowy nie miał jak istnieć. Ostatni odcinek pliku
-// z kilkoma (`through`, `S01E01-E02`) ma tylko odcinek, i to za swoim pierwszym. Numer płyty (`disc`)
-// ma tylko utwór albumu na kilku płytach, od jedynki — album na jednej płycie płyt nie numeruje (L12).
+// Everything the table promises, checked in one place that every entry calls: from the form,
+// from a file, from the wire. A parent is required where the table names one, with one exception:
+// a book may stand alone or in a cycle. A title is required where there is no number: the season
+// "Season 02" and the episode S02E05 with no name in the file are identified by their number in
+// the parent, and the disk more often does not know their title than it does. A number is present
+// exactly when there is a parent. Missing means missing and zero means zero: season zero (the
+// specials in Kodi, Plex, Jellyfin and Emby) is a season numbered zero, not a separate kind; the
+// rest are numbered from one. The last episode of a file holding several (`through`, S01E01-E02)
+// exists only for an episode, and only after its first one. A disc number (`disc`) exists only for
+// a track of an album on several discs, counted from one; an album on a single disc does not
+// number its discs.
 bool valid(const Identity& one) {
     if (one.title.empty() && !one.number.has_value()) return false;
 
@@ -146,6 +153,7 @@ bool valid(const Identity& one) {
     return own.parent && one.parent->kind == *own.parent && valid(*one.parent);
 }
 
+// Whether `higher` is one of the ancestors of `lower`, at any depth.
 bool under(const Identity& higher, const Identity& lower) {
     for (const Identity* up = lower.parent.get(); up != nullptr; up = up->parent.get())
         if (*up == higher) return true;
@@ -153,8 +161,10 @@ bool under(const Identity& higher, const Identity& lower) {
     return false;
 }
 
+// The whole table of traits, in the order of `Trait`.
 std::span<const Rule> rules() { return ruled; }
 
+// The row of the traits table for a trait; an unknown trait throws std::invalid_argument.
 const Rule& rule(Trait one) {
     for (const Rule& row : ruled)
         if (row.trait == one) return row;
@@ -162,6 +172,7 @@ const Rule& rule(Trait one) {
     throw std::invalid_argument("twa::shelf::rule: unknown trait");
 }
 
+// The value of a trait in the description, or `nullptr` when it has none.
 const Value* Description::find(Trait trait) const {
     const auto found = std::find_if(held_.begin(), held_.end(),
                                     [trait](const auto& pair) { return pair.first == trait; });
@@ -169,9 +180,10 @@ const Value* Description::find(Trait trait) const {
     return found == held_.end() ? nullptr : &found->second;
 }
 
-// Jedyne miejsce sprawdzania typu: formularz, NFO i drut wchodzą tędy i żadne nie ma własnej
-// kopii tej straży. Wpisy leżą **w porządku cech**, nie w porządku wstawiania — dwa opisy o tej
-// samej treści mają być równe niezależnie od tego, czy złożył je formularz, czy odczyt NFO.
+// Sets a trait, replacing its old value. This is the only place the type is checked (a wrong one
+// throws std::invalid_argument): the form, the NFO and the wire all come through here, and none
+// has its own copy of this guard. Entries are kept in trait order, not in insertion order, so two
+// descriptions with the same content are equal whether the form or an NFO reading built them.
 void Description::set(Trait trait, Value given) {
     if (given.index() != rule(trait).type)
         throw std::invalid_argument("twa::shelf::Description::set: the value has the wrong type");
@@ -188,11 +200,12 @@ void Description::set(Trait trait, Value given) {
     held_.emplace(at, trait, std::move(given));
 }
 
+// Removes a trait from the description, if it has one.
 void Description::drop(Trait trait) {
     std::erase_if(held_, [trait](const auto& pair) { return pair.first == trait; });
 }
 
-// „Uzupełnij puste": cecha, którą mamy, zostaje; cecha, której nie mamy, przychodzi.
+// "Fill in the blanks": a trait we have stays, a trait we lack comes from `from`.
 Description& Description::operator+=(const Description& from) {
     for (const auto& [trait, value] : from.held_)
         if (!has(trait)) set(trait, value);

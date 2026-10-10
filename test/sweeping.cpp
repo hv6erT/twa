@@ -13,9 +13,10 @@
 #include "scanner.hpp"
 #include "stage.hpp"
 
-// **Skan tego, co przyszło przez sieć** (S2e), po stronie twa: pliki spod korzeni po kolei, wynik
-// z nazwami groźnych i liczbą bez odpowiedzi, korzenie, które trzymają groźny plik, i ustawienie.
-// Na POSIX-ie skaner podstawiony w PATH (`Scanner`) — nazwą ClamAV, kodem wyjścia o „zarazie".
+// Scanning what came over the network, on the twa side: the files under the roots one by one, the
+// result with the names of dangerous files and the count of unanswered ones, the roots that hold a
+// dangerous file, and the setting. On POSIX a scanner is planted in PATH (`Scanner`) under the
+// ClamAV name, reporting an infection through its exit code.
 
 namespace {
 
@@ -24,6 +25,7 @@ namespace stdfs = std::filesystem;
 using namespace twa::ui;
 using sharing::Scanner;
 
+// Writes a file with the given contents, creating its folders.
 void written(const stdfs::path& where, const std::string& what) {
     std::error_code why;
 
@@ -33,7 +35,7 @@ void written(const stdfs::path& where, const std::string& what) {
 
 }
 
-TRIAL("Skan: korzeń trzyma plik pod sobą albo sam nim jest, a sąsiad o podobnej nazwie nie") {
+TRIAL("Scan: a root holds a file below it or is the file itself, a neighbor with a similar name does not") {
     const stdfs::path base = stdfs::path{"poczekalnia"};
     const std::vector<stdfs::path> bad{base / "Heat (1995)" / "Heat.mkv"};
 
@@ -45,7 +47,7 @@ TRIAL("Skan: korzeń trzyma plik pod sobą albo sam nim jest, a sąsiad o podobn
     ought(!holds(base / "Heat (1995)", {}));
 }
 
-TRIAL("Skan: ustawienie — sam, po pytaniu albo wcale, nieznane to sam") {
+TRIAL("Scan: the setting is automatic, after asking or off, and an unknown value means automatic") {
     twa::Settings settings{nooked("twa-skan-ustawienie") / "settings.json"};
 
     ought(sweeping_of(settings) == Sweeping::automatic);
@@ -57,14 +59,14 @@ TRIAL("Skan: ustawienie — sam, po pytaniu albo wcale, nieznane to sam") {
     ought(sweeping_of(settings) == Sweeping::off);
 }
 
-TRIAL("Skan: zdanie wymienia groźne pliki po nazwie") {
+TRIAL("Scan: the message names the dangerous files by name") {
     const std::string said = flagged({stdfs::path{"a"} / "Heat.mkv", stdfs::path{"b"} / "codec.exe"});
 
     ought(said.find("Heat.mkv, codec.exe") != std::string::npos);
     ought(said.find(talcite::fs::to_string(stdfs::path{"a"} / "Heat.mkv")) == std::string::npos);
 }
 
-TRIAL("Skan: pliki spod korzeni po kolei — groźny po nazwie, bez skanera bez odpowiedzi") {
+TRIAL("Scan: files under the roots one by one, a dangerous one by name, no answer without a scanner") {
 #ifndef _WIN32
     const stdfs::path root = nooked("twa-skan-pliki");
 

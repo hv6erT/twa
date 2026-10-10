@@ -26,16 +26,18 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Udziały (U4)**: zdania odmów i — na POSIX-ie — cała droga przez Ctrl+G z podrobionym `gio`
-// na PATH i podstawionym `XDG_RUNTIME_DIR`. Podróbka przyjmuje tylko hubert/tajne, montowanie
-// zakłada katalog, jaki założyłby GVfs, a każde wywołanie dopisuje swoje argumenty do pliku — po to,
-// żeby sprawdzić, że hasło nigdy nie idzie w argumentach.
+// Network shares: the refusal sentences and, on POSIX, the whole path through Ctrl+G with a fake
+// gio on PATH and a substituted XDG_RUNTIME_DIR. The fake accepts only one user and password,
+// mounting creates the directory GVfs would create, and every call appends its arguments to a
+// file, so that the trials can check that the password never travels in the arguments.
 namespace {
 
 namespace stdfs = std::filesystem;
 
+// Sets an environment variable for the lifetime of the object and restores it afterwards.
 class Planted {
 public:
+    // Remembers the variable's current value and sets the new one.
     Planted(const char* name, const std::string& value) : name_(name) {
         if (const char* was = std::getenv(name)) was_ = was;
 
@@ -45,9 +47,11 @@ public:
     Planted(const Planted&) = delete;
     Planted& operator=(const Planted&) = delete;
 
+    // Puts back the value the variable had; an unset variable stays unset.
     ~Planted() { put(was_.value_or(std::string{})); }
 
 private:
+    // Sets the variable; an empty value unsets it outside Windows.
     void put(const std::string& value) const {
 #ifdef _WIN32
         (void)::_putenv_s(name_, value.c_str());
@@ -61,14 +65,17 @@ private:
     std::optional<std::string> was_;
 };
 
+// Waits until the panel shows the given directory, with entries, away from "This computer".
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
     return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
 }
 
+// Waits until the text appears anywhere on the screen.
 bool showing(talcite::Loop& loop, twa::ui::Panels& one, std::string_view said) {
     return awaited(loop, [&one, said] { return anywhere(one.render({{0, 0}, {120, 34}}), said); });
 }
 
+// Ctrl+G with the given address typed over the current one, then Enter.
 void went(twa::ui::Panels& one, std::string_view address) {
     (void)pressed(one, U'g', talcite::ui::Mods{.ctrl = true});
 
@@ -85,11 +92,13 @@ void went(twa::ui::Panels& one, std::string_view address) {
 
 namespace {
 
-// Okno logowania samo, w zasłonach nad korzeniem — jak w programie.
+// The login dialog on its own, in the modal layer over the root, as in the program.
 struct Alone : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::ShareLogin> window;
 
+    // Opens the login dialog for a fixed share address with the given user, the remember option
+    // and the trouble from the previous attempt.
     Alone(const std::string& user, bool rememberable, const std::string& trouble)
         : window(std::make_shared<twa::ui::ShareLogin>("\\\\NAS\\filmy", user, rememberable, trouble)) {
         children().add(modals);
@@ -98,14 +107,16 @@ struct Alone : talcite::ui::Root {
         (void)render({{0, 0}, {80, 24}});
     }
 
+    // The screen as it looks now.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {80, 24}}); }
 };
 
 }
 
-// Okno logowania: adres, pola, hasło w masce, „Zapamiętaj" tylko tam, gdzie system trzyma poświadczenia,
-// odmowa z poprzedniej próby nad polami. OK oddaje logowanie raz; Esc — nic.
-TRIAL("Udział: okno logowania oddaje logowanie raz, hasło w masce") {
+// The login dialog: the address, the fields, the password masked, "Remember in the system" only
+// where the system keeps credentials, and the refusal from the previous attempt above the fields.
+// OK gives the login once; Esc gives nothing.
+TRIAL("Share: the login dialog gives the login once, the password masked") {
     {
         Alone stage{{}, true, {}};
 
@@ -113,13 +124,13 @@ TRIAL("Udział: okno logowania oddaje logowanie raz, hasło w masce") {
         ought(anywhere(stage.seen(), "Remember in the system"));
         ought(!anywhere(stage.seen(), "did not accept"));
 
-        typed(stage, "hubert");
+        typed(stage, "guest");
         (void)pressed(stage, talcite::ui::Code::tab);
         typed(stage, "tajne");
 
         ought(!anywhere(stage.seen(), "tajne"));
 
-        // Pole „Zapamiętaj" — Tab do niego i spacja, potem Tab na OK.
+        // The "Remember in the system" box: Tab to it and Space, then Tab to OK.
         (void)pressed(stage, talcite::ui::Code::tab);
         (void)pressed(stage, U' ');
         (void)pressed(stage, talcite::ui::Code::tab);
@@ -130,7 +141,7 @@ TRIAL("Udział: okno logowania oddaje logowanie raz, hasło w masce") {
         ought(got.has_value());
 
         if (got) {
-            same(got->user, std::string{"hubert"});
+            same(got->user, std::string{"guest"});
             same(got->password, std::string{"tajne"});
             ought(got->remember);
         }
@@ -139,11 +150,11 @@ TRIAL("Udział: okno logowania oddaje logowanie raz, hasło w masce") {
     }
 
     {
-        Alone stage{"hubert", false, "\\\\NAS\\filmy did not accept this user or password."};
+        Alone stage{"guest", false, "\\\\NAS\\filmy did not accept this user or password."};
 
         ought(anywhere(stage.seen(), "did not accept this user or password."));
         ought(!anywhere(stage.seen(), "Remember in the system"));
-        ought(anywhere(stage.seen(), "hubert"));
+        ought(anywhere(stage.seen(), "guest"));
 
         (void)pressed(stage, talcite::ui::Code::tab);
         typed(stage, "x");
@@ -154,7 +165,7 @@ TRIAL("Udział: okno logowania oddaje logowanie raz, hasło w masce") {
         ought(got.has_value());
 
         if (got) {
-            same(got->user, std::string{"hubert"});
+            same(got->user, std::string{"guest"});
             ought(!got->remember);
         }
     }
@@ -162,14 +173,14 @@ TRIAL("Udział: okno logowania oddaje logowanie raz, hasło w masce") {
     {
         Alone stage{{}, true, {}};
 
-        typed(stage, "hubert");
+        typed(stage, "guest");
         (void)pressed(stage, talcite::ui::Code::escape);
 
         ought(!stage.window->taken().has_value());
     }
 }
 
-TRIAL("Udział: odmowy po ludzku, z adresem bez reszty ścieżki") {
+TRIAL("Share: refusals in plain words, with the address without the rest of the path") {
     const talcite::fs::Share one{"NAS", "filmy", "HD", ""};
     const std::string address = talcite::fs::written(talcite::fs::Share{"NAS", "filmy", "", ""});
     const std::string server = talcite::fs::written(talcite::fs::Share{"NAS", "", "", ""});
@@ -180,7 +191,7 @@ TRIAL("Udział: odmowy po ludzku, z adresem bez reszty ścieżki") {
     ought(twa::refusal(talcite::fs::Refused::unsupported, one, {}).starts_with("This system cannot enter " + address + " "));
     same(twa::refusal(talcite::fs::Refused::other, one, "Bad thing."), "Cannot enter " + address + ": Bad thing.");
 
-    // Kolizja poświadczeń mówi o serwerze — jedno konto obowiązuje cały serwer.
+    // A credentials conflict speaks of the server: one account holds for the whole server.
     const std::string conflict = twa::refusal(talcite::fs::Refused::conflict, one, {});
 
     ought(conflict.starts_with("Windows is already connected to " + server + " as another user"));
@@ -191,7 +202,8 @@ TRIAL("Udział: odmowy po ludzku, z adresem bez reszty ścieżki") {
 
 namespace {
 
-// Podrobione `gio` w katalogu na początku PATH i katalog GVfs w podstawionym XDG_RUNTIME_DIR.
+// A fake gio in a directory at the front of PATH, and the GVfs directory in a substituted
+// XDG_RUNTIME_DIR.
 struct Fake {
     stdfs::path base;
     stdfs::path runtime;
@@ -199,6 +211,7 @@ struct Fake {
     std::optional<Planted> path;
     std::optional<Planted> xdg;
 
+    // Writes the fake gio script into a fresh directory and points PATH and XDG_RUNTIME_DIR at it.
     explicit Fake(std::string_view name) : base(nooked(name)), runtime(base / "run") {
         stdfs::create_directories(base / "bin");
         stdfs::create_directories(runtime / "gvfs");
@@ -215,12 +228,12 @@ struct Fake {
                       "  */filmy/) ;;\n"
                       "  smb://zamkniety/)\n"
                       "    read user; read domain; read pass\n"
-                      "    if [ \"$user\" = hubert ] && [ \"$pass\" = tajne ]; then touch \"$XDG_RUNTIME_DIR/wpuszczony\"; exit 0; fi\n"
+                      "    if [ \"$user\" = guest ] && [ \"$pass\" = tajne ]; then touch \"$XDG_RUNTIME_DIR/wpuszczony\"; exit 0; fi\n"
                       "    echo \"gio: $2: Password dialog cancelled\" >&2; exit 2;;\n"
                       "  *) exit 0;;\n"
                       "  esac\n"
                       "  read user; read domain; read pass\n"
-                      "  if [ \"$user\" = hubert ] && [ \"$pass\" = tajne ]; then\n"
+                      "  if [ \"$user\" = guest ] && [ \"$pass\" = tajne ]; then\n"
                       "    mkdir -p \"$XDG_RUNTIME_DIR/gvfs/smb-share:server=nas,share=filmy/HD\"\n"
                       "    echo x > \"$XDG_RUNTIME_DIR/gvfs/smb-share:server=nas,share=filmy/HD/film.mkv\"\n"
                       "    echo \"$domain\" > \"$XDG_RUNTIME_DIR/domain\"\n"
@@ -245,8 +258,10 @@ struct Fake {
         xdg.emplace("XDG_RUNTIME_DIR", talcite::fs::to_string(runtime));
     }
 
+    // Where GVfs would mount the share "filmy" of the server "nas".
     [[nodiscard]] stdfs::path mounted() const { return runtime / "gvfs" / "smb-share:server=nas,share=filmy"; }
 
+    // Every argument list the fake gio was called with, one call per line.
     [[nodiscard]] std::string called() const {
         std::ifstream input{runtime / "args"};
 
@@ -256,7 +271,7 @@ struct Fake {
 
 }
 
-TRIAL("Udział: zamontowany wchodzi wprost, a adres idzie do historii") {
+TRIAL("Share: a mounted share is entered directly, and the address goes into history") {
     talcite::Loop loop;
 
     const Fake fake{"twa-udzial-wprost"};
@@ -275,11 +290,11 @@ TRIAL("Udział: zamontowany wchodzi wprost, a adres idzie do historii") {
 
     if (!one.went().empty()) same(talcite::fs::to_string(one.went().front()), std::string{"smb://NAS/filmy/HD"});
 
-    // Zamontowany nie woła `gio` wcale, a podpowiedź „Łączę z…" schodzi.
+    // A mounted share does not call gio at all, and the "Connecting to …" hint goes away.
     same(fake.called(), std::string{});
     same(one.hint()->text(), std::string{});
 
-    // Wejście zrobione w czasie łączenia wygrywa: spóźniona odpowiedź udziału nic już nie robi.
+    // A visit made while connecting wins: the share's late answer no longer does anything.
     const stdfs::path base = nooked("twa-udzial-wprost-inny");
 
     std::ofstream{base / "plik.txt"} << "x";
@@ -293,11 +308,11 @@ TRIAL("Udział: zamontowany wchodzi wprost, a adres idzie do historii") {
 
     same(one.left()->where(), base);
 
-    // Spóźniona odpowiedź kończy też czekanie: Esc nie ma już czego porzucać.
+    // The late answer also ends the waiting: Esc has nothing left to abandon.
     ought(!pressed(one, talcite::ui::Code::escape));
 }
 
-TRIAL("Udział: odmowa otwiera logowanie, złe hasło wraca do okna, dobre wchodzi") {
+TRIAL("Share: a refusal opens the login, a wrong password returns to the dialog, a right one enters") {
     talcite::Loop loop;
 
     const Fake fake{"twa-udzial-logowanie"};
@@ -309,20 +324,20 @@ TRIAL("Udział: odmowa otwiera logowanie, złe hasło wraca do okna, dobre wchod
 
     ought(showing(loop, one, "asks for a login."));
 
-    // Na POSIX-ie system poświadczeń nie trzyma — pola „Zapamiętaj" nie ma.
+    // On POSIX the system keeps no credentials, so there is no "Remember in the system" box.
     ought(!anywhere(one.render({{0, 0}, {120, 34}}), "Remember in the system"));
 
-    typed(one, "hubert");
+    typed(one, "guest");
     (void)pressed(one, talcite::ui::Code::tab);
     typed(one, "zle");
     (void)pressed(one, talcite::ui::Code::enter);
 
     ought(showing(loop, one, "did not accept this user or password."));
 
-    // Hasło w masce i nigdzie na ekranie.
+    // The password is masked and appears nowhere on the screen.
     ought(!anywhere(one.render({{0, 0}, {120, 34}}), "zle"));
 
-    // Użytkownik zostaje w polu; ognisko idzie na hasło.
+    // The user stays in its field; the focus goes to the password.
     (void)pressed(one, talcite::ui::Code::tab);
     typed(one, "tajne");
     (void)pressed(one, talcite::ui::Code::enter);
@@ -330,7 +345,7 @@ TRIAL("Udział: odmowa otwiera logowanie, złe hasło wraca do okna, dobre wchod
     ought(stood(loop, *one.left(), fake.mounted() / "HD"));
     ought(one.modals()->current() == nullptr);
 
-    // Hasło szło wejściem, nie argumentem.
+    // The password went through standard input, not as an argument.
     const std::string called = fake.called();
 
     ought(called.find("mount smb://nas/filmy/") != std::string::npos);
@@ -338,7 +353,7 @@ TRIAL("Udział: odmowa otwiera logowanie, złe hasło wraca do okna, dobre wchod
     ought(called.find("zle") == std::string::npos);
 }
 
-TRIAL("Udział: sam serwer daje wykaz udziałów bez ukrytych") {
+TRIAL("Share: a bare server gives the list of shares without the hidden ones") {
     talcite::Loop loop;
 
     const Fake fake{"twa-udzial-wykaz"};
@@ -359,7 +374,7 @@ TRIAL("Udział: sam serwer daje wykaz udziałów bez ukrytych") {
 
     ought(stood(loop, *one.left(), fake.mounted()));
 
-    // W historii serwer i wybrany udział, najnowszy na górze.
+    // The history holds the server and the chosen share, the newest on top.
     same(one.went().size(), std::size_t{2});
 
     if (one.went().size() == 2) {
@@ -368,7 +383,7 @@ TRIAL("Udział: sam serwer daje wykaz udziałów bez ukrytych") {
     }
 }
 
-TRIAL("Udział: serwer bez udziałów mówi, co wpisać") {
+TRIAL("Share: a server without shares says what to enter") {
     talcite::Loop loop;
 
     const Fake fake{"twa-udzial-pusty"};
@@ -381,9 +396,9 @@ TRIAL("Udział: serwer bez udziałów mówi, co wpisać") {
     ought(showing(loop, one, "smb://pusty shows no shares."));
 }
 
-// Serwer, który bez logowania nie pokaże wykazu: okno logowania, a po nim wykaz od nowa — w tytule
-// z użytkownikiem, który się zalogował.
-TRIAL("Udział: logowanie do samego serwera, potem wykaz") {
+// A server that shows no list without a login: the login dialog, and after it the list anew, with
+// the user who logged in shown in the title.
+TRIAL("Share: a login to the bare server, then the list") {
     talcite::Loop loop;
 
     const Fake fake{"twa-udzial-zamkniety"};
@@ -395,17 +410,18 @@ TRIAL("Udział: logowanie do samego serwera, potem wykaz") {
 
     ought(showing(loop, one, "asks for a login."));
 
-    typed(one, "hubert");
+    typed(one, "guest");
     (void)pressed(one, talcite::ui::Code::tab);
     typed(one, "tajne");
     (void)pressed(one, talcite::ui::Code::enter);
 
-    ought(showing(loop, one, "Shares on smb://hubert@zamkniety"));
+    ought(showing(loop, one, "Shares on smb://guest@zamkniety"));
     ought(fake.called().find("tajne") == std::string::npos);
 }
 
-// Esc w czasie łączenia porzuca czekanie: panel zostaje, a spóźniona odpowiedź serwera nic nie mówi.
-TRIAL("Udział: Esc porzuca łączenie") {
+// Esc while connecting abandons the waiting: the panel stays, and the server's late answer says
+// nothing.
+TRIAL("Share: Esc abandons connecting") {
     talcite::Loop loop;
 
     const Fake fake{"twa-udzial-esc"};
@@ -426,8 +442,8 @@ TRIAL("Udział: Esc porzuca łączenie") {
     ought(one.hint()->text().find("smb://nas/wolny") != std::string::npos);
     ought(pressed(one, talcite::ui::Code::escape));
 
-    // Podróbka śpi sekundę i mówi „zamontowany", ale katalogu GVfs nie zakłada — bez Esc wyszedłby
-    // komunikat o braku drogi.
+    // The fake sleeps a second and reports success, but creates no GVfs directory; without Esc a
+    // message about the missing path would come out.
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds{1800};
 
     while (std::chrono::steady_clock::now() < until) settled(loop, 5);
@@ -436,7 +452,7 @@ TRIAL("Udział: Esc porzuca łączenie") {
     same(one.left()->where(), base);
 }
 
-TRIAL("Udział: bez GVfs mówi, co zrobić, i panel zostaje") {
+TRIAL("Share: without GVfs it says what to do, and the panel stays") {
     talcite::Loop loop;
 
     const Planted runtime{"XDG_RUNTIME_DIR", ""};
@@ -458,13 +474,13 @@ TRIAL("Udział: bez GVfs mówi, co zrobić, i panel zostaje") {
 
     same(one.left()->where(), base);
 
-    // Odmowa zdejmuje „Łączę z…" — komunikat mówi już wszystko.
+    // The refusal removes "Connecting to …"; the message already says everything.
     same(one.hint()->text(), std::string{});
 }
 
-// Udział zamontowany przez GVfs (U6): wejście w jego katalog stawia go na „Ten komputer" adresem
-// `smb://`, a Enter na tym miejscu idzie drogą udziału — zamontowany wchodzi bez `gio`.
-TRIAL("Udział: katalog GVfs staje na Ten komputer jako smb://, Enter wchodzi") {
+// A share mounted by GVfs: entering its directory puts it on "This computer" under an smb://
+// address, and Enter on that place goes the way of a share: a mounted one is entered without gio.
+TRIAL("Share: a GVfs directory appears on This computer as smb://, Enter enters it") {
     talcite::Loop loop;
 
     const Fake fake{"twa-udzial-gvfs"};

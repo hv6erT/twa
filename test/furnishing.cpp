@@ -33,9 +33,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// NFO w planie i plakaty na życzenie (L7): krok NFO za kandydatem, jego wykonanie — nowe albo
-// uzupełniane, z poprzednią wersją w `kept/` — cofnięcie i ponowienie, a przed wykonaniem opisy
-// i plakaty (`readied`). Wszystko na puli, więc próby czekają na obietnice wprost; źródło to atrapa.
+// NFO files in the plan and posters on request: the NFO step after a candidate, its execution (new
+// or filled in, with the previous version in kept/), undo and redo, and before execution the
+// descriptions and posters (`readied`). Everything runs in the pool, so the trials wait on the
+// promises directly; the source is a fake.
 
 using namespace twa::shelf;
 
@@ -43,8 +44,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path from a UTF-8 string.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// A path as UTF-8 with forward slashes, the same on every system.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
 
@@ -53,8 +56,10 @@ std::string slashed(const stdfs::path& one) {
     return made;
 }
 
+// The XML codec backed by pugixml.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Writes a file under the root, creating its folders, and returns its path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / pathed(relative);
 
@@ -67,25 +72,30 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// The whole contents of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Whether anything exists at the path under the root.
 bool there(const stdfs::path& root, const std::string& relative) {
     std::error_code why;
 
     return stdfs::exists(root / pathed(relative), why);
 }
 
+// A Jellyfin film library at the root, writing NFO files unless told otherwise.
 Library film(const stdfs::path& root, bool described = true) {
     return Library{root, Layout::jellyfin, Realm::film, described};
 }
 
+// The history of the library at the root.
 History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
 
-// Karta kandydata z wyszukiwania: tytuł, rok, oryginalny i identyfikator — tyle daje TMDB w wynikach.
+// The candidate's card from a search: title, year, original title and identifier, which is what
+// TMDB gives in its results.
 Candidate heat() {
     Candidate made;
 
@@ -102,7 +112,7 @@ Candidate heat() {
     return made;
 }
 
-// Szczegóły: to, co `detail` dokłada do wyniku wyszukiwania.
+// The details: what `detail` adds to the search result.
 Card detailed_card() {
     Card made = heat().card;
 
@@ -114,14 +124,15 @@ Card detailed_card() {
     return made;
 }
 
+// The index of the placement coming from the given relative path; throws when there is none.
 std::size_t index_of(const Plan& from, const std::string& relative) {
     for (std::size_t made = 0; made < from.placements.size(); ++made)
         if (slashed(from.placements[made].from) == relative) return made;
 
-    throw std::runtime_error{"Nie ma pozycji " + relative + "."};
+    throw std::runtime_error{"There is no item " + relative + "."};
 }
 
-// Plan biblioteki z kandydatem wybranym dla jednej pozycji — tą samą drogą co wybór człowieka.
+// The library's plan with a candidate chosen for one item, the same way a user's choice goes.
 Plan chose(const Library& on, const std::string& relative, Candidate one = heat()) {
     Plan made = planned(on, coded()).await();
 
@@ -132,9 +143,10 @@ Plan chose(const Library& on, const std::string& relative, Candidate one = heat(
     return chosen(std::move(made), at, 0).await();
 }
 
+// The placement coming from the given relative path.
 const Placement& at(const Plan& from, const std::string& relative) { return from.placements[index_of(from, relative)]; }
 
-// Plan do wykonania: sama pozycja, pewna — tak oddaje go okno planu.
+// A plan ready for execution: just the one item, certain, the way the plan window hands it over.
 Plan only(Plan from, const std::string& relative) {
     Placement one = at(from, relative);
 
@@ -146,6 +158,7 @@ Plan only(Plan from, const std::string& relative) {
     return from;
 }
 
+// The NFO step among the steps, if there is one.
 std::optional<Wrote> wrote_in(const std::vector<Step>& steps) {
     for (const Step& one : steps)
         if (const auto* made = std::get_if<Wrote>(&one)) return *made;
@@ -153,12 +166,13 @@ std::optional<Wrote> wrote_in(const std::vector<Step>& steps) {
     return std::nullopt;
 }
 
-// NFO przeczytane na nowo: tytuł i opis.
+// An NFO read anew: the title and the description.
 struct Read {
     std::string title;
     Description description;
 };
 
+// Reads the NFO file at the path.
 Read read_nfo(const stdfs::path& where) {
     Nfo one{coded()};
 
@@ -167,7 +181,7 @@ Read read_nfo(const stdfs::path& where) {
     return Read{one.title(), one.description()};
 }
 
-// PNG 20×8 — ten sam co logo w próbach okna „O programie".
+// A 20x8 PNG, the same as the logo in the trials of the About window.
 talcite::Bytes picture() {
     constexpr unsigned char png[] = {
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x14,
@@ -182,6 +196,7 @@ talcite::Bytes picture() {
     return made;
 }
 
+// The given bytes.
 talcite::Bytes raw(std::initializer_list<unsigned char> these) {
     talcite::Bytes made;
 
@@ -190,31 +205,38 @@ talcite::Bytes raw(std::initializer_list<unsigned char> these) {
     return made;
 }
 
+// The image provider backed by stb.
 talcite::Seam<talcite::ImageProvider> images() {
     return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()};
 }
 
-// Atrapa źródła: szczegóły (albo odmowa) i plakat z `picture` (albo odmowa); liczy pytania.
+// A fake source: details (or a refusal) and the poster from `picture` (or a refusal); it counts the
+// questions.
 class Furnished : public Source {
 public:
     explicit Furnished(std::string id = "atrapa") : id_(std::move(id)) {}
 
+    // The source's name shown to people.
     [[nodiscard]] std::string_view name() const override { return "Atrapa"; }
 
+    // The source's identifier, which candidates carry.
     [[nodiscard]] std::string_view id() const override { return id_; }
 
+    // Every kind suits it.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Any search finds Heat.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{heat()}); }};
     }
 
+    // Counts the question and gives the detailed card, or a refusal while `failing` is set.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
         details.fetch_add(1);
 
         return talcite::Promise<Card>{[this](auto resolve, auto reject) {
             if (failing.load()) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa milczy."}));
+                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
 
                 return;
             }
@@ -223,6 +245,7 @@ public:
         }};
     }
 
+    // Records the poster address asked for and gives `picture`, or a refusal when there is none.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate one) override {
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -234,7 +257,7 @@ public:
             const std::lock_guard<std::mutex> held{guard_};
 
             if (!picture) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa nie ma plakatu."}));
+                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake has no poster."}));
 
                 return;
             }
@@ -253,6 +276,7 @@ private:
     std::mutex guard_;
 };
 
+// A search over the one source, in Polish with English as the fallback.
 Search searched(const std::shared_ptr<Source>& one) {
     Search made;
 
@@ -264,12 +288,13 @@ Search searched(const std::shared_ptr<Source>& one) {
 
 }
 
-// --- Krok NFO w planie ---------------------------------------------------------------------------
+// --- The NFO step in the plan --------------------------------------------------------------------
 
-// Za kandydatem idzie NFO z jego opisem — ostatni krok pozycji, po przenosinach. Nowe dostaje nazwę
-// wideo; NFO, które jedzie z wideo jako towarzyszące, uzupełnia się pod nową nazwą; `movie.nfo`
-// w katalogu filmu zostaje sobą. Rozpoznanie z dysku — bez kandydata — nie ma czego dopisać.
-TRIAL("Plan: NFO idzie za kandydatem — nowe, jadące z wideo albo movie.nfo") {
+// An NFO with the candidate's description follows the candidate, as the item's last step, after
+// the moves. A new one gets the video's name; an NFO that rides along with the video as a companion
+// is filled in under the new name; movie.nfo in the film's folder stays itself. Recognition from the
+// disk alone, without a candidate, has nothing to add.
+TRIAL("Plan: the NFO follows the candidate, either new, riding with the video, or movie.nfo") {
     const stdfs::path root = nooked("twa-l7-krok");
 
     put(root, "heat.mkv", "film");
@@ -292,7 +317,7 @@ TRIAL("Plan: NFO idzie za kandydatem — nowe, jadące z wideo albo movie.nfo") 
     ought(std::get<Wrote>(at(riding, "solaris").steps.back()) ==
           (Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}));
 
-    // NFO o tym samym trzonie, ale wielkimi literami spoza ASCII, to też NFO jadące z wideo.
+    // An NFO with the same stem, but in non-ASCII capitals, also rides along with the video.
     const Plan shouting = chose(film(root), "żywot");
 
     ought(std::get<Wrote>(at(shouting, "żywot").steps.back()) ==
@@ -302,7 +327,7 @@ TRIAL("Plan: NFO idzie za kandydatem — nowe, jadące z wideo albo movie.nfo") 
 
     ought(std::get<Wrote>(at(staying, "rocky.1976").steps.back()) == (Wrote{pathed("Heat (1995)/movie.nfo"), false}));
 
-    // Rozpoznanie z dysku kroku NFO nie ma, także po odrzuceniu kandydatów.
+    // Recognition from the disk has no NFO step, also after the candidates are rejected.
     ought(!wrote_in(at(planned(film(root), coded()).await(), "rocky.1976").steps));
 
     Plan none = planned(film(root), coded()).await();
@@ -312,10 +337,10 @@ TRIAL("Plan: NFO idzie za kandydatem — nowe, jadące z wideo albo movie.nfo") 
     ought(!wrote_in(at(chosen(none, index_of(none, "heat.mkv"), std::nullopt).await(), "heat.mkv").steps));
 }
 
-// Biblioteka bez NFO (`described` wyłączone) nie dostaje kroku. Pozycja w porządku, która idzie za
-// kandydatem, ma sam krok NFO — i jest pewna, bo jest co zrobić. Film luzem nie bierze cudzego
-// `movie.nfo` leżącego obok.
-TRIAL("Plan: biblioteka bez NFO, pozycja w porządku z samym NFO, film luzem obok movie.nfo") {
+// A library without NFO files (`described` off) gets no step. An item already in order that
+// follows a candidate has only the NFO step, and it is certain, since there is something to do. A
+// loose film does not take someone else's movie.nfo lying next to it.
+TRIAL("Plan: a library without NFO, an item in order with only the NFO, a loose film next to movie.nfo") {
     const stdfs::path root = nooked("twa-l7-krok-bez");
 
     put(root, "heat.mkv", "film");
@@ -327,7 +352,8 @@ TRIAL("Plan: biblioteka bez NFO, pozycja w porządku z samym NFO, film luzem obo
     ought(std::get<Wrote>(at(chose(film(root), "heat.mkv"), "heat.mkv").steps.back()) ==
           (Wrote{pathed("Heat (1995)/Heat (1995).nfo"), true}));
 
-    // Katalog bez filmu (sam zwiastun) nie ma wideo, więc nie ma pod czyją nazwą położyć NFO.
+    // A folder without a film (only a trailer) has no video, so there is no name to put the NFO
+    // under.
     put(root, "rocky/rocky-trailer.mkv", "zwiastun");
 
     ought(!wrote_in(at(chose(film(root), "rocky"), "rocky").steps));
@@ -340,10 +366,11 @@ TRIAL("Plan: biblioteka bez NFO, pozycja w porządku z samym NFO, film luzem obo
     same(one.standing, Standing::certain);
 }
 
-// --- Wykonanie -----------------------------------------------------------------------------------
+// --- Execution -----------------------------------------------------------------------------------
 
-// Nowe NFO z karty — ze szczegółów, gdy są, a bez nich z karty kandydata. Wpis mówi `Wrote` nowe.
-TRIAL("Wykonanie: nowe NFO z opisu kandydata, wpis mówi Wrote nowe") {
+// A new NFO from the card: from the details when there are any, otherwise from the candidate's
+// card. The entry says `Wrote` with a new file.
+TRIAL("Execution: a new NFO from the candidate's description, and the entry says Wrote new") {
     const stdfs::path root = nooked("twa-l7-nowe");
 
     put(root, "heat.mkv", "film");
@@ -363,7 +390,7 @@ TRIAL("Wykonanie: nowe NFO z opisu kandydata, wpis mówi Wrote nowe") {
 
     same(got.description.get<Ids>(Trait::ids)->at("atrapa"), std::string{"949"});
 
-    // Ze szczegółami — to, co przyniósł `readied`.
+    // With details: what `readied` brought.
     const stdfs::path other = nooked("twa-l7-nowe-szczegoly");
 
     put(other, "heat.mkv", "film");
@@ -379,9 +406,10 @@ TRIAL("Wykonanie: nowe NFO z opisu kandydata, wpis mówi Wrote nowe") {
     same(detailed.description.get<std::vector<std::string>>(Trait::director)->front(), std::string{"Michael Mann"});
 }
 
-// NFO, które już jest, tylko się uzupełnia: tytuł i cechy, które w nim stoją, zostają, dochodzą te,
-// których nie ma, a identyfikatory łączą się. Poprzednia wersja leży w `kept/` wpisu, bajt w bajt.
-TRIAL("Wykonanie: istniejące NFO się uzupełnia, a poprzednia wersja idzie do kept") {
+// An NFO that already exists is only filled in: the title and the traits in it stay, the missing
+// ones are added, and the identifiers merge. The previous version lies in the entry's kept/, byte
+// for byte.
+TRIAL("Execution: an existing NFO is filled in, and the previous version goes to kept") {
     const stdfs::path root = nooked("twa-l7-uzupelnia");
 
     const std::string before = "<movie><title>Heat</title><outline>Mój zarys.</outline>"
@@ -415,7 +443,7 @@ TRIAL("Wykonanie: istniejące NFO się uzupełnia, a poprzednia wersja idzie do 
 
     const auto* ids = got.description.get<Ids>(Trait::ids);
 
-    // Identyfikatory się łączą, a tam, gdzie NFO i źródło mówią co innego, zostaje NFO.
+    // The identifiers merge, and where the NFO and the source disagree, the NFO stays.
     same(ids->at("atrapa"), std::string{"949"});
     same(ids->at("imdb"), std::string{"tt9999999"});
     same(ids->at("tvdb"), std::string{"123"});
@@ -423,10 +451,10 @@ TRIAL("Wykonanie: istniejące NFO się uzupełnia, a poprzednia wersja idzie do 
     same(inside(history.kept(entry, nfo)), before);
 }
 
-// NFO, do którego źródło nie ma nic do dodania, zostaje nietknięte i nie trafia do wpisu. NFO, którego
-// nie da się przeczytać, też zostaje nietknięte — a pozycja staje. Bez szwu XML kroku nie ma czym
-// wykonać.
-TRIAL("Wykonanie: NFO bez zmian nietknięte, NFO nieczytelne i brak XML to odmowa") {
+// An NFO to which the source has nothing to add stays untouched and does not get into the entry. An
+// NFO that cannot be read stays untouched too, and the item stops. Without the XML seam there is
+// nothing to execute the step with.
+TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and a missing XML provider are refused") {
     const stdfs::path root = nooked("twa-l7-bez-zmian");
 
     Candidate thin = heat();
@@ -448,7 +476,7 @@ TRIAL("Wykonanie: NFO bez zmian nietknięte, NFO nieczytelne i brak XML to odmow
     ought(!entry || (!wrote_in(entry->steps) && entry->missed.empty()));
     same(inside(root / pathed("Heat (1995)/Heat (1995).nfo")), full);
 
-    // Sam brakujący identyfikator to już coś do dodania.
+    // A missing identifier alone is already something to add.
     const stdfs::path other = nooked("twa-l7-sam-identyfikator");
 
     const std::string lacking = "<movie><title>Heat</title><originaltitle>Heat</originaltitle></movie>";
@@ -501,11 +529,11 @@ TRIAL("Wykonanie: NFO bez zmian nietknięte, NFO nieczytelne i brak XML to odmow
     ought(there(blind, "Heat (1995)/Heat (1995).mkv"));
 }
 
-// --- Cofnięcie i ponowienie ----------------------------------------------------------------------
+// --- Undo and redo -------------------------------------------------------------------------------
 
-// NFO założone przez twa cofnięcie wkłada do kosza, a ponowienie wyjmuje. Dysk po cofnięciu jest taki
-// jak przed porządkowaniem, po ponowieniu — jak po nim.
-TRIAL("Cofnięcie: nowe NFO idzie do kosza, ponowienie je przywraca") {
+// Undo puts an NFO created by twa into the bin, and redo takes it out. After undo the disk is as it
+// was before tidying up, after redo as it was after it.
+TRIAL("Undo: a new NFO goes to the bin, and redo brings it back") {
     const stdfs::path root = nooked("twa-l7-cofnij-nowe");
 
     put(root, "heat.mkv", "film");
@@ -536,9 +564,9 @@ TRIAL("Cofnięcie: nowe NFO idzie do kosza, ponowienie je przywraca") {
     ought(there(root, "Heat (1995)/Heat (1995).mkv"));
 }
 
-// Uzupełnione NFO cofnięcie przywraca do wersji sprzed porządkowania — z `kept/` — razem ze starą
-// nazwą, a ponowienie wraca do uzupełnionego.
-TRIAL("Cofnięcie: uzupełnione NFO wraca do poprzedniej wersji, ponowienie do uzupełnionej") {
+// Undo restores a filled-in NFO to its version from before tidying up (from kept/), together with
+// the old name, and redo goes back to the filled-in one.
+TRIAL("Undo: a filled-in NFO returns to its previous version, and redo to the filled-in one") {
     const stdfs::path root = nooked("twa-l7-cofnij-uzupelnione");
 
     const std::string before = "<movie><title>Heat</title></movie>";
@@ -575,11 +603,11 @@ TRIAL("Cofnięcie: uzupełnione NFO wraca do poprzedniej wersji, ponowienie do u
     same(inside(root / pathed("Heat (1995)/Heat (1995).nfo")), filled);
 }
 
-// Plan cofnięcia pyta, co pod ścieżką zdąży się zmienić przed krokiem: miejsce, które wcześniejszy
-// krok opróżnia, a późniejszy zapełnia na nowo, jest zajęte — przez to, co tam przyjedzie. Wpis:
-// `zet` → `r`, `r` → `p`, `q` → `r`; cofnięcie wraca `q` z `r`, potem `p` do `r`, i dopiero wtedy
-// pyta, czy w `r` stoi to, co ma wrócić do `zet`.
-TRIAL("Cofnięcie: miejsce opróżnione i zapełnione przed krokiem jest zajęte") {
+// The undo plan asks what will have changed at a path before the step: a place that an earlier
+// step empties and a later one fills again is taken, by whatever arrives there. The entry: zet to r,
+// r to p, q to r; undo returns q from r, then p to r, and only then asks whether r holds what must
+// go back to zet.
+TRIAL("Undo: a place emptied and filled again before the step is taken") {
     const stdfs::path root = nooked("twa-l7-oproznione");
 
     put(root, "zet", "zet");
@@ -618,9 +646,9 @@ TRIAL("Cofnięcie: miejsce opróżnione i zapełnione przed krokiem jest zajęte
     ought(!there(root, "p") && !there(root, "r"));
 }
 
-// Wersji w `kept/` nie ma (ktoś sprzątnął `.twa`) — nie ma do czego wracać: pozycja jest nieznana,
-// a uzupełnione NFO zostaje.
-TRIAL("Cofnięcie: bez wersji w kept uzupełnione NFO zostaje") {
+// There is no version in kept/ (someone cleaned up .twa), so there is nothing to return to: the
+// item is unknown, and the filled-in NFO stays.
+TRIAL("Undo: without a version in kept the filled-in NFO stays") {
     const stdfs::path root = nooked("twa-l7-cofnij-bez-kept");
 
     put(root, "Heat (1995)/Heat (1995).mkv", "film");
@@ -641,11 +669,12 @@ TRIAL("Cofnięcie: bez wersji w kept uzupełnione NFO zostaje") {
     same(back.placements.front().standing, Standing::unknown);
 }
 
-// --- Opisy i plakaty przed wykonaniem ------------------------------------------------------------
+// --- Descriptions and posters before execution ---------------------------------------------------
 
-// `readied` pyta o szczegóły tylko pozycje z krokiem NFO, a gdy źródło milczy, zostawia je bez
-// szczegółów — wykonanie weźmie kartę kandydata. Pozycja bez NFO i bez plakatu nie pyta o nic.
-TRIAL("Przed wykonaniem: szczegóły dla NFO, bez nich karta kandydata") {
+// `readied` asks for details only for items with an NFO step, and when the source is silent it
+// leaves them without details, so execution takes the candidate's card. An item without an NFO and
+// without a poster asks nothing.
+TRIAL("Before execution: details for the NFO, and without them the candidate's card") {
     const stdfs::path root = nooked("twa-l7-szczegoly");
 
     put(root, "heat.mkv", "film");
@@ -671,10 +700,10 @@ TRIAL("Przed wykonaniem: szczegóły dla NFO, bez nich karta kandydata") {
     ought(!none.placements.front().described);
 }
 
-// Plakat na życzenie: pobrany, sprawdzony i położony w `.twa/incoming`, a krok przenosi go do
-// katalogu filmu jako `poster` z rozszerzeniem z tego, czym bajty są. Po wykonaniu leży w bibliotece,
-// `incoming` jest pusty, a cofnięcie wkłada plakat do kosza.
-TRIAL("Przed wykonaniem: plakat do incoming, wykonanie do biblioteki, cofnięcie do kosza") {
+// A poster on request: downloaded, checked and put in .twa/incoming, and a step moves it into the
+// film's folder as poster with the extension of whatever the bytes are. After execution it lies in
+// the library, incoming is empty, and undo puts the poster into the bin.
+TRIAL("Before execution: the poster goes to incoming, execution moves it into the library, undo into the bin") {
     const stdfs::path root = nooked("twa-l7-plakat");
 
     put(root, "heat.mkv", "film");
@@ -716,10 +745,11 @@ TRIAL("Przed wykonaniem: plakat do incoming, wykonanie do biblioteki, cofnięcie
     ought(there(root, "heat.mkv"));
 }
 
-// Plakat, który już jest — w katalogu albo jako plik towarzyszący — nie idzie z sieci: pozycja traci
-// `pictured`. Plakat, który nie przyszedł, nie jest JPEG-iem ani PNG-iem albo się nie dekoduje, nie
-// dochodzi; pozycja zostaje z `pictured`, żeby okno mogło to powiedzieć, a `incoming` jest pusty.
-TRIAL("Przed wykonaniem: plakat, który jest, nie idzie; zły plakat nie dochodzi") {
+// A poster that already exists, in the folder or as a companion file, is not fetched from the
+// network: the item loses `pictured`. A poster that did not arrive, is neither a JPEG nor a PNG, or
+// does not decode, is not added; the item keeps `pictured` so the window can say so, and incoming is
+// empty.
+TRIAL("Before execution: a poster that exists is not fetched, and a bad poster does not arrive") {
     const stdfs::path root = nooked("twa-l7-plakat-zly");
 
     put(root, "heat/heat.mkv", "film");
@@ -773,7 +803,7 @@ TRIAL("Przed wykonaniem: plakat, który jest, nie idzie; zły plakat nie dochodz
 
     ought(refused(huge, images()));
 
-    // Dobry plakat dochodzi — i tylko on zostaje w `incoming`, czekając na wykonanie.
+    // A good poster is added, and only it stays in incoming, waiting for execution.
     ought(!refused(picture(), images()));
 
     std::error_code why;
@@ -788,10 +818,10 @@ TRIAL("Przed wykonaniem: plakat, który jest, nie idzie; zły plakat nie dochodz
     same(left, std::size_t{1});
 }
 
-// Czego `readied` nie rusza: pozycji niepewnej (wykonanie i tak jej nie weźmie), pozycji, która
-// szczegóły już ma, i plakatu kandydata, który plakatu nie ma — takie pozycje nie wchodzą nawet do
-// licznika. Plakat idzie od źródła, którego identyfikator nosi kandydat.
-TRIAL("Przed wykonaniem: pewne, bez szczegółów, z plakatem — i od źródła kandydata") {
+// What `readied` leaves alone: a doubtful item (execution would not take it anyway), an item that
+// already has details, and the poster of a candidate that has no poster; such items do not even
+// enter the tally. The poster comes from the source whose identifier the candidate carries.
+TRIAL("Before execution: only certain items without details and with a poster, and from the candidate's source") {
     const stdfs::path root = nooked("twa-l7-czego-nie");
 
     put(root, "heat.mkv", "film");
@@ -835,7 +865,8 @@ TRIAL("Przed wykonaniem: pewne, bez szczegółów, z plakatem — i od źródła
     ought(ready.placements.front().described == heat().card);
     same(source->asked.size(), std::size_t{1});
 
-    // Dwa źródła: plakat daje to, którego identyfikator kandydat nosi, choć stoi drugie.
+    // Two sources: the poster comes from the one whose identifier the candidate carries, even though
+    // it stands second.
     const auto other = std::make_shared<Furnished>("inne");
 
     other->picture = picture();
@@ -850,8 +881,9 @@ TRIAL("Przed wykonaniem: pewne, bez szczegółów, z plakatem — i od źródła
     same(source->asked.size(), std::size_t{2});
 }
 
-// Plakatem nie jest katalog o nazwie plakatu ani plik z trzonem „poster", który obrazem nie jest.
-TRIAL("Przed wykonaniem: katalog poster.jpg i poster.txt to nie plakat") {
+// Neither a folder with a poster's name nor a file with the stem "poster" that is not an image is a
+// poster.
+TRIAL("Before execution: a folder poster.jpg and a poster.txt are not a poster") {
     const stdfs::path root = nooked("twa-l7-nie-plakat");
 
     put(root, "heat/heat.mkv", "film");
@@ -875,9 +907,9 @@ TRIAL("Przed wykonaniem: katalog poster.jpg i poster.txt to nie plakat") {
     ought(std::holds_alternative<Moved>(ready.placements.front().steps.back()));
 }
 
-// Przerwanie przed startem nie pyta o nic; pozycje idą dalej bez szczegółów. Resztki w `incoming`
-// starsze niż doba schodzą przy następnym przygotowaniu, świeże zostają.
-TRIAL("Przed wykonaniem: przerwanie nie pyta, stare resztki w incoming schodzą") {
+// A halt before the start asks nothing; the items go on without details. Leftovers in incoming older
+// than a day are removed at the next preparation, fresh ones stay.
+TRIAL("Before execution: a halt asks nothing, and old leftovers in incoming are removed") {
     const stdfs::path root = nooked("twa-l7-przerwane");
 
     put(root, "heat.mkv", "film");
@@ -910,10 +942,11 @@ TRIAL("Przed wykonaniem: przerwanie nie pyta, stare resztki w incoming schodzą"
     same(counted->done.load(), std::size_t{1});
 }
 
-// --- Biblioteka ----------------------------------------------------------------------------------
+// --- Library -------------------------------------------------------------------------------------
 
-// `described` jedzie w `library.json`; opis sprzed L7 go nie ma i pisze NFO, jak każda nowa biblioteka.
-TRIAL("Biblioteka: described w library.json, bez niego włączone") {
+// `described` travels in library.json; a description without it writes NFO files, like every new
+// library.
+TRIAL("Library: described is in library.json, and without it it is on") {
     const stdfs::path root = nooked("twa-l7-biblioteka");
 
     founded(film(root, false), twa::codecs::json()).await();
@@ -935,6 +968,7 @@ TRIAL("Biblioteka: described w library.json, bez niego włączone") {
 
 namespace {
 
+// The first tick box in the tree, depth first, or null.
 talcite::ui::Tick* ticked(talcite::ui::Node& under) {
     if (auto* one = dynamic_cast<talcite::ui::Tick*>(&under)) return one;
 
@@ -946,9 +980,9 @@ talcite::ui::Tick* ticked(talcite::ui::Node& under) {
 
 }
 
-// Okno biblioteki ma pole „Write NFO from source descriptions": nowa biblioteka zaczyna z nim
-// zaznaczonym, istniejąca — z tym, co ma w opisie; wartość okna niesie je dalej.
-TRIAL("Biblioteka: okno pokazuje i oddaje described") {
+// The library window has the box "Write NFO from source descriptions": a new library starts with it
+// ticked, an existing one with what its description says; the window's value carries it on.
+TRIAL("Library: the window shows and returns described") {
     const stdfs::path root = nooked("twa-l7-okno-biblioteki");
 
     twa::ui::LibraryDialog fresh{root, Inspection{}, std::nullopt};

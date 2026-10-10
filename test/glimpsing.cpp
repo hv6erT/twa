@@ -25,9 +25,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **U6a: szybki podgląd i Info w miejscu drugiego panelu.** Przedrostek Ctrl+X jak w MC, widok,
-// który idzie za wskazaniem czynnego panelu, ostatnie wskazanie wygrywa, pozycja półki to plakat
-// i karta, Tab do widoku i z powrotem, a panel pod widokiem czeka ze swoim stanem.
+// Quick view and Info in place of the other panel: the Ctrl+X prefix as in Midnight Commander, a
+// view that follows what the active panel points at, the last pointing wins, a shelf item shows
+// as poster and card, Tab into the view and back, and the panel under the view waits with its
+// state.
 namespace {
 
 namespace stdfs = std::filesystem;
@@ -36,15 +37,16 @@ using twa::ui::Look;
 
 constexpr talcite::ui::Mods ctrl{.ctrl = true};
 
+// Waits until the panel stands in this folder and has listed its entries.
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
     return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
 }
 
-// Katalog z dwoma plikami tekstowymi i podkatalogiem — po nazwach wiadomo, który wiersz który.
+// A folder with two text files and a subfolder; the names tell which row is which.
 stdfs::path laid(std::string_view name) {
     const stdfs::path base = nooked(name);
 
-    // Binarnie: na Windows tryb tekstowy dopisałby `\r` i rozmiar nie byłby tym samym.
+    // Binary mode: on Windows text mode would add `\r` and the size would not be the same.
     stdfs::create_directories(base / "kat");
     std::ofstream{base / "a.txt", std::ios::binary} << "pierwsza treść\n";
     std::ofstream{base / "b.txt", std::ios::binary} << "druga treść\n";
@@ -52,21 +54,23 @@ stdfs::path laid(std::string_view name) {
     return base;
 }
 
-// Wiersz pod wskazaniem na plik o nazwie — wskazanie przez tabelę, jak strzałkami.
+// Points the panel's table at the entry with this name, as the arrow keys would.
 void pointed_at(twa::ui::Panel& one, std::string_view name) {
     for (std::size_t at = 0; at < one.entries().size(); ++at)
         if (one.entries()[at].where.filename() == stdfs::path{name}) one.table()->which(at);
 }
 
+// Waits until the text appears somewhere on an 80x24 screen of the panels.
 bool seen(talcite::Loop& loop, twa::ui::Panels& one, std::string_view said) {
     return awaited(loop, [&one, said] { return anywhere(one.render({{0, 0}, {80, 24}}), said); });
 }
 
+// The image provider of the stb adapter behind a seam.
 talcite::Seam<talcite::ImageProvider> imaging() {
     return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()};
 }
 
-// Czerwony PNG 4x2 — najmniejszy, jaki dekoder przyjmie (ten sam, co w próbach podglądu).
+// A red 4x2 PNG, the smallest the decoder accepts (the same as in the preview trials).
 constexpr std::array<unsigned char, 73> reddish{
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
     0x04, 0x00, 0x00, 0x00, 0x02, 0x08, 0x02, 0x00, 0x00, 0x00, 0xf0, 0xca, 0xea, 0x34, 0x00, 0x00, 0x00, 0x10, 0x49,
@@ -75,11 +79,12 @@ constexpr std::array<unsigned char, 73> reddish{
 
 }
 
-// --- Przedrostek -----------------------------------------------------------------------------------
+// --- Prefix ---------------------------------------------------------------------------------------
 
-// Ctrl+X Q stawia szybki podgląd po drugiej stronie, drugi raz zdejmuje; Ctrl+X I — Info. Litera
-// po przedrostku nie trafia do szukania w panelu, a obcy klawisz i Esc tylko porzucają przedrostek.
-TRIAL("Ctrl+X: Q i I przełączają widok drugiej strony, obcy klawisz i Esc porzucają") {
+// Ctrl+X Q puts a quick view on the other side, and a second time takes it away; Ctrl+X I gives
+// Info. The letter after the prefix does not go to the panel's search, and a foreign key or Esc
+// only drops the prefix.
+TRIAL("Ctrl+X: Q and I toggle the view on the other side, a foreign key and Esc drop the prefix") {
     talcite::Loop loop;
 
     const stdfs::path base = laid("twa-przedrostek");
@@ -109,7 +114,7 @@ TRIAL("Ctrl+X: Q i I przełączają widok drugiej strony, obcy klawisz i Esc por
     ought(pressed(one, U'i'));
     ought(one.look(1) == Look::info);
 
-    // Obcy klawisz: przedrostek znika, nic się nie dzieje, litera nie szuka.
+    // A foreign key: the prefix goes away, nothing happens, and the letter does not search.
     ought(pressed(one, U'x', ctrl));
     ought(pressed(one, U'b'));
     ought(!one.prefixed());
@@ -121,18 +126,18 @@ TRIAL("Ctrl+X: Q i I przełączają widok drugiej strony, obcy klawisz i Esc por
     ought(!one.prefixed());
     ought(one.look(1) == Look::info);
 
-    // Szybki podgląd w miejscu Info — jeden widok naraz po tej stronie.
+    // Quick view in place of Info: one view at a time on this side.
     ought(pressed(one, U'x', ctrl));
     ought(pressed(one, U'q'));
     ought(one.look(1) == Look::quick);
 
-    // Bez przedrostka litera wraca do szukania.
+    // Without the prefix a letter goes back to searching.
     ought(pressed(one, U'b'));
     same(one.left()->search(), std::string{"b"});
 }
 
-// Przy otwartym oknie Ctrl+X nie jest przedrostkiem — okno ma własne klawisze.
-TRIAL("Ctrl+X: przy otwartym oknie nie ma przedrostka") {
+// With a window open, Ctrl+X is not a prefix: the window has its own keys.
+TRIAL("Ctrl+X: with a window open there is no prefix") {
     twa::Settings settings;
     twa::ui::Panels one{settings};
 
@@ -144,10 +149,11 @@ TRIAL("Ctrl+X: przy otwartym oknie nie ma przedrostka") {
     ought(!one.prefixed());
 }
 
-// --- Szybki podgląd --------------------------------------------------------------------------------
+// --- Quick view -----------------------------------------------------------------------------------
 
-// Widok idzie za wskazaniem: plik — jego treść, inny plik — inna, katalog — sama nazwa w ramce.
-TRIAL("Szybki podgląd: idzie za wskazaniem czynnego panelu") {
+// The view follows the pointing: a file shows its contents, another file other contents, and a
+// folder only its name in the frame.
+TRIAL("Quick view: follows what the active panel points at") {
     talcite::Loop loop;
 
     const stdfs::path base = laid("twa-szybki");
@@ -177,15 +183,15 @@ TRIAL("Szybki podgląd: idzie za wskazaniem czynnego panelu") {
     ought(one.quick()->blank());
     same(one.quick()->title(), std::string{"kat"});
 
-    // `..` — nic, nawet nazwy.
+    // `..` shows nothing, not even a name.
     one.left()->table()->which(0);
 
     ought(one.quick()->blank());
     same(one.quick()->title(), std::string{});
 }
 
-// Szybkie przewijanie: każde wskazanie anuluje czytanie poprzedniego, a zostaje ostatnie.
-TRIAL("Szybki podgląd: ostatnie wskazanie wygrywa") {
+// Fast scrolling: each pointing cancels reading the previous one, and the last one stays.
+TRIAL("Quick view: the last pointing wins") {
     talcite::Loop loop;
 
     const stdfs::path base = laid("twa-szybki-ostatnie");
@@ -213,9 +219,9 @@ TRIAL("Szybki podgląd: ostatnie wskazanie wygrywa") {
     ought(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
 }
 
-// Plik, którego nie da się otworzyć: napis w środku, bez okna — podgląd idzie za wskazaniem
-// i okno wyskakiwałoby przy samym przewijaniu.
-TRIAL("Szybki podgląd: plik nie do otwarcia — napis zamiast okna") {
+// A file that cannot be opened: a message inside, no window, since the view follows the pointing
+// and a window would pop up just from scrolling.
+TRIAL("Quick view: a file that cannot be opened gives a message instead of a window") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -239,8 +245,9 @@ TRIAL("Szybki podgląd: plik nie do otwarcia — napis zamiast okna") {
     ought(anywhere(top.render({{0, 0}, {60, 10}}), "Cannot open"));
 }
 
-// Pozycja półki: karta tekstem (tytuł z rokiem, rodzaj, cechy, fabuła akapitem) i plakat nad nią.
-TRIAL("Szybki podgląd: pozycja półki to plakat i karta") {
+// A shelf item: the card as text (title with year, kind, traits, plot as a paragraph) with the
+// poster above it.
+TRIAL("Quick view: a shelf item is a poster and a card") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -289,7 +296,7 @@ TRIAL("Szybki podgląd: pozycja półki to plakat i karta") {
         return view->poster()->held() && !view->poster()->busy();
     }));
 
-    // Ta sama pozycja z inną kartą — tekst się przepisuje, plakat zostaje.
+    // The same item with a different card: the text is rewritten, and the poster stays.
     film.card.description.set(twa::shelf::Trait::plot, std::string{"Inna fabuła."});
     what.item = film;
 
@@ -299,8 +306,8 @@ TRIAL("Szybki podgląd: pozycja półki to plakat i karta") {
     ought(view->poster()->held());
 }
 
-// Bez plakatu karta bierze cały pokój; bez szwu obrazów plakatu nikt nie czyta.
-TRIAL("Szybki podgląd: pozycja bez plakatu — sama karta") {
+// Without a poster the card takes the whole room; without an image seam nobody reads the poster.
+TRIAL("Quick view: an item without a poster shows the card alone") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -327,10 +334,11 @@ TRIAL("Szybki podgląd: pozycja bez plakatu — sama karta") {
     ought(anywhere(top.render({{0, 0}, {60, 10}}), "Ronin (1998)"));
 }
 
-// --- Info ------------------------------------------------------------------------------------------
+// --- Info -----------------------------------------------------------------------------------------
 
-// Info o pliku: nazwa, rozmiar dokładnie i zapisem z U5, czas zmiany; nośnik dochodzi z puli.
-TRIAL("Info: plik i nośnik") {
+// Info about a file: the name, the size exactly and in the short notation, the modification time;
+// the volume comes later from the pool.
+TRIAL("Info: the file and its volume") {
     talcite::Loop loop;
 
     const stdfs::path base = laid("twa-info");
@@ -356,7 +364,7 @@ TRIAL("Info: plik i nośnik") {
     ought(awaited(loop, [&one] { return one.info()->text().find("File system") != std::string::npos; }));
     ought(seen(loop, one, "Free space"));
 
-    // Nośnik to korzeń, na którym plik leży, a nie sam plik.
+    // The volume is the root the file lies on, not the file itself.
     {
         const std::string& all = one.info()->text();
         const std::size_t from = all.find("Volume");
@@ -376,8 +384,8 @@ TRIAL("Info: plik i nośnik") {
     ought(one.info()->text().find("a.txt") == std::string::npos);
 }
 
-// Pozycja półki w Info: wiersz stanu panelu i skład.
-TRIAL("Info: pozycja półki mówi stanem i składem") {
+// A shelf item in Info: the panel's status line and the contents.
+TRIAL("Info: a shelf item shows its state and contents") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -414,10 +422,10 @@ TRIAL("Info: pozycja półki mówi stanem i składem") {
     settled(loop);
 }
 
-// --- Strony, ognisko i menu ------------------------------------------------------------------------
+// --- Sides, focus and menu ------------------------------------------------------------------------
 
-// Tab przy widoku przenosi ognisko do widoku, drugi Tab wraca do panelu.
-TRIAL("Widok: Tab do widoku i z powrotem") {
+// Tab next to a view moves the focus into the view, and a second Tab goes back to the panel.
+TRIAL("View: Tab into the view and back") {
     talcite::Loop loop;
 
     const stdfs::path base = laid("twa-tab");
@@ -442,7 +450,7 @@ TRIAL("Widok: Tab do widoku i z powrotem") {
     ought(pressed(one, talcite::ui::Code::tab));
     ought(one.left()->table()->focused());
 
-    // Ctrl+X Q z ogniskiem w widoku też go zdejmuje, a ognisko wraca do panelu.
+    // Ctrl+X Q with the focus in the view also takes it away, and the focus returns to the panel.
     ought(pressed(one, talcite::ui::Code::tab));
     ought(pressed(one, U'x', ctrl));
     ought(pressed(one, U'q'));
@@ -450,9 +458,10 @@ TRIAL("Widok: Tab do widoku i z powrotem") {
     ought(one.left()->table()->focused());
 }
 
-// Menu „Lewy" → „Szybki widok" przy czynnym lewym: lewa strona staje się podglądem prawego panelu,
-// a ognisko przechodzi na prawy. „Lista plików" przywraca panel z jego katalogiem.
-TRIAL("Widok: z menu strony, a panel pod widokiem czeka ze swoim katalogiem") {
+// The "Left" → "Quick view" menu with the left panel active: the left side becomes a view of the
+// right panel, and the focus moves to the right one. "File listing" brings the panel back with its
+// folder.
+TRIAL("View: from the side menu, and the panel under the view waits with its folder") {
     talcite::Loop loop;
 
     const stdfs::path base = laid("twa-menu-widok");
@@ -485,8 +494,8 @@ TRIAL("Widok: z menu strony, a panel pod widokiem czeka ze swoim katalogiem") {
     same(one.left()->where(), base);
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "a.txt"));
 
-    // Widok jest jeden naraz: Info po prawej, potem szybki widok z menu lewego — prawy wraca do listy,
-    // a ognisko na nim.
+    // There is one view at a time: Info on the right, then a quick view from the left menu; the
+    // right side goes back to the listing, and the focus is on it.
     one.left()->table()->focus();
     one.look(1, Look::info);
 
@@ -499,8 +508,9 @@ TRIAL("Widok: z menu strony, a panel pod widokiem czeka ze swoim katalogiem") {
     ought(one.right()->table()->focused());
 }
 
-// Alt+F1 na stronie z widokiem przywraca panel i daje mu ognisko — „Ten komputer" ma być widać.
-TRIAL("Widok: Alt+F1 przywraca lewy panel") {
+// Alt+F1 on a side with a view brings the panel back and gives it the focus, since "This computer"
+// has to be visible.
+TRIAL("View: Alt+F1 brings back the left panel") {
     talcite::Loop loop;
 
     const stdfs::path base = laid("twa-altf1-widok");

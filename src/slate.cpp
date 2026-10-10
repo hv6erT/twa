@@ -13,44 +13,47 @@
 
 namespace twa::ui {
 
-// **Kartka na cały ekran zamiast paneli** — wspólna część podglądu i edytora. Obie były tą samą
-// klasą napisaną dwa razy: ta sama baza, ten sam kształt `Column{Strip{status}, treść}`, te same
-// pola, ten sam `wants` i to samo zwalnianie treści przy zamknięciu. Różnice są trzy: typ treści,
-// nazwy ról i to, co pisze wiersz stanu — i tylko one zostają w potomkach.
+// A full-screen slate shown instead of the panels: the part shared by the preview and the editor.
+// Both have the same base, the same shape `Column{Strip{status}, content}`, the same fields, the
+// same `wants` and the same release of the content on close. They differ in three things only: the
+// type of the content, the names of the roles and what the status line says, and only those are
+// left to the subclasses.
 //
-// Ekran zyskuje na tym najwięcej: zamiast pytać dwa obiekty „czy to ty stoisz na ekranie?"
-// (przez porównywanie rodzica z ciałem legendy) trzyma jeden wskaźnik `open_`. Rozgałęzienie i tak
-// by rosło — w menu `Left`/`Right` stoją już `Quick view`, `Info` i `Tree`, czekające na treść.
+// The screen benefits most: instead of asking two objects whether they are the one on the screen,
+// it holds a single pointer to the open slate. The branching would only grow otherwise: the Left
+// and Right menus already list Quick view, Info and Tree, which wait for their content.
 //
-// Treść wchodzi przez konstruktor, a nie przez osobne wołanie po nim, żeby nie powtórzyć błędu,
-// który właśnie wyjęliśmy z panelu: niezmiennik trzymany kolejnością wołań, a nie budową. Potomek
-// tworzy swój widżet w konstruktorze delegującym i przekazuje ten sam wskaźnik dwa razy — raz
-// w górę do kartki, raz do własnego pola o właściwym typie. Treść stoi w pudełku na cały pokój
-// (`holder_`) i potomek może ją **przepinać** (`content`), nie tworzyć od nowa — podgląd ma trzy
-// treści i przełącza je przy każdym spełnieniu.
+// The content comes in through the constructor, not through a separate call after it, so that the
+// invariant is held by construction and not by the order of calls. A subclass creates its widget in
+// a delegating constructor and passes the same pointer twice: once up to the slate, once to its own
+// field of the proper type. The content stands in a box that fills the room (`holder_`), and a
+// subclass can swap it (`content`) instead of creating it anew: the preview has three kinds of
+// content and switches between them on every fulfilment.
 //
-// **Każda treść wchodzi tak samo: zapowiedź, potem spełnienie.** `await(where, head)` stawia
-// w pudełku ramkę z nazwą pliku i tym, co o nim wiadomo z nagłówka — długością, a w podglądzie
-// obrazu wymiarami — i kartka sama bierze ognisko, żeby klawisze nie spadły pod spód; plik czyta
-// się w tym czasie na puli. Spełnieniem jest `show`: wersja z bajtami jest wspólna i wirtualna,
-// żeby ekran mógł wołać przez `Slate&`, podgląd dokłada źródła. Każde liczy się tylko dla
-// ścieżki, na którą kartka czeka (`expects`) — wynik dla pliku już zamkniętego albo zamienionego
-// na inny nie ma prawa wejść, dlatego `show` bez `await` nie robi nic. Treść z ręki idzie tą samą
-// drogą: `await` i `show` jedno po drugim, ramka nie maluje się ani razu. `clear()` kończy czekanie.
+// Every content arrives the same way: an announcement, then a fulfilment. `await(where, head)` puts
+// in the box a frame with the file name and what the file's header tells (its length, and the
+// dimensions for an image preview), and the slate takes the focus itself so that keys do not fall
+// through to what lies below; meanwhile the file is read on the pool. The fulfilment is `show`: the
+// version with bytes is shared and virtual, so the screen can call it through the base class, and
+// the preview adds its own sources. Each counts only for the path the slate is waiting for
+// (`expects`): a result for a file already closed or replaced by another must not get in, which is
+// why `show` without `await` does nothing. Content handed over directly goes the same way, `await`
+// and `show` one right after the other, so the frame is never painted. `clear()` ends the waiting.
 //
-// Ognisko: przy ramce trzyma je kartka (`focusable()`), poza nią potomek mówi, czy bierze je sam
-// (obraz) czy oddaje treści (`entered()`: przeglądarka, edytor). Przepięcie treści przenosi
-// ognisko za nią, żeby to, co stało pod ramką, było od razu pod ręką.
-// **Wiersz stanu obu kartek ma jedną rolę**, `twa.status` — tak jak w MC, gdzie
-// `mcview_display_status` i `edit_status` na pełnym ekranie ustawiają tę samą stałą
-// `STATUSBAR_COLOR`. Rozchodzą się dopiero w edytorze w oknie, gdzie wiersz stanu jest kawałkiem
-// ramki i bierze `EDITOR_FRAME_COLOR` — trybu okienkowego nie mamy. Osobne `twa.preview.status`
-// stało w skórkach z wartościami co do wpisu takimi samymi, co `twa.status`, i wypadło.
+// Focus: while the frame is shown, the slate holds it (`focusable()`); otherwise the subclass says
+// whether it takes the focus itself (the image) or hands it to the content (`entered()`: the
+// viewer, the editor). Swapping the content moves the focus with it, so whatever replaced the frame
+// is at hand at once.
 //
-// Sama kartka roli nie nadaje sobie wcale: `Node::paint` nie zamalowuje przydzielonego prostokąta
-// własnym stylem, więc nikt jej nie czyta. MC też barwy pojemnika nie zna — treść maluje przez
-// `VIEWER_NORMAL_COLOR` albo `EDITOR_NORMAL_COLOR`, a `EDITOR_BACKGROUND_COLOR` to tło pulpitu pod
-// oknami edytora, czyli znów tryb okienkowy.
+// The status line of both slates has one role, `twa.status`, as in Midnight Commander, where the
+// full-screen viewer and editor set the same status bar color. They differ there only in the
+// windowed editor, where the status line is part of the frame and takes the editor frame color;
+// twa has no windowed mode.
+//
+// The slate gives itself no role at all: `Node::paint` does not fill the assigned rectangle with the
+// node's own style, so nobody would read it. Midnight Commander knows no container color either:
+// the content paints with the viewer's or the editor's normal color, and the editor background
+// color is the desktop under the editor windows, which again belongs to the windowed mode.
 Slate::Slate(const std::shared_ptr<talcite::ui::Node>& inside)
     : status_(std::make_shared<talcite::ui::Span>("")),
       holder_(std::make_shared<talcite::ui::Box>()),
@@ -69,29 +72,32 @@ Slate::Slate(const std::shared_ptr<talcite::ui::Node>& inside)
     children().add(column);
 }
 
-// Zapowiedź: to, co było, schodzi od razu — kartka nie ma prawa pokazywać starego pliku pod nową
-// nazwą — a na jego miejsce wchodzi ramka z tym, co o pliku wiadomo (`foretold`). **Wołana dwa
-// razy na ten sam plik jest jedną zapowiedzią, lepiej poinformowaną:** ekran woła ją z pustą głową
-// w chwili wyboru, zanim cokolwiek przeczyta, i drugi raz z nagłówkiem, gdy ten wróci z puli —
-// wtedy nic nie schodzi, dochodzi tylko podpis. Inaczej ramka migałaby pustką między jednym
-// a drugim, a `emptied()` zwalniałoby nic.
+// Announces a file. Whatever was shown goes at once, since the slate must never show an old file
+// under a new name, and in its place comes the frame with what is known about the file
+// (`foretold`). Called twice for the same file, it is one announcement, better informed: the screen
+// calls it with an empty head at the moment of choice, before reading anything, and again with the
+// header once that comes back from the pool. The second call removes nothing and only adds the
+// caption. Otherwise the frame would flash empty between the two, and `emptied()` would release
+// nothing.
 void Slate::await(std::filesystem::path where, Head head) {
     std::string title = talcite::fs::to_string(where.filename());
 
     awaited(std::move(where), std::move(title), std::move(head));
 }
 
-// **Treść bez pliku** — wyjście polecenia — pod samym tytułem. Tytuł jest wtedy zarazem kluczem
-// spełnienia (`show` z tą samą drogą z tekstu); dawniej szedł jako ścieżka i ramka pokazywała jego
-// ostatni człon — „Run tests/unit" jako „unit". Osobna nazwa, a nie drugie `await`: przeciążenie
-// na ścieżce i napisie jest dwuznaczne dla każdego literału i po cichu łapie `std::string`
-// podany tam, gdzie chodziło o plik.
+// Announces content without a file, such as the output of a command, under a bare title. The title
+// is then also the key of the fulfilment (`show` with the path made from the same text), and the
+// frame shows the whole title, so "Run tests/unit" is not cut down to "unit". It has its own name
+// rather than being a second `await`: an overload on a path and on a string is ambiguous for every
+// literal and silently catches a `std::string` passed where a file was meant.
 void Slate::announce(std::string title, Head head) {
     std::filesystem::path where = talcite::fs::from_string(title);
 
     awaited(std::move(where), std::move(title), std::move(head));
 }
 
+// The common part of `await` and `announce`. For a new path it drops the old content (`emptied()`)
+// and puts up the frame with the title; for the awaited path it only refreshes the caption.
 void Slate::awaited(std::filesystem::path where, std::string title, Head head) {
     if (!expects(where)) {
         stands(std::move(where));
@@ -109,19 +115,21 @@ void Slate::awaited(std::filesystem::path where, std::string title, Head head) {
     inscribed(foretold(head));
 }
 
-// Co mówi ramka, zanim dojdzie treść: domyślnie długość pliku — plik sieciowy ładuje się chwilę
-// i człowiek ma wiedzieć, na ile czeka. Bajty ani zero bajtów nic nie znaczą: nic nie czytaliśmy.
-// Podgląd nadpisuje dla obrazu wymiarami.
+// What the frame says before the content arrives: by default the file's length, because a file on
+// the network takes a while to load and the user should know how much is coming. Neither the bytes
+// nor zero bytes mean anything here: nothing has been read yet. The preview overrides this with the
+// dimensions of an image.
 std::string Slate::foretold(const Head& head) const { return head.whole > 0 ? spoken(head.whole) : std::string{}; }
 
-// Straż spełnienia, jedna dla wszystkich `show`: czekamy, i to na ten plik. Wynik dla pliku już
-// zamkniętego albo zamienionego na inny nie ma prawa wejść.
+// The guard of every `show`: true only when the slate is waiting, and for this very file. A result
+// for a file already closed or replaced by another must not get in.
 bool Slate::expects(const std::filesystem::path& where) const { return awaiting() && where == where_; }
 
-// Napis pośrodku ramki — to, co o treści wiadomo, zanim dojdzie: wymiary obrazu, długość pliku.
-// Wyśrodkowany w poziomie przez `Span`, w pionie przez pudełko-odstęp, które chce połowy wolnego
-// miejsca; pusty napis opróżnia ramkę. Ramka jest jedna na całe życie kartki, więc wchodzi
-// tu tylko przy czekaniu — po spełnieniu i tak nikt jej nie widzi.
+// The caption in the middle of the frame: what is known about the content before it arrives (the
+// image's dimensions, the file's length). `Span` centers it horizontally, and a spacer box that
+// wants half of the free room centers it vertically; an empty caption empties the frame. There is
+// one frame for the whole life of the slate, so it is touched only while waiting; after the
+// fulfilment nobody sees it anyway.
 void Slate::inscribed(std::string what) {
     frame_->children().clear();
 
@@ -140,17 +148,20 @@ void Slate::inscribed(std::string what) {
     frame_->children().add(column);
 }
 
+// Whether the slate is still waiting, that is, whether the frame is the content.
 bool Slate::awaiting() const { return content() == frame_.get(); }
 
+// The slate itself takes the focus only while the frame is shown.
 bool Slate::focusable() const { return awaiting(); }
 
+// Focuses the slate while waiting; otherwise the subclass decides where the focus goes (`entered()`).
 void Slate::focus() {
     if (focusable()) Node::focus();
     else entered();
 }
 
-// Przepięcie treści: pudełko trzyma dokładnie jedno dziecko, a `Children::add` odmawia węzłowi,
-// który ma już rodzica — dlatego najpierw zdejmujemy. Ognisko idzie za treścią.
+// Swaps the content. The box holds exactly one child, and `Children::add` refuses a node that
+// already has a parent, so the old child is taken off first. The focus follows the content.
 void Slate::content(const std::shared_ptr<talcite::ui::Node>& inside) {
     if (content() == inside.get()) return;
 
@@ -162,18 +173,19 @@ void Slate::content(const std::shared_ptr<talcite::ui::Node>& inside) {
     if (had && root() != nullptr) focus();
 }
 
+// The current content, or null when the box is empty.
 talcite::ui::Node* Slate::content() const {
     return holder_->children().many() > 0 ? holder_->children()[0].get() : nullptr;
 }
 
-// Ścieżka osobno od treści, ale **oba wołania stoją obok siebie w jednym `show`** potomka i nigdzie
-// indziej — dlatego to `protected`, a nie publiczny ustawiacz w rodzaju tego, który w panelu
-// zostawiał szparę między nową ścieżką a starą treścią.
+// Sets the path apart from the content, but both calls stand next to each other in a subclass's
+// `show` and nowhere else. That is why this is `protected` and not a public setter, which would
+// leave a gap between a new path and old content.
 void Slate::stands(std::filesystem::path given) { where_ = std::move(given); }
 
-// Zamknięcie zwalnia treść: podgląd trzyma otwarty plik przez `Feed`, edytor cały dokument.
-// Wiersz stanu gaśnie tutaj, a nie przy najbliższym malowaniu, bo zamknięta kartka wychodzi
-// z drzewa i już się nie maluje.
+// Closing releases the content: the preview holds an open file through `Feed`, the editor the whole
+// document. The status line is cleared here and not at the next paint, because a closed slate leaves
+// the tree and is not painted again.
 void Slate::clear() {
     where_.clear();
     title_.clear();
@@ -184,18 +196,17 @@ void Slate::clear() {
     emptied();
 }
 
-// „Biorę wszystko, co dostanę" — domyślne `Node::wants` pyta pierwsze dziecko, a kartka ma zająć
-// cały ekran pod paskiem klawiszy.
+// Takes all the room it is given. The default `Node::wants` asks the first child, but the slate has
+// to fill the whole screen under the key bar.
 talcite::ui::Size Slate::wants(talcite::ui::Size room) const { return room; }
 
-// **Wiersz stanu składa się przy każdej klatce** — bo tylko tu znana jest przydzielona szerokość,
-// której edytor potrzebuje na rozepchnięcie nazwy i położenia do przeciwnych brzegów.
+// The status line is composed on every frame, because only here is the assigned width known, and
+// the editor needs it to push the name and the position to opposite edges.
 //
-// Że podgląd i edytor odświeżały go dwiema drogami (podgląd z uchwytu na `ScrollEvent`, edytor
-// w `paint`), było różnicą co do **chwili**, nie co do treści. Chwila jest teraz jedna, a koszt
-// wyrównuje potomek: edytor składa napis na miejscu, bo `line()` i `column()` to sięgnięcie po
-// pole, a podgląd oddaje napis złożony wcześniej, bo `Viewer::at()` pyta szpulę o bajt i przy
-// oknie wysokim na kilkadziesiąt wierszy nie jest to sięgnięcie po pole.
+// There is one moment for it, and each subclass balances the cost: the editor composes the text on
+// the spot, because `line()` and `column()` only read a field, while the preview returns text
+// composed earlier, because `Viewer::at()` asks the spool for a byte, and in a window dozens of lines
+// high that is not just reading a field.
 talcite::View Slate::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     if (!where_.empty()) status_->text(says(given.wide));
 

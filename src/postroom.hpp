@@ -17,17 +17,12 @@
 
 namespace twa::ui {
 
-// **Skrzynki ze znajomymi na ekranie** (S2d): wykaz i propozycje, przegląd skrzynki, która płynie do
-// nas, pobranie wybranego przez demona i wrzutka z poczekalni. Klasa ekranu jak `Mailroom`; z demonem
-// rozmawia przez `Shareroom`.
 class Panels::Postroom {
 public:
     explicit Postroom(Panels& panels);
 
     void open_list(std::optional<std::string> cursor = {});
 
-    // Panel wszedł do katalogu albo twa coś do niego zapisało: skrzynka, która płynie do nas,
-    // przegląda się; ta, która płynie od nas, daje znać znajomemu.
     void looked(const std::filesystem::path& where, bool written);
 
     void heard(const talcite::json::Value& event);

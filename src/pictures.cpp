@@ -13,11 +13,11 @@
 
 #include "guarded.hpp"
 
-// **Plakat, zanim trafi do biblioteki** (4.6): to, co przyszło z sieci, musi być JPEG-iem albo
-// PNG-iem po pierwszych bajtach, zmieścić się w granicy rozmiaru i zdekodować — tą samą drogą
-// i z tą samą granicą pikseli co podgląd F3. Sprawdzenie nie ufa ani nagłówkom HTTP, ani
-// rozszerzeniu z adresu: rozszerzenie pliku bierze się z tego, czym bajty są. Nic pobranego nie jest
-// uruchamiane ani otwierane cudzym programem.
+// A poster before it enters the library: what came from the network must be a JPEG or a PNG by
+// its first bytes, fit within the size limit and decode, by the same path and with the same pixel
+// limit as the F3 viewer. The check trusts neither the HTTP headers nor the extension in the
+// address: the file's extension comes from what the bytes are. Nothing downloaded is run or opened
+// with another program.
 namespace twa::shelf {
 
 namespace {
@@ -25,7 +25,8 @@ namespace {
 constexpr std::array<unsigned char, 3> jpeg{0xFF, 0xD8, 0xFF};
 constexpr std::array<unsigned char, 8> png{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
 
-// Przedrostek: porównanie staje na krótszym z dwóch, więc bajtów za mało to po prostu „nie ten".
+// Whether the bytes start with the given prefix. The comparison stops at the shorter of the two,
+// so too few bytes simply means "not this one".
 template <std::size_t Many>
 bool starts(const talcite::Bytes& got, const std::array<unsigned char, Many>& with) {
     return std::mismatch(with.begin(), with.end(), got.begin(), got.end(), [](unsigned char one, std::byte other) {
@@ -37,7 +38,8 @@ bool starts(const talcite::Bytes& got, const std::array<unsigned char, Many>& wi
 
 namespace {
 
-// Kolejne źródło po odmowie poprzedniego; po ostatnim — odmowa „nie ma plakatu".
+// Asks the sources in turn from `at` on, moving to the next when one refuses, and resolves with
+// the first poster that arrives; after the last source it rejects with "no poster".
 talcite::Promise<talcite::Bytes> asked_for(std::vector<talcite::Seam<Source>> these, std::size_t at, Candidate one) {
     if (at >= these.size())
         return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
@@ -62,6 +64,8 @@ talcite::Promise<talcite::Bytes> asked_for(std::vector<talcite::Seam<Source>> th
 
 }
 
+// The file extension from the first bytes: ".jpg" or ".png", empty when it is neither a JPEG nor a
+// PNG.
 std::string ending_of(const talcite::Bytes& got) {
     if (starts(got, jpeg)) return ".jpg";
 
@@ -70,6 +74,10 @@ std::string ending_of(const talcite::Bytes& got) {
     return {};
 }
 
+// Checks a poster: a JPEG or a PNG no larger than `poster_most` (16 MiB), whose first frame decodes
+// within talcite's pixel limit (`ceiling`). The HTTP client has its own size limit; this one
+// guards the same thing no matter where the bytes came from. Returns the extension; a bad file
+// throws std::runtime_error.
 std::string proven(const talcite::Bytes& got, const talcite::Seam<talcite::ImageProvider>& images) {
     if (got.size() > poster_most) throw std::runtime_error{"The poster is too large."};
 
@@ -77,7 +85,7 @@ std::string proven(const talcite::Bytes& got, const talcite::Seam<talcite::Image
 
     if (ending.empty()) throw std::runtime_error{"The poster is neither JPEG nor PNG."};
 
-    // Bez dekodera `decoded` rzuca — plakat, którego nie ma czym sprawdzić, nie przechodzi.
+    // Without a decoder `decoded` throws: a poster that nothing can check does not pass.
     bool held = false;
 
     try {
@@ -91,9 +99,10 @@ std::string proven(const talcite::Bytes& got, const talcite::Seam<talcite::Image
     return ending;
 }
 
-// **Plakat od tego, kto go ma.** Adres plakatu umie pobrać tylko źródło, które go dało — prowadzące
-// albo to, od którego plakat przeszedł przy zlewaniu (`pictured`). Bez adresu pytamy po kolei źródła,
-// które po identyfikatorach karty mają dla niej obraz (`pictures`), i bierzemy pierwszy, który przyjdzie.
+// The candidate's poster, from whoever has it. Only the source that gave a poster address can
+// download it: the leading source, or the one the poster came from when candidates were merged
+// (`pictured`). Without an address we ask, in turn, the sources that have a picture for the card by
+// its identifiers (`pictures`), and take the first one that arrives.
 talcite::Promise<talcite::Bytes> posted(const Search& search, const Candidate& one) {
     const std::string owner = one.pictured.empty() ? one.source : one.pictured;
 
@@ -110,12 +119,17 @@ talcite::Promise<talcite::Bytes> posted(const Search& search, const Candidate& o
     return asked_for(std::move(picturing), 0, one);
 }
 
+// Whether `posted` has anyone to ask: the candidate has a poster address, or some source has a
+// picture for its card. Cover Art Archive gives the cover of a MusicBrainz album even though
+// MusicBrainz itself gives no address.
 bool picturable(const Search& search, const Candidate& one) {
     return !one.poster.empty() ||
            std::any_of(search.sources.begin(), search.sources.end(),
                        [&one](const talcite::Seam<Source>& each) { return each.provider().pictures(one.card); });
 }
 
+// The stem of an item's picture file in its directory: "poster" for a film or series, "folder" for
+// an album. Plex, Jellyfin, Emby and Kodi read these names.
 std::string_view pictured_as(Kind kind) { return kind == Kind::album ? "folder" : "poster"; }
 
 }

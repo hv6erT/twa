@@ -14,15 +14,17 @@
 #include "kit/kit.hpp"
 #include "talcite/json.hpp"
 
-// **Źródło MusicBrainz** (L12c) — albumy jako grupy wydań, poza rdzeniem twa, na szwie `Fetcher`.
-// Klucza nie ma, a dane rdzenia (tytuły, wykonawcy, daty, powiązania) leżą na CC0; gatunki są na
-// CC BY-NC-SA, więc źródło stoi w „O programie" i w pomocy. Szukanie bierze tytuł i wykonawcę albumu
-// (rok waży ocena u nas), szczegóły — wykonawców, rok pierwszego wydania, gatunki i numer Wikidata
-// z powiązań, po którym kartę dopełniają Wikidata i Wikipedia. Album rozpoznany ze znaczników niesie
-// numer grupy wydań — takiego MusicBrainz nie szuka, tylko dopełnia (`knows`, `added`).
+// The MusicBrainz source: albums as release groups, outside the core of twa, on the `Fetcher` seam.
+// It needs no key. The core data (titles, artists, dates, relations) is CC0, but genres are
+// CC BY-NC-SA, so the source is credited in About and in the help. A search sends the album's title
+// and artist (the year is weighed by our own scoring); the details bring the artists, the year of the
+// first release, the genres and the Wikidata number from the relations, through which Wikidata and
+// Wikipedia complete the card. An album recognized from its tags already carries a release-group
+// number; such an album is not searched for, only completed (`knows`, `added`).
 //
-// MusicBrainz przyjmuje jedno zapytanie na sekundę z adresu i chce User-Agenta z nazwą programu; ten
-// dokłada `Fetcher`. Odstęp trzyma kolejka (`spacing`), 503 po przekroczeniu ponawia sama.
+// MusicBrainz accepts one request per second from an address and wants a User-Agent with the
+// program's name; `Fetcher` adds it. The queue keeps the gap (`spacing`) and retries a 503 sent
+// after the limit was exceeded on its own.
 namespace twa::sources::musicbrainz {
 
 namespace {
@@ -46,7 +48,8 @@ constexpr std::size_t genres_most = 8;
 
 constexpr std::string_view group_key = "musicbrainzreleasegroup";
 
-// Fraza w cudzysłowie zapytania Lucene: w środku znaczą tylko ukośnik wsteczny i cudzysłów.
+// The text as a quoted phrase of a Lucene query. Inside quotes only the backslash and the double
+// quote are special, so only those are escaped.
 std::string phrased(std::string_view text) {
     std::string made = "\"";
 
@@ -59,7 +62,8 @@ std::string phrased(std::string_view text) {
     return made + "\"";
 }
 
-// Rok z daty MusicBrainz: „1979-11-30", „1979-11" albo samo „1979".
+// The year of a MusicBrainz date, which is "1979-11-30", "1979-11" or just "1979". Returns nothing
+// for a missing or malformed date and for year 0.
 std::optional<int> year_of(const std::string* date) {
     if (date == nullptr || date->size() < 4) return std::nullopt;
 
@@ -76,7 +80,8 @@ std::optional<int> year_of(const std::string* date) {
     return made > 0 ? std::optional<int>{made} : std::nullopt;
 }
 
-// Wykonawcy grupy tak, jak MusicBrainz ich podaje: imiona z łącznikami („Simon & Garfunkel", „X feat. Y").
+// The group's artists as MusicBrainz credits them: names with their join phrases
+// ("Simon & Garfunkel", "X feat. Y").
 std::string credited(const json::Value& group) {
     const json::Value* credit = json::member(group, "artist-credit");
 
@@ -93,6 +98,7 @@ std::string credited(const json::Value& group) {
     return made;
 }
 
+// The MusicBrainz id of the first credited artist, or null when the group credits nobody.
 const std::string* first_artist(const json::Value& group) {
     const json::Value* credit = json::member(group, "artist-credit");
 
@@ -103,8 +109,9 @@ const std::string* first_artist(const json::Value& group) {
     return artist != nullptr ? text_of(*artist, "id") : nullptr;
 }
 
-// Karta z grupy wydań: tytuł, wykonawcy, rok pierwszego wydania, numery grupy i pierwszego wykonawcy
-// pod kluczami NFO (te same, co ze znaczników), składanka z typu dodatkowego.
+// A card from a release group: title, artists, year of the first release, the ids of the group and
+// of the first artist under the NFO keys (the same ones the tags use), and the compilation flag from
+// the secondary type. Returns nothing when the group lacks an id or a title.
 std::optional<Card> carded(const json::Value& group) {
     const std::string* id = text_of(group, "id");
     const std::string* title = text_of(group, "title");
@@ -132,7 +139,8 @@ std::optional<Card> carded(const json::Value& group) {
     return made;
 }
 
-// Szczegóły dokładane do karty: gatunki od najczęściej głosowanego i numer Wikidata z powiązań.
+// Adds the details to the card: the genres, most voted first, and the Wikidata number from the
+// relations.
 void detailed_into(Card& made, const json::Value& group) {
     if (const json::Value* genres = json::member(group, "genres"); genres != nullptr && genres->array() != nullptr) {
         std::vector<std::pair<std::int64_t, std::string>> voted;
@@ -176,26 +184,34 @@ void detailed_into(Card& made, const json::Value& group) {
 
 class Musicbrainz : public shelf::Source, public std::enable_shared_from_this<Musicbrainz> {
 public:
+    // A source that asks MusicBrainz through the fetcher, paced by the queue as the setting says.
     Musicbrainz(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting)
         : codec_(std::move(codec)),
           queue_(std::move(fetcher), kit::Pace{setting.together, setting.attempts, setting.pause, setting.spacing}) {}
 
+    // The name shown to the user.
     [[nodiscard]] std::string_view name() const override { return "MusicBrainz"; }
 
+    // The id under which settings and candidates refer to this source.
     [[nodiscard]] std::string_view id() const override { return "musicbrainz"; }
 
+    // The release group's page on musicbrainz.org, or an empty string for a card without a group id.
     [[nodiscard]] std::string address(const Card& one) const override {
         const std::string* group = kit::known_as(one, group_key);
 
         return group == nullptr ? std::string{} : "https://musicbrainz.org/release-group/" + *group;
     }
 
+    // MusicBrainz is asked only about albums.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::album; }
 
+    // True for an album that already carries a release-group id, which needs no search.
     [[nodiscard]] bool knows(const Card& one) const override {
         return one.identity.kind == Kind::album && kit::known_as(one, group_key) != nullptr;
     }
 
+    // Searches release groups by title and, when known, artist; at most `searched_most` candidates.
+    // Anything other than an album with a title resolves to an empty list without a request.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue) override {
         if (wanted.kind != Kind::album || wanted.title.empty())
             return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
@@ -223,8 +239,11 @@ public:
             });
     }
 
+    // The full card of a chosen candidate, whose id is the release-group id.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return looked(one.id); }
 
+    // What MusicBrainz adds to a card that already has a release-group id; an empty description for
+    // a card without one.
     [[nodiscard]] talcite::Promise<shelf::Description> added(Card known, Tongue) override {
         const std::string* group = kit::known_as(known, group_key);
 
@@ -234,6 +253,7 @@ public:
         return looked(*group).then([](Card got) { return got.description; });
     }
 
+    // Always rejects: covers come from the Cover Art Archive, not from MusicBrainz.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
             reject(std::make_exception_ptr(broken("MusicBrainz keeps no covers; they live in the Cover Art Archive.")));
@@ -241,7 +261,7 @@ public:
     }
 
 private:
-    // Grupa wydań z wykonawcami, gatunkami i powiązaniami — jedno zapytanie.
+    // A release group with its artists, genres and relations, in a single request.
     [[nodiscard]] talcite::Promise<Card> looked(const std::string& group) {
         return asked("/ws/2/release-group/" + encoded(group) + "?inc=artist-credits+genres+url-rels&fmt=json")
             .then([group](const json::Value& got) {
@@ -255,7 +275,8 @@ private:
             });
     }
 
-    // Odpowiedź 200 z JSON-em; inna to zepsuta rozmowa — ze zdaniem MusicBrainz, gdy je dało (`error`).
+    // The decoded JSON of a 200 answer. Any other status is a failed exchange; the exception carries
+    // MusicBrainz's own explanation (its error field) when the answer gave one.
     [[nodiscard]] talcite::Promise<json::Value> asked(std::string target) {
         const auto self = shared_from_this();
 
@@ -286,6 +307,7 @@ private:
 
 }
 
+// Creates the MusicBrainz source.
 std::shared_ptr<shelf::Source> source(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting) {
     return std::make_shared<Musicbrainz>(std::move(fetcher), std::move(codec), setting);
 }

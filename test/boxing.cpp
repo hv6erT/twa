@@ -26,9 +26,9 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Skrzynki ze znajomymi** (S2d): rdzeń bez sieci — skrzynka, jej zapis, poczekalnia, pobranie
-// wybranych plików z zapisem — i dwa demony na pętli zwrotnej: propozycja, zgoda, las skrzynki,
-// pobranie, wiadomość o nowym, zamknięcie i odmowy.
+// Mailboxes with friends: the core without the network (a mailbox, its record on disk, the staging
+// area, a fetch of chosen files with its record) and two daemons on the loopback: proposal,
+// agreement, the mailbox's forest, fetching, the news notice, closing and refusals.
 
 namespace {
 
@@ -42,8 +42,10 @@ using talcite::json::Array;
 using talcite::json::Object;
 using talcite::json::Value;
 
+// A daemon with its state under `root`, serving on loopback with a short wait.
 Giving both(const stdfs::path& root) { return Giving{root, Arranged{0, std::nullopt, nullptr, 300ms, true}}; }
 
+// Polls the condition every 20 ms until it holds or `times` patiences pass; true if it held.
 bool eventually(const std::function<bool()>& holds, int times = 3) {
     const auto until = std::chrono::steady_clock::now() + patience * times;
 
@@ -56,6 +58,7 @@ bool eventually(const std::function<bool()>& holds, int times = 3) {
     return true;
 }
 
+// The array in the given field of the daemon's answer to a question, or nothing.
 std::vector<Value> listed(const Giving& one, const char* ask, const char* field) {
     const Answer got = one.asked(ask);
     const Value* list = got.ok ? talcite::json::member(*got.ok, field) : nullptr;
@@ -65,24 +68,27 @@ std::vector<Value> listed(const Giving& one, const char* ask, const char* field)
     return *list->array();
 }
 
+// The daemon's mailbox when it has exactly one.
 std::optional<Box> only_box(const Giving& one) {
     const std::vector<Value> all = listed(one, "boxes", "boxes");
 
     return all.size() == 1 ? box_of(all.front()) : std::nullopt;
 }
 
+// The id of the daemon's friend when it has exactly one, otherwise an empty string.
 std::string friend_id_of(const Giving& one) {
     const std::vector<Value> all = listed(one, "friends", "friends");
 
     return all.size() == 1 ? text_of(talcite::json::member(all.front(), "id")) : std::string{};
 }
 
-// Dwa demony, które są już znajomymi — przez zaproszenie do znajomych, jak w programie.
+// Two daemons that are already friends, made so through a friendship invitation, as in the program.
 struct Pair {
     Giving giver;
     Giving taker;
     std::string kin;
 
+    // Starts both daemons and waits until the taker sees the friendship as agreed.
     explicit Pair(const std::string& name)
         : giver(both(nooked(name + "-daje"))), taker(both(nooked(name + "-bierze"))) {
         Proposal friendly;
@@ -106,7 +112,8 @@ struct Pair {
     }
 };
 
-// Klucz przyjaźni tak, jak go zna demon w tym katalogu stanu — do rozmowy znajomego wprost.
+// The friendship key as the daemon with this state directory knows it, for talking as a friend
+// directly.
 std::optional<Kin> kin_in(const stdfs::path& state) {
     for (const Friend& one : recalled_friends(state, twa::codecs::json()).await())
         if (bond(one) == Bond::agreed) return Kin{one.id, one.key};
@@ -114,6 +121,8 @@ std::optional<Kin> kin_in(const stdfs::path& state) {
     return std::nullopt;
 }
 
+// The refusal reason a question ended with: from the answer, from `Refused`, or the text of any
+// other exception.
 std::string refused_with(talcite::Promise<Value> one) {
     try {
         const Value got = one.timeout(patience).await();
@@ -126,6 +135,7 @@ std::string refused_with(talcite::Promise<Value> one) {
     }
 }
 
+// A fresh directory with a film and its subtitles in a film directory, and a loose note.
 stdfs::path filled_with(const std::string& name) {
     const stdfs::path root = nooked(name);
 
@@ -138,7 +148,7 @@ stdfs::path filled_with(const std::string& name) {
 
 }
 
-TRIAL("Skrzynki ze znajomymi: kierunek z drugiej strony, zapis i poczekalnia w naszym końcu") {
+TRIAL("Mailboxes with friends: the direction seen from the other side, the record and the staging area at our end") {
     ought(mirrored(twa::mail::Kind::sending) == twa::mail::Kind::receiving);
     ought(mirrored(twa::mail::Kind::receiving) == twa::mail::Kind::sending);
     ought(mirrored(twa::mail::Kind::both) == twa::mail::Kind::both);
@@ -168,7 +178,7 @@ TRIAL("Skrzynki ze znajomymi: kierunek z drugiej strony, zapis i poczekalnia w n
 
     same(recalled_boxes(folder, twa::codecs::json()).await(), (std::vector<Box>{one, proposed}));
 
-    // Zgodzona bez naszego końca i krzywy znak nie wracają.
+    // An agreed mailbox without our end, and a malformed id, do not come back.
     Box broken = one;
 
     broken.here.clear();
@@ -185,8 +195,8 @@ TRIAL("Skrzynki ze znajomymi: kierunek z drugiej strony, zapis i poczekalnia w n
 
     ought(!box_of(described(broken)).has_value());
 
-    // Za długa nazwa przycięta; ten sam znak drugi raz to ta sama skrzynka; zapis innej wersji —
-    // nie nasz zapis.
+    // A name that is too long is cut; the same id twice is the same mailbox; a record of another
+    // version is not our record.
     Box named = one;
 
     named.name = std::string(300, 'a');
@@ -214,9 +224,10 @@ TRIAL("Skrzynki ze znajomymi: kierunek z drugiej strony, zapis i poczekalnia w n
     ought(box.kind == twa::mail::Kind::receiving);
 }
 
-// Wrzutka z poczekalni przenosi, ale plik zostaje u znajomego — księga pamięta jego las, więc gdy
-// znajomy plik potem usunie, u nas wyjdzie to jako usunięcie, a nie jako nic.
-TRIAL("Skrzynki ze znajomymi: wrzutka z poczekalni zapisuje w księdze las znajomego") {
+// A drop from the staging area moves the file, but the file stays at the friend's; the ledger
+// remembers the friend's forest, so when the friend later deletes the file, it shows up here as a
+// deletion and not as nothing.
+TRIAL("Mailboxes with friends: a drop from the staging area records the friend's forest in the ledger") {
     Box one;
 
     one.id = box_id();
@@ -250,7 +261,7 @@ TRIAL("Skrzynki ze znajomymi: wrzutka z poczekalni zapisuje w księdze las znajo
                       [&at](const twa::mail::Record& each) { return each.at == at && each.here && each.there; }));
 }
 
-TRIAL("Skrzynki ze znajomymi: pobranie wybranych plików pamięta wybór i wraca z zapisu") {
+TRIAL("Mailboxes with friends: a fetch of chosen files remembers the choice and comes back from its record") {
     const stdfs::path here = nooked("twa-skrzynki-pobranie-koniec");
 
     Fetch one = pulled(friend_id(), box_id(), {"203.0.113.7:50000"}, here, {stdfs::path{"Heat (1995)"} / "Heat.srt"},
@@ -280,7 +291,7 @@ TRIAL("Skrzynki ze znajomymi: pobranie wybranych plików pamięta wybór i wraca
     }
 }
 
-TRIAL("Skrzynki ze znajomymi: po obu stronach to samo — nie ma czego przenosić") {
+TRIAL("Mailboxes with friends: the same on both sides leaves nothing to move") {
     twa::mail::Mailbox box;
 
     box.name = "s";
@@ -298,7 +309,7 @@ TRIAL("Skrzynki ze znajomymi: po obu stronach to samo — nie ma czego przenosi�
     ought(same_both.differences.empty());
 }
 
-TRIAL("Skrzynki ze znajomymi: propozycja, zgoda, las skrzynki, pobranie i zamknięcie") {
+TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetching and closing") {
     const Pair pair{"twa-skrzynki-droga"};
     const stdfs::path given = filled_with("twa-skrzynki-droga-tu");
     const stdfs::path taken = nooked("twa-skrzynki-droga-tam");
@@ -308,11 +319,12 @@ TRIAL("Skrzynki ze znajomymi: propozycja, zgoda, las skrzynki, pobranie i zamkni
     stdfs::create_directories(taken, why);
 
 #ifndef _WIN32
-    // Plik z bitem wykonania jest w lesie skrzynki uruchamialny — okno zgody u znajomego to pokaże.
+    // A file with the execute bit is runnable in the mailbox's forest; the friend's agreement
+    // dialog will show that.
     stdfs::permissions(given / "Heat (1995)" / "Heat.mkv", stdfs::perms::owner_exec, stdfs::perm_options::add);
 #endif
 
-    // Bez znajomego — nikomu; bez rodzajów — krzywa prośba.
+    // Without a friend it goes to nobody; without media kinds it is a malformed request.
     same(pair.giver.asked("offer-box", Object{{"friend", Value{friend_id()}}, {"name", Value{"x"}}, {"here", Value{talcite::fs::stored(given)}},
                                               {"kind", Value{"sending"}}, {"media", Value{"video"}}})
              .error,
@@ -330,7 +342,7 @@ TRIAL("Skrzynki ze znajomymi: propozycja, zgoda, las skrzynki, pobranie i zamkni
              .error,
          std::string{"bad"});
 
-    // Propozycja, która nie doszła, to nie skrzynka: znajomy, którego już nie ma pod żadnym adresem.
+    // A proposal that did not arrive is not a mailbox: here, a friend no longer at any address.
     {
         std::string gone;
 
@@ -385,7 +397,8 @@ TRIAL("Skrzynki ze znajomymi: propozycja, zgoda, las skrzynki, pobranie i zamkni
     same(theirs->name, std::string{"Dla NAS-a"});
     ought(theirs->here.empty());
 
-    // Przed zgodą nie ma ani wiadomości o nowym, ani lasu — także dla znajomego, który zapyta wprost.
+    // Before the agreement there is neither a news notice nor a forest, also for a friend who asks
+    // directly.
     same(pair.giver.asked("news-box", Object{{"box", Value{mine->id}}}).error, std::string{"bad"});
     same(pair.taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).error, std::string{"bad"});
 
@@ -399,20 +412,20 @@ TRIAL("Skrzynki ze znajomymi: propozycja, zgoda, las skrzynki, pobranie i zamkni
         ought(false);
     }
 
-    // Zgoda: koniec drugiej strony, obie strony gotowe.
+    // The agreement: the other side's end, both sides ready.
     same(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{"wzgledny"}}}).error, std::string{"bad"});
     ought(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
     ought(eventually([&pair] { return only_box(pair.giver) && only_box(pair.giver)->course == Course::agreed; }));
     ought(only_box(pair.taker)->course == Course::agreed);
 
-    // Zgoda drugi raz nie ma na co się zgadzać.
+    // A second agreement has nothing to agree to.
     same(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).error, std::string{"bad"});
 
-    // Strona wysyłająca nie bierze: las tylko w stronę, w którą płynie.
+    // The sending side does not take: the forest goes only in the direction the mailbox flows.
     same(pair.giver.asked("survey-box", Object{{"box", Value{mine->id}}}).error, std::string{"unknown"});
     ought(only_box(pair.giver) && only_box(pair.giver)->trouble == "unknown");
 
-    // „Mam coś nowego" dochodzi do drugiej strony; przegląd je zdejmuje.
+    // The "something new" notice reaches the other side; a survey clears it.
     ought(pair.giver.asked("news-box", Object{{"box", Value{mine->id}}}).ok.has_value());
     ought(eventually([&pair] { return only_box(pair.taker) && only_box(pair.taker)->news; }));
 
@@ -436,7 +449,8 @@ TRIAL("Skrzynki ze znajomymi: propozycja, zgoda, las skrzynki, pobranie i zamkni
 
     ought(eventually([&pair] { return only_box(pair.taker) && !only_box(pair.taker)->news; }));
 
-    // Pobranie tylko napisów — do poczekalni w naszym końcu, z czasem zmiany jak u źródła.
+    // Fetching only the subtitles, into the staging area at our end, with the modification time
+    // as at the source.
     same(pair.taker.asked("pull-box", Object{{"box", Value{theirs->id}}, {"files", Value{Array{}}}}).error, std::string{"bad"});
 
     const Answer pulled_one = pair.taker.asked(
@@ -458,13 +472,13 @@ TRIAL("Skrzynki ze znajomymi: propozycja, zgoda, las skrzynki, pobranie i zamkni
     ought(!stdfs::exists(staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.mkv"));
     same(talcite::fs::modified(arrived).await(), talcite::fs::modified(given / "Heat (1995)" / "Heat.srt").await());
 
-    // Zamknięcie u biorącego: u udostępniającego skrzynka też znika.
+    // Closing at the taker's: the mailbox disappears at the sharer's too.
     ought(pair.taker.asked("close-box", Object{{"box", Value{theirs->id}}}).ok.has_value());
     ought(!only_box(pair.taker));
     ought(eventually([&pair] { return listed(pair.giver, "boxes", "boxes").empty(); }));
 }
 
-TRIAL("Skrzynki ze znajomymi: obcy znajomy nie dostaje lasu, a zerwana znajomość zabiera skrzynki") {
+TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended friendship takes the mailboxes away") {
     const Pair pair{"twa-skrzynki-obcy"};
     const stdfs::path given = filled_with("twa-skrzynki-obcy-tu");
     const stdfs::path taken = nooked("twa-skrzynki-obcy-tam");
@@ -488,7 +502,7 @@ TRIAL("Skrzynki ze znajomymi: obcy znajomy nie dostaje lasu, a zerwana znajomoś
 
     ought(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
 
-    // Znajomy z krzywym znakiem skrzynki albo ze znakiem, który już jest, dostaje odmowę.
+    // A friend with a malformed mailbox id, or with an id that already exists, is refused.
     const std::optional<Kin> taker_kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-obcy-bierze" / "stan");
 
     ought(taker_kin.has_value());
@@ -503,13 +517,13 @@ TRIAL("Skrzynki ze znajomymi: obcy znajomy nie dostaje lasu, a zerwana znajomoś
         ought(refused_with(talk.asked(proposal("krzywy"))).find("bad") != std::string::npos);
         ought(refused_with(talk.asked(proposal(theirs->id))).find("bad") != std::string::npos);
 
-        // Zgoda na skrzynkę, która już jest zgodzona, to nie zgoda na nic.
+        // Agreeing to a mailbox that is already agreed agrees to nothing.
         same(refused_with(talk.asked(Object{{"ask", Value{"box-agreed"}}, {"id", Value{theirs->id}}})), std::string{"unknown"});
 
         talk.close();
     }
 
-    // Inny znajomy nie zamknie cudzej skrzynki.
+    // Another friend cannot close someone else's mailbox.
     {
         const Giving other = both(nooked("twa-skrzynki-obcy-inny"));
 
@@ -544,17 +558,17 @@ TRIAL("Skrzynki ze znajomymi: obcy znajomy nie dostaje lasu, a zerwana znajomoś
         same(listed(pair.giver, "boxes", "boxes").size(), std::size_t{1});
     }
 
-    // Ktoś z innym kluczem nie ma tu nic do szukania — ani znajomości, ani lasu.
+    // Someone with another key has no business here: neither a friendship nor a forest.
     same(refusal(Visit::called(pair.giver.address(), Kin{friend_id(), talcite::random(32)}, "obcy-komputer", ciphers(), twa::codecs::json())),
          std::string{"unknown"});
 
-    // Znajomość zerwana po stronie udostępniającego: skrzynki znikają po obu stronach.
+    // A friendship ended on the sharing side: the mailboxes disappear on both sides.
     ought(pair.giver.asked("unfriend", Object{{"friend", Value{pair.kin}}}).ok.has_value());
     ought(listed(pair.giver, "boxes", "boxes").empty());
     ought(eventually([&pair] { return listed(pair.taker, "boxes", "boxes").empty(); }));
 }
 
-TRIAL("Skrzynki ze znajomymi: przegląd, który nie doszedł, zostawia kłopot, a następny go zdejmuje") {
+TRIAL("Mailboxes with friends: a survey that failed leaves a trouble, and the next one clears it") {
     const stdfs::path giving = nooked("twa-skrzynki-przerwa-daje");
     const stdfs::path given = filled_with("twa-skrzynki-przerwa-tu");
     const stdfs::path taken = nooked("twa-skrzynki-przerwa-tam");
@@ -597,13 +611,13 @@ TRIAL("Skrzynki ze znajomymi: przegląd, który nie doszedł, zostawia kłopot, 
 
     ought(taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
 
-    // Udostępniający schodzi: przegląd nie dochodzi, a skrzynka pamięta kłopot.
+    // The sharer goes down: the survey does not get through, and the mailbox remembers the trouble.
     giver.reset();
 
     ought(!taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).error.empty());
     ought(only_box(taker) && !only_box(taker)->trouble.empty());
 
-    // Wraca na swój port: następny przegląd dochodzi i kłopot znika.
+    // It comes back on its port: the next survey gets through and the trouble goes away.
     giver = started();
 
     ought(eventually([&taker, &theirs] { return taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).ok.has_value(); }));

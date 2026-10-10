@@ -36,10 +36,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Udostępnianie między komputerami** (S1b): demon z serwerem na pętli zwrotnej i biorący po
-// drugiej stronie, przez prawdziwe TCP, prawdziwe uzgodnienie (CPace na słowie, jak w programie)
-// i prawdziwe szyfry systemu. Rozmowa z demonem idzie gniazdem lokalnym, więc system bez nich
-// (Wine) próby z demonem pomija.
+// Sharing between computers: a daemon with a server on the loopback and a receiver on the other
+// side, over real TCP, a real agreement (CPace on the word, as in the program) and the system's real
+// ciphers. Talking to the daemon goes over a local socket, so a system without them (Wine) skips the
+// daemon trials.
 
 namespace {
 
@@ -57,9 +57,9 @@ using namespace std::chrono_literals;
 
 }
 
-// --- Koperta i las od obcego --------------------------------------------------------------------
+// --- The envelope and a stranger's forest ---------------------------------------------------------
 
-TRIAL("Udostępnianie: koperta niesie nagłówek i treść, krzywa to odmowa") {
+TRIAL("Sharing: an envelope carries a head and a body, a malformed one is refused") {
     const twa::codecs::Json json = twa::codecs::json();
 
     const talcite::Bytes made = enveloped(json, Value{Object{{"n", Value{1}}}}, talcite::bytes("treść"));
@@ -82,7 +82,7 @@ TRIAL("Udostępnianie: koperta niesie nagłówek i treść, krzywa to odmowa") {
     same(hex_of(talcite::Bytes{std::byte{0}, std::byte{0xab}, std::byte{0x10}}), std::string{"00ab10"});
 }
 
-TRIAL("Udostępnianie: las od obcego sprawdzany twardo") {
+TRIAL("Sharing: a forest from a stranger is checked strictly") {
     const std::vector<Shared> good{
         Shared{0, stdfs::path{"Heat (1995)"} / "Heat.mkv", 10, std::chrono::sys_seconds{std::chrono::seconds{5}}, twa::shelf::Media::video},
         Shared{1, stdfs::path{"Heat (1995)"} / "Heat.srt", 3, std::chrono::sys_seconds{std::chrono::seconds{6}},
@@ -124,7 +124,7 @@ TRIAL("Udostępnianie: las od obcego sprawdzany twardo") {
 
     threw(static_cast<void>(checked(one(deep + "b.mkv", "video"))));
 
-    // Ta sama ścieżka dwa razy — także różniąca się samą wielkością liter.
+    // The same path twice, also when the two differ only in case.
     Value twice = one("a/b.mkv", "video");
 
     twice.array()->push_back(one("A/B.mkv", "video", 1).array()->front());
@@ -139,9 +139,9 @@ TRIAL("Udostępnianie: las od obcego sprawdzany twardo") {
     threw(static_cast<void>(checked(many)));
 }
 
-// --- Demon i biorący -----------------------------------------------------------------------------
+// --- The daemon and the receiver -----------------------------------------------------------------
 
-TRIAL("Udostępnianie: biorący dostaje las i pliki co do bajtu, a zaproszenie liczy pliki, dane i osobę") {
+TRIAL("Sharing: the receiver gets the forest and files byte for byte, the invitation counts files, data and persons") {
     const Film film = filmed("twa-dzielenie-calosc");
     const Giving giving{film.root};
 
@@ -166,11 +166,11 @@ TRIAL("Udostępnianie: biorący dostaje las i pliki co do bajtu, a zaproszenie l
     same(text(visit.read(1, 0, widest_read).timeout(patience).await()), film.subtitles);
     ought(visit.read(0, 2'500'000, 1).timeout(patience).await().empty());
 
-    // Czego w lesie nie ma, o to biorący nawet nie pyta.
+    // The receiver does not even ask for what is not in the forest.
     threw(static_cast<void>(visit.read(2, 0, 1).await()));
     threw(static_cast<void>(visit.read(0, 2'500'001, 1).await()));
 
-    // Las drugi raz — ten sam, policzony raz na sesję.
+    // The forest a second time: the same one, counted once per session.
     ought(visit.opened().timeout(patience).await() == forest);
 
     const std::optional<Invitation> after = giving.invitation(id);
@@ -186,14 +186,14 @@ TRIAL("Udostępnianie: biorący dostaje las i pliki co do bajtu, a zaproszenie l
     ought(!after->log.empty() && after->log.front().who == "komputer-ani" &&
           stdfs::path{after->log.front().what} == stdfs::path{"Heat (1995)"} / "Heat.mkv");
 
-    // Druga osoba mieści się w granicy dwóch, trzecia już nie.
+    // A second person fits within the limit of two, a third does not.
     const Visit second = giving.visit(code, "komputer-bartka").timeout(patience).await();
 
     same(second.opened().timeout(patience).await().size(), std::size_t{2});
     same(refusal(giving.visit(code, "komputer-celiny")), std::string{"crowded"});
 }
 
-TRIAL("Udostępnianie: złe słowo to odmowa, a pięć prób wstrzymuje etykietę") {
+TRIAL("Sharing: a wrong word is refused, and five tries stall the label") {
     const Film film = filmed("twa-dzielenie-slowo");
     const Giving giving{film.root};
 
@@ -205,8 +205,8 @@ TRIAL("Udostępnianie: złe słowo to odmowa, a pięć prób wstrzymuje etykiet�
 
     for (int each = 0; each < 5; ++each) same(refusal(giving.visit(wrong)), std::string{"denied"});
 
-    // Biorący wie o złym słowie przed udostępniającym (to on pierwszy widzi obcy znacznik i zrywa),
-    // więc licznik prób dochodzi chwilę później.
+    // The receiver learns of the wrong word before the sharer (it is the first to see a foreign tag
+    // and hangs up), so the count of tries arrives a moment later.
     std::optional<Invitation> after = giving.invitation(id);
 
     for (int each = 0; each < 100 && !(after && after->use.failures == 5); ++each) {
@@ -224,9 +224,9 @@ TRIAL("Udostępnianie: złe słowo to odmowa, a pięć prób wstrzymuje etykiet�
     same(refusal(giving.visit(code, "zły znak!")), std::string{"bad"});
 }
 
-// Adres podany biorącemu ma działać po ponownym uruchomieniu komputera: demon wstaje na tym samym
-// porcie, a gdy ten jest zajęty — na innym, i ten zapamiętuje.
-TRIAL("Udostępnianie: demon wraca na swój port, a zajęty zmienia na nowy") {
+// The address given to the receiver must work after the computer restarts: the daemon comes up on
+// the same port, and when that one is taken, on another, which it then remembers.
+TRIAL("Sharing: the daemon comes back on its port, and moves to a new one when it is taken") {
     const stdfs::path root = nooked("twa-dzielenie-port");
 
     std::uint16_t first = 0;
@@ -263,7 +263,8 @@ TRIAL("Udostępnianie: demon wraca na swój port, a zajęty zmienia na nowy") {
         same(giving.address().port(), second);
     }
 
-    // Port podany wprost: ten, i bez pamięci — następny start bez niego wraca do zapamiętanego.
+    // A port given outright is used and not remembered: the next start without it returns to the
+    // remembered one.
     std::uint16_t given = 0;
 
     {
@@ -285,7 +286,7 @@ TRIAL("Udostępnianie: demon wraca na swój port, a zajęty zmienia na nowy") {
     same(giving.address().port(), second);
 }
 
-TRIAL("Udostępnianie: wstrzymanie, zmieniony plik i odwołanie działają od razu, w trakcie sesji") {
+TRIAL("Sharing: pausing, a changed file and revoking act at once, during a session") {
     const Film film = filmed("twa-dzielenie-wtrakcie");
     const Giving giving{film.root};
 
@@ -302,7 +303,7 @@ TRIAL("Udostępnianie: wstrzymanie, zmieniony plik i odwołanie działają od ra
     same(giving.state("resume", id), std::string{"active"});
     same(text(visit.read(0, 0, 10).timeout(patience).await()), film.video.substr(0, 10));
 
-    // Plik zmieniony po policzeniu lasu: inny czas zapisu to inna treść.
+    // A file changed after the forest was counted: another write time means other content.
     stdfs::last_write_time(film.folder / "Heat.srt", stdfs::last_write_time(film.folder / "Heat.srt") + std::chrono::seconds{30});
 
     same(refusal(visit.read(1, 0, 10)), std::string{"changed"});
@@ -312,7 +313,7 @@ TRIAL("Udostępnianie: wstrzymanie, zmieniony plik i odwołanie działają od ra
     same(refusal(giving.visit(code)), std::string{"revoked"});
 }
 
-TRIAL("Udostępnianie: granica plików, rodzaje z zaproszenia i prędkość") {
+TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
     const Film film = filmed("twa-dzielenie-granice");
     const Giving giving{film.root};
 
@@ -327,12 +328,12 @@ TRIAL("Udostępnianie: granica plików, rodzaje z zaproszenia i prędkość") {
     same(visit.opened().timeout(patience).await().size(), std::size_t{2});
     same(text(visit.read(0, 0, 10).timeout(patience).await()), film.video.substr(0, 10));
 
-    // Ten sam plik dalej wolno, drugi — już nie.
+    // The same file is still allowed, a second one is not.
     same(text(visit.read(0, 10, 10).timeout(patience).await()), film.video.substr(10, 10));
     same(refusal(visit.read(1, 0, 10)), std::string{"exhausted"});
 
-    // Zaczęty plik da się dokończyć w następnej sesji, choć zaproszenie jest już wyczerpane; nowej
-    // osoby wyczerpane zaproszenie nie wpuszcza wcale.
+    // A started file can be finished in the next session, though the invitation is already used up;
+    // a used-up invitation does not let a new person in at all.
     {
         const Visit again = giving.visit(code).timeout(patience).await();
 
@@ -343,7 +344,7 @@ TRIAL("Udostępnianie: granica plików, rodzaje z zaproszenia i prędkość") {
 
     same(refusal(giving.visit(code, "komputer-bartka")), std::string{"exhausted"});
 
-    // Same napisy: las bez wideo.
+    // Subtitles only: a forest without video.
     Proposal subtitles = proposed_for(film);
 
     subtitles.media = {twa::shelf::Media::subtitle};
@@ -356,7 +357,7 @@ TRIAL("Udostępnianie: granica plików, rodzaje z zaproszenia i prędkość") {
     same(forest.size(), std::size_t{1});
     ought(!forest.empty() && forest.front().media == twa::shelf::Media::subtitle);
 
-    // Cztery mebibajty na sekundę: dwie paczki to co najmniej pół sekundy przerw.
+    // Four mebibytes per second: two packets mean at least half a second of pauses.
     const auto [slow_id, slow_code] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
     const Visit slow = giving.visit(slow_code).timeout(patience).await();
@@ -371,12 +372,12 @@ TRIAL("Udostępnianie: granica plików, rodzaje z zaproszenia i prędkość") {
 
 namespace {
 
-// Udostępniający podstawiony w próbie: przywitanie, uzgodnienie i kanał jak prawdziwy, a potem
-// odpowiedzi z góry ułożone — także takie, jakich prawdziwy nie wyśle.
-
-// Uzgodnienie podstawionych końców wprost z talcite, nie przez `paced`: hasłem jest słowo kodu,
-// kontekstem — wersja rozmowy i etykieta. Tak próba widzi, co naprawdę idzie do CPace u biorącego
-// i u udostępniającego.
+// A sharer faked by the trial: greeting, agreement and channel as the real one, then answers laid
+// out in advance, including some a real sharer would never send.
+//
+// The agreement of the faked ends comes straight from talcite, not through `paced`: the password is
+// the code's word, the context the talk's version and the label. This way the trial sees what really
+// goes into CPace on the receiving and on the sharing side.
 std::shared_ptr<talcite::net::Handshake> spoken(talcite::net::Side side, const Code& code) {
     return talcite::net::cpace(side, talcite::bytes(code.word), "twa share 1 " + code.label, ciphers());
 }
@@ -386,6 +387,9 @@ struct Script {
     bool echo_wrong = false;
 };
 
+// Plays the faked sharer on one connection: answers the forest request with the script's forest,
+// then the read with the script's replies, numbered as asked (or wrongly, with `echo_wrong`). Ends
+// quietly on any error.
 std::string faked(const talcite::net::Listener& gate, const Code& code, Script script) {
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -424,17 +428,19 @@ std::string faked(const talcite::net::Listener& gate, const Code& code, Script s
     return "ended";
 }
 
+// A forest of one video file of the given size.
 Value one_file(std::int64_t size) {
     return described(std::vector<Shared>{
         Shared{0, "a.mkv", static_cast<std::uint64_t>(size), std::chrono::sys_seconds{}, twa::shelf::Media::video}});
 }
 
+// The head of a packet of file `index` at offset `at`, with the SHA-256 of `body`.
 Object packet(std::int64_t index, std::int64_t at, const talcite::Bytes& body) {
     return Object{{"i", Value{index}}, {"at", Value{at}}, {"sha256", Value{hex_of(talcite::summed(talcite::Sum::sha256, body))}}};
 }
 
-// Udostępniający podstawiony na prośbę o znajomość: odpowiada połową klucza podanej długości.
-// Wynik — długość połowy, którą biorący przyjął, albo jego odmowa.
+// A sharer faked for a friendship request: it answers with a key half of the given length. The
+// result is the length of the half the receiver accepted, or its refusal.
 std::string halved(std::size_t much) {
     const Code code{"abcd", "abcdefghjk"};
     const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
@@ -473,7 +479,7 @@ std::string halved(std::size_t much) {
 
         made = std::to_string(visit.befriend(friend_id(), talcite::random(friend_key_size), Bearings{}).timeout(patience).await().half.size());
     } catch (const std::exception& why) {
-        made = std::string{"odmowa: "} + why.what();
+        made = std::string{"refused: "} + why.what();
     }
 
     static_cast<void>(giving.wait_for(patience));
@@ -481,7 +487,8 @@ std::string halved(std::size_t much) {
     return made;
 }
 
-// Biorący wobec podstawionego: las przyjęty, kawałek odrzucony (albo przyjęty, gdy wszystko gra).
+// The receiver against the faked sharer: the forest accepted, the chunk rejected (or accepted when
+// everything is right). Gives the chunk's text or the refusal.
 std::string taken(Script script) {
     const Code code{"abcd", "abcdefghjk"};
     const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
@@ -499,7 +506,7 @@ std::string taken(Script script) {
 
         made = text(visit.read(0, 0, 10).timeout(patience).await());
     } catch (const std::exception& why) {
-        made = std::string{"odmowa: "} + why.what();
+        made = std::string{"refused: "} + why.what();
     }
 
     static_cast<void>(giving.wait_for(patience));
@@ -509,9 +516,9 @@ std::string taken(Script script) {
 
 }
 
-// Plik zmieniony w trakcie kawałka: paczki już poszły, ale koniec kawałka mówi o zmianie, więc
-// biorący nie złoży kawałka z dwóch różnych treści.
-TRIAL("Udostępnianie: zmiana pliku w trakcie kawałka to odmowa na jego końcu") {
+// A file changed during a chunk: the packets have gone, but the end of the chunk reports the change,
+// so the receiver does not put a chunk together from two different contents.
+TRIAL("Sharing: a file changed during a chunk is refused at the chunk's end") {
     const Film film = filmed("twa-dzielenie-zmiana-w-trakcie");
     const Giving giving{film.root};
     const auto [id, code] =
@@ -532,20 +539,20 @@ TRIAL("Udostępnianie: zmiana pliku w trakcie kawałka to odmowa na jego końcu"
     same(refusal(reading), std::string{"changed"});
 }
 
-TRIAL("Udostępnianie: biorący nie ufa paczkom udostępniającego") {
+TRIAL("Sharing: the receiver does not trust the sharer's packets") {
     const talcite::Bytes ten = talcite::bytes("0123456789");
     const talcite::Bytes five = talcite::bytes("01234");
     const talcite::Bytes rest = talcite::bytes("56789");
 
-    // Wszystko gra — dwie paczki i koniec.
+    // Everything right: two packets and the end.
     same(taken(Script{one_file(10), {{packet(0, 0, five), five}, {packet(0, 5, rest), rest}, {Object{{"done", Value{true}}}, {}}}}),
          std::string{"0123456789"});
 
-    const auto refused_here = [](const std::string& got) { return got.rfind("odmowa: ", 0) == 0; };
+    const auto refused_here = [](const std::string& got) { return got.rfind("refused: ", 0) == 0; };
 
-    // Paczka nie na swoim miejscu, z cudzego pliku, z cudzą sumą, za duża, koniec za wcześnie,
-    // odpowiedź na cudze pytanie.
-    // Każda zła odpowiedź jest pełna — gdyby biorący przepuścił wadę, dostałby dziesięć bajtów.
+    // A packet out of place, from another file, with another sum, too large, an end too early, an
+    // answer to another question. Every bad answer is complete: had the receiver let the flaw pass,
+    // it would have got ten bytes.
     const Object finished{{"done", Value{true}}};
 
     ought(refused_here(taken(Script{one_file(10), {{packet(0, 5, rest), rest}, {packet(0, 0, five), five}, {finished, {}}}})));
@@ -560,20 +567,20 @@ TRIAL("Udostępnianie: biorący nie ufa paczkom udostępniającego") {
     ought(refused_here(taken(Script{one_file(10), {{packet(0, 0, five), five}, {Object{{"done", Value{true}}}, {}}}})));
     ought(refused_here(taken(Script{one_file(10), {{packet(0, 0, ten), ten}, {Object{{"done", Value{true}}}, {}}}, true})));
 
-    // Odmowa z powodem dochodzi jako `Refused` z tym powodem.
+    // A refusal with a reason arrives as `Refused` with that reason.
     const std::string why = taken(Script{one_file(10), {{Object{{"refused", Value{"changed"}}}, {}}}});
 
     ought(why.find("changed") != std::string::npos);
 
-    // Krzywy las nie przechodzi wcale.
+    // A malformed forest does not pass at all.
     ought(refused_here(taken(Script{Value{Array{Value{Object{{"i", Value{0}}, {"path", Value{"../a.mkv"}}}}}}, {}})));
 }
 
-TRIAL("Udostępnianie: za długie przywitanie zrywa rozmowę, a wstrzymanie i odwołanie łapią i las, i paczki") {
+TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch both the forest and packets") {
     const Film film = filmed("twa-dzielenie-wpol");
     const Giving giving{film.root};
 
-    // Przywitanie ponad cztery kilobajty — udostępniający kończy rozmowę, nie czyta dalej.
+    // A greeting over four kilobytes: the sharer ends the talk and reads no further.
     talcite::net::Stream greedy = talcite::net::Stream::connect(giving.address(), patience).await();
 
     greedy.write(talcite::Bytes{std::byte{0}, std::byte{0}, std::byte{0x13}, std::byte{0x88}}, patience).await();
@@ -584,8 +591,9 @@ TRIAL("Udostępnianie: za długie przywitanie zrywa rozmowę, a wstrzymanie i od
 
     const Visit visit = giving.visit(code).timeout(patience).await();
 
-    // Biorący, który nie sprawdza sam, o co pyta: kawałek spoza pliku, plik spoza lasu, kawałek
-    // przed lasem i pytanie nieznane — udostępniający odmawia każdego, a rozmowa trwa.
+    // A receiver that does not check its own questions: a chunk outside the file, a file outside the
+    // forest, a chunk before the forest and an unknown question; the sharer refuses each, and the
+    // talk goes on.
     {
         const twa::codecs::Json json = twa::codecs::json();
 
@@ -633,8 +641,8 @@ TRIAL("Udostępnianie: za długie przywitanie zrywa rozmowę, a wstrzymanie i od
 
     same(visit.opened().timeout(patience).await().size(), std::size_t{2});
 
-    // Cztery paczki przy dwóch mebibajtach na sekundę to dwie sekundy; odwołanie po chwili łapie
-    // pobieranie w połowie.
+    // Four packets at two mebibytes per second take two seconds; revoking after a moment catches the
+    // download halfway.
     auto reading = std::async(std::launch::async, [&visit] { return refusal(visit.read(0, 0, 4u << 20)); });
 
     std::this_thread::sleep_for(600ms);
@@ -643,7 +651,7 @@ TRIAL("Udostępnianie: za długie przywitanie zrywa rozmowę, a wstrzymanie i od
     same(reading.get(), std::string{"revoked"});
 }
 
-TRIAL("Udostępnianie: biorący wobec podstawionego — połowa klucza przyjaźni tylko pełna") {
+TRIAL("Sharing: against a faked sharer the receiver takes only a full half of the friendship key") {
     same(halved(friend_key_size), std::to_string(friend_key_size));
-    same(halved(friend_key_size / 2), std::string{"odmowa: The other half of the key is missing."});
+    same(halved(friend_key_size / 2), std::string{"refused: The other half of the key is missing."});
 }

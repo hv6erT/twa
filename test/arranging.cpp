@@ -29,11 +29,11 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Plan muzyki** (L12d): album w korzeniu i pod katalogiem wykonawcy jest pozycją, utwory w nim idą
-// pod nazwy z układu, płyty pod Pleksem wychodzą do katalogu albumu, zderzenia zostawiają plik przy
-// jego nazwie, a wątpliwości ze znaczników robią z pozycji pozycję do potwierdzenia. Za kandydatem —
-// nowe miejsce z tymi samymi nazwami utworów, `album.nfo` i okładka `folder`. Znaczniki daje
-// udawany dostawca szwu, więc plan idzie prawdziwą drogą przez dysk.
+// The music plan: an album in the root and under an artist folder is an item, its tracks go under
+// the names of the layout, discs under Plex move out into the album folder, clashes leave a file
+// with its name, and doubts from the tags make the item one to confirm. After a candidate: a new
+// place with the same track names, album.nfo and the folder cover. The tags come from a fake
+// provider behind the seam, so the plan goes the real way through the disk.
 
 using namespace twa::shelf;
 
@@ -41,6 +41,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// The path with forward slashes, so that expectations read the same on every system.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
 
@@ -49,6 +50,8 @@ std::string slashed(const stdfs::path& one) {
     return made;
 }
 
+// Creates a file with `content` at a relative path under `root`, with its folders, and returns its
+// path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / talcite::fs::from_string(relative);
 
@@ -61,33 +64,40 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// Whether something exists at the relative path under `root`.
 bool there(const stdfs::path& root, const std::string& relative) {
     std::error_code why;
 
     return stdfs::exists(root / talcite::fs::from_string(relative), why);
 }
 
+// The XML seam over pugixml, as the program uses it.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// A music library at `root`, laid out for Plex unless told otherwise.
 Library music(const stdfs::path& root, Layout layout = Layout::plex) { return Library{root, layout, Realm::music}; }
 
+// The plan of the library, with tags read by the fake tagger.
 Plan drawn(const Library& on) { return planned(on, faked(coded())).await(); }
 
+// The item that comes from this relative path; throws when there is none.
 const Placement& at(const Plan& from, const std::string& relative) {
     for (const Placement& one : from.placements)
         if (slashed(one.from) == relative) return one;
 
-    throw std::runtime_error{"Nie ma pozycji " + relative + "."};
+    throw std::runtime_error{"There is no item " + relative + "."};
 }
 
+// The index of the item that comes from this relative path; throws when there is none.
 std::size_t index_of(const Plan& from, const std::string& relative) {
     for (std::size_t made = 0; made < from.placements.size(); ++made)
         if (slashed(from.placements[made].from) == relative) return made;
 
-    throw std::runtime_error{"Nie ma pozycji " + relative + "."};
+    throw std::runtime_error{"There is no item " + relative + "."};
 }
 
-// Kroki pozycji napisami, wiersz na krok: „made X", „moved X > Y", „trashed X", „wrote X (fresh|filled)".
+// The item's steps as text, one line per step: "made X", "moved X > Y", "trashed X",
+// "wrote X (fresh|filled)", "brought X > Y".
 std::vector<std::string> steps_of(const Placement& one) {
     std::vector<std::string> made;
 
@@ -104,6 +114,7 @@ std::vector<std::string> steps_of(const Placement& one) {
     return made;
 }
 
+// The lines joined, each ending with a newline.
 std::string lines(const std::vector<std::string>& all) {
     std::string made;
 
@@ -112,14 +123,17 @@ std::string lines(const std::vector<std::string>& all) {
     return made;
 }
 
+// The item's steps as one text.
 std::string told(const Placement& one) { return lines(steps_of(one)); }
 
+// The fake tags of a track: album, artist, track number and title, the year 1979 and any further
+// lines.
 std::string tagged(const std::string& album, const std::string& artist, const std::string& track, const std::string& title,
                    const std::string& more = {}) {
     return id3(album, artist, track, title, "id3v2|TDRC|1979\n" + more);
 }
 
-// Kandydat z MusicBrainz: grupa wydań z wykonawcą i rokiem pierwszego wydania.
+// A MusicBrainz candidate: a release group with its artist and the year of the first release.
 Candidate group(std::string title, std::string by, int year) {
     Candidate made;
 
@@ -134,6 +148,7 @@ Candidate group(std::string title, std::string by, int year) {
     return made;
 }
 
+// The plan of the library with `one` chosen as the only candidate for the item at `relative`.
 Plan chose(const Library& on, const std::string& relative, Candidate one) {
     Plan made = drawn(on);
 
@@ -146,9 +161,9 @@ Plan chose(const Library& on, const std::string& relative, Candidate one) {
 
 }
 
-// Katalogi w próbach różnią się od nazw z układu nie samą wielkością liter: na Windows `pink floyd`
-// i `Pink Floyd` to jeden katalog, więc katalog wykonawcy by nie powstał.
-TRIAL("Plan muzyki: album pod katalogiem wykonawcy idzie pod Wykonawca/Album (rok), utwory pod numer i tytuł") {
+// The folders in these trials differ from the layout's names by more than letter case: on Windows
+// pink floyd and Pink Floyd are one folder, so the artist folder would not be created.
+TRIAL("Music plan: an album under an artist folder goes under Artist/Album (year), its tracks under number and title") {
     const stdfs::path root = nooked("twa-l12d-album");
 
     put(root, "floyd/the wall/a.mp3", tagged("The Wall", "Pink Floyd", "1/26", "In the Flesh"));
@@ -168,12 +183,12 @@ TRIAL("Plan muzyki: album pod katalogiem wykonawcy idzie pod Wykonawca/Album (ro
                                               "moved Pink Floyd/The Wall (1979)/a.lrc > Pink Floyd/The Wall (1979)/01 - In the Flesh.lrc",
                                               "moved Pink Floyd/The Wall (1979)/b.mp3 > Pink Floyd/The Wall (1979)/02 - The Thin Ice.mp3"}));
 
-    // Zgodne znaczniki bez identyfikatora MusicBrainz to pewność średnia — do potwierdzenia, bez wątpliwości.
+    // Agreeing tags without a MusicBrainz id give medium certainty: to confirm, without doubts.
     same(static_cast<int>(one.standing), static_cast<int>(Standing::doubtful));
     ought(one.doubts.empty());
 }
 
-TRIAL("Plan muzyki: album w korzeniu dostaje katalog wykonawcy, katalog, który stoi, nie powstaje drugi raz") {
+TRIAL("Music plan: an album in the root gets an artist folder, and an existing folder is not created a second time") {
     const stdfs::path root = nooked("twa-l12d-korzen");
 
     put(root, "Nowy folder/01.mp3", tagged("Animals", "Pink Floyd", "1/5", "Dogs"));
@@ -184,14 +199,14 @@ TRIAL("Plan muzyki: album w korzeniu dostaje katalog wykonawcy, katalog, który 
     same(told(at(plan, "Nowy folder")), lines({"moved Nowy folder > Pink Floyd/Animals (1979)",
                                                                   "moved Pink Floyd/Animals (1979)/01.mp3 > Pink Floyd/Animals (1979)/01 - Dogs.mp3"}));
 
-    // Album z samej nazwy, w porządku: bez kroków, w porządku, bez wątpliwości ze znaczników.
+    // An album known from its name alone, in order: no steps, in order, no doubts from the tags.
     const Placement& named = at(plan, "Pink Floyd/Meddle (1971)");
 
     ought(named.steps.empty());
     same(static_cast<int>(named.standing), static_cast<int>(Standing::tidy));
 }
 
-TRIAL("Plan muzyki: pod Pleksem utwory z płyt wychodzą do albumu z numerem płyty, pusta płyta idzie do kosza") {
+TRIAL("Music plan: under Plex tracks from discs move out into the album with the disc number, an empty disc goes to the trash") {
     const stdfs::path root = nooked("twa-l12d-plyty");
 
     put(root, "Artist/Album (1979)/CD1/x.mp3", tagged("Album", "Artist", "1/2", "One", "id3v2|TPOS|1/2\n"));
@@ -207,14 +222,14 @@ TRIAL("Plan muzyki: pod Pleksem utwory z płyt wychodzą do albumu z numerem pł
                                    "moved Artist/Album (1979)/CD2/y.mp3 > Artist/Album (1979)/201 - Two.mp3",
                                    "trashed Artist/Album (1979)/CD1"}));
 
-    // Jellyfin czyta płyty z podkatalogów — zostają, a utwory zmieniają nazwy w środku.
+    // Jellyfin reads discs from subfolders, so they stay, and the tracks are renamed inside.
     same(told(at(drawn(music(root, Layout::jellyfin)), "Artist/Album (1979)")),
          lines({"moved Artist/Album (1979)/CD1/x.mp3 > Artist/Album (1979)/CD1/101 - One.mp3",
                                    "moved Artist/Album (1979)/CD1/x.cue > Artist/Album (1979)/CD1/101 - One.cue",
                                    "moved Artist/Album (1979)/CD2/y.mp3 > Artist/Album (1979)/CD2/201 - Two.mp3"}));
 }
 
-TRIAL("Plan muzyki: album w korzeniu z samymi płytami albo z ukrytym katalogiem jest albumem, nie wykonawcą") {
+TRIAL("Music plan: an album in the root with only discs or with a hidden folder is an album, not an artist") {
     const stdfs::path root = nooked("twa-l12d-plyty-korzen");
 
     put(root, "Album (1979)/CD1/x.mp3", tagged("Album", "Artist", "1/1", "One", "id3v2|TPOS|1/2\n"));
@@ -229,7 +244,7 @@ TRIAL("Plan muzyki: album w korzeniu z samymi płytami albo z ukrytym katalogiem
     same(slashed(at(plan, "Other").to), std::string{"Artist/Other (1979)"});
 }
 
-TRIAL("Plan muzyki: dźwięk o tym samym trzonie to osobny utwór, nie towarzyszący") {
+TRIAL("Music plan: audio with the same stem is a separate track, not a companion") {
     const stdfs::path root = nooked("twa-l12d-formaty");
 
     put(root, "Artist/Album (1979)/a.flac", tagged("Album", "Artist", "2/2", "B"));
@@ -240,7 +255,7 @@ TRIAL("Plan muzyki: dźwięk o tym samym trzonie to osobny utwór, nie towarzysz
                 "moved Artist/Album (1979)/a.mp3 > Artist/Album (1979)/01 - A.mp3"}));
 }
 
-TRIAL("Plan muzyki: cel, który zwalnia inny utwór, czeka na niego; zderzenie zostawia utwór z towarzyszącymi") {
+TRIAL("Music plan: a target freed by another track waits for it, and a clash leaves the track with its companions") {
     const stdfs::path root = nooked("twa-l12d-zderzenia");
 
     put(root, "Artist/Album (1979)/02 - B.mp3", tagged("Album", "Artist", "3/9", "B"));
@@ -252,8 +267,8 @@ TRIAL("Plan muzyki: cel, który zwalnia inny utwór, czeka na niego; zderzenie z
     put(root, "Artist/Album (1979)/e.mp3", tagged("Album", "Artist", "5/9", "E"));
     put(root, "Artist/Album (1979)/e.lrc", "tekst");
 
-    // `a` czeka, aż `02 - B` zwolni miejsce; `d` celuje tam, gdzie już `c`; `e` jedzie z tekstem, którego
-    // nazwę zajmuje cudzy plik — więc zostaje cały, razem z utworem.
+    // a waits until 02 - B frees its place; d aims where c already goes; e travels with lyrics whose
+    // name is taken by another file, so it stays whole, together with the track.
     same(told(at(drawn(music(root)), "Artist/Album (1979)")),
          lines({"moved Artist/Album (1979)/02 - B.mp3 > Artist/Album (1979)/03 - B.mp3",
                                    "moved Artist/Album (1979)/a.mp3 > Artist/Album (1979)/02 - B.mp3",
@@ -261,7 +276,7 @@ TRIAL("Plan muzyki: cel, który zwalnia inny utwór, czeka na niego; zderzenie z
                                    "moved Artist/Album (1979)/c.lrc > Artist/Album (1979)/04 - C.lrc"}));
 }
 
-TRIAL("Plan muzyki: w płycie, która zostaje, cel zajęty przez plik płyty zostawia utwór") {
+TRIAL("Music plan: in a disc that stays, a target taken by a file of the disc leaves the track") {
     const stdfs::path root = nooked("twa-l12d-plyta-zajeta");
 
     put(root, "Artist/Album (1979)/CD1/x.mp3", tagged("Album", "Artist", "1/1", "One", "id3v2|TPOS|1/2\n"));
@@ -273,7 +288,7 @@ TRIAL("Plan muzyki: w płycie, która zostaje, cel zajęty przez plik płyty zos
          lines({"moved Artist/Album (1979)/CD2/y.mp3 > Artist/Album (1979)/CD2/201 - Two.mp3"}));
 }
 
-TRIAL("Plan muzyki: katalog wykonawcy w innej wielkości liter zostaje w swojej pisowni") {
+TRIAL("Music plan: an artist folder in a different letter case keeps its own spelling") {
     const stdfs::path root = nooked("twa-l12d-pisownia");
 
     put(root, "pink floyd/the wall/a.mp3", tagged("The Wall", "Pink Floyd", "1/1", "A"));
@@ -286,12 +301,12 @@ TRIAL("Plan muzyki: katalog wykonawcy w innej wielkości liter zostaje w swojej 
                 "moved pink floyd/The Wall (1979)/a.mp3 > pink floyd/The Wall (1979)/01 - A.mp3"}));
     same(slashed(at(plan, "Nowy folder").to), std::string{"pink floyd/Animals (1979)"});
 
-    // Za kandydatem też: wykonawca kandydata trafia do katalogu, który już stoi.
+    // After a candidate too: the candidate's artist lands in the folder that already exists.
     same(slashed(at(chose(music(root), "Nowy folder", group("Animals", "Pink Floyd", 1977)), "Nowy folder").to),
          std::string{"pink floyd/Animals (1977)"});
 }
 
-TRIAL("Plan muzyki: plik o nazwie wykonawcy nie jest jego katalogiem") {
+TRIAL("Music plan: a file named after the artist is not the artist's folder") {
     const stdfs::path root = nooked("twa-l12d-plik-wykonawcy");
 
     put(root, "Queen", "to plik");
@@ -300,7 +315,7 @@ TRIAL("Plan muzyki: plik o nazwie wykonawcy nie jest jego katalogiem") {
     same(slashed(at(drawn(music(root)), "x").to), std::string{"queen/Album (1979)"});
 }
 
-TRIAL("Plan muzyki: koło zamian zostaje na miejscu") {
+TRIAL("Music plan: a cycle of swaps stays in place") {
     const stdfs::path root = nooked("twa-l12d-kolo");
 
     put(root, "Artist/Album (1979)/01 - A.mp3", tagged("Album", "Artist", "2/2", "B"));
@@ -309,7 +324,7 @@ TRIAL("Plan muzyki: koło zamian zostaje na miejscu") {
     ought(at(drawn(music(root)), "Artist/Album (1979)").steps.empty());
 }
 
-TRIAL("Plan muzyki: znaczniki niezgodne i inne niż nazwa katalogu to wątpliwości") {
+TRIAL("Music plan: tags that disagree or differ from the folder name are doubts") {
     const stdfs::path root = nooked("twa-l12d-watpliwe");
 
     put(root, "Artist/Whatever/01 - A.mp3", tagged("Real Album", "Artist", "1/2", "A"));
@@ -325,11 +340,11 @@ TRIAL("Plan muzyki: znaczniki niezgodne i inne niż nazwa katalogu to wątpliwo�
     same(at(plan, "Artist/One (1979)").doubts, std::vector<Doubt>{Doubt::tags_mixed});
     same(static_cast<int>(at(plan, "Artist/One (1979)").standing), static_cast<int>(Standing::doubtful));
 
-    // Tytuł ze znaczników zawiera się w nazwie katalogu — to ten sam album.
+    // The title from the tags is contained in the folder name, so it is the same album.
     ought(at(plan, "Artist/Pink Floyd - The Wall").doubts.empty());
 }
 
-TRIAL("Plan muzyki: utwór luzem jest pozycją nieznaną, katalog bez dźwięku wykonawcą, ukryte nie istnieją") {
+TRIAL("Music plan: a loose track is an unknown item, a folder without audio an artist, hidden ones do not exist") {
     const stdfs::path root = nooked("twa-l12d-luzem");
 
     put(root, "song.mp3", "");
@@ -349,7 +364,7 @@ TRIAL("Plan muzyki: utwór luzem jest pozycją nieznaną, katalog bez dźwięku 
 
     const Placement& album = at(plan, "Artist/Album (1979)");
 
-    // Album z samej nazwy nie ma wątpliwości ze znaczników, choćby nazwa była słaba.
+    // An album known from its name alone has no doubts from the tags, even when the name is weak.
     ought(at(plan, "Artist/weak").doubts.empty());
 
     ought(album.recognition.has_value());
@@ -357,7 +372,7 @@ TRIAL("Plan muzyki: utwór luzem jest pozycją nieznaną, katalog bez dźwięku 
     ought(album.steps.empty());
 }
 
-TRIAL("Plan muzyki: kandydat przenosi album pod swoje miejsce z tymi samymi nazwami utworów i dokłada album.nfo") {
+TRIAL("Music plan: a candidate moves the album to its place with the same track names and adds album.nfo") {
     const stdfs::path root = nooked("twa-l12d-kandydat");
 
     put(root, "floyd/the wall/a.mp3", tagged("The Wall", "Pink Floyd", "1/26", "In the Flesh"));
@@ -372,7 +387,7 @@ TRIAL("Plan muzyki: kandydat przenosi album pod swoje miejsce z tymi samymi nazw
                                    "wrote Pink Floyd/The Wall (1980)/album.nfo fresh"}));
     same(static_cast<int>(at(plan, "floyd/the wall").standing), static_cast<int>(Standing::certain));
 
-    // „Żaden z nich": album zostaje na rozpoznaniu ze znaczników, bez NFO.
+    // "None of them": the album stays with the recognition from the tags, without an NFO.
     {
         Plan made = drawn(music(root));
 
@@ -387,7 +402,8 @@ TRIAL("Plan muzyki: kandydat przenosi album pod swoje miejsce z tymi samymi nazw
         for (const std::string& step : steps_of(at(none, "floyd/the wall"))) ought(step.rfind("wrote", 0) == std::string::npos);
     }
 
-    // Krok spoza katalogu albumu, który wpada do środka, nie przechodzi pod nowe miejsce jako krok w albumie.
+    // A step from outside the album folder that lands inside it is not carried to the new place as a
+    // step within the album.
     {
         Plan made = drawn(music(root));
 
@@ -402,7 +418,7 @@ TRIAL("Plan muzyki: kandydat przenosi album pod swoje miejsce z tymi samymi nazw
         ought(steps.find("folder.jpg") == std::string::npos);
     }
 
-    // `album.nfo`, które stoi, uzupełnia się; biblioteka bez NFO nie dostaje kroku.
+    // An existing album.nfo is filled in; a library without NFO files gets no such step.
     put(root, "floyd/the wall/ALBUM.NFO", "<album/>");
 
     ought(steps_of(at(chose(music(root), "floyd/the wall", group("The Wall", "Pink Floyd", 1980)), "floyd/the wall")).back() ==
@@ -416,7 +432,7 @@ TRIAL("Plan muzyki: kandydat przenosi album pod swoje miejsce z tymi samymi nazw
         ought(step.rfind("wrote", 0) == std::string::npos);
 }
 
-TRIAL("Plan muzyki: kandydat dla albumu, którego nikt nie rozpoznał, przenosi sam katalog") {
+TRIAL("Music plan: a candidate for an album nobody recognized moves only the folder") {
     Placement unknown;
 
     unknown.from = "x";
@@ -444,7 +460,7 @@ TRIAL("Plan muzyki: kandydat dla albumu, którego nikt nie rozpoznał, przenosi 
          lines({"made Pink Floyd", "moved x > Pink Floyd/The Wall (1979)", "wrote Pink Floyd/The Wall (1979)/album.nfo fresh"}));
 }
 
-TRIAL("Wykonanie muzyki: płyty wychodzą, pusta idzie do kosza, cofnięcie wraca wszystko") {
+TRIAL("Music execution: the discs move out, an empty one goes to the trash, undo brings everything back") {
     const stdfs::path root = nooked("twa-l12d-wykonanie");
 
     put(root, "band/album/CD1/x.mp3", tagged("Album", "Artist", "1/2", "One", "id3v2|TPOS|1/2\n"));
@@ -466,7 +482,7 @@ TRIAL("Wykonanie muzyki: płyty wychodzą, pusta idzie do kosza, cofnięcie wrac
     ought(!there(root, "Artist/Album (1979)/CD1"));
     ought(there(root, "Artist/Album (1979)/CD2/scan.jpg"));
 
-    // Katalog `band`, z którego wyjechał album, poszedł do kosza razem z ustawieniami Eksploratora.
+    // The band folder the album left went to the trash together with its Explorer settings.
     ought(!there(root, "band"));
 
     const Entry undone = carried(history, reversed(history, entry).await()).await().value();
@@ -478,9 +494,9 @@ TRIAL("Wykonanie muzyki: płyty wychodzą, pusta idzie do kosza, cofnięcie wrac
     ought(!there(root, "Artist"));
 }
 
-// Kosz dla pustych katalogów jest sprawą porządkowania: cofnięcie, które wynosi album z katalogu
-// wykonawcy stojącego przed porządkowaniem, zostawia ten katalog tak, jak stał — ze śmieciami.
-TRIAL("Wykonanie muzyki: cofnięcie nie wyrzuca katalogu, który stał przed porządkowaniem") {
+// Trashing empty folders is a matter for tidying up: an undo that takes an album out of an artist
+// folder that existed before tidying up leaves that folder as it was, junk included.
+TRIAL("Music execution: undo does not throw away a folder that stood before tidying up") {
     const stdfs::path root = nooked("twa-l12d-cofniecie-kosz");
 
     put(root, "Pink Floyd/desktop.ini", "widok");
@@ -504,7 +520,7 @@ TRIAL("Wykonanie muzyki: cofnięcie nie wyrzuca katalogu, który stał przed por
     ought(there(root, "Pink Floyd/desktop.ini"));
 }
 
-TRIAL("Dopasowanie albumu: przy tym samym tytule i roku wygrywa ten sam wykonawca") {
+TRIAL("Album matching: with the same title and year the same artist wins") {
     Recognition ours;
 
     ours.identity.kind = Kind::album;
@@ -517,41 +533,50 @@ TRIAL("Dopasowanie albumu: przy tym samym tytule i roku wygrywa ten sam wykonawc
     same(made.front().candidate.card.identity.by, std::string{"Pink Floyd"});
     ought(made.front().score > made.back().score);
 
-    // Kandydat bez wykonawcy waży sam tytuł, jak film.
+    // A candidate without an artist is weighed by its title alone, like a film.
     ought(ranked(ours, {group("The Wall", "", 1979)}).front().score > 0.99);
 
-    // Wykonawca idzie z kandydata do tożsamości — stoi w ścieżce nad tytułem.
+    // The artist goes from the candidate into the identity, since it stands in the path above the
+    // title.
     same(adopted(group("The Wall", "Pink Floyd", 1979)).by, std::string{"Pink Floyd"});
 }
 
 namespace {
 
-// Źródło okładek: nie szuka, zna albumy z numerem grupy wydań i daje dla nich obraz.
+// A cover source: it does not search, knows albums by their release group id and gives a picture
+// for them.
 class Covers : public Source {
 public:
+    // The display name of the source.
     [[nodiscard]] std::string_view name() const override { return "Okładki"; }
 
+    // The source id.
     [[nodiscard]] std::string_view id() const override { return "okladki"; }
 
+    // It searches for nothing.
     [[nodiscard]] bool suits(Kind) const override { return false; }
 
+    // No candidates.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
     }
 
+    // The candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
     }
 
+    // Counts the question and gives a tiny PNG.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         asked.fetch_add(1);
 
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(png()); }};
     }
 
+    // Pictures for every album card.
     [[nodiscard]] bool pictures(const Card& one) const override { return one.identity.kind == Kind::album; }
 
-    // PNG 1×1.
+    // A 1x1 PNG.
     static talcite::Bytes png() {
         constexpr unsigned char made[] = {0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
                                           0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
@@ -571,7 +596,7 @@ public:
 
 }
 
-TRIAL("Przed wykonaniem: okładka albumu bez adresu przychodzi od źródła obrazów i staje jako folder") {
+TRIAL("Before execution: an album cover without an address comes from the picture source and goes in as folder") {
     const stdfs::path root = nooked("twa-l12d-okladka");
 
     put(root, "Artist/Album (1979)/01 - A.mp3", tagged("Album", "Artist", "1/1", "A"));
@@ -603,7 +628,7 @@ TRIAL("Przed wykonaniem: okładka albumu bez adresu przychodzi od źródła obra
 
     if (moved != nullptr) same(slashed(moved->to), std::string{"Artist/Album (1979)/folder.png"});
 
-    // Biblioteka bez NFO też dostaje okładkę — przygotowanie jest wtedy tylko dla niej.
+    // A library without NFO files gets the cover too; the preparation is then only for the cover.
     {
         Library bare = music(root);
 
@@ -611,7 +636,8 @@ TRIAL("Przed wykonaniem: okładka albumu bez adresu przychodzi od źródła obra
 
         Plan only = chose(bare, "Artist/Album (1979)", lead);
 
-        // Okno planu oddaje wybrane pozycje jako pewne — także tę, której jedynym krokiem będzie okładka.
+        // The plan window hands back the chosen items as certain, also one whose only step will be
+        // the cover.
         only.placements.front().pictured = true;
         only.placements.front().standing = Standing::certain;
 
@@ -621,7 +647,7 @@ TRIAL("Przed wykonaniem: okładka albumu bez adresu przychodzi od źródła obra
         ought(told(got.placements.front()).find("folder.png") != std::string::npos);
     }
 
-    // Album, który okładkę już ma (`cover.*` albo `folder.*`), nie pyta o nią.
+    // An album that already has a cover (cover.* or folder.*) does not ask for one.
     put(root, "Artist/Album (1979)/cover.jpg");
 
     Plan again = chose(music(root), "Artist/Album (1979)", lead);
@@ -634,18 +660,19 @@ TRIAL("Przed wykonaniem: okładka albumu bez adresu przychodzi od źródła obra
     ought(!kept.placements.front().pictured);
 }
 
-// --- Wrzucanie muzyki (L8 przy L12d) ------------------------------------------------------------
+// --- Dropping music in --------------------------------------------------------------------------
 
 namespace {
 
-// Ten sam numer albumu MusicBrainz u każdego utworu — rozpoznanie pewne.
+// The fake tags of a track with the same MusicBrainz album id on every track, which makes the
+// recognition certain.
 std::string identified(const std::string& track, const std::string& title, const std::string& more = {}) {
     return tagged("Album", "Artist", track, title, "id3v2|TXXX:MusicBrainz Album Id|a1\n" + more);
 }
 
 }
 
-TRIAL("Wrzucenie muzyki: album pewny przychodzi pod miejsce z układu plik po pliku, z nazwami utworów") {
+TRIAL("Music drop in: a certain album arrives at its place in the layout file by file, with track names") {
     const stdfs::path root = nooked("twa-l12d-wrzut");
     const stdfs::path outside = nooked("twa-l12d-wrzut-zrodlo");
 
@@ -667,7 +694,7 @@ TRIAL("Wrzucenie muzyki: album pewny przychodzi pod miejsce z układu plik po pl
                            "brought CD2/y.mp3 > Artist/Album (1979)/201 - Two.mp3",
                            "brought whatever/folder.jpg > Artist/Album (1979)/folder.jpg"}));
 
-    // Jellyfin: płyty przychodzą jako podkatalogi, każdy założony przed swoimi plikami.
+    // Jellyfin: the discs arrive as subfolders, each created before its files.
     same(told(dropped(music(root, Layout::jellyfin), {outside / "whatever"}, root, false, faked(coded())).await().placements.front()),
          lines({"made Artist", "made Artist/Album (1979)", "made Artist/Album (1979)/CD1",
                 "brought CD1/x.lrc > Artist/Album (1979)/CD1/101 - One.lrc",
@@ -685,7 +712,7 @@ TRIAL("Wrzucenie muzyki: album pewny przychodzi pod miejsce z układu plik po pl
     ought(there(outside, "whatever/CD1/x.mp3"));
 }
 
-TRIAL("Wrzucenie muzyki: album niepewny ląduje tak, jak jest, a kandydat układa go z nazwami utworów") {
+TRIAL("Music drop in: an uncertain album lands as it is, and a candidate arranges it with track names") {
     const stdfs::path root = nooked("twa-l12d-wrzut-niepewny");
     const stdfs::path outside = nooked("twa-l12d-wrzut-niepewny-zrodlo");
 
@@ -695,7 +722,8 @@ TRIAL("Wrzucenie muzyki: album niepewny ląduje tak, jak jest, a kandydat układ
     put(outside, "Artist/loose.mp3", "");
     put(outside, "Artist/Other/b.mp3", tagged("Other", "Artist", "1/1", "B"));
 
-    // Wskazane w dowolnej kolejności, w planie po kolei; katalog wykonawcy z utworem luzem albumem nie jest.
+    // Pointed at in any order, in the plan in order; an artist folder with a loose track is not an
+    // album.
     Plan plan = dropped(music(root), {outside / "whatever", outside / "song.mp3", outside / "Artist"}, root, false,
                         faked(coded())).await();
 
@@ -719,7 +747,7 @@ TRIAL("Wrzucenie muzyki: album niepewny ląduje tak, jak jest, a kandydat układ
     same(static_cast<int>(made.placements[which].standing), static_cast<int>(Standing::certain));
 }
 
-TRIAL("Wykonanie muzyki: album.nfo za kandydatem mówi o albumie, a nie o odcinkach") {
+TRIAL("Music execution: album.nfo after a candidate speaks of the album, not of episodes") {
     const stdfs::path root = nooked("twa-l12d-nfo");
 
     put(root, "x/a.mp3", tagged("Album", "Artist", "1/1", "A"));
@@ -747,29 +775,36 @@ TRIAL("Wykonanie muzyki: album.nfo za kandydatem mówi o albumie, a nie o odcink
 
 namespace {
 
-// Źródło kandydata albumu, które liczy pytania o odcinki — album ich nie ma.
+// The source of an album candidate that counts questions about episodes; an album has none.
 class Counting : public Source {
 public:
+    // The display name of the source.
     [[nodiscard]] std::string_view name() const override { return "MusicBrainz"; }
 
+    // The source id, as in the candidates.
     [[nodiscard]] std::string_view id() const override { return "musicbrainz"; }
 
+    // Only albums.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::album; }
 
+    // No candidates.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
     }
 
+    // The candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
     }
 
+    // Counts the question and answers with no episodes.
     [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate, int, Tongue) override {
         asked.fetch_add(1);
 
         return talcite::Promise<std::vector<Card>>{[](auto resolve, auto) { resolve(std::vector<Card>{}); }};
     }
 
+    // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
     }
@@ -779,7 +814,7 @@ public:
 
 }
 
-TRIAL("Przed wykonaniem: album z utworami dostaje szczegóły, ale nikt nie pyta o jego odcinki") {
+TRIAL("Before execution: an album with tracks gets details, but nobody asks about its episodes") {
     const stdfs::path root = nooked("twa-l12d-bez-odcinkow");
 
     put(root, "x/a.mp3", tagged("Album", "Artist", "1/2", "A"));

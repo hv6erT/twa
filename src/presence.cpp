@@ -10,20 +10,22 @@
 #include "talcite/promise.hpp"
 #include "twa/wire.hpp"
 
-// **Obecność demona w sieci** (S1b). Serwer tylko słucha; żeby biorący trafił, potrzeba jeszcze
-// trzech rzeczy, i wszystkie trzy żyją tu:
+// The daemon's presence on the network. The server only listens; for the receiving side to find it,
+// three more things are needed, and all three live here:
 //
-// - **Majak** w sieci lokalnej — odpowiada na pytanie o etykietę czynnego zaproszenia portem
-//   serwera (`beacon_tag`, `beaconed`), więc w tej samej sieci wystarczy sam kod. Port majaka zajęty
-//   (drugi użytkownik tego komputera ma swój demon) to kłopot do pokazania, nie koniec demona.
-// - **Port na routerze** (`Porter`), póki jakieś zaproszenie jest czynne: otwarty na dwie godziny,
-//   odnawiany w połowie, zdejmowany, gdy nic już nie jest czynne, i przy końcu demona. Nieudane
-//   otwarcie wraca po przerwie (`Pace::retry`) — router mógł się dopiero obudzić.
-// - **Adresy tego komputera**, odświeżane co minutę: laptop zmienia sieci, a okno zaproszenia ma
-//   pokazać adresy, które działają teraz.
+// - A beacon on the local network. It answers a question about the label of an active invitation
+//   with the server's port (`beacon_tag`, `beaconed`), so on the same network the code alone is
+//   enough. A beacon port already taken (another user of this computer runs their own daemon) is a
+//   trouble to show, not the end of the daemon.
+// - A port on the router (`Porter`) while some invitation is active: opened for two hours, renewed
+//   halfway through, and removed when nothing is active any more and when the daemon ends. A failed
+//   opening is retried after a pause (`Pace::retry`), since the router may have only just woken up.
+// - The addresses of this computer, refreshed every minute: a laptop changes networks, and the
+//   invitation window has to show the addresses that work now.
 //
-// Wszystko na wątku pętli demona: ciągi dalsze wracają przez `on(loop)`, a demon co obrót podaje
-// etykiety czynnych zaproszeń i odbiera „zmieniło się" oraz kłopoty — bez wywołań zwrotnych.
+// Everything runs on the daemon loop's thread: continuations come back through on(loop), and on every
+// turn the daemon passes in the labels of active invitations and takes back "something changed" and
+// the troubles, with no callbacks.
 namespace twa::share {
 
 namespace {
@@ -41,16 +43,18 @@ constexpr std::chrono::seconds rescanning{60};
 
 constexpr std::chrono::milliseconds closing{3000};
 
+// Byte `index` of the address, as a number.
 unsigned at(const talcite::net::Address& one, std::size_t index) {
     return std::to_integer<unsigned>(one.bytes()[index]);
 }
 
 enum class Reach : std::uint8_t { none, near, far };
 
-// Dokąd adres sięga. IPv4: sieci prywatne i adresy dzielone operatora (100.64.0.0/10 — także sieci
-// nakładkowe, jak Tailscale) — z bliska; łącza lokalne, pętla i zero — nigdzie; reszta — ze świata.
-// IPv6: adresy unikalne lokalnie (fc00::/7) — z bliska; globalne (2000::/3) — ze świata; reszta,
-// w tym łącza lokalne bez numeru łącza po drugiej stronie — nigdzie.
+// How far an address reaches. IPv4: private networks and carrier-grade shared addresses
+// (100.64.0.0/10, also used by overlay networks such as Tailscale) are near; link-local, loopback
+// and zero reach nowhere; the rest is far, reachable from the world. IPv6: unique local addresses
+// (fc00::/7) are near; global ones (2000::/3) are far; the rest, including link-local addresses,
+// which are useless without the link's scope number on the other side, reach nowhere.
 Reach reach_of(const talcite::net::Address& one) {
     if (one.family() == talcite::net::Family::four) {
         const unsigned a = at(one, 0);
@@ -75,10 +79,12 @@ Reach reach_of(const talcite::net::Address& one) {
     return Reach::none;
 }
 
+// Appends the address to `into` unless it is already there.
 void kept_once(std::vector<talcite::net::Address>& into, const talcite::net::Address& one) {
     if (std::find(into.begin(), into.end(), one) == into.end()) into.push_back(one);
 }
 
+// The addresses as a JSON array of their spelled-out forms.
 Value listed(const std::vector<talcite::net::Address>& these) {
     Array made;
 
@@ -87,6 +93,7 @@ Value listed(const std::vector<talcite::net::Address>& these) {
     return Value{std::move(made)};
 }
 
+// The name of the port-mapping protocol as it appears in `where`.
 std::string_view opener_name(talcite::net::Opener one) {
     switch (one) {
         case talcite::net::Opener::pcp: return "pcp";
@@ -99,6 +106,10 @@ std::string_view opener_name(talcite::net::Opener one) {
 
 }
 
+// Sorts this computer's addresses, with the server's port set, into near and far, without
+// duplicates; IPv6 scope numbers are cleared. The router's external address counts as far when it
+// is public; otherwise `shared` is set: the router got an external address that is not public
+// itself (CGNAT, or a second router on the way).
 Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_t port,
                     const std::optional<talcite::net::Opening>& door) {
     Reachable made;
@@ -124,6 +135,7 @@ Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_
 }
 
 struct Presence::Held : std::enable_shared_from_this<Held> {
+    // Starts the beacon when the setup asks for one; a beacon that cannot listen becomes a trouble.
     Held(const Serving& how, std::uint16_t port_given, codecs::Json json_given, Pace pace_given, talcite::Loop& loop_given)
         : porter(how.porter), port(port_given), json(std::move(json_given)), pace(pace_given), loop(loop_given) {
         if (!how.beacon) return;
@@ -135,6 +147,8 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
         }
     }
 
+    // Brings the beacon's offers in line with the active labels: withdraws the ones that ended and
+    // offers the new ones.
     void beaconed(const std::set<std::string>& labels) {
         if (!post) return;
 
@@ -147,6 +161,9 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
         offered = labels;
     }
 
+    // Opens the router port when `wanted` and none is held or due for renewal, or closes the held
+    // one when nothing is active any more. One request at a time; a held opening without a lease
+    // time is permanent and needs no renewal.
     void doored(bool wanted) {
         if (!porter || door_busy) return;
 
@@ -199,8 +216,8 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
         door_flight->start();
     }
 
-    // Odnowienie w połowie dzierżawy, ale nie częściej niż co sekundę — router, który daje krótkie
-    // dzierżawy, nie zaleje się prośbami.
+    // Records a successful opening. Renewal comes halfway through the lease, but not more often than
+    // once a second, so that a router that gives short leases is not flooded with requests.
     void opened(const talcite::net::Opening& one) {
         door_busy = false;
 
@@ -210,6 +227,7 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
         door_at = Clock::now() + std::max<Clock::duration>(one.lasting / 2, std::chrono::seconds{1});
     }
 
+    // Records a failed opening as a trouble and tries again after `Pace::retry`.
     void refused(const std::exception& why) {
         door_busy = false;
         door_at = Clock::now() + pace.retry;
@@ -222,6 +240,8 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
         troubles.push_back(std::string{"The router did not open the port: "} + why.what());
     }
 
+    // Refreshes this computer's addresses at most once a minute; a failed scan keeps the old ones
+    // until the next attempt.
     void scanned() {
         if (scanning || (scanned_at && Clock::now() - *scanned_at < rescanning)) return;
 
@@ -278,9 +298,14 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
     std::vector<std::string> troubles;
 };
 
+// Presence on the network beyond the listening socket itself: a beacon with the labels of active
+// invitations, a router port while anything is active, and this computer's addresses. All of it
+// is used from the daemon loop's thread.
 Presence::Presence(const Serving& how, std::uint16_t port, codecs::Json json, Pace pace, talcite::Loop& loop)
     : held_(std::make_shared<Held>(how, port, std::move(json), pace, loop)) {}
 
+// One turn of the daemon: brings the beacon, the router port and the addresses up to date with the
+// active labels. True when what `where` reports has changed since the last call.
 bool Presence::synced(const std::set<std::string>& labels) {
     held_->beaconed(labels);
     held_->doored(!labels.empty());
@@ -289,6 +314,8 @@ bool Presence::synced(const std::set<std::string>& labels) {
     return std::exchange(held_->changed, false);
 }
 
+// Where the server can be reached, as JSON: the port, the beacon's port, the near and far addresses,
+// the router opening and whether the external address is shared.
 Value Presence::where() const {
     const Reachable seen = reachable(held_->mine, held_->port, held_->door);
 
@@ -307,17 +334,19 @@ Value Presence::where() const {
                         {"shared", Value{seen.shared}}}};
 }
 
+// The port the beacon listens on, or nothing when there is no beacon.
 std::optional<std::uint16_t> Presence::beacon() const {
     if (!held_->post) return std::nullopt;
 
     return held_->post->mine().port();
 }
 
+// The troubles gathered since the last call; the list is emptied.
 std::vector<std::string> Presence::troubles() { return std::exchange(held_->troubles, {}); }
 
-// Koniec demona: majak milknie od razu, a port na routerze zdejmujemy, czekając chwilę — router,
-// który nie odpowie, nie zatrzyma końca, a dzierżawa i tak wygaśnie sama (tak samo ta, której
-// otwarcie było jeszcze w drodze).
+// Ends the daemon's presence: the beacon falls silent at once, and the router port is removed with a
+// short wait. A router that does not answer does not hold up the shutdown, and the lease expires on
+// its own anyway (as does one whose opening was still under way).
 void Presence::close() {
     if (held_->post) {
         held_->post->close();

@@ -13,17 +13,18 @@
 
 #include "keeping.hpp"
 
-// **Skrzynka ze znajomym** (S2d, rdzeń bez sieci). Skrzynka przez sieć ma jeden koniec u nas,
-// drugi u znajomego; każda strona pamięta swój koniec i swój kierunek — moja nadawcza to odbiorcza
-// znajomego (`mirrored`). Znak skrzynki jest wspólny, więc obie strony mówią o tej samej.
+// A mailbox shared with a friend, the core without the network. A mailbox over the network has one
+// end with us and the other with the friend; each side remembers its own end and its own direction,
+// so my outgoing mailbox is the friend's incoming one (`mirrored`). The mailbox id is shared, so
+// both sides speak of the same mailbox.
 //
-// **Bieg**: zaproponowana przez nas i czekająca na zgodę (`offered`), zaproponowana nam i bez
-// naszego końca (`proposed`) albo zgodzona po obu stronach (`agreed`). Do tego wiadomość od
-// znajomego, że ma coś nowego (`news`), i ostatni kłopot.
+// Course: proposed by us and waiting for consent (`offered`), proposed to us and without our end yet
+// (`proposed`), or agreed on both sides (`agreed`). Besides that, a note from the friend that there
+// is something new (`news`), and the last trouble.
 //
-// **Zapis robi zawsze strona, do której płynie.** To, co przychodzi, czeka w poczekalni w naszym
-// końcu (`.twa/boxes/<znak>`), a do skrzynki kładzie je zwykła wrzutka skrzynki — z tą poczekalnią
-// jako drugim końcem (`mailbox_of`), przeniesieniem zamiast kopii, historią i cofaniem.
+// Writing is always done by the side the files flow to. What comes in waits in a staging folder at
+// our end (.twa/boxes/<id>), and the ordinary mailbox delivery puts it into the mailbox, with that
+// staging folder as the other end (`mailbox_of`), moving instead of copying, with history and undo.
 namespace twa::share {
 
 namespace {
@@ -42,6 +43,7 @@ constexpr std::size_t longest_name = 200;
 constexpr std::array<std::pair<Course, std::string_view>, 3> courses{
     {{Course::offered, "offered"}, {Course::proposed, "proposed"}, {Course::agreed, "agreed"}}};
 
+// The enum value whose name in `table` is `said`, or nothing.
 template <typename Enum, std::size_t Much>
 std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, Much>& table, std::string_view said) {
     for (const auto& [one, name] : table)
@@ -50,12 +52,15 @@ std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, M
     return std::nullopt;
 }
 
+// The string held by a JSON value, or empty when it is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The boolean held by a JSON value; false when it is missing or not a boolean.
 bool flag_of(const Value* one) { return one != nullptr && one->boolean() != nullptr && *one->boolean(); }
 
 }
 
+// The name of a course as it is stored and sent.
 std::string_view named(Course one) {
     for (const auto& [each, name] : courses)
         if (each == one) return name;
@@ -63,6 +68,8 @@ std::string_view named(Course one) {
     return "offered";
 }
 
+// The direction of the friend's end for the direction of ours: outgoing and incoming swap, two-way
+// stays two-way.
 mail::Kind mirrored(mail::Kind one) {
     if (one == mail::Kind::sending) return mail::Kind::receiving;
 
@@ -71,14 +78,17 @@ mail::Kind mirrored(mail::Kind one) {
     return mail::Kind::both;
 }
 
+// A new mailbox id: 16 random bytes in hex.
 std::string box_id() { return hex_of(talcite::random(16)); }
 
+// The staging folder of the mailbox `id` under the folder `here`.
 stdfs::path staging_in(const stdfs::path& here, const std::string& id) { return here / ".twa" / "boxes" / talcite::fs::from_string(id); }
 
+// The staging folder of the mailbox at our end.
 stdfs::path staging_of(const Box& one) { return staging_in(one.here, one.id); }
 
-// Skrzynka tak, jak ją zna wrzutka: nasz koniec, poczekalnia jako drugi koniec i przeniesienie —
-// w poczekalni nic nie zostaje.
+// The mailbox as the delivery sees it: our end, the staging folder as the other end, and moving, so
+// that nothing remains in the staging folder.
 mail::Mailbox mailbox_of(const Box& one) {
     mail::Mailbox made;
 
@@ -93,6 +103,7 @@ mail::Mailbox mailbox_of(const Box& one) {
     return made;
 }
 
+// The mailbox as JSON, for the record on disk and for talking to twa.
 Value described(const Box& one) {
     return Value{Object{{"id", Value{one.id}},
                         {"friend", Value{one.kin}},
@@ -105,8 +116,9 @@ Value described(const Box& one) {
                         {"trouble", Value{one.trouble}}}};
 }
 
-// Skrzynka z zapisu albo z rozmowy z twa. Bez znaku, bez znajomego albo z nieznanym kierunkiem czy
-// biegiem wypada; zgodzona bez naszego końca — też, bo nie ma dokąd pisać.
+// A mailbox from the record or from a conversation with twa. Without an id, without a friend, or with
+// an unknown direction or course it is dropped; an agreed one without our end is dropped too, since
+// there is nowhere to write.
 std::optional<Box> box_of(const Value& one) {
     Box made;
 
@@ -134,6 +146,8 @@ std::optional<Box> box_of(const Value& one) {
     return made;
 }
 
+// Reads the mailboxes from boxes.json in `folder`. A missing or unreadable record, or one of another
+// version, gives none; invalid entries and repeated ids are skipped.
 talcite::Promise<std::vector<Box>> recalled_boxes(stdfs::path folder, codecs::Json json) {
     return read_or_empty(folder / "boxes.json").then([json](const talcite::Bytes& got) {
         std::vector<Box> made;
@@ -163,6 +177,7 @@ talcite::Promise<std::vector<Box>> recalled_boxes(stdfs::path folder, codecs::Js
     });
 }
 
+// Writes the mailboxes to boxes.json in `folder`, creating the folder if needed.
 talcite::Promise<void> kept_boxes(stdfs::path folder, codecs::Json json, std::vector<Box> these) {
     talcite::Bytes open;
 

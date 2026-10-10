@@ -10,7 +10,8 @@ using namespace twa::shelf;
 
 namespace {
 
-// Rozpoznanie lokalne takie, jakie daje nazwa na dysku: tytuł i rok, pewność bez znaczenia dla oceny.
+// A local recognition as a name on disk gives it: a title and a year; its certainty does not matter
+// for the score.
 Recognition ours(std::string title, std::optional<int> year = std::nullopt) {
     Recognition made;
 
@@ -20,7 +21,8 @@ Recognition ours(std::string title, std::optional<int> year = std::nullopt) {
     return made;
 }
 
-// Kandydat tak, jak oddaje go szukanie w źródle: tytuł w języku, oryginalny i rok.
+// A candidate as a search in a source returns it: the title in the language, the original title and
+// the year.
 Candidate theirs(std::string title, std::optional<int> year, std::string id, std::string original = {}) {
     Candidate made;
 
@@ -34,8 +36,10 @@ Candidate theirs(std::string title, std::optional<int> year, std::string id, std
     return made;
 }
 
+// Whether two scores are equal up to rounding.
 bool near(double one, double two) { return one - two < 1e-9 && two - one < 1e-9; }
 
+// The candidates' ids in ranked order.
 std::vector<std::string> order(const std::vector<Ranked>& given) {
     std::vector<std::string> made;
 
@@ -46,7 +50,7 @@ std::vector<std::string> order(const std::vector<Ranked>& given) {
 
 }
 
-TRIAL("Ocena: zgodny tytuł i rok to całość i rozstrzygnięcie") {
+TRIAL("Scoring: a matching title and year score in full and decide") {
     const std::vector<Ranked> made = ranked(ours("Heat", 1995), {theirs("Heat", 1995, "949")});
 
     same(made.size(), std::size_t{1});
@@ -54,19 +58,19 @@ TRIAL("Ocena: zgodny tytuł i rok to całość i rozstrzygnięcie") {
     ought(decisive(made));
 }
 
-TRIAL("Ocena: sam tytuł bez roku rozstrzyga tylko w pojedynkę") {
+TRIAL("Scoring: a title without a year decides only when alone") {
     const std::vector<Ranked> alone = ranked(ours("Solaris"), {theirs("Solaris", 1972, "593")});
 
     ought(near(alone.front().score, 0.85));
     ought(decisive(alone));
 
-    // Przeróbka pod tym samym tytułem: dwa równe wyniki, nikt nie prowadzi.
+    // A remake under the same title: two equal scores, nobody leads.
     const std::vector<Ranked> remade = ranked(ours("Solaris"), {theirs("Solaris", 1972, "593"), theirs("Solaris", 2002, "2103")});
 
     ought(!decisive(remade));
     same(order(remade), (std::vector<std::string>{"593", "2103"}));
 
-    // Rok po naszej stronie rozstrzyga między nimi.
+    // A year on our side decides between them.
     const std::vector<Ranked> dated =
         ranked(ours("Solaris", 2002), {theirs("Solaris", 1972, "593"), theirs("Solaris", 2002, "2103")});
 
@@ -74,7 +78,7 @@ TRIAL("Ocena: sam tytuł bez roku rozstrzyga tylko w pojedynkę") {
     ought(decisive(dated));
 }
 
-TRIAL("Ocena: rok o jeden obok jeszcze rozstrzyga, o dwa już nie") {
+TRIAL("Scoring: a year off by one still decides, off by two no longer") {
     const std::vector<Ranked> close = ranked(ours("Heat", 1996), {theirs("Heat", 1995, "949")});
 
     ought(near(close.front().score, 0.6 + 0.3 * 0.6 + 0.1));
@@ -85,25 +89,25 @@ TRIAL("Ocena: rok o jeden obok jeszcze rozstrzyga, o dwa już nie") {
     ought(near(far.front().score, 0.7));
     ought(!decisive(far));
 
-    // Rok o jeden wcześniej liczy się tak samo jak o jeden później.
+    // A year one too early counts the same as one too late.
     const std::vector<Ranked> early = ranked(ours("Heat", 1994), {theirs("Heat", 1995, "949")});
 
     ought(near(early.front().score, close.front().score));
 }
 
-TRIAL("Ocena: numer w tytule odróżnia część od kontynuacji") {
+TRIAL("Scoring: a number in the title tells a film from its sequel") {
     const std::vector<Ranked> made = ranked(ours("Obcy", 1979), {theirs("Obcy 3", 1992, "8077"), theirs("Obcy", 1979, "348")});
 
     same(order(made), (std::vector<std::string>{"348", "8077"}));
     ought(decisive(made));
 
-    // Tytuł podobny w literach, a numer inny: kara za numer.
+    // A title similar in letters but with another number: a penalty for the number.
     const std::vector<Ranked> sequel = ranked(ours("Obcy 3"), {theirs("Obcy 4", std::nullopt, "8078")});
 
     ought(sequel.front().score < 0.6);
 }
 
-TRIAL("Ocena: liczby rzymskie i cyfry to jeden numer, pojedyncze X to słowo") {
+TRIAL("Scoring: Roman numerals and digits are one number, a lone X is a word") {
     const std::vector<Ranked> rocky = ranked(ours("Rocky II", 1979), {theirs("Rocky 2", 1979, "1367")});
 
     ought(near(rocky.front().score, 1.0));
@@ -117,7 +121,7 @@ TRIAL("Ocena: liczby rzymskie i cyfry to jeden numer, pojedyncze X to słowo") {
     ought(two.front().score < 0.85);
 }
 
-TRIAL("Ocena: wielkość liter, polskie litery i interpunkcja nie grają roli") {
+TRIAL("Scoring: letter case, diacritics and punctuation do not matter") {
     const std::vector<Ranked> polish = ranked(ours("zazolc gesla jazn", 2001), {theirs("Zażółć gęślą jaźń!", 2001, "1")});
 
     ought(near(polish.front().score, 1.0));
@@ -142,7 +146,7 @@ TRIAL("Ocena: wielkość liter, polskie litery i interpunkcja nie grają roli") 
 
     ought(near(thorn.front().score, 1.0));
 
-    // Znak mnożenia i myślnik z interpunkcji ogólnej to odstępy, jak ASCII.
+    // The multiplication sign and a dash from General Punctuation are spaces, as in ASCII.
     const std::vector<Ranked> times = ranked(ours("Frost Nixon", 2008), {theirs("Frost×Nixon", 2008, "11499")});
 
     ought(near(times.front().score, 1.0));
@@ -156,7 +160,7 @@ TRIAL("Ocena: wielkość liter, polskie litery i interpunkcja nie grają roli") 
     ought(near(dash.front().score, 1.0));
 }
 
-TRIAL("Ocena: odległość zna wstawienie, usunięcie i zamianę") {
+TRIAL("Scoring: the distance knows insertion, deletion and substitution") {
     same(ranked(ours("Heat", 1995), {theirs("Heats", 1995, "1")}).front().score,
          ranked(ours("Heats", 1995), {theirs("Heat", 1995, "1")}).front().score);
 
@@ -164,13 +168,13 @@ TRIAL("Ocena: odległość zna wstawienie, usunięcie i zamianę") {
     ought(near(ranked(ours("Heat", 1995), {theirs("Hear", 1995, "1")}).front().score, 0.6 * 0.75 + 0.4));
 }
 
-TRIAL("Ocena: słowo z cyframi i literami nie jest numerem") {
+TRIAL("Scoring: a word of digits and letters is not a number") {
     const std::vector<Ranked> made = ranked(ours("Up 3D", 2009), {theirs("Up", 2009, "14160")});
 
     ought(near(made.front().score, 0.6 * 0.4 + 0.4));
 }
 
-TRIAL("Ocena: tytuł oryginalny kandydata liczy się tak samo jak przetłumaczony") {
+TRIAL("Scoring: the candidate's original title counts the same as the translated one") {
     const std::vector<Ranked> english = ranked(ours("Heat", 1995), {theirs("Gorączka", 1995, "949", "Heat")});
 
     ought(near(english.front().score, 1.0));
@@ -180,14 +184,14 @@ TRIAL("Ocena: tytuł oryginalny kandydata liczy się tak samo jak przetłumaczon
     ought(near(polish.front().score, 1.0));
 }
 
-TRIAL("Ocena: rodzajnik kosztuje, bo go nie zdejmujemy") {
+TRIAL("Scoring: an article costs, because we do not strip it") {
     const std::vector<Ranked> made = ranked(ours("Matrix", 1999), {theirs("The Matrix", 1999, "603")});
 
     ought(made.front().score < 0.85);
     ought(made.front().score > 0.7);
 }
 
-TRIAL("Ocena: inny rodzaj traci dziesiątą część") {
+TRIAL("Scoring: another kind loses one tenth") {
     Candidate series = theirs("Heat", 1995, "1");
 
     series.card.identity.kind = Kind::series;
@@ -197,9 +201,9 @@ TRIAL("Ocena: inny rodzaj traci dziesiątą część") {
     ought(near(made.front().score, 0.9));
 }
 
-TRIAL("Ocena: przewaga równa progowi rozstrzyga") {
-    // Ten sam tytuł i rok, ale drugi kandydat innego rodzaju: przewaga to dokładnie dziesiąta część,
-    // a w liczbach zmiennoprzecinkowych o włos mniej.
+TRIAL("Scoring: a lead equal to the threshold decides") {
+    // The same title and year, but the second candidate is of another kind: the lead is exactly one
+    // tenth, and in floating point a hair less.
     Candidate series = theirs("Heat", 1995, "2");
 
     series.card.identity.kind = Kind::series;
@@ -210,7 +214,7 @@ TRIAL("Ocena: przewaga równa progowi rozstrzyga") {
     ought(decisive(made));
 }
 
-TRIAL("Ocena: pusto i puste tytuły nie rozstrzygają") {
+TRIAL("Scoring: nothing and empty titles do not decide") {
     ought(!decisive({}));
 
     const std::vector<Ranked> blank = ranked(ours(""), {theirs("", std::nullopt, "1")});
@@ -219,9 +223,9 @@ TRIAL("Ocena: pusto i puste tytuły nie rozstrzygają") {
     ought(!decisive(blank));
 }
 
-TRIAL("Ocena: przewaga tuż pod progiem nie wystarcza") {
-    // Rok o jeden obok (0,88) przeciw zgodnemu tytułowi bez roku po stronie kandydata (0,85):
-    // przewaga 0,03.
+TRIAL("Scoring: a lead just below the threshold is not enough") {
+    // A year one off (0.88) against a matching title without a year on the candidate's side (0.85):
+    // a lead of 0.03.
     const std::vector<Ranked> made =
         ranked(ours("Heat", 1996), {theirs("Heat", std::nullopt, "1"), theirs("Heat", 1995, "949")});
 
@@ -229,7 +233,7 @@ TRIAL("Ocena: przewaga tuż pod progiem nie wystarcza") {
     ought(!decisive(made));
 }
 
-TRIAL("Ocena: tożsamość z kandydata bierze tytuł oryginalny i rok") {
+TRIAL("Scoring: the identity from a candidate takes the original title and year") {
     const Identity made = adopted(theirs("Gorączka", 1995, "949", "Heat"));
 
     same(made.title, std::string{"Heat"});
@@ -238,7 +242,7 @@ TRIAL("Ocena: tożsamość z kandydata bierze tytuł oryginalny i rok") {
 
     same(adopted(theirs("Gorączka", 1995, "949")).title, std::string{"Gorączka"});
 
-    // Pusty tytuł oryginalny to brak tytułu oryginalnego.
+    // An empty original title means no original title.
     Candidate blank = theirs("Gorączka", 1995, "949");
 
     blank.card.description.set(Trait::original, std::string{});

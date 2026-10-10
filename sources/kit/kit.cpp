@@ -10,19 +10,21 @@
 
 #include "talcite/time.hpp"
 
-// **Narzędzia źródeł** — to, czego potrzebuje każda przejściówka nad HTTP i JSON, a co nie należy do
-// rdzenia: kolejka zapytań z wstrzymaniem po 429 i ponawianiem 5xx (`Queue`), kodowanie procentowe
-// i odczyt pól JSON. TMDB i TVmaze stoją na tym samym; następne źródło (Wikidata, MusicBrainz) też.
+// Tools for the sources: what every adapter over HTTP and JSON needs but what does not belong to the
+// core. That is a request queue that holds off after 429 and retries 5xx (`Queue`), percent-encoding
+// and reading JSON fields. All the sources (TMDB, TVmaze, Wikidata, MusicBrainz and the rest) stand
+// on it.
 namespace twa::sources::kit {
 
 namespace json = talcite::json;
 
 namespace {
 
-// **Stan kolejki**: najwyżej `together` w locie, reszta czeka w kolejności przyjścia. `quiet` to chwila,
-// do której po 429 nikt nie pyta — wstrzymanie dotyczy wszystkich, bo serwer liczy zapytania
-// klucza albo adresu, a nie jednego wątku. `next` to najwcześniejsza chwila następnego startu przy
-// usługach, które chcą odstępu (`spacing` — MusicBrainz i ListenBrainz: jedno na sekundę).
+// The state of the queue: at most `together` requests in flight, the rest wait in order of arrival.
+// `quiet` is the moment until which nobody asks after a 429. The hold applies to everyone, because
+// the server counts the requests of a key or an address, not of one thread. `next` is the earliest
+// moment of the next start, for services that want requests spaced out (`spacing`; MusicBrainz and
+// ListenBrainz allow one per second).
 struct Lane {
     Lane(talcite::Seam<shelf::Fetcher> given, Pace paced) : fetcher(std::move(given)), pace(paced) {}
 
@@ -38,6 +40,8 @@ struct Lane {
 
 using Shared = std::shared_ptr<Lane>;
 
+// Takes a place in the queue: resolves at once while fewer than `together` requests are in flight,
+// otherwise when `left` hands the freed place over.
 talcite::Promise<void> entered(const Shared& held) {
     return talcite::Promise<void>{[held](auto resolve, auto) {
         {
@@ -56,6 +60,8 @@ talcite::Promise<void> entered(const Shared& held) {
     }};
 }
 
+// Gives the place back: wakes the first waiting request, which takes the place over, or lowers the
+// count of requests in flight when nobody waits.
 void left(const Shared& held) {
     talcite::Promise<void>::Resolve next;
 
@@ -74,10 +80,10 @@ void left(const Shared& held) {
     if (next) next();
 }
 
-// Czekanie do końca wstrzymania, jeśli trwa, i do odstępu od poprzedniego startu. Chwilę startu bierze
-// pod zamkiem dopiero ten, kto po przebudzeniu nie ma już na co czekać — kto obudził się za wcześnie
-// albo przegrał wyścig z innym, liczy na nowo i czeka dalej. Dzięki temu odstęp dotyczy prawdziwych
-// startów, a nie planów, które zegar spełnia z opóźnieniem.
+// Waits until the hold is over, if there is one, and until the spacing after the previous start has
+// passed. Only a request that has nothing left to wait for when it wakes claims the start time under
+// the lock; one that woke too early or lost a race with another recomputes and waits again. That way
+// the spacing applies to real starts, not to planned ones that the timer fulfills late.
 talcite::Promise<void> quieted(const Shared& held) {
     const auto now = std::chrono::steady_clock::now();
 
@@ -98,14 +104,15 @@ talcite::Promise<void> quieted(const Shared& held) {
     return talcite::Time::later(std::chrono::ceil<std::chrono::milliseconds>(until - now)).then([held] { return quieted(held); });
 }
 
+// Holds off every request of the queue for `much` from now, unless a longer hold is already set.
 void hushed(const Shared& held, std::chrono::milliseconds much) {
     const std::lock_guard<std::mutex> locked{held->guard};
 
     held->quiet = std::max(held->quiet, std::chrono::steady_clock::now() + much);
 }
 
-// Ile czekać po odmowie: `Retry-After` w sekundach, jeśli serwer powiedział, a inaczej `pause`
-// podwajane z każdą próbą.
+// How long to wait after a refusal: the Retry-After header in seconds if the server sent one,
+// otherwise `pause` doubled with every attempt.
 std::chrono::milliseconds waited(const talcite::net::Response& got, std::chrono::milliseconds pause, int attempt) {
     if (const std::string* said = got.header("retry-after")) {
         unsigned seconds = 0;
@@ -118,8 +125,9 @@ std::chrono::milliseconds waited(const talcite::net::Response& got, std::chrono:
     return pause * (1 << std::min(attempt - 1, 10));
 }
 
-// Odpowiedź przez kolejkę: 429 i 5xx ponawiają się po wstrzymaniu, do `attempts` razy; każda inna
-// odpowiedź — i ostatnia odmowa — wraca do źródła, które samo wie, co znaczy jego 401 czy 404.
+// A response fetched through the queue. A 429 or 5xx is retried after a hold, up to `attempts`
+// times; any other response, and the last refusal, goes back to the source, which knows itself what
+// its 401 or 404 means.
 talcite::Promise<talcite::net::Response> tried(const Shared& held, talcite::net::Request request, int attempt) {
     return entered(held)
         .then([held] { return quieted(held); })
@@ -147,16 +155,17 @@ struct Queue::Held : Lane {
 Queue::Queue(talcite::Seam<shelf::Fetcher> fetcher, Pace pace)
     : kept_(std::make_shared<Held>(std::move(fetcher), pace)) {}
 
+// Sends a request through the queue, starting with the first attempt.
 talcite::Promise<talcite::net::Response> Queue::pulled(talcite::net::Request request) {
     return tried(kept_, std::move(request), 1);
 }
 
-// Kodowanie procentowe wartości w zapytaniu — wszystko poza znakami niezastrzeżonymi (RFC 3986).
-// Zepsuta rozmowa ze zdaniem źródła — jedyna odmowa, którą zna źródło bez klucza.
+// A broken exchange with the source's own description: the only refusal a source without a key
+// knows.
 shelf::SourceTrouble broken(const std::string& said) { return shelf::SourceTrouble{shelf::SourceTrouble::Why::broken, said}; }
 
-// Żądanie GET po HTTPS na port 443, z prośbą o JSON — tak pytają wszystkie źródła; które chce obrazu,
-// zdejmuje nagłówek.
+// A GET request over HTTPS to port 443 that asks for JSON, which is how every source asks. A source
+// that wants an image removes the Accept header.
 talcite::net::Request requested(std::string_view host, std::string target) {
     talcite::net::Request made;
 
@@ -169,6 +178,7 @@ talcite::net::Request requested(std::string_view host, std::string target) {
     return made;
 }
 
+// Percent-encodes a value for a query: everything except the unreserved characters (RFC 3986).
 std::string encoded(std::string_view text) {
     static constexpr std::string_view digits = "0123456789ABCDEF";
 
@@ -190,7 +200,7 @@ std::string encoded(std::string_view text) {
     return made;
 }
 
-// Tekst pola; puste pole to brak.
+// The text of a field, or null when the field is missing, not a string or empty.
 const std::string* text_of(const json::Value& one, std::string_view name) {
     const json::Value* found = json::member(one, name);
 
@@ -201,6 +211,7 @@ const std::string* text_of(const json::Value& one, std::string_view name) {
     return text == nullptr || text->empty() ? nullptr : text;
 }
 
+// The integer of a field, or nothing when the field is missing or not an integer.
 std::optional<std::int64_t> number_of(const json::Value& one, std::string_view name) {
     const json::Value* found = json::member(one, name);
 
@@ -209,7 +220,7 @@ std::optional<std::int64_t> number_of(const json::Value& one, std::string_view n
     return *found->integer();
 }
 
-// Data „RRRR-MM-DD"; pusta albo krzywa to brak daty.
+// A date in the form YYYY-MM-DD; an empty or malformed one means no date.
 std::optional<std::chrono::year_month_day> dated(const std::string* text) {
     if (text == nullptr || text->size() != 10 || (*text)[4] != '-' || (*text)[7] != '-') return std::nullopt;
 
@@ -230,8 +241,9 @@ std::optional<std::chrono::year_month_day> dated(const std::string* text) {
     return made;
 }
 
-// Numer karty w jednej bazie (`Trait::ids`) — po nim źródło poznaje swój wpis: adres do „Źródła:",
-// a przy dopełnianiu — czy kartę zna. Pusty numer to brak.
+// The card's number in one database (`Trait::ids`). By it a source recognizes its own entry: for
+// the address under "Sources:" and, when completing a card, to tell whether it knows the card. An
+// empty number means none.
 const std::string* known_as(const shelf::Card& one, std::string_view key) {
     const auto* ids = one.description.get<std::map<std::string, std::string>>(shelf::Trait::ids);
 

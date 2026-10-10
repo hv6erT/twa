@@ -15,14 +15,16 @@ namespace {
 using talcite::View;
 using talcite::ui::Size;
 
-// Węzeł chcący **stałych trzech wierszy**, ile by mu nie dano. Bez takiego nie da się sprawdzić,
-// czy `BottomColumn` przycina życzenie do tego, co jeszcze zostało: `Strip` przycina się sam, więc pod nim
-// zdjęcie przycięcia w `BottomColumn` niczego nie zmienia i przechodzi niezauważone.
+// A node that wants a fixed three rows, however much it is given. Without one there is no way to
+// check that `BottomColumn` clips a wish to what is still left: `Strip` clips itself, so under it
+// removing the clipping in `BottomColumn` would change nothing and go unnoticed.
 class Tall : public talcite::ui::Node {
 public:
+    // Always three rows, at the full width offered.
     [[nodiscard]] Size wants(Size room) const override { return {room.wide, 3}; }
 };
 
+// A strip holding one line of text.
 std::shared_ptr<twa::ui::Strip> row(std::string what) {
     const auto made = std::make_shared<twa::ui::Strip>();
 
@@ -33,7 +35,7 @@ std::shared_ptr<twa::ui::Strip> row(std::string what) {
 
 }
 
-TRIAL("Biurko: dolne dzieci biorą swoją wysokość pierwsze, górne dostaje resztę") {
+TRIAL("Desk: the bottom children take their height first, the top one gets the rest") {
     talcite::ui::Root top;
 
     const auto desk = std::make_shared<twa::ui::BottomColumn>();
@@ -50,9 +52,10 @@ TRIAL("Biurko: dolne dzieci biorą swoją wysokość pierwsze, górne dostaje re
 
     const View made = top.render({{0, 0}, {40, 10}});
 
-    // Dwa dolne paski biorą po wierszu, licząc od dołu; górny dostaje osiem, choć chce jednego —
-    // reszta należy do niego z urzędu, bo to on jest treścią. Prostokąty porównujemy po liczbach,
-    // a nie w całości, żeby niezgodność dało się przeczytać z komunikatu.
+    // The two bottom bars take one row each, counting from the bottom; the top one gets eight
+    // although it wants one, because the rest belongs to it by right: it is the content. The
+    // rectangles are compared number by number, not whole, so that a mismatch can be read from
+    // the message.
     same(above->area().at.y, 0);
     same(above->area().size.high, 8);
     same(middle->area().at.y, 8);
@@ -65,10 +68,10 @@ TRIAL("Biurko: dolne dzieci biorą swoją wysokość pierwsze, górne dostaje re
     same(read(made, 9), std::string{"klawisze"});
 }
 
-// Terminal ściśnięty do dwóch wierszy: dolne życzenia są większe niż cały pokój. Bez przycięcia
-// górny potomek dostałby **ujemną** wysokość, a dolny stanąłby wyżej, niż zaczyna się biurko —
-// czyli poza swoim prostokątem.
-TRIAL("Biurko: dolne nie zjadają więcej, niż jest, a górne dostaje zero zamiast ujemności") {
+// A terminal squeezed to two rows: the bottom wishes are larger than the whole room. Without
+// clipping the top child would get a negative height, and the bottom one would stand higher than
+// the desk begins, that is, outside its own rectangle.
+TRIAL("Desk: the bottom children take no more than there is, the top one gets zero rather than less") {
     talcite::ui::Root top;
 
     const auto desk = std::make_shared<twa::ui::BottomColumn>();
@@ -93,18 +96,18 @@ TRIAL("Biurko: dolne nie zjadają więcej, niż jest, a górne dostaje zero zami
     same(read(made, 1), std::string{""});
 }
 
-TRIAL("Pasek: zawsze jeden wiersz, także pod pustym napisem") {
+TRIAL("Bar: always one row, also under an empty text") {
     const auto empty = row("");
     const auto full = row("coś");
 
     same(empty->wants({40, 5}), (Size{40, 1}));
     same(full->wants({40, 5}), (Size{40, 1}));
 
-    // W pokoju bez wierszy nie ma czego brać.
+    // In a room without rows there is nothing to take.
     same(empty->wants({40, 0}), (Size{40, 0}));
 }
 
-TRIAL("Biurko bierze dowolną liczbę dzieci, pasek jedno") {
+TRIAL("Desk takes any number of children, a bar only one") {
     const auto desk = std::make_shared<twa::ui::BottomColumn>();
 
     for (int which = 0; which < 5; ++which) desk->children().add(row("wiersz"));

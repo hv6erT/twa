@@ -10,9 +10,10 @@
 
 #include "proving.hpp"
 
-// **Znaczenie znaczników muzycznych** (`tags_of`). Opisy stoją tu ręcznie, w pisowni, w jakiej oddaje
-// je talcite — rozbiór plików ma swoje próby w talcite-adapters, na plikach od cudzych narzędzi; tu
-// sprawdzamy już tylko, co które pole znaczy. Klucze takie, jakie pisze MusicBrainz Picard.
+// The meaning of music tags (`tags_of`). The descriptions are written here by hand, in the
+// spelling talcite hands them over in; parsing the files has its own trials in talcite-adapters,
+// on files made by other tools, and here we only check what each field means. The keys are those
+// MusicBrainz Picard writes.
 
 using namespace twa::shelf;
 using talcite::meta::Description;
@@ -21,10 +22,13 @@ using talcite::meta::Scheme;
 
 namespace {
 
+// A text field of the given tag scheme.
 [[nodiscard]] Field said(Scheme scheme, std::string key, std::string value) { return {scheme, std::move(key), std::move(value)}; }
 
+// A numeric field of the given tag scheme.
 [[nodiscard]] Field counted(Scheme scheme, std::string key, std::int64_t value) { return {scheme, std::move(key), value}; }
 
+// A file description holding just these fields.
 [[nodiscard]] Description described(std::vector<Field> fields) {
     Description made;
 
@@ -35,7 +39,7 @@ namespace {
 
 }
 
-TRIAL("Znaczniki: ID3v2.4 od Picarda — wszystkie znaczenia naraz") {
+TRIAL("Tags: ID3v2.4 from Picard, every meaning at once") {
     Description told = described({
         said(Scheme::id3v2, "TIT2", "Money"),
         said(Scheme::id3v2, "TPE1", "Pink Floyd"),
@@ -81,9 +85,9 @@ TRIAL("Znaczniki: ID3v2.4 od Picarda — wszystkie znaczenia naraz") {
     ought(got.duration == std::chrono::milliseconds{382000});
 }
 
-// ID3v2.3: rok w TYER, pierwsze wydanie w TORY, gatunek numerem z ID3v1. Obok ID3v1 z tytułem uciętym
-// do 30 znaków — ID3v2 wygrywa, a schematy się nie mieszają.
-TRIAL("Znaczniki: ID3v2.3 — TYER, TORY, gatunki numerem, ID3v1 tylko na zapas") {
+// ID3v2.3: the year in TYER, the first release in TORY, the genre as an ID3v1 number. Beside it an
+// ID3v1 tag with the title cut to 30 characters: ID3v2 wins, and the schemes do not mix.
+TRIAL("Tags: ID3v2.3 with TYER, TORY and genres by number, ID3v1 only as a fallback") {
     const Tagged got = tags_of(described({
         said(Scheme::id3v2, "TIT2", "A Very Long Title That Goes On And On"),
         said(Scheme::id3v2, "TYER", "1999"),
@@ -106,7 +110,7 @@ TRIAL("Znaczniki: ID3v2.3 — TYER, TORY, gatunki numerem, ID3v1 tylko na zapas"
     ought(got.genres == std::vector<std::string>{"Pop", "Rock & Roll", "Remix"});
 }
 
-TRIAL("Znaczniki: Vorbis — lista wykonawców, wykonawca albumu w innej pisowni, liczby osobno, składanka") {
+TRIAL("Tags: Vorbis with a list of artists, album artist in another spelling, separate totals, a compilation") {
     const Tagged got = tags_of(described({
         said(Scheme::vorbis, "TITLE", "Tytuł"),
         said(Scheme::vorbis, "ARTIST", "Pierwszy feat. Drugi"),
@@ -138,11 +142,11 @@ TRIAL("Znaczniki: Vorbis — lista wykonawców, wykonawca albumu w innej pisowni
     ought(got.compilation);
     ought(got.genres == std::vector<std::string>{"Jazz", "Funk"});
 
-    // W Vorbis „track id" to nagranie, a utwór wydania ma „release track".
+    // In Vorbis "track id" is the recording, while the release's track has "release track".
     ought(got.ids == std::map<std::string, std::string>{{"musicbrainzrecording", "recording-id"}, {"musicbrainztrack", "track-id"}});
 }
 
-TRIAL("Znaczniki: iTunes — pary napisem, liczby, gnre od jedynki, pola własne") {
+TRIAL("Tags: iTunes with pairs as text, numbers, gnre counted from one, custom fields") {
     const Tagged got = tags_of(described({
         said(Scheme::itunes, "©nam", "Tytuł"),
         said(Scheme::itunes, "©ART", "Wykonawca"),
@@ -170,7 +174,7 @@ TRIAL("Znaczniki: iTunes — pary napisem, liczby, gnre od jedynki, pola własne
     ought(got.ids == std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}, {"musicbrainzrecording", "recording-id"}});
 }
 
-TRIAL("Znaczniki: APE przed ID3v1, numer gatunku ID3v1 od zera") {
+TRIAL("Tags: APE before ID3v1, ID3v1 genre number counted from zero") {
     const Tagged got = tags_of(described({
         said(Scheme::ape, "TITLE", "Z APE"),
         said(Scheme::ape, "ALBUM ARTIST", "AA"),
@@ -191,13 +195,13 @@ TRIAL("Znaczniki: APE przed ID3v1, numer gatunku ID3v1 od zera") {
     ought(got.genres == std::vector<std::string>{"Rock"});
 }
 
-TRIAL("Znaczniki: wierność — brak to brak, a nie domysł") {
+TRIAL("Tags: fidelity, a missing value stays missing and is not guessed") {
     const Tagged none = tags_of(Description{});
 
     ought(none == Tagged{});
 
-    // Wykonawca albumu nie przychodzi z wykonawcy utworu; rok i numer, których nie da się przeczytać,
-    // nie istnieją; puste wartości odpadają.
+    // The album artist does not come from the track artist; a year or a number that cannot be read
+    // does not exist; empty values are dropped.
     const Tagged got = tags_of(described({
         said(Scheme::id3v2, "TPE1", "Tylko utwór"),
         said(Scheme::id3v2, "TPE1", ""),
@@ -221,9 +225,9 @@ TRIAL("Znaczniki: wierność — brak to brak, a nie domysł") {
     ought(got.genres == std::vector<std::string>{"(nawias", "Pop", "(999)"});
 }
 
-// ID3v2 przed strumieniem FLAC zostawił program, który FLAC-a nie znał; własne są komentarze Vorbis.
-// W MP3 te same dwa schematy idą odwrotnie.
-TRIAL("Znaczniki: schemat własny kontenera wygrywa z obcym") {
+// ID3v2 in front of a FLAC stream was left by a program that did not know FLAC; FLAC's own tags
+// are the Vorbis comments. In MP3 the same two schemes rank the other way round.
+TRIAL("Tags: the container's own scheme wins over a foreign one") {
     Description flac = described({
         said(Scheme::id3v2, "TIT2", "Z obcego ID3"),
         said(Scheme::vorbis, "TITLE", "Z komentarzy FLAC"),
@@ -252,7 +256,7 @@ TRIAL("Znaczniki: schemat własny kontenera wygrywa z obcym") {
 
     wavpack.type = "audio/x-wavpack";
 
-    // Wartości wielokrotne z jednego schematu — tego samego wykonawcy w dwóch znacznikach nie sklejamy.
+    // Multiple values come from one scheme: the artists of two tag schemes are not merged.
     const Tagged own = tags_of(wavpack);
 
     same(own.title, std::string{"Z APE"});

@@ -13,15 +13,15 @@
 #include "kit/kit.hpp"
 #include "talcite/json.hpp"
 
-// **Źródło TVmaze** — przejściówka seriali poza rdzeniem twa, na szwie `Fetcher`. Klucza nie ma
-// i nie potrzebuje, więc seriale dopasowują się także bez klucza TMDB. Umie tylko seriale: `seek`
-// szuka nazwą (TVmaze roku nie przyjmuje — rok waży ocena u nas), `detail` bierze kartę z obsadą,
-// `episodes` — odcinki sezonu z listy wszystkich odcinków serialu, pobieranej raz na serial.
-// Dane TVmaze są po angielsku, a tytuł odcinka jest tytułem oryginalnym; odcinków specjalnych
-// TVmaze nie numeruje, więc sezonu zerowego to źródło nie zna.
+// The TVmaze source: a series adapter outside the core of twa, behind the `Fetcher` seam. It has
+// no key and needs none, so series are matched even without a TMDB key. It knows only series:
+// `seek` searches by name (TVmaze takes no year; our scoring weighs the year), `detail` takes the
+// card with the cast, and `episodes` gives a season's episodes from the list of all the series'
+// episodes, fetched once per series. TVmaze data is in English, and an episode title is the
+// original title; TVmaze does not number specials, so this source knows no season zero.
 //
-// Dane TVmaze są na licencji CC BY-SA — atrybucja stoi w oknie „O programie" i w pomocy.
-// Zapytania idą przez kolejkę z `kit`: najwyżej `together` naraz, 429 wstrzymuje, 5xx ponawia.
+// TVmaze data is licensed under CC BY-SA; the attribution stands in the About dialog and in help.
+// Requests go through the queue from `kit`: at most `together` at a time, 429 pauses, 5xx retries.
 namespace twa::sources::tvmaze {
 
 namespace {
@@ -46,8 +46,8 @@ constexpr std::size_t cast_most = 20;
 using kit::broken;
 using kit::requested;
 
-// Zarys TVmaze to kawałek HTML (`<p>…<b>…</b></p>`): znaczniki schodzą, kilka encji wraca do znaków,
-// odstępy sklejają się w jeden.
+// A TVmaze summary is a piece of HTML (<p>...<b>...</b></p>): the tags go, a few entities turn
+// back into characters, and runs of whitespace merge into one space.
 std::string unmarked(std::string_view given) {
     std::string bare;
 
@@ -99,6 +99,7 @@ std::string unmarked(std::string_view given) {
     return made;
 }
 
+// The non-empty strings of the named array member; nothing when the member is not an array.
 std::vector<std::string> texts(const json::Value& one, std::string_view name) {
     std::vector<std::string> made;
 
@@ -112,7 +113,7 @@ std::vector<std::string> texts(const json::Value& one, std::string_view name) {
     return made;
 }
 
-// Adres obrazu: `original`, a bez niego `medium`.
+// The image address: "original", or "medium" when there is none; empty without an image.
 std::string pictured(const json::Value& one) {
     const json::Value* image = json::member(one, "image");
 
@@ -124,8 +125,9 @@ std::string pictured(const json::Value& one) {
     return {};
 }
 
-// Karta serialu z obiektu `show`. Zakres lat zamknięty tylko dla serialu zakończonego (`Ended`),
-// stacja albo serwis to wytwórnia, a kraj — kraj stacji.
+// The series card from a "show" object. The year range is closed only for a series that has ended
+// (status "Ended"); the network or web channel is the studio, and the country is the network's
+// country.
 Card showed(const json::Value& show) {
     Card made;
 
@@ -153,7 +155,8 @@ Card showed(const json::Value& show) {
     if (const std::string* summary = text_of(show, "summary"))
         if (std::string plot = unmarked(*summary); !plot.empty()) made.description.set(shelf::Trait::plot, std::move(plot));
 
-    // Czas odcinka: `runtime`, gdy serial ma jeden, a inaczej średni (`averageRuntime`).
+    // The episode runtime: "runtime" when the series has a single one, otherwise the average
+    // ("averageRuntime").
     for (const std::string_view field : {std::string_view{"runtime"}, std::string_view{"averageRuntime"}})
         if (const std::optional<std::int64_t> minutes = number_of(show, field); minutes && *minutes > 0) {
             made.description.set(shelf::Trait::runtime, std::chrono::minutes{*minutes});
@@ -194,7 +197,8 @@ Card showed(const json::Value& show) {
     return made;
 }
 
-// Obsada z `_embedded.cast`: osoba, rola i zdjęcie osoby, w kolejności TVmaze.
+// The cast from "_embedded.cast": the person, the role and the person's photo, in TVmaze's order,
+// at most `cast_most` of them.
 void cast_into(Card& made, const json::Value& show) {
     const json::Value* embedded = json::member(show, "_embedded");
     const json::Value* cast = embedded != nullptr ? json::member(*embedded, "cast") : nullptr;
@@ -220,8 +224,8 @@ void cast_into(Card& made, const json::Value& show) {
     if (!actors.empty()) made.description.set(shelf::Trait::cast, std::move(actors));
 }
 
-// Karta odcinka pod sezonem: numer, tytuł (zarazem oryginalny), zarys, data emisji, czas, numer
-// TVmaze. Odcinek bez numeru — specjalny — kartą nie jest.
+// The card of an episode under its season: number, title (also the original one), plot, air date,
+// runtime, TVmaze id. An episode without a number is a special and gives no card.
 std::optional<Card> episoded(const json::Value& one, const shelf::Identity& season) {
     const std::optional<std::int64_t> number = number_of(one, "number");
 
@@ -253,8 +257,8 @@ std::optional<Card> episoded(const json::Value& one, const shelf::Identity& seas
     return made;
 }
 
-// Ścieżka obrazu z adresu, który dało TVmaze: nasz przedrostek, a za nim litery, cyfry, ukośniki,
-// kropki, podkreślenia i myślniki, bez `..`. Każdy inny kształt — pusto.
+// The image path from an address that TVmaze gave: our prefix, followed by letters, digits,
+// slashes, dots, underscores and hyphens, without "..". Any other shape gives nothing.
 std::optional<std::string> filed(std::string_view address) {
     if (!address.starts_with(image_prefix)) return std::nullopt;
 
@@ -274,21 +278,27 @@ std::optional<std::string> filed(std::string_view address) {
 
 class Tvmaze : public shelf::Source, public std::enable_shared_from_this<Tvmaze> {
 public:
+    // A source that asks through the fetcher, paced by the setting's queue limits.
     Tvmaze(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting)
         : codec_(std::move(codec)), queue_(std::move(fetcher), kit::Pace{setting.together, setting.attempts, setting.pause}) {}
 
+    // The name shown to the user.
     [[nodiscard]] std::string_view name() const override { return "TVmaze"; }
 
+    // The key of the source in the settings and among a card's identifiers.
     [[nodiscard]] std::string_view id() const override { return "tvmaze"; }
 
+    // The show's page on TVmaze, or empty when the card has no TVmaze id.
     [[nodiscard]] std::string address(const shelf::Card& one) const override {
         const std::string* id = kit::known_as(one, "tvmaze");
 
         return id == nullptr ? std::string{} : "https://www.tvmaze.com/shows/" + *id;
     }
 
+    // TVmaze knows only series.
     [[nodiscard]] bool suits(shelf::Kind kind) const override { return kind == shelf::Kind::series; }
 
+    // Searches series by title; anything but a series with a title finds nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue) override {
         if (wanted.kind != shelf::Kind::series || wanted.title.empty())
             return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
@@ -314,6 +324,7 @@ public:
         });
     }
 
+    // The full card of a show, with its cast.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return asked("/shows/" + encoded(one.id) + "?embed=cast").then([](const json::Value& got) {
             Card made = showed(got);
@@ -324,8 +335,8 @@ public:
         });
     }
 
-    // **Odcinki sezonu** z listy wszystkich odcinków serialu — jedno zapytanie na serial, potem
-    // z pamięci źródła. Sezonu zerowego TVmaze nie ma.
+    // The episodes of a season, sorted by number, from the list of all the series' episodes: one
+    // request per series, then from the source's memory. TVmaze has no season zero.
     [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue) override {
         if (season < 1)
             return talcite::Promise<std::vector<Card>>{[](auto resolve, auto) { resolve(std::vector<Card>{}); }};
@@ -351,9 +362,9 @@ public:
         });
     }
 
-    // **Plakat kandydata** — tylko z hosta obrazów TVmaze i tylko przez HTTPS. Adres przychodzi
-    // z kandydata, a kandydat bywa z pamięci na dysku, więc przyjmujemy wyłącznie kształt, który
-    // sami dajemy. Czy bajty są obrazem, sprawdza rdzeń.
+    // The candidate's poster, only from the TVmaze image host and only over HTTPS. The address
+    // comes with the candidate, and a candidate may come from the cache on disk, so we accept only
+    // the shape we give ourselves. Whether the bytes are an image is checked by the core.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate one) override {
         const std::optional<std::string> path = filed(one.poster);
 
@@ -366,7 +377,7 @@ public:
     }
 
 private:
-    // Lista odcinków serialu — z pamięci, a bez niej z sieci, zapamiętana.
+    // The series' list of episodes: from memory, or else from the network, and then remembered.
     [[nodiscard]] talcite::Promise<json::Value> listed(const std::string& show) {
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -388,6 +399,7 @@ private:
         });
     }
 
+    // Asks the API host and decodes the JSON answer; a body that is not JSON rejects with a message.
     [[nodiscard]] talcite::Promise<json::Value> asked(std::string target) {
         const auto self = shared_from_this();
 
@@ -400,7 +412,8 @@ private:
         });
     }
 
-    // Odpowiedź 200 przez kolejkę (429 i 5xx ponawia sama kolejka); każda inna to zepsuta rozmowa.
+    // A 200 answer through the queue (the queue itself retries 429 and 5xx); any other status is a
+    // broken exchange.
     [[nodiscard]] talcite::Promise<talcite::net::Response> pulled(talcite::net::Request request) {
         return queue_.pulled(std::move(request)).then([](talcite::net::Response got) {
             if (got.status != 200) throw broken("TVmaze answered " + std::to_string(got.status) + ".");
@@ -418,6 +431,7 @@ private:
 
 }
 
+// Makes the TVmaze source.
 std::shared_ptr<shelf::Source> source(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting) {
     return std::make_shared<Tvmaze>(std::move(fetcher), std::move(codec), setting);
 }

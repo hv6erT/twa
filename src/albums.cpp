@@ -18,33 +18,38 @@
 #include "twa/convention.hpp"
 #include "unicode.hpp"
 
-// **Albumy w planie** (L12d). Półka z muzyką ma dwa kształty, które serwery czytają tak samo:
-// `Wykonawca/Album (rok)/utwory` i album prosto w korzeniu; plan bierze oba, a katalog w korzeniu bez
-// dźwięku albo z albumami w środku traktuje jak katalog wykonawcy i patrzy piętro niżej. Album jest
-// pozycją: idzie pod `Wykonawca/Album (rok)` z układu, a utwory w nim — pod `NN - Tytuł`, z numerem
-// płyty przed numerem przy albumie na kilku płytach. Towarzyszące utworu (tekst `.lrc`, opis) jadą
-// z nim pod nowy trzon. Utwór luzem — w korzeniu albo przy albumach wykonawcy — jest pozycją nieznaną.
+// Albums in the plan. A music shelf comes in two shapes that media servers read the same way:
+// `Artist/Album (year)/tracks` and an album straight in the root. The plan takes both; a root folder
+// with no audio, or with albums inside, is treated as an artist folder and looked at one level down.
+// An album is an item: it goes to `Artist/Album (year)` from the layout, and its tracks go to
+// `NN - Title`, with the disc number before the track number when the album spans several discs.
+// A track's companions (an `.lrc` lyrics file, a description) move with it to its new stem. A loose
+// track, in the root or next to an artist's albums, is an unknown item.
 //
-// Płyty w podkatalogach (`CD1`, `Disc 2`) zostają w Jellyfinie, Emby, Kodi i bez systemu, bo ci
-// czytają płyty ze znaczników i z podkatalogów; Plex chce wszystkich utworów w katalogu albumu,
-// z numerem płyty w nazwie, więc pod jego układem utwory wychodzą piętro wyżej, a płyta, z której
-// wyjechało wszystko, idzie do kosza. Utwór, którego nazwa zderzyłaby się z innym plikiem, zostaje
-// przy swojej — razem z towarzyszącymi.
+// Discs in subfolders (CD1, `Disc 2`) stay where they are under Jellyfin, Emby, Kodi and with no
+// media server, because these read discs from tags and from subfolders. Plex wants every track in
+// the album folder, with the disc number in the name, so under its layout tracks move one level up,
+// and a disc folder that everything moved out of goes to the trash. A track whose new name would
+// collide with another file keeps its own name, and so do its companions.
 namespace twa::shelf {
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path as text.
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
+// A path in case-folded form, for comparing names regardless of case.
 std::string key(const stdfs::path& one) { return unicode::caseless(text(one)); }
 
+// Whether the entry is an audio file.
 bool sound(const Listed& one) { return one.file && media(one.path) == Media::audio; }
 
+// Whether the entry is a disc subfolder, such as CD1 or `Disc 2`.
 bool disc(const Listed& one) { return one.folder && disc_of(text(one.path.filename())).has_value(); }
 
-// Album: dźwięk w katalogu albo w którejś z jego płyt.
+// An album: audio in the folder itself or in one of its disc subfolders.
 bool sounding(const Folder& folder) {
     for (const Listed& one : folder.all) {
         if (sound(one)) return true;
@@ -59,30 +64,31 @@ bool sounding(const Folder& folder) {
     return false;
 }
 
-// Katalog wykonawcy z utworem luzem: dźwięk ma, ale pod nim stoją albumy — wtedy albumem nie jest.
+// An artist folder with a loose track: it has audio, but albums stand under it, so it is not an album.
 bool holding(const Folder& folder) {
     return std::any_of(folder.all.begin(), folder.all.end(), [](const Listed& one) {
         return one.folder && !disc(one) && !unseen(one.path) && sounding(listed(one.path));
     });
 }
 
-// Ścieżka w `base` albo pod nią.
+// Whether the path is `base` itself or lies beneath it.
 bool beneath(const stdfs::path& one, const stdfs::path& base) {
     return std::mismatch(base.begin(), base.end(), one.begin(), one.end()).first == base.end();
 }
 
-// Przejazd w katalogu albumu, ścieżkami od katalogu albumu.
+// A move inside the album folder, with paths relative to the album folder.
 struct Shift {
     stdfs::path from;
     stdfs::path to;
 };
 
-// Utwór z towarzyszącymi — jadą razem albo wcale.
+// A track together with its companions; they move together or not at all.
 using Ride = std::vector<Shift>;
 
-// Utwory albumu jako części pozycji: skan katalogu albumu i jego płyt, więc znaczniki czyta się raz na
-// katalog; w katalogu albumu skan widzi same utwory (płyta i podkatalog pozycjami nie są). Ścieżka
-// części jest od korzenia półki, a przy wrzucaniu — bezwzględna, jak ścieżka pozycji.
+// The album's tracks as parts of the item: a scan of the album folder and of its discs, so tags are
+// read once per folder; in the album folder the scan sees only tracks (a disc or other subfolder is
+// not an item). A part's path is relative to the shelf root, or absolute when dropping in, like the
+// item's own path.
 std::vector<Part> parts_of(const stdfs::path& folder, const stdfs::path& base, const Library& seen,
                            const codecs::Readers& readers) {
     std::vector<Part> made;
@@ -100,8 +106,8 @@ std::vector<Part> parts_of(const stdfs::path& folder, const stdfs::path& base, c
     return made;
 }
 
-// Utwór z towarzyszącymi pod nazwą z układu, ścieżkami od katalogu albumu. Pod Pleksem utwór z płyty
-// wychodzi do katalogu albumu.
+// A track with its companions under the name from the layout, with paths relative to the album
+// folder. Under Plex a track from a disc moves up into the album folder.
 Ride rode(const Part& part, const stdfs::path& from, const stdfs::path& file, const Folder& around, const Library& on) {
     const stdfs::path under = part.from.lexically_relative(from).parent_path();
     const stdfs::path into = on.layout == Layout::plex ? stdfs::path{} : under;
@@ -122,9 +128,10 @@ Ride rode(const Part& part, const stdfs::path& from, const stdfs::path& file, co
     return ride;
 }
 
-// Przejazdy bez zderzeń i w kolejności, w której każdy cel jest już wolny: przejazd, którego cel
-// zajmuje plik, który zostaje, albo który celuje tam, gdzie inny, odpada; przejazd, którego cel jest
-// źródłem innego, czeka na tamten. Koło zamian (a → b, b → a) odpada całe.
+// The moves without collisions, ordered so that every target is already free when its turn comes.
+// A move whose target is taken by a file that stays, or that aims where another move aims, is
+// dropped; a move whose target is the source of another one waits for that one. A cycle of swaps
+// (a → b, b → a) is dropped as a whole.
 std::vector<Ride> settled(std::vector<Ride> rides, const std::set<std::string>& standing) {
     for (std::optional<std::size_t> dropped{0}; dropped;) {
         dropped.reset();
@@ -174,9 +181,10 @@ std::vector<Ride> settled(std::vector<Ride> rides, const std::set<std::string>& 
     return made;
 }
 
-// Kroki w katalogu albumu, ścieżkami od niego: utwory z części pozycji, a pod Pleksem płyty, które
-// opustoszały. Dysk daje tylko listings — co stoi i co towarzyszy utworom; nazwy biorą się z części, więc
-// pozycja liczy się od nowa bez znaczników (za kandydatem, po wrzuceniu „tak, jak jest").
+// Steps inside the album folder, with paths relative to it: the tracks from the item's parts and,
+// under Plex, the disc folders left empty. The disk supplies only the listings, that is what stands
+// there and what accompanies the tracks; the names come from the parts, so the item can be laid out
+// again without reading tags (after a candidate is picked, after a drop in "as it is").
 std::vector<Step> inside(const stdfs::path& folder, const Placement& one, const Library& on) {
     std::map<stdfs::path, Folder> listings;
 
@@ -231,8 +239,8 @@ std::vector<Step> inside(const stdfs::path& folder, const Placement& one, const 
     return made;
 }
 
-// Album na miejscu `to`: katalog wykonawcy, gdy go nie ma, przejazd katalogu albumu, a za nim kroki
-// w środku, już pod nowym miejscem.
+// Puts the album at `to`: the artist folder if it does not exist yet, the move of the album folder,
+// and after it the steps inside, already under the new place.
 void seated(const Library& on, Placement& one, const std::vector<Step>& inner) {
     one.steps.clear();
 
@@ -251,10 +259,11 @@ void seated(const Library& on, Placement& one, const std::vector<Step>& inner) {
     }
 }
 
-// **Album wrzucany z zewnątrz** (L8 przy L12d): katalog wykonawcy, gdy go nie ma, katalog albumu
-// i każdy plik z katalogu źródłowego przyniesiony pod nazwę z kroków w środku albo pod swoją — plik po
-// pliku, jak film, żeby wpis znał każdy. Podkatalog powstaje tylko wtedy, gdy coś do niego przychodzi:
-// pod Pleksem płyta, z której wyszły wszystkie utwory, po drugiej stronie nie zostawia pustego `CD1`.
+// An album dropped in from outside: the artist folder if it is missing, the album folder, and every
+// file of the source folder brought in under the name from the inner steps or under its own. Files
+// are brought one by one, as for a film, so that the history entry knows each of them. A subfolder
+// is made only when something goes into it: under Plex a disc that all its tracks left does not
+// leave an empty CD1 on the other side.
 void brought(const Library& on, Placement& one, const stdfs::path& folder, const std::vector<Step>& inner) {
     one.steps.clear();
 
@@ -298,9 +307,10 @@ void brought(const Library& on, Placement& one, const stdfs::path& folder, const
     }
 }
 
-// **Katalog wykonawcy w pisowni, która już stoi** (L12d): `pink floyd` w korzeniu zostaje sobą, gdy
-// układ chce `Pink Floyd` — na Windows to i tak ten sam katalog, a na Linuksie powstałby drugi obok
-// pierwszego. Serwery biorą wykonawcę ze znaczników, nie z wielkości liter katalogu.
+// Keeps an artist folder in the spelling that already exists: `pink floyd` in the root stays as it
+// is when the layout wants `Pink Floyd`. On Windows it is the same folder anyway, and on Linux a
+// second one would appear beside the first. Media servers take the artist from the tags, not from
+// the case of the folder name.
 stdfs::path housed(const stdfs::path& to, const Folder& top) {
     const std::string wanted = key(to.parent_path());
 
@@ -310,8 +320,8 @@ stdfs::path housed(const stdfs::path& to, const Folder& top) {
     return to;
 }
 
-// Tytuły zgodne, gdy jeden zawiera drugi bez względu na wielkość liter — `Pink Floyd - The Wall`
-// w nazwie i `The Wall` w znacznikach to ten sam album.
+// Two titles agree when one contains the other, ignoring case: `Pink Floyd - The Wall` in the folder
+// name and `The Wall` in the tags are the same album.
 bool agreeing(const std::string& one, const std::string& two) {
     const std::string left = unicode::caseless(one);
     const std::string right = unicode::caseless(two);
@@ -319,8 +329,8 @@ bool agreeing(const std::string& one, const std::string& two) {
     return left.find(right) != std::string::npos || right.find(left) != std::string::npos;
 }
 
-// Wątpliwości albumu ze znaczników: utwory mówią różne albumy albo znaczniki mówią co innego niż nazwa
-// katalogu. Album rozpoznany z samej nazwy żadnej z nich nie ma.
+// Doubts about an album recognized from tags: the tracks name different albums, or the tags say
+// something other than the folder name. An album recognized from its name alone has neither.
 std::vector<Doubt> doubted(const stdfs::path& folder, const Library& on, const Recognition& known) {
     std::vector<Doubt> made;
 
@@ -334,6 +344,7 @@ std::vector<Doubt> doubted(const stdfs::path& folder, const Library& on, const R
     return made;
 }
 
+// Adds an unknown item for `path`, which the plan cannot place.
 void unknown(const stdfs::path& path, const Library& on, std::vector<Placement>& into) {
     Placement one;
     one.from = path.lexically_relative(on.root);
@@ -341,8 +352,9 @@ void unknown(const stdfs::path& path, const Library& on, std::vector<Placement>&
     into.push_back(std::move(one));
 }
 
-// Miejsce z układu i kroki pozycji albumu za tożsamością `album`, z części, które już niesie. Spis
-// korzenia przychodzi z zewnątrz, bo plan całej półki czyta go raz, a nie raz na album.
+// The place from the layout and the steps of an album item under the identity `album`, built from
+// the parts the item already carries. The listing of the root comes from the caller, because the
+// plan of a whole shelf reads it once rather than once per album.
 Placement laid(const Library& on, Placement given, const Identity& album, const Folder& top) {
     given.to = housed(placed(album, on), top);
 
@@ -356,8 +368,8 @@ Placement laid(const Library& on, Placement given, const Identity& album, const 
     return given;
 }
 
-// Album z rozpoznaniem, częściami i wątpliwościami, jeszcze bez miejsca; `seen` to półka, względem
-// której katalog się rozpoznaje — przy wrzucaniu ta, w której katalog leżałby w korzeniu.
+// An album with its recognition, parts and doubts, still without a place. `seen` is the shelf the
+// folder is recognized against; when dropping in, it is the one in whose root the folder would lie.
 std::optional<Placement> heard(const stdfs::path& folder, const stdfs::path& base, const Library& seen,
                                const codecs::Readers& readers) {
     const std::optional<Recognition> known = recognition(folder, seen, readers);
@@ -373,6 +385,7 @@ std::optional<Placement> heard(const stdfs::path& folder, const stdfs::path& bas
     return one;
 }
 
+// Adds the item for one album folder to `into`: laid out when it is recognized, unknown otherwise.
 void album(const stdfs::path& folder, const Library& on, const codecs::Readers& readers, const Folder& top,
            std::vector<Placement>& into) {
     std::optional<Placement> one = heard(folder, on.root, on, readers);
@@ -390,6 +403,8 @@ void album(const stdfs::path& folder, const Library& on, const codecs::Readers& 
 
 }
 
+// The plan of a music shelf: an album in the root or under an artist folder is an item, a loose
+// track is an unknown item.
 std::vector<Placement> albums(const Library& on, const codecs::Readers& readers) {
     std::vector<Placement> made;
 
@@ -422,9 +437,11 @@ std::vector<Placement> albums(const Library& on, const codecs::Readers& readers)
     return made;
 }
 
+// An album dropped in from outside: its recognition, tracks and doubts as if the folder lay in the
+// shelf root; empty when the folder is not an album.
 std::optional<Placement> dropped_album(const stdfs::path& folder, const Library& on, const codecs::Readers& readers) {
-    // Plik i katalog bez dźwięku albumem nie są — rozpoznanie by ich nie wzięło; katalog wykonawcy
-    // z utworem luzem też nie, choć dźwięk ma.
+    // A file, or a folder without audio, is not an album; recognition would not take it. Neither is
+    // an artist folder with a loose track, although it has audio.
     if (holding(listed(folder))) return std::nullopt;
 
     Library beside = on;
@@ -434,6 +451,8 @@ std::optional<Placement> dropped_album(const stdfs::path& folder, const Library&
     return heard(folder, {}, beside, readers);
 }
 
+// The album under the identity `album`: the place from the layout and the steps for the tracks the
+// item carries, moves within the shelf and brought files from outside it.
 Placement arranged(const Library& on, Placement given, const Identity& album) {
     return laid(on, std::move(given), album, listed(on.root));
 }

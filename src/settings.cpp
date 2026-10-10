@@ -26,16 +26,15 @@ namespace stdfs = std::filesystem;
 
 constexpr const char* named = "settings.json";
 
-// **Wartości wbudowane, wkompilowane w program.** Plik użytkownika trzyma tylko to, co od nich
-// odbiega, więc ten tekst jest jedynym miejscem, gdzie wartość domyślna w ogóle stoi — i jedynym,
-// które trzeba ruszyć, żeby ją zmienić dla wszystkich, także dla tych, którzy już mają swój plik.
+// The built-in values, compiled into the program. The user's file holds only what differs from
+// them, so this text is the only place where a default value stands at all, and the only one to
+// change to change it for everyone, including those who already have their own file.
 //
-// **Każda wartość leży w sekcji** — klucz najwyższego poziomu to sekcja, nigdy wartość. Okno
-// opcji pokaże sekcje jako strony, a węzeł ustawienia adresuje wartość drogą o co najmniej
-// dwóch członach. `libraries` to sekcja-wykaz: jej wartością jest lista bibliotek, bo biblioteka
-// nie ma klucza, ma korzeń. Dawne luźne `skin` i `language` oraz sekcja `display` zeszły się
-// w `appearance`; stary plik z tamtymi kluczami zostaje nieruszony i nieczytany — cudze klucze
-// zostają, a programu w tamtym układzie nikt nie miał.
+// Every value lives in a section: a top-level key is a section, never a value. The options window
+// shows sections as pages, and a setting node addresses a value by a road of at least two parts.
+// `libraries` is a list section: its value is the list of libraries, because a library has no key,
+// it has a root. Top-level keys this document does not know, such as a loose skin or language, stay
+// in the user's file untouched and are never read.
 constexpr const char* plain_text = R"({
   "appearance": {
     "skin": "twilight-dark",
@@ -106,19 +105,20 @@ constexpr const char* plain_text = R"({
   }
 })";
 
-// Tekst ustawień po ręcznej robocie człowieka, poprawiony tam, gdzie da się to zrobić bez
-// zgadywania, co miał na myśli:
+// The settings text after a person's hand edits, corrected where this can be done without guessing
+// what they meant:
 //
-// - komentarze `//` i `/* */` poza napisami znikają;
-// - przecinek przed `}` albo `]` znika;
-// - ucięty koniec się domyka: napis, a potem nawiasy w odwrotnej kolejności. Para ucięta przed
-//   wartością albo w środku słowa `true`/`false`/`null` wypada cała — wartości nie dopisujemy.
+// - comments // and /* */ outside strings disappear;
+// - a comma before } or ] disappears;
+// - a cut-off end is closed: the string, then the brackets in reverse order. A pair cut off before
+//   its value, or in the middle of the word true, false or null, is dropped whole; we never make up
+//   a value.
 //
-// Czego tak nie da się naprawić, tego nie przeczyta dekoder, i naprawa kończy się odmową. Znaku BOM
-// nie ruszamy: dekoder przeskakuje go sam, więc plik z samym BOM-em nie jest uszkodzony.
+// What cannot be fixed this way the decoder will not read, and the repair ends in a refusal. The
+// BOM is left alone: the decoder skips it by itself, so a file with a BOM is not damaged.
 //
-// Stan to stos ramek, a w każdej — czego ramka teraz czeka: klucza, wartości albo następnego.
-// Dwukropek nie ma osobnego stanu: po kluczu ramka czeka na wartość, z dwukropkiem czy bez.
+// The state is a stack of frames, each knowing what it waits for now: a key, a value or the next
+// item. The colon has no state of its own: after a key the frame waits for a value, colon or not.
 std::string mended(std::string_view given) {
     enum class Want : std::uint8_t { key, value, next };
 
@@ -135,8 +135,8 @@ std::string mended(std::string_view given) {
     bool escaped = false;
     std::size_t word = std::string::npos;
 
-    // Początek wartości: w obiekcie para zaczyna się od klucza (tam jest znacznik), w tablicy od
-    // samej wartości.
+    // The start of a value: in an object a pair starts with its key (the mark is there), in an
+    // array with the value itself.
     const auto valued = [&frames, &made] {
         if (frames.empty()) return;
 
@@ -236,7 +236,7 @@ std::string mended(std::string_view given) {
         made += '"';
     }
 
-    // Słowo urwane w środku — `tru`, `fals`, `nul` — nie jest wartością.
+    // A word cut off in the middle (tru, fals, nul) is not a value.
     bool torn = false;
 
     if (word != std::string::npos)
@@ -249,7 +249,8 @@ std::string mended(std::string_view given) {
     while (!frames.empty()) {
         const Frame top = frames.back();
 
-        // Para bez wartości — klucz bez dwukropka albo bez wartości — i urwane słowo wypadają.
+        // A pair without a value (a key without a colon or without a value) and a cut-off word are
+        // dropped.
         if (torn || (top.open == '{' && top.want == Want::value)) made.resize(top.mark);
 
         torn = false;
@@ -266,7 +267,8 @@ std::string mended(std::string_view given) {
     return made;
 }
 
-// Kopia oryginału przed nadpisaniem: to, czego naprawa nie odczytała, człowiek odzyska z niej ręką.
+// Where the original goes before it is overwritten: what the repair did not read, the person can
+// recover from it by hand.
 stdfs::path broken(const stdfs::path& where) {
     stdfs::path made = where;
 
@@ -275,10 +277,10 @@ stdfs::path broken(const stdfs::path& where) {
     return made;
 }
 
-// Kopia pisana tak jak sam plik ustawień, z prawami zawężonymi do właściciela **przed pierwszym
-// bajtem**: w oryginale leżą klucze do usług, więc kopia nie może być czytelna szerzej niż on.
-// Zwykłe kopiowanie brało prawa od oryginału, a oryginał z ręki człowieka bywa czytelny dla
-// wszystkich.
+// The copy is written like the settings file itself, with permissions narrowed to the owner before
+// the first byte: the original holds service keys, so the copy must not be readable more widely
+// than it. A plain copy would take the original's permissions, and a file edited by hand is often
+// readable by everyone.
 talcite::Promise<void> sheltered(const stdfs::path& where, talcite::Bytes given) {
     const Rewrite one{broken(where), Rewrite::Way::automatic, stdfs::perms::owner_read | stdfs::perms::owner_write};
 
@@ -290,40 +292,44 @@ talcite::Promise<void> sheltered(const stdfs::path& where, talcite::Bytes given)
 
 }
 
-// `Settings` **jest** magazynem, więc po nim dziedziczy, a nie trzyma go w środku. Cały dostęp —
-// `get`, `plain`, `set`, `reset`, `has`, `changed`, `keys` — przychodzi z `Store` i nie ma tu ani
-// jednej przykrywki. Zostaje to, czego `Store` wiedzieć nie może: **gdzie** leży plik, **co** stoi
-// pod spodem i **jak głośno** wolno zawieść.
+// `Settings` is a store, so it inherits from it instead of holding one inside. All access (`get`,
+// `plain`, `set`, `reset`, `has`, `changed`, `keys`) comes from `Store`, without a single wrapper
+// here. What remains is what `Store` cannot know: where the file lies, what stands beneath it, and
+// how loudly it may fail.
 //
-// **Zwykły obiekt, nie singleton.** Tworzy go `main`, tak jak `Term`, a rozdaje `Program` — w dół
-// drzewa, o jeden krok: pisze ten, kto trzyma `Settings&` (program, ekran paneli, ekran naprawy),
-// okna dostają `const Settings&` i oddają wartości. Konstruktor dysku nie dotyka: kładzie same
-// wartości wbudowane, a plik czyta `read()` — próba z własnym plikiem nie musi po sobie sprzątać.
+// A plain object, not a singleton. `main` creates it, as it does `Term`, and `Program` hands it
+// out, one step down the tree: whoever holds `Settings&` writes (the program, the panel screen, the
+// repair screen), windows get `const Settings&` and give values back. The constructor does not
+// touch the disk: it lays down only the built-in values, and `read()` reads the file, so a test
+// with its own file does not have to clean up after itself.
+//
+// This constructor uses settings.json in the user's folder.
 Settings::Settings() : Settings(paths::user() / named) {}
 
+// Settings kept in the file at `where`, starting from the built-in values.
 Settings::Settings(stdfs::path where) : Store(std::move(where), codecs::json()) { lay(plain_text); }
 
 Settings::~Settings() = default;
 
+// The path of the settings file.
 const stdfs::path& Settings::where() const { return disk().where(); }
 
-// Od nowa: zdejmujemy wszystkie odstępstwa i wczytujemy plik. **Obietnica**: czy plik jest i co
-// w nim stoi, sprawdza pula, a warstwa wchodzi na pętli (`here`) — tam, gdzie magazyn się czyta;
-// podmiana w puli byłaby wyścigiem z malowaniem. Dawniej odczyt czekał na pulę wprost, bo był tylko
-// na starcie; dziś start jest łańcuchem obietnic w `Program`, a wątek główny na dysk nie czeka
-// nigdy. Brak pliku to zwykły pierwszy raz,
-// a plik zepsuty to kłopot, o którym trzeba wiedzieć — ale nie taki, żeby program stanął.
-// Ustawienia chodzą wtedy na wbudowanych. **To rozstrzygnięcie należy tutaj, nie do `Store`**:
-// ten sam `Disk::read` rzuca, a `Lang` kończy przy braku angielskiego i skórki odmawiają
-// przełączenia. Gdyby `Store` zwracał bool, każdy z trzech dostawałby fałsz, który wolno zignorować
-// — i był ignorowany.
+// Starts over: drops all deviations and reads the file. It is a promise: whether the file exists
+// and what it holds is checked in the pool, and the layer goes in on the loop (`here`), where the
+// store is read; swapping it in the pool would race with painting. The main thread never waits for
+// the disk. A missing file is an ordinary first run, and a broken file is a trouble that must be
+// known, but not one that should stop the program: the settings then run on the built-in values.
+// This decision belongs here, not in `Store`: the same `Disk::read` throws, while `Lang` gives up
+// when English is missing and skins refuse to switch. If `Store` returned a bool, each of the three
+// would get a false that can be ignored.
 //
-// Plik, którego nie da się przeczytać, **zostaje uszkodzony** (`damaged()`), dopóki człowiek nie
-// rozstrzygnie, co z nim zrobić. Do tego czasu zapis odmawia: jedna literówka w pliku i zwykła
-// zmiana sortowania nadpisywały dawniej cały plik człowieka — razem z kluczami do usług.
+// A file that cannot be read stays damaged (`damaged()`) until the person decides what to do with
+// it. Until then writing refuses: otherwise one typo in the file plus an ordinary change of sorting
+// would overwrite the person's whole file, service keys included.
 //
-// Obietnica spełnia się zawsze — także przy pliku zepsutym, bo to nie jest porażka odczytu, tylko
-// jego wynik: `damaged()` mówi o nim po spełnieniu. Katalog w miejscu pliku liczy się jak brak.
+// The promise always resolves, also with a broken file, because that is not a failure to read but
+// its result: `damaged()` tells about it once resolved. A folder in the file's place counts as a
+// missing file.
 talcite::Promise<void> Settings::read() {
     const auto present = std::make_shared<bool>(false);
     const auto layer = std::make_shared<std::optional<talcite::json::Value>>();
@@ -348,10 +354,11 @@ talcite::Promise<void> Settings::read() {
     });
 }
 
+// Whether the file on disk could not be read and is kept untouched.
 bool Settings::damaged() const { return damaged_; }
 
-// Zapis to obietnica: treść koduje się od razu, dysk robi pula, a błąd przychodzi odrzuceniem.
-// Przy uszkodzonym pliku — odrzucenie od razu, bez dotykania dysku.
+// Writing is a promise: the content is encoded at once, the pool does the disk work, and an error
+// comes as a rejection. With a damaged file it rejects at once, without touching the disk.
 talcite::Promise<void> Settings::write() const {
     if (damaged_)
         return talcite::Promise<void>{[](auto, auto reject) {
@@ -361,11 +368,12 @@ talcite::Promise<void> Settings::write() const {
     return disk().write();
 }
 
-// **Naprawa**: tekst pliku przez `mended`, potem dekoder — w puli. Czego dekoder i tak nie przeczyta,
-// tego nie zgadujemy: odrzucenie `talcite::Trouble`, plik nietknięty. Gdy się udało, oryginał idzie
-// obok jako `settings.json.broken`, warstwa wchodzi **na wątku pętli** (tam czyta się magazyn),
-// a plik zapisuje się już zwykłą drogą. Zapis koduje warstwę na nowo, więc układ pliku jest odtąd
-// nasz — komentarzy i tak nie było w czym przechować.
+// Repair: the file's text goes through `mended`, then the decoder, in the pool. What the decoder
+// still cannot read we do not guess: a `talcite::Trouble` rejection, and the file stays untouched.
+// On success the original goes beside it as settings.json.broken, the layer goes in on the loop's
+// thread (where the store is read), and the file is written the ordinary way. The write encodes the
+// layer anew, so from then on the file's layout is ours; there was nowhere to keep the comments
+// anyway.
 talcite::Promise<void> Settings::repair() {
     const stdfs::path where = disk().where();
     const codecs::Json codec = codecs::json();
@@ -399,8 +407,9 @@ talcite::Promise<void> Settings::repair() {
         });
 }
 
-// **Przywrócenie wbudowanych**: oryginał obok jako `settings.json.broken`, warstwa użytkownika pusta,
-// a pusty plik na miejsce starego. Klucze do usług też znikają — dlatego kopia.
+// Restoring the built-in values: the original goes beside it as settings.json.broken, the user
+// layer is emptied, and an empty file takes the old one's place. Service keys disappear too, hence
+// the copy.
 talcite::Promise<void> Settings::restore() {
     const stdfs::path where = disk().where();
 

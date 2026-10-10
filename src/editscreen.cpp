@@ -26,28 +26,30 @@
 
 namespace twa::ui {
 
-// **Edytor jako osobny ekran**, jak mcedit w MC: własny korzeń z zasłonami, paskiem klawiszy,
-// paskiem menu i oknami. Panele leżą w innym korzeniu i EditScreen ich nie zna — mówi, co się stało
-// (`DoneEvent` po ostatnim oknie, `SavedEvent` po zapisie), a który ekran widać, wie tylko `Term`.
+// The editor as a separate screen, like mcedit in MC: its own root with curtains, a key bar, a menu
+// bar and windows. The panels lie in another root and EditScreen does not know them; it says what
+// happened (`DoneEvent` after the last window, `SavedEvent` after a save), and only `Term` knows
+// which screen is visible.
 //
-// **Każdy plik ma swoje okno** (`talcite::ui::Windows`), tak jak w mcedicie. Okno jest domyślnie
-// pełne i wtedy jego ramka nie ma krawędzi — widać sam tekst i wiersz stanu, dokładnie jak przy
-// jednym pliku. `Fullscreen` z menu zdejmuje pełnię i okno dostaje ramkę z nazwą pliku oraz
-// miejsce schodkiem, żeby dwa nie stanęły dokładnie na sobie.
+// Every file has its own window (`talcite::ui::Windows`), as in mcedit. A window is full by default,
+// and then its frame has no border: only the text and the status line show, exactly as with a single
+// file. Fullscreen in the menu takes the window out of full size, and it gets a frame with the file
+// name and a place offset in steps, so that two windows do not land exactly on top of each other.
 //
-// Układ stały od urodzenia: zasłony → legenda → stos, a w nim pasek menu (→ okna → ramka →
-// kartka) i nad nim ikony pełnego okna.
+// The layout is fixed from the start: curtains → legend → stack, and in the stack the menu bar
+// (→ windows → frame → sheet) with the full-window icons above it.
 //
-// Pliki edytora: okno pliku z oprawą (`window.cpp`), szukanie (`finder.cpp`) i jedna tabela
-// czynności, z której budują się menu, pasek i klawisze (`strokes.cpp`). **Części mówią
-// zdarzeniami**, nie wołają podanych funkcji: okno ogłasza `FlipEvent`, `ShutEvent`, `LostEvent`,
-// `SavedEvent` i `UnsavedEvent`, a ekran rejestruje się na nie w konstruktorze. Ekran z kolei
-// ogłasza `DoneEvent`, gdy odszedł, i `StayEvent`, gdy miał odejść, a zostaje.
+// The editor's files: the file window with its trim (`filewindow.cpp`), searching (`finder.cpp`) and
+// one table of actions from which the menus, the bar and the keys are built (`strokes.cpp`). The
+// parts talk through events rather than calling functions handed to them: a window announces
+// `FlipEvent`, `ShutEvent`, `LostEvent`, `SavedEvent` and `UnsavedEvent`, and the screen subscribes
+// to them in its constructor. The screen in turn announces `DoneEvent` when it has left and
+// `StayEvent` when it was meant to leave but stays.
 
 namespace {
 
-// Ustawienia edytora na stronę talcite: zawijanie długich wierszy i pasek przewijania z boku —
-// oba ma `Page`, twa tylko podaje wartości.
+// Applies the editor settings to the talcite page: wrapping of long lines and the scrollbar at the
+// side. `Page` has both; twa only passes the values.
 void tuned(talcite::ui::Editor& page, const Settings& mine) {
     page.wrapped(mine.get<bool>("editor", "wrap"));
     page.scrollbar(mine.get<bool>("editor", "scrollbar"));
@@ -55,18 +57,19 @@ void tuned(talcite::ui::Editor& page, const Settings& mine) {
 
 }
 
-// Ekran edytora: zasłony, legenda, pasek menu i okna — po jednym na plik (`FileWindow`).
+// The editor screen: curtains, legend, menu bar and windows, one per file (`FileWindow`).
 struct EditScreen::Held {
-    // Co ma się stać z oknem po zgodzie — i po zapisie, gdy padło „Yes". Jeden zamiar naraz, bo
-    // pytanie jest modalne. Zamiar zamiast podanej funkcji: pytanie, zapis i jego wynik to
-    // zdarzenia, a ekran pamięta tylko, do czego zmierzał.
+    // What should happen to a window after consent, and after the save when the answer was "Yes".
+    // One aim at a time, because the question is modal. An aim instead of a function handed over:
+    // the question, the save and its result are events, and the screen only remembers what it was
+    // heading for.
     enum class Aim : std::uint8_t { none, close, leave };
 
     EditScreen& owner;
     const Settings& settings;
 
-    // Jeden schowek na wszystkie okna: wycięte w jednym wkleja się w drugim. Podany z zewnątrz,
-    // żeby próby nie sięgały do schowka systemowego.
+    // One clipboard for all windows: what is cut in one is pasted in another. It is passed in from
+    // outside so that tests do not reach the system clipboard.
     talcite::Seam<talcite::Clipboard> clipboard;
 
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
@@ -82,13 +85,16 @@ struct EditScreen::Held {
     std::weak_ptr<FileWindow> aimed;
     Aim aim = Aim::none;
 
+    // Keeps the owning screen, the settings and the shared clipboard.
     Held(EditScreen& given, const Settings& read, talcite::Seam<talcite::Clipboard> kept)
         : owner(given), settings(read), clipboard(std::move(kept)) {}
 
-    // Sposób zapisu z `editor.save` — okno pliku ustawień nie zna, dostaje sposób.
+    // The way of saving from `editor.save`; the file window does not know the settings, so it is
+    // given the way.
     [[nodiscard]] Rewrite::Way way() const { return Rewrite::way_of(settings.get<std::string>("editor", "save")); }
 
-    // Bieżące okno; przy urodzeniu jest jedno, a ostatnie nigdy nie znika bez odejścia ekranu.
+    // The current window. At the start there is one, and the last one never goes away without the
+    // screen leaving.
     [[nodiscard]] FileWindow& current() const {
         const talcite::ui::Window* now = windows->current();
 
@@ -98,7 +104,8 @@ struct EditScreen::Held {
         return *files.front();
     }
 
-    // Numer okna na liście albo nic — okno, które zeszło z listy, nie udaje pierwszego.
+    // The window's number in the list, or nothing: a window that left the list does not pose as the
+    // first one.
     [[nodiscard]] std::optional<std::size_t> which(const FileWindow& one) const {
         for (std::size_t at = 0; at < files.size(); ++at)
             if (files[at].get() == &one) return at;
@@ -106,7 +113,7 @@ struct EditScreen::Held {
         return std::nullopt;
     }
 
-    // Okno, od którego przyszło zdarzenie — albo nic, gdy już go nie ma na liście.
+    // The window the event came from, or nothing when it is no longer in the list.
     [[nodiscard]] std::shared_ptr<FileWindow> from(const talcite::ui::Event& what) const {
         for (const std::shared_ptr<FileWindow>& one : files)
             if (static_cast<talcite::ui::Handler*>(one.get()) == what.target()) return one;
@@ -114,9 +121,9 @@ struct EditScreen::Held {
         return nullptr;
     }
 
-    // Tryb strzałek na bieżącym oknie. Pełne okno nie ma czego przesuwać — jak w mcedicie, gdzie
-    // pełnia wyłącza tryb. Okno wie o trybie od jego początku do zamknięcia zasłony, jakkolwiek do
-    // niego doszło — i z tego liczy barwę ramki.
+    // Arrow-key mode on the current window. A full window has nothing to move, as in mcedit, where
+    // full size turns the mode off. The window knows about the mode from its start until the curtain
+    // closes, however it got there, and computes the color of its frame from that.
     void gripped(Grip::How how) {
         const std::optional<std::size_t> at = which(current());
 
@@ -139,8 +146,8 @@ struct EditScreen::Held {
         modals->open(grip);
     }
 
-    // Nowe okno z pustą kartką. Kliknięcie w tekst podnosi okno — samo okno kliknięcia w treść nie
-    // widzi, bo bierze je treść.
+    // A new window with an empty sheet. A click in the text raises the window; the window itself
+    // does not see clicks on its content, because the content takes them.
     FileWindow& opened() {
         const auto one = std::make_shared<FileWindow>(modals, clipboard);
 
@@ -160,8 +167,9 @@ struct EditScreen::Held {
         return *one;
     }
 
-    // Zdjęcie okna: samo okno z pojemnika i wpis z listy. Ostatniego się tak nie zdejmuje —
-    // ekran bez okna nie miałby czego pokazać, więc zamknięcie ostatniego jest odejściem ekranu.
+    // Removes a window: the window from its container and the entry from the list. The last one is
+    // never removed this way, since a screen without a window would have nothing to show, so closing
+    // the last one means the screen leaves.
     void dropped(FileWindow& one) {
         const std::optional<std::size_t> at = which(one);
 
@@ -173,11 +181,11 @@ struct EditScreen::Held {
         windows->close(*kept);
     }
 
-    // Zamiar wobec okna: bez niezapisanych zmian idzie od razu, z nimi — przez pytanie. Zamiar, który
-    // już trwa (pytanie otwarte albo zapis po „Yes" w toku), nie ustępuje drugiemu: F10 w trakcie
-    // nie robi nic, a pierwszy skończy się `DoneEvent` albo `StayEvent`. Okno, które zapisuje bez
-    // żadnego zamiaru, nie da się zamknąć ani opuścić teraz: ekran zostaje i mówi to (`StayEvent`),
-    // żeby ten, kto czekał na odejście, nie czekał w nieskończoność.
+    // An aim for a window: without unsaved changes it goes ahead at once, with them through a
+    // question. An aim already under way (a question open, or a save after "Yes" in progress) does not
+    // give way to another: F10 meanwhile does nothing, and the first one ends with `DoneEvent` or
+    // `StayEvent`. A window that is saving without any aim cannot be closed or left now: the screen
+    // stays and says so (`StayEvent`), so that whoever waits for it to leave does not wait forever.
     void intended(FileWindow& one, Aim wanted) {
         if (aim != Aim::none && !aimed.expired()) return;
 
@@ -205,11 +213,11 @@ struct EditScreen::Held {
         asked();
     }
 
-    // Pytanie o niezapisane zmiany, jak w MC — i to jedyne, w którym „nie" znaczy „wyjdź, tracąc",
-    // a Esc znaczy „zostań". **Co dalej, rozstrzyga zamknięcie okna** (`Question` niesie klucz
-    // przycisku) — jedno miejsce dla trzech przycisków i dla Esc. Odpowiedź dotyczy okna, o które
-    // pytano (`aimed`), a nie tego, które jest bieżące, gdy pada: pytanie nie trzyma ekranu
-    // w miejscu, bo F4 w panelach podnosi inne okno.
+    // The question about unsaved changes, as in MC, and the only one where "no" means "leave and
+    // lose them" while Esc means "stay". What comes next is decided when the question window closes
+    // (`Question` carries the button's key): one place for all three buttons and for Esc. The answer
+    // concerns the window that was asked about (`aimed`), not the one that is current when it comes:
+    // the question does not hold the screen in place, because F4 in the panels raises another window.
     void asked() {
         const Lang& said = Lang::instance();
 
@@ -228,6 +236,7 @@ struct EditScreen::Held {
         modals->open(one);
     }
 
+    // Acts on the answer to the question: "Yes" saves first, "No" goes ahead, anything else stays.
     void answered(const std::string& reply) {
         const std::shared_ptr<FileWindow> window = aimed.lock();
 
@@ -237,7 +246,8 @@ struct EditScreen::Held {
             return;
         }
 
-        // „Yes": zamiar czeka na wynik zapisu — `SavedEvent` albo `UnsavedEvent` z tego okna.
+        // "Yes": the aim waits for the result of the save, `SavedEvent` or `UnsavedEvent` from this
+        // window.
         if (reply == "yes") {
             window->write(way());
 
@@ -247,8 +257,9 @@ struct EditScreen::Held {
         proceeded(*window, aim);
     }
 
-    // Zgoda padła (albo nie było o co pytać): zamknięcie zdejmuje okno, a ostatnie kończy ekran;
-    // odejście zdejmuje okna **po kolei**, od ostatniego otwartego, i każde pyta o swoje.
+    // Consent was given (or there was nothing to ask): closing removes the window, and the last one
+    // ends the screen; leaving removes the windows one by one, from the last opened, and each one asks
+    // about its own changes.
     void proceeded(FileWindow& one, Aim wanted) {
         aimed.reset();
         aim = Aim::none;
@@ -264,7 +275,7 @@ struct EditScreen::Held {
         if (wanted == Aim::leave) intended(*files.back(), Aim::leave);
     }
 
-    // Ekran zostaje: zamiar przepada, a kto czekał na odejście, słyszy `StayEvent`.
+    // The screen stays: the aim is dropped, and whoever waited for it to leave hears `StayEvent`.
     void stayed() {
         aimed.reset();
         aim = Aim::none;
@@ -274,9 +285,10 @@ struct EditScreen::Held {
         (void)owner.trigger(what);
     }
 
-    // Odejście ekranu — zawsze z ostatniego okna: czytanie urwane (jak w podglądzie; plik, który
-    // dojdzie po odejściu, nie ma prawa wrócić na kartkę), kartka pusta i `DoneEvent`. Ekran nie
-    // zdejmuje się sam z listy ekranów, bo nie wie, że na jakiejś stoi.
+    // The screen leaves, always from its last window: reading is cut off (as in the preview; a file
+    // that arrives after leaving must not come back onto the sheet), the sheet is emptied, and
+    // `DoneEvent` goes out. The screen does not take itself off the screen list, because it does not
+    // know that it stands on one.
     void finished() {
         files.front()->unread();
         files.front()->draft()->clear();
@@ -287,6 +299,7 @@ struct EditScreen::Held {
     }
 };
 
+// Builds the screen with one empty window and subscribes to the events of its parts.
 EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboard> clipboard)
     : kept_(std::make_unique<Held>(*this, settings, std::move(clipboard))) {
     Held& held = *kept_;
@@ -297,13 +310,14 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
     held.top->children().add(std::make_shared<WindowIcons>(held.windows));
     held.legend->content(held.top);
 
-    // Okno zasłon nad wszystkim: komunikat zakrywa także pasek klawiszy, jak w MC.
+    // The curtain window above everything: a message covers the key bar too, as in MC.
     held.modals->content(held.legend);
 
     children().add(held.modals);
 
-    // Ekran rejestruje się na to, co ogłaszają jego części. Ikony i dwuklik działają na oknie,
-    // które przed chwilą podniosły, czyli na bieżącym — tak samo z ramki i z paska menu (`WindowIcons`).
+    // The screen subscribes to what its parts announce. Icons and double-clicks act on the window they
+    // have just raised, that is on the current one; the same goes for the frame and the menu bar
+    // (`WindowIcons`).
     (void)on<FlipEvent>([this](FlipEvent&) {
         fullscreen();
 
@@ -316,8 +330,8 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
         return true;
     });
 
-    // Plik nie do otwarcia: okno znika, a gdy było jedyne — ekran odchodzi, bo pusty edytor nie ma
-    // nic do pokazania.
+    // A file that cannot be opened: the window goes away, and when it was the only one the screen
+    // leaves, because an empty editor has nothing to show.
     (void)on<LostEvent>([this](LostEvent& what) {
         const std::shared_ptr<FileWindow> gone = kept_->from(what);
 
@@ -329,8 +343,8 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
         return true;
     });
 
-    // Wynik zapisu okna, na które czekał zamiar. `SavedEvent` idzie dalej — słucha go też `Program`,
-    // żeby panele przeczytały katalog na nowo — więc uchwyt go nie bierze.
+    // The result of saving the window an aim was waiting for. `SavedEvent` goes on, since `Program`
+    // listens to it too so that the panels read the folder again, so this handler does not take it.
     (void)on<SavedEvent>([this](SavedEvent& what) {
         const std::shared_ptr<FileWindow> window = kept_->from(what);
 
@@ -347,8 +361,8 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
         return true;
     });
 
-    // Klawisze spoza paska — z tabeli czynności, jeden uchwyt na wierzchu ekranu zamiast osobnego na
-    // kartce każdego okna.
+    // Keys outside the bar come from the table of actions, with one handler on top of the screen
+    // instead of a separate one on the sheet of every window.
     (void)held.top->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) { return struck(*this, what); });
 
     (void)held.opened();
@@ -361,25 +375,33 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
 
 EditScreen::~EditScreen() = default;
 
+// The sheet of the current window.
 const std::shared_ptr<Draft>& EditScreen::draft() const { return kept_->current().draft(); }
 
+// The sheet of the window at `which`; throws when there is no such window.
 const std::shared_ptr<Draft>& EditScreen::draft(std::size_t which) const { return kept_->files.at(which)->draft(); }
 
+// How many windows are open.
 std::size_t EditScreen::many() const { return kept_->files.size(); }
 
+// The container of the file windows.
 const std::shared_ptr<talcite::ui::Windows>& EditScreen::windows() const { return kept_->windows; }
 
+// The editor's menu bar.
 const std::shared_ptr<talcite::ui::Menubar>& EditScreen::menubar() const { return kept_->menubar; }
 
+// The key bar around the screen.
 const std::shared_ptr<talcite::ui::Legend>& EditScreen::legend() const { return kept_->legend; }
 
+// The curtains of this screen, where questions and dialogs open.
 const std::shared_ptr<talcite::ui::Modals>& EditScreen::modals() const { return kept_->modals; }
 
-// Po zatwierdzonych opcjach: skórka od programu — ta sama, którą noszą panele, więc edytor jej
-// nie czyta — i to, co ekran bierze z ustawień: rozwijanie menu od F9, zawijanie i pasek
-// przewijania, to ostatnie dla **każdego** okna, bo ustawienie dotyczy edytora, nie pliku. Pasek
-// menu i pasek klawiszy składają się od nowa z bieżącego `Lang`, bo język mógł się zmienić; ekran
-// nie pyta, czy się zmienił — złożenie nic nie kosztuje, a pytanie wymagałoby pamiętania kodu.
+// After the options are confirmed: the skin from the program (the same one the panels wear, so the
+// editor does not read it) and what the screen takes from the settings: menus dropping down on F9,
+// wrapping and the scrollbar, the last two for every window, because the setting belongs to the
+// editor, not to a file. The menu bar and the key bar are rebuilt from the current `Lang`, because
+// the language may have changed; the screen does not ask whether it did, since rebuilding costs
+// nothing and asking would mean remembering the language code.
 void EditScreen::tune(const talcite::ui::Skin& worn) {
     skin(worn);
 
@@ -392,20 +414,22 @@ void EditScreen::tune(const talcite::ui::Skin& worn) {
     for (const std::shared_ptr<FileWindow>& one : kept_->files) tuned(*one->draft()->editor(), kept_->settings);
 }
 
-// Plik do edycji. Edytor jest rezydentny, więc plik wchodzi w całości — ale czyta go pula, a kartka
-// do tego czasu stoi ramką: najpierw długość (drugą zapowiedzią, po `size()`), żeby przy pliku
-// sieciowym było wiadomo, na ile się czeka, potem treść.
+// Opens a file for editing. The editor keeps the whole file in memory, so the file comes in whole,
+// but a pool reads it, and until then the sheet shows only a frame: first the length (a second
+// announcement, after `size()`), so that with a network file it is known how long the wait is, then
+// the content.
 //
-// **Plik już otwarty wraca na wierzch**, zamiast otwierać się drugi raz — jak w mcedicie. Pusta
-// kartka bieżącego okna przyjmuje plik u siebie (tak zaczyna się praca, gdy ekran dopiero powstał);
-// każdy następny plik dostaje **własne okno**.
+// A file that is already open comes back to the top instead of opening a second time, as in mcedit.
+// The empty sheet of the current window takes the file itself (this is how work starts when the
+// screen has just been made); every further file gets its own window.
 //
-// Nowe okno staje na wierzchu samo, bo `Windows::open` podnosi to, co otwiera; okno, które już
-// jest bieżące, podnosić drugi raz nie ma po co.
+// A new window comes to the top by itself, because `Windows::open` raises what it opens; a window
+// that is already current needs no second raise.
 //
-// Plik nie do otwarcia: okno znika, a gdy było jedyne — ekran odchodzi, bo pusty edytor nie ma nic
-// do pokazania. Tylko wtedy, gdy kartka wciąż czeka na ten właśnie plik: obietnica w oknie jest
-// jedyną strażą spóźnionych odpowiedzi, a zastąpienie jej urywa łańcuch.
+// A file that cannot be opened: the window goes away, and when it was the only one the screen
+// leaves, because an empty editor has nothing to show. That happens only while the sheet still waits
+// for this very file: the promise in the window is the only guard against late answers, and
+// replacing it cuts the chain.
 void EditScreen::edit(std::filesystem::path where) {
     Held& held = *kept_;
 
@@ -426,8 +450,9 @@ void EditScreen::edit(std::filesystem::path where) {
     one.read(std::move(where));
 }
 
-// `File → Open...`: okno z jedną ścieżką, jak `Go to line` z jednym numerem. Pusty napis nie
-// dochodzi (`Prompt`), a plik nie do otwarcia powie to samo, co przy F4 z paneli.
+// File → Open...: a window with a single path, like Go to line with a single number. An empty text
+// does not get through (`Prompt`), and a file that cannot be opened reports the same as with F4 from
+// the panels.
 void EditScreen::open() {
     const Lang& said = Lang::instance();
 
@@ -443,35 +468,40 @@ void EditScreen::open() {
     kept_->modals->open(asked);
 }
 
-// F2 i „Save" z menu: bieżące okno. Wynik ogłasza okno (`SavedEvent`, `UnsavedEvent`).
+// F2 and Save in the menu save the current window. The window announces the result (`SavedEvent`,
+// `UnsavedEvent`).
 void EditScreen::save() { kept_->current().write(kept_->way()); }
 
-// `Window → Close`: bieżące okno, z pytaniem o niezapisane zmiany. **Ostatnie okno zamyka ekran**,
-// jak w mcedicie — edytor bez pliku nie ma czego pokazywać.
+// Window → Close: closes the current window, asking about unsaved changes. Closing the last window
+// closes the screen, as in mcedit: an editor without a file has nothing to show.
 void EditScreen::close() { kept_->intended(kept_->current(), Held::Aim::close); }
 
-// F10: koniec ekranu. Okna schodzą **po kolei**, a każde pyta o swoje niezapisane zmiany — tak
-// robi MC, zamykając ekran edytora. Koniec ogłasza ekran: `DoneEvent`, gdy odszedł, `StayEvent`,
-// gdy w którymkolwiek pytaniu padło „Cancel" albo zapis się nie udał.
+// F10 ends the screen. The windows go one by one, and each asks about its own unsaved changes, as
+// MC does when it closes the editor screen. The screen announces the end: `DoneEvent` when it has
+// left, `StayEvent` when any question was answered with Cancel or a save failed.
 void EditScreen::leave() { kept_->intended(*kept_->files.back(), Held::Aim::leave); }
 
-// F7 i F4, Shift+F7 i Alt+L — szukanie ma swój obiekt (`Finder`), a ekran podaje mu kartkę
-// bieżącego okna.
+// F7 and F4, Shift+F7 and Alt+L: searching has its own object (`Finder`), and the screen hands it the
+// sheet of the current window.
 void EditScreen::search(SearchDialog::Mode mode) { kept_->finder.search(draft(), mode); }
 
+// Repeats the last search on the current window's sheet.
 void EditScreen::repeat() { kept_->finder.repeat(draft()); }
 
+// Go to line on the current window's sheet.
 void EditScreen::jump() { kept_->finder.jump(draft()); }
 
-// Pomoc pod F1 — okno w zasłonach tego ekranu, nowe przy każdym otwarciu, jak przy panelach.
+// Help on F1: a window in this screen's curtains, made anew on every opening, as with the panels.
 void EditScreen::open_help() { kept_->modals->open(std::make_shared<Help>()); }
 
+// Window → Next: raises the next window.
 void EditScreen::next() { kept_->windows->next(); }
 
+// Window → Previous: raises the previous window.
 void EditScreen::previous() { kept_->windows->previous(); }
 
-// `Window → List`: to samo okno, co lista ekranów, tylko z nazwami otwartych plików. Okno dostaje
-// napisy i oddaje numer — nie zna ani okien, ani ekranu.
+// Window → List...: the same window as the screen list, only with the names of the open files. The
+// window gets the texts and gives back a number; it knows neither the windows nor the screen.
 void EditScreen::list() {
     std::vector<std::string> these;
     std::size_t shown = 0;
@@ -503,14 +533,15 @@ void EditScreen::list() {
     kept_->modals->open(made);
 }
 
-// `Window → Move` i `Window → Resize`: tryb strzałek na bieżącym oknie (`Grip`).
+// Window → Move: arrow-key mode on the current window (`Grip`) for moving it.
 void EditScreen::move() { kept_->gripped(Grip::How::move); }
 
+// Window → Resize: arrow-key mode on the current window (`Grip`) for resizing it.
 void EditScreen::resize() { kept_->gripped(Grip::How::resize); }
 
-// `Window → Fullscreen`: pełne okno zajmuje wszystko i nie ma ramki; zdjęcie pełni stawia je
-// **schodkiem**, w trzech czwartych pokoju, żeby dwa nie stanęły dokładnie na sobie. Rozmiar jest
-// stanem okna, więc raz postawione zostaje takie, dopóki człowiek go nie ruszy.
+// Window → Fullscreen: a full window takes everything and has no frame; leaving full size places it
+// offset in steps, at three quarters of the room, so that two windows do not land exactly on top of
+// each other. The size is the window's state, so once placed it stays so until the user moves it.
 void EditScreen::fullscreen() {
     FileWindow& one = kept_->current();
 

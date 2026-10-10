@@ -1,17 +1,18 @@
-# OpenSSL dla celów spoza Windows. Każda funkcja oddaje zmienne dla FindOpenSSL przez `result`
-# (lista -D… do konfiguracji).
+# OpenSSL for the targets other than Windows. Each function returns the variables for FindOpenSSL
+# through `result` (a list of -D… options for the configure step).
 
-# --- Linux: nagłówki 3.0 i zaślepki -------------------------------------------------------------------
-# Program linkuje z libssl.so.3 i libcrypto.so.3 systemu, których nie wozimy. Linker potrzebuje tylko
-# nazw symboli z wersjami i nazwy biblioteki (SONAME), więc zamiast bibliotek z cudzego systemu
-# budujemy zaślepki: puste funkcje z tej samej listy (scripts/openssl/*.symbols, wyjęte raz
-# z libssl3 3.0.2 Ubuntu 22.04) i ze skryptem wersji. Program dostaje wpisy NEEDED libssl.so.3
-# i libcrypto.so.3 i symbole w wersjach OPENSSL_3.0.0 (kilka OPENSSL_3.0.3) — działa z każdym
-# OpenSSL 3. Zaślepki nie trafiają do żadnej paczki.
+# --- Linux: 3.0 headers and stubs ---------------------------------------------------------------------
+# The program links against the system's libssl.so.3 and libcrypto.so.3, which we do not ship. The
+# linker needs only the versioned symbol names and the library name (SONAME), so instead of libraries
+# taken from another system we build stubs: empty functions from the same list
+# (scripts/openssl/*.symbols, extracted once from libssl3 3.0.2 of Ubuntu 22.04) plus a version
+# script. The program gets NEEDED entries for libssl.so.3 and libcrypto.so.3 and symbols at version
+# OPENSSL_3.0.0 (a few at OPENSSL_3.0.3), so it works with any OpenSSL 3. The stubs go into no
+# package.
 #
-# Nagłówki z libssl-dev 3.0.2 dla amd64. Jedyny plik zależny od procesora, configuration.h, dla
-# aarch64 różni się dwiema rzeczami, których program nie dotyka (RC4_INT i silnik PadLock) —
-# porównane na libssl-dev 3.5.5 obu procesorów; dlatego te same nagłówki idą dla obu.
+# Headers from libssl-dev 3.0.2 for amd64. The only processor-dependent file, configuration.h,
+# differs on aarch64 in two things the program does not touch (RC4_INT and the PadLock engine), as a
+# comparison of libssl-dev 3.5.5 for both processors shows; hence the same headers serve both.
 function(twa_openssl_linux zig zig_target where result)
   twa_fetch(openssl-linux-headers deb)
 
@@ -48,8 +49,8 @@ function(twa_openssl_linux zig zig_target where result)
     twa_openssl_stub(${library} "${zig}" "${zig_target}" "${libs}")
   endforeach()
 
-  # Bez RUNPATH do zaślepek: próby w drzewie budowy biegną z OpenSSL systemu, jak program po
-  # instalacji.
+  # No RUNPATH to the stubs: tests in the build tree run against the system OpenSSL, like the
+  # installed program.
   set(${result}
       "-DOPENSSL_INCLUDE_DIR=${include}"
       "-DOPENSSL_SSL_LIBRARY=${libs}/libssl.so.3"
@@ -58,8 +59,9 @@ function(twa_openssl_linux zig zig_target where result)
       PARENT_SCOPE)
 endfunction()
 
-# Zaślepka jednej biblioteki: źródło z pustymi funkcjami, skrypt wersji (węzły w kolejności z listy,
-# każdy dziedziczy po poprzednim, jak w OpenSSL) i biblioteka współdzielona z właściwym SONAME.
+# Builds the stub of one library: a source with empty functions, a version script (nodes in list
+# order, each inheriting from the previous one, as in OpenSSL) and a shared library with the right
+# SONAME.
 function(twa_openssl_stub library zig zig_target libs)
   set(list "${twa_scripts}/openssl/lib${library}.symbols")
   set(made "${libs}/lib${library}.so.3")
@@ -113,10 +115,10 @@ function(twa_openssl_stub library zig zig_target libs)
           WORKING_DIRECTORY "${libs}")
 endfunction()
 
-# --- FreeBSD: OpenSSL z systemu bazowego wydania -----------------------------------------------------
-# base.txz wydania (14.4, 15.1) sprawdzamy skrótem z jego MANIFEST — tym samym, którym sprawdza go
-# instalator FreeBSD. Wyjmujemy tylko nagłówki OpenSSL i biblioteki (prawdziwe pliki, nie dowiązania:
-# te nie rozpakują się na Windows), resztę systemu daje Zig.
+# --- FreeBSD: OpenSSL from the release's base system -------------------------------------------------
+# The release's base.txz (14.4, 15.1) is verified with the hash from its MANIFEST, the same hash the
+# FreeBSD installer checks. Only the OpenSSL headers and libraries are extracted (real files, not
+# symbolic links, which do not unpack on Windows); Zig provides the rest of the system.
 function(twa_openssl_freebsd branch arch where result)
   set(release "${twa_freebsd_${branch}}")
 
@@ -137,13 +139,13 @@ function(twa_openssl_freebsd branch arch where result)
     list(GET status 0 code)
 
     if(NOT code EQUAL 0)
-      message(FATAL_ERROR "Nie pobrałem MANIFEST FreeBSD ${release} (${arch}): ${status}")
+      message(FATAL_ERROR "Could not download the MANIFEST of FreeBSD ${release} (${arch}): ${status}")
     endif()
 
     file(STRINGS "${manifest}" entries REGEX "^base\\.txz\t")
 
     if(NOT entries)
-      message(FATAL_ERROR "MANIFEST FreeBSD ${release} nie wymienia base.txz.")
+      message(FATAL_ERROR "The MANIFEST of FreeBSD ${release} does not list base.txz.")
     endif()
 
     list(GET entries 0 entry)
@@ -154,14 +156,14 @@ function(twa_openssl_freebsd branch arch where result)
     twa_file_hashed("${archive}" "${sha256}" ready)
 
     if(NOT ready)
-      message(STATUS "Pobieram base.txz FreeBSD ${release} (${arch})")
+      message(STATUS "Downloading base.txz of FreeBSD ${release} (${arch})")
 
       file(DOWNLOAD "${base}/base.txz" "${archive}" EXPECTED_HASH SHA256=${sha256} STATUS status TLS_VERIFY ON
            INACTIVITY_TIMEOUT 60)
       list(GET status 0 code)
 
       if(NOT code EQUAL 0)
-        message(FATAL_ERROR "Nie pobrałem base.txz FreeBSD ${release} (${arch}): ${status}")
+        message(FATAL_ERROR "Could not download base.txz of FreeBSD ${release} (${arch}): ${status}")
       endif()
     endif()
 
@@ -177,13 +179,13 @@ function(twa_openssl_freebsd branch arch where result)
   file(GLOB ssl "${where}/base/usr/lib/libssl.so.[0-9]*")
 
   if(NOT crypto OR NOT ssl)
-    message(FATAL_ERROR "W base.txz FreeBSD ${release} nie ma libssl albo libcrypto tam, gdzie się spodziewałem.")
+    message(FATAL_ERROR "base.txz of FreeBSD ${release} has no libssl or libcrypto where they were expected.")
   endif()
 
   list(GET crypto 0 crypto)
   list(GET ssl 0 ssl)
 
-  # Jak na Linuksie: próby na FreeBSD biegną z bibliotekami systemu, nie z wyjętych z base.txz.
+  # As on Linux: tests on FreeBSD run against the system libraries, not the ones extracted from base.txz.
   set(${result}
       "-DOPENSSL_INCLUDE_DIR=${where}/base/usr/include"
       "-DOPENSSL_SSL_LIBRARY=${ssl}"
@@ -192,10 +194,11 @@ function(twa_openssl_freebsd branch arch where result)
       PARENT_SCOPE)
 endfunction()
 
-# --- macOS: OpenSSL 3.5 statycznie, uniwersalnie --------------------------------------------------------
-# macOS nie ma OpenSSL dla programów (systemowe LibreSSL jest bez nagłówków), więc wkompilowujemy
-# OpenSSL 3.5 LTS: osobno dla arm64 i x86_64, potem `lipo` w jedną bibliotekę. Configure to Perl —
-# macOS go ma. Licencja Apache 2.0 jedzie z programem (LICENSE.txt do share/doc/twa/openssl).
+# --- macOS: OpenSSL 3.5, static and universal -----------------------------------------------------------
+# macOS offers no OpenSSL to programs (the system LibreSSL comes without headers), so we compile in
+# OpenSSL 3.5 LTS: separately for arm64 and x86_64, then `lipo` joins them into one library. Configure
+# is a Perl script, and macOS has Perl. The Apache 2.0 license ships with the program (LICENSE.txt
+# goes to share/doc/twa/openssl).
 function(twa_openssl_macos where deployment result)
   set(prefix "${where}/universal")
   set(stamp "${where}/.twa-built")

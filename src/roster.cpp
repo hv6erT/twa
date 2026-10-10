@@ -16,12 +16,13 @@
 
 namespace twa::ui {
 
-// **Okno listy ekranów** — `Screen list` w MC (Alt+`). Dostaje same napisy i numer pokazanego,
-// oddaje numer wybranego. Nie zna ani ekranów, ani listy, ani terminala: okno nie przełącza,
-// tak samo jak okno szukania nie szuka. Przełącza ten, kto wie, co znaczą numery.
+// The screen list window, like Screen list in Midnight Commander (Alt+`). It gets only the titles
+// and the number of the screen shown, and gives back the number of the one chosen. It knows nothing
+// of screens or terminals: the window does not switch, just as the search window does not search.
+// Whoever knows what the numbers mean does the switching.
 //
-// Formularz bez przycisków, jak okno podręcznika: lista sama jest odpowiedzią — Enter wybiera,
-// Esc zamyka. Kursor stoi od razu na pokazanym ekranie, żeby Enter bez ruchu niczego nie zmieniał.
+// A form without buttons, like the handbook window: the list itself is the answer. Enter chooses,
+// Esc closes. The cursor starts on the screen shown, so that Enter without moving changes nothing.
 
 struct Roster::Held {
     std::optional<std::size_t> chosen;
@@ -30,7 +31,7 @@ struct Roster::Held {
 Roster::Roster(std::vector<std::string> titles, std::size_t shown)
     : Roster(Lang::instance().get("screens", "title"), std::move(titles), shown) {}
 
-// To samo okno z innym tytułem — wykaz udziałów serwera (U4).
+// The same window with another title, used for the list of shares on a server.
 Roster::Roster(std::string title, std::vector<std::string> titles, std::size_t shown)
     : talcite::ui::Form(std::move(title)), kept_(std::make_unique<Held>()) {
     const auto list = std::make_shared<talcite::ui::List>(
@@ -54,8 +55,9 @@ Roster::Roster(std::string title, std::vector<std::string> titles, std::size_t s
 
     body()->children().add(list);
 
-    // Esc zamyka, jak w każdym naszym oknie. Uchwyt na sobie, a nie `escapable`: to woła się
-    // w konstruktorze, więc wskazania na siebie jeszcze nie ma komu oddać.
+    // Esc closes, as in every window of ours. The handler is set on the window itself rather than
+    // through `escapable`, because this runs in the constructor, where there is no pointer to the
+    // window yet to hand over.
     (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
@@ -67,6 +69,7 @@ Roster::Roster(std::string title, std::vector<std::string> titles, std::size_t s
 
 Roster::~Roster() = default;
 
+// The number of the chosen title, or nothing when the window was closed without a choice.
 std::optional<std::size_t> Roster::which() const { return kept_->chosen; }
 
 }

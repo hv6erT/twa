@@ -9,17 +9,18 @@
 #include "talcite/trouble.hpp"
 #include "twa/fetch.hpp"
 
-// **Jak trafić do drugiej strony** (S1b, wspólne od S2c): to samo dla pobrania z zaproszenia, prośby
-// o znajomość i rozmowy ze znajomym. Najpierw adresy — podane przez człowieka albo zapamiętane po
-// poprzedniej rozmowie, a bez nich majak w tej sieci — potem rozmowa z każdym po kolei, aż któryś
-// przyjmie.
+// How to reach the other side, shared by a download from an invitation, a friendship request and a
+// talk with a friend. First the addresses: typed in by a person or remembered from the previous
+// talk, and without them the beacon on this network. Then a talk with each in turn until one
+// accepts.
 namespace twa::share {
 
 namespace {
 
 using Addresses = std::vector<talcite::net::Address>;
 
-// `host:port` albo `[IPv6]:port` — w postaci z `reaches_of`, więc rozbiór nie musi niczego sprawdzać.
+// Splits `host:port` or `[IPv6]:port` into host and port. The text is already in the form
+// `reaches_of` produces, so the split checks nothing.
 std::pair<std::string, std::uint16_t> split(const std::string& reach) {
     const std::size_t colon = reach.rfind(':');
 
@@ -30,11 +31,14 @@ std::pair<std::string, std::uint16_t> split(const std::string& reach) {
     return {host, static_cast<std::uint16_t>(std::stoi(reach.substr(colon + 1)))};
 }
 
+// Appends the addresses from `more` that `into` does not hold yet, keeping their order.
 void added(Addresses& into, const Addresses& more) {
     for (const talcite::net::Address& each : more)
         if (std::find(into.begin(), into.end(), each) == into.end()) into.push_back(each);
 }
 
+// Resolves the reaches one after another from index `at`, gathering every address each name
+// resolves to (a name may have several). A reach that cannot be resolved drops out silently.
 talcite::Promise<Addresses> resolved(std::shared_ptr<const std::vector<std::string>> reaches, std::size_t at, Addresses found) {
     if (at == reaches->size())
         return talcite::Promise<Addresses>{[found = std::move(found)](auto resolve, auto) mutable { resolve(std::move(found)); }};
@@ -54,6 +58,8 @@ talcite::Promise<Addresses> resolved(std::shared_ptr<const std::vector<std::stri
         });
 }
 
+// Opens one talk at `where`, introducing ourselves with the knock: an invitation code or a
+// friendship key.
 talcite::Promise<Visit> knocked(talcite::net::Address where, const Knock& knock, const std::string& person, const Taking& how,
                                 const codecs::Json& json) {
     if (const Code* code = std::get_if<Code>(&knock)) return Visit::made(std::move(where), *code, person, how.agreements, how.cipher, json);
@@ -61,6 +67,9 @@ talcite::Promise<Visit> knocked(talcite::net::Address where, const Knock& knock,
     return Visit::called(std::move(where), std::get<Kin>(knock), person, how.cipher, json);
 }
 
+// Tries the candidates from index `at` in turn until one accepts, collecting the reason of every
+// refusal (a failed connection counts as "unreachable"). When none accepts, rejects as described
+// at `visited`.
 talcite::Promise<Reached> tried(std::shared_ptr<const Addresses> candidates, std::size_t at, std::shared_ptr<const Knock> knock,
                                 std::string person, Taking how, codecs::Json json, std::vector<std::string> refusals) {
     if (at == candidates->size()) {
@@ -97,6 +106,9 @@ talcite::Promise<Reached> tried(std::shared_ptr<const Addresses> candidates, std
 
 }
 
+// Where to look for the other side: the addresses with ports, each resolved (a name may have
+// several), and, without them or on request, also the beacon on this network under the label. An
+// address that cannot be resolved drops out silently.
 talcite::Promise<Addresses> whereabouts(std::vector<std::string> reaches, std::string label, bool nearby_too, const Taking& how,
                                         codecs::Json json) {
     const bool seeking = reaches.empty() || nearby_too;
@@ -121,6 +133,11 @@ talcite::Promise<Addresses> whereabouts(std::vector<std::string> reaches, std::s
         });
 }
 
+// Tries the addresses in turn until one accepts and resolves to the accepted talk together with
+// the address it took place at; a friend remembers that address for the next time. A lasting
+// refusal (`Refused`) comes only when all of them refused, since another computer may have
+// answered at one of the addresses. Otherwise the rejection is a `talcite::Trouble` with the code
+// of the last reason: "nowhere" without addresses, "unreachable" without an answer.
 talcite::Promise<Reached> visited(Addresses candidates, Knock knock, std::string person, const Taking& how, codecs::Json json) {
     return tried(std::make_shared<const Addresses>(std::move(candidates)), 0, std::make_shared<const Knock>(std::move(knock)),
                  std::move(person), how, std::move(json), {});

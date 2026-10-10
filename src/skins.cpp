@@ -36,18 +36,20 @@ using talcite::ui::Skin;
 using talcite::Style;
 using talcite::ui::Styles;
 
-// Nazwa wbudowanej w wykazie. Bez pliku, więc bez nazwy pliku — a wykaz mówi nazwami plików.
+// The name of the built-in skin in the list. It has no file, hence no file name, while the list
+// speaks in file names.
 constexpr const char* plain_name = "mono";
 
 constexpr const char* ending = ".json";
 
-// Szesnaście barw podstawowych pod nazwami z Midnight Commandera, w porządku palety — wartości daje
-// `Color::indexed` talcite, ta sama, którą talcite mierzy odległość przy wypisywaniu, więc `blue`
-// z pliku wraca na terminal jako `blue`, a nie jako najbliższy sąsiad.
+// The sixteen basic colors under their Midnight Commander names, in palette order. The values come
+// from talcite's `Color::indexed`, the same table talcite measures distance against when writing
+// out, so "blue" from a file returns to the terminal as blue and not as its nearest neighbor.
 constexpr std::array<std::string_view, 16> basics{
     "black", "red", "green", "brown", "blue", "magenta", "cyan", "lightgray",
     "gray", "brightred", "brightgreen", "yellow", "brightblue", "brightmagenta", "brightcyan", "white"};
 
+// An opaque true color.
 Color solid(std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
     Color made;
 
@@ -59,6 +61,7 @@ Color solid(std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
     return made;
 }
 
+// A decimal number of one to three digits; anything else gives nothing.
 std::optional<int> numbered(std::string_view said) {
     if (said.empty() || said.size() > 3) return std::nullopt;
 
@@ -73,6 +76,7 @@ std::optional<int> numbered(std::string_view said) {
     return made;
 }
 
+// The value of one hexadecimal digit, in either case.
 std::optional<int> hexed(char one) {
     if (one >= '0' && one <= '9') return one - '0';
     if (one >= 'a' && one <= 'f') return one - 'a' + 10;
@@ -81,10 +85,10 @@ std::optional<int> hexed(char one) {
     return std::nullopt;
 }
 
-// Barwa z napisu, w każdej pisowni, jaką znają skórki Midnight Commandera: nazwa, `colorN`,
-// `rgbXYZ`, `grayN`, `#rrggbb`, `#rgb` i `default` na przezroczystą. Pustka znaczy „nie umiem" —
-// i wtedy rola, w której to stoi, **nie wchodzi w ogóle**, zamiast wejść z czernią, której autor
-// nie chciał.
+// A color from a string, in every spelling that Midnight Commander skins know: a name, colorN,
+// rgbXYZ (each digit 0 to 5), grayN (0 to 23), #rrggbb, #rgb, and "default" for transparent.
+// Nothing means "cannot read it", and then the role it stands in is not taken at all, rather than
+// taken with a black the author did not want.
 std::optional<Color> colored(std::string_view said) {
     if (said == "default") return Color{};
 
@@ -141,14 +145,16 @@ std::optional<Color> colored(std::string_view said) {
     return std::nullopt;
 }
 
+// Whether the member `named` is the boolean true; a missing or non-boolean member is false.
 bool flagged(const Value& one, const char* named) {
     const Value* at = talcite::json::member(one, named);
 
     return at != nullptr && at->boolean() != nullptr && *at->boolean();
 }
 
-// Styl z obiektu `{"foreground", "background", "bold", …}`. Klucz nieznany nie przeszkadza — to może być
-// pole nowszej wersji; barwa nieznana przeszkadza, bo bez niej styl byłby inny, niż autor chciał.
+// A style from an object {"foreground", "background", "bold", ...}. An unknown key does no harm, as
+// it may be a field of a newer version; an unknown color does, because without it the style would
+// differ from what the author wanted.
 std::optional<Style> styled(const Value& one) {
     if (one.object() == nullptr) return std::nullopt;
 
@@ -180,6 +186,8 @@ std::optional<Style> styled(const Value& one) {
 
 constexpr std::array<const char*, 4> levels{"mono", "16", "256", "rgb"};
 
+// Whether a role is written per color level (an object with a "mono", "16", "256" or "rgb" member)
+// rather than as one flat style.
 bool leveled(const Value& one) {
     if (one.object() == nullptr) return false;
 
@@ -189,8 +197,8 @@ bool leveled(const Value& one) {
     return false;
 }
 
-// Rola: jedna wartość na każdy poziom albo mapa po poziomach. Poziom, którego się nie da
-// przeczytać, unieważnia całą rolę — pół roli byłoby gorsze niż jej brak.
+// A role: one value for every level, or a map by level. A level that cannot be read invalidates the
+// whole role, since half a role would be worse than none.
 std::optional<Shades> shaded(const Value& one) {
     if (!leveled(one)) {
         const std::optional<Style> same = styled(one);
@@ -218,7 +226,8 @@ std::optional<Shades> shaded(const Value& one) {
     return made;
 }
 
-// Jeden znak z napisu UTF-8 — cały napis, nie jego początek: „─x" to pomyłka, nie znak.
+// A single character from a UTF-8 string: the whole string, not its start, so "─x" is a mistake,
+// not a character.
 std::optional<char32_t> lettered(const Value& one) {
     if (one.string() == nullptr) return std::nullopt;
 
@@ -233,6 +242,8 @@ std::optional<char32_t> lettered(const Value& one) {
     return at == said.size() && made != 0 ? std::optional<char32_t>{made} : std::nullopt;
 }
 
+// A glyph: one character for both levels, or an object with "ascii" and "unicode" members. A member
+// that is not a single character invalidates the whole glyph.
 std::optional<Signs> glyphed(const Value& one) {
     if (one.string() != nullptr) {
         const std::optional<char32_t> same = lettered(one);
@@ -259,18 +270,16 @@ std::optional<Signs> glyphed(const Value& one) {
     return made;
 }
 
-// **Żadnego `talcite` w pliku.** Rola biblioteki stoi w pliku pod `twa.`; każdy klucz `twa.X`
-// wchodzi do mapy także pod `talcite.X`, gdzie szukają go widżety. Rola własna programu trafia
-// przy tym pod `talcite.panel…`, gdzie nikt jej nie szuka — i nikomu to nie szkodzi.
+// No "talcite" in the file. A library role is written in the file under "twa."; every key twa.X
+// also goes into the map as talcite.X, where the widgets look for it. A role of the program's own
+// thereby lands under talcite.panel... as well, where nobody looks for it, and that harms nobody.
 //
-// Przezwiska nadajemy **osobnym przebiegiem, po wszystkich kluczach dosłownych**, i przez `insert`,
-// które nie nadpisuje. Dzięki temu klucz wpisany w pliku wprost bije wyprowadzony — a przedtem
-// przegrywał, i to **przypadkiem**: wpisy szły po alfabecie, bo dawna biblioteka JSON trzymała
-// obiekt w `std::map`, a `talcite.` stoi przed `twa.`, więc `twa.frame` deptało jawne
-// `talcite.frame` bez słowa. Dziś obiekt idzie w porządku pliku — i właśnie dlatego reguła nie może
-// zależeć od żadnego porządku. Zbieramy do wektora, zamiast wstawiać w trakcie chodzenia po mapie:
-// nowy klucz `talcite.X` wypadłby przed bieżącym i pętla by go nie zobaczyła, ale opieranie się
-// na tym byłoby dokładnie tym samym błędem.
+// The aliases are added in a separate pass, after all the literal keys, and through `insert`, which
+// does not overwrite. That way a key written in the file directly beats a derived one, whatever the
+// order of the entries in the file, so the rule must not depend on any order. The aliases are
+// collected into a vector rather than inserted while walking the map: a new key talcite.X would
+// land before the current one and the loop would not see it, but relying on that would make the
+// result depend on order again.
 template <typename Value>
 void twinned(std::map<std::string, Value, std::less<>>& into) {
     std::vector<std::pair<std::string, Value>> more;
@@ -281,13 +290,15 @@ void twinned(std::map<std::string, Value, std::less<>>& into) {
     for (auto& [key, one] : more) into.insert({std::move(key), std::move(one)});
 }
 
-// Złożone mapy przed zapakowaniem w `Skin` — bo `Skin` swoich map nie wystawia, a warstwy trzeba
-// połączyć, póki są dostępne.
+// The assembled maps before they are packed into a `Skin`, because `Skin` does not expose its maps
+// and the layers have to be joined while they are still at hand.
 struct Made {
     Styles styles;
     Glyphs glyphs;
 };
 
+// The styles and glyphs of a skin document, with the talcite aliases added. Roles that cannot be
+// read are left out.
 Made gathered(const Value& doc) {
     Made made;
 
@@ -309,8 +320,8 @@ Made gathered(const Value& doc) {
     return made;
 }
 
-// Uzupełnienie pustych szczebli z warstwy spodniej. `fitted` schodzi z żądanego poziomu w dół, więc
-// wypełniony szczebel niższy jest dokładnie tym, czego brakowało.
+// Fills the empty levels of a style from the layer underneath. `fitted` steps down from the wanted
+// level, so a filled lower level is exactly what was missing.
 void under(Shades& made, const Shades& plain) {
     if (!made.mono) made.mono = plain.mono;
     if (!made.ansi) made.ansi = plain.ansi;
@@ -318,46 +329,48 @@ void under(Shades& made, const Shades& plain) {
     if (!made.rgb) made.rgb = plain.rgb;
 }
 
+// Fills the empty levels of a glyph from the layer underneath.
 void under(Signs& made, const Signs& plain) {
     if (!made.ascii) made.ascii = plain.ascii;
     if (!made.unicode) made.unicode = plain.unicode;
 }
 
-// Tekst do wartości przez szew programu. Bajty z napisu, nie z pliku, bo skórka wbudowana jest
-// napisem — a plik czyta `read` i podaje tu to samo.
+// Text to a value, through the program's codec seam. The bytes come from a string, not a file,
+// because the built-in skin is a string; for a file, `read` does the reading and passes the same.
 Value parsed(std::string_view text) {
     return codecs::json().decoded(talcite::bytes(text));
 }
 
-// Skórka wbudowana, złożona raz. Nie przez `built`, bo `built` kładzie ją pod spodem — i pod samą
-// sobą nie ma czego kłaść. Idzie przez ten sam szew, co pliki: krzywy napis wkompilowany rzuciłby
-// `Refused` przy pierwszym użyciu, a nie zostałby po cichu pustą skórką.
+// The built-in skin, assembled once. Not through `built`, because `built` lays it underneath, and
+// there is nothing to lay under itself. It goes through the same seam as files: a malformed
+// compiled-in string would throw `Refused` at first use instead of quietly becoming an empty skin.
 //
-// **Nie ginie przy wyjściu.** Czyta ją `built`, a `built` biegnie w puli; zmienna statyczna, złożona
-// później niż pula, ginęła przed nią, więc program zamykany w trakcie czytania skórki czytał zwolnioną
-// mapę — raz padał, raz wisiał na zwolnionym drzewie przy dołączaniu wątków (ASan: próba opcji
-// uruchomiona sama). Złożona na stercie zostaje do końca procesu.
+// It is never destroyed at exit. `built` reads it, and `built` runs on the pool; a static object
+// constructed later than the pool would be destroyed before it, so a program closed while a skin
+// is being read would read a freed map, crashing or hanging on a freed tree while the threads are
+// joined. Allocated on the heap, it stays until the process ends.
 const Made& plain_made() {
     static const Made* const one = new Made{gathered(parsed(mono))};
 
     return *one;
 }
 
-// **`mono` jest warstwą spodnią każdej skórki** — dokładnie tak, jak wartości wbudowane leżą pod
-// plikiem ustawień. Plik trzyma odstępstwa, a czego nie powiedział, bierze stąd.
+// A skin built from a document. `mono` is the layer underneath every skin, just as the built-in
+// values lie under the settings file: the file holds the departures, and whatever it does not say
+// is taken from here.
 //
-// Łączymy **po szczeblach, a nie po tekście JSON-a**, i to jest istotne: `mono` pisze style płasko
-// (29 z 29 wpisów), a dołączone skórki poziomami (1690 z 2441), więc scalenie dwóch dokumentów
-// dałoby wpisy o wymieszanym kształcie, w których `leveled()` widziałby poziom i po cichu gubił
-// płaskie `foreground`. Po złożeniu obie strony mówią jednym językiem: `Shades` z czterema szczeblami
-// i `Signs` z dwoma — a płaski styl wchodzi do wszystkich czterech (`Shades(Style)`), więc jest
-// czym uzupełniać.
+// The layers are joined level by level, not as JSON text, and that matters: `mono` writes its
+// styles flat (29 of 29 entries), while the bundled skins write them by level (1690 of 2441), so
+// merging two documents would give entries of mixed shape, in which `leveled()` would see a level
+// and quietly lose a flat "foreground". Once assembled, both sides speak one language: `Shades` with
+// four levels and `Signs` with two, and a flat style fills all four (`Shades(Style)`), so there is
+// something to fill from.
 //
-// Przedtem zapasem była wbudowana tablica talcite i to był zły zapas, nie tylko uboższy:
-// dla paska klawiszy obie mówią **coś przeciwnego** — talcite odwraca napis (`legend.text`),
-// `mono` odwraca numer (`legend.tag`), a rację ma `mono`, bo tak robi Midnight Commander. Podobnie
-// `menu.key`: talcite podkreśla, `mono` pogrubia. `mono` jest zapasem **naszym**, dostrojonym do
-// naszych ról; tamta jest ogólnym domysłem biblioteki.
+// The fallback is `mono` and not talcite's built-in table, which is not merely poorer but wrong for
+// us: for the key bar the two say the opposite. talcite reverses the text (`twa.legend.text`),
+// `mono` reverses the number (`twa.legend.tag`), and `mono` is right, because that is what Midnight
+// Commander does. Likewise `twa.menu.key`: talcite underlines, `mono` makes it bold. `mono` is our
+// own fallback, tuned to our roles; the other is the library's general guess.
 Skin built(const Value& doc) {
     Made made = gathered(doc);
 
@@ -370,40 +383,38 @@ Skin built(const Value& doc) {
 
 }
 
-// **Skórki to przestrzeń nazw, nie klasa** (`twa::skins`, jak `paths` i `codecs`). Nie ma tu czego
-// trzymać między wołaniami. Skórkę, którą program **nosi**, trzyma korzeń (`Root::skin` bierze ją
-// przez wartość i zakłada jej swoje fakty o terminalu), a nazwę, którą człowiek **wybrał**, trzymają
-// ustawienia — i podaje ją wołający, bo skórki ustawień nie znają. Dawny singleton pilnował trzeciej
-// kopii obu i nikt go o nie nie pytał; potem była tu klasa statyczna Look, bez pola i bez
-// egzemplarza — przestrzeń nazw udająca klasę.
+// Skins are a namespace, not a class (`twa::skins`, like `paths` and `codecs`). There is nothing to
+// keep between calls. The skin the program wears is held by the root (`Root::skin` takes it by value
+// and applies its own facts about the terminal), and the name the user chose is held by the
+// settings; the caller passes it, because skins do not know the settings.
 //
-// Dziedziczenie po `talcite::ui::Skin` byłoby tu pułapką, a nie skrótem. `Skin` niesie `colors_`,
-// `unicode_` i wyliczone z nich `lines_` — poziom barwności **nie jest cechą skórki-źródła, tylko
-// tego, kto ją nosi**, i talcite mówi to wprost, nadpisując go w `Root::skin`. Nasz egzemplarz
-// zostałby na wieki przy `mono`, a publiczne `style()` odpowiadałoby na tym poziomie, podczas
-// gdy ekran rysuje w rgb. Próby to wiedzą i bronią się przed tym od dawna: biorą skórkę do
-// **kopii**, zakładają jej poziom i dopiero pytają.
+// Inheriting from `talcite::ui::Skin` would be a trap here, not a shortcut. `Skin` carries `colors_`,
+// `unicode_` and the `lines_` computed from them: the color level is not a property of the source
+// skin but of whoever wears it, and talcite says so plainly by overriding it in `Root::skin`. Our
+// instance would stay at `mono` forever, and the public `style()` would answer at that level while
+// the screen draws in rgb. The tests know this: they take a copy of the skin, set its level, and only
+// then ask.
 namespace {
 
-// Wbudowana, bez dotykania dysku i bez ponownego składania. Zawieść nie może — tekst jest nasz
-// i wkompilowany, a próba sprawdza, że rysuje bez barw i bez unicode. To jest ostatnia deska
-// ratunku programu, gdy skórki z ustawień nie da się wczytać, i zarazem warstwa spodnia każdej
-// innej skórki.
+// The built-in skin, without touching the disk and without assembling it again. It cannot fail: the
+// text is ours and compiled in, and a test checks that it draws without colors and without Unicode.
+// It is the program's last resort when the skin from the settings cannot be loaded, and also the
+// layer underneath every other skin.
 Skin plain_skin() { return Skin{plain_made().styles, plain_made().glyphs}; }
 
 }
 
+// The folder of the user's skin files.
 stdfs::path where() { return paths::user() / "skins"; }
 
-// Wbudowana na czele, reszta po alfabecie (`paths::listed`: katalog użytkownika i ten obok
-// programu, ta sama nazwa w obu to jedna skórka); plik o nazwie wbudowanej **nie dubluje** wpisu —
-// ta sama nazwa to ta sama skórka, tyle że z pliku użytkownika zamiast z programu.
+// The names of all skins: the built-in one first, the rest alphabetically (`paths::listed`: the
+// user's folder and the one next to the program; the same name in both is one skin). A file named
+// like the built-in skin does not duplicate the entry: the same name is the same skin, only taken
+// from the user's file instead of the program.
 //
-// Liczone **przy każdym wołaniu**, na puli, jak w `Lang::all()`, a nie raz do pamięci. Dzięki temu
-// nie ma czego odświeżać: człowiek, który wrzuci plik do katalogu przy otwartych Opcjach, zobaczy
-// go przy następnym otwarciu bez żadnego dodatkowego wołania. Dawne Skins::read() istniało
-// wyłącznie po to, żeby przeskanować katalog jeszcze raz — i było mylące, bo `read` w `Settings`
-// i `Lang` wczytuje **treść**.
+// Computed on every call, on the pool, as in `Lang::all()`, and not cached once in memory. So there
+// is nothing to refresh: someone who drops a file into the folder while Options is open sees it the
+// next time it opens, without any extra call.
 talcite::Promise<std::vector<std::string>> all() {
     return paths::listed("skins", ending).then([](std::vector<std::string> found) {
         std::vector<std::string> made{plain_name};
@@ -415,16 +426,16 @@ talcite::Promise<std::vector<std::string>> all() {
     });
 }
 
-// Jedna skórka po nazwie, **obietnicą**: plik szuka i czyta pula (`paths::fetched` — najpierw
-// u użytkownika, potem obok programu), tam też skórka się składa. **Odrzuca** — i to jest cała
-// różnica wobec dawnego `set()`, które na „nie ma takiej nazwy" i na „plik jest do wyrzucenia"
-// oddawało ten sam fałsz. Wołający ma o tym rozstrzygać: start programu łyka i spada na wbudowaną,
-// bo startu nie ma komu przerwać, a Opcje mówią człowiekowi, że jego plik jest do poprawy.
-// Komunikat nazywa plik w katalogu użytkownika — tam człowiek kładzie swoje.
+// One skin by name, as a promise: the pool finds and reads the file (`paths::fetched`: first in the
+// user's folder, then next to the program), and assembles the skin there too. A missing or broken
+// file rejects the promise, and the caller decides what to do: the program start swallows it and
+// falls back to the built-in skin, because there is nobody to interrupt a start for, while Options
+// tells the user that the file needs fixing. The message names the file in the user's folder, since
+// that is where people put their own.
 //
-// Wykazu tu nie sprawdzamy i nie ma po co: wykaz jest zbudowany z plików, więc nazwa spoza niego
-// to po prostu nazwa bez pliku i kończy się tym samym komunikatem. Jedyny wyjątek to wbudowana,
-// która pliku mieć nie musi.
+// The list is not checked here, and there is no need: the list is built from files, so a name
+// outside it is just a name without a file and ends with the same message. The only exception is
+// the built-in skin, which need not have a file.
 talcite::Promise<Skin> read(std::string_view name) {
     const std::string wanted{name};
     const std::string file = talcite::fs::to_string(where() / (wanted + ending));
@@ -445,9 +456,9 @@ talcite::Promise<Skin> read(std::string_view name) {
         });
 }
 
-// Wbudowana: bez dysku i bez ustawień. Zawieść nie może, więc to ona stoi tam, gdzie skórki
-// z pliku nie da się wczytać — o tym rozstrzyga wołający, który zna nazwę (`Program` na starcie,
-// ekran paneli po opcjach). Dawniej current() czytało nazwę z ustawień samo.
+// The built-in skin: without the disk and without the settings. It cannot fail, so it stands in
+// wherever a skin from a file cannot be loaded; that is decided by the caller who knows the name
+// (`Program` at start, the panel screen after the options).
 Skin plain() { return plain_skin(); }
 
 }

@@ -32,20 +32,22 @@
 #include <windows.h>
 #endif
 
-// F2: menu użytkownika. Plik czytamy za każdym razem — człowiek edytuje go ręcznie i ma widzieć
-// zmianę bez ponownego uruchomienia. Okno to lista poleceń z klawiszem; litera wybiera od razu,
-// Enter wybiera bieżące, Esc zamyka. Polecenie biegnie dopiero po odpowiedzi na wszystkie
-// `{ask:…}`, a wyjście trafia do podglądu z tytułem polecenia i kodem wyjścia na końcu, gdy nie
-// był zerem. Po biegu panele w katalogu polecenia czytają się na nowo — od tego jest `tend`.
-// Wszystko to statyczne składowe `Panels::UserMenu`, prywatnej klasy zagnieżdżonej ekranu —
-// potrzebują jego zasłon, `tend` i `trigger`, a nikt spoza ekranu wołać ich nie ma.
+// F2: the user menu. The file is read every time: people edit it by hand and should see the change
+// without restarting. The window is a list of commands with keys; a letter chooses at once, Enter
+// chooses the current one, Esc closes. A command runs only after all its {ask:...} questions are
+// answered, and its output goes to the viewer with the command's title, and the exit code at the
+// end when it was not zero. After the run the panels in the command's directory are read again;
+// that is what `tend` is for. All of this consists of static members of `Panels::UserMenu`, a
+// private nested class of the screen: they need its overlays, `tend` and `trigger`, and nobody
+// outside the screen is meant to call them.
 namespace twa::ui {
 
 namespace {
 
-// **Scena to migawka**, nie uchwyt: wskazania wpisów należą do tabeli panelu i giną przy każdym
-// odczycie katalogu. Składamy ją tuż przed użyciem i nie trzymamy przez żadne okno — okno trzyma
-// podręcznik i numer polecenia, a scenę bierze na nowo, gdy człowiek naciśnie Enter.
+// The scene is a snapshot, not a handle: pointers to entries belong to the panel's table and die at
+// every reading of the directory. It is put together right before use and not held across any
+// window; the window holds the handbook and the command's number, and takes the scene anew when the
+// person presses Enter.
 Scene staged(const Panels& panels) {
     const std::shared_ptr<Panel>& mine = panels.active();
     const std::shared_ptr<Panel>& theirs = mine == panels.right() ? panels.left() : panels.right();
@@ -62,17 +64,18 @@ Scene staged(const Panels& panels) {
     return made;
 }
 
-// Skrypt idzie do pliku tymczasowego pod losową nazwą i do powłoki systemu: `sh` na POSIX-ie,
-// `cmd /c` w Windows — z `@echo off` na czele, bo `cmd` bez tego wypisuje każdy wiersz, zanim go
-// wykona, i z `chcp 65001`, bo skrypt jest w UTF-8, a `cmd` czyta resztę pliku w stronie kodowej
-// konsoli: bez tego ścieżka z „Żywot Briana" docierała do programu zepsuta. **Pisze pula**, z prawami
-// tylko dla właściciela ustawionymi przed pierwszym bajtem. Plik powstaje **wyłącznie nowy**
-// (`Mode::exclusive`) — nazwa w katalogu tymczasowym, który podstawiony wcześniej plik albo
-// dowiązanie przejęłyby przy zwykłym otwarciu. Obietnica oddaje ścieżkę gotowego skryptu.
+// The script goes to a temporary file under a random name and to the system shell: `sh` on POSIX,
+// cmd /c on Windows, with @echo off at the top, because without it `cmd` prints every line before
+// running it, and with chcp 65001, because the script is in UTF-8 while `cmd` reads the rest of the
+// file in the console code page, so without it a path with letters outside ASCII would reach the
+// program garbled. The pool writes it, with owner-only rights set before the first byte. The file
+// is created only as a new one (`Mode::exclusive`): the name is in the temporary directory, where a
+// file or link planted beforehand would take over an ordinary open. The promise yields the path of
+// the finished script.
 talcite::Promise<std::filesystem::path> scripted(const std::string& body) {
-    // Nazwa z losowości systemu, nie z `mt19937` zasianego przez `random_device` — tamto na MinGW
-    // potrafiło dawać ten sam ciąg przy każdym uruchomieniu, a wtedy dwa egzemplarze twa trafiały
-    // na tę samą nazwę i drugi dostawał odmowę `Mode::exclusive`.
+    // The name comes from the system's randomness, not from mt19937 seeded by random_device: on
+    // MinGW that can give the same sequence on every run, and two instances of twa would then hit
+    // the same name, the second getting a refusal from `Mode::exclusive`.
     std::uint64_t roll = 0;
 
     for (const std::byte one : talcite::random(8)) roll = (roll << 8) | std::to_integer<std::uint64_t>(one);
@@ -97,15 +100,16 @@ talcite::Promise<std::filesystem::path> scripted(const std::string& body) {
         .then([where] { return where; });
 }
 
-// Skrypt po biegu znika w puli; pętla nie czeka, a gdyby się nie udało, zostaje plik w katalogu
-// tymczasowym — tak samo jak po `Rewrite::drop`.
+// After the run the script is removed on the pool; the loop does not wait, and should it fail, the
+// file stays in the temporary directory, just as after `Rewrite::drop`.
 void cleared(const std::filesystem::path& script) {
     if (!script.empty()) talcite::fs::erase(script).start();
 }
 
-// Pauza na końcu skryptu terminalowego: po cudzym programie ekran odmalowuje się od razu i jego
-// wyjście zniknęłoby, zanim człowiek je przeczyta. MC ma na to ustawienie `pause_after_run`; my na
-// razie zawsze. Napis idzie z `Lang`, ale do skryptu — więc w cudzysłowie powłoki, bez `{}`.
+// A pause at the end of a terminal script: after another program the screen repaints at once, and
+// its output would vanish before a person reads it. MC has the pause_after_run option for this; we
+// always pause, for now. The text comes from `Lang`, but goes into the script, so it is quoted for
+// the shell and has no {} placeholder.
 std::string paused(const std::string& said) {
 #ifdef _WIN32
     return "echo.\r\necho " + said + "\r\npause >nul\r\n";
@@ -114,12 +118,15 @@ std::string paused(const std::string& said) {
 #endif
 }
 
+// The command that runs the script with the system shell in the given directory, with standard
+// error merged into the output.
 talcite::Command cooked(const std::filesystem::path& script, const std::filesystem::path& where) {
     talcite::Command made;
 
 #ifdef _WIN32
-    // `cmd` z katalogu systemowego, a nie z samej nazwy: Windows szuka programu najpierw w katalogu
-    // bieżącym, a ten w menedżerze plików bywa cudzym katalogiem z własnym `cmd.exe`.
+    // `cmd` from the system directory, not by bare name: Windows looks for a program in the current
+    // directory first, and in a file manager that is often someone else's directory with its own
+    // cmd.exe.
     std::wstring system(MAX_PATH, L'\0');
 
     const UINT much = GetSystemDirectoryW(system.data(), static_cast<UINT>(system.size()));
@@ -146,8 +153,8 @@ struct Run {
     std::filesystem::path script;
 };
 
-// Wyjście zbieramy do końca, okno po oknie, bo `Feed` podglądu jest swobodnego dostępu i nie
-// przyjmie strumienia. Pusta paczka to koniec strumienia.
+// The output is collected to the end, chunk by chunk, because the viewer's `Feed` is random-access
+// and does not accept a stream. An empty chunk is the end of the stream.
 talcite::Promise<void> drained(std::shared_ptr<Run> run) {
     return run->child.read(1 << 16).then([run](talcite::Bytes got) -> talcite::Promise<void> {
         if (got.empty()) return talcite::Promise<void>{[](auto done, talcite::Reject) { done(); }};
@@ -158,10 +165,11 @@ talcite::Promise<void> drained(std::shared_ptr<Run> run) {
     });
 }
 
-// Pytania `{ask:…}` zbieramy **przed** podstawieniem, bo okno nie zatrzymuje programu —
-// odpowiedź przychodzi z zamknięcia okna, a `expanded` chce jej od ręki. Każde pytanie pada raz,
-// choćby stało w kilku wierszach; odwołanie któregokolwiek odwołuje całe polecenie. Bieg próbny
-// z pustymi odpowiedziami sprawdza resztę makr, zanim ktokolwiek zacznie odpowiadać.
+// The {ask:...} questions are collected before substitution, because a window does not stop the
+// program: the answer comes when the window closes, and `expanded` wants it right away. Each
+// question is asked once, even if it appears on several lines; cancelling any of them cancels the
+// whole command. A trial run with blank answers checks the remaining macros before anybody starts
+// answering.
 std::vector<std::string> prompted(const Handbook::Command& one, const Scene& scene) {
     std::vector<std::string> made;
 
@@ -180,9 +188,9 @@ std::vector<std::string> prompted(const Handbook::Command& one, const Scene& sce
 
 }
 
-// Podręcznik czyta pula — także to, czy leży u użytkownika, czy obok programu (`paths::fetched`);
-// menu staje po obrocie pętli. Plik, którego nie ma albo nie da się przeczytać, daje ten sam
-// komunikat co zepsuty, z przyczyną pod spodem.
+// The pool reads the handbook, including whether it lies with the user or beside the program
+// (`paths::fetched`); the menu appears after a turn of the loop. A file that is missing or cannot
+// be read gives the same message as a broken one, with the cause below.
 void Panels::UserMenu::open(Panels& panels) {
     const std::filesystem::path where = Handbook::where();
 
@@ -204,7 +212,7 @@ void Panels::UserMenu::open(Panels& panels) {
                 {});
 }
 
-// Menu z przeczytanego podręcznika: polecenia pasujące do sceny, na domyślnym.
+// The menu from the handbook that was read: the commands that fit the scene, on the preferred one.
 void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& where, const talcite::Bytes& bytes) {
     const Lang& said = Lang::instance();
 
@@ -232,8 +240,8 @@ void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& wher
         return;
     }
 
-    // Formularz bez przycisków: lista sama jest odpowiedzią — Enter wybiera, Esc zamyka, litera
-    // wybiera od razu.
+    // A form without buttons: the list itself is the answer. Enter chooses, Esc closes, a letter
+    // chooses at once.
     const auto made = std::make_shared<talcite::ui::Form>(said.get("handbook", "title"));
     const auto list = std::make_shared<talcite::ui::List>(
         talcite::ui::plenty, static_cast<int>(std::min(these.size(), std::size_t{16})));
@@ -290,8 +298,9 @@ void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& wher
     list->focus();
 }
 
-// Bieg polecenia: pytania, podstawienie, skrypt, proces, podgląd. Scena składa się dwa razy —
-// do pytań i do podstawienia — bo między nimi stoją okna, a przez okna panel może się przeczytać.
+// Runs a command: questions, substitution, script, process, viewer. The scene is put together
+// twice, for the questions and for the substitution, because windows stand between them, and during
+// the windows the panel may be read again.
 void Panels::UserMenu::run(Panels& panels, std::shared_ptr<const Handbook> book, const Handbook::Command& one) {
     std::vector<std::string> prompts;
 
@@ -306,11 +315,11 @@ void Panels::UserMenu::run(Panels& panels, std::shared_ptr<const Handbook> book,
     asked(panels, std::move(book), one, std::move(prompts), {});
 }
 
-// Jedno pytanie naraz: okno z pierwszym z tych, które zostały, a po jego zamknięciu z odpowiedzią —
-// następne; bez pytań — bieg. „Cancel", Esc albo pusty napis kończą wszystko: polecenie bez
-// odpowiedzi nie rusza. Podręcznik trzyma uchwyt okna, bo `one` wskazuje do jego środka, a okna
-// pytań przeżywają wołającego. Dawniej krok był funkcją trzymaną we wspólnym wskaźniku, która
-// trzymała samą siebie słabo, żeby nie zrobić cyklu; nazwana funkcja cyklu nie ma z czego zrobić.
+// One question at a time: a window with the first of those left, and after it closes with an
+// answer, the next one; with no questions left, the run. Cancel, Esc or an empty text end
+// everything: a command without answers does not start. The handbook holds the window's handle,
+// because `one` points inside it, and the question windows outlive the caller. Each step is a named
+// function calling itself, so there is no self-referencing callback to make a cycle.
 void Panels::UserMenu::asked(Panels& panels, std::shared_ptr<const Handbook> book, const Handbook::Command& one,
                              std::vector<std::string> left, Answers answers) {
     if (left.empty()) {
@@ -339,7 +348,7 @@ void Panels::UserMenu::asked(Panels& panels, std::shared_ptr<const Handbook> boo
     panels.modals_->open(window);
 }
 
-// Podstawienie i bieg — w terminalu albo do podglądu.
+// Substitution and the run, in the terminal or into the viewer.
 void Panels::UserMenu::ran(Panels& panels, const Handbook::Command& one, const Answers& answers) {
     const Lang& said = Lang::instance();
 
@@ -359,17 +368,16 @@ void Panels::UserMenu::ran(Panels& panels, const Handbook::Command& one, const A
         body += '\n';
     }
 
-    // **Terminal albo podgląd.** Domyślnie program dostaje terminal, jak w MC; `view`
-    // kieruje wyjście do podglądu. Terminal oddaje ten, kto go ma: ekran mówi `HandEvent`,
-    // a słucha go `Program` (`Term::execute`). Zdarzenie biegnie od razu, więc bieg terminalowy
-    // trwa tu i teraz — `trigger` wraca, gdy program skończy — i po nim od razu czytamy panele
-    // stojące w katalogu polecenia, bez obietnic i bez `tend`. Nikt nie wziął zdarzenia — nie ma
-    // terminala. Dawniej ekran trzymał podaną funkcję (handing), jedną i bez możliwości
-    // posłuchania przez kogoś drugiego.
+    // Terminal or viewer. By default the program gets the terminal, as in MC; `view` sends the
+    // output to the viewer. Whoever has the terminal hands it over: the screen raises `HandEvent`,
+    // and `Program` listens to it (`Term::execute`). The event runs at once, so a terminal run
+    // happens here and now (`trigger` returns when the program ends), and right after it we read
+    // the panels standing in the command's directory, with no promises and no `tend`. If nobody
+    // took the event, there is no terminal.
     if (!one.view) {
-        // Skrypt pisze pula; terminal oddajemy dopiero, gdy leży na dysku. Sam bieg w terminalu
-        // trzyma pętlę, dopóki cudzy program nie skończy — to nie czekanie na dysk, tylko oddanie
-        // terminala, jak w MC.
+        // The pool writes the script; the terminal is handed over only once it is on the disk. The
+        // run in the terminal itself holds the loop until the other program ends; that is not
+        // waiting for the disk but handing over the terminal, as in MC.
         const std::filesystem::path where = now.where;
 
         panels.tend(scripted(body + paused(said.get("handbook", "pause")))

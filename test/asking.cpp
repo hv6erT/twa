@@ -40,8 +40,8 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// Źródła w porządkowaniu (L6c1): kłopoty ze źródłem nad widokiem planu, wiersz pochodzenia pod nim
-// i dopasowanie z paskiem w oknie paneli — na atrapach źródła.
+// Sources while tidying up: source troubles above the plan view, the origin line below it, and
+// matching with a progress bar in the panels window, all with fake sources.
 
 using namespace twa::shelf;
 
@@ -49,6 +49,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A TMDB film candidate with this title, year and id, and optionally an original title.
 Candidate movie(std::string title, std::optional<int> year, std::string id, std::string original = {}) {
     Candidate made;
 
@@ -62,6 +63,7 @@ Candidate movie(std::string title, std::optional<int> year, std::string id, std:
     return made;
 }
 
+// A low-certainty film recognition from the name alone.
 Recognition known(std::string title, int year) {
     Recognition made;
 
@@ -74,6 +76,7 @@ Recognition known(std::string title, int year) {
     return made;
 }
 
+// A doubtful placement that moves the file into a "Title (year)" folder.
 Placement doubtful(std::string from, std::string title, int year) {
     Placement made;
 
@@ -86,6 +89,7 @@ Placement doubtful(std::string from, std::string title, int year) {
     return made;
 }
 
+// A plan for a Jellyfin film library with these placements and source troubles.
 Plan drawn(std::vector<Placement> placements, std::vector<Hitch> hitches = {}) {
     Plan made;
 
@@ -100,6 +104,7 @@ struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::PlanDialog> window;
 
+    // Opens the plan window over the modals, rendering before and after so it has its size.
     explicit Stage(Plan plan) : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan))) {
         children().add(modals);
         (void)render({{0, 0}, {140, 30}});
@@ -107,15 +112,16 @@ struct Stage : talcite::ui::Root {
         (void)render({{0, 0}, {140, 30}});
     }
 
+    // The stage rendered at 140x30.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {140, 30}}); }
 };
 
-// Atrapa źródła pod nazwą TMDB: odpowiada tymi samymi kandydatami na każde pytanie albo kłopotem,
-// a pamięta języki, w jakich ją pytano. Szczegóły trzymają atrapę przy życiu, bo wątek puli może je
-// kończyć już po próbie.
+// A fake source under the name TMDB: it answers every query with the same candidates, or with a
+// trouble, and remembers the languages it was asked in. The details keep the fake alive, because
+// a pool thread may finish them after the trial is over.
 class Answering : public Source, public std::enable_shared_from_this<Answering> {
 public:
-    // Plakat z `picture` albo odmowa.
+    // The poster from `picture`, or a refusal.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[picture = picture](auto resolve, auto reject) {
             if (picture) {
@@ -131,13 +137,17 @@ public:
     explicit Answering(std::vector<Candidate> given, std::optional<SourceTrouble::Why> trouble = std::nullopt)
         : given_(std::move(given)), trouble_(trouble) {}
 
+    // The name shown in the plan.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
 
+    // The source id stored in candidates.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // Suits every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Counts the call, remembers the language, and answers with the candidates or the trouble.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue tongue) override {
         calls.fetch_add(1);
 
@@ -149,7 +159,7 @@ public:
 
         return talcite::Promise<std::vector<Candidate>>{[given = given_, trouble = trouble_](auto resolve, auto reject) {
             if (trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*trouble, "Atrapa odmawia."}));
+                reject(std::make_exception_ptr(SourceTrouble{*trouble, "The fake refuses."}));
 
                 return;
             }
@@ -158,23 +168,25 @@ public:
         }};
     }
 
+    // Counts the call; answers with the card plus a director, or fails when `silent`, or waits for
+    // `released` when `holding`.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         details.fetch_add(1);
 
         return talcite::Promise<Card>{[self = shared_from_this(), one, silent = silent.load()](auto resolve, auto reject) {
-            // Trzymane szczegóły czekają na `released` — próba przerywa wtedy przygotowanie.
+            // Held details wait for `released`; by then the trial has aborted the preparation.
             if (self->holding.load()) {
                 const std::lock_guard<std::mutex> held{self->guard_};
 
                 self->parked_.push_back([reject] {
-                    reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa puszczona."}));
+                    reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake was released."}));
                 });
 
                 return;
             }
 
             if (silent) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa milczy."}));
+                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
 
                 return;
             }
@@ -187,6 +199,7 @@ public:
         }};
     }
 
+    // The languages the source was asked in, in order.
     [[nodiscard]] std::vector<Tongue> tongues() const {
         const std::lock_guard<std::mutex> held{guard_};
 
@@ -199,12 +212,14 @@ public:
     std::atomic<bool> holding{false};
     std::optional<talcite::Bytes> picture;
 
+    // How many details are waiting for `released`.
     [[nodiscard]] std::size_t parked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
         return parked_.size();
     }
 
+    // Lets the held details go; they fail.
     void released() {
         std::vector<std::function<void()>> going;
 
@@ -227,20 +242,25 @@ private:
     std::vector<Tongue> tongues_;
 };
 
-// Atrapa, która trzyma odpowiedzi, dopóki próba ich nie puści. Puszczone odpowiadają pustą listą.
+// A fake that holds its answers until the trial lets them go. Released answers are empty lists.
 class Parked : public Source {
 public:
+    // Has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 
+    // The name shown in the plan.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The source id stored in candidates.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // Suits every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Counts the call and holds the answer until `released`.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         calls.fetch_add(1);
 
@@ -251,16 +271,19 @@ public:
         }};
     }
 
+    // The candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
 
+    // How many answers are held.
     [[nodiscard]] std::size_t parked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
         return waiting_.size();
     }
 
+    // Answers every held query with an empty list.
     void released() {
         std::vector<talcite::Promise<std::vector<Candidate>>::Resolve> going;
 
@@ -280,42 +303,53 @@ private:
     std::vector<talcite::Promise<std::vector<Candidate>>::Resolve> waiting_;
 };
 
-// Atrapa, która pada od razu, zamiast oddać obietnicę — tak wygląda błąd programisty w źródle.
+// A fake that throws at once instead of returning a promise; that is what a programmer's error in
+// a source looks like.
 class Throwing : public Source {
 public:
+    // Has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 
+    // The name shown in the plan.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The source id stored in candidates.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // Suits every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Throws instead of returning a promise.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        throw std::runtime_error{"Atrapa pada."};
+        throw std::runtime_error{"The fake breaks down."};
     }
 
+    // Throws instead of returning a promise.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
-        throw std::runtime_error{"Atrapa pada."};
+        throw std::runtime_error{"The fake breaks down."};
     }
 };
 
+// A list with this one source behind a seam.
 std::vector<talcite::Seam<Source>> sourced(std::shared_ptr<Source> one) {
     return {talcite::Seam<Source>{std::move(one)}};
 }
 
+// Waits until the window on top of the panels is of type `T`.
 template <typename T>
 bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
 }
 
+// Waits until the panel stands in this folder and has listed its entries.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
+// The first button with this text in the subtree, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
 
@@ -325,8 +359,8 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Spis bibliotek w ustawieniach pisze pula. Próba czeka, aż plik go ma — inaczej zapis spóźniony
-// o kilka obrotów trafiłby w plik ustawień następnej próby.
+// The pool writes the list of libraries into the settings. The trial waits until the file has it;
+// otherwise a write a few turns late would land in the next trial's settings file.
 bool stored(talcite::Loop& loop, const twa::Settings& settings) {
     return awaited(loop, [&settings] {
         std::ifstream input{settings.where(), std::ios::binary};
@@ -337,13 +371,15 @@ bool stored(talcite::Loop& loop, const twa::Settings& settings) {
     });
 }
 
-// Porządkowanie katalogu z jednym plikiem przez Alt+T, aż do okna planu; po drodze próba patrzy przy
-// każdym obrocie, czy stało okno z paskiem dopasowania.
+// What tidying up a folder with Alt+T showed: whether the plan window came, and whether a window
+// with the matching bar stood on the way.
 struct Tidied {
     bool planned = false;
     bool matching = false;
 };
 
+// Tidies up the folder with Alt+T until the plan window appears, checking on every turn whether
+// the window with the matching bar is showing.
 Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     Tidied made;
 
@@ -362,9 +398,9 @@ Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
 
 }
 
-// Kłopoty ze źródłami stoją nad widokiem, każdy swoim zdaniem z nazwą źródła, a widok i wiersz stanu
-// zostają pod nimi. Plan bez kłopotów nie ma nad widokiem nic.
-TRIAL("Plan: kłopoty ze źródłami stoją nad widokiem, każdy swoim zdaniem") {
+// Source troubles stand above the view, each with its own sentence naming the source, and the view
+// and the status line stay below them. A plan without troubles has nothing above the view.
+TRIAL("Plan: source troubles stand above the view, each with its own sentence") {
     Stage stage{drawn({doubtful("zodiac.mkv", "Zodiac", 2007)},
                       {Hitch{"TMDB", SourceTrouble::Why::keyless, "There is no TMDB key."},
                        Hitch{"Atrapa", SourceTrouble::Why::refused, "No."},
@@ -382,7 +418,7 @@ TRIAL("Plan: kłopoty ze źródłami stoją nad widokiem, każdy swoim zdaniem")
     ought(anywhere(seen, "Zodiac (2007) · recognized from the file name, certainty low"));
     ought(anywhere(seen, "Carry out 0"));
 
-    // Zdania stoją nad widokiem, w kolejności przyjścia.
+    // The sentences stand above the view, in the order they came.
     const std::string first = row(seen, "Without a TMDB key");
     const std::string header = row(seen, "To confirm (1)");
 
@@ -398,11 +434,11 @@ TRIAL("Plan: kłopoty ze źródłami stoją nad widokiem, każdy swoim zdaniem")
 
     ought(above >= 0 && view > above);
 
-    // Każde zdanie od nowego wiersza, przy lewej krawędzi.
+    // Each sentence starts on a new line, at the left edge.
     ought(anywhere(seen, "║Atrapa refused the key"));
     ought(anywhere(seen, "║Inna does not answer"));
 
-    // Na wąskim ekranie zdanie się zawija, zamiast urwać.
+    // On a narrow screen the sentence wraps instead of being cut off.
     const talcite::View narrow = stage.render({{0, 0}, {50, 30}});
 
     int ends = 0;
@@ -410,7 +446,8 @@ TRIAL("Plan: kłopoty ze źródłami stoją nad widokiem, każdy swoim zdaniem")
     for (int y = 0; y < narrow.size().high; ++y)
         if (read(narrow, y).find("disk.") != std::string::npos) ++ends;
 
-    // Trzy zdania kończą się na „disk.": bez klucza, źródło, które nie odpowiada, i odmowa uścisku.
+    // Three sentences end with "disk.": the missing key, the source that does not answer, and the
+    // refused handshake.
     same(ends, 3);
     ought(anywhere(narrow, "║Without a TMDB key"));
     ought(!anywhere(narrow, "Without a TMDB key films are known only by their names on disk."));
@@ -423,10 +460,11 @@ TRIAL("Plan: kłopoty ze źródłami stoją nad widokiem, każdy swoim zdaniem")
     ought(!anywhere(quiet, "does not answer"));
 }
 
-// Wiersz pochodzenia: pozycja za kandydatem wybranym przez program mówi, za którym, skąd i ze zgodnością
-// (zaokrągloną, nie uciętą), za wybranym przez człowieka — że ręcznie, a z kandydatami bez
-// rozstrzygnięcia — ile ich i skąd, po rozpoznaniu z dysku.
-TRIAL("Plan: wiersz stanu mówi, z którego kandydata i skąd pozycja wie, co jest czym") {
+// The origin line: an item following a candidate chosen by the program says which one, from where,
+// and with what match (rounded, not truncated); one following the user's choice says it was by
+// hand; and one with candidates but no decision says how many and from where, after the
+// recognition from disk.
+TRIAL("Plan: the status line says which candidate and source the item knows what it is from") {
     Placement heat = doubtful("heat.mkv", "Heat", 1995);
 
     heat.candidates = {Ranked{movie("Gorączka", 1995, "949", "Heat"), 0.966}};
@@ -454,9 +492,10 @@ TRIAL("Plan: wiersz stanu mówi, z którego kandydata i skąd pozycja wie, co je
     ought(anywhere(stage.seen(), "Zodiac (2007) · recognized from the file name, certainty low · candidates from TMDB: 3, none decides"));
 }
 
-// Nazwa kandydata: oryginalny tytuł w nawiasie tylko wtedy, gdy jest i różni się od tytułu; rok, gdy
-// jest; bez obu — sam tytuł. Wybór spoza listy kandydatów to brak wyboru.
-TRIAL("Plan: kandydat w wierszu stanu bez zbędnych nawiasów, wybór spoza listy nic nie znaczy") {
+// The candidate's name: the original title in parentheses only when it exists and differs from the
+// title; the year when there is one; without both, the title alone. A choice outside the list of
+// candidates means no choice.
+TRIAL("Plan: the candidate in the status line has no needless parentheses, a choice outside the list means nothing") {
     const auto described = [](Candidate one, std::optional<std::size_t> chosen) {
         Placement made = doubtful("x.mkv", "Iks", 2001);
 
@@ -476,7 +515,7 @@ TRIAL("Plan: kandydat w wierszu stanu bez zbędnych nawiasów, wybór spoza list
     ought(anywhere(described(movie("Solaris", 1972, "1"), 0), "Solaris (1972) — from TMDB"));
     ought(anywhere(described(movie("Solaris", std::nullopt, "1", "Солярис"), 0), "Solaris (Солярис) — from TMDB"));
 
-    // Kandydat złożony z kilku źródeł mówi każde, raz, w kolejności zlewania.
+    // A candidate merged from several sources names each one once, in the order of merging.
     Candidate joined = movie("Solaris", 1972, "1");
 
     joined.also = {"wikidata:Q1", "tvmaze:5", "wikidata:Q2"};
@@ -494,8 +533,9 @@ TRIAL("Plan: kandydat w wierszu stanu bez zbędnych nawiasów, wybór spoza list
     ought(anywhere(beyond, "Iks (2001) · recognized from the file name, certainty low · candidates from TMDB: 1, none decides"));
 }
 
-// Kandydaci z kilku źródeł: każde źródło raz, po przecinku, w kolejności pierwszego kandydata.
-TRIAL("Plan: kandydaci z kilku źródeł wymieniają każde raz") {
+// Candidates from several sources: each source once, separated by commas, in the order of its first
+// candidate.
+TRIAL("Plan: candidates from several sources name each one once") {
     talcite::Loop loop;
 
     std::error_code why;
@@ -520,8 +560,9 @@ TRIAL("Plan: kandydaci z kilku źródeł wymieniają każde raz") {
     ought(anywhere(seen, "candidates from TMDB, Atrapa: 3, none decides"));
 }
 
-// Cofnięcie mówi o tym, dokąd rzecz wraca — kandydat zapisany w pozycji nie ma tu nic do rzeczy.
-TRIAL("Plan: cofnięcie mówi, dokąd rzecz wraca, nawet z kandydatem w pozycji") {
+// Undo talks about where the thing goes back to; a candidate stored in the item does not matter
+// here.
+TRIAL("Plan: undo says where the thing goes back to, even with a candidate in the item") {
     Placement heat = doubtful("heat.mkv", "Heat", 1995);
 
     heat.candidates = {Ranked{movie("Gorączka", 1995, "949", "Heat"), 1.0}};
@@ -537,10 +578,10 @@ TRIAL("Plan: cofnięcie mówi, dokąd rzecz wraca, nawet z kandydatem w pozycji"
     ought(!anywhere(stage.seen(), "from TMDB"));
 }
 
-// **Dopasowanie w oknie paneli**: pozycje do potwierdzenia idą do źródła, a okno z paskiem mówi,
-// ile przyszło. Przerwij kończy po pytaniach w locie — cztery naraz, piąta pozycja nie idzie do
-// źródła wcale — i okno planu staje z tym, co zdążyło przyjść.
-TRIAL("Uporządkuj: dopasowanie ma okno z paskiem, a Przerwij oddaje plan z tym, co przyszło") {
+// Matching in the panels window: the items to confirm go to the source, and a window with a bar
+// says how many have come. Abort ends after the queries in flight (four at a time; the fifth item
+// never goes to the source), and the plan window comes up with what has arrived.
+TRIAL("Tidy up: matching has a window with a bar, and Abort gives the plan with what has come") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -567,7 +608,7 @@ TRIAL("Uporządkuj: dopasowanie ma okno z paskiem, a Przerwij oddaje plan z tym,
 
     ought(pressed(one, U'A'));
 
-    // Pytanie w locie dochodzi do końca — przerwanie nie zostawia go bez odpowiedzi.
+    // A query in flight runs to the end; aborting does not leave it without an answer.
     settled(loop, 10);
 
     ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
@@ -589,8 +630,9 @@ TRIAL("Uporządkuj: dopasowanie ma okno z paskiem, a Przerwij oddaje plan z tym,
     ought(stored(loop, settings));
 }
 
-// Awaria dopasowania zamyka okno z paskiem i mówi komunikatem — pod komunikatem nic nie zostaje.
-TRIAL("Uporządkuj: awaria dopasowania zamyka okno z paskiem") {
+// A matching failure closes the window with the bar and reports with a message; nothing is left
+// under the message.
+TRIAL("Tidy up: a matching failure closes the window with the bar") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -609,7 +651,7 @@ TRIAL("Uporządkuj: awaria dopasowania zamyka okno z paskiem") {
     (void)one.render({{0, 0}, {140, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Atrapa pada."); }));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "The fake breaks down."); }));
     ought(dynamic_cast<talcite::ui::Message*>(one.modals()->current()) != nullptr);
 
     one.modals()->close();
@@ -618,9 +660,9 @@ TRIAL("Uporządkuj: awaria dopasowania zamyka okno z paskiem") {
     ought(stored(loop, settings));
 }
 
-// Pasek liczy odpowiedzi: po dojściu wszystkich okno z paskiem znika samo, a plan pokazuje
-// kandydata, za którym poszła pozycja.
-TRIAL("Uporządkuj: po odpowiedzi okno z paskiem znika, a plan mówi o kandydacie") {
+// The bar counts the answers: once all have come, the window with the bar goes away by itself, and
+// the plan shows the candidate the item followed.
+TRIAL("Tidy up: after the answer the window with the bar goes away, and the plan names the candidate") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -645,7 +687,8 @@ TRIAL("Uporządkuj: po odpowiedzi okno z paskiem znika, a plan mówi o kandydaci
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
     ought(anywhere(plan, "Certain (1)"));
-    // Rok zna tylko kandydat, więc zgodność to sam tytuł i rodzaj: 0,6 + 0,3 · 0,5 + 0,1.
+    // Only the candidate knows the year, so the match is the title and kind alone: 0.6 + 0.3 · 0.5
+    // + 0.1.
     ought(anywhere(plan, "Gorączka (Heat, 1995) — from TMDB, match 85%"));
     ought(!anywhere(plan, "Matching"));
 
@@ -654,9 +697,9 @@ TRIAL("Uporządkuj: po odpowiedzi okno z paskiem znika, a plan mówi o kandydaci
     ought(stored(loop, settings));
 }
 
-// Szukanie bierze język, zapasowy i liczbę wyników z bieżących ustawień, przy każdym porządkowaniu;
-// liczba wyników trzyma się granic 1–50, także gdy plik poprawiono ręką.
-TRIAL("Uporządkuj: język, zapasowy i liczba wyników idą z bieżących ustawień") {
+// The search takes the language, the fallback and the number of results from the current settings,
+// at every tidy-up; the number of results stays within 1–50, also when the file was edited by hand.
+TRIAL("Tidy up: the language, fallback and number of results come from the current settings") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -689,7 +732,7 @@ TRIAL("Uporządkuj: język, zapasowy i liczba wyników idą z bieżących ustawi
 
         one.modals()->close();
 
-        // Pamięć odpowiedzi zapamiętała listę; kolejne porządkowanie ma pytać źródło od nowa.
+        // The answer cache remembered the list; the next tidy-up must ask the source again.
         std::error_code why;
 
         stdfs::remove(where / ".twa" / "matches.json", why);
@@ -707,8 +750,8 @@ TRIAL("Uporządkuj: język, zapasowy i liczba wyników idą z bieżących ustawi
     ought(stored(loop, settings));
 }
 
-// Kłopot ze źródłem dochodzi do okna planu jego zdaniem.
-TRIAL("Uporządkuj: brak klucza mówi się zdaniem nad planem") {
+// A source trouble reaches the plan window with its own sentence.
+TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -728,7 +771,7 @@ TRIAL("Uporządkuj: brak klucza mówi się zdaniem nad planem") {
     ought(tidied(loop, one).planned);
     ought(anywhere(one.render({{0, 0}, {140, 30}}), "Without a TMDB key films are known only by their names on disk."));
 
-    // „Wpisz klucz…" (U2) zamyka plan i otwiera Opcje od razu na Kluczach.
+    // "Enter the key..." closes the plan and opens Options right on the Keys page.
     ought(anywhere(one.render({{0, 0}, {140, 30}}), "Enter the key..."));
     ought(pressed(one, U'k'));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Preferences*>(one.modals()->current()) != nullptr; }));
@@ -738,7 +781,7 @@ TRIAL("Uporządkuj: brak klucza mówi się zdaniem nad planem") {
 
     ought(stored(loop, settings));
 
-    // Klucz, którego źródło nie przyjęło, też prowadzi do Kluczy; źródło, które milczy — nie.
+    // A key the source did not accept also leads to Keys; a source that stays silent does not.
     for (const auto& [why, keyed] :
          {std::pair{SourceTrouble::Why::refused, true}, std::pair{SourceTrouble::Why::broken, false}}) {
         const auto other = std::make_shared<Answering>(std::vector<Candidate>{}, why);
@@ -750,8 +793,8 @@ TRIAL("Uporządkuj: brak klucza mówi się zdaniem nad planem") {
         ought(turned(loop, *again.left(), where));
         ought(tidied(loop, again).planned);
 
-        // Poprzedni przebieg bez klucza nie zostawił w pamięci pustej odpowiedzi — źródło pytane jest
-        // znowu.
+        // The previous run without a key left no empty answer in the cache, so the source is asked
+        // again.
         same(other->calls.load(), 1);
         same(anywhere(again.render({{0, 0}, {140, 30}}), "Enter the key..."), keyed);
 
@@ -761,9 +804,9 @@ TRIAL("Uporządkuj: brak klucza mówi się zdaniem nad planem") {
     }
 }
 
-// Bez źródeł nie ma kogo pytać, więc nie ma okna z paskiem; bez pozycji do potwierdzenia — tak samo,
-// a źródło nie słyszy ani jednego pytania.
-TRIAL("Uporządkuj: bez źródeł albo bez pozycji niepewnych nie ma okna z paskiem") {
+// Without sources there is no one to ask, so there is no window with a bar; without items to
+// confirm, likewise, and the source hears not a single query.
+TRIAL("Tidy up: without sources or without doubtful items there is no window with a bar") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -812,9 +855,10 @@ TRIAL("Uporządkuj: bez źródeł albo bez pozycji niepewnych nie ma okna z pask
     ought(stored(loop, settings));
 }
 
-// **Źródła z ustawień** (L4): pytamy tylko te, które wymienia lista dziedziny (`metadata.films`), każde raz, a nazw,
-// których program nie zna, nie ma. Pusta lista to „nigdzie" — bez okna z paskiem i bez jednego pytania.
-TRIAL("Uporządkuj: pytamy tylko źródła z ustawień, a pusta lista nie pyta nikogo") {
+// Sources from the settings: only those named by the domain's list (`metadata.films`) are asked,
+// each once, and names the program does not know are ignored. An empty list means "nowhere": no
+// window with a bar and not a single query.
+TRIAL("Tidy up: only the sources from the settings are asked, and an empty list asks nobody") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -846,8 +890,8 @@ TRIAL("Uporządkuj: pytamy tylko źródła z ustawień, a pusta lista nie pyta n
 
     settings.set("metadata", "films", std::vector<std::string>{"nieznane", "tmdb", "tmdb"});
 
-    // Nieznane odpada, a dwa razy wymienione źródło pyta się raz — także o pozycję, której jego
-    // odpowiedź nie rozstrzyga.
+    // The unknown one drops out, and a source named twice is asked once, also about an item that
+    // its answer does not decide.
     std::ofstream{where / "solaris.mkv"} << "wideo";
 
     ought(tidied(loop, one).planned);
@@ -858,10 +902,11 @@ TRIAL("Uporządkuj: pytamy tylko źródła z ustawień, a pusta lista nie pyta n
     ought(stored(loop, settings));
 }
 
-// **Wykonanie z opisami i plakatami** (L7): po „Wykonaj" pozycje z NFO dostają szczegóły, a zaznaczone
-// do plakatu — plakat; potem przenosiny i NFO. Komunikat mówi, ile NFO powstało bez szczegółów i ile
-// plakatów nie przyszło. Bez NFO i bez plakatów etapu nie ma: szczegółów nikt nie pyta.
-TRIAL("Uporządkuj: wykonanie pobiera opisy i plakaty, komunikat mówi, czego zabrakło") {
+// Carrying out with descriptions and posters: after "Carry out", items with an NFO get details,
+// and those ticked for a poster get a poster; then the moves and the NFO files. The message says
+// how many NFO files were made without details and how many posters did not come. Without NFO and
+// without posters this stage does not exist: nobody asks for details.
+TRIAL("Tidy up: execution fetches descriptions and posters, and the message says what was missing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -961,9 +1006,9 @@ TRIAL("Uporządkuj: wykonanie pobiera opisy i plakaty, komunikat mówi, czego za
     }
 }
 
-// Przerwij w oknie wykonania, zanim przyszły opisy: nic nie rusza, a komunikat mówi o przerwaniu —
-// nie o NFO bez szczegółów, bo żadne nie powstało.
-TRIAL("Uporządkuj: Przerwij przy opisach nie wykonuje niczego") {
+// Abort in the execution window before the descriptions have come: nothing moves, and the message
+// talks about the abort, not about NFO without details, because none was made.
+TRIAL("Tidy up: Abort during descriptions carries out nothing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1013,16 +1058,21 @@ TRIAL("Uporządkuj: Przerwij przy opisach nie wykonuje niczego") {
 
 namespace {
 
-// Atrapa MusicBrainz z okładkami: jeden kandydat albumu na każde pytanie, a obraz dla każdej karty
-// albumu (`pictures`) z `picture` albo odmowa — kandydat adresu plakatu nie ma, jak u MusicBrainz.
+// A fake MusicBrainz with covers: one album candidate for every query, and a picture for every
+// album card (`pictures`) from `picture` or a refusal. The candidate has no poster address, as
+// with MusicBrainz.
 class Sung : public Source {
 public:
+    // The name shown in the plan.
     [[nodiscard]] std::string_view name() const override { return "MusicBrainz"; }
 
+    // The source id stored in candidates.
     [[nodiscard]] std::string_view id() const override { return "musicbrainz"; }
 
+    // Suits albums only.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::album; }
 
+    // Answers every query with one album candidate.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) {
             Candidate one;
@@ -1039,10 +1089,12 @@ public:
         }};
     }
 
+    // The candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
     }
 
+    // The cover from `picture`, or a refusal.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[picture = picture](auto resolve, auto reject) {
             if (picture) {
@@ -1055,6 +1107,7 @@ public:
         }};
     }
 
+    // Album cards get pictures from this source.
     [[nodiscard]] bool pictures(const Card& one) const override { return one.identity.kind == Kind::album; }
 
     std::optional<talcite::Bytes> picture;
@@ -1062,10 +1115,10 @@ public:
 
 }
 
-// **Okładki przy porządkowaniu muzyki** (L12d): album dopasowany do kandydata bez adresu plakatu dostaje
-// okładkę od źródła obrazów, gdy pole „Covers for the ticked" jest zaznaczone; komunikat mówi
-// o okładkach, które nie przyszły, a nie o plakatach.
-TRIAL("Uporządkuj muzykę: okładka dla zaznaczonych, komunikat mówi o okładkach") {
+// Covers when tidying up music: an album matched to a candidate without a poster address gets a
+// cover from the image source when "Covers for the ticked" is ticked; the message talks about
+// covers that did not come, not about posters.
+TRIAL("Tidy up music: a cover for the ticked, and the message talks about covers") {
     twa::Settings settings;
 
     talcite::Loop loop;

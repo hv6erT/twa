@@ -23,9 +23,9 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// Rozpoznanie z pewnością i plan porządkowania filmów. Plan biegnie na puli i nie wraca na pętlę,
-// więc próby czekają na obietnicę wprost (`await`). Kroki porównujemy jako napis — przy pomyłce widać
-// cały plan, a nie tylko to, że się różni.
+// Recognition with certainty, and the plan for tidying up films. The plan runs on the pool and does
+// not come back to the loop, so the trials wait for the promise directly (`await`). Steps are
+// compared as text, so that a mismatch shows the whole plan and not just that it differs.
 
 using namespace twa::shelf;
 
@@ -33,8 +33,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path from UTF-8 text.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// The path as UTF-8 text with forward slashes, the same on every system.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
 
@@ -43,8 +45,10 @@ std::string slashed(const stdfs::path& one) {
     return made;
 }
 
+// The XML codec over pugixml, for NFO files.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Writes a file under `root`, creating its folders, and gives its path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / pathed(relative);
 
@@ -57,10 +61,13 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// A film library at `root` with the given layout.
 Library film(const stdfs::path& root, Layout layout = Layout::jellyfin) { return Library{root, layout, Realm::film}; }
 
+// The tidy-up plan of the library, waited for directly.
 Plan plan(const Library& on) { return planned(on, coded()).await(); }
 
+// The steps as one line of text: "made X", "X -> Y", "trash X", separated by " | ".
 std::string told(const std::vector<Step>& steps) {
     std::string made;
 
@@ -76,6 +83,7 @@ std::string told(const std::vector<Step>& steps) {
     return made;
 }
 
+// The plan's item that comes from this relative path, or null.
 const Placement* at(const Plan& from, const std::string& relative) {
     for (const Placement& one : from.placements)
         if (slashed(one.from) == relative) return &one;
@@ -83,6 +91,7 @@ const Placement* at(const Plan& from, const std::string& relative) {
     return nullptr;
 }
 
+// The origins of all items of the plan, separated by " | ".
 std::string froms(const Plan& from) {
     std::string made;
 
@@ -91,15 +100,16 @@ std::string froms(const Plan& from) {
     return made;
 }
 
-// Spis drzewa: ścieżka, rozmiar i czas zmiany każdego wpisu. Plan, który niczego nie pisze, zostawia
-// spis taki sam.
+// A survey of a tree: the path, size and change time of each entry. A plan that writes nothing leaves
+// the survey the same.
 //
-// Rozmiar i czas pytane o ścieżkę, a nie wzięte z wpisu katalogu: na Windows wpis niesie kopię
-// z indeksu katalogu nadrzędnego, którą NTFS odświeża leniwie — czas podkatalogu, do którego
-// właśnie doszły pliki, bywał tam stary, dopóki ktoś katalogu nie otworzył. Plan go otwiera,
-// więc drugi spis widział „zmianę", której nikt nie zrobił.
+// Size and time are asked for by path, not taken from the directory entry: on Windows the entry
+// carries a copy from the parent folder's index, which NTFS refreshes lazily, so the time of a
+// subfolder that has just gained files could be stale there until someone opened the folder. The
+// plan opens it, so a second survey would see a "change" nobody made.
 using Survey = std::map<std::string, std::tuple<bool, std::uintmax_t, std::int64_t>>;
 
+// Surveys the tree under `root`; entries that cannot be read get zeros.
 Survey surveyed(const stdfs::path& root) {
     Survey made;
 
@@ -116,8 +126,8 @@ Survey surveyed(const stdfs::path& root) {
     return made;
 }
 
-// Różnica dwóch spisów słowami — co znikło, co doszło, co się zmieniło — żeby porażka mówiła,
-// który wpis, a nie tylko że jakiś.
+// The difference of two surveys in words (what is gone, what is new, what changed), so that a failure
+// says which entry and not just that some entry changed.
 std::string differed(const Survey& before, const Survey& after) {
     std::string made;
 
@@ -139,6 +149,7 @@ std::string differed(const Survey& before, const Survey& after) {
     return made;
 }
 
+// The recognition of the path, which must exist; an empty one after a failed check.
 Recognition known(const stdfs::path& path, const Library& on) {
     const std::optional<Recognition> made = recognition(path, on, coded());
 
@@ -153,11 +164,11 @@ constexpr const char* heated =
 
 }
 
-// --- Rozpoznanie ----------------------------------------------------------------------------------
+// --- Recognition ---------------------------------------------------------------------------------
 
-// Nazwa porządna to człowiek, który już nazwał rzecz — pewna. Nazwa z bałaganu z rokiem to dobre
-// zgadnięcie. Sam tytuł, bez roku — słabe.
-TRIAL("Rozpoznanie: porządna nazwa pewna, bałagan z rokiem dobry, sam tytuł słaby") {
+// A proper name means a person has already named the thing, so it is certain. A messy name with a
+// year is a good guess. A title alone, without a year, is a weak one.
+TRIAL("Recognition: a proper name is certain, a messy one with a year fair, a bare title weak") {
     const stdfs::path root = nooked("twa-rozpoznanie-pewnosc");
     const Library on = film(root);
 
@@ -179,9 +190,9 @@ TRIAL("Rozpoznanie: porządna nazwa pewna, bałagan z rokiem dobry, sam tytuł s
     ought(!bare.identity.years.from.has_value());
 }
 
-// Rok to ostatnie czterocyfrowe słowo przed ogonem wydania, ale nie pierwsze słowo — tytuł może
-// być liczbą. Ogon tnie nazwę przy pierwszym znanym słowie, bez względu na wielkość liter.
-TRIAL("Rozpoznanie: nazwy z bałaganu — tytuł z liczbą, sequel, podkreślniki, odstępy i nawias") {
+// The year is the last four-digit word before the release tail, but not the first word, since a
+// title can be a number. The tail cuts the name at the first known word, regardless of case.
+TRIAL("Recognition: messy names with a numeric title, a sequel, underscores, spaces and brackets") {
     const stdfs::path root = nooked("twa-rozpoznanie-scena");
     const Library on = film(root);
 
@@ -208,11 +219,11 @@ TRIAL("Rozpoznanie: nazwy z bałaganu — tytuł z liczbą, sequel, podkreślnik
     }
 }
 
-// Bez roku tytuł kończy się na pierwszym znaczniku wydania, także zlepionym z grupą. Liczba na początku
-// i liczba sprzed 1900 to część tytułu. Nazwa, z której po obcięciu ogona nic nie zostaje, jest
-// tytułem w całości. Porządna nazwa jest brana dosłownie — słowo, które w bałaganie byłoby ogonem,
-// w niej zostaje w tytule.
-TRIAL("Rozpoznanie: bez roku, z liczbą w tytule, z samego ogona i z porządnej nazwy") {
+// Without a year the title ends at the first release marker, also one stuck to the group. A number at
+// the start and a number before 1900 are part of the title. A name with nothing left after the tail
+// is cut is the title as a whole. A proper name is taken literally: a word that would be a tail in a
+// messy name stays in the title.
+TRIAL("Recognition: no year, a number in the title, a tail alone and a proper name") {
     const stdfs::path root = nooked("twa-rozpoznanie-bez-roku");
     const Library on = film(root);
 
@@ -238,8 +249,9 @@ TRIAL("Rozpoznanie: bez roku, z liczbą w tytule, z samego ogona i z porządnej 
     same(tidy.certainty, Certainty::high);
 }
 
-// Plik w katalogu filmu mówi nazwą katalogu. Plik w worku z kilkoma filmami mówi własną nazwą.
-TRIAL("Rozpoznanie: plik w katalogu filmu mówi katalogiem, w worku — sobą") {
+// A file in a film folder speaks by the folder's name. A file in a bag of several films speaks by
+// its own name.
+TRIAL("Recognition: a file in a film folder speaks by the folder, in a bag by itself") {
     const stdfs::path root = nooked("twa-rozpoznanie-katalog");
     const Library on = film(root);
 
@@ -268,10 +280,11 @@ TRIAL("Rozpoznanie: plik w katalogu filmu mówi katalogiem, w worku — sobą") 
     ought(alone.evidence == std::vector<Evidence>{Evidence::folder});
 }
 
-// NFO z tytułem i rokiem albo z identyfikatorem bazy to już ktoś sprawdził — pewne. Oryginalny
-// tytuł wygrywa z przetłumaczonym, bo z rozpoznania powstaje nazwa na dysku. Rok, którego nazwa nie
-// ma, przychodzi z premiery. Bez dostawcy XML NFO się nie liczy.
-TRIAL("Rozpoznanie: NFO daje pewność, oryginalny tytuł, rok z premiery i identyfikatory") {
+// An NFO with a title and year, or with a database id, means someone has already checked: certain.
+// The original title wins over the translated one, since the name on disk is made from the
+// recognition. A year the name lacks comes from the premiere. Without an XML provider the NFO does
+// not count.
+TRIAL("Recognition: an NFO gives certainty, the original title, the premiere year and ids") {
     const stdfs::path root = nooked("twa-rozpoznanie-nfo");
     const Library on = film(root);
 
@@ -327,12 +340,12 @@ TRIAL("Rozpoznanie: NFO daje pewność, oryginalny tytuł, rok z premiery i iden
     same(known(broken, on).certainty, Certainty::low);
 }
 
-// --- Plan -----------------------------------------------------------------------------------------
+// --- Plan ----------------------------------------------------------------------------------------
 
-// Film luzem w korzeniu dostaje katalog z układu, a pliki towarzyszące — napisy w kilku językach,
-// NFO, plakat, próbka o tym samym trzonie — idą z nim pod nowym trzonem. Trzon porównuje się bez
-// wielkości liter; plik o dłuższym trzonie bez kropki ani myślnika nie jest towarzyszącym.
-TRIAL("Plan: film luzem w korzeniu idzie do własnego katalogu z towarzyszącymi") {
+// A loose film in the root gets a folder from the layout, and its companion files (subtitles in
+// several languages, NFO, poster, a sample with the same stem) go with it under the new stem. Stems
+// are compared ignoring case; a file with a longer stem and no dot or hyphen is not a companion.
+TRIAL("Plan: a loose film in the root goes into its own folder with its companions") {
     const stdfs::path root = nooked("twa-plan-luzem");
 
     put(root, "Heat.1995.1080p.BluRay.x264-GRP.mkv");
@@ -363,9 +376,10 @@ TRIAL("Plan: film luzem w korzeniu idzie do własnego katalogu z towarzyszącymi
     ought(made.clashes.empty());
 }
 
-// Źle nazwany katalog z jednym filmem idzie w całości; w nim wideo i towarzyszące dostają nazwy
-// z układu, a kroki w środku mówią już o nowym miejscu. Próbka o innym trzonie zostaje, jak jest.
-TRIAL("Plan: źle nazwany katalog idzie w całości, a w nim zmieniają się nazwy") {
+// A badly named folder with one film goes whole; inside it the video and companions get names from
+// the layout, and the steps inside already speak of the new place. A sample with another stem stays
+// as it is.
+TRIAL("Plan: a badly named folder goes whole, and the names inside change") {
     const stdfs::path root = nooked("twa-plan-katalog");
 
     put(root, "heat.1995.720p/heat.1995.720p.mkv");
@@ -386,8 +400,8 @@ TRIAL("Plan: źle nazwany katalog idzie w całości, a w nim zmieniają się naz
                                       " | heat (1995)/heat.1995.720p.en.srt -> heat (1995)/heat (1995).en.srt"});
 }
 
-// Katalog z dobrą nazwą i źle nazwanym wideo zostaje; zmienia się tylko to, co w środku.
-TRIAL("Plan: dobry katalog zostaje, a złe nazwy w środku się zmieniają") {
+// A well-named folder with a badly named video stays; only what is inside changes.
+TRIAL("Plan: a good folder stays, and the bad names inside change") {
     const stdfs::path root = nooked("twa-plan-srodek");
 
     put(root, "Heat (1995)/heat.mkv");
@@ -403,9 +417,9 @@ TRIAL("Plan: dobry katalog zostaje, a złe nazwy w środku się zmieniają") {
     ought(made.clashes.empty());
 }
 
-// Katalog z dwoma filmami to worek: każdy film idzie osobno, do własnego katalogu, a zwiastun
-// jednego z nich idzie z nim.
-TRIAL("Plan: worek z dwoma filmami rozchodzi się na dwa katalogi") {
+// A folder with two films is a bag: each film goes separately into its own folder, and the trailer
+// of one of them goes with it.
+TRIAL("Plan: a bag with two films splits into two folders") {
     const stdfs::path root = nooked("twa-plan-worek");
 
     put(root, "Kolekcja/Alien.1979.mkv");
@@ -427,10 +441,10 @@ TRIAL("Plan: worek z dwoma filmami rozchodzi się na dwa katalogi") {
     ought(made.clashes.empty());
 }
 
-// Film o krótszym trzonie nie bierze drugiego filmu za swój towarzyszący. Film, który w worku już
-// leży tam, gdzie chce układ, jest porządny. Film, którego katalog to worek, w którym leży, nie
-// zakłada katalogu i nie koliduje z samym sobą — zmienia tylko nazwę.
-TRIAL("Plan: w worku film nie zabiera drugiego, a we własnym katalogu tylko zmienia nazwę") {
+// A film with a shorter stem does not take another film for its companion. A film in a bag that
+// already lies where the layout wants it is tidy. A film whose folder is the bag it lies in makes no
+// folder and does not clash with itself; it only changes its name.
+TRIAL("Plan: in a bag a film does not take another along, in its own folder it is only renamed") {
     const stdfs::path root = nooked("twa-plan-worek-trzon");
 
     put(root, "Sylwester/Rocky.mkv");
@@ -450,11 +464,11 @@ TRIAL("Plan: w worku film nie zabiera drugiego, a we własnym katalogu tylko zmi
     ought(made.clashes.empty());
 }
 
-// Film w porządku jest w planie — z pustymi krokami i jako porządny — żeby było widać, że go
-// obejrzano; serial w porządku też (L9a). Katalog bez filmu i bez NFO to rzecz nieznana:
-// w planie jest, bez rozpoznania i bez kroków. Ukryte (`.twa`) i luźne pliki, które nie są filmem,
-// planu nie obchodzą.
-TRIAL("Plan: porządny film i serial bez kroków, obcy katalog nieznany") {
+// A tidy film is in the plan, with empty steps and as tidy, so that it shows it was looked at; so is
+// a tidy series. A folder without a film and without an NFO is an unknown thing: it is in the plan,
+// without recognition and without steps. Hidden files (`.twa`) and loose files that are not films do
+// not concern the plan.
+TRIAL("Plan: a tidy film and series without steps, a foreign folder unknown") {
     const stdfs::path root = nooked("twa-plan-porzadek");
 
     put(root, "Rocky (1976)/Rocky (1976).mkv");
@@ -488,9 +502,9 @@ TRIAL("Plan: porządny film i serial bez kroków, obcy katalog nieznany") {
     ought(made.clashes.empty());
 }
 
-// Dwa źródła do jednego celu to kolizja: obie pozycje stają jako kolidujące, kolizja zna cel i oba
-// źródła. Remake o innym roku to inny cel i kolizji nie ma.
-TRIAL("Plan: dwa źródła do jednego celu kolidują, remake nie") {
+// Two sources for one target are a clash: both items stand as clashing, and the clash knows the
+// target and both sources. A remake with another year is another target, with no clash.
+TRIAL("Plan: two sources for one target clash, a remake does not") {
     const stdfs::path root = nooked("twa-plan-kolizja");
 
     put(root, "Heat.1995.720p.mkv");
@@ -510,11 +524,11 @@ TRIAL("Plan: dwa źródła do jednego celu kolidują, remake nie") {
     same(at(made, "Suspiria.2018.mkv")->standing, Standing::doubtful);
 }
 
-// Cel zajęty przez coś innego: film luzem, którego katalog już stoi, i katalog, którego nowa nazwa
-// jest zajęta — każdy sam i oba razem. Porządny film, który tam stoi, porządnym zostaje, a w kolizji
-// są tylko przybysze. Cudzy katalog jest zajęty, choć pliku o tej nazwie w nim nie ma — dwa filmy
-// w jednym katalogu to worek.
-TRIAL("Plan: zajęty cel to kolizja przybyszów, nie gospodarza") {
+// A target taken by something else: a loose film whose folder already exists, and a folder whose new
+// name is taken, each alone and both together. A tidy film standing there stays tidy, and only the
+// newcomers clash. A foreign folder is taken even though it has no file of that name, since two
+// films in one folder are a bag.
+TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
     const auto clashed = [](const Plan& made) {
         std::vector<std::string> these;
 
@@ -563,10 +577,10 @@ TRIAL("Plan: zajęty cel to kolizja przybyszów, nie gospodarza") {
     ought(clashed(plan(film(other))) == std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv"});
 }
 
-// Zmiana samej wielkości liter nie jest kolizją. Na systemie plików bez wielkości liter (Windows,
-// macOS) `Heat (1995)` już „istnieje", bo to ten sam katalog — rozstrzyga `equivalent`, nie napis;
-// na Linuksie celu po prostu nie ma.
-TRIAL("Plan: zmiana samej wielkości liter nie jest kolizją") {
+// A change of case alone is not a clash. On a case-insensitive file system (Windows, macOS)
+// `Heat (1995)` already "exists", since it is the same folder; `equivalent` decides, not the text. On
+// Linux the target simply does not exist.
+TRIAL("Plan: a change of case alone is not a clash") {
     const stdfs::path root = nooked("twa-plan-wielkosc");
 
     put(root, "heat (1995)/heat (1995).mkv");
@@ -583,9 +597,9 @@ TRIAL("Plan: zmiana samej wielkości liter nie jest kolizją") {
     ought(made.clashes.empty());
 }
 
-// Dowiązanie w korzeniu nie jest filmem biblioteki — plan go nie rusza. Gdzie system nie daje założyć
-// dowiązania (Windows bez uprawnień), próba nie ma czego sprawdzić.
-TRIAL("Plan: dowiązanie w korzeniu pominięte") {
+// A link in the root is not a film of the library, so the plan leaves it alone. Where the system does
+// not allow making a link (Windows without the privilege), the trial has nothing to check.
+TRIAL("Plan: a link in the root is skipped") {
     const stdfs::path root = nooked("twa-plan-dowiazanie");
     const stdfs::path away = nooked("twa-plan-dowiazanie-cel");
 
@@ -600,8 +614,8 @@ TRIAL("Plan: dowiązanie w korzeniu pominięte") {
     ought(plan(film(root)).placements.empty());
 }
 
-// Zmiana w środku, której cel jest zajęty: dwa pliki w jednym katalogu chcą tej samej nazwy.
-TRIAL("Plan: zajęta nazwa w środku katalogu to kolizja") {
+// A change inside whose target is taken: two files in one folder want the same name.
+TRIAL("Plan: a taken name inside a folder is a clash") {
     const stdfs::path root = nooked("twa-plan-srodek-zajety");
 
     put(root, "Heat (1995)/heat.mkv");
@@ -614,8 +628,8 @@ TRIAL("Plan: zajęta nazwa w środku katalogu to kolizja") {
     same(made.clashes.size(), std::size_t{1});
 }
 
-// Plan niczego nie pisze: spis drzewa przed i po jest ten sam — z czasami zmian.
-TRIAL("Plan: niczego nie pisze") {
+// The plan writes nothing: the survey of the tree before and after is the same, change times included.
+TRIAL("Plan: writes nothing") {
     const stdfs::path root = nooked("twa-plan-nic");
 
     put(root, "Heat.1995.1080p.mkv");
@@ -634,8 +648,9 @@ TRIAL("Plan: niczego nie pisze") {
     same(made.library.root, root);
 }
 
-// Plan idzie za układem biblioteki: ten sam bałagan w układzie Plex i Kodi daje nazwy tych układów.
-TRIAL("Plan: nazwy idą za układem biblioteki") {
+// The plan follows the library's layout: the same mess under the Plex and Kodi layouts gives those
+// layouts' names.
+TRIAL("Plan: names follow the library's layout") {
     const stdfs::path root = nooked("twa-plan-uklad");
 
     put(root, "Heat.1995.1080p.mkv");
@@ -651,9 +666,10 @@ TRIAL("Plan: nazwy idą za układem biblioteki") {
     }
 }
 
-// Korzeń z trzystoma filmami luzem, każdy z napisami: każdy film dostaje swoje, a katalog czyta się
-// raz — dawniej każdy film czytał go od nowa, żeby znaleźć towarzyszące, czyli kwadrat odczytów.
-TRIAL("Plan: trzysta filmów luzem, każdy ze swoimi napisami") {
+// A root with three hundred loose films, each with subtitles: each film gets its own, and the folder
+// is read once rather than once per film to find the companions, which would be a square number of
+// reads.
+TRIAL("Plan: three hundred loose films, each with its own subtitles") {
     const stdfs::path root = nooked("twa-plan-trzysta");
 
     for (int at = 0; at < 300; ++at) {
@@ -674,9 +690,9 @@ TRIAL("Plan: trzysta filmów luzem, każdy ze swoimi napisami") {
     for (const Placement& one : made.placements) same(one.steps.size(), std::size_t{3});
 }
 
-// Towarzyszące idą w porządku nazw, a nie nazw małymi literami — `PL` stoi przed `en`, bo wielka
-// litera ma mniejszy bajt.
-TRIAL("Plan: towarzyszące w porządku nazw, nie małych liter") {
+// Companions go in the order of their names, not of their lowercased names: `PL` comes before `en`,
+// since a capital letter has a smaller byte.
+TRIAL("Plan: companions in name order, not in lowercase order") {
     const stdfs::path root = nooked("twa-plan-porzadek-nazw");
 
     put(root, "Heat (1995).mkv");
@@ -691,14 +707,15 @@ TRIAL("Plan: towarzyszące w porządku nazw, nie małych liter") {
                      " | Heat (1995).en.srt -> Heat (1995)/Heat (1995).en.srt"});
 }
 
-// --- Unicode i znaczniki ----------------------------------------------------------------------------
+// --- Unicode and id markers ----------------------------------------------------------------------
 
-// Towarzyszące poznaje się po kluczu nazwy bez wielkości liter Unicode i bez różnicy postaci: napisy
-// `żywot…` przy `Żywot…`, „Amélie" rozłożone (jak oddaje macOS) przy złożonym, Hangul rozłożony na
-// głoski przy sylabach i znaki łączące w innej kolejności (kropka pod i akcent nad literą, akcent
-// i ypogegrammeni) — to ten sam komplet. Dalszy ciąg nazwy zaczyna się po trzonie towarzyszącego,
-// choćby trzon miał w bajtach inną długość niż trzon wideo.
-TRIAL("Plan: towarzyszące bez wielkości liter Unicode i bez różnicy postaci") {
+// Companions are recognized by a name key that ignores Unicode case and normalization form:
+// subtitles `żywot…` next to `Żywot…`, "Amélie" decomposed (as macOS gives it) next to the composed
+// one, Hangul decomposed into jamo next to syllables, and combining marks in another order (a dot
+// below and an accent above a letter, an accent and ypogegrammeni) are all the same set. The rest of
+// the name starts after the companion's stem, even if that stem has a different length in bytes
+// than the video's stem.
+TRIAL("Plan: companions ignore Unicode case and normalization form") {
     const stdfs::path root = nooked("twa-plan-unicode");
 
     put(root, "Żywot.Briana.1979.mkv");
@@ -728,14 +745,15 @@ TRIAL("Plan: towarzyszące bez wielkości liter Unicode i bez różnicy postaci"
          std::string{"made Za\xCC\x81\xCC\xA3 (2003) | Za\xCC\x81\xCC\xA3.2003.mkv -> Za\xCC\x81\xCC\xA3 (2003)/Za\xCC\x81\xCC\xA3 (2003).mkv"
                      " | Za\xCC\xA3\xCC\x81.2003.pl.srt -> Za\xCC\x81\xCC\xA3 (2003)/Za\xCC\x81\xCC\xA3 (2003).pl.srt"});
 
-    // Ypogegrammeni jest znakiem łączącym, a jego mała litera — bazą: klucz sortuje znaki łączące,
-    // zanim złoży wielkość, więc obie kolejności akcentów dają jeden trzon.
+    // Ypogegrammeni is a combining mark, while its lowercase form is a base: the key sorts combining
+    // marks before folding case, so both orders of the accents give one stem.
     ought(told(at(made, "\xCE\x92\xCE\xB1\xCD\x85\xCC\x81.2004.mkv")->steps).find(".2004.el.srt") != std::string::npos);
 }
 
-// Znak spoza przedziałów klas łączenia jest bazą, choćby stał tuż za przedziałem: „а" (cyrylica)
-// po znaku łączącym nie przeskakuje go przy sortowaniu, więc `Fͅа` i `Fаͅ` to dwa różne trzony.
-TRIAL("Plan: litera za przedziałem klas łączenia nie jest znakiem łączącym") {
+// A character outside the combining class ranges is a base, even right after a range: "а"
+// (Cyrillic) after a combining mark does not jump over it when sorting, so `Fͅа` and `Fаͅ` are two
+// different stems.
+TRIAL("Plan: a letter past a combining class range is not a combining mark") {
     const stdfs::path root = nooked("twa-plan-klasy");
 
     put(root, "F\xCD\x85\xD0\xB0.1990.mkv");
@@ -750,9 +768,9 @@ TRIAL("Plan: litera za przedziałem klas łączenia nie jest znakiem łączącym
 
 #ifndef _WIN32
 
-// Nazwa, która nie jest UTF-8 — na Linuksie dowolne bajty — ma swój klucz bajt w bajt: jej
-// towarzyszący to ten z tymi samymi bajtami, a nie każdy inny „nieczytelny".
-TRIAL("Plan: nazwy spoza UTF-8 nie zlewają się w jedną") {
+// A name that is not UTF-8 (on Linux, any bytes) has its key byte for byte: its companion is the one
+// with the same bytes, not any other "unreadable" one.
+TRIAL("Plan: names outside UTF-8 do not merge into one") {
     const stdfs::path root = nooked("twa-plan-bajty");
 
     put(root, "Film\xFF.1999.mkv");
@@ -768,7 +786,8 @@ TRIAL("Plan: nazwy spoza UTF-8 nie zlewają się w jedną") {
     ought(steps.find("Film\xFF.1999.pl.srt ->") != std::string::npos);
     ought(steps.find("Film\xFE") == std::string::npos);
 
-    // Bajt prowadzący bez bajtu ciągu (`\xC3(`) to nie „è" — nawet jeśli bity dałyby się tak złożyć.
+    // A lead byte without a continuation byte (`\xC3(`) is not "è", even if the bits could be put
+    // together that way.
     const std::string kino = told(at(made, "Kino\xC3(.1999.mkv")->steps);
 
     ought(kino.find("Kino\xC3(.1999.pl.srt ->") != std::string::npos);
@@ -777,9 +796,9 @@ TRIAL("Plan: nazwy spoza UTF-8 nie zlewają się w jedną") {
 
 #endif
 
-// Dwa cele różne tylko wielkością liter albo postacią Unicode to jedno miejsce na Windows i macOS,
-// a biblioteka bywa dzielona z nimi przez sieć — więc to kolizja także na Linuksie.
-TRIAL("Plan: cele różne tylko wielkością liter kolidują") {
+// Two targets differing only in case or Unicode form are one place on Windows and macOS, and a
+// library is often shared with them over the network, so this is a clash on Linux too.
+TRIAL("Plan: targets differing only in case clash") {
     const stdfs::path root = nooked("twa-plan-kolizja-wielkosc");
 
     put(root, "heat.1995.720p.mkv");
@@ -796,10 +815,10 @@ TRIAL("Plan: cele różne tylko wielkością liter kolidują") {
     same(at(made, "Am\xC3\xA9lie.2001.DVDRip")->standing, Standing::clashing);
 }
 
-// Znaczniki dla Plexa i Jellyfina zostają w nazwie z układu: katalog i wideo niosą swoje, a obce
-// nawiasy (`[1080p]`) odpadają jak dawniej. Katalog, który ma już nazwę z układu i znacznik, jest
-// porządny — dawniej czekałby wiecznie na zmianę nazwy, która zgubiłaby identyfikator.
-TRIAL("Plan: znaczniki Plexa i Jellyfina zostają w nazwie") {
+// Id markers for Plex and Jellyfin stay in the name from the layout: the folder and the video carry
+// their own, while foreign brackets (`[1080p]`) fall away. A folder that already has the layout name
+// and a marker is tidy; it does not wait for a rename that would lose the id.
+TRIAL("Plan: Plex and Jellyfin id markers stay in the name") {
     const stdfs::path root = nooked("twa-plan-znaczniki");
 
     put(root, "heat.1995 [tmdbid-949] [1080p]/heat.mkv");
@@ -823,17 +842,18 @@ TRIAL("Plan: znaczniki Plexa i Jellyfina zostają w nazwie") {
     same(alien->standing, Standing::tidy);
     ought(alien->steps.empty());
 
-    // Wydanie Plexa to etykieta wersji (L11): w układzie Jellyfina idzie po myślniku, za identyfikatorem.
+    // A Plex edition is a version label: in the Jellyfin layout it goes after a hyphen, behind the id.
     same(told(at(made, "Rocky.1976.{edition-Director's Cut}.{imdb-tt0075148}.mkv")->steps),
          std::string{"made Rocky (1976)"
                      " | Rocky.1976.{edition-Director's Cut}.{imdb-tt0075148}.mkv -> Rocky (1976)/Rocky (1976) {imdb-tt0075148} - Director's Cut.mkv"
                      " | Rocky.1976.{edition-Director's Cut}.{imdb-tt0075148}.en.srt -> Rocky (1976)/Rocky (1976) {imdb-tt0075148} - Director's Cut.en.srt"});
 }
 
-// --- Wersje, części i dodatki (L11) -----------------------------------------------------------------
+// --- Versions, parts and extras ------------------------------------------------------------------
 
 namespace {
 
+// The targets of all clashes of the plan, separated by " | ".
 std::string clashes_of(const Plan& one) {
     std::string made;
 
@@ -844,11 +864,10 @@ std::string clashes_of(const Plan& one) {
 
 }
 
-// **Wersje w jednym katalogu to jeden film.** Dawniej kilka wideo robiło z katalogu worek: wersja
-// z etykietą czytała się jako ten sam film i celowała w zajęty plik — kolizja. Katalog z wersjami,
-// częścią z napisami, zwiastunem z przyrostkiem i dodatkami w podkatalogach, nazwany jak chce
-// Jellyfin, jest porządny.
-TRIAL("Plan: wersje w katalogu Jellyfina to jeden porządny film") {
+// Versions in one folder are one film, not a bag: a labeled version reads as the same film and must
+// not aim at a taken file and clash. A folder with versions, a part with subtitles, a suffixed
+// trailer and extras in subfolders, named as Jellyfin wants, is tidy.
+TRIAL("Plan: versions in a Jellyfin folder are one tidy film") {
     const stdfs::path root = nooked("twa-plan-wersje");
 
     put(root, "Heat (1995)/Heat (1995).mkv");
@@ -867,9 +886,10 @@ TRIAL("Plan: wersje w katalogu Jellyfina to jeden porządny film") {
     ought(made.clashes.empty());
 }
 
-// Etykieta przechodzi między zapisami: w Pleksie `{edition-…}` przed rozszerzeniem, gdzie indziej po
-// myślniku — a towarzyszące jadą za swoją wersją, nie za główną, choć zaczynają się i od niej.
-TRIAL("Plan: etykieta wersji według układu, towarzyszące za swoją wersją") {
+// A label passes between notations: in Plex `{edition-…}` before the extension, elsewhere after a
+// hyphen; companions follow their own version, not the main one, even though they also start with
+// the main one's name.
+TRIAL("Plan: the version label follows the layout, companions follow their version") {
     const stdfs::path root = nooked("twa-plan-wydania");
 
     put(root, "Heat (1995)/Heat (1995).mkv");
@@ -894,9 +914,9 @@ TRIAL("Plan: etykieta wersji według układu, towarzyszące za swoją wersją") 
     ought(plan(film(back, Layout::plex)).placements.front().steps.empty());
 }
 
-// Katalog z bałaganu z wersjami: podstawą jest nazwa katalogu (każda wersja się nią zaczyna, jak każe
-// Jellyfin), więc katalog i obie wersje dostają nazwy z układu, a etykieta zostaje.
-TRIAL("Plan: wersje w źle nazwanym katalogu idą razem pod nazwę z układu") {
+// A messy folder with versions: the base is the folder's name (every version starts with it, as
+// Jellyfin requires), so the folder and both versions get names from the layout, and the label stays.
+TRIAL("Plan: versions in a badly named folder go together under the layout name") {
     const stdfs::path root = nooked("twa-plan-wersje-balagan");
 
     put(root, "Heat 1995 [1080p]/Heat 1995 [1080p].mkv");
@@ -911,9 +931,9 @@ TRIAL("Plan: wersje w źle nazwanym katalogu idą razem pod nazwę z układu") {
     ought(made.clashes.empty());
 }
 
-// Części: `cd1`, `.pt2`, `disc a` — w każdym układzie ` - partN`, z napisami za swoją częścią.
-// Wersja z częściami zostaje przy swoich nazwach, bo żaden serwer nie mówi, jak je razem zapisać.
-TRIAL("Plan: części dostają ` - partN`, wersja z częściami zostaje") {
+// Parts: `cd1`, `.pt2`, `disc a` become ` - partN` in every layout, with subtitles following their
+// part. A version with parts keeps its names, since no server says how to write the two together.
+TRIAL("Plan: parts get ` - partN`, a version with parts stays") {
     const stdfs::path root = nooked("twa-plan-czesci");
 
     put(root, "Heat (1995)/Heat (1995)-cd1.mkv");
@@ -942,9 +962,9 @@ TRIAL("Plan: części dostają ` - partN`, wersja z częściami zostaje") {
                      " | Alien (1979)/Alien (1979).disc b.mkv -> Alien (1979)/Alien (1979) - part2.mkv"});
 }
 
-// **Część robi rodzeństwo.** „…Part 2 (2011)" to tytuł; `cd1` i `cd3` bez `cd2` to nie części, tylko
-// dwie wersje pod swoimi etykietami; samotne `Part 2` luzem jest kawałkiem tytułu.
-TRIAL("Plan: część bez rodzeństwa albo z dziurą zostaje w nazwie") {
+// Siblings make a part. "…Part 2 (2011)" is a title; `cd1` and `cd3` without `cd2` are not parts but
+// two versions under their own labels; a lone loose `Part 2` is a piece of the title.
+TRIAL("Plan: a part without siblings or with a gap stays in the name") {
     const stdfs::path root = nooked("twa-plan-czesci-pulapki");
 
     put(root, "Harry Potter and the Deathly Hallows Part 2 (2011)/Harry Potter and the Deathly Hallows Part 2 (2011).mkv");
@@ -965,9 +985,10 @@ TRIAL("Plan: część bez rodzeństwa albo z dziurą zostaje w nazwie") {
     if (bill != nullptr && bill->recognition) same(bill->recognition->identity.title, std::string{"Kill Bill Vol 2"});
 }
 
-// Wersje w worku i luzem w korzeniu to jedna pozycja: źródłem pierwsze wideo, reszta w `along`,
-// i wszystko jedzie do jednego katalogu — bez kolizji między wersjami. Soczewka widzi każde wideo.
-TRIAL("Plan: wersje w worku i w korzeniu jadą razem") {
+// Versions in a bag and loose in the root are one item: the first video is the source, the rest is
+// in `along`, and everything goes to one folder, with no clash between versions. The lens sees every
+// video.
+TRIAL("Plan: versions in a bag and in the root go together") {
     const stdfs::path root = nooked("twa-plan-wersje-worek");
 
     put(root, "Filmy/Heat (1995).mkv");
@@ -1001,9 +1022,9 @@ TRIAL("Plan: wersje w worku i w korzeniu jadą razem") {
                            " | Rocky (1976) - pt1.avi | Rocky (1976) - pt2.avi"});
 }
 
-// Dodatki z przyrostkiem nie są drugim filmem, a grupa wydająca za znacznikiem wydania (`x264-SHORT`)
-// dodatkiem nie jest. Dwa wideo, które dostałyby tę samą nazwę, idą osobno — kolizją, jak dawniej.
-TRIAL("Plan: przyrostki dodatków, grupa wydająca i nierozróżnialne wideo") {
+// Suffixed extras are not a second film, and a release group after a release marker (`x264-SHORT`)
+// is not an extra. Two videos that would get the same name go separately, as a clash.
+TRIAL("Plan: extras suffixes, the release group and indistinguishable videos") {
     const stdfs::path root = nooked("twa-plan-dodatki");
 
     put(root, "Alien (1979)/Alien (1979).mkv");
@@ -1020,16 +1041,17 @@ TRIAL("Plan: przyrostki dodatków, grupa wydająca i nierozróżnialne wideo") {
     same(at(made, "Alien (1979)")->standing, Standing::tidy);
     ought(at(made, "Some.Movie.2010.1080p.x264-SHORT.mkv") != nullptr);
 
-    // Samą nazwą dodatkiem są tylko zwiastun i próbka — `Scene.mkv` to film, więc katalog jest workiem.
+    // By name alone only a trailer and a sample are extras; Scene.mkv is a film, so the folder is a
+    // bag.
     ought(at(made, "Rocky (1976)/Scene.mkv") != nullptr);
     ought(at(made, "Heat (1995)/Heat.1995.mkv") != nullptr);
     ought(at(made, "Heat (1995)/Heat.1995.DVDRip.mkv") != nullptr);
     same(clashes_of(made), std::string{"Heat (1995)"});
 }
 
-// Skan oddaje wersje i dodatki filmu w katalogu: główna pierwsza, dalej po etykiecie, części po kolei;
-// dodatki z przyrostków i z katalogów dodatków, z rodzajem.
-TRIAL("Skan: wersje, części i dodatki filmu") {
+// The scan gives the versions and extras of a film in its folder: the main one first, then by label,
+// parts in order; extras from suffixes and from extras folders, with their kind.
+TRIAL("Scan: versions, parts and extras of a film") {
     const stdfs::path root = nooked("twa-skan-wersje");
 
     put(root, "Heat (1995)/Heat (1995).mkv");
@@ -1073,12 +1095,12 @@ TRIAL("Skan: wersje, części i dodatki filmu") {
     }
 }
 
-// **Granice rozbioru**, każda ze swoim powodem: numer części ma do trzech cyfr (`part01`); przed słowem
-// części nie stoi litera (`Concept1` to etykieta, nie część), ale może nie stać nic (`CD1.avi`,
-// `CD2.avi` — sam numer części); litery części to a–d (`disc e` zostaje etykietą); sama spacja nie
-// oddziela etykiety (`Heat (1995) Director's Cut` to inny film w worku); etykieta w nawiasie
-// kwadratowym traci nawias.
-TRIAL("Plan: granice rozbioru nazwy wersji i części") {
+// The limits of parsing, each with its reason: a part number has up to three digits (`part01`); no
+// letter stands before the part word (`Concept1` is a label, not a part), but nothing may stand there
+// (CD1.avi and CD2.avi are bare part numbers); part letters are a to d (`disc e` stays a label); a
+// space alone does not separate a label (`Heat (1995) Director's Cut` is another film in a bag); a
+// label in square brackets loses the brackets.
+TRIAL("Plan: the limits of parsing version and part names") {
     const auto steps_of = [](const std::vector<std::string>& files) {
         const stdfs::path root = nooked("twa-plan-granice");
 
@@ -1110,10 +1132,10 @@ TRIAL("Plan: granice rozbioru nazwy wersji i części") {
          std::string{"Heat (1995)/Heat (1995) [Director's Cut].mkv -> Heat (1995)/Heat (1995) - Director's Cut.mkv"});
 }
 
-// **Rodzeństwo części, liczone uczciwie**: samotne `cd1` to etykieta; części obok wersji bez numeru
-// też — rząd 1…n musi być cały. Etykieta po kropce to wersja (tak czyta ją Jellyfin), a przyrostek
-// dodatku po kropce działa tylko dla zwiastuna i próbki.
-TRIAL("Plan: samotna część, część obok całości i etykieta po kropce") {
+// Part siblings, counted honestly: a lone `cd1` is a label, and so are parts next to a version
+// without a number, since the run 1…n must be complete. A label after a dot is a version (Jellyfin
+// reads it so), and an extras suffix after a dot works only for a trailer and a sample.
+TRIAL("Plan: a lone part, a part next to the whole, and a label after a dot") {
     const auto steps_of = [](const std::vector<std::string>& files) {
         const stdfs::path root = nooked("twa-plan-rodzenstwo");
 
@@ -1135,10 +1157,11 @@ TRIAL("Plan: samotna część, część obok całości i etykieta po kropce") {
          std::string{"Heat (1995)/Heat (1995).featurette.mkv -> Heat (1995)/Heat (1995) - featurette.mkv"});
 }
 
-// Dwie wersje, którym zostałaby jedna nazwa, idą osobno — inaczej jedna nadpisałaby drugą bez
-// kolizji. Towarzyszący pasujący do wideo o równym trzonie jedzie raz, z pierwszym; pasujący do
-// dłuższego — z nim. Tytuł spoza wersji przy zgadniętej podstawie zostaje osobnym filmem.
-TRIAL("Plan: nierozróżnialne wersje, towarzyszące przy równych trzonach, podstawa zgadnięta") {
+// Two versions that would be left with one name go separately; otherwise one would overwrite the
+// other without a clash. A companion matching videos with equal stems goes once, with the first; one
+// matching a longer stem goes with that one. A title outside the versions, with a guessed base, stays
+// a separate film.
+TRIAL("Plan: indistinguishable versions, companions with equal stems, a guessed base") {
     const stdfs::path same_name = nooked("twa-plan-jedna-nazwa");
 
     put(same_name, "Heat (1995)/Heat (1995) - DC.mkv");
@@ -1146,7 +1169,8 @@ TRIAL("Plan: nierozróżnialne wersje, towarzyszące przy równych trzonach, pod
 
     same(clashes_of(plan(film(same_name))), std::string{"Heat (1995)"});
 
-    // Luzem w korzeniu cel jeszcze nie istnieje, więc tylko rozdzielenie chroni przed nadpisaniem.
+    // Loose in the root the target does not exist yet, so only separating them protects from
+    // overwriting.
     const stdfs::path loose_name = nooked("twa-plan-jedna-nazwa-luzem");
 
     put(loose_name, "Heat (1995) - DC.mkv");
@@ -1184,9 +1208,10 @@ TRIAL("Plan: nierozróżnialne wersje, towarzyszące przy równych trzonach, pod
     same(froms(plan(film(guessed))), std::string{"Kill Bill/Kill.Bill.Vol.2.2004.Part.2.mkv | Kill Bill/Kill.Bill.Vol.2.2004.avi"});
 }
 
-// Rozpoznanie wersji: w katalogu filmu wersja mówi katalogiem; w worku — swoją podstawą, bez etykiety,
-// więc rok w etykiecie (`2009 Remaster`) nie udaje roku filmu, a pewność jest jak dla nazwy porządnej.
-TRIAL("Rozpoznanie: wersja w katalogu filmu i w worku") {
+// Recognizing a version: in a film folder a version speaks by the folder; in a bag by its base,
+// without the label, so a year in the label (`2009 Remaster`) does not pose as the film's year, and
+// the certainty is as for a proper name.
+TRIAL("Recognition: a version in a film folder and in a bag") {
     const stdfs::path root = nooked("twa-rozpoznanie-wersje");
 
     const stdfs::path inside = put(root, "Heat (1995)/Heat (1995) - Director's Cut.mkv");
@@ -1208,10 +1233,11 @@ TRIAL("Rozpoznanie: wersja w katalogu filmu i w worku") {
     ought(two.certainty == Certainty::high);
 }
 
-// --- Dodatki i zatory według układu (L11c) ----------------------------------------------------------
+// --- Extras and pitfalls by layout ---------------------------------------------------------------
 
 namespace {
 
+// The steps of the plan for a Heat (1995) folder holding these files, under the given layout.
 std::string extras_steps(const std::vector<std::string>& files, Layout layout) {
     const stdfs::path root = nooked("twa-plan-dodatki-uklad");
 
@@ -1225,11 +1251,12 @@ std::string extras_steps(const std::vector<std::string>& files, Layout layout) {
 
 }
 
-// **Dodatki idą tam, gdzie serwer z układu je zobaczy — i tylko te** (decyzja Huberta). Plex zna
-// osiem przyrostków po myślniku: `-deletedscene` staje się `-deleted`, klip i `extras` idą do „inne",
-// zwiastun po kropce dostaje myślnik. Jellyfin widzi wszystko. Próbki zostają zawsze.
-TRIAL("Plan: dodatki w Pleksie i w Jellyfinie") {
-    // Napisy zwiastuna jadą za nim; sam `trailer.mkv` Plex zna tylko w katalogu; theme-music to nie dodatek.
+// Extras go where the layout's server will see them, and only those move. Plex knows eight suffixes
+// after a hyphen: `-deletedscene` becomes `-deleted`, a clip and `extras` go to "other", a trailer
+// after a dot gets a hyphen. Jellyfin sees everything. Samples always stay.
+TRIAL("Plan: extras in Plex and in Jellyfin") {
+    // A trailer's subtitles follow it; a bare trailer.mkv is known to Plex only in a folder;
+    // theme-music is not an extra.
     const std::vector<std::string> files{"Heat (1995).mkv", "Heat (1995).trailer.mkv", "Heat (1995).trailer.srt",
                                          "Making of-deletedscene.mkv", "Teaser-clip.mkv", "trailer.mkv", "extras/x.mkv",
                                          "Samples/s.mkv", "theme-music/t.mp3"};
@@ -1246,13 +1273,13 @@ TRIAL("Plan: dodatki w Pleksie i w Jellyfinie") {
     same(extras_steps({"Heat (1995).mkv", "theme-music/t.mp3", "backdrops/b.mkv"}, Layout::plex), std::string{});
     same(extras_steps(files, Layout::neutral), std::string{});
 
-    // Katalog docelowy, który już stoi, zostaje nietknięty: scalanie to nie przemianowanie.
+    // A target folder that already exists stays untouched: merging is not renaming.
     same(extras_steps({"Heat (1995).mkv", "extras/x.mkv", "Other/y.mkv"}, Layout::plex), std::string{});
 }
 
-// Kodi widzi tylko `Extras`: katalogi dodatków idą do środka pod własnymi nazwami, a dodatki
-// z przyrostkiem — bez niego; zwiastun po myślniku Kodi zna. Istniejące `extras` bierzemy, jakie jest.
-TRIAL("Plan: dodatki w Kodi i w Emby") {
+// Kodi sees only `Extras`: extras folders go inside under their own names, and suffixed extras
+// without the suffix; Kodi knows a trailer after a hyphen. An existing `extras` is taken as it is.
+TRIAL("Plan: extras in Kodi and in Emby") {
     same(extras_steps({"Heat (1995).mkv", "Heat (1995)-trailer.mkv", "Trailers/t.mkv", "Featurettes/f.mkv",
                        "Making of-featurette.mkv"},
                       Layout::kodi),
@@ -1263,18 +1290,20 @@ TRIAL("Plan: dodatki w Kodi i w Emby") {
     same(extras_steps({"Heat (1995).mkv", "Making of-featurette.mkv", "extras/x.mkv"}, Layout::kodi),
          std::string{"Heat (1995)/Making of-featurette.mkv -> Heat (1995)/extras/Making of.mkv"});
 
-    // Próbki zostają, obrazek z przyrostkiem dodatku to nie dodatek, a katalog idzie do istniejącego `extras`.
+    // Samples stay, a picture with an extras suffix is not an extra, and a folder goes into the existing
+    // `extras`.
     same(extras_steps({"Heat (1995).mkv", "Heat (1995)-featurette.jpg", "Samples/s.mkv", "extras/x.mkv", "Trailers/t.mkv"},
                       Layout::kodi),
          std::string{"Heat (1995)/Trailers -> Heat (1995)/extras/Trailers"});
 
-    // Emby zna katalogi i zwiastun po myślniku: `Other` idzie do `Extras`, featurette — do swojego katalogu.
+    // Emby knows the folders and a trailer after a hyphen: `Other` goes to `Extras`, a featurette to its
+    // own folder.
     same(extras_steps({"Heat (1995).mkv", "Heat (1995)-trailer.mkv", "Other/o.mkv", "Making of-featurette.mkv"}, Layout::emby),
          std::string{"made Heat (1995)/Featurettes"
                      " | Heat (1995)/Making of-featurette.mkv -> Heat (1995)/Featurettes/Making of.mkv"
                      " | Heat (1995)/Other -> Heat (1995)/Extras"});
 
-    // Zwiastun po kropce dostaje myślnik; klip idzie do `Extras`; nowy katalog powstaje raz.
+    // A trailer after a dot gets a hyphen; a clip goes to `Extras`; a new folder is made once.
     same(extras_steps({"Heat (1995).mkv", "Heat (1995).trailer.mkv", "A-featurette.mkv", "B-featurette.mkv", "Teaser-clip.mkv"},
                       Layout::emby),
          std::string{"made Heat (1995)/Featurettes | made Heat (1995)/Extras"
@@ -1284,9 +1313,9 @@ TRIAL("Plan: dodatki w Kodi i w Emby") {
                      " | Heat (1995)/Teaser-clip.mkv -> Heat (1995)/Extras/Teaser.mkv"});
 }
 
-// **Zatory Pleksa**: więcej niż osiem części albo części w różnych formatach — pozycja jest wątpliwa,
-// także gdy nazwy są już dobre. W Jellyfinie tych granic nie ma.
-TRIAL("Plan: zatory Pleksa przy częściach") {
+// Plex pitfalls: more than eight parts, or parts in different formats, make the item doubtful, even
+// when the names are already right. Jellyfin has no such limits.
+TRIAL("Plan: Plex pitfalls with parts") {
     const stdfs::path many = nooked("twa-plan-zatory-wiele");
 
     for (int at = 1; at <= 9; ++at) put(many, "Heat (1995)/Heat (1995) - part" + std::to_string(at) + ".mkv");
@@ -1306,9 +1335,9 @@ TRIAL("Plan: zatory Pleksa przy częściach") {
     ought(at(plan(film(mixed)), "Heat (1995)")->doubts.empty());
 }
 
-// **Wrzucanie z wersjami** (L8 z L11c): katalog z wersjami wchodzi pod nazwy z układu, a wersje
-// wskazane razem jadą jako jedna pozycja do jednego katalogu.
-TRIAL("Plan: wrzucanie wersji katalogiem i luzem") {
+// Dropping in with versions: a folder with versions comes in under the layout names, and versions
+// picked together go as one item into one folder.
+TRIAL("Plan: dropping in versions as a folder and loose") {
     const stdfs::path root = nooked("twa-wrzut-wersje-cel");
     const stdfs::path away = nooked("twa-wrzut-wersje-zrodlo");
 
@@ -1339,9 +1368,9 @@ TRIAL("Plan: wrzucanie wersji katalogiem i luzem") {
     ought(made.clashes.empty());
 }
 
-// Wrzucony katalog z dodatkiem, którego serwer nie zobaczy: katalog dodatków powstaje zaraz za
-// katalogiem pozycji. Wersje do potwierdzenia, wskazane razem, lądują tak, jak są — obie.
-TRIAL("Plan: wrzucanie z dodatkami i wersje tak, jak są") {
+// A dropped folder with an extra the server would not see: the extras folder is made right after the
+// item's folder. Versions to confirm, picked together, land as they are, both of them.
+TRIAL("Plan: dropping in with extras, and versions as they are") {
     const stdfs::path root = nooked("twa-wrzut-dodatki-cel");
     const stdfs::path away = nooked("twa-wrzut-dodatki-zrodlo");
 
@@ -1379,9 +1408,10 @@ TRIAL("Plan: wrzucanie z dodatkami i wersje tak, jak są") {
     same(all, std::string{"Heat 1995.mkv | Heat 1995 - DC.mkv"});
 }
 
-// **Katalogi systemowe NAS-a i systemu** nie są pozycjami: kosze, miniatury i migawki Synology i QNAP,
-// kosz i indeks Windows, `lost+found`. Film, którego nazwa zaczyna się od `#`, jest filmem.
-TRIAL("Plan: katalogi systemowe NAS-a pomija, film od # nie") {
+// System folders of a NAS and of the system are not items: the trash, thumbnails and snapshots of
+// Synology and QNAP, the Windows trash and index, `lost+found`. A film whose name starts with `#` is
+// a film.
+TRIAL("Plan: skips NAS system folders, not a film starting with #") {
     const stdfs::path root = nooked("twa-plan-nas");
 
     put(root, "#recycle/Old (1990)/Old (1990).mkv");
@@ -1410,11 +1440,12 @@ TRIAL("Plan: katalogi systemowe NAS-a pomija, film od # nie") {
     same(names, std::string{"#Alive (2020) | Heat (1995)"});
 }
 
-// --- Płyty w podkatalogach (L11d) ---------------------------------------------------------------
+// --- Discs in subfolders ----------------------------------------------------------------------
 
-// Układ z czasów CD: film rozbity na podkatalogi płyt. Części idą do katalogu filmu jako ` - partN`
-// z napisami swojej płyty; pusty po tym podkatalog do kosza, a ten, w którym coś zostało, stoi.
-TRIAL("Plan: płyty w podkatalogach idą do katalogu filmu, puste do kosza") {
+// A layout from the CD era: a film split into disc subfolders. The parts go into the film folder as
+// ` - partN` with their disc's subtitles; a subfolder left empty goes to the trash, while one with
+// something left in it stays.
+TRIAL("Plan: discs in subfolders go into the film folder, empty ones to the trash") {
     const stdfs::path root = nooked("twa-plan-plyty");
 
     put(root, "Heat (1995)/CD1/heat-a.avi");
@@ -1440,7 +1471,7 @@ TRIAL("Plan: płyty w podkatalogach idą do katalogu filmu, puste do kosza") {
         ought(made.clashes.empty());
     }
 
-    // Katalog pod nazwą z układu: kroki w środku mówią już o nowym miejscu.
+    // A folder going under the layout name: the steps inside already speak of the new place.
     const stdfs::path other = nooked("twa-plan-plyty-nazwa");
 
     put(other, "Heat.1995.dvdrip/Disc 1/a.avi");
@@ -1453,9 +1484,9 @@ TRIAL("Plan: płyty w podkatalogach idą do katalogu filmu, puste do kosza") {
                      " | trash Heat (1995)/Disc 1 | trash Heat (1995)/Disc 2"});
 }
 
-// Płyty są płytami tylko w pełnym rzędzie, z jednym filmem w każdej i pod nazwą, która cała jest
-// znacznikiem. Inaczej katalog zostaje, jaki był — nieznany, bo filmu na wierzchu nie ma.
-TRIAL("Plan: płyty tylko w pełnym rzędzie, po jednym filmie, pod samym znacznikiem") {
+// Discs are discs only in a complete run, with one film in each and under a name that is entirely a
+// disc marker. Otherwise the folder stays as it was, unknown, since there is no film on top.
+TRIAL("Plan: discs only in a complete run, one film each, under a bare marker") {
     const stdfs::path root = nooked("twa-plan-plyty-nie");
 
     put(root, "Dziura (1990)/CD1/a.avi");
@@ -1484,8 +1515,8 @@ TRIAL("Plan: płyty tylko w pełnym rzędzie, po jednym filmie, pod samym znaczn
         }
     }
 
-    // Dodatek w płycie się nie liczy — próbka jedzie z płytą jak towarzyszący. Plik o nazwie płyty
-    // płytą nie jest i rzędu nie psuje.
+    // An extra in a disc does not count; a sample goes with its disc as a companion. A file named
+    // like a disc is not a disc and does not break the run.
     const stdfs::path extras = nooked("twa-plan-plyty-dodatki");
 
     put(extras, "Heat (1995)/cd 1/a.avi");
@@ -1500,8 +1531,8 @@ TRIAL("Plan: płyty tylko w pełnym rzędzie, po jednym filmie, pod samym znaczn
                      " | trash Heat (1995)/cd 1 | trash Heat (1995)/cd 2"});
 }
 
-// Zatory Pleksa liczą się jak dla części obok siebie: części w różnych formatach to pozycja wątpliwa.
-TRIAL("Plan: płyty w różnych formatach są w Pleksie wątpliwe") {
+// Plex pitfalls count as for parts side by side: parts in different formats make a doubtful item.
+TRIAL("Plan: discs in different formats are doubtful in Plex") {
     const stdfs::path root = nooked("twa-plan-plyty-plex");
 
     put(root, "Heat (1995)/CD1/a.avi");
@@ -1512,8 +1543,8 @@ TRIAL("Plan: płyty w różnych formatach są w Pleksie wątpliwe") {
     same(at(made, "Heat (1995)")->standing, Standing::doubtful);
 }
 
-// Skan i soczewka: katalog z płytami to film w częściach, treścią jest część pierwsza.
-TRIAL("Półka: płyty w podkatalogach to jedna wersja w częściach") {
+// The scan and the lens: a folder with discs is a film in parts, and its content is the first part.
+TRIAL("Shelf: discs in subfolders are one version in parts") {
     const stdfs::path root = nooked("twa-polka-plyty");
 
     put(root, "Heat (1995)/CD1/a.avi");
@@ -1532,9 +1563,9 @@ TRIAL("Półka: płyty w podkatalogach to jedna wersja w częściach") {
     if (items.front().cuts.size() == 1) same(items.front().cuts.front().parts.size(), std::size_t{2});
 }
 
-// **Obraz płyty**: VIDEO_TS, BDMV i `.iso` — film, do którego środka się nie zagląda; katalog idzie pod
-// nazwę z układu w całości.
-TRIAL("Plan: VIDEO_TS, BDMV i ISO to film bez zaglądania do środka") {
+// A disc image (VIDEO_TS, BDMV and `.iso`) is a film whose inside is not looked into; the folder goes
+// under the layout name whole.
+TRIAL("Plan: VIDEO_TS, BDMV and ISO are a film not looked into") {
     const stdfs::path root = nooked("twa-plan-obraz");
 
     put(root, "Heat.1995.dvd/VIDEO_TS/VTS_01_1.VOB");
@@ -1552,9 +1583,9 @@ TRIAL("Plan: VIDEO_TS, BDMV i ISO to film bez zaglądania do środka") {
     same(items.size(), std::size_t{3});
 }
 
-// **Dawne formaty napisów** jadą za wideo jak każdy towarzyszący: MicroDVD w `.txt`, para VobSub
-// `.sub` i `.idx`.
-TRIAL("Plan: napisy MicroDVD i VobSub jadą za filmem") {
+// Old subtitle formats follow the video like any companion: MicroDVD in `.txt`, the VobSub pair
+// `.sub` and `.idx`.
+TRIAL("Plan: MicroDVD and VobSub subtitles follow the film") {
     const stdfs::path root = nooked("twa-plan-napisy");
 
     put(root, "Heat (1995)/heat.dvdrip.avi");
@@ -1569,9 +1600,9 @@ TRIAL("Plan: napisy MicroDVD i VobSub jadą za filmem") {
                      " | Heat (1995)/heat.dvdrip.txt -> Heat (1995)/Heat (1995).txt"});
 }
 
-// Kandydat wybrany dla filmu na płytach rysuje kroki od nowa — płyty dalej idą do katalogu filmu,
-// pod nazwą kandydata, a za kandydatem jeszcze NFO.
-TRIAL("Plan: kandydat dla filmu na płytach zostawia płyty w planie") {
+// A candidate chosen for a film on discs draws the steps anew: the discs still go into the film
+// folder, under the candidate's name, followed by an NFO for the candidate.
+TRIAL("Plan: a candidate for a film on discs keeps the discs in the plan") {
     const stdfs::path root = nooked("twa-plan-plyty-kandydat");
 
     put(root, "Goraczka/CD1/a.avi");
@@ -1610,7 +1641,7 @@ TRIAL("Plan: kandydat dla filmu na płytach zostawia płyty w planie") {
                      " | Heat (1995)/CD2/b.avi -> Heat (1995)/Heat (1995) - part2.avi"
                      " | trash Heat (1995)/CD1 | trash Heat (1995)/CD2"});
 
-    // Z opisem: na końcu NFO pod nazwą z układu w katalogu filmu, nowe.
+    // With descriptions: a new NFO at the end, under the layout name in the film folder.
     made.library.described = true;
 
     const Plan noted = chosen(made, which, 0).await();
@@ -1626,8 +1657,8 @@ TRIAL("Plan: kandydat dla filmu na płytach zostawia płyty w planie") {
     }
 }
 
-// Katalog z płytami, z którego nazwy nie wychodzi tytuł, jest nieznany — jak każdy taki katalog.
-TRIAL("Plan: płyty bez tytułu w nazwie katalogu to pozycja nieznana") {
+// A folder with discs whose name yields no title is unknown, like any such folder.
+TRIAL("Plan: discs without a title in the folder name are an unknown item") {
     const stdfs::path root = nooked("twa-plan-plyty-bez");
 
     put(root, "(1995)/CD1/a.avi");

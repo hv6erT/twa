@@ -21,15 +21,16 @@
 #include "twa/match.hpp"
 #include "twa/rewrite.hpp"
 
-// **Odcinki ze źródła** (L9b): serial, który w planie idzie za kandydatem, dostaje od jego źródła
-// lata (zakres zamknięty, gdy serial się skończył) i tytuły odcinków — w języku oryginału, bo z nich
-// powstają nazwy na dysku, jak tytuł filmu. Plan liczy się potem od nowa, więc okno pokazuje nazwy
-// już ze źródła.
+// Episodes from the source: a series that follows a candidate in the plan gets from that
+// candidate's source its years (a closed range when the series has ended) and its episode titles,
+// in the original language, because the names on disk are made from them, like a film's title.
+// The plan is then computed again, so the window already shows the names from the source.
 //
-// **Pamięć odcinków** leży w `.twa/episodes.json`, pod serialem źródła (`tmdb:1396`): lata, język
-// oryginału i listy sezonów z tytułami. Sezon, w którym brak któregoś z odcinków na dysku, pyta
-// źródło od nowa — serial trwa i dochodzą odcinki; lata trwającego serialu po tygodniu też. Pamięć
-// to tylko skrót przed siecią: brak pliku, plik zepsuty albo z innej wersji to pamięć pusta.
+// The episode cache lives in .twa/episodes.json, under the source's series key (tmdb:1396): the
+// years, the original language and the lists of seasons with their titles. A season that lacks
+// any of the episodes on disk asks the source again, since a running series gains episodes; the
+// years of a running series are asked again after a week too. The cache is only a shortcut before
+// the network: a missing file, a broken one or one of another version is an empty cache.
 namespace twa::shelf {
 
 namespace {
@@ -46,10 +47,12 @@ constexpr std::int64_t week = 7 * 24 * 60 * 60;
 constexpr std::string_view den = ".twa";
 constexpr std::string_view file = "episodes.json";
 
+// The current time in seconds since the epoch.
 std::int64_t now() {
     return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
+// An already resolved promise.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
@@ -73,6 +76,7 @@ struct Show {
 
 using Memory = std::map<std::string, Show>;
 
+// The integer member `name` of a JSON object, or nothing.
 std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
 
@@ -81,12 +85,15 @@ std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     return *got->integer();
 }
 
+// The string member `name` of a JSON object, or an empty string.
 std::string text_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
 
     return got != nullptr && got->string() != nullptr ? *got->string() : std::string{};
 }
 
+// The episode cache of the library at `root`; empty when the file is missing, broken or of another
+// version. A season whose number is not a number is skipped.
 Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
     Memory made;
 
@@ -142,6 +149,8 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
     return made;
 }
 
+// Writes the episode cache through a `Rewrite` (open, write, seal); on failure the rewrite is
+// dropped.
 talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const codecs::Json& codec) {
     Object shows;
 
@@ -181,10 +190,11 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
         .fail([one](const std::exception&) { one.drop(); });
 }
 
+// The cache key of a candidate's series: the source and the id, as in tmdb:1396.
 std::string keyed(const Candidate& one) { return one.source + ":" + one.id; }
 
-// Kandydat, za którym pozycja-serial idzie, i jego źródło w tym przebiegu — albo nic. Numer kandydata
-// jest zawsze w liście: pilnują tego `chosen` i dopasowanie.
+// The candidate a series item follows, or null when the item follows none or is not a series. The
+// candidate number is always within the list: `chosen` and matching make sure of that.
 const Candidate* followed(const Placement& one) {
     if (!one.chosen) return nullptr;
 
@@ -193,6 +203,7 @@ const Candidate* followed(const Placement& one) {
     return made.card.identity.kind == Kind::series ? &made : nullptr;
 }
 
+// The candidate's source among the sources of this run, or null when it is not one of them.
 Source* source_of(const Search& search, const Candidate& one) {
     for (const talcite::Seam<Source>& each : search.sources)
         if (each.provider().id() == one.source) return &each.provider();
@@ -200,7 +211,7 @@ Source* source_of(const Search& search, const Candidate& one) {
     return nullptr;
 }
 
-// Jedno pytanie do źródła: o serial (bez sezonu) albo o sezon serialu pozycji.
+// One question to the source: about the series (no season) or about one season of the item's series.
 struct Work {
     std::size_t placement = 0;
     std::optional<int> season;
@@ -219,10 +230,11 @@ struct Run {
 
 using Held = std::shared_ptr<Run>;
 
-// Kłopot ze źródłem raz na parę źródło–powód, jak przy dopasowaniu.
+// Records a source's trouble, once per pair of source and reason, as in matching.
 void troubled(Run& run, const Source& from, const std::exception& why) { hindered(run.plan, std::string{from.name()}, why); }
 
-// Czy pamięć sezonu wystarcza: ten sam język i każdy odcinek pozycji z tego sezonu w niej jest.
+// Whether the cached season is enough: the same language, and every episode of the item from that
+// season is in it.
 bool remembered(const Show& show, int season, const Placement& one, const std::string& tongue) {
     const auto found = show.seasons.find(season);
 
@@ -234,9 +246,9 @@ bool remembered(const Show& show, int season, const Placement& one, const std::s
     return true;
 }
 
-// Prace przebiegu: dla każdego serialu za kandydatem ze źródła tego przebiegu — pytanie o serial,
-// gdy pamięć go nie zna albo trwający serial pytano ponad tydzień temu, i pytanie o każdy sezon,
-// którego pamięć nie wystarcza.
+// The work of a run: for every series that follows a candidate from one of this run's sources, a
+// question about the series when the cache does not know it or a running series was asked more
+// than a week ago, and a question about every season the cache is not enough for.
 std::vector<Work> planned_works(const Run& run) {
     std::vector<Work> made;
 
@@ -263,7 +275,8 @@ std::vector<Work> planned_works(const Run& run) {
     return made;
 }
 
-// Kandydat z tym, co o serialu wie pamięć — sezon pyta źródło z językiem oryginału.
+// The candidate with what the cache knows about the series: a season is asked for with the original
+// language.
 Candidate informed(Candidate one, const Show& show) {
     if (!show.language.empty()) one.card.description.set(Trait::language, show.language);
 
@@ -272,6 +285,8 @@ Candidate informed(Candidate one, const Show& show) {
 
 talcite::Promise<void> worked(const Held& run, std::size_t at);
 
+// Asks the source one question and stores the answer in the cache. A failure is recorded as a
+// hitch and does not stop the run.
 talcite::Promise<void> asked(const Held& run, const Work& work) {
     const Candidate show = *followed(run->plan.placements[work.placement]);
     Source& from = *source_of(run->search, show);
@@ -320,6 +335,8 @@ talcite::Promise<void> asked(const Held& run, const Work& work) {
     return talcite::Promise<void>::all_settled(std::move(tried));
 }
 
+// Asks the questions from `at` onwards, one at a time, counting progress in the tally, until the
+// end or until the tally is halted.
 talcite::Promise<void> worked(const Held& run, std::size_t at) {
     if (at >= run->works.size() || run->tally->halted.load()) return done();
 
@@ -330,8 +347,8 @@ talcite::Promise<void> worked(const Held& run, std::size_t at) {
     });
 }
 
-// Tytuł odcinka z pamięci: oryginalny, a bez niego ten w języku; pusty zostawia tytuł z dysku. Plik
-// z kilkoma odcinkami bierze tytuł pierwszego.
+// Episode titles from the cache: the original one, or without it the one in the language; an empty
+// title keeps the title from disk. A file with several episodes takes the title of the first.
 void titled(Placement& one, const Show& show) {
     for (Part& part : one.parts) {
         const auto season = show.seasons.find(*part.identity.parent->number);
@@ -350,11 +367,12 @@ void titled(Placement& one, const Show& show) {
 
 }
 
-// **Odcinki i lata seriali za kandydatem**, na puli: pamięć, a bez niej źródło kandydata — po
-// jednym pytaniu naraz, bo seriali w planie jest niewiele, a kolejka źródła i tak pilnuje swoich
-// granic. Postęp i przerwanie idą przez `Tally`. Kłopot ze źródłem nie przerywa — staje w `hitches`,
-// a serial zostaje z tym, co wiadomo. Na końcu tytuły i lata wchodzą do pozycji, plan liczy się od
-// nowa, a pamięć, gdy coś doszło, idzie na dysk.
+// Episodes and years of the series that follow a candidate, on the pool: from the cache, and
+// without it from the candidate's source, one question at a time, because a plan holds few series
+// and the source's queue keeps to its own limits anyway. Progress and stopping go through `Tally`.
+// Trouble with a source does not stop the run: it goes into `hitches`, and the series keeps what is
+// known. At the end the titles and years go into the items, the plan is computed again, and the
+// cache, if anything was added, goes to disk.
 talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally) {
     auto run = std::make_shared<Run>();
 
@@ -365,7 +383,7 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
 
     return talcite::Promise<void>{[run](auto resolve, auto) {
                run->memory = recalled(run->plan.library.root, run->codec);
-               // Bez sieci (soczewka, L4) tylko pamięć — żadnych pytań o odcinki.
+               // Offline (for the lens) only the cache is used, with no questions about episodes.
                if (!run->search.offline) run->works = planned_works(*run);
                run->tally->whole.fetch_add(run->works.size());
 

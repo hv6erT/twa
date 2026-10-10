@@ -1,8 +1,8 @@
-# Pomocnicy skryptu budującego: host, pobieranie ze sprawdzeniem skrótu, rozpakowanie, uruchamianie.
+# Helpers of the build script: host detection, download with hash check, unpacking, running commands.
 
 # --- Host ---------------------------------------------------------------------------------------------
-# W trybie skryptowym CMake nie zna procesora hosta (`CMAKE_HOST_SYSTEM_PROCESSOR` jest pusty), więc
-# pytamy system wprost i sprowadzamy nazwy do dwóch: x86_64 i aarch64.
+# In script mode CMake does not know the host processor (`CMAKE_HOST_SYSTEM_PROCESSOR` is empty), so
+# we ask the system directly and reduce the names to two: x86_64 and aarch64.
 function(twa_detect_host)
   if(CMAKE_HOST_WIN32)
     set(os windows)
@@ -22,7 +22,7 @@ function(twa_detect_host)
   elseif(machine MATCHES "^(aarch64|arm64)$")
     set(arch aarch64)
   else()
-    message(FATAL_ERROR "Nie znam procesora hosta: ${machine}.")
+    message(FATAL_ERROR "Unknown host processor: ${machine}.")
   endif()
 
   cmake_host_system_information(RESULT cores QUERY NUMBER_OF_LOGICAL_CORES)
@@ -38,14 +38,14 @@ function(twa_detect_host)
   endif()
 endfunction()
 
-# --- Zależności -----------------------------------------------------------------------------------------
-# `twa_dep` tylko zapisuje opis (deps.cmake); pobiera `twa_fetch`, i to dopiero wtedy, gdy któryś cel
-# danej rzeczy potrzebuje.
+# --- Dependencies ---------------------------------------------------------------------------------------
+# `twa_dep` only records the description (deps.cmake); `twa_fetch` downloads it, and only once some
+# target needs it.
 function(twa_dep id)
   cmake_parse_arguments(PARSE_ARGV 1 one "" "FILE;SHA256" "URLS")
 
   if(NOT one_FILE OR NOT one_URLS)
-    message(FATAL_ERROR "Zależność ${id} bez pliku albo bez adresów.")
+    message(FATAL_ERROR "Dependency ${id} has no file or no URLs.")
   endif()
 
   set_property(GLOBAL PROPERTY twa_dep_${id}_file "${one_FILE}")
@@ -66,14 +66,14 @@ function(twa_file_hashed path wanted result)
   endif()
 endfunction()
 
-# Pobiera do `out/cache` i sprawdza skrót. Plik, który już leży z dobrym skrótem, zostaje — także
-# podłożony ręcznie, bez sieci. Skrót pusty to zależność jeszcze nie przypięta: plik przychodzi, skrypt
-# pokazuje jego skrót i stoi.
+# Downloads into `out/cache` and checks the hash. A file already there with the right hash is kept,
+# including one placed there by hand without a network. An empty hash marks a dependency that is not
+# pinned yet: the file is downloaded, the script prints its hash and stops.
 function(twa_fetch id result)
   get_property(known GLOBAL PROPERTY twa_dep_${id}_known)
 
   if(NOT known)
-    message(FATAL_ERROR "Nie ma zależności ${id} w scripts/lib/deps.cmake.")
+    message(FATAL_ERROR "Dependency ${id} is not in scripts/lib/deps.cmake.")
   endif()
 
   get_property(name GLOBAL PROPERTY twa_dep_${id}_file)
@@ -96,7 +96,7 @@ function(twa_fetch id result)
   set(partial "${path}.part")
 
   foreach(url IN LISTS urls)
-    message(STATUS "Pobieram ${name} z ${url}")
+    message(STATUS "Downloading ${name} from ${url}")
 
     file(REMOVE "${partial}")
     file(DOWNLOAD "${url}" "${partial}" STATUS status TLS_VERIFY ON INACTIVITY_TIMEOUT 60)
@@ -105,19 +105,19 @@ function(twa_fetch id result)
 
     if(NOT code EQUAL 0)
       list(GET status 1 why)
-      message(STATUS "  nie wyszło: ${why}")
+      message(STATUS "  failed: ${why}")
       continue()
     endif()
 
     file(SHA256 "${partial}" got)
 
     if(NOT wanted)
-      message(FATAL_ERROR "${id} nie ma jeszcze przypiętego skrótu. Pobrany plik (${partial}) ma "
-                          "SHA-256 ${got}. Sprawdź go u wydawcy i wpisz do scripts/lib/deps.cmake.")
+      message(FATAL_ERROR "${id} has no pinned hash yet. The downloaded file (${partial}) has "
+                          "SHA-256 ${got}. Verify it with the publisher and enter it in scripts/lib/deps.cmake.")
     endif()
 
     if(NOT got STREQUAL wanted)
-      message(STATUS "  zły skrót: ${got}, a miał być ${wanted}")
+      message(STATUS "  wrong hash: ${got}, expected ${wanted}")
       continue()
     endif()
 
@@ -129,11 +129,11 @@ function(twa_fetch id result)
 
   file(REMOVE "${partial}")
 
-  message(FATAL_ERROR "Nie udało się pobrać ${name} z żadnego adresu.")
+  message(FATAL_ERROR "Could not download ${name} from any URL.")
 endfunction()
 
-# Rozpakowuje zależność raz, do `out/tools/<id>`. Znacznik ze skrótem mówi, że rozpakowanie się
-# skończyło — przerwane rozpakowanie zaczyna się od nowa, zamiast zostawić pół narzędzia.
+# Unpacks a dependency once, into `out/tools/<id>`. A stamp holding the hash says that unpacking
+# finished; an interrupted unpacking starts over instead of leaving half a tool behind.
 function(twa_unpack id result)
   twa_fetch(${id} archive)
 
@@ -151,7 +151,7 @@ function(twa_unpack id result)
     endif()
   endif()
 
-  message(STATUS "Rozpakowuję ${id}")
+  message(STATUS "Unpacking ${id}")
 
   file(REMOVE_RECURSE "${where}")
   file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${where}")
@@ -160,7 +160,7 @@ function(twa_unpack id result)
   set(${result} "${where}" PARENT_SCOPE)
 endfunction()
 
-# Jedyny katalog w środku — archiwa narzędzi mają jeden katalog na wierzchu.
+# The only directory inside; tool archives have a single top-level directory.
 function(twa_single_dir parent result)
   file(GLOB inside LIST_DIRECTORIES TRUE "${parent}/*")
   list(FILTER inside EXCLUDE REGEX "/\\.twa-")
@@ -168,14 +168,14 @@ function(twa_single_dir parent result)
   list(LENGTH inside count)
 
   if(NOT count EQUAL 1)
-    message(FATAL_ERROR "W ${parent} miał być jeden katalog, a jest ${count}.")
+    message(FATAL_ERROR "Expected one directory in ${parent}, found ${count}.")
   endif()
 
   set(${result} "${inside}" PARENT_SCOPE)
 endfunction()
 
-# --- Uruchamianie ---------------------------------------------------------------------------------------
-# Polecenie z przerwaniem całości przy błędzie; wyjście idzie na ekran, jak przy ręcznym wywołaniu.
+# --- Running --------------------------------------------------------------------------------------------
+# Runs a command and stops the whole script on failure; output goes to the screen, as when run by hand.
 function(twa_run)
   cmake_parse_arguments(PARSE_ARGV 0 one "" "WORKING_DIRECTORY;RESULT" "COMMAND;ENVIRONMENT")
 
@@ -195,11 +195,11 @@ function(twa_run)
     set(${one_RESULT} ${code} PARENT_SCOPE)
   elseif(NOT code EQUAL 0)
     list(JOIN one_COMMAND " " shown)
-    message(FATAL_ERROR "Polecenie się nie udało (${code}): ${shown}")
+    message(FATAL_ERROR "Command failed (${code}): ${shown}")
   endif()
 endfunction()
 
-# Program z PATH albo nic.
+# A program from PATH, or empty.
 function(twa_which name result)
   find_program(found NAMES ${name} NO_CACHE)
 

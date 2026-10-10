@@ -17,8 +17,6 @@ namespace twa::ui::cells {
 
 enum class Column : std::uint8_t { name, size, modified, title, year, genre, runtime, rated, state };
 
-// Co soczewka (L4) mówi o wierszu: jej wynik dla pozycji, znak stanu ze skórki i jego rola. Znak zero
-// to brak znaku — wpis, który pozycją nie jest, albo panel poza korzeniem biblioteki.
 struct Seen {
     const shelf::Judgment* judgment = nullptr;
     char32_t mark = 0;

@@ -68,7 +68,8 @@ namespace twa::ui {
 
 namespace {
 
-// Zapis rozmiarów z ustawień (U5). Wartość spoza wykazu to wartość domyślna — zapis z MC.
+// How sizes are written, from the settings. A value outside the list means the default, the way
+// MC writes them.
 Sizes sizes_of(const Settings& settings) {
     return Sizes{settings.get<std::string>("panel", "sizes") == "short",
                         settings.get<std::string>("panel", "units") == "1000",
@@ -77,19 +78,20 @@ Sizes sizes_of(const Settings& settings) {
 
 using talcite::ui::Size;
 
-// Ten sam korzeń biblioteki po unormowaniu — wpis w ustawieniach i katalog panelu mogą różnić się
-// pisownią (`a/./b`, ukośnik na końcu).
+// Whether two paths are the same library root once normalized: an entry in the settings and the
+// panel's folder may be spelled differently (a/./b, a trailing slash).
 bool same(const std::filesystem::path& left, const std::filesystem::path& right) {
     return left.lexically_normal() == right.lexically_normal();
 }
 
 }
 
-// Ekran jak w Midnight Commanderze: pasek menu u góry, dwa panele, wiersz podpowiedzi, wiersz
-// polecenia, pasek klawiszy na dole — `layout.c` MC liczy wysokość paneli jako
-// `lines - menubar - message - command - keybar`, i to jest ten sam podział. **Legenda jest oknem zewnętrznym, a pasek menu siedzi w niej** — dzięki temu
-// rozwinięte menu dostaje wiersze do przedostatniego i nie ma jak zamalować paska klawiszy.
-// Napisy w menu i na pasku idą z `Lang` — literałów tu nie ma.
+// A screen as in Midnight Commander: the menu bar at the top, two panels, the hint line, the
+// command line and the key bar at the bottom. MC's layout.c computes the panels' height as
+// lines - menubar - message - command - keybar, and this is the same split. The legend is the
+// outer window and the menu bar sits inside it, so a dropped-down menu gets the rows down to the
+// last but one and cannot paint over the key bar. The texts of the menu and the bar come from
+// `Lang`; there are no literals here.
 Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite::Seam<shelf::Source>> sources,
                talcite::Seam<talcite::ImageProvider> images)
     : settings_(settings), readers_(std::move(readers)), sources_(std::move(sources)), images_(std::move(images)),
@@ -106,13 +108,12 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     shareroom_ = std::make_shared<Shareroom>(*this);
     postroom_ = std::make_shared<Postroom>(*this);
 
-    // Dwa panele obok siebie: lewy w pudełku, które chce połowy, prawy w pudełku bez życzenia,
-    // które bierze resztę — `Row` pyta dzieci po kolei o to, co zostało. Przedtem stał tu własny
-    // węzeł `Split` na trzydzieści wierszy; `Box` robi to samo dwoma. Podział stały na pół;
-    // suwak jak w MC dojdzie, gdy będzie czym go przestawiać.
+    // Two panels side by side: the left one in a box that wants half, the right one in a box with
+    // no wish, which takes the rest; `Row` asks its children in turn about what is left. The split
+    // is fixed at half; a slider as in MC can come when there is something to move it with.
     //
-    // Pudełka stron pamiętamy (`sides_`): w pudełku stoi panel albo — w trybie szybkiego podglądu
-    // czy Info (U6) — widok w jego miejscu, a panel czeka poza drzewem z całym swoim stanem.
+    // The boxes of the sides are kept (`sides_`): a box holds the panel or, in Quick view or Info
+    // mode, a view in its place, while the panel waits outside the tree with all its state.
     const auto split = std::make_shared<talcite::ui::Row>();
     const auto column = std::make_shared<BottomColumn>();
 
@@ -140,7 +141,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     menubar_->content(column);
     legend_->content(menubar_);
 
-    // Okno zasłon nad wszystkim: komunikat błędu zakrywa także pasek klawiszy, jak w MC.
+    // The modal layer is above everything: an error message covers the key bar too, as in MC.
     modals_->content(legend_);
 
     children().add(modals_);
@@ -148,9 +149,9 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     Menus::penned(*this);
     Menus::legended(*this);
 
-    // Porządek, ukrycie, „tylko półka" i kolumny z ustawień, te same dla obu paneli — od urodzenia,
-    // zanim cokolwiek wejdzie; rozwijanie menu od F9 (jak „Drop down menus" w MC) na pasek. Panel
-    // ustawień nie zna: dostaje wartości.
+    // Sort order, hiding, "shelf only" and the columns come from the settings, the same for both
+    // panels, from birth, before anything is entered; dropping menus down from F9 (like "Drop down
+    // menus" in MC) goes to the bar. The panel does not know the settings: it gets the values.
     sizes(sizes_of(settings_));
 
     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
@@ -163,11 +164,11 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
     menubar_->dropdown(settings_.get<bool>("appearance", "dropdown"));
 
-    // Enter na panelu ogłasza się `PickEvent`, jak w przycisku i w pozycji listy talcite. Panel
-    // prosi tylko o katalog i nie wie, że katalogi czyta się z dysku; ekran pyta `current()`, co
-    // stoi pod wskazaniem, i wchodzi. Uchwyt bierze zdarzenie, bo wyżej nikt na nie nie czeka.
-    // Panel w uchwycie **słabo**: uchwyt mieszka w samym panelu, a mocne wskazanie trzymałoby
-    // panel przy życiu na zawsze.
+    // Enter on a panel is announced as a `PickEvent`, as in a talcite button and list item. The
+    // panel only asks for a folder and does not know that folders are read from disk; the screen
+    // asks `current()` what is under the cursor and enters it. The handler takes the event, because
+    // nobody higher up waits for it. The handler holds the panel weakly: the handler lives in the
+    // panel itself, and a strong pointer would keep the panel alive forever.
     for (const std::shared_ptr<Panel>& one : {left_, right_})
         (void)one->on<talcite::ui::PickEvent>([this, weak = std::weak_ptr<Panel>{one}](talcite::ui::PickEvent&) {
             const std::shared_ptr<Panel> kept = weak.lock();
@@ -175,7 +176,8 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
             if (!kept) return false;
 
             if (const Place* spot = kept->place()) {
-                // Udział z „Ten komputer" idzie drogą adresu — z logowaniem, gdy system odmawia.
+                // A share from "This computer" goes the address way, with a login when the system
+                // refuses.
                 if (spot->group == Place::Group::share)
                     if (const auto share = talcite::fs::addressed(talcite::fs::to_string(spot->where))) {
                         approach(kept, *share);
@@ -189,10 +191,11 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
             return true;
         });
 
-    // **Czynny panel to ten, którego tabela ostatnio wzięła ognisko** — jak `current_panel` w MC.
-    // Pamiętamy go tu, bo panel bez ogniska wraca do roli `twa.panel` i po fakcie nie ma tego
-    // z czego odczytać; a podgląd zabiera ognisko Viewerowi i musi wiedzieć, dokąd je oddać.
-    // Panel słabo: tabela jest w panelu, więc mocne wskazanie w jej uchwycie byłoby pętlą.
+    // The active panel is the one whose table took the focus last, like current_panel in MC. It is
+    // remembered here, because a panel without the focus returns to the `twa.panel` role and there
+    // is nothing to read it from afterwards; and the preview takes the focus away to the Viewer and
+    // must know where to give it back. The panel is held weakly: the table is inside the panel, so
+    // a strong pointer in its handler would be a cycle.
     for (const std::shared_ptr<Panel>& one : {left_, right_})
         (void)one->table()->on<talcite::ui::FocusEvent>([this, weak = std::weak_ptr<Panel>{one}](talcite::ui::FocusEvent&) {
             if (const std::shared_ptr<Panel> kept = weak.lock()) active_ = kept;
@@ -202,15 +205,17 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
             return false;
         });
 
-    // Wskazanie drugiego panelu mogło się zmienić — widok w miejscu tego panelu patrzy jeszcze raz.
-    // Słuchamy na sobie: zdarzenie wędruje od panelu w górę, a panel poza drzewem i tak nie mówi.
+    // The cursor of the other panel may have moved, so the view in this panel's place looks again.
+    // We listen on ourselves: the event travels up from the panel, and a panel outside the tree
+    // says nothing anyway.
     (void)on<PointedEvent>([this](PointedEvent&) {
         looked();
 
         return false;
     });
 
-    // Klik w nagłówek kolumny (U6): porządek obu paneli i zapis — jak OK w oknie porządku.
+    // A click on a column header sets the sort order of both panels and saves it, like OK in the
+    // sort window.
     (void)on<SortEvent>([this](SortEvent& what) {
         left_->sort(what.sort());
         right_->sort(what.sort());
@@ -220,49 +225,50 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         return true;
     });
 
-    // Ognisko od urodzenia na lewym panelu — to ustawia też `active_`, przez ten sam uchwyt.
+    // The focus starts on the left panel; this also sets `active_`, through the same handler.
     left_->table()->focus();
 }
 
 
-// „Program ma się skończyć" i „ustawienia obrazu się zmieniły" — **zdarzenia, nie gniazda na
-// funkcję**. Ekran nie wie i nie ma wiedzieć, co się z nimi stanie: terminal trzyma `Program`
-// i to on go zatrzymuje, on też zna `Term`a, którego trzeba przestawić. Dawniej stało tu pole
-// `std::function<void()> quit_` — jedno gniazdo, jeden słuchacz i sprawdzanie pustki przy każdym
-// użyciu; zdarzenie nie ma żadnej z tych trzech wad i wędruje w górę drzewa jak każde inne.
+// Announces that the program is to end. "The program is to end" and "the display settings
+// changed" are events, not slots for a function. The screen does not know, and is not meant to
+// know, what happens to them: `Program` is held by whoever owns the terminal and stops it, and that
+// owner also knows the `Term` to reconfigure. An event needs no single slot, no single listener
+// and no check for emptiness at every use, and it travels up the tree like any other.
 //
-// `Handler::trigger` jest chroniony, więc wywołać je może tylko `Panels` na sobie; menu i pasek
-// klawiszy (`Panels::Menus`) wołają te metody jako klasa zagnieżdżona.
+// `Handler::trigger` is protected, so only `Panels` can call it on itself; the menu and the key
+// bar (`Panels::Menus`) call these methods as a nested class.
 void Panels::quit() {
     QuitEvent what;
 
     (void)trigger(what);
 }
 
-// F3 na pliku: podgląd to osobny ekran, którego panele nie znają — mówimy, **co** człowiek chce
-// obejrzeć, a ekran podglądu tworzy i pokazuje ten, kto trzyma ekrany.
+// F3 on a file: the viewer is a separate screen the panels do not know, so we say what the user
+// wants to view, and whoever holds the screens creates and shows the viewer.
 void Panels::view(std::filesystem::path where) {
     ViewEvent what{std::move(where)};
 
     (void)trigger(what);
 }
 
-// F4 na pliku: edytor to osobny ekran, którego panele nie znają — mówimy, **co** człowiek chce
-// edytować, a ekran edytora tworzy i pokazuje ten, kto trzyma ekrany.
+// F4 on a file: the editor is a separate screen the panels do not know, so we say what the user
+// wants to edit, and whoever holds the screens creates and shows the editor.
 void Panels::edit(std::filesystem::path where) {
     EditEvent what{std::move(where)};
 
     (void)trigger(what);
 }
 
-// Panele stojące w `folder` czytają się na nowo — po zapisie w edytorze, który leży w innym
-// korzeniu i o panelach nie wie, po pracy w tle i po poleceniu z menu użytkownika. Pusta droga
-// nie znaczy żadnego katalogu, więc nie odświeża nic — także panelu, który jeszcze nigdzie nie był.
+// The panels standing in `folder` are read again: after a save in the editor, which lives in
+// another root and does not know about panels, after background work and after a command from the
+// user menu. An empty path means no folder, so it refreshes nothing, not even a panel that has not
+// been anywhere yet.
 //
-// **Odświeżenia się sklejają.** F5 na tysiąc plików kończy tysiąc czynności, a każda prosiła
-// o odczyt katalogu docelowego — razem ze skanem półki i ważeniem — i przerywała poprzedni. Dziś,
-// gdy odczyt tego panelu już biegnie, prośba tylko się zapisuje (`again_`), a po jego końcu idzie
-// jeden odczyt za wszystkie, które przyszły w międzyczasie.
+// Refreshes are merged. F5 on a thousand files finishes a thousand operations, and each would ask
+// for a reading of the target folder, together with the shelf scan and the weighing, interrupting
+// the previous one. So while a reading of this panel is running, a request is only recorded
+// (`again_`), and after it ends one reading goes for all that came in the meantime.
 void Panels::revisit(const std::filesystem::path& folder) {
     if (folder.empty()) return;
 
@@ -281,9 +287,9 @@ void Panels::revisit(const std::filesystem::path& folder) {
     }
 }
 
-// Koniec odczytu — udanego, nieudanego albo przerwanego nowszym. Liczy się tylko najnowszy; gdy
-// w jego trakcie przyszły prośby o odświeżenie, idzie jeszcze jeden. Nowy odczyt rusza osobną
-// obietnicą, a nie stąd: to jest ciąg dalszy obietnicy, którą `visit` by zastąpił.
+// The end of a reading: successful, failed or interrupted by a newer one. Only the newest counts;
+// when refresh requests came during it, one more goes. The new reading starts in a separate
+// promise, not from here: this is the continuation of the promise that `visit` would replace.
 void Panels::visited(std::size_t side, std::uint64_t which) {
     if (begun_[side] != which) return;
 
@@ -301,28 +307,31 @@ void Panels::visited(std::size_t side, std::uint64_t which) {
          {});
 }
 
+// Announces that the display settings changed, with a `SetupEvent`.
 void Panels::restyle() {
     SetupEvent what;
 
     (void)trigger(what);
 }
 
-// Wejście do katalogu: czytanie idzie w tle, a wynik wraca na pętlę rysującą przez `here()`, bo
-// drzewa węzłów wolno dotykać tylko z niej. Obietnicę trzymamy, bo porzucona nigdy by nie
-// zadziałała — po jednej na panel, a nowa zastępuje starą: kto weszedł dwa razy, chce drugiego.
-// Katalog, którego nie da się przeczytać, zostawia panel tam, gdzie był i pokazuje komunikat —
-// z pętli, bo `fail` idzie tą samą drogą co `then`, przez `here()`.
-// Katalog na półce dostaje soczewkę: obok odczytu idzie skan półki, na tym samym wątku puli, zaraz
-// po odczycie — jedna obietnica, jeden powrót na pętlę, jedno `hold` z obiema rzeczami naraz.
-// **Bibliotekę mówi dysk** (`shelf::found`: katalog z `.twa`, od wchodzonego w górę) — na tej samej
-// puli, przed odczytem. Przedtem wpisy ze starego spisu w ustawieniach, które `.twa` jeszcze nie
-// mają, dostają je (`shelf::migrated`): kilka sprawdzeń istnienia na wejście, a przejście nie
-// wyścigu się z pierwszym wejściem. Biblioteka wraca na pętlę razem z odczytem i zostaje przy
-// panelu (`shelves_`) — okno karty bierze ją stamtąd, bez dysku. Pojemniki półki ważą się dopiero po
-// pokazaniu pozycji (`Scales`), a nowe odwiedziny zdejmują wagi poprzednich razem z ich odczytem.
+// Entering a folder: the reading runs in the background and the result comes back to the drawing
+// loop through `here()`, because the node tree may be touched only from there. The promise is
+// kept, because an abandoned one would never run; there is one per panel, and a new one replaces
+// the old: whoever entered twice wants the second. A folder that cannot be read leaves the panel
+// where it was and shows a message, from the loop, because `fail` goes the same way as `then`,
+// through `here()`.
+// A folder on the shelf gets the lens: the shelf scan goes along with the reading, on the same
+// pool thread, right after it: one promise, one return to the loop, one `hold` with both at once.
+// The disk says what the library is (`shelf::found`: the folder with .twa, from the entered one
+// upwards), on the same pool, before the reading. Before that, entries of the old list in the
+// settings that do not have .twa yet get it (`shelf::migrated`): a few existence checks on entry,
+// and the migration does not race with the first entry. The library comes back to the loop
+// together with the reading and stays with the panel (`shelves_`), and the card window takes it
+// from there, without the disk. Shelf containers are weighed only after the items are shown
+// (`Scales`), and a new visit drops the previous scales together with their reading.
 void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
-    // Pusta ścieżka to „Ten komputer" — `..` z korzenia, odświeżenie i krok po śladzie trafiają tu
-    // tą samą drogą co każde wejście. Wskazanie zostaje przy miejscu, z którego przyszliśmy.
+    // An empty path is "This computer": .. from a root, a refresh and a step along the trail arrive
+    // here the same way as any entry. The cursor stays on the place we came from.
     if (where.empty()) {
         const Place* spot = one->place();
 
@@ -333,7 +342,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     const std::size_t side = one == right_ ? 1 : 0;
 
-    // Zdanie z wiersza podpowiedzi mówi o jednym panelu i schodzi przy jego następnym wejściu.
+    // A sentence in the hint line is about one panel and goes away on that panel's next entry.
     if (hinted_ == side) {
         hint_->text({});
         hinted_.reset();
@@ -350,10 +359,10 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
     const codecs::Readers readers = readers_;
     const codecs::Json json = codecs::json();
 
-    // Poprzednie odwiedziny tego panelu **anulujemy**, a nie tylko porzucamy: porzucone nie
-    // wróciłyby na panel, ale ich wykaz i skan półki biegłyby w puli do końca.
-    // Numer nadajemy przed anulowaniem poprzednich: ich `finally` biegnie przy anulowaniu od razu
-    // i ma już widzieć, że nie są najnowsze.
+    // The previous visit of this panel is cancelled, not just abandoned: an abandoned one would not
+    // come back to the panel, but its listing and shelf scan would run on the pool to the end.
+    // The number is assigned before cancelling the previous ones: their `finally` runs at once on
+    // cancellation and must already see that they are not the newest.
     const std::uint64_t which = ++begun_[side];
     again_[side] = false;
 
@@ -375,7 +384,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
             })
             .here()
             .then([this, one, where, side](Read made) {
-                // Wejście do innego katalogu, nie odświeżenie tego samego — skrzynka pyta tylko wtedy.
+                // Entering another folder, not refreshing the same one: only then does a mailbox
+                // ask.
                 const bool arrived = one->computer() || one->where() != where;
 
                 std::vector<std::filesystem::path> folders;
@@ -395,8 +405,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 if (!made.on) propose(one);
 
-                // Udział sieciowy, w którym byliśmy, staje potem na „Ten komputer" — inaczej, po
-                // wyjściu z niego, nie byłoby którędy wrócić bez wpisywania ścieżki.
+                // A network share we have been in is then listed in "This computer"; otherwise,
+                // after leaving it, there would be no way back without typing the path.
                 if (const std::filesystem::path share = share_of(where); !share.empty()) {
                     std::erase(shares_, share);
                     shares_.insert(shares_.begin(), share);
@@ -413,8 +423,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
             .fail([this, one, where](const std::exception& why) {
                 if (cancelled(why)) return;
 
-                // Soczewka zerwana przez te odwiedziny już nie przyjdzie — „liczę" nie może zostać
-                // na wierszach, które panel dalej pokazuje.
+                // A lens broken off by this visit will not arrive, so the pending mark must not stay
+                // on the rows the panel still shows.
                 if (one->lens_due()) one->judged({});
 
                 failed(*modals_, filled(Lang::instance().get("error", "visit"), {talcite::fs::to_string(where)}) +
@@ -425,12 +435,13 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
     kept->start();
 }
 
-// **Soczewka** (L4) po wejściu do korzenia biblioteki filmów: plan bez sieci na puli — pamięć zamiast
-// źródeł, dysk tylko czytany — i jego wynik na wierszach panelu. Źródła i język z bieżących ustawień,
-// bo pamięć pokazuje tylko kandydatów źródeł, które wolno pytać. Następne wejście tego panelu
-// zrywa liczenie, jak odczyt katalogu; odświeżenie (Ctrl+R, obserwacja, koniec porządkowania) liczy
-// od nowa, a do tego czasu zostają dawne znaczki. W środku biblioteki soczewki nie ma: plan mówi
-// o pozycjach z korzenia, a wiersz podkatalogu nie jest pozycją.
+// The lens after entering the root of a film library: an offline plan on the pool (the cache
+// instead of the sources, the disk only read) and its result on the panel's rows. The sources and
+// the language come from the current settings, because the cache shows only candidates of sources
+// that may be asked. The next entry of this panel breaks off the computation, like a folder
+// reading; a refresh (Ctrl+R, watching, the end of tidying up) computes again, and until then the
+// old marks stay. Inside a library there is no lens: the plan speaks of the items of the root, and
+// a row of a subfolder is not an item.
 void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -451,21 +462,22 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
                               .fail([weak](const std::exception& why) {
                                   if (cancelled(why)) return;
 
-                                  // Soczewka, której się nie udało policzyć, nic nie mówi — panel
-                                  // zostaje bez znaczków, a Alt+U i tak pokaże plan ze zdaniem.
+                                  // A lens that failed says nothing: the panel stays without marks,
+                                  // and Alt+U shows the plan with a sentence anyway.
                                   if (const std::shared_ptr<Panel> held = weak.lock()) held->judged({});
                               }));
 
     lenses_[side]->start();
 }
 
-// **Propozycja** (L4): katalog spoza biblioteki, który wygląda na filmy, dostaje zdanie w wierszu
-// podpowiedzi — „Wygląda na filmy, pozycji: 214. Alt+U — uporządkuj" — a przy `shelf.recognize = auto`
-// od razu staje się biblioteką i dostaje soczewkę. Najpierw tani sprawdzian na tym, co panel już
-// przeczytał (`promising`), dopiero potem zajrzenie głębiej na puli (`inspected`), zapamiętane do
-// końca sesji, bo katalog na NAS-ie odwiedza się wiele razy. Pozycji jest tyle, ile katalogów i wideo
-// w samym katalogu — z listy panelu, bez dysku. Następne wejście tego panelu zrywa zaglądanie, a zdanie
-// schodzi jak każde zdanie podpowiedzi. `menu` milczy: biblioteka powstaje tylko z Alt+U.
+// The proposal: a folder outside any library that looks like films gets a sentence in the hint
+// line ("Looks like films: 214 items.  Alt+U — tidy up"), and with `shelf.recognize` set to auto it
+// becomes a library at once and gets the lens. First a cheap check on what the panel has already
+// read (`promising`), only then a deeper look on the pool (`inspected`), remembered until the end
+// of the session, because a folder on a NAS is visited many times. The number of items is the
+// number of folders and videos in the folder itself, from the panel's list, without the disk. The
+// next entry of this panel breaks off the look, and the sentence goes away like any hint. With
+// menu nothing is said: the library is created only with Alt+U.
 void Panels::propose(const std::shared_ptr<Panel>& one) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -517,8 +529,8 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
             return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
         })
-        // Biblioteka, której nie dało się założyć (nośnik tylko do odczytu), mówi to w wierszu
-        // podpowiedzi — bez okna, bo przy `auto` próbowałaby przy każdym wejściu.
+        // A library that could not be created (a read-only medium) says so in the hint line, without
+        // a window, because with auto it would try on every entry.
         .fail([this, side](const std::exception& why) {
             if (cancelled(why)) return;
 
@@ -529,10 +541,11 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
     proposals_[side]->start();
 }
 
-// **„Ten komputer" w panelu.** Wykaz miejsc idzie z puli (`places`) tą samą drogą co odczyt
-// katalogu — obietnica w `visits_`, numer odczytu, anulowanie poprzedniego — a szczegóły nośników
-// dochodzą po jednym (`detailed`), każde wprost do panelu. Złączenie szczegółów należy do tej samej
-// obietnicy, więc wyjście z „Ten komputer" anuluje także pytania o nośniki, które jeszcze nie wróciły.
+// "This computer" in a panel. The list of places comes from the pool (`places`) the same way as a
+// folder reading (a promise in `visits_`, a reading number, cancelling the previous one), and the
+// details of the drives arrive one by one (`detailed`), each straight into the panel. Joining the
+// details belongs to the same promise, so leaving "This computer" also cancels the questions about
+// drives that have not come back yet.
 void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::path focus) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -580,12 +593,12 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
     kept->start();
 }
 
-// **Wejście z pamięci** — na starcie i z okna „Przejdź do…": miejsce, które mogło zniknąć od
-// ostatniego razu. Szukanie najbliższego istniejącego katalogu idzie na puli, bo pytanie
-// o wyłączony udział sieciowy czeka sekundami; panel, który jeszcze nic nie trzyma, mówi przez ten
-// czas, dokąd idzie. Gdy trafiamy gdzie indziej, niż proszono, wiersz podpowiedzi mówi dlaczego —
-// do następnego wejścia tego panelu. Wejście, które człowiek zrobił w międzyczasie, wygrywa: odpowiedź z puli
-// przychodzi wtedy za późno i nic nie robi. Esc porzuca czekanie (`handle`).
+// Entering a remembered place, at startup and from the "Go to..." window: a place that may have
+// disappeared since the last time. The search for the nearest existing folder runs on the pool,
+// because a question about a share that is switched off waits for seconds; a panel that holds
+// nothing yet says meanwhile where it is going. When we land somewhere other than asked, the hint
+// line says why, until this panel's next entry. An entry the user made meanwhile wins: the answer
+// from the pool then comes too late and does nothing. Esc abandons the wait (`handle`).
 void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -627,9 +640,9 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
     arrivals_[side]->start();
 }
 
-// Droga do miejsca, która odmówiła, zamiast odpowiedzieć: panel przestaje czekać, a zdanie
-// o czekaniu schodzi — tak jak przy odpowiedzi. Komunikat tylko wtedy, gdy to wciąż ostatnia droga
-// tego panelu.
+// A way to a place that failed instead of answering: the panel stops waiting and the sentence about
+// waiting goes away, as with an answer. A message appears only when this is still the panel's
+// latest way.
 void Panels::stranded(std::size_t side, std::uint64_t which, const std::exception& why) {
     if (cancelled(why)) return;
 
@@ -645,21 +658,23 @@ void Panels::stranded(std::size_t side, std::uint64_t which, const std::exceptio
     failed(*modals_, why.what());
 }
 
+// Restores the network shares visited earlier, listed in "This computer".
 void Panels::shares(std::vector<std::filesystem::path> given) { shares_ = std::move(given); }
 
+// Restores the history of the "Go to..." window.
 void Panels::went(std::vector<std::filesystem::path> given) { went_ = std::move(given); }
 
-// Panele stanęły gdzie indziej — mówimy, że stanęły, a zapamiętuje ten, kto trzyma stan programu.
+// The panels moved elsewhere: we announce it, and whoever holds the program's state remembers it.
 void Panels::placed() {
     PlacedEvent what;
 
     (void)trigger(what);
 }
 
-// **„Przejdź do…"**: ścieżka wpisana albo wybrana z historii, także udział `\\serwer\zasób`, którego
-// nie da się wyliczyć. Ukośniki w obie strony, bo człowiek pisze, jak mu wygodnie; ścieżka względna
-// liczy się od katalogu czynnego panelu, jak w wierszu polecenia. Wejście idzie przez `arrive`, więc
-// ścieżka, której nie ma, prowadzi do najbliższej, która jest — z wyjaśnieniem.
+// "Go to...": a path typed or picked from the history, also a share \\server\resource that cannot
+// be enumerated. Slashes either way, because people type as they find convenient; a relative path
+// is taken from the active panel's folder, as on the command line. The entry goes through
+// `arrive`, so a path that does not exist leads to the nearest one that does, with an explanation.
 void Panels::open_destination() {
     const Lang& said = Lang::instance();
 
@@ -674,9 +689,9 @@ void Panels::open_destination() {
 
         if (!one || !one->changed()) return false;
 
-        // Adres udziału — `\\NAS\filmy`, `//NAS/filmy`, `smb://NAS/filmy`, z IP i z użytkownikiem —
-        // idzie do historii w zapisie systemu i drogą udziału, nie ścieżki: ścieżka `smb://`
-        // po unormowaniu traci ukośnik.
+        // A share address (\\NAS\films, //NAS/films, smb://NAS/films, with an IP and with a user)
+        // goes into the history in the system's spelling and takes the share way, not the path
+        // way: a smb:// path loses a slash when normalized.
         if (const auto share = talcite::fs::addressed(one->value())) {
             went_to(talcite::fs::from_string(talcite::fs::written(*share)));
             approach(active_, *share);
@@ -692,7 +707,7 @@ void Panels::open_destination() {
 
         wanted = wanted.lexically_normal();
 
-        // `kat/..` daje po unormowaniu ukośnik na końcu — ten sam katalog, ale inna ścieżka panelu.
+        // dir/.. normalizes to a trailing slash: the same folder, but a different panel path.
         if (!wanted.has_filename() && wanted.has_relative_path()) wanted = wanted.parent_path();
 
         went_to(wanted);
@@ -705,7 +720,7 @@ void Panels::open_destination() {
     modals_->open(asked);
 }
 
-// Historia „Przejdź do…": najnowsze na górze, bez powtórzeń, dwadzieścia.
+// The history of "Go to...": newest at the top, no repeats, twenty entries.
 void Panels::went_to(std::filesystem::path where) {
     std::erase(went_, where);
     went_.insert(went_.begin(), std::move(where));
@@ -713,12 +728,12 @@ void Panels::went_to(std::filesystem::path where) {
     if (went_.size() > 20) went_.resize(20);
 }
 
-// **Wejście do udziału** (U4) — z „Przejdź do…", z historii i z „Ten komputer". Sam serwer daje
-// wykaz udziałów do wyboru; udział — miejsce, do którego da się wejść (`arrive`, więc katalog,
-// którego w udziale nie ma, prowadzi do najbliższego, który jest). Odmowa logowania otwiera okno
-// logowania, każda inna — komunikat po ludzku. Pytanie idzie na puli, a wiersz podpowiedzi mówi,
-// dokąd łączymy, bo serwer, który śpi albo go nie ma, odpowiada po sekundach. Esc porzuca czekanie,
-// a wejście, które człowiek zrobił w międzyczasie, wygrywa — jak przy `arrive`.
+// Entering a share, from "Go to...", from the history and from "This computer". A server alone
+// gives a list of shares to choose from; a share gives a place that can be entered (`arrive`, so a
+// folder missing in the share leads to the nearest one that exists). A login refusal opens the
+// login window, any other failure a readable message. The question runs on the pool, and the hint
+// line says where we are connecting, because a server that is asleep or absent answers after
+// seconds. Esc abandons the wait, and an entry the user made meanwhile wins, as with `arrive`.
 void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share share) {
     const std::size_t side = one == right_ ? 1 : 0;
     const std::uint64_t which = begun_[side];
@@ -729,7 +744,7 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
     hinted_ = side;
     expected_[side] = true;
 
-    // Koniec czekania: podpowiedź schodzi, chyba że w międzyczasie powiedziano coś nowego.
+    // The end of the wait: the hint goes away, unless something new was said meanwhile.
     const auto waited = [this, side] {
         if (hinted_ == side) {
             hint_->text({});
@@ -774,8 +789,8 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
     approaches_[side]->start();
 }
 
-// Wykaz udziałów serwera — okno listy ekranów z innym tytułem; wybrany udział idzie do historii
-// i dalej drogą udziału.
+// The server's list of shares, in the screen list window with another title; the chosen share goes
+// into the history and on the share way.
 void Panels::pick_share(const std::shared_ptr<Panel>& one, talcite::fs::Share server, std::vector<std::string> names) {
     const auto asked = std::make_shared<Roster>(
         filled(Lang::instance().get("share", "list", "title"), {talcite::fs::written(server)}), names, 0);
@@ -800,10 +815,11 @@ void Panels::pick_share(const std::shared_ptr<Panel>& one, talcite::fs::Share se
     modals_->open(asked);
 }
 
-// **Okno logowania** i połączenie z podanym. Hasło idzie prosto do `connect` i nie zostaje ani
-// w oknie, ani tutaj; zła para wraca do tego samego okna z odmową nad polami i z wpisanym
-// użytkownikiem. Udział bez nazwy to logowanie do samego serwera — po nim wykaz udziałów od nowa,
-// z osobnego zadania, bo ciąg dalszy nie może zastąpić obietnicy, której jest ogniwem.
+// The login window and connecting with what was entered. The password goes straight to `connect`
+// and stays neither in the window nor here; a wrong pair comes back to the same window with the
+// refusal above the fields and the user name filled in. A share without a name is a login to the
+// server itself, after which the list of shares is fetched again, from a separate task, because a
+// continuation cannot replace the promise it is a link of.
 void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share share, std::string trouble) {
     talcite::fs::Share root = share;
 
@@ -872,21 +888,20 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
     modals_->open(asked);
 }
 
-// Czynność pod opieką ekranu: obietnica trzymana, bo porzucona nigdy by nie zadziałała; po niej —
-// dobrze czy źle — panele stojące w dotkniętym katalogu czytają się na nowo, bo skopiowane pół
-// pliku też jest na dysku. Komunikat o błędzie zostawiamy wołającemu — tylko on wie, co próbował
-// zrobić. Pusty `touched` to czynność poza katalogami paneli (zapis ustawień): nie ma czego czytać
-// na nowo, a panel jeszcze nigdzie nie stojący też ma pustą drogę.
+// An operation in the screen's care: the promise is kept, because an abandoned one would never
+// run; after it, successful or not, the panels standing in the touched folder are read again,
+// because half a copied file is on the disk too. The error message is left to the caller: only it
+// knows what it tried to do. An empty `touched` is an operation outside the panels' folders (saving
+// the settings): there is nothing to read again, and a panel that has not been anywhere yet also
+// has an empty path.
 //
-// `Promise` nie mówi, czy już przeszła, i to jest decyzja talcite: gdyby mówiła, dałoby się napisać
-// „sprawdź, potem działaj". Obietnica **popycha** — zaznacza się skończoną w swoim `finally` —
-// a skończone przycina następne `tend`. Nie samo `finally`: ciąg dalszy, który usuwałby własną
-// obietnicę, niszczyłby ogniwo w środku jego własnego biegu.
+// `Promise` does not say whether it has finished, and that is a decision of talcite: if it did,
+// one could write "check, then act". The promise pushes instead: it marks itself finished in its
+// `finally`, and the next `tend` trims the finished ones. Not `finally` alone: a continuation that
+// removed its own promise would destroy a link in the middle of its own run.
 //
-// Dawniej była tu klasa `Chores`, która trzymała osobno czynność i ogon, żeby anulować czynność
-// (`stop()`, bez ani jednego wołającego). Od kroku 6c talcite anulowanie ogona dochodzi do źródła,
-// więc wystarcza jedna obietnica; anulowanie wróci jako `Panels::cancel()`, gdy powstanie okno
-// postępu.
+// Cancelling the tail of a chain reaches its source, so one promise is enough for both the
+// operation and its follow-up.
 void Panels::tend(talcite::Promise<void> work, std::filesystem::path touched) {
     std::erase_if(chores_, [](const Chore& one) { return *one.done; });
 
@@ -903,9 +918,10 @@ void Panels::tend(talcite::Promise<void> work, std::filesystem::path touched) {
     chores_.push_back(Chore{std::move(kept), done});
 }
 
-// Biblioteka zdjęta ze spisu na stronie `Libraries` przestaje być biblioteką także na dysku: dostaje
-// znacznik zapomnienia (`forgotten`), bo inaczej `found` dalej by ją widziało. Historia zostaje —
-// ponowne założenie wraca z nią. Po zapisie czynny panel czyta się na nowo, żeby soczewka zgasła.
+// A library removed from the list on the Libraries page stops being a library on disk too: it gets
+// the forgotten marker (`forgotten`), because otherwise `found` would still see it. The history
+// stays, and creating the library again brings it back. After the write the active panel is read
+// again, so that the lens goes out.
 void Panels::unlisted(const std::vector<shelf::Library>& before) {
     const std::vector<shelf::Library> now = libraries(settings_);
     const codecs::Json json = codecs::json();
@@ -934,42 +950,46 @@ void Panels::unlisted(const std::vector<shelf::Library>& before) {
          {});
 }
 
-// **Zapisy opisu biblioteki idą po kolei, w porządku czynności człowieka.** OK w oknie biblioteki,
-// a zaraz potem Forget, dawały dwa zapisy `library.json` na puli naraz — i wygrywał ten, który
-// później doszedł do dysku, a nie ten, który człowiek zrobił później: biblioteka zapomniana wracała.
-// Każdy następny zapis czeka więc na poprzedni, udany czy nie (`all_settled`).
+// Writes of the library description go one after another, in the order of the user's actions.
+// Otherwise OK in the library window followed at once by Forget would give two writes of the
+// library file on the pool at the same time, and the one that reached the disk later would win
+// rather than the one the user made later, bringing a forgotten library back. So each next write
+// waits for the previous one, successful or not (`all_settled`).
 talcite::Promise<void> Panels::after_library_writes() const {
     if (!library_writes_.has_value()) return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 
     return talcite::Promise<void>::all_settled(talcite::Promise<void>{*library_writes_});
 }
 
+// Remembers the latest library write, so that the next one waits for it.
 void Panels::library_written(const talcite::Promise<void>& write) { library_writes_.emplace(write); }
 
-// Pomoc pod F1 — **okno, nie kartka**, więc idzie drogą okna opcji, a nie podglądu: nowa zasłona
-// przy każdym otwarciu, `modals_->open`, i tyle. Panele, menu i pasek klawiszy zostają na miejscu
-// i widać je spod okna.
+// Help under F1 is a window, not a page, so it goes the way of the options window, not of the
+// viewer: a new modal on every opening, `modals_->open`, and that is all. The panels, the menu
+// and the key bar stay in place and can be seen under the window.
 //
-// Nowa przy każdym otwarciu, nie jedna trzymana na stałe: treść składa się z `Lang`, a język
-// zmienia się w opcjach bez ponownego uruchomienia — okno trzymane w polu mówiłoby dalej po
-// staremu.
+// A new one on every opening, not one kept for good: the content is built from `Lang`, and the
+// language changes in the options without a restart, so a window kept in a field would go on
+// speaking the old one.
 void Panels::open_help() { modals_->open(std::make_shared<Help>()); }
 
-// Okno „O programie" z szwem obrazów: logo czyta się z pliku dopiero teraz i rysuje zawsze, tak
-// dobrze, jak pozwala terminal — o tym decyduje talcite.
+// The About window with the image seam: the logo is read from its file only now and is always
+// drawn as well as the terminal allows, which talcite decides.
 void Panels::open_about() { modals_->open(std::make_shared<About>(images_)); }
 
-// `Library settings`: rozpoznanie na puli — przez `fs::list`, żeby iść tą samą drogą co
-// odwiedziny — i biblioteka tego korzenia z dysku (`found`, o ile to ten sam korzeń), potem okno
-// z gotowym zgadnięciem i wpisem, który już jest. Okno oddaje wartość, a **prawdę pisze ekran na
-// dysku**: po OK `.twa` z tym, co stoi w polach (`founded` — na istniejącej bibliotece to zmiana,
-// historia zostaje), po Forget znacznik zapomnienia (`forgotten` — historii też nie rusza). Spis
-// znanych korzeni w ustawieniach idzie za tym: wpis tego korzenia wypada i po OK wchodzi na nowo.
-// Dopiero po zapisie katalog czynnego panelu idzie na nowo, żeby soczewka pokazała się (albo znikła)
-// od razu. Puste `root` to katalog czynnego panelu; strona `Libraries` w opcjach prosi o to samo
-// z korzeniem wpisu.
+// "Library settings...": recognition on the pool (through `fs::list`, to go the same way as a
+// visit) and the library of this root from disk (`found`, if it is the same root), then the window
+// with the ready guess and the existing entry. The window returns a value, and the screen writes
+// the truth to disk: after OK, .twa with what is in the fields (`founded`; on an existing library
+// this is a change and the history stays), after Forget the forgotten marker (`forgotten`, which
+// does not touch the history either). The list of known roots in the settings follows: the entry
+// of this root drops out and after OK goes in again. Only after the write is the active panel's
+// folder read again, so that the lens appears (or disappears) at once. An empty `root` means the
+// active panel's folder; the Libraries page in the options asks for the same with the entry's
+// root.
 void Panels::open_library(std::filesystem::path root) {
-    // Na „Ten komputer" korzeniem jest miejsce pod wskazaniem — bez niego nie ma czego zakładać.
+    // In "This computer" the root is the place under the cursor; without one there is nothing to
+    // create.
     if (root.empty() && active_->computer()) {
         const Place* spot = active_->place();
 
@@ -982,8 +1002,9 @@ void Panels::open_library(std::filesystem::path root) {
 
     const codecs::Xml xml = readers_.xml;
 
-    // Obietnicę trzeba trzymać: ogniwa należą do obietnicy zwróconej z `then`, a gdy ta ginie,
-    // giną z nią — jak przy odwiedzinach w `visits_`. Poprzednie rozpoznanie anulujemy, jak tam.
+    // The promise must be kept: the links belong to the promise returned from `then`, and when it
+    // dies they die with it, as with the visits in `visits_`. The previous recognition is cancelled,
+    // as there.
     dropped(inspection_);
 
     const codecs::Json json = codecs::json();
@@ -1046,10 +1067,11 @@ void Panels::open_library(std::filesystem::path root) {
     inspection_->start();
 }
 
-// Okno karty pozycji pod wskazaniem czynnego panelu (`Command → Card…`, Alt+C). Bez pozycji —
-// `..`, plik nierozpoznany, katalog poza półką — nic: nie ma o czym mówić. Okno dostaje pozycję,
-// półkę (układ do zapisu) i szew XML, a dysku przy otwarciu nie czyta. Po zapisie NFO katalog czyta
-// się na nowo, żeby panel pokazał opis z pliku, a nie z nazwy.
+// The card window for the item under the active panel's cursor (Command → Card..., Alt+C).
+// Without an item (.., an unrecognized file, a folder off the shelf) nothing happens: there is
+// nothing to tell. The window gets the item, the shelf (the layout for writing) and the XML seam,
+// and does not read the disk on opening. After the NFO is written the folder is read again, so
+// that the panel shows the description from the file, not from the name.
 void Panels::open_card() {
     const shelf::Item* item = active_->item();
 
@@ -1059,7 +1081,8 @@ void Panels::open_card() {
 
     if (!on.has_value()) return;
 
-    // Bez źródeł (pusta lista dziedziny w `metadata`) karta sama chowa szukanie w sieci.
+    // Without sources (an empty list for the realm in the metadata settings) the card hides the web
+    // search by itself.
     const auto made = std::make_shared<CardDialog>(*item, *on, readers_.xml, searched(settings_, sources_, on->realm), images_);
     const std::weak_ptr<CardDialog> weak = made;
 
@@ -1072,25 +1095,27 @@ void Panels::open_card() {
     modals_->open(made);
 }
 
-// Okno opcji. Wykazy skórek i języków leżą na dysku, więc czyta je pula (`skins::all`,
-// `Lang::all`), a okno otwiera się dopiero z gotowymi (`Offers`) — samo niczego nie czyta.
+// The options window. The lists of skins and languages live on disk, so the pool reads them
+// (`skins::all`, `Lang::all`), and the window opens only with them ready (`Offers`); it reads
+// nothing itself.
 //
-// Ekran nie odróżnia OK od Cancel po samym zamknięciu, więc pyta okno (`changed`); po Cancel nie
-// ma czego zakładać, bo magazyn się nie zmienił. **Zmiany nakłada ekran**: okno czyta ustawienia,
-// a pisze tylko wtedy, gdy ekran każe mu to zrobić do swojego `Settings&` (`apply`). Skórka
-// czyta się na puli i zakłada, gdy przyjdzie (`skins::read` i korzeń); **nowy język** tak samo
-// (`Lang::read`), a gdy już mówi, ekran składa od nowa to, co ze słów zbudował raz: pasek menu,
-// pasek klawiszy i przesianie obu paneli (nagłówki, wiersz stanu). Dopiero gdy oba odczyty się
-// rozstrzygną, mówimy `PreferencesEvent`, bo `Program` stroi pozostałe ekrany (`tune`) skórką,
-// którą noszą panele, a one składają wtedy swoje paski z bieżącego `Lang`. Języka, którego nie da
-// się wczytać, nie ma — `Lang` zostaje przy dawnych słowach, a komunikat mówi, czego zabrakło.
-// Barwność i znaki mieszkają w `Setup` biblioteki, którego ekran nie zna, więc mówimy, **co się
-// stało** (`restyle`), a `Program` składa `Setup` od nowa. Skórki, której nie da się wczytać, nie
-// zakładamy — zostaje komunikat z `what()`, który nazywa plik; w pliku ustawień nazwa zostaje, bo
-// tak człowiek postanowił, a przy następnym starcie program spadnie na wbudowaną. Gdy okno
-// zamknęło się, bo strona bibliotek prosiła o okno biblioteki (`shelved`), to okno otwiera się na
-// końcu — z listą już po zmianach. Wołający może wskazać stronę, na której okno staje (U2: „Wpisz
-// klucz…" z okna planu otwiera od razu Klucze).
+// The screen cannot tell OK from Cancel by the closing alone, so it asks the window (`changed`);
+// after Cancel there is nothing to apply, because the store has not changed. The screen applies
+// the changes: the window reads the settings and writes only when the screen tells it to, into
+// the screen's `Settings&` (`apply`). A skin is read on the pool and applied when it arrives
+// (`skins::read` and the root); a new language likewise (`Lang::read`), and once it speaks, the
+// screen rebuilds what it built from words once: the menu bar, the key bar and a refresh of both
+// panels (headers, status line). Only when both readings have settled do we announce a
+// `PreferencesEvent`, because `Program` tunes the other screens (`tune`) with the skin the panels
+// wear, and they then build their bars from the current `Lang`. A language that cannot be loaded
+// is not there: `Lang` keeps the old words, and a message says what was missing. Colors and glyphs
+// live in the library's `Setup`, which the screen does not know, so we say what happened
+// (`restyle`), and `Program` rebuilds the `Setup`. A skin that cannot be loaded is not applied: a
+// message from `what()` remains, naming the file; the name stays in the settings file, because
+// that is what the user chose, and at the next start the program falls back to the built-in one.
+// When the window closed because the Libraries page asked for the library window (`shelved`), that
+// window opens at the end, with the list already changed. The caller can name the page the window
+// opens on ("Enter the key..." in the plan window opens Keys straight away).
 void Panels::open_options(std::string section) {
     const auto offers = std::make_shared<Offers>();
 
@@ -1104,8 +1129,8 @@ void Panels::open_options(std::string section) {
     talcite::Promise<void> languages =
         Lang::named().then([offers](std::vector<Spoken> made) { offers->languages = std::move(made); });
 
-    // Wykaz skórek albo języków, który się nie przeczytał, nie zamyka drogi do opcji: okno otwiera się
-    // z tym, co przyszło (`all_settled`), a nie wcale.
+    // A list of skins or languages that could not be read does not block the way to the options:
+    // the window opens with what arrived (`all_settled`) rather than not at all.
     tend(talcite::Promise<void>::all_settled(std::move(skins), std::move(languages))
              .here()
              .then([this, offers, section] {
@@ -1135,10 +1160,11 @@ void Panels::open_options(std::string section) {
 
                      const Settings& now = settings_;
 
-                     // Opcje dotyczą też ekranów, których panele nie znają — edytora na liście
-                     // ekranów. Mówimy, że zatwierdzono, gdy skórka i język już są (albo wiadomo, że
-                     // ich nie będzie); kto trzyma ekrany, ten je stroi. Każdy odczyt zgłasza swój
-                     // kłopot sam, a złączenie czeka na oba, jakkolwiek się skończą.
+                     // The options also concern screens the panels do not know, such as an editor
+                     // in the screen list. We announce the confirmation when the skin and the
+                     // language are there (or it is known they will not be); whoever holds the
+                     // screens tunes them. Each reading reports its own trouble, and the join waits
+                     // for both, however they end.
                      const auto noted = [this](const std::exception& why) {
                          if (!cancelled(why)) failed(*modals_, why.what());
                      };
@@ -1180,11 +1206,11 @@ void Panels::open_options(std::string section) {
                          now.get<std::string>("appearance", "pictures") != pictured)
                          restyle();
 
-                     // Przełączniki i kolumny z ustawień na oba panele — inaczej strona `Panel`
-                     // w opcjach działałaby dopiero po ponownym uruchomieniu. Nowe kolumny panel
-                     // przesiewa sam, katalogu nie czyta na nowo.
-                     // Zapis rozmiarów (U5) jest wspólny dla całego programu; panele przesiewają
-                     // się po zmianie, a ramka podglądu bierze go przy następnej zapowiedzi.
+                     // The switches and columns from the settings go to both panels; otherwise the
+                     // Panel page of the options would take effect only after a restart. The panel
+                     // re-sifts new columns itself and does not read the folder again.
+                     // How sizes are written is shared by the whole program; the panels re-sift
+                     // after a change, and the viewer frame takes it on its next announcement.
                      const Sizes was = sizes();
                      const Sizes wanted = sizes_of(now);
 
@@ -1216,21 +1242,22 @@ void Panels::open_options(std::string section) {
          {});
 }
 
-// F2: menu użytkownika — w `usermenu.cpp`.
+// F2: the user menu, in usermenu.cpp.
 void Panels::open_user_menu() {
-    // Polecenia podręcznika biegną w katalogu panelu; „Ten komputer" katalogiem nie jest.
+    // The user menu's commands run in the panel's folder; "This computer" is not a folder.
     if (active_->computer()) return;
 
     UserMenu::open(*this);
 }
 
-// F10 kończy z każdego miejsca — także wtedy, gdy ognisko siedzi w wierszu polecenia, który klawiszy
-// funkcyjnych nie bierze. Tab przechodzi na drugi panel, jak w MC — bez wędrówki po wszystkim, co
-// ognisko bierze: wiersz polecenia dostaje je inaczej. Oba dochodzą tu dopiero wtedy, gdy nikt niżej
-// klawisza nie wziął, więc otwarte menu Tab i F10 dalej dostaje pierwsze.
+// F10 quits from anywhere, also when the focus is in the command line, which does not take function
+// keys. Tab moves to the other panel, as in MC, without walking through everything that takes the
+// focus: the command line gets it another way. Both arrive here only when nobody lower down took
+// the key, so an open menu still gets Tab and F10 first.
 bool Panels::handle(talcite::ui::KeyEvent& what) {
-    // Alt+F1 i Alt+F2 — „Ten komputer" w lewym i prawym panelu, jak wybór dysku w Farze. Klawisz
-    // stały, nie z `Lang`, bo mówi o stronie, a nie o czynności. Panel dostaje też ognisko.
+    // Alt+F1 and Alt+F2 open "This computer" in the left and right panel, like the drive choice in
+    // Far. The key is fixed, not from `Lang`, because it names a side, not an action. The panel
+    // also gets the focus.
     if (what.mods().alt && !what.mods().ctrl &&
         (what.key().code() == talcite::ui::Code::f1 || what.key().code() == talcite::ui::Code::f2)) {
         const std::shared_ptr<Panel>& one = what.key().code() == talcite::ui::Code::f1 ? left_ : right_;
@@ -1243,15 +1270,15 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         return true;
     }
 
-    // „Przejdź do…" pod skrótem z `Lang`, jak karta i porządkowanie.
+    // "Go to..." under a shortcut from `Lang`, like the card and tidying up.
     if (struck(Lang::instance().get("panel", "destination", "shortcut"), what.key())) {
         open_destination();
 
         return true;
     }
 
-    // Esc porzuca czekanie na miejsce z pamięci (`arrive`) i odczyt, który jeszcze biegnie — panel
-    // zostaje tam, gdzie był, a panel, który nie był jeszcze nigdzie, staje na „Ten komputer".
+    // Esc abandons the wait for a remembered place (`arrive`) and a reading still running: the panel
+    // stays where it was, and a panel that has not been anywhere yet goes to "This computer".
     if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl) {
         const std::size_t side = active_ == right_ ? 1 : 0;
 
@@ -1268,16 +1295,16 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         }
     }
 
-    // Ctrl+R odświeża czynny panel — jak `Rescan` w menu, bo to ta sama czynność.
+    // Ctrl+R refreshes the active panel, like Rescan in the menu, because it is the same action.
     if (what.key().letter() == U'r' && what.mods().ctrl && !what.mods().alt) {
         visit(active_, active_->where());
 
         return true;
     }
 
-    // **Alt+kropka** przełącza ukryte pliki — tak ma to MC (`ShowHidden = alt-dot`), a Ctrl+H
-    // nie ma jak: na terminalu to ten sam bajt, co Backspace, i dochodzi jako Backspace.
-    // W MC to jedno ustawienie na oba panele, nie cecha panelu, więc przestawiamy oba i zapisujemy.
+    // Alt+dot toggles hidden files, as MC has it (ShowHidden = alt-dot); Ctrl+H cannot: on a
+    // terminal it is the same byte as Backspace and arrives as Backspace. In MC this is one setting
+    // for both panels, not a property of a panel, so we switch both and save.
     if (what.key().letter() == U'.' && what.mods().alt && !what.mods().ctrl) {
         Settings& settings = settings_;
 
@@ -1291,10 +1318,10 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         return true;
     }
 
-    // Alt+strzałka chodzi po śladzie wędrówki panelu, jak w MC. Ślad wie, gdzie panel był;
-    // czytanie katalogu należy do ekranu, więc przestawiamy numer i wchodzimy tam, gdzie każe.
-    // Katalog, którego już nie ma, zostawia numer przestawiony — ślad jest zapisem wędrówki,
-    // a nie obietnicą, że wszystko dalej stoi.
+    // Alt+arrow walks the panel's trail, as in MC. The trail knows where the panel has been; reading
+    // the folder belongs to the screen, so we move the position and enter where it says. A folder
+    // that no longer exists leaves the position moved: the trail is a record of the walk, not a
+    // promise that everything still stands.
     if (what.mods().alt && !what.mods().ctrl) {
         const talcite::ui::Code code = what.key().code();
 
@@ -1308,24 +1335,24 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         }
     }
 
-    // **Karta pod skrótem z `Lang`** — klawisz własny twa, więc mówi językiem człowieka: Alt+C
-    // po angielsku, Alt+K po polsku. Stoi za klawiszami MC, więc skrót, który by w któryś z nich
-    // trafił, przegrywa — i próba skrótu w danym języku to wychwytuje. Pytamy przy każdym klawiszu:
-    // wpis jest krótki, a język przestawia się w opcjach bez ponownego uruchomienia.
+    // The card under a shortcut from `Lang`: a key of twa's own, so it speaks the user's language,
+    // Alt+C in English, Alt+K in Polish. It comes after the MC keys, so a shortcut that hits one of
+    // them loses, and the shortcut trial for each language catches that. We ask on every key: the
+    // entry is short, and the language changes in the options without a restart.
     if (struck(Lang::instance().get("command", "card", "shortcut"), what.key())) {
         open_card();
 
         return true;
     }
 
-    // Uporządkuj — skrót z `Lang` tak samo jak karta: Alt+T po angielsku, Alt+U po polsku.
+    // Tidy up: a shortcut from `Lang`, like the card, Alt+T in English, Alt+U in Polish.
     if (struck(Lang::instance().get("command", "tidy", "shortcut"), what.key())) {
         open_tidy();
 
         return true;
     }
 
-    // Cofnij i ponów na bibliotece pod aktywnym panelem: Ctrl+Z i Ctrl+Y, też z `Lang`.
+    // Undo and redo on the library under the active panel: Ctrl+Z and Ctrl+Y, also from `Lang`.
     if (struck(Lang::instance().get("command", "undo", "shortcut"), what.key())) {
         undo_library();
 
@@ -1338,8 +1365,8 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         return true;
     }
 
-    // `+`, `-`, `*` jak w MC: zaznacz po wzorcu, odznacz po wzorcu, odwróć. Dochodzą tu tylko
-    // wtedy, gdy ognisko ma tabela — wiersz polecenia bierze je jako litery.
+    // +, - and * as in MC: select by pattern, unselect by pattern, invert. They arrive here only when
+    // the table has the focus; the command line takes them as characters.
     if (!what.mods().ctrl && !what.mods().alt && active_->table()->focused()) {
         switch (what.key().letter()) {
             case U'+': Menus::selecting(*this, true); return true;
@@ -1349,8 +1376,8 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         }
     }
 
-    // Tab przy widoku w miejscu drugiego panelu przenosi ognisko do widoku (przewijanie podglądu,
-    // jak w MC), a drugi Tab wraca do panelu, za którego wskazaniem widok idzie.
+    // Tab, with a view in place of the other panel, moves the focus into the view (to scroll the
+    // preview, as in MC), and a second Tab returns to the panel whose cursor the view follows.
     if (what.key() == talcite::ui::Code::tab) {
         const std::size_t other = active_ == right_ ? 0 : 1;
 
@@ -1372,16 +1399,16 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
     return Root::handle(what);
 }
 
-// **Tryb strony (U6)**: w pudełku strony staje panel, szybki podgląd albo Info. Widok jest jeden
-// naraz, jak w MC — widok po drugiej stronie wraca wtedy do listy, bo patrzyłby na siebie. Panel
-// zdjęty z drzewa niczego nie traci: ślad, porządek, zaznaczenia i treść czekają w nim samym,
-// a odświeżenia z dysku dochodzą do niego jak zawsze. Czynny panel nie może zniknąć pod widokiem,
-// więc ognisko idzie wtedy na drugi panel — tak robi MC przy `Quick view` z menu czynnej strony.
-// Gdzie stoi demon udostępniania — dla prób; program znajduje go sam.
+// Where the sharing daemon lives, for trials; the program finds it by itself.
 void Panels::sharing_at(std::filesystem::path runtime, std::optional<talcite::Command> daemon) {
     shareroom_->at(std::move(runtime), std::move(daemon));
 }
 
+// The mode of a side: its box holds the panel, Quick view or Info. Only one view at a time, as in
+// MC: a view on the other side then returns to the listing, because it would be looking at itself.
+// A panel taken off the tree loses nothing: its trail, order, selection and content wait in it,
+// and refreshes from disk reach it as always. The active panel cannot disappear under a view, so
+// the focus then goes to the other panel, as MC does with Quick view from the active side's menu.
 void Panels::look(std::size_t side, Look how) {
     if (side > 1 || looks_[side] == how) return;
 
@@ -1404,21 +1431,21 @@ void Panels::look(std::size_t side, Look how) {
 
     looks_[side] = how;
 
-    // Zdjęty widok mógł mieć ognisko; czynny panel mógł zostać przykryty.
+    // The removed view may have had the focus; the active panel may have been covered.
     if (how != Look::listing && active_ == mine) theirs->table()->focus();
     else if (inside || focused_node() == nullptr) active_->table()->focus();
 
     looked();
 }
 
-// Panel, który ma dostać ognisko albo treść na oczach człowieka, wraca na swoją stronę.
+// A panel that is to get the focus, or content in front of the user, returns to its side.
 void Panels::shown(const std::shared_ptr<Panel>& one) {
     const std::size_t side = one == left_ ? 0 : 1;
 
     if (looks_[side] != Look::listing) look(side, Look::listing);
 }
 
-// Widok po jednej stronie idzie za wskazaniem panelu po drugiej.
+// The view on one side follows the cursor of the panel on the other.
 void Panels::looked() {
     for (std::size_t side = 0; side < 2; ++side) {
         if (looks_[side] == Look::listing) continue;
@@ -1430,7 +1457,7 @@ void Panels::looked() {
     }
 }
 
-// Czy węzeł leży w widoku, który stoi teraz w miejscu panelu.
+// Whether the node lies in a view that now stands in place of a panel.
 bool Panels::watched(const talcite::ui::Node& one) const {
     for (const talcite::ui::Handler* at = &one; at != nullptr; at = at->parent())
         if (at == quick_.get() || at == info_.get()) return true;
@@ -1438,11 +1465,11 @@ bool Panels::watched(const talcite::ui::Node& one) const {
     return false;
 }
 
-// **Przedrostek Ctrl+X, jak w MC** (`mc.default.keymap`: `PanelQuickView = q`, `PanelInfo = i`
-// pod `ctrl-x`). Klawisz po przedrostku należy do przedrostka, nie do ogniska — dlatego tu,
-// w `foresee`, zanim zobaczy go panel, który literę wziąłby do szukania. Przedrostek trwa jeden
-// klawisz: litera robi swoje, Esc i każdy inny klawisz tylko go porzuca. Wiersz podpowiedzi mówi,
-// że czekamy. Przy otwartym oknie przedrostka nie ma — okno ma własne klawisze.
+// The Ctrl+X prefix, as in MC (mc.default.keymap: PanelQuickView = q, PanelInfo = i under ctrl-x).
+// The key after the prefix belongs to the prefix, not to the focus, hence here in `foresee`,
+// before the panel sees it, which would take the letter for searching. The prefix lasts one key:
+// the letter does its thing, Esc and any other key just abandon it. The hint line says that we
+// are waiting. With a window open there is no prefix: the window has its own keys.
 bool Panels::foresee(talcite::ui::KeyEvent& what) {
     const talcite::ui::Mods mods = what.mods();
 

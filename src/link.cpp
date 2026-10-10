@@ -18,14 +18,16 @@
 
 #include "flights.hpp"
 
-// **twa po stronie rozmowy z demonem** (S1b). `reached` łączy się z demonem, który już działa —
-// pustka, gdy nikt nie słucha. `summoned` budzi go, gdy trzeba: puszcza program wolno
-// (`Child::detached`) i puka do gniazda, aż demon wstanie albo minie cierpliwość. Dwie kopie twa
-// budzące demona naraz nie szkodzą — druga kopia demona trafi na blokadę i skończy od razu.
+// twa's side of the conversation with the daemon. `reached` connects to a daemon that is already
+// running, and gives nothing when no one listens. `summoned` wakes it when needed: it lets the
+// program run on its own (`Child::detached`) and knocks at the socket until the daemon is up or
+// patience runs out. Two copies of twa waking the daemon at once do no harm: the second copy of
+// the daemon runs into the lock and ends at once.
 //
-// Pytanie (`asked`) dostaje odpowiedź po numerze, więc może ich lecieć kilka naraz. Zdarzenia
-// (`told`) czekają w kolejce na tego, kto zapyta — najwyżej tysiąc; starsze przepadają, bo ważne
-// jest tylko ostatnie zdanie o stanie. Koniec rozmowy odmawia wszystkim, którzy czekają.
+// A request (`asked`) gets its answer by number, so several can be in flight at once. Events
+// (`told`) wait in a queue for whoever asks for them, a thousand at most; older ones are dropped,
+// because only the latest word about the state matters. The end of the conversation rejects
+// everyone who is still waiting.
 namespace twa::share {
 
 namespace {
@@ -72,8 +74,12 @@ struct Link::Held {
     Held(const Held&) = delete;
     Held& operator=(const Held&) = delete;
 
+    // Closes the conversation when the last copy of the link lets go of it.
     ~Held() { talk.close(); }
 
+    // Reads the next message from the daemon and hands it on, then reads again. A closed or failed
+    // conversation ends the link for everyone waiting. The pending read is held in `flights`, which
+    // keeps its promise alive until it settles.
     static void read(const std::shared_ptr<Held>& self) {
         const std::weak_ptr<Held> weak = self;
         const std::uint64_t mine = self->flights.opened();
@@ -108,7 +114,8 @@ struct Link::Held {
         next.start();
     }
 
-    // Odpowiedź do tego, kto pytał; zdarzenie do tego, kto czeka, albo do kolejki.
+    // An answer goes to whoever asked; an event goes to whoever waits for one, or to the queue. An
+    // answer without `ok` and without an error counts as the error "bad".
     static void heard(const std::shared_ptr<Held>& self, Value got) {
         if (const Value* re = talcite::json::member(got, "re"); re != nullptr && re->integer() != nullptr) {
             std::optional<Waiting> asker;
@@ -160,6 +167,8 @@ struct Link::Held {
         listener->resolve(std::move(got));
     }
 
+    // Ends the conversation once: everyone waiting for an answer or an event is rejected with the
+    // reason, and later requests are rejected with it too.
     static void ended(const std::shared_ptr<Held>& self, const std::exception_ptr& why) {
         std::map<std::int64_t, Waiting> askers;
         std::deque<Listening> listeners;
@@ -183,11 +192,11 @@ struct Link::Held {
 
 namespace {
 
-// Jedno pukanie: rozmowa albo pustka, nigdy odmowa — nikt nie słucha to wynik, nie kłopot.
-// `all_settled` czeka na koniec łączenia bez względu na wynik, a rozstrzygnięta obietnica oddaje
-// wynik od ręki. Po drugiej stronie musi być ten sam użytkownik: na starszym Windows adres demona to
-// rura nazwana, a nazwy rur są wspólne dla całej maszyny — ktoś inny mógłby udawać demona, a do
-// demona idą kody zaproszeń.
+// One knock: a conversation or nothing, never a rejection, since nobody listening is a result, not
+// a trouble. `all_settled` waits for the connection attempt to end whatever its outcome, and a
+// settled promise gives its result at once. The other side must be the same user: on older
+// Windows the daemon's address is a named pipe, and pipe names are shared by the whole machine,
+// so someone else could pretend to be the daemon, and invitation codes go to the daemon.
 talcite::Promise<std::optional<talcite::net::Stream>> knocked(const stdfs::path& runtime) {
     talcite::Promise<talcite::net::Stream> joining =
         talcite::net::Stream::connect(talcite::net::Address::local(talcite::fs::to_string(socket_in(runtime))), connecting);
@@ -206,6 +215,7 @@ talcite::Promise<std::optional<talcite::net::Stream>> knocked(const stdfs::path&
     });
 }
 
+// Knocks every `knocking` until the daemon answers, and fails once `until` has passed.
 talcite::Promise<Link> waited(stdfs::path runtime, codecs::Json json, std::chrono::steady_clock::time_point until) {
     return Link::reached(runtime, json).then([runtime, json, until](std::optional<Link> got) -> talcite::Promise<Link> {
         if (got) return talcite::Promise<Link>{[one = std::move(*got)](auto resolve, auto) { resolve(one); }};
@@ -218,6 +228,8 @@ talcite::Promise<Link> waited(stdfs::path runtime, codecs::Json json, std::chron
 
 }
 
+// Connects to a daemon that is already running and starts reading from it; nothing when no one
+// listens.
 talcite::Promise<std::optional<Link>> Link::reached(stdfs::path runtime, codecs::Json json) {
     return knocked(runtime).then([json](std::optional<talcite::net::Stream> one) -> std::optional<Link> {
         if (!one) return std::nullopt;
@@ -230,6 +242,8 @@ talcite::Promise<std::optional<Link>> Link::reached(stdfs::path runtime, codecs:
     });
 }
 
+// Connects to the daemon, starting it detached first when it is not running, and waits for it at
+// most `patience`.
 talcite::Promise<Link> Link::summoned(stdfs::path runtime, codecs::Json json, talcite::Command daemon,
                                       std::chrono::milliseconds patience) {
     return reached(runtime, json)
@@ -243,6 +257,8 @@ talcite::Promise<Link> Link::summoned(stdfs::path runtime, codecs::Json json, ta
         });
 }
 
+// Sends a request with its own number and the fields of `with`; the promise settles when the
+// answer with that number comes back, or rejects when the conversation is over.
 talcite::Promise<Answer> Link::asked(std::string ask, Object with) const {
     const std::shared_ptr<Held> self = held_;
 
@@ -272,11 +288,14 @@ talcite::Promise<Answer> Link::asked(std::string ask, Object with) const {
 
         for (Member& one : with) message.push_back(std::move(one));
 
-        // Kłopot pisania zrywa rozmowę, a jej koniec odmówi temu pytaniu — tu nie ma czego robić.
+        // A failed write breaks the conversation, and its end rejects this request; there is
+        // nothing to do here.
         static_cast<void>(self->talk.said(Value{std::move(message)}));
     }};
 }
 
+// The next event from the daemon: from the queue when one waits there, otherwise the next one to
+// come. Rejects when the conversation is over and the queue is empty.
 talcite::Promise<Value> Link::told() const {
     const std::shared_ptr<Held> self = held_;
 
@@ -313,6 +332,7 @@ talcite::Promise<Value> Link::told() const {
     }};
 }
 
+// Closes the conversation and lets go of it; the link is closed afterwards.
 void Link::close() {
     if (!held_) return;
 

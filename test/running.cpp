@@ -59,8 +59,8 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Katalog z plikiem `plik.txt` (`abc`) i podkatalogiem; program zaczyna w katalogu bieżącym,
-// więc próba na czas życia programu do niego wchodzi.
+// A directory with the file plik.txt (holding "abc") and a subdirectory. The program starts in the
+// current directory, so a trial enters it for the program's lifetime.
 stdfs::path nook() {
     const stdfs::path made = nooked("twa-program");
 
@@ -71,20 +71,25 @@ stdfs::path nook() {
     return made;
 }
 
-// Atrapa źródła pod nazwą TMDB: na każde pytanie jeden kandydat.
+// A stand-in source named TMDB: every search gives one candidate.
 class Told : public twa::shelf::Source {
 public:
+    // Always rejects: the stand-in has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(twa::shelf::Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 
+    // The name shown to the user, as for the real TMDB source.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The id of the real TMDB source.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // Takes every kind.
     [[nodiscard]] bool suits(twa::shelf::Kind) const override { return true; }
 
+    // Counts the call and answers with Heat (1995), TMDB id 949.
     [[nodiscard]] talcite::Promise<std::vector<twa::shelf::Candidate>> seek(twa::shelf::Identity,
                                                                            twa::shelf::Tongue) override {
         calls.fetch_add(1);
@@ -100,6 +105,7 @@ public:
             [made](auto resolve, auto) { resolve(std::vector<twa::shelf::Candidate>{made}); }};
     }
 
+    // The candidate's own card, unchanged.
     [[nodiscard]] talcite::Promise<twa::shelf::Card> detail(twa::shelf::Candidate one, twa::shelf::Tongue) override {
         return talcite::Promise<twa::shelf::Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
@@ -110,6 +116,7 @@ public:
 struct Here {
     stdfs::path was;
 
+    // Enters the directory, remembering the current one.
     explicit Here(const stdfs::path& where) {
         std::error_code why;
 
@@ -117,6 +124,7 @@ struct Here {
         stdfs::current_path(where, why);
     }
 
+    // Returns to the directory that was current before.
     ~Here() {
         std::error_code why;
 
@@ -129,7 +137,7 @@ struct Here {
     Here& operator=(Here&&) = delete;
 };
 
-// Podręcznik pod ścieżką, o którą pyta ekran — w podstawionym katalogu ustawień.
+// Writes a handbook at the path the screen asks for, in the substituted settings directory.
 void booked(const std::string& json) {
     std::error_code why;
 
@@ -138,13 +146,14 @@ void booked(const std::string& json) {
     std::ofstream{twa::Handbook::where(), std::ios::binary} << json;
 }
 
+// Removes the handbook written by `booked`.
 void unbooked() {
     std::error_code why;
 
     stdfs::remove(twa::Handbook::where(), why);
 }
 
-// PNG 1x1 z danymi — prawdziwy dekoder go przyjmie.
+// Writes a 1x1 PNG with data, which the real decoder accepts.
 void pictured(const stdfs::path& where) {
     std::ofstream out{where, std::ios::binary};
 
@@ -158,12 +167,13 @@ void pictured(const stdfs::path& where) {
     out.write(reinterpret_cast<const char*>(png), sizeof png);
 }
 
-// Plik ustawień próby — świeży za każdym razem i osobny: program czyta ustawienia sam, a to, co
-// zapisała poprzednia próba (OK w opcjach, Alt+kropka), nie ma prawa wejść do następnej. Panele
-// stają w katalogu bieżącym (`panel.start = here`), bo próby tego pliku stawiają tam swoje pliki;
-// start z pamięci i „Ten komputer" sprawdza `starting.cpp`. Język wprost angielski, bo wbudowany
-// `auto` mówiłby językiem systemu, a próby czytają napisy. Stan programu (`state.json`) leży obok
-// pliku ustawień, więc też jest świeży.
+// The trial's settings file, fresh and separate every time: the program reads the settings itself,
+// and whatever a previous trial wrote (OK in the options, Alt+period) must not reach the next one.
+// The panels start in the current directory (`panel.start` set to here), because the trials of this
+// file put their files there; starting from memory and This computer are tested in `starting.cpp`.
+// The language is English outright, because the built-in auto would speak the system's language,
+// and the trials read texts. The program state (state.json) lies next to the settings file, so it
+// is fresh too.
 stdfs::path aside() {
     const stdfs::path made = nooked("twa-program-ustawienia") / "settings.json";
 
@@ -173,8 +183,8 @@ stdfs::path aside() {
     return made;
 }
 
-// Start programu to łańcuch obietnic — ustawienia, język, skórka — więc panele stają dopiero po
-// obrotach pętli. Próba obraca ją, aż staną na terminalu.
+// The program's start is a chain of promises (settings, language, skin), so the panels appear only
+// after turns of the loop. This turns it until they stand on the terminal.
 twa::ui::Panels& begun(talcite::Loop& loop, talcite::Term& term, Program& program) {
     ought(awaited(loop, [&term, &program] {
         try {
@@ -189,8 +199,9 @@ twa::ui::Panels& begun(talcite::Loop& loop, talcite::Term& term, Program& progra
 
 }
 
-// Program składa aplikację: panele są od urodzenia, stoją pierwsze na liście i to je widać.
-TRIAL("Program: panele od urodzenia, na liście i na terminalu") {
+// The program assembles the application: the panels exist from the start, stand first on the list
+// and are the screen shown.
+TRIAL("Program: the panels exist from the start, on the list and on the terminal") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -208,16 +219,16 @@ TRIAL("Program: panele od urodzenia, na liście i na terminalu") {
     ought(&program.screens()[0] == &program.panels());
     ought(term.shown() == &program.panels());
 
-    // Oba panele zaczynają w katalogu bieżącym.
+    // Both panels start in the current directory.
     ought(awaited(loop, [&program, where] {
         return program.panels().left()->where() == where && !program.panels().left()->entries().empty() &&
                program.panels().right()->where() == where;
     }));
 }
 
-// F4 na pliku: edytor dochodzi do listy i staje na terminalu, dostaje plik, a F10 odsyła go
-// i wraca do paneli. Drugie F4 rodzi go od nowa.
-TRIAL("Program: F4 pokazuje edytor, F10 wraca do paneli") {
+// F4 on a file: the editor joins the list, stands on the terminal and gets the file, and F10 sends
+// it away and returns to the panels. A second F4 creates it anew.
+TRIAL("Program: F4 shows the editor, F10 returns to the panels") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -235,7 +246,7 @@ TRIAL("Program: F4 pokazuje edytor, F10 wraca do paneli") {
 
     ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
-    // Wiersz 2 to `plik.txt` (po `..` i `podkatalog`).
+    // Row 2 is plik.txt (after `..` and podkatalog).
     panels.left()->table()->which(2);
 
     ought(pressed(panels, talcite::ui::Code::f4));
@@ -253,13 +264,13 @@ TRIAL("Program: F4 pokazuje edytor, F10 wraca do paneli") {
         return !scribe->draft()->awaiting();
     }));
 
-    // F10 bez zmian odchodzi bez pytania.
+    // F10 without changes leaves without asking.
     ought(pressed(*scribe, talcite::ui::Code::f10));
 
     same(program.screens().many(), std::size_t{1});
     ought(term.shown() == &panels);
 
-    // Drugie F4: nowy edytor, znów na liście.
+    // A second F4: a new editor, on the list again.
     ought(pressed(panels, talcite::ui::Code::f4));
 
     same(program.screens().many(), std::size_t{2});
@@ -267,9 +278,9 @@ TRIAL("Program: F4 pokazuje edytor, F10 wraca do paneli") {
     ought(term.shown() != scribe);
 }
 
-// F3 na pliku: podgląd dochodzi tą samą drogą, a F3 w nim wraca do paneli. Edytor i podgląd
-// stoją na liście razem, a klawisz idzie do tego, który widać.
-TRIAL("Program: F3 pokazuje podgląd, a lista trzyma oba ekrany") {
+// F3 on a file: the preview joins the same way, and F3 in it returns to the panels. The editor and
+// the preview stand on the list together, and a key goes to the one that is shown.
+TRIAL("Program: F3 shows the preview and the list holds both screens") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -297,7 +308,7 @@ TRIAL("Program: F3 pokazuje podgląd, a lista trzyma oba ekrany") {
     same(program.screens().many(), std::size_t{2});
     same(glance->preview()->where(), where / "plik.txt");
 
-    // Teraz jeszcze edytor: trzy ekrany na liście, edytor na terminalu.
+    // Now the editor as well: three screens on the list.
     ought(pressed(*glance, talcite::ui::Code::f3));
     ought(term.shown() == &panels);
     same(program.screens().many(), std::size_t{1});
@@ -309,9 +320,9 @@ TRIAL("Program: F3 pokazuje podgląd, a lista trzyma oba ekrany") {
     ought(dynamic_cast<twa::ui::ViewScreen*>(term.shown()) != nullptr);
 }
 
-// Zapis w edytorze odświeża panele stojące w katalogu pliku — ekrany leżą w osobnych korzeniach
-// i mówią sobie o tym tylko przez `Program`.
-TRIAL("Program: zapis w edytorze odświeża panele") {
+// Saving in the editor refreshes the panels standing in the file's directory. The screens live in
+// separate roots and tell each other about it only through `Program`.
+TRIAL("Program: saving in the editor refreshes the panels") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -358,10 +369,10 @@ TRIAL("Program: zapis w edytorze odświeża panele") {
 }
 
 
-// Szew obrazów idzie z `Program` do podglądu: plik z nagłówkiem PNG otwiera się obrazem, a nie
-// tekstem. Bez szwu byłby tekstem — to samo rozstrzygnięcie, co w `ViewScreen`, tylko że tu sprawdzamy
-// drogę: parser wchodzi w `app/twa.cpp`, a `Program` podaje go dalej.
-TRIAL("Program: szew obrazów dochodzi do podglądu") {
+// The image seam goes from `Program` to the preview: a file with a PNG header opens as an image,
+// not as text. Without the seam it would be text, the same decision as in `ViewScreen`; here the
+// path is tested: the decoder enters in app/twa.cpp, and `Program` passes it on.
+TRIAL("Program: the image seam reaches the preview") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -382,7 +393,7 @@ TRIAL("Program: szew obrazów dochodzi do podglądu") {
 
     ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
-    // Wiersze: `..`, `podkatalog`, `plik.txt`, `zdjecie.png`.
+    // The rows: `..`, podkatalog, plik.txt, zdjecie.png.
     panels.left()->table()->which(3);
 
     ought(pressed(panels, talcite::ui::Code::f3));
@@ -401,9 +412,9 @@ TRIAL("Program: szew obrazów dochodzi do podglądu") {
     same(glance->preview()->format(), talcite::Format::png);
 }
 
-// Źródła i szew obrazów dochodzą od `Program` do paneli: porządkowanie pyta źródło, a „O programie"
-// rysuje logo obrazkiem.
-TRIAL("Program: źródła dochodzą do porządkowania, a szew obrazów do okna O programie") {
+// The sources and the image seam reach the panels from `Program`: tidying up asks the source, and
+// About draws the logo as an image.
+TRIAL("Program: the sources reach tidying up and the image seam reaches the About window") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -437,7 +448,7 @@ TRIAL("Program: źródła dochodzą do porządkowania, a szew obrazów do okna O
 
     panels.modals()->close();
 
-    // Logo w katalogu użytkownika — okno czyta je dopiero przy otwarciu.
+    // The logo lies in the user directory; the window reads it only when it opens.
     const stdfs::path logo = twa::paths::user() / "images" / "tmdb.png";
 
     std::error_code why;
@@ -471,7 +482,8 @@ TRIAL("Program: źródła dochodzą do porządkowania, a szew obrazów do okna O
 
     stdfs::remove(logo, why);
 
-    // Porządkowanie zapisało spis bibliotek — czekamy na plik, żeby nie trafił w następną próbę.
+    // Tidying up stored the list of libraries; wait for the file so the write does not land in the
+    // next trial.
     ought(awaited(loop, [&settings] {
         std::ifstream input{settings.where(), std::ios::binary};
 
@@ -481,9 +493,9 @@ TRIAL("Program: źródła dochodzą do porządkowania, a szew obrazów do okna O
     }));
 }
 
-// Wyjście polecenia z podręcznika (F2 z `view: true`) idzie do podglądu — panele mówią
-// `OutputEvent`, a `Program` woła `ViewScreen::show` pod tytułem polecenia.
-TRIAL("Program: wyjście polecenia z F2 pokazuje się w podglądzie") {
+// The output of a handbook command (F2 with "view": true) goes to the preview: the panels announce
+// an `OutputEvent`, and `Program` calls `ViewScreen::show` under the command's title.
+TRIAL("Program: the output of an F2 command shows in the preview") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -526,9 +538,11 @@ TRIAL("Program: wyjście polecenia z F2 pokazuje się w podglądzie") {
 
 namespace {
 
-// Milcząca konsola, która mówi o sobie `xterm-kitty` — sonda bez rozmowy wnioskuje z tego grafikę.
+// A silent console that calls itself xterm-kitty; without any exchange the probe infers graphics
+// from that.
 class Kitty : public Mute {
 public:
+    // TERM is xterm-kitty; every other variable is as in `Mute`.
     [[nodiscard]] std::optional<std::string> variable(std::string_view name) const override {
         if (name == "TERM") return std::string{"xterm-kitty"};
 
@@ -538,12 +552,13 @@ public:
 
 }
 
-// Skórka i barwność z ustawień: skórkę zakłada `Program` panelom, a barwność oddaje terminalowi
-// — `Term` z życzeniem `mono` mówi o sobie `mono`, choćby terminal umiał więcej. Obrazy
-// (`appearance.pictures`) też są życzeniem: domyślnie piksele, gdy terminal je ma — grafiki nie
-// wyłącza nic, a znaki obrazu to sekstanty, które milcząca konsola próby dopuszcza; `sextants`
-// wyłącza piksele, a `blocks` do tego bierze znaki blokowe.
-TRIAL("Program: skórka z ustawień na panelach, barwność i obrazy w terminalu") {
+// The skin and the color depth come from the settings: `Program` puts the skin on the panels and
+// hands the color depth to the terminal, so a `Term` with the wish mono reports mono even if the
+// terminal can do more. Pictures (`appearance.pictures`) are a wish too: by default pixels when the
+// terminal has them, so nothing turns graphics off, and the picture characters are sextants, which
+// the trial's silent console allows; `sextants` turns pixels off, and `blocks` also takes block
+// characters.
+TRIAL("Program: the skin from the settings on the panels, color depth and pictures in the terminal") {
     twa::Settings settings{aside()};
 
     same(settings.get<std::string>("appearance", "pictures"), std::string{"pixels"});
@@ -560,7 +575,8 @@ TRIAL("Program: skórka z ustawień na panelach, barwność i obrazy w terminalu
     std::ofstream{twa::skins::where() / "proba-program.json", std::ios::binary}
         << R"({"styles":{"twa.normal":{"foreground":"brightred"}}})";
 
-    // Program czyta ustawienia sam, z pliku — tak jak przy starcie — więc próba je tam kładzie.
+    // The program reads the settings itself, from the file, as at startup, so the trial puts them
+    // there.
     settings.set("appearance", "skin", "proba-program");
     settings.set("appearance", "colors", "mono");
     settings.set("panel", "start", "here");
@@ -575,8 +591,8 @@ TRIAL("Program: skórka z ustawień na panelach, barwność i obrazy w terminalu
 
         (void)begun(loop, term, program);
 
-        // `Term::reconfigure` odkłada życzenie na pętlę, więc barwność wchodzi obrót później —
-        // w programie dzieje się to przed pierwszą klatką paneli.
+        // `Term::reconfigure` defers the wish to the loop, so the color depth arrives one turn later;
+        // in the program this happens before the panels' first frame.
         ought(awaited(loop, [&term] { return term.colors() == talcite::Colors::mono; }));
         ought(term.blocks() == talcite::ui::Blocks::sextants);
 
@@ -585,7 +601,8 @@ TRIAL("Program: skórka z ustawień na panelach, barwność i obrazy w terminalu
         ought(!got.foreground.transparent);
         same(static_cast<int>(got.foreground.red), 255);
 
-        // Podgląd i edytor noszą skórkę paneli — dostają ją od programu, same jej nie czytają.
+        // The preview and the editor wear the panels' skin: they get it from the program and do not
+        // read it themselves.
         twa::ui::Panels& panels = program.panels();
 
         ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
@@ -611,8 +628,8 @@ TRIAL("Program: skórka z ustawień na panelach, barwność i obrazy w terminalu
 
     stdfs::remove(twa::skins::where() / "proba-program.json", why);
 
-    // Pliku skórki nie ma: program chodzi na wbudowanej, a nazwy w ustawieniach nie rusza — to, że
-    // plik zniknął, nie jest powodem, żeby zapomnieć, którą skórkę człowiek wybrał.
+    // The skin file is gone: the program runs on the built-in skin and leaves the name in the
+    // settings alone, since a vanished file is no reason to forget which skin the user chose.
     {
 
         talcite::Term term{{}, muted()};
@@ -624,13 +641,13 @@ TRIAL("Program: skórka z ustawień na panelach, barwność i obrazy w terminalu
         same(settings.get<std::string>("appearance", "skin"), std::string{"proba-program"});
         ought(settings.changed("appearance", "skin"));
 
-        // Zaległe przestrojenie terminala trzyma wskaźnik na jego stan — pętla musi je wykonać, zanim
-        // terminal zginie, bo dalej próba znów kręci pętlą (ASan złapał to przy dopisaniu znaków).
+        // A pending reconfiguration of the terminal holds a pointer to its state, so the loop must
+        // run it before the terminal is destroyed, because the trial turns the loop again later.
         settled(loop);
     }
 
-    // Terminal, który przedstawia się jako kitty: sonda mówi „grafika", więc widać, czy życzenie
-    // ją wyłączyło. Piksele — domyślne — nie wyłączają; sekstanty i bloki — tak.
+    // A terminal that introduces itself as kitty: the probe says "graphics", so it shows whether the
+    // wish turned graphics off. Pixels, the default, do not; sextants and blocks do.
 
     const auto graphed = [&loop, &settings](const char* said, talcite::Graphics wanted, talcite::ui::Blocks grain) {
         settings.set("appearance", "pictures", said);
@@ -654,10 +671,10 @@ TRIAL("Program: skórka z ustawień na panelach, barwność i obrazy w terminalu
     stdfs::remove(settings.where(), why);
 }
 
-// Alt+} i Alt+{ chodzą po liście ekranów w kółko, w obie strony, z każdego ekranu — tak jak
-// `ScreenNext` i `ScreenPrev` w MC. Ekran zostaje przy tym na liście, więc edytor przeżywa powrót
-// do paneli z plikiem, który trzyma.
-TRIAL("Program: Alt+} i Alt+{ chodzą po ekranach w kółko") {
+// Alt+} and Alt+{ cycle through the list of screens, both ways, from every screen, like ScreenNext
+// and ScreenPrev in Midnight Commander. The screen stays on the list meanwhile, so the editor
+// survives a return to the panels with the file it holds.
+TRIAL("Program: Alt+} and Alt+{ cycle through the screens") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -688,7 +705,7 @@ TRIAL("Program: Alt+} i Alt+{ chodzą po ekranach w kółko") {
         return !scribe->draft()->awaiting();
     }));
 
-    // Z edytora do paneli i z powrotem — edytor zostaje na liście z otwartym plikiem.
+    // From the editor to the panels and back; the editor stays on the list with the file open.
     ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
     ought(term.shown() == &panels);
     same(program.screens().many(), std::size_t{2});
@@ -697,22 +714,23 @@ TRIAL("Program: Alt+} i Alt+{ chodzą po ekranach w kółko") {
     ought(term.shown() == scribe);
     same(scribe->draft()->where(), where / "plik.txt");
 
-    // Sam nawias, bez Alt, nie przełącza niczego.
+    // The brace alone, without Alt, switches nothing.
     ought(pressed(*scribe, U'}'));
     ought(term.shown() == scribe);
 
-    // Edytor jest jeden: F4 z paneli wraca do tego samego ekranu, zamiast rodzić kolejny.
+    // There is one editor: F4 from the panels returns to the same screen instead of creating
+    // another.
     ought(pressed(*scribe, U'{', talcite::ui::Mods{.alt = true}));
     ought(term.shown() == &panels);
     ought(pressed(panels, talcite::ui::Code::f4));
     ought(term.shown() == scribe);
     same(program.screens().many(), std::size_t{2});
 
-    // W drugą stronę tak samo.
+    // The same in the other direction.
     ought(pressed(*scribe, U'{', talcite::ui::Mods{.alt = true}));
     ought(term.shown() == &panels);
 
-    // Trzeci ekran: podgląd. Kolejność na liście to kolejność dochodzenia.
+    // A third screen, the preview. The order on the list is the order of joining.
     panels.left()->table()->which(2);
 
     ought(pressed(panels, talcite::ui::Code::f3));
@@ -728,7 +746,7 @@ TRIAL("Program: Alt+} i Alt+{ chodzą po ekranach w kółko") {
     ought(pressed(panels, U'{', talcite::ui::Mods{.alt = true}));
     ought(term.shown() == glance);
 
-    // Podgląd też jest jeden: F3 z paneli wraca do niego.
+    // There is also one preview: F3 from the panels returns to it.
     ought(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
     ought(term.shown() == &panels);
     ought(pressed(panels, talcite::ui::Code::f3));
@@ -736,9 +754,9 @@ TRIAL("Program: Alt+} i Alt+{ chodzą po ekranach w kółko") {
     same(program.screens().many(), std::size_t{3});
 }
 
-// Alt+` otwiera okno listy w zasłonach pokazanego ekranu; Enter na wierszu przełącza, Esc nie
-// zmienia niczego. Pozycja `Screen list` w menu `Command` robi to samo.
-TRIAL("Program: Alt+` pokazuje listę ekranów, a wybór przełącza") {
+// Alt+` opens the list window on the modal stack of the shown screen; Enter on a row switches, Esc
+// changes nothing. The Screen list item in the Command menu does the same.
+TRIAL("Program: Alt+` shows the screen list and a choice switches") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -769,7 +787,8 @@ TRIAL("Program: Alt+` pokazuje listę ekranów, a wybór przełącza") {
         return !scribe->draft()->awaiting();
     }));
 
-    // Okno w zasłonach edytora, bo to on stoi na terminalu; wiersze mówią, co jest czym.
+    // The window is on the editor's modal stack, because the editor stands on the terminal; the rows
+    // say what is what.
     ought(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
 
     auto* window = dynamic_cast<twa::ui::Roster*>(scribe->modals()->current());
@@ -778,19 +797,19 @@ TRIAL("Program: Alt+` pokazuje listę ekranów, a wybór przełącza") {
     ought(anywhere(scribe->render({{0, 0}, {80, 24}}), "Panels"));
     ought(anywhere(scribe->render({{0, 0}, {80, 24}}), "Edit: "));
 
-    // Kursor stoi na pokazanym ekranie: Enter bez ruchu niczego nie zmienia.
+    // The cursor stands on the shown screen, so Enter without a move changes nothing.
     ought(pressed(*scribe, talcite::ui::Code::enter));
     ought(scribe->modals()->current() == nullptr);
     ought(term.shown() == scribe);
 
     ought(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
 
-    // Esc: nic się nie zmienia.
+    // Esc: nothing changes.
     ought(pressed(*scribe, talcite::ui::Code::escape));
     ought(scribe->modals()->current() == nullptr);
     ought(term.shown() == scribe);
 
-    // Enter na pierwszym wierszu: panele.
+    // Enter on the first row: the panels.
     ought(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
     ought(pressed(*scribe, talcite::ui::Code::up));
     ought(pressed(*scribe, talcite::ui::Code::enter));
@@ -798,7 +817,7 @@ TRIAL("Program: Alt+` pokazuje listę ekranów, a wybór przełącza") {
     ought(term.shown() == &panels);
     same(program.screens().many(), std::size_t{2});
 
-    // Pozycja `Screen list` w menu `Command` wysyła ten sam klawisz.
+    // The Screen list item in the Command menu sends the same key.
     auto* listed = dynamic_cast<talcite::ui::MenuItem*>(panels.menubar()->menus()[2]->children()[12].get());
 
     ought(listed != nullptr);
@@ -812,9 +831,9 @@ TRIAL("Program: Alt+` pokazuje listę ekranów, a wybór przełącza") {
     ought(term.shown() == scribe);
 }
 
-// Opcje zatwierdzone przy panelach stroją ekran, który stoi na liście, choć go nie widać —
-// tu edytor, do którego wracamy Alt+}.
-TRIAL("Program: OK w opcjach stroi edytor stojący na liście") {
+// Options confirmed at the panels tune a screen that stands on the list even though it is not
+// shown: here the editor, to which Alt+} returns.
+TRIAL("Program: OK in the options tunes the editor standing on the list") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -841,7 +860,7 @@ TRIAL("Program: OK w opcjach stroi edytor stojący na liście") {
     ought(scribe != nullptr);
     ought(!scribe->draft()->editor()->wrapped());
 
-    // Do paneli bez zdejmowania edytora.
+    // To the panels without removing the editor.
     ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
     ought(term.shown() == &panels);
 
@@ -849,7 +868,8 @@ TRIAL("Program: OK w opcjach stroi edytor stojący na liście") {
 
     ought(wanted != nullptr);
 
-    // Plik skórki leży, zanim okno opcji przeczyta wykaz — inaczej wyboru nie byłoby na liście.
+    // The skin file is in place before the options window reads the list; otherwise the choice
+    // would not be on it.
     std::error_code why;
 
     stdfs::create_directories(twa::skins::where(), why);
@@ -868,9 +888,9 @@ TRIAL("Program: OK w opcjach stroi edytor stojący na liście") {
 
     ought(window != nullptr);
 
-    // Nowa skórka, zawijanie i język: edytor dostaje wszystko, choć stoi poza ekranem — skórkę tę
-    // samą, którą panele założyły po opcjach, i menu w języku, który panele już przeczytały, więc
-    // stroi się dopiero wtedy, gdy oba przyszły.
+    // A new skin, wrapping and language: the editor gets everything though it is off screen, the same
+    // skin the panels put on after the options and the menu in the language the panels have already
+    // read, so it is tuned only once both have arrived.
     settings.set("editor", "wrap", true);
     settings.set("appearance", "skin", "proba-opcje");
     settings.set("appearance", "language", "xx-PL");
@@ -889,9 +909,10 @@ TRIAL("Program: OK w opcjach stroi edytor stojący na liście") {
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// F10 w panelach kończy program, ale **po kolei przez ekrany**, jak w MC: każdy otwarty dostaje
-// szansę odejść po swojemu, a edytor pyta o niezapisane zmiany. „Cancel" przerywa wychodzenie.
-TRIAL("Program: wyjście pyta edytor o niezapisane zmiany, Cancel je przerywa") {
+// F10 in the panels ends the program, but screen by screen, as in Midnight Commander: every open
+// screen gets a chance to leave in its own way, and the editor asks about unsaved changes. Cancel
+// stops the exit.
+TRIAL("Program: exiting asks the editor about unsaved changes, Cancel stops it") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -926,24 +947,24 @@ TRIAL("Program: wyjście pyta edytor o niezapisane zmiany, Cancel je przerywa") 
 
     ought(scribe->draft()->editor()->dirty());
 
-    // Do paneli; edytor zostaje na liście, brudny.
+    // To the panels; the editor stays on the list, with unsaved changes.
     ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
     ought(term.shown() == &panels);
 
-    // F10 w panelach: pytanie pada **w edytorze**, i to on staje na terminalu.
+    // F10 in the panels: the question is asked in the editor, which comes onto the terminal.
     ought(pressed(panels, talcite::ui::Code::f10));
 
     ought(term.shown() == scribe);
     ought(anywhere(scribe->render({{0, 0}, {80, 24}}), "File was modified"));
 
-    // Cancel: nic nie odchodzi, plik na dysku bez zmian.
+    // Cancel: nothing leaves, and the file on disk is unchanged.
     ought(pressed(*scribe, U'C'));
 
     ought(scribe->modals()->current() == nullptr);
     same(program.screens().many(), std::size_t{2});
     ought(term.shown() == scribe);
 
-    // Teraz `No`: edytor odchodzi, zostają panele — wyjście idzie dalej.
+    // Now No: the editor leaves, the panels remain, and the exit goes on.
     ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
     ought(pressed(panels, talcite::ui::Code::f10));
     ought(pressed(*scribe, U'N'));
@@ -952,10 +973,10 @@ TRIAL("Program: wyjście pyta edytor o niezapisane zmiany, Cancel je przerywa") 
     ought(term.shown() == &panels);
 }
 
-// Przerwane wyjście jest przerwane naprawdę: edytor mówi `StayEvent` i program przestaje wychodzić.
-// Gdyby o tym nie wiedział, zwykłe zamknięcie edytora chwilę później pociągnęłoby dalej wyjście
-// z programu i zdjęło podgląd, o który nikt nie prosił.
-TRIAL("Program: przerwane wyjście nie wraca przy zwykłym zamknięciu edytora") {
+// A stopped exit really stops: the editor announces a `StayEvent` and the program stops exiting.
+// Without it, an ordinary close of the editor a moment later would carry the program's exit on and
+// remove the preview, which nobody asked for.
+TRIAL("Program: a stopped exit does not resume on an ordinary close of the editor") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -975,7 +996,7 @@ TRIAL("Program: przerwane wyjście nie wraca przy zwykłym zamknięciu edytora")
 
     panels.left()->table()->which(2);
 
-    // Edytor pierwszy, brudny; podgląd drugi.
+    // The editor first, with unsaved changes; the preview second.
     ought(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
@@ -1000,23 +1021,24 @@ TRIAL("Program: przerwane wyjście nie wraca przy zwykłym zamknięciu edytora")
 
     same(program.screens().many(), std::size_t{3});
 
-    // Wyjście pyta edytor; Cancel przerywa.
+    // The exit asks the editor; Cancel stops it.
     ought(pressed(panels, talcite::ui::Code::f10));
     ought(term.shown() == scribe);
     ought(pressed(*scribe, U'C'));
 
     same(program.screens().many(), std::size_t{3});
 
-    // Zwykłe zamknięcie edytora: F10 w edytorze i `No`. Odchodzi sam edytor — podgląd zostaje.
+    // An ordinary close of the editor: F10 in the editor and No. Only the editor leaves; the
+    // preview stays.
     ought(pressed(*scribe, talcite::ui::Code::f10));
     ought(pressed(*scribe, U'N'));
 
     same(program.screens().many(), std::size_t{2});
 }
 
-// Ekran, który nie ma o co pytać — podgląd i czysty edytor — odchodzi przy wyjściu sam, jeden po
-// drugim, aż zostaną panele.
-TRIAL("Program: wyjście zdejmuje po kolei ekrany bez pytań") {
+// A screen with nothing to ask about (the preview, an editor without changes) leaves on exit by
+// itself, one after another, until only the panels remain.
+TRIAL("Program: exiting removes the screens without questions one by one") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -1036,8 +1058,8 @@ TRIAL("Program: wyjście zdejmuje po kolei ekrany bez pytań") {
 
     panels.left()->table()->which(2);
 
-    // Podgląd pierwszy, edytor drugi — wychodzenie idzie po kolei od początku listy, więc drugi
-    // schodzi tylko wtedy, gdy pierwszy naprawdę pociągnął je dalej.
+    // The preview first, the editor second: the exit goes through the list from its start, so the
+    // second leaves only if the first really carried the exit on.
     ought(pressed(panels, talcite::ui::Code::f3));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
@@ -1063,15 +1085,15 @@ TRIAL("Program: wyjście zdejmuje po kolei ekrany bez pytań") {
 
     ought(pressed(panels, talcite::ui::Code::f10));
 
-    // Oba zeszły bez jednego pytania; na liście zostały same panele.
+    // Both left without a single question; only the panels remain on the list.
     same(program.screens().many(), std::size_t{1});
     ought(panels.modals()->current() == nullptr);
 }
 
-// Dwa odejścia jednym ciągiem: „No" w edytorze zdejmuje edytor, a wyjście idzie dalej i zdejmuje
-// podgląd — wszystko wewnątrz uchwytu przycisku edytora. Edytor musi przeżyć do końca tego
-// uchwytu; dawniej drugie zdjęcie wypychało go z jedynego miejsca na zdjęty ekran.
-TRIAL("Program: łańcuch odejść nie zabija edytora we własnym uchwycie") {
+// Two departures in one go: No in the editor removes the editor, and the exit goes on and removes
+// the preview, all inside the handler of the editor's button. The editor must survive until that
+// handler ends, even though a second screen is removed after it.
+TRIAL("Program: a chain of departures does not destroy the editor inside its own handler") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -1091,7 +1113,7 @@ TRIAL("Program: łańcuch odejść nie zabija edytora we własnym uchwycie") {
 
     panels.left()->table()->which(2);
 
-    // Edytor pierwszy i brudny, podgląd za nim.
+    // The editor first, with unsaved changes, the preview after it.
     ought(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
@@ -1125,7 +1147,7 @@ TRIAL("Program: łańcuch odejść nie zabija edytora we własnym uchwycie") {
     same(program.screens().many(), std::size_t{1});
     ought(term.shown() == &panels);
 
-    // Oba zdjęte, ale żyją do najbliższego obrotu pętli.
+    // Both are removed, but they live until the next turn of the loop.
     ought(!written.expired());
     ought(!seen.expired());
 
@@ -1137,7 +1159,7 @@ TRIAL("Program: łańcuch odejść nie zabija edytora we własnym uchwycie") {
 
 namespace {
 
-// Plik ustawień podłożony ręcznie i przeczytany — tak, jak zastałby go start programu.
+// Writes the settings file by hand, as the program's start would find it.
 void planted_settings(twa::Settings& settings, const std::string& text) {
     std::error_code why;
 
@@ -1146,12 +1168,14 @@ void planted_settings(twa::Settings& settings, const std::string& text) {
     std::ofstream{settings.where(), std::ios::binary | std::ios::trunc} << text;
 }
 
+// The whole content of the file.
 std::string settings_text(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return std::string{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Where repairing keeps the original of a broken settings file: next to it, with .broken appended.
 stdfs::path settings_broken(const twa::Settings& settings) {
     stdfs::path made = settings.where();
 
@@ -1160,6 +1184,7 @@ stdfs::path settings_broken(const twa::Settings& settings) {
     return made;
 }
 
+// Removes the settings file and its kept original.
 void settings_cleared(twa::Settings& settings) {
     std::error_code why;
 
@@ -1167,6 +1192,8 @@ void settings_cleared(twa::Settings& settings) {
     stdfs::remove(settings_broken(settings), why);
 }
 
+// Sends a letter, or the given key code, to the screen shown on the terminal; true when it was
+// handled.
 bool sent(talcite::Term& term, char32_t letter, talcite::ui::Code code = talcite::ui::Code::none) {
     talcite::ui::KeyEvent what{code == talcite::ui::Code::none ? talcite::ui::Key{letter} : talcite::ui::Key{code}};
 
@@ -1175,9 +1202,10 @@ bool sent(talcite::Term& term, char32_t letter, talcite::ui::Code code = talcite
 
 }
 
-// Uszkodzony plik ustawień: zanim stanie jakikolwiek ekran, pytanie. Pomiń zaczyna na wbudowanych
-// i niczego nie rozwiązuje — plik zostaje nietknięty, znacznik też. Esc to samo co Pomiń.
-TRIAL("Program: uszkodzone ustawienia — pytanie przed ekranami, Pomiń i Esc zaczynają na wbudowanych") {
+// A damaged settings file: a question comes before any screen. Skip starts on the built-in values
+// and resolves nothing: the file stays untouched, and so does the damage mark. Esc does the same as
+// Skip.
+TRIAL("Program: damaged settings ask before the screens, Skip and Esc start on the built-in values") {
     twa::Settings settings{aside()};
 
     for (const bool escaped : {false, true}) {
@@ -1206,7 +1234,8 @@ TRIAL("Program: uszkodzone ustawienia — pytanie przed ekranami, Pomiń i Esc z
         if (escaped) ought(sent(term, 0, talcite::ui::Code::escape));
         else ought(sent(term, U'S'));
 
-        // Po pytaniu język i skórka czytają się na nowo, więc panele stają po obrotach pętli.
+        // After the question the language and the skin are read again, so the panels appear after
+        // turns of the loop.
         (void)begun(loop, term, program);
         same(program.screens().many(), std::size_t{1});
         ought(settings.damaged());
@@ -1217,8 +1246,9 @@ TRIAL("Program: uszkodzone ustawienia — pytanie przed ekranami, Pomiń i Esc z
     }
 }
 
-// Napraw: plik wraca czytelny, oryginał leży obok, a ekrany rodzą się już z naprawionych ustawień.
-TRIAL("Program: Napraw przy starcie — ekrany stają z naprawionymi ustawieniami") {
+// Repair: the file becomes readable again, the original lies next to it, and the screens are born
+// from the repaired settings.
+TRIAL("Program: Repair at startup brings the screens up with the repaired settings") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -1253,8 +1283,9 @@ TRIAL("Program: Napraw przy starcie — ekrany stają z naprawionymi ustawieniam
     settings_cleared(settings);
 }
 
-// Plik mógł mówić o innym języku — po naprawie język czyta się na nowo, zanim staną ekrany.
-TRIAL("Program: po naprawie przy starcie język idzie za naprawionym plikiem") {
+// The file may name another language, so after a repair the language is read again before the
+// screens appear.
+TRIAL("Program: after a repair at startup the language follows the repaired file") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -1294,8 +1325,8 @@ TRIAL("Program: po naprawie przy starcie język idzie za naprawionym plikiem") {
     (void)outcome(loop, twa::Lang::instance().read("en-US"));
 }
 
-// Naprawa, która się nie udała, wraca do pytania z dopiskiem; Przywróć domyślne zaczyna od czysta.
-TRIAL("Program: nieudana naprawa wraca do pytania, Przywróć domyślne zaczyna od wbudowanych") {
+// A repair that failed returns to the question with a note; Restore defaults starts afresh.
+TRIAL("Program: a failed repair returns to the question, Restore defaults starts on the built-in values") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -1339,8 +1370,9 @@ TRIAL("Program: nieudana naprawa wraca do pytania, Przywróć domyślne zaczyna 
 
 namespace {
 
-// Każde włączone pole paska naciśnięte wprost; oddaje, ile `PickEvent` doszło do korzenia ekranu,
-// czyli ilu pól nikt nie wziął. `enabled` liczy naciśnięte, żeby próba nie przeszła na pustym pasku.
+// Presses every enabled field of the key bar directly and returns how many `PickEvent`s reached the
+// screen's root, that is, how many fields nobody took. `enabled` counts the fields pressed, so the
+// trial cannot pass on an empty bar.
 std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::Legend& legend, std::size_t& enabled) {
     std::size_t reached = 0;
 
@@ -1367,11 +1399,11 @@ std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::Legend& legend,
 
 }
 
-// Włączone pole paska bez czynności świeci jak czynne, a klawisz niczego nie robi. Dawniej pilnowała
-// tego budowa — jedna funkcja włączała pole i wieszała czynność; od 4e pole włącza `lively`,
-// a czynność wiesza wołający osobno, więc pilnuje tego ta próba: w każdym pasku każdego ekranu
-// każde włączone pole ktoś bierze i żadne `PickEvent` nie dochodzi do korzenia.
-TRIAL("Pasek: każde włączone pole w każdym ekranie ktoś bierze") {
+// An enabled key bar field without an action lights up as active, while its key does nothing.
+// `lively` enables a field and the caller hangs the action on it separately, so this trial guards
+// the pair: in every bar of every screen someone takes every enabled field, and no `PickEvent`
+// reaches the root.
+TRIAL("Bar: someone takes every enabled field on every screen") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;
@@ -1413,9 +1445,10 @@ TRIAL("Pasek: każde włączone pole w każdym ekranie ktoś bierze") {
     settled(loop);
 }
 
-// Bez angielskiego program nie ma czym mówić: start kończy się komunikatem bez `Lang`, w skórce
-// wbudowanej, a program — kodem 1. Ekranów nie ma, a Esc zatrzymuje terminal.
-TRIAL("Program: bez angielskiego start kończy się komunikatem i kodem 1") {
+// Without English the program has nothing to speak with: the start ends with a message that does
+// not use `Lang`, in the built-in skin, and the program ends with code 1. There are no screens, and
+// Esc stops the terminal.
+TRIAL("Program: without English the start ends with a message and code 1") {
     twa::Settings settings{aside()};
 
     talcite::Loop loop;

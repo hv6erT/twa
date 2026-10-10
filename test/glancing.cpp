@@ -41,7 +41,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Katalog z plikiem `plik.txt` (`abc`), świeży przy każdym wołaniu.
+// A folder holding plik.txt (with "abc"), fresh on every call.
 stdfs::path nook() {
     const stdfs::path made = nooked("twa-podglad");
 
@@ -50,11 +50,12 @@ stdfs::path nook() {
     return made;
 }
 
-// Obracamy pętlę **i malujemy**, aż podgląd dostanie treść: plik czyta się w tle, a kartka do tej
-// pory pokazuje ramkę. Malowanie jest tu częścią czekania — to ono pyta szpulę o wiersze. Obraz
-// dekoduje widżet po pierwszym malowaniu, a tekst poznajemy po tym, że szpula policzyła wiersze.
-// Czekamy **warunkiem na dzwonku pętli**, z terminem na stoperze: pula dzwoni, gdy coś dochodzi,
-// więc próba budzi się wtedy, a nie co dziesięć milisekund — i nie liczy prób, tylko czas.
+// Turns the loop and paints until the preview gets its content: the file is read in the background,
+// and until then the page shows a placeholder frame. Painting is part of the waiting, since it is
+// what asks the spool for lines. The widget decodes a picture after the first painting, and text is
+// recognized by the spool having counted its lines. The wait is a condition on the loop's bell,
+// with a deadline on a stopwatch: the pool rings when something arrives, so the test wakes up then
+// rather than every ten milliseconds, and it counts time, not attempts.
 bool viewed(talcite::Loop& loop, ViewScreen& one) {
     const talcite::Stopwatch clock;
 
@@ -63,7 +64,7 @@ bool viewed(talcite::Loop& loop, ViewScreen& one) {
         (void)one.render({{0, 0}, {80, 24}});
 
         if (!one.preview()->awaiting()) {
-            // Obraz: klatki dochodzą z puli po pierwszym malowaniu — widżet dekoduje sam.
+            // A picture: frames arrive from the pool after the first painting; the widget decodes it.
             if (one.preview()->format() != talcite::Format::none) {
                 if (!one.preview()->image()->busy() && one.preview()->image()->frames() > 0) return true;
             } else if (one.preview()->viewer()->lines().has_value()) {
@@ -77,22 +78,25 @@ bool viewed(talcite::Loop& loop, ViewScreen& one) {
     return false;
 }
 
+// The label of the key bar item `which`, or a placeholder when there is no such item.
 std::string labeled(const ViewScreen& one, std::size_t which) {
     const auto& items = one.legend()->items();
 
-    return which < items.size() ? items[which]->text() : std::string{"<brak>"};
+    return which < items.size() ? items[which]->text() : std::string{"<none>"};
 }
 
+// Whether the key bar item `which` exists and is enabled.
 bool abled(const ViewScreen& one, std::size_t which) {
     const auto& items = one.legend()->items();
 
     return which < items.size() && items[which]->enabled();
 }
 
-// Ile razy ekran powiedział, że odchodzi — tak, jak słucha go `Program`.
+// How many times the screen said it is leaving, listened to the way `Program` listens.
 struct Heard {
     int done = 0;
 
+    // Starts counting the `DoneEvent`s of the screen.
     explicit Heard(ViewScreen& one) {
         (void)one.on<twa::ui::DoneEvent>([this](twa::ui::DoneEvent&) {
             ++done;
@@ -102,16 +106,18 @@ struct Heard {
     }
 };
 
-// Dekoder, który czeka na pozwolenie: między nagłówkiem a pikselami jest wtedy chwila, w której
-// ramka ma pokazać wymiary — prawdziwy dekoder na jednym pikselu nie dałby jej złapać.
+// A decoder that waits for permission: between the header and the pixels there is then a moment in
+// which the frame should show the dimensions; a real decoder on one pixel would be too fast to catch.
 class Slow : public talcite::ImageProvider {
 public:
     std::atomic<bool> released{false};
     int frames = 1;
     std::chrono::milliseconds after{100};
 
+    // The decoder's name.
     [[nodiscard]] std::string_view name() const override { return "slow"; }
 
+    // Waits for `released`, then hands out `frames` white 1x1 frames, each lasting `after`.
     std::string decode(const talcite::Bytes&, const talcite::Taking& each) override {
         while (!released.load()) std::this_thread::sleep_for(std::chrono::milliseconds{1});
 
@@ -124,7 +130,7 @@ public:
     }
 };
 
-// PNG 1x1 z danymi — prawdziwy dekoder go przyjmie.
+// Writes a complete 1x1 PNG that a real decoder accepts.
 void pictured(const stdfs::path& where) {
     std::ofstream out{where, std::ios::binary};
 
@@ -138,7 +144,8 @@ void pictured(const stdfs::path& where) {
     out.write(reinterpret_cast<const char*>(png), sizeof png);
 }
 
-// Sam nagłówek PNG o podanych wymiarach — dla dekodera z próby, który pikseli z pliku nie bierze.
+// Writes only a PNG header with the given dimensions (big-endian bytes), for the test decoder, which
+// takes no pixels from the file.
 void headed(const stdfs::path& where, unsigned char wide_high, unsigned char wide_low, unsigned char high_high,
             unsigned char high_low) {
     std::ofstream out{where, std::ios::binary};
@@ -153,9 +160,9 @@ void headed(const stdfs::path& where, unsigned char wide_high, unsigned char wid
 
 }
 
-// --- Tekst, wyjście, odejście --------------------------------------------------------------------
+// --- Text, output, leaving -----------------------------------------------------------------------
 
-TRIAL("Podgląd: view czyta w tle, pokazuje tekst z paskiem MC, F10 i F3 mówią DoneEvent") {
+TRIAL("Preview: view reads in the background, shows text with the MC bar, F10 and F3 send DoneEvent") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -165,7 +172,7 @@ TRIAL("Podgląd: view czyta w tle, pokazuje tekst z paskiem MC, F10 i F3 mówią
 
     one.view(where / "plik.txt");
 
-    // Do przyjścia pliku kartka czeka ramką i sama trzyma ognisko.
+    // Until the file arrives, the page waits with a frame and holds the focus itself.
     ought(one.preview()->awaiting());
     ought(one.preview()->focused());
 
@@ -177,7 +184,8 @@ TRIAL("Podgląd: view czyta w tle, pokazuje tekst z paskiem MC, F10 i F3 mówią
 
     made = one.render({{0, 0}, {80, 24}});
 
-    // Wiersz stanu u góry z nazwą pliku, treść pod nim, pasek klawiszy podglądu na dole.
+    // The status line with the file name at the top, the content under it, the preview's key bar at
+    // the bottom.
     ought(read(made, 0).starts_with("plik.txt   1/"));
     same(read(made, 1), std::string{"abc"});
     ought(read(made, 23).find("UnWrap") != std::string::npos);
@@ -185,23 +193,23 @@ TRIAL("Podgląd: view czyta w tle, pokazuje tekst z paskiem MC, F10 i F3 mówią
     ought(one.preview()->viewer()->focused());
     same(one.preview()->where(), where / "plik.txt");
 
-    // Ten sam plik drugi raz: nic — ani ramki, ani nowego czytania.
+    // The same file a second time does nothing: neither a frame nor a new read.
     one.view(where / "plik.txt");
 
     ought(!one.preview()->awaiting());
 
-    // Tab nie ma tu dokąd iść i nie rusza ogniska.
+    // Tab has nowhere to go here and does not move the focus.
     (void)pressed(one, talcite::ui::Code::tab);
 
     ought(one.preview()->viewer()->focused());
 
-    // F10 odchodzi: treść zwolniona, `DoneEvent` raz.
+    // F10 leaves: the content is released, `DoneEvent` once.
     ought(pressed(one, talcite::ui::Code::f10));
 
     same(heard.done, 1);
     same(talcite::fs::to_string(one.preview()->where()), std::string{""});
 
-    // I jeszcze raz, tym razem F3.
+    // And once more, this time with F3.
     one.view(where / "plik.txt");
 
     ought(viewed(loop, one));
@@ -211,8 +219,8 @@ TRIAL("Podgląd: view czyta w tle, pokazuje tekst z paskiem MC, F10 i F3 mówią
     same(talcite::fs::to_string(one.preview()->where()), std::string{""});
 }
 
-// Inny plik zastępuje pokazany bez pytania — podgląd nie ma czego stracić.
-TRIAL("Podgląd: view innego pliku zastępuje pokazany") {
+// Another file replaces the shown one without asking, since the preview has nothing to lose.
+TRIAL("Preview: view of another file replaces the shown one") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -234,8 +242,9 @@ TRIAL("Podgląd: view innego pliku zastępuje pokazany") {
     same(heard.done, 0);
 }
 
-// Wyjście polecenia z podręcznika: tytuł i bajty, bez dysku — treść od razu, pasek tekstu.
-TRIAL("Podgląd: show pokazuje bajty pod tytułem, bez czytania z dysku") {
+// The output of a handbook command: a title and bytes, without the disk; the content is there at
+// once, with the text bar.
+TRIAL("Preview: show displays bytes under a title, without reading the disk") {
     ViewScreen one;
     Heard heard{one};
 
@@ -253,29 +262,30 @@ TRIAL("Podgląd: show pokazuje bajty pod tytułem, bez czytania z dysku") {
     same(read(made, 2), std::string{"Exit code: 3"});
     same(labeled(one, 1), std::string{"UnWrap"});
 
-    // Drugi bieg pod tym samym tytułem pokazuje się znowu — to nowe wyjście.
+    // A second run under the same title is shown again, as it is new output.
     const talcite::Bytes other = talcite::bytes("again\n");
 
     one.show("Echo file", other);
 
     same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"again"});
 
-    // Tytuł to tekst, nie ścieżka: ukośnik w nazwie polecenia nie ucina go do ostatniego członu.
+    // The title is text, not a path: a slash in a command name does not cut it to the last component.
     one.show("Run tests/unit", other);
 
     same(one.preview()->title(), std::string{"Run tests/unit"});
     ought(read(one.render({{0, 0}, {80, 24}}), 0).starts_with("Run tests/unit"));
 
-    // Odejście zwalnia treść razem z tytułem — pusta kartka nie ma czym się nazywać.
+    // Leaving releases the content together with the title, as an empty page has nothing to be named
+    // after.
     ought(pressed(one, talcite::ui::Code::f10));
     same(heard.done, 1);
     ought(one.preview()->title().empty());
 }
 
-// Otwarcie idzie przez pulę, więc kartka najpierw czeka ramką; odmowa wraca przy obrocie pętli:
-// kartka pusta, komunikat, a po jego zamknięciu ekran odchodzi — pusty podgląd nie ma czego
-// pokazać.
-TRIAL("Podgląd: plik nie do otwarcia — komunikat, po nim DoneEvent") {
+// Opening goes through the pool, so the page waits with a frame first; the refusal comes back on a
+// turn of the loop: an empty page, a message, and after the message is closed the screen leaves,
+// since an empty preview has nothing to show.
+TRIAL("Preview: a file that cannot be opened gives a message, then DoneEvent") {
     talcite::Loop loop;
 
     ViewScreen one;
@@ -295,8 +305,8 @@ TRIAL("Podgląd: plik nie do otwarcia — komunikat, po nim DoneEvent") {
     ought(one.modals()->current() == nullptr);
     same(heard.done, 1);
 
-    // Komunikat stoi, a w międzyczasie przychodzi dobry plik (z listy ekranów da się wrócić do
-    // paneli i nacisnąć F3): zamknięcie komunikatu nie odsyła już ekranu.
+    // The message is up, and meanwhile a good file arrives (from the screen list one can go back to
+    // the panels and press F3): closing the message no longer sends the screen away.
     const stdfs::path where = nook();
 
     one.view(stdfs::temp_directory_path() / "twa-nie-ma-takiego-pliku.txt");
@@ -314,11 +324,11 @@ TRIAL("Podgląd: plik nie do otwarcia — komunikat, po nim DoneEvent") {
     same(one.preview()->where(), where / "plik.txt");
 }
 
-// Spóźniona odpowiedź o pliku, którego już nikt nie ogląda, nie dochodzi wcale: obietnica
-// w podglądzie jest zastąpiona, a obserwatorzy łańcucha w talcite są słabi. Zły plik i zaraz po
-// nim dobry — ani komunikatu, ani odejścia; dobry i zaraz po nim wyjście polecenia — pasek tekstu
-// zostaje, nie przestawia go spóźniony plik.
-TRIAL("Podgląd: następny plik urywa odpowiedź poprzedniego") {
+// A late answer about a file nobody is viewing any more does not arrive at all: the promise in the
+// preview is replaced, and the chain's observers in talcite are weak. A bad file followed at once by
+// a good one gives neither a message nor leaving; a good one followed at once by command output keeps
+// the text bar, which the late file does not reset.
+TRIAL("Preview: the next file cuts off the answer for the previous one") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -338,9 +348,9 @@ TRIAL("Podgląd: następny plik urywa odpowiedź poprzedniego") {
     same(one.preview()->where(), where / "plik.txt");
 }
 
-// Odejście w trakcie czytania anuluje czytanie — i nie jest awarią: okna „Cannot open" nie ma,
-// a spóźniony plik nie wraca na kartkę.
-TRIAL("Podgląd: odejście w trakcie czytania nie mówi o błędzie") {
+// Leaving during a read cancels the read, and that is not a failure: there is no "Cannot open"
+// dialog, and the late file does not come back to the page.
+TRIAL("Preview: leaving during a read reports no error") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -363,12 +373,13 @@ TRIAL("Podgląd: odejście w trakcie czytania nie mówi o błędzie") {
     ought(one.preview()->where().empty());
 }
 
-// **Łańcuch `view` obrót po obrocie.** `Loop::turn` bierze migawkę kolejki, więc każdy skok
-// na pętlę to osobny obrót, a klatka malowana zaraz po nim pokazuje stan między skokami — bez
-// powolnego dysku. Po pierwszym skoku (nagłówek) ramka ma długość pliku; po drugim (spełnienie)
-// ramka schodzi, a **wiersze są w tej samej klatce** — z nagłówka, który poszedł ze źródłem jako
-// pierwsze okno. Bez głowy ta klatka byłaby pusta, bo okno zerowe wróciłoby z puli o obrót później.
-TRIAL("Podgląd: tekst — długość w ramce po nagłówku, wiersze w klatce, w której schodzi ramka") {
+// The `view` chain turn by turn. `Loop::turn` takes a snapshot of the queue, so every hop onto the
+// loop is a separate turn, and a frame painted right after it shows the state between hops, with no
+// slow disk needed. After the first hop (the header) the frame shows the file's length; after the
+// second (fulfillment) the frame goes away and the lines are in the same frame, from the header that
+// went with the source as its first window. Without the head this frame would be empty, because
+// window zero would come back from the pool one turn later.
+TRIAL("Preview: text shows its length in the frame after the header, lines in the frame where it goes") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -403,7 +414,7 @@ TRIAL("Podgląd: tekst — długość w ramce po nagłówku, wiersze w klatce, w
         shown = one.render({{0, 0}, {80, 24}});
 
         if (one.preview()->awaiting()) {
-            // Między skokami: ramka z długością (400 wierszy po 10–11 bajtów to 4.x KB).
+            // Between hops: the frame with the length (400 lines of 10 to 11 bytes is 4.x KB).
             if (anywhere(shown, "KB")) sized = true;
 
             continue;
@@ -415,17 +426,17 @@ TRIAL("Podgląd: tekst — długość w ramce po nagłówku, wiersze w klatce, w
     ought(sized);
     ought(landed);
 
-    // Ta sama klatka, w której zeszła ramka: wiersze już są.
+    // The same frame in which the placeholder went away: the lines are already there.
     ought(!anywhere(shown, "KB"));
     same(read(shown, 1), std::string{"wiersz 0"});
     same(read(shown, 2), std::string{"wiersz 1"});
 }
 
-// --- Obrazy --------------------------------------------------------------------------------------
+// --- Pictures ------------------------------------------------------------------------------------
 
-// Obraz poznaje się po nagłówku, nie po nazwie: plik `.txt` z bajtami PNG otwiera się jako obraz,
-// a plik `.png` z tekstem — jako tekst. Bez szwu obrazów wszystko jest tekstem.
-TRIAL("Podgląd: obraz po nagłówku pliku, a bez szwu obrazów tekst") {
+// A picture is recognized by its header, not by its name: a .txt file with PNG bytes opens as a
+// picture, and a .png file with text as text. Without the image seam everything is text.
+TRIAL("Preview: a picture by the file header, and text without the image seam") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -453,8 +464,8 @@ TRIAL("Podgląd: obraz po nagłówku pliku, a bez szwu obrazów tekst") {
 
     ought(awaited(loop, [&] { return anywhere(one.render({{0, 0}, {80, 24}}), "to nie obraz"); }));
 
-    // Plik większy niż granica na bajty obrazu (32 MB) z nagłówkiem PNG: tekst, choć szew jest —
-    // całości nikt nie czyta do pamięci. Plik rzadki, więc nie zajmuje dysku.
+    // A file larger than the picture limit (32 MB) with a PNG header is text, though the seam is
+    // there: nobody reads the whole of it into memory. The file is sparse, so it takes no disk space.
     pictured(where / "wielki.png");
     stdfs::resize_file(where / "wielki.png", (32u << 20) + 1);
 
@@ -473,11 +484,12 @@ TRIAL("Podgląd: obraz po nagłówku pliku, a bez szwu obrazów tekst") {
     ought(blind.preview()->viewer()->focused());
 }
 
-// Zanim piksele dojdą, ramka mówi, ile obraz ma: wymiary z nagłówka idą na pętlę przed
-// dekodowaniem. Dekoder w tej próbie czeka na pozwolenie, więc chwila „ramka z wymiarami" trwa,
-// aż ją zobaczymy; po pozwoleniu obraz wchodzi, a napis znika razem z ramką. Pasek idzie za
-// treścią: przy ramce `Help` i dwa `Quit`, przy obrazie klatki, przy tekście pasek MC.
-TRIAL("Podgląd: wymiary w ramce, zanim dojdą piksele; pasek za treścią") {
+// Before the pixels arrive, the frame says how large the picture is: the dimensions from the header
+// go to the loop before decoding. The decoder in this test waits for permission, so the moment of
+// "frame with dimensions" lasts until we see it; after permission the picture comes in and the text
+// disappears together with the frame. The bar follows the content: Help and two Quit at the frame,
+// frame controls at a picture, the MC bar at text.
+TRIAL("Preview: dimensions in the frame before the pixels arrive; the bar follows the content") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -504,7 +516,7 @@ TRIAL("Podgląd: wymiary w ramce, zanim dojdą piksele; pasek za treścią") {
     ought(one.preview()->awaiting());
     ought(anywhere(shown, "zdjecie.png   loading"));
 
-    // Pasek przy ramce: Help, dwa Quit, reszta pusta i wyłączona.
+    // The bar at the frame: Help, two Quit, the rest empty and disabled.
     same(labeled(one, 0), std::string{"Help"});
     ought(abled(one, 0));
     same(labeled(one, 1), std::string{});
@@ -521,7 +533,7 @@ TRIAL("Podgląd: wymiary w ramce, zanim dojdą piksele; pasek za treścią") {
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    // Wymiary zostają w wierszu stanu (z nagłówka), a z ramki schodzą razem z ramką.
+    // The dimensions stay in the status line (from the header), and leave the frame together with it.
     ought(!one.preview()->awaiting());
     ought(anywhere(shown, "zdjecie.png   PNG 640x352"));
 
@@ -532,7 +544,7 @@ TRIAL("Podgląd: wymiary w ramce, zanim dojdą piksele; pasek za treścią") {
 
     ought(!inscribed);
 
-    // Pasek przy obrazie: Pause, Prev, Next, First — przy jednej klatce bez skutku.
+    // The bar at a picture: Pause, Prev, Next, First; with one frame they have no effect.
     same(labeled(one, 0), std::string{"Help"});
     ought(abled(one, 0));
     same(labeled(one, 1), std::string{"Pause"});
@@ -552,7 +564,7 @@ TRIAL("Podgląd: wymiary w ramce, zanim dojdą piksele; pasek za treścią") {
     same(labeled(one, 9), std::string{"Quit"});
     ought(abled(one, 9));
 
-    // Tekst: pasek jak w MC, z UnWrap i Hex; przy ramce go jeszcze nie ma.
+    // Text: the bar as in MC, with UnWrap and Hex; while the frame is up, it is not there yet.
     one.view(where / "plik.txt");
 
     same(labeled(one, 1), std::string{});
@@ -566,10 +578,10 @@ TRIAL("Podgląd: wymiary w ramce, zanim dojdą piksele; pasek za treścią") {
     ought(abled(one, 9));
 }
 
-// Przy animacji pola F2, F5, F6, F7 działają: F2 to spacja i etykieta idzie za stanem (`Pause`,
-// gdy chodzi, `Play`, gdy stoi) — także po klawiszu na kartce; F5/F6 krokują z zatrzymaniem,
-// F7 wraca do pierwszej klatki.
-TRIAL("Podgląd: pasek przy animacji — F2 przełącza etykietę za stanem, F5/F6/F7 krokują") {
+// With an animation the F2, F5, F6 and F7 items work: F2 is the space bar and its label follows the
+// state (Pause while playing, Play while stopped), also after a key on the page; F5 and F6 step and
+// stop, F7 returns to the first frame.
+TRIAL("Preview: the bar at an animation, F2 switches its label with the state, F5/F6/F7 step") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -578,9 +590,9 @@ TRIAL("Podgląd: pasek przy animacji — F2 przełącza etykietę za stanem, F5/
 
     const auto slow = std::make_shared<Slow>();
 
-    // Klatki po godzinie: `still()` przy chodzącej animacji liczy klatkę z zegara, a próba nie może
-    // zależeć od tego, ile trwało wczytanie. Dawniej klatki po sto milisekund i na wolnej maszynie
-    // F6 zastawało drugą albo zerową klatkę zamiast pierwszej.
+    // Frames of an hour each: `still()` on a playing animation computes the frame from the clock, and
+    // the test must not depend on how long loading took. With short frames, a slow machine would let
+    // F6 find another frame than the first.
     slow->frames = 3;
     slow->after = std::chrono::hours{1};
     slow->released.store(true);
@@ -625,7 +637,7 @@ TRIAL("Podgląd: pasek przy animacji — F2 przełącza etykietę za stanem, F5/
 
     same(one.preview()->image()->still(), std::size_t{0});
 
-    // F3 i F10 z paska przy obrazie odchodzą.
+    // F3 and F10 from the bar at a picture leave.
     Heard heard{one};
 
     one.legend()->items()[9]->pick();
@@ -634,18 +646,18 @@ TRIAL("Podgląd: pasek przy animacji — F2 przełącza etykietę za stanem, F5/
     same(talcite::fs::to_string(one.preview()->where()), std::string{""});
 }
 
-// --- Pomoc i ustawienia --------------------------------------------------------------------------
+// --- Help and settings ---------------------------------------------------------------------------
 
-// F1 to pomoc w każdym z trzech pasków; skórkę zakłada `tune` — woła je `Program` przy urodzeniu
-// ekranu i wtedy, gdy panele zgłoszą zatwierdzone opcje, ze skórką, którą noszą panele.
-TRIAL("Podgląd: F1 otwiera pomoc, tune zakłada skórkę od programu") {
+// F1 is help in each of the three bars; the skin is applied by `tune`, which `Program` calls when
+// the screen is born and when the panels report confirmed options, with the skin the panels wear.
+TRIAL("Preview: F1 opens help, tune applies the skin from the program") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
 
     ViewScreen one;
 
-    // Przy ramce i przy tekście.
+    // At the frame and at text.
     one.view(where / "plik.txt");
 
     ought(pressed(one, talcite::ui::Code::f1));
@@ -667,7 +679,7 @@ TRIAL("Podgląd: F1 otwiera pomoc, tune zakłada skórkę od programu") {
 
     ought(one.skin().style("talcite.normal").foreground.transparent);
 
-    // Skórkę daje program — ta sama, którą noszą panele; podgląd jej nie czyta.
+    // The program gives the skin, the same one the panels wear; the preview does not read it.
     one.tune(twa::skins::read("proba-podglad").await());
 
     const talcite::Style got = one.skin().style("talcite.normal");
@@ -678,9 +690,9 @@ TRIAL("Podgląd: F1 otwiera pomoc, tune zakłada skórkę od programu") {
     std::filesystem::remove(twa::skins::where() / "proba-podglad.json", why);
 }
 
-// Język na żywo: `tune` składa pasek klawiszy z bieżącego `Lang` — ten, który pasuje do treści:
-// ramka, gdy kartka czeka albo jest pusta, obraz przy obrazie, inaczej tekst.
-TRIAL("Podgląd: tune składa pasek klawiszy z bieżącego języka, ten, który pasuje do treści") {
+// Language live: `tune` builds the key bar from the current `Lang`, the one that fits the content:
+// the frame bar while the page waits or is empty, the picture bar at a picture, otherwise text.
+TRIAL("Preview: tune builds the key bar from the current language, the one that fits the content") {
     talcite::Loop loop;
 
     const stdfs::path where = nook();
@@ -697,7 +709,7 @@ TRIAL("Podgląd: tune składa pasek klawiszy z bieżącego języka, ten, który 
 
     ViewScreen one{talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}};
 
-    // Kartka czeka: pasek ramki, choć ścieżka już jest.
+    // The page waits: the frame bar, although the path is already there.
     one.view(where / "plik.txt");
 
     ought(one.preview()->awaiting());
@@ -734,7 +746,7 @@ TRIAL("Podgląd: tune składa pasek klawiszy z bieżącego języka, ten, który 
     ought(!anywhere(shown, "Wstecz"));
     ought(!anywhere(shown, "UnWrap"));
 
-    // Pusta kartka: pasek ramki.
+    // An empty page: the frame bar.
     spoke("xx-PL");
 
     one.leave();

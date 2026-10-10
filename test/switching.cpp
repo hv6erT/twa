@@ -13,12 +13,13 @@ using twa::ui::Screens;
 
 namespace {
 
+// A fresh, empty screen.
 std::shared_ptr<Root> made() { return std::make_shared<Root>(); }
 
 }
 
-// Panele stoją pierwsze i nie schodzą; pusty pierwszy to pomyłka wołającego.
-TRIAL("Ekrany: pierwszy jest i zostaje, pusty nie wchodzi") {
+// The panels stand first and never leave; an empty first screen is the caller's mistake.
+TRIAL("Screens: the first one is there and stays, an empty one is refused") {
     const auto panels = made();
 
     Screens screens{panels};
@@ -34,8 +35,9 @@ TRIAL("Ekrany: pierwszy jest i zostaje, pusty nie wchodzi") {
     threw((void)screens[1]);
 }
 
-// add oddaje to, co dodał — do term.show; ten sam drugi raz nie dubluje, tylko oddaje.
-TRIAL("Ekrany: add dopisuje na koniec i oddaje dodany, ten sam drugi raz nie dubluje") {
+// `add` returns what it added, for `Term::show`; adding the same screen again does not duplicate
+// it, it only returns it.
+TRIAL("Screens: add appends and returns the added one, the same one twice is not duplicated") {
     const auto panels = made();
     const auto one = made();
     const auto two = made();
@@ -52,8 +54,8 @@ TRIAL("Ekrany: add dopisuje na koniec i oddaje dodany, ten sam drugi raz nie dub
     ought(&screens[2] == two.get());
 }
 
-// remove oddaje poprzedni na liście — nie pierwszy i nie ostatni.
-TRIAL("Ekrany: remove zdejmuje i oddaje poprzedni") {
+// `remove` returns the previous screen on the list, not the first and not the last one.
+TRIAL("Screens: remove takes one off and returns the previous one") {
     const auto panels = made();
     const auto one = made();
     const auto two = made();
@@ -77,8 +79,8 @@ TRIAL("Ekrany: remove zdejmuje i oddaje poprzedni") {
     threw(screens.remove(*made()));
 }
 
-// W kółko w obie strony; przy jednym ekranie wraca na siebie.
-TRIAL("Ekrany: next i previous chodzą w kółko, także przy jednym") {
+// Round and round in both directions; with a single screen it comes back to itself.
+TRIAL("Screens: next and previous go round, also with one screen") {
     const auto panels = made();
     const auto one = made();
     const auto two = made();
@@ -105,8 +107,9 @@ TRIAL("Ekrany: next i previous chodzą w kółko, także przy jednym") {
     threw((void)screens.previous(*stranger));
 }
 
-// Bez pętli zdjęty żyje do najbliższego `add`: remove woła zwykle jego własny uchwyt.
-TRIAL("Ekrany: bez pętli zdjęte żyją do następnego add") {
+// Without a loop a removed screen lives until the next `add`: `remove` is usually called from that
+// screen's own handler.
+TRIAL("Screens: without a loop removed ones live until the next add") {
     const auto panels = made();
 
     Screens screens{panels};
@@ -153,7 +156,7 @@ TRIAL("Ekrany: bez pętli zdjęte żyją do następnego add") {
         second = four;
     }
 
-    // Dwa zdjęcia z rzędu — łańcuch odejść przy wyjściu — i oba żyją.
+    // Two removals in a row, as in the chain of departures at exit, and both screens live.
     (void)screens.remove(*first.lock());
     (void)screens.remove(*second.lock());
 
@@ -166,10 +169,10 @@ TRIAL("Ekrany: bez pętli zdjęte żyją do następnego add") {
     ought(second.expired());
 }
 
-// Z pętlą zdjęte żyją do jej najbliższego obrotu — wtedy żaden uchwyt zdjętego już nie biegnie.
-// Dawniej było jedno miejsce na zdjęty ekran i drugie zdjęcie wypychało pierwsze w środku jego
-// własnego uchwytu.
-TRIAL("Ekrany: z pętlą zdjęte żyją do najbliższego obrotu, choćby było ich kilka") {
+// With a loop, removed screens live until its next turn, when no handler of a removed screen is
+// running any more. Every removed screen is kept, so a second removal cannot release the first in
+// the middle of its own handler.
+TRIAL("Screens: with a loop removed ones live until the next turn, however many there are") {
     talcite::Loop loop;
 
     const auto panels = made();
@@ -196,7 +199,7 @@ TRIAL("Ekrany: z pętlą zdjęte żyją do najbliższego obrotu, choćby było i
     ought(!first.expired());
     ought(!second.expired());
 
-    // `add` przy pętli niczego nie zwalnia — to robi obrót.
+    // With a loop, `add` releases nothing; the turn does that.
     (void)screens.add(made());
 
     ought(!first.expired());

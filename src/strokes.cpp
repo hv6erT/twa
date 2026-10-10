@@ -16,17 +16,15 @@
 #include "twa/lang.hpp"
 #include "bars.hpp"
 
-// **Jedna tabela czynności edytora.** Dawniej wiązania stały w trzech miejscach — pasek F1–F10,
-// menu z podpowiedziami wpisanymi ręką (`"C-u"`, `"M-r"`) i uchwyty klawiszy na kartce każdego
-// okna oraz w dawnym editor.cpp (dziś `draft.cpp`) — i nic nie pilnowało, żeby podpowiedź mówiła
-// o klawiszu, który naprawdę działa. Teraz z tej tabeli budują się menu (w jej porządku), pasek i uchwyt klawiszy,
-// a podpowiedź to `spelled` z samego klawisza.
+// One table of editor actions. From this table come the menus (in its order), the key bar and the
+// key handler, and a menu hint is `spelled` from the key itself, so a hint always names the key
+// that really works.
 //
-// Czynność to nazwa (`Deed`), nie funkcja: menu, pasek i klawisz mówią tę samą nazwę, a robi ją
-// jedno miejsce (`did`). Klawisze paska obsługuje pasek (`Legend` wiąże je sam), resztę — jeden
-// uchwyt na wierzchu ekranu (`struck`). Trzy klawisze należą do edytora talcite (Ctrl+Ins,
-// Shift+Del, Shift+Ins — `inborn`): w tabeli są dla pozycji menu i jej podpowiedzi, a uchwyt ich
-// nie bierze, bo zrobiłby to samo drugi raz.
+// An action is a name (`Deed`), not a function: the menu, the bar and the key say the same name,
+// and one place does it (`did`). The bar handles the bar's keys (`Legend` binds them itself); one
+// handler on top of the screen takes the rest (`struck`). Three keys belong to the talcite editor
+// (Ctrl+Ins, Shift+Del, Shift+Ins, marked `inborn`): they are in the table for the menu item and
+// its hint, but the handler does not take them, since it would do the same thing a second time.
 namespace twa::ui {
 
 namespace {
@@ -72,9 +70,10 @@ constexpr std::array<Stroke, 30> table{{
     {nullptr, "help", Key{Code::f1}, "help", Deed::help},
 }};
 
-// Poza tabelą menu, bo w menu mcedita ich nie ma: F9 przełącza sam pasek menu.
+// Outside the menu table, because mcedit's menu does not have it: F9 toggles the menu bar itself.
 constexpr Stroke pull{nullptr, "pull", Key{Code::f9}, "pull", Deed::pull};
 
+// Lower-cases an ASCII letter for a hint; other characters stay as they are.
 [[nodiscard]] char32_t folded(char32_t one) {
     return one < 0x80 ? static_cast<char32_t>(std::tolower(static_cast<int>(one))) : one;
 }
@@ -82,10 +81,11 @@ constexpr Stroke pull{nullptr, "pull", Key{Code::f9}, "pull", Deed::pull};
 
 }
 
+// The whole table of editor actions.
 std::span<const Stroke> strokes() { return table; }
 
-// Podpowiedź jak w mcedicie: `C-` Ctrl, `M-` Alt, `S-` Shift, potem litera małą albo nazwa
-// klawisza — `C-u`, `M-r`, `S-F7`, `F2`, `C-Ins`, `S-Del`.
+// A hint as in mcedit: C- for Ctrl, M- for Alt, S- for Shift, then the letter in lower case or the
+// key's name, such as C-u, M-r, S-F7, F2, C-Ins, S-Del.
 std::string spelled(Key key) {
     std::string made;
 
@@ -106,8 +106,8 @@ std::string spelled(Key key) {
     return made;
 }
 
-// Jedno miejsce, które czynność robi. Czynności na treści idą na kartkę bieżącego okna; czynności
-// ekranu — do `EditScreen`.
+// The one place that carries out an action. Actions on the text go to the current window's page;
+// actions on the screen go to `EditScreen`.
 void did(EditScreen& one, Deed deed) {
     talcite::ui::Editor& page = *one.draft()->editor();
 
@@ -145,11 +145,12 @@ void did(EditScreen& one, Deed deed) {
     }
 }
 
-// **Menu edytora** — jak w mcedicie: każda pozycja to drugie wejście do czynności, która ma
-// klawisz (podpowiedź go nosi). `File` (otwarcie, zapis, wyjście), `Edit` (cofanie, blok, schowek),
-// `Search` (szukanie, zamiana, skok), `Window` (okna). Pozycje okien **nie mają klawiszy**, tak
-// jak w MC, gdzie `WindowMove` i reszta stoją w mapie zakomentowane — dochodzi się do nich z menu.
-// Tytuły z `Lang` pod `editmenu`, pozycje pod `editfile`, `editedit`, `editsearch`, `editwindow`.
+// The editor's menu, as in mcedit: every item is a second way into an action that has a key (the
+// hint shows it). File (opening, saving, quitting), Edit (undo, the block, the clipboard), Search
+// (searching, replacing, jumping), Window (windows). The window items have no keys, as in Midnight
+// Commander, whose key map lists WindowMove and the rest commented out; they are reached from the
+// menu. The titles come from `Lang` under `editmenu.file` and its siblings, the items under
+// the editfile, editedit, editsearch and editwindow sections.
 void penned(EditScreen& one) {
     const Lang& said = Lang::instance();
     talcite::ui::Menubar& bar = *one.menubar();
@@ -195,10 +196,10 @@ void penned(EditScreen& one) {
     }
 }
 
-// Pasek klawiszy edytora — napisy MC z `Lang`, w porządku klawiszy. Blok jak w mcedit: F3 zaczyna
-// i kończy (`Editor::block`), F5 wstawia blok przy kursorze, F6 przenosi, F8 usuwa — czynność bez
-// bloku nic nie robi, jak w mcedit. F7 i F4 otwierają okno szukania i zamiany, F1 to pomoc, F9 pasek
-// menu, F10 kończy ekran.
+// The editor's key bar: Midnight Commander's labels from `Lang`, in key order. The block works as
+// in mcedit: F3 starts and ends it (`Editor::block`), F5 inserts the block at the cursor, F6 moves
+// it, F8 deletes it; an action without a block does nothing, as in mcedit. F7 and F4 open the
+// search and replace window, F1 is help, F9 the menu bar, F10 ends the screen.
 void legended(EditScreen& one) {
     talcite::ui::Legend& legend = *one.legend();
 
@@ -223,7 +224,7 @@ void legended(EditScreen& one) {
     }
 }
 
-// Klawisz spoza paska: z tabeli, o ile nie należy do talcite. Pasek bierze swoje klawisze sam.
+// A key outside the bar: from the table, unless it belongs to talcite. The bar takes its own keys.
 bool struck(EditScreen& one, const talcite::ui::KeyEvent& what) {
     for (const Stroke& stroke : table) {
         if (!stroke.key || stroke.legend != nullptr || stroke.inborn || stroke.deed == Deed::none) continue;

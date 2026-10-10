@@ -18,25 +18,26 @@
 
 #include "den.hpp"
 
-// **Foldery zsynchronizowane — skrzynki** (S2). Skrzynka to katalog z drugim końcem i rodzajem:
-// nadawcza niesie z siebie na drugi koniec, odbiorcza — z drugiego końca do siebie, dwustronna —
-// w obie strony. Nic tu nie biegnie w tle: kto chce wiedzieć, co czeka, pyta (`surveyed`), a co
-// przejdzie, rozstrzyga człowiek (albo tryb *sama* dla bezpiecznych zmian na jednym komputerze).
+// Synchronized folders, called mailboxes. A mailbox is a directory with a far end and a kind: a
+// sending box carries from itself to the far end, a receiving one from the far end to itself, a
+// two-way one in both directions. Nothing here runs in the background: whoever wants to know what
+// is waiting asks (`surveyed`), and a person decides what goes through (or the "by itself" mode,
+// for safe changes on a single computer).
 //
-// **Co przeszło, wie księga** (`Ledger`), osobna dla każdej skrzynki, w katalogu stanu programu,
-// a nie w katalogach człowieka: dla każdej ścieżki — rozmiar i czas zmiany po obu stronach w chwili
-// ostatniej synchronizacji. Zmianą jest różnica wobec księgi, osobno po każdej stronie, więc nie
-// trzeba ufać zegarom dwóch komputerów ani porównywać ich czasów ze sobą. Księga zgubiona albo
-// zepsuta to porównanie od zera: bez księgi nic nie wygląda na usunięte, więc nic nie zostanie
-// usunięte.
+// What went through is known to the ledger (`Ledger`), one per mailbox, kept in the program's state
+// directory rather than in the person's directories: for each path, the size and change time on
+// both sides at the moment of the last synchronization. A change is a difference from the ledger,
+// on each side separately, so there is no need to trust the clocks of two computers or compare
+// their times with each other. A lost or damaged ledger means comparing from scratch: without a
+// ledger nothing looks deleted, so nothing gets deleted.
 //
-// **Wykonanie to zwykły plan z historią** (`carried` z L2 i L8): przyniesienie (`Brought`),
-// wcześniej stara wersja i każde usunięcie do kosza wpisu (`Trashed`), katalogi przez `Made`.
-// Każda wrzutka to więc wpis historii po stronie, do której płynie — z cofnięciem i koszem, jak
-// porządkowanie biblioteki. Gdy ta strona leży w bibliotece, wpis idzie do jej historii; inaczej
-// do `.twa` samego końca skrzynki. Do biblioteki skrzynka jednostronna niesie przez plan
-// wrzucenia (L8): rozpoznanie, nazwy z układu, NFO — tę drogę prowadzi ekran, a tu zostaje
-// tylko księga (`received`).
+// Carrying out is an ordinary plan with a history (`carried`): bringing in (`Brought`), the old
+// version first, and every deletion to the entry's trash (`Trashed`), directories through `Made`.
+// Every transfer is thus a history entry on the side it flows to, with undo and a trash, like
+// tidying up a library. When that side lies in a library, the entry goes to its history; otherwise
+// to the `.twa` of the mailbox end itself. Into a library, a one-way mailbox carries through the
+// drop-in plan: recognition, names from the layout, NFO. The screen leads that path, and only the
+// ledger stays here (`received`).
 namespace twa::mail {
 
 namespace {
@@ -58,6 +59,7 @@ constexpr std::array<std::pair<Kind, std::string_view>, 3> kinds{
 constexpr std::array<std::pair<Mode, std::string_view>, 3> modes{
     {{Mode::own, "own"}, {Mode::asking, "ask"}, {Mode::manual, "manual"}}};
 
+// The enum value for a word in one of the tables above, or nothing when the word is unknown.
 template <typename Enum, std::size_t Much>
 std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, Much>& table, std::string_view said) {
     for (const auto& [one, name] : table)
@@ -66,6 +68,8 @@ std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, M
     return std::nullopt;
 }
 
+// The word for an enum value in one of the tables above; the first word when the value is not
+// there.
 template <typename Enum, std::size_t Much>
 std::string_view named(const std::array<std::pair<Enum, std::string_view>, Much>& table, Enum which) {
     for (const auto& [one, name] : table)
@@ -74,11 +78,13 @@ std::string_view named(const std::array<std::pair<Enum, std::string_view>, Much>
     return table.front().second;
 }
 
+// The opposite side of a mailbox.
 Side other(Side one) { return one == Side::here ? Side::there : Side::here; }
 
+// The root directory of a mailbox on the given side.
 const stdfs::path& root_of(const Mailbox& box, Side side) { return side == Side::here ? box.here : box.there; }
 
-// Ścieżka względna do księgi: postać przechowana i zawsze z ukośnikiem, jak w historii.
+// A relative path for the ledger: the stored form, always with forward slashes, as in the history.
 std::string spelled(const stdfs::path& relative) {
     std::string made = talcite::fs::stored(relative);
 
@@ -89,9 +95,9 @@ std::string spelled(const stdfs::path& relative) {
     return made;
 }
 
-// Ten sam plik po obu stronach albo w obu chwilach: rozmiar co do bajtu, czas z tolerancją nośnika
-// — FAT zapisuje co dwie sekundy, a FAT32 po zmianie czasu letniego przesuwa wszystko o godzinę
-// (tak samo jak w spisie biblioteki).
+// The same file on both sides, or at both moments: the size to the byte, the time within the
+// tolerance of the medium. FAT records time every two seconds, and FAT32 shifts everything by an
+// hour after a daylight saving change (as in the library inventory).
 bool alike(const Stamp& one, const Stamp& two) {
     if (one.size != two.size) return false;
 
@@ -100,39 +106,46 @@ bool alike(const Stamp& one, const Stamp& two) {
     return apart <= std::chrono::seconds{2} || std::chrono::abs(apart - std::chrono::hours{1}) <= std::chrono::seconds{2};
 }
 
+// The same for stamps that may be missing: two missing stamps are alike, one missing is not.
 bool alike(const std::optional<Stamp>& one, const std::optional<Stamp>& two) {
     if (!one || !two) return one.has_value() == two.has_value();
 
     return alike(*one, *two);
 }
 
+// The stamp of a path in a listing, or nothing when the listing does not have it.
 std::optional<Stamp> stamp_of(const Listing& listing, const stdfs::path& at) {
     const auto found = listing.find(at);
 
     return found == listing.end() ? std::nullopt : std::optional<Stamp>{found->second.stamp};
 }
 
+// Whether the listing marks the path as runnable.
 bool runnable_in(const Listing& listing, const stdfs::path& at) {
     const auto found = listing.find(at);
 
     return found != listing.end() && found->second.runnable;
 }
 
+// The stamp of a ledger record on the given side, for changing.
 std::optional<Stamp>& side_of(Record& one, Side side) { return side == Side::here ? one.here : one.there; }
 
+// The stamp of a ledger record on the given side.
 const std::optional<Stamp>& side_of(const Record& one, Side side) { return side == Side::here ? one.here : one.there; }
 
+// The listing of the given side of a survey.
 const Listing& listing_of(const Survey& survey, Side side) { return side == Side::here ? survey.here : survey.there; }
 
-// Plik tymczasowy kopii talcite — `.nazwa.XXXXXX.part` obok celu. Jest w trakcie, nie jest plikiem
-// skrzynki.
+// A temporary file of a talcite copy, .name.XXXXXX.part beside the target. It is in progress, not a
+// file of the mailbox.
 bool unfinished(const stdfs::path& name) {
     const std::string text = talcite::fs::to_string(name);
 
     return text.size() > 13 && text.front() == '.' && text.ends_with(".part") && text[text.size() - 12] == '.';
 }
 
-// Stan jednej strony skrzynki: z której strony płynie, w której jest biblioteka.
+// The side a one-way mailbox flows from: here for a sending one, there for a receiving one; nothing
+// for a two-way mailbox.
 std::optional<Side> source_of(Kind kind) {
     if (kind == Kind::sending) return Side::here;
 
@@ -141,11 +154,13 @@ std::optional<Side> source_of(Kind kind) {
     return std::nullopt;
 }
 
+// A stamp as JSON for the ledger: [size, change time in seconds].
 Value stamp_value(const Stamp& one) {
     return Value{Array{Value{static_cast<std::int64_t>(one.size)},
                        Value{static_cast<std::int64_t>(one.changed.time_since_epoch().count())}}};
 }
 
+// A stamp read back from the ledger, or nothing when the value does not have that shape.
 std::optional<Stamp> stamp_from(const Value* one) {
     if (one == nullptr || one->array() == nullptr || one->array()->size() != 2) return std::nullopt;
 
@@ -157,13 +172,16 @@ std::optional<Stamp> stamp_from(const Value* one) {
     return Stamp{static_cast<std::uintmax_t>(*size), std::chrono::sys_seconds{std::chrono::seconds{*changed}}};
 }
 
+// The ledger file of a mailbox, in the program's post folder.
 stdfs::path ledger_file(const Post& post, const Mailbox& box) { return post.folder / (box.name + ".json"); }
 
+// A promise that is already resolved, to start a chain with.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
-// Plany po kolei — każdy po swojej stronie, każdy ze swoją historią — i wpisy z nich.
+// Runs the plans one after another, each on its own side and with its own history, and collects
+// their entries.
 talcite::Promise<std::vector<shelf::Entry>> one_by_one(std::shared_ptr<std::vector<shelf::Plan>> plans, std::size_t at,
                                                        Post post, std::shared_ptr<shelf::Tally> tally,
                                                        std::shared_ptr<std::vector<shelf::Entry>> made) {
@@ -181,15 +199,15 @@ talcite::Promise<std::vector<shelf::Entry>> one_by_one(std::shared_ptr<std::vect
         });
 }
 
-// Po przeniesieniu z jednostronnej skrzynki zostają po plikach puste katalogi — schodzą, od
-// najgłębszych, ale nigdy sam koniec skrzynki i nigdy katalog, w którym coś zostało.
+// After moving from a one-way mailbox, the files leave empty directories behind. They are removed,
+// deepest first, but never the mailbox end itself and never a directory where something is left.
 talcite::Promise<void> emptied(std::shared_ptr<std::vector<stdfs::path>> folders, std::size_t at) {
     if (at >= folders->size()) return done();
 
     const stdfs::path where = (*folders)[at];
 
-    // Katalog, którego nie ma albo którego nie da się zdjąć, zostaje — a następne idą dalej:
-    // `all_settled`, bo `fail` tylko patrzy i dalszego ciągu by nie puścił.
+    // A directory that is missing or cannot be removed stays, and the next ones go on:
+    // `all_settled`, because `fail` only looks and would not let the chain continue.
     return talcite::Promise<void>::all_settled(talcite::fs::list(where).then(
                                                    [where](const std::vector<talcite::fs::Entry>& inside) {
                                                        return inside.empty() ? talcite::fs::erase(where) : done();
@@ -197,6 +215,7 @@ talcite::Promise<void> emptied(std::shared_ptr<std::vector<stdfs::path>> folders
         .then([folders, at] { return emptied(folders, at + 1); });
 }
 
+// Removes the directories emptied by the moved choices, from the deepest up, under `root`.
 talcite::Promise<void> pruned(const stdfs::path& root, std::span<const Choice> choices) {
     std::set<stdfs::path, std::greater<>> folders;
 
@@ -208,14 +227,18 @@ talcite::Promise<void> pruned(const stdfs::path& root, std::span<const Choice> c
 
 }
 
+// The settings word for a mailbox kind.
 std::string_view word(Kind one) { return named(kinds, one); }
 
+// The mailbox kind for a settings word, or nothing when the word is unknown.
 std::optional<Kind> kind_named(std::string_view said) { return parsed(kinds, said); }
 
+// The settings word for a mailbox mode.
 std::string_view word(Mode one) { return named(modes, one); }
 
-// Skrzynki z ustawień: lista map, jak biblioteki. Wpis bez nazwy, końca albo ze słowem, którego nie
-// znamy, wypada — skrzynka z połową danych zrobiłaby coś, czego nikt nie chciał.
+// The mailboxes from the settings: a list of maps, like the libraries. An entry without a name or
+// an end, or with a word we do not know, is dropped: a mailbox with half its data would do
+// something nobody wanted.
 std::vector<Mailbox> mailboxes(const Settings& settings) {
     std::vector<Mailbox> made;
 
@@ -255,6 +278,8 @@ std::vector<Mailbox> mailboxes(const Settings& settings) {
     return made;
 }
 
+// Writes the mailboxes to the settings. A list equal to the built-in one resets the key instead,
+// and an unchanged list is not written at all.
 void set_mailboxes(Settings& settings, const std::vector<Mailbox>& these) {
     Listed made;
 
@@ -280,8 +305,8 @@ void set_mailboxes(Settings& settings, const std::vector<Mailbox>& these) {
     else if (made != settings.get<Listed>("mailboxes")) settings.set("mailboxes", made);
 }
 
-// Nowa skrzynka z nazwą losową — nazwa jest kluczem księgi, więc dwie skrzynki z tymi samymi
-// końcami nie dzielą stanu. Tryb *pytaj*, wszystkie rodzaje plików, kopiowanie.
+// A new mailbox with a random name. The name is the key of the ledger, so two mailboxes with the
+// same ends share no state. The "ask" mode, all kinds of files, copying.
 Mailbox fresh(stdfs::path here, stdfs::path there, Kind kind) {
     static constexpr char hex[] = "0123456789abcdef";
 
@@ -295,7 +320,7 @@ Mailbox fresh(stdfs::path here, stdfs::path there, Kind kind) {
     return Mailbox{std::move(name), std::move(here), std::move(there), kind, Mode::asking, {}, false};
 }
 
-// Skrzynki, których któryś koniec jest tym miejscem albo leży nad nim.
+// The mailboxes one of whose ends is this place or lies above it.
 std::vector<Mailbox> touching(std::span<const Mailbox> boxes, const stdfs::path& where) {
     std::vector<Mailbox> made;
 
@@ -316,16 +341,17 @@ std::vector<Mailbox> touching(std::span<const Mailbox> boxes, const stdfs::path&
     return made;
 }
 
+// Whether a mailbox of the given kind may carry from the given side.
 bool flows(Kind kind, Side from) {
     if (kind == Kind::both) return true;
 
     return source_of(kind) == from;
 }
 
-// **Plik, który się uruchamia.** Rozszerzenie liczymy po bajtach nazwy, nie po tym, co pokazuje
-// ekran — znak odwracający kierunek pisma nie zmienia prawdziwego rozszerzenia, tylko jego obraz.
-// Lista obejmuje oba systemy, bo plik z Linuksa może trafić na Windows i odwrotnie. Do tego bit
-// wykonania z dysku.
+// A file that runs. The extension is judged by the bytes of the name, not by what the screen shows:
+// a character that reverses the writing direction does not change the real extension, only its
+// picture. The list covers both systems, because a file from Linux can end up on Windows and the
+// other way round. The execute bit from the disk counts too.
 bool risky(const stdfs::path& file, bool executable) {
     static constexpr std::array<std::string_view, 30> endings{
         ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js",
@@ -342,9 +368,9 @@ bool risky(const stdfs::path& file, bool executable) {
     return std::find(endings.begin(), endings.end(), ending) != endings.end();
 }
 
-// **Porównanie trzech stanów**: każda strona dziś wobec księgi. Zmieniła się jedna strona, z której
-// wolno płynąć — nowe, zmienione albo usunięte; obie i różnie — konflikt; obie i tak samo — nic.
-// Do biblioteki (plan wrzucenia) liczy się tylko strona źródłowa i nic nie jest usuwane.
+// A three-way comparison: each side today against the ledger. One side changed, and it may flow:
+// new, altered or removed. Both changed, differently: a clash. Both changed the same way: nothing.
+// Into a library (the drop-in plan) only the source side counts and nothing is removed.
 Survey compared(const Mailbox& box, Ledger ledger, Listing here, Listing there) {
     Survey made;
 
@@ -370,8 +396,8 @@ Survey compared(const Mailbox& box, Ledger ledger, Listing here, Listing there) 
         const bool risky_here = runnable_in(made.here, at);
         const bool risky_there = runnable_in(made.there, at);
 
-        // Po obu stronach to samo — nie ma czego przenosić, choćby księga pamiętała co innego (plik
-        // przyniesiony ze skrzynki znajomego ma czas zmiany taki jak u źródła).
+        // The same on both sides: there is nothing to carry, even if the ledger remembers something
+        // else (a file brought from a friend's mailbox has the change time it had at the source).
         if (now_here && now_there && alike(*now_here, *now_there)) continue;
 
         const bool moved_here = !alike(now_here, was.here);
@@ -414,8 +440,8 @@ Survey compared(const Mailbox& box, Ledger ledger, Listing here, Listing there) 
     return made;
 }
 
-// Co przechodzi bez pytania (tryb *sama*): tylko nowe i zmienione, bez plików, które się uruchamiają.
-// Usunięcie i konflikt zawsze czekają na człowieka.
+// What goes through without asking (the "by itself" mode): only new and altered files, none that
+// run. Removals and clashes always wait for a person.
 std::vector<Choice> unasked(const Survey& survey) {
     std::vector<Choice> made;
 
@@ -426,17 +452,18 @@ std::vector<Choice> unasked(const Survey& survey) {
     return made;
 }
 
-// Co okno zgody zaznacza na start: to samo, co przeszłoby samo. Usunięcia, konflikty i pliki, które
-// się uruchamiają, człowiek zaznacza sam.
+// What the approval window checks at the start: the same as would go through by itself. Removals,
+// clashes and files that run are checked by the person.
 std::vector<Choice> offered(const Survey& survey) { return unasked(survey); }
 
-// Pozycje do planu wrzucenia (L8): katalogi i pliki leżące wprost w skrzynce, w których coś czeka.
-// Film wraz z napisami i plakatem to jedna pozycja — tak samo jak przy F5 z Pobranych.
+// The items for the drop-in plan: directories and files lying directly in the mailbox, in which
+// something is waiting. A film with its subtitles and poster is one item, just as with F5 from
+// Downloads.
 std::vector<stdfs::path> items(const Survey& survey) {
     std::vector<stdfs::path> made;
 
-    // Do biblioteki strona biblioteki nie jest czytana, a księga zna tylko źródło — usunięć
-    // i konfliktów tu nie ma: każda różnica to coś, co czeka na wrzucenie.
+    // Into a library the library side is not read, and the ledger knows only the source, so there
+    // are no removals or clashes here: every difference is something waiting to be dropped in.
     for (const Difference& one : survey.differences) {
         const stdfs::path item = root_of(survey.box, one.from) / *one.at.begin();
 
@@ -446,19 +473,19 @@ std::vector<stdfs::path> items(const Survey& survey) {
     return made;
 }
 
-// **Plany wrzutki** — po jednym na stronę, do której coś płynie. Kroki pozycji: katalogi po drodze,
-// stara wersja do kosza (gdy cel stoi), potem przyniesienie; usunięcie to sam kosz. Gdy strona
-// docelowa leży w bibliotece, plan i jego historia należą do biblioteki, a ścieżki są względem
-// jej korzenia.
+// The transfer plans, one for each side something flows to. The steps of an item: the directories
+// on the way, the old version to the trash (when the target exists), then the bringing in; a
+// removal is the trash alone. When the target side lies in a library, the plan and its history
+// belong to the library, and the paths are relative to its root.
 std::vector<shelf::Plan> planned(const Survey& survey, std::span<const Choice> choices,
                                  std::span<const shelf::Library> shelves) {
     std::map<stdfs::path, const Difference*> known;
 
     for (const Difference& one : survey.differences) known[one.at] = &one;
 
-    // Jedna ścieżka — jeden wybór: przy konflikcie liczy się pierwszy, a strona, z której wolno
-    // płynąć, wynika z rodzaju skrzynki także wtedy — nadawcza nie nadpisuje siebie wersją z drugiej
-    // strony.
+    // One path, one choice: in a clash the first one counts, and the side allowed to flow follows
+    // from the kind of the mailbox then too, so a sending box does not overwrite itself with the
+    // version from the other side.
     std::vector<Choice> taken;
     std::set<stdfs::path> seen;
 
@@ -522,10 +549,11 @@ std::vector<shelf::Plan> planned(const Survey& survey, std::span<const Choice> c
     return made;
 }
 
-// **Księga po wrzutce**: ścieżka bez zmian — taka, jaka jest dziś; zmiana, której człowiek nie wybrał
-// albo której wykonanie się nie udało — dawna, żeby czekała dalej; zmiana, która przeszła — dzisiejsza
-// z obu stron. Czy przeszła, mówi dysk po wykonaniu: kopia jest po obu stronach z tym samym
-// rozmiarem, usunięcia nie ma już po drugiej stronie, a przeniesienia — po stronie źródła.
+// The ledger after a transfer. A path without changes: as it is today. A change the person did not
+// choose, or whose execution failed: the old record, so that it keeps waiting. A change that went
+// through: today's stamps from both sides. Whether it went through is told by the disk after the
+// run: a copy is on both sides with the same size, a removal is gone from the other side, and a
+// move is gone from the source side.
 Ledger advanced(const Survey& survey, std::span<const Choice> choices, const Listing& here, const Listing& there) {
     std::map<stdfs::path, Record> base;
 
@@ -582,9 +610,9 @@ Ledger advanced(const Survey& survey, std::span<const Choice> choices, const Lis
     return made;
 }
 
-// **Księga po wrzuceniu do biblioteki** (plan L8): przyniesione pliki znamy z kroków wpisu — ich
-// źródło to plik skrzynki. Biblioteka nazywa po swojemu, więc drugiej strony w księdze nie ma:
-// liczy się tylko, co ze źródła już poszło.
+// The ledger after a drop into a library (the drop-in plan): the brought files are known from the
+// steps of the entry, and their source is a file of the mailbox. The library names things its own
+// way, so the ledger has no other side: all that counts is what has already left the source.
 Ledger received(const Survey& survey, const shelf::Entry& entry) {
     const Side from = source_of(survey.box.kind).value_or(Side::here);
     const stdfs::path& root = root_of(survey.box, from);
@@ -628,9 +656,9 @@ Ledger received(const Survey& survey, const shelf::Entry& entry) {
     return made;
 }
 
-// Pliki jednego końca: zwykłe pliki w głąb, bez `.twa` i bez kopii w toku, tylko rodzaje, które
-// skrzynka niesie. Dowiązań nie przechodzimy (`walk` ich nie przechodzi) — dowiązanie do biblioteki
-// obok wniosłoby do skrzynki cudzą treść.
+// The files of one end: regular files at any depth, without `.twa` and without copies in progress,
+// only the kinds the mailbox carries. Links are not followed (`walk` does not follow them): a link
+// to a library next door would bring someone else's content into the mailbox.
 talcite::Promise<Listing> listed(stdfs::path root, std::vector<shelf::Media> media) {
     return talcite::fs::walk(root).then([root, media](std::vector<talcite::fs::Entry> found) {
         Listing made;
@@ -651,8 +679,8 @@ talcite::Promise<Listing> listed(stdfs::path root, std::vector<shelf::Media> med
     });
 }
 
-// Księga z pliku. Brak (pusta treść), uszkodzenie, inna wersja albo inne końce (skrzynkę
-// przestawiono) — księga pusta, czyli porównanie od zera.
+// The ledger from its file. A missing file (empty content), damage, another version or other ends
+// (the mailbox was redirected) give an empty ledger, that is, a comparison from scratch.
 talcite::Promise<Ledger> recalled(Post post, Mailbox box) {
     const stdfs::path where = ledger_file(post, box);
 
@@ -699,8 +727,8 @@ talcite::Promise<Ledger> recalled(Post post, Mailbox box) {
         });
 }
 
-// Księga na dysk, przez `Rewrite`: przerwany zapis nie zostawia połowy. Odmowa zapisu jest odmową
-// obietnicy — nigdy wyjątkiem rzuconym, zanim obietnica powstała.
+// Writes the ledger to the disk through `Rewrite`, so an interrupted write leaves no half behind. A
+// refused write rejects the promise; it is never an exception thrown before the promise exists.
 talcite::Promise<void> kept(Post post, Mailbox box, Ledger ledger) {
     Array records;
 
@@ -736,21 +764,21 @@ talcite::Promise<void> kept(Post post, Mailbox box, Ledger ledger) {
         .fail([one](const std::exception&) { one.drop(); });
 }
 
-// Skrzynka zamknięta — jej księga znika. Gdyby została, skrzynka założona kiedyś na tych samych
-// końcach pod tą samą nazwą nie zaczynałaby od zera.
+// A closed mailbox: its ledger goes away. If it stayed, a mailbox set up some day on the same ends
+// under the same name would not start from scratch.
 talcite::Promise<void> forgotten(Post post, Mailbox box) {
     const stdfs::path where = ledger_file(post, box);
 
     return talcite::fs::exists(where).then([where](bool there) { return there ? talcite::fs::erase(where) : done(); });
 }
 
-// **Co czeka.** Księga, potem oba końce. Do biblioteki skrzynka jednostronna niesie planem
-// wrzucenia, więc strony biblioteki nie czytamy — tam liczy się tylko źródło.
+// What is waiting: the ledger, then both ends. Into a library a one-way mailbox carries through the
+// drop-in plan, so the library side is not read; only the source counts there.
 talcite::Promise<Survey> surveyed(Post post, Mailbox box) {
     std::optional<shelf::Library> library;
 
-    // Planem wrzucenia (L8) niesie się tylko do biblioteki filmów — inna biblioteka dostaje zwykłą
-    // wrzutkę, z wpisem w swojej historii.
+    // Only a film library is carried into through the drop-in plan; any other library gets an
+    // ordinary transfer, with an entry in its own history.
     if (const std::optional<Side> from = source_of(box.kind))
         if (const std::optional<shelf::Library> on = shelf::library(root_of(box, other(*from)), post.shelves);
             on && on->realm == shelf::Realm::film)
@@ -776,7 +804,8 @@ talcite::Promise<Survey> surveyed(Post post, Mailbox box) {
         .then([box, library, ledger, here](Listing there) {
             Listing near = std::move(*here);
 
-            // Biblioteka po stronie „tu" (odbiorcza do biblioteki): strony biblioteki nie liczymy.
+            // The library is on the "here" side (receiving into a library): that side does not
+            // count.
             if (library && box.kind == Kind::receiving) near.clear();
 
             Survey made = compared(box, std::move(*ledger), std::move(near), std::move(there));
@@ -787,9 +816,9 @@ talcite::Promise<Survey> surveyed(Post post, Mailbox box) {
         });
 }
 
-// **Wrzutka bez biblioteki**: plany po kolei, sprzątanie po przeniesieniu, nowe spisy obu końców
-// i księga z nich. Kłopot w środku nie gubi tego, co przeszło — księga zapisuje się po tym, co
-// widać na dysku, a wpis historii trzyma to, co da się cofnąć.
+// A transfer without a library: the plans one after another, the cleanup after a move, new listings
+// of both ends and the ledger from them. Trouble midway does not lose what went through: the ledger
+// is written from what the disk shows, and the history entry keeps what can be undone.
 talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choice> choices,
                                      std::shared_ptr<shelf::Tally> tally, std::optional<Listing> remote) {
     if (survey.library)
@@ -804,9 +833,9 @@ talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choic
     const auto picked = std::make_shared<std::vector<Choice>>(std::move(choices));
     const auto result = std::make_shared<Delivery>();
 
-    // Kłopot w środku wykonania nie zatrzymuje reszty: to, co przeszło, ma wpisy w historii
-    // (`made` rośnie plan po planie) i trafia do księgi z dysku, a kłopot wraca na końcu jako
-    // odmowa — po zapisie księgi, nie zamiast niego.
+    // Trouble in the middle of the run does not stop the rest: what went through has entries in the
+    // history (`made` grows plan by plan) and reaches the ledger from the disk, and the trouble
+    // comes back at the end as a rejection, after the ledger is written, not instead of it.
     const auto made = std::make_shared<std::vector<shelf::Entry>>();
     const auto trouble = std::make_shared<std::string>();
 
@@ -819,14 +848,16 @@ talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choic
 
             const std::optional<Side> from = source_of(shared->box.kind);
 
-            // `pruned` nie odmawia: katalog, którego nie da się zdjąć, po prostu zostaje (`emptied`).
+            // `pruned` does not reject: a directory that cannot be removed simply stays
+            // (`emptied`).
             return (shared->box.moving && from ? pruned(root_of(shared->box, *from), *picked) : done())
                 .then([shared] { return listed(shared->box.here, shared->box.media); });
         })
         .then([shared, remote](Listing here) {
             const auto near = std::make_shared<Listing>(std::move(here));
 
-            // Skrzynka znajomego: drugi koniec to jego katalog, nie poczekalnia — księga pamięta jego las.
+            // A friend's mailbox: the far end is the friend's directory, not a waiting room, and
+            // the ledger remembers its forest.
             if (remote)
                 return talcite::Promise<std::pair<Listing, Listing>>{[near, remote](auto resolve, auto) {
                     resolve(std::pair<Listing, Listing>{std::move(*near), *remote});
@@ -837,7 +868,8 @@ talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choic
             });
         })
         .then([post, shared, picked, result, remote](const std::pair<Listing, Listing>& now) {
-            // Przeniesione z poczekalni liczy się jak skopiowane: plik jest u nas i wciąż u znajomego.
+            // Moved out of the waiting room counts as copied: the file is here and still at the
+            // friend's.
             Survey counted = *shared;
 
             if (remote) counted.box.moving = false;

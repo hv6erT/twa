@@ -21,18 +21,19 @@
 
 namespace {
 
-// Czekanie na dzwonku pętli, nie na zegarze: praca puli, która wraca na pętlę, dzwoni i budzi
-// próbę od razu; praca, która nie wraca (plik pisany w tle), budzi ją najpóźniej po tym czasie.
+// Waiting rings on the loop's bell, not on a clock: pool work that comes back to the loop rings
+// and wakes the trial at once; work that does not come back (a file written in the background)
+// wakes it after this time at the latest.
 constexpr std::chrono::milliseconds nap{5};
 
-// Tyle najwyżej czeka `awaited` — dość, żeby przeczekać wolną maszynę, i dość mało, żeby próba,
-// która czeka na coś, co nie przyjdzie, padła w rozsądnym czasie.
+// The longest `awaited` waits: long enough to sit out a slow machine, and short enough for a trial
+// waiting for something that will never come to fail in reasonable time.
 constexpr std::chrono::seconds patience{10};
 
 }
 
-// Wiersz widoku jako tekst: komórki bez litery (druga połowa szerokiego znaku) pomijamy, odstępy
-// na końcu obcinamy — ramka, jeśli jest, i tak stoi na końcu.
+// A row of the view as text: cells without a letter (the second half of a wide character) are
+// skipped, and trailing spaces are cut, since a frame, if there is one, stands at the end anyway.
 std::string read(const talcite::View& one, int y) {
     std::string made;
 
@@ -44,10 +45,11 @@ std::string read(const talcite::View& one, int y) {
     return made;
 }
 
+// Whether the text appears in any row of the view.
 bool anywhere(const talcite::View& one, std::string_view said) { return !row(one, said).empty(); }
 
-// Ścieżka zapisana w próbie ukośnikami, tak jak pokazuje ją system: okna twa mówią ścieżkami
-// systemu, więc na Windows z ukośnikiem wstecznym.
+// A path written in the trial with slashes, turned into how the system shows it: twa's windows
+// speak in system paths, so on Windows it has backslashes.
 std::string native(std::string_view relative) {
     std::string made{relative};
 
@@ -58,11 +60,12 @@ std::string native(std::string_view relative) {
     return made;
 }
 
-// Treść pliku, który pisze program, czytana tak, żeby mu nie przeszkodzić. Na Windows plik otwiera
-// się z `FILE_SHARE_DELETE`, jak w `shelf::slurped`: `std::ifstream` dzieli tylko odczyt i zapis,
-// a próba, która w pętli `awaited` co chwilę otwierała plik, odbierała programowi przemianowanie
-// na tę nazwę („Cannot rename") — porażka była dziełem samej próby. Brak pliku to pusty napis.
 #ifdef _WIN32
+// The contents of a file the program is writing, read so as not to disturb it. On Windows the
+// file is opened with `FILE_SHARE_DELETE`, as in `slurped`: `std::ifstream` shares only
+// reading and writing, and a trial that keeps opening the file in an `awaited` loop would make the
+// program's rename onto that name fail ("Cannot rename"), a failure caused by the trial itself. A
+// missing file gives an empty string.
 std::string peeked(const std::filesystem::path& where) {
     const HANDLE one = CreateFileW(where.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -81,6 +84,7 @@ std::string peeked(const std::filesystem::path& where) {
     return made;
 }
 #else
+// The contents of a file, or an empty string when it is missing.
 std::string peeked(const std::filesystem::path& where) {
     std::ifstream input{where, std::ios::binary};
 
@@ -88,7 +92,7 @@ std::string peeked(const std::filesystem::path& where) {
 }
 #endif
 
-// Pierwszy wiersz, w którym stoi napis — pusty, gdy nigdzie.
+// The first row that contains the text, or an empty string when there is none.
 std::string row(const talcite::View& one, std::string_view said) {
     for (int y = 0; y < one.size().high; ++y)
         if (std::string made = read(one, y); made.find(said) != std::string::npos) return made;
@@ -96,25 +100,28 @@ std::string row(const talcite::View& one, std::string_view said) {
     return {};
 }
 
+// A key event for a letter with modifiers.
 talcite::ui::KeyEvent keyed(char32_t letter, talcite::ui::Mods mods) {
     return talcite::ui::KeyEvent{talcite::ui::Key{letter, mods}};
 }
 
-// Klawisz przez korzeń, jak od terminala — korzeń trzyma okna do końca zdarzenia, więc przycisk,
-// który zdejmuje własne okno, nie zostaje bez właściciela.
+// A key sent through the root, as from the terminal. The root holds the windows until the event
+// ends, so a button that takes down its own window is not left without an owner.
 bool pressed(talcite::ui::Root& top, talcite::ui::Code code, talcite::ui::Mods mods) {
     talcite::ui::KeyEvent what{talcite::ui::Key{code, mods}};
 
     return top.dispatch(what);
 }
 
+// A letter key sent through the root, in the same way.
 bool pressed(talcite::ui::Root& top, char32_t letter, talcite::ui::Mods mods) {
     talcite::ui::KeyEvent what = keyed(letter, mods);
 
     return top.dispatch(what);
 }
 
-// Napis litera po literze, w UTF-8 — polskie litery wchodzą jako jeden znak, nie dwa bajty.
+// Types the text letter by letter, decoding UTF-8, so a Polish letter goes in as one character,
+// not two bytes.
 void typed(talcite::ui::Root& top, std::string_view what) {
     std::size_t at = 0;
 
@@ -125,7 +132,7 @@ void typed(talcite::ui::Root& top, std::string_view what) {
     }
 }
 
-// Świeży, pusty katalog próby w katalogu tymczasowym — to, co było tam po poprzednim biegu, znika.
+// A fresh, empty trial folder in the temporary folder; whatever a previous run left there goes away.
 std::filesystem::path nooked(std::string_view name) {
     const std::filesystem::path made = std::filesystem::temp_directory_path() / talcite::fs::from_string(name);
 
@@ -137,8 +144,9 @@ std::filesystem::path nooked(std::string_view name) {
     return made;
 }
 
-// Plik danej długości bez pisania treści — `resize_file`. libc++ pod Windows ścina w nim długość do
-// 32 bitów (jego `off_t`), z 5 GiB robi 1 GiB; tam to samo, co robi `resize_file` MSVC, przez system.
+// A file of the given length without writing its contents, as `resize_file` does. libc++ on
+// Windows truncates the length there to 32 bits (its `off_t`), turning 5 GiB into 1 GiB; there we
+// do through the system what MSVC's `resize_file` does.
 void stretched(const std::filesystem::path& where, std::uintmax_t size, std::error_code& why) {
     why.clear();
 
@@ -165,9 +173,9 @@ void stretched(const std::filesystem::path& where, std::uintmax_t size, std::err
 #endif
 }
 
-// Dowiązanie, o ile system je zakłada: Windows bez uprawnienia odmawia, a Wine przyjmuje i nie
-// zakłada niczego (libc++ wierzy mu na słowo, libstdc++ pod MinGW nawet nie pyta). Próba, która go
-// potrzebuje, wycofuje się wtedy zamiast oskarżać program.
+// A symbolic link, if the system makes it: Windows refuses without the privilege, and Wine accepts
+// and makes nothing (libc++ takes its word for it, libstdc++ under MinGW does not even ask). A
+// trial that needs one then backs off instead of blaming the program.
 bool symlinked(const std::filesystem::path& where, const std::filesystem::path& onto, bool folder) {
     std::error_code why;
 
@@ -177,9 +185,9 @@ bool symlinked(const std::filesystem::path& where, const std::filesystem::path& 
     return !why && std::filesystem::is_symlink(std::filesystem::symlink_status(where, why)) && !why;
 }
 
-// Dołączona skórka z projektu w katalogu skórek użytkownika — tak, jak trafiłaby tam przy instalacji.
-// Próba, która przechodzi przez OK w opcjach, zakłada skórkę z ustawień i potrzebuje jej pliku;
-// dawniej dostawała go od prób wyglądu, które biegły wcześniej, i sama padała.
+// A shipped skin from the project placed in the user's skins folder, as installation would put it
+// there. A trial that goes through OK in the options applies the skin from the settings and needs
+// its file.
 void shipped(std::string_view skin) {
     const std::filesystem::path root = std::filesystem::path{__FILE__}.parent_path().parent_path();
     const std::string file = std::string{skin} + ".json";
@@ -191,9 +199,10 @@ void shipped(std::string_view skin) {
                                std::filesystem::copy_options::overwrite_existing, why);
 }
 
-// Dołączony język w katalogu języków użytkownika na czas próby — tak, jak trafiłby tam przy
-// instalacji. Plik schodzi razem z obiektem: język `auto` bierze najbliższy z wykazu, więc polski,
-// który został po jednej próbie, mówił do następnych po polsku na każdym polskim systemie.
+// A shipped language placed in the user's languages folder for the duration of a trial, as
+// installation would put it there. The file goes away with the object: the `auto` language takes
+// the closest one from the list, so a Polish file left behind would make later trials speak Polish
+// on every Polish system.
 Bundled::Bundled(std::string_view code) : file_{twa::Lang::where() / (std::string{code} + ".json")} {
     const std::filesystem::path root = std::filesystem::path{__FILE__}.parent_path().parent_path();
 
@@ -204,14 +213,16 @@ Bundled::Bundled(std::string_view code) : file_{twa::Lang::where() / (std::strin
                                why);
 }
 
+// Removes the language file again.
 Bundled::~Bundled() {
     std::error_code why;
 
     std::filesystem::remove(file_, why);
 }
 
-// Obracamy pętlę, aż warunek zajdzie albo minie cierpliwość. Warunek sprawdzamy po każdym obrocie,
-// bo ciąg dalszy obietnicy wraca na pętlę i bez obrotu nic się nie zmieni.
+// Turns the loop until the condition holds or patience runs out. The condition is checked after
+// every turn, because a promise's continuation comes back to the loop and nothing changes without
+// a turn.
 bool awaited(talcite::Loop& loop, const std::function<bool()>& until) {
     const auto end = std::chrono::steady_clock::now() + patience;
 
@@ -228,8 +239,8 @@ bool awaited(talcite::Loop& loop, const std::function<bool()>& until) {
     return until();
 }
 
-// Kilka obrotów pętli dla sprawdzenia, że coś **nie** zaszło: czekamy na dzwonku po każdym, więc
-// to, co i tak miało wrócić, zdąży.
+// A few turns of the loop, to check that something did not happen: we wait on the bell after
+// each one, so whatever was going to come back anyway has the time to.
 void settled(talcite::Loop& loop, int turns) {
     for (int at = 0; at < turns; ++at) {
         (void)loop.bell().wait(nap);
@@ -237,11 +248,11 @@ void settled(talcite::Loop& loop, int turns) {
     }
 }
 
-// Obietnica doprowadzona do końca na pętli próby — także taka, która po drodze wraca na pętlę
-// (`here`), więc `await` by tu zawisło. Oddaje pusty napis przy spełnieniu, zdanie błędu przy
-// odrzuceniu, a gdy nie rozstrzygnie się w terminie — napis, który to mówi. Wynik odbiera pętla
-// (`on`): obietnica, która kończy się na puli, pisała znacznik końca z wątku puli, a próba czytała
-// go z głównego — wyścig, który pokazał TSan.
+// A promise taken to its end on the trial's loop, including one that comes back to the loop on the
+// way (`here`), where `await` would hang. Gives an empty string on fulfilment, the error text on
+// rejection, and, when it does not settle in time, a string that says so. The loop collects the
+// result (`on`), so that the end marker is written and read on the same thread; a promise ending
+// on the pool would otherwise race with the trial reading it.
 std::string outcome(talcite::Loop& loop, talcite::Promise<void> what) {
     const auto over = std::make_shared<bool>(false);
     const auto said = std::make_shared<std::string>();
@@ -252,21 +263,23 @@ std::string outcome(talcite::Loop& loop, talcite::Promise<void> what) {
                                           *said = why.what();
                                           *over = true;
 
-                                          if (said->empty()) *said = "odrzucone bez słowa";
+                                          if (said->empty()) *said = "rejected without a word";
                                       });
 
     kept.start();
 
-    if (!awaited(loop, [over] { return *over; })) return "nie rozstrzygnęło się";
+    if (!awaited(loop, [over] { return *over; })) return "did not settle in time";
 
     return *said;
 }
 
-// Konsola bez terminala: nie ma z kim rozmawiać, więc badanie nie pyta, nic nie słyszy, a to, co
-// `Term` napisze, przepada — zamiast lądować w wydruku prób. Środowisko ma typowego terminala,
-// nie procesu, żeby barwy nie zależały od tego, z czego uruchomiono przebieg.
+// A console without a terminal: there is no one to talk to, so probing asks nothing and hears
+// nothing, and whatever `Term` writes is dropped instead of landing in the trials' output. The
+// environment is that of a typical terminal, not of the process, so that colors do not depend on
+// what the run was started from.
 std::string_view Mute::name() const { return "mute console"; }
 
+// The environment as a typical terminal has it: TERM and LANG, nothing else.
 std::optional<std::string> Mute::variable(std::string_view name) const {
     if (name == "TERM") return std::string{"xterm-256color"};
 
@@ -275,24 +288,30 @@ std::optional<std::string> Mute::variable(std::string_view name) const {
     return std::nullopt;
 }
 
+// Not interactive: nothing to probe.
 bool Mute::lively() const { return false; }
 
+// No VT sequences.
 bool Mute::vt() const { return false; }
 
+// No size known.
 std::optional<talcite::ui::Size> Mute::size() const { return std::nullopt; }
 
+// The usual double-click interval, 400 ms.
 std::chrono::milliseconds Mute::double_click() const { return std::chrono::milliseconds{400}; }
 
 void Mute::raw(bool) {}
 
 void Mute::write(std::string_view) {}
 
+// Hears nothing, ever.
 std::string Mute::hear(std::optional<std::chrono::milliseconds>, const talcite::Bell*) { return {}; }
 
-// Schowek w pamięci. Próby nie sięgają do systemowego — na Windows nadpisywałyby użytkownikowi
-// to, co miał skopiowane.
+// A clipboard in memory. Trials do not reach the system clipboard: on Windows they would overwrite
+// what the user had copied.
 std::string_view Pocket::name() const { return "pocket"; }
 
+// Keeps the text and counts the copy.
 bool Pocket::copy(std::string_view what) {
     ++copies;
 
@@ -301,8 +320,11 @@ bool Pocket::copy(std::string_view what) {
     return true;
 }
 
+// The text copied last, if any.
 std::optional<std::string> Pocket::paste() { return kept; }
 
+// The mute console behind a seam, for `Term` in trials.
 talcite::Seam<talcite::Console> muted() { return talcite::Seam<talcite::Console>{std::make_shared<Mute>()}; }
 
+// The memory clipboard behind a seam.
 talcite::Seam<talcite::Clipboard> pocketed() { return talcite::Seam<talcite::Clipboard>{std::make_shared<Pocket>()}; }

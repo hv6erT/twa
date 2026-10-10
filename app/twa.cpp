@@ -37,7 +37,7 @@
 
 namespace {
 
-// TLS z systemu: Schannel na Windows, OpenSSL gdzie indziej. Który, wie tylko ten plik i CMake.
+// The system's TLS: Schannel on Windows, OpenSSL elsewhere. Only this file and CMake know which.
 std::shared_ptr<talcite::net::TlsProvider> secured() {
 #ifdef _WIN32
     return talcite::adapters::schannel::provider();
@@ -48,16 +48,18 @@ std::shared_ptr<talcite::net::TlsProvider> secured() {
 
 }
 
-// **Start programu i nic więcej.** Katalog programu, terminal, ustawienia, `Program` — a co znaczy
-// F3, F4 i reszta, wie `Program`. Czytanie ustawień, języka i skórki też należy do niego: to łańcuch
-// obietnic, który wraca na pętlę, więc tu nie czekamy na dysk ani chwili. Zostaje tylko awaria
-// z pętli.
+// Starts the program and nothing more: the program directory, the terminal, the settings and the
+// `Program`. What F3, F4 and the other keys mean is up to `Program`. Reading the settings, the
+// language and the skin belongs to it as well: that is a chain of promises that returns to the
+// loop, so nothing here waits for the disk. All that is left here is a crash out of the loop.
 //
-// Argumenty to katalogi dla paneli — `twa D:\Filmy` stawia tam lewy, `twa a b` oba — jak `mc a b`.
-// Bierzemy je w UTF-8 (`talcite::arguments`), bo na Windows `main` dostaje je w stronie kodowej ANSI.
+// The arguments are directories for the panels, like mc a b: twa D:\Films opens the left panel
+// there, twa a b sets both. They are taken in UTF-8 (`talcite::arguments`), because on Windows
+// `main` receives them in the ANSI code page.
 int main(int count, char** given) {
 #ifndef _WIN32
-    // Skróty z jądra, a gdzie go brak (kontener, okrojone jądro) — z libcrypto, która niesie TLS.
+    // Digests come from the kernel, and where it lacks them (a container, a stripped-down kernel)
+    // from libcrypto, which ships with TLS anyway.
     talcite::spared(talcite::adapters::openssl::digests());
 #endif
 
@@ -67,24 +69,27 @@ int main(int count, char** given) {
 
     for (std::size_t at = 1; at < words.size(); ++at) asked.push_back(talcite::fs::from_string(words[at]));
 
-    // Katalog programu zakładamy **raz i jawnie**, na starcie. Dawniej robił to po cichu każdy
-    // odczyt każdego magazynu; teraz odczyt tylko czyta, a użytkownik i tak ma po pierwszym
-    // uruchomieniu gdzie dołożyć swoje `lang/` i `skins/`.
+    // The program directory is created once and explicitly, at startup, so that reading a store
+    // only ever reads. After the first run the user also has a place to add their own lang/ and
+    // skins/.
     twa::paths::made(twa::paths::user());
 
     talcite::Term term;
 
-    // Ustawienia są zwykłym obiektem, jak terminal: tworzy je start, rozdaje i czyta `Program`.
+    // The settings are a plain object, like the terminal: startup creates them, `Program` hands them
+    // out and reads them.
     twa::Settings settings;
 
-    // Źródła metadanych: pobieranie przez HTTP z TLS systemu, klucze z ustawień (sejf czyta je na
-    // pętli, więc powstaje po terminalu, który ją zakłada), TMDB, Wikidata i TVmaze — dwa ostatnie bez
-    // klucza, TVmaze tylko dla seriali — a dla muzyki MusicBrainz, Cover Art Archive i ListenBrainz;
-    // Wikipedia dopełnia jednych i drugich, wszystko bez klucza. Rdzeń zna tylko szew `Source`; które pytać i w jakiej
-    // kolejności, mówi lista dziedziny w ustawieniach — `metadata.films`, `metadata.music`. Pośrednika
-    // bierzemy ze zmiennych środowiska (`https_proxy`, `no_proxy`), jak curl.
+    // The metadata sources: fetching over HTTP with the system's TLS, API keys from the settings (the
+    // vault reads them on the loop, so it is created after the terminal, which sets the loop up),
+    // then TMDB, Wikidata and TVmaze for films (the last two need no key, TVmaze serves only series),
+    // and MusicBrainz, Cover Art Archive and ListenBrainz for music. Wikipedia completes both, also
+    // without a key. The core knows only the `Source` seam; which sources to ask, and in what order,
+    // is the domain's list in the settings: `metadata.films`, `metadata.music`. The proxy comes from
+    // the environment variables (https_proxy, no_proxy), as in curl.
     //
-    // User-Agent z wersją i kontaktem z CMake (`TWA_CONTACT`) — Wikimedia go wymaga, reszcie nie szkodzi.
+    // The User-Agent carries the version and the contact address from CMake (`TWA_CONTACT`).
+    // Wikimedia requires it, and it does no harm elsewhere.
     const std::string contact{TWA_CONTACT};
     const std::string agent = std::string{"twa/"} + TWA_VERSION + (contact.empty() ? std::string{} : " (" + contact + ")");
 
@@ -103,9 +108,10 @@ int main(int count, char** given) {
         talcite::Seam<twa::shelf::Source>{twa::sources::listenbrainz::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::wikipedia::source(fetcher, twa::codecs::json())}};
 
-    // Parser XML, rozbiór znaczników, dekoder obrazów i źródła wchodzą szwem **tu i tylko tu**: panele
-    // czytają NFO i znaczniki muzyki, podgląd pokazuje obrazy, porządkowanie pyta źródła, a to, czy stoi za tym pugixml, stb, TMDB
-    // czy TVmaze, wie ten, kto składa program. `Program` przekazuje je dalej, sam ich nie zna.
+    // The XML parser, the tag reader, the image decoder and the sources come in through seams here
+    // and only here. The panels read NFO files and music tags, the preview shows images and tidying
+    // asks the sources, but whether pugixml, stb, TMDB or TVmaze stands behind them is known only to
+    // whoever assembles the program. `Program` passes them on without knowing them.
     twa::ui::Program program{term,
                              settings,
                              twa::codecs::Readers{twa::codecs::Xml{talcite::adapters::pugixml::codec()},
@@ -117,11 +123,12 @@ int main(int count, char** given) {
 
     term.title("Twilight Archivist");
 
-    // Wszystko, co wyleci wyjątkiem z pętli, w środku pracy, kończy się komunikatem na ekranie, nie
-    // `terminate` z surowym `what()` na tle rozjechanego terminala — tym samym, którym `Program`
-    // kończy start bez angielskiego. Najbliższy przypadek: plik angielskiego starszy niż program,
-    // bez klucza, o który ekran pyta — `Lang` rzuca `std::out_of_range`, bo dla niego to pomyłka
-    // programisty, a dla użytkownika to stary plik i ma o tym przeczytać.
+    // Any exception that escapes the loop in the middle of work ends with a message on the screen,
+    // the same one `Program` uses when it starts without the English language file, rather than
+    // std::terminate with a raw what() over a garbled terminal. The likeliest case is an English
+    // file older than the program, missing a key a screen asks for: `Lang` throws
+    // std::out_of_range, because to it this is a programming error, but to the user it is an old
+    // file, and they should be told so.
     try {
         term.run();
     } catch (const std::exception& why) {

@@ -18,17 +18,18 @@ namespace stdfs = std::filesystem;
 
 namespace {
 
-// Foldery znane w porządku, w jakim człowiek ich szuka: dom, pulpit, dokumenty, pobrane, potem
-// wideo przed muzyką i obrazami — bo twa zaczyna od filmów.
+// Known folders in the order people look for them: home, desktop, documents, downloads, then videos
+// before music and pictures, because twa starts with films.
 constexpr std::array<talcite::fs::Known, 7> folders{talcite::fs::Known::home,      talcite::fs::Known::desktop,
                                                     talcite::fs::Known::documents, talcite::fs::Known::downloads,
                                                     talcite::fs::Known::videos,    talcite::fs::Known::music,
                                                     talcite::fs::Known::pictures};
 
+// Whether the character separates path components; Windows accepts both slashes.
 bool separator(char one) { return one == '/' || one == '\\'; }
 
-// Porównanie członów: na Windows bez wielkości liter, bo tak porównuje system plików — `c:\filmy`
-// i `C:\Filmy` to jedno miejsce.
+// A component prepared for comparison: on Windows without case, because that is how the file system
+// compares, so `c:\filmy` and `C:\Filmy` are one place.
 std::string folded(std::string made) {
 #ifdef _WIN32
     std::replace(made.begin(), made.end(), '/', '\\');
@@ -40,10 +41,11 @@ std::string folded(std::string made) {
     return made;
 }
 
-// **Ścieżka jako człony**: na czele korzeń (`/`, `C:\`, a na udziale `\\serwer`), potem kolejne
-// nazwy, bez pustego członu z ukośnika na końcu. Udział Windows (`\\serwer\zasób\…`) liczymy
-// z napisu, bo jego korzenia biblioteki standardowe nie czytają jednakowo: MSVC widzi w `\\serwer`
-// nazwę korzenia, a libstdc++ z MinGW — nie. Na POSIX-ie dwa ukośniki na początku to zwykły korzeń.
+// A path as components: the root first (`/`, `C:\`, and on a share `\\server`), then the names one
+// by one, without the empty component a trailing slash would leave. A Windows share
+// (`\\server\resource\...`) is split from the text, because the standard libraries do not read its
+// root alike: MSVC sees a root name in `\\server`, MinGW's libstdc++ does not. On POSIX two leading
+// slashes are an ordinary root.
 std::vector<std::string> pieces(const stdfs::path& where) {
     std::vector<std::string> made;
 
@@ -77,13 +79,14 @@ std::vector<std::string> pieces(const stdfs::path& where) {
     return made;
 }
 
-// Udział: pierwszy człon to `\\serwer`, a nazwa zasobu za nim należy jeszcze do korzenia.
+// Whether the path is on a share: the first component is `\\server`, and the resource name after it
+// still belongs to the root.
 bool unc(const std::vector<std::string>& inside) { return !inside.empty() && inside.front().starts_with("\\\\"); }
 
-// Ile członów stanowi korzeń: zwykle jeden, na udziale dwa — serwer i zasób.
+// How many components make up the root: usually one, on a share two, the server and the resource.
 std::size_t root_span(const std::vector<std::string>& inside) { return unc(inside) ? 2 : 1; }
 
-// Ścieżka z pierwszych `many` członów.
+// The path made of the first `many` components.
 stdfs::path joined(const std::vector<std::string>& inside, std::size_t many) {
     if (many == 0 || inside.empty()) return {};
 
@@ -98,16 +101,16 @@ stdfs::path joined(const std::vector<std::string>& inside, std::size_t many) {
 
 }
 
-// **Miejsce, nad którym nie ma już czego czytać.** Korzeń systemu plików, litera dysku i — na
-// Windows — udział `\\serwer\zasób`: katalogu `\\serwer` nie da się wyliczyć, więc wyjście z udziału
-// w górę prowadzi tam, gdzie z litery dysku — na „Ten komputer".
+// Whether there is nothing left to go up to: the root of the file system, a drive letter and, on
+// Windows, a share `\\server\resource`. The folder `\\server` cannot be listed, so going up from a
+// share leads where going up from a drive letter does, to "This computer".
 bool topmost(const stdfs::path& where) {
     const std::vector<std::string> inside = pieces(where);
 
     return inside.size() <= root_span(inside);
 }
 
-// Katalog nad podanym, a nad najwyższym — pusta ścieżka, czyli „Ten komputer".
+// The folder above the given one; above the topmost, an empty path, which means "This computer".
 stdfs::path above(const stdfs::path& where) {
     if (topmost(where)) return {};
 
@@ -116,10 +119,10 @@ stdfs::path above(const stdfs::path& where) {
     return joined(inside, inside.size() - 1);
 }
 
-// Udział, na którym leży ścieżka: `\\serwer\zasób` bez dalszych członów; poza udziałem pusto.
-// Na Linuksie udział zamontowany przez GVfs leży w katalogu GVfs (U6) — pamiętamy go adresem
-// `smb://serwer/zasób`, tym samym, który wpisuje się w „Przejdź do…", a Enter na nim idzie drogą
-// udziału: zamontowanie, a przy odmowie logowanie.
+// The share the path lies on: `\\server\resource` without further components; empty outside a share.
+// On Linux a share mounted by GVfs lies in the GVfs folder; we remember it by the address
+// `smb://server/resource`, the same one typed into "Go to...", and Enter on it takes the share's
+// route: mounting, and on refusal, logging in.
 stdfs::path share_of(const stdfs::path& where) {
     const std::vector<std::string> inside = pieces(where);
 
@@ -136,8 +139,8 @@ stdfs::path share_of(const stdfs::path& where) {
     return talcite::fs::from_string(talcite::fs::written(*mounted));
 }
 
-// Czy `inner` leży w `outer` albo nim jest — po członach, nie po napisie: `C:\Filmy2` nie leży
-// w `C:\Filmy`.
+// Whether `inner` lies in `outer` or is `outer`, compared by components, not by text: `C:\Filmy2`
+// does not lie in `C:\Filmy`.
 bool within(const stdfs::path& inner, const stdfs::path& outer) {
     if (outer.empty()) return false;
 
@@ -152,11 +155,11 @@ bool within(const stdfs::path& inner, const stdfs::path& outer) {
     return true;
 }
 
-// **„Ten komputer": foldery znane, nośniki, odwiedzone udziały i biblioteki.** Wykaz staje od razu:
-// foldery i korzenie to pytania, które nie czekają na nośniki (`fs::roots`), a szczegóły każdego
-// nośnika i dostępność bibliotek dochodzą potem, po jednym (`detailed`) — wolny NAS spowalnia wtedy
-// swój wiersz, nie cały widok. Udział, który już stoi w wykazie, nie powtarza się; biblioteki idą
-// w porządku spisu z ustawień, bo to porządek człowieka.
+// "This computer": known folders, volumes, visited shares and libraries. The list is ready at once:
+// folders and roots are queries that do not wait for the volumes (`fs::roots`), and the details of
+// each volume and the availability of libraries arrive later, one by one (`detailed`), so a slow NAS
+// delays its own row, not the whole view. A share already on the list is not repeated; libraries
+// come in the order of the list in the settings, because that is the user's order.
 talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, std::vector<stdfs::path> shares) {
     const auto made = std::make_shared<std::vector<Place>>();
 
@@ -216,9 +219,10 @@ talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, s
         });
 }
 
-// Najbliższy istniejący katalog: podany, a gdy go nie ma — kolejno wyżej, aż do korzenia nośnika.
-// Nośnik, którego nie ma wcale (odłączony udział, wyjęty pendrive), daje pustą ścieżkę, czyli
-// „Ten komputer". Dowiązanie liczy się jak katalog — dokąd prowadzi, powie dopiero odczyt.
+// The nearest existing folder: the given one, and when it is gone, the ones above it in turn, up to
+// the root of the volume. A volume that is not there at all (a disconnected share, a removed USB
+// stick) gives an empty path, which means "This computer". A link counts as a folder; where it leads
+// only reading it will tell.
 talcite::Promise<stdfs::path> reached(stdfs::path where) {
     if (where.empty()) return talcite::Promise<stdfs::path>{[](auto resolve, auto) { resolve(stdfs::path{}); }};
 
@@ -230,9 +234,10 @@ talcite::Promise<stdfs::path> reached(stdfs::path where) {
     });
 }
 
-// Szczegóły jednego miejsca, na puli: nośnik i udział — etykieta, system plików, miejsce i to, co
-// stoi za literą; biblioteka — czy jej korzeń jest. Nośnik, o którym system nie powiedział nic
-// (odłączony dysk sieciowy, pusty czytnik kart), jest niedostępny. Folder znany jest już sprawdzony.
+// The details of one place, on the pool: for a volume or a share, the label, the file system, the
+// space and what stands behind the letter; for a library, whether its root exists. A volume the
+// system said nothing about (a disconnected network drive, an empty card reader) is unavailable. A
+// known folder has already been checked.
 talcite::Promise<Place> detailed(Place one) {
     if (one.group == Place::Group::folder)
         return talcite::Promise<Place>{[one = std::move(one)](auto resolve, auto) mutable { resolve(std::move(one)); }};
@@ -252,9 +257,10 @@ talcite::Promise<Place> detailed(Place one) {
     });
 }
 
-// **Odmowa udziału jednym zdaniem** (U4), w języku programu. Adres w zapisie systemu, bez reszty
-// ścieżki: odmawia udział, nie katalog w nim. Przy kolizji poświadczeń (Windows, błąd 1219) mowa
-// o serwerze, bo jedno konto obowiązuje cały serwer. Odmowa bez nazwy dostaje zdanie systemu.
+// A share's refusal in one sentence, in the program's language. The address is written in the
+// system's notation, without the rest of the path: the share refuses, not a folder in it. On a
+// credentials conflict (Windows, error 1219) the sentence speaks of the server, because one account
+// holds for the whole server. A refusal without a name gets the system's own sentence.
 std::string refusal(talcite::fs::Refused why, const talcite::fs::Share& one, const std::string& told) {
     const Lang& said = Lang::instance();
 

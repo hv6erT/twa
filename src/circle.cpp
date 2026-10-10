@@ -14,17 +14,22 @@
 
 #include "reach.hpp"
 
-// **Rozmowy ze znajomymi** (S2c, nasza strona). Trzy rodzaje rozmów, jedna naraz, po kolei:
+// Conversations with friends, from our side. There are three kinds, one at a time, in order:
 //
-// - **prośba** o znajomość: kod zaproszenia, które na nią pozwala, nasza połowa klucza i nasze
-//   adresy; wraca połowa drugiej strony i jej adresy. Kłopot (sieć, wstrzymane) wraca po
-//   `Pace::retry`, póki jest słowo; odmowa na stałe zostaje w znajomym z powodem, a słowo znika;
-// - **zawołanie** (`ping`) na prośbę człowieka: pod zapamiętanymi adresami i majakiem w tej sieci;
-//   wraca to, gdzie znajomy jest teraz. Odmowa `unknown` znaczy, że znajomy nas już nie zna;
-// - **pożegnanie** przy usunięciu: na kopii, bo znajomy znika z zapisu od razu, a pożegnanie może
-//   potrwać albo nie dojść wcale — wtedy druga strona dowie się przy następnym zawołaniu.
+// - a request for friendship: the code of the invitation that allows it, our half of the key and
+//   our addresses; the other side's half and its addresses come back. A trouble (network, paused)
+//   is retried after `Pace::retry` while the word is still there; a lasting refusal stays in the
+//   friend with its reason, and the word is erased;
+// - a call (ping) at the user's request: to the remembered addresses and the beacon on this
+//   network; what comes back is where the friend is now. The refusal "unknown" means the friend no
+//   longer knows us;
+// - a farewell on removal: on a copy, because the friend leaves the record at once, while the
+//   farewell may take a while or never arrive; then the other side learns at the next call.
 //
-// Każdy krok kończy się na pętli demona i bierze znajomego od nowa po znaku — mógł zniknąć w trakcie.
+// Every step ends on the daemon's loop and looks the friend up again by id, since it may have gone
+// in the meantime. The daemon's friends are reached through `Kith`, from the loop's thread only; a
+// pointer it returns lives until the end of the current step, and `Kith::friended` saves the change
+// and announces it.
 namespace twa::share {
 
 namespace {
@@ -39,16 +44,18 @@ struct Job {
     std::optional<Friend> gone;
 };
 
+// The wall-clock time now, to whole seconds: the moment a friend was last seen.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
+// The reason of a failure: the other side's word for a refusal, otherwise the exception's text.
 std::string reason_of(const std::exception& why) {
     if (const auto* refusal = dynamic_cast<const Refused*>(&why)) return refusal->reason();
 
     return why.what();
 }
 
-// Odmowa przy zawołaniu znajomego mówi co innego niż przy zaproszeniu: nieznany znak to znajomy,
-// który nas już nie zna, a nieudane uzgodnienie — klucze, które się rozeszły.
+// A refusal to a call means something other than one to an invitation: an unknown id is a friend
+// who no longer knows us, and a failed handshake means the keys have drifted apart.
 std::string called_reason(const std::exception& why) {
     const std::string reason = reason_of(why);
 
@@ -65,6 +72,8 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
     Held(Kith& kith_given, Taking how_given, codecs::Json json_given, Pace pace_given, talcite::Loop& loop_given)
         : kith(kith_given), how(std::move(how_given)), json(std::move(json_given)), pace(pace_given), loop(loop_given) {}
 
+    // Queues a request for every friend still asking whose retry time has come, then starts the
+    // next conversation.
     void synced(const std::vector<Friend>& all) {
         const Clock::time_point at = Clock::now();
 
@@ -79,12 +88,14 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
         next();
     }
 
+    // Whether a conversation of this kind with this friend is running or waiting.
     [[nodiscard]] bool queued(Kind kind, const std::string& id) const {
         if (current && current->kind == kind && current->id == id) return true;
 
         return std::any_of(jobs.begin(), jobs.end(), [kind, &id](const Job& one) { return one.kind == kind && one.id == id; });
     }
 
+    // Starts the first waiting conversation, unless one is running or the circle is closed.
     void next() {
         if (current || jobs.empty() || closed) return;
 
@@ -98,17 +109,22 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
         farewelled();
     }
 
+    // Ends the current conversation and moves on to the next.
     void finished() {
         current.reset();
         working.reset();
         next();
     }
 
+    // Keeps the promise of the current conversation, so that `close` can cancel it, and starts it.
     void step(talcite::Promise<void> one) {
         working.emplace(one);
         one.start();
     }
 
+    // The request for friendship: finds the friend, sends our half of the key and our addresses,
+    // and on success derives the shared key and erases the invitation word. A lasting refusal is
+    // kept with its reason; any other failure is retried later.
     void asked() {
         Friend* one = kith.kin(current->id);
 
@@ -182,6 +198,8 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // The call: reaches an agreed friend and swaps addresses, so that we remember where the friend
+    // is now. A failure stays in the friend as its trouble.
     void called() {
         Friend* one = kith.kin(current->id);
 
@@ -239,6 +257,8 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
                  }));
     }
 
+    // The farewell to a removed friend, sent from the copy kept in the job; its outcome does not
+    // matter.
     void farewelled() {
         if (!current->gone || bond(*current->gone) != Bond::agreed) return finished();
 
@@ -278,11 +298,16 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
     bool closed = false;
 };
 
+// Our side of the conversations with friends: a request for friendship on an invitation code, a
+// call to a friend (ping: where are you, do you still know us) and a farewell on removal. One
+// conversation at a time.
 Circle::Circle(Kith& kith, Taking how, codecs::Json json, Pace pace, talcite::Loop& loop)
     : held_(std::make_shared<Held>(kith, std::move(how), std::move(json), pace, loop)) {}
 
+// Takes the current list of friends and queues the requests that are due.
 void Circle::synced(const std::vector<Friend>& all) { held_->synced(all); }
 
+// Queues a call to a friend, unless one is already queued or running.
 void Circle::called(const std::string& id) {
     if (held_->queued(Kind::call, id)) return;
 
@@ -290,11 +315,14 @@ void Circle::called(const std::string& id) {
     held_->next();
 }
 
+// Queues a farewell to a friend who has just been removed; the copy carries everything needed.
 void Circle::farewell(Friend gone) {
     held_->jobs.push_back(Job{Kind::farewell, gone.id, std::move(gone)});
     held_->next();
 }
 
+// The forest of a mailbox at a friend's, asked for by twa. This and `told` run beside the queue,
+// each on its own connection.
 talcite::Promise<std::vector<Shared>> Circle::surveyed(Friend known, std::string box) {
     const Kin knock{known.id, known.key};
     const std::string person = held_->kith.person();
@@ -314,6 +342,8 @@ talcite::Promise<std::vector<Shared>> Circle::surveyed(Friend known, std::string
         });
 }
 
+// Sends a friend a message about a mailbox (a proposal, consent, closing, "I have something new"),
+// beside the queue and on its own connection.
 talcite::Promise<void> Circle::told(Friend known, talcite::json::Object head) {
     const Kin knock{known.id, known.key};
     const std::string person = held_->kith.person();
@@ -329,8 +359,10 @@ talcite::Promise<void> Circle::told(Friend known, talcite::json::Object head) {
         });
 }
 
+// Whether a conversation is running or waiting.
 bool Circle::working() const { return held_->current.has_value() || !held_->jobs.empty(); }
 
+// Stops for good: drops the waiting conversations and cancels the running one.
 void Circle::close() {
     held_->closed = true;
     held_->jobs.clear();

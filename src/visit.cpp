@@ -14,19 +14,22 @@
 #include "talcite/trouble.hpp"
 #include "twa/friend.hpp"
 
-// **Biorący** (S1b): rozmowa z udostępniającym po jego stronie. Przywitanie jawne — wersje, etykieta,
-// znak tego komputera — odpowiedź albo odmowa z powodem (`Refused`), potem uzgodnienie klucza na
-// słowie; złe słowo to odmowa `denied`. W kanale jedno pytanie naraz: las (`opened`, sprawdzony
-// twardo przez `checked`) i kawałki (`read`): paczki po kolei, każda z miejscem, numerem pliku
-// i SHA-256 zgodnymi z tym, o co pytano, a całość dokładnie tak długa, jak wynika z lasu.
+// The taking side: a conversation with the sharing side, as seen by the one who takes. The greeting
+// is in the clear (versions, label, the mark of this computer) and is answered either way or
+// refused with a reason (`Refused`); then a key is agreed on from the word, and a wrong word is the
+// refusal `denied`. On the channel there is one question at a time: the forest (`opened`, strictly
+// verified by `checked`) and pieces (`read`): packets in order, each with a position, a file number
+// and a SHA-256 that match what was asked, and the whole exactly as long as the forest says.
 //
-// **Znajomy** (S2c) przychodzi tą samą drogą, tylko w przywitaniu zamiast etykiety niesie znak
-// przyjaźni, a klucz uzgadnia drogą z długim kluczem (`called`). W rozmowie na zaproszeniu biorący
-// może poprosić o znajomość (`befriend`) — wraca druga połowa klucza i adresy udostępniającego.
+// A friend comes the same way, except that the greeting carries the friendship mark instead of a
+// label, and the key is agreed on from the long key (`called`). In a conversation on an invitation
+// the taker may ask for friendship (`befriend`); the other half of the key and the sharer's
+// addresses come back.
 //
-// `Refused` to jedyny własny wyjątek w twa i niesie to, po co jest: powód odmowy do pokazania
-// (nieznane, wygasłe, wyczerpane, wstrzymane, odwołane, za dużo prób, za dużo osób, złe słowo,
-// zmieniony plik). Zerwana rozmowa i krzywa odpowiedź to zwykłe `talcite::Trouble`.
+// `Refused` is the only exception of twa's own, and it carries what it exists for: the reason for
+// the refusal, to be shown (unknown, expired, exhausted, paused, revoked, too many attempts, too
+// many people, wrong word, changed file). A broken conversation and a malformed answer are plain
+// `talcite::Trouble`.
 namespace twa::share {
 
 namespace {
@@ -40,8 +43,10 @@ constexpr talcite::net::Patience greeting_patience{10'000};
 constexpr talcite::net::Patience shaking_patience{20'000};
 constexpr talcite::net::Patience answer_patience{60'000};
 
+// The string a JSON value holds, or an empty string when it is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// A JSON array of the given strings.
 Value listed(const std::vector<std::string>& these) {
     Array made;
 
@@ -50,13 +55,15 @@ Value listed(const std::vector<std::string>& these) {
     return Value{std::move(made)};
 }
 
-// Nasz port serwera (gdy jest) i adresy — druga strona doda do nich adres, z którego przyszliśmy.
+// Adds our server port (when there is one) and our addresses to a request head; the other side adds
+// the address we came from.
 void told(Object& head, const Bearings& ours) {
     if (ours.port) head.push_back(talcite::json::Member{"port", Value{static_cast<std::int64_t>(*ours.port)}});
 
     head.push_back(talcite::json::Member{"reaches", listed(ours.reaches)});
 }
 
+// The strings in a JSON array; anything that is not a string is skipped.
 std::vector<std::string> texts_of(const Value* list) {
     std::vector<std::string> made;
 
@@ -68,8 +75,8 @@ std::vector<std::string> texts_of(const Value* list) {
     return made;
 }
 
-// Przywitanie, odpowiedź i uzgodnienie klucza: wspólne dla zaproszenia i znajomego. Nieudane
-// uzgodnienie po przyjętym przywitaniu to złe słowo albo zły klucz — `denied`.
+// The greeting, its answer and the key agreement, shared by invitations and friends. A failed
+// agreement after an accepted greeting means a wrong word or a wrong key: `denied`.
 talcite::Promise<talcite::net::Channel> joined(talcite::net::Address where, Value hello,
                                                std::shared_ptr<talcite::net::Handshake> shaking,
                                                talcite::Seam<talcite::CipherProvider> cipher, codecs::Json json) {
@@ -101,10 +108,12 @@ talcite::Promise<talcite::net::Channel> joined(talcite::net::Address where, Valu
 
 }
 
+// A refusal with the reason code the other side gave.
 Refused::Refused(std::string reason) : std::runtime_error("Refused: " + reason), reason_(std::move(reason)) {}
 
-// Zaproszenie bez adresu: pytanie majaka w tej sieci o etykietę. Odpowiedź daje port serwera,
-// a adres — nadawca odpowiedzi. Odpowiedź spoza kształtu wypada; ten sam adres raz.
+// An invitation without an address: asks the beacon in this network about the label. The answer
+// gives the server port, and the sender of the answer gives the address. A malformed answer is
+// dropped; each address appears once.
 talcite::Promise<std::vector<talcite::net::Address>> nearby(std::string label, std::uint16_t beacon, codecs::Json json,
                                                             talcite::net::Patience patience,
                                                             std::vector<talcite::net::Address> to) {
@@ -134,14 +143,17 @@ struct Visit::Held {
     std::int64_t numbered = 0;
     std::optional<std::vector<Shared>> forest;
 
+    // The state of an open visit over the given channel.
     Held(talcite::net::Channel given, codecs::Json coder) : channel(std::move(given)), json(std::move(coder)) {}
 
     Held(const Held&) = delete;
     Held& operator=(const Held&) = delete;
 
+    // Closes the channel when the last copy of the visit goes away.
     ~Held() { channel.close(); }
 
-    // Odpowiedź na pytanie numer `number`: koperta z tym numerem; odmowa i błąd od razu jako wyjątek.
+    // The answer to question `number`: the envelope with that number; a refusal or an error is
+    // thrown at once.
     Envelope answered(const talcite::Bytes& message, std::int64_t number) const {
         Envelope made = unenveloped(json, message);
 
@@ -160,6 +172,8 @@ struct Visit::Held {
 
     static talcite::Promise<Value> asked(std::shared_ptr<Held> self, Object head);
 
+    // Receives the packets of one piece in order, from `at` up to `end`, checking each one's file
+    // number, position, size and SHA-256, and resolves with the whole piece once "done" arrives.
     static talcite::Promise<talcite::Bytes> packets(std::shared_ptr<Held> self, std::int64_t number, std::uint64_t index,
                                                     std::uint64_t at, std::uint64_t end, talcite::Bytes made) {
         return self->channel.receive(answer_patience)
@@ -198,6 +212,7 @@ struct Visit::Held {
     }
 };
 
+// Opens a visit on an invitation: greets with the code's label and agrees on a key from its word.
 talcite::Promise<Visit> Visit::made(talcite::net::Address where, Code code, std::string person,
                                     std::shared_ptr<const Agreements> agreements,
                                     talcite::Seam<talcite::CipherProvider> cipher, codecs::Json json) {
@@ -212,6 +227,7 @@ talcite::Promise<Visit> Visit::made(talcite::net::Address where, Code code, std:
         .then([json](talcite::net::Channel channel) { return Visit{std::make_shared<Held>(std::move(channel), json)}; });
 }
 
+// Opens a visit to a friend: greets with the friendship mark and agrees on a key from the long key.
 talcite::Promise<Visit> Visit::called(talcite::net::Address where, Kin kin, std::string person,
                                       talcite::Seam<talcite::CipherProvider> cipher, codecs::Json json) {
     Value hello{Object{{"versions", Value{Array{Value{wire_version}, Value{wire_version}}}},
@@ -225,7 +241,8 @@ talcite::Promise<Visit> Visit::called(talcite::net::Address where, Kin kin, std:
         .then([json](talcite::net::Channel channel) { return Visit{std::make_shared<Held>(std::move(channel), json)}; });
 }
 
-// Las zaproszenia albo — u znajomego — las jego skrzynki.
+// The forest of the invitation or, at a friend's, the forest of the given mailbox. It is kept for
+// `read`.
 talcite::Promise<std::vector<Shared>> Visit::opened(std::optional<std::string> box) const {
     const std::shared_ptr<Held> self = held_;
 
@@ -248,8 +265,8 @@ talcite::Promise<std::vector<Shared>> Visit::opened(std::optional<std::string> b
         });
 }
 
-// Kawałek pliku: od `from`, najwyżej `much` bajtów (i najwyżej osiem mebibajtów naraz). Długość
-// wynika z lasu, więc najpierw `opened`.
+// A piece of a file: from `from`, at most `much` bytes (and at most eight mebibytes at once). The
+// length follows from the forest, so `opened` comes first.
 talcite::Promise<talcite::Bytes> Visit::read(std::uint64_t index, std::uint64_t from, std::uint64_t much) const {
     const std::shared_ptr<Held> self = held_;
 
@@ -272,7 +289,8 @@ talcite::Promise<talcite::Bytes> Visit::read(std::uint64_t index, std::uint64_t 
     });
 }
 
-// Pytanie z jedną odpowiedzią: koperta z numerem, odpowiedź z tym numerem albo wyjątek.
+// A question with a single answer: an envelope with a number, and the answer with that number or
+// an exception.
 talcite::Promise<Value> Visit::Held::asked(std::shared_ptr<Held> self, Object head) {
     const std::int64_t number = ++self->numbered;
 
@@ -283,7 +301,8 @@ talcite::Promise<Value> Visit::Held::asked(std::shared_ptr<Held> self, Object he
         .then([self, number](const talcite::Bytes& message) { return self->answered(message, number).head; });
 }
 
-// Prośba o znajomość: znak przyjaźni, nasza połowa klucza i adresy; wraca połowa drugiej strony.
+// A request for friendship: the friendship mark, our half of the key and our addresses; the other
+// side's half comes back.
 talcite::Promise<Befriended> Visit::befriend(std::string id, talcite::Bytes half, Bearings ours) const {
     const std::shared_ptr<Held> self = held_;
 
@@ -303,6 +322,7 @@ talcite::Promise<Befriended> Visit::befriend(std::string id, talcite::Bytes half
         });
 }
 
+// Tells the other side our addresses and returns its current ones.
 talcite::Promise<std::vector<std::string>> Visit::pinged(Bearings ours) const {
     const std::shared_ptr<Held> self = held_;
 
@@ -317,6 +337,7 @@ talcite::Promise<std::vector<std::string>> Visit::pinged(Bearings ours) const {
     });
 }
 
+// Tells the other side the friendship is over.
 talcite::Promise<void> Visit::unfriend() const {
     const std::shared_ptr<Held> self = held_;
 
@@ -325,7 +346,8 @@ talcite::Promise<void> Visit::unfriend() const {
     return Held::asked(self, Object{{"ask", Value{"unfriend"}}}).then([](const Value&) {});
 }
 
-// Pytanie spoza zwykłych (skrzynki znajomego): odpowiedź albo odmowa jako wyjątek.
+// A question outside the usual ones (a friend's mailboxes): the answer, or a refusal as an
+// exception.
 talcite::Promise<Value> Visit::asked(Object head) const {
     const std::shared_ptr<Held> self = held_;
 
@@ -334,10 +356,12 @@ talcite::Promise<Value> Visit::asked(Object head) const {
     return Held::asked(self, std::move(head));
 }
 
+// Ends the visit; later questions are rejected.
 void Visit::close() {
     if (!held_) return;
 
-    // Zamknięty kanał udostępniający słyszy od razu i kończy sesję — pożegnanie nie jest potrzebne.
+    // The sharing side notices a closed channel at once and ends the session, so no goodbye is
+    // needed.
     held_->channel.close();
     held_.reset();
 }

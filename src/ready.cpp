@@ -22,16 +22,18 @@
 #include "serials.hpp"
 #include "text.hpp"
 
-// **Przed wykonaniem: opisy i plakaty** (L7). Okno planu pokazało człowiekowi, co się stanie; po
-// „Wykonaj" pozycje z krokiem NFO dostają szczegóły kandydata (`detailed`), a zaznaczone do plakatu
-// — plakat, sprawdzony i położony w `.twa/incoming`, skąd krok `Moved` przeniesie go do biblioteki.
-// Szczegóły, które nie przyszły, nie zatrzymują niczego: NFO powstanie z karty kandydata
-// z wyszukiwania. Plakat, który nie przyszedł albo nie przeszedł sprawdzenia, po prostu nie dochodzi;
-// pozycja zostaje z `pictured`, żeby wołający mógł to powiedzieć. Pozycja, która plakat już ma, traci
-// `pictured` — nie ma czego dokładać. Do biblioteki nie idzie tu nic: `incoming` leży w `.twa`.
+// Before execution: descriptions and posters. The plan dialog has shown the user what will happen;
+// after "Carry out", items with an NFO step get the candidate's details (`detailed`), and items
+// marked for a poster get the poster, checked and put in .twa/incoming, from where a `Moved` step
+// will carry it into the library. Details that did not come stop nothing: the NFO is then made from
+// the candidate's card from the search. A poster that did not come or failed the check simply does
+// not arrive; the item keeps `pictured`, so that the caller can say so. An item that already has a
+// poster loses `pictured`: there is nothing to add. Nothing goes into the library here: `incoming`
+// lies in .twa.
 //
-// Pompa jak w dopasowaniu: najwyżej `lanes` pozycji naraz, postęp i przerwanie przez `Tally`.
-// Przerwanie kończy po pozycjach w locie; reszta idzie do wykonania bez szczegółów i plakatów.
+// A pump as in matching: at most `lanes` items at a time, progress and halting through `Tally`.
+// Halting finishes after the items in flight; the rest goes to execution without details and
+// posters.
 namespace twa::shelf {
 
 namespace {
@@ -40,13 +42,15 @@ namespace stdfs = std::filesystem;
 
 constexpr std::size_t lanes = 4;
 
-// Resztki w `incoming` starsze niż doba — plakaty z wykonania, które nie doszło do końca.
+// Leftovers in `incoming` older than a day: posters from an execution that did not finish.
 constexpr std::chrono::hours stale{24};
 
+// A promise that is already resolved.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
+// The bytes in lowercase hexadecimal, two digits per byte.
 std::string hex(const talcite::Bytes& got) {
     static constexpr std::string_view digits = "0123456789abcdef";
 
@@ -81,17 +85,20 @@ struct Readying {
 using Held = std::shared_ptr<Readying>;
 using Weak = std::weak_ptr<Readying>;
 
+// The chosen candidate of the item, or null when none is chosen.
 const Candidate* candidate_of(const Placement& one) {
     if (!one.chosen || *one.chosen >= one.candidates.size()) return nullptr;
 
     return &one.candidates[*one.chosen].candidate;
 }
 
-// Krok NFO w planie — jedyny `Wrote`, jaki plan dziś stawia.
+// Whether the item has an NFO step: the only `Wrote` the plan makes.
 bool noting(const Placement& one) {
     return std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return std::holds_alternative<Wrote>(step); });
 }
 
+// Whether a certain item with a chosen candidate needs anything before execution: details for its
+// NFO, or a poster that a source can give.
 bool needs(const Placement& one, const Search& search) {
     const Candidate* candidate = candidate_of(one);
 
@@ -100,8 +107,9 @@ bool needs(const Placement& one, const Search& search) {
     return (noting(one) && !one.described) || (one.pictured && picturable(search, *candidate));
 }
 
-// Czy pozycja ma już obraz — w katalogu (`poster.*`, okładka albumu `cover.*` albo `folder.*`, jak je
-// czyta skan półki) albo jako plik towarzyszący, który jedzie z wideo (`…-poster.*`).
+// Whether the item already has a picture: in its folder (poster.*, or for an album cover.* or
+// folder.*, as the shelf scan reads them), or as a companion file that travels with the video
+// (...-poster.*).
 bool postered(const std::vector<talcite::fs::Entry>& inside, const Placement& one) {
     const Candidate* candidate = candidate_of(one);
     const bool album = candidate != nullptr && candidate->card.identity.kind == Kind::album;
@@ -123,8 +131,9 @@ bool postered(const std::vector<talcite::fs::Entry>& inside, const Placement& on
     return false;
 }
 
-// Źródło kandydata w tym przygotowaniu albo nic — kandydat mógł przyjść z pamięci dopasowania. Szew
-// idzie kopią, bo pytania biegną w puli i nie mogą wisieć na przygotowaniu, które już się skończyło.
+// The candidate's source in this preparation, or nothing: the candidate may have come from the
+// match cache. The seam is returned by copy, because the requests run in the pool and must not
+// hang on a preparation that has already ended.
 std::optional<talcite::Seam<Source>> source_of(const Search& search, const Candidate& one) {
     for (const talcite::Seam<Source>& each : search.sources)
         if (each.provider().id() == one.source) return each;
@@ -132,11 +141,11 @@ std::optional<talcite::Seam<Source>> source_of(const Search& search, const Candi
     return std::nullopt;
 }
 
-// Szczegóły odcinków serialu (L9b2), sezon po sezonie: jedno pytanie o sezon daje karty wszystkich
-// jego odcinków, a każdy odcinek pozycji bierze swoje — plik z kilkoma odcinkami kartę na każdy.
-// Kandydat idzie do źródła z kartą serialu ze szczegółów, bo ona zna język oryginału, z którego idą
-// tytuły. Sezon, który nie przyszedł, zostawia swoje odcinki bez szczegółów; ich NFO powstanie
-// z samej tożsamości.
+// The episode details of a series, season by season: one request per season gives the cards of
+// all its episodes, and each episode of the item takes its own (a file with several episodes takes
+// a card for each). The candidate goes to the source with the series card from the details,
+// because that card knows the original language the titles come from. A season that did not come
+// leaves its episodes without details; their NFO is made from the identity alone.
 talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
     const Placement& one = ready->plan.placements[at];
     const Candidate* candidate = candidate_of(one);
@@ -183,8 +192,8 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
     return made;
 }
 
-// Szczegóły dla NFO — porażka zostawia pozycję bez nich. Serial dostaje po nich szczegóły odcinków;
-// film nie ma części, więc pytań o sezony nie ma.
+// The details for the NFO; a failure leaves the item without them. A series then gets its episode
+// details; a film has no parts, so there are no season requests.
 talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     Placement& one = ready->plan.placements[at];
 
@@ -206,7 +215,8 @@ talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     });
 }
 
-// Plakat: czy pozycja już go ma, pobranie, sprawdzenie, zapis w `incoming` i krok do biblioteki.
+// The poster: whether the item already has one, the download, the check, the write to `incoming`,
+// and the step into the library.
 talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     const Placement& one = ready->plan.placements[at];
     const Candidate* candidate = candidate_of(one);
@@ -216,9 +226,9 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     const Weak weak = ready;
     const stdfs::path root = ready->plan.library.root;
 
-    // Pozycja luzem nie jest katalogiem — wtedy spisu nie ma i liczą się same pliki towarzyszące.
-    // Serial (L9b2) zaczyna się katalogiem serialu, gdy ten stoi w bibliotece, więc jego plakat jest
-    // tu, w spisie pozycji.
+    // A loose item is not a folder: then there is no listing and only the companion files count.
+    // A series starts at the series folder when that stands in the library, so its poster is here,
+    // in the item's listing.
     const auto inside = std::make_shared<std::vector<talcite::fs::Entry>>();
 
     talcite::Promise<void> listing = talcite::Promise<void>::all_settled(
@@ -266,8 +276,11 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     return talcite::Promise<void>::all_settled(std::move(tried));
 }
 
+// Resolves the preparation with the completed plan.
 void finished(const Held& ready) { ready->resolve(std::move(ready->plan)); }
 
+// The work for the next wanted item (details, then the poster, then one more done in the tally),
+// or nothing when halted or when all items are taken.
 std::optional<talcite::Promise<void>> next(const Held& ready) {
     if (ready->tally->halted.load()) return std::nullopt;
 
@@ -288,6 +301,8 @@ std::optional<talcite::Promise<void>> next(const Held& ready) {
         .then([tally] { tally->done.fetch_add(1); });
 }
 
+// Runs items one after another in one lane; the last lane to run dry resolves the plan, and an
+// error rejects it.
 void pumped(const Held& ready, std::size_t lane) {
     std::optional<talcite::Promise<void>> unit = next(ready);
 
@@ -309,7 +324,8 @@ void pumped(const Held& ready, std::size_t lane) {
     ready->flights[lane]->start();
 }
 
-// Resztki po wykonaniu, które nie doszło do końca. Czego nie da się zdjąć, zostaje do następnego razu.
+// Sweeps away the leftovers of an execution that did not finish. What cannot be removed stays until
+// the next time.
 talcite::Promise<void> swept(const stdfs::path& root) {
     const stdfs::path where = root / incoming();
 
@@ -331,6 +347,8 @@ talcite::Promise<void> swept(const stdfs::path& root) {
 
 }
 
+// Prepares a plan for execution: details and posters for the items that need them, at most `lanes`
+// at a time, after sweeping stale leftovers out of `incoming`.
 talcite::Promise<Plan> readied(Plan plan, Search search, talcite::Seam<talcite::ImageProvider> images,
                                std::shared_ptr<Tally> tally) {
     auto ready = std::make_shared<Readying>();

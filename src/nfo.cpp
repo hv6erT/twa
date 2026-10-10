@@ -21,9 +21,10 @@ namespace twa::shelf {
 using talcite::xml::Document;
 using talcite::xml::Node;
 
-// Dokument to drzewo talcite (`xml::Document`), a bajty na dysku zamienia w nie szew podany
-// w konstruktorze — pugixml ani żadna inna biblioteka nie występuje tu z nazwy. twa nie zna
-// parsera: zna drzewo i uchwyt, którym je dostaje. Kto składa program, wybiera dostawcę.
+// The document is a talcite tree (`xml::Document`), and the seam given to the constructor turns the
+// bytes on disk into it; neither pugixml nor any other library is named here. twa does not know the
+// parser: it knows the tree and the handle through which it gets it. Whoever assembles the program
+// chooses the provider.
 struct Nfo::Held {
     codecs::Xml codec;
     Document document;
@@ -33,8 +34,9 @@ struct Nfo::Held {
 
 namespace {
 
-// Znacznik cechy zależy od rodzaju w jednym miejscu: Kodi nazywa fabułę albumu `review`,
-// a premierę albumu `releasedate`. Dwa wiersze wyjątków to tabela tutaj, nie kolumna w modelu.
+// The tag of a trait depends on the kind in a single place: Kodi calls an album's plot "review" and
+// an album's premiere "releasedate". Two rows of exceptions make a table here, not a column in the
+// model.
 std::string_view tagged(const Rule& rule, Kind kind) {
     if (kind == Kind::album && rule.trait == Trait::plot) return "review";
     if (kind == Kind::album && rule.trait == Trait::premiered) return "releasedate";
@@ -42,18 +44,19 @@ std::string_view tagged(const Rule& rule, Kind kind) {
     return rule.tag;
 }
 
-// Stare pliki Jellyfina niosą identyfikatory jako osobne elementy, bez `uniqueid`.
+// Old Jellyfin files carry the identifiers as separate elements, without uniqueid.
 constexpr std::array<std::pair<std::string_view, std::string_view>, 3> aged{{
     {"tmdbid", "tmdb"}, {"imdbid", "imdb"}, {"tvdbid", "tvdb"}}};
 
-// Kodi chce jednego identyfikatora głównego; bierzemy pierwszy obecny w tej kolejności,
-// a gdy żaden — pierwszy w mapie.
+// Kodi wants one default identifier; we take the first present in this order, or, when none is,
+// the first in the map.
 constexpr std::array<std::string_view, 6> preferred{"tmdb",           "imdb",
                                                     "tvdb",           "musicbrainzalbum",
                                                     "musicbrainzreleasegroup", "tvmaze"};
 
 constexpr std::string_view signature = "Twilight Archivist";
 
+// The kind whose NFO root element has this name, or nothing for a root twa does not know.
 std::optional<Kind> kinded(std::string_view root) {
     for (const Kind kind : {Kind::movie, Kind::series, Kind::season, Kind::episode, Kind::album,
                             Kind::track, Kind::book, Kind::cycle}) {
@@ -65,14 +68,14 @@ std::optional<Kind> kinded(std::string_view root) {
     return std::nullopt;
 }
 
-// Tekst dziecka o nazwie, pusty gdy dziecka nie ma — `pugi` robił to jednym wołaniem na
-// węźle pustym, drzewo talcite mówi to wskaźnikiem.
+// The text of the named child, empty when there is no such child.
 std::string texted(const Node& node, std::string_view name) {
     const Node* found = talcite::xml::child(node, name);
 
     return found == nullptr ? std::string{} : talcite::xml::text(*found);
 }
 
+// A new element with the name and, unless it is empty, the text.
 Node element(std::string name, std::string text = {}) {
     Node made;
 
@@ -83,11 +86,11 @@ Node element(std::string name, std::string text = {}) {
     return made;
 }
 
-// --- Czytanie ---------------------------------------------------------------------------------
+// --- Reading ---------------------------------------------------------------------------------
 
-// Jedna cecha z dokumentu, po formie z typu. Wartość, której nie da się przeczytać — zła liczba,
-// zła data, aktor bez nazwiska — jest pomijana, nie zgłaszana: plik pisał ktoś inny, a odczyt
-// ma oddać to, co się da, nie odmówić całości przez jeden wiersz.
+// One trait from the document, read in the form its type gives. A value that cannot be read (a bad
+// number, a bad date, an actor without a name) is skipped, not reported: someone else wrote the
+// file, and reading must return what it can rather than refuse the whole because of one line.
 std::optional<Value> gathered(Node& root, const Rule& rule, Kind kind) {
     const std::string_view tag = tagged(rule, kind);
     const std::vector<Node*> all = talcite::xml::children(root, tag);
@@ -179,14 +182,15 @@ std::optional<Value> gathered(Node& root, const Rule& rule, Kind kind) {
     return Value{std::move(made)};
 }
 
-// --- Pisanie ----------------------------------------------------------------------------------
+// --- Writing ---------------------------------------------------------------------------------
 
-// Wszystkie elementy o tym znaczniku schodzą, a nowe stają **tam, gdzie stał pierwszy z nich** —
-// cudze elementy wokół nie drgają. Gdy nie było żadnego, nowe idą na koniec. Na wektorze dzieci
-// to jest indeks wstawiania, który rośnie z każdym dodaniem; `add` bierze gotowy węzeł, bo
-// odwołanie do elementu wektora nie przeżyje następnego wstawienia.
+// All elements with this tag go, and the new ones stand where the first of them stood, so the
+// foreign elements around them do not move. When there was none, the new ones go to the end. On
+// the vector of children this is an insertion index that grows with each addition; `add` takes a
+// finished node, because a reference to a vector element does not survive the next insertion.
 class Slot {
 public:
+    // Removes every element with the tag and remembers where the first of them stood.
     Slot(Node& root, std::string_view tag) : root_(root) {
         std::vector<Node>& all = root.children;
 
@@ -202,6 +206,7 @@ public:
 
     }
 
+    // Inserts the node at the slot and moves the slot past it.
     void add(Node made) {
         root_.children.insert(root_.children.begin() + static_cast<std::ptrdiff_t>(at_), std::move(made));
 
@@ -213,6 +218,9 @@ private:
     std::size_t at_ = 0;
 };
 
+// Writes one trait into the root, replacing the elements it had: one element per string, per list
+// entry or per actor (with its order), and for the identifiers one uniqueid per type, the
+// preferred one marked default.
 void spread(Node& root, const Rule& rule, Kind kind, const Value& value) {
     const std::string tag{tagged(rule, kind)};
 
@@ -298,9 +306,10 @@ void spread(Node& root, const Rule& rule, Kind kind, const Value& value) {
     }
 }
 
-// Tożsamość dla Kodi: tytuł, rok, dla odcinka numery i serial, dla sezonu numer (Jellyfin
-// i Emby — Kodi i Plex NFO sezonu nie mają, więc dla nich sezon w ogóle tu nie dochodzi),
-// dla albumu wykonawca. Nasza tożsamość idzie z dysku; to jest to, co Kodi chce **przeczytać**.
+// The identity for Kodi: the title, the year, for an episode the numbers and the series, for a
+// season its number (Jellyfin and Emby; Kodi and Plex have no season NFO, so for them a season never
+// gets here), for an album the artist. Our own identity comes from the disk; this is what Kodi
+// wants to read.
 void identified(Node& root, const Identity& one) {
     const auto put = [&root](std::string_view tag, const std::string& value) {
         Slot slot{root, tag};
@@ -333,11 +342,12 @@ void identified(Node& root, const Identity& one) {
     }
 }
 
-// NFO sezonu mają te układy, które trzymają rzeczy sezonu w jego katalogu (Jellyfin, Emby,
-// neutralny); Kodi i Plex opisują sezony w NFO serialu. Z tej samej tabeli czyta skan półki, więc
-// miejsce na plik i zgoda na zapis nie mogą się rozjechać.
+// Season NFO files exist in the layouts that keep a season's things in its folder (Jellyfin, Emby,
+// neutral); Kodi and Plex describe seasons in the series NFO. The shelf scan reads the same table,
+// so the place for the file and the permission to write it cannot drift apart.
 bool seasoned(Layout target) { return convention(target).seasons == Seasoned::inside; }
 
+// The current time in UTC as "YYYY-MM-DD HH:MM:SS", for the signature.
 std::string stamped() {
     const std::time_t now = std::time(nullptr);
 
@@ -356,10 +366,10 @@ std::string stamped() {
     return made;
 }
 
-// Podpis producenta, jak u tinyMediaManagera: `created on … - Twilight Archivist for jellyfin`.
-// Nasz poprzedni schodzi, cudzy zostaje — plik „utworzony przez Jellyfin" scalony przez nas
-// nadal mówi, skąd przyszedł. Cel w podpisie jest po to, żeby `layout()` odczytał go z powrotem.
-// Podpis staje tuż przed korzeniem, po deklaracji i cudzych komentarzach.
+// The producer's signature, as tinyMediaManager writes it: "created on ... - Twilight Archivist for
+// jellyfin". Our previous one goes, a foreign one stays, so a file "created by Jellyfin" and merged
+// by us still says where it came from. The target is in the signature so that `layout()` can read
+// it back. The signature stands just before the root, after the declaration and foreign comments.
 void signed_by(Document& document, Layout target) {
     std::vector<Node>& all = document.nodes;
 
@@ -380,12 +390,14 @@ void signed_by(Document& document, Layout target) {
     all.insert(root, std::move(made));
 }
 
+// The document's first root element, or null when it has none.
 Node* rooted(Document& document) { return talcite::xml::root(document); }
 
-// **Korzeń, o którym mowa.** Bez celu — pierwszy, jak w każdym NFO. Z celem (`aim`) — odcinek o tym
-// numerze, bo plik z kilkoma odcinkami (Kodi) to kilka korzeni `<episodedetails>` jeden po drugim.
-// Jedyny korzeń bez numeru odcinka też jest tym odcinkiem: NFO pisane ręcznie numeru nie musi mieć.
-// Brak dopasowania to pustka — `describe` dopisze wtedy korzeń na końcu.
+// The root in question. Without an aim, the first one, as in any NFO. With an aim (`aim`), the
+// episode with that number, because a file with several episodes (Kodi) is several
+// <episodedetails> roots one after another. A single root without an episode number is that
+// episode too: a hand-written NFO need not have the number. No match gives null, and `describe`
+// then appends a root at the end.
 Node* focused(Document& document, const std::optional<int>& aimed) {
     if (!aimed) return rooted(document);
 
@@ -404,25 +416,25 @@ Node* focused(Document& document, const std::optional<int>& aimed) {
 
 }
 
-// **NFO jest wartością, nie plikiem.** Dokument z semantyką karty: bajty wchodzą i wychodzą przez
-// szew, a kto je czyta z dysku i kiedy — skan na puli, okno karty obietnicą — mówi wołający.
-// Dawniej `Nfo` znało ścieżkę i samo pisało `ofstream`em; w oknie karty pisałoby na wątku
-// głównym, a zasada jest jedna: wszystko, co czeka, mówi to typem, a to, co nie czeka, jest
-// wartością.
+// An NFO is a value, not a file: a document with the semantics of a card. The bytes come in and go
+// out through the seam, and the caller decides who reads them from disk and when (the scan on the
+// pool, the card dialog through a promise). `Nfo` knows no path and does no I/O, so it never blocks
+// the main thread: everything that waits says so in its type, and what does not wait is a value.
 Nfo::Nfo(codecs::Xml codec) : kept_(std::make_unique<Held>()) {
     kept_->codec = std::move(codec);
 }
 
 Nfo::~Nfo() = default;
 
-// Cały plik — także komentarze, deklarację i to, czego nie rozumiemy — bo wszystko to ma wrócić
-// na dysk po scaleniu w tym miejscu, w którym stało. Bajty idą przez szew; odmowa dostawcy
-// (`Refused`) i brak dostawcy (`Unbound`) wychodzą stąd, jak są — to wyjątki talcite, wołający
-// umie je złapać.
+// Reads the whole file, including comments, the declaration and what we do not understand,
+// because all of it must go back to disk after merging, in the place where it stood. The bytes go
+// through the seam; the provider's refusal (`Refused`) and a missing provider (`Unbound`) leave
+// from here as they are: they are talcite exceptions, and the caller knows how to catch them.
 //
-// **Dokument, którego nie dało się przeczytać, nie da się też nadpisać.** Nie-XML albo obcy korzeń
-// zostawiają dokument pusty i odmowę na `describe`: bez niej karta wpisana po nieudanym odczycie
-// stworzyłaby nowy dokument i zapis zmiótłby cudzy plik. Odmowę zdejmuje dopiero udany odczyt.
+// A document that could not be read cannot be overwritten either. Non-XML or a foreign root leave
+// the document empty and a refusal on `describe`: without it, a card written in after a failed read
+// would create a new document, and saving would sweep away someone else's file. Only a successful
+// read lifts the refusal.
 void Nfo::bytes(const talcite::Bytes& given) {
     kept_->refused = true;
     kept_->document = Document{};
@@ -441,6 +453,8 @@ void Nfo::bytes(const talcite::Bytes& given) {
     kept_->refused = false;
 }
 
+// The document as bytes, through the seam; throws when there is no root, since there is nothing
+// to write.
 talcite::Bytes Nfo::bytes() const {
     if (rooted(kept_->document) == nullptr)
         throw std::runtime_error{"The NFO document is empty; there is nothing to write."};
@@ -448,21 +462,24 @@ talcite::Bytes Nfo::bytes() const {
     return kept_->codec.encoded(kept_->document);
 }
 
+// The kind given by the document's root, or nothing for an empty document.
 std::optional<Kind> Nfo::kind() const {
     const Node* root = rooted(kept_->document);
 
     return root != nullptr ? kinded(root->name) : std::nullopt;
 }
 
+// Aims the reading and writing at the root of the episode with this number.
 void Nfo::aim(int episode) { kept_->aimed = episode; }
 
+// The title of the root in question, or empty.
 std::string Nfo::title() const {
     const Node* root = focused(kept_->document, kept_->aimed);
 
     return root != nullptr ? texted(*root, "title") : std::string{};
 }
 
-// Opis czytany na nowo za każdym razem — dokument jest źródłem prawdy, nie jego kopia.
+// The description is read anew every time: the document is the source of truth, not a copy of it.
 Description Nfo::description() const {
     Description made;
 
@@ -477,9 +494,10 @@ Description Nfo::description() const {
     return made;
 }
 
-// Scalanie: pusty dokument dostaje deklarację i korzeń; korzeń innego rodzaju niż karta — błąd,
-// bo to nie jest sytuacja do rozstrzygania po cichu. Potem tożsamość dla Kodi i każda cecha
-// **obecna** w opisie, w masce rodzaju. Cechy nieobecnej nie rusza — od tego jest `forget`.
+// Merging: an empty document gets a declaration and a root; a root of another kind than the card's
+// is an error, because that is not a situation to settle silently. Then the identity for Kodi and
+// every trait present in the description, within the kind's mask. A trait that is absent is left
+// alone: that is what `drop` is for.
 void Nfo::describe(const Card& card, Layout target) {
     const Kind kind = card.identity.kind;
     const Nature& own = nature(kind);
@@ -504,9 +522,10 @@ void Nfo::describe(const Card& card, Layout target) {
 
         root = rooted(kept_->document);
     } else if (root == nullptr) {
-        // Odcinek, którego plik jeszcze nie opisuje: następny korzeń na końcu, z numerem od razu —
-        // po nim `focused` go znajduje, także po wstawieniu podpisu. Plik innego rodzaju tu nie trafia:
-        // jego jedyny korzeń bez numeru odcinka jest korzeniem, o który pytamy, i odmawia niżej.
+        // An episode the file does not describe yet: another root at the end, given its number at
+        // once, by which `focused` finds it, also after the signature is inserted. A file of another
+        // kind does not get here: its single root without an episode number is the root asked
+        // about, and it refuses below.
         kept_->document.nodes.push_back(element(std::string{own.root}));
 
         root = &kept_->document.nodes.back();
@@ -530,8 +549,8 @@ void Nfo::describe(const Card& card, Layout target) {
     }
 }
 
-// System z komentarzy: nasz podpis mówi wprost, dla kogo plik jest; Jellyfin i Emby podpisują
-// się nazwą; Kodi nie podpisuje się wcale, więc jest nierozpoznawalny — nullopt.
+// The system, from the comments: our signature says outright whom the file is for; Jellyfin and
+// Emby sign with their names; Kodi does not sign at all, so it cannot be recognized: nullopt.
 std::optional<Layout> Nfo::layout() const {
     std::vector<std::string> comments;
 
@@ -553,6 +572,7 @@ std::optional<Layout> Nfo::layout() const {
     return std::nullopt;
 }
 
+// Removes every element of the trait from the root in question.
 void Nfo::drop(Trait trait) {
     Node* root = focused(kept_->document, kept_->aimed);
     const std::optional<Kind> kind = root != nullptr ? kinded(root->name) : std::nullopt;

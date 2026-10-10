@@ -14,22 +14,24 @@
 
 #include "keeping.hpp"
 
-// **Zaproszenie** (S1b, rdzeń bez sieci). Zakres — pozycje, katalogi albo pliki — kod
-// `etykieta-słowo`, ważność i granice: czas, pliki, dane, osoby, prędkość. Etykieta jest jawna
-// i wskazuje zaproszenie spośród czynnych; słowo ma 48 bitów i jest sekretem, który sprawdzi
-// uzgodnienie klucza (PAKE) — nigdy nie idzie siecią. Trzy alfabety do wyboru: litery i cyfry bez
-// znaków mylących się w dyktowaniu (0 i o, 1, l i i), same litery, same cyfry.
+// An invitation, the network-free core. A scope (items, folders or files), a code of the form
+// label-word, validity and limits: time, files, data, persons, speed. The label is public and picks
+// the invitation among the active ones; the word has 48 bits and is the secret checked by the key
+// agreement (PAKE), so it never goes over the network. There are three alphabets to choose from:
+// letters and digits without the characters confused when dictated (0 and o, 1, l and i), letters
+// only, and digits only.
 //
-// **Stan liczy się z faktów**, nie jest zapisany: odwołane, wstrzymane, wygasłe (czas minął),
-// wyczerpane (pliki albo dane), wstrzymane po próbach (pięć nieudanych uścisków w dziesięć minut
-// zatrzymuje etykietę na dziesięć minut — przy 48 bitach zgadywanie przez sieć i tak nie ma
-// szans, a to zamyka temat) albo czynne. Osoba to stały znak komputera biorącego; granica osób
-// liczy różne znaki.
+// The state is computed from facts and not stored: revoked, paused, expired (the time is up),
+// exhausted (files or data), stalled after attempts (five failed handshakes in ten minutes stop the
+// label for ten minutes; with 48 bits guessing over the network has no chance anyway, and this
+// settles the matter) or active. A person is the taker's computer id, which does not change; the
+// limit of persons counts distinct ids.
 //
-// **Zapis**: zaproszenia w `invitations.json`, słowa osobno w `secrets.json`, tylko dla
-// właściciela, a na Windows dodatkowo zaszyfrowane kluczem konta (`talcite::shielded`). Bez słowa
-// zaproszenie nie może już niczego otworzyć — po zgubionym pliku sekretów wraca jako odwołane.
-// Obok port nasłuchu demona w `port.json` — ten sam po każdym starcie, póki wolny.
+// Storage: invitations in invitations.json, the words separately in secrets.json, readable only
+// by the owner and on Windows also encrypted with the account key (`talcite::shielded`). Without
+// its word an invitation can no longer open anything, so after a lost secrets file it comes back
+// revoked. Beside them, the daemon's listening port in port.json, the same after every start as
+// long as it is free.
 namespace twa::share {
 
 namespace {
@@ -55,6 +57,7 @@ constexpr std::string_view mixed_symbols = "23456789abcdefghjkmnpqrstuvwxyz";
 constexpr std::string_view letter_symbols = "abcdefghjkmnpqrstuvwxyz";
 constexpr std::string_view digit_symbols = "0123456789";
 
+// The characters of an alphabet.
 std::string_view symbols(Alphabet one) {
     switch (one) {
         case Alphabet::mixed: return mixed_symbols;
@@ -65,7 +68,7 @@ std::string_view symbols(Alphabet one) {
     return mixed_symbols;
 }
 
-// Ile znaków słowa daje co najmniej 48 bitów: 31¹⁰, 23¹¹ i 10¹⁵ — każde ponad 2⁴⁸.
+// How many characters of the word give at least 48 bits: 31^10, 23^11 and 10^15, each above 2^48.
 std::size_t word_length(Alphabet one) {
     switch (one) {
         case Alphabet::mixed: return 10;
@@ -76,8 +79,9 @@ std::size_t word_length(Alphabet one) {
     return 10;
 }
 
-// Znaki losowe równo z całego alfabetu: bajt spoza ostatniej pełnej wielokrotności odpada,
-// inaczej pierwsze znaki alfabetu wypadałyby częściej.
+// Random characters drawn uniformly from the whole alphabet: a byte at or above the last full
+// multiple of the alphabet's size is dropped, otherwise the first characters would come up more
+// often.
 std::string drawn(std::string_view from, std::size_t much) {
     const std::size_t base = from.size();
     const std::size_t limit = 256 - 256 % base;
@@ -102,6 +106,7 @@ std::string drawn(std::string_view from, std::size_t much) {
 constexpr std::array<std::pair<Alphabet, std::string_view>, 3> alphabets{
     {{Alphabet::mixed, "mixed"}, {Alphabet::letters, "letters"}, {Alphabet::digits, "digits"}}};
 
+// The value with this name in the table, or nothing.
 template <typename Enum, std::size_t Much>
 std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, Much>& table, std::string_view said) {
     for (const auto& [one, name] : table)
@@ -110,6 +115,7 @@ std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, M
     return std::nullopt;
 }
 
+// The name of a value in the table; the first name when the value is not there.
 template <typename Enum, std::size_t Much>
 std::string_view named(const std::array<std::pair<Enum, std::string_view>, Much>& table, Enum which) {
     for (const auto& [one, name] : table)
@@ -118,6 +124,7 @@ std::string_view named(const std::array<std::pair<Enum, std::string_view>, Much>
     return table.front().second;
 }
 
+// `much` random bytes as lowercase hexadecimal, used for invitation ids.
 std::string hex(std::size_t much) {
     static constexpr char digits[] = "0123456789abcdef";
 
@@ -131,26 +138,32 @@ std::string hex(std::size_t much) {
     return made;
 }
 
-// --- zapis -----------------------------------------------------------------------------------
+// --- storage -------------------------------------------------------------------------------------
 
+// An unsigned count as a JSON integer.
 Value number(std::uint64_t one) { return Value{static_cast<std::int64_t>(one)}; }
 
+// A JSON integer that is not negative, or nothing.
 std::optional<std::uint64_t> whole(const Value* one) {
     if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
 
     return static_cast<std::uint64_t>(*one->integer());
 }
 
+// A moment stored as seconds since the epoch, or nothing.
 std::optional<std::chrono::sys_seconds> moment(const Value* one) {
     if (one == nullptr || one->integer() == nullptr) return std::nullopt;
 
     return std::chrono::sys_seconds{std::chrono::seconds{*one->integer()}};
 }
 
+// A moment as seconds since the epoch, for storage.
 Value seconds_of(std::chrono::sys_seconds when) { return Value{static_cast<std::int64_t>(when.time_since_epoch().count())}; }
 
+// The text of a JSON string value, or an empty string when the value is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The scope as a JSON array of portable paths.
 Array scope_of(const std::vector<stdfs::path>& scope) {
     Array made;
 
@@ -159,6 +172,7 @@ Array scope_of(const std::vector<stdfs::path>& scope) {
     return made;
 }
 
+// The limits for storage; a limit that is not set is left out.
 Object limits_of(const Limits& limits) {
     Object made;
 
@@ -171,6 +185,7 @@ Object limits_of(const Limits& limits) {
     return made;
 }
 
+// The scope back from its stored array; entries that are not strings are skipped.
 std::vector<stdfs::path> scope_from(const Value* scope) {
     std::vector<stdfs::path> made;
 
@@ -181,10 +196,11 @@ std::vector<stdfs::path> scope_from(const Value* scope) {
     return made;
 }
 
+// A stored count narrowed to 32 bits, saturating at the largest value.
 std::uint32_t narrowed(std::uint64_t one) { return static_cast<std::uint32_t>(std::min<std::uint64_t>(one, 0xffffffffu)); }
 
-// Granice z zapisu. Bez obiektu granic zostają domyślne (jedna osoba); obiekt bez wpisu osób
-// znaczy bez granicy osób.
+// The limits back from storage. Without a limits object the defaults stay (one person); an object
+// without a persons entry means no limit of persons.
 Limits limits_from(const Value* limits) {
     Limits made;
 
@@ -204,7 +220,7 @@ Limits limits_from(const Value* limits) {
 
 }
 
-// Zwykle udostępnia się film z napisami, plakatami i kartą.
+// The media kinds as a comma-separated list of their words.
 std::string media_of(const std::vector<shelf::Media>& media) {
     std::string made;
 
@@ -217,7 +233,7 @@ std::string media_of(const std::vector<shelf::Media>& media) {
     return made;
 }
 
-// Rodzaje po przecinku; nieznany wypada, reszta zostaje.
+// The media kinds from a comma-separated list; an unknown one is dropped, the rest stay.
 std::vector<shelf::Media> media_from(std::string_view media) {
     std::vector<shelf::Media> made;
 
@@ -233,10 +249,12 @@ std::vector<shelf::Media> media_from(std::string_view media) {
     return made;
 }
 
+// The kinds shared by default: usually a film is shared with its subtitles, posters and card.
 std::vector<shelf::Media> usual_media() {
     return {shelf::Media::video, shelf::Media::subtitle, shelf::Media::image, shelf::Media::nfo};
 }
 
+// A new random code in the alphabet, with a label that is not among the `taken` ones.
 Code coined(Alphabet alphabet, const std::set<std::string>& taken) {
     const std::string_view from = symbols(alphabet);
 
@@ -251,7 +269,7 @@ Code coined(Alphabet alphabet, const std::set<std::string>& taken) {
     return made;
 }
 
-// Do pokazania i podyktowania: etykieta, a słowo w grupach po pięć.
+// The code for showing and dictating: the label, then the word in groups of five.
 std::string spelled(const Code& code) {
     std::string made = code.label;
 
@@ -260,8 +278,8 @@ std::string spelled(const Code& code) {
     return made;
 }
 
-// Kod tak, jak go ktoś wpisał: wielkość liter i odstępy nie mają znaczenia, kreski dzielą tylko na
-// etykietę i resztę. Długości i znaki muszą pasować do jednego z alfabetów.
+// A code as someone typed it: case and spaces do not matter, and hyphens only separate the label
+// from the rest. The lengths and the characters must fit one of the alphabets.
 std::optional<Code> heard(std::string_view said) {
     std::string clean;
 
@@ -297,6 +315,8 @@ std::optional<Code> heard(std::string_view said) {
     return std::nullopt;
 }
 
+// A new invitation from a request: a random id and a code whose label differs from those of the
+// `others`.
 Invitation fresh(Proposal proposal, const std::vector<Invitation>& others, std::chrono::sys_seconds now) {
     std::set<std::string> taken;
 
@@ -317,6 +337,8 @@ Invitation fresh(Proposal proposal, const std::vector<Invitation>& others, std::
     return made;
 }
 
+// The state of an invitation at `now`, computed from its facts; the first that applies wins:
+// revoked, paused, expired, exhausted, stalled, otherwise active.
 State state(const Invitation& one, std::chrono::sys_seconds now) {
     if (one.revoked) return State::revoked;
 
@@ -333,7 +355,8 @@ State state(const Invitation& one, std::chrono::sys_seconds now) {
     return State::active;
 }
 
-// Czy ten komputer może teraz zacząć brać. Osoba, która już brała, wraca bez liczenia drugi raz.
+// Whether this computer may start taking now. A person who has taken before comes back without
+// being counted a second time.
 Verdict admitted(const Invitation& one, std::string_view person, std::chrono::sys_seconds now) {
     switch (state(one, now)) {
         case State::revoked: return Verdict::revoked;
@@ -351,7 +374,8 @@ Verdict admitted(const Invitation& one, std::string_view person, std::chrono::sy
     return Verdict::granted;
 }
 
-// Czy ten plik mieści się w zaproszeniu: rodzaj z listy i to, co jeszcze zostało z granic.
+// Whether this file fits the invitation: its kind is on the list and it fits what is left of the
+// limits.
 bool fits(const Invitation& one, const stdfs::path& file, std::uint64_t size) {
     if (std::find(one.media.begin(), one.media.end(), shelf::media(file)) == one.media.end()) return false;
 
@@ -362,6 +386,7 @@ bool fits(const Invitation& one, const stdfs::path& file, std::uint64_t size) {
     return true;
 }
 
+// Counts files and bytes towards the limits and adds the person, if new, to those who have taken.
 void charged(Invitation& one, std::string_view person, std::uint64_t files, std::uint64_t bytes) {
     if (std::find(one.use.persons.begin(), one.use.persons.end(), person) == one.use.persons.end())
         one.use.persons.emplace_back(person);
@@ -370,14 +395,16 @@ void charged(Invitation& one, std::string_view person, std::uint64_t files, std:
     one.use.bytes += bytes;
 }
 
-// Plik zaczęty przez tę osobę: liczy się raz do granicy plików i zostaje zapisany, żeby osoba mogła
-// go dokończyć, także w następnej sesji i także wtedy, gdy zaproszenie jest już wyczerpane.
+// A file started by this person: it counts once towards the limit of files and is recorded, so that
+// the person can finish it, also in a later session and also when the invitation is already
+// exhausted.
 void started(Invitation& one, std::string_view person, const stdfs::path& file) {
     charged(one, person, 1, 0);
 
     one.use.begun.push_back(Begun{std::string{person}, talcite::fs::stored(file)});
 }
 
+// Whether this person has already started this file.
 bool resumed(const Invitation& one, std::string_view person, const stdfs::path& file) {
     const std::string what = talcite::fs::stored(file);
 
@@ -385,9 +412,10 @@ bool resumed(const Invitation& one, std::string_view person, const stdfs::path& 
                        [&](const Begun& each) { return each.who == person && each.what == what; });
 }
 
-// Wpuszczenie z prawem do dokończenia: wyczerpane zaproszenie nie wpuszcza nowych plików, ale osoba,
-// która coś zaczęła, może po to wrócić — do lasu (`file` puste: czy w ogóle coś zaczęła) albo do tego
-// jednego pliku. Wstrzymanie, odwołanie, wygaśnięcie i próby nie mają wyjątków.
+// Admission with the right to finish: an exhausted invitation admits no new files, but a person who
+// started something may come back for it, to the forest (`file` null: whether the person started
+// anything at all) or to that one file. Pausing, revoking, expiry and failed attempts have no
+// exceptions.
 Verdict continued(const Invitation& one, std::string_view person, std::chrono::sys_seconds now, const stdfs::path* file) {
     const Verdict verdict = admitted(one, person, now);
 
@@ -400,8 +428,8 @@ Verdict continued(const Invitation& one, std::string_view person, std::chrono::s
     return going ? Verdict::granted : verdict;
 }
 
-// Nieudany uścisk. Próby liczą się w oknie dziesięciu minut od ostatniej — po spokojnej przerwie
-// licznik zaczyna od zera.
+// A failed handshake. Attempts are counted within ten minutes of the last one; after a quiet break
+// the counter starts from zero.
 void failed(Invitation& one, std::chrono::sys_seconds now) {
     if (one.use.failed && now - *one.use.failed >= patience_after_failures) one.use.failures = 0;
 
@@ -409,13 +437,14 @@ void failed(Invitation& one, std::chrono::sys_seconds now) {
     one.use.failed = now;
 }
 
+// Adds a line to the invitation's log, keeping only the newest `log_kept` lines.
 void noted(Invitation& one, std::chrono::sys_seconds when, std::string who, std::string what) {
     one.log.push_back(Note{when, std::move(who), std::move(what)});
 
     if (one.log.size() > log_kept) one.log.erase(one.log.begin(), one.log.begin() + static_cast<std::ptrdiff_t>(one.log.size() - log_kept));
 }
 
-// Zaproszenie do zapisu i do rozmowy z twa — wszystko poza słowem.
+// An invitation for storage and for talking to twa: everything except the word.
 Value described(const Invitation& one) {
     Array persons;
 
@@ -451,8 +480,9 @@ Value described(const Invitation& one) {
                         {"friendship", Value{one.friendship}}}};
 }
 
-// Zaproszenie z zapisu albo z rozmowy, bez słowa. Wpis bez znaku, bez etykiety albo z nieznanym
-// alfabetem wypada — z połową danych zaproszenie otworzyłoby coś, czego nikt nie chciał.
+// An invitation from storage or from a conversation, without the word. An entry without an id,
+// without a label or with an unknown alphabet is dropped: with half of its data an invitation could
+// open something nobody wanted.
 std::optional<Invitation> understood(const Value& one) {
     Invitation made;
 
@@ -515,7 +545,7 @@ std::optional<Invitation> understood(const Value& one) {
     return made;
 }
 
-// Prośba o zaproszenie — to, o co prosi twa, zanim demon nada znak i kod.
+// A request for an invitation: what twa asks for before the daemon assigns an id and a code.
 Value described(const Proposal& one) {
     return Value{Object{{"name", Value{one.name}},
                         {"scope", Value{scope_of(one.scope)}},
@@ -525,8 +555,9 @@ Value described(const Proposal& one) {
                         {"friendship", Value{one.friendship}}}};
 }
 
-// Prośba z rozmowy. Bez zakresu (chyba że do znajomych) albo z nieznanym alfabetem to nie prośba; bez wpisu rodzajów —
-// zwykłe rodzaje, bez wpisu alfabetu — litery i cyfry.
+// A request from a conversation. Without a scope (unless it is for friends) or with an unknown
+// alphabet it is not a request; without a kinds entry it gets the usual kinds, without an alphabet
+// entry letters and digits.
 std::optional<Proposal> proposed(const Value& one) {
     Proposal made;
 
@@ -544,7 +575,7 @@ std::optional<Proposal> proposed(const Value& one) {
     made.scope = scope_from(talcite::json::member(one, "scope"));
     made.friendship = friendship != nullptr && friendship->boolean() != nullptr && *friendship->boolean();
 
-    // Bez zakresu tylko zaproszenie do znajomych — samo w sobie nic nie udostępnia.
+    // Only an invitation to friendship may have no scope: by itself it shares nothing.
     if (made.scope.empty() && !made.friendship) return std::nullopt;
 
     const Value* media = talcite::json::member(one, "media");
@@ -555,6 +586,8 @@ std::optional<Proposal> proposed(const Value& one) {
     return made;
 }
 
+// The word for a state: what the daemon reports to twa, and the key of its text in the invitations
+// window.
 std::string_view named(State one) {
     switch (one) {
         case State::active: return "active";
@@ -568,9 +601,9 @@ std::string_view named(State one) {
     return "active";
 }
 
-// Zaproszenia z dysku. Brak plików to brak zaproszeń; zepsuty plik zaproszeń — też, bo nie wiadomo,
-// czego by dotyczyły. Zaproszenie bez słowa (plik sekretów zgubiony albo nie do odczytania na tym
-// koncie) wraca odwołane.
+// The invitations from disk. Missing files mean no invitations; so does a broken invitations file,
+// because there is no telling what it would refer to. An invitation without its word (the secrets
+// file lost, or unreadable on this account) comes back revoked.
 talcite::Promise<std::vector<Invitation>> recalled(stdfs::path folder, codecs::Json json) {
     const auto secrets = std::make_shared<talcite::Bytes>();
 
@@ -618,8 +651,8 @@ talcite::Promise<std::vector<Invitation>> recalled(stdfs::path folder, codecs::J
         });
 }
 
-// Zaproszenia na dysk: najpierw sekrety (tylko dla właściciela), potem reszta. Odmowa kodera albo
-// szyfrowania to odmowa obietnicy.
+// The invitations to disk: first the secrets (readable only by the owner), then the rest. A failure
+// of the encoder or of the encryption rejects the promise.
 talcite::Promise<void> kept(stdfs::path folder, codecs::Json json, std::vector<Invitation> these) {
     talcite::Bytes open;
     talcite::Bytes secret;
@@ -644,6 +677,8 @@ talcite::Promise<void> kept(stdfs::path folder, codecs::Json json, std::vector<I
         .then([folder, open = std::move(open)] { return rewritten(folder / "invitations.json", open, std::nullopt); });
 }
 
+// The daemon's listening port from port.json, or nothing when the file is missing, broken, of
+// another version or holds a port outside 1-65535.
 talcite::Promise<std::optional<std::uint16_t>> recalled_port(stdfs::path folder, codecs::Json json) {
     return read_or_empty(folder / "port.json").then([json](const talcite::Bytes& got) -> std::optional<std::uint16_t> {
         if (got.empty()) return std::nullopt;
@@ -667,6 +702,7 @@ talcite::Promise<std::optional<std::uint16_t>> recalled_port(stdfs::path folder,
     });
 }
 
+// Saves the daemon's listening port to port.json, so that the next start reuses it.
 talcite::Promise<void> kept_port(stdfs::path folder, codecs::Json json, std::uint16_t port) {
     talcite::Bytes made;
 

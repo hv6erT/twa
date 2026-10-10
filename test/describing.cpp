@@ -46,14 +46,16 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// The XML codec on pugixml, as the program uses it.
 twa::codecs::Xml codec() {
     return twa::codecs::Xml{talcite::adapters::pugixml::codec()};
 }
 
-// Katalog tymczasowy na pozycję i jej NFO, świeży przy każdej próbie.
+// A temporary folder for the item and its NFO, fresh for every trial.
 struct Tree {
     stdfs::path root;
 
+    // Creates an empty folder with a name no other tree in this run uses.
     Tree() {
         static std::atomic<int> counted{0};
 
@@ -65,16 +67,19 @@ struct Tree {
         stdfs::create_directories(root, why);
     }
 
+    // Removes the folder with everything in it.
     ~Tree() {
         std::error_code why;
 
         stdfs::remove_all(root, why);
     }
 
+    // Writes `text` into a file, byte for byte.
     void planted(const stdfs::path& where, const std::string& text) const {
         std::ofstream{where, std::ios::binary} << text;
     }
 
+    // The whole content of a file as bytes in a string.
     [[nodiscard]] std::string slurped(const stdfs::path& where) const {
         std::ifstream input{where, std::ios::binary};
 
@@ -82,8 +87,8 @@ struct Tree {
     }
 };
 
-// Film z pełną kartą: każdy typ wartości po jednym, żeby pola i ich odwrotność sprawdziły się
-// na wszystkim, co tabela reguł zna.
+// A film with a full card: one value of every type, so that the fields and their inverse are checked
+// on everything the rule table knows.
 Item filmed(const Tree& tree) {
     Item made;
 
@@ -107,6 +112,7 @@ Item filmed(const Tree& tree) {
     return made;
 }
 
+// An album with a single yes/no trait.
 Item albumed(const Tree& tree) {
     Item made;
 
@@ -122,13 +128,16 @@ Item albumed(const Tree& tree) {
     return made;
 }
 
+// A Jellyfin film library rooted in the tree.
 Library shelved(const Tree& tree) { return Library{tree.root, Layout::jellyfin, twa::shelf::Realm::film}; }
 
-// Okno żyje w zasłonach nad korzeniem, jak w programie — inaczej nie ma ogniska ani klawiszy.
+// The window lives in the modal layer above the root, as in the program; otherwise there is no focus
+// and no keys.
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::CardDialog> window;
 
+    // Opens the card window for the item on an 80x24 screen.
     Stage(Item item, Library on, twa::codecs::Xml with = codec())
         : window(std::make_shared<twa::ui::CardDialog>(std::move(item), std::move(on), std::move(with))) {
         children().add(modals);
@@ -138,7 +147,8 @@ struct Stage : talcite::ui::Root {
     }
 };
 
-// Węzły danego typu w porządku drzewa — tak, jak widzi je człowiek na stronie.
+// Collects the nodes of type `T` under `under` in tree order, the way the user sees them on the
+// page.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* mine = dynamic_cast<T*>(&under); mine != nullptr) into.push_back(mine);
@@ -146,6 +156,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
 }
 
+// All nodes of type `T` under `under`, in tree order.
 template <typename T>
 std::vector<T*> all(talcite::ui::Node& under) {
     std::vector<T*> made;
@@ -155,6 +166,7 @@ std::vector<T*> all(talcite::ui::Node& under) {
     return made;
 }
 
+// The button with the given text, or null when there is none.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     for (talcite::ui::Button* one : all<talcite::ui::Button>(under))
         if (one->text() == text) return one;
@@ -162,19 +174,20 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Zapis idzie przez pulę i pętlę: obracamy, aż okno przestanie pisać.
+// Writing goes through the pool and the loop: turns the loop until the window stops writing, and
+// says whether it did.
 bool idled(talcite::Loop& loop, const twa::ui::CardDialog& one) {
     return awaited(loop, [&one] { return !one.busy(); });
 }
 
 }
 
-// Okno otwiera się z tego, co pozycja ma: jedna strona z tożsamością i cechami rodzaju, pola
-// z karty, a `value` bez dotykania pól oddaje tę samą kartę — każdy typ wartości wraca z tekstu
-// bez zmiany, miniatura aktora też. Strona jest dłuższa niż okno: ognisko w polu niżej dosuwa
-// widok (mechanizm przewijaka z talcite), a przyciski stoją, bo przewijak siedzi w pudełku,
-// które zostawia im dwa wiersze.
-TRIAL("Karta: jedna strona z kartą, widok idzie za ogniskiem, a chosen bez zmian oddaje tę samą kartę") {
+// The window opens with what the item has: one page with the identity and the kind's traits, the
+// fields filled from the card, and `value` with the fields untouched gives back the same card. Every
+// type of value comes back from text unchanged, the actor's thumbnail too. The page is longer than
+// the window: focus in a lower field scrolls the view (the scroller mechanism of talcite), while the
+// buttons stay put, because the scroller sits in a box that leaves them two rows.
+TRIAL("Card: one page with the card, the view follows the focus, and value without changes gives the same card") {
     const Tree tree;
     const Item film = filmed(tree);
 
@@ -194,11 +207,11 @@ TRIAL("Karta: jedna strona z kartą, widok idzie za ogniskiem, a chosen bez zmia
     ought(anywhere(shown, "Cancel"));
     ought(!anywhere(shown, "Crime, Drama"));
 
-    // Edytor stoi pod swoją etykietą, nie obok: fabuła chce całej szerokości.
+    // The editor stands below its label, not beside it: the plot wants the full width.
     ought(!row(shown, "Plot").empty());
     ought(row(shown, "Miasto.").find("Plot") == std::string::npos);
 
-    // Szerokość do osiemdziesięciu kolumn, także na szerokim terminalu.
+    // The width stays within eighty columns, also on a wide terminal.
     const std::string wide = row(stage.render({{0, 0}, {200, 24}}), "Card");
 
     ought(!wide.empty());
@@ -262,9 +275,10 @@ TRIAL("Karta: jedna strona z kartą, widok idzie za ogniskiem, a chosen bez zmia
     ought(anywhere(album.render({{0, 0}, {80, 24}}), "yes"));
 }
 
-// Na małym ekranie okno bierze pokój, a nie więcej: przyciski stoją, treść się przewija, ostatni
-// wiersz pokoju jest krawędzią okna albo pustką. Tab idzie przez pola po kolei, a widok za nim.
-TRIAL("Karta: na małym ekranie okno mieści się w pokoju, a Tab przewija stronę") {
+// On a small screen the window takes the room and no more: the buttons stay, the content scrolls, and
+// the last row of the room is the window's edge or empty. Tab goes through the fields in order, and the
+// view follows it.
+TRIAL("Card: on a small screen the window fits the room and Tab scrolls the page") {
     const Tree tree;
 
     Stage stage{filmed(tree), shelved(tree)};
@@ -275,7 +289,7 @@ TRIAL("Karta: na małym ekranie okno mieści się w pokoju, a Tab przewija stron
     ought(anywhere(shown, "Write"));
     ought(anywhere(shown, "Cancel"));
 
-    // Wiersz stanu mieści się nad przyciskami także na małym ekranie.
+    // The status line fits above the buttons on a small screen too.
     Item nowhere = filmed(tree);
 
     nowhere.nfo.clear();
@@ -306,10 +320,10 @@ TRIAL("Karta: na małym ekranie okno mieści się w pokoju, a Tab przewija stron
     ought(anywhere(shown, "Cancel"));
 }
 
-// Tekst w polach zamienia się w wartości: lista po przecinku, minuty liczbą, data, tak/nie,
-// identyfikatory, obsada wiersz na aktora — a puste pole to cecha nieobecna. Zły tekst rzuca
-// z nazwą pola, żeby człowiek wiedział, gdzie poprawić.
-TRIAL("Karta: pola zamieniają się w wartości, puste pole to brak cechy, zły tekst rzuca z nazwą pola") {
+// The text in the fields turns into values: a comma-separated list, minutes as a number, a date,
+// yes/no, identifiers, the cast one line per actor; an empty field is an absent trait. Bad text throws
+// with the field's name, so the user knows where to correct it.
+TRIAL("Card: fields turn into values, an empty field is a missing trait, bad text throws with the field name") {
     const Tree tree;
 
     Stage stage{filmed(tree), shelved(tree)};
@@ -406,7 +420,7 @@ TRIAL("Karta: pola zamieniają się w wartości, puste pole to brak cechy, zły 
 
     ought(amiss);
 
-    // Serial ma lata jako zakres: domknięcie wraca z pola razem z początkiem.
+    // A series has its years as a range: the end comes back from the field together with the start.
     Item show;
 
     show.card.identity.kind = Kind::series;
@@ -424,7 +438,7 @@ TRIAL("Karta: pola zamieniają się w wartości, puste pole to brak cechy, zły 
 
     same(ranged.window->value().identity.years.to, std::optional{2005});
 
-    // Zakres otwarty stoi tak jak w nazwie katalogu — `2001-` — i tak wraca.
+    // An open range is written as in a folder name, 2001-, and comes back that way.
     Item running = show;
 
     running.card.identity.years = {2001, std::nullopt};
@@ -439,7 +453,7 @@ TRIAL("Karta: pola zamieniają się w wartości, puste pole to brak cechy, zły 
     same(open.window->value().identity.years.from, 2003);
     ought(!open.window->value().identity.years.to.has_value());
 
-    // Wybór tak/nie ma trzecią odpowiedź — pustkę — i ta znaczy brak cechy, nie „nie".
+    // The yes/no choice has a third answer, empty, which means the trait is absent, not "no".
     const Tree other;
 
     Stage album{albumed(other), shelved(other)};
@@ -458,10 +472,10 @@ TRIAL("Karta: pola zamieniają się w wartości, puste pole to brak cechy, zły 
     same(*album.window->value().description.get<bool>(Trait::compilation), false);
 }
 
-// Pole, którego człowiek nie ruszył, oddaje wartość z otwarcia. Droga przez tekst nie zawsze wraca
-// równa: lista idzie do pola po przecinkach i z niego po przecinkach, więc studio z przecinkiem
-// w nazwie rozpadało się na dwa po samym „Write".
-TRIAL("Karta: nietknięte pole oddaje wartość z otwarcia, także listę z przecinkiem w środku") {
+// A field the user has not touched gives back the value it opened with. The round trip through text
+// is not always exact: a list goes into the field split by commas and comes out split by commas, so
+// a studio with a comma in its name would otherwise fall apart in two on a mere Write.
+TRIAL("Card: an untouched field gives the opening value, also a list with a comma inside") {
     const Tree tree;
 
     Item film = filmed(tree);
@@ -475,7 +489,7 @@ TRIAL("Karta: nietknięte pole oddaje wartość z otwarcia, także listę z prze
     ought(stage.window->value() == film.card);
     ought(*stage.window->value().description.get<std::vector<std::string>>(Trait::studio) == studios);
 
-    // Ruszone pole idzie już drogą tekstu.
+    // A touched field goes through the text.
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*stage.window))
         if (one->text() == "Universal Pictures, Inc., Forward Pass") one->text("Universal, Forward Pass");
 
@@ -483,10 +497,9 @@ TRIAL("Karta: nietknięte pole oddaje wartość z otwarcia, także listę z prze
           (std::vector<std::string>{"Universal", "Forward Pass"}));
 }
 
-// Tożsamość z formularza przechodzi to samo sprawdzenie, co z nazwy pliku (`sound`): film z zakresem
-// lat, serial z latami wstecz i film bez tytułu nie dochodzą do NFO. Dawniej okno karty `valid()`
-// nie wołało i wszystkie trzy trafiały do pliku.
-TRIAL("Karta: tożsamość z pól przechodzi sprawdzenie, zanim cokolwiek pójdzie do NFO") {
+// The identity from the form passes the same check as one from a file name (`valid`): a film with a
+// range of years, a series whose years run backward and a film without a title never reach the NFO.
+TRIAL("Card: the identity from the fields is checked before anything goes to the NFO") {
     const Tree tree;
 
     const auto refused = [](const Stage& stage) {
@@ -534,10 +547,11 @@ TRIAL("Karta: tożsamość z pól przechodzi sprawdzenie, zanim cokolwiek pójdz
     same(refused(ranged), std::string{"The title or the years do not fit this kind."});
 }
 
-// `Write` przez pętlę: bez pliku powstaje nowy z deklaracją, korzeniem i tym, co w polach;
-// okno zamyka się i mówi `changed`. Z istniejącym plikiem scala — cudzy element zostaje, a pole
-// wyczyszczone przez człowieka schodzi z pliku (`forget`), bo przy otwarciu miało wartość.
-TRIAL("Karta: Write pisze nowy plik, scala z istniejącym i zamyka okno") {
+// Write through the loop: without a file a new one is made with the declaration, the root element
+// and what is in the fields; the window closes and reports `changed`. With an existing file it
+// merges: a foreign element stays, and a field the user cleared is removed from the file, because it
+// had a value when the window opened.
+TRIAL("Card: Write writes a new file, merges with an existing one and closes the window") {
     talcite::Loop loop;
 
     const Tree tree;
@@ -560,7 +574,7 @@ TRIAL("Karta: Write pisze nowy plik, scala z istniejącym i zamyka okno") {
         ought(stage.window->busy());
         same(stage.window->status(), std::string{"writing…"});
 
-        // W trakcie zapisu Esc i Cancel nie zamykają.
+        // While writing, Esc and Cancel do not close the window.
         pressed(stage, talcite::ui::Code::escape);
 
         ought(stage.modals->current() != nullptr);
@@ -582,8 +596,8 @@ TRIAL("Karta: Write pisze nowy plik, scala z istniejącym i zamyka okno") {
     ought(made.find("Twilight Archivist for jellyfin") != std::string::npos);
     ought(!stdfs::exists(film.path / "movie.nfo.new"));
 
-    // `tagline` jest w pliku, a karty z panelu nie ma — plik zmienił się, odkąd skan go widział.
-    // Puste pole, które nigdy nie miało wartości, to nie „wyczyściłem": element zostaje.
+    // The tagline is in the file but not on the card from the panel: the file changed since the scan
+    // saw it. An empty field that never had a value does not mean "cleared", so the element stays.
     tree.planted(film.nfo, "<movie><foo>keep me</foo><title>Heat</title><tagline>Stays</tagline>"
                            "<genre>Crime</genre><mpaa>R</mpaa></movie>");
 
@@ -613,9 +627,10 @@ TRIAL("Karta: Write pisze nowy plik, scala z istniejącym i zamyka okno") {
     ought(merged.find("<mpaa>") == std::string::npos);
 }
 
-// Błąd zapisu zostawia okno otwarte z polami i mówi dlaczego; plik obok nie zostaje. Bez
-// dostawcy XML i dla rodzaju bez NFO przycisk jest wyłączony, a wiersz stanu mówi, czemu.
-TRIAL("Karta: błąd zapisu zostaje w oknie, a bez szwu albo miejsca na NFO zapisu nie ma") {
+// A write error leaves the window open with its fields and says why; no file is left beside the NFO.
+// Without an XML provider, and for a kind without an NFO, the button is disabled and the status line
+// says why.
+TRIAL("Card: a write error stays in the window, and without the seam or a place for the NFO there is no writing") {
     talcite::Loop loop;
 
     const Tree tree;
@@ -627,7 +642,7 @@ TRIAL("Karta: błąd zapisu zostaje w oknie, a bez szwu albo miejsca na NFO zapi
 
     stage.window->write();
 
-    // W trakcie zapisu Cancel nie zamyka — tak samo jak Esc.
+    // While writing, Cancel does not close the window, just like Esc.
     button(*stage.window, "Cancel")->pick();
 
     ought(stage.modals->current() != nullptr);
@@ -639,9 +654,9 @@ TRIAL("Karta: błąd zapisu zostaje w oknie, a bez szwu albo miejsca na NFO zapi
     ought(stage.window->status() != "writing…");
     ought(!stdfs::exists(tree.root / "nie ma"));
 
-    // Cel jest katalogiem: `exists` mówi „jest", odczyt zawodzi, okno zostaje. Sprzątania pliku
-    // obok po nieudanej zmianie nazwy ta próba nie sprawdza — na POSIX-ie odczyt pada wcześniej,
-    // a zmiana nazwy pliku na plik nie zawodzi; to przypadek Windows z zajętym plikiem.
+    // The target is a folder: it exists, the read fails, and the window stays. This trial does not
+    // check the cleanup of the file beside it after a failed rename: on POSIX the read fails first,
+    // and renaming a file onto a file does not fail; that is the Windows case of a file in use.
     Item blocked = filmed(tree);
 
     std::error_code why;
@@ -684,7 +699,7 @@ TRIAL("Karta: błąd zapisu zostaje w oknie, a bez szwu albo miejsca na NFO zapi
     ought(!button(*track.window, "Write")->enabled());
     same(track.window->status(), std::string{"This kind has no NFO file"});
 
-    // Esc i Cancel poza zapisem zamykają bez śladu.
+    // Outside writing, Esc and Cancel close without a trace.
     pressed(track, talcite::ui::Code::escape);
 
     ought(track.modals->current() == nullptr);
@@ -695,10 +710,11 @@ TRIAL("Karta: błąd zapisu zostaje w oknie, a bez szwu albo miejsca na NFO zapi
     ought(stage.modals->current() == nullptr);
 }
 
-// **Z czego film się składa** (L11c): wiersz pod nagłówkiem — wersje (główna słowem z języka, przy
-// części ich liczba) i liczba dodatków. Na małym ekranie wiersz stanu dalej mieści się nad przyciskami.
-// Film z jednym plikiem i bez dodatków wiersza nie ma.
-TRIAL("Karta: wiersz wersji, części i dodatków") {
+// What the film is made of: a line below the header with the versions (the main one named by a word
+// from the language file, with the number of parts where there are parts) and the number of extras.
+// On a small screen the status line still fits above the buttons. A film with a single file and no
+// extras has no such line.
+TRIAL("Card: the line of versions, parts and extras") {
     const Tree tree;
 
     Item item = filmed(tree);
@@ -731,8 +747,8 @@ TRIAL("Karta: wiersz wersji, części i dodatków") {
     ought(!anywhere(bare, "Versions:"));
     ought(!anywhere(bare, "Extras:"));
 
-    // Dwie wersje bez części, jedna wersja w częściach — obie to „z czego się składa"; same dodatki —
-    // bez wersji.
+    // Two versions without parts and one version in parts both count as "what it is made of"; extras
+    // alone come without versions.
     Item two = filmed(tree);
 
     two.cuts = {Cut{"", {two.path / "Heat (1995).mkv"}}, Cut{"Director's Cut", {two.path / "Heat (1995) - Director's Cut.mkv"}}};
@@ -761,8 +777,8 @@ TRIAL("Karta: wiersz wersji, części i dodatków") {
     ought(anywhere(one, "Extras: 1"));
     ought(!anywhere(one, "Versions:"));
 
-    // Na bardzo małym ekranie wiersz stanu i przyciski zostają w ramce także z wierszem składu —
-    // formularz odkłada je sam, więc strona nie potrzebuje osobnego zapasu na ten wiersz.
+    // On a very small screen the status line and the buttons stay inside the frame with the makeup
+    // line too: the form sets them aside itself, so the page needs no extra room for that line.
     item.nfo.clear();
 
     Stage tiny{item, shelved(tree)};

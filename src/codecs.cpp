@@ -4,14 +4,15 @@
 
 namespace twa::codecs {
 
-// Jedyne miejsce, w którym twa wybiera, kto parsuje JSON. Standard szwu zabrania rejestru na cały
-// proces po stronie biblioteki — talcite nikomu nic nie narzuca — ale program jest tym
-// użytkownikiem, który decyduje, i decyduje tu, raz. `Settings`, `Lang`, skórki (`twa::skins`) i `Handbook` nie
-// mają konstruktora, do którego `app/twa.cpp` mógłby coś wstrzyknąć (dwa pierwsze to singletony),
-// więc biorą szew stąd; `Store` w próbach dostaje atrapę wprost, bo jego konstruktor szew bierze.
+// The one place where twa chooses who parses JSON. The seam rules forbid a process-wide registry on
+// the library side (talcite imposes nothing on anyone), but the program is the user that decides,
+// and it decides here, once. `Settings`, `Lang`, the skins (`twa::skins`) and `Handbook` have no
+// constructor that `app/twa.cpp` could inject anything into (the first two are singletons), so they
+// take the seam from here; `Store` gets a fake directly in the tests, because its constructor takes
+// the seam.
 //
-// Dostawca jest jeden na proces i dzielony przez `shared_ptr` — kodek jest bezstanowy, więc nic
-// nie stoi na przeszkodzie, a każdy wołający dostaje własny uchwyt `Seam`.
+// There is one provider per process, shared through a `shared_ptr`: the codec is stateless, so
+// nothing stands in the way, and every caller gets its own `Seam` handle.
 Json json() {
     static const std::shared_ptr<talcite::Codec<talcite::json::Value>> one = talcite::adapters::nlohmann::codec();
 

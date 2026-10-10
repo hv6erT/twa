@@ -2,9 +2,9 @@ file(GLOB TWA_TEST_SOURCES CONFIGURE_DEPENDS "*.cpp")
 
 add_executable(twa-test ${TWA_TEST_SOURCES})
 
-# Próby stoją w osobnym katalogu, nie obok `twa`: tam CMake kładzie `lang/` i `skins/`, a próby
-# same rozstrzygają, co leży obok programu — wykaz języków czy skórek ma być taki, jaki próba
-# postawiła, a nie taki, jaki akurat dołączono.
+# The tests sit in a separate directory, not next to `twa`: CMake puts `lang/` and `skins/` there,
+# and the tests decide for themselves what lies next to the program, so the list of languages or
+# skins is the one a test set up, not whatever happened to be copied in.
 set_target_properties(twa-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test")
 
 foreach(chosen IN LISTS CMAKE_CONFIGURATION_TYPES)
@@ -12,23 +12,24 @@ foreach(chosen IN LISTS CMAKE_CONFIGURATION_TYPES)
   set_target_properties(twa-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${loud} "${CMAKE_BINARY_DIR}/test")
 endforeach()
 
-# Prywatne nagłówki twa są tu widoczne celowo: rozbiór adresów na bliskie i dalekie (`presence.hpp`)
-# sprawdza się na adresach ułożonych w próbie, bo prawdziwe karty sieciowe maszyny prób są byle jakie.
+# The private headers of twa are visible here on purpose: the split of addresses into near and far
+# (`presence.hpp`) is tested on addresses the test lays out, because the real network adapters of
+# the test machine are whatever they happen to be.
 target_include_directories(twa-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
 
-# Próby NFO i ustawień chodzą na prawdziwych przejściówkach pugixml i nlohmann — twa nie jest
-# talcite i atrapy parsera nie potrzebuje; szew sprawdza się u siebie, tam gdzie powstał. Próba
-# `Store` sprawdza za to wprost pliki: ścieżki, sprzątanie pustych gałęzi, zapis przez
-# przemianowanie — inaczej sprawdzałyby się dopiero przez `Settings`.
+# The NFO and settings tests run on the real pugixml and nlohmann adapters: twa is not talcite and
+# needs no fake parser, as the seam itself is tested in talcite, where it is defined. The `Store`
+# tests, on the other hand, check the files directly: paths, removal of empty branches, writing
+# through a rename. Otherwise those would be checked only through `Settings`.
 target_link_libraries(twa-test PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-wikidata twa-source-musicbrainz twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-nlohmann talcite-stb talcite-tags ${TWA_CIPHER})
 
-# Próba nazw sprawdza także nazwy z talcite, więc musi wiedzieć, gdzie biblioteka leży. Gdy
-# talcite wejdzie do `third_party`, zmieni się tu jedna ścieżka i nic poza nią.
+# The naming test also checks names from talcite, so it has to know where the library lies. If
+# talcite moves into a third_party directory, this one path changes and nothing else.
 target_compile_definitions(twa-test PRIVATE TWA_TALCITE_DIR="${TALCITE_DIR}")
 
 add_test(NAME twa COMMAND twa-test)
 
-# Próba demona budzi prawdziwy program `twad` i musi wiedzieć, gdzie go zbudowano.
+# The daemon test starts the real program `twad` and has to know where it was built.
 add_dependencies(twa-test twad)
 
 target_compile_definitions(twa-test PRIVATE TWA_DAEMON="$<TARGET_FILE:twad>")

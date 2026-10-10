@@ -20,14 +20,15 @@
 
 namespace twa::ui {
 
-// **Ekran startu przy uszkodzonym pliku ustawień**: jedno pytanie z trzema odpowiedziami — Napraw,
-// Przywróć domyślne, Pomiń. Stoi, zanim powstanie jakikolwiek inny ekran, bo panele rodzą się
-// z ustawień, a przestrajanie ich po naprawie byłoby drugą drogą do tego, co daje zwykły start.
-// Po rozstrzygnięciu ekran mówi `DoneEvent`; co dalej, wie ten, kto składa program.
+// The start screen for a damaged settings file: one question with three answers, Repair, Restore
+// defaults and Skip. It stands before any other screen exists, because the panels are built from
+// the settings, and retuning them after a repair would be a second road to what an ordinary start
+// already gives. Once the question is settled the screen raises `DoneEvent`; whoever assembles
+// the program knows what comes next.
 //
-// Pomiń zaczyna na wbudowanych i niczego nie rozwiązuje: plik zostaje nietknięty, a zapis dalej
-// odmawia. Naprawa, która się nie udała, wraca do pytania z dopiskiem, co poszło nie tak. Esc to
-// Pomiń — pytanie nie ma „zostań", bo nie ma dokąd.
+// Skip starts on the built-in settings and resolves nothing: the file stays untouched and saving
+// keeps refusing. A repair that fails comes back to the question with a note on what went wrong.
+// Esc means Skip; the question has no "stay", because there is nowhere to stay.
 struct Mend::Held {
     Mend& owner;
     Settings& settings;
@@ -37,6 +38,8 @@ struct Mend::Held {
 
     Held(Mend& given, Settings& mended) : owner(given), settings(mended) {}
 
+    // Opens the question about the damaged file, naming its path, with `note` (the reason a repair
+    // failed) appended when there is one. Each button and Esc close the message and act.
     void asked(const std::string& note = {}) {
         const Lang& said = Lang::instance();
 
@@ -80,9 +83,9 @@ struct Mend::Held {
         modals->open(one);
     }
 
-    // Naprawa i przywrócenie kończą na wątku pętli, więc dopiero stamtąd pada `DoneEvent`. Język
-    // czyta na nowo ten, kto składa program — plik mógł mówić o innym, a ekran naprawy `Lang` nie
-    // przestawia.
+    // Carries out the chosen answer. Repair and restore finish on the loop thread, so `DoneEvent`
+    // is raised only from there. Whoever assembles the program reads the language anew: the file
+    // may name a different one, and the repair screen does not switch `Lang`.
     void acted(std::string_view key) {
         if (key == "skip") {
             done();
@@ -98,6 +101,7 @@ struct Mend::Held {
         mending->start();
     }
 
+    // Tells whoever listens on the screen that the question is settled.
     void done() {
         DoneEvent what;
 
@@ -105,6 +109,7 @@ struct Mend::Held {
     }
 };
 
+// Builds the screen in the given skin and opens the question at once.
 Mend::Mend(Settings& settings, const talcite::ui::Skin& worn) : kept_(std::make_unique<Held>(*this, settings)) {
     children().add(kept_->modals);
     skin(worn);

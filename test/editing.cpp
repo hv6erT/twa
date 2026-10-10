@@ -17,9 +17,9 @@ using talcite::View;
 
 }
 
-// Nazwa idzie do lewej, położenie do prawej, a ile między nimi — wiadomo dopiero przy malowaniu,
-// bo dopiero wtedy znany jest przydzielony rozmiar.
-TRIAL("Edycja: wiersz stanu rozpięty na całą szerokość, treść pod nim") {
+// The name goes to the left and the position to the right; how much lies between them is known only
+// when painting, because only then is the allotted size known.
+TRIAL("Editing: the status line spans the full width, the content below it") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Draft>();
@@ -42,11 +42,11 @@ TRIAL("Edycja: wiersz stanu rozpięty na całą szerokość, treść pod nim") {
     same(read(made, 1), std::string{"abc"});
     same(read(made, 2), std::string{"def"});
 
-    // Węższy prostokąt — ta sama nazwa, ten sam koniec, mniej miejsca w środku.
+    // A narrower rectangle: the same name, the same end, less room in the middle.
     same(read(top.render({{0, 0}, {20, 5}}), 0).size(), std::size_t{20});
 }
 
-TRIAL("Edycja: położenie idzie za kursorem, a gwiazdka za zmianą") {
+TRIAL("Editing: the position follows the cursor and the asterisk follows a change") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Draft>();
@@ -72,7 +72,7 @@ TRIAL("Edycja: położenie idzie za kursorem, a gwiazdka za zmianą") {
     ought(one->editor()->dirty());
 }
 
-TRIAL("Edycja: wczytanie zaczyna od czysta, clear zwalnia dokument") {
+TRIAL("Editing: loading starts clean, clear releases the document") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Draft>();
@@ -85,7 +85,7 @@ TRIAL("Edycja: wczytanie zaczyna od czysta, clear zwalnia dokument") {
 
     ought(one->editor()->dirty());
 
-    // Nowy dokument to nowy dziennik — `hold` zaczyna od czysta.
+    // A new document is a new journal: `hold` starts clean.
     one->await("/dom/inny.txt");
     one->show("/dom/inny.txt", talcite::bytes("zzz\n"));
 
@@ -101,9 +101,9 @@ TRIAL("Edycja: wczytanie zaczyna od czysta, clear zwalnia dokument") {
     same(talcite::fs::to_string(one->where()), std::string{""});
 }
 
-// Kartka przed spełnieniem stoi ramką i mówi, że plik się czyta; spełnienie liczy się tylko dla
-// ścieżki, na którą czeka. Ognisko trzyma kartka, a po spełnieniu przechodzi do dokumentu.
-TRIAL("Edycja: zapowiedź stawia ramkę, spełnienie dla innej ścieżki jest ignorowane") {
+// Before the content arrives the page shows a frame and says the file is loading; arrival counts
+// only for the path it waits for. The page keeps the focus and hands it to the document on arrival.
+TRIAL("Editing: awaiting shows a frame, arrival for another path is ignored") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Draft>();

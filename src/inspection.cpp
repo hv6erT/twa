@@ -21,10 +21,11 @@ namespace twa::shelf {
 
 namespace stdfs = std::filesystem;
 
-// **Tani sprawdzian przed propozycją** (L4): czy w tym, co panel już przeczytał, stoją co najmniej
-// trzy rzeczy, które wyglądają na film — wideo albo katalog z rokiem w nazwie (cztery cyfry 1900–2099
-// oddzielone od reszty). Dysku nie pyta; dopiero gdy wypada „tak", panele zaglądają głębiej
-// (`inspected`). Bez tego każde wejście do katalogu na NAS-ie czytałoby dwieście wpisów w głąb.
+// A cheap test before proposing a library: whether what the panel has already read holds at least
+// three things that look like films, either a video or a folder with a year in its name (four digits
+// 1900-2099 set apart from the rest). It does not touch the disk; only when it says yes do the panels
+// look deeper (`inspected`). Without it, entering any folder on a NAS would read two hundred entries
+// down the tree.
 bool promising(std::span<const talcite::fs::Entry> listed) {
     const auto dated = [](const std::string& name) {
         for (std::size_t at = 0; at + 4 <= name.size(); ++at) {
@@ -58,12 +59,12 @@ bool promising(std::span<const talcite::fs::Entry> listed) {
     return false;
 }
 
-// Rozpoznanie katalogu przed oknem `Library settings`: dziedzina z rodzaju mediów w korzeniu
-// i dwa poziomy niżej (muzyka leży `Artysta/Album/utwór`), układ z większości głosów
-// `Nfo::layout()` po znalezionych NFO. Ograniczone do `most` wpisów i tylu samo NFO, bo okno
-// otwiera się po nim — nie ma prawa czytać całego dysku. Bez dostawcy XML układu nie ma i
-// `described` jest zerem; dziedzina liczy się dalej. Dziedzina przy remisie: filmy, bo to
-// najczęstsza biblioteka i tak było w oknie od początku.
+// Looks at a folder before the Library settings window opens. The realm comes from the kinds of
+// media in the root and up to two levels below it (music lies as Artist/Album/track), the layout
+// from a majority vote of `Nfo::layout()` over the NFO files found. It stops after `most` entries
+// and as many NFO files, because the window opens only after it returns and must not read the whole
+// disk. Without an XML provider there is no layout and `described` stays zero; the realm is still
+// counted. A tie in the realm goes to films, the most common kind of library.
 Inspection inspected(const stdfs::path& root, codecs::Xml codec,
                 std::size_t most) {
     constexpr int depth = 2;
@@ -106,7 +107,7 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
         return true;
     };
 
-    // Katalog na głębokości `level` pod korzeniem: prawda, gdy w nim albo pod nim stało NFO.
+    // Walks a folder at depth `level` below the root: true when an NFO lay in it or below it.
     const auto walked = [&](const auto& self, const stdfs::path& folder, int level) -> bool {
         bool noted = false;
 

@@ -30,27 +30,33 @@
 #include "promises.hpp"
 #include "tallies.hpp"
 
-// **Kiedy skrzynka pyta.** Nic nie biegnie w tle i nic nie pyta znienacka: skrzynkę przeglądamy,
-// gdy człowiek do niej wchodzi (`arrival`), gdy coś do niej albo z niej wrzucił przez twa
-// (`written`) i gdy o to poprosi (`forced`, „Synchronizuj teraz"). Odświeżenie panelu w skrzynce
-// — także to z obserwacji katalogu, gdy coś pisze do niego inny program — tylko liczy, co czeka,
-// i mówi to w tytule panelu; okna nie otwiera, bo plik w połowie kopiowania nie jest jeszcze czymś,
-// o co warto pytać.
+// Mailboxes on screen: when to survey a mailbox, whom to ask and what to show. Like `Batch`, this
+// is a class nested in `Panels`, because it drives the screen's windows and its drop-in to the
+// library.
 //
-// **Jedno naraz.** Przeglądy, okna zgody i wrzutki idą po kolei z jednej kolejki: skrzynka
-// w kolejce drugi raz tylko wzmacnia powód, a następna rusza, gdy poprzednia skończy — oknem,
-// wrzutką albo niczym. „Nie teraz" pamięta, czego dotyczyło: to samo, co czeka, nie pyta drugi raz
-// w tej sesji; nowa zmiana pyta znowu, a wymuszenie zawsze.
+// When a mailbox asks. Nothing runs in the background and nothing asks out of the blue: a mailbox
+// is surveyed when the user enters it (`arrival`), when they put something into it or take
+// something out of it through twa (`written`), and when they ask for it (`forced`, "Sync now").
+// Refreshing a panel inside a mailbox, including a refresh caused by watching the folder while
+// another program writes to it, only counts what waits and shows the count in the panel's title.
+// It opens no window, because a file that is half copied is not yet worth asking about.
 //
-// **Tryby**: *sama* przenosi bez pytania to, co bezpieczne (`mail::unasked`), a o resztę pyta;
-// *pytaj* otwiera okno zgody; *ręcznie* tylko liczy. Do biblioteki skrzynka jednostronna niesie
-// planem wrzucenia (L8): pyta jednym zdaniem, a zgoda otwiera zwykłe okno planu. Wykonany plan
-// ogłasza `CarriedEvent`, a skrzynka zapisuje z jego wpisu, co z niej już przeszło
-// (`mail::received`).
+// One at a time. Surveys, consent windows and transfers run in order from a single queue: a
+// mailbox queued a second time only strengthens its reason, and the next one starts when the
+// previous one ends, with a window, a transfer or nothing. "Not now" remembers what it was about:
+// the same waiting changes do not ask again in this session; a new change asks again, and a
+// forced survey always does.
+//
+// Modes: "by itself" carries what is safe without asking (`mail::unasked`) and asks about the
+// rest; "ask" opens the consent window; "manually" only counts. Into a library, a one-way mailbox
+// carries through a drop-in plan: it asks with one sentence, and consent opens the usual plan
+// window. The executed plan announces `CarriedEvent`, and the mailbox records from its entry what
+// has already come across (`mail::received`).
 namespace twa::ui {
 
 namespace {
 
+// Whether `where` is `root` itself or lies somewhere below it. Empty paths are never within.
 bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
     if (where.empty() || root.empty()) return false;
 
@@ -61,6 +67,8 @@ bool within(const std::filesystem::path& where, const std::filesystem::path& roo
 
 }
 
+// Subscribes to `CarriedEvent`, so that a drop-in plan started from a mailbox is recorded when it
+// finishes.
 Panels::Mailroom::Mailroom(Panels& panels) : panels_(panels) {
     (void)panels_.on<CarriedEvent>([this](CarriedEvent& what) {
         carried(what);
@@ -69,13 +77,16 @@ Panels::Mailroom::Mailroom(Panels& panels) : panels_(panels) {
     });
 }
 
+// The post office for the mailboxes: their state folder next to the settings file, the known
+// libraries and the JSON codec.
 mail::Post Panels::Mailroom::post() const {
     return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json()};
 }
 
-// Biblioteki, w których leżą końce skrzynki: z dysku (`shelf::found`, jak przy wejściu do
-// katalogu), a do tego spis znanych korzeni z ustawień. Biblioteka przyniesiona na dysku z innego
-// komputera w spisie jeszcze nie stoi, a skrzynka i tak ma pisać do jej historii.
+// The post office for one mailbox, with the libraries its ends lie in: found on disk
+// (`shelf::found`, as when entering a folder), on top of the list of known roots from the
+// settings. A library brought on a disk from another computer is not on that list yet, and the
+// mailbox still has to write to its history.
 talcite::Promise<mail::Post> Panels::Mailroom::posted(const mail::Mailbox& box) const {
     const codecs::Json json = codecs::json();
 
@@ -94,6 +105,7 @@ talcite::Promise<mail::Post> Panels::Mailroom::posted(const mail::Mailbox& box) 
     });
 }
 
+// The mailbox with this name from the settings, or nothing when it has since been closed.
 std::optional<mail::Mailbox> Panels::Mailroom::named(const std::string& name) const {
     for (const mail::Mailbox& one : mail::mailboxes(panels_.settings_))
         if (one.name == name) return one;
@@ -101,7 +113,7 @@ std::optional<mail::Mailbox> Panels::Mailroom::named(const std::string& name) co
     return std::nullopt;
 }
 
-// Katalog obejrzany — skrzynki, których koniec to on albo leży nad nim, idą do kolejki.
+// A folder was looked at: every mailbox whose end is this folder or lies above it is queued.
 void Panels::Mailroom::looked(const std::filesystem::path& where, Why why) {
     if (where.empty()) return;
 
@@ -109,10 +121,15 @@ void Panels::Mailroom::looked(const std::filesystem::path& where, Why why) {
 
     next();
 
-    // Skrzynki ze znajomymi mają swój ekran; samo odświeżenie panelu ich nie rusza.
+    // Mailboxes shared with friends have their own screen; a plain panel refresh leaves them alone.
     if (why == Why::arrival || why == Why::written) panels_.postroom_->looked(where, why == Why::written);
 }
 
+// Puts a mailbox in the queue, at the front when `first` is set. A mailbox already queued keeps
+// its place and takes the stronger of the two reasons. Reasons go from the weakest: `refresh`
+// only counts what waits; `arrival` and `written` (a write through twa) ask according to the
+// mode; `rest` asks, after "by itself" has carried what it may, about what the mode left behind;
+// `forced` always asks, also in "manually" mode and after "Not now".
 void Panels::Mailroom::queued(const std::string& name, Why why, bool first) {
     for (auto& [waiting, reason] : queue_) {
         if (waiting != name) continue;
@@ -126,6 +143,8 @@ void Panels::Mailroom::queued(const std::string& name, Why why, bool first) {
     else queue_.emplace_back(name, why);
 }
 
+// Starts the survey of the next queued mailbox unless one is in progress. A mailbox that no
+// longer exists is skipped.
 void Panels::Mailroom::next() {
     if (busy_ || queue_.empty()) return;
 
@@ -156,8 +175,8 @@ void Panels::Mailroom::next() {
                      .fail([this, why](const std::exception& trouble) {
                          if (cancelled(trouble)) return;
 
-                         // Koniec, którego nie ma (wyjęty dysk, udział bez sieci), nie pyta o nic —
-                         // chyba że człowiek sam poprosił.
+                         // An end that is not there (an unplugged disk, a share without network)
+                         // asks nothing, unless the user asked for this survey.
                          if (why == Why::forced) failed(*panels_.modals_, trouble.what());
 
                          finished();
@@ -165,12 +184,16 @@ void Panels::Mailroom::next() {
                  {});
 }
 
+// Ends the current turn and lets the next queued mailbox start.
 void Panels::Mailroom::finished() {
     busy_ = false;
 
     next();
 }
 
+// Acts on a finished survey: records the count in the panels' titles, and then stays quiet, asks
+// about a drop-in to a library, carries the safe part by itself, or opens the consent window,
+// depending on the reason, the mode and what the user has already declined.
 void Panels::Mailroom::handled(mail::Post post, mail::Survey survey, Why why) {
     const std::size_t much = survey.differences.size();
 
@@ -210,12 +233,14 @@ void Panels::Mailroom::handled(mail::Post post, mail::Survey survey, Why why) {
     ask(std::move(post), std::move(survey));
 }
 
-// Tytuł panelu stojącego w skrzynce mówi, ile czeka.
+// The title of a panel standing in the mailbox says how much waits.
 void Panels::Mailroom::marked(const mail::Mailbox& box, std::size_t much) {
     for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
         if (!one->computer() && (within(one->where(), box.here) || within(one->where(), box.there))) one->waiting(much);
 }
 
+// Opens the consent window. Declining (or choosing nothing) remembers the differences, so the
+// same state does not ask again; consent carries the chosen items.
 void Panels::Mailroom::ask(mail::Post post, mail::Survey survey) {
     const auto dialog = std::make_shared<SyncDialog>(std::move(survey));
     const std::weak_ptr<SyncDialog> weak = dialog;
@@ -243,7 +268,7 @@ void Panels::Mailroom::ask(mail::Post post, mail::Survey survey) {
     panels_.modals_->open(dialog);
 }
 
-// Do biblioteki: jedno zdanie, a zgoda otwiera okno planu wrzucenia z pozycjami skrzynki.
+// Into a library: one sentence, and consent opens the drop-in plan window with the mailbox's items.
 void Panels::Mailroom::ask_drop(mail::Survey survey) {
     const Lang& said = Lang::instance();
 
@@ -304,8 +329,9 @@ void Panels::Mailroom::ask_drop(mail::Survey survey) {
     panels_.modals_->open(asked);
 }
 
-// **Wrzutka**: okno z paskiem, potem komunikat z wynikiem i odświeżone końce. Tryb *sama* wrzuca bez
-// okna i mówi tylko zdaniem w wierszu podpowiedzi, a o resztę pyta zaraz potem.
+// A transfer: a window with a progress bar, then a message with the result and refreshed ends.
+// "By itself" mode carries without a window and reports only with a sentence in the hint line,
+// and then asks about the rest right away.
 void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector<mail::Choice> choices, bool quiet) {
     const Lang& said = Lang::instance();
 
@@ -362,7 +388,8 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
 
                          ends();
 
-                         // Po trybie *sama* pytamy od razu o resztę; po oknie liczymy tylko, co zostało.
+                         // After "by itself" we ask about the rest at once; after the window we only
+                         // count what is left.
                          queued(box.name, quiet ? Why::rest : Why::refresh, true);
 
                          finished();
@@ -381,14 +408,17 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
                  {});
 }
 
-// Wykonany plan wrzucenia, który ruszył ze skrzynki: księga zapisuje, co z niej przeszło.
+// A plan finished: the history entry it produced and the library it lies in. A mailbox listens,
+// because its drop-in to a library goes through a plan; from the entry it learns what has come
+// across. Only the drop-in started from this mailbox counts, and its ledger records it.
 void Panels::Mailroom::carried(const CarriedEvent& what) {
     if (!dropping_ || !dropping_->library) return;
 
     if (what.root().lexically_normal() != dropping_->library->root.lexically_normal()) return;
 
-    // Plan, który nic ze skrzynki nie przyniósł — porzucone okno skrzynki, a potem zwykłe F5 z innego
-    // katalogu do tej samej biblioteki — nie jest odpowiedzią skrzynce; przegląd czeka na swój.
+    // A plan that brought nothing from the mailbox (the mailbox window left alone, then an ordinary
+    // F5 from another folder into the same library) is no answer to the mailbox; the survey waits
+    // for its own.
     const std::filesystem::path& source =
         dropping_->box.kind == mail::Kind::sending ? dropping_->box.here : dropping_->box.there;
 
@@ -418,7 +448,7 @@ void Panels::Mailroom::carried(const CarriedEvent& what) {
                  {});
 }
 
-// **Wykaz skrzynek**; kursor na skrzynce, w której stoi czynny panel.
+// The list of mailboxes, with the cursor on the mailbox the active panel stands in.
 void Panels::Mailroom::open_list() {
     const std::vector<mail::Mailbox> boxes = mail::mailboxes(panels_.settings_);
 
@@ -470,8 +500,9 @@ void Panels::Mailroom::open_list() {
     panels_.modals_->open(dialog);
 }
 
-// Okno jednej skrzynki; OK zapisuje wykaz w ustawieniach, zamknięcie skrzynki zdejmuje też jej
-// księgę. Po zapisie skrzynka przegląda się jak przy wejściu — nowa od razu mówi, co czeka.
+// The window of a single mailbox. OK writes the list into the settings, and closing the mailbox
+// also removes its ledger. After saving, the mailbox is surveyed as on arrival, so a new one says
+// at once what waits.
 void Panels::Mailroom::edit(mail::Mailbox box, bool known) {
     const auto dialog = std::make_shared<MailboxDialog>(std::move(box), known);
     const std::weak_ptr<MailboxDialog> weak = dialog;

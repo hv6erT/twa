@@ -33,15 +33,17 @@ using twa::ui::Preferences;
 
 namespace {
 
-// Okno żyje w zasłonach nad korzeniem, jak w programie — inaczej nie ma ogniska ani klawiszy.
-// Korzeń robi to, co ekran: po zamknięciu przez OK nakłada zmiany do swojego `Settings&`, a gdy
-// strona bibliotek prosiła o okno `Library settings` (`shelved`), zapamiętuje korzeń.
+// The window lives in curtains above the root, as in the program; otherwise it has no focus and no
+// keys. The root does what the screen does: after a close with OK it applies the changes to its
+// `Settings&`, and when the libraries page asked for the `Library settings` window (`shelved`), it
+// remembers the root.
 struct Stage : talcite::ui::Root {
     twa::Settings& settings;
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<Preferences> window;
     std::vector<std::filesystem::path> asked;
 
+    // Opens the Options window on the given settings and renders it once at 80×24.
     explicit Stage(twa::Settings& given)
         : settings(given),
           window(std::make_shared<Preferences>(given, twa::ui::Offers{twa::skins::all().await(), twa::Lang::named().await()})) {
@@ -62,8 +64,8 @@ struct Stage : talcite::ui::Root {
     }
 };
 
-// Przycisk po napisie, gdziekolwiek w drzewie — strona bibliotek ma ich po dwa na wiersz i nie
-// da się ich wskazać inaczej niż tak, jak widzi je człowiek.
+// A button by its text, anywhere in the tree. The libraries page has two of them per row, and they
+// cannot be pointed at other than the way a person sees them.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text)
         return mine;
@@ -74,8 +76,8 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Ile wyborów z listy stoi pod węzłem — pole tekstowe i wybór wyglądają na ekranie podobnie, a różnią
-// się klasą.
+// How many list choices stand under the node: a text field and a choice look alike on screen and
+// differ only in their class.
 std::size_t choices(talcite::ui::Node& under) {
     std::size_t made = dynamic_cast<talcite::ui::Select*>(&under) != nullptr ? 1 : 0;
 
@@ -84,10 +86,10 @@ std::size_t choices(talcite::ui::Node& under) {
     return made;
 }
 
-// Naciśnięcie tak, jak robi to człowiek: ognisko na przycisk i Enter przez korzeń. `Root` trzyma
-// wtedy zdjęte węzły do końca zdarzenia, a Forget przebudowuje stronę we własnym uchwycie — razem
-// z wierszem, w którym sam stoi. Gołe `pick()` omijało korzeń i zdarzenie szło w górę przez
-// zwolniony wiersz.
+// A press the way a person makes it: focus on the button and Enter through the root. `Root` then
+// keeps removed nodes alive until the end of the event, and Forget rebuilds the page in its own
+// handler, together with the row it stands in. Calling `pick()` directly would bypass the root, and
+// the event would travel up through a row already released.
 void pressed(Stage& stage, talcite::ui::Button& one) {
     one.focus();
 
@@ -96,14 +98,16 @@ void pressed(Stage& stage, talcite::ui::Button& one) {
     (void)stage.dispatch(enter);
 }
 
+// A key pressed through the root, as from the keyboard.
 void pressed(Stage& stage, talcite::ui::Code code) {
     talcite::ui::KeyEvent one{talcite::ui::Key{code}};
 
     (void)stage.dispatch(one);
 }
 
-// Napis w jednym wierszu, który się nie mieści, ucina się bez wielokropka i bez śladu — tak znikała
-// wbudowana w wierszu ustawienia (`domyś`). Szukamy węzłów, które chcą więcej, niż dostały.
+// A single-line text that does not fit is cut without an ellipsis and without a trace; this is how
+// the default of a setting shown in its row can vanish. We look for nodes that want more room than
+// they got.
 std::string clipped(const talcite::ui::Node& under) {
     if (const auto* one = dynamic_cast<const talcite::ui::Span*>(&under); one != nullptr && !one->wrapped()) {
         const talcite::ui::Size has = one->area().size;
@@ -119,7 +123,7 @@ std::string clipped(const talcite::ui::Node& under) {
 
 }
 
-TRIAL("Opcje: sekcje w porządku pliku, otwarte na wyglądzie") {
+TRIAL("Options: sections in file order, opening on appearance") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -143,9 +147,9 @@ TRIAL("Opcje: sekcje w porządku pliku, otwarte na wyglądzie") {
     ought(anywhere(shown, "Ctrl+D"));
 }
 
-// Strzałka w polu Find przełącza stronę, `show()` robi to samo z programu; nieznana sekcja nic
-// nie zmienia. Tytuł strony zmienia się razem z nią.
-TRIAL("Opcje: strzałki i show przełączają stronę") {
+// An arrow in the Find field switches the page, and `show()` does the same from the program; an
+// unknown section changes nothing. The page title changes with it.
+TRIAL("Options: arrows and show switch the page") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -168,8 +172,8 @@ TRIAL("Opcje: strzałki i show przełączają stronę") {
     same(stage.window->shown(), std::string{"metadata"});
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Results shown"));
 
-    // Strony bez funkcji nie ma (U2) — dziennik (`log`) — więc `show` traktuje ją jak każdą nieznaną
-    // sekcję. Udostępnianie ma już stronę.
+    // There is no page without a function, such as the log (`log`), so `show` treats it like any
+    // unknown section. Sharing already has a page.
     stage.window->show("share");
 
     same(stage.window->shown(), std::string{"share"});
@@ -183,9 +187,10 @@ TRIAL("Opcje: strzałki i show przełączają stronę") {
     same(stage.window->shown(), std::string{"share"});
 }
 
-// Listy słów na stronach: kolumny panelu i półki — pole po przecinku z wartością z magazynu; OK
-// zapisuje wektor. Kolumny mają słownik z panelu, więc obce słowo nie idzie do pliku.
-TRIAL("Opcje: listy słów stoją na stronach, apply zapisuje wektor, słownik pilnuje kolumn") {
+// Word lists on the pages: the columns of the panel and the shelf are a comma-separated field with
+// the value from the store; OK writes a vector. The columns have a vocabulary from the panel, so a
+// foreign word does not reach the file.
+TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabulary guards the columns") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -196,10 +201,11 @@ TRIAL("Opcje: listy słów stoją na stronach, apply zapisuje wektor, słownik p
 
     stage.window->show("shelf");
 
-    // Długa etykieta obok zostawia polu kilkanaście kratek; pokazuje początek listy, nie ogon.
+    // A long label beside it leaves the field a dozen or so cells; it shows the start of the list,
+    // not its tail.
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "state, name"));
 
-    // Wrzucanie do biblioteki (L8) stoi na tej samej stronie, wyborem.
+    // Dropping into a library stands on the same page, as a choice.
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Copying into a library"));
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Put in place"));
 
@@ -214,9 +220,9 @@ TRIAL("Opcje: listy słów stoją na stronach, apply zapisuje wektor, słownik p
 
 }
 
-// Liczba z tabeli stron dostaje zakres z tej samej tabeli: liczba wyników spoza zakresu, wczytana
-// z magazynu, wraca przy zatwierdzeniu przycięta do 50 — jak przy wpisaniu w pole.
-TRIAL("Opcje: liczby z tabeli stron mają swój zakres") {
+// A number from the page table gets its range from the same table: a result count out of range,
+// read from the store, comes back clamped to 50 on confirmation, as when typed into the field.
+TRIAL("Options: numbers from the page table have their range") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -231,9 +237,9 @@ TRIAL("Opcje: liczby z tabeli stron mają swój zakres") {
 
 }
 
-// Wpisany tekst zamienia prawą część w wykaz trafień ze wszystkich sekcji — po etykiecie
-// i po kluczu, bez wielkości liter — z przedrostkiem sekcji. Esc czyści filtr, drugi Esc zamyka.
-TRIAL("Opcje: Find pokazuje trafienia ze wszystkich sekcji, Esc czyści, potem zamyka") {
+// Typed text turns the right side into a list of matches from all sections, by label and by key,
+// ignoring case, with the section as a prefix. Esc clears the filter, a second Esc closes.
+TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -249,7 +255,7 @@ TRIAL("Opcje: Find pokazuje trafienia ze wszystkich sekcji, Esc czyści, potem z
     ought(anywhere(shown, "Metadata ·"));
     ought(!anywhere(shown, "Skin"));
 
-    // Po kluczu, nie tylko po etykiecie: `metadata.results` trafia „results" — i etykieta też.
+    // By key, not only by label: `metadata.results` matches "results", and so does the label.
     stage.window->find("METADATA.RES");
 
     shown = stage.render({{0, 0}, {80, 24}});
@@ -257,7 +263,8 @@ TRIAL("Opcje: Find pokazuje trafienia ze wszystkich sekcji, Esc czyści, potem z
     ought(anywhere(shown, "Metadata ·"));
     ought(anywhere(shown, "Results shown"));
 
-    // Strona bibliotek nie ma etykiety, więc w wykazie trafień nie staje — także po kluczu sekcji.
+    // The libraries page has no label, so it does not appear among the matches, not even by its
+    // section key.
     stage.window->find("librar");
 
     ought(!anywhere(stage.render({{0, 0}, {80, 24}}), "Add..."));
@@ -277,9 +284,9 @@ TRIAL("Opcje: Find pokazuje trafienia ze wszystkich sekcji, Esc czyści, potem z
     ought(stage.modals->current() == nullptr);
 }
 
-// Klucze mają własną stronę, a klucz stoi na niej w kropkach. Szukanie idzie po etykietach i kluczach
-// ustawień, nigdy po wartościach — wpisanie kawałka klucza w Find niczego nie znajduje.
-TRIAL("Opcje: klucz na stronie kluczy w kropkach, Find go nie zdradza") {
+// Keys have a page of their own, and a key stands on it as dots. Searching goes over the labels and
+// keys of the settings, never over the values: typing a piece of a key into Find finds nothing.
+TRIAL("Options: a key on the keys page stands as dots, Find does not give it away") {
     twa::Settings settings;
 
     settings.set("keys", "tmdb", "sekretny123");
@@ -310,9 +317,9 @@ TRIAL("Opcje: klucz na stronie kluczy w kropkach, Find go nie zdradza") {
     ought(!anywhere(shown, "sekretny"));
 }
 
-// Obrazy (G1): domyślnie piksele, i to jest wybór z listy z własnym napisem, a nie słowo z pliku.
-// Napis mieści się w polu wyboru w całości — dłuższy („…, if the terminal allows") był ucięty.
-TRIAL("Opcje: obrazy domyślnie w pikselach, z napisem z języka") {
+// Images: pixels by default, and that is a list choice with its own text, not a word from the file.
+// The text fits in the choice field whole; a longer one ("…, if the terminal allows") was cut off.
+TRIAL("Options: images default to pixels, with a text from the language") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -320,9 +327,10 @@ TRIAL("Opcje: obrazy domyślnie w pikselach, z napisem z języka") {
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Pixels if possible"));
 }
 
-// Języki opisów to wybór z listy w zapisie źródeł („pl-PL"), z „Systemowym" na czele — wbudowany
-// język opisów to język systemu; stara wartość spoza listy dochodzi do niej, zamiast zniknąć.
-TRIAL("Opcje: języki opisów to wybór, a stara wartość zostaje na liście") {
+// Description languages are a list choice in the sources' notation ("pl-PL"), with System at the
+// top, since the built-in description language is the system's; an old value from outside the list
+// is added to it instead of vanishing.
+TRIAL("Options: description languages are a choice, and an old value stays on the list") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -332,7 +340,7 @@ TRIAL("Opcje: języki opisów to wybór, a stara wartość zostaje na liście") 
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "System"));
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "en-US"));
 
-    // Język i zapasowy to wybory, a nie pola.
+    // The language and the fallback are choices, not fields.
     same(choices(*stage.window), std::size_t{2});
 
     settings.set("metadata", "language", "xx-XX");
@@ -349,10 +357,10 @@ TRIAL("Opcje: języki opisów to wybór, a stara wartość zostaje na liście") 
     same(settings.get<std::string>("metadata", "language"), std::string{"xx-XX"});
 }
 
-// Brudnopis mieszka w węzłach: `revert()` stawia w nich wartości z magazynu, `apply()` wpisuje
-// wszystkie do magazynu — a wartość równa wbudowanej znika z niego. Plik zapisuje ekran, bo
-// obietnica zapisu musi przeżyć zamknięte okno.
-TRIAL("Opcje: apply zapisuje wszystkie strony, revert cofa do magazynu") {
+// The draft lives in the nodes: `revert()` puts the values from the store into them, `apply()`
+// writes all of them to the store, and a value equal to the default disappears from it. The screen
+// writes the file, because the promise of the write has to outlive the closed window.
+TRIAL("Options: apply writes every page, revert goes back to the store") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -371,7 +379,8 @@ TRIAL("Opcje: apply zapisuje wszystkie strony, revert cofa do magazynu") {
     same(settings.get<int>("metadata", "results"), 17);
     same(settings.get<bool>("panel", "hidden"), true);
 
-    // `apply` woła ekran i okna nie zamyka; `changed` mówi tylko o zamknięciu przez OK.
+    // The screen calls `apply`, and it does not close the window; `changed` speaks only of a close
+    // with OK.
     ought(!stage.window->changed());
 
     settings.reset();
@@ -382,7 +391,7 @@ TRIAL("Opcje: apply zapisuje wszystkie strony, revert cofa do magazynu") {
     ought(!settings.changed("panel", "hidden"));
 }
 
-TRIAL("Opcje: strona bibliotek pokazuje wykaz, a bez bibliotek mówi o tym") {
+TRIAL("Options: the libraries page shows the list, and says so when there are none") {
     twa::Settings settings;
 
     {
@@ -416,9 +425,9 @@ TRIAL("Opcje: strona bibliotek pokazuje wykaz, a bez bibliotek mówi o tym") {
 
 }
 
-// `Forget` działa na brudnopisie jak każde ustawienie: widać od razu, do magazynu idzie z OK,
-// a Cancel (revert) przywraca wykaz z magazynu.
-TRIAL("Opcje: Forget zdejmuje bibliotekę z brudnopisu, OK zapisuje, revert przywraca") {
+// `Forget` works on the draft like any setting: it shows at once, reaches the store with OK, and
+// Cancel (revert) brings back the list from the store.
+TRIAL("Options: Forget removes a library from the draft, OK writes, revert restores") {
     twa::Settings settings;
 
     using Listed = std::vector<std::map<std::string, std::string>>;
@@ -463,7 +472,8 @@ TRIAL("Opcje: Forget zdejmuje bibliotekę z brudnopisu, OK zapisuje, revert przy
     same(kept.front().at("root"), std::string{"/media/music"});
     ought(!stage.window->changed());
 
-    // Ostatnia zapomniana: lista wraca do wbudowanej, a wpis schodzi z magazynu — nie `[]` w pliku.
+    // The last one forgotten: the list returns to the default, and the entry leaves the store rather
+    // than becoming [] in the file.
     forget = button(stage, "Forget");
 
     ought(forget != nullptr);
@@ -476,9 +486,9 @@ TRIAL("Opcje: Forget zdejmuje bibliotekę z brudnopisu, OK zapisuje, revert przy
 
 }
 
-// `Add` i `Edit` nie otwierają niczego same: zapisują brudnopis, proszą zdarzeniem o okno
-// biblioteki — z pustym korzeniem albo z korzeniem wpisu — i zamykają się.
-TRIAL("Opcje: Add i Edit zapisują, proszą o okno biblioteki zdarzeniem i zamykają się") {
+// `Add` and `Edit` open nothing themselves: they write the draft, ask for the library window by an
+// event (with an empty root or with the entry's root) and close.
+TRIAL("Options: Add and Edit write, ask for the library window by an event and close") {
     twa::Settings settings;
 
     using Listed = std::vector<std::map<std::string, std::string>>;
@@ -520,10 +530,10 @@ TRIAL("Opcje: Add i Edit zapisują, proszą o okno biblioteki zdarzeniem i zamyk
 
 }
 
-// Strona dłuższa niż okno przewija się za polem w ognisku, a przyciski stoją: przewijak siedzi
-// w pudełku, które zostawia im dwa wiersze. Wysokość okna nie rośnie ponad pokój. Wykaz trafień
-// przewija się tak samo.
-TRIAL("Opcje: strona dłuższa niż okno przewija się za ogniskiem, przyciski zostają") {
+// A page longer than the window scrolls along with the focused field, and the buttons stay: the
+// scroller sits in a box that leaves them two rows. The window's height does not grow beyond the
+// room. The list of matches scrolls the same way.
+TRIAL("Options: a page longer than the window scrolls with the focus, the buttons stay") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -550,7 +560,7 @@ TRIAL("Opcje: strona dłuższa niż okno przewija się za ogniskiem, przyciski z
     ought(anywhere(shown, "OK"));
     ought(anywhere(shown, "Cancel"));
 
-    // Nic nie wychodzi poza ramkę: ostatni wiersz pokoju jest dolną krawędzią okna albo pustką.
+    // Nothing goes beyond the frame: the last row of the room is the window's bottom edge or empty.
     const std::string last = [&] {
         std::string made;
 
@@ -574,8 +584,8 @@ TRIAL("Opcje: strona dłuższa niż okno przewija się za ogniskiem, przyciski z
 
 namespace {
 
-// Dołączone języki, wprost z katalogu projektu — próba pyta o każdy, a nie o te, które akurat leżą
-// obok programu.
+// The shipped languages, straight from the project folder, so that the trial asks about every one
+// of them and not only those that happen to lie next to the program.
 std::vector<std::string> shipped_tongues() {
     std::vector<std::string> made;
 
@@ -590,13 +600,12 @@ std::vector<std::string> shipped_tongues() {
 
 }
 
-// **Napisy mieszczą się w oknie w każdym języku** (C1, w C2 także wiersz podpowiedzi z wbudowaną
-// i każdy napis jednowierszowy, który uciąłby się bez wielokropka). Pole wyboru ma stałą szerokość, a etykiety
-// strony stoją jedną kolumną, więc długa etykieta zwęża każde pole na stronie — ucięty napis kończy
-// się wielokropkiem. Tak wyszedł za długi wybór obrazów w c78, a ta próba znalazła jeszcze stronę
-// półki ściśniętą w każdym języku, także po angielsku i po polsku. Każda strona opcji, każda
-// pozycja każdego wyboru, w każdym dołączonym języku, na 80×24.
-TRIAL("Opcje: w każdym języku napisy mieszczą się na każdej stronie") {
+// The texts fit in the window in every language, including the hint line with the default and every
+// single-line text that would be cut without an ellipsis. A choice field has a fixed width, and the
+// labels of a page stand in one column, so a long label narrows every field on the page, and a cut
+// text ends with an ellipsis. Every page of the options, every item of every choice, in every
+// shipped language, at 80×24.
+TRIAL("Options: in every language the texts fit on every page") {
     talcite::Loop loop;
 
     const std::vector<std::string> tongues = shipped_tongues();
@@ -611,7 +620,8 @@ TRIAL("Opcje: w każdym języku napisy mieszczą się na każdej stronie") {
         };
 
     for (const std::string& code : tongues) {
-        // Angielski leży już na miejscu jako podstawa; podłożony i sprzątnięty zabrałby ją następnym.
+        // English already lies in place as the base; planted and cleaned up, it would take the base
+        // away with it.
         std::optional<Bundled> tongue;
 
         if (code != "en-US") tongue.emplace(code);
@@ -629,17 +639,18 @@ TRIAL("Opcje: w każdym języku napisy mieszczą się na każdej stronie") {
             const View shown = stage.render({{0, 0}, {80, 24}});
 
             if (anywhere(shown, "…"))
-                ::proving::fell(__FILE__, __LINE__, code + ": ucięty napis na stronie " + section + ": " + row(shown, "…"));
+                ::proving::fell(__FILE__, __LINE__, code + ": cut text on page " + section + ": " + row(shown, "…"));
 
             if (const std::string cut = clipped(*stage.window); !cut.empty())
-                ::proving::fell(__FILE__, __LINE__, code + ": napis bez miejsca na stronie " + section + ": " + cut);
+                ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
 
             std::vector<talcite::ui::Select*> found;
 
             selects(*stage.window, found);
 
-            // Klawiszami, jak człowiek: wybór zawiadamia ustawienie, a ono wiersz podpowiedzi, który
-            // przy wartości innej niż wbudowana mówi wbudowaną — i ten wiersz też ma się zmieścić.
+            // By keys, as a person would: the choice notifies the setting, and the setting the hint
+            // line, which for a value other than the default tells the default; that line has to
+            // fit too.
             for (talcite::ui::Select* one : found) {
                 if (one->area().size.wide <= 0) continue;
 
@@ -655,10 +666,10 @@ TRIAL("Opcje: w każdym języku napisy mieszczą się na każdej stronie") {
 
                     if (anywhere(picked, "…"))
                         ::proving::fell(__FILE__, __LINE__,
-                                        code + ": ucięty wybór na stronie " + section + ": " + row(picked, "…"));
+                                        code + ": cut choice on page " + section + ": " + row(picked, "…"));
 
                     if (const std::string cut = clipped(*stage.window); !cut.empty())
-                        ::proving::fell(__FILE__, __LINE__, code + ": napis bez miejsca na stronie " + section + ": " + cut);
+                        ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
                 }
             }
         }
@@ -667,8 +678,9 @@ TRIAL("Opcje: w każdym języku napisy mieszczą się na każdej stronie") {
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// Języki na liście pod własnymi nazwami, z kodem w nawiasie; wybrany zapisuje się kodem.
-TRIAL("Opcje: języki na liście pod własnymi nazwami") {
+// Languages on the list under their own names, with the code in parentheses; the chosen one is
+// written by its code.
+TRIAL("Options: languages on the list under their own names") {
     const Bundled german{"de-DE"};
     const Bundled polish{"pl-PL"};
 
@@ -680,7 +692,7 @@ TRIAL("Opcje: języki na liście pod własnymi nazwami") {
 
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Deutsch (de-DE)"));
 
-    // Plik podłożony bez nazwy pokazuje sam kod, bez pustych nawiasów.
+    // A file planted without a name shows the code alone, without empty parentheses.
     std::error_code why;
 
     std::filesystem::create_directories(twa::Lang::where(), why);
@@ -698,9 +710,9 @@ TRIAL("Opcje: języki na liście pod własnymi nazwami") {
     ought(!anywhere(shown, "(xx-XX)"));
 }
 
-// Wbudowaną ustawienia z ogniskiem mówi wiersz podpowiedzi, wiersz ustawienia ma tylko gwiazdkę
-// (C2). Ognisko poza ustawieniem i wartość wbudowana — zwykła podpowiedź.
-TRIAL("Opcje: wiersz podpowiedzi mówi wbudowaną ustawienia z ogniskiem") {
+// The hint line tells the default of the focused setting; the setting's row has only an asterisk.
+// With focus outside a setting, or with the default value, the plain hint shows.
+TRIAL("Options: the hint line tells the default of the focused setting") {
     twa::Settings settings;
 
     settings.set("appearance", "glyphs", std::string{"ascii"});
@@ -747,7 +759,7 @@ TRIAL("Opcje: wiersz podpowiedzi mówi wbudowaną ustawienia z ogniskiem") {
     ought(anywhere(shown, plain));
     ought(!anywhere(shown, "restores the default:"));
 
-    // Zmiana na ustawieniu z ogniskiem przestawia napis od razu, Ctrl+D go zdejmuje.
+    // A change on the focused setting updates the text at once; Ctrl+D removes it.
     pressed(stage, talcite::ui::Code::end);
     shown = stage.render({{0, 0}, {80, 24}});
 

@@ -31,15 +31,18 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// Okno „O programie" ze źródłami metadanych i rozdział o nich w pomocy F1 (L6c1): to, czego wymagają
-// warunki TMDB — logo, zdanie o braku poparcia i adres strony.
+// The About window with the metadata sources, and the chapter on them in the F1 help: what the TMDB
+// terms require, namely the logo, the sentence saying TMDB does not endorse the program, and the
+// site address.
 
 namespace {
 
+// A real image provider, so the logo can be decoded.
 talcite::Seam<talcite::ImageProvider> images() {
     return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()};
 }
 
+// Collects every node of type `T` in the tree under `under`, the node itself included.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* one = dynamic_cast<T*>(&under)) into.push_back(one);
@@ -47,6 +50,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
 }
 
+// Every node of type `T` in the tree under `under`.
 template <typename T>
 std::vector<T*> all(talcite::ui::Node& under) {
     std::vector<T*> made;
@@ -60,6 +64,7 @@ struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::About> window;
 
+    // A 100×30 screen with the About window open on it.
     explicit Stage(talcite::Seam<talcite::ImageProvider> given) : window(std::make_shared<twa::ui::About>(given)) {
         children().add(modals);
         (void)render({{0, 0}, {100, 30}});
@@ -67,10 +72,11 @@ struct Stage : talcite::ui::Root {
         (void)render({{0, 0}, {100, 30}});
     }
 
+    // The screen as it is drawn now.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
 };
 
-// Logo próbne: PNG 20×8, górna połowa w barwie TMDB, dolna przezroczysta.
+// A test logo: a 20×8 PNG, the top half in the TMDB color, the bottom half transparent.
 talcite::Bytes logo() {
     constexpr unsigned char png[] = {
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x14,
@@ -85,8 +91,10 @@ talcite::Bytes logo() {
     return made;
 }
 
-// Plik logo w katalogu użytkownika na czas próby — program szuka go tam przed katalogiem programu.
+// A logo file in the user directory for the duration of a test; the program looks there before
+// the program directory.
 struct Placed {
+    // Writes the given bytes as the logo file.
     explicit Placed(const talcite::Bytes& given) {
         std::error_code why;
 
@@ -96,6 +104,7 @@ struct Placed {
                                                        static_cast<std::streamsize>(given.size()));
     }
 
+    // Removes the logo file again.
     ~Placed() {
         std::error_code why;
 
@@ -105,10 +114,11 @@ struct Placed {
     Placed(const Placed&) = delete;
     Placed& operator=(const Placed&) = delete;
 
+    // Where the user's own logo file goes.
     static std::filesystem::path where() { return twa::paths::user() / "images" / "tmdb.png"; }
 };
 
-// Napis „TMDB" w wierszu bez zdania TMDB — zastępca logo.
+// Whether the caption "TMDB" stands on a row without the TMDB sentence, which is the logo's stand-in.
 bool alone(const talcite::View& seen) {
     for (int y = 0; y < seen.size().high; ++y)
         if (read(seen, y).find("TMDB") != std::string::npos && read(seen, y).find("product") == std::string::npos) return true;
@@ -116,7 +126,7 @@ bool alone(const talcite::View& seen) {
     return false;
 }
 
-// Czekamy, aż pula przeczyta plik, a okno postawi obraz.
+// Waits until the pool has read the file and the window has put up the image.
 bool pictured(talcite::Loop& loop, Stage& stage) {
     return awaited(loop, [&stage] {
         (void)stage.seen();
@@ -125,7 +135,7 @@ bool pictured(talcite::Loop& loop, Stage& stage) {
     });
 }
 
-// „O programie" z paska: F9, Opcje, O programie.
+// Opens About from the menu bar: F9, Options, About.
 twa::ui::About* about(twa::ui::Panels& one) {
     (void)one.render({{0, 0}, {100, 30}});
 
@@ -138,12 +148,13 @@ twa::ui::About* about(twa::ui::Panels& one) {
 
 }
 
-// Okno mówi nazwę programu, a pod nią źródła metadanych: logo, zdanie wymagane przez TMDB i adres,
-// a pod nimi zdanie, którego wymaga licencja TVmaze, i zdania o źródłach bez klucza — Wikidata, MusicBrainz,
-// Cover Art Archive, ListenBrainz i Wikipedii.
-// Logo czyta się z pliku dopiero przy otwarciu; do tego czasu stoi napis „TMDB". Obraz zajmuje trzy
-// wiersze, pod nazwą programu i nagłówkiem źródeł — z pustym wierszem między nimi — nad zdaniem TMDB.
-TRIAL("O programie: nazwa, źródła metadanych, logo z pliku i zdanie TMDB") {
+// The window gives the program's name, and below it the metadata sources: the logo, the sentence TMDB
+// requires and the address, then the sentence the TVmaze license requires and the sentences on the
+// sources that need no key: Wikidata, MusicBrainz, the Cover Art Archive, ListenBrainz and Wikipedia.
+// The logo is read from its file only when the window opens; until then the caption "TMDB" stands in.
+// The image takes three rows, below the program's name and the sources heading (with an empty row
+// between them) and above the TMDB sentence.
+TRIAL("About: name, metadata sources, logo from the file and the TMDB sentence") {
     talcite::Loop loop;
 
     const Placed file{logo()};
@@ -184,8 +195,8 @@ TRIAL("O programie: nazwa, źródła metadanych, logo z pliku i zdanie TMDB") {
     same(shown.size().wide, 20);
     same(shown.size().high, 8);
 
-    // Pudełko daje logo trzy wiersze, a obraz zajmuje w nich piętnaście kolumn — tyle wynosi
-    // proporcja 20×8 przy kratce 1:2.
+    // The box gives the logo three rows, and the image takes fifteen columns in them: that is the
+    // 20×8 proportion with 1:2 cells.
     same(shown.area().size.high, 3);
     same(shown.wants(shown.area().size).wide, 15);
 
@@ -206,9 +217,10 @@ TRIAL("O programie: nazwa, źródła metadanych, logo z pliku i zdanie TMDB") {
     ought(read(seen, heading + 1).find_first_not_of(" ║│") == std::string::npos);
 }
 
-// Atrybucja jest zawsze, logo wtedy, gdy się da: bez pliku, z plikiem, który nie jest obrazem, z plikiem
-// uciętym (nagłówek dobry, obraz nie) i bez dekodera obrazów stoi napis „TMDB".
-TRIAL("O programie: bez pliku, z plikiem zepsutym i bez dekodera stoi napis TMDB") {
+// The attribution is always there, the logo whenever possible: without a file, with a file that is
+// not an image, with a truncated file (a good header, a bad image) and without an image decoder, the
+// caption "TMDB" stands in.
+TRIAL("About: without a file, with a broken file and without a decoder the caption TMDB stands") {
     talcite::Loop loop;
 
     const auto placeholder = [&loop](talcite::Seam<talcite::ImageProvider> given) {
@@ -245,8 +257,8 @@ TRIAL("O programie: bez pliku, z plikiem zepsutym i bez dekodera stoi napis TMDB
     ought(placeholder({}));
 }
 
-// OK i Esc zamykają okno — nic w nim nie ma do zatwierdzania.
-TRIAL("O programie: OK i Esc zamykają") {
+// OK and Esc close the window; there is nothing in it to confirm.
+TRIAL("About: OK and Esc close") {
     {
         Stage stage{{}};
 
@@ -265,9 +277,9 @@ TRIAL("O programie: OK i Esc zamykają") {
     ought(letter.modals->current() == nullptr);
 }
 
-// Okno z paska, spod Opcji, z szwem obrazów ekranu — w każdej barwności i bez Unicode logo też stoi,
-// bo jak je narysować, rozstrzyga talcite.
-TRIAL("O programie: z menu Opcje, logo w każdej barwności i bez Unicode") {
+// The window from the menu bar, under Options, with the screen's image seam: the logo stands in every
+// color depth and without Unicode too, because talcite decides how to draw it.
+TRIAL("About: from the Options menu, the logo in every color depth and without Unicode") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -289,9 +301,9 @@ TRIAL("O programie: z menu Opcje, logo w każdej barwności i bez Unicode") {
         }
 }
 
-// Prawa autorskie i licencja nie mogą wypaść za krawędź: okno mieści się całe na zwykłym terminalu
-// 80×24, od nazwy po ostatnie źródło i OK.
-TRIAL("O programie: całe okno z licencją mieści się w 80×24") {
+// The copyright and the license must not fall off the edge: the whole window fits on an ordinary
+// 80×24 terminal, from the name to the last source and OK.
+TRIAL("About: the whole window with the license fits in 80×24") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -309,9 +321,9 @@ TRIAL("O programie: całe okno z licencją mieści się w 80×24") {
     ought(anywhere(seen, "OK"));
 }
 
-// Pomoc F1 kończy się rozdziałem „Źródła metadanych": skąd tytuły, jak zdobyć klucz, gdzie go wpisać,
-// i zdanie wymagane przez TMDB. Rozdział stoi za wykazem klawiszy.
-TRIAL("Pomoc: rozdział o źródłach metadanych mówi, jak zdobyć klucz") {
+// The F1 help ends with the chapter "Metadata sources": where the titles come from, how to get a key,
+// where to enter it, and the sentence TMDB requires. The chapter comes after the list of keys.
+TRIAL("Help: the chapter on metadata sources says how to get a key") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -348,8 +360,8 @@ TRIAL("Pomoc: rozdział o źródłach metadanych mówi, jak zdobyć klucz") {
     ought(at("Covers from the Cover Art Archive. https://coverartarchive.org") >= 0);
     ought(at("Listeners' genres from ListenBrainz. https://listenbrainz.org") >= 0);
     ought(at("Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org") >= 0);
-    // Zdanie TMDB w dwóch wierszach, jeden pod drugim — na którejś stronie oba stoją razem. Strony
-    // zachodzą na siebie, więc pierwsze wystąpienia mogą leżeć na różnych stronach.
+    // The TMDB sentence on two rows, one below the other, both together on some page. Pages overlap,
+    // so the first occurrences may lie on different pages.
     bool joined = false;
 
     for (std::size_t line = 0; line + 1 < said.size(); ++line)

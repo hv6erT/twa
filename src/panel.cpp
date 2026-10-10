@@ -29,8 +29,9 @@ namespace stdfs = std::filesystem;
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
-// Dolna krawędź ramki jak w MC (`display_total_marked_size`): `1,234 in 3 files` na środku, gdy
-// coś jest zaznaczone; pusta, gdy nic. Katalogi liczą się jako wpisy, ich rozmiar to zero.
+// The bottom edge of the frame, as in Midnight Commander (display_total_marked_size): "1,234 in 3
+// files" in the middle when something is marked, empty when nothing is. Directories count as
+// entries with a size of zero.
 void totaled(Panel& one) {
     const std::vector<const Entry*> these = one.marked();
 
@@ -55,13 +56,13 @@ void totaled(Panel& one) {
     one.footer(said);
 }
 
-// Ukryte pliki przechodzą tylko wtedy, gdy o nie poproszono. `..` nie podlega ani temu, ani
-// filtrowi — z korzenia i tak nie ma dokąd wyjść, a wyjście w górę nie jest treścią katalogu.
+// Hidden files pass only when they were asked for. `..` is subject neither to this nor to the
+// filter: going up is not part of the directory's content.
 bool shown(const Entry& one, bool hidden) { return hidden || !one.attributes.hidden; }
 
-// Pozycja półki pod wskazaniem mówi w wierszu stanu, czym jest: `Movie · 1995`, `Series ·
-// 2001-2004`, `Episode S01E05`. Rodzaj z `Lang`, reszta z tożsamości — numer, gdy jest rodzic; lata,
-// gdy są; sam rodzaj, gdy nie ma ani tego, ani tego.
+// What the shelf item under the cursor is, for the status line: "Movie · 1995", "Series ·
+// 2001-2004", "Episode S01E05". The kind comes from `Lang`, the rest from the identity: the number
+// when there is a parent, the years when known, the bare kind when neither is.
 std::string identified(const shelf::Item& one) {
     const Lang& said = Lang::instance();
     const shelf::Identity& who = one.card.identity;
@@ -69,7 +70,8 @@ std::string identified(const shelf::Item& one) {
 
     if (who.kind == shelf::Kind::season && who.number == 0) return said.get("shelf", "specials");
 
-    // Odcinek mówi kodem, jak w nazwie pliku (L9): `Episode S01E05`, a podwójny — `S01E05-E06`.
+    // An episode is told by its code, as in the file name: "Episode S01E05", and a double one by
+    // S01E05-E06.
     if (who.kind == shelf::Kind::episode && who.number.has_value() && who.parent != nullptr &&
         who.parent->number.has_value())
         return filled(said.get("shelf", "numbered"), {kind, shelf::coded(who)});
@@ -83,12 +85,7 @@ std::string identified(const shelf::Item& one) {
     return filled(said.get("shelf", "dated"), {kind, years});
 }
 
-// Wiersz stanu jak w MC (`display_mini_info` przy układzie pełnym: `half type name`): nazwa
-// z ukośnikiem przed katalogiem, dla `..` napis `UP--DIR`, dla dowiązania `-> cel`, nic bez
-// wpisu; na półce — czym pozycja jest. Liczony po każdym ruchu w tabeli i po każdej podmianie
-// treści, bo tabela nie zgłasza ruchu, gdy wskazanie zostaje na miejscu, a wpis pod nim jest
-// już inny.
-// Nazwa stanu soczewki w skórce i w `Lang`: `twa.state.certain`, `lens.certain`.
+// The name of a lens state as used in the skin and in `Lang`: `twa.state.certain`, `lens.certain`.
 const char* state_name(shelf::Standing one) {
     switch (one) {
         case shelf::Standing::tidy: return "tidy";
@@ -101,8 +98,8 @@ const char* state_name(shelf::Standing one) {
     return "unknown";
 }
 
-// Znak soczewki dla wiersza: stan pozycji, a gdy soczewka jeszcze liczy — „…" przy każdej pozycji,
-// której stanu nie znamy. Wpis, który pozycją nie jest, znaku nie ma.
+// The lens mark for a row: the item's state, or, while the lens is still computing, "…" for every
+// item whose state is not known yet. An entry that is not an item gets no mark.
 cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) {
     cells::Seen made;
 
@@ -121,8 +118,9 @@ cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) 
     return made;
 }
 
-// Wiersz stanu z soczewką: znak stanu i zdanie o tym, co Alt+U zrobiłby z pozycją — dokąd pójdzie,
-// ilu ma kandydatów, że koliduje. W porządku i nieznana mówią tym, co bez soczewki.
+// The status line with the lens: the state mark and a sentence on what Tidy up (its shortcut) would
+// do with the item: where it would go, how many candidates it has, or that it collides. Tidy and
+// unknown items say what they say without the lens.
 std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::string plain) {
     const Lang& said = Lang::instance();
 
@@ -148,13 +146,19 @@ std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::
     return mark + " " + plain;
 }
 
+// The status line, as in Midnight Commander (display_mini_info in the full layout, "half type
+// name"): the name, with a slash before a directory; UP--DIR for `..`; "-> target" for a link;
+// nothing without an entry; on a shelf, what the item is. It is computed after every move in the
+// table and after every change of content, because the table reports no move when the cursor stays
+// in place while the entry under it has changed.
 std::string stated(const Panel& one, bool upward) {
-    // W trakcie szukania wiersz stanu pokazuje szukane po ukośniku — tak robi MC
-    // (`display_mini_info` przy `quick_search.active`), i tak samo w barwie pola, nie panelu.
+    // During a search the status line shows the searched text after a slash, as Midnight Commander
+    // does (display_mini_info while quick search is active), and in the color of a field, not of the
+    // panel.
     if (!one.search().empty()) return "/" + one.search();
 
-    // Na „Ten komputer" wiersz stanu mówi, gdzie miejsce leży — nazwa w kolumnie bywa słowem
-    // („Pobrane"), a człowiek chce wiedzieć, dokąd wejdzie.
+    // On This computer the status line tells where the place lies: the name in the column is often
+    // a word (Downloads), and the user wants to know where Enter leads.
     if (one.computer()) {
         const Place* spot = one.place();
 
@@ -178,7 +182,7 @@ std::string stated(const Panel& one, bool upward) {
         return identified(*item);
     }
 
-    // Wpis bez pozycji, a z wynikiem soczewki — film, którego półka nie poznała po nazwie.
+    // An entry without an item but with a lens result: a film the shelf did not recognize by name.
     if (const shelf::Judgment* judgment = one.judgment(); judgment != nullptr)
         return lensed_line(one, *judgment, (held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename()));
 
@@ -187,23 +191,25 @@ std::string stated(const Panel& one, bool upward) {
 
 }
 
-// Nazwy kolumn, jakie panel zna — słownik dla okna opcji, żeby nie przepisywało tabeli.
+// The names of the columns the panel knows, for the options window, so it does not copy the table.
 std::vector<std::string> Panel::columns() { return cells::names(); }
 
-// Panel to ramka z tytułem-ścieżką i tabelą w środku. Tabela jest **pusta od urodzenia** — układ
-// najpierw, dane potem; wypełnia ją `hold`, a kto czyta katalog, ten jest poza panelem: panel nie
-// robi wejścia-wyjścia, żeby dało się go sprawdzić bez dysku i bez pętli.
+// A panel is a frame with the path as its title and a table inside. The table starts empty, layout
+// first and data later; `hold` fills it, and whoever reads the directory is outside the panel: the
+// panel does no I/O, so it can be tested without a disk and without an event loop.
 //
-// W środku ramki, jak w MC, od dołu: wiersz stanu, nad nim kreska ze złączkami (dorysowuje je
-// ramka po obrazie), resztę bierze tabela — stąd `BottomColumn`, a nie `Column`, który dałby tabeli
-// wszystko. Wiersz stanu ma własną rolę `twa.panel.status`, bo MC maluje go `NORMAL_COLOR`,
-// nie barwą ramki.
+// Inside the frame, as in Midnight Commander, from the bottom: the status line, above it a rule with
+// junctions (the frame draws them over the image), and the table takes the rest. Hence
+// `BottomColumn` and not `Column`, which would give the table everything. The status line has its
+// own role, `twa.panel.status`, because Midnight Commander paints it with the normal color, not with
+// the frame's.
 //
-// **Rola idzie za ogniskiem tabeli**: `twa.panel` na co dzień, `twa.panel.focus` gdy tabela w środku
-// ma ognisko — tak MC maluje tytuł czynnego panelu odwrotnie (`reverse`), a bierny zwyczajnie.
-// Ramka bierze z roli linie i tło, a tytuł z roli z dopiskiem `.title`; kreska dostaje tę samą
-// rolę, bo jest kawałkiem ramki. Ognisko ma tabela, nie panel, więc panel dowiaduje się o nim
-// z jej zdarzeń; uchwyty nie biorą zdarzenia, żeby kto inny też mógł go słuchać.
+// The role follows the table's focus: `twa.panel` normally, `twa.panel.focus` while the table inside
+// has the focus, just as Midnight Commander paints the active panel's title in reverse and the
+// inactive one plainly. The frame takes its lines and background from the role and the title from
+// the role with .title appended; the rule gets the same role, because it is part of the frame. The
+// table has the focus, not the panel, so the panel learns about it from the table's events; the
+// handlers do not consume the event, so others can listen to it too.
 Panel::Panel(stdfs::path where)
     : Frame(talcite::fs::to_string(where)), where_(std::move(where)),
       table_(std::make_shared<talcite::ui::Table>()),
@@ -240,13 +246,11 @@ Panel::Panel(stdfs::path where)
         return false;
     });
 
-    // Ruch po tabeli kończy szukanie — strzałki dochodzą do tabeli przed panelem, więc panel
-    // dowiaduje się o nich tędy. Samo przestawienie wskazania przez szukanie też tu wpada, ale
-    // wtedy `search_` jest już ustawione i kończyć nie ma czego: kończymy tylko cudzy ruch.
-    // **Klik w nagłówek kolumny sortuje** (U6), jak w MC: po tej kolumnie, a drugi klik na tej
-    // samej — w odwrotnej kolejności. Panel nie zapisuje ustawień i nie zna drugiego panelu, więc
-    // mówi `SortEvent`, a porządek obu paneli i zapis robi ekran — tą samą drogą co okno porządku.
-    // Kolumny karty porządku nie mają i klik w nie nic nie robi; tabela i tak bierze klik (ognisko).
+    // A click on a column header sorts, as in Midnight Commander: by that column, and a second click
+    // on the same one reverses the order. The panel does not store settings and does not know the
+    // other panel, so it announces a `SortEvent`, and the screen sorts both panels and stores the
+    // choice, the same way as the sort window does. The card's columns have no order and a click on
+    // them does nothing; the table takes the click anyway (for the focus).
     (void)table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
         if (computer_) return false;
 
@@ -271,6 +275,9 @@ Panel::Panel(stdfs::path where)
         return true;
     });
 
+    // A move in the table ends the search: the arrows reach the table before the panel, so this is
+    // how the panel learns about them. A cursor move made by the search itself lands here too, but
+    // then `search_` is empty for the moment (see `search`), so only a move from elsewhere ends it.
     (void)table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         if (search_.empty()) told();
         else search({});
@@ -280,20 +287,19 @@ Panel::Panel(stdfs::path where)
 }
 
 
-// **Katalog i jego treść wchodzą jednym wołaniem**, bo to jest jedna prawda o panelu. Osobne
-// `where` zostawiało szparę, w której panel miał już nowy tytuł i nowy wpis w śladzie, a na stole
-// starą treść i `upward_` policzone dla poprzedniego katalogu — niezmiennik trzymany kolejnością
-// wołań, a nie budową.
+// The directory and its content come in one call, because they are one truth about the panel. A
+// separate setter for the path would leave a gap in which the title and the trail already show the
+// new directory while the table still holds the old content and `upward_` computed for the previous
+// directory: an invariant held by the order of calls instead of by construction.
 //
-// Wpisy wchodzą posortowane, z `..` na czele — chyba że panel stoi w korzeniu, bo z korzenia nie ma
-// dokąd wyjść. Źródło wierszy czyta z `entries_` przy każdym malowaniu, więc podmiana wektora jest
-// całą podmianą treści.
-// Pozycje jako `optional`: pustka to „nie półka", pusty wektor to półka, na której skan niczego
-// nie rozpoznał — bez tego rozróżnienia `only` na pustej półce nie miałoby czego ukrywać, a poza
-// półką ukrywałoby wszystko.
+// The entries are sorted, with `..` first. The row source reads `entries_` on every paint, so
+// replacing the vector replaces the whole content. The items are an `optional`: nothing means "not
+// a shelf", an empty vector means a shelf on which the scan recognized nothing. Without this
+// distinction `only` would have nothing to hide on an empty shelf and would hide everything outside
+// a shelf.
 void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items) {
-    // Soczewka mówi o katalogu, w którym ją liczono: inny katalog zaczyna bez niej, ten sam (odświeżenie)
-    // trzyma dawne znaczki, dopóki nie przyjdą nowe.
+    // The lens speaks about the directory it was computed in: another directory starts without it,
+    // while the same one (a refresh) keeps the old marks until new ones arrive.
     if (where != where_) {
         judgments_.clear();
         lens_due_ = false;
@@ -307,8 +313,9 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     shelved_ = items.has_value();
     items_ = items.has_value() ? std::move(*items) : std::vector<shelf::Item>{};
 
-    // Pozycja wpisu po ścieżce — z indeksu, a nie przeszukaniem wszystkich pozycji dla każdego wpisu:
-    // w bibliotece z tysiącem filmów przesianie kosztowało milion porównań ścieżek, dwa razy.
+    // The item of an entry is found by path through an index, not by searching all items for every
+    // entry: in a library with a thousand films that would cost a million path comparisons per
+    // sift.
     placed_.clear();
 
     for (std::size_t at = 0; at < items_.size(); ++at) placed_.emplace(items_[at].path, at);
@@ -317,9 +324,9 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
 
     trail_.went(where_);
 
-    // `..` jest zawsze, także w korzeniu: z korzenia nośnika i z udziału prowadzi na „Ten komputer"
-    // (`above` daje wtedy pustą ścieżkę), jak w Eksploratorze. Dawniej w korzeniu `..` nie było
-    // i z `C:\` nie dało się dojść do `D:\` inaczej niż z wiersza polecenia, który liter nie bierze.
+    // `..` is always there, also at a root: from the root of a drive or a share it leads to This
+    // computer (`above` gives an empty path then), as in Explorer. Without it there would be no way
+    // from C:\ to D:\ other than the command line, which does not take drive letters.
     upward_ = !where_.empty();
 
     sorted(given.begin(), given.end(), sort_);
@@ -334,18 +341,19 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
         given.insert(given.begin(), std::move(up));
     }
 
-    // Całość zostaje w `whole_`, a na stół idzie to, co przechodzi przez filtr — zmiana filtra
-    // sięga wtedy po całość bez czytania dysku. `..` nie podlega filtrowi.
+    // Everything stays in `whole_`, and the table gets what passes the filter, so a change of the
+    // filter reaches the whole without reading the disk. `..` is not filtered.
     whole_ = std::move(given);
 
     sift();
 }
 
-// **„Ten komputer" jako treść panelu**: pusta ścieżka, miejsca zamiast wpisów. Panel zostaje
-// panelem — ramka, tabela, wiersz stanu, ślad wędrówki — tylko wiersze idą z miejsc, a wpisów
-// nie ma, więc wszystko, co działa na wpisach (F3–F8, zaznaczanie, filtr, porządek), nie ma tu
-// na czym działać, bez osobnych straży. Wskazanie staje na miejscu, w którym leży `focus` —
-// najgłębszym, bo dysk `D:\` i biblioteka `D:\Filmy` to dwa miejsca, a wyszliśmy z biblioteki.
+// This computer as the panel's content: an empty path, places instead of entries. The panel stays a
+// panel (frame, table, status line, trail), only the rows come from places and there are no
+// entries, so everything that works on entries (F3 to F8, marking, the filter, the order) has
+// nothing to act on, without separate guards. The cursor goes to the deepest place that contains
+// `focus`, because the drive D:\ and the library D:\Films are two places and we came out of the
+// library.
 void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     judgments_.clear();
     lens_due_ = false;
@@ -365,7 +373,8 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     spread(focus);
 }
 
-// Miejsca na stół; wskazanie na tym, w którym leży `focus`, albo na czele.
+// Puts the places into the table, with the cursor on the deepest one containing `focus`, or on the
+// first one.
 void Panel::spread(const stdfs::path& focus) {
     title(Lang::instance().get("places", "title"));
 
@@ -405,9 +414,9 @@ void Panel::spread(const stdfs::path& focus) {
     footer({});
 }
 
-// Szczegóły miejsca, które doszły z puli — po ścieżce i rodzaju, bo ta sama ścieżka bywa nośnikiem
-// i biblioteką naraz (`/` na Linuksie). Wskazanie i reszta zostają. Panel w katalogu miejsc nie ma,
-// więc spóźnione szczegóły nie mają czego zmienić.
+// Details of a place that arrived from the pool, matched by path and group, because the same path
+// can be a drive and a library at once (/ on Linux). The cursor and everything else stay. A panel
+// in a directory has no places, so late details have nothing to change.
 void Panel::detailed(const Place& one) {
     for (Place& mine : places_)
         if (mine.group == one.group && mine.where == one.where) mine = one;
@@ -417,6 +426,7 @@ void Panel::detailed(const Place& one) {
     told();
 }
 
+// The place under the cursor on This computer, or null elsewhere.
 const Place* Panel::place() const {
     if (!computer_) return nullptr;
 
@@ -425,24 +435,26 @@ const Place* Panel::place() const {
     return which && *which < places_.size() ? &places_[*which] : nullptr;
 }
 
-// Panel, który jeszcze nic nie trzyma, a już wie, dokąd idzie — na starcie, gdy wolny udział
-// sieciowy odpowiada sekundami. Tytuł mówi dokąd, wiersz stanu, że czekamy; treść i ślad przyjdą
-// z `hold`, więc `where()` zostaje, jakie było.
+// A panel that holds nothing yet but knows where it is going: at startup, when a slow network share
+// takes seconds to answer. The title says where, the status line says we are waiting; the content
+// and the trail come with `hold`, so `where()` stays as it was.
 void Panel::expect(const stdfs::path& where) {
     title(talcite::fs::to_string(where));
 
     status_->text(Lang::instance().get("panel", "reading"));
 }
 
-// **Skrzynka czeka** (S2): tytuł panelu stojącego w skrzynce mówi, ile zmian czeka na zgodę. Liczbę
-// podaje ekran po przejrzeniu skrzynki; wejście do innego katalogu ją zdejmuje (`hold`).
+// A mailbox is waiting: the title of a panel standing in a mailbox tells how many changes wait for
+// consent. The screen gives the number after looking the mailbox over; entering another directory
+// removes it (`hold`).
 void Panel::waiting(std::size_t much) {
     waiting_ = much;
 
     if (!computer_ && !where_.empty()) entitle();
 }
 
-// Znacznik stoi przed ścieżką: długą ścieżkę ramka ucina z prawej, a to, ile czeka, ma być widać zawsze.
+// Sets the title: the path, with the waiting count before it. The frame cuts a long path on the
+// right, and how much waits must always stay visible.
 void Panel::entitle() {
     std::string made = talcite::fs::to_string(where_);
 
@@ -451,10 +463,11 @@ void Panel::entitle() {
     title(std::move(made));
 }
 
-// Ślad z poprzedniego uruchomienia — podaje go ekran z zapisanego stanu.
+// The trail from the previous run, which the screen gives from the stored state.
 void Panel::trail(std::vector<stdfs::path> given) { trail_.laid(std::move(given)); }
 
-// Nazwy wierszy tak, jak je widać — po nich szuka szybkie szukanie, także na „Ten komputer".
+// The rows' names as they are seen, lowercased; quick search looks through them, also on This
+// computer.
 std::vector<std::string> Panel::spoken() const {
     std::vector<std::string> made;
 
@@ -475,15 +488,16 @@ std::vector<std::string> Panel::spoken() const {
     return made;
 }
 
-// Przesianie całości na stół i wszystko, co z niego wynika: tabela, zaznaczenie, wskazanie, wiersz
-// stanu i stopka. **Jedyna droga, którą treść trafia do tabeli** — dlatego `..` obsługiwane jest tu
-// raz, a nie w każdym ustawiaczu z osobna, i dlatego porządek, filtr i ukrycie nie muszą już
-// wracać przez `hold` z kopią całości.
+// Sifts the whole content into the table, with everything that follows from it: the table, the
+// marks, the cursor, the status line and the footer. This is the only way content reaches the
+// table, which is why `..` is handled once here and not in every setter, and why the order, the
+// filter and hiding need not go through `hold` with a copy of everything.
 void Panel::sift() {
-    // Zaznaczenie **i wskazanie** przeżywają przesianie po nazwach, jak w MC przez odświeżenie
-    // (`panel_set_current_by_name`): numery wierszy znaczą po podmianie co innego, nazwy to samo.
-    // Zbieramy je, zanim tabela je zapomni — `Table::source` czyści `chosen()` i stawia wskazanie
-    // na zerze. Nazwa wystarcza za ścieżkę, bo wszystko, co tu stoi, leży w jednym katalogu.
+    // The marks and the cursor survive the sift by name, as they survive a refresh in Midnight
+    // Commander (panel_set_current_by_name): after the replacement row numbers mean something else,
+    // names mean the same. They are collected before the table forgets them, since `Table::source`
+    // clears `chosen()` and puts the cursor at zero. A name is as good as a path, because everything
+    // here lies in one directory.
     std::unordered_set<std::string> kept;
 
     for (const Entry* each : marked()) kept.insert(talcite::fs::to_string(each->where.filename()));
@@ -494,7 +508,8 @@ void Panel::sift() {
     entries_.clear();
     lows_.clear();
 
-    // Na półce z `only` zostają tylko wpisy z pozycją — po ścieżce, jak `item()`; `..` zawsze.
+    // On a shelf with `only` set, only entries with an item stay (by path, as in `item()`); `..`
+    // always stays.
     const auto recognized = [this](const Entry& one) { return !only_ || !shelved_ || placed(one.where) != nullptr; };
 
     for (std::size_t at = 0; at < whole_.size(); ++at)
@@ -502,8 +517,9 @@ void Panel::sift() {
             (passed(whole_[at], filter_) && shown(whole_[at], hidden_) && recognized(whole_[at])))
             entries_.push_back(whole_[at]);
 
-    // Kolumny liczone przy każdym przesianiu, bo katalog mógł wejść na półkę albo z niej zejść;
-    // pozycja wpisu dopasowana raz, po ścieżce, żeby wiersz nie szukał jej przy każdym malowaniu.
+    // The columns are computed on every sift, because the directory may have become a shelf or
+    // stopped being one; an entry's item is matched once, by path, so a row does not look it up on
+    // every paint.
     const auto rows = std::make_shared<const cells::Rows>(cells::picked(shelved_ ? shelf_columns_ : columns_));
     const auto linked = std::make_shared<std::vector<const shelf::Item*>>(entries_.size(), nullptr);
 
@@ -528,8 +544,9 @@ void Panel::sift() {
     for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
         if (kept.contains(talcite::fs::to_string(entries_[at].where.filename()))) table_->chosen().add(at);
 
-    // Wpis, który zniknął, zostawia wskazanie na czele — MC schodzi wtedy na sąsiada, ale to
-    // wymaga pamiętania, który był sąsiadem, a nie tylko nazwy.
+    // An entry that disappeared leaves the cursor on the first row. Midnight Commander moves to the
+    // neighbor instead, but that requires remembering which entry was the neighbor, not just the
+    // name.
     if (!current_name.empty())
         for (std::size_t at = 0; at < entries_.size(); ++at)
             if (talcite::fs::to_string(entries_[at].where.filename()) == current_name) {
@@ -544,9 +561,9 @@ void Panel::sift() {
 }
 
 
-// Zmiana porządku przesortowuje to, co panel trzyma, **w miejscu** — bez czytania dysku i bez
-// kopiowania całości. `..` stoi na czele i nie sortuje się, więc porządek obejmuje resztę.
-// Wskazanie zostaje na tym samym wpisie, bo `sift` odkłada je z powrotem po nazwie.
+// A change of order re-sorts what the panel holds in place, without reading the disk and without
+// copying everything. `..` stands first and is not sorted, so the order covers the rest. The cursor
+// stays on the same entry, because `sift` puts it back by name.
 void Panel::sort(Sort given) {
     sort_ = given;
 
@@ -557,8 +574,8 @@ void Panel::sort(Sort given) {
     sift();
 }
 
-// Zmiana filtra przesiewa całość, bez dysku; wskazanie zostaje na tym samym wpisie, jeśli
-// przeszedł — a gdy nie przeszedł, na pierwszym.
+// A change of filter sifts the whole content without the disk; the cursor stays on the same entry
+// if it passed, and goes to the first one if it did not.
 void Panel::filter(Filter given) {
     filter_ = std::move(given);
 
@@ -567,7 +584,7 @@ void Panel::filter(Filter given) {
     sift();
 }
 
-// Zaznaczone wpisy w kolejności ze stołu; `..` nigdy, choćby ktoś je zaznaczył z zewnątrz.
+// The marked entries in table order; never `..`, even if someone marked it from outside.
 std::vector<const Entry*> Panel::marked() const {
     std::vector<const Entry*> made;
 
@@ -577,12 +594,13 @@ std::vector<const Entry*> Panel::marked() const {
     return made;
 }
 
-// `+` i `-` z MC: po wzorcu, tymi samymi regułami, co filtr — katalogi omija, gdy `only`.
+// The + and - of Midnight Commander: marks or unmarks by pattern, with the same rules as the
+// filter, skipping directories when `only` is set.
 void Panel::mark(const Filter& how, bool on) {
     for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) {
         const Entry& one = entries_[at];
 
-        // Filtr przepuszcza katalogi zawsze przy `only`; zaznaczanie ma je wtedy **omijać**.
+        // With `only` the filter always lets directories through; marking must skip them then.
         if (how.only && one.kind == Kind::folder) continue;
 
         if (!passed(one, how)) continue;
@@ -596,7 +614,8 @@ void Panel::mark(const Filter& how, bool on) {
     totaled(*this);
 }
 
-// Ukrycie przesiewa całość, bez dysku — jak filtr, i tą samą drogą.
+// Showing or hiding hidden files sifts the whole content without the disk, like the filter and by
+// the same way.
 void Panel::hidden(bool given) {
     if (hidden_ == given) return;
 
@@ -607,9 +626,10 @@ void Panel::hidden(bool given) {
     sift();
 }
 
-// Wykazy kolumn poza półką i na półce — jak `hidden`: panel ustawień nie zna, ekran podaje mu je
-// z `panel.columns` i `shelf.columns`. Zmiana przesiewa od razu, więc ekran po opcjach nie musi
-// czytać katalogów na nowo. Bez wykazu panel ma trzy kolumny z MC.
+// The lists of columns outside a shelf and on a shelf. As with `hidden`, the panel does not know
+// the settings; the screen gives them from `panel.columns` and `shelf.columns`. A change sifts at
+// once, so the screen need not reread directories after the options. Without a list the panel has
+// the three columns of Midnight Commander.
 void Panel::columns(std::vector<std::string> plain, std::vector<std::string> shelved) {
     if (columns_ == plain && shelf_columns_ == shelved) return;
 
@@ -619,9 +639,9 @@ void Panel::columns(std::vector<std::string> plain, std::vector<std::string> she
     reword();
 }
 
-// Po zmianie języka: nagłówki kolumn, `UP--DIR` i `SUB-DIR`, wiersz stanu i suma zaznaczonych biorą
-// się z `Lang` przy przesianiu, więc panel przesiewa to, co trzyma — bez dysku. Panel języka nie zna;
-// woła go ekran, gdy `Lang` już mówi nowym.
+// After a change of language: the column headers, UP--DIR and SUB-DIR, the status line and the
+// marked total come from `Lang` during a sift, so the panel sifts what it holds, without the disk.
+// The panel does not know the language; the screen calls this once `Lang` speaks the new one.
 void Panel::reword() {
     if (computer_) {
         const Place* held = place();
@@ -640,8 +660,9 @@ void Panel::reword() {
     sift();
 }
 
-// Tylko pozycje półki — jak `hidden`: przełącznik na panelu, ekran ustawia go z ustawień
-// (`shelf.only`) na oba panele. Poza półką nic nie zmienia, więc i przesiewać nie ma czego.
+// Shows only shelf items. As with `hidden`, it is a switch on the panel, and the screen sets it on
+// both panels from the settings (`shelf.only`). Outside a shelf it changes nothing, so there is
+// nothing to sift.
 void Panel::only(bool given) {
     if (only_ == given) return;
 
@@ -652,12 +673,12 @@ void Panel::only(bool given) {
     sift();
 }
 
-// Szukanie: wskazanie skacze na pierwszy wpis, którego nazwa zaczyna się od wpisanego — bez
-// wielkości liter, bo tak szuka MC i tak szuka człowiek. Nic pasującego zostawia wskazanie tam,
-// gdzie było; pusty napis kończy szukanie i wiersz stanu wraca do bieżącego wpisu.
-// Nazwy małymi literami liczą się raz na przesianie, przy pierwszym szukaniu — dawniej przy każdym
-// klawiszu, dla wszystkich wpisów. Napis, który tylko urósł o znak, szuka od bieżącego trafienia:
-// wszystko, co pasuje do dłuższego, pasuje i do krótszego, a pierwsze takie stoi tam, gdzie wskazanie.
+// Quick search: the cursor jumps to the first entry whose name starts with the typed text, ignoring
+// case, because that is how Midnight Commander searches and how people search. No match leaves the
+// cursor where it was; an empty text ends the search and the status line returns to the current
+// entry. The lowercase names are computed once per sift, at the first search. A text that only grew
+// by a character searches from the current match: whatever matches the longer text also matches
+// the shorter one, and the first such entry is where the cursor stands.
 void Panel::search(std::string given) {
     const std::string wanted = lowered(given);
     const bool longer = !search_.empty() && given.size() > search_.size() && given.starts_with(search_);
@@ -666,10 +687,10 @@ void Panel::search(std::string given) {
 
     if (lows_.size() != rows) lows_ = spoken();
 
-    // Ruch wywołany samym szukaniem nie ma go kończyć, a kończy je każdy inny ruch po tabeli —
-    // dlatego na czas przestawienia wskazania `search_` jest puste. **Skutku to nie zmienia**
-    // (napis i tak wchodzi niżej, więc uchwyt niczego by nie zepsuł), tylko oszczędza wołanie
-    // `search` w środku `search` — i dlatego nie ma na to kontrprzykładu.
+    // A move caused by the search itself must not end it, while every other move in the table does,
+    // so `search_` is empty while the cursor is moved. This does not change the outcome (the text is
+    // set below anyway, so the handler would break nothing); it only saves a call to `search` inside
+    // `search`.
     search_.clear();
 
     const std::size_t first = upward_ ? 1 : 0;
@@ -689,7 +710,7 @@ void Panel::search(std::string given) {
     told();
 }
 
-// `*` z MC: odwrócenie zaznaczenia wszystkich poza `..`.
+// The * of Midnight Commander: inverts the marks of all entries except `..`.
 void Panel::invert() {
     for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) {
         if (table_->chosen().contains(at)) table_->chosen().remove(at);
@@ -701,15 +722,17 @@ void Panel::invert() {
     totaled(*this);
 }
 
+// The entry under the cursor, or null (also on This computer, which has no entries).
 const Entry* Panel::current() const {
     const std::optional<std::size_t> which = table_->which();
 
     return which && *which < entries_.size() ? &entries_[*which] : nullptr;
 }
 
-// **Co stoi pod wskazaniem — w jednej sztuce**, dla szybkiego podglądu i Info (U6), które stoją
-// w miejscu drugiego panelu i panelu nie znają. Kopia, nie wskaźniki: treść panelu podmienia się
-// przy każdym odczycie katalogu, a podgląd czyta swoje na puli, długo po tej chwili.
+// What stands under the cursor, in one piece, for Quick view and Info, which take the other
+// panel's place and do not know the panel. It is a copy, not pointers: the panel's content is
+// replaced on every directory read, and the preview reads its data on the pool, long after this
+// moment.
 Pointed Panel::pointed() const {
     Pointed made;
 
@@ -725,12 +748,13 @@ Pointed Panel::pointed() const {
     return made;
 }
 
-// **Nagłówek mówi, jak panel stoi** (U6): kolumna porządku niesie znak kierunku ze skórki
-// (`twa.panel.sort.up` i `.down`, jak `sort-sign-up` w MC — przed tytułem), a nazwa — wzorzec
-// filtra w nawiasach, dopóki filtr działa; inaczej katalog z odsianymi plikami wygląda na niepełny.
-// Liczone przy malowaniu, bo dopiero wtedy znana jest skórka, a porządek i filtr zmieniają się bez
-// przesiewania nagłówków. Tabela dostaje nowe kolumny tylko przy różnicy — inaczej każda klatka
-// liczyłaby wiersze od nowa.
+// The header tells how the panel stands: the sort column carries the direction sign from the skin
+// (`twa.panel.sort.up` and `twa.panel.sort.down`, like sort-sign-up in Midnight Commander, before
+// the title), and the name column carries the filter pattern in brackets while the filter is on;
+// otherwise a directory with filtered files would look incomplete. This is computed at paint time,
+// because only then is the skin known, and the order and filter change without re-sifting the
+// headers. The table gets new columns only when they differ; otherwise every frame would recompute
+// the rows.
 talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     if (!computer_) {
         const std::vector<cells::Column> laid = cells::picked(shelved_ ? shelf_columns_ : columns_);
@@ -763,9 +787,10 @@ talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     return Frame::paint(given, seen);
 }
 
-// Wiersz stanu na nowo i wieść, że wskazanie mogło się zmienić — jedno miejsce, bo każda zmiana
-// wiersza stanu (ruch, nowa treść, wynik soczewki, szukanie) to dokładnie te chwile, w których
-// podgląd obok ma spojrzeć jeszcze raz. Kto słucha, porównuje sam; panel nie wie, kto patrzy.
+// Renews the status line and announces that the pointed entry may have changed. It is one place,
+// because every change of the status line (a move, new content, a lens result, a search) is exactly
+// a moment when the preview next to the panel should look again. Listeners compare for themselves;
+// the panel does not know who is watching.
 void Panel::told() {
     status_->text(stated(*this, upward_));
 
@@ -774,10 +799,10 @@ void Panel::told() {
     (void)trigger(what);
 }
 
-// Wpisy, na których idzie czynność, jak w MC: zaznaczone, a bez zaznaczenia ten pod wskazaniem.
-// Nigdy `..` — zaznaczone go nie zawierają (`marked`), a wskazanie na nim nie daje nic. Wiedza
-// o `..` jest tu, bo tylko panel wie, czy pierwszy wiersz nim jest (`upward_`); ekran odtwarzał ją
-// wcześniej po ścieżce.
+// The entries an action works on, as in Midnight Commander: the marked ones, or without marks the
+// one under the cursor. Never `..`: the marked entries never contain it (`marked`), and the cursor
+// on it gives nothing. This knowledge lives here, because only the panel knows whether the first
+// row is `..` (`upward_`).
 std::vector<const Entry*> Panel::targets() const {
     std::vector<const Entry*> made = marked();
 
@@ -790,28 +815,28 @@ std::vector<const Entry*> Panel::targets() const {
     return made;
 }
 
-// Pozycja półki pod wskazaniem — dopasowana po ścieżce wpisu, bo tyle panel wie o pozycjach:
-// skan zobaczył ten sam katalog, co odczyt, więc wpis i pozycja mają tę samą ścieżkę. Pliki,
-// których półka nie rozpoznaje, dają nic; `..` też, bo jego ścieżka to katalog nad — a pozycje
-// leżą pod. Osobna straż na `..` była równoważnym mutantem i wypadła.
+// The shelf item under the cursor, matched by the entry's path, since that is what the panel knows
+// about items: the scan saw the same directory as the read, so the entry and the item share their
+// path. Files the shelf does not recognize give null, and so does `..`, because its path is the
+// directory above, while items lie below.
 const shelf::Item* Panel::item() const {
     const Entry* held = current();
 
     return held == nullptr ? nullptr : placed(held->where);
 }
 
-// **Soczewka** (L4): liczenie w toku. Pozycje bez znanego stanu dostają „…", a dawne znaczki tego
-// samego katalogu zostają, dopóki nie przyjdą nowe.
+// The lens is computing. Items without a known state get "…", and the old marks of the same
+// directory stay until new ones arrive.
 void Panel::lensed() {
     lens_due_ = true;
 
     table_->refresh();
 }
 
-// Wynik soczewki dla katalogu, który panel trzyma. Ścieżki planu są względne wobec korzenia
-// biblioteki, a soczewka liczy się w korzeniu — wiersz to pierwszy człon ścieżki. Kilka pozycji pod
-// jednym wierszem (worek z dwoma filmami) daje stan najpilniejszy: kolizja, do potwierdzenia,
-// nieznana, pewna, w porządku.
+// The lens result for the directory the panel holds. The plan's paths are relative to the library
+// root, and the lens is computed at the root, so the row is the first part of the path. Several
+// items under one row (a folder with two films) give the most urgent state: collision, to confirm,
+// unknown, certain, tidy.
 void Panel::judged(std::vector<shelf::Judgment> given) {
     lens_due_ = false;
     judgments_.clear();
@@ -834,7 +859,7 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
         const bool inside = std::next(one.from.begin()) != one.from.end();
         const std::string row = talcite::fs::to_string(*one.from.begin());
 
-        // Pozycja w środku katalogu-wiersza mówi o nim stanem, ale nie tożsamością ani celem.
+        // An item inside the row's directory lends it its state, but not its identity or target.
         if (inside) {
             one.identity.reset();
             one.candidates = 0;
@@ -852,6 +877,7 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
     if (search_.empty()) told();
 }
 
+// The lens result for an entry of the current directory, or null.
 const shelf::Judgment* Panel::judgment(const stdfs::path& where) const {
     if (judgments_.empty() || where.parent_path() != where_) return nullptr;
 
@@ -860,24 +886,27 @@ const shelf::Judgment* Panel::judgment(const stdfs::path& where) const {
     return found == judgments_.end() ? nullptr : &found->second;
 }
 
-// Znak ze skórki, którą panel nosi — dla soczewki, która rysuje znaki stanu w komórkach tabeli.
+// A glyph from the panel's skin, for the lens, which draws state marks in the table's cells.
 char32_t Panel::sign(std::string_view key) const { return skin().glyph(key); }
 
-// `..` straży nie potrzebuje: jego ścieżka to katalog wyżej, a nie wpis tego katalogu.
+// The lens result for the entry under the cursor. `..` needs no guard: its path is the directory
+// above, not an entry of this directory.
 const shelf::Judgment* Panel::judgment() const {
     const Entry* held = current();
 
     return held == nullptr ? nullptr : judgment(held->where);
 }
 
+// The shelf item at the path, through the index, or null.
 const shelf::Item* Panel::placed(const stdfs::path& where) const {
     const auto found = placed_.find(where);
 
     return found == placed_.end() ? nullptr : &items_[found->second];
 }
 
-// Waga pojemnika, która doszła po skanie (`Panels::Scales`). Pozycja po ścieżce, jak w `item()`.
-// Tabela pamięta pokazane wiersze, więc czyta je na nowo — kolumna rozmiaru pokazuje wagę.
+// The size of a container that arrived after the scan (`Panels::Scales`), matched by path as in
+// `item()`. The table caches the rows it showed, so it rereads them and the size column shows the
+// new size.
 void Panel::weighed(const stdfs::path& item, std::uintmax_t size) {
     const auto found = placed_.find(item);
 
@@ -888,15 +917,16 @@ void Panel::weighed(const stdfs::path& item, std::uintmax_t size) {
     table_->refresh();
 }
 
-// Enter na katalogu **ogłasza się zdarzeniem**, a nie wywołaniem zwrotnym — tak samo jak
-// `Button::pick` i `ListItem::pick` w talcite, i z tego samego powodu, który stoi tam w komentarzu:
-// wywołanie zwrotne omijało cały mechanizm i było jedynym miejscem, gdzie zdarzenia nie było widać.
-// `PickEvent` bąbelkuje, więc ekran słuchałby jednym uchwytem, choćby paneli było więcej,
-// a `Event::target()` mówi który; ścieżki nieść nie trzeba, bo panel odpowiada `entry()`.
+// Enter on a directory is announced as an event, not through a callback, just as `Button::pick` and
+// `ListItem::pick` do in talcite, and for the same reason: a callback would bypass the whole event
+// mechanism and be the one place where the event cannot be seen. `PickEvent` bubbles, so the screen
+// listens with one handler however many panels there are, and `Event::target()` tells which one;
+// no path needs to travel, because the panel answers with its current entry.
 //
-// Odsiew plików zostaje **tutaj**: prosi tylko katalog, bo tylko o katalog panel umie poprosić —
-// także dowiązanie, które do katalogu prowadzi (`reach`), jak w MC.
-// Gdy Enter na pliku dostanie znaczenie, warunek przeniesie się do ekranu — to jedna linijka.
+// Files are filtered out here: only a directory is picked, because a directory is all the panel can
+// ask for, including a link that leads to a directory (`reach`), as in Midnight Commander. On This
+// computer any place is picked. When Enter on a file gets a meaning, the condition moves to the
+// screen; it is a single line.
 void Panel::pick() {
     if (computer_) {
         if (place() == nullptr) return;
@@ -917,12 +947,13 @@ void Panel::pick() {
     (void)trigger(one);
 }
 
-// Litera, cyfra, kropka i podkreślenie zaczynają i przedłużają szukanie; Backspace skraca, a pusty
-// napis i Esc je kończą. **Znaków `+`, `-` i `*` tu nie ma**: w MC zaznaczają, a zaznaczanie jest
-// starsze niż szukanie i bardziej odruchowe. MC zaczyna szukanie Ctrl+S, bo litery należą tam do
-// wiersza polecenia — nasz wiersz polecenia liter jeszcze nie bierze, a gdy weźmie, wróci i to.
 namespace {
 
+// Whether a character starts or extends a quick search: an ASCII letter or digit, a dot, an
+// underscore, or any character beyond ASCII. The + - and * keys are not here: in Midnight Commander
+// they mark, and marking is older than searching and more of a reflex. Midnight Commander starts a
+// search with Ctrl+S, because there the letters belong to the command line; our command line does
+// not take letters yet, and when it does, this will change as well.
 bool seekable(char32_t one) {
     return one == U'.' || one == U'_' ||
            (one < 128 && std::isalnum(static_cast<int>(one)) != 0) || one > 127;
@@ -930,8 +961,9 @@ bool seekable(char32_t one) {
 
 }
 
-// Insert przełącza zaznaczenie bieżącego wpisu i schodzi o wiersz, jak w MC; `..` się nie
-// zaznacza, ale zejście jest.
+// The panel's keys. Searchable characters start and extend the quick search, Backspace shortens it,
+// and an empty text or Esc ends it. Insert toggles the mark of the current entry and moves one row
+// down, as in Midnight Commander; `..` is never marked, but the cursor still moves. Enter picks.
 bool Panel::handle(talcite::ui::KeyEvent& what) {
     const talcite::ui::Mods mods = what.mods();
 
@@ -990,10 +1022,10 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
     return true;
 }
 
-// **Dwuklik na wierszu to Enter** (U5): tabela przepuszcza go tylko z wiersza danych i stawia ten
-// wiersz bieżącym, a panel naciska Enter tą samą drogą co klawiatura — przez korzeń do ogniska,
-// czyli do tej tabeli. Wejście do katalogu, uruchomienie pliku, `..` i miejsce z „Ten komputer"
-// idą wtedy dokładnie tak, jak po Enterze, bez drugiego zapisu tego, co Enter znaczy.
+// A double click on a row means Enter. The table lets it through only from a data row and makes
+// that row current, and the panel presses Enter the same way as the keyboard does: through the root
+// to the focus, which is this table. Entering a directory, running a file, `..` and a place on This
+// computer then go exactly as after Enter, without a second copy of what Enter means.
 bool Panel::handle(talcite::ui::DoubleClickEvent& what) {
     if (what.button() != talcite::ui::Mouse::left || root() == nullptr) return true;
 

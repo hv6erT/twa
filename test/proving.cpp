@@ -31,6 +31,7 @@ namespace {
 
 std::string called;
 
+// The file name without its folders, as `__FILE__` may carry either kind of separator.
 [[nodiscard]] std::string_view bared(std::string_view file) {
     const std::size_t at = file.find_last_of("/\\");
 
@@ -39,14 +40,17 @@ std::string called;
 
 }
 
+// All trials registered by `TRIAL`, in the order of registration.
 std::vector<Trial>& gathered() {
     static std::vector<Trial> held;
 
     return held;
 }
 
+// The path this test binary was started with, so that a trial can run the binary again.
 const std::string& mine() { return called; }
 
+// Fails the running trial with the place in the source and the description.
 void fell(std::string_view file, int line, const std::string& said) {
     throw Failed{std::string{bared(file)} + ":" + std::to_string(line) + "  " + said};
 }
@@ -57,12 +61,14 @@ namespace {
 
 using proving::Trial;
 
+// The file name without its folders, for listing and choosing trials by file.
 [[nodiscard]] std::string_view bared(std::string_view file) {
     const std::size_t at = file.find_last_of("/\\");
 
     return at == std::string_view::npos ? file : file.substr(at + 1);
 }
 
+// Writes the text to the stream and flushes it at once, so that the reading side sees it in order.
 void said(std::FILE* into, const std::string& what) {
     if (!what.empty()) std::fwrite(what.data(), 1, what.size(), into);
 
@@ -71,6 +77,7 @@ void said(std::FILE* into, const std::string& what) {
 
 #ifdef _WIN32
 
+// A wide Windows string as UTF-8.
 std::string narrowly(const std::wstring& what) {
     if (what.empty()) return {};
 
@@ -85,6 +92,7 @@ std::string narrowly(const std::wstring& what) {
     return made;
 }
 
+// A UTF-8 string as a wide Windows string.
 std::wstring widely(const std::string& what) {
     if (what.empty()) return {};
 
@@ -100,10 +108,12 @@ std::wstring widely(const std::string& what) {
 
 #endif
 
-// Argumenty w UTF-8 z talcite: na Windows `main` dostaje je przepisane na stronę kodową ANSI,
-// a próby porównują bajty. Droga szeroka mieszka w `talcite::arguments`, tu tylko z niej bierzemy.
+// The arguments in UTF-8 from talcite: on Windows `main` gets them converted to the ANSI code page,
+// and the trials compare bytes. The wide-character route lives in `talcite::arguments`; here we only
+// take from it.
 std::vector<std::string> worded(int count, char** given) { return talcite::arguments(count, given); }
 
+// The value of an environment variable in UTF-8, or "<none>" when it is not set.
 std::string around(const std::string& name) {
 #ifdef _WIN32
 
@@ -112,7 +122,7 @@ std::string around(const std::string& name) {
     const DWORD much =
         GetEnvironmentVariableW(widely(name).c_str(), room.data(), static_cast<DWORD>(room.size()));
 
-    if (much == 0) return "<brak>";
+    if (much == 0) return "<none>";
 
     room.resize(much);
 
@@ -122,11 +132,12 @@ std::string around(const std::string& name) {
 
     const char* told = std::getenv(name.c_str());
 
-    return told == nullptr ? std::string{"<brak>"} : std::string{told};
+    return told == nullptr ? std::string{"<none>"} : std::string{told};
 
 #endif
 }
 
+// The current folder in UTF-8.
 std::string here() {
 #ifdef _WIN32
 
@@ -139,16 +150,17 @@ std::string here() {
 #endif
 }
 
-// **Program pomocniczy siedzi w testach, nie w bibliotece** — ta sama reguła, co przy serwerach.
-// Binarka testowa umie udawać cudzy program i uruchamia samą siebie, więc sprawdzenie uruchamiania
-// nie zależy od tego, czy na maszynie stoi akurat powłoka, `echo` czy `cmd`.
+// The helper program lives in the tests, not in the library, the same rule as for the servers. The
+// test binary can pretend to be another program and runs itself, so checking how programs are
+// started does not depend on whether the machine happens to have a shell, `echo` or `cmd`.
 //
-// Wołane **przed** czymkolwiek innym w `main`, żeby udawanie nie ciągnęło za sobą zbierania prób.
+// Called before anything else in `main`, so that pretending does not drag the gathering of trials
+// along with it.
 int pretending(const std::vector<std::string>& given) {
 #ifdef _WIN32
 
-    // Bez tego Windows zamieniłby każdy `\n` na `\r\n` i porównanie bajtów przestałoby cokolwiek
-    // znaczyć.
+    // Without this, Windows would turn every \n into \r\n and comparing bytes would stop meaning
+    // anything.
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stderr), _O_BINARY);
     _setmode(_fileno(stdin), _O_BINARY);
@@ -171,8 +183,8 @@ int pretending(const std::vector<std::string>& given) {
     }
 
     if (what == "both") {
-        said(stdout, "wyjście");
-        said(stderr, "błąd");
+        said(stdout, "output");
+        said(stderr, "error");
 
         return 0;
     }
@@ -194,8 +206,8 @@ int pretending(const std::vector<std::string>& given) {
     }
 
     if (what == "much") {
-        // Więcej, niż mieści rura. Czytający, który zapomniałby czytać obu stron naraz, stanie
-        // tutaj i nigdy się nie doczeka.
+        // More than a pipe holds. A reader that forgot to read both streams at once would get stuck
+        // here and never finish.
         const std::string one(1000, 'x');
 
         for (int at = 0; at < 300; ++at) {
@@ -221,7 +233,7 @@ int pretending(const std::vector<std::string>& given) {
     }
 
     if (what == "around") {
-        said(stdout, rest.empty() ? std::string{"<brak>"} : around(rest));
+        said(stdout, rest.empty() ? std::string{"<none>"} : around(rest));
 
         return 0;
     }
@@ -239,18 +251,21 @@ int pretending(const std::vector<std::string>& given) {
         return 0;
     }
 
-    std::fprintf(stderr, "Nieznane udawanie: %s\n", what.c_str());
+    std::fprintf(stderr, "Unknown pretending: %s\n", what.c_str());
 
     return 2;
 }
 
 }
 
+// Runs the trials: all of them, those of one file (--file) or one by name (--only), or lists them
+// (--list). With --pretending as the first argument the binary plays a helper program instead.
 int main(int count, char** given) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
 #else
-    // Skróty jak w programie: z jądra, a gdzie go brak — z libcrypto (próby udostępniania).
+    // Digests as in the program: from the kernel, and where it has none, from libcrypto (the sharing
+    // trials).
     talcite::spared(talcite::adapters::openssl::digests());
 #endif
 

@@ -26,9 +26,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Pobieranie z zaproszenia** (S1b, strona biorącego): zlecenie w demonie biorącego, które ściąga
-// całe zaproszenie od demona udostępniającego — dwa demony na pętli zwrotnej, prawdziwe TCP, CPace
-// i szyfry systemu. Do tego rdzeń bez sieci: adresy z okna, zapis z wznowieniem, stan z faktów.
+// Fetching from an invitation, on the taking side: a fetch in the taker's daemon that downloads the
+// whole invitation from the sharer's daemon, with two daemons on the loopback, real TCP, CPace and
+// the system's ciphers. Besides that, the core without the network: addresses from the dialog, the
+// record with resumption, and the stage derived from facts.
 
 namespace {
 
@@ -41,19 +42,22 @@ using namespace std::chrono_literals;
 using talcite::json::Object;
 using talcite::json::Value;
 
+// The whole contents of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream in{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
 }
 
+// The unsigned number in the named field of an object, or 0.
 std::uint64_t number_of(const std::optional<Value>& one, std::string_view name) {
     const Value* got = one ? talcite::json::member(*one, name) : nullptr;
 
     return got != nullptr && got->integer() != nullptr ? static_cast<std::uint64_t>(*got->integer()) : 0;
 }
 
-// Czy plik słów trzyma słowo zlecenia — pod jego znakiem, jakkolwiek zapisane (Base64, klucz konta).
+// Whether the words file holds the fetch's word under its id, however it is stored (Base64, the
+// account key).
 bool word_kept(const stdfs::path& state, const std::string& id) {
     try {
         const Value all = twa::codecs::json().decoded(talcite::bytes(inside(state / "fetch-secrets.json")));
@@ -65,10 +69,12 @@ bool word_kept(const stdfs::path& state, const std::string& id) {
     }
 }
 
+// Where the fetch puts the test film inside the library.
 stdfs::path fetched_into(const stdfs::path& library, const std::string& id) {
     return library / ".twa" / "fetched" / id / "Heat (1995)";
 }
 
+// A forest entry with a fixed date; a .srt name is subtitles, anything else video.
 Shared shared(std::uint64_t index, std::string shown, std::uint64_t size) {
     return Shared{index, stdfs::path{shown}, size, std::chrono::sys_seconds{std::chrono::seconds{1'700'000'000}},
                   shown.ends_with(".srt") ? twa::shelf::Media::subtitle : twa::shelf::Media::video};
@@ -76,9 +82,9 @@ Shared shared(std::uint64_t index, std::string shown, std::uint64_t size) {
 
 }
 
-// --- Rdzeń bez sieci ------------------------------------------------------------------------------
+// --- The core without the network -----------------------------------------------------------------
 
-TRIAL("Pobieranie: adresy z okna — po przecinkach i odstępach, z portem, w jednej postaci") {
+TRIAL("Downloads: addresses from the dialog, split by commas and spaces, with a port, in one form") {
     const std::optional<std::vector<std::string>> made =
         reaches_of(" 203.0.113.7:50000, [2001:DB8::7]:4321;Moj-Komputer.lan:9000\n203.0.113.7:50000 ");
 
@@ -94,7 +100,7 @@ TRIAL("Pobieranie: adresy z okna — po przecinkach i odstępach, z portem, w je
                                        "-zly.lan:80", "zly-.lan:80", "a..b:80", "pod_kreska:80", ":80", "host:"})
         ought(!reaches_of(bad).has_value());
 
-    // Nazwa: najwyżej 63 znaki w części i 253 w całości.
+    // A name: at most 63 characters in a label and 253 in all.
     const std::string part63(63, 'a');
 
     ought(reaches_of(part63 + ".lan:80").has_value());
@@ -113,7 +119,7 @@ TRIAL("Pobieranie: adresy z okna — po przecinkach i odstępach, z portem, w je
     ought(!reaches_of(many).has_value());
 }
 
-TRIAL("Pobieranie: stan z faktów, od najmocniejszego, i odmowy na stałe") {
+TRIAL("Downloads: the stage from facts, strongest first, and lasting refusals") {
     Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {}, nooked("twa-pobieranie-stan"), std::chrono::sys_seconds{});
 
     same(std::string{named(stage(one))}, std::string{"waiting"});
@@ -136,7 +142,7 @@ TRIAL("Pobieranie: stan z faktów, od najmocniejszego, i odmowy na stałe") {
     for (const std::string_view each : {"paused", "stalled", "crowded", "changed", "nowhere", ""}) ought(!lasting(each));
 }
 
-TRIAL("Pobieranie: las na nowo zachowuje to, co sprawdzone, tylko dla tego samego pliku") {
+TRIAL("Downloads: a new forest keeps what was verified only for the same file") {
     Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {}, nooked("twa-pobieranie-las"), std::chrono::sys_seconds{});
 
     relisted(one, {shared(0, "Heat (1995)/Heat.mkv", 100), shared(1, "Heat (1995)/Heat.srt", 10)});
@@ -161,7 +167,7 @@ TRIAL("Pobieranie: las na nowo zachowuje to, co sprawdzone, tylko dla tego sameg
     same(fetching_in(one), one.library / ".twa" / "fetched" / one.id);
 }
 
-TRIAL("Pobieranie: zapis i z powrotem, słowo osobno, bez słowa — odmowa, znak komputera stały") {
+TRIAL("Downloads: record and back, the word apart, no word means a refusal, the computer mark stays") {
     const stdfs::path root = nooked("twa-pobieranie-zapis");
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -205,14 +211,14 @@ TRIAL("Pobieranie: zapis i z powrotem, słowo osobno, bez słowa — odmowa, zna
         ought(back.all[1] == two);
     }
 
-    // Bez pliku słów: niegotowe zlecenie nie ma jak dokończyć.
+    // Without the words file an unfinished fetch has no way to complete.
     stdfs::remove(root / "fetch-secrets.json");
 
     const Fetches lost = recalled_fetches(root, json).await();
 
     ought(lost.all.size() == 2 && lost.all[0].refusal == "forgotten" && lost.all[1].refusal.empty());
 
-    // Plik słów spoza kształtu (słowa nie jako słownik): jakby słów nie było.
+    // A malformed words file (words not as an object) counts as no words at all.
     kept_fetches(root, json, these).await();
     written(root / "fetch-secrets.json", R"({"version":1,"shielded":false,"words":["abcdefghjk"]})");
 
@@ -220,7 +226,7 @@ TRIAL("Pobieranie: zapis i z powrotem, słowo osobno, bez słowa — odmowa, zna
 
     ought(odd_words.all.size() == 2 && odd_words.all[0].refusal == "forgotten");
 
-    // Wpis spoza kształtu wypada, reszta zostaje; zły znak komputera — nowy.
+    // A malformed entry drops out and the rest stays; a bad computer mark is replaced by a new one.
     written(root / "fetches.json",
             R"({"version":1,"person":"ZLY","fetches":[{"id":"x"},)" + text(json.encoded(described(one))) + "]}");
 
@@ -230,9 +236,10 @@ TRIAL("Pobieranie: zapis i z powrotem, słowo osobno, bez słowa — odmowa, zna
     ought(odd.person != "ZLY" && odd.person.size() == 16);
 }
 
-// Każda wada wpisu z osobna: bez znaku, bez etykiety, bez biblioteki, krzywy adres, inna liczba
-// sprawdzonych niż plików, sprawdzone ponad rozmiar — wpis wypada w całości.
-TRIAL("Pobieranie: wpis zapisu z jedną wadą wypada w całości") {
+// Each flaw of an entry on its own: no id, no label, no library, a malformed address, a count of
+// verified sizes different from the count of files, more verified than the size; the entry drops
+// out entirely.
+TRIAL("Downloads: a record entry with a single flaw drops out entirely") {
     Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, nooked("twa-pobieranie-wady"), std::chrono::sys_seconds{});
 
     relisted(one, {shared(0, "Heat (1995)/Heat.mkv", 100), shared(1, "Heat (1995)/Heat.srt", 10)});
@@ -273,9 +280,9 @@ TRIAL("Pobieranie: wpis zapisu z jedną wadą wypada w całości") {
     }));
 }
 
-// --- Dwa demony -------------------------------------------------------------------------------------
+// --- Two daemons ------------------------------------------------------------------------------------
 
-TRIAL("Pobieranie: całe zaproszenie przychodzi co do bajtu, a słowo znika") {
+TRIAL("Downloads: the whole invitation arrives byte for byte, and the word goes away") {
     const Film film = filmed("twa-pobieranie-cale");
 
     written(film.folder / "Heat.en.srt", "");
@@ -304,7 +311,7 @@ TRIAL("Pobieranie: całe zaproszenie przychodzi co do bajtu, a słowo znika") {
     same(inside(fetched_into(library, id) / "Heat.mkv"), film.video);
     same(inside(fetched_into(library, id) / "Heat.srt"), film.subtitles);
 
-    // Pusty plik z lasu też przychodzi — bez kawałków, ale na dysk.
+    // An empty file of the forest arrives too: without pieces, but onto the disk.
     ought(stdfs::exists(fetched_into(library, id) / "Heat.en.srt"));
     ought(stdfs::exists(fetched_into(library, id) / "Heat.en.srt") && stdfs::file_size(fetched_into(library, id) / "Heat.en.srt") == 0);
     ought(!stdfs::exists(fetched_into(library, id) / "notatka.txt"));
@@ -313,11 +320,12 @@ TRIAL("Pobieranie: całe zaproszenie przychodzi co do bajtu, a słowo znika") {
 
     const std::optional<Invitation> after = giving.invitation(invitation);
 
-    // Pusty plik nie idzie kawałkiem, więc granicy plików nie liczy — nic nie kosztuje.
+    // An empty file is not sent as a piece, so it does not count against the file limit; it costs
+    // nothing.
     ought(after && after->use.files == 2 && after->use.persons.size() == 1);
 }
 
-TRIAL("Pobieranie: bez adresu — majak w tej sieci") {
+TRIAL("Downloads: without an address, the beacon in this network") {
     const Film film = filmed("twa-pobieranie-majak");
     const Giving giving{film.root, Arranged{0, std::uint16_t{0}, nullptr}};
     const auto [invitation, code] = giving.invited(proposed_for(film));
@@ -331,7 +339,7 @@ TRIAL("Pobieranie: bez adresu — majak w tej sieci") {
     same(inside(fetched_into(library, id) / "Heat.srt"), film.subtitles);
 }
 
-TRIAL("Pobieranie: złe słowo to odmowa na stałe, a wznowienie próbuje znowu") {
+TRIAL("Downloads: a wrong word is a lasting refusal, and resuming tries again") {
     const Film film = filmed("twa-pobieranie-slowo");
     const Giving giving{film.root};
     const auto [invitation, code] = giving.invited(proposed_for(film));
@@ -353,14 +361,14 @@ TRIAL("Pobieranie: złe słowo to odmowa na stałe, a wznowienie próbuje znowu"
     ought(taker.reached(id, "failed"));
 }
 
-TRIAL("Pobieranie: wstrzymane u udostępniającego to kłopot, a po wznowieniu przychodzi") {
+TRIAL("Downloads: paused at the sharer's is a trouble, and after resuming it arrives") {
     const Film film = filmed("twa-pobieranie-wstrzymane");
     const Giving giving{film.root};
     const auto [invitation, code] = giving.invited(proposed_for(film));
 
     same(giving.state("pause", invitation), std::string{"paused"});
 
-    // Przerwa po kłopocie długa: bez prośby człowieka nowej próby nie będzie.
+    // A long pause after a trouble: without the user asking there will be no new attempt.
     const Taker taker{nooked("twa-pobieranie-wstrzymane-biorca"), std::nullopt, std::chrono::milliseconds{60'000}};
     const stdfs::path library = nooked("twa-pobieranie-wstrzymane-u-biorcy");
     const std::string id = taker.fetched(code, giving.address().spelled(), library);
@@ -387,8 +395,9 @@ TRIAL("Pobieranie: wstrzymane u udostępniającego to kłopot, a po wznowieniu p
     same(inside(fetched_into(library, id) / "Heat.mkv"), film.video);
 }
 
-// Przerwa w połowie: demon biorącego kończy się w trakcie, wstaje znowu i bierze tylko resztę.
-TRIAL("Pobieranie: wznowienie po końcu demona od pierwszego niesprawdzonego bajtu") {
+// An interruption halfway: the taker's daemon ends in the middle, starts again and takes only the
+// rest.
+TRIAL("Downloads: resuming after the daemon's end from the first unverified byte") {
     const Film film = filmed("twa-pobieranie-wznowienie");
     const std::string big = ladder(24u << 20);
 
@@ -426,14 +435,15 @@ TRIAL("Pobieranie: wznowienie po końcu demona od pierwszego niesprawdzonego baj
 
     same(inside(fetched_into(library, id) / "Heat.mkv"), big);
 
-    // Udostępniający wysłał całość raz, plus najwyżej kawałek przerwany w locie.
+    // The sharer sent the whole once, plus at most one piece interrupted in flight.
     const std::optional<Invitation> after = giving.invitation(invitation);
 
     ought(after && after->use.bytes <= big.size() + film.subtitles.size() + widest_read);
 }
 
-// Plik ruszony po stronie biorącego między startami demona (tu: zniknął): od zera, bez dziury zer.
-TRIAL("Pobieranie: plik usunięty u biorącego między startami przychodzi od zera") {
+// A file touched on the taker's side between daemon starts (here: it disappeared) comes again
+// from zero, without a hole of zeros.
+TRIAL("Downloads: a file deleted at the taker's between starts arrives from zero") {
     const Film film = filmed("twa-pobieranie-ruszony");
     const std::string big = ladder(24u << 20);
 
@@ -467,10 +477,11 @@ TRIAL("Pobieranie: plik usunięty u biorącego między startami przychodzi od ze
     same(inside(fetched_into(library, id) / "Heat.mkv"), big);
 }
 
-// Plik zmieniony u źródła w trakcie — tu krótszy niż to, co już przyszło: nowa rozmowa od razu
-// (przerwa po kłopocie jest długa, więc czekanie na nią by tu nie zdążyło), plik od zera, a na
-// końcu nowa treść bez ogona starej.
-TRIAL("Pobieranie: plik zmieniony u źródła przychodzi w nowej postaci") {
+// A file changed at the source in the middle, here to something shorter than what has already
+// arrived: a new conversation at once (the pause after a trouble is long, so waiting for it would
+// not finish in time here), the file from zero, and in the end the new contents without the tail
+// of the old.
+TRIAL("Downloads: a file changed at the source arrives in its new form") {
     const Film film = filmed("twa-pobieranie-zmiana");
     const std::string big = ladder(24u << 20);
 
@@ -496,9 +507,9 @@ TRIAL("Pobieranie: plik zmieniony u źródła przychodzi w nowej postaci") {
     same(inside(fetched_into(library, id) / "Heat.mkv"), changed);
 }
 
-// Odwołane u udostępniającego w trakcie: odmowa na stałe od razu (bez czekania na przerwę po kłopocie),
-// a kłopot sprzed niej znika — zlecenie mówi już tylko o odmowie.
-TRIAL("Pobieranie: odwołane u udostępniającego to odmowa na stałe, bez dawnego kłopotu") {
+// Revoked at the sharer's in the middle: a lasting refusal at once (without waiting for the pause
+// after a trouble), and the trouble from before it goes away; the fetch speaks only of the refusal.
+TRIAL("Downloads: revoked at the sharer's is a lasting refusal, without the earlier trouble") {
     const Film film = filmed("twa-pobieranie-odwolane");
 
     written(film.folder / "Heat.mkv", ladder(16u << 20));
@@ -517,7 +528,7 @@ TRIAL("Pobieranie: odwołane u udostępniającego to odmowa na stałe, bez dawne
 
     same(text_of(talcite::json::member(*taker.fetch(id), "trouble")), std::string{"paused"});
 
-    // Wznowione i odwołane w trakcie kawałka.
+    // Resumed, then revoked in the middle of a piece.
     same(giving.state("resume", invitation), std::string{"active"});
     ought(taker.asked("resume-fetch", Object{{"fetch", Value{id}}}).ok.has_value());
 
@@ -530,8 +541,8 @@ TRIAL("Pobieranie: odwołane u udostępniającego to odmowa na stałe, bez dawne
     same(text_of(talcite::json::member(*taker.fetch(id), "trouble")), std::string{});
 }
 
-// Plik, który zmienia się bez końca: po trzech nowych rozmowach kłopot, nie pętla.
-TRIAL("Pobieranie: plik zmieniany bez przerwy to w końcu kłopot") {
+// A file that changes endlessly: after three new conversations a trouble, not a loop.
+TRIAL("Downloads: a file changing all the time ends in a trouble") {
     const Film film = filmed("twa-pobieranie-bez-konca");
 
     written(film.folder / "Heat.mkv", ladder(8u << 20));
@@ -542,7 +553,8 @@ TRIAL("Pobieranie: plik zmieniany bez przerwy to w końcu kłopot") {
 
     std::atomic<bool> going{true};
 
-    // Dwie treści na zmianę, policzone z góry — pisanie ma być szybsze niż kawałek, także pod ASan.
+    // Two contents in turn, computed in advance: writing has to be faster than a piece, also under
+    // ASan.
     const std::string odd = ladder((8u << 20) + 1);
     const std::string even = ladder((8u << 20) + 2);
 
@@ -573,7 +585,7 @@ TRIAL("Pobieranie: plik zmieniany bez przerwy to w końcu kłopot") {
     same(taker.stage(id), std::string{"waiting"});
 }
 
-TRIAL("Pobieranie: wstrzymanie, odwołanie i zapomnienie") {
+TRIAL("Downloads: pause, stop and forget") {
     const Film film = filmed("twa-pobieranie-odwolanie");
 
     written(film.folder / "Heat.mkv", ladder(16u << 20));
@@ -627,7 +639,7 @@ TRIAL("Pobieranie: wstrzymanie, odwołanie i zapomnienie") {
     const Answer forgotten = taker.asked("forget-fetch", Object{{"fetch", Value{id}}});
 
     ought(forgotten.ok.has_value());
-    same(taker.stage(id), std::string{"brak"});
+    same(taker.stage(id), std::string{"none"});
 
     for (int each = 0; each < 200 && stdfs::exists(library / ".twa" / "fetched" / id); ++each) std::this_thread::sleep_for(10ms);
 
@@ -635,8 +647,8 @@ TRIAL("Pobieranie: wstrzymanie, odwołanie i zapomnienie") {
     same(taker.asked("pause-fetch", Object{{"fetch", Value{id}}}).error, std::string{"unknown"});
 }
 
-// Postęp idzie zdarzeniami w trakcie, nie tylko na końcu.
-TRIAL("Pobieranie: postęp płynie zdarzeniami w trakcie") {
+// Progress comes in events along the way, not only at the end.
+TRIAL("Downloads: progress flows in events along the way") {
     const Film film = filmed("twa-pobieranie-postep");
 
     written(film.folder / "Heat.mkv", ladder(32u << 20));
@@ -667,8 +679,8 @@ TRIAL("Pobieranie: postęp płynie zdarzeniami w trakcie") {
     ought(seen.size() >= 2);
 }
 
-// Zlecenie, które straciło słowo (plik słów zgubiony), nie da się wznowić — odmowa mówi dlaczego.
-TRIAL("Pobieranie: bez słowa wznowienie to odmowa") {
+// A fetch that lost its word (the words file is gone) cannot be resumed; the refusal says why.
+TRIAL("Downloads: without the word resuming is a refusal") {
     const stdfs::path root = nooked("twa-pobieranie-bez-slowa");
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -687,8 +699,8 @@ TRIAL("Pobieranie: bez słowa wznowienie to odmowa") {
     same(taker.asked("resume-fetch", Object{{"fetch", Value{id}}}).error, std::string{"forgotten"});
 }
 
-// Demon z czekającym zleceniem nie kończy po ciszy; odwołane zlecenie już go nie trzyma.
-TRIAL("Pobieranie: czekające zlecenie trzyma demona przy życiu") {
+// A daemon with a waiting fetch does not end after silence; a stopped fetch no longer holds it.
+TRIAL("Downloads: a waiting fetch keeps the daemon alive") {
     const stdfs::path root = nooked("twa-pobieranie-zycie");
     const Place place{root / "stan", root / "ulotny", std::nullopt};
 
@@ -736,13 +748,13 @@ TRIAL("Pobieranie: czekające zlecenie trzyma demona przy życiu") {
     ought(ended.wait_for(patience) == std::future_status::ready);
 }
 
-TRIAL("Pobieranie: zlecenie spoza kształtu to odmowa, a demon bez pobierania go nie zna") {
+TRIAL("Downloads: a malformed fetch is refused, and a daemon without fetching does not know the question") {
     const Taker taker{nooked("twa-pobieranie-ksztalt-biorca"), std::nullopt};
     const stdfs::path library = nooked("twa-pobieranie-ksztalt-u-biorcy");
 
-    same(taker.fetched(Code{"k7mx", "x"}, "", library), std::string{"odmowa: bad"});
-    same(taker.fetched(Code{"k7mx", "23456789ab"}, "203.0.113.7", library), std::string{"odmowa: bad"});
-    same(taker.fetched(Code{"k7mx", "23456789ab"}, "", stdfs::path{"wzgledna"}), std::string{"odmowa: bad"});
+    same(taker.fetched(Code{"k7mx", "x"}, "", library), std::string{"refused: bad"});
+    same(taker.fetched(Code{"k7mx", "23456789ab"}, "203.0.113.7", library), std::string{"refused: bad"});
+    same(taker.fetched(Code{"k7mx", "23456789ab"}, "", stdfs::path{"wzgledna"}), std::string{"refused: bad"});
     same(taker.asked("fetch-nonsense").error, std::string{"unknown-ask"});
 
     const Film film = filmed("twa-pobieranie-ksztalt");

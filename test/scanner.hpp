@@ -4,9 +4,6 @@
 #include <optional>
 #include <string>
 
-// Skaner programu antywirusowego podstawiony w PATH na czas próby (POSIX): demon ClamAV, który nie
-// działa, i `clamscan`, który zgłasza plik z napisem „ZARAZA". Bez skanera — PATH z pustym katalogiem.
-// Na Windows nic nie podstawia: tam skanuje usługa załączników systemu.
 namespace sharing {
 
 class Scanner {

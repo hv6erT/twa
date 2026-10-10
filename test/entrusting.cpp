@@ -31,10 +31,11 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Pewne same** (L10): przy `shelf.tidy = certain` Alt+U wykonuje pozycje pewne bez okna planu,
-// a reszta czeka na „Pokaż" w komunikacie. Za pierwszym razem na bibliotece pytanie; zgoda na zawsze
-// leży w `library.json` i okno biblioteki ją cofa. Wyjątek biblioteki wygrywa z ustawieniem ogólnym.
-// Źródło to atrapa, która liczy pytania: „Pokaż" nie ma prawa jej pytać.
+// Certain items alone: with `shelf.tidy` set to certain, tidying up carries out the certain items
+// without the plan window, and the rest waits for "Show" in the message. The first time on a
+// library there is a question; a lasting consent lives in library.json and the library window
+// takes it back. The library's exception wins over the general setting. The source is a fake that
+// counts questions: "Show" must not ask it.
 
 using namespace twa::shelf;
 
@@ -42,8 +43,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// The XML seam over pugixml, as the program uses it.
 twa::codecs::Xml xml() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Creates a small file at a relative path under `root`, with its folders.
 void put(const stdfs::path& root, const std::string& relative) {
     const stdfs::path where = root / talcite::fs::from_string(relative);
 
@@ -54,12 +57,14 @@ void put(const stdfs::path& root, const std::string& relative) {
     std::ofstream{where, std::ios::binary} << "wideo";
 }
 
+// The whole content of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return std::string{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// A TMDB film candidate with a title, a year and an id.
 Candidate movie(std::string title, int year, std::string id) {
     Candidate made;
 
@@ -71,17 +76,23 @@ Candidate movie(std::string title, int year, std::string id) {
     return made;
 }
 
-// Atrapa pod nazwą TMDB: odpowiada z tabeli po tytule z rozpoznania i liczy pytania.
+// A fake under the TMDB name: it answers from a table by the recognized title and counts the
+// questions.
 class Counted : public Source {
 public:
+    // Answers each title with the candidates listed for it.
     explicit Counted(std::map<std::string, std::vector<Candidate>> answers) : answers_(std::move(answers)) {}
 
+    // The display name of the source.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The source id, as in candidate keys.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // Only films.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie; }
 
+    // Counts the question and answers with the candidates for the title, or none.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
         calls.fetch_add(1);
 
@@ -91,10 +102,12 @@ public:
         return talcite::Promise<std::vector<Candidate>>{[given](auto resolve, auto) { resolve(given); }};
     }
 
+    // The candidate's own card, without asking anything.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
 
+    // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
     }
@@ -105,14 +118,16 @@ private:
     std::map<std::string, std::vector<Candidate>> answers_;
 };
 
+// A source that knows two films titled Solaris, so that solaris.mkv needs a decision.
 std::shared_ptr<Counted> solaris() {
     return std::make_shared<Counted>(std::map<std::string, std::vector<Candidate>>{
         {"solaris", {movie("Solaris", 1972, "593"), movie("Solaris", 2002, "2103")}}});
 }
 
+// The fake as the only source.
 std::vector<talcite::Seam<Source>> sourced(const std::shared_ptr<Counted>& one) { return {talcite::Seam<Source>{one}}; }
 
-// Biblioteka bez NFO: dwie pozycje pewne z samych nazw i jedna do potwierdzenia.
+// A library without NFO files: two items certain from their names alone and one to confirm.
 stdfs::path shelved(std::string_view name, std::optional<Tidy> tidy = std::nullopt, bool trusted = false) {
     const stdfs::path root = nooked(name);
 
@@ -125,10 +140,12 @@ stdfs::path shelved(std::string_view name, std::optional<Tidy> tidy = std::nullo
     return root;
 }
 
+// Waits until the panel stands in `until` and has read its entries.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
+// The button with this text in the tree under `under`, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
 
@@ -138,9 +155,9 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Węzeł danego typu w drzewie okna, n-ty w kolejności przejścia.
-// Naciśnięcie przycisku o napisie; brak przycisku to porażka próby, a nie upadek. Okno trzymamy na
-// czas naciśnięcia, jak trzyma je droga klawisza — zamknięte zdjęłoby przycisk spod jego własnego zdarzenia.
+// Presses the button with this text; a missing button fails the trial instead of crashing. The
+// window is held for the duration of the press, as the key path holds it: closing it would remove
+// the button from under its own event.
 bool clicked(talcite::ui::Node& window, const std::string& text) {
     talcite::ui::Button* one = button(window, text);
 
@@ -153,6 +170,7 @@ bool clicked(talcite::ui::Node& window, const std::string& text) {
     return true;
 }
 
+// The node of type T in the window's tree after skipping `skip` earlier ones, in traversal order.
 template <typename T>
 T* nested(talcite::ui::Node& under, std::size_t& skip) {
     if (auto* mine = dynamic_cast<T*>(&under); mine != nullptr && skip-- == 0) return mine;
@@ -163,6 +181,7 @@ T* nested(talcite::ui::Node& under, std::size_t& skip) {
     return nullptr;
 }
 
+// The node of type T in the window's tree, the n-th in traversal order, counted from zero.
 template <typename T>
 T* nth(talcite::ui::Node& under, std::size_t which) {
     return nested<T>(under, which);
@@ -170,9 +189,11 @@ T* nth(talcite::ui::Node& under, std::size_t which) {
 
 constexpr const char* question = "Carry them out without showing the plan?";
 
-// Alt+T w korzeniu i czekanie, aż stanie pytanie, okno planu albo komunikat o wyniku.
+// What tidying up showed: the question, the plan window or the message with the result.
 enum class Outcome { asked, planned, done, none };
 
+// Presses Alt+T in the root and waits until the question, the plan window or the message about the
+// result appears.
 Outcome tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     (void)one.render({{0, 0}, {140, 30}});
 
@@ -193,17 +214,20 @@ Outcome tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     return made;
 }
 
+// Waits until the text appears anywhere on the screen.
 bool told(talcite::Loop& loop, twa::ui::Panels& one, const std::string& said) {
     return awaited(loop, [&one, &said] { return anywhere(one.render({{0, 0}, {140, 30}}), said); });
 }
 
+// The library's description file as text.
 std::string described(const stdfs::path& root) { return inside(root / ".twa" / "library.json"); }
 
 }
 
-// Opis biblioteki niesie wyjątek i zgodę; opis sprzed L10 — jak w ustawieniach i z pytaniem, a słowo
-// spoza słownika to brak wyjątku.
-TRIAL("Pewne same: library.json niesie tidy i trusted, dawny opis i nieznane słowo to brak wyjątku") {
+// The library description carries the exception and the consent; a description without them
+// behaves as in the settings and with the question, and a word outside the vocabulary means no
+// exception.
+TRIAL("Certain items alone: library.json carries tidy and trusted, an older description or an unknown word means no exception") {
     const stdfs::path root = nooked("twa-pewne-opis");
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -241,7 +265,7 @@ TRIAL("Pewne same: library.json niesie tidy i trusted, dawny opis i nieznane sł
     ought(!tidy("show").has_value());
 }
 
-TRIAL("Pewne same: pierwszy raz pytanie, Wykonaj przenosi pewne, reszta zostaje, Pokaż daje ją bez sieci") {
+TRIAL("Certain items alone: a question the first time, Carry out moves the certain ones, the rest stays, Show gives it without the network") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -251,7 +275,8 @@ TRIAL("Pewne same: pierwszy raz pytanie, Wykonaj przenosi pewne, reszta zostaje,
     const stdfs::path root = shelved("twa-pewne-pytanie");
     const auto source = solaris();
 
-    // Pozycja w porządku nie czeka na nic — nie liczy się ani do wykonania, ani do decyzji.
+    // An item already in order waits for nothing: it counts neither towards execution nor towards
+    // decisions.
     put(root, "Gattaca (1997)/Gattaca (1997).mkv");
 
     twa::ui::Panels one{settings, xml(), sourced(source)};
@@ -286,7 +311,7 @@ TRIAL("Pewne same: pierwszy raz pytanie, Wykonaj przenosi pewne, reszta zostaje,
 
     one.modals()->close();
 
-    // Nowa pozycja pewna: pytanie wraca — zgody nie było.
+    // A new certain item: the question comes back, since there was no consent.
     put(root, "Zodiac (2007).mkv");
 
     ought(turned(loop, *one.left(), root));
@@ -296,7 +321,7 @@ TRIAL("Pewne same: pierwszy raz pytanie, Wykonaj przenosi pewne, reszta zostaje,
     settled(loop);
 }
 
-TRIAL("Pewne same: Nie pytaj więcej zapisuje zgodę, potem bez pytania, także po ponownym uruchomieniu") {
+TRIAL("Certain items alone: Don't ask again saves the consent, then no question, also after a restart") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -314,7 +339,7 @@ TRIAL("Pewne same: Nie pytaj więcej zapisuje zgodę, potem bez pytania, także 
         ought(turned(loop, *one.left(), root));
         ought(tidied(loop, one) == Outcome::asked);
 
-        // Klawiszami, jak człowiek: D zaznacza pole, o wykonuje.
+        // With keys, as a person would: D ticks the box, o carries out.
         ought(pressed(one, U'D'));
         ought(nth<talcite::ui::Tick>(*one.modals()->current(), 0)->ticked());
         ought(pressed(one, U'o'));
@@ -342,7 +367,7 @@ TRIAL("Pewne same: Nie pytaj więcej zapisuje zgodę, potem bez pytania, także 
     settled(loop);
 }
 
-TRIAL("Pewne same: Pokaż plan w pytaniu daje okno planu, Anuluj nic, bez pewnych od razu okno planu") {
+TRIAL("Certain items alone: Show the plan in the question gives the plan window, Cancel nothing, without certain items the plan window at once") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -376,7 +401,7 @@ TRIAL("Pewne same: Pokaż plan w pytaniu daje okno planu, Anuluj nic, bez pewnyc
     ought(stdfs::exists(root / "Alien (1979).mkv"));
     ought(stdfs::exists(root / "Heat (1995).mkv"));
 
-    // Bez pewnych: od razu okno planu.
+    // Without certain items: the plan window at once.
     const stdfs::path lone = nooked("twa-pewne-bez-pewnych");
 
     put(lone, "solaris.mkv");
@@ -392,7 +417,7 @@ TRIAL("Pewne same: Pokaż plan w pytaniu daje okno planu, Anuluj nic, bez pewnyc
     settled(loop);
 }
 
-TRIAL("Pewne same: wyjątek biblioteki wygrywa z ustawieniem ogólnym w obie strony") {
+TRIAL("Certain items alone: the library's exception wins over the general setting both ways") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -401,7 +426,7 @@ TRIAL("Pewne same: wyjątek biblioteki wygrywa z ustawieniem ogólnym w obie str
 
     twa::ui::Panels one{settings, xml(), sourced(source)};
 
-    // Ogólnie z planem, biblioteka — pewne same.
+    // In general with the plan, the library certain items alone.
     const stdfs::path sure = shelved("twa-pewne-wyjatek-tak", Tidy::certain);
 
     one.visit(one.left(), sure);
@@ -412,7 +437,7 @@ TRIAL("Pewne same: wyjątek biblioteki wygrywa z ustawieniem ogólnym w obie str
     one.modals()->close();
     settled(loop);
 
-    // Ogólnie pewne same, biblioteka — z planem, choć zgoda jest.
+    // In general certain items alone, the library with the plan, although there is consent.
     settings.set("shelf", "tidy", std::string{"certain"});
 
     const stdfs::path planned_one = shelved("twa-pewne-wyjatek-nie", Tidy::plan, true);
@@ -424,7 +449,7 @@ TRIAL("Pewne same: wyjątek biblioteki wygrywa z ustawieniem ogólnym w obie str
 
     one.modals()->close();
 
-    // Bez wyjątku: ustawienie ogólne.
+    // Without an exception: the general setting.
     const stdfs::path plain = shelved("twa-pewne-wyjatek-brak", std::nullopt, true);
 
     one.visit(one.left(), plain);
@@ -435,7 +460,8 @@ TRIAL("Pewne same: wyjątek biblioteki wygrywa z ustawieniem ogólnym w obie str
     one.modals()->close();
     settled(loop);
 
-    // Słowo spoza słownika, wpisane w plik ręką, to plan — nic nie idzie bez okna.
+    // A word outside the vocabulary, written into the file by hand, means the plan: nothing goes
+    // without the window.
     settings.set("shelf", "tidy", std::string{"zawsze"});
 
     const stdfs::path odd = shelved("twa-pewne-wyjatek-krzywe", std::nullopt, true);
@@ -449,9 +475,9 @@ TRIAL("Pewne same: wyjątek biblioteki wygrywa z ustawieniem ogólnym w obie str
     settled(loop);
 }
 
-// Okno biblioteki: wybór porządkowania i pole „Pytaj…" — odwrotność zgody. Nowa biblioteka:
-// jak w opcjach i z pytaniem.
-TRIAL("Pewne same: okno biblioteki pokazuje i zmienia wyjątek i zgodę") {
+// The library window: the choice of tidying up and the "Ask before tidying up without the plan"
+// box, the inverse of the consent. A new library: as in the options and with the question.
+TRIAL("Certain items alone: the library window shows and changes the exception and the consent") {
     const stdfs::path root = nooked("twa-pewne-okno");
 
     twa::ui::LibraryDialog fresh{root, Inspection{}, std::nullopt};
@@ -482,9 +508,10 @@ TRIAL("Pewne same: okno biblioteki pokazuje i zmienia wyjątek i zgodę") {
     ought(!asking_one.value().trusted);
 }
 
-// Przerwane wykonanie bez planu nie mówi, ile czeka: pewne, które nie zdążyły, też czekają, a liczba
-// mówiłaby tylko o reszcie. Przerwanie zaraz po starcie, jak w próbie przerwania okna planu.
-TRIAL("Pewne same: Przerwij nie zostawia zdania o reszcie ani Pokaż") {
+// An aborted execution without the plan does not say how many wait: certain items that did not
+// make it wait too, and the number would speak only of the rest. The abort comes right after the
+// start, as in the trial of aborting the plan window.
+TRIAL("Certain items alone: Abort leaves neither the sentence about the rest nor Show") {
     talcite::Loop loop;
 
     twa::Settings settings;

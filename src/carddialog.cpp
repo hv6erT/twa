@@ -46,30 +46,30 @@
 
 namespace twa::ui {
 
-// **Okno karty: to, co o pozycji wiadomo, i jedyne miejsce, które pisze NFO.** Otwiera się bez
-// wejścia-wyjścia — pola z `item.card`, którą panel już ma po skanie — i nic nie pisze samo:
-// `Write` to jawne polecenie, Cancel i Esc wychodzą bez śladu. Formularz nie mieści się na
-// dwudziestu czterech wierszach (film ma siedemnaście cech, a do tego fabułę i obsadę), więc
-// **jedna kolumna w przewijaku**: tożsamość, potem cechy w porządku tabeli reguł; Tab idzie przez
-// pola po kolei, a widok za nim — mechanizm w talcite. Sekcje, które tu były, były obejściem braku
-// przewijania, nie treścią.
+// The card dialog: what is known about an item, and the only place that writes an NFO. It opens
+// without any I/O (the fields come from the item's card, which the panel already has after the scan)
+// and writes nothing by itself: Write is an explicit command, and Cancel and Esc leave without a
+// trace. The form does not fit in twenty-four rows (a film has seventeen traits, plus the plot and
+// the cast), so it is one column in a scroller: the identity, then the traits in the order of the
+// rules table. Tab goes through the fields in order, and the view follows it, a mechanism of
+// talcite.
 //
-// Pole a cecha: **puste pole to cecha nieobecna**, której `describe` nie rusza; pole, które przy
-// otwarciu miało wartość, a przy zapisie jest puste, to jawne „wyczyściłem" — `forget`. Wartości
-// stoją w polach jako tekst: lista po przecinku, minuty liczbą, data `yyyy-mm-dd`, tak/nie
-// wyborem, identyfikatory `rodzaj=wartość`, obsada wiersz na aktora `Nazwisko as Rola`
-// (miniatura z istniejącego NFO zostaje, gdy nazwisko się zgadza). Zły tekst nie idzie na dysk:
-// `value` rzuca, a wiersz stanu mówi, w którym polu.
+// Field and trait: an empty field is an absent trait, which `describe` leaves alone; a field that
+// had a value at opening and is empty at writing is an explicit "I cleared it", which goes to
+// `drop`. The values stand in the fields as text: a list separated by commas, minutes as a number,
+// a date as yyyy-mm-dd, yes/no as a choice, identifiers as kind=value, and the cast one row per
+// actor as "Name as Role" (the thumbnail from the existing NFO stays when the name matches). Bad
+// text does not go to disk: `value` throws, and the status line says in which field.
 //
-// **Szkielet to `Form` talcite**, jak każde okno z przyciskami: tytuł, treść, przyciski pośrodku.
-// Wiersz stanu stoi w treści, nad przyciskami. Dawniej okno składało ramkę, pudełko i rząd
-// przycisków po swojemu, a wiersz stanu stał obok przycisków. Pole jednej cechy to węzeł `Slot`
-// — jak `Setting<T>` w opcjach — a przekład wartość ⇄ tekst należy do modelu karty (`texted`,
-// `valued`, `yeared`, `unyeared` w `card.hpp`).
+// The skeleton is talcite's `Form`, as for every dialog with buttons: title, body, buttons in the
+// middle. The status line stands in the body, above the buttons. The field of one trait is a
+// `Slot` node, like `Setting` in the options, and the translation between value and text belongs to
+// the card model (`texted`, `valued`, `yeared`, `unyeared` in card.hpp).
 //
-// Zapis to obietnica trzymana przez okno: czy plik jest → gdy jest, odczyt → `Nfo::bytes` →
-// `describe` i `forget` → zapis obok → zmiana nazwy → zamknięcie. W trakcie okno mówi `writing…`
-// i nie daje się zamknąć; po błędzie zostaje otwarte z wpisanymi polami, a plik obok schodzi.
+// Writing is a promise held by the dialog: does the file exist, if so read it, `Nfo::bytes`,
+// `describe` and `drop`, write beside, rename, close. Meanwhile the dialog says "writing..." and
+// cannot be closed; after an error it stays open with the fields as entered, and the file beside
+// is removed.
 
 namespace {
 
@@ -79,7 +79,7 @@ using shelf::Rule;
 using shelf::Trait;
 using shelf::Value;
 
-// Tekst pola dla cechy z opisu — pusty, gdy cechy nie ma.
+// The field text for a trait of the description, empty when the trait is absent.
 std::string texted(const shelf::Description& what, Trait trait) {
     for (const auto& [held, value] : what.all())
         if (held == trait) return shelf::texted(value);
@@ -87,13 +87,13 @@ std::string texted(const shelf::Description& what, Trait trait) {
     return {};
 }
 
-// **Pole jednej cechy jako węzeł**, jak `Setting<T>` w opcjach: kontrolka jest jego dzieckiem —
-// pole tekstowe, wybór tak/nie albo edytor w pudełku o stałej wysokości — i tylko jedna, więc
-// w wariancie. Dawniej struktura z trzema wskaźnikami, z których dwa zawsze stały puste. Pole
-// pamięta, czy przy otwarciu miało wartość — tylko wtedy pustka przy zapisie znaczy `forget` —
-// i tekst z otwarcia, po którym poznaje, że nikt go nie dotknął.
+// The field of one trait as a node, like `Setting` in the options: the control is its child (a
+// text field, a yes/no choice, or an editor in a box of fixed height), and there is only one, so it
+// is held in a variant. The field remembers whether it had a value at opening (only then does
+// emptiness at writing mean `drop`) and the text from opening, by which it knows nobody touched it.
 class Slot : public talcite::ui::Node {
 public:
+    // Builds the control that fits the rule's type, filled from the description.
     Slot(const Rule& rule, const shelf::Description& given, const Lang& said)
         : trait_(rule.trait), had_(given.has(rule.trait)) {
         const std::string text = texted(given, rule.trait);
@@ -107,8 +107,8 @@ public:
             children().add(pick);
             control_ = pick;
         } else if (rule.trait == Trait::plot || rule.holds<std::vector<Actor>>()) {
-            // Edytor chce całego pokoju — w przewijaku dostałby nieskończony — więc siedzi
-            // w pudełku o stałej wysokości: fabuła osiem wierszy, obsada sześć.
+            // An editor wants all the room there is, and in a scroller it would get an endless
+            // one, so it sits in a box of fixed height: eight rows for the plot, six for the cast.
             const auto editor = std::make_shared<talcite::ui::Editor>();
             const auto box = std::make_shared<talcite::ui::Box>(
                 talcite::ui::Size{talcite::ui::plenty, rule.trait == Trait::plot ? 8 : 6});
@@ -132,15 +132,19 @@ public:
         }
     }
 
+    // The trait this field edits.
     [[nodiscard]] Trait trait() const { return trait_; }
 
+    // Whether the trait had a value when the dialog opened.
     [[nodiscard]] bool had() const { return had_; }
 
+    // Whether the control is an editor, which stands below its label rather than beside it.
     [[nodiscard]] bool tall() const { return std::holds_alternative<std::shared_ptr<talcite::ui::Editor>>(control_); }
 
-    // Wartość z pola: pustka — cecha nieobecna; pole nietknięte — wartość z otwarcia, bo droga
-    // przez tekst nie zawsze wraca równa (lista idzie przez przecinki, więc studio „Universal
-    // Pictures, Inc." rozpadłoby się na dwa); zły tekst rzuca z nazwą cechy.
+    // The value from the field: emptiness is an absent trait; an untouched field gives the value
+    // from opening, because the way through text does not always come back equal (a list goes
+    // through commas, so the studio "Universal Pictures, Inc." would fall apart in two); bad text
+    // throws with the trait's name.
     [[nodiscard]] std::optional<Value> value(const shelf::Description& given, const std::vector<Actor>& known) const {
         const Lang& said = Lang::instance();
 
@@ -174,13 +178,15 @@ public:
         return made;
     }
 
+    // Focusing the field focuses its control.
     void focus() override {
         std::visit([](const auto& one) { one->focus(); }, control_);
     }
 
-    // **Wartość z kandydata** do pola. Pole pamięta ją razem z tekstem, który z niej zrobiło: dopóki
-    // nikt go nie ruszy, zapis bierze wartość, a nie tekst — lista po przecinku nie rozbije studia
-    // z przecinkiem w nazwie, a obsada zostaje z miniaturami.
+    // Puts a value from a candidate into the field. The field remembers it together with the text it
+    // made of it: until somebody touches the field, writing takes the value, not the text, so a
+    // comma-separated list does not split a studio with a comma in its name, and the cast keeps its
+    // thumbnails.
     void adopt(const Value& given) {
         const Lang& said = Lang::instance();
 
@@ -220,9 +226,9 @@ private:
 
 namespace {
 
-// Gdzie obraz stanie: na miejscu tego, który jest, gdy ma ten sam rodzaj; inaczej w katalogu filmu
-// jako `poster`, w katalogu albumu jako `folder` (L12d), a przy filmie luzem obok wideo pod jego nazwą
-// z przyrostkiem układu — tak, jak szuka ich skan półki.
+// Where the picture goes: in place of the existing one when it has the same type; otherwise as
+// poster in a film's folder, as folder in an album's folder, and for a loose film next to the video,
+// under its name with the layout's suffix, just where the shelf scan looks for them.
 std::filesystem::path postered(const shelf::Item& item, shelf::Layout layout, const std::string& ending) {
     if (!item.poster.empty() && lowered(talcite::fs::to_string(item.poster.extension())) == ending) return item.poster;
 
@@ -233,13 +239,15 @@ std::filesystem::path postered(const shelf::Item& item, shelf::Layout layout, co
                                                               std::string{shelf::convention(layout).poster} + ending);
 }
 
-// Słowa pola obrazu: plakat filmu albo okładka albumu (L12d) — pole, zapis i obraz, który nie doszedł.
+// The words of the picture field, for a film's poster or an album's cover: the field, the writing,
+// and a picture that did not arrive.
 struct Worded {
     const char* tick;
     const char* busy;
     const char* missed;
 };
 
+// The picture words for the kind: cover words for an album, poster words for everything else.
 Worded worded(shelf::Kind kind) {
     if (kind == shelf::Kind::album) return {"cover", "covering", "uncovered"};
 
@@ -259,9 +267,9 @@ struct CardDialog::Held {
     std::shared_ptr<talcite::ui::Span> whence;
     std::shared_ptr<talcite::ui::Button> write;
 
-    // Plakat (L7): pole staje w oknie, gdy wybrany kandydat ma plakat, a okno ma dekoder, którym
-    // plakat sprawdzi. `picked` to kandydat, którego opis stoi w polach; `body` — treść okna, do
-    // której pole dochodzi przy pierwszym takim wyborze.
+    // The poster: its field appears in the dialog when the chosen candidate has a poster and the
+    // dialog has a decoder to check it with. `picked` is the candidate whose description stands in
+    // the fields; `body` is the dialog's body, which the field joins at the first such choice.
     std::shared_ptr<talcite::ui::Tick> poster;
     std::optional<shelf::Candidate> picked;
     std::shared_ptr<talcite::ui::Column> body;
@@ -276,9 +284,10 @@ struct CardDialog::Held {
     std::optional<talcite::Promise<void>> seeking;
     bool changed = false;
 
-    // **Opis z kandydata do pól**: tytuł i rok do tożsamości, cechy, które rodzaj ma, do ich pól.
-    // Cecha, której kandydat nie ma, zostaje, jaka była — źródło nie wie o niej wszystkiego. Pod wierszem
-    // stanu stają źródła, z których opis złożono, z adresami wpisów.
+    // The description from a candidate into the fields: the title and the year into the identity,
+    // the traits the kind has into their fields. A trait the candidate does not have stays as it
+    // was, since a source does not know everything about it. Below the status line stand the
+    // sources the description was made from, with the addresses of their entries.
     void adopted(const shelf::Candidate& from) {
         const Lang& said = Lang::instance();
         const shelf::Card& card = from.card;
@@ -297,8 +306,8 @@ struct CardDialog::Held {
 
         picked = from;
 
-        // Pole plakatu staje w oknie dopiero przy kandydacie z plakatem (U1) — wcześniej byłoby
-        // wyłączonym paskiem bez znaczenia. Kandydat wybrany potem bez plakatu je gasi.
+        // The poster field joins the dialog only with a candidate that has a poster; before that it
+        // would be a meaningless disabled bar. A candidate chosen later without a poster disables it.
         const bool pictured = search && shelf::picturable(*search, from);
 
         if (poster && pictured && poster->parent() == nullptr) body->children().add(poster);
@@ -309,8 +318,9 @@ struct CardDialog::Held {
 
 namespace {
 
-// **Działy karty** (U2): tożsamość, opis, ludzie, identyfikatory — każdy pod rozdzielnikiem, bez
-// zakładek. Cecha należy do działu po swoim rodzaju; w dziale stoi w porządku tabeli reguł.
+// The sections of the card: identity, description, people, identifiers, each under a separator,
+// without tabs. A trait belongs to a section by its kind; within the section it stands in the order
+// of the rules table.
 enum class Part : std::uint8_t { identity, description, people, ids };
 
 constexpr std::array<std::pair<Part, const char*>, 4> parts{{{Part::identity, "identity"},
@@ -318,6 +328,7 @@ constexpr std::array<std::pair<Part, const char*>, 4> parts{{{Part::identity, "i
                                                              {Part::people, "people"},
                                                              {Part::ids, "ids"}}};
 
+// The section a trait belongs to.
 Part part_of(Trait trait) {
     switch (trait) {
         case Trait::original: return Part::identity;
@@ -329,12 +340,12 @@ Part part_of(Trait trait) {
     }
 }
 
-// Strona składana raz: działy po kolei, w każdym jego wiersze; etykiety wyrównane spacjami do
-// najszerszej na całej stronie, bo etykieta jest częścią wiersza, nie osobną kolumną — jak
-// w opcjach. Edytor stoi pod swoją etykietą, bo chce całej szerokości. Dział bez żadnej cechy nie
-// dostaje rozdzielnika.
 using Lines = std::vector<std::pair<std::string, std::shared_ptr<talcite::ui::Node>>>;
 
+// The page, built once: the sections in order, each with its rows; the labels are padded with
+// spaces to the widest on the whole page, because a label is part of its row, not a separate
+// column, as in the options. An editor stands below its label, because it wants the full width. A
+// section without any trait gets no separator.
 std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector<std::shared_ptr<Slot>>& slots,
                                            const Lang& said) {
     std::vector<std::pair<std::string, Lines>> sections;
@@ -400,6 +411,9 @@ std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector
 
 }
 
+// Builds the dialog for the item: the identity fields, a field for every trait the kind has, the
+// status and sources lines, the poster field when it can be used, and Write, Search the web and
+// Cancel.
 CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml codec, std::optional<shelf::Search> search,
                        talcite::Seam<talcite::ImageProvider> images)
     : talcite::ui::Form(Lang::instance().get("card", "title")), kept_(std::make_unique<Held>()) {
@@ -421,7 +435,7 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
 
     if (nature.by) kept_->by = std::make_shared<talcite::ui::Field>(48, who.by);
 
-    // Pola cech w porządku tabeli reguł, tylko dla tych, które rodzaj ma.
+    // The trait fields in the order of the rules table, only for the traits the kind has.
     for (const Rule& rule : shelf::rules())
         if (shelf::has(rule.kinds, who.kind))
             kept_->slots.push_back(std::make_shared<Slot>(rule, kept_->item.card.description, said));
@@ -433,10 +447,11 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
 
     if (kept_->by) lines.emplace_back(said.get("card", "by"), kept_->by);
 
-    // Treść: nagłówek, strona w przewijaku, wiersz stanu. Przewijak chce tyle, ile dostanie, a kolumna
-    // daje dzieciom po kolei — wysoka strona wypchnęłaby wiersz stanu za ramkę; stąd pudełko
-    // z życzeniem „tyle, ile chce strona, ale zostaw dwa wiersze": odstęp i stan. Przyciski
-    // formularz odkłada sam, zanim zapyta treść (`Form` w talcite liczy pokój od dołu).
+    // The body: the heading, the page in a scroller, the status line. A scroller wants as much as it
+    // gets, and a column gives to its children in turn, so a tall page would push the status line
+    // past the frame; hence a box that wants "as much as the page wants, but leave two rows": the
+    // gap and the status. The form sets the buttons aside itself before it asks the body (talcite's
+    // `Form` counts the room from the bottom).
     const auto heading = std::make_shared<talcite::ui::Span>(
         said.get("kind", nature.name) + " · " + talcite::fs::to_string(kept_->item.path.filename()));
 
@@ -449,12 +464,12 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
 
     const std::weak_ptr<talcite::ui::Scroll> midst = scrolled;
 
-    // Szerokość jak dawniej: do osiemdziesięciu kolumn z odstępem od krawędzi — przewijak chce całej,
-    // więc bez granicy karta na szerokim terminalu rozciągałaby się na cały ekran.
+    // The width is up to eighty columns with a gap from the edges: the scroller wants the full
+    // width, so without a limit the card would stretch across the whole screen of a wide terminal.
     const bool postering =
         kept_->search && kept_->images.bound() && (who.kind == shelf::Kind::movie || who.kind == shelf::Kind::album);
     const std::string made_of = composition(kept_->item);
-    // Pod stanem, przy karcie, która szuka w sieci, dwa wiersze na „Źródła:" z adresami.
+    // Below the status, for a card that searches the web, two rows for "Sources:" with addresses.
     const int below = (postering ? 3 : 2) + (kept_->search ? 2 : 0);
 
     const auto bounded = std::make_shared<talcite::ui::Box>([midst, below](talcite::ui::Size room) {
@@ -492,9 +507,10 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
 
     if (kept_->search) body()->children().add(kept_->whence);
 
-    // Pole plakatu powstaje, gdy karta może szukać w sieci, rodzaj ma plakat, a okno ma dekoder;
-    // do okna dochodzi przy wyborze kandydata z plakatem. Wiersz na nie pudełko strony trzyma od
-    // początku (`below`), żeby wybór nie przestawiał okna.
+    // The poster field is made when the card can search the web, the kind has a poster and the
+    // dialog has a decoder; it joins the dialog when a candidate with a poster is chosen. The page
+    // box keeps a row for it from the start (`below`), so that the choice does not rearrange the
+    // dialog.
     if (postering) {
         const char* tick = worded(who.kind).tick;
 
@@ -527,10 +543,10 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
         if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
     }
 
-    // **Szukaj w sieci** (L6c2b): kandydaci dla tytułu i roku z pól, w oknie kandydatów; wybór pobiera
-    // opis ze źródła — chyba że okno kandydatów już go ma — i wpisuje go do pól. Na dysk nic nie idzie:
-    // zapisuje dopiero „Zapisz", więc Anuluj zostawia plik, jaki był. Kłopot ze źródłem mówi się
-    // w wierszu stanu.
+    // Search the web: candidates for the title and year from the fields, in the candidates dialog;
+    // the choice fetches the description from the source (unless the candidates dialog already has
+    // it) and puts it into the fields. Nothing goes to disk: only Write writes, so Cancel leaves the
+    // file as it was. A problem with the source is told in the status line.
     if (online)
         (void)online->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             Held& mine = *kept_;
@@ -555,9 +571,9 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
 
                         talcite::ui::Modals* modals = layered(*this);
 
-                        // Obietnicę zwalniamy w ostatnim ogniwie, jak w oknie planu: zwolniona na
-                        // początku zabrałaby ze sobą `fail`, a kłopot z oknem kandydatów zostawiłby
-                        // wiersz stanu na „szukam".
+                        // The promise is released in the last link, as in the plan dialog: released
+                        // at the start, it would take `fail` with it, and a problem with the
+                        // candidates dialog would leave the status line at "searching".
                         if (modals == nullptr) {
                             self.seeking.reset();
 
@@ -623,8 +639,8 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
 
     kept_->write->primary(true);
 
-    // Bez miejsca na NFO (rodzaj bez NFO) albo bez dostawcy XML zapisu nie ma — przycisk wyłączony,
-    // a wiersz stanu mówi dlaczego, żeby człowiek nie zgadywał.
+    // Without a place for the NFO (a kind without NFO) or without an XML provider there is no
+    // writing: the button is disabled, and the status line says why, so the user does not guess.
     if (kept_->item.nfo.empty()) {
         kept_->write->enabled(false);
         kept_->status->text(said.get("card", "nowhere"));
@@ -656,9 +672,9 @@ CardDialog::CardDialog(shelf::Item item, shelf::Library library, codecs::Xml cod
 
 CardDialog::~CardDialog() = default;
 
-// Karta z pól: tożsamość z pól tożsamości (rodzaj, numer i rodzic zostają — o nich mówi miejsce
-// na półce, nie okno), opis z cech, których pole nie jest puste. Zły tekst rzuca
-// `invalid_argument` z nazwą pola.
+// The card from the fields: the identity from the identity fields (the kind, number and parent
+// stay, since the place on the shelf tells them, not the dialog), the description from the traits
+// whose field is not empty. Bad text throws `invalid_argument` with the field's name.
 shelf::Card CardDialog::value() const {
     const Lang& said = Lang::instance();
 
@@ -683,15 +699,15 @@ shelf::Card CardDialog::value() const {
         if (const std::optional<Value> value = slot->value(given, known ? *known : std::vector<Actor>{}))
             made.description.set(slot->trait(), *value);
 
-    // To samo sprawdzenie, co przy nazwie z dysku: tabela rodzajów obiecuje je przy każdym wejściu.
+    // The same check as for a name from disk: the kinds table promises it at every entry point.
     if (!shelf::valid(made.identity)) throw std::invalid_argument{said.get("card", "unsound")};
 
     return made;
 }
 
-// Zapis: sprawdzenie karty od razu, na wątku głównym, żeby błąd w polu nie kosztował ani jednego
-// odczytu; potem obietnica. Odczyt istniejącego pliku jest w niej, nie przy otwarciu okna —
-// okno otwiera się bez dysku, a plik mógł się zmienić, odkąd skan go widział.
+// Writing: the card is checked at once, on the main thread, so that an error in a field costs not a
+// single read; then the promise. Reading the existing file is inside it, not at the dialog's
+// opening: the dialog opens without the disk, and the file may have changed since the scan saw it.
 void CardDialog::write() {
     const Lang& said = Lang::instance();
 
@@ -714,16 +730,17 @@ void CardDialog::write() {
 
     const std::filesystem::path where = kept_->item.nfo;
 
-    // NFO leży w bibliotece człowieka, więc pisze się tak jak plik z edytora: przez `Rewrite`, drogą
-    // `auto` — dowiązanie zostaje dowiązaniem, prawa idą za celem, a porzucony zapis sprząta pula.
+    // The NFO lies in the user's library, so it is written like a file from the editor: through
+    // `Rewrite`, the automatic way. A link stays a link, the permissions follow the target, and an
+    // abandoned write is cleaned up by the pool.
     const Rewrite rewrite{where, Rewrite::Way::automatic};
 
     const codecs::Xml codec = kept_->codec;
     const shelf::Layout layout = kept_->on.layout;
     const std::weak_ptr<CardDialog> weak = std::static_pointer_cast<CardDialog>(shared_from_this());
 
-    // Plakat idzie z zapisem, gdy pole stoi w oknie, jest zaznaczone i włączone — czyli wybrany
-    // kandydat go ma.
+    // The poster goes with the writing when its field stands in the dialog, is ticked and is
+    // enabled, that is, when the chosen candidate has one.
     const std::optional<shelf::Candidate> wanted =
         kept_->poster && kept_->poster->parent() != nullptr && kept_->poster->enabled() && kept_->poster->ticked()
             ? kept_->picked
@@ -763,7 +780,8 @@ void CardDialog::write() {
 
                 if (!wanted) return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 
-                // Plakat po NFO: pobrany, sprawdzony (4.6) i zapisany tak jak NFO — przez `Rewrite`.
+                // The poster after the NFO: downloaded, checked, and written like the NFO, through
+                // `Rewrite`.
                 const auto aside = std::make_shared<std::optional<Rewrite>>();
 
                 return shelf::posted(*search, *wanted)
@@ -797,8 +815,8 @@ void CardDialog::write() {
 
                 if (!self) return;
 
-                // NFO stoi, a plakat nie doszedł: okno zostaje z powodem, a drugi zapis już go nie
-                // ponawia — pole plakatu gaśnie.
+                // The NFO stands but the poster did not arrive: the dialog stays with the reason, and
+                // a second writing does not retry it, since the poster field is unticked.
                 if (*noted) {
                     self->kept_->changed = true;
 
@@ -814,12 +832,16 @@ void CardDialog::write() {
     kept_->writing->start();
 }
 
+// Whether a writing is in progress; meanwhile the dialog cannot be closed.
 bool CardDialog::busy() const { return kept_->writing.has_value(); }
 
+// Whether anything was written to disk, so that the panel knows to look again.
 bool CardDialog::changed() const { return kept_->changed; }
 
+// The text of the status line.
 const std::string& CardDialog::status() const { return kept_->status->text(); }
 
+// The text of the sources line below the status.
 const std::string& CardDialog::whence() const { return kept_->whence->text(); }
 
 }

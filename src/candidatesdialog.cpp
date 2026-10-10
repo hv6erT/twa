@@ -32,17 +32,19 @@
 #include "pictures.hpp"
 #include "promises.hpp"
 
-// **Okno kandydatów** — wspólne dla okna planu i karty. U góry kandydaci z oceną, pod nimi szczegóły
-// kandydata pod kursorem: reżyseria, czas, źródła z adresami i początek zarysu, a pod nimi pola szukania ręcznego (tytuł
-// i rok, gdy są źródła). Szczegóły pobiera się **leniwie** — dopiero, gdy kursor stanie na kandydacie —
-// i pamięta do zamknięcia okna, więc powrót kursora nie pyta źródła drugi raz. Okno tylko wybiera:
-// `answer()` oddaje wybranego kandydata z listą, z której go wybrano (po szukaniu ręcznym to nowa
-// lista), albo „żaden z nich"; puste — Anuluj.
+// The candidates window, shared by the plan window and the card. At the top the candidates with
+// their scores; below them the details of the candidate under the cursor: direction, running time,
+// the sources with their addresses and the start of the outline; below those the fields of a manual
+// search (title and year, when there are sources). Details are fetched lazily, only when the cursor
+// stops on a candidate, and kept until the window closes, so the cursor coming back does not ask
+// the source a second time. The window only chooses: `answer()` hands back the chosen candidate
+// with the list it was chosen from (a new list after a manual search), or "None of them"; nothing
+// means Cancel.
 //
-// **Plakat na życzenie** (U2): P albo przycisk „Plakat" pobiera plakat kandydata pod kursorem,
-// sprawdza go tak samo jak plakat do biblioteki (`proven`) i stawia miniaturę obok szczegółów. Nic
-// nie idzie na dysk; okno pamięta plakaty do zamknięcia, więc powrót kursora pokazuje je od razu.
-// Bez dekodera albo bez źródeł przycisku nie ma.
+// Poster on request: the Poster button fetches the poster of the candidate under the cursor, checks
+// it the same way as a poster for the library (`proven`) and puts a thumbnail beside the details.
+// Nothing goes to disk; the window keeps the posters until it closes, so the cursor coming back
+// shows them at once. Without an image decoder or without sources there is no such button.
 namespace twa::ui {
 
 namespace {
@@ -50,30 +52,35 @@ namespace {
 constexpr int lettering = 40;
 constexpr int yearly = 6;
 
-// Szczegóły pod listą: tyle wierszy, żeby zmieścić reżyserię z czasem i dwa-trzy wiersze zarysu.
+// The details under the list: enough rows for the direction with the running time and two or three
+// lines of the outline.
 constexpr int described = 4;
 
-// Miejsce na miniaturę plakatu: obraz bierze z niego tyle, ile pozwala jego kształt. Przy plakacie
-// szczegóły rosną do jego wysokości.
+// The room for a poster thumbnail: the image takes as much of it as its shape allows. With a poster
+// the details grow to its height.
 constexpr talcite::ui::Size thumbnail{16, 10};
 
+// A score from 0 to 1 as a rounded percentage.
 std::string percent(double score) { return std::to_string(std::lround(score * 100.0)) + "%"; }
 
+// The candidate's original title, or an empty string when it is the same as the shown title.
 std::string original_of(const shelf::Candidate& one) {
     const std::string* original = one.card.description.get<std::string>(shelf::Trait::original);
 
     return original != nullptr && *original != one.card.identity.title ? *original : std::string{};
 }
 
+// The candidate's first year, or an empty string.
 std::string year_of(const shelf::Candidate& one) {
     return one.card.identity.years.from ? std::to_string(*one.card.identity.years.from) : std::string{};
 }
 
-// Klucz kandydata w pamięci szczegółów — ten sam kształt co w pamięci dopasowania.
+// The candidate's key in the cache of details, the same shape as in the matching cache.
 std::string keyed(const shelf::Candidate& one) { return one.source + ":" + one.id; }
 
-// Szczegóły jednym tekstem: reżyseria i czas w pierwszym wierszu, pod nim źródła z adresami, a pod nimi
-// zarys (albo fabuła). Źródła stoją przed zarysem, bo zarys bywa dłuższy niż miejsce pod listą.
+// The details as one text: direction and running time on the first line, the sources with their
+// addresses below it, and the outline (or the plot) below those. The sources come before the
+// outline, because the outline can be longer than the room under the list.
 std::string told(const shelf::Candidate& one, const shelf::Search& search, const Lang& said) {
     const shelf::Card& card = one.card;
 
@@ -114,6 +121,7 @@ std::string told(const shelf::Candidate& one, const shelf::Search& search, const
     return made;
 }
 
+// Adds a button with the text and the hot key of the candidates.KEY entry of the language file.
 std::shared_ptr<talcite::ui::Button> buttoned_as(talcite::ui::Form& form, const Lang& said, const char* key) {
     const std::shared_ptr<talcite::ui::Button> made = form.buttons().add(said.get("candidates", key, "text"));
 
@@ -152,7 +160,7 @@ struct CandidatesDialog::Held {
 
     std::optional<Answer> answer;
 
-    // Lista od nowa — przy otwarciu i po szukaniu ręcznym.
+    // Fills the list again, on opening and after a manual search.
     void listed() {
         const auto rows = std::make_shared<std::vector<talcite::ui::TableRow>>();
 
@@ -180,7 +188,8 @@ struct CandidatesDialog::Held {
         status->text(candidates.empty() ? Lang::instance().get("candidates", "empty") : std::string{" "});
     }
 
-    // Miniatura kandydata pod kursorem, gdy okno ją już ma; inaczej miejsce znika.
+    // Shows the thumbnail of the candidate under the cursor when the window already has it;
+    // otherwise its room disappears.
     void pictured() {
         const std::optional<std::size_t> at = current();
 
@@ -191,6 +200,7 @@ struct CandidatesDialog::Held {
             poster->clear();
     }
 
+    // The index of the candidate under the cursor, or nothing.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
@@ -200,6 +210,9 @@ struct CandidatesDialog::Held {
     }
 };
 
+// Builds the window for choosing among `candidates` for `wanted`. The manual search and the
+// Search button are there only with sources, and the Poster button only with sources and an image
+// decoder.
 CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
                                    talcite::Seam<talcite::ImageProvider> images)
     : talcite::ui::Form(filled(Lang::instance().get("candidates", "title"), {wanted.title})),
@@ -238,8 +251,8 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
     const std::weak_ptr<talcite::ui::Image> shown = kept.poster;
 
-    // Miniatura zajmuje miejsce tylko wtedy, gdy ją widać — pusty obraz nie chce nic; szczegóły
-    // dostają resztę wiersza.
+    // The thumbnail takes room only when it is visible (an empty image asks for nothing); the
+    // details get the rest of the row.
     const auto framed = std::make_shared<talcite::ui::Box>([shown](talcite::ui::Size room) {
         const auto image = shown.lock();
 
@@ -265,7 +278,8 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     telling->children().add(beside);
     body()->children().add(telling);
 
-    // Szukanie ręczne pod listą: ognisko przy otwarciu bierze lista, bo po to okno się otwiera.
+    // The manual search goes under the list; the list takes the focus on opening, because that is
+    // what the window is opened for.
     if (searchable) {
         const auto row = std::make_shared<talcite::ui::Row>(1);
 
@@ -302,8 +316,9 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
     kept.listed();
 
-    // Szczegóły za kursorem: z pamięci okna od razu, a bez niej — pytanie do źródła kandydata. Wynik
-    // wchodzi, jeśli kursor wciąż na nim stoi; inaczej czeka w pamięci na powrót kursora.
+    // The details follow the cursor: from the window's cache at once, and without it a question to
+    // the candidate's source. The result is shown if the cursor is still on that candidate;
+    // otherwise it waits in the cache for the cursor to come back.
     const auto followed = [this] {
         Held& mine = *kept_;
         const Lang& words = Lang::instance();
@@ -425,8 +440,9 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         return true;
     });
 
-    // Szukanie ręczne: tytuł i rok z pól, rodzaj z tego, czego szukano na początku. Rok, który nie
-    // jest liczbą, zatrzymuje szukanie zdaniem; pusty to brak roku.
+    // A manual search: title and year from the fields, the kind from what was searched for at the
+    // start. A year that is not a number stops the search with a sentence; an empty one means no
+    // year.
     const auto sought = [this, kind = wanted.kind, followed] {
         Held& mine = *kept_;
         const Lang& words = Lang::instance();
@@ -480,16 +496,17 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
             return true;
         });
 
-    // Enter w polu szukania szuka; pola stoją w oknie tylko wtedy, gdy są źródła.
+    // Enter in a search field searches; the fields are in the window only when there are sources.
     (void)on<talcite::ui::SubmitEvent>([sought](talcite::ui::SubmitEvent&) {
         sought();
 
         return true;
     });
 
-    // Plakat kandydata pod kursorem (albo okładka albumu, L12d): z pamięci okna od razu, inaczej
-    // z jego źródła albo ze źródła, które ma obraz dla jego karty. Bajty sprawdza i dekoduje pula;
-    // wynik wchodzi do pamięci zawsze, a na ekran — gdy kursor wciąż stoi na nim.
+    // The poster of the candidate under the cursor (or an album's cover): from the window's cache
+    // at once, otherwise from its source or from a source that has a picture for its card. The pool
+    // checks and decodes the bytes; the result always goes into the cache, and onto the screen when
+    // the cursor is still on that candidate.
     const auto fetched = [this] {
         Held& mine = *kept_;
 
@@ -533,9 +550,9 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
                                        self.posting.reset();
 
-                                       // Kłopot ze źródłem — także uścisk TLS z powodem — mówi się jak przy
-                                       // szczegółach; plik, który przyszedł, ale nie przeszedł sprawdzenia,
-                                       // ma swoje zdanie.
+                                       // Trouble with the source, a TLS handshake with a reason
+                                       // included, is reported as for the details; a file that
+                                       // arrived but failed the check has its own sentence.
                                        self.status->text(dynamic_cast<const shelf::SourceTrouble*>(&why) != nullptr ||
                                                                  shelf::insecure(why) != nullptr
                                                              ? troubled(why, Lang::instance())
@@ -567,6 +584,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
 CandidatesDialog::~CandidatesDialog() = default;
 
+// The user's choice, or nothing when the window was cancelled.
 std::optional<CandidatesDialog::Answer> CandidatesDialog::answer() const { return kept_->answer; }
 
 }

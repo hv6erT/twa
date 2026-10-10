@@ -12,17 +12,18 @@
 #include "filewindow.hpp"
 #include "dialogs.hpp"
 
-// Szukanie, zamiana, powtórzenie i skok do wiersza na kartce edytora. **Wzorzec jest jeden na
-// ekran**, nie na okno — tak samo działa mcedit. Edytor, na którym okno szukania działa, trzymamy
-// słabo: okno pliku zamknięte w międzyczasie nie ma czego przeszukiwać.
+// Search, replace, repeat and go-to-line on an editor page. There is one pattern per screen, not
+// per window, the same as in mcedit. The editor a search dialog works on is held weakly: a file
+// window closed in the meantime has nothing left to search.
 namespace twa::ui {
 
+// A finder that opens its dialogs on the given modal layer.
 Finder::Finder(std::shared_ptr<talcite::ui::Modals> modals) : modals_(std::move(modals)) {}
 
-// Szukanie na edytorze z tego, co człowiek wpisał. Od kursora — w przód od końca zaznaczenia,
-// żeby drugie szukanie nie stawało na tym samym trafieniu, w tył od początku. Bez zawijania:
-// koniec dokumentu mówi „nie znaleziono", jak mcedit. Zły wzorzec (wyrażenie, którego grzebień
-// nie przyjął) mówi swoim zdaniem.
+// Searches the editor for what the user entered, starting at the cursor: forward from the end of
+// the selection, so that a second search does not stop on the same hit, and backward from its
+// start. There is no wrapping: reaching the end of the document says "Search string not found",
+// as in mcedit. A bad pattern (an expression the comb rejected) reports its own message.
 bool Finder::found(Draft& draft, const Sought& how) {
     const Lang& said = Lang::instance();
     talcite::ui::Editor& page = *draft.editor();
@@ -45,9 +46,10 @@ bool Finder::found(Draft& draft, const Sought& how) {
     return false;
 }
 
-// F7 i F4: okno szukania albo zamiany na tym, co było ostatnio (`sought_`), a po OK — szukanie
-// albo zamiana na kartce, na której okno otwarto. Zamiana bez „wszystkie" zamienia to, co świeci,
-// jeśli jest dopasowaniem, i pokazuje następne; z „wszystkie" liczba zamian w komunikacie.
+// F7 and F4: the search or replace dialog filled with the last request (`sought_`); after OK, the
+// search or replacement runs on the page the dialog was opened on. Without "Replace all" a
+// replacement replaces the highlighted text if it is a match and shows the next one; with "Replace
+// all" a message tells the number of replacements.
 void Finder::search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode) {
     if (!held(*draft)) return;
 
@@ -101,7 +103,8 @@ void Finder::search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode
     modals_->open(made);
 }
 
-// Shift+F7: ostatnie szukanie raz jeszcze, bez okna. Bez ostatniego — okno, jak F7.
+// Shift+F7: the last search once more, without a dialog. With no last search it opens the dialog,
+// like F7.
 void Finder::repeat(const std::shared_ptr<Draft>& draft) {
     if (!held(*draft)) return;
 
@@ -114,8 +117,9 @@ void Finder::repeat(const std::shared_ptr<Draft>& draft) {
     (void)found(*draft, sought_);
 }
 
-// Alt+L: okno z jednym polem, numer wiersza liczony od jedynki, jak w wierszu stanu; w pole
-// wchodzi bieżący. Nie-liczba i zero nic nie robią — pusty napis i tak nie dochodzi (`Prompt`).
+// Alt+L: a dialog with one field for a line number counted from one, as in the status line; the
+// field starts with the current line. A non-number and zero do nothing; an empty text never
+// arrives anyway (`Prompt`).
 void Finder::jump(const std::shared_ptr<Draft>& draft) {
     if (!held(*draft)) return;
 

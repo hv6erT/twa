@@ -29,9 +29,9 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// **Udostępnianie na ekranie** (S1c): menu Polecenia → Udostępnij..., Zaproszenia..., Przyjęte...,
-// okna i rozmowa ekranu z prawdziwym demonem na pętli zwrotnej (`Panels::sharing_at`). Demon próby
-// stoi już, więc ekran go nie budzi.
+// Sharing on screen: the menu Command -> Share..., Invitations..., Received..., the dialogs, and the
+// screen talking to a real daemon over loopback (`Panels::sharing_at`). The trial's daemon is
+// already running, so the screen does not start it.
 
 namespace {
 
@@ -40,17 +40,21 @@ namespace stdfs = std::filesystem;
 using namespace sharing;
 using namespace std::chrono_literals;
 
+// The XML codec the panels read NFO files with.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Waits until the topmost dialog of the screen is a T.
 template <typename T>
 bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
 }
 
+// Waits until the panel shows the directory and has listed its entries.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
+// The first button with the given text under the node, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
 
@@ -60,18 +64,21 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
+// Collects the text fields under the node, in tree order.
 void fields(talcite::ui::Node& under, std::vector<talcite::ui::Field*>& into) {
     if (auto* mine = dynamic_cast<talcite::ui::Field*>(&under)) into.push_back(mine);
 
     for (std::size_t at = 0; at < under.children().many(); ++at) fields(*under.children()[at], into);
 }
 
+// Collects the selects under the node, in tree order.
 void gathered_selects(talcite::ui::Node& under, std::vector<talcite::ui::Select*>& into) {
     if (auto* mine = dynamic_cast<talcite::ui::Select*>(&under)) into.push_back(mine);
 
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered_selects(*under.children()[at], into);
 }
 
+// The text fields of the topmost dialog.
 std::vector<talcite::ui::Field*> fields(twa::ui::Panels& one) {
     std::vector<talcite::ui::Field*> made;
 
@@ -80,12 +87,14 @@ std::vector<talcite::ui::Field*> fields(twa::ui::Panels& one) {
     return made;
 }
 
+// Presses the button with the given text in the topmost dialog, keeping the dialog alive meanwhile.
 void picked(twa::ui::Panels& one, const std::string& text) {
     const std::shared_ptr<talcite::ui::Node> window = one.modals()->current()->shared_from_this();
 
     if (talcite::ui::Button* found = button(*window, text); found != nullptr) found->pick();
 }
 
+// The screen rendered at 120 by 34, as text, one line per row.
 std::string screen(twa::ui::Panels& one) {
     const talcite::View made = one.render({{0, 0}, {120, 34}});
 
@@ -96,17 +105,20 @@ std::string screen(twa::ui::Panels& one) {
     return all;
 }
 
+// Whether the text is anywhere on the screen now.
 bool says(twa::ui::Panels& one, const std::string& what) { return screen(one).find(what) != std::string::npos; }
 
+// Waits until the text appears on the screen.
 bool soon_says(talcite::Loop& loop, twa::ui::Panels& one, const std::string& what) {
     return awaited(loop, [&one, &what] { return says(one, what); });
 }
 
-// Ustawienia próby w jej katalogu; biblioteka filmów, gdy próba jej potrzebuje.
+// The trial's settings in its own directory, and a film library when the trial needs one.
 struct Desk {
     stdfs::path root;
     twa::Settings settings;
 
+    // Creates the trial directory and the settings file inside it.
     explicit Desk(const std::string& name)
         : root(nooked(name)), settings(root / "ustawienia" / "settings.json") {
         std::error_code why;
@@ -114,6 +126,7 @@ struct Desk {
         stdfs::create_directories(root / "ustawienia", why);
     }
 
+    // Creates a film library and makes it the only one in the settings; returns its root.
     stdfs::path library() {
         const stdfs::path made = root / "Filmy";
 
@@ -129,6 +142,7 @@ struct Desk {
     }
 };
 
+// The invitations the daemon listed, skipping any it does not understand.
 std::vector<twa::share::Invitation> invitations_of(const talcite::json::Value* list) {
     std::vector<twa::share::Invitation> made;
 
@@ -140,17 +154,19 @@ std::vector<twa::share::Invitation> invitations_of(const talcite::json::Value* l
     return made;
 }
 
-// Router, który otwiera port pod podanym adresem zewnętrznym — od razu i zawsze.
+// A router that opens a port at the given external address, at once and always.
 class Doorman : public twa::share::Porter {
 public:
     explicit Doorman(talcite::net::Address outside) : outside_(std::move(outside)) {}
 
+    // Opens the port at once over UPnP, at the external address.
     [[nodiscard]] talcite::Promise<talcite::net::Opening> opened(std::uint16_t inside, std::chrono::seconds lasting) override {
         const talcite::net::Opening made{talcite::net::Opener::upnp, talcite::net::Carrier::tcp, inside, outside_, lasting};
 
         return talcite::Promise<talcite::net::Opening>{[made](auto resolve, auto) { resolve(made); }};
     }
 
+    // Closing always succeeds.
     [[nodiscard]] talcite::Promise<void> closed(talcite::net::Opening) override {
         return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
     }
@@ -159,6 +175,7 @@ private:
     talcite::net::Address outside_;
 };
 
+// Waits, within the patience, until the daemon reports an open door in its whereabouts.
 bool opened_door(const Giving& giving) {
     const auto until = std::chrono::steady_clock::now() + patience;
 
@@ -175,6 +192,7 @@ bool opened_door(const Giving& giving) {
     return false;
 }
 
+// Opens the Command menu with F9 and C, then picks the item with the given letter.
 void commanded(twa::ui::Panels& one, char32_t letter) {
     (void)one.render({{0, 0}, {120, 34}});
     ought(pressed(one, talcite::ui::Code::f9));
@@ -184,7 +202,7 @@ void commanded(twa::ui::Panels& one, char32_t letter) {
 
 }
 
-TRIAL("Udostępnianie na ekranie: Udostępnij z panelu zakłada zaproszenie i pokazuje kod z adresami") {
+TRIAL("Sharing on screen: Share from the panel creates an invitation and shows the code with addresses") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-udostepnij");
@@ -212,7 +230,8 @@ TRIAL("Udostępnianie na ekranie: Udostępnij z panelu zakłada zaproszenie i po
     ought(says(one, "Give the code"));
     ought(says(one, "The router did not open a port"));
 
-    // Adresy z tej sieci takie, jakie zna demon — albo „none", gdy ten komputer żadnych nie ma.
+    // The addresses in this network as the daemon knows them, or "none" when this computer has
+    // none.
     const twa::share::Answer where = giving.asked("where");
     const talcite::json::Value* place = where.ok ? talcite::json::member(*where.ok, "where") : nullptr;
     const talcite::json::Value* near = place != nullptr ? talcite::json::member(*place, "near") : nullptr;
@@ -233,7 +252,7 @@ TRIAL("Udostępnianie na ekranie: Udostępnij z panelu zakłada zaproszenie i po
     }
 }
 
-TRIAL("Udostępnianie na ekranie: okno zaproszenia pilnuje liczb i rodzajów") {
+TRIAL("Sharing on screen: the invitation dialog checks numbers and kinds") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-liczby");
@@ -293,7 +312,7 @@ TRIAL("Udostępnianie na ekranie: okno zaproszenia pilnuje liczb i rodzajów") {
     }
 }
 
-TRIAL("Udostępnianie na ekranie: bez wskazania i bez demona — zdanie, nie okno") {
+TRIAL("Sharing on screen: without a selection and without a daemon, a message instead of a dialog") {
     talcite::Loop loop;
 
     Desk desk{"twa-ekran-bez"};
@@ -317,7 +336,8 @@ TRIAL("Udostępnianie na ekranie: bez wskazania i bez demona — zdanie, nie okn
 
     one.modals()->close();
 
-    // „Ten komputer" pokazuje miejsca, nie rzeczy do udostępnienia — kursor na nich to też nic.
+    // "This computer" shows places, not things to share, so the cursor on them points at nothing
+    // either.
     one.visit(one.left(), {});
 
     ought(awaited(loop, [&one] { return one.left()->computer(); }));
@@ -333,7 +353,7 @@ TRIAL("Udostępnianie na ekranie: bez wskazania i bez demona — zdanie, nie okn
     ought(soon_says(loop, one, "Sharing refused"));
 }
 
-TRIAL("Udostępnianie na ekranie: wykaz zaproszeń wstrzymuje, wznawia i odwołuje") {
+TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-wykaz");
@@ -352,7 +372,8 @@ TRIAL("Udostępnianie na ekranie: wykaz zaproszeń wstrzymuje, wznawia i odwołu
     ought(says(one, code.label));
     ought(says(one, "active"));
 
-    // Zmiana spoza okna (inna kopia twa, wygaśnięcie) przychodzi zdarzeniem do otwartego okna.
+    // A change from outside the dialog (another copy of twa, an expiry) reaches the open dialog as
+    // an event.
     const auto* open = one.modals()->current();
 
     ought(giving.asked("extend", talcite::json::Object{{"invitation", talcite::json::Value{id}}, {"until", talcite::json::Value{std::int64_t{1}}}}).ok.has_value());
@@ -387,7 +408,8 @@ TRIAL("Udostępnianie na ekranie: wykaz zaproszeń wstrzymuje, wznawia i odwołu
     ought(awaited(loop, [&giving, id = id] { return giving.invitation(id) && giving.invitation(id)->revoked; }));
     ought(soon_says(loop, one, "revoked"));
 
-    // Inny demon (inny katalog ulotny): ekran rozmawia odtąd z nim, nie ze starym.
+    // Another daemon (another runtime directory): from now on the screen talks to it, not to the
+    // old one.
     one.modals()->close();
 
     const Film other = filmed("twa-ekran-wykaz-drugi");
@@ -406,9 +428,9 @@ TRIAL("Udostępnianie na ekranie: wykaz zaproszeń wstrzymuje, wznawia i odwołu
     ought(!says(one, "Dla Ani"));
 }
 
-// Pobranie, które przyszło puste (w zakresie nie było nic z wybranych rodzajów): „Do biblioteki"
-// mówi, że nic nie przyszło, zamiast otwierać pusty plan.
-TRIAL("Udostępnianie na ekranie: puste pobranie nie idzie do biblioteki") {
+// A download that came back empty (the scope held nothing of the chosen kinds): "Into the library"
+// says that nothing arrived instead of opening an empty plan.
+TRIAL("Sharing on screen: an empty download does not go into the library") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-ekran-puste");
@@ -440,9 +462,9 @@ TRIAL("Udostępnianie na ekranie: puste pobranie nie idzie do biblioteki") {
     ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
 }
 
-// Router dał adres, który sam nie jest publiczny (CGNAT): okno kodu mówi wprost, że ze świata nikt
-// tu nie wejdzie, a ostrzeżenia o zamkniętym porcie już nie ma.
-TRIAL("Udostępnianie na ekranie: kod za CGNAT ostrzega, że ze świata nikt nie wejdzie") {
+// The router got an address that is not public itself (CGNAT): the code dialog says plainly that
+// nobody gets here from outside, and the warning about a closed port is gone.
+TRIAL("Sharing on screen: a code behind CGNAT warns that nobody gets in from outside") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-cgnat");
@@ -467,8 +489,8 @@ TRIAL("Udostępnianie na ekranie: kod za CGNAT ostrzega, że ze świata nikt nie
     ought(!says(one, "did not open a port"));
 }
 
-// Pobieranie, które właśnie idzie, wykaz pokazuje jako „pobiera"; „Odwołaj" z okna je kończy.
-TRIAL("Udostępnianie na ekranie: trwające pobieranie widać w przyjętych i da się je odwołać") {
+// A download in progress shows in the list as "fetching"; "Stop" in the dialog ends it.
+TRIAL("Sharing on screen: a running download shows among the received and can be stopped") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-trwa");
@@ -522,8 +544,9 @@ TRIAL("Udostępnianie na ekranie: trwające pobieranie widać w przyjętych i da
     ought(soon_says(loop, one, "Nothing received yet"));
 }
 
-// Z drugiej strony: przyjęcie zaproszenia z okna, postęp w wykazie i wrzucenie do biblioteki.
-TRIAL("Udostępnianie na ekranie: przyjęte przychodzi i idzie do biblioteki przez plan") {
+// From the other side: accepting an invitation from the dialog, the progress in the list, and
+// dropping the result into the library.
+TRIAL("Sharing on screen: a received download arrives and goes into the library through the plan") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-przyjete");
@@ -534,8 +557,8 @@ TRIAL("Udostępnianie na ekranie: przyjęte przychodzi i idzie do biblioteki prz
     const stdfs::path library = desk.root / "Inne filmy";
     const stdfs::path series = desk.root / "Muzyka";
 
-    // Dwie biblioteki filmów i jedna muzyki: okno przyjęcia daje wybór tylko spośród filmów, a gotowe
-    // idzie do tej, którą wybrano, nie do pierwszej z brzegu.
+    // Two film libraries and one music library: the accept dialog offers only the film ones, and the
+    // finished download goes to the chosen one, not to whichever comes first.
     for (const stdfs::path& each : {library, series}) {
         std::error_code why;
 
@@ -607,7 +630,7 @@ TRIAL("Udostępnianie na ekranie: przyjęte przychodzi i idzie do biblioteki prz
     if (const auto* plan = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current())) same(plan->plan().library.root, library);
 }
 
-TRIAL("Udostępnianie na ekranie: przyjęte z plikiem, który program antywirusowy uznał za groźny, nie idzie do biblioteki") {
+TRIAL("Sharing on screen: a download with a file the antivirus flagged as dangerous does not go into the library") {
 #ifndef _WIN32
     talcite::Loop loop;
 
@@ -638,8 +661,8 @@ TRIAL("Udostępnianie na ekranie: przyjęte z plikiem, który program antywiruso
 
     ought(awaited(loop, [&one] { return says(one, "flagged: Heat.srt"); }));
 
-    // Pod zdaniem nie czeka plan: jedyny korzeń trzyma groźny plik, więc nie ma czego wrzucać. Plan
-    // liczy się chwilę, więc czekamy dłużej niż kilka obrotów.
+    // No plan waits under the message: the only root holds the dangerous file, so there is nothing
+    // to drop in. A plan takes a moment to compute, so the wait is longer than a few turns.
     one.modals()->close();
 
     for (int turn = 0; turn < 100; ++turn) {
@@ -649,7 +672,8 @@ TRIAL("Udostępnianie na ekranie: przyjęte z plikiem, który program antywiruso
 
     ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
 
-    // Skan wyłączony: to samo przyjęte idzie prosto do planu, bez pytania i bez skanera.
+    // Scanning turned off: the same download goes straight to the plan, without a question and
+    // without a scanner.
     desk.settings.set("share", "scan", std::string{"off"});
 
     commanded(one, U'e');

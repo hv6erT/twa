@@ -30,9 +30,9 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// Dopasowanie planu do źródeł — na atrapie źródła, która odpowiada z tabeli: tytuł z rozpoznania →
-// kandydaci albo kłopot. Plan i dopasowanie biegną na puli i nie wracają na pętlę, więc próby czekają
-// na obietnicę wprost.
+// Matching a plan against sources, on a fake source that answers from a table: the recognized title
+// gives candidates or a trouble. The plan and the matching run on the pool and do not return to the
+// loop, so the trials wait for the promise directly.
 
 using namespace twa::shelf;
 
@@ -40,8 +40,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path from UTF-8 text.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// The path as text with forward slashes, so that expectations read the same on Windows.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
 
@@ -50,6 +52,7 @@ std::string slashed(const stdfs::path& one) {
     return made;
 }
 
+// Writes a file at the relative path under the root, creating its folders; returns its full path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / pathed(relative);
 
@@ -62,10 +65,13 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// A Jellyfin film library at the root.
 Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
 
+// The local plan of the library, without sources, waited for.
 Plan plan(const Library& on) { return planned(on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}).await(); }
 
+// A film candidate of the fake source, with the poster path /id.jpg and an optional original title.
 Candidate movie(std::string title, std::optional<int> year, std::string id, std::string original = {}) {
     Candidate made;
 
@@ -80,30 +86,39 @@ Candidate movie(std::string title, std::optional<int> year, std::string id, std:
     return made;
 }
 
-// Odpowiedź atrapy na jeden tytuł: kandydaci albo kłopot.
+// The fake's answer to one title: candidates, a source trouble, or a TLS handshake refusal.
 struct Answer {
     std::vector<Candidate> candidates;
     std::optional<SourceTrouble::Why> trouble;
     std::optional<talcite::net::TlsTrouble::Why> handshake;
 };
 
+// A fake source answering from a table by title; it counts the searches and records the titles
+// asked for.
 class Scripted : public Source {
 public:
+    // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 
+    // A fake with the answer table; with `movies` false it suits no kind.
     explicit Scripted(std::map<std::string, Answer> answers, bool movies = true)
         : answers_(std::move(answers)), movies_(movies) {}
 
+    // The name the program shows for this source.
     [[nodiscard]] std::string_view name() const override { return "atrapa"; }
 
 
+    // The id stored with candidates and in the match memory.
     [[nodiscard]] std::string_view id() const override { return "atrapa"; }
 
+    // Films only, unless built with `movies` false.
     [[nodiscard]] bool suits(Kind kind) const override { return movies_ && kind == Kind::movie; }
 
+    // Counts and records the question, then answers from the table: candidates, a TLS refusal or a
+    // source trouble; an unknown title gets an empty list.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
         calls.fetch_add(1);
 
@@ -118,13 +133,13 @@ public:
 
         return talcite::Promise<std::vector<Candidate>>{[answer](auto resolve, auto reject) {
             if (answer.handshake) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*answer.handshake, "Uścisk odrzucony.", "api.atrapa.test"}));
+                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*answer.handshake, "Handshake rejected.", "api.atrapa.test"}));
 
                 return;
             }
 
             if (answer.trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*answer.trouble, "Atrapa odmawia."}));
+                reject(std::make_exception_ptr(SourceTrouble{*answer.trouble, "The fake refuses."}));
 
                 return;
             }
@@ -133,10 +148,12 @@ public:
         }};
     }
 
+    // The candidate's own card, unchanged.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
 
+    // The titles asked for so far, sorted, since the pool asks in any order.
     [[nodiscard]] std::vector<std::string> asked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
@@ -157,21 +174,26 @@ private:
     std::vector<std::string> asked_;
 };
 
-// Atrapa, która trzyma odpowiedzi, dopóki próba ich nie puści — żeby policzyć, ile pytań jest naraz
-// w locie. Puszczone odpowiadają pustą listą.
+// A fake that holds its answers until the trial releases them, so that we can count how many
+// questions are in flight at once. Released answers give an empty list.
 class Parked : public Source {
 public:
+    // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 
+    // The name the program shows for this source.
     [[nodiscard]] std::string_view name() const override { return "parking"; }
 
+    // The id stored with candidates.
     [[nodiscard]] std::string_view id() const override { return "parking"; }
 
+    // This fake serves every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Parks the answer until `released`.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[this](auto resolve, auto) {
             const std::lock_guard<std::mutex> held{guard_};
@@ -180,16 +202,19 @@ public:
         }};
     }
 
+    // The candidate's own card, unchanged.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
 
+    // How many answers are parked, that is, how many questions are in flight.
     [[nodiscard]] std::size_t parked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
         return waiting_.size();
     }
 
+    // Answers every parked question with an empty list.
     void released() {
         std::vector<talcite::Promise<std::vector<Candidate>>::Resolve> going;
 
@@ -207,6 +232,8 @@ private:
     std::vector<talcite::Promise<std::vector<Candidate>>::Resolve> waiting_;
 };
 
+// The answer table: heat and goraczka give the same Heat (1995), solaris gives both Solaris films,
+// and popsute gives a broken exchange.
 const std::map<std::string, Answer>& table() {
     static const std::map<std::string, Answer> made{
         {"heat", Answer{{movie("Gorączka", 1995, "949", "Heat")}, std::nullopt}},
@@ -218,6 +245,7 @@ const std::map<std::string, Answer>& table() {
     return made;
 }
 
+// A search over the one fake in pl-PL with en-US as a fallback, keeping at most `most` candidates.
 Search searched(const std::shared_ptr<Scripted>& one, std::size_t most = 8) {
     Search made;
 
@@ -228,24 +256,28 @@ Search searched(const std::shared_ptr<Scripted>& one, std::size_t most = 8) {
     return made;
 }
 
+// The library's plan matched against the fake, waited for.
 Plan hunted(const Library& on, const std::shared_ptr<Scripted>& one, std::shared_ptr<Tally> tally = {}) {
     return matched(plan(on), searched(one), twa::codecs::json(), std::move(tally)).await();
 }
 
+// The item that starts at the relative path; throws when there is none.
 const Placement& at(const Plan& from, const std::string& relative) {
     for (const Placement& one : from.placements)
         if (slashed(one.from) == relative) return one;
 
-    throw std::runtime_error{"Nie ma pozycji " + relative + "."};
+    throw std::runtime_error{"There is no item " + relative + "."};
 }
 
+// The index of the item that starts at the relative path; throws when there is none.
 std::size_t index_of(const Plan& from, const std::string& relative) {
     for (std::size_t made = 0; made < from.placements.size(); ++made)
         if (slashed(from.placements[made].from) == relative) return made;
 
-    throw std::runtime_error{"Nie ma pozycji " + relative + "."};
+    throw std::runtime_error{"There is no item " + relative + "."};
 }
 
+// The content of the library's match memory, .twa/matches.json; empty when there is none.
 std::string remembered(const stdfs::path& root) {
     std::ifstream input{root / ".twa" / "matches.json", std::ios::binary};
 
@@ -254,7 +286,7 @@ std::string remembered(const stdfs::path& root) {
 
 }
 
-TRIAL("Dopasowanie: niepewna pozycja idzie za kandydatem, który rozstrzyga") {
+TRIAL("Matching: a doubtful item follows the candidate that settles it") {
     const stdfs::path root = nooked("twa-dopasowanie-pewne");
 
     put(root, "heat.mkv");
@@ -278,16 +310,17 @@ TRIAL("Dopasowanie: niepewna pozycja idzie za kandydatem, który rozstrzyga") {
     same(slashed(std::get<Moved>(one.steps[1]).to), std::string{"Heat (1995)/Heat (1995).mkv"});
     same(slashed(std::get<Moved>(one.steps[2]).to), std::string{"Heat (1995)/Heat (1995).en.srt"});
 
-    // Za kandydatem idzie też NFO z jego opisem (L7) — ostatnie, nowe, pod nazwą wideo.
+    // Following the candidate also brings an NFO with its description: the last step, new, under
+    // the video's name.
     ought(std::get<Wrote>(one.steps[3]) == (Wrote{"Heat (1995)/Heat (1995).nfo", true}));
 
-    // Rozpoznanie lokalne zostaje, jakie było — do niego wraca cofnięcie wyboru.
+    // The local recognition stays as it was; undoing the pick returns to it.
     same(one.recognition->identity.title, at(local, "heat.mkv").recognition->identity.title);
     ought(made.hitches.empty());
     ought(made.clashes.empty());
 }
 
-TRIAL("Dopasowanie: bez rozstrzygnięcia pozycja czeka z kandydatami") {
+TRIAL("Matching: without a settling candidate the item waits with its candidates") {
     const stdfs::path root = nooked("twa-dopasowanie-remake");
 
     put(root, "solaris.mkv");
@@ -304,7 +337,7 @@ TRIAL("Dopasowanie: bez rozstrzygnięcia pozycja czeka z kandydatami") {
     same(one.candidates.front().candidate.id, std::string{"593"});
 }
 
-TRIAL("Dopasowanie: pozycje pewne i w porządku nie pytają źródła") {
+TRIAL("Matching: certain and tidy items do not ask the source") {
     const stdfs::path root = nooked("twa-dopasowanie-pewne-bez-pytan");
 
     put(root, "Heat (1995)/Heat (1995).mkv");
@@ -321,7 +354,7 @@ TRIAL("Dopasowanie: pozycje pewne i w porządku nie pytają źródła") {
     ought(!stdfs::exists(root / ".twa" / "matches.json"));
 }
 
-TRIAL("Dopasowanie: źródło nie pasujące do rodzaju nie jest pytane") {
+TRIAL("Matching: a source that does not suit the kind is not asked") {
     const stdfs::path root = nooked("twa-dopasowanie-rodzaj");
 
     put(root, "heat.mkv");
@@ -333,7 +366,7 @@ TRIAL("Dopasowanie: źródło nie pasujące do rodzaju nie jest pytane") {
     same(at(made, "heat.mkv").standing, Standing::doubtful);
 }
 
-TRIAL("Dopasowanie: brak klucza to jeden kłopot i źródło zamknięte do końca") {
+TRIAL("Matching: a missing key is one hitch and closes the source for the rest of the run") {
     const stdfs::path root = nooked("twa-dopasowanie-klucz");
 
     std::map<std::string, Answer> keyless;
@@ -350,16 +383,16 @@ TRIAL("Dopasowanie: brak klucza to jeden kłopot i źródło zamknięte do końc
     same(made.hitches.size(), std::size_t{1});
     same(made.hitches.front().source, std::string{"atrapa"});
     ought(made.hitches.front().why == SourceTrouble::Why::keyless);
-    same(made.hitches.front().said, std::string{"Atrapa odmawia."});
+    same(made.hitches.front().said, std::string{"The fake refuses."});
 
-    // Po pierwszej odmowie nikt już nie pyta: najwyżej tyle pytań, ile pomp szło naraz.
+    // After the first refusal nobody asks any more: at most as many questions as pumps ran at once.
     ought(source->calls.load() <= 4);
     same(tally->done.load(), std::size_t{8});
 
     for (const Placement& one : made.placements) same(one.standing, Standing::doubtful);
 }
 
-TRIAL("Dopasowanie: zepsuta rozmowa nie zamyka źródła") {
+TRIAL("Matching: a broken exchange does not close the source") {
     const stdfs::path root = nooked("twa-dopasowanie-zepsute");
 
     put(root, "popsute.mkv");
@@ -374,10 +407,11 @@ TRIAL("Dopasowanie: zepsuta rozmowa nie zamyka źródła") {
     same(source->asked(), (std::vector<std::string>{"heat", "popsute"}));
 }
 
-// Odmowa uścisku TLS z powodem trafia do planu z powodem i nazwą serwera — raz na źródło i powód, bo
-// każde następne pytanie skończy się tak samo; inny powód to osobny kłopot. Źródła nie zamyka: to
-// zepsuta rozmowa, nie klucz. Uścisk bez powodu to zwykła zepsuta rozmowa.
-TRIAL("Dopasowanie: odmowa uścisku TLS w planie z powodem i nazwą serwera") {
+// A TLS handshake refusal with a reason reaches the plan with the reason and the server name, once
+// per source and reason, because every further question will end the same way; another reason is
+// a separate hitch. It does not close the source: it is a broken exchange, not a key. A handshake
+// without a reason is an ordinary broken exchange.
+TRIAL("Matching: a TLS handshake refusal reaches the plan with the reason and the server name") {
     const stdfs::path root = nooked("twa-dopasowanie-uscisk");
 
     std::map<std::string, Answer> refused;
@@ -405,7 +439,7 @@ TRIAL("Dopasowanie: odmowa uścisku TLS w planie z powodem i nazwą serwera") {
     for (const Hitch& one : made.hitches) {
         same(one.source, std::string{"atrapa"});
         ought(one.why == SourceTrouble::Why::broken);
-        same(one.said, std::string{"Uścisk odrzucony."});
+        same(one.said, std::string{"Handshake rejected."});
 
         if (one.secure == talcite::net::TlsTrouble::Why::other) {
             ++plain;
@@ -425,7 +459,7 @@ TRIAL("Dopasowanie: odmowa uścisku TLS w planie z powodem i nazwą serwera") {
     same(plain, std::size_t{1});
 }
 
-TRIAL("Dopasowanie: dwie pozycje za jednym kandydatem kolidują") {
+TRIAL("Matching: two items following one candidate clash") {
     const stdfs::path root = nooked("twa-dopasowanie-kolizja");
 
     put(root, "heat.mkv");
@@ -439,7 +473,7 @@ TRIAL("Dopasowanie: dwie pozycje za jednym kandydatem kolidują") {
     same(slashed(made.clashes.front().at), std::string{"Heat (1995)"});
 }
 
-TRIAL("Dopasowanie: kandydatów najwyżej tylu, ile każe wyszukanie") {
+TRIAL("Matching: at most as many candidates as the search allows") {
     const stdfs::path root = nooked("twa-dopasowanie-ilu");
 
     put(root, "solaris.mkv");
@@ -449,11 +483,11 @@ TRIAL("Dopasowanie: kandydatów najwyżej tylu, ile każe wyszukanie") {
 
     same(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
 
-    // Jeden kandydat po przycięciu rozstrzyga — przycina się po ocenie, nie przed.
+    // One candidate left after trimming settles the item: trimming comes after ranking, not before.
     same(at(made, "solaris.mkv").standing, Standing::certain);
 }
 
-TRIAL("Dopasowanie: przerwane przed startem niczego nie pyta") {
+TRIAL("Matching: halted before the start, it asks nothing") {
     const stdfs::path root = nooked("twa-dopasowanie-przerwane");
 
     put(root, "heat.mkv");
@@ -473,7 +507,7 @@ TRIAL("Dopasowanie: przerwane przed startem niczego nie pyta") {
     ought(at(made, "heat.mkv").candidates.empty());
 }
 
-TRIAL("Pamięć: drugi przebieg nie pyta sieci, zmieniony plik — pyta") {
+TRIAL("Cache: a second run does not ask the network, a changed file does") {
     const stdfs::path root = nooked("twa-pamiec-drugi");
 
     put(root, "heat.mkv");
@@ -510,23 +544,27 @@ TRIAL("Pamięć: drugi przebieg nie pyta sieci, zmieniony plik — pyta") {
     same(third->asked(), (std::vector<std::string>{"heat"}));
 }
 
-// Szew JSON, który czyta jak prawdziwy, a każdego zapisu odmawia — tak wygląda pamięć, której nie da się
-// zapisać (pełny dysk, napis, którego JSON nie przyjmie).
+// A JSON seam that reads like the real one and refuses every write: this is what a memory that
+// cannot be saved looks like (a full disk, a string JSON does not accept).
 class Unwritable : public talcite::Codec<talcite::json::Value> {
 public:
+    // The codec's name.
     [[nodiscard]] std::string_view name() const override { return "unwritable"; }
 
+    // Decodes with the program's real JSON codec.
     [[nodiscard]] std::string decode(const talcite::Bytes& given, talcite::json::Value& into) override {
         return twa::codecs::json().provider().decode(given, into);
     }
 
+    // Refuses every encoding with "no room".
     [[nodiscard]] std::string encode(const talcite::json::Value&, talcite::Bytes&) override { return "no room"; }
 };
 
-// Pamięć, której nie da się zapisać, nie psuje planu: dopasowanie kończy się z kandydatami, a następny
-// przebieg po prostu pyta sieć. Wcześniej odmowa zapisu rzucała, zanim powstała obietnica zapisu,
-// i dopasowanie nie rozstrzygało się nigdy — okno planu czekało bez końca.
-TRIAL("Pamięć: odmowa zapisu nie zatrzymuje dopasowania") {
+// A memory that cannot be saved does not spoil the plan: the matching ends with candidates, and the
+// next run simply asks the network. The refusal must come as a rejected promise; an exception
+// thrown before the save's promise exists would leave the matching unsettled forever and the plan
+// window waiting without end.
+TRIAL("Cache: a refused save does not stop the matching") {
     const stdfs::path root = nooked("twa-pamiec-odmowa");
 
     put(root, "heat.mkv");
@@ -540,9 +578,9 @@ TRIAL("Pamięć: odmowa zapisu nie zatrzymuje dopasowania") {
     ought(!stdfs::exists(root / ".twa" / "matches.json"));
 }
 
-// Pozycja o nazwie spoza UTF-8 (katalog w Latin-1 ze starego archiwum): pamięć zapisuje się postacią
-// przechowaną, a drugi przebieg ją rozpoznaje i nie pyta sieci — dawniej zapis pamięci odmawiał.
-TRIAL("Pamięć: pozycja o nazwie spoza UTF-8 zapisuje się i wraca") {
+// An item with a name outside UTF-8 (a folder in Latin-1 from an old archive): the memory is saved
+// in the stored form, and the second run recognizes it and does not ask the network.
+TRIAL("Cache: an item with a non-UTF-8 name is saved and comes back") {
 #ifndef _WIN32
     const stdfs::path root = nooked("twa-pamiec-latin");
     const std::string odd = "Heat (1995) \xE9";
@@ -568,7 +606,7 @@ TRIAL("Pamięć: pozycja o nazwie spoza UTF-8 zapisuje się i wraca") {
 #endif
 }
 
-TRIAL("Pamięć: zepsuty plik to pamięć pusta, a wpisy spoza planu schodzą") {
+TRIAL("Cache: a broken file is an empty cache, and entries outside the plan are dropped") {
     const stdfs::path root = nooked("twa-pamiec-zepsuta");
 
     put(root, "heat.mkv");
@@ -593,7 +631,7 @@ TRIAL("Pamięć: zepsuty plik to pamięć pusta, a wpisy spoza planu schodzą") 
     ought(remembered(root).find("\"solaris.mkv\"") != std::string::npos);
 }
 
-TRIAL("Pamięć: inna wersja pliku to pamięć pusta") {
+TRIAL("Cache: another version of the file is an empty cache") {
     const stdfs::path root = nooked("twa-pamiec-wersja");
 
     put(root, "heat.mkv");
@@ -606,7 +644,7 @@ TRIAL("Pamięć: inna wersja pliku to pamięć pusta") {
     same(source->calls.load(), 1);
 }
 
-TRIAL("Wybór: kandydat człowieka i „żaden z nich”") {
+TRIAL("Choice: a person's candidate and none of them") {
     const stdfs::path root = nooked("twa-wybor");
 
     put(root, "solaris.mkv");
@@ -623,7 +661,7 @@ TRIAL("Wybór: kandydat człowieka i „żaden z nich”") {
     same(one.standing, Standing::certain);
     same(slashed(one.to), std::string{"Solaris (2002)"});
 
-    // „Żaden z nich" wraca do rozpoznania lokalnego, ale to też decyzja człowieka.
+    // "None of them" returns to the local recognition, but that is a person's decision too.
     const Plan undone = chosen(picked, which, std::nullopt).await();
     const Placement& back = undone.placements[which];
 
@@ -636,7 +674,7 @@ TRIAL("Wybór: kandydat człowieka i „żaden z nich”") {
     threw(chosen(made, 9, std::nullopt).await());
 }
 
-TRIAL("Wybór: zapamiętany wraca w następnym przebiegu, „żaden” też") {
+TRIAL("Choice: a remembered pick returns in the next run, and so does none") {
     const stdfs::path root = nooked("twa-wybor-pamiec");
 
     put(root, "solaris.mkv");
@@ -672,9 +710,10 @@ TRIAL("Wybór: zapamiętany wraca w następnym przebiegu, „żaden” też") {
     ought(at(third, "solaris.mkv").confirmed);
 }
 
-// „Żaden z nich" wygrywa z kandydatem, który rozstrzyga: następne dopasowanie nie wybiera za
-// człowieka. Pozycja bez decyzji człowieka wybór w pamięci zdejmuje i wtedy program znów wybiera sam.
-TRIAL("Wybór: zapamiętane „żaden” nie daje programowi wybrać rozstrzygającego") {
+// "None of them" wins over a candidate that settles the item: the next matching does not choose
+// for the person. An item without a person's decision removes the pick from the memory, and then
+// the program chooses by itself again.
+TRIAL("Choice: a remembered none keeps the program from picking the settling candidate") {
     const stdfs::path root = nooked("twa-wybor-zaden");
 
     put(root, "heat.mkv");
@@ -707,9 +746,9 @@ TRIAL("Wybór: zapamiętane „żaden” nie daje programowi wybrać rozstrzygaj
     same(at(third, "heat.mkv").chosen, std::optional<std::size_t>{0});
 }
 
-// Wybór z listy, której pamięć nie zna (szukanie ręczne), zapisuje tę listę — inaczej następny
-// przebieg nie znalazłby wybranego kandydata wśród zapamiętanych.
-TRIAL("Wybór: kandydaci z szukania ręcznego idą do pamięci razem z wyborem") {
+// A pick from a list the memory does not know (a manual search) saves that list; otherwise the
+// next run would not find the picked candidate among the remembered ones.
+TRIAL("Choice: candidates from a manual search go to the cache with the pick") {
     const stdfs::path root = nooked("twa-wybor-reczny");
 
     put(root, "solaris.mkv");
@@ -734,7 +773,7 @@ TRIAL("Wybór: kandydaci z szukania ręcznego idą do pamięci razem z wyborem")
     same(slashed(one.to), std::string{"Solaris (1968)"});
 }
 
-TRIAL("Wybór: zapamiętany także bez wcześniejszego wpisu") {
+TRIAL("Choice: remembered also without an earlier entry") {
     const stdfs::path root = nooked("twa-wybor-bez-wpisu");
 
     put(root, "solaris.mkv");
@@ -754,7 +793,7 @@ TRIAL("Wybór: zapamiętany także bez wcześniejszego wpisu") {
     ought(written.find("\"atrapa:593\"") != std::string::npos);
     ought(written.find("\"2103\"") != std::string::npos);
 
-    // Nic do zmiany — nic do zapisu.
+    // Nothing to change, nothing to save.
     stdfs::remove(root / ".twa" / "matches.json", why);
 
     memorized(plan(film(root)), twa::codecs::json()).await();
@@ -762,7 +801,7 @@ TRIAL("Wybór: zapamiętany także bez wcześniejszego wpisu") {
     ought(!stdfs::exists(root / ".twa" / "matches.json"));
 }
 
-TRIAL("Dopasowanie: w locie najwyżej cztery pozycje naraz") {
+TRIAL("Matching: at most four items in flight at once") {
     const stdfs::path root = nooked("twa-dopasowanie-naraz");
 
     for (const std::string name : {"a", "b", "c", "d", "e", "f"}) put(root, "film" + name + ".mkv");
@@ -799,7 +838,7 @@ TRIAL("Dopasowanie: w locie najwyżej cztery pozycje naraz") {
     ought(over->load());
 }
 
-TRIAL("Dopasowanie: katalog z filmem idzie za kandydatem w całości, a pamięć zna film w środku") {
+TRIAL("Matching: a folder with a film follows the candidate whole, and the cache knows the film inside") {
     const stdfs::path root = nooked("twa-dopasowanie-katalog");
 
     put(root, "solaris.720p/solaris.720p.mkv");
@@ -815,7 +854,8 @@ TRIAL("Dopasowanie: katalog z filmem idzie za kandydatem w całości, a pamięć
     same(slashed(std::get<Moved>(one.steps[2]).to), std::string{"Solaris (2002)/Solaris (2002).pl.srt"});
     ought(std::get<Wrote>(one.steps[3]) == (Wrote{"Solaris (2002)/Solaris (2002).nfo", true}));
 
-    // Znacznik katalogu to film w środku: zmiana filmu nie rusza czasu katalogu, a pamięć i tak pyta.
+    // The folder's mark is the film inside: changing the film does not touch the folder's time, and
+    // the memory asks anyway.
     put(root, "solaris.720p/solaris.720p.mkv", "inny film, dłuższy");
 
     const auto again = std::make_shared<Scripted>(table());
@@ -825,7 +865,7 @@ TRIAL("Dopasowanie: katalog z filmem idzie za kandydatem w całości, a pamięć
     same(again->calls.load(), 1);
 }
 
-TRIAL("Pamięć: zmieniony czas przy tym samym rozmiarze też pyta") {
+TRIAL("Cache: a changed time with the same size asks too") {
     const stdfs::path root = nooked("twa-pamiec-czas");
 
     const stdfs::path file = put(root, "heat.mkv");
@@ -843,7 +883,7 @@ TRIAL("Pamięć: zmieniony czas przy tym samym rozmiarze też pyta") {
     same(again->calls.load(), 1);
 }
 
-TRIAL("Pamięć: przebieg z pamięci liczy postęp i oddaje plakaty") {
+TRIAL("Cache: a run from the cache counts progress and returns posters") {
     const stdfs::path root = nooked("twa-pamiec-postep");
 
     put(root, "heat.mkv");
@@ -859,7 +899,7 @@ TRIAL("Pamięć: przebieg z pamięci liczy postęp i oddaje plakaty") {
     same(at(again, "solaris.mkv").candidates[1].candidate.poster, std::string{"/2103.jpg"});
 }
 
-TRIAL("Pamięć: kandydat nieznanego rodzaju wypada, inna wersja pliku nic nie znaczy") {
+TRIAL("Cache: a candidate of an unknown kind drops out, another file version voids everything") {
     const stdfs::path root = nooked("twa-pamiec-rodzaj");
 
     put(root, "solaris.mkv");
@@ -882,7 +922,7 @@ TRIAL("Pamięć: kandydat nieznanego rodzaju wypada, inna wersja pliku nic nie z
 
     same(at(once, "solaris.mkv").candidates.size(), std::size_t{1});
 
-    // Ten sam plik pod inną wersją to pamięć pusta — mimo zgodnych wpisów.
+    // The same file under another version is an empty memory, despite matching entries.
     text = remembered(root);
 
     const std::size_t version = text.find("\"version\": 1");
@@ -900,7 +940,7 @@ TRIAL("Pamięć: kandydat nieznanego rodzaju wypada, inna wersja pliku nic nie z
     same(again->calls.load(), 1);
 }
 
-TRIAL("Pamięć: wybór samego dopasowania nie idzie do pamięci jako wybór człowieka") {
+TRIAL("Cache: a pick made by the matching alone is not stored as a person's pick") {
     const stdfs::path root = nooked("twa-pamiec-sam");
 
     put(root, "heat.mkv");
@@ -914,7 +954,7 @@ TRIAL("Pamięć: wybór samego dopasowania nie idzie do pamięci jako wybór cz�
     ought(remembered(root).find("\"chosen\"") == std::string::npos);
 }
 
-TRIAL("Wybór: pozycja nieznana z kandydatem, którego ktoś dał, idzie za nim") {
+TRIAL("Choice: an unknown item with a candidate someone gave follows it") {
     const stdfs::path root = nooked("twa-wybor-nieznana");
 
     put(root, "zbior/notatki.txt");
@@ -940,30 +980,38 @@ TRIAL("Wybór: pozycja nieznana z kandydatem, którego ktoś dał, idzie za nim"
 
 namespace {
 
-// Druga atrapa: własny identyfikator, jeden kandydat na każde pytanie, a szczegóły ze znakiem, że
-// przyszły od niej.
+// A second fake: its own id, one candidate for every question, and details with a mark that they
+// came from it.
 class Second : public Source {
 public:
+    // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 
+    // A fake that answers, or always fails with `trouble` when given; with `movies` false it suits
+    // no kind.
     explicit Second(std::optional<SourceTrouble::Why> trouble = std::nullopt, bool movies = true)
         : trouble_(trouble), movies_(movies) {}
 
+    // The name the program shows for this source.
     [[nodiscard]] std::string_view name() const override { return "Druga"; }
 
+    // The id candidates of this source carry.
     [[nodiscard]] std::string_view id() const override { return "druga"; }
 
+    // Films only, unless built with `movies` false.
     [[nodiscard]] bool suits(Kind kind) const override { return movies_ && kind == Kind::movie; }
 
+    // Records the language and answers with one candidate (the wanted title, 1990, id 5), or with
+    // the trouble.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue tongue) override {
         told = tongue;
 
         return talcite::Promise<std::vector<Candidate>>{[trouble = trouble_, wanted](auto resolve, auto reject) {
             if (trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*trouble, "Druga odmawia."}));
+                reject(std::make_exception_ptr(SourceTrouble{*trouble, "The second fake refuses."}));
 
                 return;
             }
@@ -976,6 +1024,7 @@ public:
         }};
     }
 
+    // The candidate's card with a tagline that marks this source.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) {
             Card made = one.card;
@@ -993,6 +1042,8 @@ private:
     bool movies_ = true;
 };
 
+// A search over the given sources in pl-PL with en-US as a fallback, keeping at most `most`
+// candidates.
 Search both(std::vector<std::shared_ptr<Source>> sources, std::size_t most = 8) {
     Search made;
 
@@ -1004,6 +1055,7 @@ Search both(std::vector<std::shared_ptr<Source>> sources, std::size_t most = 8) 
     return made;
 }
 
+// A film identity to search for, with a title and an optional year.
 Identity asked_for(std::string title, std::optional<int> year = std::nullopt) {
     Identity made;
 
@@ -1016,9 +1068,9 @@ Identity asked_for(std::string title, std::optional<int> year = std::nullopt) {
 
 }
 
-// Szukanie ręczne pyta wszystkie źródła, które znają rodzaj, w podanym języku, i ocenia kandydatów
-// względem tego, czego szuka człowiek; wynik przycięty do `most`.
-TRIAL("Szukanie ręczne: wszystkie źródła, ocena względem szukanego, przycięcie") {
+// A manual search asks all sources that know the kind, in the given language, and ranks the
+// candidates against what the person is looking for; the result is trimmed to `Search::most`.
+TRIAL("Manual search: all sources, ranking against the wanted identity, trimming") {
     const auto second = std::make_shared<Second>();
     const std::vector<Ranked> found =
         sought(both({std::make_shared<Scripted>(table()), second}), asked_for("solaris", 2002)).await();
@@ -1032,7 +1084,7 @@ TRIAL("Szukanie ręczne: wszystkie źródła, ocena względem szukanego, przyci�
     same(one.size(), std::size_t{1});
     same(one.front().candidate.id, std::string{"593"});
 
-    // Źródło, które rodzaju nie zna, nie jest pytane; bez żadnego — pusto.
+    // A source that does not know the kind is not asked; without any source the result is empty.
     const auto skipped = std::make_shared<Scripted>(table(), false);
 
     ought(sought(both({skipped}), asked_for("solaris")).await().empty());
@@ -1045,9 +1097,10 @@ TRIAL("Szukanie ręczne: wszystkie źródła, ocena względem szukanego, przyci�
     ought(sought(both({std::make_shared<Scripted>(table())}), series).await().empty());
 }
 
-// Odmowa jednego źródła nie psuje wyniku innych; gdy nie odpowie żadne, obietnica niesie pierwszą
-// odmowę — z powodem, żeby okno powiedziało, czemu nic nie ma. Błąd spoza źródeł to zepsuta rozmowa.
-TRIAL("Szukanie ręczne: odmowa jednego źródła nie psuje innych, odmowa wszystkich idzie dalej") {
+// A refusal by one source does not spoil the results of the others; when none answers, the promise
+// carries the first refusal, with its reason, so that the window can say why there is nothing. An
+// error from outside the sources is a broken exchange.
+TRIAL("Manual search: one source's refusal does not spoil the others, a refusal by all is passed on") {
     const std::vector<Ranked> found =
         sought(both({std::make_shared<Second>(SourceTrouble::Why::keyless), std::make_shared<Scripted>(table())}),
                asked_for("heat"))
@@ -1055,7 +1108,7 @@ TRIAL("Szukanie ręczne: odmowa jednego źródła nie psuje innych, odmowa wszys
 
     same(found.size(), std::size_t{1});
 
-    // Odmowa klucza wygrywa z zepsutą rozmową w każdej kolejności.
+    // A key refusal wins over a broken exchange in either order.
     const auto why_of = [](std::vector<std::shared_ptr<Source>> sources) -> std::optional<SourceTrouble::Why> {
         try {
             (void)sought(both(std::move(sources)), asked_for("heat")).await();
@@ -1070,7 +1123,7 @@ TRIAL("Szukanie ręczne: odmowa jednego źródła nie psuje innych, odmowa wszys
          std::optional{SourceTrouble::Why::keyless});
     same(why_of({std::make_shared<Second>(SourceTrouble::Why::keyless), std::make_shared<Second>(SourceTrouble::Why::broken)}),
          std::optional{SourceTrouble::Why::keyless});
-    // Dwie odmowy klucza przychodzą z puli w dowolnej kolejności — zostaje jedna z nich.
+    // Two key refusals come from the pool in any order; one of them remains.
     const std::optional<SourceTrouble::Why> keyed =
         why_of({std::make_shared<Second>(SourceTrouble::Why::refused), std::make_shared<Second>(SourceTrouble::Why::keyless)});
 
@@ -1089,8 +1142,9 @@ TRIAL("Szukanie ręczne: odmowa jednego źródła nie psuje innych, odmowa wszys
     ought(broken);
 }
 
-// Szczegóły idą ze źródła, którego identyfikator nosi kandydat; kandydat nieznanego źródła to błąd.
-TRIAL("Szczegóły: ze źródła kandydata, a bez niego błąd") {
+// Details come from the source whose id the candidate carries; a candidate of an unknown source is
+// an error.
+TRIAL("Details: from the candidate's source, and an error without it") {
     const Search search = both({std::make_shared<Scripted>(table()), std::make_shared<Second>()});
 
     Candidate theirs = movie("Heat", 1995, "5");
@@ -1112,28 +1166,33 @@ TRIAL("Szczegóły: ze źródła kandydata, a bez niego błąd") {
     threw(detailed(search, stray).await());
 }
 
-// Źródło, które rzuca, zanim odda obietnicę — szukanie i szczegóły (plakat idzie tą samą drogą). Okno, które przed
-// wołaniem ustawiło znacznik „szukam", czeka na obietnicę: wyjątek z samego wołania szedłby obok
-// niej i znacznik zostawał na zawsze, a każda następna próba dla tego kandydata była odrzucana.
-TRIAL("Źródło rzucające przed obietnicą daje odmowę, nie wyjątek z wołania") {
+// A source that throws before it hands over a promise, for the search and the details (the poster
+// goes the same way). A window that set a "searching" mark before the call waits for the promise:
+// an exception from the call itself would pass beside it, the mark would stay forever, and every
+// further attempt for that candidate would be refused.
+TRIAL("A source throwing before its promise gives a rejection, not an exception from the call") {
     class Throwing : public Scripted {
     public:
         Throwing() : Scripted({}) {}
 
+        // Throws instead of returning a promise.
         [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-            throw std::runtime_error{"Atrapa rzuca."};
+            throw std::runtime_error{"The fake throws."};
         }
 
-        [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override { throw std::runtime_error{"Atrapa rzuca."}; }
+        // Throws instead of returning a promise.
+        [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override { throw std::runtime_error{"The fake throws."}; }
 
+        // Throws instead of returning a promise.
         [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-            throw std::runtime_error{"Atrapa rzuca."};
+            throw std::runtime_error{"The fake throws."};
         }
     };
 
     const Search search = both({std::make_shared<Throwing>()});
 
-    // Obietnice powstają poza `threw` — ten łapie wszystko, także wyjątek z samego wołania.
+    // The promises are made outside `threw`, which catches everything, including an exception from
+    // the call itself.
     std::optional<talcite::Promise<std::vector<Ranked>>> found;
     std::optional<talcite::Promise<Candidate>> card;
 
@@ -1149,9 +1208,10 @@ TRIAL("Źródło rzucające przed obietnicą daje odmowę, nie wyjątek z wołan
     if (card) threw(card->await());
 }
 
-// Pamięć trzyma wszystkich kandydatów z sieci, a pozycja — przyciętych do `most`. Pozycja bez decyzji
-// człowieka zapamiętanej listy nie rusza — inaczej każde „Wykonaj" ucinałoby pamięć do `most`.
-TRIAL("Wybór: pozycja bez decyzji człowieka nie przycina zapamiętanych kandydatów") {
+// The memory keeps all candidates from the network, the item only those trimmed to `Search::most`.
+// An item without a person's decision does not touch the remembered list; otherwise every "Carry
+// out" would cut the memory down to `Search::most`.
+TRIAL("Choice: an item without a person's decision does not trim the remembered candidates") {
     const stdfs::path root = nooked("twa-wybor-przyciecie");
 
     put(root, "solaris.mkv");

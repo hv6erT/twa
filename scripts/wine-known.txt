@@ -7,14 +7,14 @@
 
 # Wine does not replace a file the program holds open, so the editor's safe save (Rewrite) is
 # refused.
-twa-test: Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi DoneEvent
-twa-test: Edytor: F10 z niezapisanymi zmianami pyta — No odchodzi, Yes zapisuje i odchodzi, Esc zostaje
-twa-test: Edytor: Yes zapisuje okno, o które pytano, choć podniesiono inne
-twa-test: Edytor: F10 w trakcie zapisu i nieudany zapis po Yes mówią StayEvent
-twa-test: Program: zapis w edytorze odświeża panele
+twa-test: Editor: edit reads the file in the background, F2 saves and sends SavedEvent, F10 sends DoneEvent
+twa-test: Editor: F10 with unsaved changes asks, No leaves, Yes saves and leaves, Esc stays
+twa-test: Editor: Yes saves the window asked about even though another was raised
+twa-test: Editor: F10 during a save and a failed save after Yes send StayEvent
+twa-test: Program: saving in the editor refreshes the panels
 
 # Wine's cmd ends a user menu script with a nonzero code, so "Exit code" appears under the output.
-twa-test: Ekran: Enter wykonuje bieżące, a ask pyta oknem przed biegiem
+twa-test: Screen: Enter runs the current command, and ask asks in a window before the run
 
 # Wine does not watch a directory tree: ReadDirectoryChangesW sees only one level.
 talcite-test: Watch: a shallow watch does not see into the depth, a deep one does

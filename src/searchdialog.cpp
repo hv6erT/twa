@@ -15,14 +15,14 @@
 
 namespace twa::ui {
 
-// Okno szukania i zamiany — jak w mcedit: pole wzorca, przy zamianie drugie pole, pod nimi
-// przełączniki (wielkość liter, wyrażenie regularne, całe słowa; przy szukaniu „wstecz", przy
-// zamianie „wszystkie"), OK i Cancel. **Okno nie szuka.** Oddaje to, co człowiek wpisał (`Sought`),
-// a szuka ekran na edytorze — okno nie zna edytora tak samo, jak karta nie zna półki. Wartości
-// przychodzą z zewnątrz (`given`), bo ekran pamięta ostatnie szukanie: F7 drugi raz ma stać na
-// tym, co było, a Shift+F7 powtarza bez okna.
+// The search and replace window, as in mcedit: a pattern field, a second field when replacing, and
+// below them the switches (case, regular expression, whole words; Backwards when searching, Replace
+// all when replacing), OK and Cancel. The window does not search. It hands back what the user typed
+// (`Sought`) and the screen searches the editor; the window knows the editor no more than the card
+// knows the shelf. The values come from outside (`given`) because the screen remembers the last
+// search: a second F7 starts from what was there, and Shift+F7 repeats without the window.
 //
-// Enter w polu to OK (przycisk główny), Esc to Cancel — jak w każdym naszym oknie.
+// Enter in a field is OK (the default button), Esc is Cancel, as in every window of ours.
 
 struct SearchDialog::Held {
     Mode mode = Mode::find;
@@ -43,6 +43,7 @@ constexpr int lettering = 40;
 
 }
 
+// Builds the window for finding or for replacing, filled with the last search.
 SearchDialog::SearchDialog(Mode mode, Sought given)
     : talcite::ui::Form(Lang::instance().get("search", mode == Mode::replace ? "replace" : "title")),
       kept_(std::make_unique<Held>()) {
@@ -63,9 +64,9 @@ SearchDialog::SearchDialog(Mode mode, Sought given)
         kept_->backwards = std::make_shared<talcite::ui::Tick>(said.get("search", "backwards"), given.backwards);
     }
 
-    // Treść: etykieta, pole, [etykieta, pole], odstęp, przełączniki. Szerokość z pola, wysokość
-    // z treści — okno jest krótkie i stałe. Szkielet — ramka, przyciski, Cancel i Esc — daje `Form`
-    // z `okayed`; dawniej okno składało go po swojemu.
+    // The body: label, field, [label, field], a gap, the switches. The width comes from the field and
+    // the height from the body; the window is short and fixed. The frame, the buttons, Cancel and Esc
+    // come from `Form` with `okayed`.
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("search", "what")));
     body()->children().add(kept_->what);
 
@@ -91,15 +92,17 @@ SearchDialog::SearchDialog(Mode mode, Sought given)
         return true;
     });
 
-    // Ognisko trafia w pole wzorca samo: zasłona daje je oknu, okno pierwszemu, co je bierze —
-    // a pole stoi pierwsze. Człowiek otworzył okno, żeby wpisać, nie żeby klikać — a Enter w polu
-    // naciska OK, jak w każdym oknie z polem (`okayed`), w obu polach tak samo.
+    // Focus lands in the pattern field by itself: the overlay gives it to the window, the window to
+    // the first child that takes it, and the field comes first. The user opened the window to type,
+    // not to click; Enter in either field presses OK, as in every window with a field (`okayed`).
 }
 
 SearchDialog::~SearchDialog() = default;
 
+// Whether the window was opened for finding or for replacing.
 SearchDialog::Mode SearchDialog::mode() const { return kept_->mode; }
 
+// What the user set in the window; the fields of the other mode stay empty or false.
 Sought SearchDialog::value() const {
     Sought made;
 
@@ -114,6 +117,7 @@ Sought SearchDialog::value() const {
     return made;
 }
 
+// Whether the window was closed with OK.
 bool SearchDialog::changed() const { return kept_->changed; }
 
 }

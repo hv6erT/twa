@@ -9,11 +9,11 @@
 #include "talcite/scan.hpp"
 #include "twa/lang.hpp"
 
-// **Skan tego, co przyszło przez sieć**, zanim trafi na miejsce (S2e). Program antywirusowy jest
-// systemu (`talcite::scan`): na Windows usługa załączników, która woła Defendera albo inny
-// zarejestrowany program i przy okazji zapisuje znak pochodzenia, na Linuksie ClamAV, gdy jest.
-// Pliki po kolei — program antywirusowy i tak pracuje na jednym dysku. Plik uznany za groźny zostaje
-// tam, gdzie był, a wołający nie bierze korzenia, pod którym leży.
+// Scanning what arrived over the network before it goes into place. The antivirus program is the
+// system's own (`talcite::scan`): on Windows the attachment service, which calls Defender or another
+// registered program and also records the mark of origin; on Linux ClamAV, when present. Files are
+// scanned one after another, since the antivirus works on a single disk anyway. A file judged
+// dangerous stays where it was, and the caller does not take the root it lies under.
 namespace twa::ui {
 
 namespace {
@@ -22,6 +22,8 @@ namespace stdfs = std::filesystem;
 
 using Files = std::vector<stdfs::path>;
 
+// Collects every file under the roots, starting at root number `at`: a root that is a file is
+// taken as it is, a folder is walked recursively. The result is `made` with the files appended.
 talcite::Promise<Files> gathered(std::shared_ptr<const Files> roots, std::size_t at, Files made) {
     if (at == roots->size())
         return talcite::Promise<Files>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
@@ -44,6 +46,8 @@ talcite::Promise<Files> gathered(std::shared_ptr<const Files> roots, std::size_t
     });
 }
 
+// Scans the files one by one from number `at`, adding to `made` each file judged infected and
+// counting each one the antivirus could not judge.
 talcite::Promise<Swept> scanned(std::shared_ptr<const Files> files, std::size_t at, std::string source, Swept made) {
     if (at == files->size())
         return talcite::Promise<Swept>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
@@ -61,6 +65,8 @@ talcite::Promise<Swept> scanned(std::shared_ptr<const Files> files, std::size_t 
 
 }
 
+// How incoming files are scanned with the system's antivirus, read from `share.scan`: "off" turns
+// scanning off, "ask" asks first, and anything else (or a missing setting) scans automatically.
 Sweeping sweeping_of(const Settings& settings) {
     try {
         const std::string said = settings.get<std::string>("share", "scan");
@@ -74,6 +80,8 @@ Sweeping sweeping_of(const Settings& settings) {
     return Sweeping::automatic;
 }
 
+// Scans every file under the roots. The result lists the files judged dangerous, the number of
+// files scanned and how many got no answer (no antivirus program, or it could not tell).
 talcite::Promise<Swept> swept(std::vector<stdfs::path> roots, std::string source) {
     return gathered(std::make_shared<const Files>(std::move(roots)), 0, {}).then([source = std::move(source)](Files files) {
         Swept made;
@@ -84,6 +92,7 @@ talcite::Promise<Swept> swept(std::vector<stdfs::path> roots, std::string source
     });
 }
 
+// A sentence for the user naming the files the antivirus judged dangerous.
 std::string flagged(const std::vector<stdfs::path>& infected) {
     std::string names;
 
@@ -92,6 +101,7 @@ std::string flagged(const std::vector<stdfs::path>& infected) {
     return filled(Lang::instance().get("sweep", "infected"), {names});
 }
 
+// Whether any of the files is the root itself or lies under it.
 bool holds(const stdfs::path& root, const std::vector<stdfs::path>& files) {
     const stdfs::path base = root.lexically_normal();
 

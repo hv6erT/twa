@@ -3,17 +3,17 @@
 #include <utility>
 #include <vector>
 
-// **Soczewka** (L4): co Alt+U zrobiłby z każdą pozycją biblioteki, policzone przy samym wejściu do
-// niej, bez ruszania czegokolwiek. To jest **plan bez sieci** — ta sama droga, którą idzie
-// porządkowanie (`planned`, potem `matched`), tylko dopasowanie ma `offline`: odpowiada sama pamięć
-// z `.twa/matches.json`, źródła nie słyszą pytania, a pamięć nie zmienia się na dysku. Dzięki temu
-// soczewka i okno planu mówią to samo — jedna prawda, a nie dwie reguły, które mogą się rozjechać.
+// The lens: what Tidy up would do with every item of a library, worked out as soon as the library
+// is entered, without touching anything. It is a plan without the network: the same path that
+// tidying up takes (`planned`, then `matched`), except that matching runs `offline`. Only the
+// cache in .twa/matches.json answers, the sources are never asked, and the cache on disk does not
+// change. That way the lens and the plan window say the same thing: one truth, not two rules that
+// could drift apart.
 //
-// Z planu na wiersze (`judged`) idzie osobno, czystą funkcją: stan pozycji, tożsamość, za którą idzie
-// (kandydat wybrany albo rozstrzygający — w języku z ustawień), ilu jest kandydatów i dokąd pozycja by
-// poszła. Pozycja z kilku miejsc (serial z paczką i odcinkami luzem) daje wiersz każdemu z nich.
+// Turning the plan into rows (`judged`) is a separate pure function.
 namespace twa::shelf {
 
+// Plans the library and matches it from the cache alone (`Search::offline`), with no network.
 talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json) {
     search.offline = true;
 
@@ -23,6 +23,10 @@ talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search sear
         });
 }
 
+// One row per place of each item: its state, the identity it follows (the chosen or the deciding
+// candidate, in the language from the settings), how many candidates it has and where it would go.
+// An item spread over several places (a series with a season pack and loose episodes) gives a row
+// to each of them.
 std::vector<Judgment> judged(const Plan& plan) {
     std::vector<Judgment> made;
 

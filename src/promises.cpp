@@ -7,20 +7,19 @@
 
 namespace twa::ui {
 
-// Obietnice pod opieką ekranów: odróżnienie przerwania od awarii i porzucenie z anulowaniem.
-// Dawniej w talk.cpp razem z oknami rozmowy, choć z rozmową nie mają nic wspólnego.
+// Promises in the care of screens: telling a cancellation from a failure, and dropping a promise
+// with cancellation.
 
-// **Przerwana czynność nie jest awarią**: kto ją przerwał, ten już wie, więc okna o niej nie ma.
-// Odróżnia się po typie wyjątku, bo tylko po tym da się ją odróżnić. Jedno miejsce dla wszystkich
-// gałęzi `fail`, które pokazują komunikat — dawniej to samo rzutowanie stało w dwóch miejscach,
-// a trzecie (F7) go nie miało. `cancel()` na ogonie wykonuje `fail` od razu, na wątku wołającego,
-// więc każda porzucana obietnica przechodzi tędy.
+// Whether a failure is a cancellation. A cancelled action is not a failure: whoever cancelled it
+// already knows, so no dialog reports it. The exception type is the only way to tell the two apart.
+// This is the one place for every `fail` branch that shows a message. `cancel()` on the tail runs
+// `fail` at once, on the calling thread, so every dropped promise passes through here.
 bool cancelled(const std::exception& why) { return dynamic_cast<const talcite::Cancelled*>(&why) != nullptr; }
 
-// **Porzucana obietnica jest anulowana, nie tylko puszczana.** Puszczona nie wróciłaby z wynikiem,
-// ale jej praca w puli — wykaz katalogu, skan półki, czytanie dużego pliku — biegłaby do końca.
-// Anulowanie wykonuje `fail` i `finally` od razu, na tym wątku: gałęzie z komunikatem pytają więc
-// najpierw `cancelled`.
+// Drops a promise by cancelling it, not just releasing it. A released promise would never come back
+// with a result, but its work on the pool (a directory listing, a shelf scan, reading a large file)
+// would run to the end. Cancelling runs `fail` and `finally` at once, on this thread, so branches
+// that show a message ask `cancelled` first.
 void dropped(std::optional<talcite::Promise<void>>& one) {
     if (one) one->cancel();
 

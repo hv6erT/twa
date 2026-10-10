@@ -13,17 +13,18 @@
 #include "kit/kit.hpp"
 #include "talcite/json.hpp"
 
-// **Źródło TMDB** — przejściówka poza rdzeniem twa, na szwach `Fetcher` (pobieranie) i `Vault`
-// (klucz). Umie filmy: `seek` szuka tytułem i rokiem, a gdy z rokiem nic nie ma — samym tytułem;
-// `detail` bierze kartę filmu z obsadą i ekipą. Język z `Tongue`, a zarys i hasło, których
-// w nim nie ma, dochodzą z języka zapasowego jednym zapytaniem więcej.
+// The TMDB source: an adapter outside the core of twa, on the seams `Fetcher` (downloading) and
+// `Vault` (the key). It handles films and series: `seek` searches by title and year, and when the
+// year gives nothing, by title alone; `detail` takes the card of a film or series with cast and crew.
+// The language comes from `Tongue`, and a plot or tagline missing in it is filled in from the
+// fallback language with one more request.
 //
-// Klucz rozpoznaje się po kształcie: token (JWT, z dwiema kropkami) idzie w nagłówku `Bearer`,
-// krótki klucz v3 — parametrem `api_key`. Człowiek nie musi wiedzieć, który ma.
+// The key is recognized by its shape: a token (JWT, with two dots) goes in a `Bearer` header, a short
+// v3 key as the `api_key` parameter. The user does not need to know which one they have.
 //
-// Zapytania idą przez **kolejkę**: najwyżej `together` naraz. Odpowiedź 429 wstrzymuje wszystkie
-// na czas z `Retry-After`, a bez niego na czas rosnący od `pause`; 5xx ponawia się tak samo, do
-// `attempts` razy. 401 to zły klucz — bez ponawiania.
+// Requests go through a queue: at most `together` at once. A 429 response holds all of them back for
+// the time from Retry-After, or without it for a time growing from `pause`; a 5xx is retried the same
+// way, up to `attempts` times. A 401 means a wrong key and is not retried.
 namespace twa::sources::tmdb {
 
 namespace {
@@ -45,15 +46,15 @@ constexpr std::string_view images = "https://image.tmdb.org/t/p/original";
 constexpr std::string_view image_host = "image.tmdb.org";
 constexpr std::string_view poster_path = "/t/p/w780/";
 
-// Obsada bywa długa; karta trzyma tych, których ekran i NFO naprawdę pokażą.
+// The cast can be long; the card keeps those that the screen and the NFO actually show.
 constexpr std::size_t cast_most = 20;
 
 using kit::broken;
 
-// Token dostępu (JWT) ma trzy części rozdzielone kropkami; klucz v3 to 32 znaki szesnastkowe.
+// An access token (JWT) has three parts separated by dots; a v3 key is 32 hex characters.
 bool tokened(std::string_view key) { return std::count(key.begin(), key.end(), '.') == 2; }
 
-// Nazwy z tablicy obiektów (`genres`, `production_countries`, `production_companies`).
+// The names from an array of objects (`genres`, `production_countries`, `production_companies`).
 std::vector<std::string> names(const json::Value& one, std::string_view name) {
     std::vector<std::string> made;
 
@@ -67,10 +68,11 @@ std::vector<std::string> names(const json::Value& one, std::string_view name) {
     return made;
 }
 
+// The full address of a TMDB image path, or empty when there is none.
 std::string pictured(const std::string* path) { return path == nullptr ? std::string{} : std::string{images} + *path; }
 
-// Nazwa pliku z adresu obrazu, który dało TMDB: `https://image.tmdb.org/t/p/<wielkość>/<plik>`, plik
-// z liter, cyfr, kropek, podkreśleń i myślników. Każdy inny kształt — pusto.
+// The file name from an image address TMDB gave: `https://image.tmdb.org/t/p/<size>/<file>`, the file
+// made of letters, digits, dots, underscores and hyphens. Any other shape gives nothing.
 std::optional<std::string> filed(std::string_view address) {
     constexpr std::string_view prefix = "https://image.tmdb.org/t/p/";
 
@@ -98,9 +100,9 @@ std::optional<std::string> filed(std::string_view address) {
     return std::string{file};
 }
 
-// Ekipa i obsada: reżyseria i scenariusz z `crew`, aktorzy z tablicy `cast` (dla odcinka —
-// `guest_stars`), w kolejności z TMDB, najwyżej `cast_most`. Film i serial mają je w `credits`,
-// odcinek wprost w sobie.
+// Crew and cast: directing and writing from `crew`, actors from the `cast` array (for an episode,
+// `guest_stars`), in TMDB's order, at most `cast_most`. A film and a series have them under
+// `credits`, an episode directly in itself.
 void credited(Card& made, const json::Value& credits, std::string_view acting) {
     std::vector<std::string> directors;
     std::vector<std::string> writers;
@@ -151,8 +153,8 @@ void credited(Card& made, const json::Value& credits, std::string_view acting) {
     if (!actors.empty()) made.description.set(shelf::Trait::cast, std::move(actors));
 }
 
-// Karta z obiektu filmu — z wyniku wyszukiwania albo ze szczegółów. Czego obiekt nie ma, tego
-// karta nie ma: szczegóły dokładają hasło, czas, gatunki, kraje, wytwórnie, IMDb i ekipę.
+// A card from a film object, from a search result or from the details. What the object lacks, the
+// card lacks: the details add the tagline, runtime, genres, countries, studios, IMDb and the crew.
 Card carded(const json::Value& movie) {
     Card made;
 
@@ -197,8 +199,8 @@ Card carded(const json::Value& movie) {
     return made;
 }
 
-// Lata serialu: od pierwszej emisji, a zakres zamknięty tylko wtedy, gdy TMDB mówi, że serial się
-// skończył — trwający i taki, o którym nic nie wiadomo, mają sam rok początku.
+// The years of a series: from the first air date, with a closed range only when TMDB says the series
+// has ended; a running one, and one about which nothing is known, has only the starting year.
 shelf::Years spanned(const json::Value& show) {
     shelf::Years made;
 
@@ -219,8 +221,9 @@ shelf::Years spanned(const json::Value& show) {
     return made;
 }
 
-// Karta serialu z wyniku wyszukiwania albo ze szczegółów. Szczegóły dokładają status i zakres lat,
-// czas odcinka, gatunki, kraje, stacje (jako wytwórnie), IMDb i TVDB z `external_ids` i obsadę.
+// A series card from a search result or from the details. The details add the status and the range
+// of years, the episode runtime, genres, countries, networks (as studios), IMDb and TVDB from
+// `external_ids`, and the cast.
 Card showed(const json::Value& show) {
     Card made;
 
@@ -241,8 +244,9 @@ Card showed(const json::Value& show) {
     if (const std::string* one = text_of(show, "original_language")) made.description.set(shelf::Trait::language, *one);
     if (const std::string* one = text_of(show, "status")) made.description.set(shelf::Trait::status, *one);
 
-    // Czas odcinka: `episode_run_time` TMDB przestał wypełniać (przychodzi pusty, sprawdzone na żywo),
-    // więc zapasem jest czas ostatniego wyemitowanego odcinka, a dla serialu przed emisją — następnego.
+    // Episode runtime: TMDB no longer fills `episode_run_time` (it arrives empty, checked against the
+    // live API), so the fallback is the runtime of the last aired episode, and for a series not yet
+    // aired, of the next one.
     if (const json::Value* times = json::member(show, "episode_run_time"); times != nullptr && times->array() != nullptr)
         for (const json::Value& one : *times->array())
             if (one.integer() != nullptr && *one.integer() > 0) {
@@ -282,8 +286,9 @@ Card showed(const json::Value& show) {
     return made;
 }
 
-// Karta odcinka z listy sezonu, pod sezonem pod serialem kandydata: numer, tytuł, zarys, data
-// emisji, czas, reżyseria i scenariusz, goście jako obsada, numer TMDB odcinka.
+// An episode card from a season's list, under the season under the candidate's series: number,
+// title, plot, air date, runtime, directing and writing, guest stars as the cast, and the episode's
+// TMDB id.
 std::optional<Card> episoded(const json::Value& one, const shelf::Identity& season) {
     const std::optional<std::int64_t> number = number_of(one, "episode_number");
 
@@ -312,7 +317,7 @@ std::optional<Card> episoded(const json::Value& one, const shelf::Identity& seas
     return made;
 }
 
-// Odcinki z odpowiedzi o sezon — po numerze, bo z każdego języka dokładamy co innego.
+// The episodes from a season response, keyed by number, because each language adds something else.
 std::map<int, Card> seasoned(const json::Value& got, const shelf::Identity& season) {
     std::map<int, Card> made;
 
@@ -326,14 +331,15 @@ std::map<int, Card> seasoned(const json::Value& got, const shelf::Identity& seas
     return made;
 }
 
-// Czy język z `Tongue` (`pl-PL`) to ten sam język co kod TMDB (`pl`).
+// Whether a language from `Tongue` (`pl-PL`) is the same language as a TMDB code (`pl`).
 bool spoken(std::string_view tongue, std::string_view language) { return tongue.substr(0, tongue.find('-')) == language; }
 
+// A promise that is already fulfilled.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
-// Zarys odcinka, którego brak, z odpowiedzi w innym języku.
+// Fills in missing episode plots from a response in another language.
 void filled(std::map<int, Card>& cards, const std::map<int, Card>& other) {
     for (auto& [number, card] : cards) {
         if (card.description.has(shelf::Trait::plot)) continue;
@@ -348,14 +354,18 @@ using Parameters = std::vector<std::pair<std::string, std::string>>;
 
 class Tmdb : public shelf::Source, public std::enable_shared_from_this<Tmdb> {
 public:
+    // The source with its own request queue, paced by the setting.
     Tmdb(talcite::Seam<shelf::Fetcher> fetcher, talcite::Seam<shelf::Vault> vault, codecs::Json codec, Setting setting)
         : vault_(std::move(vault)), codec_(std::move(codec)),
           queue_(std::move(fetcher), kit::Pace{setting.together, setting.attempts, setting.pause}) {}
 
+    // The name shown to the user.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The id under which the source's key and card ids are kept.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // The page of the card on themoviedb.org, or empty when the card has no TMDB id.
     [[nodiscard]] std::string address(const Card& one) const override {
         const std::string* id = kit::known_as(one, "tmdb");
 
@@ -364,10 +374,13 @@ public:
         return std::string{"https://www.themoviedb.org/"} + (one.identity.kind == shelf::Kind::movie ? "movie/" : "tv/") + *id;
     }
 
+    // TMDB is asked about films and series.
     [[nodiscard]] bool suits(shelf::Kind kind) const override {
         return kind == shelf::Kind::movie || kind == shelf::Kind::series;
     }
 
+    // Candidates for the identity: searched with the year first and, when that finds nothing, by
+    // title alone.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue tongue) override {
         const auto self = shared_from_this();
 
@@ -379,8 +392,8 @@ public:
         });
     }
 
-    // Szczegóły filmu albo serialu — rodzaj mówi kandydat. Serial bierze jeszcze identyfikatory IMDb
-    // i TVDB, których jego obiekt sam nie ma.
+    // The details of a film or a series; the candidate says which. A series also takes the IMDb and
+    // TVDB ids, which its own object lacks.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue tongue) override {
         const auto self = shared_from_this();
         const bool show = one.card.identity.kind == shelf::Kind::series;
@@ -393,7 +406,8 @@ public:
                 if (made.description.has(shelf::Trait::plot) || tongue.fallback.empty() || tongue.fallback == tongue.language)
                     return talcite::Promise<Card>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
 
-                // Z zapasowego tylko zarys i hasło — film i serial mają je pod tymi samymi polami.
+                // Only the plot and the tagline come from the fallback; a film and a series have them
+                // under the same fields.
                 return self->asked(path, {{"language", tongue.fallback}}).then([made = std::move(made)](const json::Value& other) mutable {
                     for (const auto& [trait, field] : {std::pair{shelf::Trait::plot, "overview"}, std::pair{shelf::Trait::tagline, "tagline"}})
                         if (!made.description.has(trait))
@@ -404,11 +418,12 @@ public:
             });
     }
 
-    // **Odcinki sezonu** serialu-kandydata. Tytuł i zarys w języku z `Tongue`; tytuł w języku oryginału
-    // serialu (`original`, z niego powstaje nazwa na dysku) — drugim zapytaniem, gdy to inny język;
-    // zarys, którego brak, z języka zapasowego — trzecim, chyba że ten jest językiem oryginału, a ten
-    // już przyszedł. Język oryginału zna karta ze szczegółów; kandydat z samego wyszukiwania też,
-    // a kandydat z pamięci — nie: wtedy tytuł oryginalny to tytuł w języku.
+    // The episodes of the candidate series' season. Title and plot in the language from `Tongue`; the
+    // title in the series' original language (`original`, from which the name on disk is made) with a
+    // second request when that is another language; a missing plot from the fallback language with a
+    // third, unless that is the original language, which has already arrived. The card from the
+    // details knows the original language, and so does a candidate from a search, but a candidate
+    // from the cache does not: then the original title is the title in the language.
     [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue) override {
         const auto self = shared_from_this();
         const std::string path = "/tv/" + show.id + "/season/" + std::to_string(season);
@@ -472,10 +487,10 @@ public:
             });
     }
 
-    // **Plakat kandydata** — tylko z hosta obrazów TMDB i tylko przez HTTPS, w wielkości `w780`.
-    // Adres przychodzi z kandydata, a kandydat bywa z pamięci na dysku, więc przyjmujemy wyłącznie
-    // kształt, który sami dajemy: nasz przedrostek, wielkość i jedną nazwę pliku bez znaków
-    // specjalnych. Obraz nie potrzebuje klucza. Czy bajty są obrazem, sprawdza rdzeń.
+    // The candidate's poster, only from TMDB's image host and only over HTTPS, at size `w780`. The
+    // address comes from the candidate, and a candidate may come from the cache on disk, so we accept
+    // only the shape we produce ourselves: our prefix, a size, and a single file name without special
+    // characters. An image needs no key. The core checks whether the bytes are an image.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate one) override {
         const std::optional<std::string> file = filed(one.poster);
 
@@ -495,6 +510,8 @@ public:
     }
 
 private:
+    // One search for films or series by title, with the year when `yearly`; an empty title finds
+    // nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> searched(const shelf::Identity& wanted, const Tongue& tongue,
                                                                    bool yearly) {
         if (wanted.title.empty())
@@ -526,7 +543,7 @@ private:
         });
     }
 
-    // Klucz z sejfu — raz na źródło, dopóki TMDB go nie odrzuci.
+    // The key from the vault, read once per source until TMDB refuses it.
     [[nodiscard]] talcite::Promise<std::string> keyed() {
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -547,13 +564,14 @@ private:
         });
     }
 
+    // Forgets the key, so that the next request reads it from the vault again.
     void forgotten() {
         const std::lock_guard<std::mutex> held{guard_};
 
         key_.reset();
     }
 
-    // Zapytanie do API z kluczem, przez kolejkę; oddaje rozebrany JSON odpowiedzi 200.
+    // A request to the API with the key, through the queue; gives the parsed JSON of a 200 response.
     [[nodiscard]] talcite::Promise<json::Value> asked(const std::string& path, Parameters parameters) {
         const auto self = shared_from_this();
 
@@ -584,6 +602,7 @@ private:
         });
     }
 
+    // Sends the request and parses the body as JSON.
     [[nodiscard]] talcite::Promise<json::Value> tried(talcite::net::Request request) {
         const auto self = shared_from_this();
 
@@ -596,8 +615,8 @@ private:
         });
     }
 
-    // Odpowiedź 200 przez kolejkę (429 i 5xx ponawia sama kolejka): 401 to zły klucz, reszta to
-    // zepsuta rozmowa.
+    // A 200 response through the queue (the queue itself retries 429 and 5xx): 401 means a wrong key,
+    // anything else a broken exchange.
     [[nodiscard]] talcite::Promise<talcite::net::Response> pulled(talcite::net::Request request) {
         const auto self = shared_from_this();
 
@@ -624,6 +643,7 @@ private:
 
 }
 
+// Makes the TMDB source on the given seams.
 std::shared_ptr<shelf::Source> source(talcite::Seam<shelf::Fetcher> fetcher, talcite::Seam<shelf::Vault> vault,
                                       codecs::Json codec, Setting setting) {
     return std::make_shared<Tmdb>(std::move(fetcher), std::move(vault), std::move(codec), setting);

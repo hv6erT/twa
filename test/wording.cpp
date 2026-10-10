@@ -33,9 +33,11 @@ namespace stdfs = std::filesystem;
 
 using twa::Lang;
 
+// The project's root folder, found from this source file's path.
 stdfs::path root() { return stdfs::path{__FILE__}.parent_path().parent_path(); }
 
-// Dołączone tłumaczenie jako magazyn — plik czyta podklasa, bo `disk()` jest chronione, jak w `Lang`.
+// A shipped translation as a store; a subclass reads the file, because `disk()` is protected, as in
+// `Lang`.
 class Shipped : public twa::Store {
 public:
     using twa::Store::Store;
@@ -43,16 +45,17 @@ public:
     using twa::Store::disk;
 };
 
-// Odczyt języka doprowadzony do końca: warstwy wchodzą na pętli, więc próba stawia pętlę na ten
-// jeden odczyt. Prawda, gdy jest angielski — jak dawny `read`, który oddawał bool.
+// A language read carried through to the end: the layers come in on the loop, so the trial sets up
+// a loop for this one read. True when the read succeeded, that is, when English is there.
 bool spoken(Lang& one, std::string code) {
     talcite::Loop loop;
 
     return outcome(loop, one.read(std::move(code))).empty();
 }
 
-// Ten sam podstawiony katalog ustawień, co w `settling.cpp`; język wraca do domyślnego, pliki
-// znikają poza dołączonym angielskim, który wraca z projektu — i dopiero wtedy próba stawia swoje.
+// The same substituted settings folder as in settling.cpp. The language returns to the default and
+// the files disappear except the shipped English, which comes back from the project; only then does
+// the trial put down its own.
 Lang& fresh() {
     std::error_code why;
 
@@ -70,6 +73,7 @@ Lang& fresh() {
     return one;
 }
 
+// Writes a language file with this code and content into the user's language folder.
 void planted(std::string_view code, std::string_view what) {
     std::error_code why;
 
@@ -82,7 +86,7 @@ void planted(std::string_view code, std::string_view what) {
 
 }
 
-TRIAL("Język: angielski od urodzenia") {
+TRIAL("Language: English from the start") {
     Lang& one = fresh();
 
     same(one.code(), std::string{"en-US"});
@@ -90,7 +94,7 @@ TRIAL("Język: angielski od urodzenia") {
     same(one.get("legend", "quit"), std::string{"Quit"});
 }
 
-TRIAL("Język: plik nakłada klucz po kluczu, reszta zostaje po angielsku") {
+TRIAL("Language: a file overlays key by key, the rest stays in English") {
     Lang& one = fresh();
 
     planted("pl-PL", R"({"menu":{"file":{"text":"Plik"}}})");
@@ -102,7 +106,7 @@ TRIAL("Język: plik nakłada klucz po kluczu, reszta zostaje po angielsku") {
     same(one.get("menu", "left", "text"), std::string{"Left"});
 }
 
-TRIAL("Język: plain jest zawsze angielski") {
+TRIAL("Language: plain is always English") {
     Lang& one = fresh();
 
     planted("pl-PL", R"({"menu":{"file":{"text":"Plik"}}})");
@@ -112,14 +116,14 @@ TRIAL("Język: plain jest zawsze angielski") {
     same(one.plain("menu", "file", "text"), std::string{"File"});
 }
 
-TRIAL("Język: klucz spoza angielskiego rzuca") {
+TRIAL("Language: a key outside English throws") {
     Lang& one = fresh();
 
     threw((void)one.get("menu", "nie-ma", "text"));
     threw((void)one.plain("nie-ma"));
 }
 
-TRIAL("Język: wartość, która nie jest napisem, ustępuje angielskiemu") {
+TRIAL("Language: a value that is not a string gives way to English") {
     Lang& one = fresh();
 
     planted("pl-PL", R"({"menu":{"file":{"text":5},"left":{"text":{"x":1}}}})");
@@ -130,9 +134,9 @@ TRIAL("Język: wartość, która nie jest napisem, ustępuje angielskiemu") {
     same(one.get("menu", "left", "text"), std::string{"Left"});
 }
 
-// `read` mówi o angielskim, nie o wybranym: fałsz znaczy „nie ma czym mówić". Język bez pliku
-// zostawia angielski, a `code` to zdradza.
-TRIAL("Język: kod bez pliku zostawia angielski, a read dalej oddaje prawdę") {
+// `read` tells about English, not about the chosen language: a failure means "there is nothing to
+// speak with". A language without a file keeps English, and `code` gives that away.
+TRIAL("Language: a code without a file keeps English, and read still succeeds") {
     Lang& one = fresh();
 
     ought(spoken(one, "xx-XX"));
@@ -141,7 +145,7 @@ TRIAL("Język: kod bez pliku zostawia angielski, a read dalej oddaje prawdę") {
     same(one.get("menu", "file", "text"), std::string{"File"});
 }
 
-TRIAL("Język: zepsuty plik zostawia angielski") {
+TRIAL("Language: a broken file keeps English") {
     Lang& one = fresh();
 
     planted("pl-PL", "{to nie jest json");
@@ -150,7 +154,7 @@ TRIAL("Język: zepsuty plik zostawia angielski") {
 
     same(one.code(), std::string{"en-US"});
 
-    // Poprawny JSON, który nie jest obiektem, też jest zepsuciem, nie treścią.
+    // Valid JSON that is not an object is breakage too, not content.
     planted("pl-PL", "42");
 
     ought(spoken(one, "pl-PL"));
@@ -159,11 +163,11 @@ TRIAL("Język: zepsuty plik zostawia angielski") {
     same(one.get("menu", "file", "text"), std::string{"File"});
 }
 
-// Bez pliku angielskiego `read` odrzuca i **niczego nie rusza**: zostaje słownik sprzed wołania,
-// razem z kodem — tak działa zmiana języka w działającym programie, gdy ktoś zdjął angielski. Tak
-// samo przy angielskim zepsutym. Na starcie „słownik sprzed” jest pusty i start kończy się
-// komunikatem (próba w `running.cpp`).
-TRIAL("Język: bez en-US read odrzuca i niczego nie zmienia") {
+// Without the English file, `read` rejects and touches nothing: the dictionary from before the call
+// stays, code included. This is how a language change behaves in a running program when someone
+// removed English, and the same goes for a broken English file. At startup the dictionary from
+// before is empty, and the startup ends with a message (the trial in running.cpp).
+TRIAL("Language: without en-US, read rejects and changes nothing") {
     Lang& one = fresh();
 
     planted("pl-PL", R"({"menu":{"file":{"text":"Plik"}}})");
@@ -199,11 +203,12 @@ TRIAL("Język: bez en-US read odrzuca i niczego nie zmienia") {
     same(one.get("menu", "file", "text"), std::string{"Plik"});
     same(one.plain("menu", "file", "text"), std::string{"File"});
 
-    // Angielski wraca, bo `Lang` jest jeden na cały program i kolejne próby go potrzebują.
+    // English comes back, because there is one `Lang` for the whole program and the following trials
+    // need it.
     (void)fresh();
 }
 
-TRIAL("Język: wykaz to en-US na czele i pliki po alfabecie") {
+TRIAL("Language: the list is en-US first, then the files in alphabetical order") {
     Lang& one = fresh();
 
     planted("pl-PL", R"({})");
@@ -217,7 +222,7 @@ TRIAL("Język: wykaz to en-US na czele i pliki po alfabecie") {
     same(all[2], std::string{"pl-PL"});
 }
 
-TRIAL("Język: dołączone tłumaczenia mają tylko klucze, które angielski zna") {
+TRIAL("Language: shipped translations have only keys that English knows") {
     Lang& one = fresh();
 
     std::error_code why;
@@ -231,10 +236,10 @@ TRIAL("Język: dołączone tłumaczenia mają tylko klucze, które angielski zna
 
         shipped.disk().take(shipped.disk().read().await());
 
-        // `plain` rzuca na klucz spoza angielskiego, więc każdy klucz tłumaczenia musi przez nie
-        // przejść — literówka w dołączonym pliku nie ma prawa przejść niezauważona.
-        // Klucze mają dwa albo trzy człony (`menu.file`, `panel.rescan.key`) — więcej nikt nie
-        // pisze, a `plain` bierze człony jako osobne argumenty.
+        // `plain` throws on a key outside English, so every key of the translation must pass
+        // through it; a typo in a shipped file must not go unnoticed. Keys have two or three parts
+        // (`menu.file`, `panel.rescan.key`); nobody writes more, and `plain` takes the parts as
+        // separate arguments.
         for (const std::string& key : shipped.keys()) {
             const std::size_t first = key.find('.');
 
@@ -255,9 +260,9 @@ TRIAL("Język: dołączone tłumaczenia mają tylko klucze, które angielski zna
     ought(seen > 0);
 }
 
-// Dołączone pliki leżą obok programu, jak `/usr/share/mc` obok `mc`; katalog użytkownika je
-// przykrywa. Próba pisze obok własnego pliku wykonywalnego — to katalog budowania, wolno.
-TRIAL("Język: plik obok programu liczy się, a plik użytkownika go przykrywa") {
+// Shipped files lie next to the program, like /usr/share/mc next to mc; the user's folder covers
+// them. The trial writes next to its own executable, which is the build folder, so that is allowed.
+TRIAL("Language: a file next to the program counts, and the user's file covers it") {
     Lang& one = fresh();
 
     const stdfs::path beside = twa::paths::shipped();
@@ -291,13 +296,13 @@ TRIAL("Język: plik obok programu liczy się, a plik użytkownika go przykrywa")
     stdfs::remove_all(beside / "lang", why);
 }
 
-// **Litera aktywna jest częścią tłumaczenia**, nie kodu — po polsku to inna litera niż po
-// angielsku. Dwie rzeczy muszą się przy tym zgadzać i obie łatwo zepsuć, dodając wiersz do pliku:
-// litera ma **stać w swoim napisie** (inaczej talcite nie ma czego podkreślić) i ma być **różna
-// w obrębie jednego menu** (inaczej dwie pozycje odpowiadają na ten sam klawisz, a odpowie
-// pierwsza). Próba czyta pliki wprost, bo pyta o **wszystkie** dołączone języki, a `Lang` trzyma
-// naraz jeden.
-TRIAL("Język: litera aktywna stoi w swoim napisie i nie powtarza się w menu") {
+// The hotkey letter is part of the translation, not of the code: in Polish it is a different letter
+// than in English. Two things must hold, and both are easy to break when adding a line to a file:
+// the letter must stand in its text (otherwise talcite has nothing to underline), and it must be
+// distinct within one menu (otherwise two items answer the same key, and the first one wins). The
+// trial reads the files directly, because it asks about all shipped languages, while `Lang` holds
+// one at a time.
+TRIAL("Language: the hotkey letter stands in its text and does not repeat within a menu") {
     std::error_code why;
 
     int seen = 0;
@@ -315,8 +320,8 @@ TRIAL("Język: litera aktywna stoi w swoim napisie i nie powtarza się w menu") 
 
         const std::string named = talcite::fs::to_string(file.path().stem());
 
-        // Każda sekcja, której wpisy mają `text` i `key`, jest jednym zbiorem liter — tak jak
-        // w menu, w którym te wpisy stoją obok siebie.
+        // Every section whose entries have "text" and "key" is one set of letters, just like the
+        // menu in which those entries stand side by side.
         for (const auto& [section, inside] : *doc.object()) {
             if (inside.object() == nullptr) continue;
 
@@ -339,8 +344,8 @@ TRIAL("Język: litera aktywna stoi w swoim napisie i nie powtarza się w menu") 
 
                 if (at != said.size())
                     ::proving::fell(__FILE__, __LINE__,
-                                    named + ": " + section + "." + key + " — litera aktywna to " +
-                                        said + ", a ma być jednym znakiem");
+                                    named + ": " + section + "." + key + " — the hotkey letter is " +
+                                        said + ", but it must be one character");
 
                 std::size_t where = 0;
                 bool found = false;
@@ -350,14 +355,14 @@ TRIAL("Język: litera aktywna stoi w swoim napisie i nie powtarza się w menu") 
 
                 if (!found)
                     ::proving::fell(__FILE__, __LINE__,
-                                    named + ": " + section + "." + key + " — litery " + said +
-                                        " nie ma w napisie \"" + text + "\"");
+                                    named + ": " + section + "." + key + " — the letter " + said +
+                                        " is not in the text \"" + text + "\"");
 
                 for (const char32_t one : letters)
                     if (one == letter)
                         ::proving::fell(__FILE__, __LINE__,
-                                        named + ": " + section + "." + key + " — litera " + said +
-                                            " już zajęta w tej samej sekcji");
+                                        named + ": " + section + "." + key + " — the letter " + said +
+                                            " is already taken in the same section");
 
                 letters.push_back(letter);
             }
@@ -369,9 +374,9 @@ TRIAL("Język: litera aktywna stoi w swoim napisie i nie powtarza się w menu") 
     ought(seen >= 2);
 }
 
-// Wstawianie w napis: każde `{}` bierze po kolei jedną wartość, od lewej. Klamry w samej wartości
-// — ścieżka może je mieć — zostają, a następna wartość idzie w następne miejsce napisu.
-TRIAL("Język: filled wstawia wartości po kolei i nie szuka miejsc we wstawionym") {
+// Filling a text: each {} takes one value in turn, from the left. Braces inside a value (a path may
+// have them) stay, and the next value goes into the next place of the text.
+TRIAL("Language: filled inserts values in turn and does not look for places in what it inserted") {
     same(twa::filled("Cannot open {}", {"a.txt"}), std::string{"Cannot open a.txt"});
     same(twa::filled("{} · {}", {"Movie", "1995"}), std::string{"Movie · 1995"});
     same(twa::filled("{} of {}", {"x{}y", "3"}), std::string{"x{}y of 3"});
@@ -380,10 +385,11 @@ TRIAL("Język: filled wstawia wartości po kolei i nie szuka miejsc we wstawiony
     same(twa::filled("{}{}", {"", "b"}), std::string{"b"});
 }
 
-// Wpis skrótu to jeden klawisz albo kilka po przecinku ze spacją (C2, cyrylica obok łaciny). Część
-// krzywa albo pusta unieważnia cały wpis; podpowiedź pokazuje pierwszy, a działa każdy — także
-// z wielką literą cyrylicy, bo `alike` składa wielkość i poza ASCII.
-TRIAL("Język: skrót z kilku klawiszy czyta się w całości albo wcale") {
+// A shortcut entry is one key or several separated by a comma and a space (Cyrillic next to
+// Latin, for example). A malformed or empty part invalidates the whole entry; the hint shows the
+// first key, and each one works, also with a Cyrillic capital letter, because `alike` folds case
+// beyond ASCII too.
+TRIAL("Language: a shortcut of several keys is read whole or not at all") {
     const talcite::ui::Mods alt{.alt = true};
 
     const std::vector<talcite::ui::Key> two = twa::keys_from("Alt+K, Alt+\xd0\x9b");
@@ -393,7 +399,7 @@ TRIAL("Język: skrót z kilku klawiszy czyta się w całości albo wcale") {
 
     same(twa::keys_from("Ctrl+Z").size(), std::size_t{1});
 
-    // Separator to przecinek ze spacją, więc sam przecinek może być klawiszem.
+    // The separator is a comma followed by a space, so a comma alone can be a key.
     same(twa::keys_from("Ctrl+,").size(), std::size_t{1});
     same(twa::keys_from("Ctrl+,, Alt+K").size(), std::size_t{2});
 
@@ -411,7 +417,7 @@ TRIAL("Język: skrót z kilku klawiszy czyta się w całości albo wcale") {
     ought(!twa::struck("Alt+K, Alt+\xd0\x9b", talcite::ui::Key{U'k'}));
     ought(!twa::struck("Alt+K, Foo", talcite::ui::Key{U'k', alt}));
 
-    // Koreański (C3): przy włączonym IME terminal przysyła jamo z tego samego klawisza — ㅊ z C.
+    // Korean: with the IME on, the terminal sends the jamo of the same key, ㅊ for C.
     const std::vector<talcite::ui::Key> jamo = twa::keys_from("Alt+C, Alt+\xe3\x85\x8a");
 
     ought(jamo.size() == 2 && jamo[1] == talcite::ui::Key{U'\u314A', alt});
@@ -420,12 +426,12 @@ TRIAL("Język: skrót z kilku klawiszy czyta się w całości albo wcale") {
     ought(!twa::struck("Alt+C, Alt+\xe3\x85\x8a", talcite::ui::Key{U'\u3145', alt}));
 }
 
-// Skróty własne twa w plikach języków (`shortcut`): każdy się czyta, w jednym języku żaden się nie
-// powtarza i żaden z Altem nie leży na literze, którą w danym języku daje AltGr (`meta.altgr`) — na
-// polskim układzie prawy Alt z C to „ć", nie skrót. Sam Ctrl AltGr-a nie udaje: Ctrl+Z to nie „ż".
-// Zderzenie ze stałymi klawiszami MC sprawdza się zachowaniem, w próbach ekranu: skrót, który trafi
-// w klawisz MC, po prostu nie działa.
-TRIAL("Język: skróty w każdym pliku języka się czytają, nie powtarzają i omijają AltGr") {
+// twa's own shortcuts in the language files ("shortcut"): each one reads, none repeats within one
+// language, and none with Alt lies on a letter that AltGr gives in that language (`meta.altgr`); on
+// the Polish layout, right Alt with C is "ć", not a shortcut. Ctrl alone does not pose as AltGr:
+// Ctrl+Z is not "ż". A collision with MC's fixed keys is checked by behavior, in the screen trials:
+// a shortcut that hits an MC key simply does not work.
+TRIAL("Language: the shortcuts in every language file read, do not repeat and avoid AltGr") {
     std::size_t files = 0;
 
     for (const auto& file : stdfs::directory_iterator{root() / "lang"}) {
@@ -486,11 +492,11 @@ TRIAL("Język: skróty w każdym pliku języka się czytają, nie powtarzają i 
     ought(files >= 2);
 }
 
-// **Tłumaczenie jest pełne** (C1). Brakujący klucz nie wywraca programu — wychodzi po cichu
-// angielski — i dlatego trzeba go szukać tu: każdy dołączony plik ma każdy klucz angielskiego,
-// a każdy napis tyle samo miejsc na wartości (`{}`), co angielski. Inaczej wstawianie zgubiłoby
-// liczbę albo nazwę pliku, a ekran tego nie pokaże, dopóki nie trafi się właściwa chwila.
-TRIAL("Język: dołączone tłumaczenia są pełne i mają te same miejsca na wartości") {
+// A translation is complete. A missing key does not break the program (English comes out silently),
+// and that is why it has to be looked for here: every shipped file has every key of English, and
+// every text has as many places for values ({}) as the English one. Otherwise filling would lose a
+// number or a file name, and the screen would not show it until the right moment came.
+TRIAL("Language: shipped translations are complete and have the same places for values") {
     const auto read = [](const stdfs::path& where) {
         std::ifstream input{where, std::ios::binary};
 
@@ -514,7 +520,7 @@ TRIAL("Język: dołączone tłumaczenia są pełne i mają te same miejsca na wa
         const std::function<void(const talcite::json::Value&, const talcite::json::Value*, const std::string&)> compared =
             [&](const talcite::json::Value& base, const talcite::json::Value* mine, const std::string& road) {
                 if (mine == nullptr) {
-                    ::proving::fell(__FILE__, __LINE__, named + ": brak " + road);
+                    ::proving::fell(__FILE__, __LINE__, named + ": missing " + road);
 
                     return;
                 }
@@ -530,7 +536,7 @@ TRIAL("Język: dołączone tłumaczenia są pełne i mają te same miejsca na wa
                 if (base.string() == nullptr) return;
 
                 if (mine->string() == nullptr) {
-                    ::proving::fell(__FILE__, __LINE__, named + ": " + road + " nie jest napisem");
+                    ::proving::fell(__FILE__, __LINE__, named + ": " + road + " is not a string");
 
                     return;
                 }
@@ -544,7 +550,7 @@ TRIAL("Język: dołączone tłumaczenia są pełne i mają te same miejsca na wa
                 };
 
                 if (holes(*base.string()) != holes(*mine->string()))
-                    ::proving::fell(__FILE__, __LINE__, named + ": " + road + " ma inną liczbę {} niż angielski");
+                    ::proving::fell(__FILE__, __LINE__, named + ": " + road + " has a different number of {} than English");
             };
 
         compared(english, &other, "");
@@ -553,9 +559,9 @@ TRIAL("Język: dołączone tłumaczenia są pełne i mają te same miejsca na wa
     ought(files >= 14);
 }
 
-// Nazwa języka we własnym języku idzie z pliku (`meta.name`); plik bez niej daje pusty napis,
-// a wykaz idzie w porządku `all`.
-TRIAL("Język: wykaz z nazwami bierze meta.name każdego pliku") {
+// The name of a language in its own language comes from the file (`meta.name`); a file without it
+// gives an empty string, and the list follows the order of `Lang::all`.
+TRIAL("Language: the named list takes meta.name from each file") {
     fresh();
 
     planted("xx-XX", R"({"menu": {"quit": "Raus"}})");

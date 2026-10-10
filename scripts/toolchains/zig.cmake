@@ -1,15 +1,16 @@
-# Linux i FreeBSD z Ziga użytego jako kompilator C i C++ (clang z libc++ zbudowaną pod wskazany cel).
-# Ustawia ten, kto włącza plik:
-#   TWA_ZIG — program zig,
-#   TWA_ZIG_TARGET — cel Ziga, np. x86_64-linux-gnu.2.31 albo aarch64-freebsd.14.0,
-#   TWA_SYSTEM_NAME — Linux albo FreeBSD,
-#   TWA_SYSTEM_PROCESSOR — x86_64 albo aarch64.
+# Linux and FreeBSD with Zig used as the C and C++ compiler (clang with a libc++ built for the
+# given target). Whoever includes this file sets:
+#   TWA_ZIG: the zig program,
+#   TWA_ZIG_TARGET: the Zig target, e.g. x86_64-linux-gnu.2.31 or aarch64-freebsd.14.0,
+#   TWA_SYSTEM_NAME: Linux or FreeBSD,
+#   TWA_SYSTEM_PROCESSOR: x86_64 or aarch64.
 #
-# Glibc w nazwie celu to najstarsza wersja, przeciw której Zig linkuje — binarka idzie na każdym
-# systemie z nowszą. libc++ wchodzi statycznie, więc libstdc++ systemu nie gra roli.
+# The glibc version in the target name is the oldest one Zig links against, so the binary runs on
+# every system with a newer one. libc++ is linked statically, so the system's libstdc++ plays no
+# part.
 #
-# CMake przyjmuje kompilator z argumentami (lista: program i stałe argumenty). Archiwa składa
-# `zig ar`, bo CMake nie przyjmuje listy w CMAKE_AR.
+# CMake accepts a compiler with arguments (a list: the program and its fixed arguments). Archives
+# are made by `zig ar`, because CMake does not accept a list in CMAKE_AR.
 set(CMAKE_SYSTEM_NAME ${TWA_SYSTEM_NAME})
 set(CMAKE_SYSTEM_PROCESSOR ${TWA_SYSTEM_PROCESSOR})
 

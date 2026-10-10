@@ -16,8 +16,6 @@
 
 namespace twa::share {
 
-// Adresy, pod którymi serwer jest osiągalny: z tej samej sieci i ze świata. `shared` — router dał
-// adres zewnętrzny, który sam nie jest publiczny (CGNAT albo drugi router po drodze).
 struct Reachable {
     std::vector<talcite::net::Address> near;
     std::vector<talcite::net::Address> far;
@@ -27,8 +25,6 @@ struct Reachable {
 [[nodiscard]] Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_t port,
                                   const std::optional<talcite::net::Opening>& door);
 
-// Obecność demona w sieci, poza samym nasłuchem: majak z etykietami czynnych zaproszeń, port na
-// routerze, póki coś jest czynne, i adresy tego komputera. Wszystko z wątku pętli demona.
 class Presence {
 public:
     struct Held;

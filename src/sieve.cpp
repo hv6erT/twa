@@ -7,11 +7,11 @@
 #include "talcite/fs.hpp"
 #include "twa/order.hpp"
 
-// **Sito na to, co przychodzi przez sieć** (S2e): reguły człowieka z ustawień — wzorce nazw, które
-// nie wchodzą (domyślnie pliki uruchamiane i skrypty), i największy plik. Biorący przesiewa las,
-// zanim cokolwiek pobierze, więc plik zatrzymany sitem nigdy nie trafia na dysk. Wzorzec jak
-// w filtrze panelu (`*`, `?`, `[a-z]`), na samą nazwę pliku i bez wielkości liter — Windows też ich
-// nie rozróżnia.
+// The sieve for what comes in over the network: the user's rules from the settings, namely name
+// patterns that are kept out (by default executables and scripts) and the largest file allowed. The
+// receiving side sifts the forest before it downloads anything, so a file stopped by the sieve never
+// reaches the disk. A pattern works as in the panel filter (`*`, `?`, `[a-z]`), on the file name
+// alone and ignoring case, since Windows does not tell case apart either.
 namespace twa::share {
 
 namespace {
@@ -22,6 +22,7 @@ using talcite::json::Value;
 
 constexpr std::uint64_t giga = 1'000'000'000;
 
+// The text with ASCII capitals made small; other bytes stay as they are.
 std::string lowered(std::string text) {
     for (char& one : text)
         if (one >= 'A' && one <= 'Z') one = static_cast<char>(one - 'A' + 'a');
@@ -31,6 +32,7 @@ std::string lowered(std::string text) {
 
 }
 
+// Whether a shared file gets through the sieve: not larger than the limit and matching no pattern.
 bool passes(const Sieve& sieve, const Shared& one) {
     if (sieve.largest != 0 && one.size > sieve.largest) return false;
 
@@ -40,6 +42,7 @@ bool passes(const Sieve& sieve, const Shared& one) {
                         [&name](const std::string& pattern) { return ui::matched(name, lowered(pattern)); });
 }
 
+// The files of `forest` that get through the sieve, in their order.
 std::vector<Shared> sifted(const std::vector<Shared>& forest, const Sieve& sieve) {
     std::vector<Shared> made;
 
@@ -48,7 +51,8 @@ std::vector<Shared> sifted(const std::vector<Shared>& forest, const Sieve& sieve
     return made;
 }
 
-// Z ustawień: wzorce i największy plik w gigabajtach (zero — bez granicy).
+// The sieve from the settings: the patterns and the largest file in gigabytes (zero means no limit).
+// Settings that cannot be read leave what has been read so far.
 Sieve sieve_of(const Settings& settings) {
     Sieve made;
 
@@ -64,6 +68,7 @@ Sieve sieve_of(const Settings& settings) {
     return made;
 }
 
+// The sieve as JSON, for handing it to the daemon.
 Value described(const Sieve& one) {
     Array blocked;
 
@@ -72,6 +77,8 @@ Value described(const Sieve& one) {
     return Value{Object{{"blocked", Value{std::move(blocked)}}, {"largest", Value{static_cast<std::int64_t>(one.largest)}}}};
 }
 
+// The sieve read back from JSON; empty patterns, a non-positive size and anything malformed are
+// ignored.
 Sieve sieve_from(const Value& one) {
     Sieve made;
 

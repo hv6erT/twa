@@ -22,11 +22,13 @@ using twa::ui::Sought;
 
 namespace {
 
-// Okno żyje w zasłonach nad korzeniem, jak w programie — inaczej nie ma ogniska ani klawiszy.
+// The window lives in the modal layer above the root, as in the program; otherwise there is no
+// focus and there are no keys.
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<SearchDialog> window;
 
+    // Opens a search window in the given mode, with `given` in its fields, on an 80x24 screen.
     explicit Stage(SearchDialog::Mode mode, Sought given = {}) : window(std::make_shared<SearchDialog>(mode, given)) {
         children().add(modals);
         (void)render({{0, 0}, {80, 24}});
@@ -35,6 +37,7 @@ struct Stage : talcite::ui::Root {
     }
 };
 
+// Collects every node of type T in the tree under `under`, depth first.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* one = dynamic_cast<T*>(&under)) into.push_back(one);
@@ -42,6 +45,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
 }
 
+// Every node of type T under `under`.
 template <typename T>
 std::vector<T*> all(talcite::ui::Node& under) {
     std::vector<T*> made;
@@ -51,6 +55,7 @@ std::vector<T*> all(talcite::ui::Node& under) {
     return made;
 }
 
+// The tick box with this text, or null.
 talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
     for (talcite::ui::Tick* one : all<talcite::ui::Tick>(under))
         if (one->text() == text) return one;
@@ -60,9 +65,10 @@ talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
 
 }
 
-// Okno szukania: pole wzorca z ogniskiem od razu, trzy przełączniki grzebienia i „wstecz";
-// Enter to OK i `changed`, a `value` oddaje to, co wpisano. Okno nie szuka — oddaje zamiar.
-TRIAL("Szukanie: okno F7 ma pole, cztery przełączniki, Enter zatwierdza, chosen oddaje zamiar") {
+// The search window: the pattern field with the focus at once, the three switches of the comb and
+// "Backwards"; Enter means OK and `changed`, and `value` hands back what was entered. The window
+// does not search: it hands back the intent.
+TRIAL("Search: the F7 window has a field and four switches, Enter confirms, chosen hands back the intent") {
     Stage stage{SearchDialog::Mode::find};
 
     const View shown = stage.render({{0, 0}, {80, 24}});
@@ -77,7 +83,8 @@ TRIAL("Szukanie: okno F7 ma pole, cztery przełączniki, Enter zatwierdza, chose
     ought(!anywhere(shown, "replacement"));
     same(stage.window->mode(), SearchDialog::Mode::find);
 
-    // Ognisko w polu: litery idą do wzorca — polskie jako znaki, nie po bajcie.
+    // The focus is in the field: letters go into the pattern, Polish ones as characters, not byte by
+    // byte.
     typed(stage, "igła");
 
     talcite::ui::Tick* cased = tick(*stage.window, "Case sensitive");
@@ -106,9 +113,10 @@ TRIAL("Szukanie: okno F7 ma pole, cztery przełączniki, Enter zatwierdza, chose
     ought(!got.all);
 }
 
-// Okno zamiany: drugie pole i „wszystkie" zamiast „wstecz"; wartości podane z zewnątrz stoją
-// w polach — ekran pamięta ostatnie szukanie. Esc to Cancel: zamknięte, nie zatwierdzone.
-TRIAL("Szukanie: okno F4 ma pole zamiany i wszystkie, wchodzi z tym, co było, Esc nie zatwierdza") {
+// The replace window: a second field and "Replace all" instead of "Backwards"; values given from
+// outside stand in the fields, since the screen remembers the last search. Esc means Cancel:
+// closed, not confirmed.
+TRIAL("Search: the F4 window has a replacement field and all, opens with what was there, Esc does not confirm") {
     Sought was;
 
     was.what = "old";

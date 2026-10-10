@@ -23,19 +23,19 @@ namespace twa::ui {
 
 namespace {
 
-// Wiersz wykazu: **zapis klawisza stoi w kodzie, opis w tłumaczeniu**. `F5`, `Alt+.` i `Ctrl+R`
-// to nazwy klawiszy, a nie zdania — tłumaczyć w nich nie ma czego, a w pliku języka byłyby tylko
-// jednym miejscem więcej, w którym da się je rozminąć z tym, co program naprawdę czyta. Tak samo
-// robi już kolumna podpowiedzi w menu `File`. Wyjątkiem są skróty własne twa (`owned`): zależą od
-// języka, więc stoją w nim — ale z tego samego wpisu czyta je obsługa klawisza, więc rozminąć się
-// nie mają jak.
+// A line of the list: the key is written in the code, its description in the translation. F5, Alt+.
+// and Ctrl+R are names of keys, not sentences; there is nothing in them to translate, and in the
+// language file they would only be one more place where they could drift apart from what the
+// program really reads. The hint column of the File menu does the same. The exception is twa's own
+// shortcuts (`owned`): they depend on the language, so they live in it, but the key handling reads
+// them from the same entry, so they cannot drift apart.
 struct Said {
     const char* press;
     const char* key;
 };
 
-// Klawisze wpisane tu **muszą działać** — wykaz prowadzi do czynności, a nie ogłasza zamiary, tak
-// samo jak menu. F2 wszedł tu razem z podręcznikiem, nie wcześniej.
+// Keys listed here must work: the list leads to actions and does not announce intentions, just like
+// the menu.
 constexpr std::array<Said, 10> board{{{"F1", "self"},
                                       {"F2", "menu"},
                                       {"F3", "view"},
@@ -65,8 +65,8 @@ constexpr std::array<Said, 5> menus{{{"F9", "bar"},
                                      {"a-z", "letter"},
                                      {"Esc", "close"}}};
 
-// **Rozdziały okien** (U2): F1 w oknie planu, kandydatów, karty i opcji otwiera pomoc od razu na
-// rozdziale tego okna. Klawisze są te, które okno naprawdę bierze — tak samo jak wyżej.
+// Chapters for dialogs: F1 in the plan, candidates, card and options dialogs opens help right at
+// that dialog's chapter. The keys are the ones the dialog really takes, as above.
 constexpr std::array<Said, 6> planned{{{"↑ ↓", "walk"},
                                        {"PgUp PgDn", "leaf"},
                                        {"→ ←", "unfold"},
@@ -88,13 +88,14 @@ constexpr std::array<Said, 5> optioned{{{"a-z", "sift"},
                                         {"Ctrl+D", "restore"},
                                         {"Esc", "unsift"}}};
 
-// Wiersz gotowy do wypisania. Zapis klawisza jest napisem, bo nie wszystkie stoją w kodzie: skrót
-// własny twa przychodzi z `Lang` i zależy od języka.
+// A line ready to be written out. The key is a string because not all of them are in the code: twa's
+// own shortcuts come from `Lang` and depend on the language.
 struct Line {
     std::string press;
     const char* key;
 };
 
+// The lines of a fixed table, ready to be written out.
 template <std::size_t Many>
 std::vector<Line> lined(const std::array<Said, Many>& from) {
     std::vector<Line> made;
@@ -104,8 +105,8 @@ std::vector<Line> lined(const std::array<Said, Many>& from) {
     return made;
 }
 
-// Skróty własne twa idą do wykazu z tego samego wpisu, z którego czyta obsługa klawisza, i tylko
-// wtedy, gdy się czytają — wykaz prowadzi do czynności, a zapis krzywy żadnej nie uruchamia.
+// Adds twa's own shortcuts to the list, from the same entry the key handling reads, and only when
+// they can be read: the list leads to actions, and a malformed entry starts none.
 void owned(std::vector<Line>& into, const Lang& said) {
     const std::array<std::pair<const char*, const char*>, 5> entries{{{"command", "card"},
                                                                     {"command", "tidy"},
@@ -118,10 +119,10 @@ void owned(std::vector<Line>& into, const Lang& said) {
             into.push_back({std::move(shown), item});
 }
 
-// Kolumna klawiszy jest **liczona, a nie wpisana**: najszerszy zapis w całym wykazie wyznacza
-// wcięcie opisów. Wpisana stała rozjechałaby się przy pierwszym dłuższym klawiszu, a policzyć ją
-// trzeba i tak, bo `Alt+↑` to sześć bajtów i cztery miejsca na ekranie — `measured` zna różnicę,
-// `size()` nie.
+// The width of the key column is computed, not fixed: the widest key in the whole list sets the
+// indent of the descriptions. A fixed constant would break at the first longer key, and it has to
+// be measured anyway, because Alt+↑ is six bytes and four cells on screen: `measured` knows the
+// difference, size() does not.
 int widest(const std::vector<std::vector<Line>>& all) {
     int most = 0;
 
@@ -131,22 +132,24 @@ int widest(const std::vector<std::vector<Line>>& all) {
     return most;
 }
 
-// Znak zamykający po chińsku i japońsku — przecinek, kropka, nawias, cudzysłów — nie zaczyna
-// wiersza (kinsoku): idzie do wiersza ze znakiem przed nim.
+// Whether a character is a Chinese or Japanese closing mark (comma, period, bracket, quote). Such a
+// mark never starts a line (kinsoku): it goes to the line of the character before it.
 bool closing(char32_t one) {
     static constexpr std::u32string_view closers = U"、。，．：；？！）」』】〕〉》］｝";
 
     return closers.find(one) != std::u32string_view::npos;
 }
 
-// Kawałek wiersza, przed którym wolno złamać: słowo między spacjami albo pojedynczy znak pisma bez
-// spacji (C3), ze znakami zamykającymi za nim. `spaced` — czy przed nim stała spacja.
+// A piece of a line before which a break is allowed: a word between spaces, or a single character
+// of a script written without spaces, with the closing marks after it. `spaced` tells whether a
+// space stood before it.
 struct Piece {
     std::string_view text;
     bool spaced = false;
     bool ideograph = false;
 };
 
+// The pieces of a line from byte `at` on, in order.
 std::vector<Piece> pieces_of(std::string_view line, std::size_t at) {
     std::vector<Piece> made;
     bool spaced = false;
@@ -170,8 +173,8 @@ std::vector<Piece> pieces_of(std::string_view line, std::size_t at) {
             std::size_t ahead = at;
             const char32_t one = talcite::utf8::decode(line, ahead);
 
-            // Znak zamykający przykleja się do tego, co przed nim; inny znak pisma zaczyna nowy kawałek,
-            // a słowo łacińskie kończy się na pierwszym znaku pisma.
+            // A closing mark sticks to what precedes it; any other ideograph starts a new piece, and
+            // a Latin word ends at the first ideograph.
             if (!closing(one) && (ideograph || ideographic(one))) break;
 
             at = ahead;
@@ -186,10 +189,11 @@ std::vector<Piece> pieces_of(std::string_view line, std::size_t at) {
 
 }
 
-// **Pismo bez spacji między słowami** (C3): chińskie i japońskie znaki, kana, znaki CJK i pełnej
-// szerokości. Wiersz łamie się między dowolnymi dwoma takimi znakami — tak, jak składa się te języki.
-// Hangul nie: koreański pisze ze spacjami i łamie po słowach — sylaby i jamo leżą poza zakresami,
-// a jamo zgodności (U+3130–U+318F) wśród nich, więc odpada osobno.
+// Whether a character belongs to a script written without spaces between words: Chinese and
+// Japanese characters, kana, CJK and full-width forms. A line may break between any two such
+// characters, which is how these languages are typeset. Not Hangul: Korean is written with spaces
+// and breaks between words. Its syllables and jamo lie outside the ranges, but the compatibility
+// jamo (U+3130 to U+318F) lie inside, so they are excluded separately.
 bool ideographic(char32_t one) {
     if (one >= 0x3130 && one <= 0x318F) return false;
 
@@ -197,13 +201,13 @@ bool ideographic(char32_t one) {
            (one >= 0x20000 && one <= 0x3FFFF);
 }
 
-// **Zawijanie po słowach, z wcięciem wiszącym.** Przeglądarka zawija po kolumnach — tak ma być
-// w podglądzie pliku, jak w MC — więc opis dłuższy od okna łamał się w środku słowa („z pla/nem").
-// Tekst pomocy składamy więc pod szerokość okna sami: słowa idą do wiersza, póki się mieszczą,
-// a następny wiersz zaczyna się od `indent` spacji — pod początkiem opisu, nie pod klawiszem.
-// Słowo dłuższe od całego miejsca stoi samo i dzieli je dopiero przeglądarka. Przy szerokości,
-// w której na słowa nie ma już miejsca, wiersz idzie w całości. Po chińsku i japońsku (C3) łamać
-// wolno też między znakami pisma — bez spacji, której tam nie było (`pieces_of`).
+// Word wrapping with a hanging indent. The viewer wraps by columns, as it should in the file view,
+// like MC, so a description longer than the window would break in the middle of a word. The help
+// text is therefore laid out for the window width here: words go on a line while they fit, and the
+// next line starts with `indent` spaces, under the start of the description, not under the key. A
+// word longer than the whole room stands alone and only the viewer splits it. At a width with no
+// room left for words, the line goes out whole. In Chinese and Japanese a line may also break
+// between ideographs, without adding a space that was not there (`pieces_of`).
 void wrapped(std::string& into, std::string_view line, int indent, int wide) {
     const int room = wide - indent;
 
@@ -216,7 +220,7 @@ void wrapped(std::string& into, std::string_view line, int indent, int wide) {
 
     const std::string margin(static_cast<std::size_t>(indent), ' ');
 
-    // Początek wiersza (klawisz albo wcięcie akapitu) stoi, jak jest; zawijamy to, co po nim.
+    // The start of the line (the key, or a paragraph's indent) stays as it is; what follows wraps.
     std::size_t at = 0;
     int used = 0;
 
@@ -259,6 +263,8 @@ void wrapped(std::string& into, std::string_view line, int indent, int wide) {
 
 namespace {
 
+// Writes a section of the key list: its heading, then each key padded to `column` and followed by
+// its translated description, wrapped to `wide`.
 void listed(std::string& into, const Lang& said, const std::string& head, const std::vector<Line>& from, int column,
             int wide) {
     into += head;
@@ -280,7 +286,7 @@ void listed(std::string& into, const Lang& said, const std::string& head, const 
     into += '\n';
 }
 
-// Akapit tłumaczenia: każdy wiersz zawija się pod własnym wcięciem.
+// Writes a translated paragraph: each line wraps under its own indent.
 void paragraphs(std::string& into, std::string_view text, int wide) {
     while (!text.empty()) {
         const std::size_t end = text.find('\n');
@@ -296,14 +302,16 @@ void paragraphs(std::string& into, std::string_view text, int wide) {
     }
 }
 
-// Tekst pomocy i wiersze, od których zaczynają się rozdziały okien.
+// The help text and the lines where the dialog chapters start.
 struct Text {
     talcite::Bytes bytes;
     std::vector<std::pair<std::string, std::size_t>> chapters;
 };
 
+// The number of lines written so far, which is the line a chapter added next starts on.
 std::size_t lines_in(const std::string& made) { return static_cast<std::size_t>(std::count(made.begin(), made.end(), '\n')); }
 
+// The whole help text laid out for the width `wide`, with the starting line of every chapter.
 Text help_text(int wide) {
     const Lang& said = Lang::instance();
 
@@ -334,8 +342,8 @@ Text help_text(int wide) {
         listed(made, said, said.get("help", "chapter", chapter), *lines, column, wide);
     }
 
-    // Rozdział „Skrzynki" (S2): czym jest skrzynka, rodzaje, tryby i okno zgody — w całości
-    // z tłumaczenia, jak źródła poniżej.
+    // The Mailboxes chapter: what a mailbox is, its kinds and modes, and the consent dialog; taken
+    // whole from the translation, like the sources below.
     text.chapters.emplace_back("mail", lines_in(made));
 
     paragraphs(made, said.get("help", "mailbox"), wide);
@@ -343,7 +351,8 @@ Text help_text(int wide) {
     paragraphs(made, said.get("help", "mailed"), wide);
     made += '\n';
 
-    // Rozdział „Udostępnianie" (S1): zaproszenie z kodem, adresy, wykazy obu stron — z tłumaczenia.
+    // The Sharing chapter: the invitation with a code, addresses, the lists on both sides; from the
+    // translation.
     text.chapters.emplace_back("sharing", lines_in(made));
 
     paragraphs(made, said.get("help", "sharing"), wide);
@@ -351,8 +360,8 @@ Text help_text(int wide) {
     paragraphs(made, said.get("help", "shared"), wide);
     made += '\n';
 
-    // Rozdział „Stara konsola Windows": czcionka rastrowa, przełączenie na TrueType przez talcite
-    // i to, co wybrać, gdy się nie uda — z tłumaczenia.
+    // The chapter "The old Windows console": the raster font, the switch to TrueType done by talcite,
+    // and what to choose when that fails; from the translation.
     text.chapters.emplace_back("console", lines_in(made));
 
     paragraphs(made, said.get("help", "console"), wide);
@@ -360,8 +369,8 @@ Text help_text(int wide) {
     paragraphs(made, said.get("help", "consoled"), wide);
     made += '\n';
 
-    // Rozdział „Źródła metadanych": skąd porządkowanie bierze tytuły, jak zdobyć klucz i zdanie,
-    // którego wymagają warunki TMDB. Tekst stoi w tłumaczeniu w całości, z wcięciem.
+    // The chapter "Metadata sources": where tidying up takes titles from, how to get a key, and the
+    // sentence the TMDB terms require. The text is in the translation whole, with its indent.
     text.chapters.emplace_back("sources", lines_in(made));
 
     paragraphs(made, said.get("help", "sources"), wide);
@@ -375,38 +384,39 @@ Text help_text(int wide) {
 
 }
 
-// Wykaz klawiszy pod F1 — **okno, nie tryb**. Pierwsza wersja była trzecią kartką rodziny `Slate`,
-// obok podglądu i edytora: cały ekran, bez ramki, z wierszem stanu u góry. Spójne z podglądem
-// i niezgodne z niczym innym — pomoc Midnight Commandera jest oknem wyśrodkowanym, spod którego
-// widać panele, i to jest trafniejsze: człowiek zerka i wraca, a nie przechodzi w inny tryb pracy.
+// The key list under F1 is a dialog, not a mode. Midnight Commander's help is a centered window with
+// the panels visible behind it, and that fits how it is used: one glances and goes back, rather than
+// switching to another mode of work.
 //
-// Układ: `Box` → `Frame` → `Viewer`. `Box` jest tu **konieczny**, nie ozdobny — zasłona liczy
-// pudełko z życzenia swojego dziecka, a `Page::wants` oddaje cały pokój, więc bez niego okno
-// rozdęłoby się na cały ekran i ramka niczego by nie zmieniła.
+// Layout: `Box`, then `Frame`, then `Viewer`. The `Box` is necessary, not decorative: the curtain
+// sizes the box from its child's wish, and `Page::wants` returns the whole room, so without it the
+// window would swell to the whole screen and the frame would change nothing.
 //
-// Rozmiar **liczony, nie wpisany**: najwyżej osiemdziesiąt kolumn, zawsze z odstępem od krawędzi.
-// MC ma tu swój rachunek od `COLS`; nasz jest własny i prostszy, bo wysokość bierzemy całą, jaka
-// jest — wykaz ma trzydzieści kilka wierszy, więc im więcej widać, tym mniej przewijania.
+// The size is computed, not fixed: at most eighty columns, always with a gap from the edge. MC has
+// its own computation from COLS; ours is simpler, because we take the whole height there is. The
+// list has thirty-odd lines, so the more is visible, the less scrolling.
 //
-// **Pokój to nie ekran**: `Modal::placed` odejmuje miejsce na cień, zanim zapyta o życzenie, więc
-// odstęp liczy się od tego, co dostaliśmy, i wychodzi o te dwie kolumny szerszy na ekranie.
+// The room is not the screen: `Modal::seat` subtracts the space for the shadow before asking for the
+// wish, so the gap is measured from what we got and comes out two columns wider on screen.
 //
-// Wiersz stanu zniknął razem z kartką. Położenie pokazuje teraz pasek przewijania przy prawej
-// krawędzi — jedna prawda o tym samym zamiast dwóch — a od U1 tylko wtedy, gdy wykaz się nie
-// mieści (`needed`).
+// There is no status line. The scroll bar at the right edge shows the position instead, one truth
+// about one thing rather than two, and only when the list does not fit (`needed`).
 //
-// Od U2 pomoc ma rozdziały okien i otwiera się na wskazanym (`section`): F1 w oknie planu stawia ją
-// na „Okno planu" — wykaz jest jeden, zmienia się tylko jego pierwszy wiersz na ekranie.
+// Help has chapters for dialogs and opens at the given one (`section`): F1 in the plan dialog puts
+// it at "Plan window". There is one list; only its first line on screen changes.
 namespace {
 
-// **Ramka pomocy z `[✕]`** (U5) w prawym rogu górnej krawędzi — ten sam znak co w oknach edytora,
-// w barwie krawędzi. Klik na nim ogłasza się `PickEvent`, a zamyka okno ten, kto ramkę trzyma —
-// pomoc, jak przy Esc. Miejsce znaku liczymy od szerokości z ostatniego malowania.
+// The help frame with [✕] in the right corner of its top edge: the same mark as in the editor's
+// windows, in the color of the edge. A click on it announces a `PickEvent`, and whoever holds the
+// frame closes the window: the help, as on Esc. The mark's position is computed from the width of
+// the last painting.
 class Closable : public talcite::ui::Frame {
 public:
     using Frame::Frame;
 
 protected:
+    // Paints the frame, then [✕] on its top edge just before the right corner, in the edge's style.
+    // A frame narrower than 8 columns gets no mark.
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
         talcite::View made = Frame::paint(given, seen);
 
@@ -427,6 +437,7 @@ protected:
         return made;
     }
 
+    // A left click on [✕] announces a `PickEvent`; any other click goes to the frame.
     bool handle(talcite::ui::ClickEvent& what) override {
         const talcite::ui::Spot at = local(what.where());
 
@@ -446,14 +457,15 @@ private:
 
 }
 
+// Builds the help dialog, opened at the chapter `section` (empty or unknown: at the start).
 Help::Help(std::string_view section) : viewer_(std::make_shared<talcite::ui::Viewer>(talcite::ui::ScrollShape{true, true})) {
     const Lang& said = Lang::instance();
 
     section_ = std::string{section};
 
-    // Tekst składa się pod szerokość wnętrza okna (bez ramki i paska przewijania), więc przy
-    // pierwszym rozmiarze i przy każdej zmianie szerokości składamy go od nowa — okno wie, jak
-    // szerokie będzie, dopiero tu. Złożenie od nowa staje znów na początku rozdziału.
+    // The text is laid out for the width inside the window (without the frame and the scroll bar),
+    // so it is laid out again at the first size and at every change of width: only here does the
+    // window know how wide it will be. Laying it out again returns to the start of the chapter.
     const talcite::ui::Box::Wish wish = [this](talcite::ui::Size room) {
         const talcite::ui::Size made{std::min(80, room.wide - 8), room.high - 2};
 
@@ -474,8 +486,9 @@ Help::Help(std::string_view section) : viewer_(std::make_shared<talcite::ui::Vie
     box->children().add(frame);
     children().add(box);
 
-    // Esc zamyka, jak każde okno w programie. Zasłona sama tego nie robi — `Modal::handle` klawisz
-    // połyka, ale zamknięcie należy do wołającego, bo to on wie, czy jest co porzucać.
+    // Esc closes, like every dialog in the program. The curtain does not do it itself: `Modal::handle`
+    // swallows the key, but closing belongs to the caller, because only it knows whether there is
+    // something to abandon.
     (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
@@ -484,7 +497,7 @@ Help::Help(std::string_view section) : viewer_(std::make_shared<talcite::ui::Vie
         return true;
     });
 
-    // `[✕]` na ramce zamyka tak samo jak Esc.
+    // [✕] on the frame closes just like Esc.
     (void)on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         close();
 
@@ -492,7 +505,8 @@ Help::Help(std::string_view section) : viewer_(std::make_shared<talcite::ui::Vie
     });
 }
 
-// Okno otwarte z F1 w innym oknie staje na jego rozdziale; nieznany rozdział to początek.
+// Lays the help text out for the width `wide`. A window opened with F1 from another dialog stands
+// at that dialog's chapter; an unknown chapter means the start.
 void Help::composed(int wide) {
     wide_ = wide;
 

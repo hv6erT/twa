@@ -11,15 +11,15 @@
 
 #include "text.hpp"
 
-// **Karta jako tekst i z powrotem.** Pole okna karty trzyma wartość cechy jako tekst: lista po
-// przecinku, minuty liczbą, data `yyyy-mm-dd`, identyfikatory `rodzaj=wartość`, obsada wiersz na
-// aktora `Nazwisko as Rola`. Przekład należy do modelu karty, nie do okna — dawniej stał w oknie
-// (około 230 wierszy) i nic poza nim nie mogło go użyć, choć kolumny panelu pokazują te same
-// wartości.
+// A card as text and back. A field of the card dialog holds a trait's value as text: a list
+// separated by commas, minutes as a number, a date as yyyy-mm-dd, identifiers as type=value, the cast
+// one line per actor as Name as Role. The conversion belongs to the card model, not to the dialog,
+// because the panel columns show the same values.
 namespace twa::shelf {
 
-// Wartość jako tekst pola — odwrotność `valued`, żeby to, co wyszło z NFO, wróciło tam bez zmiany,
-// gdy człowiek niczego nie dotknął. Wartość logiczna nie ma tekstu: w oknie to wybór tak/nie.
+// A value as the text of a field. It is the inverse of `valued`, so that what came from an NFO file
+// goes back there unchanged when nobody touched it. A boolean has no text: in the dialog it is a
+// yes/no choice.
 std::string texted(const Value& value) {
     if (const auto* text = std::get_if<std::string>(&value)) return *text;
     if (const auto* minutes = std::get_if<std::chrono::minutes>(&value)) return std::to_string(minutes->count());
@@ -51,8 +51,9 @@ std::string texted(const Value& value) {
     return {};
 }
 
-// Tekst pola jako wartość cechy według typu z tabeli reguł; `nullopt` znaczy, że tekstu nie da
-// się przeczytać — wołający mówi człowiekowi, w którym polu.
+// The text of a field as a trait's value, by the type in the table of rules. Returns nullopt when
+// the text cannot be read; the caller tells the user which field it was. Actors keep the thumbnails
+// of the `known` actors of the same name.
 std::optional<Value> valued(const Rule& rule, std::string_view given, const std::vector<Actor>& known) {
     const std::string text{given};
 
@@ -119,9 +120,8 @@ std::optional<Value> valued(const Rule& rule, std::string_view given, const std:
     return std::nullopt;
 }
 
-// Lata tak, jak stoją w nazwie katalogu (`ranged` w `names.cpp`): zakres otwarty to `2001-`,
-// domknięty `2001-2004`. Dawniej okno pokazywało otwarty jako `2001`, a nazwa jako `2001-` —
-// i okno nie przyjmowało tego, co stało w nazwie.
+// The years as they stand in a directory name (`ranged` in `names.cpp`): an open range is 2001-, a
+// closed one 2001-2004. The dialog shows the same form, so that it accepts what the name holds.
 std::string yeared(const Years& years, bool ranged) {
     if (!years.from) return {};
 
@@ -133,8 +133,9 @@ std::string yeared(const Years& years, bool ranged) {
     return made;
 }
 
-// Odwrotność `yeared`: `2001`, `2001-` (zakres otwarty — też sam początek) albo `2001-2004`; pusty
-// tekst to brak lat. Inny tekst to `nullopt` — wołający mówi człowiekowi, w którym polu.
+// The inverse of `yeared`: 2001, 2001- (an open range, which also has only a start) or 2001-2004.
+// An empty text means no years. Any other text gives nullopt; the caller tells the user which field
+// it was.
 std::optional<Years> unyeared(std::string_view given) {
     const std::string years = trimmed(given);
 

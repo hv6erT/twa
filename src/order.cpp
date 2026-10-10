@@ -17,15 +17,17 @@ namespace {
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
-// Stopień wpisu: katalog, potem (gdy tak ustawiono) wykonywalny, potem reszta — ten podział stoi
-// **przed kluczem i poza odwróceniem**, jak w MC (`MY_ISDIR` w `dir.c` daje 2/1/0 i porównuje to
-// przed kluczem, a `reverse` mnoży tylko wynik klucza).
+// The rank of an entry: a folder, then (when so set) an executable, then the rest. This split comes
+// before the key and is not reversed, as in MC (MY_ISDIR in dir.c gives 2/1/0 and compares it
+// before the key, while reversing multiplies only the result of the key).
 int ranked(const Entry& one, bool runnable) {
     if (one.kind == Kind::folder) return 2;
 
     return runnable && one.attributes.executable ? 1 : 0;
 }
 
+// The text an entry sorts by: the extension for `Order::extension`, otherwise the name; lowercased
+// unless the comparison is case-sensitive.
 std::string keyed(const Entry& one, Order order, bool exact) {
     const std::string name = talcite::fs::to_string(one.where.filename());
 
@@ -38,9 +40,9 @@ std::string keyed(const Entry& one, Order order, bool exact) {
     return exact ? name : lowered(name);
 }
 
-// Klucz wpisu policzony raz, przed sortowaniem: stopień, napis klucza i — przy rozszerzeniu — nazwa
-// na równe rozszerzenia. Dawniej każde porównanie składało te napisy od nowa, kilka razy, a porównań
-// przy stu tysiącach wpisów jest blisko dwa miliony.
+// The key of an entry, computed once before sorting: the rank, the key text and, when sorting by
+// extension, the name for equal extensions. Building these strings in every comparison would be
+// costly: a hundred thousand entries take close to two million comparisons.
 struct Keyed {
     int rank = 0;
     std::string key;
@@ -48,8 +50,8 @@ struct Keyed {
     std::size_t at = 0;
 };
 
-// Porównanie klucza samego: nazwa i rozszerzenie po napisie (rozszerzenie, a przy równych
-// nazwa), rozmiar i czas po liczbie, `none` niczego nie porównuje — zostaje kolejność z dysku.
+// Compares the key alone: name and extension as text (the extension, and the name when those are
+// equal), size and time as numbers. `Order::none` compares nothing, so the order from disk stays.
 int compared(const Keyed& one, const Keyed& two, const Entry& first, const Entry& second, const Sort& how) {
     switch (how.order) {
         case Order::none: return 0;
@@ -69,12 +71,12 @@ int compared(const Keyed& one, const Keyed& two, const Entry& first, const Entry
 
 }
 
-// Porządek z MC: katalogi przed plikami (i wykonywalne przed innymi, gdy tak ustawiono), w obrębie
-// stopnia po kluczu, a `reverse` odwraca sam klucz. `..` nie sortujemy: stoi zawsze na czele
-// i wchodzi osobno. Sortowanie jest **stabilne**, żeby `none` naprawdę zostawiało kolejność
-// z dysku, a równe klucze nie skakały przy każdym przesortowaniu.
-// Zakres, a nie cały wektor: przesortowanie w miejscu musi ominąć `..` stojące na czele, a nowa
-// treść wchodzi jeszcze bez niego. Jedno i drugie to ten sam porządek, więc jedna funkcja.
+// The order of MC: folders before files (and executables before the others, when so set), within a
+// rank by key, and `Sort::reverse` reverses the key alone. The ".." entry is not sorted: it always
+// stands first and is added separately. The sort is stable, so that `Order::none` really keeps the
+// order from disk and equal keys do not jump around on every re-sort.
+// It takes a range, not the whole vector: a re-sort in place must skip the ".." at the head, while
+// new content arrives still without it. Both are the same order, hence one function.
 void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto,
             const Sort& how) {
     const bool spelled = how.order == Order::name || how.order == Order::extension;
@@ -112,8 +114,8 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
     std::move(placed.begin(), placed.end(), from);
 }
 
-// Filtr jak w MC: pusty wzorzec przepuszcza wszystko; katalogi przechodzą zawsze, gdy filtr jest
-// na same pliki (`only`).
+// A filter as in MC: an empty pattern lets everything through; folders always pass when the filter
+// applies to files only (`Filter::only`).
 bool passed(const Entry& one, const Filter& how) {
     if (how.pattern.empty()) return true;
     if (how.only && one.kind == Kind::folder) return true;
@@ -124,10 +126,11 @@ bool passed(const Entry& one, const Filter& how) {
 }
 
 
-// Wzorzec powłoki na nazwę: `*` dowolny ciąg, `?` dowolny znak, `[abc]` i `[a-z]` jeden
-// z podanych, `[!abc]` jeden spoza. Po znakach, nie po bajtach — `?` ma zjeść całe `ł`. Bez
-// wielkości liter, gdy tak ustawiono: obie strony przez `lowered`, które zna tylko ASCII, i tyle
-// zna też MC bez współpracy z locale. Cofanie przy `*` liczone wprost, bez rekursji w głąb.
+// Matches a name against a shell pattern: * any run, ? any character, [abc] and [a-z] one of the
+// given, [!abc] one outside them. It works on characters, not bytes, so ? consumes a whole ł.
+// Case-insensitive matching, when so set, passes both sides through `lowered`, which knows only
+// ASCII, as MC does without help from the locale. Backtracking at * is done directly, without
+// recursion.
 bool matched(std::string_view name, std::string_view pattern) {
     std::size_t at = 0;
     std::size_t on = 0;

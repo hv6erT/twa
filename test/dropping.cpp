@@ -38,9 +38,9 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Wrzucanie z zewnątrz** (L8): plan dla rzeczy spoza biblioteki — na miejsce z układu albo tak,
-// jak są — jego wykonanie plik po pliku (`Brought`), F6 z pustym katalogiem źródłowym, cofnięcie do
-// kosza, dopasowanie bez pamięci biblioteki i droga przez F5 na ekranie.
+// Dropping in from outside: the plan for things from outside the library (to their place in the
+// layout, or as they are), its execution file by file (`Brought`), F6 with an empty source folder,
+// undo to the trash, matching without the library's memory, and the way through F5 on screen.
 
 using namespace twa::shelf;
 
@@ -48,10 +48,13 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path from UTF-8 text.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// The XML codec over pugixml, for NFO files.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Writes a file under `root`, creating its folders, and gives its path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / pathed(relative);
 
@@ -64,24 +67,27 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// The whole contents of a file; empty when it cannot be read.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Whether anything, a dangling link included, stands at the path.
 bool there(const stdfs::path& where) {
     std::error_code why;
 
     return stdfs::exists(stdfs::symlink_status(where, why));
 }
 
-// Biblioteka w katalogu prób, z `.twa`, i obok niej katalog „pobranych".
+// A library in the trials folder, with `.twa`, and beside it a folder of "downloads".
 struct Ground {
     stdfs::path root;
     stdfs::path down;
     Library on;
 
+    // Founds a Jellyfin film library named after the trial, next to an empty downloads folder.
     explicit Ground(std::string_view name)
         : root(nooked(std::string{name} + "-lib")), down(nooked(std::string{name} + "-dl")),
           on{root, Layout::jellyfin, Realm::film, true} {
@@ -89,22 +95,25 @@ struct Ground {
     }
 };
 
+// The plan's item that comes from `origin`; throws when there is none.
 const Placement& from(const Plan& plan, const stdfs::path& origin) {
     for (const Placement& one : plan.placements)
         if (one.from == origin) return one;
 
-    throw std::runtime_error{"Nie ma pozycji " + talcite::fs::to_string(origin) + "."};
+    throw std::runtime_error{"There is no item " + talcite::fs::to_string(origin) + "."};
 }
 
+// Whether the steps contain this one.
 bool has(const std::vector<Step>& steps, const Step& wanted) {
     return std::find(steps.begin(), steps.end(), wanted) != steps.end();
 }
 
+// The position of the step among the steps, or their count when it is missing.
 std::size_t place_of(const std::vector<Step>& steps, const Step& wanted) {
     return static_cast<std::size_t>(std::find(steps.begin(), steps.end(), wanted) - steps.begin());
 }
 
-// Tak oddaje plan okno: zaznaczone jako pewne.
+// The plan as the window hands it back: the ticked items as certain.
 Plan ticked(Plan plan) {
     for (Placement& one : plan.placements)
         if (one.standing != Standing::clashing) one.standing = Standing::certain;
@@ -114,8 +123,10 @@ Plan ticked(Plan plan) {
     return plan;
 }
 
+// The history of the library at `root`.
 History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
 
+// A TMDB candidate for Heat (1995) under its Polish title, with the original title beside it.
 Candidate heat() {
     Candidate made;
 
@@ -129,20 +140,24 @@ Candidate heat() {
     return made;
 }
 
-// Atrapa źródła: szuka zawsze tego samego kandydata.
+// A fake source that always finds the same candidate.
 class Answering : public Source {
 public:
+    // The source's name.
     [[nodiscard]] std::string_view name() const override { return "Atrapa"; }
 
+    // Pretends to be TMDB.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // Suits every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Always finds Heat.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{heat()}); }};
     }
 
-    // Szczegóły dokładają zarys — po nim widać, że przed wykonaniem przyszły (`readied`).
+    // The details add an outline, which shows that they arrived before execution (`readied`).
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) {
             Card made = one.card;
@@ -153,12 +168,14 @@ public:
         }};
     }
 
+    // Has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 };
 
+// The first button with this text under the node, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
 
@@ -168,20 +185,23 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
+// Waits until the topmost window over the panels is a `T`.
 template <typename T>
 bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
 }
 
+// Waits until the panel shows `until` with its entries read.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
 }
 
-// Film o porządnej nazwie jest pewny i idzie na miejsce z układu: katalog powstaje, wideo i napisy
-// przychodzą pod nowymi nazwami. Plan pamięta, dokąd wskazano i czy to F6.
-TRIAL("Wrzucenie: film o porządnej nazwie idzie na miejsce z układu, z napisami") {
+// A film with a proper name is certain and goes to its place in the layout: the folder is made, the
+// video and subtitles come under new names. The plan remembers where it was pointed and whether it is
+// F6.
+TRIAL("Drop in: a well-named film goes to its place in the layout, with subtitles") {
     const Ground ground{"twa-wrzut-uklad"};
 
     const stdfs::path video = put(ground.down, "Heat (1995).mkv");
@@ -205,9 +225,9 @@ TRIAL("Wrzucenie: film o porządnej nazwie idzie na miejsce z układu, z napisam
     same(one.steps.size(), std::size_t{3});
 }
 
-// Katalog z jednym filmem idzie cały, ale plik po pliku: wideo i jego towarzyszące pod nazwą
-// z układu, reszta pod swoją, podkatalog powstaje przed swoimi plikami.
-TRIAL("Wrzucenie: katalog z jednym filmem przychodzi plik po pliku, podkatalog przed swoimi plikami") {
+// A folder with one film goes whole, but file by file: the video and its companions under the name
+// from the layout, the rest under their own, and a subfolder is made before its files.
+TRIAL("Drop in: a folder with one film comes file by file, a subfolder before its files") {
     const Ground ground{"twa-wrzut-katalog"};
 
     const stdfs::path folder = ground.down / "Alien (1979)";
@@ -234,10 +254,10 @@ TRIAL("Wrzucenie: katalog z jednym filmem przychodzi plik po pliku, podkatalog p
     ought(place_of(one.steps, made_subs) < place_of(one.steps, file_subs));
 }
 
-// Katalog z płytami w podkatalogach (L11d przy wrzucaniu, U6): części ` - partN` w katalogu filmu
-// z układu, napisy płyty z nią, okładka na wierzchu na swoim miejscu, próbka w swoim podkatalogu,
-// a płyta, z której wyjechało wszystko, nie zostawia pustego katalogu.
-TRIAL("Wrzucenie: płyty CD1 i CD2 składają się w części filmu") {
+// A folder with discs in subfolders: parts named ` - partN` in the film folder from the layout, a
+// disc's subtitles with it, the cover on top in its place, a sample in its own subfolder, and a disc
+// whose files all moved out leaves no empty folder.
+TRIAL("Drop in: discs CD1 and CD2 become parts of the film") {
     const Ground ground{"twa-wrzut-plyty"};
 
     const stdfs::path folder = ground.down / "Heat (1995)";
@@ -265,9 +285,10 @@ TRIAL("Wrzucenie: płyty CD1 i CD2 składają się w części filmu") {
           place_of(one.steps, Brought{sample, pathed("Heat (1995)/CD2/proba.txt"), false}));
 }
 
-// Do potwierdzenia i nieznane lądują tak, jak są, w katalogu, który wskazano — film z napisami spod
-// swojego katalogu. Wskazany obok filmu plik napisów nie jest osobną pozycją, bo jedzie z filmem.
-TRIAL("Wrzucenie: do potwierdzenia i nieznane lądują tak, jak są, napisy jadą z filmem") {
+// Items to confirm and unknown ones land as they are, in the folder pointed at; a film with its
+// subtitles from its own folder. A subtitle file picked next to the film is not an item of its own,
+// since it travels with the film.
+TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles travel with the film") {
     const Ground ground{"twa-wrzut-jak-sa"};
 
     std::error_code why;
@@ -288,7 +309,7 @@ TRIAL("Wrzucenie: do potwierdzenia i nieznane lądują tak, jak są, napisy jad�
     same(plan.into, pathed("Nowe"));
     same(plan.placements.size(), std::size_t{3});
 
-    // Katalog nazwany jak film i zwykły plik nie biorą ze sobą imienników — to nie są filmy.
+    // A folder named like a film and a plain file take no namesakes along: they are not films.
     same(from(plan, odd).steps,
          (std::vector<Step>{Made{pathed("Nowe/Dziwny.mkv")}, Brought{odd / "w.txt", pathed("Nowe/Dziwny.mkv/w.txt"), false}}));
 
@@ -305,7 +326,7 @@ TRIAL("Wrzucenie: do potwierdzenia i nieznane lądują tak, jak są, napisy jad�
     ought(other.standing == Standing::unknown);
     same(other.steps, (std::vector<Step>{Brought{notes, pathed("Nowe/notes.txt"), false}}));
 
-    // Katalog z dwoma filmami nie jest filmem — to worek; leci tak, jak jest, bez rozpoznania.
+    // A folder with two films is not a film but a bag; it goes as it is, without recognition.
     const stdfs::path bag = ground.down / "Kolekcja (2001)";
 
     put(bag, "a.mkv");
@@ -317,14 +338,14 @@ TRIAL("Wrzucenie: do potwierdzenia i nieznane lądują tak, jak są, napisy jad�
     ought(!bagged.placements.front().recognition.has_value());
     same(bagged.placements.front().to, pathed("Kolekcja (2001)"));
 
-    // Wskazane oba imienniki zwykłego pliku to dwie pozycje — żaden nie jedzie z drugim.
+    // Both namesakes of a plain file, when picked, are two items; neither travels with the other.
     const stdfs::path note = put(ground.down, "list.txt");
     const stdfs::path twin = put(ground.down, "list.md");
 
     same(dropped(ground.on, {note, twin}, ground.root, false, coded()).await().placements.size(), std::size_t{2});
 
-    // Katalog serialu bez roku, którego biblioteka nie ma, to serial do potwierdzenia (L9a): leci tak,
-    // jak jest, ale z rozpoznaniem i swoimi odcinkami.
+    // A series folder without a year that the library does not have is a series to confirm: it goes
+    // as it is, but with recognition and its episodes.
     const stdfs::path episode = put(ground.down, "Serial/Serial.S01E01.mkv").parent_path();
 
     const Plan series = dropped(ground.on, {episode}, ground.root, false, coded()).await();
@@ -335,9 +356,9 @@ TRIAL("Wrzucenie: do potwierdzenia i nieznane lądują tak, jak są, napisy jad�
     same(series.placements.front().to, pathed("Serial"));
 }
 
-// Kolizja: cel z układu już stoi albo dwie rzeczy celują w to samo miejsce — obie pozycje stają
-// w kolizji i każda ma swój wpis.
-TRIAL("Wrzucenie: zajęty cel i dwa takie same cele to kolizje") {
+// A clash: the target from the layout already exists, or two things aim at the same place; both
+// items clash and each has its own record.
+TRIAL("Drop in: a taken target and two identical targets are clashes") {
     const Ground ground{"twa-wrzut-kolizja"};
 
     std::error_code why;
@@ -355,7 +376,7 @@ TRIAL("Wrzucenie: zajęty cel i dwa takie same cele to kolizje") {
     ought(from(plan, two).standing == Standing::clashing);
     same(plan.clashes.size(), std::size_t{3});
 
-    // Pozycja z kilkoma zajętymi celami to jedna kolizja, nie kilka.
+    // An item with several taken targets is one clash, not several.
     put(ground.root, "Stary/a.txt");
 
     const stdfs::path old = put(ground.down, "Stary/a.txt").parent_path();
@@ -371,9 +392,9 @@ TRIAL("Wrzucenie: zajęty cel i dwa takie same cele to kolizje") {
     ought(clear.clashes.empty());
 }
 
-// Wybór kandydata układa pozycję wrzucaną według niego, z NFO; „żaden z nich" zostawia ją tak, jak
-// jest — do potwierdzenia.
-TRIAL("Wrzucenie: kandydat układa pozycję, żaden z nich zostawia ją tak, jak jest") {
+// Choosing a candidate arranges the dropped item by it, with an NFO; "none of them" leaves it as it
+// is, to confirm.
+TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is") {
     const Ground ground{"twa-wrzut-wybor"};
 
     const stdfs::path video = put(ground.down, "heat.1995.1080p.mkv");
@@ -397,7 +418,7 @@ TRIAL("Wrzucenie: kandydat układa pozycję, żaden z nich zostawia ją tak, jak
     same(none.placements.front().steps,
          (std::vector<Step>{Brought{video, pathed("heat.1995.1080p.mkv"), false}}));
 
-    // Kandydat dla rzeczy, która nie jest filmem, nie ma czego układać: zostaje tak, jak jest.
+    // A candidate for something that is not a film has nothing to arrange: it stays as it is.
     const stdfs::path notes = put(ground.down, "notes.txt");
 
     Plan other = dropped(ground.on, {notes}, ground.root, false, coded()).await();
@@ -410,9 +431,9 @@ TRIAL("Wrzucenie: kandydat układa pozycję, żaden z nich zostawia ją tak, jak
     same(kept.placements.front().steps, (std::vector<Step>{Brought{notes, pathed("notes.txt"), false}}));
 }
 
-// F6: pliki przenoszą się po jednym, wpis ma je jako `Brought` z `moved` — także przeczytany na nowo
-// z dysku — a pusty katalog źródłowy znika. F5 źródło zostawia.
-TRIAL("Wrzucenie: F6 przenosi i usuwa pusty katalog źródłowy, F5 zostawia źródło") {
+// F6: files move one by one, the record has them as `Brought` with `moved` (also when read back from
+// disk), and the empty source folder goes. F5 leaves the source.
+TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the source") {
     const Ground ground{"twa-wrzut-f6"};
 
     const stdfs::path folder = ground.down / "Alien (1979)";
@@ -443,7 +464,7 @@ TRIAL("Wrzucenie: F6 przenosi i usuwa pusty katalog źródłowy, F5 zostawia źr
     ought(carried(chronicle(ground.root), copy, {}, coded()).await().has_value());
     same(inside(kept), std::string{"kopia"});
 
-    // F5 pustego katalogu: w bibliotece powstaje, a źródło zostaje — sprzątanie jest tylko po F6.
+    // F5 of an empty folder: it is made in the library and the source stays; cleaning up follows F6 only.
     std::error_code why;
 
     stdfs::create_directories(ground.down / "Pusty", why);
@@ -456,9 +477,9 @@ TRIAL("Wrzucenie: F6 przenosi i usuwa pusty katalog źródłowy, F5 zostawia źr
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"kopia"});
 }
 
-// Cel, który stanął między planem a wykonaniem, jest pominięty, a źródło — także przy F6 — zostaje
-// nietknięte. Katalog źródłowy, w którym coś zostało, nie znika.
-TRIAL("Wrzucenie: zajęty w chwili wykonania cel to pominięte, źródło zostaje") {
+// A target that appeared between the plan and the execution is skipped, and the source, also with
+// F6, stays untouched. A source folder with something left in it does not go.
+TRIAL("Drop in: a target taken at execution time is skipped, the source stays") {
     const Ground ground{"twa-wrzut-wyscig"};
 
     const stdfs::path video = put(ground.down, "notes.txt", "moje");
@@ -476,9 +497,9 @@ TRIAL("Wrzucenie: zajęty w chwili wykonania cel to pominięte, źródło zostaj
     same(inside(ground.root / "notes.txt"), std::string{"cudze"});
 }
 
-// Cofnięcie wrzucenia to kosz: każdy przyniesiony plik i założony katalog, od końca, a źródło po F5
-// zostaje, gdzie było. Wiersze cofnięcia mówią, co znika.
-TRIAL("Wrzucenie: cofnięcie wkłada przyniesione do kosza, źródło po F5 zostaje") {
+// Undoing a drop in is the trash: every brought file and made folder, from the end, while the
+// source after F5 stays where it was. The undo rows say what goes.
+TRIAL("Drop in: undo puts what was brought into the trash, the source after F5 stays") {
     const Ground ground{"twa-wrzut-cofniecie"};
 
     const stdfs::path video = put(ground.down, "Heat (1995).mkv", "wideo");
@@ -511,9 +532,9 @@ TRIAL("Wrzucenie: cofnięcie wkłada przyniesione do kosza, źródło po F5 zost
     same(inside(subs), std::string{"napisy"});
 }
 
-// Dopasowanie wrzucenia nie czyta i nie pisze pamięci biblioteki: jej pozycje leżą w bibliotece,
-// a plan wrzucenia zdjąłby wpisy wszystkich, których w nim nie ma.
-TRIAL("Wrzucenie: dopasowanie nie dotyka pamięci wyborów biblioteki") {
+// Matching a drop in neither reads nor writes the library's memory: its items lie in the library,
+// and a drop-in plan would remove the records of all the items it does not contain.
+TRIAL("Drop in: matching does not touch the library's memory of choices") {
     const Ground ground{"twa-wrzut-pamiec"};
 
     const std::string memory = R"({"version": 1, "entries": {"Inny (2000).mkv": {"size": 1, "written": 1, "asked": 1, "candidates": []}}})";
@@ -534,8 +555,8 @@ TRIAL("Wrzucenie: dopasowanie nie dotyka pamięci wyborów biblioteki") {
     same(inside(ground.root / ".twa" / "matches.json"), memory);
 }
 
-// Wpis wrzucenia w oknie historii: przyniesione pliki wierszami, pod nazwą, z której przyszły.
-TRIAL("Wrzucenie: okno historii pokazuje przyniesione pliki") {
+// A drop-in record in the history window: the brought files as rows, under the name they came from.
+TRIAL("Drop in: the history window shows the brought files") {
     Entry one;
 
     one.number = 3;
@@ -575,12 +596,12 @@ TRIAL("Wrzucenie: okno historii pokazuje przyniesione pliki") {
     ought(anywhere(seen, native("Heat (1995)/Heat (1995).mkv")));
 }
 
-// **F5 do biblioteki** otwiera wrzucenie zamiast zwykłego kopiowania; „Drop in" kopiuje na miejsce
-// z układu, komunikat mówi wynik, a panel źródła czyta się na nowo bez zaznaczeń.
-TRIAL("Wrzucenie: F5 do biblioteki otwiera plan, Drop in kładzie film na miejscu") {
+// F5 into a library opens a drop in instead of a plain copy; "Drop in" copies to the place from the
+// layout, a message tells the result, and the source panel is read again without marks.
+TRIAL("Drop in: F5 into a library opens the plan, Drop in puts the film in place") {
     twa::Settings settings;
 
-    // Pewne same (L10) są tylko dla Alt+U — wrzucenie pokazuje plan i przy nich.
+    // Certain items going without a plan apply to Alt+U only; a drop in shows the plan even then.
     settings.set("shelf", "tidy", std::string{"certain"});
 
     talcite::Loop loop;
@@ -626,9 +647,9 @@ TRIAL("Wrzucenie: F5 do biblioteki otwiera plan, Drop in kładzie film na miejsc
     settled(loop);
 }
 
-// Ustawienie „zwykłe kopiowanie" i przycisk o tej nazwie w oknie wrzucenia prowadzą do dawnej
-// kolejki: plik ląduje pod swoją nazwą tam, gdzie wskazano.
-TRIAL("Wrzucenie: ustawienie copy i przycisk Plain copy kopiują po staremu") {
+// The setting "Plain copy" and the button of that name in the drop-in window lead to the plain copy
+// queue: the file lands under its own name where it was pointed.
+TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-zwykle"};
@@ -663,8 +684,8 @@ TRIAL("Wrzucenie: ustawienie copy i przycisk Plain copy kopiują po staremu") {
 
     stdfs::remove(ground.root / "Heat (1995).mkv", why);
 
-    // Cel, który nie jest katalogiem (nowa nazwa w bibliotece), źródło z tej samej biblioteki i cel
-    // w bibliotece książek — za każdym razem zwykła kolejka.
+    // A target that is not a folder (a new name in the library), a source from the same library, and
+    // a target in a book library: each time the plain queue.
     {
         twa::Settings settings;
 
@@ -765,10 +786,10 @@ TRIAL("Wrzucenie: ustawienie copy i przycisk Plain copy kopiują po staremu") {
     settled(loop);
 }
 
-// **Okno wrzucenia**: swoje nagłówki, zaznaczone wszystko poza kolizjami (nieznane i do potwierdzenia
-// też lądują), wiersze „skąd → dokąd" z katalogiem źródłowym po lewej, wiersz stanu z rozpoznaniem,
-// pole plakatów przy kandydacie z plakatem i Enter na kandydatów.
-TRIAL("Wrzucenie: okno ma swoje sekcje, zaznacza wszystko poza kolizjami, Enter daje kandydatów") {
+// The drop-in window: its own headings, everything ticked except clashes (unknown items and those to
+// confirm land too), "from → to" rows with the source folder on the left, a status line with the
+// recognition, the posters field when a candidate has a poster, and Enter for the candidates.
+TRIAL("Drop in: the window has its own sections, ticks all but clashes, Enter gives candidates") {
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-okno"};
@@ -789,7 +810,7 @@ TRIAL("Wrzucenie: okno ma swoje sekcje, zaznacza wszystko poza kolizjami, Enter 
     Plan plan = dropped(ground.on, {folder, doubtful, notes, taken}, ground.root, false, coded()).await();
 
     for (Placement& one : plan.placements) {
-        // Plakat z `incoming` i nowe NFO przybywają — wierszem z samą prawą stroną.
+        // A poster from `incoming` and a new NFO arrive, as rows with only a right side.
         if (one.from == folder) {
             one.steps.push_back(Moved{pathed(".twa/incoming/abc.jpg"), pathed("Alien (1979)/poster.jpg")});
             one.steps.push_back(Wrote{pathed("Alien (1979)/Alien (1979).nfo"), true});
@@ -837,7 +858,7 @@ TRIAL("Wrzucenie: okno ma swoje sekcje, zaznacza wszystko poza kolizjami, Enter 
     ought(anywhere(seen, "Posters for the ticked"));
     ought(anywhere(seen, "Alien (1979) · recognized from the file name, certainty high · new NFO: Alien (1979).nfo"));
 
-    // Katalog: po lewej katalog źródłowy, po prawej katalog z układu, pliki pod nimi.
+    // A folder: the source folder on the left, the folder from the layout on the right, files below.
     ought(pressed(top, talcite::ui::Code::right));
 
     const talcite::View open = top.render({{0, 0}, {100, 40}});
@@ -854,7 +875,7 @@ TRIAL("Wrzucenie: okno ma swoje sekcje, zaznacza wszystko poza kolizjami, Enter 
 
     same(both, 1);
 
-    // Podkatalog nie ma własnego wiersza — wynika z plików; plakat i NFO przybywają.
+    // A subfolder has no row of its own, it follows from the files; the poster and NFO arrive.
     for (int y = 0; y < open.size().high; ++y) ought(read(open, y).find(native("Subs/ ")) == std::string::npos);
 
     ought(anywhere(open, native("Alien (1979)/Subs/en.srt")));
@@ -872,9 +893,10 @@ TRIAL("Wrzucenie: okno ma swoje sekcje, zaznacza wszystko poza kolizjami, Enter 
     settled(loop);
 }
 
-// Wrzucenie ze źródłami: niepewna pozycja idzie do dopasowania, Enter w oknie daje jej kandydatów,
-// a wybrany kandydat układa ją z NFO, w którym są już szczegóły ze źródła — przed wykonaniem.
-TRIAL("Wrzucenie: ze źródłem Enter daje kandydatów, a NFO ma szczegóły") {
+// A drop in with sources: an uncertain item goes to matching, Enter in the window gives its
+// candidates, and the chosen candidate arranges it with an NFO that already holds the details from
+// the source, before execution.
+TRIAL("Drop in: with a source Enter gives candidates and the NFO has the details") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -920,10 +942,10 @@ TRIAL("Wrzucenie: ze źródłem Enter daje kandydatów, a NFO ma szczegóły") {
     settled(loop);
 }
 
-// Dwa wrzucane filmy, których cele różnią się tylko wielkością liter, to jedna kolizja — jak przy
-// porządkowaniu. Katalog ze znacznikiem dla Jellyfina przychodzi pod nazwą z układu ze znacznikiem,
-// a film luzem niesie swój w nazwie pliku.
-TRIAL("Wrzucenie: cele różne tylko wielkością liter kolidują, a znaczniki zostają") {
+// Two dropped films whose targets differ only in case are one clash, as when tidying up. A folder
+// with a Jellyfin id marker comes under the layout name with the marker, and a loose film carries
+// its marker in the file name.
+TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     const Ground ground{"twa-wrzut-unicode"};
 
     const stdfs::path upper = put(ground.down, "Heat (1995).mkv");
@@ -947,9 +969,10 @@ TRIAL("Wrzucenie: cele różne tylko wielkością liter kolidują, a znaczniki z
     ought(has(from(marked, loose).steps, Brought{loose, pathed("Rocky (1976)/Rocky (1976) {tmdb-1366}.mkv"), false}));
 }
 
-// **F5 do biblioteki muzyki** (L12d) też otwiera wrzucenie: album idzie na miejsce z układu z utworami
-// pod nazwami z układu. Panel nie ma szwu znaczników, więc album i utwory mówią nazwami.
-TRIAL("Wrzucenie: F5 do biblioteki muzyki kładzie album na miejscu z nazwami utworów") {
+// F5 into a music library also opens a drop in: the album goes to its place in the layout with the
+// tracks under names from the layout. The panel has no tag seam, so the album and tracks speak by
+// their names.
+TRIAL("Drop in: F5 into a music library puts the album in place with track names") {
     twa::Settings settings;
 
     talcite::Loop loop;

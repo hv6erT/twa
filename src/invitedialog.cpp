@@ -17,10 +17,12 @@
 #include "twa/lang.hpp"
 #include "dialogs.hpp"
 
-// **Okno „Udostępnij…"** (S1c): to, co zaznaczone w panelu, i granice zaproszenia — jak w szkicu:
-// nazwa dla siebie, rodzaje plików, ważność, najwyżej plików, danych, komputerów i prędkość, alfabet
-// kodu i to, czy biorący może przy okazji zostać znajomym (S2c). Puste pole liczby to brak granicy; liczba spoza zakresu — zdanie pod polami, okno stoi.
-// OK oddaje prośbę (`proposal`); zaproszenie zakłada demon, nie okno.
+// The "Share" window: what is selected in the panel and the limits of the invitation: a name for
+// oneself, the kinds of files, validity, at most how many files, how much data, how many computers
+// and what speed, the alphabet of the code, and whether the taker may also become a friend. An
+// empty number field means no limit; a number out of range puts a sentence under the fields and
+// the window stays open. OK hands back the request (`proposal`); the daemon creates the invitation,
+// not the window.
 namespace twa::ui {
 
 namespace {
@@ -54,7 +56,8 @@ constexpr std::uint64_t giga = 1'000'000'000;
 
 constexpr std::uint64_t kilo = 1024;
 
-// Liczba z pola: puste — brak granicy, cyfry w zakresie — granica, cokolwiek innego — błąd.
+// The number in a field: empty means no limit (an empty inner optional), digits from 1 to `most`
+// give the limit, and anything else is an error (no value at all).
 std::optional<std::optional<std::uint64_t>> counted(const std::string& text, std::uint64_t most) {
     if (text.empty()) return std::optional<std::uint64_t>{};
 
@@ -73,6 +76,7 @@ std::optional<std::optional<std::uint64_t>> counted(const std::string& text, std
     return std::optional<std::uint64_t>{made};
 }
 
+// The default name of an invitation: the name of the first shared item, with "+N" for the others.
 std::string named_after(const std::vector<std::filesystem::path>& scope) {
     if (scope.empty()) return {};
 
@@ -102,7 +106,8 @@ struct InviteDialog::Held {
 
     std::optional<share::Proposal> made;
 
-    // Prośba z pól albo zdanie, co jest nie tak.
+    // The request read from the fields, or a sentence saying what is wrong. Data is entered in GB
+    // (10^9 bytes) and speed in KB/s (1024 bytes per second).
     [[nodiscard]] std::pair<std::optional<share::Proposal>, std::string> read() const {
         const Lang& said = Lang::instance();
 
@@ -138,6 +143,8 @@ struct InviteDialog::Held {
     }
 };
 
+// Builds the window for sharing `scope`; validity is counted from `now`. The defaults are a week of
+// validity, one computer and the mixed alphabet.
 InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono::sys_seconds now)
     : talcite::ui::Form(Lang::instance().get("invite", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -233,6 +240,7 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
 
 InviteDialog::~InviteDialog() = default;
 
+// The request the user confirmed with OK, or nothing when the window was cancelled.
 std::optional<share::Proposal> InviteDialog::proposal() const { return kept_->made; }
 
 }

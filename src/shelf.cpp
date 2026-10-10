@@ -13,10 +13,11 @@
 #include "talcite/fs.hpp"
 #include "text.hpp"
 
-// **Półka**: lista półek z ustawień i z powrotem, półka pod ścieżką, rodzaj mediów po rozszerzeniu
-// i waga pojemnika. Bez dysku wprost — waga idzie przez `talcite::fs`, jak wszystko, co wątek
-// pętli zleca. Rozbiór i pisownia nazw są w `names.cpp`, skan w `scan.cpp`, rozpoznanie katalogu
-// przed oknem biblioteki w `inspection.cpp`, a układy w `convention.cpp`.
+// Shelves: the list of shelves read from the settings and written back, the shelf a path lies on,
+// the kind of media by extension, and the weight of an item's folder. Nothing here touches the disk
+// directly: the weight goes through `talcite::fs`, like everything the loop thread orders. Parsing
+// and spelling of names live in `names.cpp`, the scan in `scan.cpp`, recognizing a folder before the
+// library dialog in `inspection.cpp`, and the layouts in `convention.cpp`.
 namespace twa::shelf {
 
 namespace {
@@ -45,8 +46,9 @@ constexpr std::array<Known, 34> knowns{{
 
 }
 
-// Lista z ustawień. Wpis zepsuty — pusty korzeń, nieznany układ albo dziedzina — jest pomijany,
-// nie zgłaszany: plik pisze człowiek, a jeden zły wiersz nie ma prawa zabrać reszty.
+// The list of shelves from the settings. A broken entry (an empty root, an unknown layout or realm)
+// is skipped, not reported: the file is written by a person, and one bad line must not take the rest
+// with it.
 std::vector<Library> libraries(const std::vector<std::map<std::string, std::string>>& listed) {
     std::vector<Library> made;
 
@@ -68,6 +70,7 @@ std::vector<Library> libraries(const std::vector<std::map<std::string, std::stri
     return made;
 }
 
+// The shelves as settings entries (root, layout and realm), the reverse of `libraries`.
 std::vector<std::map<std::string, std::string>> listed(std::span<const Library> shelves) {
     std::vector<std::map<std::string, std::string>> made;
 
@@ -79,8 +82,8 @@ std::vector<std::map<std::string, std::string>> listed(std::span<const Library> 
     return made;
 }
 
-// Półka, na której leży ścieżka — pytanie panelu przy każdym wejściu do katalogu. Porównanie
-// leksykalne po unormowaniu, bez dysku; przy zagnieżdżonych korzeniach wygrywa głębszy.
+// The shelf a path lies on, which the panel asks at every entry into a folder. The comparison is
+// lexical after normalizing, without the disk; with nested roots the deeper one wins.
 std::optional<Library> library(const stdfs::path& path, std::span<const Library> shelves) {
     const stdfs::path wanted = path.lexically_normal();
 
@@ -104,6 +107,7 @@ std::optional<Library> library(const stdfs::path& path, std::span<const Library>
     return found;
 }
 
+// The kind of media of a file, by its extension, ignoring case; an unknown one is `Media::other`.
 Media media(const stdfs::path& file) {
     const std::string ending = lowered(talcite::fs::to_string(file.extension()));
 
@@ -125,7 +129,7 @@ constexpr std::array<std::pair<Media, std::string_view>, 7> tags{{{Media::video,
 
 }
 
-// Rodzaj pliku słowem — do zapisu (skrzynki, zaproszenia) i do rozmowy między komputerami.
+// The kind of a file as a word, for storage (mailboxes, invitations) and for talk between computers.
 std::string_view media_word(Media one) {
     for (const auto& [which, said] : tags)
         if (which == one) return said;
@@ -133,6 +137,7 @@ std::string_view media_word(Media one) {
     return "other";
 }
 
+// The kind of media named by a word from `media_word`; an unknown word gives nothing.
 std::optional<Media> media_named(std::string_view said) {
     for (const auto& [which, name] : tags)
         if (name == said) return which;
@@ -140,12 +145,11 @@ std::optional<Media> media_named(std::string_view said) {
     return std::nullopt;
 }
 
-// **Waga pojemnika**: wszystkie zwykłe pliki katalogu pozycji, w głąb — wideo, plakaty, NFO,
-// napisy, dodatki. Tak rozumie rozmiar człowiek, który przenosi film na inny dysk. Dowiązań nie
-// liczymy i za nimi nie idziemy (`walk` ich nie przechodzi), bo dowiązanie do biblioteki obok
-// liczyłoby cudzą treść. Dawniej skan sumował w głąb samą treść (wideo, audio, książki), i to na
-// swojej drodze: każde wejście do katalogu serialu przechodziło cały serial, zanim panel coś
-// pokazał. Teraz panel dostaje pozycje od razu, a wagi dochodzą osobno (`Panels::Scales`).
+// The weight of an item's folder: all regular files in it, recursively (video, posters, NFO,
+// subtitles, extras). That is what size means to someone moving a film to another disk. Links are
+// neither counted nor followed (`walk` does not cross them), because a link to a neighboring library
+// would count someone else's content. The weight is computed apart from the scan, so the panel shows
+// its items at once and the weights arrive later (`Panels::Scales`).
 talcite::Promise<std::uintmax_t> weighed(const stdfs::path& folder) {
     return talcite::fs::walk(folder).then([](std::vector<talcite::fs::Entry> found) {
         std::uintmax_t whole = 0;

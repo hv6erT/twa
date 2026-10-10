@@ -22,47 +22,50 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Kod podstawy: angielski, z pliku jak każdy inny język — w programie żadnego napisu nie ma.
-// Kody jak w BCP 47 (`en-US`, `pl-PL`), bo tak nazywają je systemy i tak nazywa pliki człowiek.
+// The code of the base language: English, read from a file like any other language, since the
+// program itself holds no text. Codes follow BCP 47 (en-US, pl-PL), because that is how systems name
+// languages and how people name the files.
 constexpr const char* base = "en-US";
 
 constexpr const char* ending = ".json";
 
-// Plik języka względem katalogu programu — szuka go `paths::fetched`: najpierw u użytkownika,
-// potem obok programu.
+// The language file relative to the program folder. `paths::fetched` looks for it first in the
+// user's folder, then next to the program.
 stdfs::path filed(std::string_view code) { return stdfs::path{"lang"} / (std::string{code} + ending); }
 
 }
 
-// `Lang` jest magazynem, ale **prywatnie**: dziedziczenie publiczne wypuściłoby na zewnątrz `set`
-// i `reset`, a plik tłumaczenia jest do czytania. Wychodzą stąd dwa napisy — `get` i `plain` —
-// i oba oddają **odwołanie**, nie kopię, bo etykiety programu bierze się przy każdym budowaniu
-// ekranu. To jest jedyny powód, dla którego `Store` ma osobne `text()` obok `get<std::string>`.
+// `Lang` is a store, but privately: public inheritance would expose `set` and `reset`, while a
+// translation file is only read. Two kinds of text leave it, `get` and `plain`, and both return a
+// reference, not a copy, because the program's labels are fetched every time a screen is built.
+// That is the only reason `Store` has a separate `text()` next to `get<std::string>`.
 //
-// Warstwa dolna to angielski, górna to wybrany język — i tu dolna **przychodzi z pliku**, a nie
-// z napisu wkompilowanego jak w `Settings`. Dlatego wchodzi przez `lay()` tekstem, który `Lang`
-// sam wczytał: `Disk` zostaje jeden i celuje wyłącznie w plik wybranego języka.
+// The lower layer is English, the upper one the chosen language, and here the lower one comes from
+// a file, not from compiled-in text as in `Settings`. So it enters through `lay()` as text that
+// `Lang` has read itself: there is a single `Disk`, aimed only at the file of the chosen language.
 //
-// Rodzi się **bez słów** — pusty dokument, więc każdy `get` przed pierwszym `read` rzuca. Dawniej
-// konstruktor czytał angielski sam, czekając na dysk na tym wątku, który akurat spytał pierwszy;
-// dziś czyta go start programu obietnicą.
+// It is born without words, as an empty document, so every `get` before the first `read` throws.
+// The program start reads English through a promise, so that no thread waits on the disk.
 Lang::Lang() : Store({}, codecs::json()) { lay("{}"); }
 
 Lang::~Lang() = default;
 
+// The one language object of the program, created at first use.
 Lang& Lang::instance() {
     static Lang one;
 
     return one;
 }
 
+// The folder of the user's language files.
 stdfs::path Lang::where() { return paths::user() / "lang"; }
 
+// The code of the language in use: the chosen one, or en-US when it could not be loaded.
 const std::string& Lang::code() const { return code_; }
 
-// Języki z katalogu użytkownika i z katalogu obok programu (`paths::listed`), `en-US` na czele,
-// gdy jest — wykaz mówi tym, co leży na dysku, bo nic innego nie ma. Ta sama nazwa w obu miejscach
-// to jeden język. Liczone przy każdym wołaniu, na puli.
+// The languages in the user's folder and in the folder next to the program (`paths::listed`), with
+// en-US first when present. The list is whatever lies on the disk, since there is no other source.
+// The same name in both places is one language. It is computed on every call, on the pool.
 talcite::Promise<std::vector<std::string>> Lang::all() {
     return paths::listed("lang", ending).then([](std::vector<std::string> made) {
         const auto found = std::find(made.begin(), made.end(), base);
@@ -73,9 +76,10 @@ talcite::Promise<std::vector<std::string>> Lang::all() {
     });
 }
 
-// Wykaz z nazwą każdego języka we własnym języku (`meta.name`), dla opcji — „Deutsch (de-DE)"
-// czyta się lepiej niż sam kod, gdy języków jest kilka. Nazwy nie ma w pliku spoza programu albo
-// plik się nie czyta: zostaje pusta, a lista pokaże sam kod. Pliki czyta pula, wszystkie naraz.
+// The list with each language's name in that language (`meta.name`), for the options: "Deutsch
+// (de-DE)" reads better than the bare code when there are several languages. When a file from
+// outside the program has no name, or the file cannot be read, the name stays empty and the list
+// shows the code alone. The pool reads all files at once.
 talcite::Promise<std::vector<Spoken>> Lang::named() {
     return all().then([](std::vector<std::string> codes) {
         const auto made = std::make_shared<std::vector<Spoken>>();
@@ -102,6 +106,7 @@ talcite::Promise<std::vector<Spoken>> Lang::named() {
 
 namespace {
 
+// The text with ASCII capitals turned to lower case; language tags are ASCII.
 std::string folded(std::string_view said) {
     std::string made{said};
 
@@ -113,9 +118,9 @@ std::string folded(std::string_view said) {
 
 }
 
-// Język z wykazu najbliższy wskazanemu: ten sam znacznik (bez wielkości liter), a gdy go nie ma —
-// pierwszy w tym samym języku, w porządku wykazu. Brak dopasowania to pusty napis; wołający wie,
-// co wtedy wybrać. `pl` i `pl-PL` trafiają w polski, `en-AU` w pierwszy angielski z wykazu.
+// The language from the list closest to the wanted one: the same tag (ignoring case), or else the
+// first one of the same language, in list order. No match gives an empty string; the caller knows
+// what to choose then. "pl" and "pl-PL" hit Polish, "en-AU" the first English in the list.
 std::string Lang::nearest(std::string_view wanted, const std::vector<std::string>& known) {
     for (const std::string& one : known)
         if (folded(one) == folded(wanted)) return one;
@@ -128,9 +133,9 @@ std::string Lang::nearest(std::string_view wanted, const std::vector<std::string
     return {};
 }
 
-// Język opisów ze źródeł (`metadata.language`, `metadata.fallback`): `auto` to język systemu tak,
-// jak go system podaje — źródła przyjmują sam język i język z krajem — a bez języka systemu
-// angielski. Każda inna wartość idzie, jak stoi.
+// The language of descriptions from sources (`metadata.language`, `metadata.fallback`): "auto" is the
+// system language as the system reports it (sources accept both a bare language and a language with
+// a country), or English when the system gives none. Any other value passes as it is.
 std::string Lang::spoken(std::string_view chosen) {
     if (chosen != "auto") return std::string{chosen};
 
@@ -139,24 +144,23 @@ std::string Lang::spoken(std::string_view chosen) {
     return found.empty() ? std::string{base} : found;
 }
 
-// Od nowa: angielski pod spód, język `code` na wierzch — kod podaje ten, kto zna ustawienia
-// (`Program` na starcie, ekran paneli po OK w opcjach), bo `Lang` ustawień nie zna. Pliki czyta
-// pula, a warstwy wchodzą na pętli (`here`), w jednym obrocie, bo `get` oddaje odwołania do środka
-// magazynu: odwołanie żyje najwyżej do końca zdarzenia, w którym je wzięto. **Odrzucenie znaczy
-// brak angielskiego** — bez niego nie ma czym mówić i to jest jedyna rzecz, o którą wołający musi
-// zapytać. Język, którego nie ma albo się nie czyta, zostawia sam angielski i `code` mówi `en-US`;
-// gdy ustawiony jest sam angielski, górnej warstwy nie ma po co zapełniać — ten sam plik dwa razy
-// w pamięci niczemu by nie służył.
+// Loads anew: English underneath, the language `code` on top. The code comes from whoever knows the
+// settings (`Program` at start, the panel screen after OK in the options), because `Lang` does not
+// know the settings. The pool reads the files, and the layers go in on the loop (`here`), in one
+// turn, because `get` returns references into the store: a reference lives at most until the end of
+// the event in which it was taken. A rejection means English is missing: without it there is
+// nothing to speak with, and that is the only thing the caller has to ask about. A language that is
+// missing or cannot be read leaves English alone, and `code` says en-US; when English itself is set,
+// there is no point filling the upper layer, as the same file twice in memory would serve nothing.
 //
-// **Odrzucenie niczego nie zmienia.** Angielski wchodzi pierwszy, a `lay()` przy zepsutym tekście
-// rzuca, nie ruszając tego, co stoi; górna warstwa schodzi dopiero po nim. Na starcie „to, co stoi"
-// to brak słów, więc program kończy się komunikatem; przy zmianie języka w działającym programie
-// zostają dawne napisy, a ekran mówi, czego nie dało się wczytać. Dawniej obie warstwy schodziły
-// przed wczytaniem, a wybrany język wchodził i bez angielskiego — pół słownika, który rzucał przy
-// pierwszym brakującym kluczu.
+// A rejection changes nothing. English goes in first, and `lay()` throws on broken text without
+// touching what is there; the upper layer is replaced only after it. At start "what is there" is no
+// words at all, so the program ends with a message; when the language changes in a running program,
+// the old texts stay and the screen says what could not be loaded. The chosen language never goes
+// in without English, which would leave half a dictionary that throws at the first missing key.
 talcite::Promise<void> Lang::read(std::string code) {
-    // `auto` to język systemu, dopasowany do plików, które leżą na dysku (`nearest`) — a gdy żaden
-    // nie pasuje, angielski. Wykaz plików czyta pula, więc to jeszcze jedno ogniwo przed odczytem.
+    // "auto" is the system language, matched against the files on the disk (`nearest`), or English
+    // when none matches. The pool reads the file list, so this is one more link before the reading.
     if (code == "auto")
         return all()
             .then([](std::vector<std::string> known) { return nearest(talcite::language(), known); })
@@ -174,8 +178,8 @@ talcite::Promise<void> Lang::read(std::string code) {
     talcite::Promise<void> english =
         paths::fetched(filed(base)).then([found](std::optional<talcite::Bytes> got) { found->base = std::move(got); });
 
-    // Wybrany język dekoduje pula; plik, którego nie ma, który się nie czyta albo nie jest obiektem,
-    // zostawia sam angielski — po cichu, bo `code()` i tak to zdradza.
+    // The pool decodes the chosen language. A file that is missing, cannot be read or is not an
+    // object leaves English alone, silently, because `code()` reveals it anyway.
     talcite::Promise<void> chosen =
         code == base ? talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}
                      : paths::fetched(filed(code)).then([found, codec](std::optional<talcite::Bytes> got) {
@@ -212,10 +216,10 @@ talcite::Promise<void> Lang::read(std::string code) {
         });
 }
 
-// Wstawienie w napis z `Lang`: każde `{}` bierze po kolei jedną wartość, od lewej. Gdy wartości
-// zabraknie, `{}` zostaje, jak stało; nadmiarowe przepadają — bez formatowania, bo więcej nikt tu
-// nie potrzebuje. Szukanie idzie za wstawionym tekstem, żeby `{}` w wartości (ścieżka
-// może mieć klamry) nie połknęło następnej.
+// Fills a text from `Lang`: each {} takes one value in turn, from the left. When values run out, the
+// {} stays as it was; extra values are lost. There is no formatting, because nothing here needs
+// more. The search continues after the inserted text, so that a {} inside a value (a path may have
+// braces) does not swallow the next one.
 std::string filled(std::string said, std::initializer_list<std::string_view> with) {
     std::size_t from = 0;
 
@@ -231,13 +235,13 @@ std::string filled(std::string said, std::initializer_list<std::string_view> wit
     return said;
 }
 
-// **Skrót z pliku języka to jeden klawisz albo kilka, po przecinku ze spacją**: „Alt+K, Alt+Л".
-// Rosyjski i ukraiński potrzebują dwóch: człowiek z układem ЙЦУКЕН naciska ten sam klawisz
-// fizyczny, a terminal przysyła mu cyrylicę, nie łacinę — więc skrót trzyma obie litery. Separator
-// to przecinek ze spacją, nie sam przecinek, żeby „Ctrl+," dało się kiedyś zapisać.
+// A shortcut in a language file is one key or several, separated by a comma and a space:
+// "Alt+K, Alt+Л". Russian and Ukrainian need two: someone with the ЙЦУКЕН layout presses the same
+// physical key, but the terminal sends Cyrillic, not Latin, so the shortcut holds both letters. The
+// separator is a comma with a space, not a bare comma, so that "Ctrl+," can be written one day.
 //
-// Część, której nie da się przeczytać, unieważnia cały wpis — jak w `Key::from_string`: pół skrótu
-// byłoby innym skrótem, a wpis bez klawiszy zostawia czynność tylko w menu.
+// A part that cannot be read invalidates the whole entry, as in `Key::from_string`: half a shortcut
+// would be a different shortcut, and an entry without keys leaves the action in the menu only.
 std::vector<talcite::ui::Key> keys_from(std::string_view written) {
     std::vector<talcite::ui::Key> made;
 
@@ -260,15 +264,15 @@ std::vector<talcite::ui::Key> keys_from(std::string_view written) {
     return made;
 }
 
-// Podpowiedź w menu, w pomocy i w komunikatach pokazuje **pierwszy** klawisz — ten łaciński, który
-// stoi na klawiaturze. Drugi działa, ale miejsca na dwa zapisy nie ma ani w menu, ani w zdaniu.
+// The hint in menus, in help and in messages shows the first key, the Latin one printed on the
+// keyboard. The second one works too, but neither a menu nor a sentence has room for two.
 std::string key_shown(std::string_view written) {
     const std::vector<talcite::ui::Key> keys = keys_from(written);
 
     return keys.empty() ? std::string{} : talcite::ui::to_string(keys.front());
 }
 
-// Czy naciśnięty klawisz to któryś z wpisu — regułą `alike`, jak każdy skrót na talcite.
+// Whether the pressed key is one of the entry's keys, by the `alike` rule like every talcite shortcut.
 bool struck(std::string_view written, talcite::ui::Key pressed) {
     const std::vector<talcite::ui::Key> keys = keys_from(written);
 

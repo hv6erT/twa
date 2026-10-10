@@ -44,9 +44,11 @@ namespace stdfs = std::filesystem;
 
 using twa::Place;
 
-// Zmienna środowiska podstawiona na czas jednej próby i oddana po niej — pusta wartość to brak.
+// An environment variable replaced for the duration of one test and restored after it; an empty
+// value means unset.
 class Planted {
 public:
+    // Remembers the current value of `name` and sets it to `value`.
     Planted(const char* name, const std::string& value) : name_(name) {
         if (const char* was = std::getenv(name)) was_ = was;
 
@@ -56,9 +58,11 @@ public:
     Planted(const Planted&) = delete;
     Planted& operator=(const Planted&) = delete;
 
+    // Restores the remembered value, or unsets the variable when it was not set.
     ~Planted() { put(was_.value_or(std::string{})); }
 
 private:
+    // Sets the variable, or unsets it for an empty value.
     void put(const std::string& value) const {
 #ifdef _WIN32
         (void)::_putenv_s(name_, value.c_str());
@@ -72,15 +76,17 @@ private:
     std::optional<std::string> was_;
 };
 
-// Dom podstawiony na czas próby: `fs::home()` i foldery znane idą za nim.
+// The home folder replaced for a test: `fs::home()` and the known folders follow it.
 #ifdef _WIN32
 constexpr const char* housed = "USERPROFILE";
 #else
 constexpr const char* housed = "HOME";
 #endif
 
+// A path as UTF-8 text.
 std::string spelled(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
+// A place of the given group at `where`, with no details.
 Place placed(Place::Group group, const stdfs::path& where) {
     Place made;
 
@@ -90,12 +96,14 @@ Place placed(Place::Group group, const stdfs::path& where) {
     return made;
 }
 
+// Whether the list holds a place of the given group at `where`.
 bool listed(const std::vector<Place>& these, Place::Group group, const stdfs::path& where) {
     return std::any_of(these.begin(), these.end(),
                        [&](const Place& one) { return one.group == group && one.where == where; });
 }
 
-// Plik ustawień i stan programu próby — świeże; język wprost angielski, bo próby czytają napisy.
+// A fresh settings file for a test program, with the panel start `start`; the language is English
+// explicitly, because the tests read the texts.
 stdfs::path aside(const std::string& start) {
     const stdfs::path made = nooked("twa-start-ustawienia") / "settings.json";
 
@@ -105,10 +113,12 @@ stdfs::path aside(const std::string& start) {
     return made;
 }
 
+// Writes the program state next to the settings file.
 void stated(const stdfs::path& settings, const std::string& json) {
     std::ofstream{settings.parent_path() / "state.json", std::ios::binary} << json;
 }
 
+// A path as a JSON string literal.
 std::string quoted(const stdfs::path& one) {
     std::string made;
 
@@ -121,6 +131,7 @@ std::string quoted(const stdfs::path& one) {
     return '"' + made + '"';
 }
 
+// Turns the loop until the terminal shows the program's panels, and returns them.
 twa::ui::Panels& begun(talcite::Loop& loop, talcite::Term& term, twa::ui::Program& program) {
     ought(awaited(loop, [&term, &program] {
         try {
@@ -133,22 +144,24 @@ twa::ui::Panels& begun(talcite::Loop& loop, talcite::Term& term, twa::ui::Progra
     return program.panels();
 }
 
+// Waits until the panel stands in the folder `where` with its entries listed.
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
     return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
 }
 
+// Waits until the panel shows This computer with its places listed.
 bool computed(talcite::Loop& loop, const twa::ui::Panel& one) {
     return awaited(loop, [&one] { return one.computer() && !one.places().empty(); });
 }
 
-// Korzeń nośnika, na którym leży katalog tymczasowy — `/` na POSIX-ie, litera dysku na Windows.
+// The root of the volume holding the temporary folder: / on POSIX, a drive letter on Windows.
 stdfs::path rooted() { return stdfs::temp_directory_path().root_path(); }
 
 }
 
-// --- Ścieżki: co jest nad czym ------------------------------------------------------------------
+// --- Paths: what is above what -------------------------------------------------------------------
 
-TRIAL("Miejsca: nad korzeniem jest Ten komputer, nad katalogiem jego rodzic") {
+TRIAL("Places: above a root is This computer, above a folder its parent") {
     ought(twa::topmost(stdfs::path{}));
     ought(twa::topmost(stdfs::path{"/"}));
     ought(!twa::topmost(stdfs::path{"/dom"}));
@@ -172,7 +185,7 @@ TRIAL("Miejsca: nad korzeniem jest Ten komputer, nad katalogiem jego rodzic") {
 #endif
 }
 
-TRIAL("Miejsca: udział i zawieranie po członach") {
+TRIAL("Places: the share, and containment by components") {
     same(twa::share_of(stdfs::path{"/dom/kat"}), stdfs::path{});
 
     ought(twa::within(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
@@ -192,8 +205,8 @@ TRIAL("Miejsca: udział i zawieranie po członach") {
 #endif
 }
 
-// Język z wykazu najbliższy wskazanemu: ten sam znacznik, a gdy go nie ma — ten sam język.
-TRIAL("Język: najbliższy z wykazu") {
+// The language from the list closest to the wanted one: the same tag, or else the same language.
+TRIAL("Language: the nearest from the list") {
     const std::vector<std::string> known{"en-US", "pl-PL", "en-GB"};
 
     same(twa::Lang::nearest("pl-PL", known), std::string{"pl-PL"});
@@ -210,7 +223,7 @@ TRIAL("Język: najbliższy z wykazu") {
 
 #ifndef _WIN32
 
-TRIAL("Język: opisy przy auto idą za systemem, a bez języka — po angielsku") {
+TRIAL("Language: descriptions with auto follow the system, and without a language are in English") {
     const Planted all{"LC_ALL", ""};
     const Planted messages{"LC_MESSAGES", ""};
 
@@ -227,9 +240,9 @@ TRIAL("Język: opisy przy auto idą za systemem, a bez języka — po angielsku"
 
 #endif
 
-// --- „Ten komputer": wykaz i szczegóły ----------------------------------------------------------
+// --- This computer: the list and the details -----------------------------------------------------
 
-TRIAL("Miejsca: foldery, nośniki, udziały i biblioteki — po kolei, bez powtórek") {
+TRIAL("Places: folders, volumes, shares and libraries, in order, without repeats") {
     talcite::Loop loop;
 
     const stdfs::path house = nooked("twa-start-dom");
@@ -253,14 +266,15 @@ TRIAL("Miejsca: foldery, nośniki, udziały i biblioteki — po kolei, bez powt�
          })),
          std::string{});
 
-    // Każde miejsce ma ścieżkę — folder znany, którego nie ma, i pusty udział nie stają w wykazie.
+    // Every place has a path: a known folder that does not exist and an empty share are not listed.
     for (const Place& one : made) ought(!one.where.empty());
 
     ought(!made.empty());
 
     if (made.empty()) return;
 
-    // Dom jest pierwszy. Na Windows mówi o nim system (folder znany profilu), a nie zmienna środowiska.
+    // Home is first. On Windows the system tells where it is (the profile's known folder), not the
+    // environment variable.
     same(made.front().group, Place::Group::folder);
 #ifdef _WIN32
     same(std::optional<stdfs::path>{made.front().where}, talcite::fs::folder(talcite::fs::Known::home).await());
@@ -274,14 +288,14 @@ TRIAL("Miejsca: foldery, nośniki, udziały i biblioteki — po kolei, bez powt�
     same(std::count_if(made.begin(), made.end(), [](const Place& one) { return one.group == Place::Group::share; }),
          std::ptrdiff_t{1});
 
-    // Porządek grup: foldery, nośniki, udziały, biblioteki.
+    // The order of groups: folders, volumes, shares, libraries.
     for (std::size_t at = 1; at < made.size(); ++at) ought(made[at - 1].group <= made[at].group);
 
     same(made.back().group, Place::Group::library);
     ought(made.back().realm == twa::shelf::Realm::film);
 }
 
-TRIAL("Miejsca: szczegóły nośnika i dostępność biblioteki") {
+TRIAL("Places: the details of a volume and whether a library is reachable") {
     talcite::Loop loop;
 
     const stdfs::path shelf = nooked("twa-start-polka");
@@ -314,14 +328,14 @@ TRIAL("Miejsca: szczegóły nośnika i dostępność biblioteki") {
     ought(absent && !absent->reachable);
     ought(folder && folder->reachable && !folder->volume.has_value());
 
-    // Biblioteka, której korzeń jest plikiem, nie jest biblioteką.
+    // A library whose root is a file is not a library.
     ought(file && !file->reachable);
 }
 
 #ifdef _WIN32
 
-// Litera, której nie ma, jest niedostępna — tak wygląda odłączony dysk sieciowy.
-TRIAL("Miejsca: nośnik, o którym system nic nie wie, jest niedostępny") {
+// A letter that does not exist is unreachable; that is what a disconnected network drive looks like.
+TRIAL("Places: a volume the system knows nothing about is unreachable") {
     talcite::Loop loop;
 
     const std::vector<stdfs::path> roots = talcite::fs::roots().await();
@@ -346,8 +360,8 @@ TRIAL("Miejsca: nośnik, o którym system nic nie wie, jest niedostępny") {
 
 #else
 
-// Dowiązanie do katalogu jest miejscem, do którego da się wejść.
-TRIAL("Miejsca: dowiązanie do katalogu jest najbliższym katalogiem") {
+// A link to a folder is a place one can enter.
+TRIAL("Places: a link to a folder is the nearest folder") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-start-dowiazanie");
@@ -363,8 +377,8 @@ TRIAL("Miejsca: dowiązanie do katalogu jest najbliższym katalogiem") {
 
 #endif
 
-// Najbliższy istniejący katalog: sam, a gdy go nie ma — przodek; korzeń zostaje korzeniem.
-TRIAL("Miejsca: najbliższy istniejący katalog") {
+// The nearest existing folder: itself, or else an ancestor; an empty path stays empty.
+TRIAL("Places: the nearest existing folder") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-start-przodek");
@@ -384,9 +398,9 @@ TRIAL("Miejsca: najbliższy istniejący katalog") {
     same(found, stdfs::path{});
 }
 
-// --- Panel na „Ten komputer" ---------------------------------------------------------------------
+// --- A panel on This computer --------------------------------------------------------------------
 
-TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter") {
+TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter") {
     talcite::ui::Root top;
 
     const auto one = std::make_shared<twa::ui::Panel>();
@@ -402,7 +416,7 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
 
     films.realm = twa::shelf::Realm::film;
 
-    // Panel stoi na ekranie, zanim przyjdzie treść — tabela zna wtedy swoją wysokość.
+    // The panel is on screen before the content arrives, so the table knows its height.
     (void)top.render({{0, 0}, {40, 10}});
 
     one->hold(std::vector<Place>{home, disk, films}, stdfs::path{"/dom/ala/Filmy/Heat (1995)"});
@@ -413,7 +427,7 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
     ought(one->entries().empty());
     ought(one->targets().empty());
 
-    // Wskazanie na najgłębszym miejscu, w którym leży `focus` — bibliotece, nie domu ani dysku.
+    // The cursor is on the deepest place holding the focus path: the library, not home or the disk.
     ought(one->place() != nullptr && one->place()->where == films.where);
 
     const talcite::View view = top.render({{0, 0}, {40, 10}});
@@ -424,7 +438,7 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
     ought(anywhere(view, "Films"));
     ought(anywhere(view, "/dom/ala/Filmy"));
 
-    // Szczegóły nośnika dochodzą później i stają w swoim wierszu.
+    // The volume's details arrive later and go into its row.
     Place detailed = disk;
 
     talcite::fs::Volume volume;
@@ -439,14 +453,14 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
 
     ought(anywhere(top.render({{0, 0}, {40, 10}}), "1024M"));
 
-    // Nośnik bez odpowiedzi mówi, że jest niedostępny.
+    // A volume that does not answer says it is unreachable.
     detailed.reachable = false;
 
     one->detailed(detailed);
 
     ought(anywhere(top.render({{0, 0}, {40, 10}}), "unreachable"));
 
-    // Szukanie po nazwach wierszy, bez ukośnika folderu.
+    // Seeking goes by the row names, without the folder slash.
     one->table()->focus();
 
     ought(pressed(top, U'h'));
@@ -454,11 +468,11 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
 
     ought(pressed(top, talcite::ui::Code::escape));
 
-    // Insert niczego nie zaznacza — miejsca nie są plikami.
+    // Insert marks nothing, since places are not files.
     ought(pressed(top, talcite::ui::Code::insert));
     ought(one->table()->chosen().empty());
 
-    // Enter na miejscu prosi o wejście, jak Enter na katalogu.
+    // Enter on a place asks to enter it, like Enter on a folder.
     int asked = 0;
 
     (void)one->on<talcite::ui::PickEvent>([&asked](talcite::ui::PickEvent&) {
@@ -470,7 +484,8 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
     ought(pressed(top, talcite::ui::Code::enter));
     same(asked, 1);
 
-    // Zmiana języka składa wiersze na nowo — nagłówki miejsc, nie plików — a wskazanie zostaje.
+    // A change of language builds the rows again (with the headers of places, not files), and the
+    // cursor stays.
     const twa::Place* before = one->place();
 
     one->reword();
@@ -478,7 +493,8 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
     ought(one->place() != nullptr && before != nullptr && one->place()->where == before->where);
     ought(anywhere(top.render({{0, 0}, {40, 10}}), "Free"));
 
-    // Katalog zdejmuje „Ten komputer" z panelu, a ślad pamięta „Ten komputer" jako miejsce wędrówki.
+    // A folder takes This computer off the panel, and the trail remembers This computer as a stop on
+    // the way.
     one->hold(stdfs::path{"/dom"}, {});
 
     ought(!one->computer());
@@ -489,7 +505,7 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
 
     if (one->trail().many() == 2) ought((*one->trail().current()) == stdfs::path{"/dom"} && one->trail().front().empty());
 
-    // Bez miejsc Enter nie prosi o nic.
+    // Without places, Enter asks for nothing.
     one->hold(std::vector<Place>{});
 
     asked = 0;
@@ -498,11 +514,11 @@ TRIAL("Panel: Ten komputer — wiersze, wskazanie na miejscu, szukanie i Enter")
     same(asked, 0);
 }
 
-// Ta sama ścieżka bywa nośnikiem i biblioteką naraz; szczegóły nośnika nie zabierają wiersza
-// biblioteki. Nazwa nośnika: urządzenie `/dev/…` nic nie mówi i nie stoi, etykieta stoi, za dyskiem
-// sieciowym stoi jego udział, a ukośnik na końcu korzenia odpada. Nośnik bez odpowiedzi ma barwę
-// zerwanego dowiązania.
-TRIAL("Panel: Ten komputer — nazwy nośników, ta sama ścieżka dwa razy, barwa niedostępnego") {
+// The same path can be a volume and a library at once; the volume's details do not take the
+// library's row. The volume name: a /dev/... device says nothing and is not shown, a label is, a
+// network drive shows its share, and a trailing slash on the root is dropped. A volume that does not
+// answer has the color of a broken link.
+TRIAL("Panel: This computer, volume names, the same path twice, the color of an unreachable one") {
     talcite::ui::Root top;
 
     talcite::Style red;
@@ -563,16 +579,16 @@ TRIAL("Panel: Ten komputer — nazwy nośników, ta sama ścieżka dwa razy, bar
     ought(!anywhere(view, "/media/usb/"));
     ought(anywhere(view, "/mnt/nas  //serwer/filmy"));
 
-    // Wiersze: 2 — `/`, 3 — `/media/usb`, 4 — `/mnt/nas` (niedostępny).
+    // Rows: 2 is /, 3 is /media/usb, 4 is /mnt/nas (unreachable).
     same(view.at({1, 4}).style.foreground, red.foreground);
     ought(!(view.at({1, 3}).style.foreground == red.foreground));
 }
 
-// --- Ekran ----------------------------------------------------------------------------------------
+// --- Screen --------------------------------------------------------------------------------------
 
-// `..` w korzeniu prowadzi na „Ten komputer" ze wskazaniem na nośniku, z którego wyszliśmy;
-// pasek gasi F2–F8, a przejście na drugi panel w katalogu je zapala.
-TRIAL("Ekran: .. z korzenia otwiera Ten komputer, pasek gasi czynności na plikach") {
+// .. in a root leads to This computer with the cursor on the volume we came from; the bar disables
+// F2 to F8, and switching to the other panel, which is in a folder, enables them.
+TRIAL("Screen: .. from a root opens This computer, the bar disables file actions") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -616,7 +632,7 @@ TRIAL("Ekran: .. z korzenia otwiera Ten komputer, pasek gasi czynności na plika
 
     ought(items[8]->enabled() && items[9]->enabled());
 
-    // F7 i F2 na „Ten komputer" niczego nie otwierają.
+    // F7 and F2 on This computer open nothing.
     (void)pressed(one, talcite::ui::Code::f7);
     (void)pressed(one, talcite::ui::Code::f2);
     ought(one.modals()->current() == nullptr);
@@ -627,7 +643,7 @@ TRIAL("Ekran: .. z korzenia otwiera Ten komputer, pasek gasi czynności na plika
 
     ought(pressed(one, talcite::ui::Code::tab));
 
-    // Szczegóły nośników dochodzą do wierszy.
+    // The volumes' details reach their rows.
     ought(awaited(loop, [&one] {
         for (const Place& each : one.left()->places())
             if (each.group == Place::Group::volume && each.volume.has_value()) return true;
@@ -635,7 +651,7 @@ TRIAL("Ekran: .. z korzenia otwiera Ten komputer, pasek gasi czynności na plika
         return false;
     }));
 
-    // Enter na miejscu wchodzi do niego — pasek wraca, a ekran mówi, że panel stanął.
+    // Enter on a place enters it: the bar comes back, and the screen says the panel has settled.
     const int before = placed;
 
     ought(pressed(one, talcite::ui::Code::enter));
@@ -646,8 +662,8 @@ TRIAL("Ekran: .. z korzenia otwiera Ten komputer, pasek gasi czynności na plika
     ought(placed > before);
 }
 
-// Alt+F1 i Alt+F2 — „Ten komputer" w swoim panelu, z ogniskiem; odświeżenie zostawia go na miejscu.
-TRIAL("Ekran: Alt+F1 i Alt+F2 otwierają Ten komputer w swoim panelu") {
+// Alt+F1 and Alt+F2 open This computer in their panel, with the focus; a refresh leaves it in place.
+TRIAL("Screen: Alt+F1 and Alt+F2 open This computer in their panel") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -666,7 +682,7 @@ TRIAL("Ekran: Alt+F1 i Alt+F2 otwierają Ten komputer w swoim panelu") {
     ought(one.active() == one.right());
     ought(!one.left()->computer());
 
-    // Wskazanie na nośniku, na którym leży katalog, z którego przyszliśmy.
+    // The cursor is on the volume holding the folder we came from.
     ought(one.right()->place() != nullptr && twa::within(where, one.right()->place()->where));
 
     ought(pressed(one, U'r', talcite::ui::Mods{.ctrl = true}));
@@ -677,9 +693,9 @@ TRIAL("Ekran: Alt+F1 i Alt+F2 otwierają Ten komputer w swoim panelu") {
     ought(one.active() == one.left());
 }
 
-// Wejście z pamięci do katalogu, którego już nie ma: najbliższy przodek i zdanie w wierszu
-// podpowiedzi — do następnego wejścia.
-TRIAL("Ekran: arrive — zniknięty katalog prowadzi do przodka i mówi dlaczego") {
+// Entering a remembered folder that no longer exists: the nearest ancestor, and a sentence in the
+// hint line until the next entry.
+TRIAL("Screen: arrive at a vanished folder leads to an ancestor and says why") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -697,7 +713,8 @@ TRIAL("Ekran: arrive — zniknięty katalog prowadzi do przodka i mówi dlaczego
     ought(one.hint()->text().find("nie ma") != std::string::npos);
     ought(one.hint()->text().find("unreachable") != std::string::npos);
 
-    // Wejście drugiego panelu zdania nie rusza — mówi o lewym; zdejmuje je następne wejście lewego.
+    // An entry in the other panel does not touch the sentence, which is about the left one; the next
+    // entry in the left panel removes it.
     one.visit(one.right(), base);
 
     ought(stood(loop, *one.right(), base));
@@ -708,15 +725,15 @@ TRIAL("Ekran: arrive — zniknięty katalog prowadzi do przodka i mówi dlaczego
     ought(stood(loop, *one.left(), base));
     ought(one.hint()->text().empty());
 
-    // Pusta ścieżka to „Ten komputer".
+    // An empty path is This computer.
     one.arrive(one.right(), {});
 
     ought(computed(loop, *one.right()));
 }
 
-// Esc porzuca czekanie na miejsce z pamięci: panel, który nie był jeszcze nigdzie, staje na
-// „Ten komputer", a spóźniona odpowiedź z puli nic już nie robi.
-TRIAL("Ekran: Esc porzuca czekanie na miejsce") {
+// Esc abandons waiting for a remembered place: a panel that has not been anywhere yet goes to This
+// computer, and a late answer from the pool does nothing any more.
+TRIAL("Screen: Esc abandons waiting for a place") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -729,10 +746,10 @@ TRIAL("Ekran: Esc porzuca czekanie na miejsce") {
 
     one.arrive(one.left(), base);
 
-    // Panel, który jeszcze nic nie trzyma, mówi, dokąd idzie i że czyta.
+    // A panel that holds nothing yet says where it is going and that it is reading.
     const talcite::View waiting = one.render({{0, 0}, {100, 30}});
 
-    // Tytuł z pełną ścieżką: w ramce długa ścieżka tymczasowa Windows się nie mieści.
+    // The title holds the full path: in the frame, a long Windows temporary path does not fit.
     same(one.left()->title(), talcite::fs::to_string(base));
     ought(anywhere(waiting, "Reading"));
 
@@ -743,13 +760,13 @@ TRIAL("Ekran: Esc porzuca czekanie na miejsce") {
 
     ought(one.left()->computer());
 
-    // Bez czekania Esc nie jest ekranu.
+    // Without waiting, Esc does not belong to the screen.
     ought(!pressed(one, talcite::ui::Code::escape) || one.left()->computer());
 }
 
-// Wejście, które człowiek zrobił w czasie czekania na miejsce z pamięci, wygrywa — spóźniona
-// odpowiedź z puli nic już nie robi.
-TRIAL("Ekran: wejście w czasie czekania wygrywa z miejscem z pamięci") {
+// An entry the user made while waiting for a remembered place wins; the late answer from the pool
+// does nothing any more.
+TRIAL("Screen: an entry while waiting wins over the remembered place") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -773,10 +790,10 @@ TRIAL("Ekran: wejście w czasie czekania wygrywa z miejscem z pamięci") {
     same(one.left()->where(), base / "teraz");
 }
 
-// Polecenia, które wzięłyby pustą ścieżkę za katalog bieżący programu, na „Ten komputer" wracają
-// od razu — także z menu, gdzie pasek klawiszy ich nie gasi. Ustawienia biblioteki biorą miejsce pod
-// wskazaniem, a „Ten komputer" z menu strony daje tej stronie ognisko.
-TRIAL("Ekran: menu na Ten komputer — co wraca, a co bierze miejsce pod wskazaniem") {
+// Commands that would take an empty path for the program's current folder return at once on This
+// computer, also from the menu, where the key bar does not disable them. Library settings take the
+// place under the cursor, and This computer from a side's menu gives that side the focus.
+TRIAL("Screen: the menu on This computer, what returns and what takes the place under the cursor") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -816,7 +833,7 @@ TRIAL("Ekran: menu na Ten komputer — co wraca, a co bierze miejsce pod wskazan
 
     ought(one.modals()->current() == nullptr);
 
-    // Ustawienia biblioteki — dla miejsca pod wskazaniem.
+    // Library settings, for the place under the cursor.
     talcite::ui::MenuItem* library = item(2, "Library settings...");
 
     ought(library != nullptr);
@@ -830,8 +847,9 @@ TRIAL("Ekran: menu na Ten komputer — co wraca, a co bierze miejsce pod wskazan
           anywhere(one.render({{0, 0}, {100, 30}}), talcite::fs::to_string(one.right()->place()->where)));
 }
 
-// „Przejdź do…": ścieżka z pola, także względna; historia pola to dawne wejścia, najnowsze na górze.
-TRIAL("Ekran: Ctrl+G przechodzi pod wpisaną ścieżkę i pamięta ją") {
+// "Go to...": the path from the field, also a relative one; the field's history is the past
+// entries, newest at the top.
+TRIAL("Screen: Ctrl+G goes to the typed path and remembers it") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -850,7 +868,7 @@ TRIAL("Ekran: Ctrl+G przechodzi pod wpisaną ścieżkę i pamięta ją") {
     ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
     ought(one.modals()->current() != nullptr);
 
-    // Pole niesie katalog czynnego panelu — dopisujemy podkatalog.
+    // The field holds the active panel's folder; we append the subfolder.
     typed(one, native("/podkatalog"));
 
     ought(pressed(one, talcite::ui::Code::enter));
@@ -861,14 +879,14 @@ TRIAL("Ekran: Ctrl+G przechodzi pod wpisaną ścieżkę i pamięta ją") {
 
     if (!one.went().empty()) same(one.went().front(), base / "podkatalog");
 
-    // Ścieżka względna liczy się od katalogu panelu.
+    // A relative path counts from the panel's folder.
     ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
 
     const auto* field = dynamic_cast<talcite::ui::Form*>(one.modals()->current());
 
     ought(field != nullptr);
 
-    // Pole wyczyszczone do zera i `..` — w górę.
+    // The field cleared completely, then .. goes up.
     for (std::size_t at = 0; at < spelled(base / "podkatalog").size() + 2; ++at)
         ought(pressed(one, talcite::ui::Code::backspace));
 
@@ -884,7 +902,8 @@ TRIAL("Ekran: Ctrl+G przechodzi pod wpisaną ścieżkę i pamięta ją") {
         same(one.went().back(), base / "podkatalog");
     }
 
-    // Historia pola to dawne wejścia; to samo miejsce drugi raz nie powtarza się, tylko idzie na górę.
+    // The field's history is the past entries; the same place a second time is not repeated but moves
+    // to the top.
     ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
 
     std::vector<talcite::ui::HistoryField*> fields;
@@ -907,13 +926,13 @@ TRIAL("Ekran: Ctrl+G przechodzi pod wpisaną ścieżkę i pamięta ją") {
 
     if (!one.went().empty()) same(one.went().front(), base / "podkatalog");
 
-    // Pusta odpowiedź niczego nie zmienia — ani Esc, ani OK z pustym polem.
+    // An empty answer changes nothing: neither Esc nor OK with an empty field.
     ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
     same(one.went().size(), std::size_t{2});
 
-    // Panel stoi w katalogu, którego historia nie zna — puste OK nie dopisuje go do niej.
+    // The panel stands in a folder the history does not know; an empty OK does not add it.
     stdfs::create_directories(base / "inny");
     std::ofstream{base / "inny" / "plik.txt"} << "x";
 
@@ -935,9 +954,9 @@ TRIAL("Ekran: Ctrl+G przechodzi pod wpisaną ścieżkę i pamięta ją") {
     same(one.went().size(), std::size_t{2});
 }
 
-// --- Program: gdzie panele stają na starcie --------------------------------------------------------
+// --- Program: where the panels stand at start -----------------------------------------------------
 
-TRIAL("Program: pierwszy start — lewy w domu, prawy na Ten komputer") {
+TRIAL("Program: the first start puts the left panel at home, the right on This computer") {
     talcite::Loop loop;
 
     const stdfs::path house = nooked("twa-start-dom");
@@ -958,7 +977,7 @@ TRIAL("Program: pierwszy start — lewy w domu, prawy na Ten komputer") {
     ought(one.active() == one.left());
 }
 
-TRIAL("Program: computer — oba panele na Ten komputer") {
+TRIAL("Program: computer puts both panels on This computer") {
     talcite::Loop loop;
 
     twa::Settings settings{aside("computer")};
@@ -972,8 +991,9 @@ TRIAL("Program: computer — oba panele na Ten komputer") {
     ought(computed(loop, *one.right()));
 }
 
-// `last`: panele, ślad, czynny panel, historia „Przejdź do…" i udziały z poprzedniego razu.
-TRIAL("Program: last — wszystko tam, gdzie było przy wyjściu") {
+// "last": the panels, the trail, the active panel, the "Go to..." history and the shares from the
+// previous time.
+TRIAL("Program: last puts everything where it was at exit") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-start-ostatnio");
@@ -1005,18 +1025,18 @@ TRIAL("Program: last — wszystko tam, gdzie było przy wyjściu") {
 
     same(one.went().size(), std::size_t{1});
 
-    // Udziały z poprzedniego razu stoją na „Ten komputer".
+    // The shares from the previous time are listed on This computer.
     ought(listed(one.right()->places(), Place::Group::share, base / "udzial"));
 
-    // Alt+↑ na lewym idzie po wczytanym śladzie.
+    // Alt+↑ on the left panel walks the loaded trail.
     one.left()->table()->focus();
 
     ought(pressed(one, talcite::ui::Code::up, talcite::ui::Mods{.alt = true}));
     ought(awaited(loop, [&one, &base] { return one.left()->where() == base / "b"; }));
 }
 
-// Filtr panelu (U6) wraca razem z katalogiem: zapisany przy wejściu, odczytany przy starcie `last`.
-TRIAL("Program: last — filtr wraca razem z katalogiem") {
+// The panel filter comes back with the folder: written at entry, read at a "last" start.
+TRIAL("Program: last brings the filter back with the folder") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-start-filtr");
@@ -1043,7 +1063,7 @@ TRIAL("Program: last — filtr wraca razem z katalogiem") {
     same(one.left()->entries().size(), std::size_t{2});
     same(one.right()->filter().pattern, std::string{});
 
-    // Zmieniony filtr idzie do stanu przy następnym zapisie.
+    // A changed filter goes into the state at the next write.
     one.left()->filter(twa::ui::Filter{"*.txt", true, true});
     one.visit(one.left(), base);
 
@@ -1062,9 +1082,10 @@ TRIAL("Program: last — filtr wraca razem z katalogiem") {
     ought(read.get<bool>("left", "exact"));
 }
 
-// Katalog o nazwie spoza UTF-8 (Latin-1 ze starego archiwum): stan trzyma go postacią przechowaną,
-// panel staje w nim po starcie, a zapis stanu znów daje tę postać — dawniej zapis odmawiał w całości.
-TRIAL("Program: last — katalog o nazwie spoza UTF-8 wraca po starcie i zapisuje się") {
+// A folder with a name outside UTF-8 (Latin-1 from an old archive): the state holds it in stored
+// form, the panel stands in it after start, and writing the state gives that form again rather than
+// refusing the whole write.
+TRIAL("Program: last brings back a folder named outside UTF-8 after start, and writes it") {
 #ifndef _WIN32
     talcite::Loop loop;
 
@@ -1087,8 +1108,8 @@ TRIAL("Program: last — katalog o nazwie spoza UTF-8 wraca po starcie i zapisuj
     const stdfs::path file = aside("last");
     const stdfs::path state = file.parent_path() / "state.json";
 
-    // Ślad niesie inny katalog spoza UTF-8 niż ten, w którym panel staje — inaczej znalazłby się
-    // w śladzie i bez odczytu, bo panel dopisuje miejsce, w którym stoi.
+    // The trail holds a different non-UTF-8 folder than the one the panel stands in; otherwise it
+    // would be in the trail even without reading, because the panel adds the place where it stands.
     const stdfs::path other = base / stdfs::path{std::string{"Ren\xE9" "e"}};
 
     stdfs::create_directories(other, why);
@@ -1109,7 +1130,8 @@ TRIAL("Program: last — katalog o nazwie spoza UTF-8 wraca po starcie i zapisuj
 
     ought(one.left()->trail().contains(other));
 
-    // Stan bez tej nazwy — dopiero potem wraca ona do zapisu, więc widać, że zapis ją niesie.
+    // First a state without this name; only then does it return to the write, which shows that the
+    // write carries it.
     one.visit(one.left(), base);
 
     ought(stood(loop, *one.left(), base));
@@ -1133,8 +1155,8 @@ TRIAL("Program: last — katalog o nazwie spoza UTF-8 wraca po starcie i zapisuj
 #endif
 }
 
-// Zapisany katalog zniknął: najbliższy przodek, a wiersz podpowiedzi mówi dlaczego.
-TRIAL("Program: last — zniknięty katalog prowadzi do przodka") {
+// The stored folder has vanished: the nearest ancestor, and the hint line says why.
+TRIAL("Program: last leads from a vanished folder to an ancestor") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-start-zniknal");
@@ -1157,13 +1179,13 @@ TRIAL("Program: last — zniknięty katalog prowadzi do przodka") {
     ought(stood(loop, *one.right(), base));
     ought(one.hint()->text().find("nie ma") != std::string::npos);
 
-    // Ślad zostaje cały, z miejscem, którego już nie ma, a przodek staje za nim — Alt+↑ wraca tam,
-    // gdzie człowiek naprawdę był.
+    // The trail stays whole, with the place that is gone, and the ancestor comes after it, so Alt+↑
+    // returns to where the user really was.
     same(one.left()->trail().many(), std::size_t{3});
 }
 
-// Odczyt stanu zaczyna od czysta — drugi odczyt nie zostawia nic z pierwszego.
-TRIAL("Stan: odczyt zaczyna od czysta") {
+// Reading the state starts clean: a second read keeps nothing from the first.
+TRIAL("State: reading starts clean") {
     talcite::Loop loop;
 
     const stdfs::path where = nooked("twa-start-stan-odczyt") / "state.json";
@@ -1182,8 +1204,8 @@ TRIAL("Stan: odczyt zaczyna od czysta") {
     same(one.get<std::string>("panels", "active"), std::string{"left"});
 }
 
-// Ścieżki z wiersza poleceń wygrywają z ustawieniem; druga strona idzie za ustawieniem.
-TRIAL("Program: ścieżka z wiersza poleceń wygrywa, względna liczy się od katalogu bieżącego") {
+// Paths from the command line win over the setting; the other side follows the setting.
+TRIAL("Program: a command line path wins, a relative one counts from the current folder") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-start-argument");
@@ -1212,8 +1234,8 @@ TRIAL("Program: ścieżka z wiersza poleceń wygrywa, względna liczy się od ka
     stdfs::current_path(was, why);
 }
 
-// Stan idzie na dysk sekundę po wejściu i jeszcze raz przy wyjściu — z czynnym panelem.
-TRIAL("Program: stan zapisuje się po wejściu i przy wyjściu") {
+// The state goes to disk a second after an entry and once more at exit, with the active panel.
+TRIAL("Program: the state is written after an entry and at exit") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-start-stan");
@@ -1259,8 +1281,8 @@ TRIAL("Program: stan zapisuje się po wejściu i przy wyjściu") {
     same(read.get<std::string>("panels", "active"), std::string{"right"});
 }
 
-// Zepsuty plik stanu nie zatrzymuje startu — program staje jak za pierwszym razem.
-TRIAL("Program: zepsuty stan to pierwszy raz") {
+// A broken state file does not stop the start: the program starts as if for the first time.
+TRIAL("Program: a broken state is the first time") {
     talcite::Loop loop;
 
     const stdfs::path house = nooked("twa-start-dom");
@@ -1286,8 +1308,9 @@ TRIAL("Program: zepsuty stan to pierwszy raz") {
 
 #ifndef _WIN32
 
-// Język programu `auto` idzie za systemem — a próba wraca potem do angielskiego, którym mówią inne.
-TRIAL("Program: język auto mówi językiem systemu") {
+// The program language "auto" follows the system; afterwards the test returns to English, which
+// the other tests speak.
+TRIAL("Program: the language auto speaks the system language") {
     talcite::Loop loop;
 
     const Planted all{"LC_ALL", ""};
@@ -1298,7 +1321,7 @@ TRIAL("Program: język auto mówi językiem systemu") {
 
     std::ofstream{file, std::ios::binary} << R"({"panel": {"start": "computer"}})";
 
-    // Polski w katalogu języków użytkownika — tak, jak trafiłby tam przy instalacji.
+    // Polish in the user's language folder, as an installation would put it there.
     const Bundled tongue{"pl-PL"};
 
     {
@@ -1311,7 +1334,7 @@ TRIAL("Program: język auto mówi językiem systemu") {
 
         same(twa::Lang::instance().code(), std::string{"pl-PL"});
 
-        // Z powrotem po angielsku, póki terminal żyje — pętla obraca się wtedy jeszcze z jego pracą.
+        // Back to English while the terminal is alive, since the loop still turns with its work then.
         same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
     }
 }

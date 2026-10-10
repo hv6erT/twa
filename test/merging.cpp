@@ -24,9 +24,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Kilka źródeł naraz** (L4): kandydaci jednego utworu z różnych źródeł zlewają się w jednego,
-// kolejność źródeł to pierwszeństwo i koniec pytań, gdy już coś rozstrzyga, a pamięć odpowiedzi
-// trzyma się na źródło. Źródła to atrapy z tabelą odpowiedzi; nikt nie idzie do sieci.
+// Several sources at once: candidates of one work from different sources merge into one, the order
+// of the sources sets precedence and stops the questions once something decides, and the cache of
+// answers is kept per source. The sources are fakes with a table of answers; nothing goes to the
+// network.
 
 using namespace twa::shelf;
 
@@ -36,6 +37,7 @@ namespace stdfs = std::filesystem;
 
 using Ids = std::map<std::string, std::string>;
 
+// A candidate of the given source with a title, a first year, identifiers and a kind.
 Candidate made(std::string source, std::string id, std::string title, std::optional<int> year, Ids ids = {},
                Kind kind = Kind::movie) {
     Candidate one;
@@ -51,20 +53,26 @@ Candidate made(std::string source, std::string id, std::string title, std::optio
     return one;
 }
 
+// The candidate's identifiers, or null when it has none.
 const Ids* ids_of(const Candidate& one) { return one.card.description.get<Ids>(Trait::ids); }
 
-// Atrapa źródła o podanej nazwie: odpowiada z tabeli po tytule z rozpoznania i liczy pytania.
+// A fake source with the given name: it answers from a table by the recognized title and counts the
+// questions.
 class Named : public Source {
 public:
     Named(std::string id, std::map<std::string, std::vector<Candidate>> answers)
         : id_(std::move(id)), answers_(std::move(answers)) {}
 
+    // The display name, which is the same as the id.
     [[nodiscard]] std::string_view name() const override { return id_; }
 
+    // The id given at construction.
     [[nodiscard]] std::string_view id() const override { return id_; }
 
+    // The fake knows films only.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie; }
 
+    // Counts the question and answers with the table row for the title, or with nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
         calls.fetch_add(1);
 
@@ -74,10 +82,12 @@ public:
         return talcite::Promise<std::vector<Candidate>>{[given](auto resolve, auto) { resolve(given); }};
     }
 
+    // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
 
+    // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
     }
@@ -89,6 +99,8 @@ private:
     std::map<std::string, std::vector<Candidate>> answers_;
 };
 
+// A search over the given fakes in the given order, in Polish with English as the fallback,
+// optionally offline.
 Search search(std::vector<std::shared_ptr<Named>> sources, bool offline = false) {
     Search made;
 
@@ -100,14 +112,17 @@ Search search(std::vector<std::shared_ptr<Named>> sources, bool offline = false)
     return made;
 }
 
+// A film library in the Jellyfin layout at the root.
 Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
 
+// The plan for the root, matched against the sources of the search.
 Plan hunted(const stdfs::path& root, Search given) {
     return matched(planned(film(root), twa::codecs::Xml{talcite::adapters::pugixml::codec()}).await(), std::move(given),
                    twa::codecs::json())
         .await();
 }
 
+// The contents of the library's match cache, .twa/matches.json.
 std::string remembered(const stdfs::path& root) {
     std::ifstream input{root / ".twa" / "matches.json", std::ios::binary};
 
@@ -116,44 +131,44 @@ std::string remembered(const stdfs::path& root) {
 
 }
 
-TRIAL("Zlewanie: wspólny identyfikator łączy, inny rozdziela, a rodzaj musi się zgadzać") {
+TRIAL("Merging: a shared identifier joins, a different one separates, and the kind must agree") {
     const Candidate tmdb = made("tmdb", "949", "Gorączka", 1995, {{"tmdb", "949"}});
     const Candidate wiki = made("wikidata", "Q496255", "Heat", 1995, {{"tmdb", "949"}, {"imdb", "tt0113277"}});
 
     ought(alike(tmdb, wiki));
     ought(alike(wiki, tmdb));
 
-    // Wspólny klucz z inną wartością rozstrzyga w drugą stronę, choć tytuł i rok się zgadzają.
+    // A shared key with a different value decides the other way, though title and year agree.
     ought(!alike(made("tmdb", "1", "Heat", 1995, {{"tmdb", "1"}}), made("wikidata", "Q1", "Heat", 1995, {{"tmdb", "2"}})));
 
-    // TMDB numeruje filmy i seriale osobno: ten sam numer przy innym rodzaju to inny utwór.
+    // TMDB numbers films and series separately: the same number with another kind is another work.
     ought(!alike(made("tmdb", "1399", "Gra o tron", 2011, {{"tmdb", "1399"}}),
                  made("wikidata", "Q23572", "Game of Thrones", 2011, {{"tmdb", "1399"}}, Kind::series)));
 
-    // Pusta wartość nie jest wspólnym kluczem.
+    // An empty value is not a shared key.
     ought(!alike(made("tmdb", "1", "Heat", 1995, {{"imdb", ""}}), made("wikidata", "Q1", "Gorączka", 1995, {{"imdb", ""}})));
 }
 
-TRIAL("Zlewanie: bez wspólnego identyfikatora tytuł i ten sam rok, a różne lata zostają osobno") {
+TRIAL("Merging: without a shared identifier the title and the same year decide, and different years stay apart") {
     Candidate tvmaze = made("tvmaze", "169", "Breaking Bad", 2008, {{"tvmaze", "169"}}, Kind::series);
     const Candidate tmdb = made("tmdb", "1396", "Breaking Bad", 2008, {{"tmdb", "1396"}}, Kind::series);
 
     ought(alike(tvmaze, tmdb));
 
-    // Tytuł oryginalny po jednej stronie trafia w zwykły po drugiej, po ujednoliceniu.
+    // The original title on one side matches the plain title on the other, after normalizing.
     Candidate polish = made("tmdb", "949", "Gorączka", 1995);
 
     polish.card.description.set(Trait::original, std::string{"Heat"});
 
     ought(alike(polish, made("wikidata", "Q1", "HEAT!", 1995)));
 
-    // Remake: ten sam tytuł, inny rok.
+    // A remake: the same title, another year.
     ought(!alike(made("tmdb", "593", "Solaris", 1972), made("wikidata", "Q2", "Solaris", 2002)));
 
-    // Bez roku po którejś stronie nie zgadujemy.
+    // Without a year on either side there is no guessing.
     ought(!alike(made("tmdb", "593", "Solaris", std::nullopt), made("wikidata", "Q2", "Solaris", 1972)));
 
-    // Pusty tytuł — także taki, z którego po ujednoliceniu nic nie zostaje — niczego nie łączy.
+    // An empty title, including one that normalizes to nothing, joins nothing.
     ought(!alike(made("tmdb", "1", "", 1995), made("wikidata", "Q1", "", 1995)));
     ought(!alike(made("tmdb", "1", "?!", 1995), made("wikidata", "Q1", "…", 1995)));
 
@@ -162,7 +177,7 @@ TRIAL("Zlewanie: bez wspólnego identyfikatora tytuł i ten sam rok, a różne l
     ought(!alike(tvmaze, tmdb));
 }
 
-TRIAL("Zlewanie: prowadzi źródło wcześniejsze, późniejsze dopełnia braki, a klucze wchłoniętych zostają") {
+TRIAL("Merging: the earlier source leads, the later one fills the gaps, and the absorbed keys stay") {
     Candidate tmdb = made("tmdb", "949", "Gorączka", 1995, {{"tmdb", "949"}});
 
     tmdb.poster = "/949.jpg";
@@ -174,8 +189,8 @@ TRIAL("Zlewanie: prowadzi źródło wcześniejsze, późniejsze dopełnia braki,
 
     const std::vector<std::string> order{"tmdb", "wikidata"};
 
-    // Kolejność odpowiedzi nie gra roli — prowadzi kolejność z ustawień. Plakat prowadzącego zostaje,
-    // choćby wchłonięty miał własny.
+    // The order of the answers does not matter; the order from the settings leads. The leader's
+    // poster stays, even if the absorbed candidate has its own.
     Candidate pictured = wiki;
 
     pictured.poster = "/inny.jpg";
@@ -192,7 +207,7 @@ TRIAL("Zlewanie: prowadzi źródło wcześniejsze, późniejsze dopełnia braki,
     same(*ids_of(one.front()), (Ids{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
     same(one.front().also, std::vector<std::string>{"wikidata:Q496255"});
 
-    // Odwrotna kolejność: prowadzi Wikidata, a TMDB dokłada tylko braki.
+    // The reverse order: Wikidata leads, and TMDB only fills the gaps.
     const std::vector<std::string> back{"wikidata", "tmdb"};
     const std::vector<Candidate> two = merged({tmdb, wiki}, back);
 
@@ -200,12 +215,13 @@ TRIAL("Zlewanie: prowadzi źródło wcześniejsze, późniejsze dopełnia braki,
     same(two.front().source, std::string{"wikidata"});
     same(two.front().card.identity.title, std::string{"Heat"});
 
-    // Prowadzący bez plakatu bierze plakat wchłoniętego razem z nazwą jego źródła — tylko ono umie go pobrać.
+    // A leader without a poster takes the absorbed one's poster together with the name of its
+    // source, since only that source can fetch it.
     same(two.front().poster, std::string{"/949.jpg"});
     same(two.front().pictured, std::string{"tmdb"});
     same(two.front().also, std::vector<std::string>{"tmdb:949"});
 
-    // Źródło spoza kolejności idzie na koniec; trzeci wchłonięty dokłada swój klucz.
+    // A source outside the order goes last; the third absorbed candidate adds its key.
     const Candidate other = made("inne", "7", "Gorączka", 1995, {{"tmdb", "949"}});
     const std::vector<Candidate> three = merged({other, wiki, tmdb}, order);
 
@@ -213,14 +229,14 @@ TRIAL("Zlewanie: prowadzi źródło wcześniejsze, późniejsze dopełnia braki,
     same(three.front().source, std::string{"tmdb"});
     same(three.front().also, (std::vector<std::string>{"wikidata:Q496255", "inne:7"}));
 
-    // Różne utwory zostają osobno, w kolejności źródeł.
+    // Different works stay apart, in the order of the sources.
     const std::vector<Candidate> apart = merged({made("wikidata", "Q2", "Solaris", 2002), made("tmdb", "593", "Solaris", 1972)}, order);
 
     same(apart.size(), std::size_t{2});
     same(apart.front().source, std::string{"tmdb"});
 }
 
-TRIAL("Zlewanie: dwa wpisy jednego źródła zostają osobno, także przez trzeciego") {
+TRIAL("Merging: two entries of one source stay apart, also through a third") {
     const std::vector<std::string> order{"tvmaze", "wikidata"};
 
     const std::vector<Candidate> same_source =
@@ -228,7 +244,8 @@ TRIAL("Zlewanie: dwa wpisy jednego źródła zostają osobno, także przez trzec
 
     same(same_source.size(), std::size_t{2});
 
-    // Wikidata pasuje do obu; wchłania ją pierwszy, a drugi wpis TVmaze nie wchodzi już do pierwszego.
+    // Wikidata fits both; the first absorbs it, and the second TVmaze entry does not join the first
+    // through it.
     const std::vector<Candidate> bridged = merged(
         {made("tvmaze", "1", "Fargo", 2014), made("tvmaze", "2", "Fargo", 2014), made("wikidata", "Q1", "Fargo", 2014)}, order);
 
@@ -236,7 +253,8 @@ TRIAL("Zlewanie: dwa wpisy jednego źródła zostają osobno, także przez trzec
     same(bridged.front().also, std::vector<std::string>{"wikidata:Q1"});
     ought(bridged.back().also.empty());
 
-    // Wikidata prowadzi: wchłania pierwszy wpis TVmaze, a drugiego już nie — wchłonięty stoi w `also`.
+    // Wikidata leads: it absorbs the first TVmaze entry but not the second, since the absorbed one
+    // stands in `also`.
     const std::vector<std::string> first{"wikidata", "tvmaze"};
 
     const std::vector<Candidate> led = merged(
@@ -248,11 +266,11 @@ TRIAL("Zlewanie: dwa wpisy jednego źródła zostają osobno, także przez trzec
     same(led.back().id, std::string{"2"});
 }
 
-// Usterka z L9b, którą zlewanie zdejmuje: ten sam utwór z dwóch źródeł stał na liście dwa razy z równą
-// oceną, przewagi nie było i nic nie rozstrzygało — w szukaniu ręcznym, które pyta wszystkie źródła,
-// i w pamięci, która trzyma odpowiedzi obu. Późniejsze źródło dopełnia przy tym tytuł oryginalny,
-// więc kandydat, który sam nie rozstrzygał, rozstrzyga zlany.
-TRIAL("Źródła: ten sam utwór z dwóch źródeł to jeden kandydat i rozstrzyga") {
+// Without merging, the same work from two sources would stand on the list twice with equal scores,
+// neither would lead and nothing would decide, both in a manual search, which asks all sources, and
+// in the cache, which keeps the answers of both. The later source also adds the original title, so a
+// candidate that did not decide alone decides once merged.
+TRIAL("Sources: the same work from two sources is one candidate and decides") {
     const auto tmdb = std::make_shared<Named>("tmdb", std::map<std::string, std::vector<Candidate>>{
                                                           {"Heat", {made("tmdb", "949", "Heat", 1995, {{"tmdb", "949"}})}}});
 
@@ -274,7 +292,8 @@ TRIAL("Źródła: ten sam utwór z dwóch źródeł to jeden kandydat i rozstrzy
     ought(decisive(found));
     same(*ids_of(found.front().candidate), (Ids{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
 
-    // Pierwsze źródło daje sam tytuł polski bez oryginału — za słabo; Wikidata dokłada oryginał.
+    // The first source gives only the Polish title without the original, which is too weak; Wikidata
+    // adds the original.
     const stdfs::path root = nooked("twa-zrodla-dwa");
 
     std::ofstream{root / "Heat.1995.mkv"} << "wideo";
@@ -292,7 +311,7 @@ TRIAL("Źródła: ten sam utwór z dwóch źródeł to jeden kandydat i rozstrzy
     same(bridge->calls.load(), 1);
 }
 
-TRIAL("Źródła: gdy wcześniejsze rozstrzyga, dalszych się nie pyta, a pamięć ich potem nie dopytuje") {
+TRIAL("Sources: when an earlier one decides, the later ones are not asked, and the cache does not ask them later") {
     const stdfs::path root = nooked("twa-zrodla-kolejnosc");
 
     std::ofstream{root / "Heat.1995.mkv"} << "wideo";
@@ -308,21 +327,21 @@ TRIAL("Źródła: gdy wcześniejsze rozstrzyga, dalszych się nie pyta, a pamię
     same(first->calls.load(), 1);
     same(second->calls.load(), 0);
 
-    // Drugi przebieg: pamięć rozstrzyga, więc nikt nie słyszy pytania — ani to, które odpowiedziało,
-    // ani to, którego nie pytano.
+    // The second run: the cache decides, so no source hears a question, neither the one that answered
+    // nor the one that was not asked.
     const Plan again = hunted(root, search({first, second}));
 
     same(again.placements.front().standing, Standing::certain);
     same(first->calls.load(), 1);
     same(second->calls.load(), 0);
 
-    // Odwrotna kolejność: pamięć dalej rozstrzyga, a prowadzi to, co zapamiętane.
+    // The reverse order: the cache still decides, and what was remembered leads.
     (void)hunted(root, search({second, first}));
 
     same(second->calls.load(), 0);
 }
 
-TRIAL("Pamięć: źródło dołożone później dopytuje się samo, a odpowiedzi pozostałych zostają") {
+TRIAL("Cache: a source added later is asked on its own, and the others' answers stay") {
     const stdfs::path root = nooked("twa-zrodla-dolozone");
 
     std::ofstream{root / "solaris.mkv"} << "wideo";
@@ -337,8 +356,8 @@ TRIAL("Pamięć: źródło dołożone później dopytuje się samo, a odpowiedzi
 
     same(first->calls.load(), 1);
 
-    // Remake — nic nie rozstrzyga, więc dołożone źródło dopytuje się samo, a odpowiedzi pierwszego
-    // przychodzą z pamięci.
+    // A remake: nothing decides, so the added source is asked on its own, and the first one's answers
+    // come from the cache.
     const Plan grown = hunted(root, search({first, later}));
 
     same(first->calls.load(), 1);
@@ -348,8 +367,8 @@ TRIAL("Pamięć: źródło dołożone później dopytuje się samo, a odpowiedzi
     ought(remembered(root).find("Q1") != std::string::npos);
     ought(remembered(root).find("2103") != std::string::npos);
 
-    // Oba odpowiedziały — trzeci przebieg nie pyta nikogo i nie przepisuje wpisu: czas pytania,
-    // cofnięty tu ręcznie, zostaje.
+    // Both have answered, so the third run asks nobody and does not rewrite the entry: the time of the
+    // question, set back by hand here, stays.
     const std::string before = std::regex_replace(remembered(root), std::regex{"\"asked\" *: *[0-9]+"}, "\"asked\": 7");
 
     ought(before.find("\"asked\": 7") != std::string::npos);
@@ -363,8 +382,9 @@ TRIAL("Pamięć: źródło dołożone później dopytuje się samo, a odpowiedzi
     same(remembered(root), before);
 }
 
-// Wpis sprzed L4 nie wie, kto odpowiedział — liczy się tak jak dotąd, jakby odpowiedziały wszystkie.
-TRIAL("Pamięć: wpis bez listy odpowiedzi nie dopytuje źródeł") {
+// An entry written without the list of answering sources does not know who answered; it counts as
+// if all of them had.
+TRIAL("Cache: an entry without the list of answers does not ask the sources again") {
     const stdfs::path root = nooked("twa-zrodla-dawny-wpis");
 
     std::ofstream{root / "solaris.mkv"} << "wideo";
@@ -388,9 +408,9 @@ TRIAL("Pamięć: wpis bez listy odpowiedzi nie dopytuje źródeł") {
     same(again.placements.front().candidates.size(), std::size_t{2});
 }
 
-// Wybór zapisany pod kluczem źródła, które potem zostało wchłonięte przez wcześniejsze, dalej trafia:
-// klucz wchłoniętego idzie do `also`.
-TRIAL("Pamięć: wybór człowieka trafia także w kandydata wchłoniętego przez wcześniejsze źródło") {
+// A choice saved under the key of a source that was later absorbed by an earlier one still finds its
+// target: the absorbed key goes into `also`.
+TRIAL("Cache: the user's choice also finds a candidate absorbed by an earlier source") {
     const stdfs::path root = nooked("twa-zrodla-wchloniety-wybor");
 
     std::ofstream{root / "solaris.mkv"} << "wideo";
@@ -413,7 +433,7 @@ TRIAL("Pamięć: wybór człowieka trafia także w kandydata wchłoniętego prze
 
     memorized(first, twa::codecs::json()).await();
 
-    // TMDB przed Wikidata: prowadzi TMDB, a wybór „wikidata:Q1" siedzi w jego `also`.
+    // TMDB before Wikidata: TMDB leads, and the choice "wikidata:Q1" sits in its `also`.
     const Plan led = hunted(root, search({tmdb, wiki}));
     const Placement& one = led.placements.front();
 
@@ -424,7 +444,7 @@ TRIAL("Pamięć: wybór człowieka trafia także w kandydata wchłoniętego prze
     same(one.candidates[*one.chosen].candidate.id, std::string{"593"});
 }
 
-TRIAL("Pamięć: kandydaci źródła wyłączonego nie wracają, wybór człowieka zostaje, a włączone z powrotem wraca bez sieci") {
+TRIAL("Cache: candidates of a turned-off source do not return, the user's choice stays, and a source turned back on returns without the network") {
     const stdfs::path root = nooked("twa-zrodla-wylaczone");
 
     std::ofstream{root / "solaris.mkv"} << "wideo";
@@ -438,20 +458,21 @@ TRIAL("Pamięć: kandydaci źródła wyłączonego nie wracają, wybór człowie
 
     same(first.placements.front().candidates.size(), std::size_t{2});
 
-    // Wyłączone TMDB: jego kandydatów nie ma, a Wikidata dopytuje się, bo jeszcze nie odpowiadała.
+    // TMDB turned off: its candidates are gone, and Wikidata is asked, because it has not answered
+    // yet.
     const Plan off = hunted(root, search({wiki}));
 
     ought(off.placements.front().candidates.empty());
     same(wiki->calls.load(), 1);
 
-    // TMDB z powrotem: jego odpowiedź leży w pamięci, więc nikt nie pyta sieci.
+    // TMDB back on: its answer is in the cache, so nobody asks the network.
     const Plan back = hunted(root, search({tmdb, wiki}));
 
     same(back.placements.front().candidates.size(), std::size_t{2});
     same(tmdb->calls.load(), 1);
     same(wiki->calls.load(), 1);
 
-    // Wybór człowieka zostaje, choćby jego źródło było wyłączone.
+    // The user's choice stays, even when its source is turned off.
     first = chosen(std::move(first), 0, std::size_t{1}).await();
 
     memorized(first, twa::codecs::json()).await();
@@ -463,9 +484,9 @@ TRIAL("Pamięć: kandydaci źródła wyłączonego nie wracają, wybór człowie
     ought(kept.placements.front().chosen.has_value());
 }
 
-// Wybrany kandydat źródła wyłączonego jest w przebiegu (wybór człowieka zostaje) i w dawnym wpisie —
-// wpis zapisany na nowo, gdy pyta się nowe źródło, ma go raz.
-TRIAL("Pamięć: wybrany kandydat wyłączonego źródła staje we wpisie raz") {
+// The chosen candidate of a turned-off source is both in the run (the user's choice stays) and in the
+// old entry; the entry rewritten when a new source is asked holds it once.
+TRIAL("Cache: the chosen candidate of a turned-off source appears in the entry once") {
     const stdfs::path root = nooked("twa-zrodla-wybor-wylaczonego");
 
     std::ofstream{root / "solaris.mkv"} << "wideo";
@@ -486,7 +507,8 @@ TRIAL("Pamięć: wybrany kandydat wyłączonego źródła staje we wpisie raz") 
 
     memorized(first, twa::codecs::json()).await();
 
-    // Sam wybór po tytule cyrylicą nie rozstrzyga, więc Wikidata, która jeszcze nie odpowiadała, słyszy pytanie.
+    // The choice alone, with a title in Cyrillic, does not decide, so Wikidata, which has not answered
+    // yet, hears the question.
     (void)hunted(root, search({wiki}));
 
     same(wiki->calls.load(), 1);
@@ -498,8 +520,9 @@ TRIAL("Pamięć: wybrany kandydat wyłączonego źródła staje we wpisie raz") 
     ought(all.placements.front().chosen.has_value());
 }
 
-// Pamięć trzyma identyfikatory kandydatów, bo po nich się zlewają: dwa tytuły różne, wspólny numer TMDB.
-TRIAL("Pamięć: zlewanie po identyfikatorach działa także z pamięci") {
+// The cache keeps the candidates' identifiers, because merging goes by them: two different titles, one
+// shared TMDB number.
+TRIAL("Cache: merging by identifiers works from the cache too") {
     const stdfs::path root = nooked("twa-zrodla-pamiec-numerow");
 
     std::ofstream{root / "Heat.1995.mkv"} << "wideo";
@@ -522,7 +545,7 @@ TRIAL("Pamięć: zlewanie po identyfikatorach działa także z pamięci") {
     same(*ids_of(again.placements.front().candidates.front().candidate), (Ids{{"tmdb", "949"}}));
 }
 
-TRIAL("Bez sieci: pamięć odpowiada, a źródła nie słyszą pytania") {
+TRIAL("Offline: the cache answers, and the sources hear no question") {
     const stdfs::path root = nooked("twa-zrodla-bez-sieci");
 
     std::ofstream{root / "Heat.1995.mkv"} << "wideo";
@@ -546,7 +569,7 @@ TRIAL("Bez sieci: pamięć odpowiada, a źródła nie słyszą pytania") {
 
     same(tmdb->calls.load(), 2);
 
-    // Z pamięcią: bez sieci rozstrzyga to, co rozstrzygało, a reszta czeka z kandydatami.
+    // With a cache: offline, what decided before decides, and the rest waits with its candidates.
     const Plan remembered_plan = hunted(root, search({tmdb}, true));
 
     same(tmdb->calls.load(), 2);
@@ -561,8 +584,8 @@ TRIAL("Bez sieci: pamięć odpowiada, a źródła nie słyszą pytania") {
 
     same(certain, std::size_t{1});
 
-    // Bez żadnego źródła pamięć też odpowiada — źródła TMDB nikt nie wyłączył, ale go nie ma, więc
-    // jego kandydatów nie pokazujemy (tak samo jak wyłączonego).
+    // Without any source the cache answers too. Nobody turned TMDB off, but it is absent, so its
+    // candidates are not shown (just as for a turned-off source).
     const Plan none = hunted(root, search({}, true));
 
     for (const Placement& one : none.placements) ought(one.candidates.empty());

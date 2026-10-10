@@ -28,8 +28,9 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Okna udostępniania bez demona** (S1c): co okno pokazuje, które przyciski wolno nacisnąć przy
-// danym stanie i co oddaje. Rozmowę ekranu z demonem sprawdza `offering.cpp`.
+// The sharing windows without the daemon: what a window shows, which buttons may be pressed in a
+// given state, and what it hands back. The screen's exchange with the daemon is tested in
+// `offering.cpp`.
 
 namespace {
 
@@ -46,19 +47,23 @@ const std::chrono::sys_seconds noon{std::chrono::sys_days{std::chrono::year{2026
 struct Desk : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
 
+    // A root with a modal stack, rendered once at 120 by 34.
     Desk() {
         children().add(modals);
         (void)render({{0, 0}, {120, 34}});
     }
 
+    // Opens the window on the stack and renders it.
     void opened(const std::shared_ptr<talcite::ui::Form>& one) {
         modals->open(one);
         (void)render({{0, 0}, {120, 34}});
     }
 
+    // Whether the text appears anywhere on the rendered screen.
     [[nodiscard]] bool says(const std::string& what) { return anywhere(render({{0, 0}, {120, 34}}), what); }
 };
 
+// Collects every node of type T in the subtree, in tree order.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* mine = dynamic_cast<T*>(&under)) into.push_back(mine);
@@ -66,6 +71,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered(*under.children()[at], into);
 }
 
+// Every node of type T in the subtree, in tree order.
 template <typename T>
 std::vector<T*> all(talcite::ui::Node& under) {
     std::vector<T*> made;
@@ -75,6 +81,7 @@ std::vector<T*> all(talcite::ui::Node& under) {
     return made;
 }
 
+// The button with the given label; throws when there is none.
 talcite::ui::Button& button(talcite::ui::Node& under, const std::string& text) {
     for (talcite::ui::Button* one : all<talcite::ui::Button>(under))
         if (one->text() == text) return *one;
@@ -82,15 +89,18 @@ talcite::ui::Button& button(talcite::ui::Node& under, const std::string& text) {
     throw std::runtime_error{"no button " + text};
 }
 
+// Whether the button with the given label is enabled.
 bool on(talcite::ui::Node& under, const std::string& text) { return button(under, text).enabled(); }
 
-// Naciśnięcie przycisku, który okno zamyka: okno trzymamy, jak korzeń w programie.
+// Presses a button that may close the window; the window is held meanwhile, as the root holds it
+// in the program.
 void picked(talcite::ui::Node& window, const std::string& text) {
     const auto kept = window.shared_from_this();
 
     button(window, text).pick();
 }
 
+// An invitation for one film, made a day before noon, with the given id and code label.
 twa::share::Invitation invitation(std::string id, std::string label) {
     twa::share::Invitation made;
 
@@ -104,6 +114,7 @@ twa::share::Invitation invitation(std::string id, std::string label) {
     return made;
 }
 
+// A received invitation into /filmy, made at noon, with the given id and code label.
 twa::ui::Received received(std::string id, std::string label) {
     twa::ui::Received made;
 
@@ -117,7 +128,7 @@ twa::ui::Received received(std::string id, std::string label) {
 
 }
 
-TRIAL("Okna udostępniania: wykaz zaproszeń daje tylko czynności pasujące do stanu") {
+TRIAL("Sharing windows: the invitation list offers only the actions that fit the state") {
     twa::share::Invitation active = invitation("czynne", "ka");
     twa::share::Invitation paused = invitation("wstrzymane", "kb");
     twa::share::Invitation revoked = invitation("odwolane", "kc");
@@ -154,7 +165,7 @@ TRIAL("Okna udostępniania: wykaz zaproszeń daje tylko czynności pasujące do 
     }
 }
 
-TRIAL("Okna udostępniania: pusty wykaz zaproszeń mówi, jak zacząć, i nic nie oddaje") {
+TRIAL("Sharing windows: an empty invitation list says how to start and hands back nothing") {
     Desk desk;
     const auto window = std::make_shared<InvitationsDialog>(std::vector<twa::share::Invitation>{}, noon);
 
@@ -169,7 +180,7 @@ TRIAL("Okna udostępniania: pusty wykaz zaproszeń mówi, jak zacząć, i nic ni
     ought(!window->answer().has_value());
 }
 
-TRIAL("Okna udostępniania: odświeżony wykaz zaproszeń trzyma kursor na tej samej pozycji") {
+TRIAL("Sharing windows: a refreshed invitation list keeps the cursor on the same item") {
     twa::share::Invitation first = invitation("pierwsze", "ka");
     twa::share::Invitation second = invitation("drugie", "kb");
 
@@ -200,7 +211,7 @@ TRIAL("Okna udostępniania: odświeżony wykaz zaproszeń trzyma kursor na tej s
         same(window->answer()->id, std::string{"drugie"});
     }
 
-    // Kursor przesunięty strzałką: przyciski i opis idą za nim.
+    // When the cursor is moved by an arrow key, the buttons and the description follow it.
     Desk moving;
     const auto moved = std::make_shared<InvitationsDialog>(std::vector{first, second}, noon);
 
@@ -212,7 +223,7 @@ TRIAL("Okna udostępniania: odświeżony wykaz zaproszeń trzyma kursor na tej s
     ought(on(*moved, "Resume"));
     ought(moving.says("Last: Ania"));
 
-    // Wykaz, który opustoszał pod otwartym oknem: nic pod kursorem, nic do naciśnięcia.
+    // A list that became empty under an open window: nothing under the cursor, nothing to press.
     Desk other;
     const auto emptied = std::make_shared<InvitationsDialog>(std::vector{first, second}, noon, std::string{"drugie"});
 
@@ -223,7 +234,7 @@ TRIAL("Okna udostępniania: odświeżony wykaz zaproszeń trzyma kursor na tej s
     ought(!on(*emptied, "Forget"));
 }
 
-TRIAL("Okna udostępniania: przyjęte — etap, postęp i powód po ludzku") {
+TRIAL("Sharing windows: received shows the stage, the progress and a readable reason") {
     twa::ui::Received waiting = received("czeka", "ka");
     twa::ui::Received half = received("pol", "kb");
     twa::ui::Received refused = received("odmowa", "kc");
@@ -258,7 +269,7 @@ TRIAL("Okna udostępniania: przyjęte — etap, postęp i powód po ludzku") {
     same(twa::ui::reason_of(""), std::string{});
 }
 
-TRIAL("Okna udostępniania: przyjęte dają tylko czynności pasujące do etapu") {
+TRIAL("Sharing windows: received offers only the actions that fit the stage") {
     twa::ui::Received waiting = received("czeka", "ka");
     twa::ui::Received paused = received("wstrzymane", "kb");
     twa::ui::Received done = received("gotowe", "kc");
@@ -314,7 +325,7 @@ TRIAL("Okna udostępniania: przyjęte dają tylko czynności pasujące do etapu"
     }
 }
 
-TRIAL("Okna udostępniania: puste przyjęte — tylko przyjęcie nowego, bez pozycji") {
+TRIAL("Sharing windows: an empty received list offers only accepting a new one") {
     Desk desk;
     const auto window = std::make_shared<ReceivedDialog>(std::vector<twa::ui::Received>{});
 
@@ -334,7 +345,7 @@ TRIAL("Okna udostępniania: puste przyjęte — tylko przyjęcie nowego, bez poz
     }
 }
 
-TRIAL("Okna udostępniania: przyjęcie bez biblioteki filmów mówi, jak ją założyć") {
+TRIAL("Sharing windows: accepting without a film library says how to create one") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::AcceptDialog>(std::vector<stdfs::path>{});
 
@@ -356,7 +367,7 @@ TRIAL("Okna udostępniania: przyjęcie bez biblioteki filmów mówi, jak ją za�
     ought(desk.modals->current() == window.get());
 }
 
-TRIAL("Okna udostępniania: przyjęcie oddaje kod, adresy i wybraną bibliotekę") {
+TRIAL("Sharing windows: accepting hands back the code, the addresses and the chosen library") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::AcceptDialog>(std::vector<stdfs::path>{"/filmy", "/seriale"});
 
@@ -386,7 +397,7 @@ TRIAL("Okna udostępniania: przyjęcie oddaje kod, adresy i wybraną bibliotekę
     }
 }
 
-TRIAL("Okna udostępniania: zaproszenie — domyślne granice i nazwa po pierwszej pozycji") {
+TRIAL("Sharing windows: an invitation has default limits and is named after the first item") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::InviteDialog>(
         std::vector<stdfs::path>{stdfs::path{"/filmy"} / "Heat (1995)", stdfs::path{"/filmy"} / "Ronin (1998)"}, noon);
@@ -422,7 +433,7 @@ TRIAL("Okna udostępniania: zaproszenie — domyślne granice i nazwa po pierwsz
     ought(made.alphabet == twa::share::Alphabet::mixed);
 }
 
-TRIAL("Okna udostępniania: zaproszenie — wybrane rodzaje, ważność i alfabet") {
+TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alphabet") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{stdfs::path{"/filmy"} / "Heat (1995)"}, noon);
 
@@ -495,7 +506,7 @@ TRIAL("Okna udostępniania: zaproszenie — wybrane rodzaje, ważność i alfabe
 
     ought(!forever->proposal().has_value());
 
-    // 2⁶⁴ + 1 — bez granicy długości mnożenie przekręciłoby się do jedynki.
+    // 2⁶⁴ + 1: without a limit on the length, the multiplication would wrap around to one.
     all<talcite::ui::Field>(*forever)[1]->text("18446744073709551617");
 
     picked(*forever, "OK");
@@ -511,10 +522,10 @@ TRIAL("Okna udostępniania: zaproszenie — wybrane rodzaje, ważność i alfabe
     if (forever->proposal()) ought(!forever->proposal()->limits.until.has_value());
 }
 
-// **W każdym języku okna udostępniania mieszczą się w 80 kolumnach** — każdy przycisk w całości
-// (rząd łamie się na drugą linię) i każde zdanie o pustym wykazie. Tak wyszło, że przy siedmiu
-// przyciskach ostatnie znikały za krawędzią, a niemieckie i francuskie zdania się ucinały.
-TRIAL("Okna udostępniania: w każdym języku mieszczą się w 80 kolumnach") {
+// In every language the sharing windows fit in 80 columns: every button in full (the row wraps to a
+// second line) and every sentence about an empty list. With seven buttons the last ones can slip
+// past the edge, and German and French sentences are the longest.
+TRIAL("Sharing windows: they fit in 80 columns in every language") {
     talcite::Loop loop;
 
     std::vector<std::string> tongues;
@@ -578,7 +589,7 @@ TRIAL("Okna udostępniania: w każdym języku mieszczą się w 80 kolumnach") {
             for (talcite::ui::Button* one : all<talcite::ui::Button>(*window)) wanted.push_back(one->text());
 
             for (const std::string& each : wanted)
-                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": nie mieści się: " + each);
+                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
         }
     }
 

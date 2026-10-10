@@ -22,19 +22,23 @@
 #include "libraries.hpp"
 #include "promises.hpp"
 
-// **Udostępnianie na ekranie** (S1c). twa sieci nie dotyka: zaproszenia, adresy i pobrania zna
-// demon twad, a ekran pyta go przez gniazdo lokalne (`Link`) i pokazuje odpowiedzi. Demona budzi
-// pierwsze okno udostępniania (`summoned`); potem rozmowa trwa, a zdarzenia demona — nowy wykaz
-// zaproszeń, postęp pobrań — odświeżają otwarte okna.
+// Sharing on screen: the sharing windows and the conversation with the twad daemon. Like
+// `Mailroom`, this is a class nested in `Panels`, because it drives the screen's windows and the
+// drop-in of what was fetched into a library.
 //
-// Każde okno oddaje tylko odpowiedź, a czynność idzie tu: pytanie do demona, potem znowu wykaz,
-// z kursorem na tej samej pozycji. Odmowa demona to komunikat z powodem po ludzku (`reason_of`).
-// Gotowe pobranie idzie do biblioteki drogą wrzucenia (L8): plan, układ biblioteki, NFO — tak,
-// jak F5 z Pobranych.
+// twa itself never touches the network: the twad daemon knows the invitations, addresses and
+// fetches, and the screen asks it over a local socket (`Link`) and shows the answers. The first
+// sharing window wakes the daemon (`summoned`); after that the conversation stays open, and the
+// daemon's events (a new list of invitations, fetch progress) refresh the open windows.
 //
-// **Znajomi** (S2c) idą tą samą drogą: wykaz od demona, okno, czynność i znowu wykaz. Zaproszenie
-// do znajomych to zwykłe zaproszenie bez zakresu, które na znajomość pozwala; dodanie z kodem to
-// prośba demona na kodzie od znajomego.
+// Each window only returns an answer, and the action happens here: a request to the daemon, then
+// the list again, with the cursor on the same item. A refusal from the daemon becomes a message
+// with the reason in plain words (`reason_of`). A finished fetch goes into a library by the
+// drop-in route: plan, library layout, NFO, just like F5 from Downloads.
+//
+// Friends take the same route: a list from the daemon, a window, an action and the list again. An
+// invitation to become friends is an ordinary invitation without a scope that allows the
+// friendship; adding with a code is a daemon request made with a code from the friend.
 namespace twa::ui {
 
 namespace {
@@ -48,10 +52,13 @@ constexpr std::chrono::milliseconds patience{10'000};
 
 constexpr std::chrono::hours week{24 * 7};
 
+// The current time, to the second, as the daemon's timestamps count it.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
+// The string inside a JSON value, or an empty string when it is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The strings of a JSON array; other elements are skipped, and a missing array gives nothing.
 std::vector<std::string> texts_of(const Value* list) {
     std::vector<std::string> made;
 
@@ -63,6 +70,7 @@ std::vector<std::string> texts_of(const Value* list) {
     return made;
 }
 
+// The strings joined with ", ".
 std::string joined(const std::vector<std::string>& these) {
     std::string made;
 
@@ -71,7 +79,8 @@ std::string joined(const std::vector<std::string>& these) {
     return made;
 }
 
-// Kod i adresy do podania biorącemu, z ostrzeżeniami, gdy świat tu nie wejdzie.
+// The code and the addresses to give to the recipient, with warnings when the outside world
+// cannot get in here.
 std::string invitation_text(const std::string& code, const Value* where) {
     const Lang& said = Lang::instance();
 
@@ -95,6 +104,7 @@ std::string invitation_text(const std::string& code, const Value* where) {
 
 }
 
+// The invitations from the daemon's JSON list; entries that cannot be understood are skipped.
 std::vector<share::Invitation> invitations_of(const Value* list) {
     std::vector<share::Invitation> made;
 
@@ -106,6 +116,8 @@ std::vector<share::Invitation> invitations_of(const Value* list) {
     return made;
 }
 
+// The fetches from the daemon's JSON list for the received window, each with whether it is
+// running now.
 std::vector<Received> received_of(const Value* list) {
     std::vector<Received> made;
 
@@ -114,7 +126,8 @@ std::vector<Received> received_of(const Value* list) {
     for (const Value& one : *list->array()) {
         std::optional<share::Fetch> each = share::fetch_of(one);
 
-        // Pobrania ze skrzynek znajomych prowadzi okno skrzynek, nie wykaz przyjętych zaproszeń.
+        // Fetches from friends' mailboxes belong to the mailboxes window, not to the list of
+        // accepted invitations.
         if (!each || !each->box.empty()) continue;
 
         const Value* running = talcite::json::member(one, "running");
@@ -127,8 +140,9 @@ std::vector<Received> received_of(const Value* list) {
 
 Panels::Shareroom::Shareroom(Panels& panels) : panels_(panels) {}
 
-// Gdzie demon słucha i czym go budzić — w programie katalog ulotny użytkownika i twad obok twa;
-// próba podaje swoje (i bez budzenia: demon próby już stoi).
+// Where the daemon listens and how to wake it. In the program these are the user's runtime folder
+// and twad next to twa; a test gives its own (and no way to wake it, since the test's daemon is
+// already running).
 void Panels::Shareroom::at(stdfs::path runtime, std::optional<talcite::Command> daemon) {
     runtime_ = std::move(runtime);
     daemon_ = std::move(daemon);
@@ -136,6 +150,9 @@ void Panels::Shareroom::at(stdfs::path runtime, std::optional<talcite::Command> 
     link_.reset();
 }
 
+// The connection to the daemon: the one held, or a new one. Without `at` the daemon is woken from
+// the user's runtime folder; when `at` gave no command, only a running daemon is reached, and its
+// absence is an error. A new connection starts listening for events.
 talcite::Promise<share::Link> Panels::Shareroom::linked() {
     if (link_ && link_->held()) return talcite::Promise<share::Link>{[link = *link_](auto resolve, auto) { resolve(link); }};
 
@@ -166,13 +183,16 @@ talcite::Promise<share::Link> Panels::Shareroom::linked() {
         });
 }
 
+// Sends one request to the daemon, connecting first when needed; the answer must come within
+// `patience`.
 talcite::Promise<share::Answer> Panels::Shareroom::asked(std::string ask, Object with) {
     return linked().then([ask = std::move(ask), with = std::move(with)](const share::Link& link) {
         return link.asked(ask, with).timeout(patience);
     });
 }
 
-// Zdarzenia demona, jedno po drugim, na wątku ekranu. Zerwana rozmowa — następne okno połączy znowu.
+// The daemon's events, one after another, on the screen thread. When the conversation breaks, the
+// next window connects again.
 void Panels::Shareroom::listened() {
     if (!link_) return;
 
@@ -186,6 +206,7 @@ void Panels::Shareroom::listened() {
     listening_->start();
 }
 
+// Passes one daemon event on to the open window it concerns, and to the friends' mailboxes screen.
 void Panels::Shareroom::heard(const Value& event) {
     const std::string kind = text_of(talcite::json::member(event, "event"));
 
@@ -201,12 +222,13 @@ void Panels::Shareroom::heard(const Value& event) {
     panels_.postroom_->heard(event);
 }
 
+// Shows the daemon's refusal as a message with the reason in plain words.
 void Panels::Shareroom::troubled(const std::string& why) {
     failed(*panels_.modals_, filled(Lang::instance().get("sharing", "refused"), {reason_of(why)}));
 }
 
-// **„Udostępnij…"**: to, co wskazane w czynnym panelu (zaznaczone albo pod kursorem). „Ten komputer"
-// nie ma wpisów, tylko miejsca, więc z niego nic się nie wskaże.
+// "Share...": what is pointed at in the active panel (selected, or under the cursor). "This
+// computer" has no entries, only places, so nothing can be pointed at there.
 void Panels::Shareroom::open_share() {
     const std::vector<const talcite::fs::Entry*> targets = panels_.active_->targets();
 
@@ -246,7 +268,7 @@ void Panels::Shareroom::open_share() {
     panels_.modals_->open(dialog);
 }
 
-// Kod z adresami: zaraz po założeniu zaproszenia i z „Pokaż kod" w wykazie.
+// The code with addresses: right after an invitation is made, and from "Show code" in the list.
 void Panels::Shareroom::shown_code(const std::string& code) {
     panels_.tend(asked("where")
                      .here()
@@ -261,6 +283,7 @@ void Panels::Shareroom::shown_code(const std::string& code) {
                  {});
 }
 
+// The list of invitations from the daemon, with the cursor on `cursor` when given.
 void Panels::Shareroom::open_invitations(std::optional<std::string> cursor) {
     panels_.tend(asked("list")
                      .here()
@@ -288,6 +311,8 @@ void Panels::Shareroom::open_invitations(std::optional<std::string> cursor) {
                  {});
 }
 
+// Carries out the action chosen in the invitations window: shows the code, or asks the daemon to
+// pause, resume, revoke, forget or extend (by a week from now) and opens the list again.
 void Panels::Shareroom::invitations_done(InvitationsDialog::Answer answer) {
     using Act = InvitationsDialog::Answer::Act;
 
@@ -335,6 +360,7 @@ void Panels::Shareroom::invitations_done(InvitationsDialog::Answer answer) {
                  {});
 }
 
+// The list of fetches from accepted invitations, with the cursor on `cursor` when given.
 void Panels::Shareroom::open_received(std::optional<std::string> cursor) {
     panels_.tend(asked("fetches")
                      .here()
@@ -362,6 +388,9 @@ void Panels::Shareroom::open_received(std::optional<std::string> cursor) {
                  {});
 }
 
+// Carries out the action chosen in the received window: accept a new invitation, put a fetch
+// into the library, or ask the daemon to pause, resume, cancel or forget it and open the list
+// again.
 void Panels::Shareroom::received_done(ReceivedDialog::Answer answer) {
     using Act = ReceivedDialog::Answer::Act;
 
@@ -390,7 +419,8 @@ void Panels::Shareroom::received_done(ReceivedDialog::Answer answer) {
                  {});
 }
 
-// **„Przyjmij zaproszenie"**: biblioteki filmów z ustawień, kod i adresy od człowieka.
+// "Accept invitation...": the film libraries from the settings, and the code and addresses from
+// the user.
 void Panels::Shareroom::accept() {
     std::vector<stdfs::path> roots;
 
@@ -408,7 +438,8 @@ void Panels::Shareroom::accept() {
         const Accepted wanted = *kept->accepted();
         const bool befriending = wanted.befriend;
 
-        // Nazwa znajomego na start: etykieta kodu — człowiek zmieni ją w oknie znajomych.
+        // The friend's starting name is the code's label; the user can change it in the friends
+        // window.
         talcite::Promise<share::Answer> friend_asked =
             befriending ? asked("befriend", Object{{"code", Value{share::spelled(wanted.code)}},
                                                    {"reaches", Value{wanted.reaches}},
@@ -444,8 +475,9 @@ void Panels::Shareroom::accept() {
     panels_.modals_->open(dialog);
 }
 
-// **Do biblioteki**: to, co przyszło (najwyższy poziom w `.twa/fetched/<znak>`), wrzucone do
-// korzenia biblioteki z planem — przeniesione, bo w poczekalni nic po nim nie zostaje.
+// "Into the library": what arrived (the top level of `.twa/fetched/<id>`) goes into the library's
+// root through a plan, moved rather than copied, because nothing of it should stay in the waiting
+// area.
 void Panels::Shareroom::place(const std::string& id) {
     panels_.tend(asked("fetches")
                      .then([id](const share::Answer& got) {
@@ -487,8 +519,9 @@ void Panels::Shareroom::place(const std::string& id) {
                  {});
 }
 
-// **Skan przed wrzuceniem** (S2e): według ustawienia sam, po pytaniu albo wcale. Korzeń, pod którym
-// program antywirusowy coś znalazł, zostaje w poczekalni; resztę bierze plan.
+// The scan before the drop-in, by the setting: automatic, after a question, or not at all. A root
+// under which the antivirus program found something stays in the waiting area; the plan takes the
+// rest.
 void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path> these) {
     const Sweeping how = sweeping_of(panels_.settings_);
 
@@ -516,6 +549,8 @@ void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path>
     panels_.modals_->open(question);
 }
 
+// Scans what arrived, then opens the drop-in plan for the clean roots and reports the infected
+// ones. When the scanner answered for no file, the hint line says so.
 void Panels::Shareroom::swept_drop(shelf::Library library, std::vector<stdfs::path> these) {
     panels_.hint_->text(Lang::instance().get("sweep", "scanning"));
 
@@ -540,15 +575,16 @@ void Panels::Shareroom::swept_drop(shelf::Library library, std::vector<stdfs::pa
                  {});
 }
 
-// Ustawienie „start przy logowaniu" — demonowi, który już stoi; bez demona nie ma komu mówić,
-// a twad czyta ustawienie sam przy starcie.
+// The "Start at login when sharing" setting, sent to a daemon that is already running. Without a
+// daemon there is no one to tell, and twad reads the setting itself when it starts.
 void Panels::Shareroom::autostart(bool on) {
     if (!link_ || !link_->held()) return;
 
     panels_.tend(link_->asked("autostart", Object{{"on", Value{on}}}).timeout(patience).then([](const share::Answer&) {}).fail([](const std::exception&) {}), {});
 }
 
-// Sito z ustawień — demonowi, który już stoi, jak ustawienie startu; nowy demon czyta je sam.
+// The sieve from the settings, sent to a running daemon like the start setting; a new daemon
+// reads it itself.
 void Panels::Shareroom::sieved(share::Sieve sieve) {
     if (!link_ || !link_->held()) return;
 
@@ -558,7 +594,8 @@ void Panels::Shareroom::sieved(share::Sieve sieve) {
     panels_.tend(link_->asked("sieve", fields != nullptr ? *fields : Object{}).timeout(patience).then([](const share::Answer&) {}).fail([](const std::exception&) {}), {});
 }
 
-// **Znajomi**: wykaz od demona i okno; czynność wraca tu (`friends_done`).
+// Friends: the list from the daemon and the window; the chosen action comes back here
+// (`friends_done`).
 void Panels::Shareroom::open_friends(std::optional<std::string> cursor) {
     panels_.tend(asked("friends")
                      .here()
@@ -587,7 +624,7 @@ void Panels::Shareroom::open_friends(std::optional<std::string> cursor) {
                  {});
 }
 
-// Pytanie do demona, potem znowu wykaz znajomych z kursorem na tej samej pozycji.
+// A request to the daemon, then the friends list again with the cursor on the same item.
 void Panels::Shareroom::tended(talcite::Promise<share::Answer> asking, std::optional<std::string> reopen) {
     panels_.tend(asking.here()
                      .then([this, reopen](const share::Answer& got) {
@@ -601,6 +638,8 @@ void Panels::Shareroom::tended(talcite::Promise<share::Answer> asking, std::opti
                  {});
 }
 
+// Carries out the action chosen in the friends window. The one left over, "My computer", toggles
+// whether this friend is another computer of the same person.
 void Panels::Shareroom::friends_done(FriendsDialog::Answer answer) {
     using Act = FriendsDialog::Answer::Act;
 
@@ -622,8 +661,8 @@ void Panels::Shareroom::friends_done(FriendsDialog::Answer answer) {
     tended(asked("friend", Object{{"friend", Value{answer.id}}, {"mine", Value{!mine}}}), answer.id);
 }
 
-// **Zaproś znajomego**: zaproszenie bez zakresu, które pozwala zostać znajomym — na tydzień, dla
-// jednego komputera — i okno z kodem, jak przy udostępnianiu.
+// "Invite a friend...": an invitation without a scope that allows becoming friends, for a week and
+// for one computer, and the window with the code, as when sharing.
 void Panels::Shareroom::invite_friend() {
     share::Proposal wanted;
 
@@ -644,7 +683,8 @@ void Panels::Shareroom::invite_friend() {
                  {});
 }
 
-// **Dodaj z kodem**: kod od znajomego, adresy i nazwa; prośbę zanosi demon. Anulowane — z powrotem do wykazu.
+// "Add with a code...": the code from the friend, addresses and a name; the daemon carries the
+// request. Cancelling goes back to the list.
 void Panels::Shareroom::befriend() {
     const auto dialog = std::make_shared<BefriendDialog>();
     const std::weak_ptr<BefriendDialog> weak = dialog;
@@ -673,6 +713,7 @@ void Panels::Shareroom::befriend() {
     panels_.modals_->open(dialog);
 }
 
+// Asks for a new name for a friend and sends it to the daemon.
 void Panels::Shareroom::renamed(const std::string& id) {
     const auto found = std::find_if(known_.begin(), known_.end(), [&id](const Acquainted& one) { return one.known.id == id; });
     const Lang& said = Lang::instance();
@@ -685,7 +726,7 @@ void Panels::Shareroom::renamed(const std::string& id) {
 
         if (!kept) return false;
 
-        // Bez nowej nazwy (pusta to też brak) — z powrotem do wykazu, na tę samą osobę.
+        // Without a new name (an empty one counts as none), back to the list, on the same person.
         if (!kept->changed()) {
             open_friends(id);
 
@@ -700,7 +741,8 @@ void Panels::Shareroom::renamed(const std::string& id) {
     panels_.modals_->open(dialog);
 }
 
-// Usunięcie pyta raz: znika klucz, a druga strona dostaje pożegnanie; „nie" wraca do wykazu.
+// Removing asks once: the key goes away and the other side gets a farewell; "No" goes back to the
+// list.
 void Panels::Shareroom::removed(const std::string& id) {
     const auto found = std::find_if(known_.begin(), known_.end(), [&id](const Acquainted& one) { return one.known.id == id; });
     const Lang& said = Lang::instance();

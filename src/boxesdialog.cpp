@@ -16,13 +16,15 @@
 #include "twa/receiveddialog.hpp"
 #include "dialogs.hpp"
 
-// **Skrzynki ze znajomymi** (S2d): każda w jednym wierszu — nazwa, znajomy, kierunek z naszej
-// strony i bieg (czeka na znajomego, propozycja dla nas, gotowa — z „nowe pliki", gdy znajomy dał
-// znać) — a pod wykazem nasz koniec albo zdanie, gdzie stanie. Przyciski: nowa skrzynka (nasz koniec
-// to katalog w czynnym panelu), przyjmij tutaj (tak samo), synchronizuj teraz, zamknij. Okno oddaje
-// tylko odpowiedź; czynność należy do ekranu.
+// Mailboxes with friends: each in one row with its name, the friend, the direction from our side
+// and the state (waiting for friend, proposed to you, ready, or "new files" when the friend has
+// reported news), and below the list our end, or a sentence saying where it will be. Buttons: New...
+// (our end is the folder in the active panel), Accept here (likewise), Sync now, Close mailbox. The
+// dialog only returns the answer; the action belongs to the screen.
 namespace twa::ui {
 
+// The boxes in a JSON array from the daemon; entries that are not valid boxes are skipped, and
+// anything other than an array gives none.
 std::vector<share::Box> boxes_of(const talcite::json::Value* list) {
     std::vector<share::Box> made;
 
@@ -45,12 +47,14 @@ struct BoxesDialog::Held {
 
     std::optional<Answer> answer;
 
+    // The row under the cursor, or nothing when the list is empty.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
         return at && *at < boxes.size() ? at : std::nullopt;
     }
 
+    // Rebuilds the table rows from the boxes.
     void listed() {
         const Lang& said = Lang::instance();
 
@@ -80,6 +84,9 @@ struct BoxesDialog::Held {
             all->size());
     }
 
+    // Follows the cursor: shows the current box's end and trouble below the list, and enables only
+    // the buttons that fit its state. New... is always enabled; Accept here only for a proposed box;
+    // Sync now only for a ready box that flows to us.
     void followed() {
         const Lang& said = Lang::instance();
         const std::optional<std::size_t> at = current();
@@ -108,6 +115,7 @@ struct BoxesDialog::Held {
     }
 };
 
+// Builds the dialog with the cursor on the box with the given id, when it is listed.
 BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string> cursor)
     : talcite::ui::Form(Lang::instance().get("boxes", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -187,6 +195,8 @@ BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string
 
 BoxesDialog::~BoxesDialog() = default;
 
+// Replaces the list with a new one from the daemon, keeping the cursor on the same box when it is
+// still there.
 void BoxesDialog::refreshed(std::vector<FriendBox> boxes) {
     Held& kept = *kept_;
 
@@ -203,6 +213,7 @@ void BoxesDialog::refreshed(std::vector<FriendBox> boxes) {
     kept.followed();
 }
 
+// What the dialog was closed with, or nothing when it was closed without an action.
 std::optional<BoxesDialog::Answer> BoxesDialog::answer() const { return kept_->answer; }
 
 }

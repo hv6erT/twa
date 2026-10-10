@@ -15,23 +15,27 @@
 #include "text.hpp"
 #include "unicode.hpp"
 
-// **Nazwy półki w obie strony**: rozbiór nazwy pliku albo katalogu na tytuł, rok, sezon i numer
-// (`titled`, `seasoned`, `episodic`, `numbered`) i pisownia tożsamości z powrotem na miejsce
-// i nazwę (`placed`, `named`). Obie strony w jednym pliku, bo jedna jest odwrotnością drugiej:
-// co `named` napisze, rozbiór ma przeczytać. Bez dysku — to czyste funkcje napisów.
+// Shelf names in both directions: parsing a file or directory name into title, year, season and
+// number (`titled`, `seasoned`, `episodic`, `numbered`), and spelling an identity back into a place
+// and a name (`placed`, `named`). Both directions live in one file because one is the inverse of
+// the other: whatever `named` writes, the parsing must read back. No disk access; these are pure
+// string functions.
 namespace twa::shelf {
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
-// Najdłuższa nazwa, jaką przyjmie każdy z trzech systemów plików: 255 bajtów, z zapasem.
+// The longest name every one of the three file systems accepts: 255 bytes, with a margin.
 constexpr std::size_t name_most = 250;
 
+// The path as UTF-8 text.
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
+// Whether the character is a space or a tab.
 bool blank(char sign) { return sign == ' ' || sign == '\t'; }
 
+// Whether the text consists of ASCII digits only, between `least` and `most` of them.
 bool digits(std::string_view given, std::size_t least, std::size_t most) {
     if (given.size() < least || given.size() > most) return false;
 
@@ -39,10 +43,11 @@ bool digits(std::string_view given, std::size_t least, std::size_t most) {
                        [](char sign) { return std::isdigit(static_cast<unsigned char>(sign)); });
 }
 
+// The decimal number in the text, which the caller has already checked to be digits.
 int number(std::string_view given) { return std::stoi(std::string{given}); }
 
-// Nawiasy z obcymi identyfikatorami — `{tmdb-1396}`, `[tmdbid=1396]` — schodzą z nazwy przed
-// czytaniem; nie należą do tożsamości, a wpisuje je nie tylko nasz program.
+// Removes brackets with foreign identifiers, such as `{tmdb-1396}` and `[tmdbid=1396]`, from the
+// name before it is read. They are not part of the identity, and not only our program writes them.
 std::string stripped(std::string_view given) {
     std::string made;
 
@@ -71,6 +76,8 @@ std::string stripped(std::string_view given) {
     return trimmed(made);
 }
 
+// The text without the leading blanks, dashes, dots and underscores that separate it from what
+// came before.
 std::string after(std::string_view given) {
     while (!given.empty() && (blank(given.front()) || given.front() == '-' ||
                               given.front() == '.' || given.front() == '_'))
@@ -79,23 +86,25 @@ std::string after(std::string_view given) {
     return trimmed(given);
 }
 
+// Whether the character is an ASCII letter or digit.
 bool lettered(char sign) { return std::isalnum(static_cast<unsigned char>(sign)) != 0; }
 
-// --- Pisownia -------------------------------------------------------------------------------
+// --- Spelling -------------------------------------------------------------------------------
 
-// Nazwy urządzeń, których Windows nie da nadać plikowi — także z rozszerzeniem (`con.txt`) i ze
-// spacjami przed kropką. Lista z dokumentacji „Naming Files, Paths, and Namespaces": poza
-// klasycznymi także `COM0`, `LPT0` i porty z cyframi w indeksie górnym (`COM¹`), a do tego
-// `CONIN$` i `CONOUT$`, pod którymi otwiera się konsola.
+// Device names Windows will not let a file have, also with an extension (con.txt) and with spaces
+// before the dot. The list follows the documentation "Naming Files, Paths, and Namespaces": besides
+// the classic ones also COM0, LPT0 and the ports with superscript digits (COM¹), plus CONIN$ and
+// CONOUT$, under which the console opens.
 constexpr std::array<std::string_view, 32> reserved{
     "con",  "prn",  "aux",  "nul",  "com0", "com1", "com2", "com3", "com4", "com5", "com6",
     "com7", "com8", "com9", "com\xC2\xB9", "com\xC2\xB2", "com\xC2\xB3", "lpt0", "lpt1", "lpt2", "lpt3", "lpt4",
     "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", "lpt\xC2\xB9", "lpt\xC2\xB2", "lpt\xC2\xB3", "conin$", "conout$"};
 
-// Nazwa, którą przyjmą trzy systemy plików: bez znaków zabronionych na Windows, bez kropki
-// i spacji na końcu, bez nazw urządzeń. Dwukropek z odstępem po nim to podtytuł — „Star Wars:
-// A New Hope" — i staje się myślnikiem z odstępami, jak u Plexa i Jellyfina: `Star Wars - A New
-// Hope`. Każdy inny znak zabroniony zastępuje podkreślenie, żeby nazwa nie skleiła się w coś innego.
+// A name all three file systems accept: no characters forbidden on Windows, no dot or space at the
+// end, no device names. A colon followed by a blank marks a subtitle ("Star Wars: A New Hope") and
+// becomes a dash with spaces, as Plex and Jellyfin write it: "Star Wars - A New Hope". Every other
+// forbidden character is replaced by an underscore, so the name does not merge into something
+// else.
 std::string spelled(std::string_view given) {
     std::string made;
 
@@ -122,9 +131,9 @@ std::string spelled(std::string_view given) {
 
     if (made.empty()) return "_";
 
-    // Windows rozpoznaje urządzenie po części przed pierwszą kropką, bez spacji na jej końcu — więc
-    // `con.txt` i `nul .x` też są urządzeniami. Podkreślenie staje zaraz za nazwą urządzenia, przed
-    // kropką; dopisane na końcu zostawiało `con.txt_`, czyli dalej urządzenie.
+    // Windows recognizes a device by the part before the first dot, without the spaces at its end,
+    // so con.txt and "nul .x" are devices too. The underscore goes right after the device name,
+    // before the dot; at the end it would leave con.txt_, which is still a device.
     std::string low = lowered(made.substr(0, made.find('.')));
 
     while (!low.empty() && blank(low.back())) low.pop_back();
@@ -134,8 +143,8 @@ std::string spelled(std::string_view given) {
     return made;
 }
 
-// Skrócenie do granicy bajtów **na granicy znaku UTF-8**: kontynuacje (10xxxxxx) nie mogą
-// zostać sierotami.
+// Shortens the name so that it and `spare` more bytes fit in `name_most`, cutting at a UTF-8
+// character boundary: continuation bytes (10xxxxxx) must not be left orphaned.
 std::string shortened(std::string made, std::size_t spare) {
     if (made.size() + spare <= name_most) return made;
 
@@ -148,9 +157,10 @@ std::string shortened(std::string made, std::size_t spare) {
     return trimmed(made);
 }
 
-// Lata w nazwie: rok, a w układzie z zakresem — zakres, gdy znamy koniec. Otwartego zakresu
-// (`Show (2001-)`) nie piszemy: rok z nazwy pliku nie mówi, czy serial trwa, a trwający i tak
-// dostaje sam rok. Czytamy go dalej (`titled`), a katalog tak nazwany zostaje (`homed`, L9a).
+// The years in a name: the year, or, in a layout with ranges, the range when the end is known. An
+// open range ("Show (2001-)") is never written: a year in a file name does not tell whether a
+// series is still running, and a running one gets the bare year anyway. Such names are still read
+// (`titled`), and a directory named that way is kept (`homed`).
 std::string ranged(const Years& years, bool wide) {
     if (!years.from) return {};
 
@@ -161,6 +171,8 @@ std::string ranged(const Years& years, bool wide) {
     return made + ')';
 }
 
+// The spelled title, shortened if needed, followed by its years; `spare` bytes are kept free for
+// what the caller appends, such as an extension.
 std::string decorated(std::string_view title, const Years& years, bool wide,
                       std::size_t spare = 0) {
     const std::string suffix = ranged(years, wide);
@@ -168,6 +180,8 @@ std::string decorated(std::string_view title, const Years& years, bool wide,
     return shortened(spelled(title), suffix.size() + spare) + suffix;
 }
 
+// The identity's parent; throws when there is none, since an episode, a track or a season cannot
+// be placed without it.
 const Identity& parent(const Identity& one) {
     if (one.parent == nullptr)
         throw std::invalid_argument("twa::shelf: the identity has no parent to be placed under");
@@ -177,8 +191,8 @@ const Identity& parent(const Identity& one) {
 
 }
 
-// `Tytuł (1995)`, `Tytuł (2001-2004)`, `Tytuł (2001-)` — rok z ostatniego nawiasu, reszta
-// tytułem. Nawias, w którym nie ma roku, zostaje w tytule.
+// Parses "Title (1995)", "Title (2001-2004)" and "Title (2001-)": the year comes from the last
+// parenthesis, the rest is the title. A parenthesis without a year stays in the title.
 Named titled(std::string_view given) {
     const std::string bare = stripped(given);
 
@@ -214,9 +228,9 @@ Named titled(std::string_view given) {
 
 namespace {
 
-// Znaczniki wydania, od których w nazwie z bałaganu zaczyna się ogon: rozdzielczość, źródło, kodek,
-// dźwięk, obraz i wydanie. Porównanie bez wielkości liter; przy znaczniku z grupą (`x264-GRP`)
-// liczy się to, co przed myślnikiem.
+// Release tags that start the tail of a scene-style name: resolution, source, codec, audio, picture
+// and edition. The comparison ignores case; for a tag with a group (x264-GRP) the part before the
+// dash counts.
 constexpr std::array<std::string_view, 58> released{{
     "480p",   "576p",    "720p",   "1080p",  "1080i", "2160p",   "4k",      "uhd",     "bluray",   "blu-ray",
     "bdrip",  "brrip",   "bdremux", "remux", "webrip", "web-dl", "webdl",   "web",     "hdtv",     "dvdrip",
@@ -226,6 +240,7 @@ constexpr std::array<std::string_view, 58> released{{
     "proper", "repack",  "internal", "limited", "multi", "dual", "lektor",  "dubbing",
 }};
 
+// Whether the token is a release tag from `released`, alone or with a group after a dash.
 bool tailing(std::string_view token) {
     const std::string low = lowered(std::string{token});
     const std::string head = low.substr(0, low.find('-'));
@@ -236,6 +251,7 @@ bool tailing(std::string_view token) {
     return false;
 }
 
+// Whether the token is a plausible year, 1900 to 2099, bare or in parentheses.
 bool yearly(std::string_view token) {
     if (token.size() == 6 && token.front() == '(' && token.back() == ')') token = token.substr(1, 4);
 
@@ -248,15 +264,17 @@ bool yearly(std::string_view token) {
 
 }
 
-// Znacznik wydania (`1080p`, `x264`, `BluRay`) — słowo, od którego w nazwie z bałaganu zaczyna się
-// ogon. Na zewnątrz, bo dodatek po myślniku (`-short`) za takim znacznikiem to grupa wydająca.
+// Whether the token is a release tag (1080p, x264, BluRay), the word where the tail of a scene-style
+// name starts. It is exported because a suffix after a dash (-short) following such a tag is the
+// release group.
 bool tagged(std::string_view token) { return tailing(token); }
 
-// **Nazwa z bałaganu**: `The.Matrix.1999.1080p.BluRay.x264-GRP`, `Heat_1995_DVDRip`,
-// `Alien 1979 Directors Cut 720p`. Kropki są odstępami, gdy nazwa nie ma innych odstępów; podkreślniki
-// zawsze. Rok to **ostatnie** czterocyfrowe słowo 1900–2099, za którym stoi już tylko ogon albo nic,
-// i nigdy pierwsze słowo — tak „1917 2019 1080p" to film „1917" z roku 2019, a samo „1917" to tytuł
-// bez roku. Bez roku tytuł kończy się na pierwszym znaczniku wydania. Pusty tytuł to nic.
+// Parses a scene-style name: "The.Matrix.1999.1080p.BluRay.x264-GRP", "Heat_1995_DVDRip",
+// "Alien 1979 Directors Cut 720p". Dots are spaces when the name has no other spaces; underscores
+// always are. The year is the last four-digit word from 1900 to 2099 followed only by the tail or
+// nothing, and never the first word: "1917 2019 1080p" is the film "1917" from 2019, while "1917"
+// alone is a title without a year. Without a year the title ends at the first release tag. An empty
+// title gives nothing.
 std::optional<Named> scened(std::string_view given) {
     std::string bare = stripped(given);
 
@@ -324,7 +342,8 @@ std::optional<Named> scened(std::string_view given) {
     return made;
 }
 
-// `Season 02`, `Sezon 2` (gdy układ na to pozwala), `Specials` jako zero.
+// The season number of a directory name: "Season 02", the Polish "Sezon 2" (when the layout allows
+// localized names), and "Specials" as zero.
 std::optional<int> seasoned(std::string_view given, const Convention& how) {
     const std::string low = lowered(std::string{given});
 
@@ -344,7 +363,8 @@ std::optional<int> seasoned(std::string_view given, const Convention& how) {
 
 namespace {
 
-// Pozycja za cyframi od `on`, gdy jest ich od jednej do `most`, a za nimi nie stoi litera; inaczej nic.
+// The position after the digits starting at `on`, when there are one to `most` of them and no letter
+// or digit follows; otherwise nothing.
 std::optional<std::size_t> counted(std::string_view given, std::size_t on, std::size_t most) {
     const std::size_t from = on;
 
@@ -356,9 +376,9 @@ std::optional<std::size_t> counted(std::string_view given, std::size_t on, std::
     return on;
 }
 
-// Tytuł odcinka z tego, co za kodem. Nazwa z bałaganu — bez odstępów, z kropkami albo
-// podkreślnikami — dostaje odstępy i traci ogon wydania (`Pilot.720p.HDTV` → „Pilot"); nazwa
-// porządna zostaje, jak jest, bo „Into the Web" to tytuł, a nie ogon.
+// The episode title from what follows the code. A scene-style name (no spaces, with dots or
+// underscores) gets spaces and loses its release tail ("Pilot.720p.HDTV" becomes "Pilot"); a tidy
+// name stays as it is, because "Into the Web" is a title, not a tail.
 std::string untailed(std::string_view given) {
     std::string made = after(given);
 
@@ -394,9 +414,10 @@ std::string untailed(std::string_view given) {
 
 }
 
-// `S02E05` albo `2x05` w dowolnym miejscu trzonu; tytuł to, co po nich, bez łączników, a to,
-// co przed nimi, zostaje w `before` — tam nazwa z bałaganu nosi serial. Plik z kilkoma odcinkami
-// ma za kodem dalsze: `S01E01E02`, `S01E01-E02`, `S01E01-02`; ostatni z nich to `through`.
+// Finds S02E05 or 2x05 anywhere in the stem. The title is what follows, without separators, and
+// what precedes stays in `before`, where a scene-style name carries the series. A file with several
+// episodes has more after the code: S01E01E02, S01E01-E02, S01E01-02; the last of them is
+// `through`.
 std::optional<Episodic> episodic(std::string_view stem) {
     for (std::size_t at = 0; at < stem.size(); ++at) {
         if (at > 0 && lettered(stem[at - 1])) continue;
@@ -457,9 +478,9 @@ std::optional<Episodic> episodic(std::string_view stem) {
     return std::nullopt;
 }
 
-// **Paczka jednego sezonu**: `Show.S02.1080p.WEB`, `Show Season 2`, `S02` — to, co przed
-// znacznikiem, i numer. Znacznik z odcinkiem za sobą (`S02E05`) paczką nie jest, zakres (`S01-S05`)
-// też nie, bo to kilka sezonów naraz.
+// A pack of one season, such as "Show.S02.1080p.WEB", "Show Season 2" or "S02": what precedes the
+// tag, and the number. A tag followed by an episode (S02E05) is not a pack, and neither is a range
+// (S01-S05), which holds several seasons at once.
 std::optional<Packed> packed(std::string_view name) {
     const std::string low = lowered(std::string{name});
 
@@ -492,8 +513,9 @@ std::optional<Packed> packed(std::string_view name) {
     return std::nullopt;
 }
 
-// Kod odcinka w nazwie: `S01E05`, a pliku z kilkoma — `S01E05-E06`. Odcinek ma tu sezon z numerem,
-// jak każdy prawidłowy (`valid`); wiersz stanu panelu sprawdza to sam przed wołaniem.
+// The episode code in a name: S01E05, or S01E05-E06 for a file with several episodes. The episode
+// must have a season with a number, as every valid one does (`valid`); the panel's status line
+// checks this itself before calling.
 std::string coded(const Identity& episode) {
     std::string made = "S" + padded(*episode.parent->number) + "E" + padded(*episode.number);
 
@@ -502,7 +524,7 @@ std::string coded(const Identity& episode) {
     return made;
 }
 
-// `05 - Tytuł`, `05. Tytuł`, `05 Tytuł` — numer z przodu, tytuł za nim.
+// Parses "05 - Title", "05. Title" and "05 Title": the number in front, the title after it.
 std::optional<Numbered> numbered(std::string_view stem) {
     std::size_t on = 0;
 
@@ -520,10 +542,10 @@ std::optional<Numbered> numbered(std::string_view stem) {
 
 namespace {
 
-// Znacznik, który zostaje: identyfikator dla Plexa (`{tmdb-949}`, `{imdb-tt0113277}`, `{tvdb-81189}`)
-// albo Jellyfina i Emby (`[tmdbid-949]`, `[imdbid=tt0113277]`) i wydanie Plexa
-// (`{edition-Director's Cut}`). Człowiek wpisał go po to, żeby serwer nie zgadywał — nazwa z układu
-// nie może go zgubić.
+// Whether a bracketed mark is one that stays: an identifier for Plex ({tmdb-949}, {imdb-tt0113277},
+// {tvdb-81189}) or for Jellyfin and Emby ([tmdbid-949], [imdbid=tt0113277]), or a Plex edition
+// ({edition-Director's Cut}). Someone wrote it so that the server does not have to guess, and a name
+// made by the layout must not lose it.
 bool lasting(std::string_view inside) {
     std::string low;
 
@@ -544,7 +566,7 @@ bool lasting(std::string_view inside) {
     return false;
 }
 
-// Wywołuje `take(od, do)` dla każdego znacznika, który zostaje, w kolejności w nazwie.
+// Calls `take(from, to)` for every mark that stays, in the order of the name.
 template <typename Take>
 void scanned_marks(std::string_view name, Take take) {
     for (std::size_t at = 0; at < name.size(); ++at) {
@@ -564,8 +586,8 @@ void scanned_marks(std::string_view name, Take take) {
 
 }
 
-// Znaczniki, które zostają, w kolejności z nazwy, każdy po spacji — gotowe do dopisania za nazwą
-// z układu: `Heat {tmdb-949}` → ` {tmdb-949}`.
+// The marks that stay, in the order of the name, each after a space, ready to be appended to a name
+// made by the layout: "Heat {tmdb-949}" gives " {tmdb-949}".
 std::string marks(std::string_view name) {
     std::string made;
 
@@ -574,7 +596,7 @@ std::string marks(std::string_view name) {
     return made;
 }
 
-// Nazwa bez znaczników, które zostają, i bez odstępów, które przy nich stały.
+// The name without the marks that stay and without the blanks that stood before them.
 std::string unmarked(std::string_view name) {
     std::string made;
     std::size_t kept = 0;
@@ -592,9 +614,9 @@ std::string unmarked(std::string_view name) {
     return trimmed(made);
 }
 
-// Same identyfikatory spośród znaczników, które zostają — bez wydania Plexa. Etykietę wersji pisze
-// plan według układu (`{edition-…}` w Pleksie, po myślniku gdzie indziej), więc wydanie nie może
-// przejechać w nazwie drugi raz.
+// Only the identifiers among the marks that stay, without the Plex edition. The plan writes the
+// version label according to the layout ({edition-…} under Plex, after a dash elsewhere), so the
+// edition must not be carried over in the name a second time.
 std::string identifiers(std::string_view name) {
     std::string made;
 
@@ -609,16 +631,17 @@ std::string identifiers(std::string_view name) {
 
 namespace {
 
-// Słowa, po których w nazwie wideo stoi numer części: zapis wspólny Jellyfina, Pleksa, Emby i Kodi.
+// Words followed by a part number in a video name, as Jellyfin, Plex, Emby and Kodi all write it.
 constexpr std::array<std::string_view, 6> pieces{"part", "disc", "disk", "dvd", "cd", "pt"};
 
+// Whether the character separates a part tag from what precedes it.
 bool parted(char sign) { return blank(sign) || sign == '.' || sign == '-' || sign == '_'; }
 
-// Znacznik części na końcu napisu: słowo z `pieces`, odstęp albo nic, liczba albo litera a–d.
-// Przed słowem musi stać coś, co nie jest literą ani cyfrą, albo nic — `Concept1` częścią nie jest,
-// a samo `CD1.avi` jest (podstawa pusta: plik mówi tylko numerem części). Oddaje numer i miejsce,
-// od którego znacznik się zaczyna (razem z separatorami przed nim). Numer zero nie zrobi rzędu 1…n,
-// więc osobnej straży nie potrzebuje.
+// A part tag at the end of the text: a word from `pieces`, a separator or nothing, then a number or
+// a letter a–d. Before the word there must be something that is not a letter or digit, or nothing:
+// Concept1 is not a part, but CD1.avi alone is (with an empty base, the file speaks only by its part
+// number). Returns the number and the position where the tag starts, including the separators
+// before it. A part number zero never makes a sequence 1…n, so it needs no separate guard.
 std::optional<std::pair<int, std::size_t>> part_at(std::string_view given) {
     std::size_t end = given.size();
     std::size_t at = end;
@@ -663,9 +686,9 @@ std::optional<std::pair<int, std::size_t>> part_at(std::string_view given) {
     return std::nullopt;
 }
 
-// Etykieta z tego, co za podstawą: musi zaczynać się separatorem — myślnikiem, kropką,
-// podkreśleniem albo nawiasem kwadratowym; sama spacja nie dzieli. Pusty ogon to brak etykiety,
-// ogon bez separatora — brak podziału.
+// The label from what follows the base. It must start with a separator: a dash, a dot, an
+// underscore or a square bracket; a space alone does not split. An empty tail gives an empty label,
+// a tail without a separator gives no split at all.
 std::optional<std::string> labeled(std::string_view tail) {
     std::size_t at = 0;
 
@@ -684,13 +707,14 @@ std::optional<std::string> labeled(std::string_view tail) {
 
 }
 
-// **Rozbiór nazwy wideo na podstawę, etykietę wersji i część** (L11). Od końca: wydanie Plexa
-// `{edition-…}` to etykieta; znacznik części (`cd1`, `- part2`, `.pt3`, `disc a`) to część; dalej
-// podstawa i to, co za nią. Podstawa jest **wprost** (`told`), gdy to nazwa katalogu, w którym plik
-// leży (tak każe Jellyfin i Emby: każda wersja zaczyna się nazwą katalogu), albo tytuł z rokiem
-// w nawiasie; wtedy ogon za separatorem jest etykietą. Inaczej podstawą jest cała reszta —
-// `Alien - Resurrection` bez roku etykiety nie ma. Część z samego rozbioru jest tylko kandydatką:
-// prawdziwą robi z niej dopiero rodzeństwo (`grouped`), bo „…Part 2 (2011)" to tytuł.
+// Splits a video name into a base, a version label and a part. From the end: a Plex edition
+// {edition-…} is the label; a part tag (cd1, "- part2", .pt3, "disc a") is the part; then come the
+// base and what follows it. The base is explicit (`told`) when it is the name of the directory the
+// file lies in (as Jellyfin and Emby require: every version starts with the directory's name) or a
+// title with a year in parentheses; the tail after a separator is then the label. Otherwise the
+// base is all the rest: "Alien - Resurrection" without a year has no label. A part found by parsing
+// alone is only a candidate; the siblings make it real (`grouped`), because "…Part 2 (2011)" is a
+// title.
 Sliced sliced(std::string_view stem, std::string_view folder) {
     Sliced made;
 
@@ -740,9 +764,10 @@ Sliced sliced(std::string_view stem, std::string_view folder) {
     return made;
 }
 
-// Katalog pozycji względem korzenia, według konwencji. Pojemnik (serial, sezon, album, cykl)
-// ma tylko katalog; film też dostaje własny, jak w Jellyfinie i Kodi; odcinek, utwór i książka
-// w cyklu leżą w katalogu rodzica. Autor albo wykonawca to katalog nad tytułem — o ile jest.
+// The item's directory relative to the library root, following the convention. A container
+// (series, season, album, cycle) has only a directory; a film gets its own too, as in Jellyfin and
+// Kodi; an episode, a track and a book in a cycle lie in their parent's directory. The author or
+// artist, when known, is a directory above the title.
 stdfs::path placed(const Identity& one, const Library& on) {
     const Convention& how = convention(on.layout);
 
@@ -757,8 +782,8 @@ stdfs::path placed(const Identity& one, const Library& on) {
         case Kind::series:
             return named(decorated(one.title, one.years, how.ranged));
         case Kind::season:
-            // Sezon zerowy nazywa się tak, jak chce system półki (`Convention::specials`):
-            // `Season 00` w Plex, Jellyfin i Emby, `Specials` w Kodi i bez systemu.
+            // Season zero is named as the shelf's media server wants it (`Convention::specials`):
+            // "Season 00" in Plex, Jellyfin and Emby, "Specials" in Kodi and without a server.
             return placed(parent(one), on) /
                    named(*one.number == 0 ? std::string{convention(on.layout).specials} : "Season " + padded(*one.number));
         case Kind::episode:
@@ -775,8 +800,9 @@ stdfs::path placed(const Identity& one, const Library& on) {
     return {};
 }
 
-// Nazwa pliku w katalogu z `placed`; pojemnik oddaje pustą, bo pliku nie ma. Odcinek niesie
-// serial i kod, żeby dał się rozpoznać także poza swoim katalogiem; utwór i tom niosą numer.
+// The file name inside the directory from `placed`; a container gives an empty one, since it has
+// no file. An episode carries the series and the code so that it can be recognized outside its
+// directory too; a track and a volume carry their number.
 std::string named(const Identity& one, const Library& on, std::string_view extension) {
     (void)on;
 
@@ -794,8 +820,9 @@ std::string named(const Identity& one, const Library& on, std::string_view exten
             return shortened(spelled(parent(season).title), tail.size()) + tail;
         }
         case Kind::track: {
-            // Album na kilku płytach: numer płyty przed numerem utworu, jak każe Plex („102 - Tytuł" to
-            // drugi utwór pierwszej płyty); serwery, które czytają płyty ze znaczników, nazwy nie pytają.
+            // An album on several discs: the disc number before the track number, as Plex requires
+            // ("102 - Title" is the second track of the first disc); servers that read discs from the
+            // tags do not look at the name.
             const std::string number = (one.disc ? std::to_string(*one.disc) : std::string{}) + padded(*one.number);
 
             return number + " - " + shortened(spelled(one.title), number.size() + 3 + ending.size()) + ending;
@@ -811,9 +838,9 @@ std::string named(const Identity& one, const Library& on, std::string_view exten
     }
 }
 
-// **Numer płyty z całej nazwy katalogu** (L11d): `CD1`, `cd 2`, `Disc 1`, `Part 2`, `DVD-A` — znacznik
-// części od pierwszego znaku do ostatniego. `Heat CD1` płytą nie jest (to nazwa z dopiskiem), samo
-// `1` też nie, bo bez słowa to zwykły numer.
+// The disc number from a whole directory name: CD1, "cd 2", "Disc 1", "Part 2", DVD-A, a part tag
+// from the first character to the last. "Heat CD1" is not a disc (it is a name with a note), and
+// neither is a bare 1, which without the word is just a number.
 std::optional<int> disc_of(std::string_view name) {
     const auto found = part_at(name);
 

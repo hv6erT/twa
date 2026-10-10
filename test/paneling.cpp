@@ -46,7 +46,8 @@
 
 namespace {
 
-// Rozwinięte menu paska: pasek mówi, które menu jest bieżące, a menu — czy jest rozwinięte.
+// The unfolded menu of the bar: the bar says which menu is current, and the menu whether it is
+// unfolded.
 talcite::ui::Menu* unfolded(const talcite::ui::Menubar& bar) {
     talcite::ui::Menu* one = bar.current();
 
@@ -55,6 +56,7 @@ talcite::ui::Menu* unfolded(const talcite::ui::Menubar& bar) {
 
 using talcite::View;
 
+// Writes a skin file `name` with the given content to the folder of user skins.
 void planted(const std::string& name, const std::string& what) {
     std::error_code why;
 
@@ -67,7 +69,7 @@ void planted(const std::string& name, const std::string& what) {
 
 namespace stdfs = std::filesystem;
 
-// Katalog z plikiem i podkatalogiem, świeży przy każdym wołaniu — jak w próbach przeglądania.
+// A folder with a file and a subfolder, fresh on every call, as in the browsing trials.
 stdfs::path nook() {
     const stdfs::path made = nooked("twa-ekran");
 
@@ -78,11 +80,12 @@ stdfs::path nook() {
     return made;
 }
 
+// Whether the panel has reached the folder `until` and read its entries, turning the loop meanwhile.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
-// Przycisk po napisie, gdziekolwiek pod węzłem — tak, jak widzi go człowiek.
+// A button by its text, anywhere under the node, the way a person sees it.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text)
         return mine;
@@ -93,9 +96,10 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Naciśnięcie przez korzeń, tak jak robi to człowiek: ognisko na przycisk i Enter. `Root` trzyma
-// zdjęte węzły do końca zdarzenia, a Add i Edit w opcjach zamykają okno, w którym same stoją —
-// gołe `pick()` omijało korzeń i zdarzenie szło w górę przez zwolnione okno.
+// A press through the root, the way a person makes it: focus on the button and Enter. `Root` keeps
+// removed nodes alive until the end of the event, and Add and Edit in the options close the window
+// they stand in; calling `pick()` directly would bypass the root, and the event would travel up
+// through a window already released.
 void pressed(talcite::ui::Root& top, talcite::ui::Button& one) {
     one.focus();
 
@@ -104,6 +108,7 @@ void pressed(talcite::ui::Root& top, talcite::ui::Button& one) {
     (void)top.dispatch(enter);
 }
 
+// Collects every node of type `T` under the node, depth first.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* one = dynamic_cast<T*>(&under)) into.push_back(one);
@@ -111,6 +116,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
 }
 
+// Every node of type `T` under the node, depth first.
 template <typename T>
 std::vector<T*> all(talcite::ui::Node& under) {
     std::vector<T*> made;
@@ -120,27 +126,29 @@ std::vector<T*> all(talcite::ui::Node& under) {
     return made;
 }
 
+// The text of a key-bar field, or "<none>" when there is no such field.
 std::string labeled(const twa::ui::Panels& one, std::size_t which) {
     const auto& items = one.legend()->items();
 
-    return which < items.size() ? items[which]->text() : std::string{"<brak>"};
+    return which < items.size() ? items[which]->text() : std::string{"<none>"};
 }
 
+// Whether the key-bar field exists and is enabled.
 bool abled(const twa::ui::Panels& one, std::size_t which) {
     const auto& items = one.legend()->items();
 
     return which < items.size() && items[which]->enabled();
 }
 
-// Okno biblioteki otwiera się po rozpoznaniu na puli, komunikat o zapisie po odmowie dysku — pętla
-// musi się obrócić, zanim zasłona cokolwiek pokaże.
+// The library window opens after recognition on the pool, and the message about a failed write after
+// the disk refuses, so the loop has to turn before the curtain shows anything.
 bool opened(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return one.modals()->current() != nullptr; });
 }
 
 }
 
-TRIAL("Ekran: pasek menu na górze, panele w środku, wiersz polecenia, pasek klawiszy na dole") {
+TRIAL("Screen: menu bar at the top, panels in the middle, command line, key bar at the bottom") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -150,14 +158,14 @@ TRIAL("Ekran: pasek menu na górze, panele w środku, wiersz polecenia, pasek kl
 
     const View made = one.render({{0, 0}, {80, 24}});
 
-    // Wiersz 0: tytuły menu.
+    // Row 0: menu titles.
     const std::string top = read(made, 0);
 
     ought(top.find("Left") != std::string::npos);
     ought(top.find("File") != std::string::npos);
     ought(top.find("Right") != std::string::npos);
 
-    // Wiersz 1: górne krawędzie obu paneli, każdy na połowie szerokości, z tytułem-ścieżką.
+    // Row 1: the top edges of both panels, each half the width, with the path as the title.
     const std::string edge = read(made, 1);
 
     same(made.at({0, 1}).letter, U'┌');
@@ -167,15 +175,15 @@ TRIAL("Ekran: pasek menu na górze, panele w środku, wiersz polecenia, pasek kl
     ought(edge.find("/lewy") != std::string::npos);
     ought(edge.find("/prawy") != std::string::npos);
 
-    // Wiersz 2: nagłówki kolumn w obu panelach.
+    // Row 2: the column headers in both panels.
     const std::string head = read(made, 2);
 
     ought(head.find("Name") != std::string::npos);
     ought(head.find("Size") != std::string::npos);
     ought(head.find("Modify time") != std::string::npos);
 
-    // Wiersz 20: dolne krawędzie; 21: wiersz podpowiedzi; 22: wiersz polecenia; 23: pasek klawiszy.
-    // Jak w `layout.c` MC: wysokość paneli to `lines - menubar - message - command - keybar`.
+    // Row 20: the bottom edges; 21: the hint line; 22: the command line; 23: the key bar. As in
+    // layout.c of MC: the panels' height is `lines - menubar - message - command - keybar`.
     same(made.at({0, 20}).letter, U'└');
     same(made.at({79, 20}).letter, U'┘');
     same(read(made, 21), std::string{});
@@ -186,7 +194,7 @@ TRIAL("Ekran: pasek menu na górze, panele w środku, wiersz polecenia, pasek kl
     ought(bottom.find("10") != std::string::npos && bottom.find("Quit") != std::string::npos);
 }
 
-TRIAL("Ekran: lewy panel ma ognisko od urodzenia") {
+TRIAL("Screen: the left panel has the focus from the start") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -196,7 +204,7 @@ TRIAL("Ekran: lewy panel ma ognisko od urodzenia") {
     ought(one.left()->table()->focused());
 }
 
-TRIAL("Ekran: F10 kończy z ogniskiem w panelu i w wierszu polecenia") {
+TRIAL("Screen: F10 quits with the focus in a panel and in the command line") {
     twa::Settings settings;
 
     int ended = 0;
@@ -224,18 +232,18 @@ TRIAL("Ekran: F10 kończy z ogniskiem w panelu i w wierszu polecenia") {
     same(ended, 2);
 }
 
-TRIAL("Ekran: ścieżka panelu jest jego tytułem") {
+TRIAL("Screen: the panel's path is its title") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
 
-    one.left()->hold("/dom/hubert", {});
+    one.left()->hold("/home/user", {});
 
-    same(talcite::fs::to_string(one.left()->where()), std::string{"/dom/hubert"});
-    same(one.left()->title(), std::string{"/dom/hubert"});
+    same(talcite::fs::to_string(one.left()->where()), std::string{"/home/user"});
+    same(one.left()->title(), std::string{"/home/user"});
 }
 
-TRIAL("Ekran: Tab przechodzi na drugi panel i z powrotem") {
+TRIAL("Screen: Tab moves to the other panel and back") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -256,7 +264,7 @@ TRIAL("Ekran: Tab przechodzi na drugi panel i z powrotem") {
     ought(one.dispatch(second));
     ought(one.left()->table()->focused());
 
-    // Z wiersza polecenia Tab też idzie do panelu — do tego, który nie jest prawy, czyli lewego.
+    // From the command line Tab also goes to a panel: to the one that is not the right one, the left.
     one.command()->focus();
 
     talcite::ui::KeyEvent third{talcite::ui::Key{talcite::ui::Code::tab}};
@@ -265,14 +273,14 @@ TRIAL("Ekran: Tab przechodzi na drugi panel i z powrotem") {
     ought(one.right()->table()->focused());
 }
 
-// Wejście do paska z klawiatury — i **pełne**, nie połowiczne. `F9` bierze pasek zwinięty, a litera
-// tytułu rozwija swoje menu jednym naciśnięciem. Dopóki `F9` rozwijało pierwsze menu od razu,
-// otwarty `Left` połykał `L`, `F` i `R` na rzecz swoich pozycji — czyli trzy litery tytułów z pięciu
-// były nieosiągalne, a wejście po literze działało w dwóch przypadkach na pięć.
+// Entering the bar from the keyboard, fully and not halfway. F9 takes the bar folded, and the letter
+// of a title unfolds its menu with one press. If F9 unfolded the first menu at once, an open `Left`
+// would swallow L, F and R for its own items, so three title letters out of five would be out of
+// reach.
 //
-// Próba pyta **najpierw o literę przy bezczynnym pasku**, bo to jest ta połowa mechanizmu, którą
-// najłatwiej zgubić przy naprawianiu drugiej: `F` nad panelem nie ma prawa rozwinąć `File`.
-TRIAL("Ekran: F9 wchodzi w pasek, a litera tytułu rozwija swoje menu") {
+// The trial first asks about a letter with the bar idle, because that half of the mechanism is the
+// easiest one to lose while fixing the other: F over a panel must not unfold `File`.
+TRIAL("Screen: F9 enters the bar, and a title's letter unfolds its menu") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -290,19 +298,19 @@ TRIAL("Ekran: F9 wchodzi w pasek, a litera tytułu rozwija swoje menu") {
 
     ought(one.dispatch(pull));
 
-    // Pasek czynny, ale **nic nie rozwinięte** — i to jest ten stan, którego przedtem nie było.
+    // The bar is active but nothing is unfolded: this is the state in between.
     same(one.menubar()->current(), one.menubar()->menus()[0].get());
     ought(unfolded(*one.menubar()) == nullptr);
     ought(!one.menubar()->expanded());
 
-    // `File` stoi drugie, a jego litera dochodzi teraz do tytułu, bo nie połyka jej żadna pozycja.
+    // `File` stands second, and its letter now reaches the title, because no item swallows it.
     talcite::ui::KeyEvent letter{talcite::ui::Key{U'F'}};
 
     ought(one.dispatch(letter));
     same(unfolded(*one.menubar()), one.menubar()->menus()[1].get());
     ought(one.menubar()->expanded());
 
-    // Każdy tytuł ma swoją literę i żadna się nie powtarza.
+    // Every title has its own letter, and none repeats.
     const std::vector<talcite::ui::Key> these{
         talcite::ui::Key{U'L'}, talcite::ui::Key{U'F'}, talcite::ui::Key{U'C'},
         talcite::ui::Key{U'O'}, talcite::ui::Key{U'R'}};
@@ -310,7 +318,7 @@ TRIAL("Ekran: F9 wchodzi w pasek, a litera tytułu rozwija swoje menu") {
     for (std::size_t which = 0; which < these.size(); ++which)
         ought(one.menubar()->menus()[which]->keys().contains(these[which]));
 
-    // Ponowne F9 zamyka, jak w MC.
+    // F9 again closes, as in MC.
     talcite::ui::KeyEvent again{talcite::ui::Key{talcite::ui::Code::f9}};
 
     ought(one.dispatch(again));
@@ -318,10 +326,10 @@ TRIAL("Ekran: F9 wchodzi w pasek, a litera tytułu rozwija swoje menu") {
     ought(one.left()->table()->focused());
 }
 
-// Pole F9 w pasku klawiszy i klawisz F9 to **jedno wejście**. Pole wołało `Menu::focus()`, które po
-// przebudowie menu znaczy „rozwiń" — więc klik rozwijał `Left`, a klawisz brał pasek zwinięty,
-// i żadna próba tego nie widziała, bo próby naciskają klawisz, nie klikają pola.
-TRIAL("Ekran: pole F9 paska klawiszy bierze pasek zwinięty i zamyka, jak klawisz") {
+// The F9 field in the key bar and the F9 key are one way in. Both take the bar folded; clicking the
+// field must not unfold `Left`. The trials press keys rather than click fields, so this one checks
+// the field separately.
+TRIAL("Screen: the F9 field of the key bar takes the bar folded and closes it, like the key") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -349,11 +357,11 @@ TRIAL("Ekran: pole F9 paska klawiszy bierze pasek zwinięty i zamyka, jak klawis
     ought(one.left()->table()->focused());
 }
 
-// Pierwszeństwo pozycji nad tytułem **zostaje** — zmieniło się tylko to, kiedy w ogóle dochodzi do
-// głosu. Przy menu rozwiniętym `F` należy do `Filter…`, a nie do tytułu `File`; przy zwiniętym
-// należy do tytułu. Midnight Commander rozdziela to samo jedną zmienną `is_dropped`:
-// `menubar_try_exec_menu` pyta pozycji, `menubar_try_drop_menu` pyta tytułów, nigdy obie naraz.
-TRIAL("Ekran: przy rozwiniętym menu litera należy do pozycji, nie do tytułu") {
+// Items take precedence over titles; what matters is when the titles get a say at all. With a menu
+// unfolded, F belongs to Filter… rather than to the title `File`; with it folded, it belongs to the
+// title. Midnight Commander separates the same thing with a single variable, is_dropped:
+// menubar_try_exec_menu asks the items, menubar_try_drop_menu asks the titles, never both at once.
+TRIAL("Screen: with a menu unfolded a letter belongs to an item, not to a title") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -369,17 +377,18 @@ TRIAL("Ekran: przy rozwiniętym menu litera należy do pozycji, nie do tytułu")
     ought(one.dispatch(drop));
     same(unfolded(*one.menubar()), one.menubar()->menus()[0].get());
 
-    // `Left` ma pozycję na `F` (`Filter…`), więc litera nie przenosi na tytuł `File`.
+    // `Left` has an item on F (Filter…), so the letter does not move to the title `File`.
     talcite::ui::KeyEvent letter{talcite::ui::Key{U'F'}};
 
     ought(one.dispatch(letter));
     ought(unfolded(*one.menubar()) != one.menubar()->menus()[1].get());
 }
 
-// Menu `Left` i `Right` jak w MC: pięć trybów, kreska, cztery ustawienia, kreska, trzy połączenia,
-// kreska, a przed odświeżeniem — własne twa — „Ten komputer" i „Przejdź do…" z kreską. Litera
-// aktywna z osobnego wpisu `Lang` trafia do klawiszy pozycji, a podpowiedź mówi klawisz strony.
-TRIAL("Ekran: Left i Right mają pozycje jak w MC, z literą aktywną w klawiszach") {
+// The `Left` and `Right` menus as in MC: five modes, a separator, four settings, a separator, three
+// connections, a separator, and before Rescan the items of twa's own, This computer and Go to...,
+// with a separator. The active letter from a separate `Lang` entry goes into the item's keys, and
+// the hint tells the page's key.
+TRIAL("Screen: Left and Right have items as in MC, with the active letter in the keys") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -415,11 +424,11 @@ TRIAL("Ekran: Left i Right mają pozycje jak w MC, z literą aktywną w klawisza
         ought(destination->keys().contains(talcite::ui::Key{U'o'}));
     }
 
-    // `Command` ma dziś trzynaście pozycji — `User menu` (drugie wejście do F2), `Library
-    // settings...`, `Card...` (Alt+C), `Tidy up...` (Alt+T), `Undo` (Ctrl+Z), `Redo` (Ctrl+Y),
-    // `Library history...`, `Mailboxes...` (S2), `Share...`, `Invitations...` i `Received...` (S1),
-    // `Friends...` (S2c) oraz `Screen list` (Alt+`) — bo tylko one mają co robić: zamiany paneli, wyszukiwania pliku
-    // ani porównywania katalogów jeszcze nie ma.
+    // `Command` has thirteen items: User menu (a second way to F2), Library settings..., Card...
+    // (Alt+C), Tidy up... (Alt+T), Undo (Ctrl+Z), Redo (Ctrl+Y), Library history..., Mailboxes...,
+    // Share..., Invitations... and Received..., Friends... and Screen list (Alt and the backquote),
+    // because only these have something to do: swapping panels, finding a file and comparing folders
+    // do not exist yet.
     same(menus[2]->children().many(), std::size_t{13});
 
     const auto* user = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[0].get());
@@ -492,10 +501,10 @@ TRIAL("Ekran: Left i Right mają pozycje jak w MC, z literą aktywną w klawisza
     ought(about->keys().contains(talcite::ui::Key{U'A'}));
 }
 
-// Menu `File` jak w MC: sześć czynności z paska klawiszy, kreska, trzy zaznaczenia, kreska,
-// wyjście. **Ani jedna nie jest nowa** — każda działa pod swoim klawiszem, a menu jest drugim
-// wejściem do tej samej czynności, dlatego kolumna podpowiedzi nosi właśnie ten klawisz.
-TRIAL("Ekran: File ma czynności z paska klawiszy, a podpowiedź nosi ich klawisz") {
+// The `File` menu as in MC: six actions from the key bar, a separator, three selections, a
+// separator, quit. Not one of them is new: each works under its own key, and the menu is a second
+// way into the same action, which is why the hint column carries exactly that key.
+TRIAL("Screen: File has the key bar's actions, and the hint carries their key") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -513,7 +522,7 @@ TRIAL("Ekran: File ma czynności z paska klawiszy, a podpowiedź nosi ich klawis
 
     ought(first->keys().contains(talcite::ui::Key{U'V'}));
 
-    // Kreski stoją po czynnościach z paska i po zaznaczaniu, jak w MC.
+    // The separators stand after the key-bar actions and after the selections, as in MC.
     ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[6].get()) != nullptr);
     ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[10].get()) != nullptr);
 
@@ -524,9 +533,9 @@ TRIAL("Ekran: File ma czynności z paska klawiszy, a podpowiedź nosi ich klawis
     same(mkdir->hint(), std::string{"F7"});
 }
 
-// Pozycja menu ma **prowadzić do czynności**, a nie ją ogłaszać — więc pytamy o to, co się dzieje
-// po wybraniu, a nie o sam napis. Mkdir otwiera to samo okno, co F7.
-TRIAL("Ekran: Mkdir z menu File otwiera okno nazwy katalogu") {
+// A menu item has to lead to the action, not announce it, so we ask what happens after it is picked,
+// not about the text alone. Mkdir opens the same window as F7.
+TRIAL("Screen: Mkdir from the File menu opens the folder name window") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -549,10 +558,9 @@ TRIAL("Ekran: Mkdir z menu File otwiera okno nazwy katalogu") {
     ought(one.modals()->current() == nullptr);
 }
 
-// `View` i `Edit` z menu **otwierają** podgląd i edytor — a nie tylko przebierają pasek klawiszy.
-// Tak właśnie było: pozycje wołały `previewed` i `edited`, czyli same napisy paska, i menu
-// obiecywało podgląd, którego nie otwierało. Próba wyżej pytała o napisy, nie o czynność.
-TRIAL("Ekran: View i Edit z menu File otwierają podgląd i edytor") {
+// `View` and `Edit` in the menu open the viewer and the editor, not just switch the key bar. A
+// trial that checked only the texts would not notice items that promise a viewer they never open.
+TRIAL("Screen: View and Edit from the File menu open the viewer and the editor") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -567,7 +575,7 @@ TRIAL("Ekran: View i Edit z menu File otwierają podgląd i edytor") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Wiersz 2 to `plik.txt` (po `..` i `podkatalog`).
+    // Row 2 is plik.txt (after .. and podkatalog).
     one.left()->table()->which(2);
 
     auto* view = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[0].get());
@@ -575,7 +583,7 @@ TRIAL("Ekran: View i Edit z menu File otwierają podgląd i edytor") {
 
     ought(view != nullptr && edit != nullptr);
 
-    // Podgląd i edytor to osobne ekrany: pozycje mówią tylko, który plik.
+    // The viewer and the editor are separate screens: the items only say which file.
     std::vector<stdfs::path> viewed;
     std::vector<stdfs::path> asked;
 
@@ -604,9 +612,9 @@ TRIAL("Ekran: View i Edit z menu File otwierają podgląd i edytor") {
     same(asked[0], where / "plik.txt");
 }
 
-// To samo od drugiej strony: `Quit` z menu ogłasza koniec tak samo jak F10, bo woła to samo
-// `Panels::quit`.
-TRIAL("Ekran: Quit z menu File ogłasza koniec programu") {
+// The same from the other side: `Quit` in the menu announces the end just like F10, because it calls
+// the same `Panels::quit`.
+TRIAL("Screen: Quit from the File menu announces the end of the program") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
@@ -631,12 +639,12 @@ TRIAL("Ekran: Quit z menu File ogłasza koniec programu") {
     same(ended, 1);
 }
 
-// Okno `Preferences` z menu `Options` — jedno, z listą sekcji, otwarte na `appearance`. Esc zamyka
-// bez śladu w ustawieniach. OK bez zmian też nie zostawia śladu: plik trzyma same odstępstwa,
-// a „ustawiłem świadomie to, co i tak było" nie jest odstępstwem — to zmiana wobec dawnego okna
-// `Appearance`, które zapisywało nietknięty wybór. Barwność i znaki mieszkają w `Setup` biblioteki,
-// więc `SetupEvent` idzie tylko wtedy, gdy się zmieniły.
-TRIAL("Ekran: Options z menu otwiera okno na wyglądzie, Esc i OK bez zmian nie zostawiają śladu") {
+// The `Preferences` window from the `Options` menu: one window with a list of sections, open on
+// `appearance`. Esc closes it without a trace in the settings. OK without changes leaves no trace
+// either: the file keeps only departures from the defaults, and "I deliberately set what was there
+// anyway" is not a departure. Color depth and characters live in the library's `Setup`, so
+// `SetupEvent` goes out only when they have changed.
+TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK without changes leave no trace") {
     twa::Settings settings;
 
     shipped("twilight-dark");
@@ -688,7 +696,8 @@ TRIAL("Ekran: Options z menu otwiera okno na wyglądzie, Esc i OK bez zmian nie 
 
     ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
-    // Enter w polu Find to OK — ognisko stoi tam przy otwarciu, więc litera `O` poszłaby w szukanie.
+    // Enter in the Find field is OK: the focus stands there on opening, so the letter O would go into
+    // the search.
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
     ought(one.dispatch(ok));
@@ -698,7 +707,8 @@ TRIAL("Ekran: Options z menu otwiera okno na wyglądzie, Esc i OK bez zmian nie 
     ought(!settings.changed("appearance", "colors"));
     same(heard, 0);
 
-    // Zmiana barwności przez okno: `SetupEvent` idzie raz, a wartość ląduje w pliku.
+    // A change of color depth through the window: `SetupEvent` goes out once, and the value lands in
+    // the file.
     wanted->pick();
     ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
@@ -714,7 +724,7 @@ TRIAL("Ekran: Options z menu otwiera okno na wyglądzie, Esc i OK bez zmian nie 
     same(settings.get<std::string>("appearance", "colors"), std::string{"rgb"});
     same(heard, 1);
 
-    // Obrazy (c78, G1) też mieszkają w `Setup`: zmiana przestraja terminal od razu.
+    // Images also live in `Setup`: a change retunes the terminal at once.
     wanted->pick();
     ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
@@ -731,9 +741,9 @@ TRIAL("Ekran: Options z menu otwiera okno na wyglądzie, Esc i OK bez zmian nie 
     same(heard, 2);
 }
 
-// Kolumny z okna opcji wchodzą na panele po OK, bez ponownego uruchomienia — jak `hidden`
-// i `only`: panele odwiedzają swoje katalogi na nowo, a przesianie liczy kolumny z ustawień.
-TRIAL("Ekran: OK w Options z nowymi kolumnami przestawia nagłówek panelu") {
+// Columns from the options window reach the panels after OK, without a restart, like `hidden` and
+// `only`: the panels visit their folders again, and the sieve counts the columns from the settings.
+TRIAL("Screen: OK in Options with new columns changes the panel's header") {
     twa::Settings settings;
 
     shipped("twilight-dark");
@@ -748,7 +758,7 @@ TRIAL("Ekran: OK w Options z nowymi kolumnami przestawia nagłówek panelu") {
 
     ought(turned(loop, *one.left(), where));
 
-    // Nagłówek lewego panelu: wiersz pod ramką, lewa połowa ekranu.
+    // The header of the left panel: the row under the frame, the left half of the screen.
     const auto header = [&one] { return read(one.render({{0, 0}, {80, 24}}), 2).substr(0, 40); };
 
     ought(header().find("Size") != std::string::npos);
@@ -773,14 +783,15 @@ TRIAL("Ekran: OK w Options z nowymi kolumnami przestawia nagłówek panelu") {
 
     ought(one.dispatch(ok));
 
-    // Odwiedziny idą przez pulę: obracamy, aż nagłówek się przestawi.
+    // The visits go through the pool: we turn the loop until the header changes.
     ought(awaited(loop, [&] { return header().find("Year") != std::string::npos; }));
     ought(header().find("Size") == std::string::npos);
 }
 
-// „Drop down menus" jak w MC: domyślnie F9 bierze pasek z samym tytułem, z flagą rozwija
-// pierwsze menu od razu — i flaga wchodzi po OK w opcjach, bez ponownego uruchomienia.
-TRIAL("Ekran: appearance.dropdown rozwija menu od F9 i wchodzi po OK w Options") {
+// "Drop down menus" as in MC: by default F9 takes the bar with the title alone; with the flag it
+// unfolds the first menu at once, and the flag takes effect after OK in the options, without a
+// restart.
+TRIAL("Screen: appearance.dropdown unfolds the menu on F9 and takes effect after OK in Options") {
     twa::Settings settings;
 
     shipped("twilight-dark");
@@ -827,7 +838,7 @@ TRIAL("Ekran: appearance.dropdown rozwija menu od F9 i wchodzi po OK w Options")
 
     settings.reset();
 
-    // Od urodzenia też: nowy ekran czyta flagę z magazynu.
+    // From the start too: a new screen reads the flag from the store.
     settings.set("appearance", "dropdown", true);
 
     twa::ui::Panels other{settings};
@@ -837,11 +848,11 @@ TRIAL("Ekran: appearance.dropdown rozwija menu od F9 i wchodzi po OK w Options")
     ought(other.menubar()->dropdown());
 }
 
-// Zapisanie wyboru to nie to samo, co jego założenie — i o to drugie trzeba zapytać osobno,
-// bo to ono jest widoczne. Skórka wchodzi na korzeń po OK, jeszcze zanim plik ustawień dotknie
-// dysku. Wartość wchodzi do okna za jego plecami przez `revert()`, bo okno bierze wartości
-// z magazynu — tak samo jak zrobiłby wybór z listy.
-TRIAL("Ekran: OK w Options zakłada wybraną skórkę na korzeń, a nie tylko ją zapisuje") {
+// Saving a choice is not the same as putting it on, and the latter has to be asked about separately,
+// because that is what is visible. The skin goes onto the root after OK, even before the settings
+// file touches the disk. The value enters the window behind its back through `revert()`, because the
+// window takes its values from the store, just as a choice from the list would.
+TRIAL("Screen: OK in Options puts the chosen skin on the root, not only saves it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -874,7 +885,7 @@ TRIAL("Ekran: OK w Options zakłada wybraną skórkę na korzeń, a nie tylko j�
 
     ought(one.dispatch(ok));
 
-    // Skórkę czyta pula — zakłada się, gdy przyjdzie.
+    // The pool reads the skin; it goes on when it arrives.
     ought(awaited(loop, [&one] { return !one.skin().style("talcite.normal").foreground.transparent; }));
 
     const talcite::Style got = one.skin().style("talcite.normal");
@@ -888,11 +899,11 @@ TRIAL("Ekran: OK w Options zakłada wybraną skórkę na korzeń, a nie tylko j�
     std::filesystem::remove(twa::skins::where() / "proba.json", why);
 }
 
-// Wykaz w oknie pokazuje to, co stoi w ustawieniach, także wtedy, gdy pliku tej skórki nie ma —
-// inaczej okno po cichu przestawiłoby człowieka na pierwszą z brzegu, a OK by to utrwaliło.
-// OK na skórce bez pliku zapisuje ją (tak człowiek postanowił) i mówi komunikatem z nazwą pliku,
-// że założyć się jej nie dało.
-TRIAL("Ekran: Options pokazuje wybraną skórkę, choćby jej pliku nie było") {
+// The list in the window shows what stands in the settings even when that skin's file is missing;
+// otherwise the window would quietly switch the user to the first one at hand, and OK would make it
+// stick. OK on a skin without a file saves it (that is what the user decided) and says in a message
+// with the file name that it could not be put on.
+TRIAL("Screen: Options shows the chosen skin even when its file is missing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -922,11 +933,11 @@ TRIAL("Ekran: Options pokazuje wybraną skórkę, choćby jej pliku nie było") 
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Cannot read the skin file"); }));
 }
 
-// --- Półka ------------------------------------------------------------------------------------
+// --- Shelf --------------------------------------------------------------------------------------
 
-// Katalog na półce dostaje soczewkę razem z treścią — jednym `hold`, przez pętlę. Bez półki
-// w ustawieniach ten sam katalog jest zwykłym katalogiem i `item()` milczy.
-TRIAL("Ekran: visit na półce oddaje panelowi pozycje, poza półką nie") {
+// A folder on a shelf gets its lens together with its content, in one `hold`, through the loop.
+// Without a shelf in the settings the same folder is an ordinary folder and `item()` is silent.
+TRIAL("Screen: visit on a shelf gives the panel items, outside a shelf it does not") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -965,12 +976,12 @@ TRIAL("Ekran: visit na półce oddaje panelowi pozycje, poza półką nie") {
     same(one.left()->items().front().card.identity.title, std::string{"Heat"});
 }
 
-// Okno `Library settings...` z menu `Command`: rozpoznanie na puli, potem okno z dziedziną
-// i układem; OK zakłada `.twa` w katalogu czynnego panelu, dopisuje go do spisu w ustawieniach
-// i po zapisie odwiedza katalog na nowo, więc soczewka pokazuje się od razu; Esc nie zmienia
-// niczego. Bez NFO układ to
-// `neutral`, a wiersz pod polami mówi, że NFO nie znaleziono.
-TRIAL("Ekran: Library settings z menu Command rozpoznaje katalog i zakłada bibliotekę") {
+// The `Library settings...` window from the `Command` menu: recognition on the pool, then a window
+// with the realm and the layout. OK makes `.twa` in the active panel's folder, adds it to the list in
+// the settings and after the write visits the folder again, so the lens shows at once; Esc changes
+// nothing. Without NFO the layout is `neutral`, and the line under the fields says that no NFO was
+// found.
+TRIAL("Screen: Library settings from the Command menu recognizes the folder and makes a library") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1023,7 +1034,7 @@ TRIAL("Ekran: Library settings z menu Command rozpoznaje katalog i zakłada bibl
     ought(one.modals()->current() == nullptr);
     ought(settings.changed("libraries"));
 
-    // Plik ustawień pisze pula — dochodzi po kilku obrotach pętli.
+    // The pool writes the settings file; it arrives after a few turns of the loop.
     ought(awaited(loop, [&settings] {
         const std::string text = peeked(settings.where());
 
@@ -1042,8 +1053,8 @@ TRIAL("Ekran: Library settings z menu Command rozpoznaje katalog i zakłada bibl
 
     same(one.left()->items().size(), std::size_t{1});
 
-    // Drugi raz na tym samym katalogu zastępuje wpis, nie dokłada drugiego; okno mówi już
-    // o istniejącej bibliotece.
+    // A second time on the same folder replaces the entry instead of adding another; the window now
+    // speaks of an existing library.
     wanted->pick();
 
     ought(opened(loop, one));
@@ -1054,8 +1065,8 @@ TRIAL("Ekran: Library settings z menu Command rozpoznaje katalog i zakłada bibl
     same((settings.get<std::vector<std::map<std::string, std::string>>>("libraries").size()),
          std::size_t{1});
 
-    // Forget na jedynej bibliotece: lista wraca do wbudowanej, a wpis schodzi z magazynu — plik trzyma
-    // same odstępstwa, więc nie `"libraries": []`.
+    // Forget on the only library: the list returns to the default, and the entry leaves the store;
+    // the file keeps only departures from the defaults, so not `"libraries": []`.
     wanted->pick();
 
     ought(opened(loop, one));
@@ -1067,8 +1078,8 @@ TRIAL("Ekran: Library settings z menu Command rozpoznaje katalog i zakłada bibl
     ought(settings.get<std::vector<std::map<std::string, std::string>>>("libraries").empty());
     ought(!settings.changed("libraries"));
 
-    // **Zapomnienie nie niszczy historii**: `.twa` zostaje ze znacznikiem, a soczewka gaśnie.
-    // Ponowne założenie wraca do tego samego katalogu — z historią, która w nim leżała.
+    // Forgetting does not destroy history: `.twa` stays with a marker, and the lens goes out. Making
+    // the library again returns to the same folder, with the history that lay in it.
     ought(awaited(loop, [&where] {
         const std::string text = peeked(where / ".twa" / "library.json");
 
@@ -1093,8 +1104,9 @@ TRIAL("Ekran: Library settings z menu Command rozpoznaje katalog i zakłada bibl
     ought(awaited(loop, [&] { return !one.left()->items().empty(); }));
     ought(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
 
-    // Wpis w spisie zapisany inną pisownią tej samej ścieżki (`…/./nazwa`) to ta sama biblioteka:
-    // okno mówi o istniejącej, a OK zastępuje wpis, zamiast dołożyć drugi.
+    // An entry in the list written with another spelling of the same path (…/./name) is the same
+    // library: the window speaks of an existing one, and OK replaces the entry instead of adding a
+    // second one.
     const std::string spelled = talcite::fs::to_string(where.parent_path() / "." / where.filename());
 
     settings.set("libraries", std::vector<std::map<std::string, std::string>>{
@@ -1114,10 +1126,11 @@ TRIAL("Ekran: Library settings z menu Command rozpoznaje katalog i zakłada bibl
     same(again.front().root, where);
 }
 
-// Okno karty: `Command → Card...` i Alt+C na pozycji pod wskazaniem otwierają je bez czytania
-// dysku; na `..` i poza półką nic. `Write` idzie przez pętlę, a po zamknięciu ekran czyta
-// katalog na nowo — panel pokazuje tytuł z NFO, nie z nazwy.
-TRIAL("Ekran: Card z menu Command i Alt+C otwiera kartę pozycji, a po zapisie panel widzi NFO") {
+// The card window: Command → Card... and Alt+C on the item under the cursor open it without reading
+// the disk; on .. and outside a shelf nothing opens. `Write` goes through the loop, and after the
+// window closes the screen reads the folder again, so the panel shows the title from the NFO, not
+// from the name.
+TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and after writing the panel sees the NFO") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1140,7 +1153,7 @@ TRIAL("Ekran: Card z menu Command i Alt+C otwiera kartę pozycji, a po zapisie p
 
     talcite::ui::KeyEvent carded{talcite::ui::Key{U'c', talcite::ui::Mods{.alt = true}}};
 
-    // Poza półką i na `..` nic się nie otwiera.
+    // Outside a shelf and on .. nothing opens.
     ought(one.dispatch(carded));
     ought(one.modals()->current() == nullptr);
 
@@ -1194,7 +1207,8 @@ TRIAL("Ekran: Card z menu Command i Alt+C otwiera kartę pozycji, a po zapisie p
 
     ought(card != nullptr);
 
-    // Tytuł z pola idzie do NFO; po zapisie panel czyta katalog na nowo i pokazuje go zamiast nazwy.
+    // The title from the field goes into the NFO; after the write the panel reads the folder again
+    // and shows it instead of the name.
     std::vector<talcite::ui::Field*> fields;
 
     const std::function<void(talcite::ui::Node&)> gathered = [&](talcite::ui::Node& under) {
@@ -1209,8 +1223,8 @@ TRIAL("Ekran: Card z menu Command i Alt+C otwiera kartę pozycji, a po zapisie p
 
     fields[0]->text("Gorączka");
 
-    // Ognisko stoi w polu tytułu, więc litera aktywna poszłaby w tekst — jak w opcjach z polem
-    // Find; `Write` idzie przyciskiem (Tab do niego albo mysz).
+    // The focus stands in the title field, so the active letter would go into the text, as in the
+    // options with the Find field; `Write` is pressed as a button (Tab to it, or the mouse).
     talcite::ui::Button* write = nullptr;
 
     const std::function<void(talcite::ui::Node&)> sought = [&](talcite::ui::Node& under) {
@@ -1236,10 +1250,11 @@ TRIAL("Ekran: Card z menu Command i Alt+C otwiera kartę pozycji, a po zapisie p
     same(one.left()->items().front().card.identity.title, std::string{"Gorączka"});
 }
 
-// Strona `Libraries` w opcjach: `Add` zamyka opcje i prosi ekran o okno biblioteki dla katalogu
-// czynnego panelu; `Edit` — dla korzenia wpisu, i okno mówi wtedy o istniejącej bibliotece.
-// Zdarzenie idzie z okna w zasłonach w górę do ekranu — tylko on ma pulę i zasłony.
-TRIAL("Ekran: Add i Edit ze strony bibliotek w opcjach otwierają okno biblioteki") {
+// The Libraries page in the options: `Add` closes the options and asks the screen for the library
+// window for the active panel's folder; `Edit` does so for the entry's root, and the window then
+// speaks of an existing library. The event goes from the window in the curtains up to the screen,
+// since only the screen has the pool and the curtains.
+TRIAL("Screen: Add and Edit on the libraries page of the options open the library window") {
     twa::Settings settings;
 
     shipped("twilight-dark");
@@ -1295,8 +1310,9 @@ TRIAL("Ekran: Add i Edit ze strony bibliotek w opcjach otwierają okno bibliotek
 
     same(settings.get<Listed>("libraries").size(), std::size_t{1});
 
-    // Opis biblioteki kładzie się w puli; `Edit` pyta dysk, więc czekamy, aż opis stanie — inaczej
-    // okno bywało jeszcze oknem zakładania (co kilkadziesiąt przebiegów, pod obciążeniem częściej).
+    // The library's description is written on the pool, and `Edit` asks the disk, so we wait until
+    // the description is in place; otherwise, under load, the window may still be the one for making
+    // a new library.
     ought(awaited(loop, [&where] { return stdfs::exists(where / ".twa" / "library.json"); }));
 
     options->pick();
@@ -1328,8 +1344,8 @@ TRIAL("Ekran: Add i Edit ze strony bibliotek w opcjach otwierają okno bibliotek
     ought(one.modals()->current() == nullptr);
     same(settings.get<Listed>("libraries").size(), std::size_t{1});
 
-    // `Forget` na stronie i OK: biblioteka schodzi ze spisu i **z dysku** — `.twa` dostaje znacznik
-    // zapomnienia, bo inaczej panel dalej by ją widział. Historia leży dalej.
+    // `Forget` on the page and OK: the library leaves the list and the disk, since `.twa` gets the
+    // forgotten marker; otherwise the panel would still see it. The history stays where it is.
     ought(awaited(loop, [&] { return !one.left()->items().empty(); }));
 
     options->pick();
@@ -1365,10 +1381,10 @@ TRIAL("Ekran: Add i Edit ze strony bibliotek w opcjach otwierają okno bibliotek
     ought(awaited(loop, [&] { return one.left()->items().empty(); }));
 }
 
-// F4 na pliku: edytor to osobny ekran, którego panele nie znają — ekran mówi `EditEvent` ze
-// ścieżką, a ekran edytora tworzy ten, kto trzyma ekrany. Na katalogu nic. Panele zostają
-// w drzewie i dalej biorą klawisze.
-TRIAL("Ekran: F4 na pliku mówi EditEvent ze ścieżką, na katalogu nic") {
+// F4 on a file: the editor is a separate screen the panels do not know, so the screen announces
+// `EditEvent` with the path, and whoever holds the screens makes the editor screen. On a folder,
+// nothing. The panels stay in the tree and keep taking keys.
+TRIAL("Screen: F4 on a file announces EditEvent with the path, on a folder nothing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1393,13 +1409,13 @@ TRIAL("Ekran: F4 na pliku mówi EditEvent ze ścieżką, na katalogu nic") {
 
     talcite::ui::KeyEvent edit{talcite::ui::Key{talcite::ui::Code::f4}};
 
-    // Wiersz 1 to `podkatalog`.
+    // Row 1 is `podkatalog`.
     one.left()->table()->which(1);
 
     ought(one.dispatch(edit));
     ought(asked.empty());
 
-    // Wiersz 2 to `plik.txt`.
+    // Row 2 is plik.txt.
     one.left()->table()->which(2);
 
     ought(one.dispatch(edit));
@@ -1409,9 +1425,9 @@ TRIAL("Ekran: F4 na pliku mówi EditEvent ze ścieżką, na katalogu nic") {
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Left"));
 }
 
-// Po OK w opcjach ekran mówi `PreferencesEvent` — opcje dotyczą też edytora, którego panele nie znają.
-// Cancel nic nie mówi.
-TRIAL("Ekran: OK w Options mówi PreferencesEvent, Cancel nic") {
+// After OK in the options the screen announces `PreferencesEvent`, since the options also concern
+// the editor, which the panels do not know. Cancel announces nothing.
+TRIAL("Screen: OK in Options announces PreferencesEvent, Cancel nothing") {
     twa::Settings settings;
 
     shipped("twilight-dark");
@@ -1454,12 +1470,13 @@ TRIAL("Ekran: OK w Options mówi PreferencesEvent, Cancel nic") {
     ought(one.dispatch(ok));
     ought(one.modals()->current() == nullptr);
 
-    // `PreferencesEvent` idzie, gdy skórka po opcjach już przyszła — ekrany stroją się tą samą.
+    // `PreferencesEvent` goes out once the skin after the options has arrived, so the screens are
+    // tuned with the same one.
     ought(awaited(loop, [&told] { return told == 1; }));
     same(told, 1);
 
-    // Skórka, której nie da się wczytać: komunikat, a opcje i tak są zatwierdzone — ekrany stroją
-    // się resztą ustawień, a skórka zostaje, jaka była.
+    // A skin that cannot be read: a message, and the options are confirmed anyway; the screens are
+    // tuned with the rest of the settings, and the skin stays as it was.
     settings.set("appearance", "skin", "nie-ma-takiej");
 
     wanted->pick();
@@ -1470,16 +1487,16 @@ TRIAL("Ekran: OK w Options mówi PreferencesEvent, Cancel nic") {
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Cannot read the skin file"));
 }
 
-// Język na żywo: OK z innym językiem czyta go na puli, a gdy już mówi, ekran składa od nowa pasek
-// menu, pasek klawiszy i przesianie paneli (nagłówki, `UP--DIR` w wierszu i w wierszu stanu).
-// `PreferencesEvent` idzie po tym, więc ekrany strojone przez `Program` składają swoje paski już
-// z nowego. Język, którego nie da się wczytać (bez angielskiego): komunikat, dawne słowa zostają,
-// opcje i tak są zatwierdzone.
-TRIAL("Ekran: OK z innym językiem składa menu, pasek klawiszy i panele od nowa") {
+// Language live: OK with another language reads it on the pool, and once it speaks, the screen
+// rebuilds the menu bar, the key bar and the panels' sieve (headers, `UP--DIR` in the row and in
+// the status line). `PreferencesEvent` goes out after that, so the screens tuned by `Program` build
+// their bars from the new one. A language that cannot be read (without English): a message, the
+// old words stay, and the options are confirmed anyway.
+TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the panels") {
     twa::Settings settings;
 
-    // OK zakłada skórkę z ustawień, więc jej plik musi być — dawniej zostawiały go próby, które biegły
-    // wcześniej, a próba puszczona sama dostawała okno błędu zamiast opcji.
+    // OK puts on the skin from the settings, so its file has to exist; without it, a trial run on its
+    // own would get an error window instead of the options.
     shipped("twilight-dark");
 
     talcite::Loop loop;
@@ -1543,12 +1560,12 @@ TRIAL("Ekran: OK z innym językiem składa menu, pasek klawiszy i panele od nowa
     ought(anywhere(shown, "Nazwa"));
     ought(anywhere(shown, "W-GÓRĘ"));
 
-    // Złożone od nowa, nie dołożone: tyle samo menu i pól co przy urodzeniu.
+    // Rebuilt, not added to: as many menus and fields as at the start.
     same(one.menubar()->menus().size(), std::size_t{5});
     same(one.legend()->items().size(), std::size_t{10});
 
-    // Bez angielskiego: `Lang` odrzuca i zostaje przy dawnych słowach, a ekran to mówi. Plik znika
-    // po otwarciu okna, bo inaczej angielskiego nie byłoby na liście wyboru.
+    // Without English: `Lang` refuses and keeps the old words, and the screen says so. The file goes
+    // away after the window opens, because otherwise English would not be on the list of choices.
     window = opened();
 
     stdfs::rename(twa::Lang::where() / "en-US.json", twa::Lang::where() / "en-US.json.odlozony", why);
@@ -1571,10 +1588,10 @@ TRIAL("Ekran: OK z innym językiem składa menu, pasek klawiszy i panele od nowa
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// Karta ma skrót własny twa, więc w języku człowieka: po polsku Alt+K, a Alt+C nic nie robi.
-// Menu i pomoc pokazują ten sam klawisz. Skrót, który trafiłby w któryś z klawiszy MC, przegrałby
-// z nim i karta by się nie otworzyła — ta próba jest więc też próbą zderzeń dla polskiego.
-TRIAL("Ekran: po polsku karta jest pod Alt+K, a menu i pomoc mówią to samo") {
+// The card has a shortcut of twa's own, so it is in the user's language: in Polish Alt+K, and Alt+C
+// does nothing. The menu and the help show the same key. A shortcut that hit one of MC's keys would
+// lose to it and the card would not open, so this trial is also a collision check for Polish.
+TRIAL("Screen: in Polish the card is under Alt+K, and the menu and the help say the same") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1634,11 +1651,11 @@ TRIAL("Ekran: po polsku karta jest pod Alt+K, a menu i pomoc mówią to samo") {
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// **Każdy dołączony język od startu do karty** (C1). Ekran staje, menu i pomoc się otwierają,
-// a karta jest pod skrótem z pliku języka — skrót, który trafiłby w któryś z klawiszy MC,
-// przegrałby z nim i karta by się nie otworzyła. To ta sama próba zderzeń, co po polsku,
-// dla każdego języka naraz; ten, który przyjdzie z nowym plikiem, przechodzi przez nią sam.
-TRIAL("Ekran: w każdym dołączonym języku ekran staje, a karta jest pod skrótem z pliku") {
+// Every shipped language from the start to the card. The screen comes up, the menu and the help
+// open, and the card is under the shortcut from the language file; a shortcut that hit one of MC's
+// keys would lose to it and the card would not open. This is the same collision check as for
+// Polish, for every language at once; one that comes with a new file goes through it by itself.
+TRIAL("Screen: in every shipped language the screen comes up, and the card is under the shortcut from the file") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1681,8 +1698,8 @@ TRIAL("Ekran: w każdym dołączonym języku ekran staje, a karta jest pod skró
 
         ought(one.left()->item() != nullptr);
 
-        // Każdy klawisz wpisu — w rosyjskim i ukraińskim drugi to litera cyrylicy na tym samym
-        // klawiszu fizycznym.
+        // Every key of the entry; in Russian and Ukrainian the second one is the Cyrillic letter on
+        // the same physical key.
         const std::vector<talcite::ui::Key> cards = twa::keys_from(twa::Lang::instance().get("command", "card", "shortcut"));
 
         ought(!cards.empty());
@@ -1691,7 +1708,7 @@ TRIAL("Ekran: w każdym dołączonym języku ekran staje, a karta jest pod skró
             talcite::ui::KeyEvent asked{card};
 
             if (!one.dispatch(asked) || dynamic_cast<twa::ui::CardDialog*>(one.modals()->current()) == nullptr)
-                ::proving::fell(__FILE__, __LINE__, code + ": karta nie otwiera się pod " + to_string(card));
+                ::proving::fell(__FILE__, __LINE__, code + ": the card does not open under " + to_string(card));
 
             one.modals()->close();
         }
@@ -1701,8 +1718,8 @@ TRIAL("Ekran: w każdym dołączonym języku ekran staje, a karta jest pod skró
 
         one.modals()->close();
 
-        // F9 bierze pasek, strzałka w dół rozwija pierwsze menu — lewego panelu — a w nim stoi
-        // lista plików.
+        // F9 takes the bar, the down arrow unfolds the first menu, the left panel's, and the file
+        // listing stands in it.
         ought(!anywhere(one.render({{0, 0}, {80, 24}}), twa::Lang::instance().get("panel", "listing", "text")));
         ought(pressed(one, talcite::ui::Code::f9));
         ought(pressed(one, talcite::ui::Code::down));
@@ -1712,13 +1729,13 @@ TRIAL("Ekran: w każdym dołączonym języku ekran staje, a karta jest pod skró
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// **Nagłówki kolumn i napisy w kolumnie rozmiaru mieszczą się w każdym języku** (C2). Kolumny poza
-// nazwą i tytułem mają stałą szerokość (rozmiar 7, czas 12, rok 9, gatunek 16, minuty 5,
-// klasyfikacja 7), a za długi nagłówek ucina się wielokropkiem — tak wyszły na sprzęcie
-// „Änderungszeit" i „Dimensione". Wszystkie kolumny naraz, w panelu na tyle szerokim, że nazwa
-// i tytuł mają miejsce, z katalogiem nadrzędnym i podkatalogiem w wykazie, bo ich napisy stoją
-// w kolumnie rozmiaru. Kolumna wolnego miejsca w „Ten komputer" ma szerokość rozmiaru.
-TRIAL("Ekran: w każdym dołączonym języku nagłówki kolumn się mieszczą") {
+// Column headers and the texts in the size column fit in every language. The columns other than
+// name and title have a fixed width (size 7, time 12, year 9, genre 16, minutes 5, rating 7), and a
+// header that is too long is cut with an ellipsis, as "Änderungszeit" and "Dimensione" would be.
+// All columns at once, in a panel wide enough for the name and the title to have room, with the
+// parent folder and a subfolder in the listing, because their texts stand in the size column. The
+// free space column in This computer has the width of the size column.
+TRIAL("Screen: in every shipped language the column headers fit") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1769,12 +1786,12 @@ TRIAL("Ekran: w każdym dołączonym języku nagłówki kolumn się mieszczą") 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// **Nagłówek z porządkiem i odstęp między kolumnami** (U6). Kolumna porządku niesie znak kierunku
-// przed tytułem, więc nagłówek kolumny o stałej szerokości, po której da się sortować (rozmiar,
-// czas), zostawia na niego kratkę — inaczej ucinałby się wielokropkiem. Ta sama kratka trzyma
-// odstęp: dwie kolumny wyrównane do prawej stykały się jedną spacją i „Размер Время правки"
-// czytało się jak jeden napis. Każdy język, porządek po rozmiarze i po czasie, w obie strony.
-TRIAL("Ekran: nagłówek z porządkiem mieści się i nie styka z sąsiednim w każdym języku") {
+// A header with the sort order, and the gap between columns. The sort column carries a direction
+// mark before its title, so the header of a fixed-width column that can be sorted by (size, time)
+// leaves a cell for it; otherwise it would be cut with an ellipsis. The same cell keeps the gap: two
+// right-aligned columns would otherwise touch with a single space, and "Размер Время правки" would
+// read as one text. Every language, sorted by size and by time, both ways.
+TRIAL("Screen: a header with the sort order fits and does not touch its neighbor in every language") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1831,9 +1848,9 @@ TRIAL("Ekran: nagłówek z porządkiem mieści się i nie styka z sąsiednim w k
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// Każdy panel ma swoją bibliotekę: karta z prawego panelu idzie z biblioteki prawego, nawet gdy
-// lewy stoi poza wszelką półką.
-TRIAL("Ekran: karta z prawego panelu bierze bibliotekę prawego") {
+// Each panel has its own library: the card from the right panel comes from the right panel's
+// library, even when the left one stands outside any shelf.
+TRIAL("Screen: the card from the right panel takes the right panel's library") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1876,9 +1893,9 @@ TRIAL("Ekran: karta z prawego panelu bierze bibliotekę prawego") {
     ought(dynamic_cast<twa::ui::CardDialog*>(one.modals()->current()) != nullptr);
 }
 
-// Katalog w głębi biblioteki nie jest nią samą: okno mówi o zakładaniu nowej, zagnieżdżonej,
-// a nie o bibliotece, w której leży.
-TRIAL("Ekran: okno biblioteki w podkatalogu biblioteki zakłada nową, zagnieżdżoną") {
+// A folder deep inside a library is not the library itself: the window speaks of making a new,
+// nested library, not of the library it lies in.
+TRIAL("Screen: the library window in a library's subfolder makes a new, nested one") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1913,9 +1930,9 @@ TRIAL("Ekran: okno biblioteki w podkatalogu biblioteki zakłada nową, zagnieżd
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Library settings"));
 }
 
-// Kolumny z ustawień od urodzenia: ekran podaje je panelom, zanim cokolwiek wejdzie, więc nagłówek
-// stoi już przy pierwszej klatce, bez czytania katalogu.
-TRIAL("Ekran: kolumny z ustawień od urodzenia, przed pierwszym katalogiem") {
+// Columns from the settings from the start: the screen passes them to the panels before anything
+// comes in, so the header stands at the first frame, without reading a folder.
+TRIAL("Screen: columns from the settings from the start, before the first folder") {
     twa::Settings settings;
 
     settings.set("panel", "columns", std::vector<std::string>{"name", "year"});
@@ -1928,9 +1945,10 @@ TRIAL("Ekran: kolumny z ustawień od urodzenia, przed pierwszym katalogiem") {
     ought(!anywhere(shown, "Size"));
 }
 
-// Okno opcji ustawień nie pisze: zmiana w oknie trafia do magazynu dopiero wtedy, gdy ekran po OK
-// każe oknu nałożyć ją na swoje `Settings&` — a po Cancel nie trafia wcale.
-TRIAL("Ekran: zmianę z okna opcji nakłada ekran po OK, po Cancel nic") {
+// The options window does not write settings: a change in the window reaches the store only when
+// the screen, after OK, tells the window to apply it to its `Settings&`; after Cancel it does not
+// reach it at all.
+TRIAL("Screen: the screen applies a change from the options window after OK, after Cancel nothing") {
     twa::Settings settings;
 
     shipped("twilight-dark");
@@ -1975,8 +1993,8 @@ TRIAL("Ekran: zmianę z okna opcji nakłada ekran po OK, po Cancel nic") {
     ought(settings.get<bool>("appearance", "dropdown"));
     ought(one.menubar()->dropdown());
 
-    // Zapis po OK idzie pulą. Próba czeka, aż plik go ma — spóźniony trafiłby w plik ustawień
-    // następnej próby (tak padała pod ASan próba uszkodzonego pliku).
+    // The write after OK goes through the pool. The trial waits until the file has it; a late write
+    // would land in the settings file of the next trial.
     ought(awaited(loop, [&settings] {
         const std::string text = peeked(settings.where());
 
@@ -1984,9 +2002,9 @@ TRIAL("Ekran: zmianę z okna opcji nakłada ekran po OK, po Cancel nic") {
     }));
 }
 
-// Zmiana ustawień z ekranu przy uszkodzonym pliku: plik zostaje nietknięty, a człowiek dostaje
-// komunikat, zamiast dowiedzieć się przy następnym starcie, że zmiana przepadła.
-TRIAL("Ekran: zapis ustawień przy uszkodzonym pliku kończy się komunikatem") {
+// Changing settings from the screen with a damaged file: the file stays untouched, and the user
+// gets a message instead of learning at the next start that the change was lost.
+TRIAL("Screen: writing settings with a damaged file ends with a message") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2005,7 +2023,7 @@ TRIAL("Ekran: zapis ustawień przy uszkodzonym pliku kończy się komunikatem") 
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    // Alt+kropka przełącza ukryte i zapisuje.
+    // Alt+period toggles hidden files and saves.
     talcite::ui::KeyEvent hide{talcite::ui::Key{U'.', talcite::ui::Mods{.alt = true}}};
 
     ought(one.dispatch(hide));

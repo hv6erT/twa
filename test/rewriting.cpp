@@ -24,17 +24,20 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Świeży katalog na każdą próbę; licznik zamiast nazwy próby, bo ścieżki w próbach mają być nudne.
+// A fresh directory for every trial; a counter instead of the trial's name, because paths in
+// trials should be boring.
 stdfs::path nook() {
     static std::atomic<int> counted{0};
 
     return nooked("twa-przepis-" + std::to_string(counted.fetch_add(1)));
 }
 
+// Writes the text into a file, replacing what was there.
 void planted(const stdfs::path& where, std::string_view text) {
     std::ofstream{where, std::ios::binary} << text;
 }
 
+// The whole contents of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
@@ -46,7 +49,7 @@ std::string inside(const stdfs::path& where) {
 }
 
 
-// Cały zapis: otwarcie, kawałki po kolei, domknięcie.
+// A whole write: open, the pieces in order (three bytes each), seal.
 Rewrite rewritten(const stdfs::path& where, Rewrite::Way way, std::string_view text) {
     const Rewrite one{where, way};
 
@@ -59,7 +62,8 @@ Rewrite rewritten(const stdfs::path& where, Rewrite::Way way, std::string_view t
     return one;
 }
 
-// Pliki `.new` w katalogu — po udanym zapisie i po sprzątnięciu nie ma ich wcale.
+// The number of `.new` files in the directory; after a successful write and after cleanup there
+// are none at all.
 std::size_t leftovers(const stdfs::path& folder) {
     std::size_t many = 0;
 
@@ -71,7 +75,7 @@ std::size_t leftovers(const stdfs::path& folder) {
 
 }
 
-TRIAL("Przepis: słowa ustawienia — safe, auto, direct, a nieznane to auto") {
+TRIAL("Rewrite: the setting's words are safe, auto and direct, and an unknown one is auto") {
     same(static_cast<int>(Rewrite::way_of("safe")), static_cast<int>(Rewrite::Way::safe));
     same(static_cast<int>(Rewrite::way_of("auto")), static_cast<int>(Rewrite::Way::automatic));
     same(static_cast<int>(Rewrite::way_of("direct")), static_cast<int>(Rewrite::Way::direct));
@@ -79,7 +83,7 @@ TRIAL("Przepis: słowa ustawienia — safe, auto, direct, a nieznane to auto") {
     same(static_cast<int>(Rewrite::way_of("")), static_cast<int>(Rewrite::Way::automatic));
 }
 
-TRIAL("Przepis: zwykły plik idzie obok i przemianowaniem, nic nie zostaje") {
+TRIAL("Rewrite: a regular file goes through a side file and a rename, nothing is left behind") {
     const stdfs::path where = nook();
     const stdfs::path one = where / "plik.txt";
 
@@ -92,7 +96,7 @@ TRIAL("Przepis: zwykły plik idzie obok i przemianowaniem, nic nie zostaje") {
     same(leftovers(where), std::size_t{0});
 }
 
-TRIAL("Przepis: nowy plik powstaje, także przez direct") {
+TRIAL("Rewrite: a new file gets created, also with direct") {
     const stdfs::path where = nook();
 
     (void)rewritten(where / "nowy.txt", Rewrite::Way::automatic, "abc");
@@ -103,7 +107,7 @@ TRIAL("Przepis: nowy plik powstaje, także przez direct") {
     same(leftovers(where), std::size_t{0});
 }
 
-TRIAL("Przepis: katalog zamiast pliku odrzuca otwarcie") {
+TRIAL("Rewrite: a directory in place of a file rejects the open") {
     const stdfs::path where = nook();
 
     stdfs::create_directories(where / "katalog");
@@ -113,9 +117,9 @@ TRIAL("Przepis: katalog zamiast pliku odrzuca otwarcie") {
 
 #ifndef _WIN32
 
-// Zapis obok i przemianowanie na potoku nazwanym zamieniłyby go w zwykły plik — a zapis wprost
-// czekałby na czytelnika w nieskończoność. Nie-plik odmawia od razu i niczego nie zostawia.
-TRIAL("Przepis: potok nazwany odrzuca otwarcie i zostaje potokiem") {
+// A side file and a rename would turn a named pipe into a regular file, and a direct write would
+// wait for a reader forever. A non-file refuses at once and leaves nothing behind.
+TRIAL("Rewrite: a named pipe rejects the open and stays a pipe") {
     const stdfs::path where = nook();
     const stdfs::path pipe = where / "potok";
 
@@ -129,8 +133,8 @@ TRIAL("Przepis: potok nazwany odrzuca otwarcie i zostaje potokiem") {
 
 #endif
 
-// Dwa zapisy tego samego pliku naraz nie dzielą pliku obok: nazwa ma losowy człon.
-TRIAL("Przepis: plik obok ma za każdym razem inną nazwę") {
+// Two writes of the same file at once do not share a side file: its name has a random part.
+TRIAL("Rewrite: the side file has a different name every time") {
     const stdfs::path where = nook();
     const stdfs::path one = where / "plik.txt";
 
@@ -148,8 +152,9 @@ TRIAL("Przepis: plik obok ma za każdym razem inną nazwę") {
     second.drop();
 }
 
-// Porzucony zapis: cel nietknięty, plik obok znika — w puli, więc chwilę czekamy.
-TRIAL("Przepis: drop zostawia cel i sprząta plik obok") {
+// An abandoned write: the target is untouched and the side file goes away, on the pool, so the
+// trial waits a moment.
+TRIAL("Rewrite: drop leaves the target and cleans up the side file") {
     const stdfs::path where = nook();
     const stdfs::path one = where / "plik.txt";
 
@@ -161,7 +166,7 @@ TRIAL("Przepis: drop zostawia cel i sprząta plik obok") {
     made.write(talcite::bytes("połowa")).await();
     made.drop();
 
-    // Nikt nie wraca stąd na pętlę, więc dzwonek nie zadzwoni — `awaited` sprawdza co chwilę.
+    // Nothing comes back from here to the loop, so the bell will not ring; `awaited` polls instead.
     talcite::Loop loop;
 
     (void)awaited(loop, [&where] { return leftovers(where) == 0; });
@@ -172,9 +177,9 @@ TRIAL("Przepis: drop zostawia cel i sprząta plik obok") {
 
 #ifndef _WIN32
 
-// Twarde dowiązanie: `safe` je zrywa (druga nazwa zostaje przy starej treści), `auto` i `direct`
-// piszą wprost, więc obie nazwy widzą nową.
-TRIAL("Przepis: twarde dowiązanie — safe zrywa, auto i direct piszą wprost") {
+// A hard link: `safe` breaks it (the other name keeps the old contents), while `auto` and `direct`
+// write in place, so both names see the new contents.
+TRIAL("Rewrite: a hard link is broken by safe, while auto and direct write in place") {
     for (const Rewrite::Way way : {Rewrite::Way::safe, Rewrite::Way::automatic, Rewrite::Way::direct}) {
         const stdfs::path where = nook();
         const stdfs::path one = where / "plik.txt";
@@ -199,8 +204,8 @@ TRIAL("Przepis: twarde dowiązanie — safe zrywa, auto i direct piszą wprost")
     }
 }
 
-// Dowiązanie symboliczne zostaje dowiązaniem, a nowa treść ląduje w celu.
-TRIAL("Przepis: dowiązanie symboliczne zostaje, treść idzie do celu") {
+// A symbolic link stays a link, and the new contents land in its target.
+TRIAL("Rewrite: a symbolic link stays, the contents go to its target") {
     const stdfs::path where = nook();
     const stdfs::path real = where / "cel.txt";
     const stdfs::path link = where / "skrót.txt";
@@ -216,9 +221,9 @@ TRIAL("Przepis: dowiązanie symboliczne zostaje, treść idzie do celu") {
     same(leftovers(where), std::size_t{0});
 }
 
-// Prawa celu przechodzą na plik obok, więc skrypt nie traci `+x`, a plik zamknięty dla innych
-// nie otwiera się po zapisie.
-TRIAL("Przepis: plik po zapisie ma prawa celu") {
+// The target's permissions pass to the side file, so a script does not lose +x, and a file closed
+// to others does not open up after a write.
+TRIAL("Rewrite: after the write the file has the target's permissions") {
     const stdfs::path where = nook();
     const stdfs::path one = where / "skrypt.sh";
 
@@ -233,8 +238,9 @@ TRIAL("Przepis: plik po zapisie ma prawa celu") {
     same(stdfs::status(one).permissions(), wanted);
 }
 
-// Podane prawa są dla **nowego** pliku i idą przed pierwszym bajtem — tak `Store` chroni klucze.
-TRIAL("Przepis: podane prawa trafiają na plik obok, zanim pójdzie treść") {
+// Given permissions are for the new file and are applied before the first byte; that is how
+// `Store` protects keys.
+TRIAL("Rewrite: given permissions reach the side file before the contents go") {
     const stdfs::path where = nook();
     const stdfs::path one = where / "ustawienia.json";
 

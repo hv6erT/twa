@@ -23,22 +23,25 @@
 #include "twa/convention.hpp"
 #include "unicode.hpp"
 
-// **Seriale w planie** (L9a): serial z dysku jest jedną pozycją planu, choćby leżał w kilku
-// miejscach — katalog serialu, paczki sezonów (`Show.S02.1080p`) i odcinki luzem
-// (`Show.S03E01.mkv`) o tym samym tytule składają się w jedno (`gathered`). Pozycja niesie swoje
-// odcinki (`Part`), a kroki liczy `shelved`: katalog serialu pod nazwą z układu, sezony w katalogach
-// sezonów, odcinki pod nazwą z kodem, z napisami i resztą towarzyszących. Dokładanie do katalogu,
-// który już stoi, kolizją nie jest; kolizją jest dopiero zajęty plik — wtedy ten jeden odcinek zostaje,
-// a reszta idzie. Plan czyta dysk wyłącznie w puli, jak reszta planu.
+// Series in the plan: a series on disk is one plan item, even when it lies in several places. The
+// series folder, season packs (Show.S02.1080p) and loose episodes (Show.S03E01.mkv) with the same
+// title are gathered into one (`gathered`). The item carries its episodes (`Part`), and `shelved`
+// computes the steps: the series folder under the name from the layout, seasons in season folders,
+// episodes under a name with their code, together with subtitles and the other companions. Adding
+// to a folder that already exists is not a clash; only an occupied file is, and then that one
+// episode stays while the rest go. The plan reads the disk only on the pool, like the rest of the
+// plan.
 namespace twa::shelf {
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
+// The path as UTF-8 text.
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
-// Ścieżka wewnątrz katalogu, gdy `one` w nim leży albo nim jest.
+// The path relative to the folder, when `one` lies in it or is the folder itself (then "."); nothing
+// otherwise.
 std::optional<stdfs::path> inside(const stdfs::path& one, const stdfs::path& folder) {
     const stdfs::path inner = one.lexically_normal().lexically_relative(folder.lexically_normal());
 
@@ -47,8 +50,8 @@ std::optional<stdfs::path> inside(const stdfs::path& one, const stdfs::path& fol
     return inner;
 }
 
-// Numer sezonu z nazwy katalogu w serialu: `Season 02`, `Specials`, `S02` albo paczka wstawiona
-// do serialu, jak przyszła.
+// The season number from the name of a folder in a series: Season 02, Specials, S02, or a pack put
+// into the series as it came.
 std::optional<int> season_of(std::string_view name, const Library& on) {
     if (const std::optional<int> count = seasoned(name, convention(on.layout))) return count;
 
@@ -57,6 +60,7 @@ std::optional<int> season_of(std::string_view name, const Library& on) {
     return std::nullopt;
 }
 
+// The identity of a season with the given number under the series.
 Identity season_under(const Identity& show, std::optional<int> number) {
     Identity made;
 
@@ -67,7 +71,7 @@ Identity season_under(const Identity& show, std::optional<int> number) {
     return made;
 }
 
-// Ten sam odcinek pod serialem, za którym idzie pozycja — numer sezonu zostaje.
+// The same episode under the series the item follows; the season number stays.
 Identity reparented(const Identity& episode, const Identity& show) {
     Identity made = episode;
 
@@ -76,7 +80,8 @@ Identity reparented(const Identity& episode, const Identity& show) {
     return made;
 }
 
-// Odcinki w katalogu — pliki wideo z kodem w nazwie, każdy pod sezonem ze swojego kodu.
+// Collects the episodes in a folder: video files with a code in the name, each under the season
+// from its own code.
 void collected(const stdfs::path& folder, const Identity& show, std::vector<Part>& into) {
     for (const Listed& one : listed(folder).all) {
         if (!one.file || unseen(one.path) || !film(one.path)) continue;
@@ -97,10 +102,10 @@ void collected(const stdfs::path& folder, const Identity& show, std::vector<Part
     }
 }
 
-// Klucz tytułu do składania: litery i cyfry bez wielkości, bez znaków ASCII między nimi —
-// `The.Office.US` i `The Office (US)` to ten sam serial. Poza ASCII klucz bez wielkości liter
-// i bez różnicy postaci Unicode (`unicode::caseless`), więc `Świat.według.Kiepskich` z macOS
-// spotyka `świat według kiepskich` spisany gdzie indziej.
+// The title key for gathering: letters and digits regardless of case, without the ASCII characters
+// between them, so The.Office.US and The Office (US) are the same series. Beyond ASCII the key
+// ignores case and Unicode normalization form (`unicode::caseless`), so Świat.według.Kiepskich from
+// macOS meets świat według kiepskich written elsewhere.
 std::string keyed(std::string_view title) {
     std::string made;
 
@@ -114,15 +119,17 @@ std::string keyed(std::string_view title) {
     return made;
 }
 
-// Ten sam serial: ten sam klucz tytułu, a rok — gdy znają go obie strony — ten sam.
+// The same series: the same title key, and the same year when both sides know it.
 bool akin(const Identity& one, const Identity& two) {
     return keyed(one.title) == keyed(two.title) &&
            (!one.years.from || !two.years.from || *one.years.from == *two.years.from);
 }
 
-// Odcinek z części ma zawsze sezon z numerem — tak go składa `collected` i rozpoznanie, a `valid` pilnuje.
+// The season number of a part. An episode in a part always has a numbered season: `collected` and
+// the recognition build it that way, and `valid` enforces it.
 int season_number(const Part& one) { return *one.identity.parent->number; }
 
+// The parts in order of season, episode number and source path.
 std::vector<const Part*> ordered(const std::vector<Part>& parts) {
     std::vector<const Part*> made;
 
@@ -136,11 +143,12 @@ std::vector<const Part*> ordered(const std::vector<Part>& parts) {
     return made;
 }
 
+// The folder with the inner path appended; an inner "." is the folder itself.
 stdfs::path joined(const stdfs::path& folder, const stdfs::path& inner) { return inner == "." ? folder : folder / inner; }
 
-// Przeniesienia katalogów zaplanowane wcześniej: `earlier` cofa ścieżkę z chwili kroku na dzisiejszy
-// dysk, `later` niesie dzisiejszą ścieżkę na miejsce w chwili kroku. Sam przeniesiony katalog wychodzi
-// pod nową nazwą bez dodatków — tak porównuje się go z katalogiem serialu.
+// Takes a path as it is at the moment of a step back to today's disk, undoing the folder moves
+// planned before it, newest first. A moved folder itself comes out under its old name with nothing
+// appended.
 stdfs::path earlier(stdfs::path relative, const std::vector<Moved>& shifts) {
     for (auto one = shifts.rbegin(); one != shifts.rend(); ++one)
         if (const std::optional<stdfs::path> inner = inside(relative, one->to)) relative = joined(one->from, *inner);
@@ -148,6 +156,9 @@ stdfs::path earlier(stdfs::path relative, const std::vector<Moved>& shifts) {
     return relative;
 }
 
+// Carries today's path to where it is at the moment of a step, applying the folder moves planned
+// before it. A moved folder itself comes out under its new name with nothing appended; that is how
+// it is compared with the series folder.
 stdfs::path later(stdfs::path relative, const std::vector<Moved>& shifts) {
     for (const Moved& one : shifts)
         if (const std::optional<stdfs::path> inner = inside(relative, one.from)) relative = joined(one.to, *inner);
@@ -155,18 +166,19 @@ stdfs::path later(stdfs::path relative, const std::vector<Moved>& shifts) {
     return relative;
 }
 
-// Rodzaj katalogu w korzeniu biblioteki według rozpoznania.
+// The kind of a folder in the library root according to the recognition.
 std::optional<Kind> kind_at(const stdfs::path& folder, const Library& on) {
     const std::optional<Identity> known = guessed(folder, on);
 
     return known ? std::optional{known->kind} : std::nullopt;
 }
 
-// **Katalog serialu w bibliotece.** Nazwa z układu — a gdy pod inną pisownią tych samych lat stoi
-// serial, to ten katalog: sam rok przy układzie z zakresem (`Show (2008)` dla zakończonego
-// `Show (2008-2013)`), zakres przy układzie bez zakresu albo otwarty zakres `Show (2008-)`, który
-// pisaliśmy przed L9b. Wszystkie mówią o tym samym serialu, a człowiek już jedną wybrał, więc
-// serial nie zmienia nazwy dla samej pisowni lat. Film pod inną pisownią serialem nie jest.
+// The series folder in the library. It is the name from the layout, unless a series stands under
+// another spelling of the same years, and then it is that folder: the year alone in a layout with
+// a range (Show (2008) for a finished Show (2008-2013)), the range in a layout without one, or the
+// open range Show (2008-). They all name the same series, and a person has already chosen one, so
+// the series is not renamed for the spelling of its years alone. A film under another spelling is
+// not a series.
 stdfs::path homed(const Identity& show, const Library& on) {
     const stdfs::path wanted = placed(show, on);
 
@@ -197,9 +209,9 @@ stdfs::path homed(const Identity& show, const Library& on) {
         if (path != wanted && kind_at(on.root / path, on) == Kind::series) return path;
     }
 
-    // Katalog serialu ze znacznikami (`Show (2008) [tvdbid-81189]`) to ten sam serial pod tą samą
-    // nazwą — znaczniki zostają, a serial się do niego dokłada. Nazwy bez nawiasów odpadają, zanim
-    // ktokolwiek zapyta dysk o rodzaj.
+    // A series folder with tags (Show (2008) [tvdbid-81189]) is the same series under the same
+    // name: the tags stay and the series is added to it. Names without brackets drop out before
+    // anyone asks the disk for the kind.
     spellings.push_back(text(wanted));
 
     std::error_code trouble;
@@ -219,12 +231,13 @@ stdfs::path homed(const Identity& show, const Library& on) {
     return wanted;
 }
 
-// Katalog sezonu pod katalogiem serialu, nazwą z układu.
+// The season folder under the series folder, named by the layout.
 stdfs::path season_at(const stdfs::path& to, const Identity& show, std::optional<int> number, const Library& on) {
     return to / placed(season_under(show, number), on).filename();
 }
 
-// Katalog serialu w bibliotece: pozycja, która się zaczyna od katalogu rozpoznanego jako serial.
+// Whether the path is a series folder in the library: an item that starts at a folder recognized
+// as a series.
 bool home_at(const stdfs::path& folder, const Library& on) {
     std::error_code why;
 
@@ -235,12 +248,13 @@ bool home_at(const stdfs::path& folder, const Library& on) {
     return known && known->kind == Kind::series;
 }
 
-// **Serial w bibliotece.** Katalog serialu, który nie stoi pod nazwą z układu, zmienia nazwę — chyba
-// że ta nazwa jest zajęta, a wtedy jego treść dokłada się do tamtego katalogu. Katalog z odcinkami
-// jednego sezonu — w serialu albo paczka w korzeniu — idzie w całości na miejsce sezonu, gdy go nie
-// ma; inaczej jego odcinki idą po jednym. Odcinek bierze swoje towarzyszące; jego cel albo cel
-// któregoś z nich zajęty przez coś innego to kolizja tego odcinka. Katalog, z którego wyszło
-// wszystko, idzie do kosza — wraz z pustymi podkatalogami, od najgłębszych.
+// A series in the library. A series folder that does not stand under the name from the layout is
+// renamed, unless that name is taken, and then its content is added to that folder. A folder with
+// the episodes of one season (in the series, or a pack in the root) moves whole to the season's
+// place when that place is free; otherwise its episodes move one by one. An episode takes its
+// companions along; its target, or the target of one of them, taken by something else is a clash
+// of that episode. A folder everything has left goes to the trash, together with its empty
+// subfolders, deepest first.
 Laid tidied(const Library& on, const Placement& one, const Identity& show) {
     const stdfs::path root = on.root;
 
@@ -279,7 +293,8 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
 
     const bool renamed_home = !shifts.empty();
 
-    // Plik albo film w miejscu katalogu serialu blokuje cały serial — do filmu sezonów się nie dokłada.
+    // A file or a film in the place of the series folder blocks the whole series; seasons are not
+    // added to a film.
     if (standing && !renamed_home && (!folder_at(to) || kind_at(root / to, on) == Kind::movie)) {
         made.clashes.push_back(Clash{to, {one.from}});
 
@@ -293,8 +308,8 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
     for (const auto& [folder, parts] : held) {
         if (folder.empty() || (home && folder == *home) || folder == to) continue;
 
-        // W całości idzie tylko katalog, który nazwą mówi, że jest sezonem — drugi katalog tego samego
-        // serialu nie jest sezonem, choćby miał odcinki jednego.
+        // Only a folder whose name says it is a season moves whole; a second folder of the same
+        // series is not a season, even if it holds the episodes of one.
         const stdfs::path above = folder.parent_path();
         const bool fitting = ((home && above == *home) || above == to || above.empty()) &&
                              season_of(text(folder.filename()), on).has_value();
@@ -378,9 +393,9 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
             for (const stdfs::path& each : origins) gone.insert(each);
     }
 
-    // Katalog opróżniony do końca: każdy plik w nim wyjeżdża, każdy podkatalog jedzie w całości albo
-    // też zostaje pusty. Zwraca puste podkatalogi do kosza, od najgłębszych. Dowiązanie zostaje, więc
-    // katalog z nim pusty nie będzie.
+    // A folder emptied completely: every file in it leaves, and every subfolder moves whole or is
+    // emptied too. Returns the empty subfolders for the trash, deepest first. A link stays, so a
+    // folder holding one will not become empty.
     const auto emptied = [&](const auto& self, const stdfs::path& folder, std::vector<stdfs::path>& trash) -> bool {
         for (const stdfs::directory_entry& each : stdfs::directory_iterator{root / folder, why}) {
             const stdfs::path relative = each.path().lexically_relative(root);
@@ -400,9 +415,9 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
         return true;
     };
 
-    // Opróżniane są katalogi, z których coś wyjechało, i katalogi w korzeniu, w których leżą odcinki —
-    // drugi katalog tego samego serialu idzie do kosza w całości, gdy nic w nim nie zostaje. Katalog
-    // serialu, w którym wszystko się dzieje, kandydatem nie jest.
+    // The candidates for emptying are the folders something left and the folders in the root that
+    // hold episodes: a second folder of the same series goes to the trash whole when nothing stays in
+    // it. The series folder, where everything happens, is not a candidate.
     for (const stdfs::path& each : gone)
         if (const stdfs::path folder = each.parent_path(); !folder.empty()) sources.insert(folder);
 
@@ -434,11 +449,11 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
     return made;
 }
 
-// **Serial spoza biblioteki** (L8 dla seriali): każdy odcinek przychodzi na swoje miejsce
-// (`Brought`) z towarzyszącymi; katalog serialu przynosi jeszcze swoje pliki (`tvshow.nfo`, plakaty)
-// i pliki swoich katalogów sezonów. Katalogi, których w bibliotece nie ma, powstają; te, które
-// stoją, przyjmują nowe. Zajęty cel odcinka to jego kolizja, a cudzy plik już na miejscu — po prostu
-// zostaje.
+// A series from outside the library: each episode is brought to its place (`Brought`) with its
+// companions; a series folder also brings its own files (tvshow.nfo, posters) and the files of its
+// season folders. Folders missing from the library are created; those that exist take the new
+// files. An episode's occupied target is its clash, while another file already in place simply
+// stays.
 Laid fetched(const Library& on, const Placement& one, const Identity& show) {
     const stdfs::path root = on.root;
 
@@ -543,9 +558,9 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
 }
 
-// Czy katalog z tym spisem warto pytać o serial: katalog sezonu w środku, `tvshow.nfo` albo odcinek
-// z kodem. Tani przesiew przed rozpoznaniem, bo rozpoznanie czyta katalog drugi raz — film go nie
-// przejdzie, a paczka bez odcinków i tak nie jest pozycją.
+// Whether a folder with this listing is worth asking about a series: a season folder inside,
+// tvshow.nfo, or an episode with a code. A cheap sieve before the recognition, which reads the
+// folder a second time; a film does not pass it, and a pack without episodes is not an item anyway.
 bool serialish(const Folder& inner, const Library& on) {
     for (const Listed& one : inner.all) {
         if (one.folder && season_of(text(one.path.filename()), on)) return true;
@@ -555,9 +570,10 @@ bool serialish(const Folder& inner, const Library& on) {
     return false;
 }
 
-// Rzecz serialowa pod ścieżką: katalog serialu z odcinkami w nim i w jego katalogach sezonów,
-// paczka sezonu z odcinkami albo odcinek luzem. Serial każda mówi swoją nazwą; złożenie przyjdzie
-// w `gathered`. Rozpoznanie jak w skanie — dla rzeczy spoza biblioteki wołający podaje korzeń nad nią.
+// The series thing at the path: a series folder with the episodes in it and in its season folders,
+// a season pack with episodes, or a loose episode. Each names the series by its own name; the
+// gathering comes in `gathered`. The recognition is the same as in a scan; for a thing from outside
+// the library the caller gives the root above it. Nothing when the path is none of these.
 std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
     const std::optional<Identity> found = guessed(path, on);
 
@@ -596,12 +612,14 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
     }
 }
 
-// **Złożenie w pozycje.** Rzeczy o tym samym serialu (`akin`) to jedna pozycja; tytuł daje katalog
-// serialu, gdy jest — człowiek już go nazwał — a rok ten, kto go zna. Rzeczy spoza biblioteki szukają
-// jeszcze serialu, który w niej stoi pod nazwą z układu, i dokładają się do niego. Pozycja zaczyna
-// się od katalogu serialu (najpierw tego, który już stoi na swoim miejscu), a bez niego od pierwszej
-// rzeczy. Rozpoznanie jest pewne, gdy znamy rok albo serial ma już katalog pod nazwą z układu;
-// inaczej — do potwierdzenia. Wrzucenie niepewne idzie rzecz po rzeczy, bo każda ląduje tak, jak jest.
+// Gathering into items. Things about the same series (`akin`) form one item; the title comes from
+// the series folder when there is one, since a person has already named it, and the year from
+// whoever knows it. Things from outside the library also look for a series that stands in it under
+// the name from the layout and join it. An item starts at the series folder (first the one that
+// already stands in its place), and without one at the first thing. The recognition is certain
+// when we know the year or the series already has a folder under the name from the layout;
+// otherwise it awaits confirmation. An uncertain drop-in goes thing by thing, because each lands as
+// it is.
 std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside) {
     std::sort(found.begin(), found.end(), [](const Serial& left, const Serial& right) { return left.path < right.path; });
 
@@ -672,7 +690,8 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
         known.identity = group.show;
         known.certainty = group.show.years.from || stdfs::is_directory(root / to, why) ? Certainty::high : Certainty::fair;
 
-        // Serial mówi nazwą katalogu, gdy pozycja zaczyna się od katalogu — serialu albo paczki.
+        // The series is named by the folder name when the item starts at a folder, of a series or
+        // of a pack.
         const auto placement = [&](const Serial& first, std::span<const Serial> members) {
             Placement one;
             one.from = where(first.path);
@@ -697,18 +716,20 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
     return made;
 }
 
-// Kroki pozycji serialu dla serialu, za którym idzie: w bibliotece przenosiny, spoza niej przyniesienie.
+// The steps of a series item for the series it follows: moves within the library, bringing from
+// outside it.
 Laid shelved(const Library& on, const Placement& one, const Identity& show) {
     return one.from.is_absolute() ? fetched(on, one, show) : tidied(on, one, show);
 }
 
-// **Opisy serialu do NFO** (L9b2): pliki i karty, które do nich idą. `tvshow.nfo` w katalogu
-// serialu z kartą serialu, `season.nfo` w katalogu każdego sezonu — tylko w układach, które trzymają
-// rzeczy sezonu w jego katalogu (Jellyfin, Emby, neutralny; Kodi i Plex opisują sezony w NFO serialu)
-// — i NFO każdego odcinka obok jego wideo, pod tym samym trzonem. Plik z kilkoma odcinkami dostaje
-// kartę na każdy odcinek ze szczegółów (`Part::described`), bo Kodi czyta je jako kolejne korzenie
-// jednego pliku; odcinek bez szczegółów — kartę z samą tożsamością. Ścieżki liczy to samo, co kroki:
-// plan stawia z nich kroki NFO, a wykonanie odnajduje po nich karty.
+// The series descriptions for NFO: the files and the cards that go into them. tvshow.nfo in the
+// series folder with the series card; season.nfo in the folder of each season, only in layouts that
+// keep a season's things in its folder (Jellyfin, Emby, neutral; Kodi and Plex describe seasons in
+// the series NFO); and the NFO of each episode next to its video, under the same stem. A file with
+// several episodes gets a card for each episode from the details (`Part::described`), because Kodi
+// reads them as consecutive roots of one file; an episode without details gets a card with the
+// identity alone. The paths are computed by the same code as the steps: the plan builds NFO steps
+// from them, and the execution finds the cards by them.
 std::vector<Caption> captions(const Library& on, const Placement& one, const Identity& show, const Card& card) {
     std::vector<Caption> made;
 
@@ -768,10 +789,11 @@ std::vector<Caption> captions(const Library& on, const Placement& one, const Ide
     return made;
 }
 
-// **Kroki NFO serialu.** Serial zablokowany w całości (plik albo film w miejscu katalogu) nie ma ich
-// wcale; odcinek, który zostaje przez kolizję, nie ma swojego NFO, a sezon — gdy żaden jego odcinek
-// nie idzie. NFO jest nowe (`fresh`), gdy nic nie leży pod jego ścieżką ani nie przyjeżdża tam
-// krokiem. Pod ścieżką, która leży w przenoszonym katalogu, dysk pyta się w miejscu sprzed przenosin.
+// The NFO steps of a series. A series blocked as a whole (a file or a film in the place of its
+// folder) has none; an episode that stays because of a clash has no NFO of its own, and neither
+// does a season when none of its episodes goes. An NFO is new (`Wrote::fresh`) when nothing lies
+// at its path and no step brings anything there. For a path inside a folder being moved, the disk
+// is asked at the place before the move.
 std::vector<Wrote> described(const Library& on, const Placement& one, const Identity& show, const Laid& laid) {
     std::vector<Wrote> made;
 
@@ -828,8 +850,8 @@ std::vector<Wrote> described(const Library& on, const Placement& one, const Iden
     return made;
 }
 
-// Części pozycji to odcinki serialu — a nie utwory albumu (L12d), które też są częściami, ale nie mają
-// sezonów, pamięci odcinków ani własnych NFO.
+// Whether the item's parts are episodes of a series, not tracks of an album, which are parts too
+// but have no seasons, no episode memory and no NFO of their own.
 bool episodic(const Placement& one) { return !one.parts.empty() && one.parts.front().identity.kind == Kind::episode; }
 
 }

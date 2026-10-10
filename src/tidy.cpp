@@ -39,56 +39,59 @@
 #include "searches.hpp"
 #include "tallies.hpp"
 
-// **Uporządkuj** (L3a): biblioteka pod czynnym panelem, a gdy jej nie ma i katalog wygląda na filmy —
-// nowa, z dziedziną i układem ze zgadnięcia, bez okna; potem plan na puli, okno planu, wykonanie
-// na puli z paskiem i komunikat z wynikiem. Człowiek poznaje jedno pojęcie, nie dwa: „uporządkuj",
-// a nie „najpierw zainicjuj bibliotekę".
+// Tidy up: the library under the active panel, or, when there is none and the directory looks like
+// films, a new one, with the realm and layout from the guess and no window; then the plan on the
+// pool, the plan window, the run on the pool with a progress bar, and a message with the result. A
+// person learns one concept, not two: "tidy up", not "first initialize a library".
 namespace twa::ui {
 
 namespace {
 
+// Whether two paths name the same place, compared lexically.
 bool same(const std::filesystem::path& left, const std::filesystem::path& right) {
     return left.lexically_normal() == right.lexically_normal();
 }
 
-// Czy ścieżka leży w katalogu albo jest nim.
+// Whether a path lies in a directory or is that directory.
 bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
     const std::filesystem::path relative = where.lexically_normal().lexically_relative(root.lexically_normal());
 
     return !relative.empty() && *relative.begin() != "..";
 }
 
+// A promise already resolved with the given value.
 template <typename T>
 talcite::Promise<T> given(T value) {
     return talcite::Promise<T>{[value = std::move(value)](auto resolve, auto) { resolve(value); }};
 }
 
+// A promise that is already resolved, to start a chain with.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
-// Panele stojące w bibliotece czytają się na nowo: w korzeniu zostają, głębiej wracają do korzenia,
-// bo ich katalog mógł właśnie zmienić nazwę.
+// Panels standing in the library are read again: those at the root stay there, those deeper go back
+// to the root, because their directory may just have been renamed.
 void refreshed(Panels& panels, const std::filesystem::path& root) {
     for (const std::shared_ptr<Panel>& one : {panels.left(), panels.right()})
         if (within(one->where(), root)) panels.visit(one, same(one->where(), root) ? one->where() : root);
 }
 
-// Czy w planie cofnięcia jest co pokazać: coś do zrobienia albo kolizja, o której trzeba powiedzieć.
+// Whether a reversal plan has anything to show: something to do, or a clash that must be reported.
 bool worth(const shelf::Plan& plan) {
     return std::any_of(plan.placements.begin(), plan.placements.end(), [](const shelf::Placement& one) {
         return one.standing == shelf::Standing::certain || one.standing == shelf::Standing::clashing;
     });
 }
 
-// Wynik szukania wpisu do cofnięcia albo ponowienia.
+// The result of looking for an entry to undo or redo.
 struct Sought {
     bool library = false;
     std::optional<shelf::Plan> plan;
     shelf::Entry entry;
 };
 
-// Plan dla wpisu: odwrotność wpisu cofnięcia to ponowienie, każdego innego — cofnięcie.
+// The plan for an entry: the reversal of an undo entry is a redo, of any other an undo.
 talcite::Promise<shelf::Plan> reversal(const shelf::History& history, const shelf::Entry& one) {
     const bool again = one.cause == shelf::Cause::undo;
 
@@ -99,8 +102,8 @@ talcite::Promise<shelf::Plan> reversal(const shelf::History& history, const shel
     });
 }
 
-// Kolejni kandydaci po kolei: pierwszy, którego plan ma coś do pokazania. Wpis już cofnięty w całości
-// daje plan „wszystko w porządku" i szukanie idzie dalej.
+// Goes through the candidates in turn and takes the first whose plan has something to show. An
+// entry that is already fully undone gives an "all in order" plan, and the search goes on.
 talcite::Promise<Sought> hunted(shelf::History history, std::shared_ptr<const std::vector<shelf::Entry>> list,
                                 std::shared_ptr<const std::vector<std::size_t>> order, std::size_t at) {
     if (at >= order->size()) return given(Sought{true, std::nullopt, {}});
@@ -114,11 +117,11 @@ talcite::Promise<Sought> hunted(shelf::History history, std::shared_ptr<const st
     });
 }
 
-// Kandydaci, od najnowszego. **Cofnięcie** bierze czynności — porządkowanie, wrzucenie i ponowienie —
-// a pomija cofnięcia (drugie Ctrl+Z nie ponawia) i zmiany spoza twa (nie mają odwrotności).
-// **Ponowienie** bierze same cofnięcia z ogona historii — zrobione po ostatniej czynności, jak
-// w edytorze: nowa czynność ucina gałąź ponowień. Ponowienia pomija, bo ponowione cofnięcie ma plan
-// pusty, a cofnięcie ponowienia to już Ctrl+Z.
+// The candidates, newest first. Undo takes actions (tidying up, drop-ins and redos) and skips undos
+// (a second Ctrl+Z does not redo) and changes from outside twa (they have no reversal). Redo takes
+// only the undos at the tail of the history, those made after the last action, as in an editor: a
+// new action cuts off the branch of redos. It skips redos, because a redone undo has an empty plan,
+// and undoing a redo is already Ctrl+Z.
 std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool again) {
     std::vector<std::size_t> made;
 
@@ -143,10 +146,11 @@ std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool 
     return made;
 }
 
-// Korzeń biblioteki i jej wpisy; pusty korzeń to brak biblioteki.
+// The root of a library and its entries; an empty root means there is no library.
 using Chronicled = std::pair<std::filesystem::path, std::vector<shelf::Entry>>;
 
-// Powrót do stanu po wpisie: późniejsze wpisy cofane po kolei, od najnowszego, każdy własnym wpisem.
+// Going back to the state after an entry: the later entries are undone one by one, newest first,
+// each with an entry of its own.
 struct Walk {
     shelf::History history;
     std::vector<shelf::Entry> later;
@@ -156,6 +160,8 @@ struct Walk {
     std::optional<std::pair<std::uint64_t, std::filesystem::path>> stopped;
 };
 
+// Undoes the next later entry and goes on with the rest, until all are done, the run is halted, or
+// a clash stops it (`stopped`).
 talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
     if (walk->at >= walk->later.size() || walk->tally->halted.load()) return done();
 
@@ -166,7 +172,7 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
             kept->text(filled(Lang::instance().get("history", "returning"),
                               {std::to_string(walk->at + 1), std::to_string(walk->later.size())}));
 
-        // Kolizja zatrzymuje łańcuch przed wykonaniem — dalsze cofnięcia stały by na niepewnym.
+        // A clash stops the chain before running: further undos would stand on uncertain ground.
         for (const shelf::Placement& placement : plan.placements)
             if (placement.standing == shelf::Standing::clashing) {
                 walk->stopped = std::pair{one.number, placement.to};
@@ -180,8 +186,8 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
             return walked(walk);
         }
 
-        // Następny wpis liczy się na pętli: `here` w `walked` potrzebuje jej wątku. Wpis przerwany
-        // w trakcie nie liczy się do cofniętych.
+        // The next entry is computed on the loop: `here` in `walked` needs its thread. An entry
+        // interrupted midway does not count as undone.
         return shelf::carried(walk->history, std::move(plan), walk->tally)
             .here()
             .then([walk](const std::optional<shelf::Entry>&) {
@@ -194,11 +200,8 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
 
 }
 
-// Szukanie w źródłach z bieżących ustawień, przy każdym porządkowaniu i każdym otwarciu karty — zmiana
-// w opcjach działa od razu. Liczba wyników trzyma się granic strony opcji także wtedy, gdy plik poprawiono ręką.
-//
-// **Lista źródeł dziedziny** w `metadata`: filmy i seriale — `films`, muzyka — `music`. Książki listy nie
-// mają, bo nie ma jeszcze źródła, które by je znało.
+// The list of the realm's sources in `metadata`: `films` for films and series, `music` for music.
+// Books have no list, because there is no source yet that knows them.
 std::string_view listed_in(shelf::Realm realm) {
     switch (realm) {
         case shelf::Realm::film: return "films";
@@ -209,7 +212,8 @@ std::string_view listed_in(shelf::Realm realm) {
     return {};
 }
 
-// Czy źródło zna któryś rodzaj dziedziny — strona opcji proponuje w liście dziedziny tylko takie.
+// Whether a source knows any kind of the realm; the options page offers only such sources in the
+// realm's list.
 bool serves(const shelf::Source& one, shelf::Realm realm) {
     for (int at = 0; at <= static_cast<int>(shelf::Kind::cycle); ++at) {
         const auto kind = static_cast<shelf::Kind>(at);
@@ -220,8 +224,13 @@ bool serves(const shelf::Source& one, shelf::Realm realm) {
     return false;
 }
 
-// **Źródła z listy dziedziny, w jej kolejności** (L4): tylko te, które człowiek wymienił, i tylko
-// raz każde; nazwy, których program nie zna, odpadają. Pusta lista to „nigdzie" — sieć nie rusza.
+// The search in the sources, from the current settings, built anew at every tidying up and every
+// opening of a card, so a change in the options works at once. The number of results keeps within
+// the limits of the options page even when the file was edited by hand.
+//
+// The sources come from the realm's list, in its order: only those the person named, and each only
+// once; names the program does not know are dropped. An empty list means "nowhere", and the network
+// stays untouched.
 shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam<shelf::Source>>& sources,
                        shelf::Realm realm) {
     shelf::Search made;
@@ -250,9 +259,10 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
     return made;
 }
 
-// **Biblioteka z rozpoznania**, bez okna: dziedzina filmy, układ ze zgadnięcia (bez NFO — neutralny),
-// `.twa` na dysku, a po nim wpis w spisie bibliotek w ustawieniach. Wspólne dla Alt+U na katalogu spoza
-// biblioteki i dla `shelf.recognize = auto` przy samym wejściu (L4). Na pętli, bo pisze ustawienia.
+// A library from recognition, without a window: the film realm, the layout from the guess (neutral
+// without NFO), `.twa` on the disk, and after it an entry in the list of libraries in the settings.
+// Shared by Alt+U on a directory outside a library and by `shelf.recognize` set to auto on
+// entering. Runs on the loop, because it writes the settings.
 talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where, shelf::Inspection guess) {
     const codecs::Json json = codecs::json();
 
@@ -262,8 +272,8 @@ talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where
 
     library_written(written);
 
-    // Do spisu znanych korzeni dopiero po założeniu: korzeń, któremu `.twa` się nie udało (nośnik
-    // tylko do odczytu), nie zostaje w spisie i nie wraca przy każdych odwiedzinach.
+    // Into the list of known roots only after founding: a root where `.twa` failed (a read-only
+    // medium) does not stay on the list and does not come back on every visit.
     return written.here().then([this, made] {
         std::vector<shelf::Library> list = libraries(settings_);
 
@@ -278,9 +288,11 @@ talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where
     });
 }
 
+// Tidy up for the active panel: finds or founds the library, plans on the pool behind a waiting
+// window, then matches and opens the plan window.
 void Panels::open_tidy() {
-    // Na „Ten komputer" nie ma biblioteki pod panelem — a pusta ścieżka szukałaby jej od katalogu
-    // bieżącego programu.
+    // On "This computer" there is no library under the panel, and an empty path would look for one
+    // from the program's current directory.
     if (active_->computer()) return;
 
     const Lang& said = Lang::instance();
@@ -293,8 +305,8 @@ void Panels::open_tidy() {
 
     dropped(tidying_);
 
-    // Okno na czas przeglądania biblioteki: przy kilku tysiącach pozycji plan liczy się sekundy,
-    // a Anuluj zatrzymuje go, zamiast czekać na wynik, którego nikt już nie chce.
+    // A window for the time the library is being looked through: with a few thousand items the plan
+    // takes seconds, and Cancel stops it instead of waiting for a result nobody wants any more.
     const auto waiting = std::make_shared<talcite::ui::Message>(title, said.get("plan", "planning"), unboxed);
     const std::weak_ptr<talcite::ui::Message> weak = waiting;
 
@@ -314,7 +326,8 @@ void Panels::open_tidy() {
         if (const auto kept = weak.lock()) kept->close();
     };
 
-    // Okno z paskiem dopasowania, gdy stoi — zamyka je koniec dopasowania albo awaria.
+    // The window with the matching progress bar, when it is up; the end of matching or a failure
+    // closes it.
     const auto matching = std::make_shared<std::weak_ptr<talcite::ui::Form>>();
 
     tidying_.emplace(
@@ -362,11 +375,12 @@ void Panels::open_tidy() {
     tidying_->start();
 }
 
-// **Dopasowanie w źródłach, potem okno planu** (L6c1) — wspólne dla porządkowania i wrzucenia.
-// Pozycje do potwierdzenia idą do źródeł, a okno z paskiem mówi, ile z nich już przyszło. Przerwij
-// kończy po pytaniach w locie i oddaje plan z tym, co zdążyło przyjść. Bez źródeł pytań nie ma —
-// zostaje sama pamięć wyborów z `.twa/matches.json` (porządkowanie), więc okna z paskiem też nie ma.
-// Plan bez pozycji do potwierdzenia idzie do okna od razu. Wrzucenie dostaje swój tytuł okna.
+// Matching in the sources, then the plan window, shared by tidying up and drop-in. The items to
+// confirm go to the sources, and a window with a progress bar tells how many have come back. Abort
+// finishes after the questions in flight and returns the plan with what has arrived. Without
+// sources there are no questions, only the memory of choices from .twa/matches.json (tidying up),
+// so there is no progress window either. A plan with no items to confirm goes to the window at
+// once. A drop-in gets its own window title.
 talcite::Promise<void> Panels::assessed(shelf::Plan plan, std::string title,
                                         std::shared_ptr<std::weak_ptr<talcite::ui::Form>> shown,
                                         std::vector<std::filesystem::path> these) {
@@ -418,10 +432,11 @@ talcite::Promise<void> Panels::assessed(shelf::Plan plan, std::string title,
         });
 }
 
-// **F5 i F6 do biblioteki** (L8). Gdy ustawienie `shelf.drop` mówi „układaj", cel jest katalogiem
-// w bibliotece filmów, a żadne źródło nie leży w tej bibliotece, zamiast kopiowania jest wrzucenie
-// z planem. W każdym innym razie — i przy każdej przeszkodzie w rozpoznaniu celu — zwykła kolejka,
-// jak dotąd. Czy cel jest katalogiem i czy leży w bibliotece, mówi pula.
+// F5 and F6 into a library. When the `shelf.drop` setting says "put in place", the target is a
+// directory in a film library, and no source lies in that library, a drop-in with a plan takes the
+// place of copying. In every other case, and at any obstacle in recognizing the target, the
+// ordinary queue. The pool tells whether the target is a directory and whether it lies in a
+// library.
 void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving) {
     const Batch::Action action = moving ? Batch::Action::move : Batch::Action::copy;
     const std::shared_ptr<Panel> from = active_;
@@ -463,16 +478,18 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
          {});
 }
 
-// Plan wrzucenia na puli, z oknem na czas przeglądania, potem dopasowanie i okno planu. Okno planu ma
-// dodatkowy przycisk „Zwykłe kopiowanie" (`offered`): wyjście do dawnej kolejki na każdy kłopot.
+// The drop-in plan on the pool, with a window for the time it looks through, then matching and the
+// plan window. The plan window has an extra Plain copy button (`offered`): a way out to the
+// ordinary queue at any trouble.
 void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into,
                        bool moving) {
     const Lang& said = Lang::instance();
 
     const std::string title = filled(said.get("drop", "title"), {talcite::fs::to_string(on.root.filename())});
 
-    // Nowe wrzucenie zastępuje to, które jeszcze się planuje — także jego okno: anulowane nie zamyka
-    // go samo (anulowanie bywa też końcem ekranu), a jego Anuluj zrywałoby już nowe.
+    // A new drop-in replaces the one still being planned, its window too: a cancelled one does not
+    // close it by itself (cancelling can also mean the end of the screen), and its Cancel would
+    // break off the new one.
     if (const auto old = drop_note_.lock()) old->close();
 
     dropped(dropping_);
@@ -516,10 +533,11 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     dropping_->start();
 }
 
-// Wykonanie wybranego planu: pula przenosi, okno z paskiem pokazuje, ile zostało, a Przerwij kończy
-// po bieżącej pozycji — wpis historii mówi potem, co zdążyło się stać. Na koniec komunikat z wynikiem
-// i panele na bibliotece czytane na nowo: stojący w korzeniu zostaje, stojący głębiej wraca do
-// korzenia, bo jego katalog mógł właśnie zmienić nazwę.
+// Runs the chosen plan: the pool moves, a window with a progress bar shows how much is left, and
+// Abort finishes after the current item; the history entry then tells what managed to happen. At
+// the end a message with the result, and the panels on the library are read again: one standing at
+// the root stays, one standing deeper goes back to the root, because its directory may just have
+// been renamed.
 void Panels::carry(shelf::Plan plan, std::size_t undecided) {
     const Lang& said = Lang::instance();
     const codecs::Json json = codecs::json();
@@ -529,18 +547,18 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
     const char* titled = cause == shelf::Cause::tidy ? "plan" : cause == shelf::Cause::drop ? "drop" : "history";
     const std::string title = filled(said.get(titled, "title"), {talcite::fs::to_string(root.filename())});
 
-    // Po wrzuceniu (L8) panel, z którego człowiek wrzucał, czyta się na nowo bez zaznaczeń — po F6
-    // tego, co przeniesiono, już tam nie ma.
+    // After a drop-in the panel the person dropped from is read again without marks: after F6 what
+    // was moved is no longer there.
     std::filesystem::path source;
 
     if (cause == shelf::Cause::drop && !plan.placements.empty()) source = plan.placements.front().from.parent_path();
 
     const auto tally = std::make_shared<shelf::Tally>();
 
-    // **Opisy i plakaty przed przenosinami** (L7): tylko przy porządkowaniu i wrzucaniu, i tylko wtedy, gdy
-    // któraś pozycja pisze NFO albo chce plakatu — bez źródeł też, bo kandydat mógł przyjść
-    // z pamięci dopasowania, a wtedy komunikat powie, że NFO powstało bez szczegółów. Jeden pasek na
-    // oba etapy; Przerwij w pierwszym nie wykonuje niczego.
+    // Descriptions and posters before the moves: only when tidying up or dropping in, and only when
+    // some item writes an NFO or wants a poster. Also without sources, because a candidate may have
+    // come from the matching memory, and then the message says the NFO was written without details.
+    // One progress bar for both stages; Abort in the first one carries out nothing.
     const bool readying =
         (cause == shelf::Cause::tidy || cause == shelf::Cause::drop) &&
         std::any_of(plan.placements.begin(), plan.placements.end(), [](const shelf::Placement& one) {
@@ -551,7 +569,7 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
 
     const auto over = std::make_shared<std::atomic<bool>>(!readying);
 
-    // Przy muzyce (L12d) obrazem jest okładka, nie plakat — te same zdania innym słowem.
+    // With music the picture is a cover, not a poster: the same sentences with another word.
     const bool covered = plan.library.realm == shelf::Realm::music;
 
     const auto progress = std::make_shared<talcite::ui::Form>(title);
@@ -605,11 +623,12 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
                 std::string text = tally->halted.load() ? filled(said.get("plan", "halted"), {done, whole})
                                                         : filled(said.get(branch(cause), "done"), {done, whole});
 
-                // Bez wpisu nic nie ruszyło — nie ma ani pominiętych, ani czego cofać.
+                // Without an entry nothing moved: there is nothing missed and nothing to undo.
                 if (entry && !entry->missed.empty())
                     text += "\n" + filled(said.get("plan", "missed"), {std::to_string(entry->missed.size())});
 
-                // Czego źródła nie dały: szczegółów do NFO (NFO powstało z karty wyszukiwania) albo plakatu.
+                // What the sources did not give: details for the NFO (the NFO was written from the
+                // search card) or a poster.
                 if (readying && !tally->halted.load()) {
                     std::size_t undescribed = 0;
                     std::size_t unpostered = 0;
@@ -632,8 +651,9 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
                     if (unpostered > 0) text += "\n" + filled(said.get("plan", covered ? "uncovered" : "unpostered"), {std::to_string(unpostered)});
                 }
 
-                // Pewne same (L10): komunikat mówi, ile czeka, a Pokaż otwiera okno planu z resztą —
-                // policzone bez sieci, z pamięci, którą dopasowanie przed chwilą zapisało.
+                // Certain ones by themselves: the message says how many wait, and Show opens the
+                // plan window with the rest, computed without the network from the memory matching
+                // has just written.
                 const bool rest = undecided > 0 && !tally->halted.load();
 
                 if (rest) text += "\n" + filled(said.get("rest", "waiting"), {std::to_string(undecided)});
@@ -653,8 +673,8 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
                     });
                 }
 
-                // Po porządkowaniu i wrzuceniu komunikat od razu proponuje cofnięcie — tą samą drogą co
-                // Ctrl+Z, przez okno planu, tylko bez szukania wpisu.
+                // After tidying up or a drop-in the message offers undo right away, by the same
+                // road as Ctrl+Z, through the plan window, only without looking for the entry.
                 if ((cause == shelf::Cause::tidy || cause == shelf::Cause::drop) && entry && !entry->steps.empty()) {
                     const auto undo = buttoned_as(*message, "history", "revert");
                     const std::weak_ptr<talcite::ui::Message> held = message;
@@ -671,7 +691,8 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
 
                 refreshed(*this, root);
 
-                // Kto czekał na ten plan — skrzynka, która wrzucała nim do biblioteki — dowiaduje się z wpisu.
+                // Whoever waited for this plan (a mailbox that dropped into the library with it)
+                // learns of it from the entry.
                 if (entry) {
                     CarriedEvent what{root, *entry};
 
@@ -705,10 +726,11 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided) {
 
 namespace twa::ui {
 
-// Okno planu dla gotowego planu — porządkowania, wrzucenia, cofnięcia albo ponowienia — z tytułem, gdy go podano;
-// wybór idzie do wykonania. Porządkowanie dostaje szukanie z bieżących ustawień, więc Enter na
-// pozycji otwiera kandydatów; wybory człowieka idą do pamięci dopasowania **przed** wykonaniem, bo
-// pamięć zna pozycje po ich dzisiejszych ścieżkach. Nieudany zapis pamięci wykonania nie wstrzymuje.
+// The plan window for a ready plan (tidying up, drop-in, undo or redo), with a title when one is
+// given; the choice goes on to be carried out. Tidying up gets a search from the current settings,
+// so Enter on an item opens the candidates; the person's choices go to the matching memory before
+// the run, because the memory knows items by their present paths. A failed write of the memory does
+// not hold up the run.
 void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
     const bool tidying = plan.cause == shelf::Cause::tidy;
     const bool dropping = plan.cause == shelf::Cause::drop;
@@ -717,8 +739,8 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
 
     if (tidying || dropping) search = searched(settings_, sources_, plan.library.realm);
 
-    // Wrzucenie (L8) dostaje to, co człowiek wskazał (`these`), i pamięta cel, żeby „Zwykłe
-    // kopiowanie" mogło wrócić do dawnej kolejki z tym samym wyborem.
+    // A drop-in gets what the person pointed at (`these`) and remembers the target, so that Plain
+    // copy can go back to the ordinary queue with the same choice.
     const std::filesystem::path into = plan.library.root / plan.into;
     const bool moving = plan.moving;
 
@@ -727,10 +749,10 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
 
     if (!title.empty()) dialog->title(std::move(title));
 
-    // **„Wpisz klucz…"** (U2): gdy któremuś źródłu zabrakło klucza albo źródło go nie przyjęło, okno
-    // planu ma przycisk, który je
-    // zamyka i otwiera Opcje od razu na Kluczach. Plan bez klucza i tak nie wie więcej niż nazwy
-    // z dysku, więc po wpisaniu klucza porządkuje się od nowa.
+    // Enter the key...: when some source lacked a key, or the source did not accept it, the plan
+    // window has a button that closes it and opens Options right on the Keys page. A plan without a
+    // key knows no more than the names on the disk anyway, so after entering the key tidying up
+    // starts again.
     const bool keyless = std::any_of(dialog->plan().hitches.begin(), dialog->plan().hitches.end(), [](const shelf::Hitch& one) {
         return one.why == shelf::SourceTrouble::Why::keyless || one.why == shelf::SourceTrouble::Why::refused;
     });
@@ -752,7 +774,7 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
 
         if (!kept) return false;
 
-        // Pustego wyboru nie ma: przycisk gaśnie przy zerze zaznaczonych.
+        // There is no empty choice: the button goes dark when nothing is marked.
         std::optional<shelf::Plan> chosen = kept->chosen();
 
         if (!chosen.has_value()) return false;
@@ -786,12 +808,14 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
     modals_->open(dialog);
 }
 
-// **Pewne same** (L10). Porządkowanie przy `certain` — z biblioteki, a bez jej wyjątku z `shelf.tidy` —
-// nie otwiera okna planu, gdy jest co wykonać: pewne idą od razu, bo `carried` i tak wykonuje tylko
-// pewne, a reszta czeka na „Pokaż" w komunikacie. Pamięci nie trzeba zapisywać: wyborów człowieka
-// nie było, a odpowiedzi źródeł zapisało dopasowanie. Za pierwszym razem na bibliotece pytanie
-// (`Unshown`); „Nie pytaj więcej" idzie do `library.json` jako `trusted`, tą samą drogą, co zapis
-// z okna biblioteki, a wykonanie czeka na zapis. Wrzucenie, cofnięcie i plan bez pewnych — okno planu.
+// Certain ones by themselves. Tidying up with `certain` (from the library, or without its own
+// exception from `shelf.tidy`) does not open the plan window when there is something to carry out:
+// the certain items go at once, since `carried` carries out only certain ones anyway, and the rest
+// waits for Show in the message. The memory need not be written: there were no choices by the
+// person, and matching wrote the answers of the sources. The first time on a library there is a
+// question (`Unshown`); "Don't ask again for this library" goes to library.json as `trusted`, by
+// the same road as a write from the library window, and the run waits for the write. Drop-ins,
+// undos and plans without certain items get the plan window.
 void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
     const std::optional<shelf::Tidy> told = shelf::tidy(settings_.get<std::string>("shelf", "tidy"));
     const shelf::Tidy way = plan.library.tidy.value_or(told.value_or(shelf::Tidy::plan));
@@ -853,13 +877,14 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
     modals_->open(asked);
 }
 
-// „Pokaż" po porządkowaniu bez planu: okno planu z tym, co zostało — liczone jak soczewka, bez sieci,
-// bo pamięć ma już odpowiedzi źródeł. Kandydatów w oknie da się dalej szukać, jak przy każdym planie.
+// Show after tidying up without the plan: the plan window with what is left, computed like the
+// lens, without the network, because the memory already has the answers of the sources. The
+// candidates in the window can still be searched, as with any plan.
 void Panels::remainder(std::filesystem::path root) {
     const codecs::Json json = codecs::json();
 
-    // Dziedzinę zna dopiero biblioteka z dysku, a ustawienia czyta się na pętli — więc szukanie dla
-    // każdej dziedziny składamy tu, a w puli bierzemy to, które pasuje.
+    // Only the library on the disk knows the realm, and the settings are read on the loop, so the
+    // search for every realm is built here, and the pool takes the one that fits.
     std::map<shelf::Realm, shelf::Search> searches;
 
     for (const shelf::Realm one : shelf::realms()) searches.emplace(one, searched(settings_, sources_, one));
@@ -887,14 +912,16 @@ void Panels::remainder(std::filesystem::path root) {
     tidying_->start();
 }
 
+// Ctrl+Z: undoes the latest action in the library under the active panel.
 void Panels::undo_library() { retraced(false); }
 
+// Ctrl+Y: redoes the latest undo in the library under the active panel.
 void Panels::redo_library() { retraced(true); }
 
-// **Ctrl+Z i Ctrl+Y**: biblioteka pod czynnym panelem, jej wpisy i pierwszy kandydat, którego plan ma
-// coś do pokazania (`candidates`, `hunted`). Okno planu idzie zawsze — z tytułem mówiącym, który
-// wpis i z kiedy, bo Ctrl+Z z przyzwyczajenia potrafi trafić w porządkowanie sprzed tygodnia. Poza
-// biblioteką klawisz nic nie robi; w bibliotece bez czego cofać — komunikat.
+// Ctrl+Z and Ctrl+Y: the library under the active panel, its entries, and the first candidate whose
+// plan has something to show (`candidates`, `hunted`). The plan window always comes, with a title
+// saying which entry and from when, because Ctrl+Z out of habit can hit a tidying up from a week
+// ago. Outside a library the key does nothing; in a library with nothing to undo, a message.
 void Panels::retraced(bool again) {
     if (active_->computer()) return;
 
@@ -943,8 +970,8 @@ void Panels::retraced(bool again) {
     tidying_->start();
 }
 
-// Cofnięcie jednego, wskazanego wpisu — z komunikatu po porządkowaniu i z okna historii. Wpis cofnięcia
-// cofa się ponowieniem.
+// Undoes one chosen entry, from the message after tidying up and from the history window. An undo
+// entry is reversed by a redo.
 void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
 
@@ -989,7 +1016,8 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
     tidying_->start();
 }
 
-// Okno historii biblioteki pod czynnym panelem; wybór z niego idzie do cofnięcia wpisu albo do powrotu.
+// The history window of the library under the active panel; a choice from it goes to undoing an
+// entry or to going back to it.
 void Panels::open_history() {
     if (active_->computer()) return;
 
@@ -1049,10 +1077,11 @@ void Panels::open_history() {
     tidying_->start();
 }
 
-// **Powrót do stanu po wpisie**: cofnięcie po kolei wszystkich późniejszych wpisów, od najnowszego,
-// łącznie z cofnięciami (cofnięcie cofnięcia to ponowienie) — tylko to daje dokładnie stan po
-// wybranym. Zmiany spoza twa przeskakuje, bo nie mają odwrotności. Pyta raz, pokazuje pasek i numer
-// cofanego wpisu; plan z kolizją zatrzymuje łańcuch przed wykonaniem, a komunikat mówi, gdzie stanął.
+// Going back to the state after an entry: undoing, one by one, all later entries, newest first,
+// undos included (undoing an undo is a redo), since only that gives exactly the state after the
+// chosen one. Changes from outside twa are skipped, because they have no reversal. Asks once, shows
+// a progress bar and the number of the entry being undone; a plan with a clash stops the chain
+// before running, and the message says where it stopped.
 void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
 

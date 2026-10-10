@@ -16,9 +16,10 @@
 
 #include "proving.hpp"
 
-// Źródło Wikidata na atrapie pobierania: odpowiedzi według celu żądania, cel bez nagrania dostaje 404.
-// Kształty odpowiedzi API akcji (`wbsearchentities`, `wbgetentities`) skrócone do tego, co źródło czyta.
-// Nic nie idzie do sieci; prawdziwe odpowiedzi sprawdza przebieg na żywo.
+// The Wikidata source over a fake fetcher: answers are chosen by the request's target, and a target
+// with nothing recorded gets 404. The responses of the action API (wbsearchentities, wbgetentities)
+// are cut down to what the source reads. Nothing goes to the network; real responses are checked by
+// the live run.
 
 using namespace twa::shelf;
 
@@ -26,6 +27,7 @@ namespace {
 
 namespace wikidata = twa::sources::wikidata;
 
+// A response with the given status and body.
 talcite::net::Response answer(int status, const std::string& body) {
     talcite::net::Response made;
 
@@ -37,14 +39,17 @@ talcite::net::Response answer(int status, const std::string& body) {
 
 class Recorded : public Fetcher {
 public:
+    // The fake fetcher's name.
     [[nodiscard]] std::string_view name() const override { return "recorded"; }
 
+    // Records the answers for a target, given out in order; the last one repeats.
     void said(const std::string& target, std::vector<talcite::net::Response> answers) {
         const std::lock_guard<std::mutex> held{guard_};
 
         answers_[target] = std::move(answers);
     }
 
+    // Notes the request and answers with the next recorded response for its target, or 404.
     [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request request) override {
         talcite::net::Response got = answer(404, "{}");
 
@@ -65,6 +70,7 @@ public:
         return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
     }
 
+    // The targets of all requests so far, in order.
     std::vector<std::string> targets() {
         const std::lock_guard<std::mutex> held{guard_};
 
@@ -90,6 +96,7 @@ struct Stage {
 
 const Tongue polish{"pl-PL", "en-US"};
 
+// What to look for: a title of the given kind.
 Identity wanted(std::string title, Kind kind = Kind::movie) {
     Identity made;
 
@@ -99,37 +106,43 @@ Identity wanted(std::string title, Kind kind = Kind::movie) {
     return made;
 }
 
+// The target of a wbsearchentities request for a title in a language.
 std::string searched(const std::string& title, const std::string& language) {
     return "/w/api.php?action=wbsearchentities&format=json&type=item&limit=20&language=" + language + "&uselang=" + language +
            "&search=" + title;
 }
 
+// The target of a wbgetentities request for the ids, properties and languages.
 std::string entities(const std::string& ids, const std::string& props = "labels%7Cclaims",
                      const std::string& languages = "pl%7Cen") {
     return "/w/api.php?action=wbgetentities&format=json&props=" + props + "&languages=" + languages + "&ids=" + ids;
 }
 
-// Twierdzenie z wartością: wpis, napis, czas, tekst w języku albo ilość — w kształcie API.
+// A claim whose value is an item, in the API's shape.
 std::string item(const std::string& id, const std::string& rank = "normal") {
     return R"({"mainsnak": {"snaktype": "value", "datavalue": {"type": "wikibase-entityid", "value": {"entity-type": "item", "id": ")" +
            id + R"("}}}, "rank": ")" + rank + R"("})";
 }
 
+// A claim whose value is a string, in the API's shape.
 std::string text(const std::string& value, const std::string& rank = "normal") {
     return R"({"mainsnak": {"snaktype": "value", "datavalue": {"type": "string", "value": ")" + value + R"("}}, "rank": ")" +
            rank + R"("})";
 }
 
+// A claim whose value is a time with day precision, in the API's shape.
 std::string when(const std::string& time, const std::string& rank = "normal") {
     return R"({"mainsnak": {"snaktype": "value", "datavalue": {"type": "time", "value": {"time": ")" + time +
            R"(", "precision": 11}}}, "rank": ")" + rank + R"("})";
 }
 
+// A claim whose value is an English monolingual text, in the API's shape.
 std::string titled(const std::string& value, const std::string& rank = "normal") {
     return R"({"mainsnak": {"snaktype": "value", "datavalue": {"type": "monolingualtext", "value": {"text": ")" + value +
            R"(", "language": "en"}}}, "rank": ")" + rank + R"("})";
 }
 
+// A claim whose value is a quantity in the given unit, in the API's shape.
 std::string lasting(const std::string& amount, const std::string& unit) {
     return R"({"mainsnak": {"snaktype": "value", "datavalue": {"type": "quantity", "value": {"amount": ")" + amount +
            R"(", "unit": "http://www.wikidata.org/entity/)" + unit + R"("}}}, "rank": "normal"})";
@@ -165,17 +178,19 @@ const std::string show = R"({"id": "Q1079", "labels": {"en": {"language": "en", 
     "P2047": [)" + lasting("+1", "Q25235") + R"(]
   }})";
 
+// The identifiers on a candidate's card.
 const std::map<std::string, std::string>& ids_of(const Candidate& one) {
     return *one.card.description.get<std::map<std::string, std::string>>(Trait::ids);
 }
 
 }
 
-// Szukanie po polsku: trafienia idą jednym `wbgetentities` z etykietami w języku z ustawień
-// i zapasowym; zostają tylko filmy (P31), w kolejności trafień. Tytuł to etykieta polska, oryginalny —
-// P1476 bez rangi odrzuconej, rok — najwcześniejsza premiera (P577) bez odrzuconej, czas w minutach,
-// identyfikatory Wikidata, IMDb (preferowany przed zwykłym) i TMDB. Plakatu nie ma.
-TRIAL("Wikidata: szukanie filmu daje kandydatów z tytułem polskim, oryginalnym, rokiem i identyfikatorami") {
+// A search in Polish: the hits go into a single wbgetentities request with labels in the configured
+// language and the fallback one; only films (P31) remain, in the order of the hits. The title is the
+// Polish label, the original title is P1476 without the deprecated rank, the year is the earliest
+// release (P577) that is not deprecated, the runtime is in minutes, and the identifiers are Wikidata,
+// IMDb (preferred rank before normal) and TMDB. There is no poster.
+TRIAL("Wikidata: a film search gives candidates with the Polish and original titles, year and identifiers") {
     Stage stage;
 
     stage.web->said(searched("Heat", "pl"),
@@ -202,7 +217,7 @@ TRIAL("Wikidata: szukanie filmu daje kandydatów z tytułem polskim, oryginalnym
     same(*one.card.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{170});
     same(ids_of(one), (std::map<std::string, std::string>{{"wikidata", "Q496255"}, {"imdb", "tt0113277"}, {"tmdb", "949"}}));
 
-    // Ten sam wpis o serial: dla serialu zostaje sam serial.
+    // The same hits searched for a series: only the series remains.
     stage.web->said(searched("Breaking%20Bad", "pl"), {answer(200, R"({"search": [{"id": "Q496255"}, {"id": "Q1079"}]})")});
     stage.web->said(entities("Q496255%7CQ1079"), {answer(200, R"({"entities": {"Q496255": )" + heat + R"(, "Q1079": )" + show + "}}")});
 
@@ -218,9 +233,10 @@ TRIAL("Wikidata: szukanie filmu daje kandydatów z tytułem polskim, oryginalnym
     same(stage.source->id(), std::string_view{"wikidata"});
 }
 
-// Serial: lata emisji (P580–P582), TMDB serialu (P4983) i TVmaze (P8600). Bez etykiety polskiej tytuł
-// to angielska, a ta sama jest wtedy oryginalnym, gdy P1476 brak. Czas w godzinach liczy się w minutach.
-TRIAL("Wikidata: serial z latami emisji, numerami TMDB i TVmaze") {
+// A series: the years it aired (P580–P582), the series' TMDB number (P4983) and TVmaze (P8600).
+// Without a Polish label the title is the English one, which is also the original title when P1476
+// is missing. A runtime in hours is counted in minutes.
+TRIAL("Wikidata: a series with its airing years and TMDB and TVmaze numbers") {
     Stage stage;
 
     stage.web->said(searched("Breaking%20Bad", "pl"), {answer(200, R"({"search": [{"id": "Q1079"}]})")});
@@ -240,8 +256,8 @@ TRIAL("Wikidata: serial z latami emisji, numerami TMDB i TVmaze") {
     same(ids_of(found.front()),
          (std::map<std::string, std::string>{{"wikidata", "Q1079"}, {"imdb", "tt0903747"}, {"tmdb", "1396"}, {"tvmaze", "169"}}));
 
-    // Krzywe dane: P345 z numerem, który utworem w IMDb nie jest (osoba), nie daje numeru IMDb,
-    // a koniec emisji przed początkiem nie jest końcem.
+    // Bad data: a P345 number that is not a title in IMDb (a person) gives no IMDb number, and an end
+    // of airing before the start is not an end.
     std::string odd = show;
 
     odd.replace(odd.find("tt0903747"), 9, "nm0186505");
@@ -257,10 +273,11 @@ TRIAL("Wikidata: serial z latami emisji, numerami TMDB i TVmaze") {
     same(again.front().card.identity.years, (Years{2008, std::nullopt}));
 }
 
-// Bez trafień w języku z ustawień szukanie idzie drugi raz po angielsku; bez trafień w ogóle o wpisy
-// nie pyta. Po angielsku z ustawień — jedno szukanie. Odmiana brazylijska ma w Wikidata swój zapis.
-// Pusty tytuł i rodzaj, którego źródło nie zna, nie pytają wcale.
-TRIAL("Wikidata: bez trafień w języku z ustawień szuka po angielsku, a bez żadnych nie pyta o wpisy") {
+// Without hits in the configured language the search runs a second time in English; without any hits
+// the entities are not requested. With English configured there is a single search. The Brazilian
+// variant has its own code in Wikidata. An empty title and a kind the source does not know make no
+// request at all.
+TRIAL("Wikidata: without hits in the configured language it searches in English, and without any it requests no entities") {
     Stage stage;
 
     stage.web->said(searched("Heat", "pl"), {answer(200, R"({"search": []})")});
@@ -300,10 +317,10 @@ TRIAL("Wikidata: bez trafień w języku z ustawień szuka po angielsku, a bez ż
     same(english.web->requests.size(), std::size_t{1});
 }
 
-// Szczegóły: wpis na nowo i jedno pytanie o etykiety reżyserii, scenariusza, gatunków i krajów —
-// w języku z ustawień, a bez niego po angielsku; ta sama osoba w dwóch rolach to jedna etykieta
-// do pobrania. Wpis, który nie jest filmem ani serialem, to kłopot.
-TRIAL("Wikidata: szczegóły z reżyserią, scenariuszem, gatunkami i krajami w języku z ustawień") {
+// Details: the entity again, plus one request for the labels of the directors, writers, genres and
+// countries, in the configured language or else in English; the same person in two roles is one label
+// to fetch. An entity that is neither a film nor a series is a trouble.
+TRIAL("Wikidata: details with directors, writers, genres and countries in the configured language") {
     Stage stage;
 
     stage.web->said(entities("Q496255"), {answer(200, R"({"entities": {"Q496255": )" + heat + "}}")});
@@ -335,7 +352,7 @@ TRIAL("Wikidata: szczegóły z reżyserią, scenariuszem, gatunkami i krajami w 
 
     threw((void)human.source->detail(one, polish).await());
 
-    // Wpis bez wskazań nie pyta o etykiety.
+    // An entity that points at no other items makes no request for labels.
     Stage bare;
 
     bare.web->said(entities("Q1079"), {answer(200, R"({"entities": {"Q1079": )" + show + "}}")});
@@ -346,9 +363,9 @@ TRIAL("Wikidata: szczegóły z reżyserią, scenariuszem, gatunkami i krajami w 
     same(bare.web->requests.size(), std::size_t{1});
 }
 
-// Zepsuta rozmowa: błąd API ze zdaniem Wikidata, nie-JSON, odpowiedź bez wyników albo bez wpisów, 404.
-// 429 ponawia kolejka. Plakatów Wikidata nie ma.
-TRIAL("Wikidata: błąd API, nie-JSON i 404 to zepsuta rozmowa, 429 ponawia, plakatów nie ma") {
+// A broken exchange: an API error with Wikidata's message, a response that is not JSON, one without
+// results or without entities, and 404. A 429 is retried by the queue. Wikidata has no posters.
+TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is retried, there are no posters") {
     const auto why = [](auto promise) -> std::optional<SourceTrouble::Why> {
         try {
             (void)promise.await();

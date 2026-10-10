@@ -14,12 +14,8 @@
 
 namespace twa::share {
 
-// Odpowiedź od razu albo później — gdy trzeba najpierw zapytać znajomego.
 using Reply = std::variant<Handled, talcite::Promise<Handled>>;
 
-// **Skrzynki ze znajomymi w demonie** (S2d): wykaz z zapisem, pytania twa o skrzynki i to, co
-// przychodzi od znajomych przez serwer (propozycja, zgoda, zamknięcie, wiadomość o nowym).
-// Rozmowy ze znajomym prowadzi `Circle` przez znajomych (`Friendships`), a pobieranie — `Fetcher`.
 class Boxes {
 public:
     Boxes(Herald& herald, Friendships& friends, talcite::Loop& loop);
@@ -38,7 +34,6 @@ public:
 
     void unboxed(const std::string& id);
 
-    // Znajomy zniknął: jego skrzynki znikają razem z nim.
     void forgotten(const std::string& kin);
 
 private:

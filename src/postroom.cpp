@@ -22,22 +22,24 @@
 #include "sweep.hpp"
 #include "tallies.hpp"
 
-// **Skrzynki ze znajomymi na ekranie** (S2d). Wszystko, co wie o nich demon, wraca tu wykazem
-// i zdarzeniem `boxes`; ekran prowadzi okna i wrzutkę.
+// Mailboxes with friends on screen. Everything the daemon knows about them comes back here as
+// the list of boxes and as the "boxes" event; the screen runs the dialogs and the delivery.
 //
-// **Przegląd** skrzynki, która płynie do nas: las skrzynki u znajomego (przez demona), nasz koniec
-// i księga — to samo porównanie co w skrzynce lokalnej (`mail::compared`), tylko z lasem znajomego
-// jako drugim końcem. Okno zgody pokazuje to, co możemy zrobić sami: nowe i zmienione u znajomego,
-// usunięte u niego i konflikty. Nasze zmiany w skrzynce w obie strony weźmie znajomy, gdy przejrzy
-// swoją stronę — **zapis robi zawsze strona, do której płynie**.
+// Survey of a box that flows to us: the box's forest at the friend's end (through the daemon), our
+// end and the ledger. This is the same comparison as for a local mailbox (`mail::compared`), only
+// with the friend's forest as the other end. The approval dialog shows what we can do ourselves:
+// what is new or changed at the friend's, what was removed there, and conflicts. Our own changes in
+// a two-way box are taken by the friend when the friend surveys their side: the writing is always
+// done by the side the files flow to.
 //
-// **Pobranie i wrzutka**: wybrane pliki demon ściąga do poczekalni w naszym końcu (zlecenie
-// `pull-box`), a gdy przyjdą — zwykła wrzutka skrzynki przenosi je z poczekalni na miejsce, z historią
-// i cofaniem; księga pamięta las znajomego. Usunięte u znajomego idzie u nas do kosza tą samą wrzutką.
+// Fetch and delivery: the daemon downloads the chosen files into a staging folder in our end (the
+// "pull-box" request), and when they arrive, the ordinary mailbox delivery moves them from staging
+// to their place, with history and undo; the ledger remembers the friend's forest. What was removed
+// at the friend's goes to our trash by the same delivery.
 //
-// **Kiedy**: przy wejściu do skrzynki, gdy znajomy dał znać, że ma coś nowego, i na „Synchronizuj
-// teraz". Zapis do skrzynki, która płynie od nas, daje znać znajomemu. Skrzynka do biblioteki przez
-// sieć nie idzie — biblioteka po naszej stronie dostaje pliki zwykłą skrzynką lokalną albo F5.
+// When: on entering the box, when the friend reports something new, and on "Sync now". Writing into
+// a box that flows from us tells the friend. A box into a library does not go over the network: the
+// library on our side gets files through an ordinary local mailbox or F5.
 namespace twa::ui {
 
 namespace {
@@ -48,6 +50,7 @@ using talcite::json::Array;
 using talcite::json::Object;
 using talcite::json::Value;
 
+// Whether the path lies inside the root or is the root itself, compared lexically.
 bool within(const stdfs::path& where, const stdfs::path& root) {
     if (where.empty() || root.empty()) return false;
 
@@ -56,7 +59,7 @@ bool within(const stdfs::path& where, const stdfs::path& root) {
     return !inner.empty() && *inner.begin() != "..";
 }
 
-// Las znajomego jako drugi koniec porównania.
+// The friend's forest as the other end of the comparison.
 mail::Listing listing_of(const std::vector<share::Shared>& forest) {
     mail::Listing made;
 
@@ -67,17 +70,22 @@ mail::Listing listing_of(const std::vector<share::Shared>& forest) {
 
 }
 
+// The screen part of mailboxes with friends: the list and offers, the survey of a box that flows to
+// us, the daemon's fetch of the chosen files and the delivery from staging. A screen class like
+// `Mailroom`; it talks to the daemon through `Shareroom`.
 Panels::Postroom::Postroom(Panels& panels) : panels_(panels) {}
 
+// Sends a request to the daemon through the share room and promises its answer.
 talcite::Promise<share::Answer> Panels::Postroom::asked(std::string ask, Object with) {
     return panels_.shareroom_->asked(std::move(ask), std::move(with));
 }
 
+// The mail setup: the mailboxes folder next to the settings file, the libraries and the JSON codec.
 mail::Post Panels::Postroom::post() const {
     return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json()};
 }
 
-// Skrzynka tak, jak ją zna wrzutka, z drugim końcem nazwanym po znajomym.
+// The box as the delivery knows it, with the far end named after the friend.
 mail::Mailbox Panels::Postroom::mailbox(const share::Box& one) const {
     mail::Mailbox made = share::mailbox_of(one);
 
@@ -88,6 +96,8 @@ mail::Mailbox Panels::Postroom::mailbox(const share::Box& one) const {
     return made;
 }
 
+// The boxes as the dialog lists them, each with its friend's name, or "?" for a friend we do not
+// know by name.
 std::vector<FriendBox> Panels::Postroom::shown() const {
     std::vector<FriendBox> made;
 
@@ -100,11 +110,14 @@ std::vector<FriendBox> Panels::Postroom::shown() const {
     return made;
 }
 
+// Tells the user that the daemon refused, with the reason in words.
 void Panels::Postroom::troubled(const std::string& why) {
     failed(*panels_.modals_, filled(Lang::instance().get("sharing", "refused"), {reason_of(why)}));
 }
 
-// Nowy wykaz od demona: okno się odświeża, a skrzynka z wiadomością o nowym przegląda się sama.
+// A new list from the daemon: the dialog refreshes, and a box with news of something new surveys
+// itself. The `share.boxes` setting remembers whether any box exists, so that a later start knows
+// whether to ask the daemon at all.
 void Panels::Postroom::known(std::vector<share::Box> boxes) {
     boxes_ = std::move(boxes);
     listed_ = true;
@@ -122,6 +135,8 @@ void Panels::Postroom::known(std::vector<share::Box> boxes) {
         if (one.news && one.course == share::Course::agreed && mail::flows(one.kind, mail::Side::there)) return sync(one.id, false);
 }
 
+// An event from the daemon: "boxes" brings a new list; "fetches" reports the pending fetch, which
+// on success goes on to the delivery and on failure or cancellation ends with a message.
 void Panels::Postroom::heard(const Value& event) {
     const Value* kind = talcite::json::member(event, "event");
     const std::string what = kind != nullptr && kind->string() != nullptr ? *kind->string() : std::string{};
@@ -161,6 +176,8 @@ void Panels::Postroom::heard(const Value& event) {
     }
 }
 
+// Opens the list of boxes, with the cursor on the given box, after learning the friends' names and
+// the boxes from the daemon.
 void Panels::Postroom::open_list(std::optional<std::string> cursor) {
     panels_.tend(asked("friends")
                      .then([this](const share::Answer& got) {
@@ -197,6 +214,7 @@ void Panels::Postroom::open_list(std::optional<std::string> cursor) {
                  {});
 }
 
+// Carries out what the list dialog was closed with: offer, accept, close, or a requested sync.
 void Panels::Postroom::done(BoxesDialog::Answer answer) {
     using Act = BoxesDialog::Answer::Act;
 
@@ -209,7 +227,8 @@ void Panels::Postroom::done(BoxesDialog::Answer answer) {
     sync(answer.id, true);
 }
 
-// **Nowa skrzynka**: nasz koniec to katalog w czynnym panelu; znajomego, kierunek i rodzaje daje okno.
+// A new box: our end is the folder in the active panel; the friend, the direction and the kinds of
+// media come from the dialog.
 void Panels::Postroom::offer() {
     const stdfs::path here = panels_.active_->where();
 
@@ -269,7 +288,7 @@ void Panels::Postroom::offer() {
                  {});
 }
 
-// **Przyjmij tutaj**: nasz koniec propozycji to katalog w czynnym panelu.
+// Accept here: our end of an offered box is the folder in the active panel.
 void Panels::Postroom::accept(const std::string& id) {
     const stdfs::path here = panels_.active_->where();
 
@@ -292,6 +311,7 @@ void Panels::Postroom::accept(const std::string& id) {
                  {});
 }
 
+// Asks whether to close the box and, on yes, asks the daemon to close it and reopens the list.
 void Panels::Postroom::close(const std::string& id) {
     const auto found = std::find_if(boxes_.begin(), boxes_.end(), [&id](const share::Box& one) { return one.id == id; });
     const Lang& said = Lang::instance();
@@ -323,8 +343,9 @@ void Panels::Postroom::close(const std::string& id) {
     panels_.modals_->open(question);
 }
 
-// Wejście do skrzynki albo zapis przez twa. Wykaz skrzynek znamy od demona; dopóki go nie ma —
-// a był kiedyś niepusty — pytamy o niego najpierw.
+// A panel entered a folder, or twa wrote something into it. A box that flows to us surveys
+// itself; a box that flows from us tells the friend. The list of boxes comes from the daemon; while
+// we do not have it, and it was once non-empty, we ask for it first.
 void Panels::Postroom::looked(const stdfs::path& where, bool written) {
     if (!listed_) {
         if (!panels_.settings_.get<bool>("share", "boxes")) return;
@@ -354,10 +375,11 @@ void Panels::Postroom::looked(const stdfs::path& where, bool written) {
     }
 }
 
+// Ends the current survey or delivery, so that the next one may start.
 void Panels::Postroom::finished() { busy_ = false; }
 
-// **Przegląd**: las znajomego, potem porównanie i okno zgody. Bez prośby człowieka kłopot milczy, a
-// brak różnic nic nie otwiera.
+// Survey: the friend's forest, then the comparison and the approval dialog. Unless the user asked
+// for it, a problem stays silent, and no differences open nothing.
 void Panels::Postroom::sync(const std::string& id, bool forced) {
     if (busy_) return;
 
@@ -390,10 +412,13 @@ void Panels::Postroom::sync(const std::string& id, bool forced) {
                  {});
 }
 
+// Compares the friend's forest with our end and the ledger and opens the approval dialog for the
+// differences that are ours to act on.
 void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced) {
     mail::Listing there;
 
-    // Sito z ustawień (S2e): plik zatrzymany regułą nie pojawia się w oknie zgody — demon i tak by go nie wziął.
+    // The sieve from the settings: a file stopped by a rule does not appear in the approval dialog,
+    // since the daemon would not take it anyway.
     try {
         there = listing_of(share::sifted(share::checked(forest), share::sieve_of(panels_.settings_)));
     } catch (const std::exception& why) {
@@ -415,7 +440,7 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
                      .then([this, mine, sent, there, forced](std::pair<mail::Ledger, mail::Listing> got) {
                          mail::Survey survey = mail::compared(mine, std::move(got.first), std::move(got.second), there);
 
-                         // To, co zrobi znajomy u siebie, nie należy do tego okna.
+                         // What the friend does on their side does not belong in this dialog.
                          std::erase_if(survey.differences, [](const mail::Difference& one) {
                              return one.from == mail::Side::here && one.change != mail::Change::clash;
                          });
@@ -454,8 +479,8 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
                  {});
 }
 
-// Wybrane: to, co płynie od znajomego i nie jest usunięciem, ściąga demon; usunięcia i resztę robi
-// od razu wrzutka.
+// The chosen changes: what flows from the friend and is not a removal is downloaded by the daemon;
+// removals and the rest are done at once by the delivery.
 void Panels::Postroom::chosen(mail::Post sent, mail::Survey survey, std::vector<mail::Choice> choices) {
     std::erase_if(choices, [](const mail::Choice& one) { return one.from != mail::Side::there; });
 
@@ -506,8 +531,9 @@ void Panels::Postroom::chosen(mail::Post sent, mail::Survey survey, std::vector<
                  {});
 }
 
-// Przed wrzutką skan tego, co przyszło (S2e): według ustawienia sam, po pytaniu albo wcale. Plik,
-// który program antywirusowy uznał za groźny, zostaje w poczekalni — nie idzie na miejsce.
+// Before the delivery, what arrived is scanned: automatically, after asking, or not at all,
+// according to the setting. A file the antivirus found dangerous stays in staging and does not go
+// to its place.
 void Panels::Postroom::deliver(Pending pending) {
     std::vector<stdfs::path> files;
 
@@ -543,6 +569,8 @@ void Panels::Postroom::deliver(Pending pending) {
     panels_.modals_->open(question);
 }
 
+// Scans the arrived files with the antivirus, drops the infected ones from the choices, reports
+// them, and delivers the rest.
 void Panels::Postroom::swept_deliver(Pending pending, std::vector<stdfs::path> files) {
     panels_.hint_->text(Lang::instance().get("sweep", "scanning"));
 
@@ -570,8 +598,8 @@ void Panels::Postroom::swept_deliver(Pending pending, std::vector<stdfs::path> f
                  {});
 }
 
-// **Wrzutka z poczekalni**: przeniesienie na miejsce z historią, księga z lasem znajomego, a zlecenie
-// pobrania znika razem z resztą poczekalni.
+// Delivery from staging: the move to the place with history, the ledger with the friend's forest,
+// and the fetch request is forgotten together with the rest of the staging area.
 void Panels::Postroom::delivering(Pending pending) {
     const std::string fetch = pending.fetch;
     const std::string title = filled(Lang::instance().get("mail", "title"), {addressed(pending.survey.box)});

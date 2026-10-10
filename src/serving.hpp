@@ -19,7 +19,6 @@
 
 namespace twa::share {
 
-// Plik lasu po stronie udostępniającego: to, co widzi biorący, i to, gdzie plik naprawdę leży.
 struct Placed {
     Shared shared;
     std::filesystem::path where;
@@ -28,8 +27,6 @@ struct Placed {
 [[nodiscard]] talcite::Promise<std::vector<Placed>> forested(std::vector<std::filesystem::path> scope,
                                                              std::vector<shelf::Media> media);
 
-// Dostęp serwera do zaproszeń demona — zawsze z wątku pętli i nigdy na zapas: wskazanie żyje do
-// końca bieżącego kroku, bo lista zaproszeń zmienia się między krokami.
 class Keeper {
 public:
     virtual ~Keeper() = default;
@@ -45,8 +42,6 @@ public:
 
     virtual void touched() = 0;
 
-    // Znajomi: znany po znaku, nowy z prośby w rozmowie na zaproszeniu, zmieniony (adresy, ostatnia
-    // rozmowa) i taki, który sam zakończył znajomość.
     [[nodiscard]] virtual Friend* kin(const std::string& id) = 0;
 
     virtual void befriended(Friend made) = 0;
@@ -55,11 +50,8 @@ public:
 
     virtual void unfriended(const std::string& id) = 0;
 
-    // Port serwera i adresy tego komputera do podania znajomemu.
     [[nodiscard]] virtual Bearings bearings() = 0;
 
-    // Skrzynki ze znajomymi: znana po znaku, nowa propozycja od znajomego i zmiana (zgoda,
-    // zamknięcie, wiadomość o nowych plikach) — każda zmiana to zapis i zdarzenie.
     [[nodiscard]] virtual Box* box(const std::string& id) = 0;
 
     virtual void suggested(Box made) = 0;

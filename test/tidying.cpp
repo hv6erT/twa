@@ -41,6 +41,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A film recognized as the given title and year, with the given certainty and evidence.
 Recognition known(std::string title, int year, Certainty certainty, std::vector<Evidence> evidence) {
     Recognition made;
 
@@ -53,8 +54,8 @@ Recognition known(std::string title, int year, Certainty certainty, std::vector<
     return made;
 }
 
-// Plan z każdą sekcją: dwie pewne (film luzem z napisami i katalog filmu z wideo w środku), jedna do
-// potwierdzenia, kolizja, nieznana i jedna w porządku.
+// A plan with every section: two certain items (a loose film with subtitles and a film folder with
+// the video inside), one to confirm, a clash, an unknown one and one in order.
 Plan drawn() {
     Plan made;
 
@@ -108,6 +109,7 @@ struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::PlanDialog> window;
 
+    // Opens the plan window for the plan on a 100x30 screen.
     explicit Stage(Plan plan) : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan))) {
         children().add(modals);
         (void)render({{0, 0}, {100, 30}});
@@ -115,9 +117,11 @@ struct Stage : talcite::ui::Root {
         (void)render({{0, 0}, {100, 30}});
     }
 
+    // The screen as it looks now.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
 };
 
+// The first button with the given label in the tree, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
 
@@ -127,21 +131,24 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
+// Turns the loop until some window is open on the screen.
 bool opened(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return one.modals()->current() != nullptr; });
 }
 
+// Turns the loop until a window of type `T` is on top.
 template <typename T>
 bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
 }
 
+// Turns the loop until the panel stands in the folder and has read its entries.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
 }
 
-// Spis bibliotek w ustawieniach pisze pula. Próba czeka, aż plik go ma — inaczej zapis spóźniony
-// o kilka obrotów trafiłby w plik ustawień następnej próby.
+// The pool writes the list of libraries into the settings. The trial waits until the file has it;
+// otherwise a write late by a few turns would land in the settings file of the next trial.
 bool stored(talcite::Loop& loop, const twa::Settings& settings) {
     return awaited(loop, [&settings] {
         std::ifstream input{settings.where(), std::ios::binary};
@@ -154,11 +161,12 @@ bool stored(talcite::Loop& loop, const twa::Settings& settings) {
 
 }
 
-// **Okno planu to widok różnic w sekcjach**: pewne zaznaczone, do potwierdzenia nie, kolizje
-// i nieznane bez pól, w porządku sam nagłówek z liczbą. Katalog filmu przenosi się w całości,
-// a wideo w nim pokazuje się pod **dzisiejszą** nazwą katalogu po lewej. Wiersz pod widokiem mówi,
-// skąd wzięło się rozpoznanie pozycji pod kursorem; przycisk liczy zaznaczone.
-TRIAL("Plan: okno dzieli pozycje na sekcje, pewne zaznaczone, wiersz stanu idzie za kursorem") {
+// The plan window is a diff view in sections: certain items ticked, ones to confirm not, clashes
+// and unknown ones without boxes, and items in order as just a header with a count. A film folder
+// moves as a whole, and the video in it shows under the folder's current name on the left. The line
+// under the view says where the recognition of the item under the cursor came from; the button
+// counts the ticked items.
+TRIAL("Plan: the window splits items into sections, certain ones ticked, and the status line follows the cursor") {
     Stage stage{drawn()};
 
     const talcite::View seen = stage.seen();
@@ -195,9 +203,10 @@ TRIAL("Plan: okno dzieli pozycje na sekcje, pewne zaznaczone, wiersz stanu idzie
     ought(anywhere(stage.seen(), "Not recognized — stays where it is"));
 }
 
-// Spacja odznacza pewną i zaznacza tę do potwierdzenia, przycisk liczy na bieżąco, a „Carry out"
-// oddaje kopię planu z samymi zaznaczonymi — obie jako pewne, bo tylko pewne się wykonuje.
-TRIAL("Plan: pola wybierają pozycje, a chosen oddaje zaznaczone jako pewne") {
+// Space unticks a certain item and ticks the one to confirm, the button counts as it goes, and
+// Carry out returns a copy of the plan with only the ticked items, both as certain, because only
+// certain items are executed.
+TRIAL("Plan: the boxes pick items, and chosen returns the ticked ones as certain") {
     Stage stage{drawn()};
 
     ought(pressed(stage, talcite::ui::Code::down));
@@ -224,8 +233,8 @@ TRIAL("Plan: pola wybierają pozycje, a chosen oddaje zaznaczone jako pewne") {
     ought(stage.modals->current() == nullptr);
 }
 
-// Bez niczego zaznaczonego przycisk jest wyłączony; Esc zamyka bez wyboru.
-TRIAL("Plan: nic zaznaczone to wyłączony przycisk, Esc to brak wyboru") {
+// With nothing ticked the button is disabled; Esc closes without a choice.
+TRIAL("Plan: nothing ticked disables the button, and Esc means no choice") {
     Stage stage{drawn()};
 
     ought(pressed(stage, U'-'));
@@ -239,11 +248,11 @@ TRIAL("Plan: nic zaznaczone to wyłączony przycisk, Esc to brak wyboru") {
     ought(stage.modals->current() == nullptr);
 }
 
-// **Uporządkuj na katalogu, który nie jest biblioteką, ale wygląda na filmy**: Alt+T zakłada
-// bibliotekę bez okna (`.twa` i wpis w spisie), plan pokazuje film luzem z napisami, „Carry out"
-// przenosi je na pulę, a komunikat mówi, ile się udało. Drugi raz na tym samym katalogu wszystko
-// jest w porządku — nie ma czego wykonać.
-TRIAL("Uporządkuj: Alt+T zakłada bibliotekę, plan przenosi film, komunikat mówi wynik") {
+// Tidy up on a folder that is not a library but looks like films: Alt+T founds a library without a
+// window (.twa and an entry in the list), the plan shows a loose film with subtitles, Carry out
+// moves them in the pool, and a message says how much succeeded. A second time on the same folder
+// everything is in order, and there is nothing to execute.
+TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message tells the result") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -304,9 +313,9 @@ TRIAL("Uporządkuj: Alt+T zakłada bibliotekę, plan przenosi film, komunikat m�
     ought(stored(loop, settings));
 }
 
-// Katalog z książkami nie staje się biblioteką: komunikat mówi, że porządkowanie jest na razie dla
-// filmów i muzyki, a na dysku nic się nie zmienia.
-TRIAL("Uporządkuj: katalog z książkami dostaje komunikat, a nie bibliotekę") {
+// A folder of books does not become a library: a message says that tidying up is for films and
+// music for now, and nothing changes on the disk.
+TRIAL("Tidy up: a folder of books gets a message, not a library") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -333,7 +342,8 @@ TRIAL("Uporządkuj: katalog z książkami dostaje komunikat, a nie bibliotekę")
                anywhere(one.render({{0, 0}, {100, 30}}), "Tidying up works for film and music libraries only for now.");
     }));
 
-    // Komunikat bez pudełek (U2): tytuł na ramce, treść tuż pod nią, w środku żadnej ramki MC.
+    // A message without boxes: the title on the frame, the text right below it, and no Midnight
+    // Commander frame inside.
     const talcite::View told = one.render({{0, 0}, {100, 30}});
 
     int title = -1;
@@ -350,9 +360,9 @@ TRIAL("Uporządkuj: katalog z książkami dostaje komunikat, a nie bibliotekę")
     ought(twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries")).empty());
 }
 
-// Katalog z muzyką staje się biblioteką muzyki (L12d), a plan stawia utwory pod nazwy z układu.
-// Panel nie ma szwu znaczników, więc album i utwory idą z nazw.
-TRIAL("Uporządkuj: katalog z muzyką zakłada bibliotekę muzyki, plan nazywa utwory, komunikat mówi wynik") {
+// A folder of music becomes a music library, and the plan puts the tracks under names from the
+// layout. The panel has no tag seam, so the album and the tracks come from the names.
+TRIAL("Tidy up: a folder of music founds a music library, the plan names the tracks, and a message tells the result") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -386,7 +396,8 @@ TRIAL("Uporządkuj: katalog z muzyką zakłada bibliotekę muzyki, plan nazywa u
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    // Album, którego katalog zostaje, zaczyna się katalogiem, a zmiany nazw utworów stoją pod „+2".
+    // An album whose folder stays starts with the folder, and the renames of its tracks stand under
+    // "+2".
     ought(anywhere(plan, "Certain (1)"));
     ought(anywhere(plan, "+2"));
 
@@ -403,9 +414,9 @@ TRIAL("Uporządkuj: katalog z muzyką zakłada bibliotekę muzyki, plan nazywa u
     ought(stored(loop, settings));
 }
 
-// Po polsku Uporządkuj jest pod Alt+U, a menu mówi to samo; Cofnij i Ponów zostają pod Ctrl+Z
-// i Ctrl+Y, a pomoc je wymienia.
-TRIAL("Uporządkuj: po polsku pod Alt+U, menu i pomoc mówią to samo") {
+// In Polish, Tidy up is under Alt+U and the menu says the same; Undo and Redo stay under Ctrl+Z and
+// Ctrl+Y, and the help lists them.
+TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -462,8 +473,9 @@ TRIAL("Uporządkuj: po polsku pod Alt+U, menu i pomoc mówią to samo") {
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// Biblioteka, która już jest, ale z książkami, też dostaje komunikat — plan umie dziś filmy i muzykę.
-TRIAL("Uporządkuj: biblioteka książek dostaje komunikat, a nie plan") {
+// An existing library of books gets a message too, since the plan handles films and music for
+// now.
+TRIAL("Tidy up: a book library gets a message, not a plan") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -491,7 +503,7 @@ TRIAL("Uporządkuj: biblioteka książek dostaje komunikat, a nie plan") {
     ought(stdfs::exists(where / "Alien (1979).mkv"));
 }
 
-TRIAL("Uporządkuj: przerwanie i panel spoza biblioteki") {
+TRIAL("Tidy up: aborting, and a panel outside the library") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -516,7 +528,8 @@ TRIAL("Uporządkuj: przerwanie i panel spoza biblioteki") {
 
     ought(pressed(one, U'o'));
 
-    // Wykonanie rusza po zapisie wyborów do pamięci dopasowania — okno z paskiem staje chwilę później.
+    // Execution starts after the choices are saved to the match cache, so the window with the
+    // progress bar appears a moment later.
     ought(opened(loop, one));
 
     talcite::ui::Button* halt = button(*one.modals()->current(), "Abort");
@@ -530,7 +543,8 @@ TRIAL("Uporządkuj: przerwanie i panel spoza biblioteki") {
 
     one.modals()->close();
 
-    // Odczyt panelu idzie przez pulę: obracamy pętlę, żeby ewentualna przeprowadzka zdążyła dojść.
+    // The panel reads through the pool: the loop turns so that any move of the panel has time to
+    // arrive.
     settled(loop, 60);
 
     same(one.right()->where(), aside);
@@ -538,8 +552,9 @@ TRIAL("Uporządkuj: przerwanie i panel spoza biblioteki") {
     ought(stored(loop, settings));
 }
 
-// Miejsce zajęte po policzeniu planu pomija pozycję — reszta idzie dalej — a komunikat to mówi.
-TRIAL("Uporządkuj: zajęte miejsce pomija pozycję, a komunikat to mówi") {
+// A place taken after the plan was computed skips the item, the rest goes on, and the message says
+// so.
+TRIAL("Tidy up: a taken place skips the item, and the message says so") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -578,15 +593,17 @@ TRIAL("Uporządkuj: zajęte miejsce pomija pozycję, a komunikat to mówi") {
     ought(stored(loop, settings));
 }
 
-// --- Cofnij, ponów, historia ----------------------------------------------------------------------
+// --- Undo, redo, history --------------------------------------------------------------------------
 
 namespace {
 
+// The XML codec backed by pugixml.
 twa::codecs::Xml xml() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// A Jellyfin film library at the path.
 Library film(const stdfs::path& where) { return Library{where, Layout::jellyfin, Realm::film}; }
 
-// Biblioteka filmów z jednym porządkowaniem zrobionym bez ekranu.
+// A film library with one tidying up done without the screen.
 History tidied_by_hand(const stdfs::path& where) {
     (void)founded(film(where), twa::codecs::json()).await();
 
@@ -597,22 +614,25 @@ History tidied_by_hand(const stdfs::path& where) {
     return history;
 }
 
+// Turns the loop until a window is open and the screen shows the text.
 bool said_in(talcite::Loop& loop, twa::ui::Panels& one, const std::string& text) {
     return awaited(loop, [&one, &text] {
         return one.modals()->current() != nullptr && anywhere(one.render({{0, 0}, {100, 30}}), text);
     });
 }
 
+// Presses Ctrl+Z.
 bool undo_pressed(twa::ui::Panels& one) { return pressed(one, U'z', talcite::ui::Mods{.ctrl = true}); }
 
+// Presses Ctrl+Y.
 bool redo_pressed(twa::ui::Panels& one) { return pressed(one, U'y', talcite::ui::Mods{.ctrl = true}); }
 
-// Pozycja menu `Command` pod numerem: 4 — Undo, 5 — Redo, 6 — Library history.
+// The item of the Command menu at the given index: 4 is Undo, 5 Redo, 6 Library history....
 talcite::ui::MenuItem* commanded(twa::ui::Panels& one, std::size_t at) {
     return dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[at].get());
 }
 
-// Okno historii z menu, z kursorem na wierszu `row` (od najnowszego).
+// Opens the history window from the menu, with the cursor on row `row` (counted from the newest).
 bool chronicle_at(talcite::Loop& loop, twa::ui::Panels& one, int row) {
     talcite::ui::MenuItem* wanted = commanded(one, 6);
 
@@ -634,6 +654,7 @@ struct Chronicle : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::HistoryDialog> window;
 
+    // Opens the history window for the entries on a 100x30 screen.
     explicit Chronicle(std::vector<Entry> entries)
         : window(std::make_shared<twa::ui::HistoryDialog>(std::move(entries), "/filmy")) {
         children().add(modals);
@@ -642,9 +663,11 @@ struct Chronicle : talcite::ui::Root {
         (void)render({{0, 0}, {100, 30}});
     }
 
+    // The screen as it looks now.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
 };
 
+// A finished history entry with the given number, cause, steps and item boundaries.
 Entry entered(std::uint64_t number, Cause cause, std::vector<Step> steps, std::vector<std::size_t> starts) {
     Entry made;
 
@@ -657,10 +680,10 @@ Entry entered(std::uint64_t number, Cause cause, std::vector<Step> steps, std::v
     return made;
 }
 
-// Sześć wpisów: porządkowanie z granicami (film luzem i zmiana nazwy katalogu), cofnięcie drugiej
-// pozycji, zmiana spoza twa, przerwane porządkowanie sprzed granic pozycji, przerwane ponowienie
-// z wyjęciem z kosza i przerwane porządkowanie z samym założonym katalogiem i granicą otwartej
-// pozycji na końcu.
+// Six entries: a tidying up with item boundaries (a loose film and a folder rename), an undo of the
+// second item, a change outside twa, an unfinished tidying up without item boundaries, an
+// unfinished redo with a take-out from the bin, and an unfinished tidying up with only a created
+// folder and the boundary of an open item at the end.
 std::vector<Entry> chronicled() {
     Entry undo = entered(2, Cause::undo,
                          {Moved{"Heat (1995)/Heat (1995).mkv", "Heat (1995)/heat.mkv"}, Moved{"Heat (1995)", "heat"}}, {0});
@@ -695,7 +718,7 @@ std::vector<Entry> chronicled() {
             open};
 }
 
-// Plan cofnięcia z pozycją do cofnięcia, taką, której już nie ma, i taką, która już wróciła.
+// An undo plan with an item to undo, one that is gone, and one that is already back.
 Plan retraced() {
     Plan made;
 
@@ -726,10 +749,10 @@ Plan retraced() {
 
 }
 
-// **Okno cofnięcia to okno planu, które mówi swoimi słowami**: sekcja do cofnięcia, rzeczy, których
-// już nie ma, i tych, które już wróciły; prawa strona to stan po cofnięciu, wiersz stanu mówi, dokąd
-// rzecz wraca albo że jej już nie ma, a przycisk — „Undo".
-TRIAL("Plan: cofnięcie mówi swoimi sekcjami, a nieznane to rzeczy, których już nie ma") {
+// The undo window is the plan window speaking in its own words: a section to undo, things that are
+// gone, and things that are already back; the right side is the state after undo, the status line
+// says where a thing goes back to or that it is gone, and the button says Undo.
+TRIAL("Plan: undo speaks in its own sections, and the unknown ones are things that are gone") {
     Stage stage{retraced()};
 
     const talcite::View seen = stage.seen();
@@ -745,12 +768,12 @@ TRIAL("Plan: cofnięcie mówi swoimi sekcjami, a nieznane to rzeczy, których ju
     ought(anywhere(stage.seen(), "It is no longer on disk"));
 }
 
-// **Po porządkowaniu komunikat proponuje cofnięcie**: „Undo entry" otwiera okno planu z tytułem
-// mówiącym, który wpis cofa, pozycje są do cofnięcia i zaznaczone, wiersz stanu mówi, dokąd rzecz
-// wraca. Po cofnięciu dysk jest jak przedtem, komunikat — pod nazwą historii — nie proponuje już nic,
-// a Undo z menu mówi, że nie ma czego cofać — wpis cofnięty w całości daje plan bez niczego do
-// zrobienia.
-TRIAL("Cofnij: przycisk po porządkowaniu cofa wpis przez okno planu, a potem nie ma czego cofać") {
+// After tidying up the message offers undo: Undo entry opens the plan window with a title saying
+// which entry it undoes, the items are to undo and ticked, and the status line says where a thing
+// goes back to. After undo the disk is as before, the message (under the History title) offers
+// nothing more, and Undo from the menu says there is nothing to undo, since an entry undone in full
+// gives a plan with nothing to do.
+TRIAL("Undo: the button after tidying up undoes the entry through the plan window, and then there is nothing to undo") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -811,8 +834,8 @@ TRIAL("Cofnij: przycisk po porządkowaniu cofa wpis przez okno planu, a potem ni
     ought(stored(loop, settings));
 }
 
-// Porządkowanie, z którego nic się nie udało, nie proponuje cofnięcia — nie ma czego.
-TRIAL("Cofnij: porządkowanie bez skutku nie proponuje cofnięcia") {
+// A tidying up in which nothing succeeded does not offer undo, as there is nothing to undo.
+TRIAL("Undo: tidying up with no effect does not offer undo") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -844,12 +867,12 @@ TRIAL("Cofnij: porządkowanie bez skutku nie proponuje cofnięcia") {
     ought(stored(loop, settings));
 }
 
-// **Ctrl+Z i Ctrl+Y**: cofnięcie bierze najnowszą czynność, ponowienie — cofnięcie zrobione po
-// ostatniej czynności. Ponowione cofnięcie nie ma już czego ponawiać, a cofnięcie ponowienia to
-// znowu Ctrl+Z — i to cofnięcie da się ponowić. Wyjęcie z kosza i włożenie do niego nie jest
-// miejscem pozycji ani wierszem z koszem. Nowe porządkowanie ucina gałąź ponowień, jak nowa zmiana
-// w edytorze.
-TRIAL("Cofnij i ponów: Ctrl+Z i Ctrl+Y idą przez okno planu, a nowe porządkowanie ucina ponowienia") {
+// Ctrl+Z and Ctrl+Y: undo takes the latest operation, redo the undo made after the latest
+// operation. A redone undo has nothing left to redo, and undoing a redo is Ctrl+Z again, and that
+// undo can be redone. Taking out of the bin and putting into it is neither the place of an item nor
+// a row showing the bin. A new tidying up cuts off the branch of redos, like a new change in the
+// editor.
+TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new tidying up cuts off the redos") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -941,9 +964,9 @@ TRIAL("Cofnij i ponów: Ctrl+Z i Ctrl+Y idą przez okno planu, a nowe porządkow
     same(history.entries().await().size(), std::size_t{5});
 }
 
-// Wrzucenie z zewnątrz (L8) jest czynnością jak porządkowanie: Ctrl+Z je cofa, a wrzucenie po
-// cofnięciu ucina gałąź ponowień.
-TRIAL("Cofnij i ponów: wrzucenie jest czynnością") {
+// A drop from outside is an operation like tidying up: Ctrl+Z undoes it, and a drop after an undo
+// cuts off the branch of redos.
+TRIAL("Undo and redo: a drop is an operation") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -992,9 +1015,9 @@ TRIAL("Cofnij i ponów: wrzucenie jest czynnością") {
     ought(pressed(one, talcite::ui::Code::escape));
 }
 
-// Cofnięcie, którego jedyną pozycją jest kolizja, pokazuje się w oknie — człowiek ma wiedzieć, czemu
-// nic się nie cofnie — zamiast mówić, że nie ma czego.
-TRIAL("Cofnij: sama kolizja pokazuje się w oknie") {
+// An undo whose only item is a clash shows in the window, so the user learns why nothing will be
+// undone, instead of saying there is nothing to undo.
+TRIAL("Undo: a lone clash shows in the window") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1021,8 +1044,8 @@ TRIAL("Cofnij: sama kolizja pokazuje się w oknie") {
     ought(pressed(one, talcite::ui::Code::escape));
 }
 
-// Poza biblioteką Ctrl+Z i Ctrl+Y nic nie robią — nie ma historii, którą dałoby się pokazać.
-TRIAL("Cofnij i ponów: poza biblioteką nic się nie dzieje") {
+// Outside a library Ctrl+Z and Ctrl+Y do nothing, as there is no history to show.
+TRIAL("Undo and redo: nothing happens outside a library") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1047,12 +1070,13 @@ TRIAL("Cofnij i ponów: poza biblioteką nic się nie dzieje") {
     ought(!stdfs::exists(where / ".twa"));
 }
 
-// **Okno historii**: wpisy od najnowszego, każdy jednym zdaniem; pod nimi kroki wpisu pod kursorem
-// w widoku różnic, po pozycji na kawałek, a pierwszym wierszem pozycji jest jej przeniesienie —
-// w cofnięciu ostatnie, wyjęcie z kosza się nie liczy; pozycja z samym założonym katalogiem to
-// wiersz z samą prawą stroną. Wpisu spoza twa nie da się cofnąć, a do stanu po najnowszym nie ma po
-// co wracać — przyciski gasną. Okno tylko wybiera numer wpisu, a główny przycisk to „Undo entry".
-TRIAL("Historia: okno pokazuje wpisy i kroki, a przyciski oddają wybrany wpis") {
+// The history window: entries from the newest, each in one sentence; below them the steps of the
+// entry under the cursor in a diff view, one hunk per item, and the first row of an item is its
+// move (in an undo the last one; a take-out from the bin does not count); an item with only a
+// created folder is a row with just the right side. An entry from outside twa cannot be undone, and
+// there is no point returning to the state after the newest one, so those buttons go dim. The
+// window only picks the number of an entry, and the main button is Undo entry.
+TRIAL("History: the window shows entries and steps, and the buttons return the chosen entry") {
     {
         Chronicle stage{chronicled()};
 
@@ -1124,8 +1148,9 @@ TRIAL("Historia: okno pokazuje wpisy i kroki, a przyciski oddają wybrany wpis")
     }
 }
 
-// Biblioteka bez wpisów mówi, że historii jeszcze nie ma; poza biblioteką okna nie ma wcale.
-TRIAL("Historia: bez wpisów komunikat, poza biblioteką nic") {
+// A library without entries says there is no history yet; outside a library there is no window at
+// all.
+TRIAL("History: without entries a message, outside a library nothing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1155,10 +1180,10 @@ TRIAL("Historia: bez wpisów komunikat, poza biblioteką nic") {
     ought(said_in(loop, one, "No history yet."));
 }
 
-// Drugie Ctrl+Z sięga wcześniejszego wpisu: ostatni jest już cofnięty w całości, więc szukanie idzie
-// dalej. Okno historii cofa wskazany wpis, choćby nie był najnowszy — a wpis cofnięty w całości mówi,
-// że nie ma czego cofać.
-TRIAL("Cofnij: drugie Ctrl+Z sięga wcześniejszego wpisu, a okno historii cofa wskazany") {
+// A second Ctrl+Z reaches an earlier entry: the latest one is already undone in full, so the search
+// goes on. The history window undoes the entry pointed at, even when it is not the newest, and an
+// entry undone in full says there is nothing to undo.
+TRIAL("Undo: a second Ctrl+Z reaches an earlier entry, and the history window undoes the one pointed at") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1208,11 +1233,11 @@ TRIAL("Cofnij: drugie Ctrl+Z sięga wcześniejszego wpisu, a okno historii cofa 
     ought(pressed(one, talcite::ui::Code::escape));
 }
 
-// **Wróć do tego stanu**: późniejsze wpisy cofają się po kolei od najnowszego, każdy własnym wpisem —
-// cofnięcie cofnięcia to ponowienie, a zmianę spoza twa (tu: film dołożony przed drugim
-// porządkowaniem) się przeskakuje. Okno pyta raz; komunikat mówi, do którego stanu wrócono, a panel
-// widzi nowy stan.
-TRIAL("Historia: powrót do stanu cofa późniejsze wpisy po kolei, łącznie z cofnięciami") {
+// Return to this state: later entries are undone one by one from the newest, each with an entry of
+// its own; undoing an undo is a redo, and a change from outside twa (here a film added before the
+// second tidying up) is skipped. The window asks once; the message says which state was returned
+// to, and the panel sees the new state.
+TRIAL("History: returning to a state undoes later entries one by one, undos included") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1279,10 +1304,10 @@ TRIAL("Historia: powrót do stanu cofa późniejsze wpisy po kolei, łącznie z 
     one.modals()->close();
 }
 
-// Powrót nie pyta, gdy późniejsze są same zmiany spoza twa, a „No" niczego nie rusza. Wpis, który
-// już wrócił sam (tu: film przeniesiony z powrotem ręką), przeskakuje się, zamiast zapisywać pusty
-// wpis.
-TRIAL("Historia: powrót bez pytania, odmowa i wpis, który już wrócił") {
+// Returning does not ask when the later entries are only changes from outside twa, and No changes
+// nothing. An entry that already went back by itself (here a film moved back by hand) is skipped
+// instead of writing an empty entry.
+TRIAL("History: returning without asking, a refusal, and an entry that is already back") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1336,9 +1361,9 @@ TRIAL("Historia: powrót bez pytania, odmowa i wpis, który już wrócił") {
     one.modals()->close();
 }
 
-// Abort zaraz po „Yes" zatrzymuje powrót przed pierwszym wpisem: nic się nie cofa, w historii nie
-// przybywa pustego wpisu, a komunikat mówi, ile wpisów zdążyło.
-TRIAL("Historia: przerwanie zatrzymuje powrót") {
+// Abort right after Yes stops the return before the first entry: nothing is undone, no empty entry
+// is added to the history, and the message says how many entries were done.
+TRIAL("History: aborting stops the return") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1373,8 +1398,8 @@ TRIAL("Historia: przerwanie zatrzymuje powrót") {
     one.modals()->close();
 }
 
-// Kolizja zatrzymuje powrót przed wykonaniem wpisu, na którym stanęła, a komunikat mówi gdzie.
-TRIAL("Historia: kolizja zatrzymuje powrót, a komunikat mówi gdzie") {
+// A clash stops the return before the entry it stands on is executed, and the message says where.
+TRIAL("History: a clash stops the return, and the message says where") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1410,8 +1435,9 @@ TRIAL("Historia: kolizja zatrzymuje powrót, a komunikat mówi gdzie") {
     one.modals()->close();
 }
 
-// Pytanie (F8 i inne) też jest komunikatem bez pudełek (U2): tytuł na ramce, w środku bez ramek MC.
-TRIAL("Pytanie: tytuł na ramce, bez pudełek w środku") {
+// A question (F8 and others) is also a message without boxes: the title on the frame, and no
+// Midnight Commander frames inside.
+TRIAL("Question: the title on the frame, no boxes inside") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1447,8 +1473,8 @@ TRIAL("Pytanie: tytuł na ramce, bez pudełek w środku") {
     settled(loop);
 }
 
-// Zator Pleksa (L11c) mówi swój powód w wierszu pod widokiem, za rozpoznaniem.
-TRIAL("Plan: zator części mówi powód w oknie") {
+// A Plex stall over parts gives its reason in the line under the view, after the recognition.
+TRIAL("Plan: a stall over parts gives its reason in the window") {
     Plan made;
 
     made.library = Library{"/filmy", Layout::plex, Realm::film};
@@ -1475,35 +1501,43 @@ TRIAL("Plan: zator części mówi powód w oknie") {
 
 namespace {
 
-// Źródło obrazów dla okna planu: nie szuka, ma obraz dla każdej karty albumu.
+// A picture source for the plan window: it does not search, and it has a picture for every album
+// card.
 class Pictured : public twa::shelf::Source {
 public:
+    // The source's name shown to people.
     [[nodiscard]] std::string_view name() const override { return "Okładki"; }
 
+    // The source's identifier.
     [[nodiscard]] std::string_view id() const override { return "okladki"; }
 
+    // No kind suits it for searching.
     [[nodiscard]] bool suits(Kind) const override { return false; }
 
+    // A search finds nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
     }
 
+    // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
     }
 
+    // The poster is empty.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
     }
 
+    // It has a picture for every album card.
     [[nodiscard]] bool pictures(const Card& one) const override { return one.identity.kind == Kind::album; }
 };
 
 }
 
-// Album w oknie planu (L12d): wykonawca przed tytułem, wątpliwości ze znaczników, a przy kandydacie
-// z obrazem — pole okładek zamiast plakatów.
-TRIAL("Plan: album mówi wykonawcą i wątpliwościami ze znaczników, a obraz to okładki") {
+// An album in the plan window: the artist before the title, doubts from the tags, and with a
+// candidate that has a picture, a box for covers instead of posters.
+TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pictures are covers") {
     Plan made;
 
     made.library = Library{"/muzyka", Layout::plex, Realm::music};
@@ -1522,7 +1556,8 @@ TRIAL("Plan: album mówi wykonawcą i wątpliwościami ze znaczników, a obraz t
 
     made.placements = {wall};
 
-    // Okno szerokie, bo zdanie o albumie z wątpliwością jest dłuższe niż sto kolumn.
+    // A wide window, because the sentence about an album with a doubt is longer than a hundred
+    // columns.
     const auto seen_in = [](const Plan& plan, std::optional<Search> search) {
         talcite::ui::Root root;
 
@@ -1541,7 +1576,7 @@ TRIAL("Plan: album mówi wykonawcą i wątpliwościami ze znaczników, a obraz t
     ought(anywhere(seen_in(made, std::nullopt), "· 2 tracks"));
     ought(!anywhere(seen_in(made, std::nullopt), "episodes"));
 
-    // Album z utworami w kolizji mówi, które miejsce zajęte — jak film, nie jak serial.
+    // An album with clashing tracks says which place is taken, like a film, not like a series.
     {
         Plan clashing = made;
 
@@ -1579,14 +1614,15 @@ TRIAL("Plan: album mówi wykonawcą i wątpliwościami ze znaczników, a obraz t
     ought(anywhere(seen, "Covers for the ticked"));
     ought(!anywhere(seen, "Posters for the ticked"));
 
-    // Album ma jedno NFO — wiersz stanu mówi jego nazwą, a nie licznikiem jak przy odcinkach.
+    // An album has one NFO, so the status line gives its name, not a count as for episodes.
     ought(anywhere(seen, "· new NFO: album.nfo"));
     ought(!anywhere(seen, "NFO new:"));
 }
 
-// **Raport planu** (przed próbą na NAS-ie): sekcje w porządku okna, pozycja skąd i dokąd, zdanie
-// o rozpoznaniu i każdy krok znakiem; w porządku — sama liczba.
-TRIAL("Plan: raport mówi to, co okno, cały naraz") {
+// The plan report (for a trial run on a NAS): sections in the window's order, each item from where
+// and to where, the sentence about the recognition, and each step with its sign; items in order
+// only as a count.
+TRIAL("Plan: the report says what the window says, all at once") {
     const std::string text = twa::ui::reported(drawn());
 
     ought(text.find("Tidy up: filmy") != std::string::npos);
@@ -1601,15 +1637,15 @@ TRIAL("Plan: raport mówi to, co okno, cały naraz") {
     ought(text.find(native("Alien (1979).srt → Alien (1979)/Alien (1979).srt")) != std::string::npos);
     ought(text.find("Not recognized — stays where it is") != std::string::npos);
 
-    // Sekcje w porządku okna: pewne, do potwierdzenia, kolizje, nieznane.
+    // Sections in the window's order: certain, to confirm, clashes, unknown.
     ought(text.find("Certain (2)") < text.find("To confirm (1)"));
     ought(text.find("To confirm (1)") < text.find("Clashes (1)"));
     ought(text.find("Clashes (1)") < text.find("Unknown (1)"));
 }
 
-// Przycisk zapisuje raport do `.twa/reports` w korzeniu biblioteki i mówi, gdzie; gdy się nie da —
-// mówi dlaczego.
-TRIAL("Plan: przycisk Report zapisuje raport w bibliotece") {
+// The button saves the report into .twa/reports in the library root and says where; when that is
+// not possible, it says why.
+TRIAL("Plan: the Report button saves the report in the library") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-raport");
@@ -1652,7 +1688,7 @@ TRIAL("Plan: przycisk Report zapisuje raport w bibliotece") {
         same(text, twa::ui::reported(made));
     }
 
-    // Biblioteka, której nie ma, nie dostaje raportu — okno mówi dlaczego.
+    // A library that does not exist gets no report, and the window says why.
     Plan nowhere = drawn();
 
     nowhere.library.root = root / "plik.txt";

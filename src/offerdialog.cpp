@@ -15,9 +15,10 @@
 #include "twa/lang.hpp"
 #include "dialogs.hpp"
 
-// **Okno „Skrzynka ze znajomym"** (S2d): nasz koniec to katalog w czynnym panelu; do wyboru nazwa,
-// znajomy, kierunek z naszej strony (do znajomego, od znajomego, w obie strony) i rodzaje plików.
-// Bez znajomych nie ma komu proponować — okno mówi, jak go dodać.
+// The "Mailbox with a friend" window: our end is the folder in the active panel; the user picks a
+// name, the friend, the direction from our side (to the friend, from the friend, both ways) and
+// the kinds of files. Without friends there is no one to offer it to, so the window says how to
+// add one.
 namespace twa::ui {
 
 namespace {
@@ -49,6 +50,8 @@ struct OfferDialog::Held {
 
     std::optional<Offered> made;
 
+    // The offer as the fields stand, or the message saying what is missing: a friend, a name or
+    // at least one kind of files.
     [[nodiscard]] std::pair<std::optional<Offered>, std::string> read() const {
         const Lang& said = Lang::instance();
 
@@ -71,6 +74,8 @@ struct OfferDialog::Held {
     }
 };
 
+// Builds the window for the folder `here` and the friends as (id, name) pairs. OK closes it only
+// when the offer is complete; otherwise the status line says what is missing.
 OfferDialog::OfferDialog(std::filesystem::path here, std::vector<std::pair<std::string, std::string>> friends)
     : talcite::ui::Form(Lang::instance().get("boxes", "offer_title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -148,6 +153,7 @@ OfferDialog::OfferDialog(std::filesystem::path here, std::vector<std::pair<std::
 
 OfferDialog::~OfferDialog() = default;
 
+// The offer accepted with OK, or nothing when the window was left otherwise.
 std::optional<Offered> OfferDialog::offered() const { return kept_->made; }
 
 }

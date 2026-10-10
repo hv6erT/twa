@@ -12,17 +12,20 @@
 
 namespace twa::ui {
 
-// **Szybki podgląd (U6), jak `Quick view` w MC** — stoi w miejscu drugiego panelu i pokazuje, co
-// jest pod wskazaniem czynnego. Panelu nie zna: dostaje `Pointed`, kopię tego, co pod wskazaniem,
-// za każdym razem, gdy panel powie, że wskazanie mogło się zmienić (`PointedEvent`).
+// The quick view, like Quick view in Midnight Commander: it takes the place of the other panel and
+// shows what is under the cursor of the active one. It does not know the panel: it gets `Pointed`, a
+// copy of what is under the cursor, every time the panel says the cursor may have moved
+// (`PointedEvent`).
 //
-// Trzy treści w jednym pudełku: kartka podglądu (ta sama `Preview`, co pod F3, i ta sama droga
-// czytania — `headed`, `loaded`), arkusz pozycji półki (plakat nad kartą, decyzja Huberta: film
-// z półki to nie bajty wideo) i pustka z napisem (katalog, `..`, miejsce z „Ten komputer", plik,
-// którego nie da się otworzyć). Ramka nosi nazwę tego, na co patrzymy.
+// Three kinds of content share one box: the preview sheet (the same `Preview` as under F3, read the
+// same way, through `headed` and `loaded`), the sheet of a shelf item (the poster above the card,
+// since a film on the shelf is shown by its card rather than its video bytes), and an empty space
+// with a caption (a folder, `..`, a place under This computer, a file that cannot be opened). The
+// frame carries the name of what is being looked at.
 //
-// **Ostatnie wskazanie wygrywa**: każde nowe `look` anuluje czytanie poprzedniego (`dropped`), więc
-// szybkie przewijanie listy nie zostawia na puli kolejki plików, których nikt już nie ogląda.
+// The latest cursor position wins: each new `look` cancels the reading for the previous one
+// (`dropped`), so scrolling quickly through a list does not leave a queue of files on the pool that
+// nobody is looking at any more.
 QuickView::QuickView(talcite::Seam<talcite::ImageProvider> images)
     : images_(std::move(images)), holder_(std::make_shared<talcite::ui::Box>()),
       preview_(std::make_shared<Preview>()), sheet_(std::make_shared<talcite::ui::Column>()),
@@ -34,7 +37,7 @@ QuickView::QuickView(talcite::Seam<talcite::ImageProvider> images)
     poster_->role("twa.image");
     empty_->justify(talcite::ui::Justify::center);
 
-    // Plakat bierze górną połowę, gdy jest — inaczej karta ma cały pokój.
+    // The poster takes the upper half when there is one; otherwise the card has all the room.
     const auto above = std::make_shared<talcite::ui::Box>([this](talcite::ui::Size room) {
         return postered_ ? talcite::ui::Size{room.wide, room.high / 2} : talcite::ui::Size{room.wide, 0};
     });
@@ -48,8 +51,10 @@ QuickView::QuickView(talcite::Seam<talcite::ImageProvider> images)
     hold(empty_);
 }
 
+// Cancels any reading still under way.
 QuickView::~QuickView() { dropped(loading_); }
 
+// Puts `inside` into the box in place of what was there, unless it is already shown.
 void QuickView::hold(const std::shared_ptr<talcite::ui::Node>& inside) {
     if (holder_->children().many() > 0 && holder_->children()[0] == inside) return;
 
@@ -57,13 +62,16 @@ void QuickView::hold(const std::shared_ptr<talcite::ui::Node>& inside) {
     holder_->children().add(inside);
 }
 
+// Whether the box shows the sheet of a shelf item.
 bool QuickView::carded() const { return holder_->children().many() > 0 && holder_->children()[0] == sheet_; }
 
+// Whether the box shows the empty space with a caption.
 bool QuickView::blank() const { return holder_->children().many() > 0 && holder_->children()[0] == empty_; }
 
-// Pozycja półki — arkusz; zwykły plik — kartka podglądu; cała reszta — pustka z nazwą. Ten sam
-// plik co przed chwilą nie czyta się drugi raz (panel mówi `PointedEvent` także przy wyniku
-// soczewki i ważeniu, a wskazanie stoi), arkusz zaś porównujemy po treści: karta mogła się zmienić.
+// A shelf item gets its sheet, an ordinary file the preview sheet, everything else the empty space
+// with its name. The same file as a moment ago is not read a second time (the panel also sends
+// `PointedEvent` for a lens result and for sizing, while the cursor stays put); the sheet, on the
+// other hand, is compared by its text, since the card may have changed.
 void QuickView::look(const Pointed& what) {
     if (what.item.has_value()) {
         shelved(*what.item);
@@ -88,6 +96,7 @@ void QuickView::look(const Pointed& what) {
     emptied(talcite::fs::to_string(one.where.filename()));
 }
 
+// Cancels any reading and shows the empty space titled `title` with the caption `said`.
 void QuickView::emptied(std::string title, std::string said) {
     dropped(loading_);
 
@@ -101,9 +110,10 @@ void QuickView::emptied(std::string title, std::string said) {
     hold(empty_);
 }
 
-// Zwykły plik drogą F3: zapowiedź (nazwa i rozmiar w ramce kartki), nagłówek, decyzja obraz czy
-// tekst, treść. Pliku nie do otwarcia nie ogłaszamy oknem, jak F3 — podgląd idzie za wskazaniem,
-// więc okno wyskakiwałoby przy samym przewijaniu; mówi o tym napis w środku.
+// An ordinary file, read the way F3 reads it: the announcement (name and size in the sheet's frame),
+// the head, the choice between image and text, then the content. A file that cannot be opened is not
+// reported in a window as under F3: the view follows the cursor, so windows would pop up from mere
+// scrolling. A caption in the middle says it instead.
 void QuickView::filed(const std::filesystem::path& where) {
     if (where == where_ && !carded()) return;
 
@@ -140,8 +150,8 @@ void QuickView::filed(const std::filesystem::path& where) {
     loading_->start();
 }
 
-// Pozycja półki: plakat i karta. Plakat czyta się na puli (cały plik, granica jak w F3); bez szwu
-// obrazów albo bez plakatu karta bierze cały pokój.
+// A shelf item: the poster and the card. The poster is read on the pool (the whole file, with the
+// same limit as F3); without the image seam or without a poster the card takes all the room.
 void QuickView::shelved(const shelf::Item& item) {
     std::string text = sheet(item);
 
@@ -181,7 +191,7 @@ void QuickView::shelved(const shelf::Item& item) {
     loading_->start();
 }
 
-// Tab z czynnego panelu przenosi ognisko tutaj — do tego, co da się przewijać.
+// Tab from the active panel moves the focus here, to whatever can be scrolled.
 void QuickView::enter() {
     if (root() == nullptr) return;
 

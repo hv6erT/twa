@@ -8,11 +8,12 @@
 #include "talcite/shield.hpp"
 #include "twa/rewrite.hpp"
 
-// **Zapis stanu udostępniania.** Każdy plik idzie przez przemianowanie (`Rewrite`), więc przerwany
-// zapis zostawia poprzednią wersję; brak pliku to pustka, nie błąd. Słowa kodów leżą osobno, w pliku
-// tylko dla właściciela, a tam, gdzie system ma klucz konta (DPAPI na Windows), dodatkowo
-// zaszyfrowane nim (`talcite::shielded`). Słowo, którego nie da się odczytać (plik z innego konta,
-// popsuty), po prostu wypada — wołający wie, co to znaczy dla jego zapisu.
+// Writing the sharing state to disk, shared by invitations and downloads. Every file goes through a
+// rename (`Rewrite`), so an interrupted write leaves the previous version; a missing file reads as
+// empty, not as an error. Code words live apart, in a file only the owner can read, and where the
+// system has an account key (DPAPI on Windows) they are also encrypted with it (`talcite::shielded`).
+// A word that cannot be read (a file from another account, a damaged one) is simply dropped; the
+// caller knows what that means for its own record.
 namespace twa::share {
 
 namespace {
@@ -25,6 +26,7 @@ using talcite::json::Value;
 
 }
 
+// The JSON text of a whole sharing record, ending with a newline.
 talcite::Bytes encoded(const codecs::Json& json, const Value& all) {
     talcite::Bytes made = json.encoded(all);
 
@@ -33,6 +35,8 @@ talcite::Bytes encoded(const codecs::Json& json, const Value& all) {
     return made;
 }
 
+// Replaces the file at `where` with `made` through a `Rewrite`, giving it `rights` if set. On failure
+// the temporary file is dropped and the old file stays.
 talcite::Promise<void> rewritten(stdfs::path where, talcite::Bytes made, std::optional<stdfs::perms> rights) {
     const Rewrite one{std::move(where), Rewrite::Way::automatic, rights};
 
@@ -42,6 +46,7 @@ talcite::Promise<void> rewritten(stdfs::path where, talcite::Bytes made, std::op
         .fail([one](const std::exception&) { one.drop(); });
 }
 
+// The contents of the file at `where`, or no bytes when the file does not exist.
 talcite::Promise<talcite::Bytes> read_or_empty(stdfs::path where) {
     return talcite::fs::exists(where).then([where](bool there) {
         return there ? talcite::fs::read(where)
@@ -49,6 +54,8 @@ talcite::Promise<talcite::Bytes> read_or_empty(stdfs::path where) {
     });
 }
 
+// The code-word file: each word in base64, encrypted with the account key when the system has one;
+// `shielded` records whether it was, so that reading knows what to undo.
 talcite::Bytes hidden(const codecs::Json& json, std::int64_t version, const std::map<std::string, std::string>& words) {
     const bool shielding = talcite::shielding();
 
@@ -63,6 +70,8 @@ talcite::Bytes hidden(const codecs::Json& json, std::int64_t version, const std:
     return encoded(json, Value{Object{{"version", Value{version}}, {"shielded", Value{shielding}}, {"words", Value{std::move(listed)}}}});
 }
 
+// Reads back what `hidden` wrote. A file that is not JSON gives no words; a word that is not base64
+// or cannot be decrypted is left out.
 std::map<std::string, std::string> unhidden(const codecs::Json& json, const talcite::Bytes& got) {
     std::map<std::string, std::string> made;
 
@@ -95,9 +104,11 @@ std::map<std::string, std::string> unhidden(const codecs::Json& json, const talc
     return made;
 }
 
-// **Znak pochodzenia z sieci** (Mark-of-the-Web, S2d): na Windows strumień `Zone.Identifier` ze
-// strefą Internet — Windows ostrzeże przy uruchomieniu, a Defender i SmartScreen wiedzą, skąd plik.
-// Na innych systemach takiego znaku nie ma, więc nic.
+// Marks a file that came from someone else as downloaded from the Internet (Mark-of-the-Web). On
+// Windows this is the Zone.Identifier stream with the Internet zone: Windows warns when the file is
+// run, and Defender and SmartScreen know where it came from. It never fails: a disk without streams
+// (FAT, a network share) just does not get the mark. Other systems have no such mark, so nothing
+// happens there.
 talcite::Promise<void> zoned(stdfs::path where) {
 #ifdef _WIN32
     stdfs::path stream = std::move(where);

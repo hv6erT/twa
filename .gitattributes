@@ -1,4 +1,4 @@
-# Źródła trzymają końce wierszy LF na każdym systemie; obrazy to dane binarne.
+# Sources keep LF line endings on every system; images are binary data.
 * text=auto eol=lf
 *.png binary
 *.jpg binary

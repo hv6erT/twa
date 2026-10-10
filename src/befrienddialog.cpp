@@ -11,9 +11,10 @@
 #include "twa/lang.hpp"
 #include "dialogs.hpp"
 
-// **Okno „Dodaj z kodem"** (S2c): kod od znajomego, jego adresy (puste — szukaj w tej sieci)
-// i nazwa, pod którą będzie u nas. Kod i adresy sprawdza okno tak samo, jak sprawdzi je demon, więc
-// literówka zostaje w oknie ze zdaniem, co poprawić.
+// The Add with a code window: the code from a friend, the friend's addresses (empty means look in
+// this network) and the name the friend will have here. The window checks the code and the
+// addresses the same way the daemon will, so a typo keeps the window open with a sentence on what to
+// correct.
 namespace twa::ui {
 
 struct BefriendDialog::Held {
@@ -24,6 +25,7 @@ struct BefriendDialog::Held {
 
     std::optional<Asked> made;
 
+    // The request as typed, or nothing together with the sentence that explains what is wrong.
     [[nodiscard]] std::pair<std::optional<Asked>, std::string> read() const {
         const Lang& said = Lang::instance();
 
@@ -39,6 +41,8 @@ struct BefriendDialog::Held {
     }
 };
 
+// Builds the window. OK closes it only when `read` accepts the input; otherwise the reason is
+// shown in the status line.
 BefriendDialog::BefriendDialog() : talcite::ui::Form(Lang::instance().get("befriend", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
@@ -83,6 +87,7 @@ BefriendDialog::BefriendDialog() : talcite::ui::Form(Lang::instance().get("befri
 
 BefriendDialog::~BefriendDialog() = default;
 
+// The friendship request the user entered, or nothing when the window was cancelled.
 std::optional<Asked> BefriendDialog::asked() const { return kept_->made; }
 
 }

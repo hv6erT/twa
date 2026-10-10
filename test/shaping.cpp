@@ -29,20 +29,21 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Kształt okien** (U1): krótka strona nie ma paska, kontrolki opcji stoją jedną kolumną, przyciski
-// pośrodku, a podpowiedź nad nimi; „O programie" stoi pośrodku; duże okna zostawiają wiersz menu
-// i klawiszy, a okno planu jest tak wysokie jak plan. Próby patrzą na narysowany ekran, bo to jego
-// kształt jest tu treścią.
+// The shape of windows: a short page has no bar, the option controls stand in one column, the
+// buttons are centered with the hint above them; About is centered; large windows leave the menu
+// row and the key row free, and the plan window is as tall as the plan. The trials look at the
+// drawn screen, because its shape is what is being tested here.
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
-// Okno w zasłonach korzenia o danym rozmiarze.
+// A window in the overlays of a root of the given size.
 struct Shown : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     talcite::ui::Size size;
 
+    // Opens the window in the overlays, with a render before and after, as on a real screen.
     Shown(std::shared_ptr<talcite::ui::Modal> window, talcite::ui::Size given) : size(given) {
         children().add(modals);
         (void)render({{0, 0}, size});
@@ -50,15 +51,17 @@ struct Shown : talcite::ui::Root {
         (void)render({{0, 0}, size});
     }
 
+    // The screen as drawn now.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, size}); }
 };
 
+// The options window over the given settings, with the skins and languages found on the disk.
 std::shared_ptr<twa::ui::Preferences> options(const twa::Settings& settings) {
     return std::make_shared<twa::ui::Preferences>(settings,
                                                   twa::ui::Offers{twa::skins::all().await(), twa::Lang::named().await()});
 }
 
-// Kolumny, w których na wierszu stoi znak.
+// The columns where the character stands in the row.
 std::vector<int> columns(const talcite::View& seen, int y, char32_t letter) {
     std::vector<int> made;
 
@@ -68,7 +71,7 @@ std::vector<int> columns(const talcite::View& seen, int y, char32_t letter) {
     return made;
 }
 
-// Pierwszy i ostatni wiersz, na którym stoi znak ramki okna (podwójnej).
+// The first and last rows where a character of the window's (double) frame stands.
 std::pair<int, int> framed(const talcite::View& seen) {
     int top = -1;
     int bottom = -1;
@@ -82,6 +85,7 @@ std::pair<int, int> framed(const talcite::View& seen) {
     return {top, bottom};
 }
 
+// The first row containing the text, or -1.
 int line_of(const talcite::View& seen, const std::string& text) {
     for (int y = 0; y < seen.size().high; ++y)
         if (read(seen, y).find(text) != std::string::npos) return y;
@@ -89,8 +93,8 @@ int line_of(const talcite::View& seen, const std::string& text) {
     return -1;
 }
 
-// Tekst stoi pośrodku wiersza między krawędziami ramki (║): odstęp z lewej i z prawej różni się
-// najwyżej o jedną kratkę.
+// Whether the text stands centered in the row between the edges of the frame (║): the gaps on the
+// left and on the right differ by at most one cell.
 bool centered(const talcite::View& seen, int y, char32_t first, char32_t last) {
     const std::vector<int> edges = columns(seen, y, U'║');
 
@@ -114,9 +118,9 @@ bool centered(const talcite::View& seen, int y, char32_t first, char32_t last) {
 
 }
 
-// Strona, która się mieści, nie ma paska; wybory mają jedną szerokość, więc ich znaki rozwinięcia
-// stoją w jednej kolumnie. Przyciski stoją pośrodku, a podpowiedź Ctrl+D we własnym wierszu nad nimi.
-TRIAL("Opcje: krótka strona bez paska, wybory jedną kolumną, przyciski pośrodku") {
+// A page that fits has no bar; the choices have one width, so their drop-down marks stand in one
+// column. The buttons are centered, with the Ctrl+D hint on its own row above them.
+TRIAL("Options: a short page without a bar, choices in one column, buttons centered") {
     twa::Settings settings;
 
     Shown stage{options(settings), {100, 30}};
@@ -145,9 +149,9 @@ TRIAL("Opcje: krótka strona bez paska, wybory jedną kolumną, przyciski pośro
     ought(centered(seen, buttons, U'[', U']'));
 }
 
-// Strona dłuższa niż okno ma pasek — przy prawej krawędzi ramki, nie tuż za najszerszym polem;
-// strona edytora ma pola wąskie, a pasek i tak stoi przy ramce.
-TRIAL("Opcje: długa strona na małym ekranie ma pasek przy ramce") {
+// A page longer than the window has a bar, by the right edge of the frame, not right after the
+// widest field; the editor page has narrow fields, and the bar still stands by the frame.
+TRIAL("Options: a long page on a small screen has a bar by the frame") {
     twa::Settings settings;
 
     const auto window = options(settings);
@@ -171,9 +175,9 @@ TRIAL("Opcje: długa strona na małym ekranie ma pasek przy ramce") {
     same(columns(seen, bar, U'▲').front(), edges.back() - 1);
 }
 
-// „O programie" stoi pośrodku: nazwa, zdanie, adres. Nagłówek źródeł to rozdzielnik z kreską po obu
-// stronach, a zdanie TMDB — jeden wiersz.
-TRIAL("O programie: wiersze pośrodku, nagłówek źródeł rozdzielnikiem") {
+// About is centered: the name, the sentence, the address. The heading of the sources is a separator
+// with a line on both sides, and the TMDB sentence is one row.
+TRIAL("About: rows centered, the sources heading as a separator") {
     Shown stage{std::make_shared<twa::ui::About>(), {100, 30}};
 
     const talcite::View seen = stage.seen();
@@ -188,9 +192,9 @@ TRIAL("O programie: wiersze pośrodku, nagłówek źródeł rozdzielnikiem") {
     ought(line_of(seen, "This product uses the TMDB API but is not endorsed or certified by TMDB.") > 0);
 }
 
-// Karta i plan z treścią na cały ekran nie zasłaniają wiersza menu ani wiersza klawiszy — na dużym
-// ekranie. Na bardzo małym treść wygrywa z odstępem.
-TRIAL("Duże okna zostawiają wiersz menu i wiersz klawiszy") {
+// A card and a plan with full-screen content cover neither the menu row nor the key row, on a large
+// screen. On a very small one the content wins over the gap.
+TRIAL("Large windows leave the menu row and the key row free") {
     const stdfs::path root = nooked("twa-ksztalt-duze");
 
     twa::shelf::Item item;
@@ -235,16 +239,16 @@ TRIAL("Duże okna zostawiają wiersz menu i wiersz klawiszy") {
     ought(top >= 1);
     ought(bottom <= 28);
 
-    // Mały ekran: odstępu nie ma, a treść dostaje wiersze.
+    // A small screen: there is no gap, and the content gets the rows.
     Shown small{std::make_shared<twa::ui::CardDialog>(item, on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}),
                 {80, 14}};
 
     ought(anywhere(small.seen(), "Title"));
 }
 
-// Okno planu jest tak wysokie jak plan: krótki plan to niskie okno bez paska, długi — okno do granicy
-// ekranu z paskiem. Rozwinięcie kawałka okno podnosi.
-TRIAL("Plan: okno tak wysokie jak plan, pasek tylko przy długim") {
+// The plan window is as tall as the plan: a short plan gives a low window without a bar, a long one
+// a window up to the edge of the screen with a bar. Expanding a piece raises the window.
+TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
     const stdfs::path root = nooked("twa-ksztalt-plan");
 
     twa::shelf::Plan plan;
@@ -300,9 +304,9 @@ TRIAL("Plan: okno tak wysokie jak plan, pasek tylko przy długim") {
     ought(bar);
 }
 
-// Historia też jest dużym oknem — zostawia wiersz menu i klawiszy. Pomoc ma pasek tylko wtedy, gdy
-// wykaz się nie mieści: na bardzo wysokim ekranie mieści się cały.
-TRIAL("Historia zostawia wiersz menu i klawiszy, pomoc ma pasek tylko przy długim wykazie") {
+// History is a large window too and leaves the menu and key rows free. Help has a bar only when the
+// list does not fit: on a very tall screen it fits whole.
+TRIAL("History leaves the menu and key rows free, help has a bar only for a long list") {
     std::vector<twa::shelf::Entry> entries;
 
     for (std::uint64_t one = 1; one <= 3; ++one) {
@@ -340,6 +344,7 @@ TRIAL("Historia zostawia wiersz menu i klawiszy, pomoc ma pasek tylko przy dług
 
 namespace {
 
+// Collects every node of type `T` in the tree under `under`, depth first.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* one = dynamic_cast<T*>(&under)) into.push_back(one);
@@ -349,8 +354,8 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
 
 }
 
-// Przycisk „Add..." na stronie bibliotek jest tak szeroki jak jego napis, a nie jak strona.
-TRIAL("Opcje: przycisk dodania biblioteki tak szeroki jak napis") {
+// The Add... button on the libraries page is as wide as its text, not as wide as the page.
+TRIAL("Options: the button for adding a library is as wide as its text") {
     twa::Settings settings;
 
     const auto window = options(settings);
@@ -377,9 +382,9 @@ TRIAL("Opcje: przycisk dodania biblioteki tak szeroki jak napis") {
     ought(found);
 }
 
-// Karta na bardzo małym ekranie bierze cały pokój — odstęp od menu zabrałby jej jedyny wiersz treści.
-// Na bardzo wysokim ekranie strona karty mieści się cała i nie ma paska.
-TRIAL("Karta: mały ekran daje treść, wysoki — stronę bez paska") {
+// A card on a very small screen takes the whole room: a gap from the menu would take its only row
+// of content. On a very tall screen the card page fits whole and has no bar.
+TRIAL("Card: a small screen gives the content, a tall one the page without a bar") {
     const stdfs::path root = nooked("twa-ksztalt-karta");
 
     twa::shelf::Item item;
@@ -407,9 +412,9 @@ TRIAL("Karta: mały ekran daje treść, wysoki — stronę bez paska") {
     ought(anywhere(seen, "IDs (type=value)"));
 }
 
-// **Karta w działach** (U2): rozdzielniki Tożsamość, Opis, Ludzie i Identyfikatory, w tej kolejności;
-// tytuł oryginalny stoi w tożsamości, reżyseria wśród ludzi.
-TRIAL("Karta: cechy stoją w działach pod rozdzielnikami") {
+// A card in sections: the separators Identity, Description, People and Identifiers, in that order;
+// the original title stands under identity, the directors among the people.
+TRIAL("Card: traits stand in sections under separators") {
     const stdfs::path root = nooked("twa-ksztalt-dzialy");
 
     twa::shelf::Item item;
@@ -443,7 +448,7 @@ TRIAL("Karta: cechy stoją w działach pod rozdzielnikami") {
     ought(tagline < people && people < director && people < writer && people < cast);
     ought(director < ids && writer < ids && cast < ids && ids < pairs);
 
-    // Dział bez żadnej cechy rodzaju nie dostaje rozdzielnika: album nie ma ludzi.
+    // A section without any trait of the kind gets no separator: an album has no people.
     twa::shelf::Item album;
 
     album.card.identity.kind = twa::shelf::Kind::album;
@@ -458,8 +463,8 @@ TRIAL("Karta: cechy stoją w działach pod rozdzielnikami") {
     ought(line_of(other.seen(), "─ People ─") < 0);
 }
 
-// **Zdanie nad stroną opcji** (U2) mówi, do czego sekcja służy, zamiast powtarzać jej nazwę.
-TRIAL("Opcje: nad stroną stoi zdanie o sekcji") {
+// The sentence above an options page tells what the section is for, instead of repeating its name.
+TRIAL("Options: a sentence about the section stands above the page") {
     twa::Settings settings;
 
     const auto window = options(settings);
@@ -473,8 +478,9 @@ TRIAL("Opcje: nad stroną stoi zdanie o sekcji") {
     ought(line_of(stage.seen(), "Keys to metadata services") > 0);
 }
 
-// **F1 w oknie** (U2) otwiera pomoc na rozdziale tego okna, nad nim; nieznany rozdział to początek.
-TRIAL("F1: pomoc staje na rozdziale okna, z którego ją wołano") {
+// F1 in a window opens the help at that window's chapter, above it; an unknown chapter means the
+// beginning.
+TRIAL("F1: help opens at the chapter of the window it was called from") {
     twa::Settings settings;
 
     Shown stage{options(settings), {100, 30}};

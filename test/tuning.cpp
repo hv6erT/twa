@@ -21,11 +21,12 @@ using twa::ui::SettingEvent;
 
 namespace {
 
-// Korzeń liczy zawiadomienia: zdarzenie idzie w górę drzewa i okno (tu: korzeń) łapie je bez
-// znajomości węzła — tak samo, jak zrobi to formularz opcji.
+// A root that counts notifications: the event goes up the tree and the window (here the root)
+// catches it without knowing the node, just as the options form does.
 struct Sheet : talcite::ui::Root {
     std::vector<const talcite::ui::Handler*> heard;
 
+    // Records the sender of every `SettingEvent` that reaches the root.
     Sheet() {
         (void)on<SettingEvent>([this](SettingEvent& what) {
             heard.push_back(what.target());
@@ -37,9 +38,9 @@ struct Sheet : talcite::ui::Root {
 
 }
 
-// --- Wartość i wbudowana --------------------------------------------------------------------------
+// --- Value and built-in value --------------------------------------------------------------------
 
-TRIAL("Ustawienie: rodzi się z wartością bieżącą i zna wbudowaną") {
+TRIAL("Setting: it is born with the current value and knows the built-in one") {
     twa::Settings settings;
 
     const auto one = std::make_shared<Setting<bool>>(settings, "Show hidden", std::vector<std::string>{"panel", "hidden"});
@@ -59,13 +60,13 @@ TRIAL("Ustawienie: rodzi się z wartością bieżącą i zna wbudowaną") {
     ought(port->differs());
 }
 
-TRIAL("Ustawienie: droga krótsza niż sekcja i klucz to pomyłka programisty") {
+TRIAL("Setting: a path shorter than a section and a key is a programmer's mistake") {
     twa::Settings settings;
 
     threw((void)Setting<bool>(settings, "x", std::vector<std::string>{"panel"}));
     threw((void)Setting<bool>(settings, "x", std::vector<std::string>{}));
 
-    // Lista słów tylko dla napisu, zakres tylko dla liczby.
+    // A list of words only for a string, a range only for a number.
     Setting<bool> flag{settings, "x", std::vector<std::string>{"panel", "hidden"}};
 
     threw(flag.options({"a", "b"}));
@@ -75,7 +76,7 @@ TRIAL("Ustawienie: droga krótsza niż sekcja i klucz to pomyłka programisty") 
 
     threw(text.range(0, 1));
 
-    // Ukryć da się tylko napis bez listy: flaga i wybór nie mają czego ukrywać.
+    // Only a string without a list can be concealed: a flag and a choice have nothing to hide.
     threw(flag.concealed(true));
 
     Setting<std::string> choice{settings, "x", std::vector<std::string>{"panel", "sort"}};
@@ -85,11 +86,12 @@ TRIAL("Ustawienie: droga krótsza niż sekcja i klucz to pomyłka programisty") 
     threw(choice.concealed(true));
 }
 
-// --- Wiersz ---------------------------------------------------------------------------------------
+// --- Row -----------------------------------------------------------------------------------------
 
-// Etykieta, kontrolka i gwiazdka, która stoi **tylko wtedy, gdy wartość odbiega**; wbudowaną oddaje
-// `fallback` (pustą, gdy wartość jest wbudowana) — mówi ją wiersz podpowiedzi okna.
-TRIAL("Ustawienie: gwiazdka w wierszu tylko przy odstępstwie") {
+// The label, the control, and an asterisk that appears only when the value differs from the
+// built-in one; `fallback` gives the built-in value (empty when the value is the built-in one), and
+// the window's hint line shows it.
+TRIAL("Setting: the row shows an asterisk only when the value differs") {
     twa::Settings settings;
 
     Sheet top;
@@ -121,7 +123,7 @@ TRIAL("Ustawienie: gwiazdka w wierszu tylko przy odstępstwie") {
     same(one->fallback(), std::string{});
 }
 
-TRIAL("Ustawienie: napis z listą słów to wybór, bez listy pole") {
+TRIAL("Setting: a string with a list of words is a choice, without the list a field") {
     twa::Settings settings;
 
     Sheet top;
@@ -145,7 +147,7 @@ TRIAL("Ustawienie: napis z listą słów to wybór, bez listy pole") {
     ought(shown.find('*') != std::string::npos);
     same(sort->fallback(), std::string{"name"});
 
-    // Słowo spoza listy nie wchodzi — wybór zostaje przy tym, co miał.
+    // A word outside the list does not go in; the choice keeps what it had.
     sort->value("nonsense");
 
     same(sort->value(), std::string{"size"});
@@ -164,8 +166,8 @@ TRIAL("Ustawienie: napis z listą słów to wybór, bez listy pole") {
     ought(key->differs());
 }
 
-// Wbudowana mówi etykietą, tak jak lista — `Auto`, a nie surowe `auto`.
-TRIAL("Ustawienie: wbudowana mówi etykietą z listy") {
+// The built-in value is shown by its label, as in the list: "Auto", not the raw "auto".
+TRIAL("Setting: the built-in value is shown with its label from the list") {
     twa::Settings settings;
 
     Sheet top;
@@ -185,11 +187,11 @@ TRIAL("Ustawienie: wbudowana mówi etykietą z listy") {
     ought(shown.find('*') != std::string::npos);
 }
 
-// --- Zawiadomienia --------------------------------------------------------------------------------
+// --- Notifications -------------------------------------------------------------------------------
 
-// `Tick` i `Select` mówią przez `PickEvent`, pole nie mówi wcale — obie drogi mają kończyć się tym
-// samym `SettingEvent`, złapanym wyżej w drzewie, z ustawieniem jako nadawcą.
-TRIAL("Ustawienie: zmiana z klawiatury i z programu zawiadamia z nadawcą") {
+// `Tick` and `Select` report through `PickEvent`, while a field reports nothing at all; both ways
+// must end in the same `SettingEvent`, caught higher in the tree, with the setting as the sender.
+TRIAL("Setting: a change from the keyboard or from the program notifies with the sender") {
     twa::Settings settings;
 
     Sheet top;
@@ -208,7 +210,7 @@ TRIAL("Ustawienie: zmiana z klawiatury i z programu zawiadamia z nadawcą") {
 
     one->value(true);
 
-    // Ta sama wartość ustawiona z programu też zawiadamia — okno ma wiedzieć, że ktoś ją postawił.
+    // The same value set from the program notifies too: the window must know that someone set it.
     same(top.heard.size(), std::size_t{2});
 
     Sheet other;
@@ -225,13 +227,13 @@ TRIAL("Ustawienie: zmiana z klawiatury i z programu zawiadamia z nadawcą") {
     same(port->value(), 94181);
     same(other.heard.size(), std::size_t{1});
 
-    // Klawisz, który nic nie zmienia, nie zawiadamia.
+    // A key that changes nothing does not notify.
     pressed(other, talcite::ui::Code::left);
 
     same(other.heard.size(), std::size_t{1});
 }
 
-TRIAL("Ustawienie: liczba trzyma się zakresu, a litera do pola nie wchodzi") {
+TRIAL("Setting: a number keeps to its range, and a letter does not enter the field") {
     twa::Settings settings;
 
     Sheet top;
@@ -259,13 +261,13 @@ TRIAL("Ustawienie: liczba trzyma się zakresu, a litera do pola nie wchodzi") {
     same(port->fallback(), std::string{"9418"});
 }
 
-// --- Lista słów -----------------------------------------------------------------------------------
+// --- Word list -----------------------------------------------------------------------------------
 
-// Lista słów to pole ze słowami po przecinku, jak w karcie pozycji: odstępy nie znaczą nic, puste
-// słowa odpadają. Lista wartości jest **słownikiem**, nie wyborem — pole zostaje polem, a słowo
-// spoza słownika nie wychodzi z `value()`; bez słownika przechodzi wszystko. Wbudowana w kolumnie
-// wbudowana (`fallback`) też po przecinku.
-TRIAL("Ustawienie: lista słów to pole po przecinku, słownik odrzuca nieznane") {
+// A word list is a field with comma-separated words, as on an item card: spaces mean nothing and
+// empty words drop out. The list of values is a vocabulary, not a choice: the field stays a field,
+// and a word outside the vocabulary does not come out of `value()`; without a vocabulary anything
+// passes. The built-in value in the built-in column (`fallback`) is comma-separated too.
+TRIAL("Setting: a word list is a comma-separated field, and the vocabulary rejects unknown words") {
     twa::Settings settings;
 
     Sheet top;
@@ -292,7 +294,8 @@ TRIAL("Ustawienie: lista słów to pole po przecinku, słownik odrzuca nieznane"
     same(columns->fallback(), std::string{"name, size, written"});
     ought(columns->differs());
 
-    // Z klawiatury: odstępy i puste słowa nie liczą się; bez słownika słowo obce przechodzi.
+    // From the keyboard: spaces and empty words do not count; without a vocabulary a foreign word
+    // passes.
     columns->focus();
     pressed(top, talcite::ui::Code::end);
     typed(top, " ,  year,,");
@@ -303,7 +306,7 @@ TRIAL("Ustawienie: lista słów to pole po przecinku, słownik odrzuca nieznane"
 
     same(columns->value(), (Words{"name", "title", "year", "sise"}));
 
-    // Słownik: literówka odpada, reszta zostaje, pole dalej pokazuje, co wpisano.
+    // With a vocabulary the typo drops out, the rest stays, and the field still shows what was typed.
     columns->options({"name", "size", "written", "title", "year"});
 
     same(columns->value(), (Words{"name", "title", "year"}));
@@ -312,7 +315,7 @@ TRIAL("Ustawienie: lista słów to pole po przecinku, słownik odrzuca nieznane"
 
     ought(shown.find("sise") == std::string::npos || shown.find("name, title, year") != std::string::npos);
 
-    // Zapis: wektor idzie do magazynu; Ctrl+D wraca do wbudowanej.
+    // Saving: the vector goes into the store; Ctrl+D goes back to the built-in value.
     columns->apply(settings);
 
     same(settings.get<Words>("panel", "columns"), (Words{"name", "title", "year"}));
@@ -327,13 +330,13 @@ TRIAL("Ustawienie: lista słów to pole po przecinku, słownik odrzuca nieznane"
 
     ought(!settings.changed("panel", "columns"));
 
-    // Zakres na liście to pomyłka programisty.
+    // A range on a list is a programmer's mistake.
     threw(columns->range(0, 1));
 }
 
-// --- Przywracanie i zapis -------------------------------------------------------------------------
+// --- Restoring and saving ------------------------------------------------------------------------
 
-TRIAL("Ustawienie: Ctrl+D przywraca wbudowaną, apply wpisuje do magazynu") {
+TRIAL("Setting: Ctrl+D restores the built-in value, apply writes into the store") {
     twa::Settings settings;
 
     Sheet top;
@@ -359,7 +362,7 @@ TRIAL("Ustawienie: Ctrl+D przywraca wbudowaną, apply wpisuje do magazynu") {
     ought(!one->differs());
     same(top.heard.size(), std::size_t{2});
 
-    // Przywrócenie jest w brudnopisie: magazyn dalej trzyma prawdę, aż do apply().
+    // Restoring happens in the draft: the store keeps the saved value until apply().
     same(settings.get<bool>("panel", "hidden"), true);
 
     one->apply(settings);
@@ -367,9 +370,9 @@ TRIAL("Ustawienie: Ctrl+D przywraca wbudowaną, apply wpisuje do magazynu") {
     ought(!settings.changed("panel", "hidden"));
 }
 
-// Klucz do usługi stoi w kropkach, a wartość i zapis idą jak w każdym polu. Kolumna wbudowanej
-// pokazuje wbudowaną — tu pustą — a nie to, co wpisano.
-TRIAL("Ustawienie: ukryte pokazuje kropki, a wartość zostaje jawna dla zapisu") {
+// A key to a service is shown as dots, while the value and saving work as in any field. The
+// built-in column shows the built-in value (empty here), not what was typed.
+TRIAL("Setting: a concealed one shows dots, while the value stays plain for saving") {
     twa::Settings settings;
 
     settings.set("keys", "tmdb", "abc123");
@@ -403,7 +406,7 @@ TRIAL("Ustawienie: ukryte pokazuje kropki, a wartość zostaje jawna dla zapisu"
 
     same(into.get<std::string>("keys", "tmdb"), std::string{"abc123x"});
 
-    // Przywrócenie wbudowanej ukrycia nie zdejmuje.
+    // Restoring the built-in value does not lift the concealment.
     key->restore();
     key->value("nowy");
 

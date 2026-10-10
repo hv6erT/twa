@@ -23,8 +23,9 @@ namespace {
 using talcite::Bytes;
 using talcite::View;
 
-// Źródło z pamięci, jak plik: oddaje tyle, ile poproszono, od zadanego bajtu — obietnicą, bo tak
-// czyta `File::read`; okna wracają przez pętlę.
+// A source in memory that behaves like a file: it gives as much as asked for, from the given byte,
+// through a promise, because that is how `File::read` reads; the windows come back through the
+// loop.
 talcite::Feed fed(std::string said) {
     return [said](std::size_t at, std::size_t most) {
         Bytes made;
@@ -35,7 +36,8 @@ talcite::Feed fed(std::string said) {
     };
 }
 
-// Obraca pętlę i maluje, aż warunek stanie się prawdą — jak `Term` między klatkami.
+// Turns the loop and paints until the condition becomes true, as `Term` does between frames. Gives
+// up after 2000 tries.
 template <typename Fn>
 bool turned(talcite::Loop& loop, talcite::ui::Root& top, Fn until) {
     for (int tries = 0; tries < 2000; ++tries) {
@@ -50,7 +52,8 @@ bool turned(talcite::Loop& loop, talcite::ui::Root& top, Fn until) {
     return false;
 }
 
-// Tekst przez zapowiedź i spełnienie, doprowadzony do pierwszej klatki z wierszami.
+// Shows a text through an announcement and a fulfilment and brings it to its first frame with
+// lines.
 void texted(talcite::Loop& loop, talcite::ui::Root& top, twa::ui::Preview& one, const std::string& where,
             const std::string& text) {
     one.await(where);
@@ -59,11 +62,12 @@ void texted(talcite::Loop& loop, talcite::ui::Root& top, twa::ui::Preview& one, 
     ought(turned(loop, top, [&] { return one.viewer()->lines().has_value() || !read(top.render({{0, 0}, {40, 8}}), 1).empty(); }));
 }
 
-// Czerwony PNG 4x2 i GIF 3x3 o trzech klatkach po 100 ms — najmniejsze pliki, jakie dekoder
-// przyjmie; zrobione raz, wklejone bajtami, żeby próba nie czytała dysku.
+// A red 4x2 PNG and a 3x3 GIF with three frames of 100 ms each: the smallest files the decoder
+// accepts, made once and pasted in as bytes so the trial does not read the disk.
 const std::array<unsigned char, 73> reddish{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x02, 0x08, 0x02, 0x00, 0x00, 0x00, 0xf0, 0xca, 0xea, 0x34, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0xfc, 0xcf, 0x80, 0x00, 0x4c, 0x48, 0x6c, 0x06, 0x00, 0x19, 0x35, 0x01, 0x03, 0xf3, 0x2e, 0xe4, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
 const std::array<unsigned char, 153> spinning{0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x03, 0x00, 0x03, 0x00, 0x81, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x21, 0xff, 0x0b, 0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30, 0x03, 0x01, 0x00, 0x00, 0x00, 0x21, 0xf9, 0x04, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x03, 0x00, 0x00, 0x08, 0x07, 0x00, 0x01, 0x08, 0x1c, 0x38, 0x30, 0x20, 0x00, 0x21, 0xf9, 0x04, 0x01, 0x0a, 0x00, 0x01, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x03, 0x00, 0x81, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x07, 0x00, 0x01, 0x08, 0x1c, 0x38, 0x30, 0x20, 0x00, 0x21, 0xf9, 0x04, 0x01, 0x0a, 0x00, 0x01, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x03, 0x00, 0x81, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x07, 0x00, 0x01, 0x08, 0x1c, 0x38, 0x30, 0x20, 0x00, 0x3b};
 
+// The embedded bytes as `Bytes`.
 template <std::size_t N>
 Bytes pictured(const std::array<unsigned char, N>& given) {
     Bytes made(N);
@@ -73,31 +77,32 @@ Bytes pictured(const std::array<unsigned char, N>& given) {
     return made;
 }
 
-// Dekoder stb, jak w programie — szew idzie z bajtami do kartki, a dekoduje widżet, na puli,
-// do rozmiaru, którego dowie się przy malowaniu.
+// The stb decoder, as in the program. The seam travels with the bytes to the slate, and the widget
+// decodes on the pool, to the size it learns when painting.
 talcite::Seam<talcite::ImageProvider> imaging() {
     return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()};
 }
 
-// Źródło obrazu, jakie przynosi ekran: bajty i szew w domknięciu. Podgląd nie decyduje, czy to
-// obraz — kto woła `show(Figure)`, ten zdecydował.
+// An image source as the screen brings it: the bytes and the seam in a closure. The preview does not
+// decide whether this is an image; whoever calls `show` with a figure has decided.
 template <std::size_t N>
 talcite::Figure figure(const std::array<unsigned char, N>& given) {
     return talcite::figured(pictured(given), imaging());
 }
 
-// Obracamy i malujemy, aż widżet obrazu dostanie klatki — jak `texted` przy tekście.
+// Turns and paints until the image widget has its frames, as `texted` does for text.
 bool pictured(talcite::Loop& loop, talcite::ui::Root& top, const twa::ui::Preview& one) {
     return turned(loop, top, [&one] { return !one.image()->busy() && one.image()->frames() > 0; });
 }
 
 }
 
-// --- Zapowiedź i spełnienie ---------------------------------------------------------------------
+// --- Announcement and fulfilment ---------------------------------------------------------------
 
-// Przed zapowiedzią kartka jest pusta. Zapowiedź stawia ramkę z nazwą pliku i mówi, że plik się
-// czyta; spełnienie tekstem zamienia ramkę na wiersze — po obrocie pętli, bo okna wracają przez nią.
-TRIAL("Podgląd: pusty przed zapowiedzią, ramka po niej, wiersze po spełnieniu") {
+// Before an announcement the slate is empty. The announcement puts up a frame with the file name and
+// says the file is loading; a fulfilment with text replaces the frame with lines, after a turn of
+// the loop, because the windows come back through it.
+TRIAL("Preview: empty before the announcement, a frame after it, lines after the fulfilment") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -135,10 +140,10 @@ TRIAL("Podgląd: pusty przed zapowiedzią, ramka po niej, wiersze po spełnieniu
     same(read(made, 3), std::string{"trzeci"});
 }
 
-// Głowa ze źródłem rozgrzewa szpulę: pierwsza klatka po spełnieniu ma wiersze **bez obrotu pętli**
-// — te bajty ekran już przeczytał jako nagłówek, więc plik sieciowy nie pokazuje pustki do
-// pierwszego okna. Bez głowy klatka jest pusta, jak wyżej.
-TRIAL("Podgląd: głowa ze źródłem daje wiersze w pierwszej klatce, bez obrotu pętli") {
+// A head with the source warms up the spool: the first frame after the fulfilment has lines without
+// a turn of the loop. The screen has already read these bytes as the header, so a network file does
+// not show emptiness until the first window arrives. Without a head the frame is empty, as above.
+TRIAL("Preview: a head with the source gives lines in the first frame, without a turn of the loop") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -159,9 +164,10 @@ TRIAL("Podgląd: głowa ze źródłem daje wiersze w pierwszej klatce, bez obrot
     (void)loop;
 }
 
-// Spełnienie liczy się tylko dla ścieżki, na którą kartka czeka: bez zapowiedzi nic, dla innej
-// ścieżki nic, po `clear()` nic — wynik dla zamkniętego pliku nie ma prawa wejść na kartkę.
-TRIAL("Podgląd: spełnienie bez zapowiedzi, dla innej ścieżki i po clear jest ignorowane") {
+// A fulfilment counts only for the path the slate is waiting for: nothing without an announcement,
+// nothing for another path, nothing after `clear()`. A result for a closed file must not reach the
+// slate.
+TRIAL("Preview: a fulfilment without an announcement, for another path or after clear is ignored") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -199,12 +205,13 @@ TRIAL("Podgląd: spełnienie bez zapowiedzi, dla innej ścieżki i po clear jest
     same(*one->viewer()->whole(), std::size_t{0});
 }
 
-// --- Tekst ----------------------------------------------------------------------------------------
+// --- Text ----------------------------------------------------------------------------------------
 
-// Nazwa z lewej, dalej wiersz/wiersze, bajt/rozmiar i procent. Liczba wierszy jest pytajnikiem,
-// dopóki szpula nie przeszła dokumentu do końca — nawet krótkiego, bo koniec poznaje się tylko
-// czytając za nim (w MC stoi tam `+`); bajty i rozmiar są znane od razu.
-TRIAL("Podgląd: wiersz stanu mówi, gdzie jesteśmy") {
+// The name on the left, then line/lines, byte/size and the percentage. The line count is a question
+// mark until the spool has gone through the whole document, even a short one, because the end is
+// known only by reading past it (Midnight Commander shows a + there); the byte and the size are
+// known at once.
+TRIAL("Preview: the status line tells where we are") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -220,7 +227,7 @@ TRIAL("Podgląd: wiersz stanu mówi, gdzie jesteśmy") {
     ought(read(made, 0).ends_with("0/22  0%"));
 }
 
-TRIAL("Podgląd: wiersz stanu idzie za przewijaniem") {
+TRIAL("Preview: the status line follows scrolling") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -248,7 +255,7 @@ TRIAL("Podgląd: wiersz stanu idzie za przewijaniem") {
     ought(read(made, 0).starts_with("dlugi.txt   2/"));
 }
 
-TRIAL("Podgląd: clear zwalnia źródło i czyści wiersz stanu") {
+TRIAL("Preview: clear releases the source and clears the status line") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -283,7 +290,7 @@ TRIAL("Podgląd: clear zwalnia źródło i czyści wiersz stanu") {
     same(talcite::fs::to_string(one->where()), std::string{""});
 }
 
-TRIAL("Podgląd: role — twa.status na wierszu stanu, twa.viewer na treści") {
+TRIAL("Preview: roles: twa.status on the status line, twa.viewer on the content") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -307,12 +314,12 @@ TRIAL("Podgląd: role — twa.status na wierszu stanu, twa.viewer na treści") {
     same(made.at({0, 1}).style.foreground.red, static_cast<std::uint8_t>(40));
 }
 
-// --- Obraz ----------------------------------------------------------------------------------------
+// --- Image ---------------------------------------------------------------------------------------
 
-// Obraz po bajtach ze szwem: rodzaj i wymiar z nagłówka w wierszu stanu od razu, klatki po
-// zamówieniu na puli; ognisko na kartce (obraz go nie bierze), a kolejny tekst przepina treść
-// z powrotem i oddaje ognisko przeglądarce. Bajty bez nagłówka obrazu albo bez szwu idą tekstem.
-TRIAL("Podgląd: obraz po bajtach ze szwem — rodzaj i wymiar w wierszu stanu, ognisko na kartce") {
+// An image from bytes with a seam: the format and the size from the header appear in the status line
+// at once, the frames after being ordered on the pool; the focus stays on the slate (the image does
+// not take it), and the next text swaps the content back and hands the focus to the viewer.
+TRIAL("Preview: an image from bytes with a seam shows format and size in the status line, focus on the slate") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -325,7 +332,8 @@ TRIAL("Podgląd: obraz po bajtach ze szwem — rodzaj i wymiar w wierszu stanu, 
 
     one->await("/dom/obraz.png");
 
-    // Ramka bierze ognisko jak obraz: klawisze nie mają spaść pod kartkę, gdy plik się czyta.
+    // The frame takes the focus like an image: keys must not fall below the slate while the file
+    // loads.
     ought(one->focusable());
 
     one->show("/dom/obraz.png", figure(reddish));
@@ -365,8 +373,9 @@ TRIAL("Podgląd: obraz po bajtach ze szwem — rodzaj i wymiar w wierszu stanu, 
     same(one->format(), talcite::Format::none);
     ought(!one->image()->held());
 
-    // Źródło bez dostawcy: obraz pusty, ale wciąż obraz — rodzaj z nagłówka dla wiersza stanu,
-    // ognisko w kartce, jak przy każdym obrazie. Że to obraz, zdecydował wołający, nie podgląd.
+    // A source without a provider: the image is empty but still an image, with the format from the
+    // header for the status line and the focus on the slate, as for every image. The caller decided
+    // that it is an image, not the preview.
     one->await("/dom/obraz.png");
     one->show("/dom/obraz.png", talcite::figured(pictured(reddish), {}));
 
@@ -376,15 +385,14 @@ TRIAL("Podgląd: obraz po bajtach ze szwem — rodzaj i wymiar w wierszu stanu, 
     (void)loop;
 }
 
-// Animacja: klatki liczą się po pierwszym malowaniu; spacja zatrzymuje i puszcza, strzałki
-// krokują z zatrzymaniem i zawijają, Home wraca do pierwszej. Przy jednej klatce klawisze nie
-// znaczą nic i idą dalej.
-// Między zapowiedzią a spełnieniem ramka mówi, co o pliku wiadomo z nagłówka: dla obrazu wymiary,
-// dla reszty długość — pośrodku ramki. Zapowiedź z nagłówkiem na ten sam plik niczego nie zwalnia,
-// tylko dopisuje; na inny plik jest nową zapowiedzią. Spełnienie zdejmuje ramkę razem z napisem,
-// a następna zapowiedź bez nagłówka zaczyna od pustej ramki.
-TRIAL("Podgląd: await z nagłówkiem pisze wymiary albo długość w ramce, po show znika") {
-    // Nagłówek obrazu wraca przez `here()`, a to wymaga pętli wątku — jak w programie.
+// Between the announcement and the fulfilment the frame tells what the header says about the file,
+// in the middle of the frame: the dimensions for an image, the length for anything else. An
+// announcement with a header for the same file releases nothing and only adds the caption; for
+// another file it is a new announcement. The fulfilment removes the frame together with the caption,
+// and the next announcement without a header starts with an empty frame.
+TRIAL("Preview: await with a header writes the dimensions or the length in the frame, gone after show") {
+    // The image header comes back through `here()`, which needs the thread's loop, as in the
+    // program.
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -393,7 +401,7 @@ TRIAL("Podgląd: await z nagłówkiem pisze wymiary albo długość w ramce, po 
     top.children().add(one);
     (void)top.render({{0, 0}, {40, 8}});
 
-    // Nagłówek PNG 640x480: sygnatura, IHDR — tyle, ile `shaped` potrzebuje.
+    // A 640x480 PNG header: the signature and IHDR, as much as `shaped` needs.
     const std::array<unsigned char, 24> heading{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
                                                 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x02, 0x80, 0x00, 0x00, 0x01, 0xe0};
 
@@ -408,7 +416,8 @@ TRIAL("Podgląd: await z nagłówkiem pisze wymiary albo długość w ramce, po 
     ought(!anywhere(made, "KB"));
     same(read(made, 0), std::string{"obraz.png   loading…"});
 
-    // Pośrodku: ramka zajmuje wiersze 1–7, napis stoi w środku, nie pod tytułem.
+    // In the middle: the frame takes lines 1 to 7 and the caption stands in its middle, not under the
+    // title.
     ought(read(made, 2).find("640x480") == std::string::npos);
     ought(read(made, 4).find("640x480") != std::string::npos);
 
@@ -416,7 +425,7 @@ TRIAL("Podgląd: await z nagłówkiem pisze wymiary albo długość w ramce, po 
 
     ought(!anywhere(top.render({{0, 0}, {40, 8}}), "640x480"));
 
-    // Tekst: nagłówek bez wymiarów, więc długość — i to długość mówi, na ile się czeka.
+    // Text: a header without dimensions, so the length, which tells how much is coming.
     one->await("/dom/plik.txt", twa::ui::Head{Bytes{std::byte{'a'}, std::byte{'b'}}, 12345});
 
     made = top.render({{0, 0}, {40, 8}});
@@ -424,18 +433,22 @@ TRIAL("Podgląd: await z nagłówkiem pisze wymiary albo długość w ramce, po 
     ought(anywhere(made, "12.1 KB"));
     same(read(made, 0), std::string{"plik.txt   loading…"});
 
-    // Zapowiedź na inny plik bez nagłówka: pusta ramka.
+    // An announcement for another file without a header: an empty frame.
     one->await("/dom/drugi.png");
 
     ought(!anywhere(top.render({{0, 0}, {40, 8}}), "12.1 KB"));
 
-    // Bez długości i bez wymiarów nie ma co pisać: zero bajtów to „nic nie czytaliśmy".
+    // Without a length and without dimensions there is nothing to write: zero bytes means
+    // "nothing has been read".
     one->await("/dom/drugi.png", twa::ui::Head{});
 
     ought(!anywhere(top.render({{0, 0}, {40, 8}}), " B"));
 }
 
-TRIAL("Podgląd: animacja — spacja zatrzymuje, strzałki krokują z zatrzymaniem") {
+// Animation: the frames are computed after the first paint; Space pauses and resumes, the arrows
+// step with a pause and wrap around, Home goes back to the first frame. With a single frame the keys
+// mean nothing and pass on.
+TRIAL("Preview: animation: Space pauses, the arrows step with a pause") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -489,12 +502,12 @@ TRIAL("Podgląd: animacja — spacja zatrzymuje, strzałki krokują z zatrzymani
 
     ought(one->image()->play());
 
-    // Strzałka na chodzącej animacji zatrzymuje ją i robi krok.
+    // An arrow on a running animation pauses it and makes a step.
     pressed(top, talcite::ui::Code::right);
 
     ought(!one->image()->play());
 
-    // Obraz nieruchomy: klawisze nie są jego.
+    // A still image: the keys are not its own.
     one->await("/dom/obraz.png");
     one->show("/dom/obraz.png", figure(reddish));
     one->focus();

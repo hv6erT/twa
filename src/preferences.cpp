@@ -36,46 +36,52 @@
 
 namespace twa::ui {
 
-// **Okno opcji: lista sekcji po lewej, strona po prawej, Find nad obiema.** Składa się z węzłów
-// `Setting<T>` i o ustawieniach wie tylko to, co stoi w tabeli stron poniżej: która sekcja, jakie
-// klucze, jakiego typu, z jakimi listami słów i zakresami, pod jakimi etykietami z `Lang`. To jest
-// wiedza interfejsu — `Settings` jej nie ma i nie dostaje; magazyn zna wartości, okno zna ich
-// pokazywanie. Dopisanie ustawienia do okna to jeden wiersz w tej tabeli.
+// The options window: the list of sections on the left, the page on the right, Find above both. It
+// is built from `Setting<T>` nodes and knows about the settings only what the table of pages below
+// says: which section, which keys, of what type, with what word lists and ranges, under which
+// labels from `Lang`. This is knowledge of the interface: `Settings` does not have it and does not
+// get it; the store knows the values, the window knows how to show them. Adding a setting to the
+// window is one row in that table.
 //
-// Wszystkie węzły powstają **raz, przy otwarciu**, dla wszystkich sekcji — bo brudnopis mieszka
-// w węzłach, a człowiek chodzi między stronami i wraca; strona to tylko przepięcie węzłów sekcji
-// pod kolumnę. `apply()` i `revert()` idą po wszystkich węzłach, a `Find` po wszystkich
-// etykietach. Węzły nie dublują wartości — czytają je z kontrolek, a wbudowane z magazynu.
+// All nodes are created once, on opening, for all sections, because the draft lives in the nodes
+// and a person moves between pages and comes back; a page is only a matter of attaching the nodes
+// of its section under the column. `apply()` and `revert()` go over all nodes, and Find over all
+// labels. The nodes do not duplicate values: they read them from their controls, and the defaults
+// from the store.
 //
-// Zmiana strony idzie za strzałką na liście od razu (`ScrollEvent` z listy), bez Entera —
-// lista sekcji jest spisem treści, nie menu. Esc to `Cancel`: `revert()` i zamknięcie.
+// The page follows the arrow on the list at once (a `ScrollEvent` from the list), without Enter:
+// the list of sections is a table of contents, not a menu. Esc means Cancel: `revert()` and close.
 //
-// Tytuł strony ma własną rolę `twa.options.section` (w `mono` pogrubiony) — tytuł sekcji ma
-// wyglądać jak tytuł, nie jak jeszcze jedna etykieta. Kolumna `default: …` przy polach należy
-// do węzła; okno dokłada tylko dolny wiersz z Ctrl+D, żeby było wiadomo, że jest.
+// Above the page stands a sentence on what it is for, in the `twa.hint` role. The "default: ..."
+// column beside the fields belongs to the node; the window only adds the bottom line about Ctrl+D,
+// so that people know it is there.
 //
-// Strona `Libraries` jest wykazem, nie polami — węzeł `Shelves` (`shelves.cpp`), też `Knob`, więc
-// w oknie to jeszcze jeden wiersz tabeli węzłów, bez etykiety. Jego `Edit` i `Add` mówią
-// `ShelfEvent`: okno zapamiętuje wtedy korzeń (`shelved`, pusty to katalog czynnego panelu)
-// i zamyka się jak po OK, bo dwa okna naraz nie mają sensu. Brudnopis nakłada ekran, a dopiero
-// potem otwiera okno biblioteki — to okno czyta listę z ustawień, więc kolejność jest ważna.
+// The Libraries page is a list, not fields: the `Shelves` node (shelves.cpp), also a `Knob`, so in
+// the window it is one more row of the node table, without a label. Its Edit and Add buttons raise
+// `ShelfEvent`: the window then remembers the root (`shelved`; empty means the directory of the
+// active panel) and closes as after OK, because two windows at once make no sense. The screen
+// applies the draft and only then opens the library window; that window reads the list from the
+// settings, so the order matters.
 //
-// **Okno ustawień nie pisze.** Czyta z `const Settings&`, który dostało przy otwarciu (wartości
-// bieżące, wbudowane, `revert`), a zatwierdza tylko tyle, że zamyka się przez OK (`changed`).
-// Zmiany nakłada ekran, który trzyma `Settings&`: woła `apply(into)`, a okno przechodzi wtedy
-// po węzłach i każdy wpisuje swoją wartość. Kiedy i do czego — rozstrzyga ekran.
+// The settings window does not write. It reads from the `const Settings&` it got on opening
+// (current values, defaults, `revert`), and confirms only in the sense that it closes through OK
+// (`changed`). The screen that holds the `Settings&` applies the changes: it calls `apply(into)`,
+// and the window then goes over the nodes and each writes its value. When and into what is up to
+// the screen.
 
 namespace {
 
 enum class Kind : std::uint8_t { flag, number, secret, choice, list };
 
-// Jeden wiersz tabeli stron: klucz w sekcji, typ, i to, czego typ potrzebuje — zakres dla liczby,
-// lista wartości z etykietami dla wyboru, słownik dla listy słów (bez słownika lista bierze
-// dowolne napisy). Etykieta pola i tytuł sekcji przychodzą z `Lang` pod
-// `settings.<sekcja>.<klucz>` i `settings.<sekcja>`, więc w tabeli ich nie ma.
-// Skąd biorą się wartości wyboru i słowa listy. Nazwa źródła, nie funkcja: tabela zostaje danymi,
-// a wykaz liczy `offered` dopiero przy budowie okna. Skórki i języki leżą na dysku, więc okno ich
-// nie czyta — dostaje gotowe wykazy (`Offers`) od ekranu, który przeczytał je na puli.
+// One row of the table of pages: the key in the section, the type, and what the type needs: a range
+// for a number, a list of values with labels for a choice, a dictionary for a word list (without a
+// dictionary the list takes any text). The field label and the section title come from `Lang` under
+// settings.<section>.<key> and settings.<section>, so they are not in the table.
+//
+// `Offered` says where the values of a choice and the words of a list come from. It names the
+// source rather than holding a function, so the table stays data, and `offered` builds the list
+// only when the window is built. Skins and languages lie on the disk, so the window does not read
+// them: it gets ready lists (`Offers`) from the screen, which read them on the pool.
 enum class Offered : std::uint8_t {
     none, skins, languages, tongues, colors, glyphs, orders, columns, saves, drops, films, music, recognitions, tidies, pictures,
     sizes, units, prefixes, scans
@@ -94,7 +100,8 @@ struct Page {
     std::vector<Entry> entries;
 };
 
-// Etykiety obok wartości dla list wpisanych w program: wartość idzie do magazynu, etykieta na ekran.
+// Labels beside values for lists written into the program: the value goes to the store, the label
+// to the screen.
 std::pair<std::vector<std::string>, std::vector<std::string>> labeled(
     const char* branch, std::initializer_list<std::pair<const char*, const char*>> these) {
     const Lang& said = Lang::instance();
@@ -110,12 +117,13 @@ std::pair<std::vector<std::string>, std::vector<std::string>> labeled(
     return {std::move(values), std::move(labels)};
 }
 
+// A list whose labels are the values themselves.
 std::pair<std::vector<std::string>, std::vector<std::string>> plain(std::vector<std::string> these) {
     return {these, these};
 }
 
-// Wykaz języków z `auto` na czele — „Systemowy": język systemu, dopasowany przy starcie (`Lang::read`,
-// `Lang::spoken`). Reszta pod własnymi nazwami.
+// The list of languages with `auto` at the top, shown as "System": the system language, matched at
+// start (`Lang::read`, `Lang::spoken`). The rest go under their own names.
 std::pair<std::vector<std::string>, std::vector<std::string>> systemic(std::vector<std::string> these) {
     std::vector<std::string> labels = these;
 
@@ -125,8 +133,8 @@ std::pair<std::vector<std::string>, std::vector<std::string>> systemic(std::vect
     return {std::move(these), std::move(labels)};
 }
 
-// Języki programu: kod w ustawieniach, a na liście nazwa we własnym języku z kodem w nawiasie —
-// „Deutsch (de-DE)" — albo sam kod, gdy plik nazwy nie ma.
+// The program's languages: the code in the settings, and on the list the name in its own language
+// with the code in parentheses, "Deutsch (de-DE)", or the code alone when the file has no name.
 std::pair<std::vector<std::string>, std::vector<std::string>> voiced(const std::vector<Spoken>& these) {
     std::vector<std::string> codes;
 
@@ -140,15 +148,17 @@ std::pair<std::vector<std::string>, std::vector<std::string>> voiced(const std::
     return {std::move(values), std::move(labels)};
 }
 
-// Języki opisów ze źródeł, w zapisie, którego chcą źródła: język i kraj („pl-PL"), bo TMDB
-// rozróżnia na przykład portugalski Portugalii i Brazylii. Wykaz to wybór na start, nie granica —
-// wartość spoza niego, wpisana w pliku, dochodzi do listy tak jak każda inna.
+// The languages of descriptions from the sources, written the way the sources want them: language
+// and country ("pl-PL"), because TMDB tells apart, for example, the Portuguese of Portugal and of
+// Brazil. The list is a choice to start with, not a limit: a value outside it, written in the file,
+// joins the list like any other.
 std::vector<std::string> tongues() {
     return {"pl-PL", "en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "pt-PT",
             "pt-BR", "cs-CZ", "sk-SK", "uk-UA", "ru-RU", "sv-SE", "nl-NL", "ja-JP", "zh-CN", "ko-KR"};
 }
 
-// Wartości i etykiety źródła; lista słów bierze same wartości, a źródło `none` nie ma słownika.
+// The values and labels of a source; a word list takes only the values, and the `none` source has
+// no dictionary.
 std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered one, const Offers& offers) {
     switch (one) {
         case Offered::none: return {};
@@ -183,13 +193,12 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
     return {};
 }
 
-// Tabela stron w porządku pliku. `libraries` jest sekcją-wykazem i nie ma wpisów: jej stroną jest
-// węzeł `Shelves`. Listy słów (`panel.columns`, `shelf.columns`) to pole ze słowami po przecinku;
-// kolumny mają słownik z panelu.
+// The table of pages, in the order of the file. `libraries` is a list section and has no entries:
+// its page is the `Shelves` node. Word lists (`panel.columns`, `shelf.columns`) are a field with
+// comma-separated words; the columns have their dictionary from the panel.
 //
-// **Strony tylko dla tego, co działa** (U2). Udostępnianie (`share`) ma na razie jeden wpis, który
-// działa — start demona przy logowaniu; port, granica prędkości i serwery adresu czekają na swoje
-// funkcje. Dziennik (`log`) nie ma jeszcze strony wcale.
+// Pages exist only for what works: a setting whose feature is not there yet gets no row, and the
+// log has no page at all.
 std::vector<Page> tabled() {
     return {
         {"appearance",
@@ -237,14 +246,15 @@ std::vector<Page> tabled() {
     };
 }
 
+// The text padded with spaces to the given display width.
 [[nodiscard]] std::string aligned(std::string what, int wide) {
     for (int at = talcite::measured(what).wide; at < wide; ++at) what += ' ';
 
     return what;
 }
 
-// Węzeł bez typu: okno idzie po wszystkich jednakowo przez `Knob` — zatwierdza i cofa — a typ zna
-// tylko ten, kto go zbudował. Dawniej trzy funkcje niosły to samo, co dziś dwie metody wirtualne.
+// A node without its type: the window treats all of them alike through `Knob` (apply and revert),
+// and only whoever built it knows its type.
 struct Made {
     std::string section;
     std::string key;
@@ -279,6 +289,7 @@ struct Preferences::Held {
 
 namespace {
 
+// A `Setting<T>` node for one entry of the table, bound to the key section.key.
 template <typename T>
 std::shared_ptr<Setting<T>> made(const Settings& from, const std::string& section, const Entry& one,
                                  const std::string& label) {
@@ -287,11 +298,13 @@ std::shared_ptr<Setting<T>> made(const Settings& from, const std::string& sectio
 
 }
 
+// Builds the whole window: the nodes for every page, the layout, the buttons and the handlers, and
+// shows the first section.
 Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::make_unique<Held>(settings)) {
     const Lang& said = Lang::instance();
 
-    // Węzły dla wszystkich stron, z etykietami wyrównanymi w obrębie sekcji — kontrolki stają
-    // w jednej kolumnie, bo etykieta jest częścią wiersza węzła, a nie osobną kolumną układu.
+    // Nodes for all pages, with labels aligned within the section, so the controls stand in one
+    // column: the label is part of the node's row, not a separate column of the layout.
     for (const Page& page : tabled()) {
         kept_->sections.emplace_back(page.section);
 
@@ -345,15 +358,16 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         if (page.entries.empty()) kept_->all.push_back(Made{page.section, {}, {}, std::make_shared<Shelves>(settings)});
     }
 
-    // Układ: Box → Frame → Column{ Find, Box{ Row{ lista, Column{ tytuł, Scroll{ strona } } } },
-    // dół }. Zewnętrzny `Box` jest konieczny, jak w pomocy: zasłona liczy pudełko z życzenia
-    // dziecka. Strona siedzi w przewijaku z paskiem, a ognisko z Tab i strzałek idzie za polem samo.
+    // Layout: Box, Frame, Column{ Find, Box{ Row{ list, Column{ title, Scroll{ page } } } }, bottom
+    // }. The outer `Box` is necessary, as in the help: the overlay computes the box from the
+    // child's wish. The page sits in a scroller with a bar, and the focus from Tab and the arrows
+    // follows the field by itself.
     const auto whole = std::make_shared<talcite::ui::Column>();
     const std::weak_ptr<talcite::ui::Column> inside = whole;
 
-    // Szerokość jak w pomocy: do osiemdziesięciu kolumn z odstępem od krawędzi. Wysokość z treści
-    // — tyle, ile chce kolumna, plus ramka — bo strony są krótkie i okno na cały ekran byłoby
-    // w większości puste; górną granicą jest pokój.
+    // Width as in the help: up to eighty columns, with a margin from the edge. Height from the
+    // content (as much as the column wants, plus the frame), because the pages are short and a
+    // full-screen window would be mostly empty; the room is the upper limit.
     const talcite::ui::Box::Wish wish = [inside](talcite::ui::Size room) {
         const int wide = std::min(80, room.wide - 8);
         const int most = std::max(room.high - 2, 6);
@@ -378,8 +392,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     const auto middle = std::make_shared<talcite::ui::Row>(2);
 
-    // Lista sekcji ma stałą szerokość — najszerszy tytuł plus miejsce na wskaźnik — bo wiersz
-    // układu daje dzieciom to, o co proszą, a lista bez szerokości prosi o wszystko.
+    // The list of sections has a fixed width (the widest title plus room for the marker), because a
+    // layout row gives its children what they ask for, and a list without a width asks for all.
     int widest = 0;
 
     for (const std::string& one : kept_->sections)
@@ -397,20 +411,21 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     kept_->title->wrapped(true);
     kept_->page = std::make_shared<talcite::ui::Column>();
 
-    // Pasek tylko wtedy, gdy strona się nie mieści — krótkie strony nie mają czego przewijać.
+    // A bar only when the page does not fit: short pages have nothing to scroll.
     const auto scrolled =
         std::make_shared<talcite::ui::Scroll>(talcite::ui::Axis::vertical, talcite::ui::ScrollShape{true, true});
 
     scrolled->children().add(kept_->page);
 
-    // **Nad stroną zdanie, do czego służy** (U2), a nie jej nazwa — tę widać już zaznaczoną na
-    // liście. Stoi tuż nad polami, przygaszone jak podpowiedź; pusty wiersz zabierałby na małym
-    // ekranie miejsce pierwszemu polu.
+    // Above the page stands a sentence on what it is for, not its name, which is already visible
+    // highlighted on the list. It stands right above the fields, dimmed like a hint; an empty line
+    // would take room from the first field on a small screen.
     right->children().add(kept_->title);
     right->children().add(scrolled);
 
-    // Prawa część bierze całą resztę szerokości: pasek, gdy stanie, stoi przy ramce okna, a nie
-    // tuż za najszerszym polem strony — i nie skacze, gdy strona ma inne pola.
+    // The right part takes all the remaining width: the bar, when there is one, stands by the
+    // window's frame, not right after the widest field of the page, and does not jump when a page
+    // has other fields.
     const std::weak_ptr<talcite::ui::Column> righted = right;
 
     const auto stretched = std::make_shared<talcite::ui::Box>([righted](talcite::ui::Size room) {
@@ -424,11 +439,11 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     middle->children().add(kept_->list);
     middle->children().add(stretched);
 
-    // Przewijak chce tyle, ile dostanie, a kolumna daje dzieciom po kolei — wysoka strona
-    // wypchnęłaby przyciski za ramkę. Środek siedzi więc w pudełku, które chce tyle, ile środek,
-    // ale nie więcej niż zostało minus trzy wiersze: odstęp, podpowiedź i przyciski. `room`
-    // w życzeniu to wolne miejsce od kolumny, więc pudełko wie, ile zostało, choć o rodzeństwie
-    // niżej nic nie wie.
+    // A scroller wants as much as it gets, and a column gives to its children in turn, so a tall
+    // page would push the buttons past the frame. The middle therefore sits in a box that wants as
+    // much as the middle, but no more than what is left minus three rows: a gap, the hint and the
+    // buttons. `room` in the wish is the free space from the column, so the box knows how much is
+    // left even though it knows nothing about the siblings below.
     const std::weak_ptr<talcite::ui::Row> midst = middle;
 
     const auto bounded = std::make_shared<talcite::ui::Box>([midst](talcite::ui::Size room) {
@@ -442,7 +457,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     bounded->children().add(middle);
 
-    // Dół jak w każdym formularzu: podpowiedź w swoim wierszu, pod nią przyciski pośrodku.
+    // The bottom as in every form: the hint on its own line, the buttons centered below it.
     const auto bottom = std::make_shared<talcite::ui::Row>(1);
 
     kept_->hint = std::make_shared<talcite::ui::Span>(said.get("settings", "hint"));
@@ -498,7 +513,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
-        // Esc w polu Find z tekstem najpierw czyści filtr; drugi Esc zamyka.
+        // Esc in a Find field with text first clears the filter; a second Esc closes.
         if (!kept_->found.empty()) {
             kept_->find->text({});
             find({});
@@ -512,8 +527,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return true;
     });
 
-    // `Add` i `Edit` na stronie bibliotek: okno zapamiętuje korzeń i zamyka się jak po OK — brudnopis
-    // nakłada ekran, a potem otwiera okno biblioteki.
+    // Add and Edit on the libraries page: the window remembers the root and closes as after OK; the
+    // screen applies the draft and then opens the library window.
     (void)on<ShelfEvent>([this](ShelfEvent& what) {
         const auto kept = shared_from_this();
 
@@ -525,7 +540,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return true;
     });
 
-    // Strzałka na liście przełącza stronę; wpisanie w Find przełącza w wykaz trafień.
+    // An arrow on the list switches the page; typing in Find switches to the list of matches.
     (void)kept_->list->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         if (const std::optional<std::size_t> at = kept_->list->which(); at.has_value())
             if (kept_->sections[*at] != kept_->shown) show(kept_->sections[*at]);
@@ -533,10 +548,11 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return false;
     });
 
-    // **Wbudowaną mówi wiersz podpowiedzi**, dla ustawienia z ognisk: „Ctrl+D przywraca wbudowaną:
-    // Unicode". Wiersz ustawienia ma na to tylko gwiazdkę — etykieta i pole zajmują okno. Ognisko
-    // stoi w kontrolce, a wbudowaną zna ustawienie nad nią, więc idziemy w górę. Zmiana wartości
-    // (także Ctrl+D) przestawia napis — zawsze według ustawienia z ogniskiem, kto by się nie zmienił.
+    // The hint line tells the default of the focused setting: "Ctrl+D restores the default:
+    // Unicode". The setting's own row has only a star for it, as the label and the field fill the
+    // window. The focus is on a control, and the setting above it knows the default, so we go up. A
+    // change of value (Ctrl+D too) updates the text, always for the focused setting, whichever one
+    // changed.
     const auto hinted = [this] {
         const std::string fallback = kept_->aimed != nullptr ? kept_->aimed->fallback() : std::string{};
         const Lang& said = Lang::instance();
@@ -561,9 +577,10 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return false;
     });
 
-    // Ognisko przy otwarciu staje na Find — pierwszym chętnym — i to jest zamierzone: litery idą
-    // od razu w szukanie, jak w każdym oknie ustawień z polem szukania. Żeby lista sekcji była
-    // mimo to pod ręką, strzałki w górę i w dół z pola idą na listę, a Enter to OK (niżej).
+    // On opening the focus lands on Find, the first taker, and that is intended: letters go
+    // straight into the search, as in any settings window with a search field. To keep the list of
+    // sections at hand anyway, the up and down arrows go from the field to the list, and Enter
+    // means OK (below).
     (void)kept_->find->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         const talcite::ui::Code code = what.key().code();
 
@@ -583,15 +600,16 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return false;
     });
 
-    // Enter w Find talcite ogłasza jako `SubmitEvent`, a uchwyt naciska OK — czynność jest jedna,
-    // w uchwycie przycisku. Dawniej uchwyt klawisza sam robił to, co OK (zapamiętanie i zamknięcie).
-    // Tylko Find, jak dotąd — Enter w polach stron niczego nie zatwierdza.
+    // Talcite announces Enter in Find as a `SubmitEvent`, and the handler presses OK, so the action
+    // lives in one place, the button's handler. Only Find does this: Enter in the fields of the
+    // pages confirms nothing.
     (void)kept_->find->on<talcite::ui::SubmitEvent>([&pressed = *ok](talcite::ui::SubmitEvent&) {
         pressed.pick();
 
         return true;
     });
 
+    // A paste into Find updates the matches like typing does.
     (void)kept_->find->on<talcite::ui::PasteEvent>([this](talcite::ui::PasteEvent&) {
         if (kept_->find->text() != kept_->found) find(kept_->find->text());
 
@@ -603,10 +621,13 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
 Preferences::~Preferences() = default;
 
+// The names of all sections, in the order of the pages.
 std::vector<std::string> Preferences::sections() const { return kept_->sections; }
 
+// The section whose page is shown.
 const std::string& Preferences::shown() const { return kept_->shown; }
 
+// Switches to the page of a section and marks it on the list; an unknown section changes nothing.
 void Preferences::show(std::string_view section) {
     const auto found = std::find(kept_->sections.begin(), kept_->sections.end(), section);
 
@@ -618,8 +639,10 @@ void Preferences::show(std::string_view section) {
     paged();
 }
 
+// The text being searched for; empty when a page is shown.
 const std::string& Preferences::found() const { return kept_->found; }
 
+// Searches the labels and keys of all settings for the text; empty text goes back to the page.
 void Preferences::find(std::string text) {
     kept_->found = std::move(text);
 
@@ -628,14 +651,14 @@ void Preferences::find(std::string text) {
     paged();
 }
 
-// Prawa część od nowa: strona sekcji albo wykaz trafień. Węzły przepinamy, nie tworzymy —
-// brudnopis zostaje w nich. W wykazie każde trafienie dostaje przedrostek sekcji w osobnym wierszu
-// układu, bo sam węzeł swojej sekcji nie pokazuje.
+// Rebuilds the right part: the page of a section or the list of matches. Nodes are reattached, not
+// created, so the draft stays in them. In the list of matches every hit gets its section prefix in
+// a separate layout row, because the node itself does not show its section.
 void Preferences::paged() {
     const Lang& said = Lang::instance();
 
-    // Wiersze wykazu trafień trzeba rozpiąć jawnie: węzeł zdjęty razem z wierszem pamiętałby
-    // rodzica, którego już nie ma, i nie dałby się przypiąć nigdzie indziej.
+    // The rows of the list of matches must be detached explicitly: a node removed together with its
+    // row would remember a parent that no longer exists and could not be attached anywhere else.
     for (const auto& row : kept_->rows) row->children().clear();
 
     kept_->rows.clear();
@@ -675,19 +698,21 @@ void Preferences::paged() {
         if (one.section == kept_->shown) kept_->page->children().add(one.node);
 }
 
-// Wartości z węzłów do magazynu — woła ekran po OK, bo to on trzyma `Settings&`.
+// Values from the nodes into the store; the screen calls it after OK, because it holds the
+// `Settings&`.
 void Preferences::apply(Settings& into) const {
     for (const Made& one : kept_->all) one.node->apply(into);
 }
 
-// Czy okno zamknięto przez OK — ekran pyta o to po `CloseEvent`, bo sam nie odróżnia OK od Cancel,
-// a nakłada zmiany i zakłada skórkę tylko po OK.
+// Whether the window was closed through OK. The screen asks after `CloseEvent`, because it cannot
+// tell OK from Cancel itself, and it applies the changes and puts on the skin only after OK.
 bool Preferences::changed() const { return kept_->changed; }
 
-// Korzeń, dla którego strona bibliotek prosi o okno biblioteki (pusty — katalog czynnego panelu);
-// nic, gdy okno zamknięto inaczej.
+// The root for which the libraries page asks for the library window (empty means the directory of
+// the active panel); nothing when the window was closed otherwise.
 const std::optional<std::filesystem::path>& Preferences::shelved() const { return kept_->shelved; }
 
+// Brings every node back to the value in the settings, dropping the draft.
 void Preferences::revert() {
     for (const Made& one : kept_->all) one.node->revert(kept_->settings);
 }

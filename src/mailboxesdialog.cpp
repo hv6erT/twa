@@ -19,11 +19,12 @@
 #include "twa/syncdialog.hpp"
 #include "dialogs.hpp"
 
-// **Wykaz skrzynek** (S2b): każda skrzynka w jednym wierszu — końce z kierunkiem, rodzaj, tryb i ile
-// czeka — a pod wykazem oba końce pozycji pod kursorem w całości. Człowiek ma zawsze widzieć, co
-// i dokąd płynie. Nowa zakłada skrzynkę z katalogu czynnego panelu, Zmień otwiera okno skrzynki,
-// Synchronizuj teraz przegląda ją od razu i otwiera okno zgody także w trybie *ręcznie* i po
-// „Nie teraz". Okno tylko oddaje odpowiedź (`answer`); czynność należy do ekranu.
+// The list of mailboxes: each mailbox on one line (its ends with the direction, kind, mode and how
+// much waits), and under the list both ends of the item under the cursor in full, so the user always
+// sees what flows where. New... creates a mailbox from the active panel's directory, Change... opens
+// the mailbox window, and Sync now looks the mailbox over at once and opens the consent window, also
+// in the manually mode and after Not now. The window only hands over the answer (`answer`); acting on
+// it belongs to the screen.
 namespace twa::ui {
 
 struct MailboxesDialog::Held {
@@ -37,12 +38,15 @@ struct MailboxesDialog::Held {
 
     std::optional<Answer> answer;
 
+    // The index of the mailbox under the cursor, or nothing for an empty list.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
         return at && *at < boxes.size() ? at : std::nullopt;
     }
 
+    // Shows both ends of the mailbox under the cursor and enables Change... and Sync now only when
+    // there is one.
     void followed() {
         const Lang& said = Lang::instance();
         const std::optional<std::size_t> at = current();
@@ -56,6 +60,8 @@ struct MailboxesDialog::Held {
     }
 };
 
+// Builds the list from the mailboxes, the counts of what waits in each (by name; a missing count
+// shows as "?") and the row to put the cursor on.
 MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std::string, std::size_t> waiting,
                                  std::optional<std::size_t> cursor)
     : talcite::ui::Form(Lang::instance().get("mail", "list")), kept_(std::make_unique<Held>()) {
@@ -155,6 +161,7 @@ MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std:
 
 MailboxesDialog::~MailboxesDialog() = default;
 
+// What the user chose and for which mailbox, or nothing when the window was closed.
 std::optional<MailboxesDialog::Answer> MailboxesDialog::answer() const { return kept_->answer; }
 
 }

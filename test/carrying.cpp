@@ -26,9 +26,10 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// Wykonanie planu i cofnięcie wpisu. Wszystko biegnie na puli i nie wraca na pętlę, więc próby czekają
-// na obietnice wprost (`await`). Plany do prób porażek składamy ręcznie — `Plan` to zwykła wartość,
-// a porażkę łatwiej postawić na dysku niż wywołać planowaniem.
+// Carrying out a plan and undoing an entry. Everything runs on the pool and never returns to the
+// loop, so the trials wait on the promises directly (`await`). Plans for the failure trials are put
+// together by hand: a `Plan` is a plain value, and a failure is easier to set up on disk than to
+// provoke through planning.
 
 using namespace twa::shelf;
 
@@ -36,8 +37,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path from a UTF-8 string.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// A path as UTF-8 with forward slashes, so that expectations read the same on every system.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
 
@@ -46,8 +49,10 @@ std::string slashed(const stdfs::path& one) {
     return made;
 }
 
+// The XML codec the planner reads NFO files with.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Writes a file under the root, creating its directories, and returns its path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / pathed(relative);
 
@@ -60,22 +65,27 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// The contents of a file, empty when it cannot be read.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Whether anything exists at the path under the root.
 bool there(const stdfs::path& root, const std::string& relative) {
     std::error_code why;
 
     return stdfs::exists(root / pathed(relative), why);
 }
 
+// A film library in the Jellyfin layout at the root.
 Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
 
+// The history of the library at the root.
 History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
 
+// The steps as one line, separated by " | ", for comparison.
 std::string told(const std::vector<Step>& steps) {
     std::string made;
 
@@ -91,6 +101,7 @@ std::string told(const std::vector<Step>& steps) {
     return made;
 }
 
+// The skipped places with their reasons as one line, separated by " | ".
 std::string told(const std::vector<Missed>& missed) {
     std::string made;
 
@@ -103,10 +114,12 @@ std::string told(const std::vector<Missed>& missed) {
     return made;
 }
 
-// Spis drzewa bez `.twa`: ścieżka, czy katalog, rozmiar i czas zmiany pliku. Czas katalogu rusza się
-// przy każdej zmianie w środku, więc go nie porównujemy; przeniesienie czasu pliku nie zmienia.
+// A survey of the tree without .twa: the path, whether it is a directory, and the size and
+// modification time of a file. A directory's time changes with every change inside it, so it is not
+// compared; a move does not change a file's time.
 using Survey = std::map<std::string, std::tuple<bool, std::uintmax_t, std::int64_t>>;
 
+// Surveys the tree under the root, skipping the .twa directory.
 Survey surveyed(const stdfs::path& root) {
     Survey made;
 
@@ -131,6 +144,7 @@ Survey surveyed(const stdfs::path& root) {
     return made;
 }
 
+// A certain placement of the item at `from` with the given steps.
 Placement certain(std::string from, std::vector<Step> steps) {
     Placement made;
     made.from = pathed(from);
@@ -140,8 +154,10 @@ Placement certain(std::string from, std::vector<Step> steps) {
     return made;
 }
 
+// A move step between two paths.
 Moved moved(const std::string& from, const std::string& to) { return Moved{pathed(from), pathed(to)}; }
 
+// A plan for the film library at the root, made of the given placements.
 Plan by_hand(const stdfs::path& root, std::vector<Placement> placements) {
     Plan made;
     made.library = film(root);
@@ -155,11 +171,11 @@ constexpr const char* heated =
 
 }
 
-// --- Wykonanie ------------------------------------------------------------------------------------
+// --- Execution ------------------------------------------------------------------------------------
 
-// Pozycje pewne idą na dysk, wątpliwa zostaje. Wpis zamknięty mówi dokładnie to, co się stało, stoi
-// w historii, a nowy spis nie widzi własnych zmian twa jako cudzych.
-TRIAL("Wykonanie: pewne idą na dysk, wpis mówi to samo, a spis nie widzi własnych zmian") {
+// Certain items go to disk, a doubtful one stays. The closed entry says exactly what happened, it is
+// in the history, and the new survey does not take twa's own changes for someone else's.
+TRIAL("Execution: certain items go to disk, the entry says the same, and the survey does not see its own changes") {
     const stdfs::path root = nooked("twa-wykonanie");
 
     put(root, "Heat.1995.1080p.mkv", "film");
@@ -203,9 +219,10 @@ TRIAL("Wykonanie: pewne idą na dysk, wpis mówi to samo, a spis nie widzi włas
     ought(!history.noticed().await().has_value());
 }
 
-// Porażka zatrzymuje swoją pozycję, a następne idą dalej. Powód porażki ma nazwę: cel zajęty, źródła
-// nie ma, system odmówił. To, co w zatrzymanej pozycji zdążyło się stać, zostaje we wpisie.
-TRIAL("Wykonanie: zajęty cel, zniknięte źródło i odmowa zatrzymują pozycję, a nie wykonanie") {
+// A failure stops its own item, and the next ones go on. The reason of a failure has a name: the
+// target is taken, the source is gone, the system refused. Whatever happened in the stopped item
+// before it stopped stays in the entry.
+TRIAL("Execution: a taken target, a vanished source and a refusal stop the item, not the execution") {
     const stdfs::path root = nooked("twa-wykonanie-porazki");
 
     put(root, "a.mkv", "a");
@@ -238,10 +255,10 @@ TRIAL("Wykonanie: zajęty cel, zniknięte źródło i odmowa zatrzymują pozycj�
     ought(entry.finished);
 }
 
-// Katalog, który już stoi, nie trafia do wpisu — cofnięcie wyrzuciłoby cudzy katalog. Plik w miejscu
-// katalogu zajmuje cel i zatrzymuje pozycję. Katalog, którego system nie założy (pod plikiem), to
-// odmowa.
-TRIAL("Wykonanie: zastany katalog nie trafia do wpisu, plik w jego miejscu zajmuje cel") {
+// A directory that already exists does not go into the entry, since undoing would throw away a
+// directory that is not ours. A file in the directory's place takes the target and stops the item.
+// A directory the system cannot create (under a file) is a refusal.
+TRIAL("Execution: an existing directory stays out of the entry, a file in its place takes the target") {
     const stdfs::path root = nooked("twa-wykonanie-zastane");
 
     put(root, "f.mkv", "f");
@@ -268,9 +285,9 @@ TRIAL("Wykonanie: zastany katalog nie trafia do wpisu, plik w jego miejscu zajmu
     ought(there(root, "h.mkv"));
 }
 
-// Zmiana zrobiona poza twa przed wykonaniem staje we własnym wpisie, przed naszym — inaczej nowy
-// spis po wykonaniu połknąłby ją bez śladu.
-TRIAL("Wykonanie: zmiana spoza twa wchodzi do historii przed naszą") {
+// A change made outside twa before execution gets its own entry, before ours; otherwise the new
+// survey after execution would swallow it without a trace.
+TRIAL("Execution: a change from outside twa enters the history before ours") {
     const stdfs::path root = nooked("twa-wykonanie-spoza");
 
     put(root, "a.mkv");
@@ -292,10 +309,10 @@ TRIAL("Wykonanie: zmiana spoza twa wchodzi do historii przed naszą") {
     same(told(entry.steps), std::string{"a.mkv -> A.mkv"});
 }
 
-// Wykonują się tylko pozycje pewne — wątpliwe, kolidujące i nieznane podnosi do pewnych człowiek.
-// `halted` zatrzymuje przed pierwszą pozycją, a wpis nie powstaje: nic się nie stało. Plan bez
-// pozycji pewnych też go nie zakłada.
-TRIAL("Wykonanie: tylko pewne, a zatrzymanie przed startem niczego nie rusza ani nie zapisuje") {
+// Only certain items are carried out; the user raises doubtful, clashing and unknown ones to
+// certain. `halted` stops before the first item, and no entry is created, since nothing happened. A
+// plan without certain items does not create one either.
+TRIAL("Execution: only certain items, and a halt before the start touches and records nothing") {
     const stdfs::path root = nooked("twa-wykonanie-tylko-pewne");
 
     put(root, "a.mkv");
@@ -334,9 +351,9 @@ TRIAL("Wykonanie: tylko pewne, a zatrzymanie przed startem niczego nie rusza ani
     ought(there(root, "c.mkv"));
 }
 
-// Wpis powstaje, gdy rusza pierwsza pozycja — choćby nic się z niej nie udało: wtedy mówi same
-// pominięte i nie ma pozycji do cofnięcia.
-TRIAL("Wykonanie: wpis powstaje przy pierwszej pozycji, choćby nic się z niej nie udało") {
+// The entry is created when the first item starts, even if nothing of it succeeds: then it lists only
+// the skipped places and has no item to undo.
+TRIAL("Execution: the entry is created at the first item, even if nothing of it succeeds") {
     const stdfs::path root = nooked("twa-wykonanie-sama-porazka");
 
     put(root, "a.mkv", "a");
@@ -353,8 +370,9 @@ TRIAL("Wykonanie: wpis powstaje przy pierwszej pozycji, choćby nic się z niej 
     same(chronicle(root).entries().await().size(), std::size_t{1});
 }
 
-// Postęp czyta się z innego wątku, kiedy pula pracuje — bez wywołań zwrotnych, samym `Tally`.
-TRIAL("Wykonanie: postęp czyta się z innego wątku w trakcie") {
+// The progress is read from another thread while the pool works, with no callbacks, through `Tally`
+// alone.
+TRIAL("Execution: the progress is read from another thread while it runs") {
     const stdfs::path root = nooked("twa-wykonanie-postep");
 
     std::vector<Placement> placements;
@@ -387,10 +405,10 @@ TRIAL("Wykonanie: postęp czyta się z innego wątku w trakcie") {
     ought(seen <= 20);
 }
 
-// Długi plan nie jest jednym łańcuchem obietnic: kroki idą pompą, więc ani czas, ani stos nie rosną
-// z liczbą kroków szybciej niż ona sama. Łańcuch z talcite podwaja przy każdym ogniwie koszt kopii
-// i przy kilkudziesięciu krokach stawał.
-TRIAL("Wykonanie: długi plan idzie pompą") {
+// A long plan is not one chain of promises: the steps go through a pump, so neither time nor stack
+// grows faster than the number of steps. A talcite chain doubles the cost of copying with every link
+// and would stall at a few dozen steps.
+TRIAL("Execution: a long plan goes through a pump") {
     const stdfs::path root = nooked("twa-wykonanie-dlugie");
 
     std::vector<Placement> placements;
@@ -409,8 +427,8 @@ TRIAL("Wykonanie: długi plan idzie pompą") {
     ought(there(root, "f299/f299.mkv"));
 }
 
-// Historia jednej biblioteki i plan drugiej to pomyłka programisty — nic się nie dzieje.
-TRIAL("Wykonanie: historia i plan z różnych bibliotek to pomyłka") {
+// The history of one library with the plan of another is a programming error; nothing happens.
+TRIAL("Execution: a history and a plan from different libraries are an error") {
     const stdfs::path root = nooked("twa-wykonanie-cudza");
     const stdfs::path other = nooked("twa-wykonanie-cudza-inna");
 
@@ -421,12 +439,12 @@ TRIAL("Wykonanie: historia i plan z różnych bibliotek to pomyłka") {
     ought(there(root, "a.mkv"));
 }
 
-// --- Cofnięcie ------------------------------------------------------------------------------------
+// --- Undo -----------------------------------------------------------------------------------------
 
-// Cofnięcie przywraca drzewo sprzed wykonania — założone katalogi idą do kosza wpisu, a nie
-// w niebyt — a cofnięcie cofnięcia przywraca drzewo po wykonaniu. Wpis cofnięcia wie, który wpis
-// cofa.
-TRIAL("Cofnięcie: przywraca stan sprzed wykonania, a cofnięcie cofnięcia — stan po nim") {
+// Undoing restores the tree from before execution (created directories go to the entry's trash, not
+// into oblivion), and undoing the undo restores the tree after execution. The undo entry knows which
+// entry it reverts.
+TRIAL("Undo: restores the state before execution, and undoing the undo restores the state after it") {
     const stdfs::path root = nooked("twa-cofniecie");
 
     put(root, "Heat (1995).mkv", "film");
@@ -472,9 +490,9 @@ TRIAL("Cofnięcie: przywraca stan sprzed wykonania, a cofnięcie cofnięcia — 
     ought(!history.noticed().await().has_value());
 }
 
-// Zmiana samej wielkości liter cofa się jak każda inna. Na systemie bez wielkości liter dawna nazwa
-// „stoi", bo to ta sama rzecz — cofnięcie rozpoznaje ją jako wolną, a nie jako kolizję.
-TRIAL("Cofnięcie: sama wielkość liter wraca") {
+// A change of letter case alone is undone like any other. On a case-insensitive system the old name
+// "exists", because it is the same thing; undoing recognizes it as free, not as a clash.
+TRIAL("Undo: a change of letter case alone comes back") {
     const stdfs::path root = nooked("twa-cofniecie-wielkosc");
 
     put(root, "heat (1995)/heat (1995).mkv", "film");
@@ -499,10 +517,10 @@ TRIAL("Cofnięcie: sama wielkość liter wraca") {
     ought(surveyed(root) == before);
 }
 
-// Przerwany program zostawia wpis niedokończony z tym, co zdążyło się stać; cofa się go tą samą
-// drogą co zamknięty. Pozycja otwarta na końcu, w której nic się jeszcze nie stało, nie daje pozycji
-// cofnięcia.
-TRIAL("Cofnięcie: przerwane wykonanie cofa się tak samo") {
+// An interrupted program leaves an unfinished entry with what had happened so far; it is undone the
+// same way as a closed one. An item left open at the end, in which nothing has happened yet, gives
+// no undo item.
+TRIAL("Undo: an interrupted execution is undone the same way") {
     const stdfs::path root = nooked("twa-cofniecie-przerwane");
 
     put(root, "a.mkv", "a");
@@ -537,10 +555,10 @@ TRIAL("Cofnięcie: przerwane wykonanie cofa się tak samo") {
     ought(surveyed(root) == before);
 }
 
-// Cofnięcie niczego nie wymusza. Rzecz, której dawne miejsce ktoś zajął, to kolizja; rzecz, która
-// już wróciła, to porządek; rzecz, której nie ma nigdzie, jest nieznana. Katalog, w którym coś
-// przybyło, zostaje — wykonanie odnotowuje go jako zajęty.
-TRIAL("Cofnięcie: tego, co zmieniło się potem, nie rusza") {
+// Undoing forces nothing. A thing whose old place someone has taken is a clash; a thing already back
+// is in order; a thing that is nowhere is unknown. A directory that has gained something stays, and
+// execution records it as taken.
+TRIAL("Undo: what changed afterwards is left alone") {
     const stdfs::path root = nooked("twa-cofniecie-potem");
 
     put(root, "b1.mkv", "przeniesiony");
@@ -587,10 +605,10 @@ TRIAL("Cofnięcie: tego, co zmieniło się potem, nie rusza") {
     ought(there(root, "D/nowy.txt"));
 }
 
-// Pozycja wpisu wraca jedną pozycją planu — katalog filmu razem z plikami w środku — a miejscem pozycji
-// jest przeniesienie samej pozycji: w cofnięciu porządkowania pierwsze z jej przeniesień odwrócone,
-// w cofnięciu cofnięcia ostatnie. Dzięki temu ponowienie pokazuje pozycję tak jak porządkowanie.
-TRIAL("Cofnięcie: pozycja wpisu wraca jedną pozycją planu, a jej miejscem jest przeniesienie pozycji") {
+// An item of the entry comes back as one item of the plan (a film directory together with the files
+// inside), and its place is the move of the item itself: in undoing a tidy-up the first of its moves
+// reversed, in undoing an undo the last. That way a redo shows the item as tidying up did.
+TRIAL("Undo: an item of the entry comes back as one item of the plan, placed by the move of the item") {
     const stdfs::path root = nooked("twa-cofniecie-pozycje");
 
     put(root, "stary/a.mkv", "a");
@@ -644,10 +662,10 @@ TRIAL("Cofnięcie: pozycja wpisu wraca jedną pozycją planu, a jej miejscem jes
     ought(surveyed(root) == after);
 }
 
-// Kroki pozycji mówią o miejscach z chwili swojego wykonania: po zmianie nazwy katalogu, po zmianie
-// nazwy podkatalogu w nim, po wcześniejszym kroku łańcucha. Cofnięcie i ponowienie oceniają dysk tak,
-// jak będzie wyglądał w chwili kroku — przeniesienia zaplanowane wcześniej zdejmuje się od ostatniego.
-TRIAL("Cofnięcie: zagnieżdżone zmiany nazw i łańcuch wracają w obie strony") {
+// The steps of an item name places as they were when the step ran: after renaming a directory, after
+// renaming a subdirectory in it, after an earlier step of a chain. Undo and redo judge the disk as it
+// will look at the moment of the step; moves planned earlier are peeled off from the last one.
+TRIAL("Undo: nested renames and a chain go back both ways") {
     const stdfs::path root = nooked("twa-cofniecie-lancuch");
 
     put(root, "stary/a/x.mkv", "x");
@@ -688,9 +706,9 @@ TRIAL("Cofnięcie: zagnieżdżone zmiany nazw i łańcuch wracają w obie strony
     ought(surveyed(root) == after);
 }
 
-// Pozycja, w której jeden krok koliduje, a drugi dałoby się cofnąć, jest kolizją — całość albo nic.
-// Pozycja, której nie ma ani tu, ani tam, jest nieznana.
-TRIAL("Cofnięcie: kolizja jednego kroku to kolizja całej pozycji") {
+// An item in which one step clashes while another could be undone is a clash: all or nothing. An
+// item that is neither here nor there is unknown.
+TRIAL("Undo: a clash of one step is a clash of the whole item") {
     const stdfs::path root = nooked("twa-cofniecie-pozycja-kolizja");
 
     put(root, "Nowy/Nowy.mkv", "a");
@@ -717,11 +735,12 @@ TRIAL("Cofnięcie: kolizja jednego kroku to kolizja całej pozycji") {
     same(back.clashes.size(), std::size_t{1});
 }
 
-// --- Wpis -----------------------------------------------------------------------------------------
+// --- Entry ----------------------------------------------------------------------------------------
 
-// Pominięte i numer cofniętego wpisu wracają z pliku. Wpis zapisany przed nimi czyta się dalej, a wpis
-// z pominiętym nie do odczytania nie jest wpisem — tak jak z krokiem.
-TRIAL("Wpis: pominięte i numer cofniętego wracają z pliku, stary wpis czyta się dalej") {
+// The skipped places and the number of the reverted entry come back from the file. An entry written
+// without them still reads, while an entry with an unreadable skipped place is no entry, just as
+// with a step.
+TRIAL("Entry: the skipped places and the reverted number come back from the file, an old entry still reads") {
     const stdfs::path root = nooked("twa-wpis-pominiete");
 
     History history = chronicle(root);
@@ -758,10 +777,11 @@ TRIAL("Wpis: pominięte i numer cofniętego wracają z pliku, stary wpis czyta s
     ought(!all.back().reverts.has_value());
 }
 
-// **Katalog, który opustoszał, idzie do kosza** (L12d): worek, z którego wyjechały oba filmy, znika
-// razem z miniaturami Windows, które w nim zostały; krok jest we wpisie pozycji, która go opróżniła,
-// więc cofnięcie przywraca worek, zanim wrócą do niego filmy. Katalog, w którym coś zostało, stoi.
-TRIAL("Wykonanie: katalog, który opustoszał, idzie do kosza ze śmieciami, cofnięcie go przywraca") {
+// A directory that has become empty goes to the trash: the catch-all folder both films left
+// disappears together with the Windows thumbnails left in it. The step is in the entry of the item
+// that emptied it, so undoing restores the folder before the films come back into it. A directory
+// with something left in it stays.
+TRIAL("Execution: a directory that became empty goes to the trash with its litter, and undo restores it") {
     const stdfs::path root = nooked("twa-wykonanie-pusty");
 
     put(root, "Worek/Heat.1995.1080p.mkv", "film");
@@ -786,7 +806,7 @@ TRIAL("Wykonanie: katalog, który opustoszał, idzie do kosza ze śmieciami, cof
     ought(!there(root, "Worek"));
     ought(there(root, "Pelny/notatki.txt"));
 
-    // Kosz dla worka stoi we wpisie ostatniej pozycji, która z niego wyjechała, po jej przenosinach.
+    // The trash step for the folder is in the entry of the last item that left it, after its moves.
     ought(std::get_if<Trashed>(&entry.steps.back()) != nullptr);
 
     const Entry undone = carried(history, reversed(history, entry).await()).await().value();

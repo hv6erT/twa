@@ -30,10 +30,13 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// The path as a string.
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
+// The string as a path.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// An identity of this kind, title, years and author.
 Identity built(Kind kind, std::string title, Years years = {}, std::string by = {}) {
     Identity one;
 
@@ -45,6 +48,8 @@ Identity built(Kind kind, std::string title, Years years = {}, std::string by = 
     return one;
 }
 
+// An identity with a number, lying within the identity `above` (an episode in a season, a track on
+// an album).
 Identity within(Kind kind, std::string title, int number, Identity above) {
     Identity one = built(kind, std::move(title));
 
@@ -54,30 +59,40 @@ Identity within(Kind kind, std::string title, int number, Identity above) {
     return one;
 }
 
+// The film Heat (1995).
 Identity movie() { return built(Kind::movie, "Heat", {1995, std::nullopt}); }
 
+// The series Show, from 2001 to `to` (open when `to` is empty).
 Identity series(std::optional<int> to = 2004) { return built(Kind::series, "Show", {2001, to}); }
 
+// A season of Show with this number.
 Identity season(int number = 2) { return within(Kind::season, {}, number, series()); }
 
+// An episode of season 2 of Show.
 Identity episode(std::string title = "Pilot", int number = 5) {
     return within(Kind::episode, std::move(title), number, season());
 }
 
+// The album Album (1999) by this artist.
 Identity album(std::string by = "Band") { return built(Kind::album, "Album", {1999, std::nullopt}, std::move(by)); }
 
+// Track 5, Song, on Album.
 Identity track() { return within(Kind::track, "Song", 5, album()); }
 
+// Herbert's Dune cycle, 1965–1985.
 Identity cycle() { return built(Kind::cycle, "Dune", {1965, 1985}, "Herbert"); }
 
+// Herbert's novel Dune (1965), on its own.
 Identity book() { return built(Kind::book, "Dune", {1965, std::nullopt}, "Herbert"); }
 
+// Dune Messiah, the second volume of the Dune cycle.
 Identity volume() { return within(Kind::book, "Dune Messiah", 2, cycle()); }
 
-// Osobny katalog tymczasowy na próbę; sprząta się sam.
+// A separate temporary folder for each trial; it cleans up after itself.
 struct Tree {
     stdfs::path root;
 
+    // Makes a fresh, empty folder with a number unique within the run.
     Tree() {
         static std::atomic<int> counted{0};
 
@@ -89,12 +104,14 @@ struct Tree {
         stdfs::create_directories(root, why);
     }
 
+    // Removes the folder with everything in it.
     ~Tree() {
         std::error_code why;
 
         stdfs::remove_all(root, why);
     }
 
+    // Writes a file under the root with this content, creating its folders.
     stdfs::path file(const stdfs::path& relative, const std::string& content = "x") const {
         const stdfs::path where = root / relative;
 
@@ -107,6 +124,7 @@ struct Tree {
         return where;
     }
 
+    // Creates a folder under the root.
     stdfs::path folder(const stdfs::path& relative) const {
         const stdfs::path where = root / relative;
 
@@ -117,12 +135,14 @@ struct Tree {
         return where;
     }
 
+    // A library rooted in this folder with the given layout and realm.
     [[nodiscard]] Library shelf(Layout layout = Layout::jellyfin, Realm realm = Realm::film) const {
         return Library{root, layout, realm};
     }
 };
 
-// Waga pojemnika przez obietnicę, jak w panelu: pula waży, pętla odbiera. Nieudana waga to zero.
+// A container's weight through the promise, as in the panel: the pool weighs, the loop receives.
+// A failed weighing gives zero.
 std::uintmax_t weight(const stdfs::path& folder) {
     talcite::Loop loop;
 
@@ -144,7 +164,7 @@ std::uintmax_t weight(const stdfs::path& folder) {
     return made.value_or(0);
 }
 
-// Plik pozycji tam, gdzie każe pisownia — z rodzicami, których dysk potrzebuje, żeby ją poznać.
+// The item's file where the spelling puts it, with the parents the disk needs to recognize it.
 stdfs::path planted(const Tree& tree, const Identity& one, const Library& on, std::string_view ending) {
     const stdfs::path folder = placed(one, on);
     const std::string name = named(one, on, ending);
@@ -156,9 +176,9 @@ stdfs::path planted(const Tree& tree, const Identity& one, const Library& on, st
 
 }
 
-// --- Tabele -----------------------------------------------------------------------------------
+// --- Tables -----------------------------------------------------------------------------------
 
-TRIAL("Półka: tabela konwencji zna pięć układów w całości") {
+TRIAL("Shelf: the convention table knows all five layouts in full") {
     const auto row = [](Layout layout, std::string_view name, bool ranged, bool localized,
                         std::string_view poster, std::string_view thumb, Seasoned seasons,
                         std::string_view specials) {
@@ -176,9 +196,9 @@ TRIAL("Półka: tabela konwencji zna pięć układów w całości") {
 
     same(conventions().size(), std::size_t{5});
 
-    // Sezon zerowy: Plex dopuszcza `Season 00` i `Specials`, Jellyfin dokumentuje tylko `Season 00`,
-    // Emby trzy nazwy, Kodi żadnej nie wymaga (odcinki poznaje po `S00Exx`) — piszemy tak, jak każdy
-    // system dokumentuje, a bez systemu słowem, nie cyframi.
+    // Season zero: Plex accepts `Season 00` and `Specials`, Jellyfin documents only `Season 00`,
+    // Emby three names, and Kodi requires none (it recognizes the episodes by S00Exx); we write
+    // what each system documents, and without a system we use the word, not digits.
     row(Layout::plex, "plex", false, false, "", "", Seasoned::stamped, "Season 00");
     row(Layout::jellyfin, "jellyfin", true, true, "-poster", "-thumb", Seasoned::inside, "Season 00");
     row(Layout::emby, "emby", true, true, "-poster", "-thumb", Seasoned::inside, "Season 00");
@@ -186,7 +206,7 @@ TRIAL("Półka: tabela konwencji zna pięć układów w całości") {
     row(Layout::neutral, "neutral", false, false, "-poster", "-thumb", Seasoned::inside, "Specials");
 }
 
-TRIAL("Półka: dziedzina wyznacza rodzaje") {
+TRIAL("Shelf: the realm determines the kinds") {
     ought(has(kinds(Realm::film), Kind::movie));
     ought(has(kinds(Realm::film), Kind::episode));
     ought(!has(kinds(Realm::film), Kind::album));
@@ -198,7 +218,7 @@ TRIAL("Półka: dziedzina wyznacza rodzaje") {
     ought(!has(kinds(Realm::book), Kind::movie));
 }
 
-TRIAL("Półka: media po rozszerzeniu, bez względu na wielkość liter") {
+TRIAL("Shelf: media by extension, regardless of letter case") {
     same(media(pathed("a.mkv")), Media::video);
     same(media(pathed("a.MP4")), Media::video);
     same(media(pathed("a.flac")), Media::audio);
@@ -210,9 +230,9 @@ TRIAL("Półka: media po rozszerzeniu, bez względu na wielkość liter") {
     same(media(pathed("a")), Media::other);
 }
 
-// --- Pisownia ---------------------------------------------------------------------------------
+// --- Spelling ---------------------------------------------------------------------------------
 
-TRIAL("Półka: film i serial według układu") {
+TRIAL("Shelf: film and series according to the layout") {
     const Tree tree;
 
     same(text(placed(movie(), tree.shelf())), std::string{"Heat (1995)"});
@@ -221,7 +241,7 @@ TRIAL("Półka: film i serial według układu") {
     same(text(placed(series(), tree.shelf(Layout::emby))), std::string{"Show (2001-2004)"});
     same(text(placed(series(), tree.shelf(Layout::kodi))), std::string{"Show (2001)"});
     same(text(placed(series(), tree.shelf(Layout::plex))), std::string{"Show (2001)"});
-    // Otwartego zakresu nie piszemy (L9b): bez końca serial ma sam rok.
+    // An open range is not written: without an end the series has the start year alone.
     same(text(placed(series(std::nullopt), tree.shelf(Layout::jellyfin))), std::string{"Show (2001)"});
     same(named(series(), tree.shelf(), ".mkv"), std::string{});
 
@@ -230,7 +250,7 @@ TRIAL("Półka: film i serial według układu") {
     same(text(placed(dateless, tree.shelf())), std::string{"Heat"});
 }
 
-TRIAL("Półka: sezon w serialu, odcinek w sezonie z kodem i tytułem") {
+TRIAL("Shelf: a season within the series, an episode within the season with code and title") {
     const Tree tree;
 
     same(text(placed(season(), tree.shelf())), text(pathed("Show (2001-2004)") / "Season 02"));
@@ -239,7 +259,7 @@ TRIAL("Półka: sezon w serialu, odcinek w sezonie z kodem i tytułem") {
     same(named(episode({}), tree.shelf(), ".mkv"), std::string{"Show S02E05.mkv"});
     same(named(season(), tree.shelf(), ".mkv"), std::string{});
 
-    // Sezon zerowy nazywa się tak, jak chce układ; odcinek w nim ma kod `S00Exx`.
+    // Season zero is named the way the layout wants; an episode in it has the code S00Exx.
     same(text(placed(season(0), tree.shelf(Layout::jellyfin))), text(pathed("Show (2001-2004)") / "Season 00"));
     same(text(placed(season(0), tree.shelf(Layout::plex))), text(pathed("Show (2001)") / "Season 00"));
     same(text(placed(season(0), tree.shelf(Layout::emby))), text(pathed("Show (2001-2004)") / "Season 00"));
@@ -251,7 +271,7 @@ TRIAL("Półka: sezon w serialu, odcinek w sezonie z kodem i tytułem") {
     same(named(special, tree.shelf(), ".mkv"), std::string{"Show S00E01 - Bloopers.mkv"});
 }
 
-TRIAL("Półka: album pod wykonawcą, utwór z numerem") {
+TRIAL("Shelf: an album under the artist, a track with its number") {
     const Tree tree;
 
     same(text(placed(album(), tree.shelf())), text(pathed("Band") / "Album (1999)"));
@@ -261,7 +281,7 @@ TRIAL("Półka: album pod wykonawcą, utwór z numerem") {
     same(named(album(), tree.shelf(), ".flac"), std::string{});
 }
 
-TRIAL("Półka: książka pod autorem, sama albo w cyklu") {
+TRIAL("Shelf: a book under the author, alone or in a cycle") {
     const Tree tree;
 
     same(text(placed(book(), tree.shelf())), std::string{"Herbert"});
@@ -275,9 +295,9 @@ TRIAL("Półka: książka pod autorem, sama albo w cyklu") {
     same(text(placed(nameless, tree.shelf())), std::string{});
 }
 
-// Nazwa ma przejść przez trzy systemy plików: znaki zabronione na Windows, nazwy urządzeń DOS,
-// kropka na końcu, 250 bajtów — cięte na granicy znaku, nie bajtu.
-TRIAL("Półka: pisownia obchodzi zakazy Windows i nie tnie znaku w pół") {
+// A name has to get through three file systems: characters forbidden on Windows, DOS device names,
+// a trailing dot, 250 bytes, cut at a character boundary, not a byte one.
+TRIAL("Shelf: spelling gets around Windows restrictions and does not cut a character in half") {
     const Tree tree;
 
     same(named(built(Kind::movie, "A: B/C?", {2000, std::nullopt}), tree.shelf(), ".mkv"),
@@ -298,10 +318,10 @@ TRIAL("Półka: pisownia obchodzi zakazy Windows i nie tnie znaku w pół") {
     same(made.size() % 2, std::size_t{1});
 }
 
-// Dwukropek z odstępem po nim to podtytuł i staje się myślnikiem z odstępami, jak u Plexa
-// i Jellyfina — także z odstępem przed nim, po francusku; dwukropek bez odstępu po nim (godzina)
-// to zwykły znak zabroniony.
-TRIAL("Półka: podtytuł po dwukropku dostaje myślnik") {
+// A colon followed by a space is a subtitle and becomes a spaced dash, as with Plex and Jellyfin,
+// also with a space before it, French style; a colon without a space after it (a time of day) is an
+// ordinary forbidden character.
+TRIAL("Shelf: a subtitle after a colon gets a dash") {
     const Tree tree;
 
     same(named(built(Kind::movie, "Star Wars: A New Hope", {1977, std::nullopt}), tree.shelf(), ".mkv"),
@@ -313,10 +333,11 @@ TRIAL("Półka: podtytuł po dwukropku dostaje myślnik") {
          std::string{"Show S02E05 - Część - druga.mkv"});
 }
 
-// Nazwy urządzeń, których Windows nie da plikowi — `COM0`, `LPT0`, porty z indeksem górnym,
-// `CONIN$` i `CONOUT$` obok klasycznych — także przed kropką i przed spacją; podkreślenie staje
-// zaraz za nazwą urządzenia, bo dopisane na końcu zostawiało `con.txt_`, czyli dalej urządzenie.
-TRIAL("Półka: nazwy urządzeń Windows dostają podkreślenie zaraz za sobą") {
+// Device names that Windows will not give to a file (COM0, LPT0, ports with a superscript
+// index, `CONIN$` and `CONOUT$` next to the classic ones), also before a dot and before a space;
+// the underscore goes right after the device name, because one added at the end would leave
+// con.txt_, which is still a device.
+TRIAL("Shelf: Windows device names get an underscore right after them") {
     const Tree tree;
 
     const auto spelt = [&tree](const std::string& title) { return text(placed(built(Kind::movie, title), tree.shelf())); };
@@ -331,10 +352,10 @@ TRIAL("Półka: nazwy urządzeń Windows dostają podkreślenie zaraz za sobą")
     same(spelt("conin"), std::string{"conin"});
 }
 
-// --- Rozpoznawanie ----------------------------------------------------------------------------
+// --- Recognition ------------------------------------------------------------------------------
 
-// Pisownia i rozpoznawanie są do siebie odwrotne — dla każdego rodzaju w każdym układzie.
-TRIAL("Półka: to, co zapisane, daje się odczytać — film i serial w każdym układzie") {
+// Spelling and recognition are inverses of each other, for every kind in every layout.
+TRIAL("Shelf: what is written can be read back, film and series in every layout") {
     for (const Layout layout : {Layout::plex, Layout::jellyfin, Layout::emby, Layout::kodi,
                                 Layout::neutral}) {
         const Tree tree;
@@ -371,7 +392,7 @@ TRIAL("Półka: to, co zapisane, daje się odczytać — film i serial w każdym
         same(found->title, std::string{"Pilot"});
         ought(*found->parent == *counted);
 
-        // Sezon zerowy w każdym układzie: tak, jak go zapisaliśmy, i pod każdą z cudzych nazw.
+        // Season zero in every layout: as we wrote it, and under each of the other names.
         const stdfs::path zero = planted(tree, season(0), on, "");
         const stdfs::path bonus = planted(tree, within(Kind::episode, "Bloopers", 1, season(0)), on, ".mkv");
 
@@ -393,7 +414,7 @@ TRIAL("Półka: to, co zapisane, daje się odczytać — film i serial w każdym
     }
 }
 
-TRIAL("Półka: to, co zapisane, daje się odczytać — muzyka i książki") {
+TRIAL("Shelf: what is written can be read back, music and books") {
     const Tree tree;
     const Library music = tree.shelf(Layout::jellyfin, Realm::music);
 
@@ -415,7 +436,7 @@ TRIAL("Półka: to, co zapisane, daje się odczytać — muzyka i książki") {
     ought(!guessed(lone.parent_path(), books));
 }
 
-TRIAL("Półka: album bez wykonawcy leży w korzeniu i poznaje się po plikach audio") {
+TRIAL("Shelf: an album without an artist lies in the root and is recognized by its audio files") {
     const Tree tree;
     const Library music = tree.shelf(Layout::jellyfin, Realm::music);
 
@@ -428,7 +449,7 @@ TRIAL("Półka: album bez wykonawcy leży w korzeniu i poznaje się po plikach a
     ought(guessed(folder, music) == album({}));
 }
 
-TRIAL("Półka: film w katalogu musi mieć wideo albo NFO, serial sezon, NFO albo kod odcinka") {
+TRIAL("Shelf: a film folder needs video or NFO, a series a season, NFO or an episode code") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -456,7 +477,7 @@ TRIAL("Półka: film w katalogu musi mieć wideo albo NFO, serial sezon, NFO alb
     same(guessed(other, on)->kind, Kind::series);
 }
 
-TRIAL("Półka: odcinek bez katalogu sezonu bierze sezon z kodu, a w katalogu z katalogu") {
+TRIAL("Shelf: an episode without a season folder takes the season from its code, and in a folder from the folder") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -475,7 +496,7 @@ TRIAL("Półka: odcinek bez katalogu sezonu bierze sezon z kodu, a w katalogu z 
     ought(guessed(alternate, on) == episode());
 }
 
-TRIAL("Półka: nawiasy z obcymi identyfikatorami schodzą z nazwy") {
+TRIAL("Shelf: brackets with foreign identifiers come off the name") {
     const Tree tree;
 
     tree.file(pathed("Heat (1995) {tmdb-949}") / "Heat (1995) {tmdb-949}.mkv");
@@ -490,10 +511,10 @@ TRIAL("Półka: nawiasy z obcymi identyfikatorami schodzą z nazwy") {
          std::string{"Show Extra"});
 }
 
-// Rok to cztery cyfry; nawias z czymkolwiek innym zostaje w tytule. Numer utworu to najwyżej
-// trzy cyfry, żeby rok z przodu nie udawał numeru. Rozdzielczość w nazwie nie jest kodem
-// odcinka, choć wygląda jak `2x05`.
-TRIAL("Półka: nawias bez roku, rok zamiast numeru i rozdzielczość nie mylą rozpoznawania") {
+// A year is four digits; parentheses with anything else stay in the title. A track number is at
+// most three digits, so that a leading year does not pass for a number. A resolution in the name is
+// not an episode code, even though it looks like `2x05`.
+TRIAL("Shelf: parentheses without a year, a year instead of a number and a resolution do not confuse recognition") {
     const Tree tree;
 
     tree.file(pathed("Heat (99)") / "Heat (99).mkv");
@@ -518,7 +539,7 @@ TRIAL("Półka: nawias bez roku, rok zamiast numeru i rozdzielczość nie mylą 
     ought(guessed(counted, music) == track());
 }
 
-TRIAL("Półka: Sezon po polsku tylko tam, gdzie układ na to pozwala") {
+TRIAL("Shelf: the Polish word Sezon only where the layout allows it") {
     const Tree tree;
 
     tree.file(pathed("Show (2001)") / "Sezon 02" / "Show S02E01.mkv");
@@ -530,9 +551,9 @@ TRIAL("Półka: Sezon po polsku tylko tam, gdzie układ na to pozwala") {
     ought(!guessed(part, tree.shelf(Layout::neutral)));
 }
 
-// Sezon zerowy (`Specials`) był tu, dopóki zero było wartownikiem braku numeru; dziś ma
-// tożsamość (próba odwrotności pisowni wyżej), a tu zostaje `Extras` w sezonie — za głęboko.
-TRIAL("Półka: poza półką, w korzeniu, za głęboko, w ukryciu i bez rozszerzenia — nic") {
+// Season zero (`Specials`) has an identity (see the spelling inverse trial above); what remains
+// here is `Extras` inside a season, which is too deep.
+TRIAL("Shelf: off the shelf, in the root, too deep, hidden or without an extension gives nothing") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -550,7 +571,7 @@ TRIAL("Półka: poza półką, w korzeniu, za głęboko, w ukryciu i bez rozszer
     ought(!guessed(tree.root / pathed("Missing (1995)"), on));
 }
 
-TRIAL("Półka: dziedzina półki odrzuca cudze rodzaje") {
+TRIAL("Shelf: the shelf's realm rejects other kinds") {
     const Tree tree;
 
     tree.file(pathed("Heat (1995)") / "Heat (1995).mkv");
@@ -560,9 +581,9 @@ TRIAL("Półka: dziedzina półki odrzuca cudze rodzaje") {
     ought(!guessed(tree.root / pathed("Heat (1995)"), tree.shelf(Layout::jellyfin, Realm::book)));
 }
 
-// --- Skan -------------------------------------------------------------------------------------
+// --- Scan -------------------------------------------------------------------------------------
 
-TRIAL("Półka: skan korzenia daje filmy i seriale w porządku nazw, z plikiem, rozmiarem i grafiką") {
+TRIAL("Shelf: a scan of the root gives films and series in name order, with file, size and artwork") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -577,7 +598,7 @@ TRIAL("Półka: skan korzenia daje filmy i seriale w porządku nazw, z plikiem, 
     tree.file(pathed("readme.txt"));
     tree.file(pathed(".git") / "config");
 
-    // Data pozycji idzie z treści, nie z katalogu: wideo sprzed miesiąca w świeżym katalogu.
+    // An item's date comes from its content, not its folder: a month-old video in a fresh folder.
     std::error_code why;
 
     const stdfs::path video = tree.root / pathed("Heat (1995)") / "Heat (1995).mkv";
@@ -614,10 +635,11 @@ TRIAL("Półka: skan korzenia daje filmy i seriale w porządku nazw, z plikiem, 
     ought(found[2].card.description.empty());
 }
 
-// Treść filmu w katalogu: najpierw plik o nazwie katalogu, potem pierwszy, który nie jest dodatkiem
-// (`-trailer`, `-sample`, `trailer`, `sample`), w porządku bajtów UTF-8. Dawniej wygrywała najmniejsza
-// ścieżka, a `Heat (1995)-trailer.mkv` jest mniejsza od `Heat (1995).mkv` — `-` stoi przed `.`.
-TRIAL("Półka: film w katalogu bierze za treść plik o nazwie katalogu, nie zwiastun ani próbkę") {
+// The content of a film in a folder: first the file named after the folder, then the first one
+// that is not an extra (`-trailer`, `-sample`, `trailer`, `sample`), in UTF-8 byte order. Plain
+// path order would not do: `Heat (1995)-trailer.mkv` sorts before `Heat (1995).mkv`, since `-`
+// comes before `.`.
+TRIAL("Shelf: a film in a folder takes the file named after the folder as content, not a trailer or sample") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -626,18 +648,18 @@ TRIAL("Półka: film w katalogu bierze za treść plik o nazwie katalogu, nie zw
     tree.file(pathed("Heat (1995)") / "Heat (1995)-sample.mkv", "12");
     tree.file(pathed("Heat (1995)") / "Heat (1995) - featurette.mkv", "123");
 
-    // Bez pliku o nazwie katalogu: pierwszy niedodatek, choć dodatki stoją wcześniej.
+    // Without a file named after the folder: the first non-extra, even though extras come earlier.
     tree.file(pathed("Alien (1979)") / "Alien (1979)-sample.mkv", "1");
     tree.file(pathed("Alien (1979)") / "trailer.mkv", "12");
     tree.file(pathed("Alien (1979)") / "Alien.1979.1080p.mkv", "123");
     tree.file(pathed("Alien (1979)") / "Alien.1979.extra.mkv", "1234");
 
-    // Dodatek pod gołą nazwą, bez względu na wielkość liter, też nie jest filmem.
+    // An extra under a bare name, in any letter case, is not the film either.
     tree.file(pathed("Zodiac (2007)") / "Sample.mkv", "1");
     tree.file(pathed("Zodiac (2007)") / "trailer.mkv", "12");
     tree.file(pathed("Zodiac (2007)") / "zodiac.2007.mkv", "123");
 
-    // Same dodatki: filmu tu nie ma, treść zostaje pusta.
+    // Extras only: there is no film here, and the content stays empty.
     tree.file(pathed("Brazil (1985)") / "Brazil (1985)-trailer.mkv", "1");
     tree.file(pathed("Brazil (1985)") / "movie.nfo", "<movie><title>Brazil</title></movie>");
 
@@ -652,9 +674,9 @@ TRIAL("Półka: film w katalogu bierze za treść plik o nazwie katalogu, nie zw
     same(found[3].content, tree.root / pathed("Zodiac (2007)") / "zodiac.2007.mkv");
 }
 
-// Film z samym NFO, bez wideo, szuka grafik we własnym katalogu. Dawniej brał katalog pliku treści,
-// a bez treści „plikiem" był sam katalog — i grafiki szły z katalogu wyżej, zwykle z korzenia półki.
-TRIAL("Półka: film bez wideo bierze plakat i tło z własnego katalogu") {
+// A film with only an NFO and no video looks for artwork in its own folder, not in the folder
+// above it (usually the shelf's root), even though it has no content file to start from.
+TRIAL("Shelf: a film without video takes the poster and backdrop from its own folder") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -672,7 +694,7 @@ TRIAL("Półka: film bez wideo bierze plakat i tło z własnego katalogu") {
     same(found[0].fanart, tree.root / pathed("Brazil (1985)") / "fanart.jpg");
 }
 
-TRIAL("Półka: plakat sezonu leży tam, gdzie każe układ") {
+TRIAL("Shelf: a season poster lies where the layout says") {
     const Tree tree;
 
     tree.file(pathed("Show (2001)") / "Season 02" / "Show S02E01.mkv");
@@ -695,7 +717,8 @@ TRIAL("Półka: plakat sezonu leży tam, gdzie każe układ") {
     same(poster(Layout::plex), show / "Season02.jpg");
     same(poster(Layout::kodi), show / "season02-poster.jpg");
 
-    // Sezon zerowy: w Plex i Kodi plakat pod jednym imieniem, `season-specials-poster`, nie pod numerem.
+    // Season zero: in Plex and Kodi the poster goes under one name, `season-specials-poster`, not
+    // under a number.
     const Tree other;
 
     other.file(pathed("Show (2001)") / "Specials" / "Show S00E01.mkv");
@@ -718,7 +741,7 @@ TRIAL("Półka: plakat sezonu leży tam, gdzie każe układ") {
     same(special(Layout::kodi), zero / "season-specials-poster.jpg");
 }
 
-TRIAL("Półka: skan sezonu daje odcinki z miniaturą przy pliku") {
+TRIAL("Shelf: a season scan gives episodes with the thumbnail beside the file") {
     const Tree tree;
 
     tree.file(pathed("Show (2001)") / "Season 02" / "Show S02E05 - Pilot.mkv");
@@ -737,10 +760,11 @@ TRIAL("Półka: skan sezonu daje odcinki z miniaturą przy pliku") {
     ought(found[1].card.identity.title.empty());
 }
 
-// Waga pojemnika to wszystkie zwykłe pliki jego katalogu, w głąb — treść, grafiki, NFO, dodatki,
-// także ukryte. Dowiązań nie liczymy i za nimi nie idziemy: dowiązanie do biblioteki obok liczyłoby
-// cudzą treść. Skan wagi pojemnika nie liczy — zostawia ją pustą, a plikowi daje jego rozmiar.
-TRIAL("Półka: waga pojemnika to wszystkie jego pliki w głąb, bez dowiązań") {
+// A container's weight is all the regular files in its folder, recursively: content, artwork, NFO,
+// extras, hidden files too. Links are not counted and not followed: a link to a library next door
+// would count someone else's content. The scan does not weigh containers; it leaves their size
+// empty and gives a file its own size.
+TRIAL("Shelf: a container's weight is all its files recursively, without links") {
     const Tree tree;
 
     tree.file(pathed("Show (2001-2004)") / "Season 01" / "Show S01E01.mkv", "1234");
@@ -765,7 +789,7 @@ TRIAL("Półka: waga pojemnika to wszystkie jego pliki w głąb, bez dowiązań"
     same(found[0].size.value_or(0), std::uintmax_t{4});
 }
 
-TRIAL("Półka: skan muzyki idzie wykonawca, album, utwory") {
+TRIAL("Shelf: a music scan goes artist, album, tracks") {
     const Tree tree;
     const Library music = tree.shelf(Layout::jellyfin, Realm::music);
 
@@ -799,7 +823,7 @@ TRIAL("Półka: skan muzyki idzie wykonawca, album, utwory") {
     ought(*tracks[1].card.identity.parent == album());
 }
 
-TRIAL("Półka: skan książek idzie autor, cykl, tomy") {
+TRIAL("Shelf: a book scan goes author, cycle, volumes") {
     const Tree tree;
     const Library books = tree.shelf(Layout::jellyfin, Realm::book);
 
@@ -822,9 +846,9 @@ TRIAL("Półka: skan książek idzie autor, cykl, tomy") {
     same(tomes[1].card.identity.number, 3);
 }
 
-// --- Lista półek ------------------------------------------------------------------------------
+// --- List of shelves --------------------------------------------------------------------------
 
-TRIAL("Półka: nazwy dziedzin i układów idą w obie strony") {
+TRIAL("Shelf: names of realms and layouts go both ways") {
     same(name_of(Realm::film), std::string_view{"film"});
     same(name_of(Realm::music), std::string_view{"music"});
     same(name_of(Realm::book), std::string_view{"book"});
@@ -836,7 +860,7 @@ TRIAL("Półka: nazwy dziedzin i układów idą w obie strony") {
     same(layout("neutral"), std::optional{Layout::neutral});
     ought(!layout("xbmc").has_value());
 
-    // Dziedziny w porządku okna biblioteki: wszystkie trzy, każda wraca ze swojej nazwy.
+    // The realms in the order of the library window: all three, each coming back from its name.
     const std::span<const Realm> all = realms();
 
     same(all.size(), std::size_t{3});
@@ -845,8 +869,9 @@ TRIAL("Półka: nazwy dziedzin i układów idą w obie strony") {
     same(all[2], Realm::book);
 }
 
-// Lista z ustawień: wpis zepsuty jest pomijany, nie zabiera reszty; wpis dobry wraca w całości.
-TRIAL("Półka: lista z ustawień pomija zepsute wpisy i wraca w obie strony") {
+// The list from the settings: a broken entry is skipped and does not take the rest with it; a good
+// entry comes back whole.
+TRIAL("Shelf: the list from the settings skips broken entries and goes both ways") {
     const std::vector<std::map<std::string, std::string>> given{
         {{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}},
         {{"root", ""}, {"layout", "jellyfin"}, {"realm", "film"}},
@@ -877,7 +902,8 @@ TRIAL("Półka: lista z ustawień pomija zepsute wpisy i wraca w obie strony") {
     ought(libraries(back).size() == 2);
     ought(libraries({}).empty());
 
-    // Korzeń o nazwie spoza UTF-8 idzie do ustawień postacią przechowaną i wraca tą samą ścieżką.
+    // A root with a name outside UTF-8 goes into the settings in its stored form and comes back as
+    // the same path.
 #ifndef _WIN32
     const Library odd{stdfs::path{std::string{"/media/Am\xE9lie"}}, Layout::jellyfin, Realm::film};
     const std::vector<std::map<std::string, std::string>> kept = listed(std::vector<Library>{odd});
@@ -887,9 +913,9 @@ TRIAL("Półka: lista z ustawień pomija zepsute wpisy i wraca w obie strony") {
 #endif
 }
 
-// Półka, na której leży ścieżka: korzeń sam też leży na swojej półce; przy zagnieżdżonych
-// korzeniach wygrywa głębszy; poza wszystkimi — nic.
-TRIAL("Półka: around znajduje półkę ścieżki, głębszą przed płytszą") {
+// The shelf a path lies on: a root itself lies on its own shelf; with nested roots the deeper one
+// wins; outside all of them, nothing.
+TRIAL("Shelf: library finds the shelf of a path, deeper before shallower") {
     const std::vector<Library> shelves{
         {pathed("/media"), Layout::kodi, Realm::film},
         {pathed("/media/music"), Layout::neutral, Realm::music},
@@ -908,10 +934,11 @@ TRIAL("Półka: around znajduje półkę ścieżki, głębszą przed płytszą")
     ought(!library(pathed("/media"), {}).has_value());
 }
 
-// --- Skan z NFO i rozpoznanie ------------------------------------------------------------------
+// --- Scan with NFO and recognition ------------------------------------------------------------
 
 namespace {
 
+// The XML codec of the pugixml adapter.
 twa::codecs::Xml coded() {
     return twa::codecs::Xml{talcite::adapters::pugixml::codec()};
 }
@@ -923,9 +950,10 @@ constexpr const char* heated =
 
 }
 
-// Opis z NFO nakłada się na to, co wyszło z nazwy: tytuł i cały opis; rodzaj zostaje z nazwy.
-// Zepsute NFO nie liczy się i nie wywraca skanu; bez dostawcy skan jest taki, jak dotąd.
-TRIAL("Półka: skan czyta NFO obok pozycji, a zepsute pomija") {
+// The description from the NFO is laid over what came from the name: the title and the whole
+// description; the kind stays from the name. A broken NFO does not count and does not upset the
+// scan; without a codec the scan is as before.
+TRIAL("Shelf: the scan reads the NFO beside an item and skips a broken one") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -951,9 +979,10 @@ TRIAL("Półka: skan czyta NFO obok pozycji, a zepsute pomija") {
     ought(!plain[1].card.description.has(Trait::plot));
 }
 
-// Każda pozycja zna miejsce swojego NFO: istniejące, gdy jest, a bez niego pierwszego kandydata —
-// tam okno karty je założy. Rodzaj bez NFO (utwór) nie ma miejsca wcale.
-TRIAL("Półka: skan podaje miejsce NFO — istniejące albo pierwszego kandydata") {
+// Every item knows where its NFO is: the existing one when there is one, and otherwise the first
+// candidate, where the card window will create it. A kind without NFO (a track) has no place at
+// all.
+TRIAL("Shelf: the scan gives the NFO place, existing or the first candidate") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -991,10 +1020,10 @@ TRIAL("Półka: skan podaje miejsce NFO — istniejące albo pierwszego kandydat
     ought(tracks[0].nfo.empty());
 }
 
-// NFO sezonu mają tylko układy, które trzymają rzeczy sezonu w jego katalogu (Jellyfin, Emby,
-// neutralny). Kodi i Plex go nie mają — skan nie podaje wtedy miejsca, a karta ma zapis wyłączony.
-// Dawniej podawał `season.nfo` i zapis rzucał wewnętrznym wyjątkiem prosto do wiersza stanu.
-TRIAL("Półka: sezon ma miejsce na NFO tylko w układach z NFO sezonu") {
+// Only layouts that keep a season's things in its own folder (Jellyfin, Emby, neutral) have a
+// season NFO. Kodi and Plex have none: the scan then gives no place, and the card has saving
+// turned off, rather than offering season.nfo and failing with an internal exception on save.
+TRIAL("Shelf: a season has an NFO place only in layouts with a season NFO") {
     for (const Layout layout : {Layout::jellyfin, Layout::emby, Layout::neutral, Layout::kodi, Layout::plex}) {
         const Tree tree;
         const Library on = tree.shelf(layout);
@@ -1013,9 +1042,10 @@ TRIAL("Półka: sezon ma miejsce na NFO tylko w układach z NFO sezonu") {
     }
 }
 
-// Rozpoznanie: dziedzina z mediów, układ z podpisów w NFO, statystyka z katalogów. Bez NFO układ
-// jest pusty; bez mediów dziedzina jest pusta; bez dostawcy NFO się nie liczą.
-TRIAL("Półka: inspected zgaduje dziedzinę i układ, licząc katalogi z NFO") {
+// Inspection: the realm from the media, the layout from the signatures in NFO files, the counts
+// from the folders. Without NFO the layout is empty; without media the realm is empty; without a
+// codec NFO files do not count.
+TRIAL("Shelf: inspected guesses the realm and layout, counting folders with NFO") {
     const Tree tree;
 
     tree.file(pathed("Heat (1995)") / "Heat (1995).mkv");
@@ -1057,11 +1087,12 @@ TRIAL("Półka: inspected zgaduje dziedzinę i układ, licząc katalogi z NFO") 
     same(*inspected(music.root, coded()).realm, Realm::music);
 }
 
-// --- Skan ze spisem poziomu ----------------------------------------------------------------------
+// --- Scan with a listing of the level -----------------------------------------------------------
 
 namespace {
 
-// Spis poziomu tak, jak ma go panel: z `talcite::fs::list`, przez pulę i pętlę.
+// A listing of the level as the panel has it: from `talcite::fs::list`, through the pool and the
+// loop.
 std::vector<talcite::fs::Entry> listed(const stdfs::path& folder) {
     talcite::Loop loop;
 
@@ -1083,6 +1114,7 @@ std::vector<talcite::fs::Entry> listed(const stdfs::path& folder) {
     return made;
 }
 
+// Checks that two scans give the same items, field by field.
 void agreed(const std::vector<Item>& left, const std::vector<Item>& right) {
     same(left.size(), right.size());
 
@@ -1102,12 +1134,12 @@ void agreed(const std::vector<Item>& left, const std::vector<Item>& right) {
 
 }
 
-// **Skan ze spisem panelu odpowiada tym samym, co skan, który czyta sam** — na każdym poziomie
-// każdej dziedziny: filmy w katalogach z dodatkami i bez wideo, filmy luzem z grafiką i NFO, serial,
-// sezon z miniaturami, ukryte, obce pliki i dowiązania (pomijane), muzyka i książki. Spis panelu
-// idzie z talcite, a spis skanu z `std::filesystem` — zgodność rodzaju, rozmiaru i daty obu dróg
-// też jest tu sprawdzana.
-TRIAL("Półka: skan ze spisem panelu daje to samo, co skan czytający sam") {
+// A scan with the panel's listing answers the same as a scan that reads by itself, on every level
+// of every realm: films in folders with extras and without video, loose films with artwork and
+// NFO, a series, a season with thumbnails, hidden and foreign files and links (skipped), music and
+// books. The panel's listing comes from talcite and the scan's own from `std::filesystem`, so the
+// agreement of both routes on kind, size and date is checked here too.
+TRIAL("Shelf: a scan with the panel's listing gives the same as a scan reading by itself") {
     const Tree tree;
     const Library on = tree.shelf();
 
@@ -1175,11 +1207,11 @@ TRIAL("Półka: skan ze spisem panelu daje to samo, co skan czytający sam") {
     }
 }
 
-// **Rodzaj, rozmiar i data idą ze spisu, a nie z dysku** — skan ze spisem nie pyta o nie drugi raz.
-// Spis podmieniony w pamięci widać więc w wyniku: rozmiar i data pliku są te ze spisu, dowiązanie
-// i wpis, o który nie dało się zapytać, odpadają. Data filmu w katalogu idzie dalej z wideo, nie
-// z katalogu.
-TRIAL("Półka: skan ze spisem bierze rodzaj, rozmiar i datę ze spisu") {
+// Kind, size and date come from the listing, not from the disk: a scan with a listing does not ask
+// for them a second time. A listing altered in memory therefore shows in the result: the file's
+// size and date are those of the listing, and a link and an entry that could not be queried drop
+// out. The date of a film in a folder still comes from the video, not from the folder.
+TRIAL("Shelf: a scan with a listing takes kind, size and date from the listing") {
     const Tree tree;
     const Library on = tree.shelf();
 

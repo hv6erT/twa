@@ -20,37 +20,40 @@
 #include "talcite/trouble.hpp"
 #include "twa/mailbox.hpp"
 
-// **Serwer udostępniania w demonie** (S1b). Słucha na porcie TCP i obsługuje biorących: jawne
-// przywitanie (wersja, etykieta, znak komputera), stan zaproszenia i osoby, uzgodnienie klucza na
-// słowie, potem pytania w kanale szyfrowanym — las (`open`) i kawałki plików (`read`).
+// The sharing server in the daemon. It listens on a TCP port and serves takers: a plain-text
+// greeting (version, label, computer id), a check of the invitation and of the person, a key
+// agreement on the code word, and then requests over the encrypted channel: the forest (`open`)
+// and pieces of files (`read`).
 //
-// **Każdy krok na pętli demona.** Gniazdo i dysk kończą się w puli, a stan zaproszeń zmienia tylko
-// wątek pętli — ciąg dalszy każdego kroku wraca więc przez `on(loop)`, a sesja trzyma swój bieżący
-// ciąg (`working`), który odkłada ten sam wątek pętli, zanim pętla ruszy dalej.
+// Every step runs on the daemon's loop. The socket and the disk finish on the pool, while only the
+// loop thread changes the state of invitations, so the continuation of every step comes back
+// through `on(loop)`, and a session holds its current chain (`working`), which the same loop thread
+// sets aside before the loop goes on.
 //
-// **Stan sprawdzany przy każdej paczce.** Odwołanie, wstrzymanie, wygaśnięcie i wyczerpanie działają
-// od razu, także na trwające pobieranie — następna paczka już nie pójdzie. Nieudane uzgodnienie to
-// nieudana próba zaproszenia (`failed`), więc pięć prób w dziesięć minut wstrzymuje etykietę.
+// The state is checked before every packet. Revoking, pausing, expiry and exhaustion take effect at
+// once, also on a download in progress: the next packet does not go. A failed key agreement is a
+// failed attempt on the invitation (`failed`), so five attempts in ten minutes pause the label.
 //
-// **Pliki tylko z lasu.** Las liczy się raz na sesję, z zakresu zaproszenia: zwykłe pliki, bez
-// dowiązań (przejście przez katalog za nie nie schodzi), bez `.twa`, bez kopii w toku, tylko rodzaje
-// z zaproszenia. Biorący prosi o plik numerem; przed kawałkiem sprawdzamy, że plik ma ten sam rozmiar
-// i czas co w lesie — zmieniony to odmowa, bo kawałki starej i nowej treści nie złożą się w nic.
+// Files come only from the forest. The forest is built once per session, from the invitation's
+// scope: regular files, no links (the walk does not descend through them), nothing from .twa, no
+// copies in progress, only the media kinds of the invitation. The taker asks for a file by number;
+// before a piece we check that the file has the same size and time as in the forest. A changed
+// file is refused, because pieces of the old and the new content would not add up to anything.
 //
-// Granica prędkości zaproszenia (bajty na sekundę) to przerwa po każdej paczce, w jednej sesji.
+// The invitation's speed limit (bytes per second) is a pause after each packet, within one session.
 //
-// **Znajomi** (S2c). W rozmowie na zaproszeniu, które na to pozwala, biorący może poprosić
-// o znajomość (`befriend`): każda strona dokłada połowę klucza przyjaźni, a udostępniający zapisuje
-// znajomego pod nazwą zaproszenia. Znajomy przychodzi potem z samym znakiem przyjaźni w przywitaniu
-// i uzgadnia klucz drogą z długim kluczem (`keyed`); w kanale mówi, gdzie go szukać (`ping`), albo
-// kończy znajomość (`unfriend`). Nieudane uzgodnienie znajomego to tylko koniec rozmowy — długiego
-// klucza nie da się zgadywać, więc nie ma czego liczyć.
+// Friends. In a conversation on an invitation that allows it, the taker can ask for friendship
+// (`befriend`): each side contributes half of the friendship key, and the sharer saves the friend
+// under the invitation's name. The friend then comes with only the friendship id in the greeting
+// and agrees the key the long-key way (`keyed`); over the channel it says where to find it
+// (`ping`) or ends the friendship (`unfriend`). A failed key agreement with a friend only ends the
+// conversation: a long key cannot be guessed, so there is nothing to count.
 //
-// **Skrzynki ze znajomym** (S2d) idą tą samą rozmową: propozycja (`box`), zgoda (`box-agreed`),
-// zamknięcie (`box-closed`), wiadomość „mam coś nowego" (`news`), a dla strony, do której płynie —
-// las skrzynki (`open` ze znakiem skrzynki) i kawałki (`read`) bez granic zaproszenia. Las tylko ze
-// skrzynki zgodzonej z tym znajomym i tylko w kierunku, w którym płynie — skrzynka odbiorcza nic
-// nie daje.
+// Mailboxes with a friend go over the same conversation: a proposal (`box`), agreement
+// (box-agreed), closing (box-closed), the "I have something new" message (`news`), and, for the
+// side the mailbox flows to, the mailbox's forest (`open` with the mailbox id) and pieces (`read`)
+// without the invitation's limits. The forest comes only from a mailbox agreed with this friend and
+// only in the direction it flows: a receiving mailbox gives nothing.
 namespace twa::share {
 
 namespace {
@@ -71,23 +74,28 @@ constexpr std::size_t most_visitors = 16;
 
 constexpr std::size_t longest_person = 64;
 
+// The current time, to whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
+// The text of a JSON string value, or an empty string when the value is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// A JSON integer that is not negative, or nothing.
 std::optional<std::uint64_t> whole(const Value* one) {
     if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
 
     return static_cast<std::uint64_t>(*one->integer());
 }
 
-// Znak komputera biorącego: litery, cyfry i kreski, nie za długi — trafia do dziennika.
+// Whether the taker's computer id is acceptable: letters, digits and hyphens, not too long, because
+// it goes into the log.
 bool decent_person(const std::string& one) {
     return !one.empty() && one.size() <= longest_person && std::all_of(one.begin(), one.end(), [](char each) {
         return (each >= 'a' && each <= 'z') || (each >= 'A' && each <= 'Z') || (each >= '0' && each <= '9') || each == '-';
     });
 }
 
+// The protocol word for a verdict on an invitation, sent to the taker as the reason for a refusal.
 std::string_view word_of(Verdict one) {
     switch (one) {
         case Verdict::granted: return "granted";
@@ -102,15 +110,18 @@ std::string_view word_of(Verdict one) {
     return "revoked";
 }
 
+// An already resolved promise, for steps that have nothing left to do.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
+// A promise already resolved with false: stop sending packets.
 talcite::Promise<bool> stop() {
     return talcite::Promise<bool>{[](auto resolve, auto) { resolve(false); }};
 }
 
-// Nazwa do pokazania dla jednego korzenia zakresu: jego własna nazwa, a przy powtórce — z numerem.
+// The name shown for one root of the scope: its own name, or, when that is already taken, the name
+// with a number.
 stdfs::path named_root(const stdfs::path& root, std::set<std::string>& taken) {
     const stdfs::path base = root.filename().empty() ? root.parent_path().filename() : root.filename();
 
@@ -122,6 +133,8 @@ stdfs::path named_root(const stdfs::path& root, std::set<std::string>& taken) {
     return made;
 }
 
+// Adds the files of the scope's roots from `at` onwards to `made`, one root after another, and
+// resolves with the whole list.
 talcite::Promise<std::vector<Placed>> gathered(std::vector<stdfs::path> scope, std::vector<shelf::Media> media,
                                                std::size_t at, std::vector<Placed> made, std::set<std::string> taken) {
     if (at == scope.size())
@@ -134,7 +147,7 @@ talcite::Promise<std::vector<Placed>> gathered(std::vector<stdfs::path> scope, s
             talcite::fs::Entry one) mutable -> talcite::Promise<std::vector<Placed>> {
             const stdfs::path shown_root = named_root(root, taken);
 
-            // Plik wprost w zakresie.
+            // A file named directly in the scope.
             if (one.kind == talcite::fs::Kind::file) {
                 if (std::find(media.begin(), media.end(), shelf::media(root)) != media.end())
                     made.push_back(Placed{Shared{made.size(), shown_root, one.size, one.modified, shelf::media(root)}, root});
@@ -161,6 +174,7 @@ talcite::Promise<std::vector<Placed>> gathered(std::vector<stdfs::path> scope, s
         });
 }
 
+// The strings of a JSON array; other elements, and anything that is not an array, are skipped.
 std::vector<std::string> texts_of(const Value* list) {
     std::vector<std::string> made;
 
@@ -172,6 +186,7 @@ std::vector<std::string> texts_of(const Value* list) {
     return made;
 }
 
+// The strings as a JSON array.
 Value listed(const std::vector<std::string>& these) {
     Array made;
 
@@ -180,8 +195,8 @@ Value listed(const std::vector<std::string>& these) {
     return Value{std::move(made)};
 }
 
-// Gdzie szukać znajomego: adres, z którego naprawdę przyszedł, z portem jego serwera (port, z którego
-// dzwoni, jest chwilowy), a za nim to, co sam mówi o swoich adresach.
+// Where to find a friend: the address it really came from, with the port of its server (the port
+// it calls from is ephemeral), followed by what it says about its own addresses.
 std::vector<std::string> told_by(const talcite::net::Address& peer, const Value& head) {
     std::vector<std::string> made;
 
@@ -199,7 +214,8 @@ std::vector<std::string> told_by(const talcite::net::Address& peer, const Value&
     return made;
 }
 
-// Las skrzynki: jej pliki pod ścieżkami względem jej korzenia, z rodzajem i znakiem uruchamialnego.
+// A mailbox's forest: its files under paths relative to its root, with their media kind and the
+// executable flag.
 talcite::Promise<std::vector<Placed>> boxed_forest(stdfs::path here, std::vector<shelf::Media> media) {
     return mail::listed(here, media).then([here](const mail::Listing& found) {
         std::vector<Placed> made;
@@ -230,12 +246,21 @@ struct Visitor {
 
 }
 
-// Las zaproszenia: korzenie zakresu po kolei, każdy pod swoją nazwą; najwyżej `widest_forest` plików.
-// Korzeń, którego nie ma albo który nie jest ani plikiem, ani katalogiem, nic nie wnosi.
+// An invitation's forest: the roots of the scope in order, each under its own name, at most
+// `widest_forest` files. A root that is missing, or is neither a file nor a folder, adds nothing.
+// Each `Placed` file pairs what the taker sees (`Shared`) with where the file really lies on the
+// sharer's side.
 talcite::Promise<std::vector<Placed>> forested(std::vector<stdfs::path> scope, std::vector<shelf::Media> media) {
     return gathered(std::move(scope), std::move(media), 0, {}, {});
 }
 
+// The server's state. It reaches the daemon's invitations, friends and mailboxes through the
+// `Keeper`, always from the loop thread and never ahead of time: a pointer the keeper returns lives
+// only until the end of the current step, because the lists change between steps. Every change of
+// a friend (a new one, new addresses or last conversation, one that ended the friendship itself) or
+// of a mailbox (a proposal, agreement, closing, news of new files) is reported to the keeper, which
+// saves it and raises an event. The keeper's bearings are the server's port and the addresses of
+// this computer to give to a friend.
 struct Server::Held : std::enable_shared_from_this<Server::Held> {
     Keeper& keeper;
     Serving how;
@@ -249,15 +274,18 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
     std::optional<talcite::Promise<void>> accepting;
     bool closed = false;
 
+    // Keeps the keeper, the serving settings, the JSON codec and the loop everything runs on.
     Held(Keeper& given, Serving serving, codecs::Json coder, talcite::Loop& on)
         : keeper(given), how(std::move(serving)), json(std::move(coder)), loop(on) {}
 
+    // The session with this number, or null when it has ended.
     std::shared_ptr<Visitor> visitor(int number) {
         const auto found = visitors.find(number);
 
         return found == visitors.end() ? nullptr : found->second;
     }
 
+    // Waits for the next connection; each accepted one is welcomed and the wait starts again.
     void accepted() {
         const std::weak_ptr<Held> weak = weak_from_this();
 
@@ -277,6 +305,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         next.start();
     }
 
+    // Ends a session: closes its channel and stream and forgets it.
     void dropped(int number) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -287,7 +316,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         visitors.erase(number);
     }
 
-    // Krok sesji: ciąg, który kończy się na pętli, a jego porażka zamyka sesję.
+    // Runs a step of a session: a chain that ends on the loop; its failure ends the session.
     void stepped(int number, talcite::Promise<void> step) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -303,6 +332,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         next.start();
     }
 
+    // Takes in a new connection, unless `most_visitors` sessions are already open, and waits for its
+    // greeting.
     void welcomed(talcite::net::Stream stream) {
         if (visitors.size() >= most_visitors) {
             stream.close();
@@ -321,7 +352,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         }));
     }
 
-    // Odmowa przed uzgodnieniem: jawna ramka z powodem i koniec.
+    // A refusal before the key agreement: a plain-text frame with the reason, then the end.
     void refused(int number, std::string_view why) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -337,6 +368,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                             }));
     }
 
+    // Checks the greeting: the protocol version range, either a label or a friend id (exactly one),
+    // a decent computer id, and the state of the invitation. Then the key agreement on the
+    // invitation's code word starts; a friend goes to `kindred`.
     void introduced(int number, const Value& hello) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -393,7 +427,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         shaken(number, how.agreements->made(talcite::net::Side::answering, invitation->code.word, context_of(label)));
     }
 
-    // Znajomy z kluczem przyjaźni: nieznany albo bez klucza — odmowa jak nieznane zaproszenie.
+    // A friend with a friendship key. An unknown friend, or one without an agreed key, is refused like
+    // an unknown invitation.
     void kindred(int number, const std::string& id, const std::string& person) {
         const std::shared_ptr<Visitor> one = visitor(number);
         Friend* known = keeper.kin(id);
@@ -412,7 +447,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         shaken(number, talcite::net::keyed(talcite::net::Side::answering, known->key, context_of(friend_label(id)), how.cipher));
     }
 
-    // Wersja jawnie, potem uzgodnienie klucza i kanał; nieudane uzgodnienie na zaproszeniu to próba.
+    // The version in plain text, then the key agreement and the channel. A failed agreement on an
+    // invitation counts as an attempt.
     void shaken(int number, std::shared_ptr<talcite::net::Handshake> shaking) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -455,7 +491,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         next.start();
     }
 
-    // Znajomy, z którym właśnie uzgodniliśmy klucz: ostatnia rozmowa teraz, bez kłopotu.
+    // A friend we have just agreed a key with: its last conversation is now, and it has no trouble.
     void met(const Visitor& one) {
         Friend* known = keeper.kin(one.kin);
 
@@ -466,8 +502,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         keeper.friended();
     }
 
-    // Nieudane uzgodnienie: słowo nie to (albo ktoś zgaduje). Liczy się jako próba zaproszenia;
-    // znajomy zaproszenia nie ma, więc u niego nie liczy się nic.
+    // A failed key agreement: a wrong word (or someone guessing). It counts as an attempt on the
+    // invitation; a friend has no invitation, so for a friend nothing is counted.
     void mistrusted(const Visitor& one) {
         Invitation* invitation = keeper.identified(one.id);
 
@@ -478,6 +514,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         keeper.touched();
     }
 
+    // Waits for the next request on the session's channel, answers it and waits again; a session
+    // idle for longer than `idle_patience` ends.
     void listened(int number) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -498,10 +536,14 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                             }));
     }
 
+    // Sends an answer over the channel: a JSON head and an optional binary body.
     talcite::Promise<void> replied(const Visitor& one, Object head, const talcite::Bytes& body = {}) {
         return one.channel.send(enveloped(json, Value{std::move(head)}, body), sending_patience);
     }
 
+    // Handles one request of a taker on an invitation. The invitation is checked again first, so a
+    // revoked or paused invitation is refused at once; "bye" ends the session, and a friend's
+    // requests go to `kin_asked`.
     talcite::Promise<void> asked(int number, const talcite::Bytes& message) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -533,8 +575,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         return replied(*one, Object{{"n", echo}, {"error", Value{"unknown-ask"}}});
     }
 
-    // Prośba o znajomość: tylko na zaproszeniu, które na nią pozwala, ze świeżym znakiem przyjaźni
-    // i pełną połową klucza. Znajomy dostaje nazwę zaproszenia — człowiek zmieni ją u siebie.
+    // A request for friendship: only on an invitation that allows it, with a new friendship id and a
+    // full half of the key. The friend gets the invitation's name; the user can rename it later.
     talcite::Promise<void> befriend(const Visitor& one, Invitation& invitation, Value echo, const Value& head) {
         if (!invitation.friendship) return replied(one, Object{{"n", echo}, {"refused", Value{"no-friendship"}}});
 
@@ -563,7 +605,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         return replied(one, Object{{"n", echo}, {"half", Value{talcite::base64(mine)}}, {"reaches", listed(keeper.bearings().reaches)}});
     }
 
-    // Pytania znajomego. Znajomość zakończona w trakcie (usunięty u nas) kończy też rozmowę.
+    // A friend's requests. A friendship ended meanwhile (the friend removed on our side) ends the
+    // conversation too.
     talcite::Promise<void> kin_asked(int number, Value echo, const std::string& ask, const Value& head) {
         const std::shared_ptr<Visitor> held = visitor(number);
 
@@ -599,7 +642,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         return replied(one, Object{{"n", echo}, {"error", Value{"unknown-ask"}}});
     }
 
-    // Skrzynka, z której ten znajomy może brać: zgodzona z nim i płynąca od nas do niego.
+    // The mailbox this friend may take from: agreed with it and flowing from us to it, or null.
     [[nodiscard]] Box* giving_box(const Visitor& one, const std::string& id) {
         Box* found = keeper.box(id);
 
@@ -609,6 +652,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         return found;
     }
 
+    // A friend's mailbox requests: a proposal of a new mailbox (stored mirrored, as seen from our
+    // side), agreement to one we offered, closing, and news of new files.
     talcite::Promise<void> box_asked(const Visitor& one, Value echo, const std::string& ask, const Value& head) {
         const std::string id = text_of(talcite::json::member(head, "id"));
 
@@ -656,6 +701,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         return replied(one, Object{{"n", echo}, {"done", Value{true}}});
     }
 
+    // Sends a friend the forest of a mailbox it may take from and remembers it for later reads.
     talcite::Promise<void> box_opened(int number, Value echo, const std::string& id) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -685,13 +731,14 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
             });
     }
 
+    // Sends the invitation's forest, building it on the first request of the session.
     talcite::Promise<void> opened(int number, Value echo) {
         const std::shared_ptr<Visitor> one = visitor(number);
         Invitation* invitation = one ? keeper.identified(one->id) : nullptr;
 
         if (!one || invitation == nullptr) return done();
 
-        // Osoba wchodzi do granicy osób z pierwszym lasem.
+        // The person counts towards the invitation's limit of persons from the first forest on.
         charged(*invitation, one->person, 0, 0);
         keeper.touched();
 
@@ -722,6 +769,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
             });
     }
 
+    // Sends a piece of a file from the forest: file number "i", from byte "from", at most "much"
+    // bytes (capped at `widest_read`). A file whose size or time differs from the forest is refused.
     talcite::Promise<void> read(int number, Value echo, const Value& head) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -738,7 +787,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         const Placed placed = (*one->forest)[*index];
         const std::uint64_t end = std::min(placed.shared.size, *from + std::min<std::uint64_t>(*much, widest_read));
 
-        // Ze skrzynki znajomego bez granic zaproszenia; z zaproszenia — z nimi.
+        // From a friend's mailbox without the invitation's limits; from an invitation with them.
         bool fresh = false;
 
         if (one->kin.empty()) {
@@ -746,8 +795,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
             if (invitation == nullptr) return done();
 
-            // Pierwszy kawałek pliku dla tej osoby liczy plik do granic — i wtedy sprawdza, czy się mieści.
-            // Plik już zaczęty (także w poprzedniej sesji) można dokończyć.
+            // The first piece of a file for this person counts the file towards the limits, and only
+            // then is it checked whether it fits. A file already started (also in an earlier session)
+            // can be finished.
             fresh = !resumed(*invitation, one->person, placed.shared.shown);
 
             if (fresh && !fits(*invitation, placed.shared.shown, placed.shared.size))
@@ -789,8 +839,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
             });
     }
 
-    // Kawałek paczkami: stan przed każdą, SHA-256 w nagłówku, dane liczone do granic, przerwa wg
-    // prędkości. Koniec kawałka mówi `done`, zapis zaproszenia idzie raz, po kawałku.
+    // A piece in packets: the state is checked before each one, the SHA-256 goes in the head, the
+    // data counts towards the limits, and a pause follows according to the speed limit. The end of
+    // the piece is signalled with "done", and the invitation is saved once, after the piece.
     talcite::Promise<void> packets(int number, Value echo, Shared shared, talcite::fs::File file, std::uint64_t at,
                                    std::uint64_t end) {
         const std::shared_ptr<Visitor> one = visitor(number);
@@ -798,8 +849,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
         if (!one) return done();
 
-        // Koniec kawałka: plik zmieniony w trakcie mógł dać paczki po części ze starej, po części z nowej
-        // treści, więc zamiast `done` idzie wtedy `changed` — biorący tego kawałka nie policzy.
+        // The end of the piece: a file changed meanwhile may have given packets partly of the old and
+        // partly of the new content, so then "changed" goes instead of "done", and the taker does not
+        // count this piece.
         if (at >= end) {
             keeper.touched();
 
@@ -821,7 +873,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                 });
         }
 
-        // Skrzynka zamknięta albo odwrócona w trakcie — następna paczka już nie idzie.
+        // A mailbox closed or reversed meanwhile: the next packet does not go.
         if (!one->kin.empty()) {
             if (giving_box(*one, one->box) == nullptr) return replied(*one, Object{{"n", echo}, {"refused", Value{"unknown"}}});
         } else {
@@ -849,7 +901,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
                 if (!visitor) return stop();
 
-                // Plik krótszy niż w lesie — zmienił się pod nami.
+                // The file is shorter than in the forest: it changed under us.
                 if (got.second.size() != much)
                     return self->replied(*visitor, Object{{"n", echo}, {"refused", Value{"changed"}}}).then([] { return false; });
 
@@ -878,6 +930,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
     }
 };
 
+// Starts listening at the address in `how` and accepting takers on `loop`.
 Server::Server(Keeper& keeper, Serving how, codecs::Json json, talcite::Loop& loop)
     : held_(std::make_shared<Held>(keeper, std::move(how), std::move(json), loop)) {
     held_->gate = talcite::net::Listener{held_->how.where};
@@ -885,10 +938,13 @@ Server::Server(Keeper& keeper, Serving how, codecs::Json json, talcite::Loop& lo
     held_->accepted();
 }
 
+// The address the server actually listens on (with the port the system chose, if any).
 const talcite::net::Address& Server::mine() const { return held_->mine; }
 
+// The number of open sessions.
 std::size_t Server::visiting() const { return held_->visitors.size(); }
 
+// Stops listening and ends every session; calling it again does nothing.
 void Server::close() {
     if (!held_ || held_->closed) return;
 

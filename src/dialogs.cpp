@@ -20,20 +20,22 @@
 #include "twa/lang.hpp"
 #include "twa/source.hpp"
 
-// **Okna rozmowy oddają wynik tak jak każde okno twa**: `value()` i `changed()`, a wołający
-// rejestruje się na `CloseEvent` okna — jak przy `Search`, `Library` i `Card`. Dawniej answering,
-// asking i patterned brały od wołającego funkcję i same ją wołały; wtedy nikt poza tym jednym
-// wołającym nie mógł się dowiedzieć, jak rozmowa się skończyła, i nie dało się przestać słuchać.
+// The small dialogs hand over their result like every window of twa: through `value()` and
+// `changed()`, while the caller registers for the window's `CloseEvent`, as with `SearchDialog`,
+// `LibraryDialog` and `CardDialog`. The dialogs take no callback, so anyone can learn how a dialog
+// ended, and a listener can stop listening.
 //
-// Zamknięcie ogłasza się na oknie, zanim zejdzie ono z drzewa (`Layer::closing`), więc uchwyt
-// wołającego widzi już ustawioną odpowiedź. Esc zamyka bez odpowiedzi — `changed()` zostaje
-// fałszem. Uchwyty przycisków trzymają okno przez `this`: przycisk jest dzieckiem okna, więc
-// uchwyt nie przeżyje okna; na czas zamknięcia okno trzyma samo siebie (`shared_from_this`), bo
-// po zdjęciu z zasłon mogłoby zginąć w środku własnego uchwytu.
+// The close is announced on the window before it leaves the tree (`Layer::closing`), so the
+// caller's handler already sees the answer set. Esc closes without an answer and leaves
+// `changed()` false. Button handlers reach the window through `this`: a button is a child of the
+// window, so its handler cannot outlive the window. While closing, the window holds itself
+// (`shared_from_this`), because once taken off the modal stack it could otherwise be destroyed in
+// the middle of its own handler.
 namespace twa::ui {
 
-// Pytanie z przyciskami: napis i litera każdego z `Lang` (`dialog.<klucz>`), w barwach błędu, gdy
-// pytanie ostrzega (nadpisanie, usunięcie, niezapisane zmiany). `value()` to klucz przycisku.
+// A question with buttons, each with its label and hot key from `Lang` (the dialog section, by
+// key), drawn in the error colors when the question warns (overwrite, removal, unsaved changes).
+// `value()` is the key of the button picked.
 Question::Question(std::string title, std::string said, bool alarming, const std::vector<const char*>& keys)
     : talcite::ui::Message(std::move(title), std::move(said), unboxed) {
     if (alarming) role("twa.error");
@@ -54,9 +56,9 @@ Question::Question(std::string title, std::string said, bool alarming, const std
     escapable(*this);
 }
 
-// Okno z jednym polem — F7 (nazwa katalogu), F5 i F6 (dokąd), skok do wiersza, otwarcie pliku,
-// pytania menu użytkownika. Enter w polu to OK; pusty napis nie jest odpowiedzią, jak w MC — okno
-// się zamyka, a `changed()` zostaje fałszem.
+// A window with a single field: F7 (directory name), F5 and F6 (destination), go to line, open a
+// file, questions of the user menu. Enter in the field means OK. As in Midnight Commander, an empty
+// text is no answer: the window closes and `changed()` stays false.
 Prompt::Prompt(std::string title, const std::string& prompt, const std::string& given)
     : talcite::ui::Form(std::move(title)), field_(std::make_shared<talcite::ui::Field>(50, given)) {
     const Okayed buttons = okayed(*this, Lang::instance());
@@ -76,10 +78,10 @@ Prompt::Prompt(std::string title, const std::string& prompt, const std::string& 
     });
 }
 
-// „Przejdź do…": jedno pole z historią — ostatnie wpisane miejsca pod strzałką, najnowsze na górze,
-// jak historia pól w MC. Pole niesie katalog czynnego panelu, żeby dało się go poprawić zamiast
-// przepisywać. Odpowiedzią jest napis; ścieżkę robi z niego ekran, bo on wie, od czego liczyć
-// ścieżkę względną.
+// The "go to" window: one field with a history, the places typed most recently under the arrow,
+// newest on top, like the field histories of Midnight Commander. The field starts with the active
+// panel's directory so it can be corrected instead of typed anew. The answer is text; the screen
+// turns it into a path, because only the screen knows what a relative path is relative to.
 Destination::Destination(std::string title, const std::string& prompt, const std::string& given,
                          const std::vector<std::filesystem::path>& history)
     : talcite::ui::Form(std::move(title)), field_(std::make_shared<talcite::ui::HistoryField>(50, given)) {
@@ -102,8 +104,9 @@ Destination::Destination(std::string title, const std::string& prompt, const std
     });
 }
 
-// Okno ze wzorcem — `Filter`, `Select` i `Unselect` w MC to to samo okno: pole na wzorzec (`*`,
-// `?`, `[…]`), przełączniki „tylko pliki" i „wielkość liter", OK i Cancel. Enter w polu to OK.
+// The pattern window. Filter, Select and Unselect in Midnight Commander are this same window: a
+// field for the pattern (`*`, `?`, `[…]`), the switches Files only and Case sensitive, OK and
+// Cancel. Enter in the field means OK.
 Pattern::Pattern(std::string title, const Filter& given)
     : talcite::ui::Form(std::move(title)), field_(std::make_shared<talcite::ui::Field>(40, given.pattern)) {
     const Lang& said = Lang::instance();
@@ -130,6 +133,10 @@ Pattern::Pattern(std::string title, const Filter& given)
     });
 }
 
+// The question asked before tidying up without the plan window: how many certain items will be
+// carried out, the Don't ask again for this library switch, and three answers: Carry out (`true`),
+// Show the plan (`false`), Cancel and Esc (empty). The window only asks; storing the consent in
+// library.json and carrying the plan out belong to the screen.
 Unshown::Unshown(std::string title, std::size_t many) : talcite::ui::Form(std::move(title)) {
     const Lang& said = Lang::instance();
 
@@ -139,7 +146,8 @@ Unshown::Unshown(std::string title, std::size_t many) : talcite::ui::Form(std::m
     body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
     body()->children().add(never_);
 
-    // Napisy i litery z `alone`; Anuluj ze wspólnych. Wykonaj jest podstawowy: Enter go naciska.
+    // Labels and hot keys come from the alone section; Cancel comes from the shared dialog
+    // section. Carry out is the primary button, so Enter presses it.
     const auto button = [this, &said](const char* section, const char* key) {
         const auto made = buttons().add(said.get(section, key, "text"));
 
@@ -173,11 +181,13 @@ Unshown::Unshown(std::string title, std::size_t many) : talcite::ui::Form(std::m
     escapable(*this);
 }
 
+// Whether the user ticked Don't ask again for this library.
 bool Unshown::never() const { return never_->ticked(); }
 
-// **Logowanie do udziału** (U4): użytkownik, hasło w masce i — gdzie system umie trzymać
-// poświadczenia — „Zapamiętaj w systemie", domyślnie wyłączone. Okno nie łączy; oddaje logowanie
-// raz (`taken`), a hasło wychodzi z pola od razu przy OK i nie zostaje w oknie.
+// The login to a network share: user, masked password and, where the system can keep credentials,
+// Remember in the system, off by default. The window does not connect; it hands the login over once
+// (`taken`), and the password leaves the field as soon as OK is pressed, so it does not stay in the
+// window.
 ShareLogin::ShareLogin(const std::string& address, const std::string& user, bool rememberable,
                        const std::string& trouble)
     : talcite::ui::Form(Lang::instance().get("share", "login", "title")),
@@ -190,7 +200,8 @@ ShareLogin::ShareLogin(const std::string& address, const std::string& user, bool
 
     body()->children().add(std::make_shared<talcite::ui::Span>(filled(said.get("share", "login", "asks"), {address})));
 
-    // Odmowa z poprzedniej próby stoi nad polami, w barwach błędu — po złym haśle okno wraca to samo.
+    // The refusal of the previous attempt stands above the fields in the error colors: after a
+    // wrong password the same window comes back.
     if (!trouble.empty()) {
         const auto told = std::make_shared<talcite::ui::Span>(trouble);
 
@@ -223,10 +234,12 @@ ShareLogin::ShareLogin(const std::string& address, const std::string& user, bool
     });
 }
 
+// Wipes a password that was never taken, so it does not linger in freed memory.
 ShareLogin::~ShareLogin() {
     if (login_) talcite::fs::wiped(login_->password);
 }
 
+// Hands over the login once; later calls, and calls after a cancel, return nothing.
 std::optional<Login> ShareLogin::taken() {
     std::optional<Login> made = std::move(login_);
 
@@ -235,13 +248,13 @@ std::optional<Login> ShareLogin::taken() {
     return made;
 }
 
-// **Części okien rozmowy**, wspólne dla ekranów: komunikaty, przycisk z `Lang`, Esc zamykające,
-// formularz z OK i Cancel, przełącznik. Dawniej wolne funkcje `panels.cpp`, potem talk.cpp razem
-// z polami pasków i pomocnikami obietnic; zostało tu to, co należy do okien. Wszystko bierze
-// zasłony (`Modals&`), nie ekran — okno trzeba tylko gdzieś położyć.
+// The parts of dialogs shared by the screens: messages, a button from `Lang`, closing on Esc, a
+// form with OK and Cancel, a switch. Everything takes the modal stack (`Modals&`), not the screen:
+// a window only needs somewhere to be placed.
 
-// **„Źródła:" przy podpowiedzi** — w oknie kandydatów i w karcie: każde źródło, które coś do niej dało,
-// nazwą z `Lang` i adresem wpisu, w kolejności z ustawień. Bez żadnego źródła — pusto.
+// The "Sources:" line next to a suggestion, in the candidates window and in the card: every source
+// that contributed to it, by its name from `Lang` and the address of its entry, in the order of the
+// settings. Empty when no source contributed.
 std::string credited(const std::vector<shelf::Origin>& from, const Lang& said) {
     std::string listed;
 
@@ -256,8 +269,9 @@ std::string credited(const std::vector<shelf::Origin>& from, const Lang& said) {
     return listed.empty() ? std::string{} : filled(said.get("card", "whence"), {listed});
 }
 
-// Kłopot ze źródłem jednym zdaniem — w oknie kandydatów i w karcie; bez nazwy źródła, bo szukanie
-// pyta wszystkie naraz. Uścisk TLS z powodem mówi o serwerze po nazwie — to wskazuje źródło.
+// A trouble with a source in one sentence, for the candidates window and the card. It names no
+// source, because a search asks all of them at once. A refused TLS handshake with a known reason
+// names the server, and that points to the source.
 std::string troubled(const std::exception& why, const Lang& said) {
     if (const talcite::net::TlsTrouble* tls = shelf::insecure(why)) return handshaken(tls->why(), tls->host(), said);
 
@@ -274,10 +288,12 @@ std::string troubled(const std::exception& why, const Lang& said) {
     return said.get("candidates", "hitch", "broken");
 }
 
-// Klucze `handshake` w `Lang`: brak wspólnych szyfrów albo wersji, wystawca bez zaufania (na starszym
-// Windows zwykle brak aktualnych certyfikatów głównych), termin świadectwa, świadectwo na inną nazwę.
-// Powód „inny" tu nie przychodzi — `insecure` go odsiewa, a taki kłopot mówi się zwykłym zdaniem
-// o źródle, które nie odpowiada.
+// A refused TLS handshake in one sentence with the server's name, used when the adapter recognized
+// the reason. The keys of the handshake section in `Lang`: no common ciphers or versions, an
+// untrusted issuer (on older Windows usually missing current root certificates), an expired
+// certificate, a certificate for another name. The "other" reason never arrives here: `insecure`
+// filters it out, and such a trouble is told with the plain sentence about a source that does not
+// answer.
 std::string handshaken(talcite::net::TlsTrouble::Why why, const std::string& host, const Lang& said) {
     using Why = talcite::net::TlsTrouble::Why;
 
@@ -289,13 +305,16 @@ std::string handshaken(talcite::net::TlsTrouble::Why why, const std::string& hos
     return filled(said.get("handshake", key), {host});
 }
 
+// A trouble to show as it is: a refused handshake with a known reason as a sentence from `Lang`,
+// anything else as the exception's own text.
 std::string explained(const std::exception& why, const Lang& said) {
     if (const talcite::net::TlsTrouble* tls = shelf::insecure(why)) return handshaken(tls->why(), tls->host(), said);
 
     return why.what();
 }
 
-// Zasłony, w których stoi okno — okno otwierane z okna (kandydaci z planu i z karty) staje nad nim.
+// The modal stack the window stands in, or null. A window opened from a window (candidates from the
+// plan and from the card) goes on top of it.
 talcite::ui::Modals* layered(talcite::ui::Node& one) {
     for (talcite::ui::Node* up = one.parent(); up != nullptr; up = up->parent())
         if (auto* found = dynamic_cast<talcite::ui::Modals*>(up)) return found;
@@ -303,6 +322,8 @@ talcite::ui::Modals* layered(talcite::ui::Node& one) {
     return nullptr;
 }
 
+// F1 in the window opens the help at the window's own chapter, above the window; closing the help
+// returns to the window.
 void helpful(talcite::ui::Modal& one, std::string section) {
     (void)one.on<talcite::ui::KeyEvent>([&one, section](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::f1) return false;
@@ -313,10 +334,10 @@ void helpful(talcite::ui::Modal& one, std::string section) {
     });
 }
 
-// **Esc zamyka każde nasze okno** — to jest zasada twa, nie talcite: biblioteka oddała Escape
-// wołającemu razem z domyślnym przyciskiem, żeby okno, które ma coś do stracenia, mogło
-// zapytać. U nas żadne nie ma, więc jeden uchwyt dla wszystkich. Uchwyt wisi na samym oknie, więc
-// go nie przeżyje — wystarczy mu referencja; na czas zamknięcia okno trzyma samo siebie.
+// Esc closes every window of ours. This is a rule of twa, not of talcite: the library leaves Escape
+// to the caller, together with the default button, so that a window with something to lose can ask
+// first. None of ours has, so one handler serves them all. The handler hangs on the window itself
+// and cannot outlive it, so a reference is enough; while closing, the window holds itself.
 void escapable(talcite::ui::Modal& one) {
     (void)one.on<talcite::ui::KeyEvent>([&one](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
@@ -329,12 +350,15 @@ void escapable(talcite::ui::Modal& one) {
     });
 }
 
-// Komunikat błędu jak w MC: okno z rolą `twa.error`, tytuł `Error`, treść i przycisk `OK`.
-// Zamyka go przycisk, Enter na przycisku i Esc; **zamknięcie woła wołający**, bo komunikat sam
-// z ekranu nie schodzi. Uchwyt trzyma słabe wskazanie, bo mocne zrobiłoby pętlę: okno trzyma
-// przycisk, a przycisk uchwyt. Treść nie idzie przez `Lang` w części, która mówi, **co** się
-// stało — to `what()` wyjątku, po angielsku, bo błąd ma dać się przeczytać temu, komu użytkownik
-// go pokaże.
+// A message window opened on the modal stack: the title, the text and an OK button, in the given
+// role (an error message, as in Midnight Commander, uses `twa.error`). Like every message of twa it
+// uses the `unboxed` shape: text and buttons stand directly in the window's frame, centered, as in
+// forms, so that messages and forms look alike. The button, Enter on the button and Esc close it;
+// the closing is done by the handler, because a message does not leave the screen by itself. The
+// handler holds a weak pointer, since a strong one would make a cycle: the window holds the button
+// and the button holds the handler. The part of an error that says what happened does not go
+// through `Lang`: it is the exception's `what()`, in English, so that whoever the user shows it to
+// can read it.
 std::shared_ptr<talcite::ui::Message> noted(talcite::ui::Modals& modals, const std::string& title, const std::string& said,
            const char* role) {
     const Lang& told = Lang::instance();
@@ -359,6 +383,11 @@ std::shared_ptr<talcite::ui::Message> noted(talcite::ui::Modals& modals, const s
     return one;
 }
 
+// A large window leaves the menu line and the key bar visible: the card, the plan and the history,
+// with content filling the screen, cover neither. The window asks for its size with a room two lines
+// lower than the screen; the modal stack measures the room from the screen, so the answer is the
+// same on every ask. On a very small screen the content wins over the margin: when fewer than ten
+// lines would remain, the window takes the whole room.
 void spare(talcite::ui::Modal& one) {
     if (one.children().empty()) return;
 
@@ -378,8 +407,9 @@ void spare(talcite::ui::Modal& one) {
     one.children().add(box);
 }
 
-// Rząd przycisków pośrodku, jak w formularzu talcite: dziecko dostaje tyle, ile chce, i stoi
-// w połowie tego, co zostało.
+// Centers its child horizontally, for a row of buttons in a window that is not a talcite form,
+// just as a talcite form does: the child gets as much width as it wants and stands in the middle
+// of what is left.
 talcite::View Centered::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     talcite::View made{seen.size};
 
@@ -398,12 +428,14 @@ talcite::View Centered::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     return made;
 }
 
+// An error message with the Error title and the error colors.
 std::shared_ptr<talcite::ui::Message> failed(talcite::ui::Modals& modals, const std::string& said) {
     return noted(modals, Lang::instance().get("error", "title"), said, "twa.error");
 }
 
-// Przycisk okna z napisem i literą z `Lang` (`dialog.<klucz>`). Czynności nie dostaje — kto go
-// postawił, rejestruje się na jego `PickEvent`.
+// A message button with its label and hot key from the dialog section of `Lang`, by key. It gets no
+// action: whoever placed it registers for its `PickEvent`. For a button from any other section of
+// `Lang`, of a message or of a form, the header offers `buttoned_as`.
 std::shared_ptr<talcite::ui::Button> buttoned(talcite::ui::Message& one, const char* key) {
     const Lang& told = Lang::instance();
 
@@ -418,19 +450,17 @@ std::shared_ptr<talcite::ui::Button> buttoned(talcite::ui::Message& one, const c
     return made;
 }
 
-// **Formularz z OK i Cancel** — pięć okien twa składało go po swojemu, po trzydzieści wierszy
-// każde. `Form` talcite daje tytuł, gniazdo treści i rząd przycisków; tu dochodzi to, co jest
-// nasze: napisy przycisków z `Lang`, OK podstawowy, Cancel i Esc zamykające, **Enter w polu
-// naciska OK**. Wołający dokłada treść do `body()` i wiesza czynność na `ok`; zamknięcie po OK też
-// jest jego, bo tylko on wie, czy czynność się udała. `okayed` dokłada przyciski do formularza,
-// który już jest — także do okna, które samo jest formularzem (`Prompt`, `Pattern`); uchwyty
-// wiszą na formularzu albo na jego przycisku, więc formularza nie przeżyją i wystarczy im
-// referencja.
+// Adds OK and Cancel to a form. The talcite `Form` gives the title, the content slot and the row of
+// buttons; this adds what is ours: button labels from `Lang`, OK as the primary button, Cancel and
+// Esc closing the form, and Enter in a field pressing OK. The caller adds the content to `body()`
+// and hangs the action on `ok`; closing after OK is also the caller's job, because only the caller
+// knows whether the action succeeded. `okayed` adds the buttons to a form that already exists, also
+// to a window that is itself a form (`Prompt`, `Pattern`). The handlers hang on the form or on its
+// button, so they cannot outlive the form and a reference is enough.
 //
-// Enter w polu talcite ogłasza jako `SubmitEvent`, a zdarzenie idzie w górę — jeden uchwyt na
-// formularzu obejmuje każde pole, ile ich okno ma. Pole nie zna przycisku, a formularz zna. Enter
-// na przycisku z ogniskiem bierze sam przycisk, więc `SubmitEvent` wtedy nie powstaje. Dawniej
-// każde okno wieszało na każdym polu uchwyt klawisza ze słabym wskazaniem na OK (dawne entering).
+// talcite announces Enter in a field as a `SubmitEvent`, and the event bubbles up, so one handler
+// on the form covers every field the window has. A field does not know the button, but the form
+// does. Enter on a focused button is taken by the button itself, so no `SubmitEvent` arises then.
 Okayed okayed(talcite::ui::Form& form, const Lang& said) {
     Okayed made;
 
@@ -466,6 +496,7 @@ Okayed okayed(talcite::ui::Form& form, const Lang& said) {
     return made;
 }
 
+// A new, empty form with the given title and OK and Cancel already in place.
 Boxed boxed(const Lang& said, const std::string& title) {
     Boxed made;
 
@@ -479,7 +510,8 @@ Boxed boxed(const Lang& said, const std::string& title) {
     return made;
 }
 
-// Przełącznik z napisem i literą z `Lang` (`sort.reverse.text`, `sort.reverse.key`).
+// A switch with its label and hot key from `Lang` (for example `sort.reverse.text` and
+// `sort.reverse.key`).
 std::shared_ptr<talcite::ui::Tick> ticked(const Lang& said, const char* section, const char* key, bool on) {
     const auto made = std::make_shared<talcite::ui::Tick>(said.get(section, key, "text"), on);
 

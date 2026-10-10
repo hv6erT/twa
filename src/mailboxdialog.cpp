@@ -21,17 +21,18 @@
 #include "twa/lang.hpp"
 #include "dialogs.hpp"
 
-// **Okno skrzynki** (S2b): jeden koniec tam, gdzie człowiek stoi — pokazany, nie do zmiany — drugi
-// w polu, wstępnie z drugiego panelu. Rodzaj (nadawcza, odbiorcza, dwustronna) liczy się od tego
-// końca: nadawcza niesie stąd tam. Tryb: *sama* przenosi bezpieczne zmiany bez pytania (nowe
-// i zmienione pliki, które się nie uruchamiają), *pytaj* otwiera okno zgody, *ręcznie* tylko
-// liczy, co czeka. Pliki: zestaw rodzajów, które skrzynka niesie. Przenoszenie zamiast kopiowania
-// ma sens tylko w jednostronnej.
+// The mailbox window: one end where the user stands, shown and not editable, the other in a field,
+// filled in at first from the other panel. The kind (outgoing, incoming, two-way) is counted from
+// this end: outgoing carries from here to there. The mode: by itself moves safe changes without
+// asking (new and changed files that do not run), ask opens the consent window, manually only
+// counts what waits. Files: the set of kinds the mailbox carries. Moving instead of copying makes
+// sense only in a one-way mailbox.
 //
-// OK oddaje skrzynkę (`value`), „Zamknij skrzynkę" — zdjęcie (`closed`; przycisk jest tylko przy
-// skrzynce, która już jest), Anuluj nic. Okno nie pisze ustawień i nie rusza plików — jak okno
-// biblioteki. Końce, które leżą jeden w drugim albo są tym samym katalogiem, OK odrzuca zdaniem
-// pod polami: wrzutka z takiej skrzynki niosłaby samą siebie.
+// OK hands over the mailbox (`value`), Close mailbox hands over its removal (`closed`; the button is
+// there only for a mailbox that already exists), Cancel hands over nothing. Like the library window,
+// this window writes no settings and touches no files. OK rejects ends that lie one inside the other
+// or are the same folder, with a sentence under the fields: syncing such a mailbox would carry
+// itself.
 namespace twa::ui {
 
 namespace {
@@ -41,6 +42,7 @@ struct Preset {
     std::vector<shelf::Media> media;
 };
 
+// The file sets offered in the window, each with its key under `mail.media`.
 const std::array<Preset, 5>& presets() {
     static const std::array<Preset, 5> made{{
         {"all", {}},
@@ -57,7 +59,7 @@ constexpr std::array<std::string_view, 3> kinds{"sending", "receiving", "both"};
 
 constexpr std::array<std::string_view, 3> modes{"own", "ask", "manual"};
 
-// Czy jedna ścieżka jest drugą albo leży w niej.
+// Whether one path is the other or lies inside it.
 bool nested(const std::filesystem::path& one, const std::filesystem::path& two) {
     const std::filesystem::path inner = one.lexically_normal().lexically_relative(two.lexically_normal());
 
@@ -79,11 +81,14 @@ struct MailboxDialog::Held {
     std::shared_ptr<talcite::ui::Tick> moving;
     std::shared_ptr<talcite::ui::Span> status;
 
-    // Zestaw spoza gotowych (wpisany ręcznie w ustawieniach) zostaje, jaki był, pod własną nazwą.
+    // A set that is not one of the presets (written by hand in the settings) stays as it was, under
+    // a name of its own.
     bool custom = false;
 
+    // The text of `key` under `mail` in the current language.
     [[nodiscard]] std::string word(std::string_view key) const { return Lang::instance().get("mail", std::string{key}); }
 
+    // The mailbox as the window now describes it.
     [[nodiscard]] mail::Mailbox made() const {
         mail::Mailbox one = box;
 
@@ -98,13 +103,14 @@ struct MailboxDialog::Held {
         for (const Preset& each : presets())
             if (media->value() == Lang::instance().get("mail", "media", each.key)) one.media = each.media;
 
-        // Dwustronna nie przenosi — to pilnuje zapis w ustawieniach (`set_mailboxes`), nie okno.
+        // A two-way mailbox does not move; the settings writer (`set_mailboxes`) enforces that,
+        // not the window.
         one.moving = moving->ticked();
 
         return one;
     }
 
-    // Co jest nie tak z końcami — pusty napis, gdy nic.
+    // What is wrong with the ends, or an empty string when nothing is.
     [[nodiscard]] std::string wrong() const {
         const std::filesystem::path far = talcite::fs::from_string(there->text());
 
@@ -116,6 +122,8 @@ struct MailboxDialog::Held {
     }
 };
 
+// Builds the window for `box`; `known` says whether the mailbox already exists, which adds
+// Close mailbox and changes the title.
 MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
     : talcite::ui::Form(std::string{}), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -233,10 +241,13 @@ MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
 
 MailboxDialog::~MailboxDialog() = default;
 
+// The mailbox as the user left it in the window.
 mail::Mailbox MailboxDialog::value() const { return kept_->made(); }
 
+// Whether the user chose Close mailbox.
 bool MailboxDialog::closed() const { return kept_->closed; }
 
+// Whether the window ended with OK or Close mailbox rather than Cancel.
 bool MailboxDialog::changed() const { return kept_->changed; }
 
 }

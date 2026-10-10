@@ -27,27 +27,29 @@
 #include "bars.hpp"
 #include "promises.hpp"
 
-// Pasek menu, pasek klawiszy i okienka czynności ekranu paneli. Wszystko to statyczne składowe
-// `Panels::Menus`, prywatnej klasy zagnieżdżonej ekranu: budowniczowie i okna nie mają stanu —
-// co trzeba pamiętać, pamięta ekran albo okno — a zagnieżdżenie daje im dostęp do prywatnych
-// czynności ekranu (`quit`, `view`, `edit`, `help`, `handbook`, `card`, `options`, `tend`), których
-// nikt spoza ekranu wołać nie ma.
+// The menu bar, the key bar and the small operation windows of the panels screen. All of them are
+// static members of `Panels::Menus`, a private nested class of the screen: the builders and windows
+// keep no state (whatever must be remembered, the screen or the window remembers), and nesting gives
+// them access to the private operations of the screen (`quit`, `view`, `edit`, `open_help`,
+// `open_card`, `open_options`, `tend`), which nothing outside the screen should call.
 namespace twa::ui {
 
 namespace {
 
-// Podpowiedź skrótu z `Lang` — z tego samego wpisu, z którego czyta obsługa klawisza, więc menu
-// nie obieca innego klawisza, niż działa. Zapis krzywy daje pustą podpowiedź: czynność jest wtedy
-// tylko w menu.
+// The shortcut hint from `Lang`, read from the same entry the key handler reads, so the menu never
+// promises a key other than the one that works. A malformed entry gives an empty hint: the operation
+// is then only in the menu.
 std::string shortcut(const Lang& said, const char* item) { return key_shown(said.get("command", item, "shortcut")); }
 
-// Klucz sortowania w ustawieniach stoi słowem, nie liczbą — plik pisze i czyta człowiek.
+// The sort key stands in the settings as a word, not a number, since people read and write the
+// file.
 constexpr std::array<std::pair<Order, const char*>, 5> orders{{{Order::name, "name"},
                                                               {Order::extension, "extension"},
                                                               {Order::size, "size"},
                                                               {Order::modified, "written"},
                                                               {Order::none, "none"}}};
 
+// The order named by a word from the settings; an unknown word means by name.
 Order ordered(const std::string& said) {
     for (const auto& [order, name] : orders)
         if (said == name) return order;
@@ -55,6 +57,7 @@ Order ordered(const std::string& said) {
     return Order::name;
 }
 
+// The settings word for an order.
 const char* named(Order order) {
     for (const auto& [one, name] : orders)
         if (one == order) return name;
@@ -62,9 +65,9 @@ const char* named(Order order) {
     return "name";
 }
 
-// Komunikat o nieudanej czynności: zdanie z `Lang` (`error.copy` itd.) ze ścieżką, a pod nim
-// `what()` — po angielsku, jak każdy błąd. Oddaje sam uchwyt dla `fail` obietnicy — mechanizm
-// talcite — a nie funkcję do przekazywania dalej.
+// The message about a failed operation: the sentence from `Lang` (`error.copy` and so on) with the
+// path, and below it `what()`, in English like every error. It returns just the handler for the
+// promise's `fail`, a talcite mechanism, not a function to be passed further.
 auto blamed(Panels& panels, const char* key, const std::filesystem::path& where) {
     return [&panels, key, where](const std::exception& why) {
         if (cancelled(why)) return;
@@ -74,8 +77,8 @@ auto blamed(Panels& panels, const char* key, const std::filesystem::path& where)
     };
 }
 
-// Ścieżki wpisów, na których idzie czynność (`Panel::targets`). Kolejka pracuje na ścieżkach, bo
-// wpisy panelu żyją tylko do następnego przesiania, a kolejka trwa dłużej.
+// The paths of the entries the operation works on (`Panel::targets`). The queue works on paths,
+// because panel entries live only until the next filtering, while the queue lasts longer.
 std::vector<std::filesystem::path> pathed(const std::vector<const talcite::fs::Entry*>& these) {
     std::vector<std::filesystem::path> made;
 
@@ -84,10 +87,10 @@ std::vector<std::filesystem::path> pathed(const std::vector<const talcite::fs::E
     return made;
 }
 
-// Pytanie o czynność: dla jednego wpisu z nazwą i rodzajem (`Copy file "x"`), dla wielu z liczbą
-// (`Copy 3 files`) — jak `one_format` i `many_format` w MC. Rodzaj z samego wpisu, także
-// zaznaczonego: przedtem brany był z wpisu pod wskazaniem i tylko bez zaznaczenia, więc jeden
-// zaznaczony katalog dawał `Delete file`.
+// The question about an operation: for one entry with its name and kind (Copy file "x"), for many
+// with their count (Copy 3 files), like one_format and many_format in Midnight Commander. The kind
+// comes from the entry itself, also a selected one, so a single selected folder asks Delete
+// directory.
 std::string phrased(const char* what, const std::vector<const talcite::fs::Entry*>& these) {
     const Lang& said = Lang::instance();
 
@@ -99,8 +102,9 @@ std::string phrased(const char* what, const std::vector<const talcite::fs::Entry
 
 }
 
-// Porządek z ustawień: `panel.sort` słowem, trzy prawdy obok. Jedno ustawienie na oba panele,
-// jak `sort_order` w MC — osobny porządek na panel trzyma tylko sesja.
+// The sort order from the settings: `panel.sort` as a word, with three flags beside it. One setting
+// serves both panels, like sort_order in Midnight Commander; a separate order per panel is kept
+// only by the session.
 Sort settled(const Settings& settings) {
     Sort made;
 
@@ -112,9 +116,9 @@ Sort settled(const Settings& settings) {
     return made;
 }
 
-// Ustawienia na dysk **pod opieką ekranu**: okna, które je zmieniają, zamykają się od razu, a
-// obietnica zapisu musi przeżyć okno — trzymają ją obowiązki ekranu. Odmowa dysku albo pliku
-// uszkodzonego kończy się komunikatem, zamiast przepaść po cichu.
+// Writes the settings to disk in the screen's care: the windows that change them close at once,
+// while the promise of the write must outlive the window, so the screen's duties hold it. A refusal
+// of the disk or a damaged file ends in a message instead of vanishing silently.
 void Panels::Menus::stored(Panels& panels) {
     panels.tend(panels.settings_.write().here().fail([&panels](const std::exception& why) {
         if (cancelled(why)) return;
@@ -126,6 +130,7 @@ void Panels::Menus::stored(Panels& panels) {
                 {});
 }
 
+// Puts the sort order into the settings and writes them.
 void Panels::Menus::settle(Panels& panels, const Sort& given) {
     Settings& settings = panels.settings_;
 
@@ -137,9 +142,10 @@ void Panels::Menus::settle(Panels& panels, const Sort& given) {
     stored(panels);
 }
 
-// Okno `Sort order` jak w MC: wybór klucza, trzy przełączniki, OK i Cancel. OK ustawia porządek
-// obu panelom i zapisuje go w ustawieniach; Cancel i Esc niczego nie ruszają. Okno zamyka
-// wołający, jak przy komunikacie; uchwyty trzymają słabe wskazanie, bo mocne robiłoby pętlę.
+// The Sort order window as in Midnight Commander: a choice of key, three switches, OK and Cancel.
+// OK sets the order on both panels and saves it in the settings; Cancel and Esc change nothing. The
+// caller closes the window, as with a message; the handlers hold a weak pointer, because a strong
+// one would make a cycle.
 void Panels::Menus::sorting(Panels& panels) {
     const Lang& said = Lang::instance();
 
@@ -200,9 +206,10 @@ void Panels::Menus::sorting(Panels& panels) {
     panels.modals()->open(made.form);
 }
 
-// `Filter...`: filtr jest **na panel**, jak w MC, i nie idzie do ustawień — stan pracy, nie
-// upodobanie. Pusty wzorzec go zdejmuje. Od U6 idzie do stanu paneli razem z katalogiem, więc po
-// ponownym uruchomieniu wraca tam, gdzie był; zapis zamawia ta sama wieść co wejście do katalogu.
+// Filter...: the filter belongs to one panel, as in Midnight Commander, and does not go into the
+// settings, since it is working state, not a preference. An empty pattern removes it. It is saved in
+// the panels' state together with the folder, so after a restart it comes back where it was; the
+// same notice that a folder change sends asks for the save.
 void Panels::Menus::filtering(Panels& panels) {
     const std::shared_ptr<Panel> panel = panels.active();
 
@@ -221,8 +228,8 @@ void Panels::Menus::filtering(Panels& panels) {
     panels.modals()->open(asked);
 }
 
-// `+` i `-`: zaznacz albo odznacz po wzorcu; okno zaczyna od `*`, jak w MC. Pusty wzorzec nic
-// nie robi.
+// The + and - keys: select or unselect by a pattern; the window starts with "*", as in Midnight
+// Commander. An empty pattern does nothing.
 void Panels::Menus::selecting(Panels& panels, bool on) {
     const std::shared_ptr<Panel> panel = panels.active();
 
@@ -244,8 +251,9 @@ void Panels::Menus::selecting(Panels& panels, bool on) {
     panels.modals()->open(asked);
 }
 
-// Menu `Command` jak w MC (`create_command_menu`): `User menu`, `Library settings…`, `Card…`,
-// `Tidy up…`, `Undo`, `Redo` i `Library history…` — reszta dojdzie razem ze swoimi czynnościami.
+// The Command menu as in Midnight Commander (create_command_menu): User menu, Library settings...,
+// Card..., Tidy up..., Undo, Redo and Library history..., then mailboxes, sharing and the screen
+// list. The rest will come together with its operations.
 void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 
@@ -326,7 +334,7 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
         return true;
     });
 
-    // Skrzynki (S2): wykaz, nowa skrzynka i „Synchronizuj teraz".
+    // Mailboxes: the list, a new mailbox and Sync now.
     const std::shared_ptr<talcite::ui::MenuItem> mailed =
         itemed(said.get("command", "mail", "text"), said.get("command", "mail", "key"), "");
 
@@ -338,8 +346,8 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
         return true;
     });
 
-    // Udostępnianie (S1): zaproszenie z tego, co wskazane w panelu, wykaz zaproszeń i to, co
-    // przyjęte od innych; znajomi (S2c).
+    // Sharing: an invitation from what the panel points at, the list of invitations, what was
+    // received from others, and friends.
     const auto shared = [&one, &said](const char* key) {
         const std::shared_ptr<talcite::ui::MenuItem> item =
             itemed(said.get("command", key, "text"), said.get("command", key, "key"), "");
@@ -373,8 +381,9 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
         return true;
     });
 
-    // `Screen list` jak w MC. Lista ekranów nie należy do paneli — panele wysyłają sobie ten sam
-    // klawisz, którego nasłuchuje `Program`, tak jak pola paska podglądu wysyłają kartce spację.
+    // Screen list as in Midnight Commander. The screen list does not belong to the panels: the
+    // panels send themselves the same key that `Program` listens for, just as the fields of the
+    // viewer's key bar send the card a space.
     const std::shared_ptr<talcite::ui::MenuItem> listed =
         itemed(said.get("command", "screens", "text"), said.get("command", "screens", "key"), "Alt+`");
 
@@ -389,9 +398,9 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     });
 }
 
-// Menu `Options` jak w MC (`create_options_menu`), ale z jednym oknem opcji: MC ma tu dziewięć
-// osobnych okien, my jedno z listą sekcji — otwiera się na `appearance`, bo tam było dawne
-// okno `Appearance`, które ono zastąpiło. Pod nim „O programie".
+// The Options menu as in Midnight Commander (create_options_menu), but with a single options
+// window: Midnight Commander has nine separate windows here, twa one with a list of sections. Below
+// it comes About....
 void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 
@@ -406,7 +415,8 @@ void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(made);
 
-    // „O programie" stoi tu, bo pasek jest paskiem MC i menu pomocy nie ma; wykaz klawiszy to F1.
+    // About... stands here because the bar follows Midnight Commander and has no help menu; the list
+    // of keys is F1.
     const std::shared_ptr<talcite::ui::MenuItem> about =
         itemed(said.get("options", "about", "text"), said.get("options", "about", "key"));
 
@@ -419,9 +429,10 @@ void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
     one.children().add(about);
 }
 
-// Menu `Left` i `Right` jak w MC (`create_panel_menu` w `filemanager.c`): tryby panelu, potem
-// format, porządek, filtr i kodowanie, potem połączenia, na końcu odświeżenie. Działa dziś
-// `Rescan`; reszta stoi na swoim miejscu i czeka na to, co ma robić — jak F1–F8 w pasku klawiszy.
+// The Left and Right menus as in Midnight Commander (create_panel_menu in filemanager.c): the panel
+// modes, then format, sort order, filter and encoding, then connections, and refreshing last. The
+// modes, Sort order..., Filter..., This computer, Go to... and Rescan work; the rest stands in its
+// place and waits for something to do.
 void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel) {
     const Lang& said = Lang::instance();
 
@@ -434,9 +445,9 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
         return made;
     };
 
-    // Tryb strony jak w MC: „Szybki widok" i „Informacje" stawiają w miejscu tego panelu podgląd
-    // tego, co pod wskazaniem drugiego; „Lista plików" przywraca panel. Ten sam skutek co Ctrl+X Q
-    // i Ctrl+X I, tylko z czynnym panelem po drugiej stronie, a nie po tej.
+    // The side's mode as in Midnight Commander: Quick view and Info put, in place of this panel, a
+    // view of what the other one points at; File listing brings the panel back. The same effect as
+    // Ctrl+X Q and Ctrl+X I, only with the active panel on the other side rather than this one.
     const std::size_t at = panel == panels.left() ? 0 : 1;
 
     (void)put("listing")->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
@@ -476,8 +487,8 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
     (void)put("sftp");
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    // „Ten komputer" pod klawiszem strony, a „Przejdź do…" pod skrótem z `Lang` — podpowiedź mówi to,
-    // co działa bez menu.
+    // This computer under the key of the side, and Go to... under the shortcut from `Lang`: the
+    // hint says what works without the menu.
     const talcite::ui::Code side = panel == panels.left() ? talcite::ui::Code::f1 : talcite::ui::Code::f2;
 
     (void)put("computer", talcite::ui::to_string(talcite::ui::Key{side, talcite::ui::Mods{.alt = true}}))
@@ -508,7 +519,8 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
         });
 }
 
-// F7: nazwa katalogu względem czynnego panelu (bezwzględna też przejdzie — `/` wie, co robi).
+// F7: asks for the name of a new folder, relative to the active panel (an absolute one works too,
+// since `/` knows what to do with it).
 void Panels::Menus::making(Panels& panels) {
     if (panels.active()->computer()) return;
 
@@ -522,8 +534,9 @@ void Panels::Menus::making(Panels& panels) {
 
         if (!one || !one->changed()) return false;
 
-        // Pole oddaje UTF-8, a `path{std::string}` pod MSVC czyta bajty jako ANSI — bez
-        // `from_string` katalog wpisany po polsku dostaje inną nazwę, niż wpisał człowiek.
+        // The field gives UTF-8, while a path built from a std::string under MSVC reads the bytes as
+        // ANSI; without `from_string` a folder typed with non-ASCII letters would get a different
+        // name than the one typed.
         const std::filesystem::path where = panels.active()->where() / talcite::fs::from_string(one->value());
 
         panels.tend(talcite::fs::make_folder(where).here().fail(blamed(panels, "make", where)), where.parent_path());
@@ -534,8 +547,8 @@ void Panels::Menus::making(Panels& panels) {
     panels.modals()->open(asked);
 }
 
-// F8: pytanie jak w MC — `Delete file` / `Delete directory` z nazwą, albo `Delete 3 files?` —
-// i kolejka usuwania.
+// F8: the question as in Midnight Commander (Delete file or Delete directory with the name, or
+// Delete 3 files?), then the erasing queue.
 void Panels::Menus::erasing(Panels& panels) {
     const std::vector<const talcite::fs::Entry*> targets = panels.active()->targets();
 
@@ -545,7 +558,7 @@ void Panels::Menus::erasing(Panels& panels) {
 
     const Lang& said = Lang::instance();
 
-    // Pytanie tak/nie w barwach błędu — tak MC pyta przed usunięciem.
+    // A yes/no question in the error colors, the way Midnight Commander asks before deleting.
     const auto asked = std::make_shared<Question>(said.get("erase", "title"), phrased("erase", targets), true,
                                                   std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = asked;
@@ -561,10 +574,10 @@ void Panels::Menus::erasing(Panels& panels) {
     panels.modals()->open(asked);
 }
 
-// F5 i F6: `Copy file "nazwa" to:` (albo `Copy 3 files to:`) i pole z katalogiem **drugiego**
-// panelu, jak w MC. Cel będący katalogiem znaczy „pod swoją nazwą" — a przy wielu wpisach musi
-// nim być; inaczej to nowa ścieżka jednego. Cel w bibliotece filmów może zamienić kopiowanie we
-// wrzucenie z planem (L8) — to rozstrzyga ekran (`delivered`).
+// F5 and F6: Copy file "name" to: (or Copy 3 files to:) and a field with the folder of the other
+// panel, as in Midnight Commander. A target that is a folder means "under its own name", and with
+// several entries it must be one; otherwise it is the new path of a single entry. A target in a film
+// library may turn the copy into a drop with a plan; the screen decides that (`delivered`).
 void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
     const std::vector<const talcite::fs::Entry*> targets = panels.active()->targets();
 
@@ -595,36 +608,37 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
     panels.modals()->open(asked);
 }
 
-// F3 i F4 na pliku: podgląd albo edytor — oba to osobne ekrany, więc panele mówią tylko, który plik
-// (`ViewEvent`, `EditEvent`). Na katalogu i na `..` nic — MC wchodzi wtedy do
-// katalogu, ale to dojdzie razem z resztą czynności na katalogach; katalogu się nie pisze.
-// **Jedno wejście dla paska i dla menu**: pozycje `View` i `Edit` w menu `File` wołały
-// `previewed` i `edited`, czyli same napisy paska klawiszy — pasek zmieniał się na podglądowy,
-// a podgląd nie otwierał się wcale. Próba menu pytała o napisy pozycji, nie o to, co robią.
+// F3 on a file: the viewer, a separate screen, so the panels only say which file (`ViewEvent`). On
+// a folder and on ".." nothing happens; Midnight Commander enters the folder then, which will come
+// with the rest of the folder operations. The key bar and the View item of the File menu share this
+// one entry point.
 void Panels::Menus::viewing(Panels& panels) {
     const talcite::fs::Entry* held = panels.active()->current();
 
     if (held != nullptr && held->kind == talcite::fs::Kind::file) panels.view(held->where);
 }
 
+// F4 on a file: the editor, a separate screen, so the panels only say which file (`EditEvent`). A
+// folder is not edited. The key bar and the Edit item of the File menu share this one entry point.
 void Panels::Menus::editing(Panels& panels) {
     const talcite::fs::Entry* held = panels.active()->current();
 
     if (held != nullptr && held->kind == talcite::fs::Kind::file) panels.edit(held->where);
 }
 
-// Pasek menu jak w MC: `Left`, `File`, `Command`, `Options`, `Right`.
+// The menu bar as in Midnight Commander: Left, File, Command, Options, Right.
 void Panels::Menus::penned(Panels& panels) {
     const Lang& said = Lang::instance();
 
-    // Tytuł w pasku dostaje literę aktywną tak samo jak pozycja w menu — `menu.file.text`
-    // i `menu.file.key`. Talcite **ma to gotowe od zawsze**: `Menubar::handle` w gałęzi
-    // domyślnej rozdaje klawisz tytułom, a `Menu` dziedziczy z `KeyedNode` i sam go łapie.
-    // Brakowało jednego: nikt tym tytułom klawisza nie dawał, więc `marking` nie miało czego
-    // podkreślić i po F9 żadna litera nie otwierała swojego menu.
+    // A title in the bar gets a hot letter just like a menu item, from `menu.file.text` and
+    // `menu.file.key`. talcite already supports this: `Menubar::handle` hands the key to the titles
+    // in its default branch, and `Menu` inherits from `KeyedNode` and catches it itself. The titles
+    // only need to be given their keys, so that `marking` has a letter to underline and the letter
+    // opens its menu after F9.
     //
-    // Litera działa dopiero przy czynnym pasku, czyli po F9 — tak stanowi talcite i tak jest
-    // w Midnight Commanderze. Gdyby działała stale, `P` nad panelem rozwijałoby `Plik`.
+    // The letter works only while the bar is active, that is after F9; that is how talcite works and
+    // how Midnight Commander behaves. If it worked all the time, F typed over a panel would open the
+    // File menu.
     for (const char* title : {"left", "file", "command", "options", "right"}) {
         const std::shared_ptr<talcite::ui::Menu> one =
             panels.menubar()->add(said.get("menu", title, "text"));
@@ -643,8 +657,9 @@ void Panels::Menus::penned(Panels& panels) {
     }
 }
 
-// Pasek klawiszy paneli — napisy MC z `Lang`. Składa się przy urodzeniu i po zmianie języka
-// w opcjach, razem z paskiem menu; podgląd i edytor to osobne ekrany z własnymi paskami.
+// The key bar of the panels, with the Midnight Commander labels from `Lang`. It is built when the
+// screen is born and after the language changes in the options, together with the menu bar; the
+// viewer and the editor are separate screens with bars of their own.
 void Panels::Menus::legended(Panels& one) {
     using talcite::ui::Code;
 
@@ -667,7 +682,8 @@ void Panels::Menus::legended(Panels& one) {
         (void)lively(legend, "legend", key, text)->on<talcite::ui::PickEvent>([&one, key](talcite::ui::PickEvent&) {
             switch (key) {
                 case Code::f1: one.open_help(); break;
-                // F2 to menu użytkownika — `Handbook` z `handbook.json`, jak `.mc.menu` w MC, tylko w JSON-ie.
+                // F2 is the user menu: `Handbook` from handbook.json, like .mc.menu in Midnight
+                // Commander, only in JSON.
                 case Code::f2: one.open_user_menu(); break;
                 case Code::f3: viewing(one); break;
                 case Code::f4: editing(one); break;
@@ -675,8 +691,8 @@ void Panels::Menus::legended(Panels& one) {
                 case Code::f6: carrying(one, Batch::Action::move); break;
                 case Code::f7: making(one); break;
                 case Code::f8: erasing(one); break;
-                // Pole robi dokładnie to, co klawisz F9: przełącza pasek. Wołało `Menu::focus()`, które
-                // od etapu 3 znaczy „rozwiń", więc klik rozwijał `Left`, a klawisz brał pasek zwinięty.
+                // The field does exactly what the F9 key does: it toggles the bar. Focusing a menu
+                // instead would open Left, while the key takes the bar folded.
                 case Code::f9:
                     if (one.menubar()->current() == nullptr) one.menubar()->enter();
                     else one.menubar()->leave();
@@ -690,9 +706,9 @@ void Panels::Menus::legended(Panels& one) {
         });
 }
 
-// **Pasek mówi prawdę o czynnym panelu.** Na „Ten komputer" nie ma plików, więc F2–F8 nie mają
-// na czym działać — pola gasną, a wracają, gdy czynny panel znów stoi w katalogu. Wołane po każdej
-// zmianie czynnego panelu i po każdym wejściu.
+// The key bar tells the truth about the active panel. This computer has no files, so F2-F8 have
+// nothing to work on: the fields go dim and come back when the active panel stands in a folder
+// again. Called after every change of the active panel and after every visit.
 void Panels::Menus::governed(Panels& one) {
     const bool files = !one.active()->computer();
 
@@ -701,14 +717,13 @@ void Panels::Menus::governed(Panels& one) {
     for (std::size_t at = 1; at <= 7 && at < items.size(); ++at) items[at]->enabled(files);
 }
 
-// Menu `File` jak w MC (`create_file_menu` w `filemanager.c`): te same czynności, co w pasku
-// klawiszy, plus zaznaczanie grupami. **Nie dokłada ani jednej nowej czynności** — każda z nich
-// działa dziś pod swoim klawiszem, brakowało tylko drugiego wejścia. Przedtem menu miało jedną
-// pozycję, `Quit`, choć pasek obiecywał dziesięć.
+// The File menu as in Midnight Commander (create_file_menu in filemanager.c): the same operations as
+// the key bar, plus selecting by groups. It adds no operation of its own; each one works under its
+// key, and the menu is a second entry point.
 //
-// Kolumna podpowiedzi nosi ten klawisz, którym to samo robi się bez menu — tak jak `C-r` przy
-// `Rescan`. Pozycji, które w MC są, a u nas nie robią nic (Chmod, Link, Quick cd), tu nie ma:
-// menu ma prowadzić do czynności, a nie ogłaszać zamiary.
+// The hint column carries the key that does the same without the menu, like C-r next to Rescan.
+// Items that Midnight Commander has but twa cannot do yet (Chmod, Link, Quick cd) are left out: a
+// menu should lead to operations, not announce plans.
 void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 

@@ -31,16 +31,16 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// Źródło TMDB na atrapach szwów: pobieranie oddaje nagrane odpowiedzi według celu żądania (bez
-// klucza), sejf trzyma klucz w pamięci. Nic nie idzie do sieci; jedna próba sprawdza tylko, że
-// `fetcher` naprawdę pyta `HttpClient` — na bramie z pętli zwrotnej.
+// The TMDB source on fake seams: the fetcher returns recorded answers by request target (without
+// the key), and the vault keeps the key in memory. Nothing goes to the network; one trial only
+// checks that `fetcher` really asks `HttpClient`, on a loopback gate.
 
 using namespace twa::shelf;
 
 namespace {
 
-// Odpowiedź doprowadzona do końca na pętli próby. Sejf ustawień pracuje na pętli, więc `await`
-// na jej własnym wątku stanąłby na zawsze.
+// An answer driven to its end on the trial's loop. The settings vault works on the loop, so an
+// `await` on the loop's own thread would hang forever.
 template <typename T>
 T answered(talcite::Loop& loop, talcite::Promise<T> what) {
     const auto got = std::make_shared<std::optional<T>>();
@@ -57,7 +57,7 @@ T answered(talcite::Loop& loop, talcite::Promise<T> what) {
 namespace stdfs = std::filesystem;
 namespace tmdb = twa::sources::tmdb;
 
-// Cel żądania bez `api_key` — klucz nie ma prawa trafić do nagrań.
+// A request target without api_key; the key must never get into the recordings.
 std::string keyless(const std::string& target) {
     std::string made;
 
@@ -84,6 +84,7 @@ std::string keyless(const std::string& target) {
     return made;
 }
 
+// A recorded answer with a status, a body and headers.
 talcite::net::Response answer(int status, const std::string& body, std::vector<talcite::net::Header> headers = {}) {
     talcite::net::Response made;
 
@@ -94,19 +95,23 @@ talcite::net::Response answer(int status, const std::string& body, std::vector<t
     return made;
 }
 
-// Atrapa pobierania: pod celem żądania (bez klucza) kolejka odpowiedzi — każde pytanie zdejmuje
-// jedną, ostatnia zostaje na zawsze; cel bez nagrania dostaje pusty wynik wyszukiwania. Zapisuje żądania i pilnuje, ile naraz jest w locie; `held`
-// zatrzymuje odpowiedzi, dopóki próba ich nie puści.
+// A fake fetcher: under each request target (without the key) a queue of answers; every request
+// takes one off, and the last one stays forever. A target without a recording gets an empty search
+// result. It records the requests and tracks how many are in flight at once; `holding` keeps the
+// answers back until the trial releases them.
 class Recorded : public Fetcher {
 public:
+    // The fetcher's name in diagnostics.
     [[nodiscard]] std::string_view name() const override { return "recorded"; }
 
+    // Records the answers for a request target.
     void said(const std::string& target, std::vector<talcite::net::Response> answers) {
         const std::lock_guard<std::mutex> held{guard_};
 
         answers_[target] = std::move(answers);
     }
 
+    // Answers a request from the recordings, at once or, while `holding`, only once released.
     [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request request) override {
         talcite::net::Response got = answer(200, R"({"results": []})");
 
@@ -153,7 +158,7 @@ public:
         }};
     }
 
-    // Puszcza zatrzymane odpowiedzi — wszystkie albo tylko te pod danym celem.
+    // Releases the held answers: all of them, or only those under the given target.
     std::size_t released(const std::string& target = {}) {
         std::vector<std::function<void()>> now;
 
@@ -177,6 +182,7 @@ public:
         return now.size();
     }
 
+    // How many answers are held right now.
     std::size_t parked_now() {
         const std::lock_guard<std::mutex> held{guard_};
 
@@ -196,10 +202,13 @@ private:
 
 class Kept : public Vault {
 public:
+    // A vault holding the given TMDB key, or none.
     explicit Kept(std::optional<std::string> key) : key(std::move(key)) {}
 
+    // The vault's name in diagnostics.
     [[nodiscard]] std::string_view name() const override { return "kept"; }
 
+    // The TMDB key, if the vault holds one; it counts every question.
     [[nodiscard]] talcite::Promise<std::optional<std::string>> secret(std::string name) override {
         ++asked;
 
@@ -208,6 +217,7 @@ public:
         return talcite::Promise<std::optional<std::string>>{[made](auto resolve, auto) { resolve(made); }};
     }
 
+    // Keeps the new key in memory.
     [[nodiscard]] talcite::Promise<void> keep(std::string, std::string value) override {
         key = std::move(value);
 
@@ -226,6 +236,7 @@ struct Stage {
     std::shared_ptr<Kept> vault;
     std::shared_ptr<Source> source;
 
+    // A TMDB source over a fresh fake fetcher and a vault with the given key and pacing.
     explicit Stage(std::optional<std::string> key = std::string{v3}, tmdb::Setting setting = {1, 3, std::chrono::milliseconds{1}})
         : vault(std::make_shared<Kept>(std::move(key))),
           source(tmdb::source(talcite::Seam<Fetcher>{web}, talcite::Seam<Vault>{vault}, twa::codecs::json(), setting)) {}
@@ -233,6 +244,7 @@ struct Stage {
 
 const Tongue polish{"pl-PL", "en-US"};
 
+// A film identity with a title and a year.
 Identity wanted(std::string title, std::optional<int> year) {
     Identity made;
 
@@ -243,7 +255,8 @@ Identity wanted(std::string title, std::optional<int> year) {
     return made;
 }
 
-// Nagrana odpowiedź wyszukiwania — kształt z dokumentacji TMDB, skrócony do tego, co źródło czyta.
+// A recorded search answer: the shape from the TMDB documentation, cut down to what the source
+// reads.
 constexpr const char* searched = R"({
   "page": 1,
   "results": [
@@ -266,6 +279,8 @@ constexpr const char* searched = R"({
 
 constexpr const char* nothing = R"({"page": 1, "results": [], "total_pages": 0, "total_results": 0})";
 
+// A recorded film detail answer with the given overview and tagline and that many actors, listed in
+// reverse order, plus one without a name.
 std::string detailed(const std::string& overview, const std::string& tagline, int cast) {
     std::string actors;
 
@@ -303,6 +318,8 @@ const std::string bare_target = "/3/search/movie?query=Matrix&include_adult=fals
 const std::string detail_target = "/3/movie/603?language=pl-PL&append_to_response=credits";
 const std::string fallback_target = "/3/movie/603?language=en-US";
 
+// The kind of `SourceTrouble` the promise ends with, or nothing when it succeeds or fails
+// otherwise.
 std::optional<SourceTrouble::Why> why(auto promise) {
     try {
         (void)promise.await();
@@ -317,12 +334,13 @@ std::optional<SourceTrouble::Why> why(auto promise) {
 
 }
 
-// --- Szukanie -----------------------------------------------------------------------------------
+// --- Search --------------------------------------------------------------------------------------
 
-// Szukanie idzie do `search/movie` z tytułem, rokiem i językiem, kluczem v3 w parametrze; kandydaci
-// mają numer TMDB, tytuł w języku, oryginalny, rok, zarys i pełny adres plakatu (pobierany dopiero
-// na życzenie). Wynik bez numeru odpada; pusty tytuł zastępuje oryginalny; pusta data to brak roku.
-TRIAL("TMDB: szukanie tytułem i rokiem daje kandydatów") {
+// A search goes to search/movie with the title, the year and the language, the v3 key in a
+// parameter; candidates have the TMDB id, the title in the language, the original title, the year,
+// the overview and the full poster address (fetched only on demand). A result without an id drops
+// out; an empty title is replaced by the original one; an empty date means no year.
+TRIAL("TMDB: a search by title and year gives candidates") {
     Stage stage;
 
     stage.web->said(search_target, {answer(200, searched)});
@@ -360,7 +378,7 @@ TRIAL("TMDB: szukanie tytułem i rokiem daje kandydatów") {
     ought(!found[2].card.identity.years.from.has_value());
     ought(!found[2].card.description.has(Trait::premiered));
 
-    // Data musi być dokładnie „RRRR-MM-DD" i prawdziwa; czas zero to brak czasu.
+    // A date must be exactly "YYYY-MM-DD" and real; a runtime of zero means no runtime.
     for (std::size_t at = 3; at < 6; ++at) {
         ought(!found[at].card.identity.years.from.has_value());
         ought(!found[at].card.description.has(Trait::premiered));
@@ -372,9 +390,10 @@ TRIAL("TMDB: szukanie tytułem i rokiem daje kandydatów") {
     same(stage.source->name(), std::string_view{"TMDB"});
 }
 
-// Rok potrafi się nie zgadzać (premiera w innym kraju), więc gdy z rokiem nic nie ma, idzie drugie
-// szukanie samym tytułem. Bez roku drugiego szukania nie ma, a pusty tytuł nie pyta wcale.
-TRIAL("TMDB: bez wyniku z rokiem szuka samym tytułem") {
+// The year may not match (a premiere in another country), so when the search with the year finds
+// nothing, a second search goes by the title alone. Without a year there is no second search, and
+// an empty title does not ask at all.
+TRIAL("TMDB: with no result for the year it searches by the title alone") {
     Stage stage;
 
     stage.web->said(search_target, {answer(200, nothing)});
@@ -395,9 +414,9 @@ TRIAL("TMDB: bez wyniku z rokiem szuka samym tytułem") {
     same(other.web->requests.size(), std::size_t{1});
 }
 
-// Tytuł idzie zakodowany procentowo: spacje, znaki zastrzeżone i polskie litery w UTF-8. Pusty
-// język nie idzie wcale.
-TRIAL("TMDB: tytuł zakodowany procentowo") {
+// The title is percent-encoded: spaces, reserved characters and Polish letters in UTF-8. An empty
+// language is not sent at all.
+TRIAL("TMDB: the title is percent-encoded") {
     Stage stage;
 
     (void)stage.source->seek(wanted("Szczęki & co?/1", std::nullopt), Tongue{}).await();
@@ -410,8 +429,8 @@ TRIAL("TMDB: tytuł zakodowany procentowo") {
     same(keyless(stage.web->requests.back().url.target), std::string{"/3/search/movie?query=A-z_0.9~&include_adult=false"});
 }
 
-// Token dostępu idzie nagłówkiem `Authorization`, a nie parametrem.
-TRIAL("TMDB: token idzie nagłówkiem, klucz v3 parametrem") {
+// An access token goes in the Authorization header, not in a parameter.
+TRIAL("TMDB: a token goes in a header, a v3 key in a parameter") {
     Stage stage{std::string{token}};
 
     stage.web->said(bare_target, {answer(200, nothing)});
@@ -426,12 +445,12 @@ TRIAL("TMDB: token idzie nagłówkiem, klucz v3 parametrem") {
     same(asked.headers[1].value, std::string{"Bearer "} + token);
 }
 
-// --- Szczegóły ----------------------------------------------------------------------------------
+// --- Details -------------------------------------------------------------------------------------
 
-// Szczegóły z ekipą: tytuły, zarys, hasło, czas, premiera, gatunki, kraje, wytwórnie, identyfikatory
-// TMDB i IMDb, reżyserzy i scenarzyści bez powtórzeń, obsada w kolejności TMDB i najwyżej dwadzieścia
-// osób, zdjęcie aktora jako adres.
-TRIAL("TMDB: szczegóły dają pełną kartę") {
+// Details with the crew: titles, overview, tagline, runtime, premiere, genres, countries, studios,
+// the TMDB and IMDb ids, directors and writers without repeats, the cast in TMDB's order and at
+// most twenty people, an actor's picture as an address.
+TRIAL("TMDB: details give a full card") {
     Stage stage;
 
     stage.web->said(detail_target, {answer(200, detailed("Haker Neo.", "Witaj w prawdziwym świecie.", 25))});
@@ -472,9 +491,10 @@ TRIAL("TMDB: szczegóły dają pełną kartę") {
     same(cast.back().name, std::string{"Aktor 19"});
 }
 
-// Zarysu w języku nie ma — dochodzi z zapasowego razem z hasłem, jednym zapytaniem bez ekipy. Gdy
-// zapasowy jest ten sam albo pusty, drugiego zapytania nie ma; zarys w języku zostaje, jak jest.
-TRIAL("TMDB: zarys i hasło z języka zapasowego") {
+// There is no overview in the language, so it comes from the fallback together with the tagline, in
+// one request without the crew. When the fallback is the same or empty, there is no second request;
+// an overview in the language stays as it is.
+TRIAL("TMDB: overview and tagline from the fallback language") {
     Stage stage;
 
     stage.web->said(detail_target, {answer(200, detailed("", "", 1))});
@@ -523,10 +543,11 @@ TRIAL("TMDB: zarys i hasło z języka zapasowego") {
     same(*own.description.get<std::string>(Trait::plot), std::string{"Haker."});
 }
 
-// --- Seriale (L9b) -------------------------------------------------------------------------------
+// --- Series --------------------------------------------------------------------------------------
 
 namespace {
 
+// A series identity with a title and a year.
 Identity series(std::string title, std::optional<int> year) {
     Identity made = wanted(std::move(title), year);
 
@@ -545,6 +566,7 @@ constexpr const char* shows = R"({
   ]
 })";
 
+// A recorded series detail answer with the given status, overview and last air date.
 std::string show_detail(const std::string& status, const std::string& overview, const std::string& last = "2013-09-29") {
     return R"({
   "id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "first_air_date": "2008-01-20",
@@ -557,6 +579,7 @@ std::string show_detail(const std::string& status, const std::string& overview, 
 })";
 }
 
+// A recorded season answer with two numbered episodes, one numbered zero and one without a number.
 std::string season_answer(const std::string& first, const std::string& first_plot, const std::string& second,
                           const std::string& second_plot = "") {
     return R"({"season_number": 1, "episodes": [
@@ -570,6 +593,7 @@ std::string season_answer(const std::string& first, const std::string& first_plo
 ]})";
 }
 
+// The Breaking Bad candidate, with the original language or without one.
 Candidate breaking(std::string language = "en") {
     Candidate made;
 
@@ -591,9 +615,10 @@ const std::string season_en = "/3/tv/1396/season/1?language=en";
 
 }
 
-// Serial szuka się w `search/tv` z rokiem pierwszej emisji; kandydat jest serialem z tytułem, tytułem
-// oryginalnym, rokiem i językiem oryginału. Wyszukiwanie lat zakresu nie zna.
-TRIAL("TMDB: serial szuka się w search/tv z rokiem pierwszej emisji") {
+// A series is searched in search/tv with the year of the first air date; the candidate is a series
+// with a title, an original title, a year and the original language. The search knows no year
+// ranges.
+TRIAL("TMDB: a series is searched in search/tv with the first air year") {
     Stage stage;
 
     stage.web->said(tv_search, {answer(200, shows)});
@@ -612,10 +637,11 @@ TRIAL("TMDB: serial szuka się w search/tv z rokiem pierwszej emisji") {
     ought(!found[1].card.identity.years.from.has_value());
 }
 
-// Szczegóły serialu: status, zakres lat tylko dla zakończonego (i odwołanego), czas odcinka z pierwszej
-// niezerowej wartości, stacja jako wytwórnia, IMDb i TVDB z `external_ids`. Trwający ma sam rok.
-// Zarysu w języku brak — dochodzi z zapasowego, jak przy filmie.
-TRIAL("TMDB: szczegóły serialu z zakresem lat tylko dla zakończonego") {
+// Series details: the status, a range of years only for an ended (or canceled) series, the episode
+// runtime from the first non-zero value, the network as the studio, IMDb and TVDB from
+// external_ids. A running series has only its start year. A missing overview in the language comes
+// from the fallback, as with a film.
+TRIAL("TMDB: series details with a year range only for an ended series") {
     Stage stage;
 
     stage.web->said(tv_detail, {answer(200, show_detail("Ended", "Nauczyciel chemii."))});
@@ -643,7 +669,7 @@ TRIAL("TMDB: szczegóły serialu z zakresem lat tylko dla zakończonego") {
 
     same(canceled.source->detail(breaking(), polish).await().identity.years, (Years{2008, 2013}));
 
-    // Koniec przed początkiem to krzywe dane — bez zakresu.
+    // An end before the start is crooked data, so there is no range.
     Stage crooked;
 
     crooked.web->said(tv_detail, {answer(200, show_detail("Ended", "x", "2007-01-01"))});
@@ -661,10 +687,11 @@ TRIAL("TMDB: szczegóły serialu z zakresem lat tylko dla zakończonego") {
     same(*open.description.get<std::string>(Trait::plot), std::string{"A chemistry teacher."});
 }
 
-// **Odpowiedź z nagrania na żywo** (Breaking Bad, przycięta do pól, które czytamy): TMDB przestał
-// wypełniać `episode_run_time`, więc czas odcinka idzie z ostatniego wyemitowanego, a bez niego —
-// z następnego. Reszta karty taka, jak w próbie wyżej, ale z prawdziwego kształtu odpowiedzi.
-TRIAL("TMDB: serial z nagrania na żywo — czas z ostatniego odcinka") {
+// An answer from a live recording (Breaking Bad, cut down to the fields we read): TMDB no longer
+// fills episode_run_time, so the episode runtime comes from the last aired episode, and without it
+// from the next one. The rest of the card is as in the trial above, but from the real shape of the
+// answer.
+TRIAL("TMDB: a series from a live recording takes the runtime from the last episode") {
     Stage stage;
 
     stage.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "original_language": "en", "overview": "Głównym bohaterem jest Walter White, nauczyciel chemii mieszkający w Nowym Meksyku wraz z żoną oraz nastoletnim synem ci", "tagline": "", "first_air_date": "2008-01-20", "last_air_date": "2013-09-29", "status": "Ended", "episode_run_time": [], "last_episode_to_air": {"air_date": "2013-09-29", "episode_number": 16, "season_number": 5, "runtime": 56}, "next_episode_to_air": null, "genres": [{"id": 18, "name": "Dramat"}, {"id": 80, "name": "Kryminał"}], "networks": [{"id": 174, "name": "AMC"}], "production_countries": [{"iso_3166_1": "US", "name": "United States of America"}], "external_ids": {"imdb_id": "tt0903747", "tvdb_id": 81189}, "credits": {"cast": [{"name": "Bryan Cranston", "character": "Walter White", "order": 0}, {"name": "Aaron Paul", "character": "Jesse Pinkman", "order": 1}]}})json")});
@@ -689,7 +716,7 @@ TRIAL("TMDB: serial z nagrania na żywo — czas z ostatniego odcinka") {
     same(*upcoming.source->detail(breaking(), polish).await().description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{42});
 
-    // Czas z `episode_run_time`, gdy jest, wygrywa z czasem ostatniego odcinka.
+    // A runtime from episode_run_time, when present, wins over the last episode's runtime.
     Stage both;
 
     both.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Oba", "first_air_date": "2008-01-20",
@@ -706,11 +733,12 @@ TRIAL("TMDB: serial z nagrania na żywo — czas z ostatniego odcinka") {
     ought(bare.source->detail(breaking(), polish).await().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
 }
 
-// **Odcinki sezonu**: tytuł i zarys w języku, tytuł oryginalny drugim zapytaniem w języku oryginału
-// serialu; zarysu, którego brak, nie trzeba pytać trzeci raz, gdy język zapasowy jest językiem
-// oryginału. Odcinek bez numeru albo z zerem odpada; odcinek ma sezon pod serialem kandydata, datę
-// emisji, czas, reżyserię i gości jako obsadę.
-TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
+// A season's episodes: the title and overview in the language, the original title from a second
+// request in the series' original language; a missing overview need not be asked a third time when
+// the fallback is the original language. An episode without a number or with zero drops out; an
+// episode has a season under the candidate's series, the air date, the runtime, the direction and
+// the guests as cast.
+TRIAL("TMDB: a season's episodes with the original title and the overview from the fallback") {
     Stage stage;
 
     stage.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot w worku"))});
@@ -738,8 +766,8 @@ TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
     same(*cards[1].description.get<std::string>(Trait::original), std::string{"Cat's in the Bag..."});
     ought(!cards[1].description.has(Trait::aired));
 
-    // Serial w języku z `Tongue`: bez pytania o oryginał, tytuł oryginalny to ten sam; brakujący zarys
-    // drugiego odcinka przychodzi z zapasowego.
+    // A series in the language from `Tongue`: no request for the original, the original title is
+    // the same; the second episode's missing overview comes from the fallback.
     Stage native;
 
     native.web->said(season_pl, {answer(200, season_answer("Pilot", "Zarys.", "Drugi"))});
@@ -752,7 +780,7 @@ TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
     same(*own.front().description.get<std::string>(Trait::original), std::string{"Pilot"});
     same(*own.front().description.get<std::string>(Trait::plot), std::string{"Zarys."});
 
-    // Zapasowy w innym języku niż oryginał — zarys z trzeciego zapytania.
+    // A fallback in a language other than the original: the overview from a third request.
     Stage third;
 
     third.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot"))});
@@ -764,7 +792,8 @@ TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
     same(third.web->requests.size(), std::size_t{3});
     same(*german.front().description.get<std::string>(Trait::plot), std::string{"Ein Lehrer."});
 
-    // Bez języka oryginału (kandydat z pamięci) i bez zapasowego: jedno zapytanie, tytuł z języka.
+    // Without the original language (a candidate from the cache) and without a fallback: one
+    // request, the title from the language.
     Stage bare;
 
     bare.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot"))});
@@ -774,7 +803,7 @@ TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
     same(bare.web->requests.size(), std::size_t{1});
     same(*plain.front().description.get<std::string>(Trait::original), std::string{"Pilot (PL)"});
 
-    // Każdy zarys jest — zapasowego nie pyta się wcale; zapasowego brak — też nie.
+    // Every overview is there, so the fallback is not asked at all; with no fallback, neither.
     Stage full;
 
     full.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "Zarys.", "Kot", "Zarys drugi."))});
@@ -793,8 +822,9 @@ TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
 
     same(none.web->requests.size(), std::size_t{2});
 
-    // Język oryginału ten sam co język z `Tongue` — o oryginał się nie pytało, więc zapasowy idzie
-    // osobnym zapytaniem, choć to ten sam język co oryginał.
+    // The original language is the same as the language from `Tongue`: the original was not asked
+    // for, so the fallback goes in a separate request, although it is the same language as the
+    // original.
     Stage british;
 
     british.web->said("/3/tv/1396/season/1?language=en-GB", {answer(200, season_answer("Pilot", "", "Cat"))});
@@ -805,7 +835,7 @@ TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
     same(british.web->requests.size(), std::size_t{2});
     same(*english.front().description.get<std::string>(Trait::plot), std::string{"A teacher."});
 
-    // Odpowiedź o sezon bez listy odcinków to zepsuta rozmowa.
+    // A season answer without an episode list is a broken exchange.
     Stage broken_one;
 
     broken_one.web->said(season_pl, {answer(200, R"({"id": 1})")});
@@ -813,11 +843,11 @@ TRIAL("TMDB: odcinki sezonu z tytułem oryginalnym i zarysem z zapasowego") {
     same(why(broken_one.source->episodes(breaking(), 1, polish)), std::optional{SourceTrouble::Why::broken});
 }
 
-// --- Klucz i odmowy ------------------------------------------------------------------------------
+// --- Key and refusals ----------------------------------------------------------------------------
 
-// Bez klucza nic nie idzie w sieć. Klucz czyta się z sejfu raz; 401 go zapomina, więc poprawiony
-// w sejfie klucz działa od następnego zapytania.
-TRIAL("TMDB: brak klucza, zły klucz i klucz poprawiony") {
+// Without a key nothing goes to the network. The key is read from the vault once; a 401 forgets it,
+// so a key corrected in the vault works from the next request.
+TRIAL("TMDB: no key, a wrong key and a corrected key") {
     Stage none{std::nullopt};
 
     same(why(none.source->seek(wanted("Matrix", 1999), polish)), std::optional{SourceTrouble::Why::keyless});
@@ -844,9 +874,10 @@ TRIAL("TMDB: brak klucza, zły klucz i klucz poprawiony") {
     ought(stage.web->requests.back().url.target.find("api_key=fedcba9876543210fedcba9876543210") != std::string::npos);
 }
 
-// Za dużo zapytań (429) i kłopot serwera (5xx) ponawia się, aż wyjdzie albo skończą się próby; inne
-// statusy, odpowiedź, która nie jest JSON-em, i wyszukiwanie bez wyników to zepsuta rozmowa.
-TRIAL("TMDB: ponawianie po 429 i 5xx, odmowa po reszcie") {
+// Too many requests (429) and server trouble (5xx) are retried until one succeeds or the attempts
+// run out; other statuses, an answer that is not JSON and a search without results are a broken
+// exchange.
+TRIAL("TMDB: retrying after 429 and 5xx, refusing after the rest") {
     Stage stage;
 
     stage.web->said(bare_target, {answer(429, "{}", {{"Retry-After", "0"}}), answer(503, "{}"), answer(200, nothing)});
@@ -880,9 +911,9 @@ TRIAL("TMDB: ponawianie po 429 i 5xx, odmowa po reszcie") {
     same(tried(answer(200, R"({"results": {}})")), std::optional{SourceTrouble::Why::broken});
 }
 
-// Po 429 czekanie mówi `Retry-After`, a bez niego `pause` podwajana z każdą próbą; wstrzymanie
-// dotyczy także zapytań, które przyszły w tym czasie.
-TRIAL("TMDB: wstrzymanie po 429 trwa tyle, ile trzeba") {
+// After a 429 the wait is what Retry-After says, and without it `pause`, doubled with every
+// attempt; the pause also applies to requests that came in meanwhile.
+TRIAL("TMDB: the pause after 429 lasts as long as needed") {
     Stage stage{std::string{v3}, tmdb::Setting{1, 4, std::chrono::milliseconds{60}}};
 
     stage.web->said(bare_target, {answer(429, "{}"), answer(429, "{}"), answer(200, nothing)});
@@ -909,8 +940,9 @@ TRIAL("TMDB: wstrzymanie po 429 trwa tyle, ile trzeba") {
     ought(waited < std::chrono::milliseconds{4000});
 }
 
-// Kolejka trzyma w locie najwyżej `together` zapytań, reszta czeka i rusza, gdy któreś wróci.
-TRIAL("TMDB: w locie najwyżej tyle zapytań, ile pozwala kolejka") {
+// The queue keeps at most `together` requests in flight; the rest wait and start when one comes
+// back.
+TRIAL("TMDB: at most as many requests in flight as the queue allows") {
     Stage stage{std::string{v3}, tmdb::Setting{2, 3, std::chrono::milliseconds{1}}};
 
     stage.web->holding = true;
@@ -935,7 +967,7 @@ TRIAL("TMDB: w locie najwyżej tyle zapytań, ile pozwala kolejka") {
             continue;
         }
 
-        // Chwila na to, żeby ruszyło wszystko, co kolejka puści — dopiero potem odpowiedzi.
+        // A moment for everything the queue lets go to start; only then the answers.
         std::this_thread::sleep_for(std::chrono::milliseconds{100});
 
         widest = std::max(widest, stage.web->parked_now());
@@ -950,9 +982,9 @@ TRIAL("TMDB: w locie najwyżej tyle zapytań, ile pozwala kolejka") {
     same(stage.web->most, std::size_t{2});
 }
 
-// Wstrzymanie się nie skraca: krótsze czekanie z późniejszej odmowy nie przerywa dłuższego, które
-// już trwa.
-TRIAL("TMDB: późniejsza odmowa nie skraca wstrzymania") {
+// A pause is never shortened: a shorter wait from a later refusal does not cut short a longer one
+// already running.
+TRIAL("TMDB: a later refusal does not shorten the pause") {
     Stage stage{std::string{v3}, tmdb::Setting{2, 3, std::chrono::milliseconds{1}}};
 
     const std::string first = "/3/search/movie?query=A&include_adult=false&language=pl-PL";
@@ -984,7 +1016,8 @@ TRIAL("TMDB: późniejsza odmowa nie skraca wstrzymania") {
 
     same(stage.web->released(second), std::size_t{1});
 
-    // Drugie zapytanie po swojej odmowie czeka do końca pierwszego wstrzymania, a nie swoją chwilkę.
+    // The second request, after its refusal, waits until the end of the first pause, not its own
+    // short one.
     std::this_thread::sleep_for(std::chrono::milliseconds{300});
 
     same(stage.web->parked_now(), std::size_t{0});
@@ -999,14 +1032,14 @@ TRIAL("TMDB: późniejsza odmowa nie skraca wstrzymania") {
     ought(two.await().empty());
 }
 
-// --- Szwy rdzenia -------------------------------------------------------------------------------
+// --- Core seams ----------------------------------------------------------------------------------
 
-// --- Plakaty -------------------------------------------------------------------------------------
+// --- Posters -------------------------------------------------------------------------------------
 
-// Plakat kandydata (L7) idzie z hosta obrazów TMDB, przez HTTPS, w wielkości `w780` — nie
-// `original`, który ma po kilka megabajtów — i bez klucza: obrazy go nie potrzebują, więc sejf nie
-// jest pytany, a klucz nie wychodzi do innego hosta.
-TRIAL("TMDB: plakat z hosta obrazów, w w780 i bez klucza") {
+// A candidate's poster comes from TMDB's image host, over HTTPS, in the w780 size (not original,
+// which runs to several megabytes), and without the key: images do not need it, so the vault is not
+// asked and the key does not go out to another host.
+TRIAL("TMDB: the poster comes from the image host, in w780 and without the key") {
     Stage stage;
 
     stage.web->said("/t/p/w780/p96d_mC-n4.jpg", {answer(200, "bajty obrazu")});
@@ -1029,7 +1062,7 @@ TRIAL("TMDB: plakat z hosta obrazów, w w780 i bez klucza") {
     ought(asked.headers.empty());
     same(stage.vault->asked.load(), 0);
 
-    // Adres z wyszukiwania ma kształt, który źródło przyjmuje.
+    // An address from the search has the shape the source accepts.
     stage.web->said(search_target, {answer(200, searched)});
 
     const std::vector<Candidate> found = stage.source->seek(wanted("Matrix", 1999), polish).await();
@@ -1039,10 +1072,10 @@ TRIAL("TMDB: plakat z hosta obrazów, w w780 i bez klucza") {
     ought(stage.source->poster(found.front()).await() == talcite::bytes("matrix"));
 }
 
-// Adres przychodzi z kandydata, a kandydat bywa z pamięci na dysku — więc źródło przyjmuje wyłącznie
-// swój kształt i nie pyta sieci o nic innego. Brak obrazu i zepsuta odpowiedź to zepsuta rozmowa;
-// 5xx ponawia się jak przy API.
-TRIAL("TMDB: obcy adres plakatu odrzucony bez pytania, 404 to kłopot, 5xx ponawia") {
+// The address comes from the candidate, and a candidate may come from the cache on disk, so the
+// source accepts only its own shape and asks the network about nothing else. A missing image and a
+// broken answer are a broken exchange; 5xx is retried as with the API.
+TRIAL("TMDB: a foreign poster address is refused without asking, 404 is a trouble, 5xx retries") {
     Stage stage;
 
     const auto refused = [&stage](const std::string& address) {
@@ -1086,8 +1119,8 @@ TRIAL("TMDB: obcy adres plakatu odrzucony bez pytania, 404 to kłopot, 5xx ponaw
 }
 
 
-// `fetcher` podpina `HttpClient` z talcite pod szew: żądanie idzie przez niego naprawdę.
-TRIAL("Szwy: fetcher pyta klienta HTTP talcite") {
+// `fetcher` puts talcite's `HttpClient` behind the seam: the request really goes through it.
+TRIAL("Seams: fetcher asks the talcite HTTP client") {
     const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
 
     const std::shared_ptr<Fetcher> one = fetcher(talcite::net::HttpClient{talcite::Seam<talcite::net::TlsProvider>{}});
@@ -1116,9 +1149,9 @@ TRIAL("Szwy: fetcher pyta klienta HTTP talcite") {
     same(talcite::text(got.await().body), std::string{"ok"});
 }
 
-// User-Agent (L4): Wikimedia go wymaga, więc `fetcher` dokłada podany do każdego żądania — chyba że
-// żądanie niesie własny, w dowolnej pisowni nazwy. Bez podanego nie dokłada nic.
-TRIAL("Szwy: fetcher dokłada User-Agent, a własnego żądania nie rusza") {
+// User-Agent: Wikimedia requires it, so `fetcher` adds the given one to every request, unless the
+// request carries its own, in any spelling of the name. Without a given one it adds nothing.
+TRIAL("Seams: fetcher adds a User-Agent and leaves the request's own alone") {
     const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
 
     const auto heard = [&gate](const std::shared_ptr<Fetcher>& one, std::vector<talcite::net::Header> headers) {
@@ -1160,10 +1193,10 @@ TRIAL("Szwy: fetcher dokłada User-Agent, a własnego żądania nie rusza") {
     ought(heard(fetcher(client), {}).find("User-Agent") == std::string::npos);
 }
 
-// Sejf w ustawieniach, w sekcji `keys`: wbudowany pusty wpis i wpis, którego nie ma, to brak
-// klucza; zapis idzie do magazynu i do pliku tylko dla właściciela. Magazyn żyje na pętli, więc
-// pytanie z innego wątku też wraca — sejf przenosi je na swoją pętlę.
-TRIAL("Szwy: sejf trzyma klucze w ustawieniach i pracuje na pętli") {
+// The vault in the settings, in the keys section: the built-in empty entry and a missing entry both
+// mean no key; writing goes to the store and to a file for the owner only. The store lives on the
+// loop, so a question from another thread comes back too: the vault moves it to its loop.
+TRIAL("Seams: the vault keeps keys in the settings and works on the loop") {
     const stdfs::path root = nooked("twa-sejf");
     const stdfs::path where = root / "głębiej" / "settings.json";
 
@@ -1216,8 +1249,9 @@ TRIAL("Szwy: sejf trzyma klucze w ustawieniach i pracuje na pętli") {
     same(**far, std::string{token});
     ought(*there == std::this_thread::get_id());
 
-    // Zapis z innego wątku też idzie na pętli: dopóki próba jej nie obróci, magazyn stoi, jak stał.
-    // Dalszy ciąg zapisu przychodzi z puli, po zapisie pliku — stąd znacznik atomowy.
+    // A write from another thread also goes on the loop: until the trial turns it, the store stays
+    // as it was. The write's continuation comes from the pool, after the file is written, hence the
+    // atomic flag.
     const auto wrote = std::make_shared<std::atomic<bool>>(false);
     std::optional<talcite::Promise<void>> keeping;
 
@@ -1239,7 +1273,7 @@ TRIAL("Szwy: sejf trzyma klucze w ustawieniach i pracuje na pętli") {
     ought(!answered(loop, one->secret("tmdb")).has_value());
 }
 
-TRIAL("Szwy: sejf poza pętlą to pomyłka programisty") {
+TRIAL("Seams: a vault off the loop is a programmer's mistake") {
     twa::Settings settings;
 
     bool refused = false;

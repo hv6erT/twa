@@ -17,38 +17,42 @@ namespace twa::ui {
 
 namespace {
 
-// Najmniejsze okno edytora — tyle, co w mcedicie: dwie krawędzie i dwa wiersze tekstu w pionie,
-// dwie krawędzie i szerokość stanu wiersza (osiem kolumn) w poziomie.
+// The smallest editor window, as in mcedit: two borders and two lines of text vertically, two
+// borders and the width of the line status (eight columns) horizontally.
 constexpr talcite::ui::Size smallest{2 + 8 + 2, 2 + 2};
 
-// Role ramki okna, jak `editframe`, `editframeactive` i `editframedrag` w MC: okno niebieżące,
-// bieżące i w trybie strzałek. Tytuł ramki bierze tę samą rolę z dopiskiem `.title`, a w skórkach
-// stoi tam wiersz stanu — mcedit pisze nazwę pliku na ramce barwą paska stanu.
+// The roles of the window frame, like editframe, editframeactive and editframedrag in MC: a window
+// that is not current, the current one, and one in arrow mode. The frame title takes the same role
+// with ".title" appended, and the skins put the status line there, since mcedit writes the file
+// name on the frame in the color of the status bar.
 constexpr const char* plain = "twa.editor.frame";
 constexpr const char* active = "twa.editor.frame.active";
 constexpr const char* grabbed = "twa.editor.frame.drag";
 
 }
 
-// Czynności na treści mają sens, gdy treść jest: plik doszedł i nie czeka.
+// Actions on the content make sense only when there is content: the file has arrived and nothing
+// is pending.
 bool held(const Draft& editor) { return !editor.where().empty() && !editor.awaiting(); }
 
-// **Tryb strzałek** — `Window → Move` i `Window → Resize` z mcedita. Strzałka przesuwa okno albo
-// zmienia jego rozmiar o jedną kratkę, Enter i Esc kończą, a wszystko inne przepada, póki tryb
-// trwa. W mcedicie Esc w trybie trafia do okna dialogowego jako `Quit` i zamyka edytor, a F9
-// otwiera menu; u nas tryb połyka i jedno, i drugie, a Esc tylko kończy — wyjście z edytora
-// w połowie przesuwania nie jest niczyim zamiarem.
+// Arrow mode: Window → Move and Window → Resize from mcedit. An arrow moves the window or changes
+// its size by one cell, Enter and Esc end the mode, and everything else is dropped while the mode
+// lasts. In mcedit, Esc in this mode reaches the dialog as Quit and closes the editor, and F9 opens
+// the menu; here the mode swallows both, and Esc only ends it, since leaving the editor halfway
+// through a move is nobody's intent.
 //
-// Tryb jest **zasłoną**, bo jest modalny: zasłona zabiera ognisko, połyka klawisze i mysz, a przy
-// zamknięciu oddaje ognisko tam, gdzie było. Uchwyt na kartce edytora tego nie umie — w talcite
-// ognisko dostaje klawisz przed uchwytami, więc strzałka ruszyłaby i oknem, i kursorem. Zasłona nie
-// ma treści, więc niczego nie rysuje — cienia też nie, bo cień pada od pudełka; widać tylko barwę
-// ramki.
+// The mode is a modal layer, because it is modal: the layer takes the focus, swallows keys and
+// mouse, and on closing gives the focus back where it was. A handle on the editor's page cannot do
+// that: in talcite the focus gets a key before the handles, so an arrow would move both the window
+// and the cursor. The layer has no content, so it paints nothing, not even a shadow, since a shadow
+// is cast by a box; only the frame color shows.
 //
-// Okno trzymamy słabo: zasłona nad nim nie powinna go przeżywać, ale gdyby ktoś zamknął je spod
-// niej, klawisz ma zastać pustkę, a nie zwolnioną pamięć.
+// The window is held weakly: the layer above it should not outlive it, but if someone closed the
+// window from under it, a key must find nothing rather than freed memory.
 Grip::Grip(const std::shared_ptr<talcite::ui::Window>& window, How how) : window_(window), how_(how) {}
 
+// An arrow moves or resizes the window by one cell, Enter and Esc end the mode, and every other
+// key, arrows with modifiers included, is swallowed.
 bool Grip::handle(talcite::ui::KeyEvent& what) {
     const talcite::ui::Code code = what.key().code();
 
@@ -73,35 +77,39 @@ bool Grip::handle(talcite::ui::KeyEvent& what) {
     return true;
 }
 
-// Kliknięcie gdziekolwiek kończy tryb, jak w mcedicie.
+// A click anywhere ends the mode, as in mcedit.
 bool Grip::handle(talcite::ui::ClickEvent&) {
     close();
 
     return true;
 }
 
-// **Jedno okno to jeden plik**: okno, jego ramka, kartka i obietnice, które do niej należą.
-// Obietnice są tu, a nie w ekranie, bo dwa pliki mogą się czytać i zapisywać naraz, a porzucona
-// obietnica urywa swój łańcuch — więc trzyma ją ten, kogo dotyczy.
+// One window is one file: the window, its frame, the page and the promises that belong to it. The
+// promises live here, not in the screen, because two files may be read and written at once, and an
+// abandoned promise cuts its chain, so the one it concerns holds it.
 //
-// **Ramkę okno liczy przy każdej klatce** z tego, co wie o sobie: pełne czy postawione, bieżące czy
-// nie, w trybie strzałek czy nie — tak jak wiersz stanu składa się na miejscu. Pamiętany wygląd
-// trzeba by poprawiać po każdej zmianie okna bieżącego, a tę robi także talcite, bez wiedzy twa:
-// kliknięcie w ramkę niższego okna podnosi je w `Window::handle`. Wygląd jak w mcedicie: pełne okno
-// nie ma krawędzi ani tytułu; postawione ma nazwę pliku w tytule, bieżące — podwójną linię i barwę
-// `editframeactive`, pozostałe — pojedynczą i `editframe`, a w trybie strzałek — podwójną
-// i `editframedrag`. Podwójna jest taka, jaką daje skórka: gdzie jej znaki są pojedyncze, tam i ona.
+// The window computes its frame on every frame from what it knows about itself: full or standing,
+// current or not, in arrow mode or not, just as the status line is composed on the spot. A
+// remembered look would need fixing after every change of the current window, and talcite makes
+// such changes too, without twa knowing: a click on the frame of a lower window raises it in
+// `talcite::ui::Window::handle`. The look follows mcedit: a full window has no border and no title;
+// a standing one has the file name in the title; the current one has a double line and the color
+// of editframeactive, the others a single line and editframe, and in arrow mode a double line and
+// editframedrag. The double line is whatever the skin gives: where its characters are single, so
+// is the line.
 //
-// **Mysz na ramce**, też jak w mcedicie. Ciągnięcie za górny wiersz i za róg robi okno talcite;
-// tu są ikony `[*][X]` w górnym wierszu, dwie kratki od prawego brzegu — przełączenie pełni
-// i zamknięcie, każda łapie też kratkę obok z obu stron — dwuklik w górny wiersz, który
-// przełącza pełnię, i znacznik w prawym dolnym rogu: pojedynczy róg w barwie trybu, „tu się
-// łapie rozmiar", póki nic nie jest ciągnięte. Znaki ikon daje skórka. Wciśnięcie na ikonie nie
-// dochodzi do okna talcite, bo tam zaczęłoby przesuwanie. Obie czynności okno ogłasza (`FlipEvent`,
-// `ShutEvent`), a robi je ekran.
+// The mouse on the frame, also as in mcedit. Dragging by the top line and by the corner is done by
+// talcite's window; here are the [*][X] icons in the top line, two cells from the right edge, which
+// toggle full size and close, each also catching the cell on either side; a double click on the
+// top line, which toggles full size; and a marker in the lower right corner, a single corner in
+// the mode's color meaning "grab the size here", while nothing is being dragged. The skin gives the
+// icon characters. A press on an icon does not reach talcite's window, because there it would
+// start a move. The window announces both actions (`FlipEvent`, `ShutEvent`), and the screen
+// performs them.
 //
-// **Zasłony okno trzyma słabo**, bo to one — przez legendę, stos i pojemnik okien — trzymają okno;
-// mocne wskazanie zamykało koło i żaden ekran edytora nie ginął (pokazał to sanitizer).
+// The window holds its layers weakly, because they hold the window (through the legend, the stack
+// and the window container); a strong pointer would close a cycle and no editor screen would ever
+// be freed.
 FileWindow::FileWindow(std::shared_ptr<talcite::ui::Modals> modals, talcite::Seam<talcite::Clipboard> clipboard)
     : modals_(modals), frame_(std::make_shared<talcite::ui::Frame>()), draft_(std::make_shared<Draft>(std::move(clipboard))) {
     least(smallest);
@@ -110,21 +118,24 @@ FileWindow::FileWindow(std::shared_ptr<talcite::ui::Modals> modals, talcite::Sea
     children().add(frame_);
 }
 
-// Słabe wskazanie na siebie dla łańcuchów obietnic: okno trzyma obietnicę, więc mocne zamknęłoby
-// koło i zamknięte okno nigdy by nie zginęło.
+// A weak pointer to itself for promise chains: the window holds the promise, so a strong one would
+// close a cycle and a closed window would never be freed.
 std::weak_ptr<FileWindow> FileWindow::weak() { return std::static_pointer_cast<FileWindow>(shared_from_this()); }
 
-// Plik do okna. Edytor jest rezydentny, więc plik wchodzi w całości — ale czyta go pula, a kartka
-// do tego czasu stoi ramką: najpierw długość (drugą zapowiedzią, po `size()`), żeby przy pliku
-// sieciowym było wiadomo, na ile się czeka, potem treść.
+// Loads a file into the window. The editor is resident, so the whole file comes in, but the pool
+// reads it, and until then the page shows a frame: first the length (a second announcement, after
+// `size()`), so that for a network file it is known how much there is to wait for, then the
+// content.
 //
-// Łańcuch trzyma okno **słabo**: okno trzyma obietnicę, więc mocne wskazanie zamknęłoby koło
-// i zamknięte okno nigdy by nie zginęło. Ogniwo, które biegnie, ma okno na pewno — okno, które
-// zginęło, zabiera obietnicę ze sobą, a porzucona obietnica urywa łańcuch. Inaczej komunikat: ten
-// żyje na zasłonach, nie w oknie, i do jego zamknięcia okno może już zejść.
+// The chain holds the window weakly: the window holds the promise, so a strong pointer would close
+// a cycle and a closed window would never be freed. A link that runs surely has its window, since
+// a window that is gone takes the promise with it, and an abandoned promise cuts the chain. The
+// message is different: it lives on the layers, not in the window, and the window may be gone by
+// the time it closes.
 //
-// Plik nie do otwarcia: kartka pusta i komunikat, a po jego zamknięciu okno **ogłasza**
-// `LostEvent`. Zdjąć okno czy odejść, rozstrzyga ekran, który się na to zarejestrował.
+// A file that cannot be opened leaves an empty page and a message, and after the message closes
+// the window announces `LostEvent`. The screen that registered for it decides whether to take the
+// window down or to leave.
 void FileWindow::read(std::filesystem::path where) {
     const std::weak_ptr<FileWindow> kept = weak();
 
@@ -173,29 +184,31 @@ void FileWindow::read(std::filesystem::path where) {
     reading_->start();
 }
 
-// Urwanie czytania — przy odejściu ekranu: plik, który dojdzie po odejściu, nie ma prawa wrócić na
-// kartkę.
+// Cuts the reading short when the screen leaves: a file that arrives after that must not come back
+// onto the page.
 void FileWindow::unread() { dropped(reading_); }
 
-// Zapis edytowanego pliku, cały przez pulę: `Editor::save` podaje kawałki obietnicą, jeden po
-// drugim, ujście pisze je przez `Rewrite`, a **pusty kawałek na końcu** — tak edytor mówi „to
-// wszystko" — domyka plik (`seal`). Dziennik pierze edytor dopiero po spełnieniu tej ostatniej
-// obietnicy, więc „czysty" znaczy „na dysku, pod właściwą nazwą".
+// Saves the edited file, entirely through the pool: `Editor::save` hands over chunks by promise,
+// one after another, the drain writes them through `Rewrite`, and an empty chunk at the end, the
+// editor's way of saying "that is all", closes the file (`Rewrite::seal`). The editor clears its
+// journal only after this last promise is fulfilled, so "clean" means "on disk, under the right
+// name".
 //
-// Edytor jest zajęty **od naciśnięcia F2**, nie od otwarcia pliku: `Editor::save` woła się od
-// razu, a plik otwiera pierwszy kawałek, gdy po niego przychodzi — inaczej między F2 a otwarciem
-// drugie F2 zaczynałoby drugi zapis. Pusty dokument ma tylko kawałek końcowy, więc otwarcie
-// i domknięcie idą razem i plik wychodzi pusty.
+// The editor is busy from the moment F2 is pressed, not from the opening of the file:
+// `Editor::save` is called at once, and the first chunk opens the file when it comes for it;
+// otherwise a second F2 between the first and the opening would start a second save. An empty
+// document has only the final chunk, so opening and closing go together and the file comes out
+// empty.
 //
-// **Jak piszemy, mówi ustawienie `editor.save`** — sposób podaje ekran, który ustawienia zna
-// (`Rewrite::way_of`): obok i przemianowanie, wprost,
-// albo — domyślnie — obok, chyba że przemianowanie zerwałoby twarde dowiązanie albo zmieniło
-// właściciela. Za dowiązaniem symbolicznym `Rewrite` idzie do celu, prawa celu przechodzą na nowy
-// plik, a nazwa pliku obok jest losowa.
+// How we write is set by the `editor.save` setting; the screen, which knows the settings, passes
+// the way (`Rewrite::way_of`): beside and rename, in place, or, by default, beside unless the
+// rename would break a hard link or change the owner. `Rewrite` follows a symbolic link to its
+// target, the target's permissions carry over to the new file, and the name of the file beside is
+// random.
 //
-// Wynik okno **ogłasza**: po udanym zapisie `SavedEvent` — to samo zdarzenie, którego słucha
-// `Program`, żeby panele przeczytały katalog na nowo — a po błędzie komunikat i `UnsavedEvent`.
-// Kto czeka na zapis (ekran przy „zapisz i zamknij"), rejestruje się na jedno i drugie.
+// The window announces the result: after a successful save `SavedEvent`, the same event `Program`
+// listens to so that the panels reread the folder; after an error a message and `UnsavedEvent`.
+// Whoever waits for the save (the screen on "save and close") registers for both.
 void FileWindow::write(Rewrite::Way way) {
     if (!held(*draft_) || draft_->editor()->busy()) return;
 
@@ -246,6 +259,8 @@ void FileWindow::write(Rewrite::Way way) {
     saving_->start();
 }
 
+// Paints the window with its frame set from its present state, and on a standing window the
+// [*][X] icons and the resize marker in the corner.
 talcite::View FileWindow::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const bool whole = full();
 
@@ -256,8 +271,8 @@ talcite::View FileWindow::paint(talcite::ui::Size given, talcite::ui::Area seen)
 
     frame_->title(whole ? std::string{} : talcite::fs::to_string(draft_->where().filename()));
 
-    // Tryb strzałek trwa zawsze na oknie bieżącym, bo jest modalny — linia zostaje więc
-    // podwójna, a zmienia się barwa.
+    // Arrow mode always runs on the current window, because it is modal, so the line stays double
+    // and only the color changes.
     const bool now = current();
 
     const bool drag = gripped_ || dragged();
@@ -294,7 +309,7 @@ talcite::View FileWindow::paint(talcite::ui::Size given, talcite::ui::Area seen)
     return made;
 }
 
-// Wciśnięcie na ikonie tylko podnosi okno — czynność przychodzi z kliknięciem, jak w mcedicie.
+// A press on an icon only raises the window; the action comes with the click, as in mcedit.
 bool FileWindow::handle(talcite::ui::MouseEvent& what) {
     if (what.press() == talcite::ui::Press::down && what.button() == talcite::ui::Mouse::left &&
         iconed(what.where()) != Icon::none) {
@@ -306,14 +321,15 @@ bool FileWindow::handle(talcite::ui::MouseEvent& what) {
     return talcite::ui::Window::handle(what);
 }
 
+// A left click on an icon performs it; any other click goes to talcite's window.
 bool FileWindow::handle(talcite::ui::ClickEvent& what) {
     if (what.button() == talcite::ui::Mouse::left && acted(iconed(what.where()))) return true;
 
     return talcite::ui::Window::handle(what);
 }
 
-// Dwuklik na ikonie to drugi klik w nią, jak w mcedicie; gdzie indziej na górnym wierszu
-// przełącza pełnię.
+// A double click on an icon is a second click on it, as in mcedit; elsewhere on the top line it
+// toggles full size.
 bool FileWindow::handle(talcite::ui::DoubleClickEvent& what) {
     if (what.button() != talcite::ui::Mouse::left) return false;
 
@@ -332,8 +348,8 @@ bool FileWindow::handle(talcite::ui::DoubleClickEvent& what) {
     return true;
 }
 
-// Która ikona leży pod kursorem. Pełnia nie wymaga sprawdzania: pełne okno nie ma ramki, więc
-// całą mysz bierze treść, a tu dochodzi tylko to, co trafiło w ramkę okna postawionego.
+// Which icon lies under the pointer. Full size needs no check: a full window has no frame, so the
+// content takes all the mouse, and only what hit the frame of a standing window gets here.
 FileWindow::Icon FileWindow::iconed(talcite::ui::Spot where) const {
     const std::optional<talcite::ui::Area> here = screen_area();
 
@@ -350,6 +366,8 @@ FileWindow::Icon FileWindow::iconed(talcite::ui::Spot where) const {
     return Icon::none;
 }
 
+// Raises the window and announces the icon's action: `ShutEvent` for close, `FlipEvent` for full
+// size. Returns false when there is no icon.
 bool FileWindow::acted(Icon which) {
     if (which == Icon::none) return false;
 
@@ -368,21 +386,23 @@ bool FileWindow::acted(Icon which) {
     return true;
 }
 
-// **Ikony pełnego okna w wierszu paska menu**, jak w mcedicie (edit_draw_window_icons
-// i edit_dialog_mouse_callback): pełne okno nie ma ramki, więc jego `[*][X]` stoją w ostatnich
-// sześciu kolumnach paska, w barwie paska stanu. Pokazujemy ikony **najwyższego pełnego okna** —
-// mcedit rysuje je dla każdego pełnego i wygrywa to na wierzchu — nawet gdy nad nim stoi okno
-// postawione. Klik podnosi to okno; pierwsze trzy kratki przełączają pełnię, ostatnie trzy
-// zamykają. Bez pełnego okna nie rysujemy nic i nic nie bierzemy.
+// The icons of a full window in the menu bar line, as in mcedit (edit_draw_window_icons and
+// edit_dialog_mouse_callback): a full window has no frame, so its [*][X] stand in the last six
+// columns of the bar, in the color of the status bar. We show the icons of the topmost full window
+// (mcedit draws them for every full one and the top one wins), even when a standing window is
+// above it. A click raises that window; the first three cells toggle full size, the last three
+// close it. Without a full window we paint nothing and take nothing.
 //
-// Miejsce mówi węzeł sam, przez `placement`, jak wszystko, co w `Stack` stoi w jednym miejscu na
-// treści — więc pasek menu dostaje mysz wszędzie poza tymi sześcioma kratkami. MC działa tu na
-// wciśnięciu, ikony na ramce na kliknięciu; u nas oba miejsca działają na kliknięciu, a dwuklik
-// jest drugim kliknięciem — tak samo jak na ramce.
+// The node states its place itself, through `placement`, like everything that stands in one spot
+// over the content in a `Stack`, so the menu bar gets the mouse everywhere except these six cells.
+// MC acts here on the press and on the frame icons on the click; here both places act on the
+// click, and a double click is a second click, just as on the frame.
 WindowIcons::WindowIcons(std::shared_ptr<talcite::ui::Windows> windows) : windows_(std::move(windows)) {}
 
+// The last six cells of the top line.
 talcite::ui::Area WindowIcons::placement(talcite::ui::Size room) const { return {{room.wide - 6, 0}, {6, 1}}; }
 
+// Paints [*][X] in the status bar color when a full window exists, and an empty strip otherwise.
 talcite::View WindowIcons::paint(talcite::ui::Size, talcite::ui::Area seen) {
     talcite::View made{seen.size};
 
@@ -405,11 +425,13 @@ talcite::View WindowIcons::paint(talcite::ui::Size, talcite::ui::Area seen) {
     return made;
 }
 
+// A click acts on the topmost full window.
 bool WindowIcons::handle(talcite::ui::ClickEvent& what) { return acted(what.where(), what.button()); }
 
+// A double click is a second click.
 bool WindowIcons::handle(talcite::ui::DoubleClickEvent& what) { return acted(what.where(), what.button()); }
 
-// Najwyższe pełne okno, w kolejności ułożenia.
+// The topmost full window in stacking order, or null when there is none.
 talcite::ui::Window* WindowIcons::shown() const {
     for (std::size_t at = windows_->children().many(); at > 0; --at)
         if (auto* one = dynamic_cast<talcite::ui::Window*>(windows_->children()[at - 1].get());
@@ -419,6 +441,8 @@ talcite::ui::Window* WindowIcons::shown() const {
     return nullptr;
 }
 
+// Raises the topmost full window and announces a toggle of full size for the first three cells or
+// a close for the rest. Only the left button counts; returns whether the click was taken.
 bool WindowIcons::acted(talcite::ui::Spot where, talcite::ui::Mouse button) {
     talcite::ui::Window* one = shown();
     const std::optional<talcite::ui::Area> here = screen_area();
@@ -427,8 +451,8 @@ bool WindowIcons::acted(talcite::ui::Spot where, talcite::ui::Mouse button) {
 
     one->raise();
 
-    // Ikona ogłasza, co człowiek chce, o oknie, które przed chwilą podniosła — tak samo jak ikony
-    // na ramce postawionego okna.
+    // The icon announces what the person wants about the window it has just raised, just like the
+    // icons on the frame of a standing window.
     if (where.x - here->at.x <= 2) {
         FlipEvent flipped;
 

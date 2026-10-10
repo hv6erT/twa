@@ -9,10 +9,11 @@
 
 namespace twa::ui {
 
-// **Z czego film się składa** (L11c), w jednym wierszu, tylko do odczytu: wersje po etykiecie
-// (główna słowem z języka), przy wersji w częściach — ile ich, i ile dodatków. Liczby po
-// dwukropku, jak wszędzie, bo `Lang` liczby mnogiej nie odmienia. Film z jednym plikiem i bez
-// dodatków wiersza nie ma. Mówi to karta (nad stroną pól), szybki podgląd i Info.
+// What a film is made of, in one read-only line: the cuts by label (the main one in a word from the
+// language file), for a cut in parts how many there are, and how many extras. Numbers come after a
+// colon, as everywhere, because `Lang` does not inflect plurals. A film with one file and no extras
+// gets no line (an empty string). The card (above its page of fields), the quick view and Info show
+// this line.
 std::string composition(const shelf::Item& item) {
     const Lang& said = Lang::instance();
 
@@ -44,10 +45,11 @@ std::string composition(const shelf::Item& item) {
     return made;
 }
 
-// **Karta jako tekst do czytania** — szybki podgląd pozycji półki (U6) pokazuje ją pod plakatem.
-// Na górze tytuł z latami, rodzaj i nazwa na dysku, skład; dalej cechy w porządku tabeli reguł,
-// etykietami karty. Fabuła, zarys i obsada idą akapitem pod etykietą — w wierszu „Etykieta:
-// wartość" zawinięta fabuła zgubiłaby, czyja jest. Cechy nieobecnej nie ma, wiersza pustego też.
+// The card as text to read; the quick view of a shelf item shows it under the poster. At the top
+// come the title with years, the kind and the name on disk, and the composition; then the traits in
+// the order of the rule table, under the card's labels. Plot, outline and cast go as a paragraph
+// under their label, because in a "Label: value" line a wrapped plot would lose whose it is. An
+// absent trait gets no line, and neither does an empty value.
 std::string sheet(const shelf::Item& item) {
     const Lang& said = Lang::instance();
     const shelf::Identity& who = item.card.identity;

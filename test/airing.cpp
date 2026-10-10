@@ -32,10 +32,11 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Seriale z dysku** (L9a): rozpoznanie odcinków luzem, paczek sezonów i plików z kilkoma
-// odcinkami; plan, który składa serial z kilku miejsc w jedną pozycję i układa go w katalogi
-// sezonów; kolizje pojedynczych odcinków; wykonanie z cofnięciem; wrzucenie serialu z zewnątrz.
-// Plan biegnie na puli i nie wraca na pętlę, więc próby czekają na obietnice wprost (`await`).
+// Series from disk: recognizing loose episodes, season packs and files holding several episodes; a
+// plan that gathers a series from several places into one item and arranges it in season
+// directories; clashes of single episodes; execution with undo; dropping a series in from outside.
+// The plan runs on the pool and never returns to the loop, so the trials wait on the promises
+// directly (`await`).
 
 using namespace twa::shelf;
 
@@ -43,8 +44,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A path from a UTF-8 string.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// A path as UTF-8 with forward slashes, so that expectations read the same on every system.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
 
@@ -53,8 +56,10 @@ std::string slashed(const stdfs::path& one) {
     return made;
 }
 
+// The XML codec the planner reads NFO files with.
 twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
+// Writes a file under the root, creating its directories, and returns its path.
 stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
     const stdfs::path where = root / pathed(relative);
 
@@ -67,24 +72,30 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// The contents of a file, empty when it cannot be read.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Whether anything exists at the path under the root, a dangling link included.
 bool there(const stdfs::path& root, const std::string& relative) {
     std::error_code why;
 
     return stdfs::exists(stdfs::symlink_status(root / pathed(relative), why));
 }
 
+// A film library at the root, in the Jellyfin layout unless told otherwise.
 Library film(const stdfs::path& root, Layout layout = Layout::jellyfin) { return Library{root, layout, Realm::film}; }
 
+// The plan for the library, waited for.
 Plan plan(const Library& on) { return planned(on, coded()).await(); }
 
+// The history of the library at the root.
 History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
 
+// The identity recognized for the path; a recognition is expected, and its absence fails the trial.
 Identity guess(const stdfs::path& path, const Library& on) {
     const std::optional<Identity> made = guessed(path, on);
 
@@ -93,6 +104,8 @@ Identity guess(const stdfs::path& path, const Library& on) {
     return made.value_or(Identity{});
 }
 
+// The steps as one line, separated by " | ", for comparison. Absolute origins of brought files are
+// written relative to `outside` behind "@/".
 std::string told(const std::vector<Step>& steps, const stdfs::path& outside = {}) {
     std::string made;
 
@@ -114,6 +127,7 @@ std::string told(const std::vector<Step>& steps, const stdfs::path& outside = {}
     return made;
 }
 
+// The placement whose source is the relative path, or null.
 const Placement* at(const Plan& from, const std::string& relative) {
     for (const Placement& one : from.placements)
         if (slashed(one.from) == relative) return &one;
@@ -121,6 +135,7 @@ const Placement* at(const Plan& from, const std::string& relative) {
     return nullptr;
 }
 
+// The sources of all placements as one line, separated by " | ".
 std::string froms(const Plan& from) {
     std::string made;
 
@@ -129,9 +144,10 @@ std::string froms(const Plan& from) {
     return made;
 }
 
-// Spis drzewa bez `.twa`: ścieżka, czy katalog, i treść pliku.
+// A survey of the tree without .twa: the path, whether it is a directory, and a file's contents.
 using Survey = std::map<std::string, std::tuple<bool, std::string>>;
 
+// Surveys the tree under the root, skipping the .twa directory.
 Survey surveyed(const stdfs::path& root) {
     Survey made;
 
@@ -155,7 +171,7 @@ Survey surveyed(const stdfs::path& root) {
     return made;
 }
 
-// Tak oddaje plan okno: zaznaczone jako pewne.
+// The plan as the dialog returns it: the ticked items as certain.
 Plan ticked(Plan plan) {
     for (Placement& one : plan.placements)
         if (one.standing != Standing::clashing && one.standing != Standing::tidy) one.standing = Standing::certain;
@@ -165,12 +181,13 @@ Plan ticked(Plan plan) {
     return plan;
 }
 
-// Biblioteka w katalogu prób, z `.twa`, i obok niej katalog „pobranych".
+// A library in the trial directory, with its .twa, and next to it a directory of "downloads".
 struct Ground {
     stdfs::path root;
     stdfs::path down;
     Library on;
 
+    // Creates both directories and founds the library.
     explicit Ground(std::string_view name)
         : root(nooked(std::string{name} + "-lib")), down(nooked(std::string{name} + "-dl")),
           on{root, Layout::jellyfin, Realm::film, true} {
@@ -178,24 +195,31 @@ struct Ground {
     }
 };
 
+// A fake film source that finds nothing and counts the questions.
 class Counted : public Source {
 public:
+    // The display name of the fake.
     [[nodiscard]] std::string_view name() const override { return "atrapa"; }
 
+    // The fake poses as TMDB.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // The fake knows films only.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie; }
 
+    // Counts the question and answers with no candidates.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         calls.fetch_add(1);
 
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
     }
 
+    // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
     }
 
+    // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
     }
@@ -203,25 +227,31 @@ public:
     std::atomic<int> calls{0};
 };
 
-// Atrapa źródła seriali: kandydaci na każdy serial, szczegóły z zakresem lat i językiem oryginału,
-// odcinki sezonów z tytułem w języku i oryginalnym. Liczy pytania; `failing` każe szczegółom
-// odmówić.
+// A fake series source: candidates for every series, details with a range of years and the original
+// language, season episodes with a title in the language and an original one. It counts the
+// questions; `failing` makes the details refuse.
 class Showing : public Source {
 public:
     explicit Showing(std::vector<Candidate> found, std::string id = "tvmaze") : found_(std::move(found)), id_(std::move(id)) {}
 
+    // The display name of the fake.
     [[nodiscard]] std::string_view name() const override { return "TVmaze"; }
 
+    // The id given at construction.
     [[nodiscard]] std::string_view id() const override { return id_; }
 
+    // The fake knows series only.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::series; }
 
+    // Counts the question and answers with the candidates given at construction.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         sought.fetch_add(1);
 
         return talcite::Promise<std::vector<Candidate>>{[found = found_](auto resolve, auto) { resolve(found); }};
     }
 
+    // Counts the request and answers with the candidate's card, its years 2008-2013 (open-ended
+    // while `ongoing`) and English as the original language; refuses while `failing`.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         detailed.fetch_add(1);
 
@@ -230,7 +260,7 @@ public:
 
         return talcite::Promise<Card>{[one, refusing, running](auto resolve, auto reject) {
             if (refusing) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa milczy."}));
+                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
 
                 return;
             }
@@ -244,6 +274,8 @@ public:
         }};
     }
 
+    // Counts the request, halts `stopping` if set, and answers with three episodes of the season;
+    // the original titles come only when the show's card knows its language.
     [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue) override {
         aired.fetch_add(1);
 
@@ -254,7 +286,7 @@ public:
         return talcite::Promise<std::vector<Card>>{[season, tongue, knew](auto resolve, auto) {
             std::vector<Card> made;
 
-            // Trzeci odcinek każdego sezonu źródło zna, ale bez tytułu.
+            // The source knows the third episode of every season, but without a title.
             for (int number = 1; number <= 3; ++number) {
                 Card one;
 
@@ -278,6 +310,7 @@ public:
         }};
     }
 
+    // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
     }
@@ -294,6 +327,7 @@ private:
     std::string id_;
 };
 
+// A TVmaze candidate for a series with the given id, title and first year.
 Candidate show_candidate(std::string id, std::string title, int year) {
     Candidate made;
 
@@ -306,6 +340,7 @@ Candidate show_candidate(std::string id, std::string title, int year) {
     return made;
 }
 
+// A search over the one fake, in Polish with English as the fallback.
 Search shown(const std::shared_ptr<Showing>& source) {
     Search made;
 
@@ -319,6 +354,7 @@ struct Shown : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::PlanDialog> window;
 
+    // Opens the plan dialog over a modal layer and renders it once at 120 by 30.
     explicit Shown(Plan plan, std::optional<Search> search = std::nullopt)
         : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan), std::move(search))) {
         children().add(modals);
@@ -327,17 +363,19 @@ struct Shown : talcite::ui::Root {
         (void)render({{0, 0}, {120, 30}});
     }
 
+    // Renders the stage and returns what it shows.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {120, 30}}); }
 };
 
 }
 
-// --- Rozpoznanie ----------------------------------------------------------------------------------
+// --- Recognition ---------------------------------------------------------------------------------
 
-// Odcinek luzem w korzeniu niesie serial z nazwy przed kodem — z rokiem, gdy nazwa go ma — a tytuł
-// z nazwy z bałaganu traci ogon wydania. Nazwa porządna zostaje, jak jest: „Into the Web" to tytuł.
-// Sam kod bez nazwy przed nim serialu nie daje — to dalej film; `S1m0ne` też.
-TRIAL("Seriale: odcinek luzem niesie serial z nazwy przed kodem, a tytuł traci ogon wydania") {
+// A loose episode in the root carries the series from the name before the code (with the year when
+// the name has one), and a title taken from a messy name loses the release tail. A tidy name stays
+// as it is: "Into the Web" is a title. A code alone, with no name before it, gives no series and
+// stays a film; so does S1m0ne.
+TRIAL("Series: a loose episode carries the series from the name before the code, and the title loses the release tail") {
     const stdfs::path root = nooked("twa-seriale-luzem");
     const Library on = film(root);
 
@@ -385,10 +423,10 @@ TRIAL("Seriale: odcinek luzem niesie serial z nazwy przed kodem, a tytuł traci 
     same(guess(root / "Bugs3 (2005)", on).kind, Kind::movie);
 }
 
-// Plik z kilkoma odcinkami (`S01E01E02`, `S01E01-E02`, `S01E01-02`) ma ostatni w `through`; zakres
-// malejący albo cztery cyfry po myślniku zakresem nie są. Nazwa z układu niesie zakres, a tożsamość
-// pilnuje, żeby `through` miał tylko odcinek i to za swoim pierwszym.
-TRIAL("Seriale: plik z kilkoma odcinkami ma ostatni w through, a nazwa niesie zakres") {
+// A file with several episodes (S01E01E02, S01E01-E02, S01E01-02) has the last one in `through`; a
+// descending range or four digits after the dash are no range. The name from the layout carries the
+// range, and the identity makes sure that only an episode has `through`, and only past its first.
+TRIAL("Series: a file with several episodes has the last in through, and the name carries the range") {
     const stdfs::path root = nooked("twa-seriale-podwojne");
     const Library on = film(root);
 
@@ -453,10 +491,11 @@ TRIAL("Seriale: plik z kilkoma odcinkami ma ostatni w through, a nazwa niesie za
     same(named(single, on, ".mkv"), std::string{"Show S01E03 - Twin.mkv"});
 }
 
-// **Paczka sezonu** (`The.Office.US.S02.1080p.WEB`) to sezon pod serialem z jej nazwy, a odcinki w niej
-// — odcinki tego sezonu. Zakres sezonów (`S01-S03`) paczką nie jest, tylko serialem. W katalogu
-// serialu sezonem jest też `S02` i paczka wstawiona, jak przyszła; katalog filmu zostaje filmem.
-TRIAL("Seriale: paczka sezonu to sezon pod serialem z jej nazwy, w serialu S02 to sezon") {
+// A season pack (The.Office.US.S02.1080p.WEB) is a season under the series from its name, and the
+// episodes in it are episodes of that season. A range of seasons (S01-S03) is no pack but a series.
+// Inside a series directory, S02 is a season too, and so is a pack put in as it came; a film
+// directory stays a film.
+TRIAL("Series: a season pack is a season under the series from its name, and S02 inside a series is a season") {
     const stdfs::path root = nooked("twa-seriale-paczki");
     const Library on = film(root);
 
@@ -492,9 +531,9 @@ TRIAL("Seriale: paczka sezonu to sezon pod serialem z jej nazwy, w serialu S02 t
 
     same(guess(root / "Alien (1979)", on).kind, Kind::movie);
 
-    // „Season 2" słowem, zakres tylko wtedy, gdy za myślnikiem stoi drugi sezon, wydanie jednego
-    // odcinka w katalogu; katalog z samymi napisami ani paczką, ani wydaniem nie jest. Serial poznaje
-    // się też po katalogu `S01` w środku.
+    // "Season 2" spelled out; a range only when a second season follows the dash; a release of one
+    // episode in a directory. A directory with subtitles only is neither a pack nor a release. A
+    // series is also recognized by an S01 directory inside.
     put(root, "Show Season 2/Show S02E01.mkv");
     put(root, "Show.S04-1080p/Show.S04E01.mkv");
     put(root, "Show.S05E03.720p/Show.S05E03.720p.mkv");
@@ -516,14 +555,14 @@ TRIAL("Seriale: paczka sezonu to sezon pod serialem z jej nazwy, w serialu S02 t
     same(guess(root / "Other (2001)", on).kind, Kind::series);
 }
 
-// --- Plan -----------------------------------------------------------------------------------------
+// --- Plan ----------------------------------------------------------------------------------------
 
-// **Serial z kilku miejsc to jedna pozycja.** Katalog serialu, który już stoi pod swoją nazwą (także
-// bez myślnika, którego chce układ z zakresem lat), przyjmuje paczkę drugiego sezonu w całości,
-// odcinek luzem z napisami do istniejącego sezonu i odcinek specjalny do nowego katalogu sezonu
-// zerowego. Odcinek, który już stoi na swoim miejscu, nie rusza się; plik ukryty (`._` z macOS)
-// i odcinek zerowy odcinkami nie są. Rok z nazwy katalogu czyni rozpoznanie pewnym.
-TRIAL("Seriale: katalog serialu, paczka i odcinki luzem składają się w jedną pozycję") {
+// A series from several places is one item. A series directory that already stands under its name
+// (also without the dash a layout with a range of years wants) takes in the second season's pack
+// whole, a loose episode with subtitles into the existing season, and a special into a new season
+// zero directory. An episode already in its place does not move; a hidden file (._ from macOS) and
+// episode zero are no episodes. The year from the directory name makes the recognition certain.
+TRIAL("Series: a series directory, a pack and loose episodes make one item") {
     const stdfs::path root = nooked("twa-seriale-plan");
 
     put(root, "Breaking Bad (2008)/Season 01/Breaking Bad S01E01 - Pilot.mkv");
@@ -561,10 +600,10 @@ TRIAL("Seriale: katalog serialu, paczka i odcinki luzem składają się w jedną
     ought(made.clashes.empty());
 }
 
-// **Ten sam serial** to ten sam klucz tytułu — bez wielkości liter i bez znaków między literami,
-// więc „The.Office.US" i „The Office (US)" to jedno — i zgodny rok. Litery spoza ASCII są częścią
-// klucza: „Żmija" i „Ćmija" to dwa seriale. Dwa różne lata to dwa seriale.
-TRIAL("Seriale: jeden serial to jeden klucz tytułu i zgodny rok") {
+// The same series means the same title key (ignoring case and the characters between letters, so
+// "The.Office.US" and "The Office (US)" are one) and an agreeing year. Letters outside ASCII are
+// part of the key: "Żmija" and "Ćmija" are two series. Two different years are two series.
+TRIAL("Series: one series is one title key and an agreeing year") {
     const stdfs::path root = nooked("twa-seriale-klucz");
 
     put(root, "The.Office.US.S01E01.mkv");
@@ -582,7 +621,7 @@ TRIAL("Seriale: jeden serial to jeden klucz tytułu i zgodny rok") {
     same(at(made, "Show.2005.S01E01.mkv")->parts.size(), std::size_t{2});
     same(at(made, "Show.2010.S01E01.mkv")->parts.size(), std::size_t{1});
 
-    // Odcinki niosą serial pozycji, nie ten z własnej nazwy.
+    // The episodes carry the item's series, not the one from their own name.
     const Placement* office = at(made, "The Office (US) S01E02.mkv");
 
     same(office->parts.size(), std::size_t{2});
@@ -590,9 +629,10 @@ TRIAL("Seriale: jeden serial to jeden klucz tytułu i zgodny rok") {
     for (const Part& one : office->parts) same(one.identity.parent->parent->title, std::string{"The Office (US)"});
 }
 
-// Katalog serialu nadaje tytuł i lata — także zakres — choćby wcześniej w porządku nazw stał odcinek
-// luzem; rok z odcinka zostaje, gdy katalog roku nie ma, a późniejszy odcinek zakresu nie skraca.
-TRIAL("Seriale: tytuł i lata daje katalog serialu, rok bez katalogu daje odcinek") {
+// The series directory sets the title and the years (a range too), even when a loose episode comes
+// earlier in name order; the year from an episode stays when the directory has none, and a later
+// episode does not shorten the range.
+TRIAL("Series: the series directory gives the title and years, without a directory the episode gives the year") {
     const stdfs::path root = nooked("twa-seriale-lata");
 
     put(root, "DARK.2017.S01E01.mkv");
@@ -617,8 +657,8 @@ TRIAL("Seriale: tytuł i lata daje katalog serialu, rok bez katalogu daje odcine
     same(lost->recognition->identity.title, std::string{"Lost"});
     same(slashed(lost->to), std::string{"Lost (2004)"});
 
-    // Serial pod obiema pisowniami lat: wygrywa pisownia z układu (sam rok — otwartego zakresu już
-    // nie piszemy), a katalog z myślnikiem oddaje odcinki.
+    // A series under both spellings of its years: the layout's spelling wins (the year alone, since
+    // an open range is not written), and the directory with the dash gives up its episodes.
     const stdfs::path twice = nooked("twa-seriale-lata-dwa");
 
     put(twice, "Twin (1990)/Season 01/Twin S01E01.mkv");
@@ -631,7 +671,7 @@ TRIAL("Seriale: tytuł i lata daje katalog serialu, rok bez katalogu daje odcine
          std::string{"Twin (1990-)/Season 01/Twin S01E02.mkv -> Twin (1990)/Season 01/Twin S01E02.mkv"
                      " | trashed Twin (1990-)/Season 01 | trashed Twin (1990-)"});
 
-    // Katalog z otwartym zakresem, jaki pisaliśmy przed L9b, sam zostaje pod swoją nazwą.
+    // A directory with an open range in its name, on its own, keeps its name.
     const stdfs::path old = nooked("twa-seriale-lata-otwarte");
 
     put(old, "Old (2008-)/Season 01/Old S01E01.mkv");
@@ -643,10 +683,10 @@ TRIAL("Seriale: tytuł i lata daje katalog serialu, rok bez katalogu daje odcine
     same(slashed(kept->to), std::string{"Old (2008-)"});
 }
 
-// Katalog serialu z bałaganu zmienia nazwę na tę z układu, a kroki w środku mówią już o nowej:
-// odcinek z korzenia serialu idzie do nowego katalogu sezonu, `Season 2` dostaje dwie cyfry. Kodi
-// nazywa sezon zerowy `Specials`. `tvshow.nfo` jedzie z katalogiem.
-TRIAL("Seriale: katalog serialu zmienia nazwę, a odcinki idą do katalogów sezonów") {
+// A messy series directory is renamed to the layout's name, and the steps inside already speak of
+// the new one: an episode from the series root goes to a new season directory, "Season 2" gets two
+// digits. Kodi names season zero "Specials". The tvshow.nfo file travels with the directory.
+TRIAL("Series: the series directory is renamed, and the episodes go to season directories") {
     const stdfs::path root = nooked("twa-seriale-nazwa");
 
     put(root, "The.Wire.2002.720p/tvshow.nfo", "<tvshow><title>The Wire</title></tvshow>");
@@ -669,10 +709,10 @@ TRIAL("Seriale: katalog serialu zmienia nazwę, a odcinki idą do katalogów sez
                      " | The Wire (2002)/Season 02/The.Wire.S02E01.mkv -> The Wire (2002)/Season 02/The Wire S02E01.mkv"});
 }
 
-// Bez roku serial jest pewny tylko wtedy, gdy ma już katalog pod nazwą z układu — człowiek go nazwał;
-// odcinki luzem bez roku i bez katalogu są do potwierdzenia. Rok z odcinka luzem trafia do serialu,
-// a katalog serialu bez roku zmienia nazwę.
-TRIAL("Seriale: bez roku pewny tylko serial, który ma już katalog") {
+// Without a year a series is certain only when it already has a directory under the layout's name,
+// since a person named it; loose episodes without a year and without a directory need confirming. The
+// year from a loose episode goes to the series, and a series directory without a year is renamed.
+TRIAL("Series: without a year only a series that already has a directory is certain") {
     const stdfs::path root = nooked("twa-seriale-pewnosc");
 
     put(root, "Lost/Lost.S01E01.mkv");
@@ -708,11 +748,12 @@ TRIAL("Seriale: bez roku pewny tylko serial, który ma już katalog") {
                                         " | Dark.2017.S01E02.mkv -> Dark (2017)/Season 01/Dark S01E02.mkv"});
 }
 
-// **Kolizja to zajęty plik, nie zajęty katalog.** Odcinek, którego miejsce zajmuje inny plik — tu ten
-// sam odcinek w innym wydaniu, już na swoim miejscu — zostaje i staje w kolizjach planu; reszta
-// serialu idzie. Serial, z którego nie idzie nic, bo każdy odcinek ma zajęte miejsce, jest kolizją.
-// Plik albo film zamiast katalogu serialu blokuje cały serial (Kodi pisze rok bez myślnika).
-TRIAL("Seriale: zajęty plik odcinka to jego kolizja, reszta serialu idzie") {
+// A clash is a taken file, not a taken directory. An episode whose place another file holds (here
+// the same episode in another release, already in place) stays and goes into the plan's clashes;
+// the rest of the series goes. A series from which nothing goes, because every episode's place is
+// taken, is a clash. A file or a film in place of the series directory blocks the whole series
+// (Kodi writes the year without a dash).
+TRIAL("Series: a taken episode file is that episode's clash, and the rest of the series goes") {
     const stdfs::path root = nooked("twa-seriale-kolizja");
 
     put(root, "Show (2005)/Season 01/Show S01E01.mkv", "stary");
@@ -729,8 +770,9 @@ TRIAL("Seriale: zajęty plik odcinka to jego kolizja, reszta serialu idzie") {
     const Plan made = plan(film(root));
     const Placement* show = at(made, "Show (2005)");
 
-    // Ten sam odcinek w dwóch wydaniach: pierwszy w porządku idzie, drugi ma zajęte. Napisy, których
-    // miejsce zajmują inne, zatrzymują cały odcinek; plik w miejscu katalogu sezonu — jego odcinki.
+    // The same episode in two releases: the first in order goes, the second finds its place taken.
+    // Subtitles whose place others hold stop the whole episode; a file in place of a season
+    // directory stops its episodes.
     same(show->standing, Standing::certain);
     same(told(show->steps), std::string{"Show.2005.S01E02.1080p.mkv -> Show (2005)/Season 01/Show S01E02.mkv"
                                         " | Show.2005.S01E03.1080p.mkv -> Show (2005)/Season 01/Show S01E03.mkv"});
@@ -761,7 +803,7 @@ TRIAL("Seriale: zajęty plik odcinka to jego kolizja, reszta serialu idzie") {
     same(at(file, "Show.2005.S01E01.mkv")->standing, Standing::clashing);
     same(slashed(file.clashes.front().at), std::string{"Show (2005)"});
 
-    // Film pod nazwą serialu też go blokuje: sezonów do katalogu filmu się nie dokłada.
+    // A film under the series name blocks it too: seasons are not added to a film directory.
     const stdfs::path movie = nooked("twa-seriale-kolizja-film");
 
     put(movie, "Fargo (2014)/Fargo (2014).mkv");
@@ -773,12 +815,13 @@ TRIAL("Seriale: zajęty plik odcinka to jego kolizja, reszta serialu idzie") {
     same(slashed(filmed.clashes.front().at), std::string{"Fargo (2014)"});
 }
 
-// Z paczki, której sezon już stoi, odcinki idą po jednym, a opróżniona do końca paczka idzie do kosza
-// razem z pustym podkatalogiem; paczka z czymś jeszcze w środku — plikiem, podkatalogiem z czymś,
-// dowiązaniem — zostaje. Katalog wydania jednego
-// odcinka nie jest katalogiem sezonu z nazwy, więc nie idzie w całości, tylko jego odcinek. Drugi katalog tego samego
-// serialu (bez roku) nie jest sezonem: jego odcinki idą do sezonów, a on sam — opróżniony — do kosza.
-TRIAL("Seriale: opróżniona paczka i drugi katalog serialu idą do kosza, niepusta paczka zostaje") {
+// From a pack whose season already exists the episodes go one by one, and a pack emptied completely
+// goes to the trash together with an empty subdirectory; a pack with something still inside (a
+// file, a subdirectory with something in it, a link) stays. The directory of a one-episode release
+// is not a season directory by its name, so it does not go whole, only its episode does. A second
+// directory of the same series (without a year) is not a season: its episodes go to the seasons,
+// and the emptied directory itself to the trash.
+TRIAL("Series: an emptied pack and a second series directory go to the trash, a non-empty pack stays") {
     const stdfs::path root = nooked("twa-seriale-kosz");
 
     put(root, "Show (2005)/Season 01/Show S01E01.mkv");
@@ -792,8 +835,9 @@ TRIAL("Seriale: opróżniona paczka i drugi katalog serialu idą do kosza, niepu
     put(root, "Show.S01.WEB/Sample/show.s01e06.sample.mkv");
     put(root, "Show.S01.LNK/Show.S01E07.mkv");
 
-    // Dowiązanie zostaje w katalogu, więc katalog nie będzie pusty — także dowiązanie do pustego
-    // katalogu. Gdzie dowiązań zakładać nie wolno (Windows bez uprawnień), katalog opróżnia się jak każdy.
+    // A link stays in the directory, so the directory will not be empty, even a link to an empty
+    // directory. Where links may not be created (Windows without the privilege), the directory
+    // empties like any other.
     stdfs::create_directories(root / ".pusty");
 
     const bool linked = symlinked(root / "Show.S01.LNK" / "link", root / ".pusty", true);
@@ -817,12 +861,13 @@ TRIAL("Seriale: opróżniona paczka i drugi katalog serialu idą do kosza, niepu
                      " | trashed Show.S03E01.720p"});
 }
 
-// Katalog pod nazwą z układu (w Kodi bez myślnika) już stoi, ale serialem nie jest, bo jest pusty:
-// katalog serialu z bałaganu nie zmienia nazwy, tylko dokłada do niego swoje sezony — katalog sezonu
-// w całości, odcinek z korzenia po jednym — i opróżniony idzie do kosza. Odcinek luzem dokłada się
-// tak samo; zajęty katalog nie jest kolizją. Pusty katalog pod drugą pisownią lat (`Show (2005)`
-// przy Jellyfinie) kotwicą nie jest — kotwicą jest tylko serial.
-TRIAL("Seriale: katalog z nazwą z układu, który już stoi, przyjmuje serial") {
+// A directory under the layout's name (in Kodi without a dash) already exists but is no series,
+// because it is empty: the messy series directory is not renamed but adds its seasons to it (a
+// season directory whole, an episode from the root one by one) and, once emptied, goes to the
+// trash. A loose episode is added the same way; a taken directory is no clash. An empty directory
+// under the other spelling of the years (Show (2005) with Jellyfin) is no anchor; only a series
+// is an anchor.
+TRIAL("Series: an existing directory with the layout's name takes in the series") {
     const stdfs::path root = nooked("twa-seriale-pusty");
 
     stdfs::create_directories(root / "Show (2005)");
@@ -855,12 +900,13 @@ TRIAL("Seriale: katalog z nazwą z układu, który już stoi, przyjmuje serial")
     same(told(episode->steps), std::string{"made Show (2005)/Season 01 | Show.2005.S01E01.mkv -> Show (2005)/Season 01/Show S01E01.mkv"});
 }
 
-// Szczegóły kroków: odcinek pod złą nazwą w swoim katalogu sezonu tylko zmienia nazwę, a katalog
-// zostaje; `Season 1` obok `Season 01` oddaje odcinki i idzie do kosza — także w katalogu serialu,
-// który zmienia nazwę, a kosz dostaje go już pod nową; paczka z dwoma sezonami nie jest katalogiem
-// sezonu, więc jej odcinki idą po jednym. `Extras` nie jest sezonem; katalog z samym `tvshow.nfo`
-// to serial; paczka bez odcinków z kodem nie jest pozycją.
-TRIAL("Seriale: szczegóły kroków") {
+// Details of the steps: an episode under a wrong name in its own season directory is only renamed,
+// and the directory stays; "Season 1" next to "Season 01" gives up its episodes and goes to the
+// trash, also inside a series directory that is renamed, where the trash gets it under the new
+// name; a pack with two seasons is no season directory, so its episodes go one by one. "Extras" is
+// not a season; a directory with only a tvshow.nfo is a series; a pack without coded episodes is
+// no item.
+TRIAL("Series: details of the steps") {
     const stdfs::path root = nooked("twa-seriale-szczegoly");
 
     put(root, "Tale (2010)/Season 01/tale.s01e01.mkv");
@@ -900,9 +946,10 @@ TRIAL("Seriale: szczegóły kroków") {
     same(told(at(made, "Zed.1999.720p")->steps), std::string{"Zed.1999.720p -> Zed (1999)"});
 }
 
-// Plan niczego nie pisze, a wykonany i cofnięty serial wraca co do bajtu — paczka z kosza, katalog
-// serialu pod dawną nazwą, odcinki pod dawnymi nazwami w dawnych katalogach.
-TRIAL("Seriale: wykonanie i cofnięcie wracają co do bajtu") {
+// The plan writes nothing, and a series carried out and undone comes back byte for byte: the pack
+// from the trash, the series directory under its old name, the episodes under their old names in
+// their old directories.
+TRIAL("Series: execution and undo come back byte for byte") {
     const stdfs::path root = nooked("twa-seriale-cofniecie");
 
     put(root, "Show.2005.720p/Show.S01E01.mkv", "jeden");
@@ -949,9 +996,9 @@ TRIAL("Seriale: wykonanie i cofnięcie wracają co do bajtu") {
     ought(surveyed(root) == after);
 }
 
-// Dopasowanie nie pyta o serial źródeł, które seriali nie znają, i nie zapisuje pustej odpowiedzi
-// w pamięci — źródło seriali dodane później (L9b) zapyta od nowa.
-TRIAL("Seriale: dopasowanie nie pyta o serial źródeł filmowych i nie pamięta pustki") {
+// Matching does not ask sources that know no series about a series, and does not save an empty
+// answer in the cache, so a series source added later asks afresh.
+TRIAL("Series: matching does not ask film sources about a series and does not cache emptiness") {
     const stdfs::path root = nooked("twa-seriale-dopasowanie");
 
     put(root, "Fargo.S01E01.mkv");
@@ -975,13 +1022,14 @@ TRIAL("Seriale: dopasowanie nie pyta o serial źródeł filmowych i nie pamięta
     ought(memory.find("zodiac.mkv") != std::string::npos);
     ought(memory.find("Fargo") == std::string::npos);
 
-    // Źródło filmowe odcinków nie zna: odpowiada pustą listą, nie odmową.
+    // A film source knows no episodes: it answers with an empty list, not a refusal.
     ought(source->episodes(Candidate{}, 1, Tongue{}).await().empty());
 }
 
-// Okno planu mówi o serialu, ile odcinków niesie i ile zostaje przez zajęte miejsce. Serial, którego
-// katalog stoi na swoim miejscu, zaczyna się wierszem tego katalogu, a pod nim jadą odcinki.
-TRIAL("Seriale: okno planu mówi o odcinkach i kolizjach serialu") {
+// The plan dialog says of a series how many episodes it carries and how many stay put because their
+// place is taken. A series whose directory is already in place starts with that directory's row,
+// with the episodes below it.
+TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
     const stdfs::path root = nooked("twa-seriale-okno");
 
     put(root, "Show (2005)/Season 01/Show S01E01.mkv");
@@ -999,8 +1047,8 @@ TRIAL("Seriale: okno planu mówi o odcinkach i kolizjach serialu") {
     ought(anywhere(stage.seen(), native("Show (2005)/Season 01/Show S01E02.mkv")));
     ought(anywhere(seen, "Show (2005) · recognized from the folder name, certainty high · 3 episodes · stay put, their target is taken: 1"));
 
-    // Serial bez kolizji o nich nie mówi — także gdy w planie koliduje film. Serial, z którego nie idzie
-    // nic, mówi tym samym zdaniem, a nie „cel zajęty".
+    // A series without clashes does not mention them, even when a film clashes in the plan. A series
+    // from which nothing goes says the same sentence, not "target taken".
     const stdfs::path other = nooked("twa-seriale-okno-czysto");
 
     put(other, "Show.2005.S01E01.mkv");
@@ -1024,11 +1072,12 @@ TRIAL("Seriale: okno planu mówi o odcinkach i kolizjach serialu") {
     ought(anywhere(blocked.seen(), "Show (2005) · recognized from the folder name, certainty high · 2 episodes · stay put, their target is taken: 1"));
 }
 
-// --- Wrzucenie -------------------------------------------------------------------------------------
+// --- Drop in -------------------------------------------------------------------------------------
 
-// Paczka sezonu wrzucona na bibliotekę, która ma już ten serial, dokłada odcinki do jego katalogu
-// sezonu — choć paczka roku nie zna, a katalog go ma. Śmieci paczki zostają w pobranych.
-TRIAL("Seriale: wrzucona paczka dokłada odcinki do serialu, który już stoi") {
+// A season pack dropped onto a library that already has the series adds its episodes to the series'
+// season directory, though the pack does not know the year and the directory does. The pack's litter
+// stays among the downloads.
+TRIAL("Series: a dropped pack adds episodes to a series that already exists") {
     const Ground ground{"twa-seriale-wrzut-paczka"};
 
     put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv");
@@ -1053,12 +1102,9 @@ TRIAL("Seriale: wrzucona paczka dokłada odcinki do serialu, który już stoi") 
                      " | @/Show.S01.720p/Show.S01E02.720p.en.srt => Show (2005)/Season 01/Show S01E02.en.srt"});
 }
 
-// Katalog serialu i odcinek luzem wrzucone razem to jedna pozycja: katalogi powstają, odcinki idą do
-// sezonów, a katalog serialu przynosi swoje pliki i pliki swoich sezonów. Wykonanie przez F6
-// przenosi, a cofnięcie kładzie przyniesione do kosza.
-// Wrzucenie za kandydatem (L9b2): tvshow.nfo, które przychodzi z wrzucanym katalogiem, uzupełnia się,
-// a NFO odcinka powstaje nowe.
-TRIAL("Seriale: wrzucenie za kandydatem uzupełnia przyniesione tvshow.nfo") {
+// Dropping in after a candidate: a tvshow.nfo that comes with the dropped directory is filled in, and
+// the episode's NFO file is created new.
+TRIAL("Series: dropping in after a candidate fills in the brought tvshow.nfo") {
     const Ground ground{"twa-seriale-wrzut-nfo"};
 
     const stdfs::path home = ground.down / "Firefly (2002-2003)";
@@ -1080,7 +1126,10 @@ TRIAL("Seriale: wrzucenie za kandydatem uzupełnia przyniesione tvshow.nfo") {
     ought(steps.find("nfo Firefly (2002-2003)/Season 01/Firefly S01E01 - Serenity.nfo") != std::string::npos);
 }
 
-TRIAL("Seriale: wrzucony katalog serialu z odcinkiem luzem to jedna pozycja") {
+// A series directory and a loose episode dropped together are one item: the directories are
+// created, the episodes go to the seasons, and the series directory brings its own files and those
+// of its seasons. Execution with F6 moves them, and undo puts the brought files in the trash.
+TRIAL("Series: a dropped series directory with a loose episode is one item") {
     const Ground ground{"twa-seriale-wrzut-katalog"};
 
     const stdfs::path home = ground.down / "Firefly (2002-2003)";
@@ -1122,9 +1171,10 @@ TRIAL("Seriale: wrzucony katalog serialu z odcinkiem luzem to jedna pozycja") {
     ought(surveyed(ground.root) == before);
 }
 
-// Wrzucenie serialu bez roku, którego biblioteka nie ma, jest do potwierdzenia: każda rzecz leci tak,
-// jak jest, osobno. Odcinek z zajętym miejscem w serialu pewnym staje w kolizjach, reszta idzie.
-TRIAL("Seriale: wrzucenie niepewne leci tak, jak jest, a zajęty odcinek staje w kolizjach") {
+// Dropping in a series without a year that the library does not have needs confirming: each thing
+// goes as it is, separately. An episode whose place is taken in a certain series goes into the
+// clashes, and the rest goes.
+TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into the clashes") {
     const Ground ground{"twa-seriale-wrzut-niepewne"};
 
     const stdfs::path first = put(ground.down, "Lost.S01E01.mkv");
@@ -1155,11 +1205,12 @@ TRIAL("Seriale: wrzucenie niepewne leci tak, jak jest, a zajęty odcinek staje w
     ought(clashing.clashes.front().from == std::vector<stdfs::path>{taken});
 }
 
-// Szczegóły wrzucenia: dwa wydania tego samego odcinka — pierwsze idzie, drugie ma zajęte; napisy
-// z zajętym miejscem zatrzymują odcinek; plik w miejscu katalogu sezonu też. Katalog serialu przynosi
-// swoje pliki, ale nie ukryte, nie te, które w bibliotece już są, i nie odcinek ze swojego korzenia
-// drugi raz; z dwóch katalogów pierwszego sezonu plik o tej samej nazwie przychodzi raz.
-TRIAL("Seriale: szczegóły wrzucenia") {
+// Details of dropping in: two releases of the same episode, where the first goes and the second
+// finds its place taken; subtitles with a taken place stop the episode; so does a file in place of
+// the season directory. A series directory brings its files, but not hidden ones, not those already
+// in the library, and not an episode from its own root a second time; of two first-season
+// directories, a file of the same name comes once.
+TRIAL("Series: details of dropping in") {
     const Ground ground{"twa-seriale-wrzut-szczegoly"};
 
     put(ground.root, "Show (2005)/Season 01/Show S01E05.srt", "sierota");
@@ -1199,11 +1250,11 @@ TRIAL("Seriale: szczegóły wrzucenia") {
                      " | @/Show (2005)/S01/folder.jpg => Show (2005)/Season 01/folder.jpg"});
 }
 
-// Wrzucenie, z którego nie przyjdzie nic, bo każdy odcinek ma zajęte miejsce, jest kolizją. Serial
-// niepewny leci tak, jak jest, i nie zbiera kolizji odcinków. Serial z biblioteki jest kotwicą tylko
-// wtedy, gdy jest serialem pod nazwą z układu: film o tym samym tytule nią nie jest, katalog serialu
-// z bałaganu też nie. Paczka bez odcinków z kodem nie jest serialem.
-TRIAL("Seriale: kolizja całego wrzucenia, kotwice i paczka bez odcinków") {
+// A drop from which nothing will arrive, because every episode's place is taken, is a clash. An
+// uncertain series goes as it is and collects no episode clashes. A series in the library is an
+// anchor only when it is a series under the layout's name: a film of the same title is not, and
+// neither is a messy series directory. A pack without coded episodes is no series.
+TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes") {
     const Ground ground{"twa-seriale-wrzut-kotwice"};
 
     put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv");
@@ -1247,15 +1298,17 @@ TRIAL("Seriale: kolizja całego wrzucenia, kotwice i paczka bez odcinków") {
     ought(!bonus.placements.front().recognition.has_value());
 }
 
-// --- Odcinki ze źródła (L9b) --------------------------------------------------------------------
+// --- Episodes from the source --------------------------------------------------------------------
 
-// Serial za kandydatem bierze ze źródła zakres lat zakończonego serialu i tytuły odcinków w języku
-// oryginału; plik z dwoma odcinkami — tytuł pierwszego, odcinek bez tytułu u źródła — tytuł z dysku.
-// Postęp liczy pytania. Pamięć odcinków w `.twa/episodes.json` sprawia, że drugie dopasowanie nie
-// pyta źródła ani o serial, ani o sezony (i nie przepisuje pamięci); odcinek, którego pamięć nie zna,
-// i inny język pytają o swój sezon od nowa, a odcinek, którego nie zna i źródło, zostaje przy nazwie
-// z dysku. Kandydat źródła, którego w przebiegu nie ma, bierze to, co pamięć wie, i nikogo nie pyta.
-TRIAL("Seriale: kandydat ze źródła daje lata i tytuły odcinków, pamięć oszczędza pytań") {
+// A series following a candidate takes from the source the range of years of a finished series and
+// the episode titles in the original language; a file with two episodes takes the first one's title,
+// an episode without a title at the source keeps the title from disk. The progress counts the
+// questions. The episode cache in .twa/episodes.json makes a second match ask the source about
+// neither the series nor the seasons (and leaves the cache unwritten); an episode the cache does not
+// know, and another language, ask about their season afresh, and an episode the source does not know
+// either keeps its name from disk. A candidate of a source absent from the run takes what the cache
+// knows and asks nobody.
+TRIAL("Series: a candidate from the source gives years and episode titles, and the cache saves questions") {
     const stdfs::path root = nooked("twa-seriale-zrodlo");
 
     put(root, "Breaking.Bad.S01E01.720p.mkv");
@@ -1311,7 +1364,8 @@ TRIAL("Seriale: kandydat ze źródła daje lata i tytuły odcinków, pamięć os
 
     put(root, "Breaking.Bad.S02E07.mkv");
 
-    // Bez sieci (soczewka, L4) nowy odcinek nie pyta o swój sezon — mówi sama pamięć.
+    // Offline (as the lens runs), a new episode does not ask about its season; the cache alone
+    // answers.
     Search quiet = shown(source);
 
     quiet.offline = true;
@@ -1321,9 +1375,9 @@ TRIAL("Seriale: kandydat ze źródła daje lata i tytuły odcinków, pamięć os
     same(source->sought.load(), 1);
     same(source->aired.load(), 2);
 
-    // Przebieg bez źródła kandydata — wyłączonego w ustawieniach (L4): jego kandydaci z pamięci nie
-    // wracają, więc serial zostaje do potwierdzenia, a pytanie idzie do źródła, które wolno pytać.
-    // Odcinków nikt nie pyta.
+    // A run without the candidate's source, turned off in the settings: its candidates do not come
+    // back from the cache, so the series needs confirming, and the question goes to the source that
+    // may be asked. Nobody is asked about episodes.
     const auto other = std::make_shared<Showing>(std::vector<Candidate>{}, "other");
     const Plan without = matched(plan(film(root)), shown(other), twa::codecs::json()).await();
 
@@ -1349,9 +1403,10 @@ TRIAL("Seriale: kandydat ze źródła daje lata i tytuły odcinków, pamięć os
     ought(told(translated.placements.front().steps).find("Breaking Bad S01E01 - Episode 1x1.mkv") != std::string::npos);
 }
 
-// Źródło, które o serial odmawia, staje w kłopotach planu, a odcinki i tak przychodzą — bez języka
-// oryginału tytułem jest tytuł w języku. Lata zostają z kandydata. Bez szczegółów pamięć pyta znowu.
-TRIAL("Seriale: odmowa szczegółów to kłopot, a tytuły odcinków i tak przychodzą") {
+// A source that refuses the series goes into the plan's hitches, and the episodes come anyway;
+// without the original language, the title is the one in the chosen language. The years stay from
+// the candidate. Without details, the cache asks again.
+TRIAL("Series: a refusal of details is a hitch, and the episode titles come anyway") {
     const stdfs::path root = nooked("twa-seriale-zrodlo-odmowa");
 
     put(root, "Lost.S01E01.mkv");
@@ -1374,8 +1429,9 @@ TRIAL("Seriale: odmowa szczegółów to kłopot, a tytuły odcinków i tak przyc
     same(source->detailed.load(), 2);
 }
 
-// Wybór kandydata w oknie planu też bierze ze źródła lata i tytuły odcinków, zanim okno pokaże plan.
-TRIAL("Seriale: wybór kandydata w oknie daje tytuły odcinków") {
+// Picking a candidate in the plan dialog also takes the years and episode titles from the source,
+// before the dialog shows the plan.
+TRIAL("Series: picking a candidate in the dialog gives the episode titles") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-seriale-zrodlo-okno");
@@ -1402,15 +1458,16 @@ TRIAL("Seriale: wybór kandydata w oknie daje tytuły odcinków") {
                      " | nfo Fargo (2008-2013)/tvshow.nfo | nfo Fargo (2008-2013)/Season 01/season.nfo"
                      " | nfo Fargo (2008-2013)/Season 01/Fargo S01E01 - Episode 1x1.nfo"});
 
-    // Wiersz stanu mówi o NFO serialu liczbami, a nie wypisuje każdego pliku (L9b2).
+    // The status line reports a series' NFO files as counts instead of listing every file.
     ought(anywhere(stage.seen(), "NFO new: 3, filled in: 0"));
     ought(!anywhere(stage.seen(), "new NFO: tvshow.nfo"));
 }
 
-// Lata trwającego serialu pamięć trzyma tydzień, potem pyta źródło od nowa; zakończonego — nie pyta
-// więcej. Pamięć z innej wersji to pamięć pusta. Przerwanie zatrzymuje pytania o odcinki. Dwa pliki tego samego odcinka pod różnymi tytułami
-// z dysku dostają od źródła ten sam tytuł — i dopiero wtedy kolidują.
-TRIAL("Seriale: pamięć lat trwającego serialu, przerwanie i kolizja z tytułów ze źródła") {
+// The cache keeps the years of a running series for a week, then asks the source again; for a
+// finished one it does not ask any more. A cache from another version is an empty cache. A halt
+// stops the questions about episodes. Two files of the same episode under different titles from
+// disk get the same title from the source, and only then do they clash.
+TRIAL("Series: the cache of a running series' years, a halt, and a clash from the source's titles") {
     const auto aged = [](const stdfs::path& root) {
         const stdfs::path where = root / ".twa" / "episodes.json";
         const std::string was = inside(where);
@@ -1451,7 +1508,7 @@ TRIAL("Seriale: pamięć lat trwającego serialu, przerwanie i kolizja z tytuł�
 
     same(finished->detailed.load(), 1);
 
-    // Pamięć z innej wersji to pamięć pusta.
+    // A cache from another version is an empty cache.
     const stdfs::path where = ended / ".twa" / "episodes.json";
     const std::string was = inside(where);
 
@@ -1461,7 +1518,7 @@ TRIAL("Seriale: pamięć lat trwającego serialu, przerwanie i kolizja z tytuł�
 
     same(finished->detailed.load(), 2);
 
-    // Przerwanie w trakcie pytań o odcinki: drugi sezon nie idzie.
+    // A halt during the questions about episodes: the second season is not asked about.
     const stdfs::path halted = nooked("twa-seriale-zrodlo-przerwane");
 
     put(halted, "Dark.S01E01.mkv");
@@ -1476,7 +1533,8 @@ TRIAL("Seriale: pamięć lat trwającego serialu, przerwanie i kolizja z tytuł�
 
     same(stopped->aired.load(), 1);
 
-    // Dwa wydania tego samego odcinka z różnymi tytułami z dysku — kolizja dopiero z tytułu ze źródła.
+    // Two releases of the same episode with different titles from disk: the clash comes only from the
+    // source's title.
     const stdfs::path twins = nooked("twa-seriale-zrodlo-kolizja");
 
     put(twins, "Dark.S01E01.Alpha.mkv");
@@ -1491,10 +1549,10 @@ TRIAL("Seriale: pamięć lat trwającego serialu, przerwanie i kolizja z tytuł�
     same(clashing.clashes.size(), std::size_t{1});
 }
 
-// Katalog serialu ze znacznikiem Jellyfina albo Plexa (`[tvdbid-…]`, `{tvdb-…}`) to katalog z układu:
-// nie zmienia nazwy, a odcinek luzem dokłada się do niego, zamiast zakładać obok drugi katalog bez
-// znacznika.
-TRIAL("Seriale: katalog serialu ze znacznikiem zostaje i przyjmuje odcinki") {
+// A series directory with a Jellyfin or Plex tag ([tvdbid-...], {tvdb-...}) is a layout directory:
+// it is not renamed, and a loose episode is added to it instead of creating a second directory
+// without the tag next to it.
+TRIAL("Series: a series directory with a tag stays and takes in episodes") {
     const stdfs::path root = nooked("twa-seriale-znacznik");
 
     put(root, "Show (2005) [tvdbid-1]/Season 01/Show S01E01.mkv");
@@ -1509,7 +1567,8 @@ TRIAL("Seriale: katalog serialu ze znacznikiem zostaje i przyjmuje odcinki") {
     same(slashed(show->to), std::string{"Show (2005) [tvdbid-1]"});
     same(told(show->steps), std::string{"Show.2005.S01E02.mkv -> Show (2005) [tvdbid-1]/Season 01/Show S01E02.mkv"});
 
-    // Znacznik w środku nazwy też: bez niego i bez odstępu przed nim zostaje nazwa z układu.
+    // A tag in the middle of the name too: without the tag and the space before it, what is left is
+    // the layout's name.
     const stdfs::path middle = nooked("twa-seriale-znacznik-srodek");
 
     put(middle, "Show {tvdb-1} (2005)/Season 01/Show S01E01.mkv");
@@ -1521,8 +1580,9 @@ TRIAL("Seriale: katalog serialu ze znacznikiem zostaje i przyjmuje odcinki") {
     same(slashed(at(inner, "Show {tvdb-1} (2005)")->to), std::string{"Show {tvdb-1} (2005)"});
 }
 
-// Klucz tytułu serialu jest bez wielkości liter także poza ASCII: `ŚWIAT…` i `Świat…` to jeden serial.
-TRIAL("Seriale: klucz tytułu bez wielkości liter Unicode") {
+// The title key of a series ignores case outside ASCII too: "ŚWIAT..." and "Świat..." are one
+// series.
+TRIAL("Series: the title key ignores Unicode case") {
     const stdfs::path root = nooked("twa-seriale-unicode");
 
     put(root, "Świat.według.Kiepskich.S01E01.mkv");

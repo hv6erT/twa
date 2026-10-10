@@ -18,8 +18,6 @@
 
 namespace twa::ui {
 
-// **Udostępnianie na ekranie** (S1c): okna udostępniania i rozmowa z demonem twad. Klasa ekranu
-// jak `Mailroom` — zagnieżdżona, bo prowadzi okna ekranu i wrzucenie pobranego do biblioteki (L8).
 class Panels::Shareroom {
 public:
     explicit Shareroom(Panels& panels);

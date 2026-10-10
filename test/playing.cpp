@@ -23,10 +23,11 @@
 
 #include "proving.hpp"
 
-// **Muzyka ze znaczników** (L12): album z głosu utworów, utwór ze swoich znaczników, płyty w katalogach
-// i w znacznikach, pewność z głosu. Znaczniki podaje udawany dostawca szwu (`tagger.hpp`), więc skan
-// idzie prawdziwą drogą przez dysk i szew, bez plików dźwiękowych. Jedna próba na końcu idzie przez
-// prawdziwy rozbiór talcite-tags, na MP3 od cudzego narzędzia.
+// Music from tags: an album from the vote of its tracks, a track from its own tags, discs in
+// directories and in tags, certainty from the vote. The tags come from a fake provider behind the
+// seam (`tagger.hpp`), so the scan takes the real path through the disk and the seam, without audio
+// files. One trial at the end goes through the real talcite-tags parser, on an MP3 made by a
+// third-party tool.
 
 using namespace twa::shelf;
 
@@ -37,6 +38,7 @@ namespace stdfs = std::filesystem;
 struct Tree {
     stdfs::path root;
 
+    // A fresh, empty directory under the system's temporary directory.
     Tree() {
         static std::atomic<int> counted{0};
 
@@ -48,6 +50,7 @@ struct Tree {
         stdfs::create_directories(root, why);
     }
 
+    // Removes the directory with everything in it.
     ~Tree() {
         std::error_code why;
 
@@ -57,6 +60,7 @@ struct Tree {
     Tree(const Tree&) = delete;
     Tree& operator=(const Tree&) = delete;
 
+    // Creates a file at a UTF-8 path relative to the root, with its directories, and returns its path.
     stdfs::path file(const std::string& relative, const std::string& content) const {
         const stdfs::path where = root / talcite::fs::from_string(relative);
 
@@ -69,15 +73,18 @@ struct Tree {
         return where;
     }
 
+    // A music library in the Plex layout rooted at the tree.
     [[nodiscard]] Library shelf() const { return Library{root, Layout::plex, Realm::music}; }
 
-    // Ścieżka w drzewie z napisu UTF-8 — nie z dosłownego napisu w `std::filesystem::path`, który pod
-    // Windows czyta stronę kodową systemu i gubi polskie litery.
+    // A path in the tree from UTF-8 text, not from a literal passed to std::filesystem::path, which on
+    // Windows reads the system code page and loses non-ASCII letters.
     [[nodiscard]] stdfs::path at(const std::string& relative) const { return root / talcite::fs::from_string(relative); }
 };
 
+// A path as UTF-8 text.
 [[nodiscard]] std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
+// The item whose file name is `name`, or null.
 [[nodiscard]] const Item* item(const std::vector<Item>& all, const std::string& name) {
     for (const Item& one : all)
         if (text(one.path.filename()) == name) return &one;
@@ -87,7 +94,7 @@ struct Tree {
 
 }
 
-TRIAL("Muzyka: album i utwory ze znaczników, choć katalog i pliki nazywają się byle jak") {
+TRIAL("Music: album and tracks from tags, although the directory and files have arbitrary names") {
     const Tree tree;
 
     tree.file("Nowy folder/track01.mp3", id3("The Wall", "Pink Floyd", "1/26", "In the Flesh?", "id3v2|TDRC|2011\nid3v2|TDOR|1979\n"));
@@ -103,7 +110,7 @@ TRIAL("Muzyka: album i utwory ze znaczników, choć katalog i pliki nazywają si
         same(album->card.identity.title, std::string{"The Wall"});
         same(album->card.identity.by, std::string{"Pink Floyd"});
 
-        // Rok pierwszego wydania, nie remasteru.
+        // The year of the first release, not of the remaster.
         ought(album->card.identity.years.from == 1979);
     }
 
@@ -129,7 +136,7 @@ TRIAL("Muzyka: album i utwory ze znaczników, choć katalog i pliki nazywają si
     }
 }
 
-TRIAL("Muzyka: ten sam identyfikator MusicBrainz u wszystkich utworów daje pewność wysoką, niezgoda — niską") {
+TRIAL("Music: the same MusicBrainz id in all tracks gives high certainty, disagreement gives low") {
     const Tree tree;
     const std::string id = "id3v2|TXXX:MusicBrainz Album Id|album-id\n";
 
@@ -148,7 +155,7 @@ TRIAL("Muzyka: ten sam identyfikator MusicBrainz u wszystkich utworów daje pewn
     ought(torn && torn->identity.title == "Większość");
     ought(torn && torn->certainty == Certainty::low);
 
-    // Zgodne nazwy przy różnych identyfikatorach to dwa wydania pod jednym tytułem — pewność średnia.
+    // Matching names with different ids are two releases under one title: fair certainty.
     tree.file("Dwa wydania/1.mp3", id3("A", "B", "1", "Jeden", id));
     tree.file("Dwa wydania/2.mp3", id3("A", "B", "2", "Dwa", "id3v2|TXXX:MusicBrainz Album Id|inne-id\n"));
 
@@ -157,9 +164,9 @@ TRIAL("Muzyka: ten sam identyfikator MusicBrainz u wszystkich utworów daje pewn
     ought(mixed && mixed->certainty == Certainty::fair);
 }
 
-// Plik bez żadnego znacznika nie głosuje i nie udaje, że coś powiedział: zgoda reszty zostaje zgodą,
-// a sam utwór idzie z nazwy.
-TRIAL("Muzyka: utwór bez znaczników nie psuje głosu i rozpoznaje się z nazwy") {
+// A file without any tag does not vote and does not pretend it said something: the agreement of
+// the rest stays an agreement, and the track itself goes by its name.
+TRIAL("Music: a track without tags does not spoil the vote and is recognized by its name") {
     const Tree tree;
 
     tree.file("Album/1.mp3", id3("Album", "X", "1", "Jeden"));
@@ -176,7 +183,7 @@ TRIAL("Muzyka: utwór bez znaczników nie psuje głosu i rozpoznaje się z nazwy
     ought(bare && bare->evidence != std::vector<Evidence>{Evidence::tags});
 }
 
-TRIAL("Muzyka: płyty w katalogach CD1 i CD2 — z nazwy płyty, także bez znaczników") {
+TRIAL("Music: discs in directories CD1 and CD2 come from the disc name, also without tags") {
     const Tree tree;
 
     tree.file("Pink Floyd/The Wall/CD1/01 - In the Flesh.mp3", id3("The Wall", "Pink Floyd", "1", "In the Flesh?"));
@@ -186,7 +193,7 @@ TRIAL("Muzyka: płyty w katalogach CD1 i CD2 — z nazwy płyty, także bez znac
 
     same(albums.size(), std::size_t{1});
 
-    // Płyta nie jest pozycją: w albumie nie ma utworów luzem, a katalogi płyt pozycjami nie są.
+    // A disc is not an item: the album has no loose tracks, and disc directories are not items.
     ought(scanned(tree.at("Pink Floyd/The Wall"), tree.shelf(), faked()).empty());
 
     for (const twa::codecs::Readers& readers : {faked(), twa::codecs::Readers{}}) {
@@ -205,7 +212,7 @@ TRIAL("Muzyka: płyty w katalogach CD1 i CD2 — z nazwy płyty, także bez znac
     }
 }
 
-TRIAL("Muzyka: kilka płyt w jednym katalogu ze znaczników; jedna płyta płyt nie numeruje") {
+TRIAL("Music: several discs in one directory from tags; a single disc gets no disc numbers") {
     const Tree tree;
 
     tree.file("Dwie/a.mp3", id3("Dwie", "X", "1", "A", "id3v2|TPOS|1/2\n"));
@@ -226,7 +233,7 @@ TRIAL("Muzyka: kilka płyt w jednym katalogu ze znaczników; jedna płyta płyt 
     ought(one.size() == 1 && !one.front().card.identity.disc);
 }
 
-TRIAL("Muzyka: składanka bez wykonawcy albumu to Various Artists, bez składanki — pierwszy wykonawca") {
+TRIAL("Music: a compilation without an album artist is Various Artists, otherwise the first artist") {
     const Tree tree;
 
     tree.file("Składanka/1.mp3", "id3v2|TALB|Hity\nid3v2|TPE1|Ktoś\nid3v2|TRCK|1\nid3v2|TCMP|1\n");
@@ -240,11 +247,11 @@ TRIAL("Muzyka: składanka bez wykonawcy albumu to Various Artists, bez składank
     ought(various != nullptr && various->card.identity.by == "Various Artists");
     ought(solo != nullptr && solo->card.identity.by == "Ona");
 
-    // Składanka trafia też do opisu albumu, jak gatunki i identyfikatory.
+    // The compilation flag also goes into the album's description, like genres and ids.
     ought(various != nullptr && various->card.description.get<bool>(Trait::compilation) != nullptr);
 }
 
-TRIAL("Muzyka: opis albumu i utworu ze znaczników — gatunki i identyfikatory MusicBrainz") {
+TRIAL("Music: album and track description from tags, with genres and MusicBrainz ids") {
     const Tree tree;
 
     tree.file("Album/1.mp3", id3("Album", "W", "1", "Jeden",
@@ -273,7 +280,7 @@ TRIAL("Muzyka: opis albumu i utworu ze znaczników — gatunki i identyfikatory 
     }
 }
 
-TRIAL("Muzyka: bez szwu znaczników album i utwór idą z nazw, jak dotąd") {
+TRIAL("Music: without a tag seam the album and the track go by their names") {
     const Tree tree;
 
     tree.file("Band/Album (1999)/05 - Song.mp3", id3("Inny", "Ktoś", "9", "Inny tytuł"));
@@ -291,7 +298,7 @@ TRIAL("Muzyka: bez szwu znaczników album i utwór idą z nazw, jak dotąd") {
     ought(known && known->evidence == std::vector<Evidence>{Evidence::name});
 }
 
-TRIAL("Muzyka: album z samymi płytami w podkatalogach jest albumem także w korzeniu półki") {
+TRIAL("Music: an album with only discs in subdirectories is an album also at the shelf root") {
     const Tree tree;
 
     tree.file("Podwójny/CD1/01 - A.mp3", "x");
@@ -301,7 +308,7 @@ TRIAL("Muzyka: album z samymi płytami w podkatalogach jest albumem także w kor
 
     ought(albums.size() == 1 && albums.front().card.identity.kind == Kind::album);
 
-    // Katalogi płyt pod albumem w korzeniu też nie są pozycjami — ani albumami nazwanymi „CD1".
+    // Disc directories under an album at the root are not items either, nor albums named "CD1".
     ought(scanned(tree.at("Podwójny"), tree.shelf(), {}).empty());
 
     const std::vector<Item> second = scanned(tree.at("Podwójny/CD2"), tree.shelf(), {});
@@ -309,9 +316,9 @@ TRIAL("Muzyka: album z samymi płytami w podkatalogach jest albumem także w kor
     ought(second.size() == 1 && second.front().card.identity.disc == 2);
 }
 
-// Album z katalogami płyt jest albumem na kilka płyt, choćby żaden znacznik tego nie mówił — więc utwór
-// leżący luzem obok katalogów zachowuje numer płyty ze swoich znaczników.
-TRIAL("Muzyka: utwór luzem obok katalogów płyt bierze numer płyty ze znaczników") {
+// An album with disc directories is an album on several discs even if no tag says so, so a track
+// lying loose next to the directories keeps the disc number from its tags.
+TRIAL("Music: a loose track next to disc directories takes its disc number from tags") {
     const Tree tree;
 
     tree.file("Album/Intro.mp3", id3("Album", "X", "1", "Intro", "id3v2|TPOS|1\n"));
@@ -323,7 +330,7 @@ TRIAL("Muzyka: utwór luzem obok katalogów płyt bierze numer płyty ze znaczni
     ought(loose.size() == 1 && loose.front().card.identity.disc == 1);
 }
 
-TRIAL("Muzyka: numer płyty bez liczby płyt też mówi, że płyt jest kilka") {
+TRIAL("Music: a disc number without a disc count also says there are several discs") {
     const Tree tree;
 
     tree.file("Album/a.mp3", id3("Album", "X", "1", "A", "id3v2|TPOS|1\n"));
@@ -334,10 +341,10 @@ TRIAL("Muzyka: numer płyty bez liczby płyt też mówi, że płyt jest kilka") 
     ought(tracks.size() == 2 && tracks[1].card.identity.disc == 2);
 }
 
-// Znaczniki czytają się raz na bieg: głos albumu i rozpoznanie utworów biorą z jednego odczytu. Głos
-// pyta najwyżej ośmiu utworów, rozłożonych równo po albumie — tu 7 pierwszych mówi „Wstęp", 13
-// pozostałych „Reszta"; osiem pierwszych z rzędu przegłosowałoby „Wstęp".
-TRIAL("Muzyka: znaczniki raz na bieg, a głos z ośmiu utworów rozłożonych po albumie") {
+// Tags are read once per run: the album's vote and the recognition of tracks take from one read.
+// The vote asks at most eight tracks, spread evenly over the album; here the first 7 tracks name
+// one album and the remaining 13 another, so the first eight in a row would have outvoted the rest.
+TRIAL("Music: tags once per run, and a vote of eight tracks spread over the album") {
     const Tree tree;
 
     tree.file("Krótki/1.mp3", id3("K", "X", "1", "A"));
@@ -364,7 +371,7 @@ TRIAL("Muzyka: znaczniki raz na bieg, a głos z ośmiu utworów rozłożonych po
     same(spread->asked.load(), 3 + 8);
 }
 
-TRIAL("Muzyka: utwór rozpoznany ze swoich znaczników mówi to w dowodach") {
+TRIAL("Music: a track recognized from its own tags says so in the evidence") {
     const Tree tree;
 
     tree.file("Album/x.mp3", id3("Album", "X", "4", "Czwarty"));
@@ -374,8 +381,8 @@ TRIAL("Muzyka: utwór rozpoznany ze swoich znaczników mówi to w dowodach") {
     ought(known && known->identity.number == 4 && known->evidence == std::vector<Evidence>{Evidence::tags});
 }
 
-// NFO jest opisem, który ktoś już poprawił — znaczniki dokładają tylko to, czego w nim nie ma.
-TRIAL("Muzyka: opis z album.nfo wygrywa ze znacznikami, a znaczniki dokładają brakujące") {
+// An NFO is a description someone has already corrected; tags add only what it lacks.
+TRIAL("Music: the description from album.nfo beats the tags, and the tags add what is missing") {
     const Tree tree;
 
     tree.file("Album/1.mp3", id3("Album", "W", "1", "Jeden", "id3v2|TCON|Jazz\nid3v2|TXXX:MusicBrainz Album Id|album-id\n"));
@@ -415,6 +422,7 @@ constexpr std::string_view mp3_v24 =
     "422965244d5a144891223d50341dcb035ffffffffff897acef12f59de25eb3bc4b4c414d45332e313030555555555555"
     "55";
 
+// The bytes written as hex digits.
 [[nodiscard]] std::string bytes_of(std::string_view hex) {
     std::string made;
 
@@ -425,9 +433,9 @@ constexpr std::string_view mp3_v24 =
 
 }
 
-// Prawdziwy rozbiór na MP3 od ffmpeg z mutagen: tytuł i numer utworu z ID3v2.4. Albumu plik nie podaje,
-// więc album zostaje z nazwy katalogu.
-TRIAL("Muzyka: prawdziwy rozbiór talcite-tags na MP3 w albumie") {
+// A real parse of an MP3 made by ffmpeg and mutagen: title and track number from ID3v2.4. The file
+// gives no album, so the album stays from the directory name.
+TRIAL("Music: the real talcite-tags parser on an MP3 in an album") {
     const Tree tree;
 
     tree.file("Zespół/Płyta (2001)/plik.mp3", bytes_of(mp3_v24));

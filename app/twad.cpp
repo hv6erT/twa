@@ -20,14 +20,17 @@
 #include "digest.hpp"
 #endif
 
-// **Demon udostępniania — start i nic więcej.** Zaproszenia mieszkają w katalogu użytkownika twa
-// (`share`), blokada i gniazdo w katalogu ulotnym tego użytkownika (`twa`). Co demon robi, wie
-// `served`; przy logowaniu wstaje ten sam program, póki coś jest czynne. Biorący łączą się na
-// wszystkich adresach tego komputera (IPv6 i IPv4 jednym gniazdem), uzgodnienie to CPace na słowie,
-// szyfry z systemu; majak na znanym porcie odpowiada w tej sieci, a port na routerze otwiera
-// `routed` (PCP, NAT-PMP, UPnP IGD). Pobiera też: zlecenia z twa idą w tle, po kolei, z wznowieniem. Kod wyjścia: 0 — skończył, 1 — inna kopia już działa, 2 — nie dało się wstać.
+// The sharing daemon: startup and nothing more. Invitations live in twa's user directory (`share`),
+// the lock and the socket in that user's runtime directory (`twa`). What the daemon does is up to
+// `served`; at login the same program starts again as long as something is active. Takers connect on
+// every address of this computer (IPv6 and IPv4 on one socket), the handshake is CPace over the
+// shared word, and the ciphers come from the system; a beacon on a known port answers on the local
+// network, and `routed` opens the port on the router (PCP, NAT-PMP, UPnP IGD). The daemon also
+// downloads: jobs from twa run in the background, one after another, with resumption. Exit code:
+// 0 - finished, 1 - another copy is already running, 2 - could not start.
 namespace {
 
+// The system's cipher provider: CNG on Windows, OpenSSL elsewhere.
 talcite::Seam<talcite::CipherProvider> ciphers() {
 #ifdef _WIN32
     return talcite::Seam<talcite::CipherProvider>{talcite::adapters::cng::cipher()};
@@ -36,7 +39,8 @@ talcite::Seam<talcite::CipherProvider> ciphers() {
 #endif
 }
 
-// IPv6 i IPv4 jednym gniazdem; system bez IPv6 (wyłączonym w jądrze albo w karcie) — samo IPv4.
+// The address to listen on: IPv6 and IPv4 on one socket, found by opening a trial listener; on a
+// system without IPv6 (disabled in the kernel or on the adapter), IPv4 alone.
 talcite::net::Address everywhere() {
     try {
         talcite::net::Listener probe{talcite::net::Address::any(talcite::net::Family::six, 0)};
@@ -51,9 +55,11 @@ talcite::net::Address everywhere() {
 
 }
 
+// Starts the daemon and maps how it ended to the exit code.
 int main() {
 #ifndef _WIN32
-    // Skróty z jądra, a gdzie go brak (kontener, okrojone jądro) — z libcrypto, jak TLS.
+    // Digests come from the kernel; where it lacks them (a container, a stripped-down kernel), from
+    // libcrypto, as TLS does.
     talcite::spared(talcite::adapters::openssl::digests());
 #endif
 
@@ -67,8 +73,8 @@ int main() {
         return 2;
     }
 
-    // Przy logowaniu wstaje ten sam program, z tego samego miejsca — chyba że ustawienie twa mówi,
-    // żeby nie wstawał. Ustawienia nieczytelne to domyślne: start przy logowaniu.
+    // At login the same program starts again from the same place, unless a twa setting says it
+    // should not. Unreadable settings count as the defaults: start at login.
     twa::Settings settings;
 
     try {
@@ -86,7 +92,8 @@ int main() {
 
     twa::share::Taking taking{twa::share::paced(cipher), cipher};
 
-    // Sito na to, co przychodzi, z ustawień twa; zmiana w twa dochodzi do demona pytaniem `sieve`.
+    // The filter for incoming items comes from twa's settings; a change made in twa reaches the
+    // daemon through the `sieve` request.
     taking.sieve = twa::share::sieve_of(settings);
 
     switch (twa::share::served(place, twa::codecs::json(), twa::share::Pace{}, serving, taking)) {

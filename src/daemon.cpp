@@ -28,36 +28,38 @@
 #include "presence.hpp"
 #include "serving.hpp"
 
-// **Demon udostępniania** (S1b): jeden na użytkownika, bez instalacji i bez praw administratora.
-// Uruchamia go twa, gdy jest coś do roboty, i zostaje po zamknięciu twa, póki jakieś zaproszenie
-// jest czynne. Tu: blokada jednej kopii, gniazdo lokalne w katalogu ulotnym, rozmowa z twa
-// i zaproszenia z ich zapisem. Sieć (uścisk, serwowanie, majak, router) dojdzie w następnych
-// częściach S1b — rozmowa ma już na nią miejsce.
+// The sharing daemon: one per user, with no installation and no administrator rights. twa starts it
+// when there is something to do, and it stays after twa closes as long as some invitation is
+// active. It holds the single-copy lock, the local socket in the runtime directory, the talk with
+// twa, and the invitations with their saved state; the network side (handshake, serving, beacon,
+// router) lives in its own parts, and the talk leaves room for it.
 //
-// **Wszystko na jednej pętli.** Obietnice gniazda kończą się w puli, a stan demona — zaproszenia,
-// rozmówcy, zapis — dotyka tylko wątek pętli (`on(loop)`), więc nie potrzebuje zamków.
+// Everything runs on one loop. Socket promises finish on the pool, but the daemon's state
+// (invitations, callers, saving) is touched only by the loop's thread (`on(loop)`), so it needs no
+// locks.
 //
-// **Rozmowa**: pytanie `{"id": n, "ask": "…", …}`, odpowiedź `{"re": n, "ok": …}` albo
-// `{"re": n, "error": "…"}`, zdarzenie `{"event": "…", …}` — do wszystkich rozmówców, po każdej
-// zmianie zaproszeń, także cudzej. Rozmówca, którego system nie potwierdzi jako tego samego
-// użytkownika, nie dostaje ani słowa. Na Windows system nie zawsze umie to powiedzieć (stary
-// system, Wine); wtedy chroni sam katalog gniazda, prywatny dla konta.
+// The talk: a request `{"id": n, "ask": "...", ...}`, a reply `{"re": n, "ok": ...}` or
+// `{"re": n, "error": "..."}`, and an event `{"event": "...", ...}` sent to every caller after each
+// change to the invitations, including changes made by someone else. A caller the system does not
+// confirm as the same user gets not a single word. On Windows the system cannot always tell (an old
+// system, Wine); then the socket's folder, private to the account, is the only protection.
 //
-// **Koniec**: na prośbę (`quit`) albo po ciszy — nikt nie rozmawia i żadne zaproszenie nie jest
-// czynne przez `Pace::idle`. Zapis w toku kończy się przed wyjściem.
+// The end: on request (`quit`) or after a silence, when nobody talks and no invitation is active
+// for `Pace::idle`. A save in progress finishes before the daemon exits.
 //
-// **Start przy logowaniu** (`Place::again`): póki coś jest czynne, demon stoi na liście programów
-// startujących z logowaniem użytkownika (`talcite::login`), żeby udostępnianie przeżyło ponowne
-// uruchomienie komputera; gdy nic nie jest czynne — schodzi z niej. Koniec na prośbę przy czynnym
-// zaproszeniu wpisu nie zdejmuje: zaproszenie dalej czeka. Kłopot z wpisem idzie zdarzeniem i nie
-// wraca co obrót — następna próba dopiero przy następnej zmianie.
+// Start at login (`Place::again`): while something is active, the daemon is on the list of programs
+// started when the user logs in (`talcite::login`), so that sharing survives a restart of the
+// computer; when nothing is active, it takes itself off. Quitting on request while an invitation is
+// active leaves the entry in place: the invitation is still waiting. A problem with the entry goes
+// out as an event and is not retried on every turn; the next attempt waits for the next change.
 //
-// **Znajomi** (S2c) mają swoją część (`Friendships`): demon daje im zapis, zdarzenia, znak komputera
-// i adresy, a serwer sięga przez demona po znajomego, który przyszedł. Majak odpowiada też na
-// etykiety znajomych, więc znajomy znajdzie nas w tej samej sieci bez adresu.
+// Friends have their own part (`Friendships`): the daemon gives it saving, events, this computer's
+// mark and addresses, and the server reaches through the daemon for a friend who has arrived. The
+// beacon also answers to friends' labels, so a friend on the same network finds us without an
+// address.
 //
-// **Skrzynki ze znajomymi** (S2d) mają swoją część (`Boxes`). Pytania o nie, na które odpowiedź
-// zależy od znajomego, odpowiadają później (`replying_`) — rozmowa z twa idzie w tym czasie dalej.
+// Boxes shared with friends have their own part (`Boxes`). Requests about them whose answer depends
+// on the friend are answered later (`replying_`), and the talk with twa goes on meanwhile.
 namespace twa::share {
 
 namespace {
@@ -71,8 +73,10 @@ using talcite::json::Member;
 using talcite::json::Object;
 using talcite::json::Value;
 
+// The current time, to the second, as invitations and fetches record it.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
+// The string held by a JSON value; empty when there is no value or it is not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
 struct Caller {
@@ -82,31 +86,42 @@ struct Caller {
 
 class Daemon : public std::enable_shared_from_this<Daemon>, public Keeper, public Holder, public Herald {
 public:
+    // The daemon over its place and its parts; nothing is opened until `opened`.
     Daemon(Place place, codecs::Json json, Pace pace, std::optional<Serving> serving, std::optional<Taking> taking,
            talcite::Loop& loop)
         : place_(std::move(place)), json_(std::move(json)), pace_(pace), serving_(std::move(serving)),
           taking_(std::move(taking)), loop_(loop), friendships_(*this, taking_, json_, pace_, loop_),
           boxes_(*this, friendships_, loop_) {}
 
+    // The box with the given id, or null; the box part keeps them.
     [[nodiscard]] Box* box(const std::string& id) override { return boxes_.box(id); }
 
+    // A friend proposed a new box: it is added, saved and announced.
     void suggested(Box made) override { boxes_.proposed(std::move(made)); }
 
+    // A box changed (agreement, closing, news of new files): save and announce.
     void boxed() override { boxes_.boxed(); }
 
+    // A box is gone: it is removed, saved and announced.
     void unboxed(const std::string& id) override { boxes_.unboxed(id); }
 
+    // A friendship ended: the boxes shared with that friend go with it.
     void parted(const std::string& kin) override { boxes_.forgotten(kin); }
 
+    // The friend with the given mark, or null.
     [[nodiscard]] Friend* kin(const std::string& id) override { return friendships_.kin(id); }
 
+    // A new friend from a request made in a talk on our invitation.
     void befriended(Friend made) override { friendships_.befriended(std::move(made)); }
 
+    // A friend changed (addresses, last talk): save and announce.
     void friended() override { friendships_.friended(); }
 
+    // The other side ended the friendship.
     void unfriended(const std::string& id) override { friendships_.unfriended(id); }
 
-    // Port serwera i adresy tego komputera: najpierw ze świata, potem z tej sieci.
+    // The server's port and this computer's addresses, to give to a friend: first those reachable
+    // from the outside world, then those on the local network.
     [[nodiscard]] Bearings bearings() override {
         Bearings made;
 
@@ -124,8 +139,10 @@ public:
         return made;
     }
 
+    // A part changed something it keeps: save everything.
     void stored() override { saved(); }
 
+    // The invitation whose code carries the given label, or null.
     [[nodiscard]] Invitation* labelled(const std::string& label) override {
         const auto found = std::find_if(invitations_.begin(), invitations_.end(),
                                         [&label](const Invitation& one) { return one.code.label == label; });
@@ -133,6 +150,7 @@ public:
         return found == invitations_.end() ? nullptr : &*found;
     }
 
+    // The invitation with the given id, or null.
     [[nodiscard]] Invitation* identified(const std::string& id) override {
         const auto found = std::find_if(invitations_.begin(), invitations_.end(),
                                         [&id](const Invitation& one) { return one.id == id; });
@@ -140,25 +158,31 @@ public:
         return found == invitations_.end() ? nullptr : &*found;
     }
 
-    // Serwer zmienił użycie albo dziennik zaproszenia: zapis i zdarzenie, jak po pytaniu z twa.
+    // The server changed an invitation's use or log: save and announce, as after a request from twa.
     void touched() override { changed(); }
 
+    // The fetch with the given id, or null.
     [[nodiscard]] Fetch* fetch(const std::string& id) override {
         const auto found = std::find_if(fetches_.all.begin(), fetches_.all.end(), [&id](const Fetch& one) { return one.id == id; });
 
         return found == fetches_.all.end() ? nullptr : &*found;
     }
 
+    // This computer's random identity, kept with the fetches.
     [[nodiscard]] const std::string& person() const override { return fetches_.person; }
 
-    // Pobieranie zmieniło zlecenie. Zmiana stanu — od razu; sam postęp — zapis i zdarzenie najwyżej
-    // dwa razy na sekundę, żeby kawałki po 8 MiB w szybkiej sieci nie zalewały dysku i rozmówców.
+    // The fetcher changed a job. A change of state is saved and announced at once; progress alone at
+    // most twice a second, so that 8 MiB chunks on a fast network do not flood the disk and the
+    // callers.
     void touched(bool lasting) override {
         if (lasting) return fetched();
 
         progressed_ = true;
     }
 
+    // Takes the lock, recalls the saved state, opens the local socket and starts the server, the
+    // presence and the fetcher. `Ending::already` when another copy holds the lock,
+    // `Ending::failed` when anything else goes wrong, `Ending::finished` when the daemon may run.
     [[nodiscard]] Ending opened() {
         try {
             talcite::fs::make_folder(place_.runtime).await();
@@ -191,8 +215,9 @@ public:
         return Ending::finished;
     }
 
-    // Serwer na porcie z poprzedniego startu, póki wolny — adresy podane biorącym działają dalej;
-    // inaczej na tym, który da system, zapamiętanym na następny raz. Port podany wprost nie ma pamięci.
+    // The server on the port from the previous start while it is free, so that addresses given to
+    // takers keep working; otherwise on the one the system gives, remembered for next time. A port
+    // given explicitly is not remembered.
     [[nodiscard]] Server started(Serving how) {
         if (how.where.port() != 0) return Server{*this, std::move(how), json_, loop_};
 
@@ -214,15 +239,15 @@ public:
         return made;
     }
 
-    // Obieg pętli, aż demon skończy i zapis dobiegnie końca.
+    // Turns the loop until the daemon ends and the save is complete, then closes everything down.
     void run() {
         while (!ending_ || saving_ || enrolling_) {
             if (loop_.turn() == 0) (void)loop_.bell().wait(pace_.tick);
 
             if (!ending_ && idle()) ending_ = true;
 
-            // Postęp pobierania, którego jeszcze nie zapisano, idzie na dysk przed wyjściem — wznowienie
-            // zacznie wtedy od tego miejsca, a nie od ostatniego zapisu sprzed pół sekundy.
+            // Fetch progress not yet saved goes to disk before exit, so resumption starts from this
+            // point rather than from the last save half a second earlier.
             if (ending_ && progressed_) {
                 progressed_ = false;
                 saved();
@@ -241,12 +266,12 @@ public:
 
         friendships_.close();
 
-        // Odpowiedzi, na które czekali rozmówcy, już nie dojdą — rozmowy kończą się niżej.
+        // Replies the callers were waiting for will no longer arrive; the talks are closed below.
         for (auto& [number, one] : replying_) one.cancel();
 
         replying_.clear();
 
-        // Zapomniane pobrania znikają z dysku do końca, zanim demon wyjdzie.
+        // Forgotten fetches are erased from disk completely before the daemon exits.
         for (talcite::Promise<void>& one : erasing_) {
             try {
                 one.timeout(std::chrono::milliseconds{10'000}).await();
@@ -265,7 +290,7 @@ public:
     }
 
 private:
-    // Cisza: nikt nie rozmawia i nic nie jest czynne, dłużej niż `idle`.
+    // Silence: nobody talks and nothing is active, for longer than `idle`.
     [[nodiscard]] bool idle() {
         const auto at = std::chrono::steady_clock::now();
 
@@ -278,6 +303,8 @@ private:
         return at - quiet_ >= pace_.idle;
     }
 
+    // Whether something is active: an invitation being served or stalled, a fetch waiting, or a
+    // friendship in progress.
     [[nodiscard]] bool busy() const {
         const std::chrono::sys_seconds moment = now();
 
@@ -293,6 +320,7 @@ private:
         return giving || taking || friendships_.busy();
     }
 
+    // Waits for the next caller on the local socket, and again after each one.
     void accepted() {
         const std::weak_ptr<Daemon> weak = weak_from_this();
 
@@ -307,9 +335,9 @@ private:
                                               self->accepted();
                                           })
                                           .fail([weak](const std::exception&) {
-                                              // Brama, która przestała przyjmować, to koniec demona: bez niej
-                                              // twa nie ma jak go znaleźć, a druga kopia nie wstanie, póki ta
-                                              // trzyma blokadę.
+                                              // A gate that stopped accepting ends the daemon: without it
+                                              // twa has no way to find it, and a second copy cannot start
+                                              // while this one holds the lock.
                                               if (const std::shared_ptr<Daemon> self = weak.lock()) self->ending_ = true;
                                           });
 
@@ -317,6 +345,7 @@ private:
         next.start();
     }
 
+    // Takes in a new caller if the system confirms it is the same user; anyone else is hung up on.
     void welcomed(talcite::net::Stream one) {
         if (!ours(one.kindred())) {
             one.close();
@@ -331,6 +360,7 @@ private:
         listened(number);
     }
 
+    // Waits for the caller's next request; end of stream or an error means the caller left.
     void listened(int number) {
         const auto found = callers_.find(number);
 
@@ -362,6 +392,7 @@ private:
         next.start();
     }
 
+    // Closes the talk with a caller who left and forgets the caller.
     void left(int number) {
         const auto found = callers_.find(number);
 
@@ -371,6 +402,7 @@ private:
         callers_.erase(found);
     }
 
+    // The invitation a request names in its `invitation` field, or null.
     [[nodiscard]] Invitation* invitation(const Value& asked) {
         const std::string id = text_of(talcite::json::member(asked, "invitation"));
 
@@ -380,6 +412,7 @@ private:
         return found == invitations_.end() ? nullptr : &*found;
     }
 
+    // An invitation as the talk shows it: its description plus its current state.
     [[nodiscard]] Value shown(const Invitation& one) const {
         Value made = described(one);
 
@@ -388,6 +421,7 @@ private:
         return made;
     }
 
+    // All invitations as the talk shows them.
     [[nodiscard]] Value listing() const {
         Array made;
 
@@ -396,7 +430,7 @@ private:
         return Value{std::move(made)};
     }
 
-    // Odpowiedź na jedno pytanie: wynik albo kod odmowy.
+    // The answer to one request: a result or a refusal code.
     [[nodiscard]] std::pair<std::optional<Value>, std::string> handled(const std::string& ask, const Value& asked) {
         if (ask == "hello") {
             Object reply{{"version", Value{talk_version}}};
@@ -437,7 +471,7 @@ private:
 
         if (ask == "quit") return {Value{Object{}}, {}};
 
-        // Sito zmienione w twa: następne lasy pobrań przesiewa już nowe.
+        // The filter was changed in twa: the next fetched trees go through the new one.
         if (ask == "sieve") {
             if (!fetcher_) return {std::nullopt, "not-taking"};
 
@@ -446,7 +480,7 @@ private:
             return {Value{Object{}}, {}};
         }
 
-        // Ustawienie „start przy logowaniu" zmienione w twa: wpis dogoni je przy następnym obrocie.
+        // The start-at-login setting was changed in twa: the entry catches up on the next turn.
         if (ask == "autostart") {
             const Value* on = talcite::json::member(asked, "on");
 
@@ -484,14 +518,14 @@ private:
             return {Value{Object{}}, {}};
         }
 
-        // Odwołane zostaje odwołane — wstrzymanie, wznowienie i przedłużenie już go nie ruszą.
+        // Revoked stays revoked: pausing, resuming and extending no longer touch it.
         if (one->revoked && ask != "revoke") return {std::nullopt, "revoked"};
 
         if (ask == "pause") one->paused = true;
 
         if (ask == "resume") one->paused = false;
 
-        // Odwołanie czyści słowo: odwołane nie otworzy już niczego, choćby ktoś przestawił znacznik.
+        // Revoking wipes the word: a revoked invitation opens nothing, even if someone flips the flag.
         if (ask == "revoke") {
             one->revoked = true;
             one->code.word.assign(one->code.word.size(), '\0');
@@ -516,6 +550,8 @@ private:
         return {std::move(reply), {}};
     }
 
+    // Answers one request from a caller. Box requests whose answer depends on a friend are answered
+    // later (`later`); everything else is answered at once.
     void answered(int number, const Value& asked) {
         const auto found = callers_.find(number);
 
@@ -542,8 +578,9 @@ private:
 
         talcite::Promise<void> sent = found->second->talk.said(Value{std::move(reply)});
 
-        // Prośba o koniec: najpierw odpowiedź na drucie, potem koniec — inaczej pytający nie
-        // wiedziałby, czy demon go usłyszał. Każdą inną odpowiedź kolejka rozmowy wyśle sama.
+        // A request to quit: first the reply goes out on the wire, then the end; otherwise the asker
+        // would not know whether the daemon heard it. The talk's queue sends every other reply by
+        // itself.
         if (ask == "quit" && !quitting_) {
             const std::weak_ptr<Daemon> weak = weak_from_this();
 
@@ -554,7 +591,7 @@ private:
         }
     }
 
-    // Odpowiedź, która przyjdzie później: do tego samego rozmówcy, z numerem jego pytania.
+    // A reply that comes later: to the same caller, with the number of their request.
     void later(int number, Value id, talcite::Promise<Handled> coming) {
         const int which = ++replied_;
         const std::weak_ptr<Daemon> weak = weak_from_this();
@@ -582,6 +619,7 @@ private:
         next.start();
     }
 
+    // Sends a late reply, if the caller is still there.
     void replied(int number, const Value& id, const Handled& got) {
         const auto found = callers_.find(number);
 
@@ -595,14 +633,15 @@ private:
         static_cast<void>(found->second->talk.said(Value{std::move(reply)}));
     }
 
-    // Zaproszenia się zmieniły: zapis i zdarzenie do wszystkich.
+    // The invitations changed: save, and send an event to everyone.
     void changed() {
         saved();
 
         told(Value{Object{{"event", Value{"invitations"}}, {"invitations", listing()}}});
     }
 
-    // Jeden zapis naraz; zmiana w trakcie zapisu zapisze się zaraz po nim.
+    // Saves invitations, fetches, friends and boxes, one save at a time; a change made during a save
+    // is saved right after it. A failed save goes out as a `trouble` event.
     void saved() {
         if (saving_) {
             dirty_ = true;
@@ -642,15 +681,16 @@ private:
         next.start();
     }
 
+    // A save finished: start another one if something changed meanwhile.
     void resaved() {
         saving_.reset();
 
         if (dirty_) saved();
     }
 
-    // Wpis startu przy logowaniu zgodny z tym, czy coś jest czynne — sprawdzany co obrót pętli, bo
-    // zaproszenie wygasa także samo, bez żadnej zmiany. Jeden naraz; po kłopocie uznajemy stan za
-    // osiągnięty, żeby nie pytać systemu co obrót.
+    // Keeps the start-at-login entry in line with whether something is active. It is checked on
+    // every turn of the loop, because an invitation also expires by itself, without any change. One
+    // at a time; after a problem the state counts as reached, so the system is not asked every turn.
     void synced() {
         if (!place_.again || enrolling_) return;
 
@@ -680,8 +720,8 @@ private:
         next.start();
     }
 
-    // Majak, port na routerze i adresy — według etykiet czynnych zaproszeń. Zmiana adresów idzie
-    // zdarzeniem `where`, kłopot sieci — zdarzeniem `trouble`, jak każdy inny.
+    // A fetch as the talk shows it: its description plus stage, whether it runs now, and bytes
+    // fetched and wanted.
     [[nodiscard]] Value shown(const Fetch& one) const {
         Value made = described(one);
 
@@ -693,6 +733,7 @@ private:
         return made;
     }
 
+    // All fetches as the talk shows them.
     [[nodiscard]] Value fetch_listing() const {
         Array made;
 
@@ -701,15 +742,16 @@ private:
         return Value{std::move(made)};
     }
 
-    // Pobrania: nowe zlecenie (kod do podyktowania, adresy jak z okna — puste to majak — i biblioteka),
-    // lista, wstrzymanie, wznowienie (także po odmowie, póki jest słowo), odwołanie (słowo znika)
-    // i zapomnienie (znika też to, co już przyszło, z `.twa/fetched`).
+    // Fetches: a new job (the code to dictate, addresses as typed in the window, empty meaning the
+    // beacon, and the library), the list, pause, resume (also after a refusal, as long as the word is
+    // kept), cancel (the word is wiped) and forget (what already arrived goes too, from
+    // `.twa/fetched`).
     [[nodiscard]] std::pair<std::optional<Value>, std::string> fetch_handled(const std::string& ask, const Value& asked) {
         if (!fetcher_) return {std::nullopt, "not-taking"};
 
         if (ask == "fetches") return {Value{Object{{"fetches", fetch_listing()}}}, {}};
 
-        // Wybrane pliki ze skrzynki znajomego, która płynie do nas — do poczekalni w naszym końcu.
+        // Chosen files from a friend's box that flows towards us, into the waiting area on our end.
         if (ask == "pull-box") {
             const Box* one = boxes_.box(text_of(talcite::json::member(asked, "box")));
             const Friend* known = one != nullptr ? friendships_.kin(one->kin) : nullptr;
@@ -798,7 +840,7 @@ private:
         return {std::move(reply), {}};
     }
 
-    // Zlecenia się zmieniły: zapis i zdarzenie do wszystkich.
+    // The fetches changed: save, and send an event to everyone.
     void fetched() {
         progressed_ = false;
         progress_told_ = std::chrono::steady_clock::now();
@@ -808,7 +850,8 @@ private:
         told(Value{Object{{"event", Value{"fetches"}}, {"fetches", fetch_listing()}}});
     }
 
-    // Pobieranie co obrót: następne zlecenie, gdy nic nie idzie, i postęp, gdy minęło dość czasu.
+    // Fetching on every turn: the next job when nothing is running, and progress when enough time
+    // has passed.
     void taken() {
         if (!fetcher_ || ending_) return;
 
@@ -817,8 +860,11 @@ private:
         if (progressed_ && std::chrono::steady_clock::now() - progress_told_ >= std::chrono::milliseconds{500}) fetched();
     }
 
-    // Przy końcu — nic: port na routerze zdejmie `Presence::close`, czekając na router, bo zdjęcie
-    // w tle mogłoby nie zdążyć przed wyjściem programu.
+    // The beacon, the router port and the addresses, following the labels of active invitations and
+    // of friends. A change of addresses goes out as a `where` event, a network problem as a `trouble`
+    // event, like any other. At the end it does nothing: `Presence::close` takes the router port
+    // down, waiting for the router, because a removal in the background might not finish before the
+    // program exits.
     void present() {
         if (!presence_ || ending_) return;
 
@@ -837,10 +883,12 @@ private:
             told(Value{Object{{"event", Value{"trouble"}}, {"what", Value{why}}}});
     }
 
+    // Sends an event to every caller.
     void told(const Value& event) override {
         for (const auto& [number, one] : callers_) static_cast<void>(one->talk.said(event));
     }
 
+    // The start-at-login entry is now as wanted, or counts as such after a problem.
     void resynced(bool wanted) {
         enrolled_ = wanted;
         enrolling_.reset();
@@ -883,12 +931,15 @@ private:
 
 }
 
+// The lock file that keeps a single copy of the daemon running.
 stdfs::path lock_in(const stdfs::path& runtime) { return runtime / "twad.lock"; }
 
+// The local socket twa talks to the daemon over.
 stdfs::path socket_in(const stdfs::path& runtime) { return runtime / "twad.sock"; }
 
-// Rozmówca, którego system potwierdził jako nas — albo, na Windows, o którym system milczy. Pytają
-// obie strony: demon o tego, kto go woła, a twa o tego, kto odpowiada pod adresem demona.
+// Whether the other end is us: the system confirmed it is the same user, or, on Windows, the system
+// says nothing. Both sides ask: the daemon about whoever calls it, twa about whoever answers at the
+// daemon's address.
 bool ours(const std::optional<bool>& kindred) {
 #ifdef _WIN32
     return !kindred || *kindred;
@@ -897,7 +948,7 @@ bool ours(const std::optional<bool>& kindred) {
 #endif
 }
 
-// Demon obok programu, który go woła: ten sam katalog, ta sama budowa.
+// The daemon next to the program that starts it: the same folder, the same build.
 talcite::Command daemon_in(const stdfs::path& folder) {
     talcite::Command made;
 
@@ -910,6 +961,8 @@ talcite::Command daemon_in(const stdfs::path& folder) {
     return made;
 }
 
+// Runs the daemon until it ends: `Ending::already` when another copy runs, `Ending::failed` when it
+// could not start, otherwise `Ending::finished`.
 Ending served(Place place, codecs::Json json, Pace pace, std::optional<Serving> serving, std::optional<Taking> taking) {
     talcite::Loop loop;
 

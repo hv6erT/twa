@@ -1,13 +1,13 @@
-# Przegląd importów dla Windows 7–8.1. Program budujemy z nagłówkami Windows 10, więc kompilator
-# przepuści wywołanie funkcji, której stary system nie ma — a Windows 7 odmówi wtedy uruchomienia
-# całego programu („nie znaleziono punktu wejścia”), zanim program zdąży cokolwiek sprawdzić. Rzeczy
-# z nowszych systemów (konsola VT, X25519 w CNG, AF_UNIX) program bierze przez GetProcAddress albo
-# sprawdza w biegu; tutaj pilnujemy, żeby nic nowszego nie weszło do tablicy importów wprost.
+# Import check for Windows 7–8.1. The program is built with Windows 10 headers, so the compiler lets
+# through a call to a function the old system lacks, and Windows 7 then refuses to start the whole
+# program ("entry point not found") before the program can check anything. Features of newer
+# systems (VT console, X25519 in CNG, AF_UNIX) the program obtains through GetProcAddress or checks
+# at run time; this check makes sure nothing newer enters the import table directly.
 #
-# Dwie listy: biblioteki, które Windows 7 ma (wszystko spoza niej to błąd — także api-ms-win-*
-# i ucrtbase, których 7 bez aktualizacji nie ma), i funkcje z bibliotek systemowych, które doszły
-# w Windows 8 i nowszych, a które nagłówki MinGW deklarują. Druga lista jest z natury niepełna:
-# łapie to, po co realnie sięga kod w C++ dla konsoli, plików, sieci i wątków.
+# Two lists: the libraries Windows 7 has (anything outside it is an error, including api-ms-win-*
+# and ucrtbase, which Windows 7 lacks without updates), and functions of system libraries that
+# appeared in Windows 8 or later and that the MinGW headers declare. The second list is incomplete
+# by nature: it catches what C++ code for the console, files, network and threads actually uses.
 set(twa_windows7_libraries
     advapi32 bcrypt comctl32 comdlg32 crypt32 dbghelp dnsapi gdi32 iphlpapi kernel32 mpr msvcrt
     mswsock ncrypt netapi32 ntdll ole32 oleaut32 powrprof psapi rpcrt4 secur32 setupapi shell32
@@ -54,12 +54,12 @@ set(twa_windows7_missing
 function(twa_windows7_imports llvm build)
   set(readobj "${llvm}/bin/llvm-readobj${twa_exe}")
 
-  # Sprawdzamy to, co idzie do paczek.
+  # Only the programs that go into the packages are checked.
   set(programs "${build}/bin/twa.exe" "${build}/bin/twad.exe")
 
   foreach(program IN LISTS programs)
     if(NOT EXISTS "${program}")
-      message(FATAL_ERROR "Przegląd importów: nie ma ${program}.")
+      message(FATAL_ERROR "Import check: ${program} is missing.")
     endif()
   endforeach()
 
@@ -70,7 +70,7 @@ function(twa_windows7_imports llvm build)
                     ERROR_VARIABLE complaint)
 
     if(NOT code EQUAL 0)
-      message(FATAL_ERROR "llvm-readobj nie odczytał ${program}: ${complaint}")
+      message(FATAL_ERROR "llvm-readobj could not read ${program}: ${complaint}")
     endif()
 
     get_filename_component(shown "${program}" NAME)
@@ -86,7 +86,7 @@ function(twa_windows7_imports llvm build)
         string(REGEX REPLACE "\\.dll$" "" plain "${plain}")
 
         if(NOT plain IN_LIST twa_windows7_libraries)
-          list(APPEND troubles "${shown}: biblioteka ${library}")
+          list(APPEND troubles "${shown}: library ${library}")
         endif()
       elseif(line MATCHES "^ *Symbol: ([A-Za-z0-9_@?]+)")
         if(CMAKE_MATCH_1 IN_LIST twa_windows7_missing)
@@ -98,9 +98,9 @@ function(twa_windows7_imports llvm build)
 
   if(troubles)
     list(JOIN troubles "\n  " listed)
-    message(FATAL_ERROR "Windows 7 nie uruchomi tych programów — importują wprost to, czego nie ma:\n  ${listed}\n"
-                        "Takie funkcje trzeba brać przez GetProcAddress.")
+    message(FATAL_ERROR "Windows 7 will not run these programs; they directly import what it lacks:\n  ${listed}\n"
+                        "Such functions must be obtained through GetProcAddress.")
   endif()
 
-  message(STATUS "Przegląd importów dla Windows 7: twa.exe i twad.exe bez zastrzeżeń.")
+  message(STATUS "Import check for Windows 7: twa.exe and twad.exe are clean.")
 endfunction()

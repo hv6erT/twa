@@ -41,8 +41,9 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// Karta: „Szukaj w sieci" (L6c2b) — kandydaci dla tytułu i roku z pól, wybór wpisuje opis ze źródła
-// do pól, a na dysk idzie dopiero „Write". Na atrapie źródła.
+// The card's "Search the web": candidates for the title and year from the fields; a pick fills the
+// fields with the source's description, and only "Write" puts it on disk. Run against a fake
+// source.
 
 using namespace twa::shelf;
 
@@ -50,12 +51,13 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// Katalog tymczasowy na pozycję i jej NFO, świeży przy każdej próbie.
+// A temporary directory for an item and its NFO file, fresh for every trial.
 struct Tree {
     stdfs::path root;
 
     explicit Tree(const std::string& name) : root(nooked(name)) {}
 
+    // The contents of a file, empty when it cannot be read.
     [[nodiscard]] std::string slurped(const stdfs::path& where) const {
         std::ifstream input{where, std::ios::binary};
 
@@ -63,6 +65,7 @@ struct Tree {
     }
 };
 
+// The film item Heat (1995) in its own directory under the tree, with a rating and an old outline.
 Item filmed(const Tree& tree) {
     Item made;
 
@@ -83,10 +86,11 @@ Item filmed(const Tree& tree) {
     return made;
 }
 
+// A film library in the Jellyfin layout at the tree's root.
 Library shelved(const Tree& tree) { return Library{tree.root, Layout::jellyfin, Realm::film}; }
 
-// Pełna karta kandydata, taka, jaką oddaje `detail`: tytuły, rok, zarys, reżyseria, studia (jedno
-// z przecinkiem w nazwie), obsada z miniaturą i identyfikatory.
+// The full card of the candidate, as `detail` returns it: titles, year, outline, director, studios
+// (one with a comma in its name), cast with a thumbnail, and identifiers.
 Card detailed_card() {
     Card made;
 
@@ -104,6 +108,7 @@ Card detailed_card() {
     return made;
 }
 
+// The TMDB candidate for Heat, with its Polish title and the original one.
 Candidate heat() {
     Candidate made;
 
@@ -117,18 +122,23 @@ Candidate heat() {
     return made;
 }
 
-// Atrapa: jeden kandydat na każde pytanie (albo kłopot), szczegóły — pełna karta, a na życzenie
-// trzymane do puszczenia albo odmawiane.
+// A fake: one candidate for every question (or a trouble); the details are the full card, and on
+// request they are held until released, or refused.
 class Detailing : public Source {
 public:
     explicit Detailing(std::optional<SourceTrouble::Why> trouble = std::nullopt) : trouble_(trouble) {}
 
+    // The display name of the fake.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The id of the fake.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // The fake suits every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Records the question and its language, then answers with the Heat candidate, or refuses with
+    // the TLS trouble or the source trouble it was given.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue tongue) override {
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -140,13 +150,13 @@ public:
         return talcite::Promise<std::vector<Candidate>>{[trouble = trouble_, posted = posted, refusing = refusing](auto resolve,
                                                                                                            auto reject) {
             if (refusing) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*refusing, "Uścisk odrzucony.", "api.themoviedb.org"}));
+                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*refusing, "Handshake rejected.", "api.themoviedb.org"}));
 
                 return;
             }
 
             if (trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*trouble, "Atrapa odmawia."}));
+                reject(std::make_exception_ptr(SourceTrouble{*trouble, "The fake refuses."}));
 
                 return;
             }
@@ -159,12 +169,14 @@ public:
         }};
     }
 
+    // Counts the request and answers with `given` or the full card; refuses while `failing`, and
+    // parks the answer while `holding`.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
         details.fetch_add(1);
 
         return talcite::Promise<Card>{[this](auto resolve, auto reject) {
             if (failing.load()) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa nie odpowiada."}));
+                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is out of order."}));
 
                 return;
             }
@@ -181,7 +193,7 @@ public:
         }};
     }
 
-    // Plakat: bajty z `picture`, a bez nich — odmowa.
+    // The poster: the bytes from `picture`, or a refusal without them.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
@@ -189,13 +201,13 @@ public:
             const std::lock_guard<std::mutex> held{guard_};
 
             if (unposted) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*unposted, "Uścisk odrzucony.", "image.tmdb.org"}));
+                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*unposted, "Handshake rejected.", "image.tmdb.org"}));
 
                 return;
             }
 
             if (!picture) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "Atrapa nie ma plakatu."}));
+                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake has no poster."}));
 
                 return;
             }
@@ -204,24 +216,28 @@ public:
         }};
     }
 
+    // The identities the fake has been asked about, in order.
     [[nodiscard]] std::vector<Identity> asked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
         return asked_;
     }
 
+    // The language of the last question.
     [[nodiscard]] std::string language() const {
         const std::lock_guard<std::mutex> held{guard_};
 
         return language_;
     }
 
+    // How many detail answers are held back.
     [[nodiscard]] std::size_t parked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
         return held_.size();
     }
 
+    // Lets all the held-back detail answers through.
     void released() {
         std::vector<std::function<void()>> going;
 
@@ -242,7 +258,8 @@ public:
     std::optional<talcite::Bytes> picture;
     std::string posted;
 
-    // Odmowa uścisku TLS z powodem — przy szukaniu i przy plakacie, jak od przejściówki.
+    // A TLS handshake refusal with a reason, for the search and for the poster, as an adapter would
+    // report it.
     std::optional<talcite::net::TlsTrouble::Why> refusing;
     std::optional<talcite::net::TlsTrouble::Why> unposted;
 
@@ -255,6 +272,7 @@ private:
     std::vector<std::function<void()>> held_;
 };
 
+// A search over the one source (or none), in Polish with English as the fallback.
 Search searched(const std::shared_ptr<Source>& one) {
     Search made;
 
@@ -269,6 +287,7 @@ struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::CardDialog> window;
 
+    // Opens the card dialog for the item over a modal layer and renders it once at 100 by 30.
     Stage(Item item, Library on, std::optional<Search> search, talcite::Seam<talcite::ImageProvider> images = {})
         : window(std::make_shared<twa::ui::CardDialog>(std::move(item), std::move(on),
                                                        twa::codecs::Xml{talcite::adapters::pugixml::codec()},
@@ -279,9 +298,11 @@ struct Stage : talcite::ui::Root {
         (void)render({{0, 0}, {100, 30}});
     }
 
+    // Renders the stage and returns what it shows.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
 };
 
+// Collects every node of type T in the tree under `under`, the node itself included.
 template <typename T>
 void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     if (auto* mine = dynamic_cast<T*>(&under); mine != nullptr) into.push_back(mine);
@@ -289,6 +310,7 @@ void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
 }
 
+// The button with the given text under the node, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     std::vector<talcite::ui::Button*> all;
 
@@ -300,14 +322,15 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Naciśnięcie przycisku okna, które okno zamyka — okno trzymamy na czas naciśnięcia.
+// Presses a button of a dialog that may close the dialog; the dialog is kept alive during the
+// press.
 void clicked(talcite::ui::Node& window, const std::string& text) {
     const auto kept = window.shared_from_this();
 
     button(window, text)->pick();
 }
 
-// „Search the web" i czekanie na okno kandydatów.
+// Presses "Search the web" and waits for the candidates dialog; null if it does not come.
 twa::ui::CandidatesDialog* candidates(talcite::Loop& loop, Stage& stage) {
     clicked(*stage.window, "Search the web");
 
@@ -319,8 +342,8 @@ twa::ui::CandidatesDialog* candidates(talcite::Loop& loop, Stage& stage) {
 
 }
 
-// Bez źródeł przycisku nie ma: szukanie bez źródeł nie miałoby kogo pytać.
-TRIAL("Karta: bez źródeł nie ma szukania w sieci") {
+// Without sources there is no button: a search without sources would have nobody to ask.
+TRIAL("Card: without sources there is no web search") {
     const Tree tree{"twa-karta-bez-sieci"};
 
     Stage bare{filmed(tree), shelved(tree), std::nullopt};
@@ -333,17 +356,18 @@ TRIAL("Karta: bez źródeł nie ma szukania w sieci") {
     ought(!anywhere(empty.seen(), "Search the web"));
 }
 
-// „Search the web" pyta źródło tytułem i rokiem z pól, okno kandydatów staje nad kartą, a wybór
-// wpisuje opis kandydata do pól: tytuł i rok do tożsamości, cechy do ich pól; cecha, której
-// kandydat nie ma, zostaje. Wartości idą do karty takie, jakie przyszły — studio z przecinkiem
-// w nazwie zostaje jednym studiem, miniatura aktora zostaje. Pod wierszem stanu stoi, skąd opis.
-TRIAL("Karta: szukanie w sieci wpisuje opis kandydata do pól") {
+// "Search the web" asks the source with the title and year from the fields, the candidates dialog
+// opens over the card, and a pick fills the fields with the candidate's description: title and year
+// into the identity, traits into their fields; a trait the candidate lacks stays. The values go
+// into the card as they came: a studio with a comma in its name stays one studio, an actor's
+// thumbnail stays. Below the status line it says where the description came from.
+TRIAL("Card: the web search fills the fields with the candidate's description") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-sieci"};
     const auto source = std::make_shared<Detailing>();
 
-    // Rok w karcie o jeden obok — rok z sieci ma go poprawić.
+    // The year in the card is off by one; the year from the web should correct it.
     Item film = filmed(tree);
 
     film.card.identity.years = {1996, std::nullopt};
@@ -362,7 +386,8 @@ TRIAL("Karta: szukanie w sieci wpisuje opis kandydata do pól") {
     same(asked.front().title, std::string{"Heat"});
     same(asked.front().years.from, std::optional<int>{1996});
 
-    // Szczegóły kandydata pod kursorem przychodzą w oknie kandydatów; wybór bierze je stamtąd.
+    // The details of the candidate under the cursor arrive in the candidates dialog; the pick takes
+    // them from there.
     ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
     ought(pressed(stage, talcite::ui::Code::enter));
 
@@ -387,12 +412,13 @@ TRIAL("Karta: szukanie w sieci wpisuje opis kandydata do pól") {
     same(got.description.get<Ids>(Trait::ids)->at("imdb"), std::string{"tt0113277"});
     same(*got.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{170});
 
-    // Nic na dysku, dopóki człowiek nie każe.
+    // Nothing on disk until the user says so.
     ought(!stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo"));
 }
 
-// Wybór, zanim szczegóły doszły do okna kandydatów: karta pobiera opis sama i mówi, że pobiera.
-TRIAL("Karta: wybór przed szczegółami — karta pobiera opis sama") {
+// A pick before the details reached the candidates dialog: the card fetches the description itself
+// and says that it is fetching.
+TRIAL("Card: a pick before the details, and the card fetches the description itself") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-sieci-czeka"};
@@ -419,9 +445,9 @@ TRIAL("Karta: wybór przed szczegółami — karta pobiera opis sama") {
     same(stage.window->value().identity.title, std::string{"Gorączka"});
 }
 
-// Kłopoty: odmowa szukania mówi się w wierszu stanu karty, bez okna kandydatów; odmowa szczegółów po
-// wyborze też. „None of them" zostawia pola, jakie były.
-TRIAL("Karta: odmowa źródła w wierszu stanu, żaden z nich nic nie zmienia") {
+// Troubles: a refused search is reported in the card's status line, without a candidates dialog; so
+// is a refusal of the details after a pick. "None of them" leaves the fields as they were.
+TRIAL("Card: a source refusal goes to the status line, and None of them changes nothing") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-sieci-klopot"};
@@ -470,8 +496,9 @@ TRIAL("Karta: odmowa źródła w wierszu stanu, żaden z nich nic nie zmienia") 
     ought(stage.window->whence().find("TMDB") == std::string::npos);
 }
 
-// Opis z sieci idzie na dysk dopiero przez „Write" — i wtedy w całości, z tytułem z sieci.
-TRIAL("Karta: opis z sieci zapisuje Write") {
+// The description from the web goes to disk only through "Write", and then in full, with the title
+// from the web.
+TRIAL("Card: Write saves the description from the web") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-sieci-zapis"};
@@ -496,8 +523,9 @@ TRIAL("Karta: opis z sieci zapisuje Write") {
     ought(written.find("Warner Bros., Inc.") != std::string::npos);
 }
 
-// Ekran daje karcie szukanie z bieżących ustawień, gdy ma źródła — bez nich karta jest bez przycisku.
-TRIAL("Karta: ekran ze źródłami daje karcie szukanie w sieci w języku z ustawień") {
+// The screen gives the card a search from the current settings when it has sources; without them
+// the card has no button.
+TRIAL("Card: a screen with sources gives the card a web search in the language from the settings") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -549,8 +577,8 @@ TRIAL("Karta: ekran ze źródłami daje karcie szukanie w sieci w języku z usta
     }
 }
 
-// Cecha tak/nie z kandydata staje w wyborze — tu składanka albumu.
-TRIAL("Karta: cecha tak/nie z kandydata staje w wyborze") {
+// A yes/no trait from the candidate lands in its choice field; here an album's compilation flag.
+TRIAL("Card: a yes/no trait from the candidate lands in its choice") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-sieci-album"};
@@ -590,9 +618,9 @@ TRIAL("Karta: cecha tak/nie z kandydata staje w wyborze") {
     ought(flag != nullptr && *flag);
 }
 
-// Szukanie bierze tytuł i rok z pól, a nie z karty z otwarcia — człowiek mógł je poprawić. Drugie
-// naciśnięcie w trakcie szukania nie pyta drugi raz.
-TRIAL("Karta: szukanie bierze tytuł i rok z pól, raz na naciśnięcie") {
+// The search takes the title and year from the fields, not from the card as it was opened, since
+// the user may have corrected them. A second press during the search does not ask again.
+TRIAL("Card: the search takes the title and year from the fields, once per press") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-sieci-pola"};
@@ -600,7 +628,7 @@ TRIAL("Karta: szukanie bierze tytuł i rok z pól, raz na naciśnięcie") {
 
     Stage stage{filmed(tree), shelved(tree), searched(source)};
 
-    // Ognisko przy otwarciu stoi w polu tytułu.
+    // On opening, the focus is in the title field.
     for (int one = 0; one < 4; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
 
     typed(stage, "Gorączka");
@@ -627,7 +655,7 @@ TRIAL("Karta: szukanie bierze tytuł i rok z pól, raz na naciśnięcie") {
 
 namespace {
 
-// PNG 20×8 — ten sam co logo w próbach okna „O programie".
+// A 20x8 PNG, the same as the logo in the trials of the About dialog.
 talcite::Bytes picture() {
     constexpr unsigned char png[] = {
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x14,
@@ -642,12 +670,15 @@ talcite::Bytes picture() {
     return made;
 }
 
+// The bytes as a string, for comparison with file contents.
 std::string spelled(const talcite::Bytes& got) { return std::string(reinterpret_cast<const char*>(got.data()), got.size()); }
 
+// The stb image decoder, so that the card can check a poster.
 talcite::Seam<talcite::ImageProvider> images() {
     return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()};
 }
 
+// The tick box with the given text under the node, or null.
 talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
     std::vector<talcite::ui::Tick*> all;
 
@@ -659,7 +690,7 @@ talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Wybór kandydata w oknie kandydatów i czekanie, aż opis stanie w polach.
+// Picks the candidate in the candidates dialog and waits until the description is in the fields.
 void picked(talcite::Loop& loop, Stage& stage) {
     ought(candidates(loop, stage) != nullptr);
     ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
@@ -669,10 +700,11 @@ void picked(talcite::Loop& loop, Stage& stage) {
 
 }
 
-// **Plakat z karty** (L7): pole „Fetch the poster" staje w oknie, gdy karta szuka w sieci, a okno ma
-// dekoder, przy wyborze kandydata z plakatem — zaznaczone. „Write" zapisuje NFO, a po nim plakat
-// sprawdzony tak jak w planie — w katalogu filmu jako `poster` z rozszerzeniem z bajtów.
-TRIAL("Karta: plakat kandydata idzie obok NFO") {
+// The poster from the card: the "Fetch the poster" box appears in the dialog when the card searches
+// the web and the dialog has a decoder, ticked when a candidate with a poster is picked. "Write"
+// saves the NFO file and after it the poster, checked as in the plan, in the film directory as
+// poster with the extension taken from the bytes.
+TRIAL("Card: the candidate's poster goes next to the NFO") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-plakat"};
@@ -685,7 +717,7 @@ TRIAL("Karta: plakat kandydata idzie obok NFO") {
 
     ought(tick(*stage.window, "Fetch the poster") == nullptr);
 
-    // Okno kandydatów z karty dostaje jej dekoder, więc ma przycisk plakatu (U2).
+    // The candidates dialog opened from the card gets its decoder, so it has the poster button.
     ought(candidates(loop, stage) != nullptr);
     ought(button(*stage.modals->current(), "Poster") != nullptr);
     ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
@@ -707,15 +739,16 @@ TRIAL("Karta: plakat kandydata idzie obok NFO") {
     same(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
 }
 
-// Plakat, który nie przyszedł albo nie jest obrazem: NFO stoi, okno zostaje z powodem, a pole
-// plakatu gaśnie — drugi zapis pisze samo NFO. Odznaczone pole nie pobiera nic.
-TRIAL("Karta: zły plakat — NFO stoi, okno zostaje, drugi zapis bez plakatu") {
+// A poster that did not arrive or is not an image: the NFO file stays, the dialog stays open with the
+// reason, and the poster box is cleared, so a second write saves only the NFO. An unticked box
+// fetches nothing.
+TRIAL("Card: a bad poster leaves the NFO, keeps the dialog, and the second write goes without a poster") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-plakat-zly"};
     const auto source = std::make_shared<Detailing>();
 
-    // Początek jak PNG, dalej już nie — rodzaj rozpoznaje się po całym przedrostku.
+    // It starts like a PNG but then does not; the type is recognized by the whole signature.
     source->posted = "https://obraz/heat.jpg";
     source->picture = talcite::bytes("\x89PNX to nie obraz");
 
@@ -743,8 +776,8 @@ TRIAL("Karta: zły plakat — NFO stoi, okno zostaje, drugi zapis bez plakatu") 
     same(source->posters.load(), 1);
 }
 
-// Kandydat bez plakatu, okno bez dekodera i karta bez źródeł — pola nie ma.
-TRIAL("Karta: bez plakatu u kandydata, bez dekodera i bez źródeł pola nie ma") {
+// A candidate without a poster, a dialog without a decoder, a card without sources: no box.
+TRIAL("Card: no poster box without a candidate poster, without a decoder or without sources") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-plakat-brak"};
@@ -772,9 +805,9 @@ TRIAL("Karta: bez plakatu u kandydata, bez dekodera i bez źródeł pola nie ma"
     ought(tick(*offline.window, "Fetch the poster") == nullptr);
 }
 
-// Gdzie plakat staje: film luzem — obok wideo, pod jego nazwą z przyrostkiem układu; plakat, który
-// już jest, w tym samym rodzaju — na jego miejscu.
-TRIAL("Karta: plakat filmu luzem obok wideo, istniejący zastąpiony") {
+// Where the poster goes: for a loose film, next to the video, under its name with the layout's
+// suffix; an existing poster of the same type is replaced in place.
+TRIAL("Card: the poster of a loose film goes next to the video, an existing one is replaced") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-plakat-luzem"};
@@ -804,7 +837,7 @@ TRIAL("Karta: plakat filmu luzem obok wideo, istniejący zastąpiony") {
         same(tree.slurped(tree.root / "Heat.1995-poster.png"), spelled(picture()));
     }
 
-    // Plakat innego rodzaju zostaje, a nowy staje obok pod swoim rozszerzeniem.
+    // A poster of another type stays, and the new one goes next to it under its own extension.
     {
         Item other = filmed(tree);
 
@@ -843,16 +876,21 @@ TRIAL("Karta: plakat filmu luzem obok wideo, istniejący zastąpiony") {
 
 namespace {
 
-// Atrapa MusicBrainz z Cover Art Archive w jednym: kandydat albumu bez adresu plakatu, a obraz dla
-// każdej karty albumu (`pictures`) — tak jak okładki przychodzą od archiwum po numerze grupy wydań.
+// A fake of MusicBrainz and Cover Art Archive in one: an album candidate without a poster address,
+// and an image for every album card (`pictures`), the way covers come from the archive by release
+// group number.
 class Sleeved : public Source {
 public:
+    // The display name of the fake.
     [[nodiscard]] std::string_view name() const override { return "MusicBrainz"; }
 
+    // The id of the fake.
     [[nodiscard]] std::string_view id() const override { return "musicbrainz"; }
 
+    // The fake knows albums only.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::album; }
 
+    // Answers every question with The Wall by Pink Floyd, without a poster address.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) {
             Candidate one;
@@ -870,16 +908,19 @@ public:
         }};
     }
 
+    // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
     }
 
+    // Counts the request and answers with the test PNG.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
         return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(picture()); }};
     }
 
+    // The fake has an image for every album card.
     [[nodiscard]] bool pictures(const Card& one) const override { return one.identity.kind == Kind::album; }
 
     std::atomic<int> posters{0};
@@ -887,10 +928,10 @@ public:
 
 }
 
-// **Okładka z karty albumu** (L12d): kandydat albumu nie ma adresu plakatu, ale źródło obrazów zna
-// jego kartę — pole „Fetch the cover" staje w oknie, a „Write" kładzie okładkę w katalogu albumu jako
-// `folder`, obok `album.nfo`.
-TRIAL("Karta: okładka albumu bez adresu idzie od źródła obrazów jako folder") {
+// The cover from an album card: the album candidate has no poster address, but the image source
+// knows its card, so the "Fetch the cover" box appears in the dialog, and "Write" puts the cover in
+// the album directory as folder, next to album.nfo.
+TRIAL("Card: an album cover without an address comes from the image source as folder") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-okladka"};
@@ -914,7 +955,7 @@ TRIAL("Karta: okładka albumu bez adresu idzie od źródła obrazów jako folder
     ought(candidates(loop, stage) != nullptr);
     ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Sources: MusicBrainz"); }));
 
-    // Podgląd w oknie kandydatów bierze okładkę od tego samego źródła obrazów.
+    // The preview in the candidates dialog takes the cover from the same image source.
     clicked(*stage.modals->current(), "Poster");
 
     ought(awaited(loop, [&source] { return source->posters.load() == 1; }));
@@ -939,10 +980,11 @@ TRIAL("Karta: okładka albumu bez adresu idzie od źródła obrazów jako folder
     same(tree.slurped(album.path / "folder.png"), spelled(picture()));
 }
 
-// Odmowa uścisku TLS z powodem mówi się zdaniem o serwerze, po nazwie: przy szukaniu w wierszu stanu
-// karty (kłopot przechodzi przez szukanie we wszystkich źródłach nietknięty) i przy plakacie po NFO.
-// Uścisk bez powodu to zwykłe „źródło nie odpowiada".
-TRIAL("Karta: odmowa uścisku TLS mówi o serwerze po nazwie") {
+// A TLS handshake refusal with a reason is reported as a sentence about the server, by name: for the
+// search in the card's status line (the trouble passes untouched through the search over all
+// sources), and for the poster after the NFO file. A handshake failure without a reason is the usual
+// "does not answer".
+TRIAL("Card: a TLS handshake refusal names the server") {
     talcite::Loop loop;
 
     const Tree tree{"twa-karta-uscisk"};

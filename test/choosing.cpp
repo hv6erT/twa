@@ -41,8 +41,9 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// Wybór kandydata (L6c2a): okno kandydatów ze szczegółami pobieranymi dla kursora i szukaniem ręcznym,
-// Enter w oknie planu i wybory człowieka w pamięci dopasowania — na atrapie źródła.
+// Choosing a candidate: the candidates window with details fetched for the cursor and a manual
+// search, Enter in the plan window, and a person's choices in the match memory, all on a fake
+// source.
 
 using namespace twa::shelf;
 
@@ -50,6 +51,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// A TMDB film candidate with a title, year, id and, optionally, an original title.
 Candidate movie(std::string title, std::optional<int> year, std::string id, std::string original = {}) {
     Candidate made;
 
@@ -63,26 +65,33 @@ Candidate movie(std::string title, std::optional<int> year, std::string id, std:
     return made;
 }
 
-// Atrapa: szukanie oddaje listę z tabeli po tytule (albo kłopot), szczegóły — kartę z reżyserem,
-// czasem i zarysem, i liczy, ile razy o nie pytano. Szczegóły trzymają atrapę przy życiu, bo
-// wątek puli może je kończyć już po próbie, która o nie nie czekała.
+// A fake source: a search returns the list from a table by title (or a trouble), details return a
+// card with a director, runtime and outline, and it counts how often details were asked for. The
+// details keep the fake alive, because a pool thread may finish them after the trial that did not
+// wait for them.
 class Listed : public Source, public std::enable_shared_from_this<Listed> {
 public:
+    // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
     }
 
+    // A fake answering searches from the table, or always failing with `trouble` when given.
     explicit Listed(std::map<std::string, std::vector<Candidate>> answers,
                     std::optional<SourceTrouble::Why> trouble = std::nullopt)
         : answers_(std::move(answers)), trouble_(trouble) {}
 
+    // The name the program shows for this source.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
 
+    // The id stored with candidates and in the match memory.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
 
+    // This fake serves every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // Records the question and answers with the table's list for the title, or with the trouble.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -95,7 +104,7 @@ public:
 
         return talcite::Promise<std::vector<Candidate>>{[given, trouble = trouble_](auto resolve, auto reject) {
             if (trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*trouble, "Atrapa odmawia."}));
+                reject(std::make_exception_ptr(SourceTrouble{*trouble, "The fake refuses."}));
 
                 return;
             }
@@ -104,6 +113,8 @@ public:
         }};
     }
 
+    // The candidate's card with a director, runtime and outline made from its id. While `holding`
+    // is set, the answer is parked until `released`.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         details.fetch_add(1);
 
@@ -128,13 +139,15 @@ public:
         }};
     }
 
-    // Szczegóły trzymane do puszczenia — żeby odpowiedź przyszła, gdy kursor stoi już gdzie indziej.
+    // How many detail answers are parked, held back so that an answer can arrive when the cursor is
+    // already elsewhere.
     [[nodiscard]] std::size_t parked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
         return held_.size();
     }
 
+    // Lets all parked detail answers go.
     void released() {
         std::vector<std::function<void()>> going;
 
@@ -149,6 +162,7 @@ public:
 
     std::atomic<bool> holding{false};
 
+    // The identities searched for so far, in order.
     [[nodiscard]] std::vector<Identity> asked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
@@ -166,6 +180,7 @@ private:
     std::vector<std::function<void()>> held_;
 };
 
+// A search over the one source (none when null) in pl-PL with en-US as a fallback.
 Search searched(const std::shared_ptr<Source>& one) {
     Search made;
 
@@ -176,6 +191,7 @@ Search searched(const std::shared_ptr<Source>& one) {
     return made;
 }
 
+// A film identity with a title and an optional year.
 Identity identity(std::string title, std::optional<int> year = std::nullopt) {
     Identity made;
 
@@ -186,6 +202,7 @@ Identity identity(std::string title, std::optional<int> year = std::nullopt) {
     return made;
 }
 
+// The candidates ranked against Solaris (2002).
 std::vector<Ranked> scored(std::vector<Candidate> given) {
     Recognition ours;
 
@@ -194,19 +211,23 @@ std::vector<Ranked> scored(std::vector<Candidate> given) {
     return ranked(ours, std::move(given));
 }
 
+// Both Solaris films: 1972 (with the original title Солярис) and 2002.
 std::vector<Candidate> solarises() { return {movie("Solaris", 1972, "593", "Солярис"), movie("Solaris", 2002, "2103")}; }
 
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
 
+    // A 100×30 root with a modal layer, rendered once.
     Stage() {
         children().add(modals);
         (void)render({{0, 0}, {100, 30}});
     }
 
+    // Renders the whole screen.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
 };
 
+// The first button with this text in the subtree, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
 
@@ -216,20 +237,21 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Naciśnięcie przycisku okna, które okno zamyka: okno trzymamy na czas naciśnięcia, bo inaczej
-// zasłona puściłaby je razem z przyciskiem w środku jego własnej obsługi — w programie robi to
-// rozdanie klawisza przez korzeń.
+// Presses a window button that closes the window. The window is held for the press, because
+// otherwise the modal layer would release it, button included, in the middle of its own handler;
+// in the program the root's key dispatch does this.
 void clicked(talcite::ui::Node& window, const std::string& text) {
     const auto kept = window.shared_from_this();
 
     button(window, text)->pick();
 }
 
+// Whether the text appears somewhere on the screen before the wait runs out.
 bool shows(talcite::Loop& loop, Stage& stage, const std::string& text) {
     return awaited(loop, [&stage, &text] { return anywhere(stage.seen(), text); });
 }
 
-// PNG 20×8 — ten sam co logo w próbach okna „O programie".
+// A 20×8 PNG, the same as the logo in the trials of the About window.
 talcite::Bytes png() {
     constexpr unsigned char raw[] = {
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x14,
@@ -244,7 +266,8 @@ talcite::Bytes png() {
     return made;
 }
 
-// Czy okno trzyma miniaturę — obraz rysuje się barwami, których korzeń prób nie ma, więc pytamy węzeł.
+// Whether the window holds a thumbnail. A picture is painted with colors the trial root does not
+// have, so we ask the node.
 bool pictured(talcite::ui::Node& under) {
     if (auto* image = dynamic_cast<talcite::ui::Image*>(&under); image != nullptr && image->held()) return true;
 
@@ -254,17 +277,20 @@ bool pictured(talcite::ui::Node& under) {
     return false;
 }
 
-// Atrapa z plakatem: oddaje PNG (albo bajty, które nim nie są) i liczy, ile razy o niego pytano.
+// A fake with a poster: it returns a PNG (or bytes that are not one) and counts how often it was
+// asked for.
 class Postered : public Listed {
 public:
+    // A fake with an empty search table.
     Postered() : Listed({}) {}
 
+    // Counts the request and returns `bytes`, or a TLS refusal when `refusing` is set.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
         return talcite::Promise<talcite::Bytes>{[bytes = bytes, refusing = refusing](auto resolve, auto reject) {
             if (refusing) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*refusing, "Uścisk odrzucony.", "obrazy.test"}));
+                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*refusing, "Handshake rejected.", "obrazy.test"}));
 
                 return;
             }
@@ -280,11 +306,11 @@ public:
 
 }
 
-// Lista mówi tytuł, oryginalny, rok i zgodność; szczegóły kandydata pod kursorem przychodzą
-// leniwie — przy otwarciu tylko pierwszego, po zejściu kursorem drugiego — i zostają w pamięci okna,
-// więc powrót kursora źródła nie pyta. Enter na liście wybiera, a odpowiedź niesie listę, indeks
-// i szczegóły, które zdążyły przyjść.
-TRIAL("Kandydaci: lista, szczegóły leniwie dla kursora, Enter wybiera") {
+// The list shows the title, the original, the year and the match; the details of the candidate
+// under the cursor arrive lazily (on opening only for the first, after moving down for the second)
+// and stay in the window's memory, so moving the cursor back does not ask the source. Enter on the
+// list picks, and the answer carries the list, the index and the details that have arrived.
+TRIAL("Candidates: the list, details fetched lazily for the cursor, Enter picks") {
     talcite::Loop loop;
 
     const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
@@ -307,7 +333,7 @@ TRIAL("Kandydaci: lista, szczegóły leniwie dla kursora, Enter wybiera") {
     ought(anywhere(first, "2002"));
     ought(anywhere(first, "100%"));
 
-    // Oryginalny równy tytułowi nie powtarza się w kolumnie.
+    // An original title equal to the title is not repeated in its column.
     const std::string stalker = row(first, "Stalker");
 
     same(stalker.find("Stalker"), stalker.rfind("Stalker"));
@@ -345,9 +371,9 @@ TRIAL("Kandydaci: lista, szczegóły leniwie dla kursora, Enter wybiera") {
     same(answer->detail->card.description.get<std::vector<std::string>>(Trait::director)->front(), std::string{"Reżyser 593"});
 }
 
-// Szczegóły, które przyjdą, gdy kursor stoi już na innym kandydacie, idą do pamięci okna, a nie na
-// ekran — ekran mówi o kandydacie pod kursorem.
-TRIAL("Kandydaci: spóźnione szczegóły nie zasłaniają kandydata pod kursorem") {
+// Details that arrive when the cursor already stands on another candidate go to the window's
+// memory, not to the screen; the screen tells about the candidate under the cursor.
+TRIAL("Candidates: late details do not cover the candidate under the cursor") {
     talcite::Loop loop;
 
     const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
@@ -381,14 +407,15 @@ TRIAL("Kandydaci: spóźnione szczegóły nie zasłaniają kandydata pod kursore
     ought(anywhere(stage.seen(), "Directed by Reżyser 2103"));
     ought(!anywhere(stage.seen(), "Reżyser 593"));
 
-    // A po powrocie kursora szczegóły są już w pamięci okna.
+    // When the cursor comes back, the details are already in the window's memory.
     ought(pressed(stage, talcite::ui::Code::down));
     ought(anywhere(stage.seen(), "Directed by Reżyser 593"));
     same(source->details.load(), 2);
 }
 
-// „Żaden z nich" oddaje odpowiedź bez kandydata, ale z listą; Anuluj i Esc — brak odpowiedzi.
-TRIAL("Kandydaci: żaden z nich, Anuluj i Esc") {
+// "None of them" gives an answer without a candidate but with the list; Cancel and Esc give no
+// answer.
+TRIAL("Candidates: None of them, Cancel and Esc") {
     talcite::Loop loop;
 
     {
@@ -438,9 +465,9 @@ TRIAL("Kandydaci: żaden z nich, Anuluj i Esc") {
     ought(!window->answer().has_value());
 }
 
-// Bez źródeł nie ma szukania ręcznego ani szczegółów: sama lista i wybór z niej. Pusta lista mówi,
-// że kandydatów nie ma, a Wybierz gaśnie.
-TRIAL("Kandydaci: bez źródeł sama lista, pusta lista bez wyboru") {
+// Without sources there is no manual search and no details: only the list and a pick from it. An
+// empty list says there are no candidates, and Pick is disabled.
+TRIAL("Candidates: without sources only the list, an empty list cannot be picked from") {
     talcite::Loop loop;
 
     Stage stage;
@@ -472,10 +499,10 @@ TRIAL("Kandydaci: bez źródeł sama lista, pusta lista bez wyboru") {
     ought(!nothing->answer().has_value());
 }
 
-// Szukanie ręczne: tytuł i rok z pól, Enter w polu szuka, lista staje od nowa, oceniona względem tego,
-// czego szuka człowiek; wybór niesie nową listę. Rok, który nie jest liczbą, mówi zdaniem; kłopot ze
-// źródłem też.
-TRIAL("Kandydaci: szukanie ręczne innym tytułem i rokiem") {
+// A manual search: title and year from the fields, Enter in a field searches, and the list is
+// built anew, ranked against what the person is looking for; a pick carries the new list. A year
+// that is not a number gets a sentence, and so does a trouble with the source.
+TRIAL("Candidates: a manual search with another title and year") {
     talcite::Loop loop;
 
     const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{
@@ -489,7 +516,7 @@ TRIAL("Kandydaci: szukanie ręczne innym tytułem i rokiem") {
 
     ought(anywhere(stage.seen(), "Search another title:"));
 
-    // Tab z listy do pola tytułu; pole ma tytuł z rozpoznania — zamieniamy go.
+    // Tab from the list to the title field; the field holds the recognized title, which we replace.
     ought(pressed(stage, talcite::ui::Code::tab));
 
     for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
@@ -528,7 +555,7 @@ TRIAL("Kandydaci: szukanie ręczne innym tytułem i rokiem") {
     same(answer->candidates.front().candidate.id, std::string{"1398"});
     same(answer->chosen, std::size_t{0});
 
-    // Kłopot ze źródłem — zdanie w wierszu stanu, lista zostaje.
+    // A trouble with the source: a sentence in the status line, and the list stays.
     const auto keyless = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{}, SourceTrouble::Why::keyless);
 
     Stage other;
@@ -545,6 +572,8 @@ TRIAL("Kandydaci: szukanie ręczne innym tytułem i rokiem") {
 
 namespace {
 
+// A doubtful film item with low certainty from the file name, its steps into a folder, and the
+// candidates ranked against it.
 Placement doubtful(std::string from, std::string title, int year, std::vector<Candidate> candidates) {
     Placement made;
 
@@ -568,6 +597,7 @@ struct Planning : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::PlanDialog> window;
 
+    // A 120×30 root with the plan window open over a modal layer.
     Planning(Plan plan, std::optional<Search> search)
         : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan), std::move(search))) {
         children().add(modals);
@@ -576,9 +606,11 @@ struct Planning : talcite::ui::Root {
         (void)render({{0, 0}, {120, 30}});
     }
 
+    // Renders the whole screen.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {120, 30}}); }
 };
 
+// A Jellyfin film plan with one doubtful item, solaris.mkv, and both Solaris films as candidates.
 Plan drawn(const stdfs::path& root) {
     Plan made;
 
@@ -590,10 +622,10 @@ Plan drawn(const stdfs::path& root) {
 
 }
 
-// **Enter w oknie planu**: kandydaci pozycji pod kursorem; wybór liczy plan od nowa — pozycja
-// przechodzi do pewnych, zostaje zaznaczona, kursor stoi na niej, a wiersz stanu mówi „wybór ręczny".
-// Plan z wyborem oddaje `plan()`.
-TRIAL("Plan: Enter otwiera kandydatów, wybór przenosi pozycję do pewnych i ją zaznacza") {
+// Enter in the plan window opens the candidates of the item under the cursor; a pick recomputes the
+// plan: the item moves to the certain ones and is ticked, the cursor stands on it, and the status
+// line says "chosen by hand". `plan()` returns the plan with the pick.
+TRIAL("Plan: Enter opens the candidates, a pick moves the item to the certain ones and ticks it") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno");
@@ -628,9 +660,9 @@ TRIAL("Plan: Enter otwiera kandydatów, wybór przenosi pozycję do pewnych i j�
     ought(one.confirmed);
 }
 
-// „Żaden z nich" zostawia pozycję na rozpoznaniu z dysku i zaznaczeniach, jakie były; wiersz stanu
-// mówi, że człowiek kandydatów odrzucił.
-TRIAL("Plan: żaden z nich zostawia pozycję, a wiersz stanu to mówi") {
+// "None of them" leaves the item with the recognition from disk and the ticks as they were; the
+// status line says that the person rejected the candidates.
+TRIAL("Plan: None of them leaves the item, and the status line says so") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-zaden");
@@ -660,9 +692,10 @@ TRIAL("Plan: żaden z nich zostawia pozycję, a wiersz stanu to mówi") {
     ought(!stage.window->plan().placements.front().chosen.has_value());
 }
 
-// Wybór przestawia sekcje, a kursor idzie za pozycją, której dotyczył: wiersz stanu mówi o niej.
-// Pozycja, której nowy cel jest zajęty, staje w kolizjach i nie zostaje zaznaczona — nie ma czego wykonać.
-TRIAL("Plan: kursor idzie za wybraną pozycją, a kolizja nie zostaje zaznaczona") {
+// A pick rearranges the sections, and the cursor follows the item it concerned: the status line
+// tells about it. An item whose new target is taken goes to the clashes and is not ticked, since
+// there is nothing to carry out.
+TRIAL("Plan: the cursor follows the picked item, and a clash is not ticked") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-kursor");
@@ -693,7 +726,7 @@ TRIAL("Plan: kursor idzie za wybraną pozycją, a kolizja nie zostaje zaznaczona
         ought(anywhere(stage.seen(), "Carry out 2"));
     }
 
-    // Cel zajęty na dysku: kolizja, bez zaznaczenia.
+    // A target taken on disk: a clash, not ticked.
     stdfs::create_directories(root / "Solaris (2002)");
     std::ofstream{root / "Solaris (2002)" / "inny.mkv"} << "y";
 
@@ -708,8 +741,8 @@ TRIAL("Plan: kursor idzie za wybraną pozycją, a kolizja nie zostaje zaznaczona
     ought(anywhere(stage.seen(), "Carry out 1"));
 }
 
-// Wybór z listy szukania ręcznego: pozycja dostaje nową listę, a wybór wskazuje w niej.
-TRIAL("Plan: wybór po szukaniu ręcznym idzie za kandydatem z nowej listy") {
+// A pick from the list of a manual search: the item gets the new list, and the pick points into it.
+TRIAL("Plan: a pick after a manual search follows the candidate from the new list") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-reczny");
@@ -747,8 +780,9 @@ TRIAL("Plan: wybór po szukaniu ręcznym idzie za kandydatem z nowej listy") {
     same(talcite::fs::to_string(one.to), std::string{"Stalker (1979)"});
 }
 
-// Enter nic nie robi bez szukania i przy cofnięciu; Anuluj w oknie kandydatów zostawia plan.
-TRIAL("Plan: Enter bez szukania i przy cofnięciu nic nie robi, Anuluj zostawia plan") {
+// Enter does nothing without a search and in an undo; Cancel in the candidates window leaves the
+// plan as it was.
+TRIAL("Plan: Enter does nothing without a search or in an undo, Cancel leaves the plan") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-nic");
@@ -785,12 +819,14 @@ TRIAL("Plan: Enter bez szukania i przy cofnięciu nic nie robi, Anuluj zostawia 
 
 namespace {
 
+// The content of the library's match memory, .twa/matches.json; empty when there is none.
 std::string remembered(const stdfs::path& root) {
     std::ifstream input{root / ".twa" / "matches.json", std::ios::binary};
 
     return std::string{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// Waits until the settings file holds the libraries, that is, until the settings have been saved.
 bool stored(talcite::Loop& loop, const twa::Settings& settings) {
     return awaited(loop, [&settings] {
         std::ifstream input{settings.where(), std::ios::binary};
@@ -803,9 +839,10 @@ bool stored(talcite::Loop& loop, const twa::Settings& settings) {
 
 }
 
-// **Wybory człowieka idą do pamięci przed wykonaniem**: wybór w oknie planu, „Carry out" — pamięć
-// ma wybór pod ścieżką sprzed wykonania, a plik stoi już pod nową nazwą. Anuluj niczego nie zapisuje.
-TRIAL("Uporządkuj: wybór człowieka do pamięci przed wykonaniem, Anuluj nic nie zapisuje") {
+// A person's choices go to the match memory before execution: a pick in the plan window, then
+// "Carry out"; the memory has the pick under the path from before the execution, while the file
+// already stands under its new name. Cancel saves nothing.
+TRIAL("Tidy up: a person's pick goes to the match memory before execution, Cancel saves nothing") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -833,12 +870,12 @@ TRIAL("Uporządkuj: wybór człowieka do pamięci przed wykonaniem, Anuluj nic n
         return awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; });
     };
 
-    // Anuluj: wybór był, ale pamięć go nie dostaje.
+    // Cancel: there was a pick, but the memory does not get it.
     ought(planned());
 
     const auto pick = [&loop, &one] {
-        // Pierwsza stoi pewna (Gorączka rozstrzyga), kursor na niej; niżej do potwierdzenia — Solaris,
-        // a na jej liście pierwszy jest Solaris z 1972 roku.
+        // The first item is certain (the Heat candidate settles it), with the cursor on it; below
+        // it, to be confirmed, is Solaris, and the first on its list is Solaris from 1972.
         ought(pressed(one, talcite::ui::Code::down));
         ought(pressed(one, talcite::ui::Code::enter));
         ought(dynamic_cast<twa::ui::CandidatesDialog*>(one.modals()->current()) != nullptr);
@@ -855,12 +892,12 @@ TRIAL("Uporządkuj: wybór człowieka do pamięci przed wykonaniem, Anuluj nic n
 
     ought(remembered(where).find("\"chosen\"") == std::string::npos);
 
-    // Carry out: wybór w pamięci pod starą ścieżką, pliki już pod nowymi nazwami.
+    // Carry out: the pick is in the memory under the old path, the files already under new names.
     ought(planned());
     ought(pick());
     ought(pressed(one, U'o'));
 
-    // Nazwa na dysku idzie za tytułem oryginalnym kandydata.
+    // The name on disk follows the candidate's original title.
     ought(awaited(loop, [&where] {
         return stdfs::exists(where / talcite::fs::from_string("Солярис (1972)") / talcite::fs::from_string("Солярис (1972).mkv"));
     }));
@@ -875,9 +912,9 @@ TRIAL("Uporządkuj: wybór człowieka do pamięci przed wykonaniem, Anuluj nic n
     ought(stored(loop, settings));
 }
 
-// „Żaden z nich" na pozycji, która nie idzie do wykonania, też trafia do pamięci — pamięć dostaje cały
-// plan z decyzjami człowieka, a nie tylko zaznaczone pozycje.
-TRIAL("Uporządkuj: żaden z nich na pozycji niezaznaczonej idzie do pamięci") {
+// "None of them" on an item that is not carried out also reaches the memory: the memory gets the
+// whole plan with the person's decisions, not only the ticked items.
+TRIAL("Tidy up: None of them on an unticked item goes to the match memory") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -928,8 +965,8 @@ TRIAL("Uporządkuj: żaden z nich na pozycji niezaznaczonej idzie do pamięci") 
     ought(stored(loop, settings));
 }
 
-// Pozycja nieznana szuka nazwą z dysku bez rozszerzenia.
-TRIAL("Plan: pozycja nieznana szuka nazwą pliku bez rozszerzenia") {
+// An unknown item searches by its name on disk without the extension.
+TRIAL("Plan: an unknown item searches by the file name without the extension") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-nieznana");
@@ -953,10 +990,11 @@ TRIAL("Plan: pozycja nieznana szuka nazwą pliku bez rozszerzenia") {
     ought(row(stage.seen(), "Candidates:").find(".mkv") == std::string::npos);
 }
 
-// **NFO i plakaty w oknie planu** (L7): pozycja za kandydatem pokazuje nowe NFO wierszem, a wiersz
-// stanu mówi, że NFO powstanie. Pole „Posters for the ticked" stoi przy porządkowaniu ze źródłami,
-// gdy któryś kandydat ma plakat; zaznaczone oddaje plakat zaznaczonym pozycjom, których kandydat go ma.
-TRIAL("Plan: nowe NFO wierszem i w wierszu stanu, plakaty dla zaznaczonych na życzenie") {
+// NFO and posters in the plan window: an item following a candidate shows the new NFO as a row,
+// and the status line says the NFO will be created. The "Posters for the ticked" box appears when
+// tidying with sources and some candidate has a poster; when ticked, it gives a poster to the
+// ticked items whose candidate has one.
+TRIAL("Plan: a new NFO as a row and in the status line, posters for the ticked on request") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-nfo");
@@ -982,7 +1020,7 @@ TRIAL("Plan: nowe NFO wierszem i w wierszu stanu, plakaty dla zaznaczonych na ż
 
         const talcite::View seen = stage.seen();
 
-        // Nowe NFO to drugi wiersz pozycji — pod „+1", po rozwinięciu tylko po prawej.
+        // The new NFO is the item's second row: under "+1", and once expanded only on the right.
         ought(anywhere(seen, "+1"));
         ought(pressed(stage, talcite::ui::Code::right));
         ought(anywhere(stage.seen(), native("Solaris (2002)/Solaris (2002).nfo")));
@@ -1005,7 +1043,8 @@ TRIAL("Plan: nowe NFO wierszem i w wierszu stanu, plakaty dla zaznaczonych na ż
     ought(!picked(false));
     ought(picked(true));
 
-    // Bez źródeł i przy cofnięciu pola nie ma; nie ma też, gdy żaden kandydat nie ma plakatu.
+    // Without sources and in an undo there is no box, and neither is there when no candidate has a
+    // poster.
     Planning blind{plan, searched({})};
 
     ought(!anywhere(blind.seen(), "Posters for the ticked"));
@@ -1023,10 +1062,10 @@ TRIAL("Plan: nowe NFO wierszem i w wierszu stanu, plakaty dla zaznaczonych na ż
     ought(!anywhere(bare.seen(), "Posters for the ticked"));
 }
 
-// Wiersze NFO w oknie planu: pozycja, której jedynym krokiem jest nowe NFO, stoi pierwszym wierszem
-// „zostaje", a pod nim nowe NFO po prawej. NFO uzupełniane nie ma wiersza — stoi już jako plik
-// towarzyszący albo w katalogu; mówi o nim wiersz stanu.
-TRIAL("Plan: pozycja z samym NFO stoi wierszem, NFO uzupełniane nie ma wiersza") {
+// NFO rows in the plan window: an item whose only step is a new NFO stands with a first row that
+// "stays", and under it the new NFO on the right. An NFO being completed has no row, since it
+// already stands as a companion file or in the folder; the status line tells about it.
+TRIAL("Plan: an item with only an NFO stands as a row, an NFO being completed has no row") {
     const stdfs::path root = nooked("twa-wybor-okno-samo-nfo");
 
     const auto placed = [](std::string from, bool fresh) {
@@ -1054,7 +1093,7 @@ TRIAL("Plan: pozycja z samym NFO stoi wierszem, NFO uzupełniane nie ma wiersza"
 
     const talcite::View seen = stage.seen();
 
-    // Pierwszy wiersz pozycji ma ją po obu stronach — po lewej stoi z polem wyboru.
+    // The item's first row has it on both sides; on the left it stands with a check box.
     const std::string first = row(seen, "[x] Heat (1995)");
 
     ought(first.find("Heat (1995)", first.find("Heat (1995)") + 1) != std::string::npos);
@@ -1063,11 +1102,12 @@ TRIAL("Plan: pozycja z samym NFO stoi wierszem, NFO uzupełniane nie ma wiersza"
     ought(!anywhere(seen, "+1"));
 }
 
-// **Plakat na życzenie** (U2): przycisk „Poster" pobiera plakat kandydata pod kursorem, sprawdza go
-// i stawia miniaturę obok szczegółów; drugi raz okno pyta pamięci, nie źródła. Kandydat bez plakatu
-// mówi to zdaniem, a plik, który nie jest obrazem, kończy się zdaniem o kłopocie i bez miniatury.
-// Bez dekodera przycisku nie ma.
-TRIAL("Kandydaci: plakat na życzenie, z pamięci okna, bez dekodera bez przycisku") {
+// A poster on request: the "Poster" button fetches the poster of the candidate under the cursor,
+// checks it and puts a thumbnail next to the details; the second time the window asks its memory,
+// not the source. A candidate without a poster says so in a sentence, and a file that is not a
+// picture ends with a sentence about the trouble and no thumbnail. Without a decoder there is no
+// button.
+TRIAL("Candidates: a poster on request, from the window's memory, no button without a decoder") {
     talcite::Loop loop;
 
     const auto source = std::make_shared<Postered>();
@@ -1086,7 +1126,7 @@ TRIAL("Kandydaci: plakat na życzenie, z pamięci okna, bez dekodera bez przycis
 
         stage.modals->open(window);
 
-        // Kandydat z plakatem stoi tam, gdzie postawiła go ocena.
+        // The candidate with a poster stands where the ranking put it.
         const bool first = !scored(given).front().candidate.poster.empty();
 
         if (!first) ought(pressed(stage, talcite::ui::Code::down));
@@ -1138,9 +1178,9 @@ TRIAL("Kandydaci: plakat na życzenie, z pamięci okna, bez dekodera bez przycis
     ought(button(*window, "Poster") == nullptr);
 }
 
-// Plakat, którego serwer odmówił uściskiem z powodem, to kłopot ze źródłem, a nie plik, który nie jest
-// obrazem: okno mówi o serwerze po nazwie.
-TRIAL("Kandydaci: odmowa uścisku przy plakacie mówi o serwerze") {
+// A poster whose server refused the handshake with a reason is a trouble with the source, not a
+// file that is not a picture: the window names the server.
+TRIAL("Candidates: a handshake refusal for a poster names the server") {
     talcite::Loop loop;
 
     const auto source = std::make_shared<Postered>();

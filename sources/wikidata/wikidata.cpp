@@ -14,20 +14,23 @@
 #include "kit/kit.hpp"
 #include "talcite/json.hpp"
 
-// **Źródło Wikidata** (L4) — przejściówka filmów i seriali poza rdzeniem twa, na szwie `Fetcher`.
-// Klucza nie ma i nie potrzebuje, a dane leżą na CC0, więc to jedyne źródło filmowe dostępne bez
-// niczego — i most między bazami: jeden wpis niesie numery IMDb, TMDB i TVmaze, po których kandydaci
-// z różnych źródeł zlewają się w jednego. Daje tytuł w języku z ustawień (etykieta), oryginalny
-// (P1476), lata, czas, a w szczegółach reżyserię, scenariusz, gatunki i kraje. Plakatów i odcinków
-// nie daje. Od L12c dopełnia też karty, które niosą jej numer (`knows`, `added`): filmy i seriale
-// tym samym, co szczegóły, albumy — gatunkami i wytwórnią. Albumów nie szuka.
+// The Wikidata source: an adapter for films and series that lives outside the twa core, behind the
+// `Fetcher` seam. It has no key and needs none, and the data is CC0, so it is the only film source
+// available with nothing set up. It is also a bridge between databases: one entry carries the IMDb,
+// TMDB and TVmaze ids, by which candidates from different sources merge into one. It gives the
+// title in the language from settings (the label), the original title (P1476), years and runtime,
+// and in the details direction, writing, genres and countries. It gives no posters and no episodes.
+// It also completes cards that carry its id (`knows`, `added`): films and series with the same data
+// as the details, albums with genres and the record label. It does not search for albums.
 //
-// Szukanie to najwyżej trzy zapytania do API akcji: `wbsearchentities` w języku z ustawień (bez
-// trafień — drugi raz po angielsku), potem jedno `wbgetentities` dla wszystkich trafień, z którego
-// zostają tylko filmy albo seriale według P31. Szczegóły — dwa: wpis i etykiety tego, na co wskazuje.
+// A search takes at most three requests to the action API: wbsearchentities in the language from
+// settings (and, with no hits, again in English), then one wbgetentities for all the hits, from
+// which only films or series by P31 remain. Details take two: the entry, and the labels of what it
+// points to.
 //
-// Wikimedia wymaga User-Agenta z kontaktem; dokłada go `Fetcher`, który składa program. Zapytania idą
-// przez kolejkę z `kit`: najwyżej `together` naraz, 429 wstrzymuje, 5xx ponawia.
+// Wikimedia requires a User-Agent with contact details; the `Fetcher` that the program assembles
+// adds it. Requests go through the queue from `kit`: at most `together` at once, 429 pauses, 5xx
+// retries.
 namespace twa::sources::wikidata {
 
 namespace {
@@ -46,8 +49,9 @@ constexpr std::string_view host = "www.wikidata.org";
 
 constexpr std::size_t searched_most = 20;
 
-// Klasy P31, które znaczą film albo serial. Wikidata zna ich więcej (podklasy), ale filmy i seriale
-// w zdecydowanej większości mają którąś z tych wprost — a pytanie o podklasy wymagałoby SPARQL-a.
+// P31 classes that mean a film or a series. Wikidata knows more of them (subclasses), but the vast
+// majority of films and series carry one of these directly, and asking about subclasses would need
+// SPARQL.
 constexpr std::array<std::string_view, 7> films{"Q11424",   "Q506240", "Q202866", "Q93204",
                                                 "Q24862",   "Q226730", "Q24869"};
 constexpr std::array<std::string_view, 6> serials{"Q5398426", "Q581714", "Q526877", "Q1259759", "Q63952888", "Q117467246"};
@@ -57,7 +61,8 @@ constexpr std::string_view hour = "http://www.wikidata.org/entity/Q25235";
 
 using kit::broken;
 
-// Język w zapisie Wikidata: „pl-PL" → „pl", a „pt-BR" → „pt-br", bo tę odmianę Wikidata ma osobno.
+// A language as Wikidata writes it: "pl-PL" becomes "pl", but "pt-BR" becomes "pt-br", because
+// Wikidata keeps that variant separately.
 std::string spoken(const std::string& tongue) {
     std::string made;
 
@@ -68,7 +73,8 @@ std::string spoken(const std::string& tongue) {
     return made.substr(0, made.find('-'));
 }
 
-// Języki etykiet: z ustawień, zapasowy i angielski — bez powtórek, w tej kolejności.
+// The label languages: the one from settings, the fallback and English, without repeats, in that
+// order.
 std::vector<std::string> languages(const Tongue& tongue) {
     std::vector<std::string> made;
 
@@ -78,6 +84,7 @@ std::vector<std::string> languages(const Tongue& tongue) {
     return made;
 }
 
+// The ids joined with '|', as the action API takes lists.
 std::string joined(const std::vector<std::string>& these) {
     std::string made;
 
@@ -90,8 +97,8 @@ std::string joined(const std::vector<std::string>& these) {
     return made;
 }
 
-// Wartości twierdzeń jednej własności: tylko z wartością (nie „nieznana" ani „brak") i bez rangi
-// odrzuconej. Ranga preferowana idzie przed zwykłymi, jak w samej Wikidata.
+// The values of one property's statements: only those with a value (not "unknown" or "no value")
+// and without deprecated rank. Preferred rank goes before normal, as in Wikidata itself.
 std::vector<const json::Value*> claimed(const json::Value& entity, std::string_view property) {
     std::vector<const json::Value*> preferred;
     std::vector<const json::Value*> normal;
@@ -120,6 +127,7 @@ std::vector<const json::Value*> claimed(const json::Value& entity, std::string_v
     return preferred;
 }
 
+// The item ids a property points to, without repeats, preferred first.
 std::vector<std::string> items(const json::Value& entity, std::string_view property) {
     std::vector<std::string> made;
 
@@ -130,6 +138,7 @@ std::vector<std::string> items(const json::Value& entity, std::string_view prope
     return made;
 }
 
+// The first non-empty string value of a property, if there is one.
 std::optional<std::string> string_of(const json::Value& entity, std::string_view property) {
     for (const json::Value* one : claimed(entity, property))
         if (const std::string* text = one->string(); text != nullptr && !text->empty()) return *text;
@@ -137,7 +146,8 @@ std::optional<std::string> string_of(const json::Value& entity, std::string_view
     return std::nullopt;
 }
 
-// Rok z wartości czasu Wikidata: „+1995-12-15T00:00:00Z". Rok sprzed naszej ery albo krzywy zapis — nic.
+// The year of a Wikidata time value such as "+1995-12-15T00:00:00Z". A year before the common era
+// or a malformed value gives nothing.
 std::optional<int> year_of(const json::Value& one) {
     const std::string* time = text_of(one, "time");
 
@@ -154,7 +164,8 @@ std::optional<int> year_of(const json::Value& one) {
     return made;
 }
 
-// Najwcześniejszy rok własności — premiery bywa kilka (festiwal, kraje), liczy się pierwsza.
+// The earliest year of a property. There may be several premieres (festivals, countries); the first
+// one counts.
 std::optional<int> earliest(const json::Value& entity, std::string_view property) {
     std::optional<int> made;
 
@@ -164,6 +175,7 @@ std::optional<int> earliest(const json::Value& entity, std::string_view property
     return made;
 }
 
+// The latest year of a property, such as the end of a series' run.
 std::optional<int> latest(const json::Value& entity, std::string_view property) {
     std::optional<int> made;
 
@@ -173,7 +185,7 @@ std::optional<int> latest(const json::Value& entity, std::string_view property) 
     return made;
 }
 
-// Etykieta w pierwszym z języków, który ją ma; bez żadnego — pusto.
+// The label in the first of the languages that has one; empty when none does.
 std::string labeled(const json::Value& entity, const std::vector<std::string>& wanted) {
     const json::Value* labels = json::member(entity, "labels");
 
@@ -188,6 +200,7 @@ std::string labeled(const json::Value& entity, const std::vector<std::string>& w
     return {};
 }
 
+// Whether the entry is a film or a series by its P31 classes; anything else gives nothing.
 std::optional<Kind> kind_of(const json::Value& entity) {
     const std::vector<std::string> classes = items(entity, "P31");
 
@@ -203,9 +216,10 @@ std::optional<Kind> kind_of(const json::Value& entity) {
     return std::nullopt;
 }
 
-// Karta z wpisu. Tytuł oryginalny to P1476; bez niego — etykieta angielska, gdy język z ustawień jest
-// inny (pliki zwykle noszą tytuł angielski albo oryginalny). Film bierze rok najwcześniejszej premiery
-// (P577); serial — lata emisji (P580–P582), a bez początku też premierę.
+// A card from an entry. The original title is P1476; without it, the English label when the
+// language from settings is another (files usually carry the English or the original title). A film
+// takes the year of its earliest premiere (P577); a series takes its years on air (P580 to P582),
+// and without a start, the premiere as well.
 std::optional<Card> carded(const json::Value& entity, const std::string& id, const std::vector<std::string>& wanted) {
     const std::optional<Kind> kind = kind_of(entity);
 
@@ -279,17 +293,20 @@ std::optional<Card> carded(const json::Value& entity, const std::string& id, con
 }
 
 
+// The action API path of a search for the title in the given language.
 std::string search_target(const std::string& title, const std::string& language) {
     return "/w/api.php?action=wbsearchentities&format=json&type=item&limit=" + std::to_string(searched_most) +
            "&language=" + encoded(language) + "&uselang=" + encoded(language) + "&search=" + encoded(title);
 }
 
+// The action API path that fetches the given properties of entries, with labels in the given
+// languages.
 std::string entities_target(const std::vector<std::string>& ids, std::string_view props, const std::vector<std::string>& wanted) {
     return "/w/api.php?action=wbgetentities&format=json&props=" + encoded(props) + "&languages=" + encoded(joined(wanted)) +
            "&ids=" + encoded(joined(ids));
 }
 
-// Numery wpisów z odpowiedzi szukania, bez powtórek.
+// The entry ids from a search answer, without repeats.
 std::vector<std::string> found_ids(const json::Value& got) {
     const json::Value* search = json::member(got, "search");
 
@@ -304,6 +321,7 @@ std::vector<std::string> found_ids(const json::Value& got) {
     return made;
 }
 
+// The entities object of an answer; without one the answer counts as broken.
 const json::Value& entities_of(const json::Value& got) {
     const json::Value* entities = json::member(got, "entities");
 
@@ -312,7 +330,7 @@ const json::Value& entities_of(const json::Value& got) {
     return *entities;
 }
 
-// Własności, których etykiety idą do cech: dla filmu i serialu, i dla albumu.
+// Properties whose labels go into traits: one list for films and series, one for albums.
 using Pointed = std::pair<std::string_view, shelf::Trait>;
 
 const std::vector<Pointed> filmed{{"P57", shelf::Trait::director},
@@ -324,26 +342,34 @@ const std::vector<Pointed> played{{"P136", shelf::Trait::genre}, {"P264", shelf:
 
 class Wikidata : public shelf::Source, public std::enable_shared_from_this<Wikidata> {
 public:
+    // Builds the source over the shared fetcher, pacing requests as the setting says.
     Wikidata(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting)
         : codec_(std::move(codec)), queue_(std::move(fetcher), kit::Pace{setting.together, setting.attempts, setting.pause}) {}
 
+    // The name shown to the user.
     [[nodiscard]] std::string_view name() const override { return "Wikidata"; }
 
+    // The source's fixed id, as settings and stored cards name it.
     [[nodiscard]] std::string_view id() const override { return "wikidata"; }
 
+    // The entry's Wikidata page, or an empty string when the card carries no Wikidata id.
     [[nodiscard]] std::string address(const Card& one) const override {
         const std::string* id = kit::known_as(one, "wikidata");
 
         return id == nullptr ? std::string{} : "https://www.wikidata.org/wiki/" + *id;
     }
 
-    // Albumy Wikidata zna, ale ich nie szuka — dopełnia je po numerze, który przychodzi z MusicBrainz.
+    // Wikidata knows albums but does not search for them; it completes them by the id that comes
+    // from MusicBrainz.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie || kind == Kind::series || kind == Kind::album; }
 
+    // Whether the card carries a Wikidata id and is of a kind this source serves.
     [[nodiscard]] bool knows(const Card& one) const override {
         return kit::known_as(one, "wikidata") != nullptr && suits(one.identity.kind);
     }
 
+    // Searches for films and series by title: in the language from settings, again in English when
+    // that finds nothing, then fetches the hits and keeps those of the wanted kind.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue tongue) override {
         if ((wanted.kind != Kind::movie && wanted.kind != Kind::series) || wanted.title.empty())
             return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
@@ -391,8 +417,8 @@ public:
             });
     }
 
-    // **Szczegóły**: wpis na nowo i etykiety tego, na co wskazuje — reżyseria (P57), scenariusz (P58),
-    // gatunki (P136), kraje (P495) — w języku z ustawień, zapasowo po angielsku.
+    // Details: the entry once more and the labels of what it points to (direction P57, writing P58,
+    // genres P136, countries P495), in the language from settings, falling back to English.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue tongue) override {
         const std::vector<std::string> spoken_in = languages(tongue);
         const auto self = shared_from_this();
@@ -416,8 +442,8 @@ public:
             });
     }
 
-    // **Dopełnianie po numerze** — film i serial tym samym, co szczegóły; album gatunkami (P136)
-    // i wytwórnią (P264).
+    // Completion by id: films and series get the same as the details, albums get genres (P136) and
+    // the record label (P264).
     [[nodiscard]] talcite::Promise<shelf::Description> added(Card known, Tongue tongue) override {
         const std::string* id = kit::known_as(known, "wikidata");
 
@@ -438,14 +464,16 @@ public:
             });
     }
 
+    // Wikidata has no posters, so asking for one always rejects.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::Promise<talcite::Bytes>{
             [](auto, auto reject) { reject(std::make_exception_ptr(broken("Wikidata has no posters."))); }};
     }
 
 private:
-    // Etykiety tego, na co wpis wskazuje własnościami `pointed`, jednym zapytaniem, w języku z ustawień
-    // albo zapasowym. Cecha bez żadnej etykiety nie staje w opisie.
+    // The labels of what the entry points to through the `pointed` properties, in one request, in
+    // the language from settings or the fallback. A trait with no label at all does not appear in
+    // the description.
     [[nodiscard]] talcite::Promise<shelf::Description> labelled(const json::Value& entity, const std::vector<Pointed>& pointed,
                                                               const std::vector<std::string>& spoken_in) {
         std::vector<std::pair<shelf::Trait, std::vector<std::string>>> wanted;
@@ -481,7 +509,8 @@ private:
         });
     }
 
-    // Odpowiedź z JSON-em; błąd API (`error`) to zepsuta rozmowa ze zdaniem Wikidata.
+    // A JSON answer; an API error (the error member) is a broken exchange carrying Wikidata's own
+    // reason.
     [[nodiscard]] talcite::Promise<json::Value> asked(std::string target) {
         const auto self = shared_from_this();
 
@@ -512,6 +541,7 @@ private:
 
 }
 
+// Creates the Wikidata source.
 std::shared_ptr<shelf::Source> source(talcite::Seam<shelf::Fetcher> fetcher, codecs::Json codec, Setting setting) {
     return std::make_shared<Wikidata>(std::move(fetcher), std::move(codec), setting);
 }

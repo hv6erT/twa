@@ -15,10 +15,11 @@
 #include "twa/lang.hpp"
 #include "dialogs.hpp"
 
-// **Okno „Przyjmij zaproszenie"** (S1c): kod do przepisania, adresy (puste — szukaj w tej sieci)
-// i biblioteka, do której ma trafić, a do tego prośba o znajomość, gdy zaproszenie na nią pozwala. Kod i adresy sprawdza okno tak samo, jak sprawdzi je demon
-// (`heard`, `reaches_of`), więc literówka zostaje w oknie ze zdaniem, co poprawić. Bez biblioteki
-// filmów nie ma dokąd przyjmować — okno mówi, jak ją założyć.
+// The Accept invitation window: the code to type in, the addresses (empty means look in this
+// network), the library the files go into, and a request to become friends when the invitation
+// allows it. The window checks the code and the addresses the same way the daemon will (`heard`,
+// `reaches_of`), so a typo keeps the window open with a sentence on what to correct. Without a film
+// library there is nowhere to accept into, and the window says how to create one.
 namespace twa::ui {
 
 struct AcceptDialog::Held {
@@ -32,6 +33,8 @@ struct AcceptDialog::Held {
 
     std::optional<Accepted> made;
 
+    // The accepted invitation as typed, or nothing together with the sentence that explains what is
+    // wrong.
     [[nodiscard]] std::pair<std::optional<Accepted>, std::string> read() const {
         const Lang& said = Lang::instance();
 
@@ -47,6 +50,8 @@ struct AcceptDialog::Held {
     }
 };
 
+// Builds the window over the known film libraries. OK closes it only when `read` accepts the
+// input; otherwise the reason is shown in the status line.
 AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
     : talcite::ui::Form(Lang::instance().get("accept", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -105,6 +110,7 @@ AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
 
 AcceptDialog::~AcceptDialog() = default;
 
+// What the user accepted, or nothing when the window was cancelled.
 std::optional<Accepted> AcceptDialog::accepted() const { return kept_->made; }
 
 }

@@ -41,10 +41,10 @@
 #include <unistd.h>
 #endif
 
-// **Demon udostępniania i rozmowa z nim** (S1b). Demon biegnie na własnym wątku, z własną pętlą,
-// jak w osobnym procesie; twa rozmawia z nim przez prawdziwe gniazdo lokalne. Na końcu prawdziwy
-// program `twad` budzony przez `Link::summoned`. Na Windows bez AF_UNIX i w Wine gniazdem jest rura
-// nazwana, więc próby biegną wszędzie.
+// The sharing daemon and the talk with it. The daemon runs on its own thread with its own loop, as if
+// in a separate process; twa talks to it through a real local socket. At the end, the real `twad`
+// program woken by `Link::summoned`. On Windows without AF_UNIX and under Wine the socket is a named
+// pipe, so the trials run everywhere.
 
 namespace {
 
@@ -61,14 +61,15 @@ using namespace std::chrono_literals;
 
 const Pace brisk{std::chrono::milliseconds{60'000}, std::chrono::milliseconds{20}};
 
-// Każde czekanie w tych próbach ma termin: demon, który zgubił odpowiedź, ma oblać próbę, a nie ją
-// zawiesić.
+// Every wait in these trials has a deadline: a daemon that lost an answer must fail the trial, not
+// hang it.
 constexpr std::chrono::milliseconds patience{5000};
 
-// Demon na własnym wątku. Próba, która padła w połowie, nie może zawisnąć na końcu: przy
-// sprzątaniu demon, który jeszcze stoi, dostaje prośbę o koniec.
+// A daemon on its own thread. A trial that failed halfway must not hang at the end: on cleanup, a
+// daemon that is still up gets a request to quit.
 class Running {
 public:
+    // Starts the daemon for `place` on a thread of its own.
     explicit Running(Place place, Pace pace = brisk)
         : place_(std::move(place)),
           ended_(std::async(std::launch::async, [place = place_, pace] { return served(place, twa::codecs::json(), pace); })) {}
@@ -76,6 +77,7 @@ public:
     Running(const Running&) = delete;
     Running& operator=(const Running&) = delete;
 
+    // Asks a daemon that is still running to quit.
     ~Running() {
         if (over(0ms)) return;
 
@@ -86,10 +88,12 @@ public:
         }
     }
 
+    // Whether the daemon has ended, waiting at most `within`.
     [[nodiscard]] bool over(std::chrono::milliseconds within) const {
         return !ended_.valid() || ended_.wait_for(within) == std::future_status::ready;
     }
 
+    // How the daemon ended; waits for the end.
     [[nodiscard]] Ending ended() { return ended_.get(); }
 
 private:
@@ -97,9 +101,10 @@ private:
     std::future<Ending> ended_;
 };
 
+// The state and runtime folders of a daemon under `root`.
 Place placed(const stdfs::path& root) { return Place{root / "stan", root / "ulotny"}; }
 
-// Demon wstaje na swoim wątku; pukamy, aż odpowie.
+// The daemon comes up on its own thread; we knock until it answers.
 Link linked(const stdfs::path& runtime) {
     const auto until = std::chrono::steady_clock::now() + 5s;
 
@@ -109,11 +114,11 @@ Link linked(const stdfs::path& runtime) {
         std::this_thread::sleep_for(20ms);
     }
 
-    throw std::runtime_error("demon nie wstał");
+    throw std::runtime_error("the daemon did not start");
 }
 
-// Odmowa, a nie termin: obietnica, która nie rozstrzyga się wcale, też kończy się wyjątkiem
-// (`Overdue`), ale to jest cisza, a nie odmowa.
+// A refusal, not a deadline: a promise that never settles also ends with an exception (`Overdue`),
+// but that is silence, not a refusal.
 template <typename T>
 bool refused(talcite::Promise<T> one) {
     try {
@@ -127,34 +132,42 @@ bool refused(talcite::Promise<T> one) {
     return false;
 }
 
+// Asks the daemon and waits for the answer within `patience`.
 Answer ask(const Link& link, std::string what, Object with = {}) {
     return link.asked(std::move(what), std::move(with)).timeout(patience).await();
 }
 
+// A member of a successful answer, or null.
 const Value* at(const Answer& one, const char* name) {
     return one.ok ? talcite::json::member(*one.ok, name) : nullptr;
 }
 
+// The string held by a JSON value, or empty.
 std::string text(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The state of the invitation in an answer.
 std::string state_of(const Answer& one) {
     const Value* invitation = at(one, "invitation");
 
     return invitation != nullptr ? text(talcite::json::member(*invitation, "state")) : std::string{};
 }
 
+// The arguments that name an invitation by its id.
 Object about(const std::string& id) { return Object{{"invitation", Value{id}}}; }
 
+// A proposal for an invitation sharing one folder under `root`.
 Proposal proposal(const stdfs::path& root) {
     return Proposal{"Dla Ani", {root / "filmy"}, usual_media(), Limits{}, Alphabet::digits};
 }
 
+// Two ends of one local connection, with the listener that made it.
 struct Pair {
     talcite::net::Listener gate;
     talcite::net::Stream server;
     talcite::net::Stream client;
 };
 
+// A connected pair of local streams through a socket in a fresh folder.
 Pair paired(const std::string& name) {
     const stdfs::path where = nooked("twa-rozmowa-" + name) / "r.sock";
 
@@ -173,9 +186,9 @@ Pair paired(const std::string& name) {
 
 }
 
-// --- Ramki ----------------------------------------------------------------------------------------
+// --- Frames ---------------------------------------------------------------------------------------
 
-TRIAL("Rozmowa: ramka to długość i treść, po kawałku i po kilka naraz") {
+TRIAL("Talk: a frame is a length and a body, piece by piece and several at once") {
     const talcite::Bytes one = framed(talcite::bytes("abc"));
 
     same(one.size(), std::size_t{7});
@@ -185,7 +198,7 @@ TRIAL("Rozmowa: ramka to długość i treść, po kawałku i po kilka naraz") {
 
     ought(!unframed(pending));
 
-    // Po bajcie: pełna dopiero z ostatnim.
+    // Byte by byte: complete only with the last one.
     for (std::size_t each = 0; each + 1 < one.size(); ++each) {
         pending.push_back(one[each]);
 
@@ -197,7 +210,7 @@ TRIAL("Rozmowa: ramka to długość i treść, po kawałku i po kilka naraz") {
     ought(unframed(pending) == std::optional{talcite::bytes("abc")});
     ought(pending.empty());
 
-    // Dwie i pół ramki naraz: dwie wychodzą, reszta czeka.
+    // Two and a half frames at once: two come out, the rest waits.
     const talcite::Bytes big = framed(talcite::Bytes(300, std::byte{7}));
 
     pending = one;
@@ -209,12 +222,12 @@ TRIAL("Rozmowa: ramka to długość i treść, po kawałku i po kilka naraz") {
     ought(!unframed(pending));
     same(pending.size(), std::size_t{5});
 
-    // Pusta treść to też ramka.
+    // An empty body is a frame too.
     talcite::Bytes empty = framed({});
 
     ought(unframed(empty) == std::optional{talcite::Bytes{}});
 
-    // Ramka ponad mebibajt — ani do wysłania, ani do przyjęcia; na krawędzi jeszcze tak.
+    // A frame over a mebibyte can be neither sent nor accepted; right at the limit it still can.
     threw(static_cast<void>(framed(talcite::Bytes(widest_frame + 1))));
     same(framed(talcite::Bytes(widest_frame)).size(), widest_frame + 4);
 
@@ -227,15 +240,15 @@ TRIAL("Rozmowa: ramka to długość i treść, po kawałku i po kilka naraz") {
     ought(!unframed(edge));
 }
 
-TRIAL("Rozmowa: wiadomości idą po kolei, koniec po ramce to pustka, urwana ramka to odmowa") {
+TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame is a refusal") {
     Pair both = paired("kolejnosc");
 
     const Talk server{both.server, twa::codecs::json()};
     Talk client{both.client, twa::codecs::json()};
 
-    // Tysiąc wiadomości bez czekania na żadną — kolejność wołań jest kolejnością na drucie. Czyta
-    // osobny wątek: gniazdo lokalne liczy każdy mały zapis z narzutem, więc bez czytającego
-    // zapełnia się po kilkuset i pisanie słusznie staje.
+    // A thousand messages without waiting for any: the order of the calls is the order on the wire.
+    // A separate thread reads: a local socket counts every small write with an overhead, so without
+    // a reader it fills up after a few hundred and writing rightly stops.
     auto reading = std::async(std::launch::async, [server] {
         for (int each = 0; each < 1000; ++each) {
             const std::optional<Value> got = server.heard().timeout(patience).await();
@@ -259,7 +272,7 @@ TRIAL("Rozmowa: wiadomości idą po kolei, koniec po ramce to pustka, urwana ram
 
     ought(client.kindred() == server.kindred());
 
-    // Druga kopia uchwytu tej samej rozmowy: zamknięcie jednej zrywa obie.
+    // A second copy of the handle of the same talk: closing one breaks both.
     const Talk twin = client;
 
     client.close();
@@ -267,11 +280,12 @@ TRIAL("Rozmowa: wiadomości idą po kolei, koniec po ramce to pustka, urwana ram
     ought(!server.heard().timeout(patience).await().has_value());
 
     threw(client.said(Value{1}).await());
-    // Odmowa od razu, nie cisza do terminu: kolejka zerwanej rozmowy nikogo już nie obudzi.
+    // A refusal at once, not silence until the deadline: the queue of a broken talk wakes no one
+    // any more.
     ought(refused(twin.said(Value{1})));
     threw(client.heard().timeout(patience).await());
 
-    // Urwana ramka: trzy bajty treści z czterech, potem koniec.
+    // A cut frame: three bytes of the body out of four, then the end.
     Pair cut = paired("urwana");
 
     const Talk listener{cut.server, twa::codecs::json()};
@@ -286,9 +300,10 @@ TRIAL("Rozmowa: wiadomości idą po kolei, koniec po ramce to pustka, urwana ram
     threw(listener.heard().timeout(patience).await());
 }
 
-// Demon podstawiony w próbie: brama w miejscu gniazda i ręczne odpowiedzi — tak widać, co `Link`
-// robi z odpowiedzią bez wyniku i z zalewem zdarzeń, których prawdziwy demon nie wyśle.
-TRIAL("Rozmowa z demonem: odpowiedź bez wyniku to odmowa, a zdarzeń czeka najwyżej tysiąc") {
+// A daemon stood in by the trial: a listener in place of the socket and answers by hand, so we see
+// what `Link` does with an answer without a result and with a flood of events the real daemon would
+// not send.
+TRIAL("Talk with the daemon: an answer without a result is a refusal, and at most a thousand events wait") {
     const stdfs::path runtime = nooked("twa-rozmowa-podstawiona");
 
     const talcite::net::Listener gate{talcite::net::Address::local(talcite::fs::to_string(socket_in(runtime)))};
@@ -303,7 +318,7 @@ TRIAL("Rozmowa z demonem: odpowiedź bez wyniku to odmowa, a zdarzeń czeka najw
 
     Talk daemon{meeting.await(), twa::codecs::json()};
 
-    // Tysiąc i jedno zdarzenie, zanim ktokolwiek zapyta — najstarsze przepada.
+    // A thousand and one events before anyone asks: the oldest one is dropped.
     std::optional<talcite::Promise<void>> last;
 
     for (int each = 0; each < 1001; ++each)
@@ -311,7 +326,7 @@ TRIAL("Rozmowa z demonem: odpowiedź bez wyniku to odmowa, a zdarzeń czeka najw
 
     last->timeout(patience).await();
 
-    // Pytanie po zdarzeniach: gdy przyjdzie odpowiedź, zdarzenia już leżą w kolejce.
+    // The question after the events: when the answer comes, the events already lie in the queue.
     auto asking = link->asked("hello");
 
     asking.start();
@@ -324,7 +339,8 @@ TRIAL("Rozmowa z demonem: odpowiedź bez wyniku to odmowa, a zdarzeń czeka najw
 
     ought(number != nullptr && question && text(talcite::json::member(*question, "ask")) == "hello");
 
-    // Odpowiedź bez wyniku i bez powodu — odmowa `bad`; odpowiedź z cudzym numerem — pomijana.
+    // An answer without a result and without a reason is the refusal `bad`; one with someone else's
+    // number is skipped.
     daemon.said(Value{Object{{"re", Value{std::int64_t{999}}}, {"ok", Value{Object{}}}}}).timeout(patience).await();
     daemon.said(Value{Object{{"re", number != nullptr ? *number : Value{}}}}).timeout(patience).await();
 
@@ -337,7 +353,7 @@ TRIAL("Rozmowa z demonem: odpowiedź bez wyniku to odmowa, a zdarzeń czeka najw
 
     ought(talcite::json::member(first, "n") != nullptr && *talcite::json::member(first, "n") == Value{1});
 
-    // Wiadomość bez numeru odpowiedzi i bez zdarzenia nie trafia nigdzie.
+    // A message without an answer number and without an event goes nowhere.
     daemon.said(Value{Object{{"coś", Value{1}}}}).timeout(patience).await();
 
     int counted = 1;
@@ -350,8 +366,8 @@ TRIAL("Rozmowa z demonem: odpowiedź bez wyniku to odmowa, a zdarzeń czeka najw
 
     same(counted, 1000);
 
-    // Koniec rozmowy po stronie demona: czekający na zdarzenie i pytający bez odpowiedzi dostają
-    // odmowę.
+    // The end of the talk on the daemon's side: whoever waits for an event and whoever asked without
+    // an answer get a refusal.
     auto waiting = link->told();
     auto pending = link->asked("list");
 
@@ -366,9 +382,9 @@ TRIAL("Rozmowa z demonem: odpowiedź bez wyniku to odmowa, a zdarzeń czeka najw
     ought(refused(pending));
 }
 
-// --- Demon --------------------------------------------------------------------------------------
+// --- Daemon ---------------------------------------------------------------------------------------
 
-TRIAL("Demon: powitanie, druga kopia na blokadzie, koniec na prośbę") {
+TRIAL("Daemon: greeting, a second copy stops at the lock, ending on request") {
     const stdfs::path root = nooked("twa-demon-blokada");
     const Place place = placed(root);
 
@@ -381,7 +397,7 @@ TRIAL("Demon: powitanie, druga kopia na blokadzie, koniec na prośbę") {
     ought(hello.ok.has_value() && hello.error.empty());
     ought(at(hello, "version") != nullptr && *at(hello, "version") == Value{talk_version});
 
-    // Druga kopia: blokada zajęta, koniec od razu, a pierwsza dalej odpowiada.
+    // A second copy: the lock is taken, it ends at once, and the first one still answers.
     ought(served(place, twa::codecs::json(), brisk) == Ending::already);
     ought(ask(link, "hello").ok.has_value());
 
@@ -391,9 +407,9 @@ TRIAL("Demon: powitanie, druga kopia na blokadzie, koniec na prośbę") {
     ought(one.over(5s));
     ought(one.ended() == Ending::finished);
 
-    // Po końcu: gniazda nie ma, rozmowa odmawia, a blokada jest wolna dla następnej kopii. Plik
-    // gniazda znika z ostatnim uchwytem, a ostatni puszcza przyjmowanie kończące się w puli — chwilę
-    // po końcu demona, więc tu na to czekamy.
+    // After the end: the socket is gone, the talk refuses, and the lock is free for the next copy.
+    // The socket file goes with the last handle, and the last one is released by an accept that ends
+    // in the pool, a moment after the daemon ends, so here we wait for it.
     const auto until = std::chrono::steady_clock::now() + 5s;
 
     while (stdfs::exists(socket_in(place.runtime)) && std::chrono::steady_clock::now() < until)
@@ -410,7 +426,7 @@ TRIAL("Demon: powitanie, druga kopia na blokadzie, koniec na prośbę") {
     ought(two.over(5s));
 }
 
-TRIAL("Demon: zaproszenie przez rozmowę — kod, stan, zdarzenie u drugiego rozmówcy i zapis") {
+TRIAL("Daemon: an invitation through the talk — code, state, an event for the other client, and the record") {
     const stdfs::path root = nooked("twa-demon-zaproszenia");
     const Place place = placed(root);
 
@@ -420,7 +436,7 @@ TRIAL("Demon: zaproszenie przez rozmowę — kod, stan, zdarzenie u drugiego roz
         const Link mine = linked(place.runtime);
         const Link other = linked(place.runtime);
 
-        // Drugi rozmówca jest już u demona, zanim padnie zmiana.
+        // The second client is already at the daemon before the change.
         ought(ask(other, "hello").ok.has_value());
         ought(ask(mine, "hello").ok.has_value());
 
@@ -445,7 +461,7 @@ TRIAL("Demon: zaproszenie przez rozmowę — kod, stan, zdarzenie u drugiego roz
         ought(invitation->code.word.empty());
         same(state_of(made), std::string{"active"});
 
-        // Zdarzenie dostają obaj — także ten, kto zmienił.
+        // Both get the event, including the one who made the change.
         for (const Link* each : {&other, &mine}) {
             const Value event = each->told().timeout(patience).await();
 
@@ -489,7 +505,7 @@ TRIAL("Demon: zaproszenie przez rozmowę — kod, stan, zdarzenie u drugiego roz
 
         same(state_of(ask(mine, "revoke", about(invitation->id))), std::string{"revoked"});
 
-        // Odwołane zostaje odwołane, a słowa już nie pokaże.
+        // A revoked invitation stays revoked and no longer shows its word.
         same(ask(mine, "code", about(invitation->id)).error, std::string{"revoked"});
         same(ask(mine, "resume", about(invitation->id)).error, std::string{"revoked"});
         same(ask(mine, "extend", endless).error, std::string{"revoked"});
@@ -498,13 +514,13 @@ TRIAL("Demon: zaproszenie przez rozmowę — kod, stan, zdarzenie u drugiego roz
         ought(one.over(5s));
     }
 
-    // Na dysku: odwołane, bez słowa.
+    // On disk: revoked, without the word.
     const std::vector<Invitation> kept_ones = recalled(place.state, twa::codecs::json()).await();
 
     same(kept_ones.size(), std::size_t{1});
     ought(!kept_ones.empty() && kept_ones.front().revoked && kept_ones.front().code.word.empty());
 
-    // Następny demon czyta zapis; zapomniane znika z listy i z dysku.
+    // The next daemon reads the record; a forgotten invitation leaves the list and the disk.
     {
         Running two{place};
         const Link mine = linked(place.runtime);
@@ -530,7 +546,7 @@ TRIAL("Demon: zaproszenie przez rozmowę — kod, stan, zdarzenie u drugiego roz
     ought(recalled(place.state, twa::codecs::json()).await().empty());
 }
 
-TRIAL("Demon: pytanie spoza rozmowy dostaje odmowę, a rozmowa trwa") {
+TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on") {
     const stdfs::path root = nooked("twa-demon-odmowy");
     const Place place = placed(root);
 
@@ -544,7 +560,7 @@ TRIAL("Demon: pytanie spoza rozmowy dostaje odmowę, a rozmowa trwa") {
     same(ask(link, "pause", about("nie-ma-takiego")).error, std::string{"unknown"});
     same(ask(link, "code").error, std::string{"unknown"});
 
-    // Bez pytania i nie obiekt: odmowa z numerem, jaki przyszedł — albo bez numeru.
+    // Without a question, and not an object: a refusal with the number that came, or without one.
     std::optional<talcite::net::Stream> raw;
 
     for (int tries = 0; tries < 50 && !raw; ++tries) {
@@ -580,7 +596,7 @@ TRIAL("Demon: pytanie spoza rozmowy dostaje odmowę, a rozmowa trwa") {
 
     ought(ask(link, "hello").ok.has_value());
 
-    // Ramka ponad mebibajt zrywa tę jedną rozmowę; demon i reszta rozmówców zostają.
+    // A frame over a mebibyte breaks this one talk; the daemon and the other clients stay.
     talcite::net::Stream greedy = talcite::net::Stream::connect(
                                       talcite::net::Address::local(talcite::fs::to_string(socket_in(place.runtime))), 2000ms)
                                       .await();
@@ -594,7 +610,7 @@ TRIAL("Demon: pytanie spoza rozmowy dostaje odmowę, a rozmowa trwa") {
     ought(one.over(5s));
 }
 
-TRIAL("Demon: kończy po ciszy, ale nie póki ktoś rozmawia albo zaproszenie jest czynne") {
+TRIAL("Daemon: ends after silence, but not while someone talks or an invitation is active") {
     const stdfs::path root = nooked("twa-demon-cisza");
     const Place place = placed(root);
     const Pace quick{std::chrono::milliseconds{300}, std::chrono::milliseconds{20}};
@@ -614,7 +630,7 @@ TRIAL("Demon: kończy po ciszy, ale nie póki ktoś rozmawia albo zaproszenie je
         ought(one.over(5s));
     }
 
-    // Czynne zaproszenie trzyma demona bez rozmówców; wstrzymane — nie.
+    // An active invitation keeps the daemon up without clients; a paused one does not.
     kept(place.state, twa::codecs::json(), {fresh(proposal(root), {}, std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()))})
         .await();
 
@@ -651,15 +667,17 @@ TRIAL("Demon: kończy po ciszy, ale nie póki ktoś rozmawia albo zaproszenie je
 
 #ifndef _WIN32
 
-// Zmienna środowiska na czas jednej próby i z powrotem.
+// An environment variable set for the time of one trial and restored afterwards.
 class Varied {
 public:
+    // Sets the variable, remembering its previous value.
     Varied(const char* name, const std::string& value) : name_(name) {
         if (const char* was = std::getenv(name)) was_ = std::string{was};
 
         ::setenv(name, value.c_str(), 1);
     }
 
+    // Restores the previous value, or removes the variable if it had none.
     ~Varied() {
         if (was_) ::setenv(name_, was_->c_str(), 1);
         else ::unsetenv(name_);
@@ -673,6 +691,7 @@ private:
     std::optional<std::string> was_;
 };
 
+// Whether the condition comes true within `patience`, checking every 10 ms.
 template <typename Fn>
 bool eventually(Fn holds) {
     const auto until = std::chrono::steady_clock::now() + patience;
@@ -686,10 +705,10 @@ bool eventually(Fn holds) {
     return true;
 }
 
-// Wpis startu przy logowaniu idzie za tym, czy coś jest czynne: staje z czynnym zaproszeniem,
-// schodzi przy wstrzymaniu i odwołaniu, zostaje po końcu na prośbę, gdy zaproszenie dalej czeka.
-// Wpis po poprzednim demonie, gdy nic nie jest czynne, schodzi od razu.
-TRIAL("Demon: przy logowaniu wstaje, póki coś jest czynne") {
+// The login start entry follows whether anything is active: it appears with an active invitation,
+// goes away on pause and on revoke, and stays after a quit on request while the invitation still
+// waits. An entry left by a previous daemon goes away at once when nothing is active.
+TRIAL("Daemon: starts at login while something is active") {
     const stdfs::path root = nooked("twa-demon-logowanie");
     const Varied config{"XDG_CONFIG_HOME", talcite::fs::to_string(root / "config")};
     const stdfs::path entry = root / "config" / "autostart" / "twad.desktop";
@@ -742,7 +761,7 @@ TRIAL("Demon: przy logowaniu wstaje, póki coś jest czynne") {
         ought(state_of(ask(link, "revoke", about(id))) == "revoked");
         ought(eventually([&entry] { return !stdfs::exists(entry); }));
 
-        // Zaproszenie, które wygasa samo, bez żadnej zmiany: wpis schodzi z upływem czasu.
+        // An invitation that expires by itself, without any change: the entry goes away as time passes.
         Proposal brief = proposal(root);
 
         brief.limits.until = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()) + std::chrono::seconds{2};
@@ -755,7 +774,7 @@ TRIAL("Demon: przy logowaniu wstaje, póki coś jest czynne") {
         ought(two.over(5s));
     }
 
-    // Bez polecenia do startu demon wpisu nie dotyka wcale.
+    // Without a start command the daemon does not touch the entry at all.
     std::ofstream{entry} << "[Desktop Entry]\nExec=/obcy\n";
 
     {
@@ -771,9 +790,9 @@ TRIAL("Demon: przy logowaniu wstaje, póki coś jest czynne") {
     ought(stdfs::exists(entry));
 }
 
-// Ustawienie z twa: wyłączone — wpis schodzi mimo czynnego zaproszenia; włączone — wraca.
-// Demon z wyłączonym ustawieniem od startu wpisu nie stawia wcale.
-TRIAL("Demon: ustawienie startu przy logowaniu zmienione w twa działa od razu") {
+// The setting from twa: off, the entry goes away despite an active invitation; on, it comes back.
+// A daemon with the setting off from the start never writes the entry.
+TRIAL("Daemon: the start-at-login setting changed in twa takes effect at once") {
     const stdfs::path root = nooked("twa-demon-ustawienie");
     const Varied config{"XDG_CONFIG_HOME", talcite::fs::to_string(root / "config")};
     const stdfs::path entry = root / "config" / "autostart" / "twad.desktop";
@@ -817,7 +836,7 @@ TRIAL("Demon: ustawienie startu przy logowaniu zmienione w twa działa od razu")
 
         ought(ask(link, "list").ok.has_value());
 
-        // Wpis stawiałby obrót pętli zaraz po starcie; chwila wystarczy, żeby go zobaczyć.
+        // A loop turn right after the start would write the entry; a moment is enough to see it.
         std::this_thread::sleep_for(300ms);
 
         ought(!stdfs::exists(entry));
@@ -828,9 +847,9 @@ TRIAL("Demon: ustawienie startu przy logowaniu zmienione w twa działa od razu")
     ought(!stdfs::exists(entry));
 }
 
-// Prawdziwy program: katalog ulotny i katalog ustawień ze zmiennych środowiska, jak u każdego
-// użytkownika Linuksa — tylko podstawione.
-TRIAL("Demon: twa budzi program twad, a gdy go nie ma albo milczy — odmowa") {
+// The real program: the runtime folder and the settings folder come from environment variables, as
+// for every Linux user, only substituted.
+TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or silent") {
     const stdfs::path root = nooked("twa-demon-program");
     const stdfs::path xdg = root / "xdg";
 
@@ -850,7 +869,7 @@ TRIAL("Demon: twa budzi program twad, a gdy go nie ma albo milczy — odmowa") {
 
     ought(ask(link, "hello").ok.has_value());
 
-    // Drugie wołanie zastaje demona i nie budzi drugiego.
+    // A second call finds the daemon and does not wake another.
     const Link again = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).await();
 
     ought(ask(again, "hello").ok.has_value());
@@ -864,7 +883,7 @@ TRIAL("Demon: twa budzi program twad, a gdy go nie ma albo milczy — odmowa") {
     ought(!stdfs::exists(socket_in(runtime)));
     ought(stdfs::exists(root / "config" / "twa"));
 
-    // Programu nie ma — odmowa od razu; program jest, ale nie słucha — odmowa po cierpliwości.
+    // No program: refused at once; a program that does not listen: refused after the patience.
     talcite::Command missing = daemon;
 
     missing.program = root / "nie-ma-takiego";
@@ -879,17 +898,18 @@ TRIAL("Demon: twa budzi program twad, a gdy go nie ma albo milczy — odmowa") {
 
     threw(Link::summoned(runtime, twa::codecs::json(), silent, 300ms).timeout(patience).await());
 
-    // Odmowa po cierpliwości, nie po terminie próby.
+    // Refused after the patience, not after the trial's deadline.
     const auto waited_for = std::chrono::steady_clock::now() - started;
 
     ought(waited_for >= 300ms && waited_for < 3s);
 }
 
-// Pod adresem demona słucha ktoś inny: twa z nim nie rozmawia — do demona idą kody zaproszeń.
-// Być kimś innym umie tylko administrator, więc bez tych praw próba się pomija.
-TRIAL("Rozmowa z demonem: pod adresem demona ktoś inny — twa się nie łączy") {
+// Someone else listens at the daemon's address: twa does not talk to it, since invitation codes go to
+// the daemon. Only the administrator can become someone else, so without those rights the trial is
+// skipped.
+TRIAL("Talk with the daemon: someone else at the daemon's address — twa does not connect") {
     if (::geteuid() != 0) {
-        std::cout << "        bez praw administratora nie da się być kimś innym — próba pominięta\n";
+        std::cout << "        without administrator rights one cannot become another user, trial skipped\n";
 
         return;
     }
@@ -904,7 +924,7 @@ TRIAL("Rozmowa z demonem: pod adresem demona ktoś inny — twa się nie łączy
     if (child == 0) {
         if (::setgid(65534) != 0 || ::setuid(65534) != 0) ::_exit(3);
 
-        // Bez wyjścia prób: dziecko nie trzyma rur, na które czeka ten, kto puścił próby.
+        // No trial output: the child holds no pipes that whoever started the trials waits on.
         for (const int one : {0, 1, 2}) ::close(one);
 
         const int one = ::socket(AF_UNIX, SOCK_STREAM, 0);
@@ -924,10 +944,12 @@ TRIAL("Rozmowa z demonem: pod adresem demona ktoś inny — twa się nie łączy
         }
     }
 
-    // Dziecko schodzi zawsze, także gdy próba padnie w połowie — inaczej trzymałoby wyjście prób.
+    // The child always goes away, also when the trial fails halfway; otherwise it would hold the
+    // trials' output.
     struct Ended {
         pid_t child;
 
+        // Kills the child and reaps it.
         ~Ended() {
             ::kill(child, SIGKILL);
 

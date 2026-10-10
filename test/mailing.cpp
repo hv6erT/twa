@@ -21,8 +21,8 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-// **Foldery zsynchronizowane — skrzynki, rdzeń** (S2a). Porównanie trzech stanów (każda strona
-// dziś wobec księgi) liczy się bez dysku; plany, księga i wrzutka — na prawdziwych katalogach.
+// Synchronized folders: the core of mailboxes. The three-way comparison (each side today against
+// the ledger) is computed without the disk; plans, the ledger and delivery run on real folders.
 
 namespace {
 
@@ -32,16 +32,21 @@ using namespace twa::mail;
 
 using Seconds = std::chrono::sys_seconds;
 
+// A point in time `seconds` after the epoch.
 Seconds at(long long seconds) { return Seconds{std::chrono::seconds{seconds}}; }
 
+// A listed file of the given size and change time, optionally runnable.
 Found found(std::uintmax_t size, long long seconds, bool runnable = false) { return Found{Stamp{size, at(seconds)}, runnable}; }
 
+// A size and change time.
 Stamp stamp(std::uintmax_t size, long long seconds) { return Stamp{size, at(seconds)}; }
 
+// A test mailbox of the given kind between two folders, in asking mode.
 Mailbox box(Kind kind, stdfs::path here = "/tu", stdfs::path there = "/tam") {
     return Mailbox{"probna", std::move(here), std::move(there), kind, Mode::asking, {}, false};
 }
 
+// The difference at `where` in a survey, or null when there is none.
 const Difference* difference(const Survey& one, const stdfs::path& where) {
     for (const Difference& each : one.differences)
         if (each.at == where) return &each;
@@ -49,6 +54,7 @@ const Difference* difference(const Survey& one, const stdfs::path& where) {
     return nullptr;
 }
 
+// Writes a file with the given content, creating its folders.
 void written(const stdfs::path& where, const std::string& what) {
     std::error_code why;
 
@@ -57,30 +63,33 @@ void written(const stdfs::path& where, const std::string& what) {
     std::ofstream{where, std::ios::binary} << what;
 }
 
+// The whole content of a file.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
+// A post office keeping its ledgers in `folder`, with the given shelves.
 Post post(const stdfs::path& folder, std::vector<twa::shelf::Library> shelves = {}) {
     return Post{folder / "skrzynki", std::move(shelves), twa::codecs::json()};
 }
 
+// Whether any of the choices concerns `where`.
 bool has(const std::vector<Choice>& these, const stdfs::path& where) {
     return std::any_of(these.begin(), these.end(), [&where](const Choice& one) { return one.at == where; });
 }
 
 }
 
-// --- Porównanie ----------------------------------------------------------------------------------
+// --- Comparison ----------------------------------------------------------------------------------
 
-TRIAL("Skrzynka: nadawcza widzi nowe, zmienione i usunięte po swojej stronie") {
+TRIAL("Mailbox: a sending one sees new, changed and removed files on its own side") {
     const Ledger base{"/tu", "/tam",
                       {Record{"zmieniony.mkv", stamp(10, 100), stamp(10, 100)},
                        Record{"usuniety.mkv", stamp(5, 100), stamp(5, 100)},
                        Record{"spokojny.mkv", stamp(7, 100), stamp(7, 100)},
-                       // Był tylko tu, nigdy nie przeszedł, a teraz go nie ma — nie ma czego usuwać.
+                       // It was only here, never went across, and is gone now: nothing to remove.
                        Record{"zniknal.mkv", stamp(4, 100), std::nullopt}}};
 
     const Survey made = compared(box(Kind::sending), base,
@@ -98,9 +107,9 @@ TRIAL("Skrzynka: nadawcza widzi nowe, zmienione i usunięte po swojej stronie") 
     ought(removed != nullptr && removed->change == Change::removed && removed->from == Side::here);
 }
 
-// Zmiana po stronie, z której skrzynka nie niesie, nie jest zmianą do wrzutki — nadawcza nie bierze
-// niczego z drugiego końca, odbiorcza niczego nie wysyła.
-TRIAL("Skrzynka: zmiana po drugiej stronie nie płynie wbrew rodzajowi") {
+// A change on the side the mailbox does not carry from is not a change to deliver: a sending mailbox
+// takes nothing from the other end, and a receiving one sends nothing.
+TRIAL("Mailbox: a change on the other side does not flow against the kind") {
     const Ledger base{"/tu", "/tam", {Record{"film.mkv", stamp(10, 100), stamp(10, 100)}}};
 
     const Listing here{{"film.mkv", found(10, 100)}};
@@ -121,9 +130,9 @@ TRIAL("Skrzynka: zmiana po drugiej stronie nie płynie wbrew rodzajowi") {
     ought(difference(both, "obcy.mkv")->from == Side::there);
 }
 
-// Obie strony zmienione różnie — konflikt, w każdym rodzaju: nadpisanie zabrałoby czyjąś zmianę.
-// Obie tak samo — nic. Obie usunięte — nic.
-TRIAL("Skrzynka: zmiana po obu stronach to konflikt, zbieżna — nic") {
+// Both sides changed differently is a conflict, in every kind, since overwriting would lose someone's
+// change. Both changed the same way: nothing. Both removed: nothing.
+TRIAL("Mailbox: a change on both sides is a conflict, the same change is nothing") {
     const Ledger base{"/tu", "/tam",
                       {Record{"a.mkv", stamp(1, 100), stamp(1, 100)}, Record{"b.mkv", stamp(1, 100), stamp(1, 100)},
                        Record{"c.mkv", stamp(1, 100), stamp(1, 100)}}};
@@ -139,9 +148,9 @@ TRIAL("Skrzynka: zmiana po obu stronach to konflikt, zbieżna — nic") {
     ought(clash->here == std::optional<Stamp>{stamp(2, 200)} && clash->there == std::optional<Stamp>{stamp(5, 500)});
 }
 
-// Bez księgi (pierwszy raz albo zgubiona): to, co jest po jednej stronie, jest nowe; ten sam plik
-// po obu stronach — nic; różny — konflikt. Nic nie wygląda na usunięte.
-TRIAL("Skrzynka: bez księgi nic nie jest usuwane, różny plik po obu stronach to konflikt") {
+// Without a ledger (the first time, or lost): what is on one side is new; the same file on both
+// sides is nothing; a different one is a conflict. Nothing looks removed.
+TRIAL("Mailbox: without a ledger nothing is removed, a different file on both sides is a conflict") {
     const Survey made = compared(box(Kind::both), Ledger{"/tu", "/tam", {}},
                                  {{"tylko-tu.mkv", found(1, 1)}, {"ten-sam.mkv", found(4, 100)}, {"rozny.mkv", found(4, 100)}},
                                  {{"tylko-tam.mkv", found(1, 1)}, {"ten-sam.mkv", found(4, 101)}, {"rozny.mkv", found(9, 100)}});
@@ -153,8 +162,9 @@ TRIAL("Skrzynka: bez księgi nic nie jest usuwane, różny plik po obu stronach 
     ought(difference(made, "ten-sam.mkv") == nullptr);
 }
 
-// Czas z tolerancją nośnika: dwie sekundy (FAT) i godzina zmiany czasu (FAT32) to ten sam plik.
-TRIAL("Skrzynka: ziarno FAT i przesunięcie o godzinę to nie zmiana") {
+// Time with the medium's tolerance: two seconds (FAT) and an hour of daylight saving shift (FAT32)
+// are the same file.
+TRIAL("Mailbox: the FAT grain and a one-hour shift are not a change") {
     const Ledger base{"/tu", "/tam", {Record{"film.mkv", stamp(10, 1000), stamp(10, 1000)}}};
 
     ought(compared(box(Kind::both), base, {{"film.mkv", found(10, 1002)}}, {{"film.mkv", found(10, 1000 + 3600)}})
@@ -163,9 +173,9 @@ TRIAL("Skrzynka: ziarno FAT i przesunięcie o godzinę to nie zmiana") {
          std::size_t{1});
 }
 
-// Do wyboru bez pytania idą tylko nowe i zmienione bez plików, które się uruchamiają; usunięcie,
-// konflikt i plik wykonywalny czekają na człowieka.
-TRIAL("Skrzynka: bez pytania tylko bezpieczne zmiany") {
+// Only new and changed files that do not run on their own are chosen without asking; a removal, a
+// conflict and an executable file wait for the user.
+TRIAL("Mailbox: only safe changes go without asking") {
     const Ledger base{"/tu", "/tam",
                       {Record{"stary.mkv", stamp(1, 1), stamp(1, 1)}, Record{"spor.mkv", stamp(1, 1), stamp(1, 1)}}};
 
@@ -181,7 +191,7 @@ TRIAL("Skrzynka: bez pytania tylko bezpieczne zmiany") {
     ought(offered(made) == safe);
 }
 
-TRIAL("Skrzynka: plik, który się uruchamia, po prawdziwym rozszerzeniu i bicie wykonania") {
+TRIAL("Mailbox: a runnable file by its real extension and the execute bit") {
     for (const char* one : {"setup.exe", "SETUP.EXE", "a.BaT", "skrypt.ps1", "x.sh", "skrot.lnk", "app.AppImage", "lib.dll"})
         ought(risky(one, false));
 
@@ -189,11 +199,11 @@ TRIAL("Skrzynka: plik, który się uruchamia, po prawdziwym rozszerzeniu i bicie
 
     ought(risky("film.mkv", true));
 
-    // Znak odwracający kierunek pisma zmienia obraz nazwy, nie jej rozszerzenie: „film", U+202E,
-    // „4pm.exe" to na ekranie „…exe.mp4", a w bajtach — plik .exe.
+    // A right-to-left override changes how the name looks, not its extension: "film", U+202E,
+    // "4pm.exe" shows on screen as "...exe.mp4", but in bytes it is an .exe file.
     ought(risky(talcite::fs::from_string("film\xE2\x80\xAE" "4pm.exe"), false));
 
-    // Ryzyko pliku liczy się po stronie, z której płynie: w odbiorczej — po drugim końcu.
+    // A file's risk is judged on the side it flows from: in a receiving mailbox, the other end.
     const Survey incoming = compared(box(Kind::receiving), {}, {{"film.mkv", found(2, 2, true)}},
                                      {{"program", found(1, 1, true)}, {"film.mkv", found(3, 3, false)}});
 
@@ -202,9 +212,9 @@ TRIAL("Skrzynka: plik, który się uruchamia, po prawdziwym rozszerzeniu i bicie
     ought(runnable != nullptr && runnable->risky && runnable->from == Side::there);
 }
 
-// Pozycje do planu wrzucenia: to, co leży wprost w skrzynce i w czym coś czeka — film z napisami
-// to jedna pozycja.
-TRIAL("Skrzynka: pozycje do biblioteki to katalogi i pliki wprost w skrzynce") {
+// Items for the drop-in plan: what lies directly in the mailbox and has something waiting in it; a
+// film with subtitles is one item.
+TRIAL("Mailbox: items for the library are folders and files directly in the mailbox") {
     const Survey made = compared(box(Kind::sending), Ledger{"/tu", "/tam", {}},
                                  {{stdfs::path{"Heat (1995)"} / "Heat.mkv", found(1, 1)},
                                   {stdfs::path{"Heat (1995)"} / "Heat.srt", found(1, 1)},
@@ -218,11 +228,12 @@ TRIAL("Skrzynka: pozycje do biblioteki to katalogi i pliki wprost w skrzynce") {
     ought(std::find(made_items.begin(), made_items.end(), stdfs::path{"/tu"} / "solaris.mkv") != made_items.end());
 }
 
-// --- Plan wrzutki --------------------------------------------------------------------------------
+// --- Delivery plan -------------------------------------------------------------------------------
 
-// Nowy plik: katalogi po drodze, potem przyniesienie. Zmieniony: stara wersja do kosza, potem
-// przyniesienie. Usunięty: sam kosz. Wybór spoza różnic i wbrew rodzajowi nic nie robi.
-TRIAL("Skrzynka: plan wrzutki — katalogi, kosz i przyniesienie") {
+// A new file: the folders on the way, then bringing it. A changed one: the old version to the bin,
+// then bringing. A removed one: the bin alone. A choice outside the differences or against the kind
+// does nothing.
+TRIAL("Mailbox: the delivery plan makes folders, trashes and brings") {
     const Ledger base{"/tu", "/tam",
                       {Record{"zmieniony.mkv", stamp(1, 1), stamp(1, 1)}, Record{"usuniety.mkv", stamp(1, 1), stamp(1, 1)}}};
 
@@ -261,7 +272,7 @@ TRIAL("Skrzynka: plan wrzutki — katalogi, kosz i przyniesienie") {
 
     for (const twa::shelf::Placement& one : plan.placements) ought(one.standing == twa::shelf::Standing::certain);
 
-    // Dwa nowe pliki w jednym nowym katalogu: katalog powstaje raz, przy pierwszym.
+    // Two new files in one new folder: the folder is made once, with the first.
     const Survey pair = compared(box(Kind::sending), {},
                                  {{stdfs::path{"a"} / "jeden.mkv", found(1, 1)}, {stdfs::path{"a"} / "dwa.mkv", found(2, 2)}}, {});
     const std::vector<twa::shelf::Plan> paired =
@@ -274,15 +285,17 @@ TRIAL("Skrzynka: plan wrzutki — katalogi, kosz i przyniesienie") {
         ought(std::holds_alternative<Brought>(paired.front().placements[1].steps.front()));
     }
 
-    // W dwustronnej nowy plik płynie tylko ze strony, na której powstał — wybór z drugiej nic nie robi.
+    // In a two-way mailbox a new file flows only from the side it appeared on; a choice from the other
+    // side does nothing.
     const Survey fresh_here = compared(box(Kind::both), {}, {{"nowy.mkv", found(1, 1)}}, {});
 
     ought(planned(fresh_here, std::vector<Choice>{Choice{"nowy.mkv", Side::there}}, {}).empty());
 }
 
-// Konflikt rozstrzyga człowiek stroną: wersja z drugiego końca płynie do skrzynki, a plan i jego
-// historia należą do skrzynki. Cel w bibliotece — historia biblioteki i ścieżki od jej korzenia.
-TRIAL("Skrzynka: konflikt płynie w stronę wybraną, a cel w bibliotece bierze jej historię") {
+// The user settles a conflict by choosing a side: the version from the other end flows into the
+// mailbox, and the plan and its history belong to the mailbox. A target in a library takes the
+// library's history and paths from its root.
+TRIAL("Mailbox: a conflict flows the chosen way, and a target in a library takes its history") {
     const Ledger base{"/tu", "/tam", {Record{"spor.mkv", stamp(1, 1), stamp(1, 1)}}};
 
     const Survey made = compared(box(Kind::both, "/tu", stdfs::path{"/nas"} / "filmy" / "nowe"), Ledger{"/tu", "/nas/filmy/nowe", base.records},
@@ -306,9 +319,10 @@ TRIAL("Skrzynka: konflikt płynie w stronę wybraną, a cel w bibliotece bierze 
           twa::shelf::Step{twa::shelf::Brought{stdfs::path{"/tu"} / "spor.mkv", stdfs::path{"nowe"} / "spor.mkv", false}});
 }
 
-// Konflikt w skrzynce nadawczej: wolno nadpisać tylko drugi koniec — wybór „z tamtej strony"
-// nie nadpisuje źródła. Dwa wybory tej samej ścieżki: liczy się pierwszy, w planie i w księdze.
-TRIAL("Skrzynka: konflikt w jednostronnej płynie tylko z jej źródła, a ścieżka ma jeden wybór") {
+// A conflict in a sending mailbox: only the other end may be overwritten, so a choice "from there"
+// does not overwrite the source. Two choices of the same path: the first counts, in the plan and in
+// the ledger.
+TRIAL("Mailbox: a conflict in a one-way mailbox flows only from its source, a path has one choice") {
     const Ledger base{"/tu", "/tam", {Record{"spor.mkv", stamp(1, 1), stamp(1, 1)}}};
 
     const Survey made = compared(box(Kind::sending), base, {{"spor.mkv", found(2, 2)}}, {{"spor.mkv", found(3, 3)}});
@@ -338,11 +352,11 @@ TRIAL("Skrzynka: konflikt w jednostronnej płynie tylko z jej źródła, a ście
     ought(!first.records.empty() && first.records.front().here == stamp(3, 3));
 }
 
-// --- Księga --------------------------------------------------------------------------------------
+// --- Ledger --------------------------------------------------------------------------------------
 
-// Po wrzutce: zmiana, która przeszła — dzisiejsza; niewybrana albo nieudana — dawna, żeby czekała
-// dalej; bez zmian — dzisiejsza.
-TRIAL("Skrzynka: księga po wrzutce trzyma niewybrane i nieudane") {
+// After a delivery: a change that went across is recorded as of today; one not chosen or failed
+// keeps its old record, so that it keeps waiting; an unchanged file is recorded as of today.
+TRIAL("Mailbox: the ledger after delivery keeps what was not chosen or failed") {
     const Ledger base{"/tu", "/tam", {Record{"czeka.mkv", stamp(1, 1), stamp(1, 1)}}};
 
     const Survey made = compared(box(Kind::sending), base,
@@ -353,7 +367,7 @@ TRIAL("Skrzynka: księga po wrzutce trzyma niewybrane i nieudane") {
     const std::vector<Choice> chosen{Choice{"poszedl.mkv", Side::here}, Choice{"nie-wyszlo.mkv", Side::here},
                                      Choice{"urwany.mkv", Side::here}};
 
-    // Kopia o innym rozmiarze niż źródło — urwana — nie przeszła.
+    // A copy with a different size than the source was cut off and did not go across.
     const Ledger after = advanced(made, chosen,
                                   {{"poszedl.mkv", found(5, 5)}, {"czeka.mkv", found(2, 2)}, {"nie-wyszlo.mkv", found(3, 3)},
                                    {"urwany.mkv", found(9, 9)}},
@@ -371,7 +385,7 @@ TRIAL("Skrzynka: księga po wrzutce trzyma niewybrane i nieudane") {
     ought(!record("nie-wyszlo.mkv").has_value());
     ought(!record("urwany.mkv").has_value());
 
-    // Druga ankieta po tej księdze widzi dalej to, co czekało, a tego, co przeszło — już nie.
+    // A second survey after this ledger still sees what was waiting, but no longer what went across.
     const Survey again = compared(box(Kind::sending), after,
                                   {{"poszedl.mkv", found(5, 5)}, {"czeka.mkv", found(2, 2)}, {"nie-wyszlo.mkv", found(3, 3)}},
                                   {{"poszedl.mkv", found(5, 6)}});
@@ -379,8 +393,8 @@ TRIAL("Skrzynka: księga po wrzutce trzyma niewybrane i nieudane") {
     same(again.differences.size(), std::size_t{2});
     ought(difference(again, "poszedl.mkv") == nullptr);
 
-    // Usunięcie przeszło, gdy drugiej strony już nie ma — wpis schodzi z księgi. Przeniesienie, gdy
-    // plik jest tylko u celu — w księdze jest sam cel.
+    // A removal went across when the other side is gone, and the record leaves the ledger. A move
+    // went across when the file is only at the target, and the ledger holds the target alone.
     const Ledger gone{"/tu", "/tam", {Record{"stary.mkv", stamp(1, 1), stamp(1, 1)}}};
     const Survey removal = compared(box(Kind::sending), gone, {}, {{"stary.mkv", found(1, 1)}});
 
@@ -397,8 +411,9 @@ TRIAL("Skrzynka: księga po wrzutce trzyma niewybrane i nieudane") {
     ought(!carried.records.empty() && !carried.records.front().here && carried.records.front().there == stamp(4, 4));
 }
 
-// Księga po wrzuceniu do biblioteki: przyniesione pliki znane z kroków wpisu, reszta czeka dalej.
-TRIAL("Skrzynka: do biblioteki księga zna to, co przyniósł wpis") {
+// The ledger after a drop-in to a library: the brought files are known from the entry's steps, the
+// rest keeps waiting.
+TRIAL("Mailbox: into a library the ledger knows what the entry brought") {
     const Survey made =
         compared(box(Kind::sending), Ledger{"/tu", "/tam", {}}, {{"heat.mkv", found(1, 1)}, {"solaris.mkv", found(2, 2)}}, {});
 
@@ -417,7 +432,7 @@ TRIAL("Skrzynka: do biblioteki księga zna to, co przyniósł wpis") {
     ought(difference(again, "solaris.mkv") != nullptr);
 }
 
-TRIAL("Skrzynka: księga na dysk i z powrotem, także z nazwą spoza UTF-8") {
+TRIAL("Mailbox: the ledger to disk and back, also with a name outside UTF-8") {
     const stdfs::path root = nooked("twa-skrzynka-ksiega");
     const Mailbox one = box(Kind::both, root / "tu", root / "tam");
 
@@ -437,15 +452,16 @@ TRIAL("Skrzynka: księga na dysk i z powrotem, także z nazwą spoza UTF-8") {
 
     ought(recalled(office, one).await() == written_one);
 
-    // Inne końce (skrzynkę przestawiono) i zepsuty plik to księga pusta — porównanie od zera.
+    // Other ends (the mailbox was redirected) and a broken file give an empty ledger, and the
+    // comparison starts from zero.
     Mailbox moved = one;
 
     moved.there = root / "gdzie-indziej";
 
     ought(recalled(office, moved).await().records.empty());
 
-    // Znacznik spoza kształtu — ujemny rozmiar, trzy liczby zamiast dwóch — nie jest znacznikiem;
-    // wpis bez żadnego wypada, a reszta zostaje.
+    // A stamp of the wrong shape (a negative size, three numbers instead of two) is not a stamp; a
+    // record without any stamp drops out, and the rest stays.
     const auto quoted = [](const stdfs::path& where) {
         std::string made;
 
@@ -469,7 +485,7 @@ TRIAL("Skrzynka: księga na dysk i z powrotem, także z nazwą spoza UTF-8") {
     ought(!shaped.records.empty() && shaped.records.front().at == stdfs::path{"e.mkv"} &&
           shaped.records.front().here == stamp(1, 5) && !shaped.records.front().there);
 
-    // Inna wersja księgi — od zera, choć końce się zgadzają.
+    // Another ledger version starts from zero, although the ends agree.
     written(office.folder / (one.name + ".json"),
             "{\"version\": 2, \"here\": " + quoted(one.here) + ", \"there\": " + quoted(one.there) +
                 ", \"records\": [{\"at\": \"e.mkv\", \"here\": [1, 5]}]}");
@@ -485,8 +501,9 @@ TRIAL("Skrzynka: księga na dysk i z powrotem, także z nazwą spoza UTF-8") {
     ought(!stdfs::exists(office.folder / (one.name + ".json")));
 }
 
-// Spis końca: zwykłe pliki w głąb, bez `.twa`, bez kopii w toku, tylko rodzaje, które skrzynka niesie.
-TRIAL("Skrzynka: spis końca pomija .twa, kopię w toku i obce rodzaje") {
+// The listing of an end: regular files recursively, without .twa, without copies in progress, and
+// only the kinds the mailbox carries.
+TRIAL("Mailbox: the listing of an end skips .twa, copies in progress and other kinds") {
     const stdfs::path root = nooked("twa-skrzynka-spis");
 
     written(root / "Heat (1995)" / "Heat.mkv", "wideo");
@@ -494,7 +511,8 @@ TRIAL("Skrzynka: spis końca pomija .twa, kopię w toku i obce rodzaje") {
     written(root / "notatka.txt", "x");
     written(root / ".twa" / "history" / "00000001.json", "{}");
     written(root / ".Heat.mkv.a1B2c3.part", "w toku");
-    // Podobne, ale nie kopie w toku: bez kropki na początku i z kropką nie tam, gdzie stawia ją talcite.
+    // Similar, but not copies in progress: without the leading dot, and with a dot where talcite
+    // does not put one.
     written(root / "xHeat.mkv.a1B2c3.part", "plik");
     written(root / ".Heat.mkv.a1B2c3x.part", "plik");
 
@@ -512,9 +530,9 @@ TRIAL("Skrzynka: spis końca pomija .twa, kopię w toku i obce rodzaje") {
     ought(films.count("notatka.txt") == 0);
 }
 
-// --- Ustawienia ----------------------------------------------------------------------------------
+// --- Settings ------------------------------------------------------------------------------------
 
-TRIAL("Skrzynka: ustawienia w obie strony, zepsuty wpis wypada") {
+TRIAL("Mailbox: settings both ways, a broken entry drops out") {
     const stdfs::path root = nooked("twa-skrzynka-ustawienia");
 
     twa::Settings settings{root / "settings.json"};
@@ -542,7 +560,7 @@ TRIAL("Skrzynka: ustawienia w obie strony, zepsuty wpis wypada") {
     ought(!back.empty() && back.front() == one);
     ought(back.size() == 2 && !back[1].moving);
 
-    // Wpis bez końca albo z nieznanym słowem nie jest skrzynką.
+    // An entry without an end, or with an unknown word, is not a mailbox.
     settings.set("mailboxes", std::vector<std::map<std::string, std::string>>{
                                   {{"name", "x"}, {"here", "/a"}, {"there", ""}, {"kind", "sending"}, {"mode", "ask"}},
                                   {{"name", "y"}, {"here", "/a"}, {"there", "/b"}, {"kind", "wszedzie"}, {"mode", "ask"}},
@@ -554,10 +572,11 @@ TRIAL("Skrzynka: ustawienia w obie strony, zepsuty wpis wypada") {
 
     same(sane.size(), std::size_t{1});
     ought(!sane.empty() && sane.front().media == std::vector<twa::shelf::Media>{twa::shelf::Media::video});
-    // Dwustronna nie przenosi, nawet gdy plik ustawień tak mówi.
+    // A two-way mailbox does not move, even when the settings file says so.
     ought(!sane.empty() && !sane.front().moving);
 
-    // Pusty wykaz to wartość wbudowana: wpis schodzi z pliku ustawień, zamiast stać w nim pustą listą.
+    // An empty list is the built-in value: the entry leaves the settings file instead of staying in it
+    // as an empty list.
     ought(settings.changed("mailboxes"));
 
     set_mailboxes(settings, {});
@@ -566,7 +585,7 @@ TRIAL("Skrzynka: ustawienia w obie strony, zepsuty wpis wypada") {
     ought(!settings.changed("mailboxes"));
 }
 
-TRIAL("Skrzynka: skrzynki dotykające miejsca — koniec i to, co pod nim") {
+TRIAL("Mailbox: mailboxes touching a place are its end and what lies under it") {
     const std::vector<Mailbox> all{Mailbox{"a", "/laptop/skrzynka", "/nas/filmy", Kind::sending, Mode::asking, {}, false},
                                    Mailbox{"b", "/inne", "/jeszcze", Kind::both, Mode::asking, {}, false}};
 
@@ -576,12 +595,12 @@ TRIAL("Skrzynka: skrzynki dotykające miejsca — koniec i to, co pod nim") {
     ought(touching(all, "/laptop/skrzynka-druga").empty());
 }
 
-// --- Wrzutka na dysku ----------------------------------------------------------------------------
+// --- Delivery on disk ----------------------------------------------------------------------------
 
-// Nadawcza między dwoma katalogami: nowy plik idzie z katalogami po drodze, zmieniony — stara wersja
-// do kosza historii po stronie celu, usunięty — tylko za zgodą. Druga ankieta po wrzutce nie widzi
-// już nic poza tym, czego nie wybrano.
-TRIAL("Skrzynka: wrzutka nadawczej z historią po stronie celu") {
+// A sending mailbox between two folders: a new file goes with the folders on the way, a changed one
+// sends the old version to the history bin on the target side, a removed one goes only with
+// consent. A second survey after delivery sees nothing but what was not chosen.
+TRIAL("Mailbox: delivery of a sending mailbox with history on the target side") {
     const stdfs::path root = nooked("twa-skrzynka-wrzutka");
     const Mailbox one = box(Kind::sending, root / "tu", root / "tam");
     const Post office = post(root);
@@ -604,7 +623,7 @@ TRIAL("Skrzynka: wrzutka nadawczej z historią po stronie celu") {
     same(inside(one.there / "a" / "nowy.mkv"), std::string{"nowy"});
     ought(surveyed(office, one).await().differences.empty());
 
-    // Zmiana i usunięcie po stronie skrzynki.
+    // A change and a removal on the mailbox side.
     written(one.here / "zmieniany.mkv", "nowa wersja");
 
     std::error_code why;
@@ -623,14 +642,14 @@ TRIAL("Skrzynka: wrzutka nadawczej z historią po stronie celu") {
     ought(stdfs::exists(one.there / "znika.mkv"));
     ought(!update.entries.empty() && update.entries.front().cause == twa::shelf::Cause::sync);
 
-    // Stara wersja leży w koszu wpisu po stronie celu.
+    // The old version lies in the entry's bin on the target side.
     if (!update.entries.empty()) {
         const twa::shelf::History history{one.there, twa::codecs::json()};
 
         same(inside(history.trash(update.entries.front(), "zmieniany.mkv")), std::string{"stary"});
     }
 
-    // Usunięcie czeka dalej, a za zgodą — idzie do kosza.
+    // The removal keeps waiting, and with consent goes to the bin.
     const Survey third = surveyed(office, one).await();
 
     same(third.differences.size(), std::size_t{1});
@@ -641,8 +660,9 @@ TRIAL("Skrzynka: wrzutka nadawczej z historią po stronie celu") {
     ought(surveyed(office, one).await().differences.empty());
 }
 
-// Wrzutka cofa się jak każdy wpis historii: przyniesione do kosza, stara wersja wraca z kosza.
-TRIAL("Skrzynka: wrzutkę da się cofnąć") {
+// A delivery is undone like any history entry: what was brought goes to the bin, and the old version
+// returns from the bin.
+TRIAL("Mailbox: a delivery can be undone") {
     const stdfs::path root = nooked("twa-skrzynka-cofniecie");
     const Mailbox one = box(Kind::sending, root / "tu", root / "tam");
     const Post office = post(root);
@@ -650,7 +670,8 @@ TRIAL("Skrzynka: wrzutkę da się cofnąć") {
     written(one.here / "film.mkv", "nowy");
     written(one.there / "film.mkv", "stary");
 
-    // Bez księgi różny plik po obu stronach to konflikt — człowiek bierze wersję ze skrzynki.
+    // Without a ledger a different file on both sides is a conflict; the user takes the mailbox's
+    // version.
     const Survey first = surveyed(office, one).await();
 
     same(first.differences.size(), std::size_t{1});
@@ -665,15 +686,15 @@ TRIAL("Skrzynka: wrzutkę da się cofnąć") {
 
     const twa::shelf::History history{one.there, twa::codecs::json()};
 
-    // Wpis z dysku mówi o sobie „skrzynka", a nie „wrzucenie".
+    // The entry read from disk calls itself a mailbox sync, not a drop-in.
     const std::vector<twa::shelf::Entry> read = history.entries().await();
 
     ought(!read.empty() && read.back().cause == twa::shelf::Cause::sync);
 
     const twa::shelf::Plan undo = twa::shelf::reversed(history, made.entries.front()).await();
 
-    // Pozycją cofnięcia jest jej pierwszy krok, jak przy wrzuceniu: stara wersja wraca z kosza na
-    // swoje miejsce.
+    // The undo item is its first step, as with a drop-in: the old version returns from the bin to its
+    // place.
     ought(!undo.placements.empty() && undo.placements.front().to == stdfs::path{"film.mkv"} &&
           undo.placements.front().from != stdfs::path{"film.mkv"});
 
@@ -682,9 +703,9 @@ TRIAL("Skrzynka: wrzutkę da się cofnąć") {
     same(inside(one.there / "film.mkv"), std::string{"stary"});
 }
 
-// Odbiorcza z przenoszeniem: pliki przychodzą z drugiego końca, tam znikają, a puste katalogi po
-// nich schodzą — sam koniec zostaje.
-TRIAL("Skrzynka: odbiorcza z przenoszeniem opróżnia drugi koniec") {
+// A receiving mailbox that moves: files come from the other end and vanish there, and the folders
+// they leave empty are removed; the end itself stays.
+TRIAL("Mailbox: a receiving mailbox that moves empties the other end") {
     const stdfs::path root = nooked("twa-skrzynka-odbiorcza");
 
     Mailbox one = box(Kind::receiving, root / "tu", root / "tam");
@@ -711,13 +732,9 @@ TRIAL("Skrzynka: odbiorcza z przenoszeniem opróżnia drugi koniec") {
     ought(surveyed(office, one).await().differences.empty());
 }
 
-// Nadawcza do biblioteki niesie planem wrzucenia (L8) — ankieta nie czyta strony biblioteki,
-// a wrzutka zwykłą drogą odmawia.
-// Usunięcie z przenoszącej skrzynki, której katalogu po stronie źródła już nie ma: sprzątanie pustych
-// katalogów nie ma czego czytać, ale wrzutka idzie do końca i księga zapisuje, co przeszło.
-// Przeniesienie zdejmuje po sobie tylko puste katalogi: plik, którego człowiek nie wybrał, zostaje
-// razem ze swoim katalogiem.
-TRIAL("Skrzynka: przeniesienie zostawia katalog, w którym coś zostało") {
+// A move removes only empty folders after itself: a file the user did not choose stays together
+// with its folder.
+TRIAL("Mailbox: a move leaves a folder in which something stayed") {
     const stdfs::path root = nooked("twa-skrzynka-zostaje");
 
     Mailbox one = box(Kind::receiving, root / "tu", root / "tam");
@@ -742,9 +759,10 @@ TRIAL("Skrzynka: przeniesienie zostawia katalog, w którym coś zostało") {
     same(inside(one.there / "Pobrane" / "drugi.mkv"), std::string{"drugi"});
 }
 
-// Strona celu, na której historii nie da się zapisać (w miejscu `.twa` stoi plik): wrzutka odmawia,
-// ale księga i tak się zapisuje — z tego, co widać na dysku, więc nic nie udaje, że przeszło.
-TRIAL("Skrzynka: odmowa w środku wrzutki wraca po zapisie księgi") {
+// A target side whose history cannot be written (a file stands where .twa should be): the delivery
+// refuses, but the ledger is written anyway, from what is seen on the disk, so nothing pretends to
+// have gone across.
+TRIAL("Mailbox: a refusal in the middle of delivery comes back after the ledger is written") {
     const stdfs::path root = nooked("twa-skrzynka-odmowa");
     const Mailbox one = box(Kind::sending, root / "tu", root / "tam");
     const Post office = post(root);
@@ -761,7 +779,9 @@ TRIAL("Skrzynka: odmowa w środku wrzutki wraca po zapisie księgi") {
     same(surveyed(office, one).await().differences.size(), std::size_t{1});
 }
 
-TRIAL("Skrzynka: brak katalogu do sprzątania nie gubi księgi") {
+// A removal from a moving mailbox whose folder on the source side is gone: cleaning up empty folders
+// has nothing to read, but the delivery goes to the end and the ledger records what went across.
+TRIAL("Mailbox: a missing folder to clean up does not lose the ledger") {
     const stdfs::path root = nooked("twa-skrzynka-sprzatanie");
 
     Mailbox one = box(Kind::sending, root / "tu", root / "tam");
@@ -795,7 +815,9 @@ TRIAL("Skrzynka: brak katalogu do sprzątania nie gubi księgi") {
     ought(surveyed(office, one).await().differences.empty());
 }
 
-TRIAL("Skrzynka: do biblioteki ankieta zna bibliotekę, a zwykła wrzutka odmawia") {
+// A sending mailbox into a library carries through the drop-in plan: the survey does not read the
+// library side, and a plain delivery refuses.
+TRIAL("Mailbox: into a library the survey knows the library, and a plain delivery refuses") {
     const stdfs::path root = nooked("twa-skrzynka-biblioteka");
     const Mailbox one = box(Kind::sending, root / "tu", root / "filmy" / "nowe");
     const Post office = post(root, {twa::shelf::Library{root / "filmy"}});
@@ -811,8 +833,8 @@ TRIAL("Skrzynka: do biblioteki ankieta zna bibliotekę, a zwykła wrzutka odmawi
 
     threw(delivered(office, made, offered(made)).await());
 
-    // Biblioteka muzyki nie ma planu wrzucenia: skrzynka do niej to zwykła wrzutka, z drugą stroną
-    // czytaną jak zawsze.
+    // A music library has no drop-in plan: a mailbox into it is a plain delivery, with the other side
+    // read as always.
     const Post music = post(root, {twa::shelf::Library{root / "filmy", twa::shelf::Layout::neutral, twa::shelf::Realm::music}});
     const Survey tunes = surveyed(music, one).await();
 
@@ -820,9 +842,9 @@ TRIAL("Skrzynka: do biblioteki ankieta zna bibliotekę, a zwykła wrzutka odmawi
     same(tunes.there.size(), std::size_t{1});
 }
 
-// Koniec, którego nie ma (dysk odłączony), to odmowa ankiety, a nie pusta skrzynka — pusta znaczyłaby
-// „wszystko usunięto".
-TRIAL("Skrzynka: niedostępny koniec to odmowa, nie pustka") {
+// An end that is not there (a disconnected disk) rejects the survey rather than giving an empty
+// mailbox, which would mean "everything was removed".
+TRIAL("Mailbox: an unreachable end is a refusal, not emptiness") {
     const stdfs::path root = nooked("twa-skrzynka-brak");
     const Mailbox one = box(Kind::both, root / "tu", root / "nie-ma");
 
