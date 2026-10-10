@@ -196,15 +196,24 @@ double likeness(const std::u32string& ours, const std::string& theirs) {
     return made;
 }
 
-// The title term of the score: the better likeness to the candidate's title or its original title,
-// blended with the artist's likeness when the kind has an artist and both sides know it.
+// The title term of the score: the best likeness to the candidate's title, its original title, or
+// both of them joined in either order, blended with the artist's likeness when the kind has an
+// artist and both sides know it. Downloaded films are often named with both titles, the original and
+// the translated one ("A.Place.in.the.Sun.Miejsce.pod.sloncem.1951"); against either title alone
+// such a name is only half alike, and the joined pair takes the whole of it. Both titles must agree,
+// so a lone word shared with a title gains nothing.
 double titled(const Recognition& ours, const Candidate& theirs) {
     const std::u32string mine = plain(ours.identity.title);
+    const std::string& title = theirs.card.identity.title;
 
-    double made = likeness(mine, theirs.card.identity.title);
+    double made = likeness(mine, title);
 
-    if (const std::string* original = theirs.card.description.get<std::string>(Trait::original); original != nullptr)
+    if (const std::string* original = theirs.card.description.get<std::string>(Trait::original); original != nullptr) {
         made = std::max(made, likeness(mine, *original));
+
+        if (!original->empty() && !title.empty() && plain(*original) != plain(title))
+            made = std::max({made, likeness(mine, *original + " " + title), likeness(mine, title + " " + *original)});
+    }
 
     if (nature(ours.identity.kind).by && !ours.identity.by.empty() && !theirs.card.identity.by.empty())
         made = (1.0 - by_share) * made + by_share * likeness(plain(ours.identity.by), theirs.card.identity.by);

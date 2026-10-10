@@ -184,6 +184,20 @@ TRIAL("Scoring: the candidate's original title counts the same as the translated
     ought(near(polish.front().score, 1.0));
 }
 
+// A name with both titles, as downloaded films often have, decides against a candidate that has both,
+// in either order; one of the two titles alone stays far from deciding, and a single shared word
+// gains nothing from the joining.
+TRIAL("Scoring: a name with the original and the translated title decides") {
+    const Candidate sun = theirs("Miejsce pod słońcem", 1951, "25673", "A Place in the Sun");
+
+    ought(near(ranked(ours("A place in the Sun Miejsce pod słońcem", 1951), {sun}).front().score, 1.0));
+    ought(near(ranked(ours("Miejsce pod słońcem A Place in the Sun", 1951), {sun}).front().score, 1.0));
+    ought(decisive(ranked(ours("A.place. in.the. Sun. Miejsce. pod. słońcem.", 1951), {sun})));
+
+    ought(ranked(ours("A place in the Sun Miejsce pod słońcem", 1951), {theirs("A Place in the Sun", 1951, "1")}).front().score < 0.85);
+    ought(ranked(ours("Sun Valley", 1951), {sun}).front().score < 0.85);
+}
+
 TRIAL("Scoring: an article costs, because we do not strip it") {
     const std::vector<Ranked> made = ranked(ours("Matrix", 1999), {theirs("The Matrix", 1999, "603")});
 
