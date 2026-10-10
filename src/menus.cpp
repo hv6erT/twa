@@ -756,6 +756,11 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
         return true;
     });
+    (void)put("paste", "Ctrl+V")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        (void)panels.pasted(true);
+
+        return true;
+    });
     (void)put("mkdir", "F7")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         making(panels);
 

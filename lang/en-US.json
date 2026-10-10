@@ -123,6 +123,10 @@
       "text": "Rename or Move",
       "key": "R"
     },
+    "paste": {
+      "text": "Paste files",
+      "key": "P"
+    },
     "mkdir": {
       "text": "Mkdir",
       "key": "M"
@@ -143,6 +147,14 @@
       "text": "Invert selection",
       "key": "I"
     }
+  },
+  "clip": {
+    "copied": "Clipboard: {} to copy",
+    "cut": "Clipboard: {} to move",
+    "kept": "Clipboard within twa only: {} to paste",
+    "refused": "The clipboard did not take the files",
+    "empty": "There are no files on the clipboard",
+    "nowhere": "Files cannot be pasted here"
   },
   "panel": {
     "name": "Name",
@@ -573,6 +585,8 @@
     "group": "Mark by pattern, unmark by pattern, invert",
     "range": "Mark a range while moving",
     "all": "Mark everything",
+    "clip": "Copy or cut the marked entries to the clipboard",
+    "paste": "Paste files from the clipboard into this folder",
     "seek": "Seek by name as you type",
     "back": "Shorten what you are seeking",
     "stop": "Stop seeking or waiting for a folder",

@@ -123,6 +123,10 @@
       "text": "Přejmenovat nebo přesunout",
       "key": "m"
     },
+    "paste": {
+      "text": "Vložit soubory",
+      "key": "l"
+    },
     "mkdir": {
       "text": "Nová složka",
       "key": "N"
@@ -143,6 +147,14 @@
       "text": "Převrátit výběr",
       "key": "i"
     }
+  },
+  "clip": {
+    "copied": "Schránka: {} ke zkopírování",
+    "cut": "Schránka: {} k přesunutí",
+    "kept": "Schránka jen v twa: {} k vložení",
+    "refused": "Schránka soubory nepřijala",
+    "empty": "Ve schránce nejsou žádné soubory",
+    "nowhere": "Sem nelze soubory vložit"
   },
   "panel": {
     "name": "Jméno",
@@ -573,6 +585,8 @@
     "group": "Označení vzorem, zrušení označení vzorem, převrácení",
     "range": "Označit rozsah při pohybu",
     "all": "Označit vše",
+    "clip": "Kopírování nebo vyjmutí označených do schránky",
+    "paste": "Vložení souborů ze schránky do této složky",
     "seek": "Hledání podle jména během psaní",
     "back": "Zkrácení hledaného textu",
     "stop": "Konec hledání nebo čekání na složku",

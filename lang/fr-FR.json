@@ -123,6 +123,10 @@
       "text": "Renommer ou déplacer",
       "key": "R"
     },
+    "paste": {
+      "text": "Coller les fichiers",
+      "key": "o"
+    },
     "mkdir": {
       "text": "Créer un répertoire",
       "key": "t"
@@ -143,6 +147,14 @@
       "text": "Inverser la sélection",
       "key": "I"
     }
+  },
+  "clip": {
+    "copied": "Presse-papiers : {} à copier",
+    "cut": "Presse-papiers : {} à déplacer",
+    "kept": "Presse-papiers de twa seulement : {} à coller",
+    "refused": "Le presse-papiers n'a pas accepté les fichiers",
+    "empty": "Aucun fichier dans le presse-papiers",
+    "nowhere": "Impossible de coller des fichiers ici"
   },
   "panel": {
     "name": "Nom",
@@ -573,6 +585,8 @@
     "group": "Marquer par motif, démarquer par motif, inverser",
     "range": "Marquer une plage en se déplaçant",
     "all": "Tout marquer",
+    "clip": "Copier ou couper la sélection dans le presse-papiers",
+    "paste": "Coller les fichiers du presse-papiers dans ce dossier",
     "seek": "Chercher par nom en tapant",
     "back": "Raccourcir ce qu'on cherche",
     "stop": "Arrêter la recherche ou l'attente d'un dossier",

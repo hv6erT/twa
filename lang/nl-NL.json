@@ -123,6 +123,10 @@
       "text": "Hernoemen of verplaatsen",
       "key": "H"
     },
+    "paste": {
+      "text": "Bestanden plakken",
+      "key": "p"
+    },
     "mkdir": {
       "text": "Map maken",
       "key": "M"
@@ -143,6 +147,14 @@
       "text": "Selectie omkeren",
       "key": "S"
     }
+  },
+  "clip": {
+    "copied": "Klembord: {} om te kopiëren",
+    "cut": "Klembord: {} om te verplaatsen",
+    "kept": "Klembord alleen in twa: {} om te plakken",
+    "refused": "Het klembord heeft de bestanden niet aangenomen",
+    "empty": "Er staan geen bestanden op het klembord",
+    "nowhere": "Hier kunnen geen bestanden worden geplakt"
   },
   "panel": {
     "name": "Naam",
@@ -573,6 +585,8 @@
     "group": "Markeren op patroon, demarkeren op patroon, omkeren",
     "range": "Bereik markeren tijdens het bewegen",
     "all": "Alles markeren",
+    "clip": "Gemarkeerde items naar het klembord kopiëren of knippen",
+    "paste": "Bestanden van het klembord in deze map plakken",
     "seek": "Zoeken op naam tijdens het typen",
     "back": "Zoekterm inkorten",
     "stop": "Zoeken of wachten op een map stoppen",

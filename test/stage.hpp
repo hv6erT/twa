@@ -89,12 +89,18 @@ class Pocket : public talcite::Clipboard {
 public:
     std::optional<std::string> kept;
     int copies = 0;
+    std::optional<talcite::Files> files;
+    bool system = true;
 
     [[nodiscard]] std::string_view name() const override;
 
     [[nodiscard]] bool copy(std::string_view what) override;
 
     [[nodiscard]] std::optional<std::string> paste() override;
+
+    [[nodiscard]] bool give(const talcite::Files& what) override;
+
+    [[nodiscard]] std::optional<talcite::Files> taken() override;
 };
 
 [[nodiscard]] talcite::Seam<talcite::Console> muted();

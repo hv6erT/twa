@@ -123,6 +123,10 @@
       "text": "Renombrar o mover",
       "key": "R"
     },
+    "paste": {
+      "text": "Pegar archivos",
+      "key": "P"
+    },
     "mkdir": {
       "text": "Crear directorio",
       "key": "d"
@@ -143,6 +147,14 @@
       "text": "Invertir selección",
       "key": "I"
     }
+  },
+  "clip": {
+    "copied": "Portapapeles: {} para copiar",
+    "cut": "Portapapeles: {} para mover",
+    "kept": "Portapapeles solo de twa: {} para pegar",
+    "refused": "El portapapeles no aceptó los archivos",
+    "empty": "No hay archivos en el portapapeles",
+    "nowhere": "Aquí no se pueden pegar archivos"
   },
   "panel": {
     "name": "Nombre",
@@ -573,6 +585,8 @@
     "group": "Marcar por patrón, desmarcar por patrón, invertir",
     "range": "Marcar un rango al moverse",
     "all": "Marcar todo",
+    "clip": "Copiar o cortar lo marcado al portapapeles",
+    "paste": "Pegar archivos del portapapeles en esta carpeta",
     "seek": "Buscar por nombre al escribir",
     "back": "Acortar lo que se busca",
     "stop": "Dejar de buscar o de esperar una carpeta",

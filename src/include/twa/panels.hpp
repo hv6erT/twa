@@ -13,6 +13,7 @@
 
 #include "talcite/box.hpp"
 #include "talcite/child.hpp"
+#include "talcite/clipboard.hpp"
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
 #include "talcite/legend.hpp"
@@ -42,7 +43,7 @@ enum class Look : std::uint8_t { listing, quick, info };
 class Panels : public talcite::ui::Root {
 public:
     explicit Panels(Settings& settings, codecs::Readers readers = {}, std::vector<talcite::Seam<shelf::Source>> sources = {},
-                    talcite::Seam<talcite::ImageProvider> images = {});
+                    talcite::Seam<talcite::ImageProvider> images = {}, talcite::Seam<talcite::Clipboard> clipboard = {});
 
     [[nodiscard]] const std::shared_ptr<Panel>& left() const { return left_; }
 
@@ -94,6 +95,8 @@ public:
 
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;
+
+    bool handle(talcite::ui::PasteEvent& what) override;
 
     [[nodiscard]] bool foresee(talcite::ui::KeyEvent& what) override;
 
@@ -161,6 +164,10 @@ private:
 
     void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
 
+    void clip(talcite::Handing how);
+
+    bool pasted(bool always);
+
     void open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into, bool moving);
 
     [[nodiscard]] talcite::Promise<void> assessed(shelf::Plan plan, std::string title,
@@ -201,6 +208,7 @@ private:
     codecs::Readers readers_;
     std::vector<talcite::Seam<shelf::Source>> sources_;
     talcite::Seam<talcite::ImageProvider> images_;
+    talcite::Seam<talcite::Clipboard> clipboard_;
     std::shared_ptr<talcite::ui::Modals> modals_;
     std::shared_ptr<talcite::ui::Legend> legend_;
     std::shared_ptr<talcite::ui::Menubar> menubar_;

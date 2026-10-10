@@ -123,6 +123,10 @@
       "text": "Rinomina o sposta",
       "key": "R"
     },
+    "paste": {
+      "text": "Incolla i file",
+      "key": "n"
+    },
     "mkdir": {
       "text": "Crea directory",
       "key": "d"
@@ -143,6 +147,14 @@
       "text": "Inverti selezione",
       "key": "I"
     }
+  },
+  "clip": {
+    "copied": "Appunti: {} da copiare",
+    "cut": "Appunti: {} da spostare",
+    "kept": "Appunti solo in twa: {} da incollare",
+    "refused": "Gli appunti non hanno accettato i file",
+    "empty": "Negli appunti non ci sono file",
+    "nowhere": "Qui non si possono incollare file"
   },
   "panel": {
     "name": "Nome",
@@ -573,6 +585,8 @@
     "group": "Segna per modello, togli per modello, inverti",
     "range": "Segna un intervallo spostandoti",
     "all": "Segna tutto",
+    "clip": "Copia o taglia le voci segnate negli appunti",
+    "paste": "Incolla i file dagli appunti in questa cartella",
     "seek": "Cerca per nome mentre scrivi",
     "back": "Accorcia ciò che cerchi",
     "stop": "Smetti di cercare o di attendere una cartella",

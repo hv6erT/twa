@@ -323,6 +323,18 @@ bool Pocket::copy(std::string_view what) {
 // The text copied last, if any.
 std::optional<std::string> Pocket::paste() { return kept; }
 
+// Keeps the files, or forgets them for an empty list. Returns `system`, which plays a system
+// clipboard that took them or, when false, a clipboard that kept them only in the program.
+bool Pocket::give(const talcite::Files& what) {
+    if (what.paths.empty()) files.reset();
+    else files = what;
+
+    return system;
+}
+
+// The files given last, if any.
+std::optional<talcite::Files> Pocket::taken() { return files; }
+
 // The mute console behind a seam, for `Term` in trials.
 talcite::Seam<talcite::Console> muted() { return talcite::Seam<talcite::Console>{std::make_shared<Mute>()}; }
 

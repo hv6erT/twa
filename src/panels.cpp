@@ -91,10 +91,12 @@ bool same(const std::filesystem::path& left, const std::filesystem::path& right)
 // lines - menubar - message - command - keybar, and this is the same split. The legend is the
 // outer window and the menu bar sits inside it, so a dropped-down menu gets the rows down to the
 // last but one and cannot paint over the key bar. The texts of the menu and the bar come from
-// `Lang`; there are no literals here.
+// `Lang`; there are no literals here. The clipboard for files is the program's, the one its
+// editors share; without one, Ctrl+C says that the clipboard did not take the files.
 Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite::Seam<shelf::Source>> sources,
-               talcite::Seam<talcite::ImageProvider> images)
+               talcite::Seam<talcite::ImageProvider> images, talcite::Seam<talcite::Clipboard> clipboard)
     : settings_(settings), readers_(std::move(readers)), sources_(std::move(sources)), images_(std::move(images)),
+      clipboard_(std::move(clipboard)),
       modals_(std::make_shared<talcite::ui::Modals>()),
       legend_(std::make_shared<talcite::ui::Legend>()),
       menubar_(std::make_shared<talcite::ui::Menubar>()),
@@ -1351,6 +1353,21 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         return true;
     }
 
+    // Ctrl+C puts the entries the panel works on into the clipboard, and Ctrl+V pastes files from
+    // it, as in a graphical file manager. Only with the focus in the table: the command line keeps
+    // its keys. Windows Terminal turns Ctrl+V into a paste of text, which comes as a `PasteEvent`.
+    if (what.mods().ctrl && !what.mods().alt && active_->table()->focused()) {
+        const char32_t letter = what.key().letter();
+
+        if (letter == U'c' || letter == U'C') {
+            clip(talcite::Handing::copy);
+
+            return true;
+        }
+
+        if (letter == U'v' || letter == U'V') return pasted(true);
+    }
+
     // +, - and * as in MC: select by pattern, unselect by pattern, invert. They arrive here only when
     // the table has the focus; the command line takes them as characters.
     if (!what.mods().ctrl && !what.mods().alt && active_->table()->focused()) {
@@ -1496,7 +1513,9 @@ void Panels::shown(const std::string& text) {
 }
 
 // Keys the screen takes before the focus: Shift marking in the panel (see below) and the Ctrl+X
-// prefix, as in MC (mc.default.keymap: PanelQuickView = q, PanelInfo = i under ctrl-x).
+// prefix, as in MC (mc.default.keymap: PanelQuickView = q, PanelInfo = i under ctrl-x). Two
+// letters are twa's own: x cuts to the clipboard, since Ctrl+X itself is taken by the prefix, and
+// v pastes files, for terminals that keep Ctrl+V to themselves.
 // The key after the prefix belongs to the prefix, not to the focus, hence here in `foresee`,
 // before the panel sees it, which would take the letter for searching. The prefix lasts one key:
 // the letter does its thing, Esc and any other key just abandon it. The hint line says that we
@@ -1516,6 +1535,10 @@ bool Panels::foresee(talcite::ui::KeyEvent& what) {
             look(other, looks_[other] == Look::quick ? Look::listing : Look::quick);
         else if (letter == U'i' || letter == U'I')
             look(other, looks_[other] == Look::info ? Look::listing : Look::info);
+        else if (letter == U'x' || letter == U'X')
+            clip(talcite::Handing::cut);
+        else if (letter == U'v' || letter == U'V')
+            (void)pasted(true);
 
         return true;
     }

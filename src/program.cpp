@@ -420,7 +420,7 @@ struct Program::Held {
     // The ordinary start: the panels, their handlers and the terminal set up from the settings,
     // which are settled by now.
     void started(talcite::ui::Skin skin) {
-        panels = std::make_shared<Panels>(settings, readers, sources, images);
+        panels = std::make_shared<Panels>(settings, readers, sources, images, clipboard);
         screens.emplace(panels);
 
         Panels& one = *panels;

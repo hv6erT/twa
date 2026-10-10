@@ -123,6 +123,10 @@
       "text": "Zmień nazwę lub przenieś",
       "key": "Z"
     },
+    "paste": {
+      "text": "Wklej pliki",
+      "key": "l"
+    },
     "mkdir": {
       "text": "Utwórz katalog",
       "key": "t"
@@ -143,6 +147,14 @@
       "text": "Odwróć zaznaczenie",
       "key": "w"
     }
+  },
+  "clip": {
+    "copied": "Schowek: {} do skopiowania",
+    "cut": "Schowek: {} do przeniesienia",
+    "kept": "Schowek tylko w twa: {} do wklejenia",
+    "refused": "Schowek nie przyjął plików",
+    "empty": "W schowku nie ma plików",
+    "nowhere": "Tutaj nie można wkleić plików"
   },
   "panel": {
     "name": "Nazwa",
@@ -573,6 +585,8 @@
     "group": "Zaznaczenie wzorcem, odznaczenie wzorcem, odwrócenie",
     "range": "Zaznaczenie zakresu przy przesuwaniu",
     "all": "Zaznaczenie wszystkiego",
+    "clip": "Kopiowanie lub wycinanie zaznaczonych do schowka",
+    "paste": "Wklejenie plików ze schowka do tego katalogu",
     "seek": "Szukanie po nazwie w miarę pisania",
     "back": "Skrócenie szukanego napisu",
     "stop": "Koniec szukania albo czekania na katalog",

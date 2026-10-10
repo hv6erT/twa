@@ -123,6 +123,10 @@
       "text": "Umbenennen oder verschieben",
       "key": "U"
     },
+    "paste": {
+      "text": "Dateien einfügen",
+      "key": "D"
+    },
     "mkdir": {
       "text": "Verzeichnis anlegen",
       "key": "V"
@@ -143,6 +147,14 @@
       "text": "Auswahl umkehren",
       "key": "h"
     }
+  },
+  "clip": {
+    "copied": "Zwischenablage: {} zum Kopieren",
+    "cut": "Zwischenablage: {} zum Verschieben",
+    "kept": "Zwischenablage nur in twa: {} zum Einfügen",
+    "refused": "Die Zwischenablage hat die Dateien nicht angenommen",
+    "empty": "In der Zwischenablage sind keine Dateien",
+    "nowhere": "Hier können keine Dateien eingefügt werden"
   },
   "panel": {
     "name": "Name",
@@ -573,6 +585,8 @@
     "group": "Nach Muster markieren, nach Muster abwählen, umkehren",
     "range": "Bereich beim Bewegen markieren",
     "all": "Alles markieren",
+    "clip": "Markierte in die Zwischenablage kopieren oder ausschneiden",
+    "paste": "Dateien aus der Zwischenablage hier einfügen",
     "seek": "Beim Tippen nach Namen suchen",
     "back": "Das Gesuchte kürzen",
     "stop": "Suche oder Warten auf einen Ordner beenden",

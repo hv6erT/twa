@@ -123,6 +123,10 @@
       "text": "Renomear ou mover",
       "key": "R"
     },
+    "paste": {
+      "text": "Colar arquivos",
+      "key": "l"
+    },
     "mkdir": {
       "text": "Criar diretório",
       "key": "d"
@@ -143,6 +147,14 @@
       "text": "Inverter seleção",
       "key": "I"
     }
+  },
+  "clip": {
+    "copied": "Área de transferência: {} para copiar",
+    "cut": "Área de transferência: {} para mover",
+    "kept": "Área de transferência só do twa: {} para colar",
+    "refused": "A área de transferência não aceitou os arquivos",
+    "empty": "Não há arquivos na área de transferência",
+    "nowhere": "Não é possível colar arquivos aqui"
   },
   "panel": {
     "name": "Nome",
@@ -573,6 +585,8 @@
     "group": "Marcar por padrão, desmarcar por padrão, inverter",
     "range": "Marcar um intervalo ao mover",
     "all": "Marcar tudo",
+    "clip": "Copiar ou recortar o marcado para a área de transferência",
+    "paste": "Colar arquivos da área de transferência nesta pasta",
     "seek": "Buscar pelo nome enquanto digita",
     "back": "Encurtar o que se busca",
     "stop": "Parar a busca ou a espera por uma pasta",
