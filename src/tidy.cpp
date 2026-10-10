@@ -403,6 +403,9 @@ talcite::Promise<void> Panels::assessed(shelf::Plan plan, std::string title,
 
     shelf::Search search = searched(settings_, sources_, plan.library.realm);
 
+    // The film files tell their running time through the same reader as the tags.
+    search.meta = readers_.meta;
+
     if (!search.sources.empty()) {
         const auto progress = std::make_shared<talcite::ui::Form>(title);
 

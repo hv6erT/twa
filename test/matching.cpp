@@ -1,5 +1,6 @@
 #include "twa/match.hpp"
 
+#include <chrono>
 #include <map>
 #include <optional>
 #include <string>
@@ -39,6 +40,24 @@ Candidate theirs(std::string title, std::optional<int> year, std::string id, std
 
 // Whether two scores are equal up to rounding.
 bool near(double one, double two) { return one - two < 1e-9 && two - one < 1e-9; }
+
+// A recognition whose film file runs for the given minutes.
+Recognition running(std::string title, int minutes, std::optional<int> year = std::nullopt) {
+    Recognition made = ours(std::move(title), year);
+
+    made.runtime = std::chrono::minutes{minutes};
+
+    return made;
+}
+
+// A candidate whose details gave its running time.
+Candidate lasting(std::string title, std::optional<int> year, std::string id, int minutes) {
+    Candidate made = theirs(std::move(title), year, std::move(id));
+
+    made.card.description.set(Trait::runtime, std::chrono::minutes{minutes});
+
+    return made;
+}
 
 // The candidates' ids in ranked order.
 std::vector<std::string> order(const std::vector<Ranked>& given) {
@@ -306,4 +325,60 @@ TRIAL("Scoring: the identity from a candidate takes the original title and year"
     series.card.identity.kind = Kind::series;
 
     ought(adopted(series).kind == Kind::series);
+}
+
+// Two films under one title without a year tie on the name; the running time of the file parts
+// them: the 2002 Solaris runs 99 minutes, the 1972 one 167. The fitting one scores in full on nine
+// tenths of the whole weight, the other loses the running-time term.
+TRIAL("Scoring: the running time parts two films under one title") {
+    const std::vector<Ranked> tied =
+        ranked(ours("Solaris"), {lasting("Solaris", 1972, "593", 167), lasting("Solaris", 2002, "2103", 99)});
+
+    ought(!decisive(tied));
+
+    const std::vector<Ranked> made =
+        ranked(running("Solaris", 101), {lasting("Solaris", 1972, "593", 167), lasting("Solaris", 2002, "2103", 99)});
+
+    ought(order(made) == std::vector<std::string>{"2103", "593"});
+    ought(near(made.front().score, 1.0));
+    ought(near(made.front().coverage, 0.9));
+    ought(near(made[1].score, 0.7 / 0.9));
+    ought(decisive(made));
+}
+
+// The likeness falls evenly past the tolerance (five percent, at least three minutes) and reaches
+// zero at four times it.
+TRIAL("Scoring: the running time within the tolerance is the same, past it the likeness falls") {
+    // The second candidate always fits, so the term counts; the score of the first is the question.
+    const auto first = [](int mine, int theirs_minutes) {
+        const std::vector<Ranked> made =
+            ranked(running("Heat", mine, 1995), {lasting("Heat", 1995, "949", theirs_minutes), lasting("Heat", 1995, "1", mine)});
+
+        for (const Ranked& one : made)
+            if (one.candidate.id == "949") return one.score;
+
+        return -1.0;
+    };
+
+    ought(near(first(170, 170), 1.0));
+    ought(near(first(164, 170), 1.0));
+    ought(near(first(170, 161), (1.0 + 0.2 * (1.0 - (9.0 - 8.05) / (3.0 * 8.05))) / 1.2));
+    ought(near(first(100, 170), 1.0 / 1.2));
+}
+
+// A file that fits no candidate (a longer cut, a sample) says something about itself: the running
+// time then counts for nobody, and the item decides as without it. A candidate that does not know
+// its running time is not judged by it either.
+TRIAL("Scoring: a running time that fits nobody counts for nobody, an unknown one neither") {
+    const std::vector<Ranked> longer =
+        ranked(running("The Lord of the Rings", 228, 2001), {lasting("The Lord of the Rings", 2001, "120", 178)});
+
+    ought(near(longer.front().score, 1.0));
+    ought(near(longer.front().coverage, 1.0));
+    ought(decisive(longer));
+
+    const std::vector<Ranked> unknown = ranked(running("Heat", 170, 1995), {theirs("Heat", 1995, "949")});
+
+    ought(near(unknown.front().score, 1.0));
+    ought(decisive(unknown));
 }

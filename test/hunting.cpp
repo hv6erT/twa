@@ -20,7 +20,9 @@
 #include <variant>
 #include <vector>
 
+#include "talcite/bytes.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/meta.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/tls.hpp"
 #include "twa/codecs.hpp"
@@ -261,6 +263,57 @@ private:
     std::vector<talcite::Promise<std::vector<Candidate>>::Resolve> waiting_;
 };
 
+// The fake source whose details carry a running time by candidate id; it counts the details asked.
+class Timed : public Scripted {
+public:
+    // The answer table of the searches and the running times of the details, in minutes.
+    Timed(std::map<std::string, Answer> answers, std::map<std::string, int> minutes)
+        : Scripted(std::move(answers)), minutes_(std::move(minutes)) {}
+
+    // The candidate's card with its running time, when the table has one.
+    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+        details.fetch_add(1);
+
+        if (const auto found = minutes_.find(one.id); found != minutes_.end())
+            one.card.description.set(Trait::runtime, std::chrono::minutes{found->second});
+
+        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+    }
+
+    std::atomic<int> details{0};
+
+private:
+    std::map<std::string, int> minutes_;
+};
+
+// A fake reader of the files' own properties: a film file of the trial holds its running time in
+// minutes, written as text, and a file that holds no number has none.
+class Stopwatch final : public talcite::MetaProvider {
+public:
+    // The name the seam reports.
+    [[nodiscard]] std::string_view name() const override { return "stopwatch"; }
+
+    // The running time from the number in the file.
+    [[nodiscard]] std::string describe(talcite::meta::Reader& from, talcite::meta::Description& into) override {
+        const std::string said = talcite::text(from.read(0, 16));
+
+        if (!said.empty() && std::all_of(said.begin(), said.end(), [](char one) { return one >= '0' && one <= '9'; }))
+            into.properties.duration = std::chrono::minutes{std::stoi(said)};
+
+        return {};
+    }
+
+    // This fake has no pictures.
+    [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "No pictures here."; }
+};
+
+// The running times of the two Solaris films, as TMDB gives them.
+const std::map<std::string, int>& lengths() {
+    static const std::map<std::string, int> made{{"593", 167}, {"2103", 99}};
+
+    return made;
+}
+
 // The answer table: heat and goraczka give the same Heat (1995), solaris gives both Solaris films,
 // and popsute gives a broken exchange.
 const std::map<std::string, Answer>& table() {
@@ -432,6 +485,74 @@ TRIAL("Matching: without a settling candidate the item waits with its candidates
     ought(!one.chosen.has_value());
     same(slashed(one.to), slashed(at(local, "solaris.mkv").to));
     same(one.candidates.front().candidate.id, std::string{"593"});
+}
+
+// A remake under the same title, without a year in the name: the running time of the file parts the
+// two films. It is read from the file once per run; the details of the two leading candidates give
+// their running times, and the memory keeps them, so a later run without the network decides the
+// same and asks nobody.
+TRIAL("Matching: the running time of the file decides between two films under one title") {
+    const stdfs::path root = nooked("twa-dopasowanie-czas");
+
+    put(root, "solaris.mkv", "101");
+
+    const auto source = std::make_shared<Timed>(table(), lengths());
+
+    Search search = searched(source);
+
+    search.meta = twa::codecs::Meta{std::make_shared<Stopwatch>()};
+
+    const Plan made = matched(plan(film(root)), search, twa::codecs::json()).await();
+    const Placement& one = at(made, "solaris.mkv");
+
+    same(one.standing, Standing::certain);
+    same(one.chosen, std::optional<std::size_t>{0});
+    same(one.candidates.front().candidate.id, std::string{"2103"});
+    same(slashed(one.to), std::string{"Solaris (2002)"});
+    same(source->details.load(), 2);
+    ought(remembered(root).find("\"runtime\": 99") != std::string::npos);
+
+    Search offline = search;
+
+    offline.offline = true;
+
+    const int calls = source->calls.load();
+    const Plan again = matched(plan(film(root)), offline, twa::codecs::json()).await();
+
+    same(at(again, "solaris.mkv").chosen, std::optional<std::size_t>{0});
+    same(at(again, "solaris.mkv").candidates.front().candidate.id, std::string{"2103"});
+    same(source->calls.load(), calls);
+    same(source->details.load(), 2);
+}
+
+// Without a reader of the files, and with a file that fits neither film, the tie stays: the first
+// asks no details at all, the second asks them and finds no fit.
+TRIAL("Matching: without the file's running time, or with one that fits nobody, the tie stays") {
+    const stdfs::path root = nooked("twa-dopasowanie-czas-brak");
+
+    put(root, "solaris.mkv", "101");
+
+    const auto blind = std::make_shared<Timed>(table(), lengths());
+    const Plan unread = matched(plan(film(root)), searched(blind), twa::codecs::json()).await();
+
+    ought(!at(unread, "solaris.mkv").chosen.has_value());
+    same(blind->details.load(), 0);
+
+    const stdfs::path other = nooked("twa-dopasowanie-czas-obcy");
+
+    put(other, "solaris.mkv", "3");
+
+    const auto source = std::make_shared<Timed>(table(), lengths());
+
+    Search search = searched(source);
+
+    search.meta = twa::codecs::Meta{std::make_shared<Stopwatch>()};
+
+    const Plan made = matched(plan(film(other)), search, twa::codecs::json()).await();
+
+    same(at(made, "solaris.mkv").standing, Standing::doubtful);
+    ought(!at(made, "solaris.mkv").chosen.has_value());
+    same(source->details.load(), 2);
 }
 
 TRIAL("Matching: certain and tidy items do not ask the source") {

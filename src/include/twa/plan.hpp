@@ -51,6 +51,7 @@ struct Placement {
     std::optional<std::filesystem::path> rival{};
     Rivalry rivalry = Rivalry::version;
     bool present = false;
+    std::filesystem::path content{};
 };
 
 struct Clash {
@@ -98,6 +99,7 @@ struct Search {
     Tongue tongue;
     std::size_t most = 8;
     bool offline = false;
+    codecs::Meta meta{};
 };
 
 struct Judgment {

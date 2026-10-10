@@ -223,6 +223,9 @@ TRIAL("Drop in: a well-named film goes to its place in the layout, with subtitle
     ought(has(one.steps, Brought{video, pathed("Heat (1995)/Heat (1995).mkv"), true}));
     ought(has(one.steps, Brought{subs, pathed("Heat (1995)/Heat (1995).pl.srt"), true}));
     same(one.steps.size(), std::size_t{3});
+
+    // The one video file is where matching reads the running time.
+    same(one.content, video);
 }
 
 // A folder with one film goes whole, but file by file: the video and its companions under the name
@@ -252,6 +255,7 @@ TRIAL("Drop in: a folder with one film comes file by file, a subfolder before it
 
     ought(has(one.steps, made_subs));
     ought(place_of(one.steps, made_subs) < place_of(one.steps, file_subs));
+    same(one.content, video);
 }
 
 // A folder with discs in subfolders: parts named ` - partN` in the film folder from the layout, a
@@ -283,6 +287,9 @@ TRIAL("Drop in: discs CD1 and CD2 become parts of the film") {
     ought(!has(one.steps, Made{pathed("Heat (1995)/CD1")}));
     ought(place_of(one.steps, Made{pathed("Heat (1995)/CD2")}) <
           place_of(one.steps, Brought{sample, pathed("Heat (1995)/CD2/proba.txt"), false}));
+
+    // Two parts have no single running time.
+    ought(one.content.empty());
 }
 
 // Items to confirm and unknown ones land as they are, in the folder pointed at; a film with its

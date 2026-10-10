@@ -1448,6 +1448,10 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
 
         one.recognition = known;
 
+        // The one video file of a film is where matching reads its running time; a film of several
+        // versions or parts has no single running time to compare.
+        if (members.size() == 1) one.content = members.front().video;
+
         made.placements.push_back(std::move(one));
     };
 
@@ -1650,6 +1654,9 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
                 const std::optional<Recognition> known = recognition(one, beside, readers, false);
 
                 if (known && known->identity.kind == Kind::movie) placement.recognition = known;
+
+                if (const std::vector<Member> found = members_of(one, {}); found.size() == 1 && placement.along.empty())
+                    placement.content = found.front().video;
             }
 
             made.placements.push_back(redrawn(on, std::move(placement)));

@@ -1,6 +1,8 @@
 #include "twa/match.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -20,14 +22,21 @@
 // with the weights title 0.6, year 0.3 and kind 0.1. A feature we do not know (a name without a
 // year) is no evidence for or against any candidate, so it leaves both sums; a feature we know and
 // the candidate does not counts as half alike, since the candidate cannot confirm it while another
-// one may. Beside the score stands the coverage, the share of the whole weight our side knows; it
-// is the same for every candidate of an item. A new feature (a running time, a director) is a new
-// term with its weight, and the thresholds stay.
+// one may. Beside the score stands the coverage, the weight the score rests on as a share of the
+// title, year and kind together (at most 1). A new feature is a new term with its weight, and the
+// thresholds stay.
+//
+// The running time of the film file is such a term, with the weight 0.2, and it differs from the
+// others in two ways. A candidate that does not know its running time has no term at all: sources
+// give it only in the details, so its absence says nothing about the candidate. And the term counts
+// only when at least one candidate fits it: a file that fits none (a sample, a longer cut, a
+// recording with adverts) says something about itself, not about which film it is. Then two films
+// under one title, a remake of different length, part on the running time alone.
 //
 // A candidate is decisive when it has at least 0.85, the coverage is at least 0.7 (the title and the
 // kind), and it leads the second by at least 0.10 or is the only one. A matching title and year give
 // 1, and so does a matching title for a name without a year; a remake under the same title then
-// ties and stays "to confirm". The weights and thresholds are a starting point for tuning against
+// ties and stays "to confirm", unless the running time parts them. The weights and thresholds are a starting point for tuning against
 // recorded responses, not settled truth.
 namespace twa::shelf {
 
@@ -36,6 +45,16 @@ namespace {
 constexpr double title_weight = 0.6;
 constexpr double year_weight = 0.3;
 constexpr double kind_weight = 0.1;
+constexpr double runtime_weight = 0.2;
+
+// A running time within this share of the candidate's, or within these minutes, is the same one: a
+// PAL copy runs 4% faster, and a studio logo or longer credits add a minute or two. Past it the
+// likeness falls evenly to zero at four times the tolerance.
+constexpr double close_share = 0.05;
+constexpr double close_minutes = 3.0;
+
+// The likeness of running time from which a candidate fits the file.
+constexpr double fitting = 0.5;
 
 constexpr double enough = 0.85;
 constexpr double ahead = 0.10;
@@ -248,6 +267,25 @@ double dated(const Recognition& ours, const Candidate& theirs) {
     return 0.0;
 }
 
+// The running-time term: 1 within the tolerance of the candidate's running time, falling to 0 at four
+// times the tolerance. None when either side does not know the running time.
+std::optional<double> timed(const Recognition& ours, const Candidate& theirs) {
+    if (!ours.runtime || ours.runtime->count() <= 0) return std::nullopt;
+
+    const auto* minutes = theirs.card.description.get<std::chrono::minutes>(Trait::runtime);
+
+    if (minutes == nullptr || minutes->count() <= 0) return std::nullopt;
+
+    const double mine = static_cast<double>(ours.runtime->count()) / 60.0;
+    const auto other = static_cast<double>(minutes->count());
+    const double apart = std::abs(mine - other);
+    const double tolerance = std::max(close_minutes, close_share * other);
+
+    if (apart <= tolerance) return 1.0;
+
+    return std::max(0.0, 1.0 - (apart - tolerance) / (3.0 * tolerance));
+}
+
 // Whether the candidate carries an id the recognition carries too: the same database and the same
 // value. Such a candidate is the item itself, whatever its title says.
 bool identical(const Recognition& ours, const Candidate& theirs) {
@@ -276,19 +314,37 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
     const bool yeared = ours.identity.years.from.has_value();
 
     const double known = (named ? title_weight : 0.0) + (yeared ? year_weight : 0.0) + kind_weight;
-    const double coverage = known / (title_weight + year_weight + kind_weight);
+    const double whole = title_weight + year_weight + kind_weight;
 
-    for (Candidate& one : theirs) {
+    // The running time counts for the item only when some candidate fits it.
+    std::vector<std::optional<double>> times;
+
+    times.reserve(theirs.size());
+
+    for (const Candidate& one : theirs) times.push_back(timed(ours, one));
+
+    const bool fits = std::any_of(times.begin(), times.end(), [](const std::optional<double>& one) {
+        return one.has_value() && *one >= fitting - slack;
+    });
+
+    for (std::size_t at = 0; at < theirs.size(); ++at) {
+        Candidate& one = theirs[at];
         const double kind = one.card.identity.kind == ours.identity.kind ? 1.0 : 0.0;
 
         double sum = kind_weight * kind;
+        double weight = known;
 
         if (named) sum += title_weight * titled(ours, one);
         if (yeared) sum += year_weight * dated(ours, one);
 
+        if (fits && times[at]) {
+            sum += runtime_weight * *times[at];
+            weight += runtime_weight;
+        }
+
         const bool same = identical(ours, one);
 
-        made.push_back(Ranked{std::move(one), same ? 1.0 : sum / known, same ? 1.0 : coverage});
+        made.push_back(Ranked{std::move(one), same ? 1.0 : sum / weight, same ? 1.0 : std::min(1.0, weight / whole)});
     }
 
     std::stable_sort(made.begin(), made.end(), [](const Ranked& one, const Ranked& two) { return one.score > two.score; });

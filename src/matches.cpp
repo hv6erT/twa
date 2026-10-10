@@ -147,8 +147,9 @@ std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     return *got->integer();
 }
 
-// A candidate as a memory entry: source, id, kind and title, and the original title, year, poster
-// and database ids when known.
+// A candidate as a memory entry: source, id, kind and title, and the original title, year, running
+// time, poster and database ids when known. The running time comes from the details, asked for an
+// undecided item (`timed_up`); kept here, it decides the next run the same way without the network.
 Value written(const Candidate& one) {
     Object made{{"source", Value{one.source}}, {"id", Value{one.id}},
                 {"kind", Value{std::string{nature(one.card.identity.kind).name}}},
@@ -158,6 +159,9 @@ Value written(const Candidate& one) {
         made.push_back({"original", Value{*original}});
 
     if (one.card.identity.years.from) made.push_back({"year", Value{*one.card.identity.years.from}});
+
+    if (const auto* minutes = one.card.description.get<std::chrono::minutes>(Trait::runtime); minutes != nullptr)
+        made.push_back({"runtime", Value{static_cast<std::int64_t>(minutes->count())}});
 
     if (!one.poster.empty()) made.push_back({"poster", Value{one.poster}});
 
@@ -209,6 +213,9 @@ std::optional<Candidate> read(const Value& one) {
     if (const std::optional<std::int64_t> year = number_of(one, "year")) made.card.identity.years.from = static_cast<int>(*year);
 
     if (const std::string* original = text_of(one, "original")) made.card.description.set(Trait::original, *original);
+
+    if (const std::optional<std::int64_t> minutes = number_of(one, "runtime"); minutes && *minutes > 0)
+        made.card.description.set(Trait::runtime, std::chrono::minutes{*minutes});
 
     if (const std::string* poster = text_of(one, "poster")) made.poster = *poster;
 
@@ -539,6 +546,78 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
     });
 }
 
+// How many candidates of one item have their running time asked from the details, and how far
+// below the best they may score: only those that could still win are worth a question.
+constexpr std::size_t timed_most = 3;
+constexpr double reach = 0.2;
+
+// The running times of the leading candidates of an undecided item whose film file told its own
+// running time: search results do not carry it, the details of the candidate's source do. Each
+// answer puts only the running time into the candidate as the source gave it (`found`), so the
+// memory grows by one number. A refused or failed question leaves the candidate without it.
+talcite::Promise<void> timed_up(const Held& hunt, std::size_t slot) {
+    const Placement& one = hunt->plan.placements[hunt->wanted[slot]];
+
+    if (!one.recognition || !one.recognition->runtime || hunt->tally->halted.load()) return done();
+
+    const std::vector<Ranked> sorted = ranked(*one.recognition, merged(hunt->found[slot], hunt->order));
+
+    if (sorted.empty() || decisive(sorted)) return done();
+
+    struct Told {
+        std::mutex guard;
+        std::vector<std::pair<std::string, std::chrono::minutes>> got;
+    };
+
+    const auto told = std::make_shared<Told>();
+
+    std::vector<talcite::Promise<void>> asked;
+
+    for (const Ranked& each : sorted) {
+        if (asked.size() == timed_most || each.score < sorted.front().score - reach) break;
+
+        const Candidate& candidate = each.candidate;
+
+        if (candidate.card.identity.kind != Kind::movie || candidate.card.description.get<std::chrono::minutes>(Trait::runtime) != nullptr)
+            continue;
+
+        const auto source = std::find_if(hunt->search.sources.begin(), hunt->search.sources.end(),
+                                         [&candidate](const talcite::Seam<Source>& seam) { return seam.provider().id() == candidate.source; });
+
+        if (source == hunt->search.sources.end()) continue;
+
+        const talcite::Seam<Source> from = *source;
+        const Tongue tongue = hunt->search.tongue;
+
+        asked.push_back(guarded<Card>([&from, &candidate, &tongue] { return from.provider().detail(candidate, tongue); })
+                            .then([told, key = keyed(candidate)](Card card) {
+                                const auto* minutes = card.description.get<std::chrono::minutes>(Trait::runtime);
+
+                                if (minutes == nullptr || minutes->count() <= 0) return;
+
+                                const std::lock_guard<std::mutex> held{told->guard};
+
+                                told->got.emplace_back(key, *minutes);
+                            }));
+    }
+
+    if (asked.empty()) return done();
+
+    const Weak weak = hunt;
+
+    return talcite::Promise<void>::all_settled(std::move(asked)).then([weak, slot, told] {
+        const Held held = weak.lock();
+
+        if (!held) return;
+
+        const std::lock_guard<std::mutex> kept{told->guard};
+
+        for (const auto& [key, minutes] : told->got)
+            for (Candidate& each : held->found[slot])
+                if (keyed(each) == key) each.card.description.set(Trait::runtime, minutes);
+    });
+}
+
 void finished(const Held& hunt);
 
 // The memory entry after a run that asked the sources: the candidates of this run (including what
@@ -631,7 +710,15 @@ std::optional<talcite::Promise<void>> next(const Held& hunt) {
 
         const std::shared_ptr<Tally> tally = hunt->tally;
 
-        return asked_from(hunt, slot, 0).then([tally] { tally->done.fetch_add(1); });
+        const Weak weak = hunt;
+
+        return asked_from(hunt, slot, 0)
+            .then([weak, slot] {
+                const Held held = weak.lock();
+
+                return held ? timed_up(held, slot) : done();
+            })
+            .then([tally] { tally->done.fetch_add(1); });
     }
 }
 
@@ -810,6 +897,24 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
 
         for (std::size_t slot = 0; slot < hunt->wanted.size(); ++slot)
             hunt->stamps[slot] = stamped(hunt->plan.library.root, hunt->plan.placements[hunt->wanted[slot]].from);
+
+        // The running time of each film's one video file, read from its container here, on the pool:
+        // the pumps do not touch the disk. It is evidence for the ranking once the name leaves a
+        // choice open, also without the network, so the lens and the plan judge the same.
+        if (hunt->search.meta.bound())
+            for (const std::size_t at : hunt->wanted) {
+                Placement& one = hunt->plan.placements[at];
+
+                if (one.content.empty() || one.recognition->identity.kind != Kind::movie || one.recognition->runtime) continue;
+
+                try {
+                    const talcite::meta::Description told = hunt->search.meta.described(one.content).await();
+
+                    if (told.properties.duration)
+                        one.recognition->runtime = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
+                } catch (const std::exception&) {
+                }
+            }
 
         hunt->running.store(lanes);
 
