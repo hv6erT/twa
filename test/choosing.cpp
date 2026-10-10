@@ -371,6 +371,110 @@ TRIAL("Candidates: the list, details fetched lazily for the cursor, Enter picks"
     same(answer->detail->card.description.get<std::vector<std::string>>(Trait::director)->front(), std::string{"Reżyser 593"});
 }
 
+namespace {
+
+// A second fake source under another name, so that a search over both is a search over two
+// sources.
+class Elsewhere : public Listed {
+public:
+    using Listed::Listed;
+
+    // The name the program shows for this source.
+    [[nodiscard]] std::string_view name() const override { return "Wikidata"; }
+
+    // The id stored with candidates.
+    [[nodiscard]] std::string_view id() const override { return "wikidata"; }
+};
+
+// The height of the window's double frame on the screen, from its top edge to its bottom edge.
+int framed(const talcite::View& seen) {
+    int top = -1;
+    int bottom = -1;
+
+    for (int y = 0; y < seen.size().high; ++y) {
+        const std::string line = read(seen, y);
+
+        if (line.find("╔") != std::string::npos && top < 0) top = y;
+        if (line.find("╚") != std::string::npos) bottom = y;
+    }
+
+    return top < 0 || bottom < 0 ? 0 : bottom - top + 1;
+}
+
+}
+
+// Widened, as the plan window opens it, the window asks every source at once and joins the
+// answers with the list it was given: a candidate already there is not listed twice, the same work
+// from another source merges into it, and a new one joins below. The given list can be chosen
+// from while the answers are on their way.
+TRIAL("Candidates: widened, every source is asked and its answers join the given list") {
+    talcite::Loop loop;
+
+    const auto tmdb = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{{"Solaris", solarises()}});
+
+    Candidate wiki = movie("Solaris", 1972, "Q1", "Солярис");
+
+    wiki.source = "wikidata";
+
+    const auto wikidata = std::make_shared<Elsewhere>(std::map<std::string, std::vector<Candidate>>{{"Solaris", {wiki}}});
+
+    Search search = searched(tmdb);
+
+    search.sources.push_back(talcite::Seam<Source>{wikidata});
+
+    Stage stage;
+
+    const auto window = std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris", 1972), scored({solarises().front()}),
+                                                                     search, talcite::Seam<talcite::ImageProvider>{}, true);
+
+    stage.modals->open(window);
+
+    ought(shows(loop, stage, "2002"));
+
+    same(tmdb->asked().size(), std::size_t{1});
+    same(wikidata->asked().size(), std::size_t{1});
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
+
+    ought(answer.has_value());
+    same(answer->candidates.size(), std::size_t{2});
+    same(answer->candidates.front().candidate.id, std::string{"593"});
+
+    const std::vector<std::string>& also = answer->candidates.front().candidate.also;
+
+    ought(std::find(also.begin(), also.end(), std::string{"wikidata:Q1"}) != also.end());
+    same(answer->candidates[1].candidate.id, std::string{"2103"});
+}
+
+// The list is as tall as its candidates with the heading: one candidate gets the least of three
+// rows and eight get nine, so a lone answer does not stand among empty rows.
+TRIAL("Candidates: the list is as tall as its candidates") {
+    talcite::Loop loop;
+
+    const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
+
+    Stage alone;
+
+    alone.modals->open(std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris"), scored({solarises().front()}),
+                                                                   searched(source)));
+
+    std::vector<Candidate> many;
+
+    for (int at = 0; at < 8; ++at) many.push_back(movie("Solaris", 1960 + at, std::to_string(at)));
+
+    Stage crowded;
+
+    crowded.modals->open(std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris"), scored(many), searched(source)));
+
+    const int short_one = framed(alone.seen());
+    const int tall_one = framed(crowded.seen());
+
+    ought(short_one > 0);
+    same(tall_one - short_one, 6);
+}
+
 // Details that arrive when the cursor already stands on another candidate go to the window's
 // memory, not to the screen; the screen tells about the candidate under the cursor.
 TRIAL("Candidates: late details do not cover the candidate under the cursor") {

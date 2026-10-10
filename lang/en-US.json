@@ -1020,7 +1020,7 @@
     "doubtful": "To confirm ({})",
     "clashing": "Clashes ({})",
     "unknown": "Unknown ({}) — they stay where they are",
-    "tidy": "In order ({})",
+    "tidy": "In order, nothing to do ({})",
     "carry": {
       "text": "Carry out {}",
       "key": "o"
@@ -1060,6 +1060,14 @@
       "secured": "{}: {} The items stay as recognized from disk."
     },
     "rejected": "{} · none of the candidates from {} — chosen by hand",
+    "reason": {
+      "none": "no candidates",
+      "feeble": "best match {}%",
+      "close": "two close together: {}% and {}%",
+      "rejected": "none of the candidates",
+      "enter": " — Enter: candidates"
+    },
+    "target": "Goes to: {}",
     "nfo": {
       "fresh": " · new NFO: {}",
       "filled": " · NFO gets filled in: {}",
@@ -1249,6 +1257,7 @@
     },
     "fetching": "Fetching details...",
     "searching": "Searching...",
+    "widening": "Asking every source...",
     "empty": "No candidates — try another title.",
     "badyear": "The year is a number, for example 1995.",
     "directed": "Directed by {}",

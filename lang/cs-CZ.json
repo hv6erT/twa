@@ -1020,7 +1020,7 @@
     "doubtful": "K potvrzení ({})",
     "clashing": "Kolize ({})",
     "unknown": "Neznámé ({}) — zůstanou na místě",
-    "tidy": "V pořádku ({})",
+    "tidy": "V pořádku, beze změn ({})",
     "carry": {
       "text": "Provést {}",
       "key": "P"
@@ -1060,6 +1060,14 @@
       "secured": "{}: {} Položky zůstávají rozpoznané jen z disku."
     },
     "rejected": "{} · žádný z kandidátů z {} — vybráno ručně",
+    "reason": {
+      "none": "žádní kandidáti",
+      "feeble": "nejlepší shoda {} %",
+      "close": "dva těsně u sebe: {} % a {} %",
+      "rejected": "žádný z kandidátů",
+      "enter": " — Enter: kandidáti"
+    },
+    "target": "Přesune se do: {}",
     "nfo": {
       "fresh": " · nové NFO: {}",
       "filled": " · NFO se doplní: {}",
@@ -1249,6 +1257,7 @@
     },
     "fetching": "Stahuji podrobnosti...",
     "searching": "Hledám...",
+    "widening": "Ptám se všech zdrojů...",
     "empty": "Žádní kandidáti — zkuste jiný název.",
     "badyear": "Rok je číslo, například 1995.",
     "directed": "Režie: {}",

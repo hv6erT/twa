@@ -1020,7 +1020,7 @@
     "doubtful": "Zu bestätigen ({})",
     "clashing": "Kollisionen ({})",
     "unknown": "Unbekannt ({}) — sie bleiben, wo sie sind",
-    "tidy": "In Ordnung ({})",
+    "tidy": "In Ordnung, nichts zu tun ({})",
     "carry": {
       "text": "Ausführen: {}",
       "key": "A"
@@ -1060,6 +1060,14 @@
       "secured": "{}: {} Die Einträge bleiben, wie von der Festplatte erkannt."
     },
     "rejected": "{} · keiner der Kandidaten von {} — von Hand gewählt",
+    "reason": {
+      "none": "keine Kandidaten",
+      "feeble": "beste Übereinstimmung {}%",
+      "close": "zwei dicht beieinander: {}% und {}%",
+      "rejected": "keiner der Kandidaten",
+      "enter": " — Enter: Kandidaten"
+    },
+    "target": "Ziel: {}",
     "nfo": {
       "fresh": " · neue NFO: {}",
       "filled": " · NFO wird ergänzt: {}",
@@ -1249,6 +1257,7 @@
     },
     "fetching": "Hole Details...",
     "searching": "Suche...",
+    "widening": "Frage alle Quellen...",
     "empty": "Keine Kandidaten — versuchen Sie einen anderen Titel.",
     "badyear": "Das Jahr ist eine Zahl, zum Beispiel 1995.",
     "directed": "Regie: {}",

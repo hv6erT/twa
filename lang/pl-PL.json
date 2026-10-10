@@ -1020,7 +1020,7 @@
     "doubtful": "Do potwierdzenia ({})",
     "clashing": "Kolizje ({})",
     "unknown": "Nieznane ({}) — zostają na miejscu",
-    "tidy": "W porządku ({})",
+    "tidy": "W porządku, bez zmian ({})",
     "carry": {
       "text": "Wykonaj {}",
       "key": "W"
@@ -1060,6 +1060,14 @@
       "secured": "{}: {} Pozycje zostały na rozpoznaniu z dysku."
     },
     "rejected": "{} · żaden z kandydatów {} — wybór ręczny",
+    "reason": {
+      "none": "brak kandydatów",
+      "feeble": "najlepsza zgodność {}%",
+      "close": "dwaj blisko siebie: {}% i {}%",
+      "rejected": "żaden z kandydatów",
+      "enter": " — Enter: kandydaci"
+    },
+    "target": "Trafi do: {}",
     "nfo": {
       "fresh": " · nowe NFO: {}",
       "filled": " · NFO uzupełni się: {}",
@@ -1249,6 +1257,7 @@
     },
     "fetching": "Pobieram szczegóły...",
     "searching": "Szukam...",
+    "widening": "Pytam wszystkie źródła...",
     "empty": "Brak kandydatów — spróbuj innym tytułem.",
     "badyear": "Rok to liczba, na przykład 1995.",
     "directed": "Reżyseria: {}",

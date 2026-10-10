@@ -251,6 +251,14 @@ inline constexpr const char* mono = R"json({
       "ascii": "~",
       "unicode": "…"
     },
+    "twa.diff.closed": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "twa.diff.open": {
+      "ascii": "v",
+      "unicode": "▾"
+    },
     "twa.editor.window.full": "*",
     "twa.editor.window.close": "X",
     "twa.state.tidy": {

@@ -341,6 +341,40 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
     return made;
 }
 
+// Why an item to confirm waits, in a few words for its own row: no candidate, the best too weak,
+// the first two too close, or all of them turned down by hand. A doubt about the files (Plex
+// parts, album tags) speaks for an item that is known well and has nothing to choose. Nothing for
+// an item that follows a candidate: its row shows where it goes, and the line below the view tells
+// the rest. That Enter opens the candidates the section heading says once for all its items
+// (`drawn`).
+std::optional<std::string> reasoned(const shelf::Placement& one, const Lang& said) {
+    if (one.standing != shelf::Standing::doubtful) return std::nullopt;
+
+    if (one.chosen.has_value() && *one.chosen < one.candidates.size()) return std::nullopt;
+
+    const auto percent = [](const shelf::Ranked& each) { return std::to_string(std::lround(each.score * 100.0)); };
+    const bool known = one.recognition.has_value() && one.recognition->certainty == shelf::Certainty::high;
+
+    std::string made;
+
+    if (one.confirmed && !one.candidates.empty()) {
+        made = said.get("plan", "reason", "rejected");
+    } else if (one.candidates.empty() && known && !one.doubts.empty()) {
+        // The doubt sentences start with their separator, made to follow another sentence.
+        made = said.get("plan", "doubt", doubt_key(one.doubts.front()));
+
+        if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
+    } else if (one.candidates.empty()) {
+        made = said.get("plan", "reason", "none");
+    } else if (!shelf::assured(one.candidates.front()) || one.candidates.size() < 2) {
+        made = filled(said.get("plan", "reason", "feeble"), {percent(one.candidates.front())});
+    } else {
+        made = filled(said.get("plan", "reason", "close"), {percent(one.candidates.front()), percent(one.candidates[1])});
+    }
+
+    return made;
+}
+
 // The problems with the sources, one sentence each, in the order they came.
 std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said) {
     std::string made;
@@ -501,6 +535,7 @@ struct PlanDialog::Held {
 
     std::shared_ptr<talcite::ui::DiffViewer> viewer;
     std::shared_ptr<talcite::ui::Span> status;
+    std::shared_ptr<talcite::ui::Span> outcome;
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<talcite::ui::Tick> posters;
 
@@ -512,7 +547,9 @@ struct PlanDialog::Held {
     // The report being written on the pool; meanwhile a second press does nothing.
     std::optional<talcite::Promise<void>> reporting;
 
-    // Fills the line below the view for the item under the cursor, including what happens to its NFO.
+    // Fills the two lines below the view for the item under the cursor: the first says what the
+    // item is and how that is known, the second what happens to it, its destination in full (the
+    // view may have cut it) and its NFO. One long line would lose its end at eighty columns.
     void told() {
         const Lang& said = Lang::instance();
 
@@ -522,13 +559,30 @@ struct PlanDialog::Held {
         // means only "there is nothing to show".
         if (!at.has_value()) {
             status->text(" ");
+            outcome->text(" ");
 
             return;
         }
 
         const shelf::Placement& one = plan.placements[placed[*at]];
 
-        std::string made = described(one, plan, said);
+        status->text(described(one, plan, said));
+
+        std::string made;
+
+        // The destination is that of the item's first move as the view shows it, in full: for a
+        // loose film the file in its new folder, which is where the view cuts at eighty columns.
+        if ((plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) &&
+            one.standing != shelf::Standing::clashing)
+            for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
+                if (row.right.has_value() && !row.right->text.empty()) {
+                    // A drop brings the thing from outside, so the same name on both sides is still
+                    // a journey; when tidying it means the item stays.
+                    if (plan.cause == shelf::Cause::drop || !row.left.has_value() || row.left->text != row.right->text)
+                        made = filled(said.get("plan", "target"), {row.right->text});
+
+                    break;
+                }
 
         // An NFO from the source's description, new or filled in: the diff view does not say that by
         // itself. A series has as many as it has episodes, so it gives counts.
@@ -549,7 +603,11 @@ struct PlanDialog::Held {
                 made += filled(said.get("plan", "nfo", "counted"), {std::to_string(fresh), std::to_string(refilled)});
         }
 
-        status->text(made);
+        // The NFO sentences start with their separator, made to follow the destination; without one
+        // the line starts with them.
+        if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
+
+        outcome->text(made.empty() ? std::string{" "} : made);
     }
 
     // Shows the number of ticked items on the carry-out button and enables it only when there are any.
@@ -594,7 +652,14 @@ struct PlanDialog::Held {
             const bool dropping = plan.cause == shelf::Cause::drop;
             const bool tickable = section.tickable || (dropping && section.standing != shelf::Standing::clashing);
 
-            hunks->push_back(talcite::ui::DiffHunk{headed(plan, section, these.size()), {}, false, {}});
+            // That Enter opens the candidates is said once, at the heading of the items to confirm,
+            // when tidying with a search at hand; a drop says it in its own heading.
+            std::string title = headed(plan, section, these.size());
+
+            if (plan.cause == shelf::Cause::tidy && section.standing == shelf::Standing::doubtful && search.has_value())
+                title += said.get("plan", "reason", "enter");
+
+            hunks->push_back(talcite::ui::DiffHunk{std::move(title), {}, false, {}});
             placed.push_back(heading);
 
             for (const std::size_t at : these) {
@@ -603,8 +668,24 @@ struct PlanDialog::Held {
 
                 if (cursor == at) landing = hunks->size();
 
-                hunks->push_back(
-                    talcite::ui::DiffHunk{{}, rowed(plan.placements[at], plan.cause), tickable, section.role});
+                std::vector<talcite::ui::DiffRow> rows = rowed(plan.placements[at], plan.cause);
+
+                // When tidying, an item to confirm that follows no candidate does not show its
+                // destination at first: that path comes from the name on disk and would look like a
+                // decision. Its first row says why it waits; the moves stay one unfolding away,
+                // because ticking it still carries them out. A drop lands such an item as it is, so
+                // there the destination is the truth and stays in front.
+                if (plan.cause == shelf::Cause::tidy)
+                    if (const std::optional<std::string> why = reasoned(plan.placements[at], said)) {
+                        const std::string origin = !rows.empty() && rows.front().left.has_value()
+                                                       ? rows.front().left->text
+                                                       : spelled(plan.placements[at].from);
+
+                        rows.insert(rows.begin(), talcite::ui::DiffRow{talcite::ui::DiffSide{origin, {}, std::nullopt},
+                                                                       talcite::ui::DiffSide{*why, {}, std::nullopt}});
+                    }
+
+                hunks->push_back(talcite::ui::DiffHunk{{}, std::move(rows), tickable, section.role});
                 placed.push_back(at);
             }
         }
@@ -772,7 +853,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
                                [&kept](const shelf::Ranked& each) { return shelf::picturable(*kept.search, each.candidate); });
         });
 
-    const int below = postered ? 2 : 1;
+    const int below = postered ? 3 : 2;
 
     // The dialog is as tall as the plan, but not taller than the room (`spare` has taken the menu and
     // key bar rows from it): a row for the side titles and a row for each heading and folded hunk,
@@ -800,6 +881,8 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
     kept.status->role("twa.hint");
+    kept.outcome = std::make_shared<talcite::ui::Span>(std::string{" "});
+    kept.outcome->role("twa.hint");
 
     // A problem with a source stands above the view, wrapped: the column gives the view what is left.
     if (!kept.plan.hitches.empty()) {
@@ -813,6 +896,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     body()->children().add(box);
     body()->children().add(kept.status);
+    body()->children().add(kept.outcome);
 
     if (postered) {
         const char* words = kept.plan.library.realm == shelf::Realm::music ? "covers" : "posters";
@@ -923,7 +1007,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
         const std::size_t which = *at;
         const shelf::Placement& one = mine.plan.placements[which];
 
-        const auto dialog = std::make_shared<CandidatesDialog>(wanted_for(one), one.candidates, *mine.search, mine.images);
+        const auto dialog = std::make_shared<CandidatesDialog>(wanted_for(one), one.candidates, *mine.search, mine.images, true);
         const std::weak_ptr<CandidatesDialog> held = dialog;
 
         (void)dialog->on<talcite::ui::CloseEvent>([this, held, which](talcite::ui::CloseEvent&) {

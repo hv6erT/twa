@@ -1020,7 +1020,7 @@
     "doubtful": "Da confermare ({})",
     "clashing": "Conflitti ({})",
     "unknown": "Sconosciuti ({}) — restano dove sono",
-    "tidy": "In ordine ({})",
+    "tidy": "In ordine, niente da fare ({})",
     "carry": {
       "text": "Esegui: {}",
       "key": "E"
@@ -1060,6 +1060,14 @@
       "secured": "{}: {} Le voci restano come riconosciute dal disco."
     },
     "rejected": "{} · nessuno dei candidati da {} — scelto a mano",
+    "reason": {
+      "none": "nessun candidato",
+      "feeble": "migliore corrispondenza {}%",
+      "close": "due molto vicini: {}% e {}%",
+      "rejected": "nessuno dei candidati",
+      "enter": " — Invio: candidati"
+    },
+    "target": "Va in: {}",
     "nfo": {
       "fresh": " · NFO nuovi: {}",
       "filled": " · NFO completati: {}",
@@ -1249,6 +1257,7 @@
     },
     "fetching": "Recupero dei dettagli...",
     "searching": "Ricerca...",
+    "widening": "Interrogo tutte le fonti...",
     "empty": "Nessun candidato — prova un altro titolo.",
     "badyear": "L'anno è un numero, per esempio 1995.",
     "directed": "Regia di {}",

@@ -856,7 +856,8 @@ TRIAL("Drop in: the window has its own sections, ticks all but clashes, Enter gi
     ought(!anywhere(seen, native("[ ] Zajety/")) && !anywhere(seen, native("[x] Zajety/")));
     ought(anywhere(seen, "Drop in 3"));
     ought(anywhere(seen, "Posters for the ticked"));
-    ought(anywhere(seen, "Alien (1979) · recognized from the file name, certainty high · new NFO: Alien (1979).nfo"));
+    ought(anywhere(seen, "Alien (1979) · recognized from the file name, certainty high"));
+    ought(anywhere(seen, native("Goes to: Alien (1979)/ · new NFO: Alien (1979).nfo")));
 
     // A folder: the source folder on the left, the folder from the layout on the right, files below.
     ought(pressed(top, talcite::ui::Code::right));

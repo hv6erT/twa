@@ -1020,7 +1020,7 @@
     "doubtful": "À confirmer ({})",
     "clashing": "Conflits ({})",
     "unknown": "Inconnus ({}) — ils restent où ils sont",
-    "tidy": "En ordre ({})",
+    "tidy": "En ordre, rien à faire ({})",
     "carry": {
       "text": "Exécuter : {}",
       "key": "E"
@@ -1060,6 +1060,14 @@
       "secured": "{} : {} Les éléments restent tels que reconnus sur le disque."
     },
     "rejected": "{} · aucun des candidats de {} — choisi à la main",
+    "reason": {
+      "none": "aucun candidat",
+      "feeble": "meilleure correspondance {} %",
+      "close": "deux très proches : {} % et {} %",
+      "rejected": "aucun des candidats",
+      "enter": " — Entrée : candidats"
+    },
+    "target": "Va dans : {}",
     "nfo": {
       "fresh": " · nouveaux NFO : {}",
       "filled": " · NFO complétés : {}",
@@ -1249,6 +1257,7 @@
     },
     "fetching": "Récupération des détails...",
     "searching": "Recherche...",
+    "widening": "Interrogation de toutes les sources...",
     "empty": "Aucun candidat — essayez un autre titre.",
     "badyear": "L'année est un nombre, par exemple 1995.",
     "directed": "Réalisé par {}",

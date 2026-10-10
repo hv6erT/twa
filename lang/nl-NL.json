@@ -1020,7 +1020,7 @@
     "doubtful": "Te bevestigen ({})",
     "clashing": "Conflicten ({})",
     "unknown": "Onbekend ({}) — ze blijven waar ze zijn",
-    "tidy": "Op orde ({})",
+    "tidy": "Op orde, niets te doen ({})",
     "carry": {
       "text": "Uitvoeren: {}",
       "key": "U"
@@ -1060,6 +1060,14 @@
       "secured": "{}: {} De items blijven zoals herkend van schijf."
     },
     "rejected": "{} · geen van de kandidaten van {} — met de hand gekozen",
+    "reason": {
+      "none": "geen kandidaten",
+      "feeble": "beste overeenkomst {}%",
+      "close": "twee dicht bij elkaar: {}% en {}%",
+      "rejected": "geen van de kandidaten",
+      "enter": " — Enter: kandidaten"
+    },
+    "target": "Gaat naar: {}",
     "nfo": {
       "fresh": " · nieuwe NFO: {}",
       "filled": " · NFO wordt aangevuld: {}",
@@ -1249,6 +1257,7 @@
     },
     "fetching": "Details ophalen...",
     "searching": "Zoeken...",
+    "widening": "Alle bronnen worden gevraagd...",
     "empty": "Geen kandidaten — probeer een andere titel.",
     "badyear": "Het jaar is een getal, bijvoorbeeld 1995.",
     "directed": "Regie: {}",

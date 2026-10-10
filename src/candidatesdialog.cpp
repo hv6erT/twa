@@ -33,7 +33,7 @@
 #include "promises.hpp"
 
 // The candidates window, shared by the plan window and the card. At the top the candidates with
-// their scores; below them the details of the candidate under the cursor: direction, running time,
+// their scores, as many rows as there are candidates, up to ten; below them the details of the candidate under the cursor: direction, running time,
 // the sources with their addresses and the start of the outline; below those the fields of a manual
 // search (title and year, when there are sources). Details are fetched lazily, only when the cursor
 // stops on a candidate, and kept until the window closes, so the cursor coming back does not ask
@@ -45,6 +45,13 @@
 // it the same way as a poster for the library (`proven`) and puts a thumbnail beside the details.
 // Nothing goes to disk; the window keeps the posters until it closes, so the cursor coming back
 // shows them at once. Without an image decoder or without sources there is no such button.
+//
+// Widened on request (the plan window asks for it): the sources are asked in turn while planning,
+// and the asking stops once the candidates decide, so an item may know the candidates of the first
+// source alone. On opening, the window asks every source that knows the kind at once, the way a
+// manual search does, and joins the answers with the list it was given; a candidate the list
+// already has stays with its score, and the same work from another source merges into it. A
+// manual search started meanwhile takes the place of the widening.
 namespace twa::ui {
 
 namespace {
@@ -160,8 +167,84 @@ struct CandidatesDialog::Held {
 
     std::optional<Answer> answer;
 
-    // Fills the list again, on opening and after a manual search.
+    // The keys of the candidates as listed, to keep the cursor on its candidate across a refill.
+    std::vector<std::string> shown;
+
+    // Joins the answers of every source with the list: a candidate already listed (by its key or
+    // one absorbed into it) is not added twice, but what came merged with it from other sources
+    // joins it (`also`, and the card completed); the rest merges by work in the order of the
+    // sources (`merged`), and each work keeps the best score among the entries it is made of. The
+    // list is ordered by score again, equal scores in the order they came.
+    void joined(std::vector<shelf::Ranked> found) {
+        std::vector<shelf::Ranked> all = candidates;
+
+        for (shelf::Ranked& one : found) {
+            const std::string key = keyed(one.candidate);
+
+            const auto there = std::find_if(all.begin(), all.end(), [&key](const shelf::Ranked& each) {
+                return keyed(each.candidate) == key ||
+                       std::find(each.candidate.also.begin(), each.candidate.also.end(), key) != each.candidate.also.end();
+            });
+
+            if (there == all.end()) {
+                all.push_back(std::move(one));
+
+                continue;
+            }
+
+            for (const std::string& absorbed : one.candidate.also)
+                if (absorbed != keyed(there->candidate) &&
+                    std::find(there->candidate.also.begin(), there->candidate.also.end(), absorbed) == there->candidate.also.end())
+                    there->candidate.also.push_back(absorbed);
+
+            shelf::completed(there->candidate.card, one.candidate.card);
+        }
+
+        std::vector<shelf::Candidate> pooled;
+
+        for (const shelf::Ranked& one : all) pooled.push_back(one.candidate);
+
+        std::vector<std::string> order;
+
+        for (const talcite::Seam<shelf::Source>& one : search.sources) order.emplace_back(one.provider().id());
+
+        std::vector<shelf::Ranked> made;
+
+        for (shelf::Candidate& one : shelf::merged(std::move(pooled), order)) {
+            shelf::Ranked ranked{one, 0.0, 0.0};
+            bool first = true;
+
+            for (const shelf::Ranked& each : all) {
+                const std::string key = keyed(each.candidate);
+
+                if (key != keyed(one) && std::find(one.also.begin(), one.also.end(), key) == one.also.end()) continue;
+
+                if (first || each.score > ranked.score) {
+                    ranked.score = each.score;
+                    ranked.coverage = each.coverage;
+                }
+
+                first = false;
+            }
+
+            made.push_back(std::move(ranked));
+        }
+
+        std::stable_sort(made.begin(), made.end(), [](const shelf::Ranked& one, const shelf::Ranked& two) { return one.score > two.score; });
+
+        candidates = std::move(made);
+    }
+
+    // Fills the list again, on opening and after a search. The cursor stays on the candidate it
+    // stood on when that candidate is still on the list, and otherwise goes to the first.
     void listed() {
+        const std::optional<std::size_t> was = table->which();
+        const std::string kept_key = was && *was < shown.size() ? shown[*was] : std::string{};
+
+        shown.clear();
+
+        for (const shelf::Ranked& one : candidates) shown.push_back(keyed(one.candidate));
+
         const auto rows = std::make_shared<std::vector<talcite::ui::TableRow>>();
 
         for (const shelf::Ranked& one : candidates)
@@ -182,7 +265,11 @@ struct CandidatesDialog::Held {
             },
             all->size());
 
-        if (!all->empty()) table->which(0);
+        if (!all->empty()) {
+            const auto found = std::find(shown.begin(), shown.end(), kept_key);
+
+            table->which(found == shown.end() ? 0 : static_cast<std::size_t>(found - shown.begin()));
+        }
 
         pick->enabled(!candidates.empty());
         status->text(candidates.empty() ? Lang::instance().get("candidates", "empty") : std::string{" "});
@@ -214,7 +301,7 @@ struct CandidatesDialog::Held {
 // Search button are there only with sources, and the Poster button only with sources and an image
 // decoder.
 CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
-                                   talcite::Seam<talcite::ImageProvider> images)
+                                   talcite::Seam<talcite::ImageProvider> images, bool widened)
     : talcite::ui::Form(filled(Lang::instance().get("candidates", "title"), {wanted.title})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -231,13 +318,26 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     kept.year = std::make_shared<talcite::ui::Field>(yearly, wanted.years.from ? std::to_string(*wanted.years.from) : std::string{});
 
     kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
+    // The narrow columns are as wide as their values, but never narrower than their headings, so a
+    // heading longer than six cells in some language is not cut.
+    const auto narrow = [&said](const char* key) {
+        return std::max(yearly, talcite::measured(said.get("candidates", key)).wide);
+    };
+
     kept.table->columns({talcite::ui::TableColumn{said.get("candidates", "named"), 0, talcite::ui::Justify::left},
                          talcite::ui::TableColumn{said.get("candidates", "original"), 24, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("candidates", "released"), 6, talcite::ui::Justify::right},
-                         talcite::ui::TableColumn{said.get("candidates", "match"), 6, talcite::ui::Justify::right}});
+                         talcite::ui::TableColumn{said.get("candidates", "released"), narrow("released"), talcite::ui::Justify::right},
+                         talcite::ui::TableColumn{said.get("candidates", "match"), narrow("match"), talcite::ui::Justify::right}});
 
-    const auto listing = std::make_shared<talcite::ui::Box>([](talcite::ui::Size room) {
-        return talcite::ui::Size{std::min(room.wide, 76), std::clamp(room.high - described - 4, 3, 10)};
+    // The list is as tall as its candidates with the heading, at least three rows and at most ten,
+    // and never more than the room leaves beside the details and the search: a single candidate
+    // does not stand in a window of empty rows.
+    const Held* mine = &kept;
+
+    const auto listing = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
+        const int rows = static_cast<int>(std::min<std::size_t>(mine->candidates.size(), 10)) + 1;
+
+        return talcite::ui::Size{std::min(room.wide, 76), std::min(std::max(rows, 3), std::max(room.high - described - 4, 3))};
     });
 
     listing->children().add(kept.table);
@@ -577,6 +677,34 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
         return true;
     });
+
+    // Widening: every source at once, joined with the given list. The given candidates stay on
+    // the screen meanwhile and can be picked; a manual search takes the slot and so its place.
+    if (widened && searchable) {
+        kept.status->text(said.get("candidates", "widening"));
+
+        kept.seeking.emplace(shelf::sought(kept.search, wanted)
+                                 .here()
+                                 .then([this, followed](std::vector<shelf::Ranked> found) {
+                                     Held& self = *kept_;
+
+                                     self.joined(std::move(found));
+                                     self.listed();
+
+                                     followed();
+                                 })
+                                 .fail([this](const std::exception& why) {
+                                     if (cancelled(why)) return;
+
+                                     Held& self = *kept_;
+
+                                     // The given list is still worth choosing from; the sentence says
+                                     // what is missing from it.
+                                     self.status->text(troubled(why, Lang::instance()));
+                                 }));
+
+        kept.seeking->start();
+    }
 
     escapable(*this);
     helpful(*this, "candidates");

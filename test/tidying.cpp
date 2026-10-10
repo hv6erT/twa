@@ -178,7 +178,7 @@ TRIAL("Plan: the window splits items into sections, certain ones ticked, and the
     ought(anywhere(seen, "To confirm (1)"));
     ought(anywhere(seen, "Clashes (1)"));
     ought(anywhere(seen, "Unknown (1) — they stay where they are"));
-    ought(anywhere(seen, "In order (1)"));
+    ought(anywhere(seen, "In order, nothing to do (1)"));
     ought(anywhere(seen, "[x] Alien (1979).mkv"));
     ought(anywhere(seen, native("[x] Heat.1995/")));
     ought(anywhere(seen, "[ ] zodiac.mkv"));
@@ -201,6 +201,66 @@ TRIAL("Plan: the window splits items into sections, certain ones ticked, and the
 
     ought(pressed(stage, talcite::ui::Code::down));
     ought(anywhere(stage.seen(), "Not recognized — stays where it is"));
+}
+
+// An item to confirm that follows no candidate does not show its destination in its first row: the
+// path from the name on disk would look like a decision. The row says why the item waits, the
+// heading of the section says once that Enter opens the candidates, and the moves stay behind the
+// fold, since ticking the item carries them out. The two lines below the view tell what the item is
+// and where it goes, in full.
+TRIAL("Plan: an item to confirm says why it waits, and the lines below say what it is and where it goes") {
+    Plan plan = drawn();
+
+    Candidate first;
+
+    first.source = "tmdb";
+    first.id = "1949";
+    first.card.identity.title = "Zodiac";
+    first.card.identity.years.from = 2007;
+
+    Candidate second = first;
+
+    second.id = "2";
+    second.card.identity.years.from = 1996;
+
+    for (Placement& one : plan.placements)
+        if (one.from == "zodiac.mkv") one.candidates = {Ranked{first, 0.7}, Ranked{second, 0.6}};
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+    const auto window = std::make_shared<twa::ui::PlanDialog>(std::move(plan), twa::shelf::Search{});
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {100, 30}});
+    modals->open(window);
+
+    const talcite::View seen = top.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(seen, "To confirm (1) — Enter: candidates"));
+    ought(anywhere(seen, "[ ] zodiac.mkv"));
+    ought(anywhere(seen, "best match 70%"));
+    ought(!anywhere(seen, native("Zodiac/Zodiac.mkv")));
+
+    // The first item, a certain loose film: what it is, then where it goes in full.
+    ought(anywhere(seen, "Alien (1979) · recognized from the file name, certainty high"));
+    ought(anywhere(seen, native("Goes to: Alien (1979)/Alien (1979).mkv")));
+
+    // Down to the item to confirm (past Heat), and the fold opens on the moves it would carry out.
+    for (int step = 0; step < 2; ++step) {
+        talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
+
+        ought(top.dispatch(down));
+    }
+
+    talcite::ui::KeyEvent right{talcite::ui::Key{talcite::ui::Code::right}};
+
+    ought(top.dispatch(right));
+
+    const talcite::View open = top.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(open, native("Zodiac/Zodiac.mkv")));
+    ought(anywhere(open, native("Goes to: Zodiac/Zodiac.mkv")));
 }
 
 // Space unticks a certain item and ticks the one to confirm, the button counts as it goes, and
@@ -304,7 +364,7 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
 
     const talcite::View again = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(again, "In order (1)"));
+    ought(anywhere(again, "In order, nothing to do (1)"));
 
     talcite::ui::Button* carry = button(*one.modals()->current(), "Carry out 0");
 
@@ -1634,7 +1694,7 @@ TRIAL("Plan: the report says what the window says, all at once") {
     ought(text.find("Certain (2)") != std::string::npos);
     ought(text.find("To confirm (1)") != std::string::npos);
     ought(text.find("Clashes (1)") != std::string::npos);
-    ought(text.find("In order (1)") != std::string::npos);
+    ought(text.find("In order, nothing to do (1)") != std::string::npos);
     ought(text.find(talcite::fs::to_string(drawn().library.root) + "\n") != std::string::npos);
     ought(text.find("\n  Alien (1979).mkv → Alien (1979)\n") != std::string::npos);
     ought(text.find("Alien (1979) · recognized from the file name, certainty high") != std::string::npos);
