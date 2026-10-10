@@ -1644,11 +1644,11 @@ TRIAL("Screen: F8 asks and deletes, No and Esc keep, on .. nothing") {
     settled(loop);
     ought(stdfs::exists(where / "plik.txt"));
 
-    // Yes deletes, and the panel is read again.
+    // Yes deletes, and the panel is read again. The progress window stands while the pool deletes
+    // and goes away at the end.
     pressed(one, talcite::ui::Code::f8);
     pressed(one, U'Y');
-    ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [&one] { return !listed(*one.left(), "plik.txt"); }));
+    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr && !listed(*one.left(), "plik.txt"); }));
     ought(!stdfs::exists(where / "plik.txt"));
 
     // A folder: a different question, the same result.
@@ -1697,6 +1697,60 @@ TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") 
 
     ought(one.modals()->current() == nullptr);
     ought(stdfs::exists(where / "podkatalog"));
+}
+
+// A queue shows its progress window from the start to the end: which entry out of how many with its
+// name, the bar of the entry and, with more than one entry, the bar of the whole queue. A question
+// about a conflict opens above it, and Esc on the question ends the queue and takes the window
+// away; the entries done before stay done.
+TRIAL("Screen: F5 shows a progress window, and Esc on a question ends the queue with it") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = nooked("twa-postep");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "cel", why);
+
+    std::ofstream{where / "a.txt"} << "aaa";
+    std::ofstream{where / "b.txt"} << "bbb";
+    std::ofstream{where / "cel" / "b.txt"} << "old";
+
+    one.visit(one.left(), where);
+    one.visit(one.right(), where / "cel");
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    // The left panel: `..`, cel, a.txt, b.txt. Both files are marked.
+    one.left()->table()->which(2);
+    pressed(one, talcite::ui::Code::insert);
+    pressed(one, talcite::ui::Code::insert);
+    same(one.left()->marked().size(), std::size_t{2});
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    // a.txt goes over at once; b.txt exists in the target, so the question comes, above the
+    // progress window of the second entry.
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Overwrite this file?"); }));
+
+    // The question covers the caption; the bar of the whole queue sticks out beside it, at one
+    // entry of two.
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "50%"));
+    ought(stdfs::exists(where / "cel" / "a.txt"));
+
+    pressed(one, talcite::ui::Code::escape);
+
+    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    same(inside(where / "cel" / "b.txt"), std::string{"old"});
+    ought(one.left()->marked().empty());
 }
 
 TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing target gives a message") {

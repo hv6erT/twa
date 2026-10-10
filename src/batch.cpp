@@ -1,11 +1,18 @@
 #include "batch.hpp"
 #include "mailroom.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <exception>
+#include <optional>
+#include <string>
 #include <utility>
 
+#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
+#include "talcite/gauge.hpp"
 #include "talcite/promise.hpp"
+#include "talcite/span.hpp"
 #include "twa/lang.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
@@ -19,10 +26,11 @@
 //
 // The queue keeps itself alive: the continuations of promises and the handlers of windows carry a
 // `shared_ptr` to it, so it lives exactly as long as it has work and needs no place in the screen.
-// It does not hold the promise of a step; `Panels::tend` does that, which is also why the panel is
-// refreshed after every file: progress is visible, and there is no cycle in which the queue holds
-// the promise and the promise holds the queue. The screen outlives the queue, which lives only in
-// its modals and promises, so the screen is held by reference.
+// It does not keep the promise of a step; `Panels::tend` does that, which is also why the panel is
+// refreshed after every file. The progress window reads the running operation through the meter,
+// which lets go of it as soon as the operation settles, so the queue and the operation never hold
+// each other past a step. The screen outlives the queue, which lives only in its modals and
+// promises, so the screen is held by reference.
 //
 // The loop thread does not touch the disk. Whether the target is a folder, whether the target file
 // already exists, whether it is the same file as the source and what sizes both have: the pool
@@ -37,6 +45,60 @@ template <typename Value>
 [[nodiscard]] talcite::Promise<Value> ready(Value given) {
     return talcite::Promise<Value>{[given](auto resolve, auto) { resolve(given); }};
 }
+
+// The share of the current entry that is done, read from its operation: bytes for a file, bytes and
+// entries for a folder. Between entries (asking about a conflict) it is zero.
+[[nodiscard]] double current(const Meter& meter) { return meter.now ? meter.now->progress() : 0.0; }
+
+// A bar in the progress window. It reads the meter on every frame and asks for a frame every tenth
+// of a second, so it moves while the pool copies; `whole` makes it the bar of the whole queue (the
+// done entries plus the share of the current one), otherwise it is the bar of the current entry.
+class Metered : public talcite::ui::Gauge {
+public:
+    // A bar of the given width over the meter.
+    Metered(int wide, std::shared_ptr<const Meter> meter, bool whole)
+        : talcite::ui::Gauge(wide), meter_(std::move(meter)), whole_(whole) {}
+
+    // A frame every 100 ms while the bar is shown.
+    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override { return std::chrono::milliseconds{100}; }
+
+protected:
+    // Sets the share from the meter before painting.
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+        const double now = current(*meter_);
+        const double many = static_cast<double>(meter_->many);
+
+        part(whole_ ? (many == 0 ? 0.0 : (static_cast<double>(meter_->at) + now) / many) : now);
+
+        return talcite::ui::Gauge::paint(given, seen);
+    }
+
+private:
+    std::shared_ptr<const Meter> meter_;
+    bool whole_ = false;
+};
+
+// The caption of the progress window: which entry out of how many, and its name ("3 / 12  Heat
+// (1995)"). Numbers and a name need no words, so the caption needs no text from `Lang`.
+class Stepping : public talcite::ui::Span {
+public:
+    // A caption over the meter.
+    explicit Stepping(std::shared_ptr<const Meter> meter)
+        : talcite::ui::Span(std::string{}), meter_(std::move(meter)) {}
+
+protected:
+    // Refreshes the caption from the meter before painting it.
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+        const std::size_t shown = std::min(meter_->at + 1, meter_->many);
+
+        text(std::to_string(shown) + " / " + std::to_string(meter_->many) + "  " + meter_->name);
+
+        return talcite::ui::Span::paint(given, seen);
+    }
+
+private:
+    std::shared_ptr<const Meter> meter_;
+};
 
 // One line describing a file in the overwrite window: the name and the size, both from the entry
 // the pool brought. Midnight Commander also shows the modification time there; the entry has it, so
@@ -84,6 +146,8 @@ void Panels::Batch::start(Panels& panels, Action action, std::vector<std::filesy
 
     const auto made = std::make_shared<Batch>(panels, action, std::move(these), std::move(to), std::move(from));
 
+    made->opened();
+
     if (action == Action::erase) {
         made->step();
 
@@ -115,6 +179,59 @@ void Panels::Batch::start(Panels& panels, Action action, std::vector<std::filesy
                 {});
 }
 
+// The progress window of the queue, open from the start to the end, as in Midnight Commander: the
+// entry out of how many with its name, the bar of the current entry (bytes, so a large film moves
+// it while it is copied) and, with more than one entry, the bar of the whole queue. Questions about
+// conflicts and errors open above it. Abort, and closing the window with Esc, stop the queue and
+// the operation running now; the entries done so far stay done.
+void Panels::Batch::opened() {
+    const Lang& said = Lang::instance();
+
+    meter_->many = these_.size();
+    meter_->name = talcite::fs::to_string(these_.front().filename());
+
+    const auto window = std::make_shared<talcite::ui::Form>(said.get(key(action_), "title"));
+
+    window->body()->children().add(std::make_shared<Stepping>(meter_));
+    window->body()->children().add(std::make_shared<Metered>(50, meter_, false));
+
+    if (these_.size() > 1) window->body()->children().add(std::make_shared<Metered>(50, meter_, true));
+
+    const auto halt = window->buttons().add(said.get("dialog", "abort", "text"));
+
+    if (std::size_t at = 0; !said.get("dialog", "abort", "key").empty())
+        halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
+
+    const auto self = shared_from_this();
+
+    (void)halt->on<talcite::ui::PickEvent>([self](talcite::ui::PickEvent&) {
+        self->aborted();
+
+        return true;
+    });
+
+    (void)window->on<talcite::ui::CloseEvent>([self](talcite::ui::CloseEvent&) {
+        self->aborted();
+
+        return false;
+    });
+
+    window_ = window;
+
+    panels_.modals()->open(window);
+}
+
+// Stops the queue: the running operation is cancelled (talcite removes a half-copied file) and the
+// queue ends as after the last entry. Once the queue is over, this does nothing, so closing the
+// window from `finish` does not come back here.
+void Panels::Batch::aborted() {
+    if (over_) return;
+
+    if (meter_->now) meter_->now->cancel();
+
+    finish();
+}
+
 // One step of the queue: the next file, or the end. The queue checks whether the target exists
 // itself before it starts, because telling "the target already exists" from other failures by the
 // text of `what()` would be guesswork. Someone may plant a file between the check and the copy;
@@ -125,6 +242,8 @@ void Panels::Batch::start(Panels& panels, Action action, std::vector<std::filesy
 // answer about the target comes from the pool. That builds no deep stack, since each step returns
 // through `here()`.
 void Panels::Batch::step() {
+    if (over_) return;
+
     if (at_ >= these_.size()) {
         finish();
 
@@ -132,6 +251,9 @@ void Panels::Batch::step() {
     }
 
     const std::filesystem::path from = these_[at_];
+
+    meter_->at = at_;
+    meter_->name = talcite::fs::to_string(from.filename());
 
     if (action_ == Action::erase) {
         act(from, {}, talcite::fs::Conflict::fail);
@@ -209,13 +331,22 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 
     const std::filesystem::path touched = action_ == Action::erase ? from.parent_path() : to.parent_path();
 
+    // The meter reads the progress of the operation itself, not of its continuation, which only
+    // knows "not yet" and "done". It lets go of the operation when it settles, so the queue and
+    // the operation do not hold each other after the end.
+    meter_->now = what;
+
     panels_.tend(what.here()
                      .then([self] {
+                         self->meter_->now.reset();
+
                          ++self->at_;
 
                          self->step();
                      })
                      .fail([self, from](const std::exception& why) {
+                         self->meter_->now.reset();
+
                          if (cancelled(why)) return;
 
                          self->troubled(from, why.what());
@@ -241,7 +372,13 @@ void Panels::Batch::clashed(const Looked& looked) {
     (void)asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
-        if (!one || !one->changed()) return false;
+        // Esc closes the question without an answer, and that is Abort, as in Midnight Commander;
+        // otherwise the queue would wait forever behind its progress window.
+        if (!one || !one->changed()) {
+            self->finish();
+
+            return false;
+        }
 
         const std::string told = one->value();
 
@@ -282,7 +419,13 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
     (void)asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
-        if (!one || !one->changed()) return false;
+        // Esc closes the question without an answer, and that is Abort, as in Midnight Commander;
+        // otherwise the queue would wait forever behind its progress window.
+        if (!one || !one->changed()) {
+            self->finish();
+
+            return false;
+        }
 
         const std::string told = one->value();
 
@@ -305,6 +448,14 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
 // cleared in the panel the queue started from, not the active one: copying takes time, and the
 // user may press Tab to the other panel meanwhile.
 void Panels::Batch::finish() {
+    if (over_) return;
+
+    over_ = true;
+
+    meter_->now.reset();
+
+    if (const auto shown = window_.lock()) shown->close();
+
     Filter whole;
 
     whole.pattern = "*";

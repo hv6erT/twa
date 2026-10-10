@@ -6,6 +6,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -77,6 +78,14 @@ struct Tally {
     std::atomic<std::size_t> done{0};
     std::atomic<std::size_t> whole{0};
     std::atomic<bool> halted{false};
+
+    void watched(std::optional<talcite::Promise<void>> now);
+
+    [[nodiscard]] double share() const;
+
+private:
+    mutable std::mutex guard_;
+    std::optional<talcite::Promise<void>> now_;
 };
 
 struct Search {

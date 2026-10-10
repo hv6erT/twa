@@ -1,5 +1,6 @@
 #include "tallies.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 
@@ -15,11 +16,13 @@ Tallied::Tallied(int wide, std::shared_ptr<shelf::Tally> tally) : talcite::ui::G
 // Asks the loop for a frame every 100 ms while the bar is shown.
 std::optional<std::chrono::milliseconds> Tallied::due() const { return std::chrono::milliseconds{100}; }
 
-// Reads the tally on every frame and sets the fraction done; an empty tally shows zero.
+// Reads the tally on every frame and sets the fraction done, counting the share of the placement
+// being carried out now; an empty tally shows zero.
 talcite::View Tallied::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const std::size_t whole = tally_->whole.load();
+    const double done = static_cast<double>(tally_->done.load()) + tally_->share();
 
-    part(whole == 0 ? 0.0 : static_cast<double>(tally_->done.load()) / static_cast<double>(whole));
+    part(whole == 0 ? 0.0 : std::min(1.0, done / static_cast<double>(whole)));
 
     return talcite::ui::Gauge::paint(given, seen);
 }

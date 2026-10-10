@@ -361,20 +361,29 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
 
 // Brought in from outside the library: a copy (F5) or a move (F6) to the place from the plan,
 // without overwriting. In talcite a move between volumes is a copy followed by removing the source,
-// and a copy interrupted halfway leaves no target, so a failure loses nothing.
+// and a copy interrupted halfway leaves no target, so a failure loses nothing. The tally watches
+// the copy while it runs, so the bar of the window moves with its bytes, not only after the whole
+// placement: one film is one placement, and without this it would stand at zero until the end.
 talcite::Promise<void> brought(const Ran& run, const Brought& step) {
     const Weak weak = run;
     const stdfs::path to = run->at(step.at);
     const auto failed = std::make_shared<bool>(false);
+    const std::shared_ptr<Tally> tally = run->tally;
 
-    talcite::Promise<void> tried = (step.moved ? talcite::fs::move(step.origin, to, talcite::fs::Conflict::fail)
-                                               : talcite::fs::copy(step.origin, to, talcite::fs::Conflict::fail))
+    talcite::Promise<void> carrying = step.moved ? talcite::fs::move(step.origin, to, talcite::fs::Conflict::fail)
+                                                 : talcite::fs::copy(step.origin, to, talcite::fs::Conflict::fail);
+
+    tally->watched(carrying);
+
+    talcite::Promise<void> tried = carrying
                                        .then([weak, step] {
                                            if (const Ran held = weak.lock()) held->entry.steps.push_back(step);
                                        })
                                        .fail([failed](const std::exception&) { *failed = true; });
 
-    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, failed, step, to] {
+    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, failed, step, to, tally] {
+        tally->watched(std::nullopt);
+
         if (const Ran held = weak.lock(); held && *failed) held->missed(step.at, why_not(step.origin, to));
     });
 }
@@ -760,6 +769,21 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
     return std::nullopt;
 }
 
+}
+
+// The operation of the placement being carried out now, or none; the bar reads its share from it.
+// The pool sets it and the loop reads it, hence the lock.
+void Tally::watched(std::optional<talcite::Promise<void>> now) {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    now_ = std::move(now);
+}
+
+// The done share of the placement being carried out now, between 0 and 1, or 0 when none runs.
+double Tally::share() const {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    return now_ ? now_->progress() : 0.0;
 }
 
 // Execution. First the changes made outside twa (`noticed`), so that they enter the history before

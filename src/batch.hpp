@@ -4,17 +4,28 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "talcite/form.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/promise.hpp"
 #include "twa/panels.hpp"
 
 namespace twa::ui {
 
+struct Meter {
+    std::optional<talcite::Promise<void>> now;
+    std::size_t at = 0;
+    std::size_t many = 0;
+    std::string name;
+};
+
 class Panels::Batch : public std::enable_shared_from_this<Panels::Batch> {
 public:
     enum class Action : std::uint8_t { copy, move, erase };
+
 
     [[nodiscard]] static const char* key(Action one);
 
@@ -32,6 +43,10 @@ private:
         talcite::fs::Entry theirs;
         bool same = false;
     };
+
+    void opened();
+
+    void aborted();
 
     void step();
 
@@ -54,6 +69,9 @@ private:
     std::size_t at_ = 0;
     Told clash_ = Told::ask;
     Told failing_ = Told::ask;
+    std::shared_ptr<Meter> meter_ = std::make_shared<Meter>();
+    std::weak_ptr<talcite::ui::Form> window_;
+    bool over_ = false;
 };
 
 }
