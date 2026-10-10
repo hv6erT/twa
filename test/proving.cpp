@@ -274,7 +274,7 @@ int main(int count, char** given) {
         else if (one == "--file" && at + 1 < many) chosen = words[static_cast<std::size_t>(++at)];
         else if (one == "--only" && at + 1 < many) only = words[static_cast<std::size_t>(++at)];
         else {
-            std::cerr << "Użycie: twa-test [--list] [--file <plik>] [--only <nazwa>]\n";
+            std::cerr << "Usage: twa-test [--list] [--file <file>] [--only <name>]\n";
             return 2;
         }
     }
@@ -301,13 +301,13 @@ int main(int count, char** given) {
             ++passed;
             std::cout << "  ok    " << one.named << "\n";
         } catch (const proving::Failed& why) {
-            std::cout << "  ŹLE   " << one.named << "\n        " << why.what() << "\n";
+            std::cout << "  FAIL  " << one.named << "\n        " << why.what() << "\n";
         } catch (const std::exception& why) {
-            std::cout << "  ŹLE   " << one.named << "\n        rzuciło: " << why.what() << "\n";
+            std::cout << "  FAIL  " << one.named << "\n        threw: " << why.what() << "\n";
         }
     }
 
-    std::cout << "\nPrzeszło " << passed << " z " << ran << ".\n";
+    std::cout << "\nPassed " << passed << " of " << ran << ".\n";
 
     return passed == ran ? 0 : 1;
 }

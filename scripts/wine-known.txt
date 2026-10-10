@@ -1,26 +1,26 @@
-# Próby, które pod Wine padają przez sam Wine, nie przez program — na Windows przechodzą. Krok test
-# skryptu budującego (scripts/build.cmake) wybacza pod Wine tylko te i wymienia je. Każda inna
-# porażka idzie do powtórki osobno, a gdy i wtedy padnie, zatrzymuje budowę.
+# Trials that fail under Wine because of Wine itself, not the program; on Windows they pass. The
+# test step of the build script (scripts/build.cmake) forgives only these under Wine and lists them.
+# Any other failure is repeated on its own, and if it fails again, it stops the build.
 #
-# Wiersz: zestaw, dwukropek i spacja, dokładna nazwa próby. Próba, która tu stoi, a pod Wine
-# zacznie przechodzić, nikomu nie szkodzi — ale wtedy wiersz trzeba skreślić.
+# A line is: the test program, a colon and a space, the exact trial name. A trial listed here that
+# starts to pass under Wine does no harm, but its line should then be removed.
 
-# Wine nie zastępuje pliku, który program trzyma otwarty — zapis bezpieczny edytora (Rewrite) dostaje
-# odmowę.
+# Wine does not replace a file the program holds open, so the editor's safe save (Rewrite) is
+# refused.
 twa-test: Edytor: edit czyta plik w tle, F2 zapisuje i mówi SavedEvent, F10 mówi DoneEvent
 twa-test: Edytor: F10 z niezapisanymi zmianami pyta — No odchodzi, Yes zapisuje i odchodzi, Esc zostaje
 twa-test: Edytor: Yes zapisuje okno, o które pytano, choć podniesiono inne
 twa-test: Edytor: F10 w trakcie zapisu i nieudany zapis po Yes mówią StayEvent
 twa-test: Program: zapis w edytorze odświeża panele
 
-# cmd z Wine kończy skrypt menu użytkownika kodem różnym od zera, więc pod wynikiem stoi „Exit code”.
+# Wine's cmd ends a user menu script with a nonzero code, so "Exit code" appears under the output.
 twa-test: Ekran: Enter wykonuje bieżące, a ask pyta oknem przed biegiem
 
-# Wine nie obserwuje drzewa katalogów — ReadDirectoryChangesW widzi tylko jeden poziom.
-talcite-test: Watch: płytka obserwacja nie widzi w głąb, głęboka widzi
-talcite-test: Watch: przemianowany podkatalog słychać pod nową nazwą, raz
-talcite-test: Watch: podkatalog wyniesiony poza drzewo milknie
+# Wine does not watch a directory tree: ReadDirectoryChangesW sees only one level.
+talcite-test: Watch: a shallow watch does not see into the depth, a deep one does
+talcite-test: Watch: a renamed subdirectory is heard under its new name, once
+talcite-test: Watch: a subdirectory moved out of the tree falls silent
 
-# Wine nie pamięta list dostępu.
-talcite-test: fs: na Windows prawa tylko właściciela to chroniona lista z jednym wpisem
-talcite-test: fs: na Windows samo prawo innych też zdejmuje ochronę
+# Wine does not keep access lists.
+talcite-test: fs: on Windows owner-only permissions are a protected list with one entry
+talcite-test: fs: on Windows a permission for others alone also removes the protection

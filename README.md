@@ -1,0 +1,144 @@
+# twa — Twilight Archivist
+
+twa is a two-panel terminal file manager in the style of Midnight Commander, made for film,
+series and music libraries. It tidies a library with a plan shown before every change, keeps a
+history that can be undone, and fetches metadata from TMDB, TVmaze, Wikidata, MusicBrainz and
+Wikipedia. It also shares files directly between computers, with no server in between.
+
+twa runs on Windows (7 to 11), Linux, FreeBSD and macOS, in any terminal.
+
+## Features
+
+File manager
+- Two panels with the familiar keys: F3 view, F4 edit, F5 copy, F6 rename or move, F7 make a
+  directory, F8 delete, F9 menu, F10 quit, Tab to the other panel, Insert to mark.
+- Quick view and info panels, sorting, filters, "This computer" (Alt+F1, Alt+F2) with known
+  folders, drives and network shares, and Ctrl+G to go to any path, including SMB shares.
+- A viewer for text, hex and images; pictures are drawn in real pixels with sixel where the
+  terminal supports it, and with block characters elsewhere.
+- An editor with several windows, search and replace (also with regular expressions), undo and a
+  safe save mode that writes beside the file, then renames.
+- A user menu (F2) read from `handbook.json`, with conditions and macros for the current and
+  marked files.
+- Mouse support, 29 skins (including the Midnight Commander ones) and 14 languages.
+
+Libraries
+- A folder becomes a library of films, music or books, laid out for Plex, Jellyfin, Emby, Kodi or
+  a neutral scheme.
+- Tidy up (Alt+T) shows a plan first: certain moves, ones to confirm, clashes and unknown items.
+  Nothing moves before you agree. It can also write NFO files, posters and covers.
+- Undo (Ctrl+Z), redo (Ctrl+Y) and a per-library history with a return to any earlier state.
+- The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover.
+- Music is named from the tags inside the files: `Artist/Album (year)/NN - Title`.
+- Tidying up works for film and music libraries; books are not yet supported.
+
+Metadata sources
+- Films and series: TMDB, Wikidata, TVmaze (series) and Wikipedia.
+- Music: MusicBrainz, the Cover Art Archive, Wikidata, Wikipedia and ListenBrainz.
+- The order of sources can be changed in Options → Metadata. Answers are cached in the library.
+
+Sharing
+- Command → Share... makes an invitation from what the panel points at. The invitation is a short
+  code; the other side proves it knows the code with CPace, and the code itself never travels over
+  the network.
+- Invitations can be limited by kind of file, validity, number of files, amount of data, computers
+  and speed, and can be paused, extended or revoked.
+- Works on the local network and, where the router allows it, from outside: the port is opened
+  automatically (PCP, NAT-PMP, UPnP IGD).
+- Friends keep a long-lived key with a fingerprint to compare aloud. Mailboxes keep two folders in
+  sync, also with a friend's computer; removed files go to the bin and every sync can be undone.
+- Received files pass a sieve (executables and scripts are refused by default) and the system's
+  antivirus before they are placed.
+- Transfers run in the background daemon `twad`, so they continue after twa is closed.
+
+## Programs
+
+- `twa`: the file manager. `twa DIR` opens DIR in the left panel, `twa A B` opens both panels.
+- `twad`: the per-user daemon for sharing and downloads. twa starts it when needed and it runs
+  without administrator rights.
+
+## Setup
+
+User settings are kept in `%APPDATA%\twa` on Windows and in `$XDG_CONFIG_HOME/twa` (or
+`~/.config/twa`) elsewhere: `settings.json`, `state.json`, `handbook.json`, and optional `lang/`
+and `skins/` overrides. Each library keeps its own data in its `.twa` folder.
+
+TMDB needs a key: get your own free one at https://www.themoviedb.org/settings/api and enter it in
+Options → Keys. Without it, films keep their names on disk or are looked up in Wikidata, and series
+still get their data from TVmaze.
+
+twa does not store passwords. A password for a network share can be remembered by the system's
+credential store on Windows, only when you ask for it.
+
+## Building from source
+
+Requirements: CMake 3.21 or newer and a C++20 compiler (GCC, Clang or MSVC). Outside Windows the
+OpenSSL 3 development files are needed as well.
+
+twa is built together with its two libraries, expected next to it:
+
+```
+talcite/
+talcite-adapters/
+twa/
+```
+
+Other locations are given with `-DTALCITE_DIR=...` and `-DTALCITE_ADAPTERS_DIR=...`.
+
+```sh
+cmake -S twa -B build -DTWA_TESTS=ON
+cmake --build build
+./build/test/twa-test
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `TWA_TESTS` | `OFF` | Build the test program `twa-test`. |
+| `TALCITE_TESTS` | `OFF` | Also build talcite's tests. |
+| `TWA_CONTACT` | empty | A contact address for the User-Agent sent to the metadata services. |
+
+The build copies `lang/`, `skins/` and `images/` next to the program, so it runs from the build
+directory. `cmake --install` puts `twa` and `twad` in `bin/`, the data in `share/twa/` and the
+licenses in `share/doc/twa/`. On Windows, `CMakePresets.json` has presets for Visual Studio
+(`x64-debug`, `x64-release`, `x86-debug`, `x86-release`).
+
+`twa-test` takes `--list`, `--file <file>` and `--only <name>`, and ends with `Passed N of M.`
+
+## Release builds
+
+`scripts/build.cmake` builds release packages for every system from one host, without virtual
+machines where possible:
+
+```sh
+cmake -P scripts/build.cmake list
+cmake -P scripts/build.cmake linux-x86_64 windows-x86_64 --out=out/release
+```
+
+| Target | Packages |
+|---|---|
+| `windows-x86_64`, `windows-aarch64` (Windows 10 and 11) | zip, NSIS installer |
+| `windows7-x86_64` (Windows 7 to 8.1) | zip, NSIS installer |
+| `linux-x86_64`, `linux-aarch64` (glibc 2.31 or newer) | tar.xz, deb, rpm |
+| `freebsd14-*`, `freebsd15-*` (x86_64, aarch64) | tar.xz, pkg |
+| `macos-universal` (macOS 11 or newer, built on a Mac) | tar.xz, dmg, pkg |
+
+Options: `--steps=fetch,build,test,package`, `--out=<dir>`, `--jobs=<n>`, `--contact=<address>`,
+`--maintainer=<name>` and `--no-tests`. The script downloads its tools (llvm-mingw, Zig, Ninja,
+nfpm, NSIS and what OpenSSL needs) into the output directory and checks each against a pinned
+SHA-256; nothing is installed on the system. Only CMake is required, plus Wine for running the
+Windows tests on Linux.
+
+## Status
+
+twa is at version 0.1.0. Some menu items (Tree, Panelize, Listing format, Encoding and the FTP,
+Shell and SFTP links) are not implemented yet. The macOS build has not been tested on a real Mac,
+and the packages are not signed.
+
+## License
+
+twa is free software under the GNU General Public License, version 3 or later. Copyright © 2026
+hv6erT. See [LICENSE](LICENSE) and, for the bundled libraries, the skins derived from Midnight
+Commander and the metadata services, [NOTICES.md](NOTICES.md).
+Co-written by Claude AI (made by Anthropic).
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
