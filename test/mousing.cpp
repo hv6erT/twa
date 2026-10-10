@@ -53,7 +53,7 @@ Sizes brief(Sizes one) {
 
 // Waits until the panel stands in the folder and has listed its entries.
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
-    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
+    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty() && !one.shelving(); });
 }
 
 // A click as it comes from the terminal: a press and a release in one cell. The root turns two in

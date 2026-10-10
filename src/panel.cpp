@@ -349,6 +349,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
 
     where_ = std::move(where);
     computer_ = false;
+    shelving_ = false;
     places_.clear();
     shelved_ = items.has_value();
     items_ = items.has_value() ? std::move(*items) : std::vector<shelf::Item>{};
@@ -393,6 +394,28 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     sift();
 }
 
+// The shelf items of the folder, after its listing: the panel shows the entries at once and fills in
+// the card columns when the scan is done, because on a network share the scan of a library root
+// takes many times longer than its listing. The cursor and the marks stay, as in any sift.
+void Panel::shelve(std::vector<shelf::Item> items) {
+    shelving_ = false;
+
+    if (!shelved_ || computer_) return;
+
+    items_ = std::move(items);
+    placed_.clear();
+
+    for (std::size_t at = 0; at < items_.size(); ++at) placed_.emplace(items_[at].path, at);
+
+    sift();
+}
+
+// Marks the shelf scan of the folder as pending (true) or given up (false); `shelve` clears it too.
+void Panel::shelving(bool given) { shelving_ = given; }
+
+// Whether the panel shows a library folder whose shelf items have not come yet.
+bool Panel::shelving() const { return shelving_; }
+
 // This computer as the panel's content: an empty path, places instead of entries. The panel stays a
 // panel (frame, table, status line, trail), only the rows come from places and there are no
 // entries, so everything that works on entries (F3 to F8, marking, the filter, the order) has
@@ -405,6 +428,7 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     where_.clear();
     computer_ = true;
     shelved_ = false;
+    shelving_ = false;
     upward_ = false;
     items_.clear();
     placed_.clear();

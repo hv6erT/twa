@@ -142,9 +142,10 @@ bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
 }
 
-// Turns the loop until the panel stands in the folder and has read its entries.
+// Turns the loop until the panel stands in the folder and has read its entries (in a library also
+// its shelf items).
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
-    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
+    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
 // The pool writes the list of libraries into the settings. The trial waits until the file has it;

@@ -964,7 +964,7 @@ TRIAL("Tidy up: a person's pick goes to the match memory before execution, Cance
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     (void)one.render({{0, 0}, {120, 30}});
 
@@ -1036,7 +1036,7 @@ TRIAL("Tidy up: None of them on an unticked item goes to the match memory") {
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     (void)one.render({{0, 0}, {120, 30}});
 

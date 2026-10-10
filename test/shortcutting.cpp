@@ -208,7 +208,7 @@ TRIAL("Screen: the key bar, the menus, help and the keys follow the settings") {
     const stdfs::path where = room();
 
     one.visit(one.left(), where);
-    ought(awaited(loop, [&one, where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+    ought(awaited(loop, [&one, where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -254,7 +254,7 @@ TRIAL("Screen: a prefix from the settings waits, and its chord works") {
     const stdfs::path where = room();
 
     one.visit(one.left(), where);
-    ought(awaited(loop, [&one, where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+    ought(awaited(loop, [&one, where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     (void)one.render({{0, 0}, {80, 24}});
 

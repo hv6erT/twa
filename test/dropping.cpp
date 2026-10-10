@@ -191,9 +191,9 @@ bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
 }
 
-// Waits until the panel shows `until` with its entries read.
+// Waits until the panel shows `until` with its entries read, and in a library its shelf items.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
-    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
+    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
 }

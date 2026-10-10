@@ -57,7 +57,7 @@ void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where)
     one.visit(one.right(), where / "cel");
 
     ought(awaited(loop, [&one, where] {
-        return one.left()->where() == where && !one.left()->entries().empty() && one.right()->where() == where / "cel";
+        return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving() && one.right()->where() == where / "cel";
     }));
 
     (void)one.render({{0, 0}, {80, 24}});

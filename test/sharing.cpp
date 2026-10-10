@@ -67,7 +67,7 @@ private:
 
 // Waits until the panel shows the given directory, with entries, away from "This computer".
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
-    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
+    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty() && !one.shelving(); });
 }
 
 // Waits until the text appears anywhere on the screen.

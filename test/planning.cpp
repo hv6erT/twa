@@ -1185,13 +1185,15 @@ TRIAL("Plan: versions in a bag and in the root go together") {
                            " | Rocky (1976) - pt1.avi | Rocky (1976) - pt2.avi"});
 }
 
-// Suffixed extras are not a second film, and a release group after a release marker (`x264-SHORT`)
-// is not an extra. Two videos that would get the same name go separately, as a clash.
+// Suffixed extras are not a second film, also after a hyphen with spaces around it, as people write
+// it by hand ("Alien (1979) - Interview.mkv"), and a release group after a release marker
+// (`x264-SHORT`) is not an extra. Two videos that would get the same name go separately, as a clash.
 TRIAL("Plan: extras suffixes, the release group and indistinguishable videos") {
     const stdfs::path root = nooked("twa-plan-dodatki");
 
     put(root, "Alien (1979)/Alien (1979).mkv");
     put(root, "Alien (1979)/Alien (1979)-featurette.mkv");
+    put(root, "Alien (1979)/Alien (1979) - Interview.mkv");
     put(root, "Alien (1979)/Ridley-interview.mkv");
     put(root, "Rocky (1976)/Rocky (1976).mkv");
     put(root, "Rocky (1976)/Scene.mkv");
@@ -1905,4 +1907,36 @@ TRIAL("Planning: Specials with extras is a film folder, and a ._ file is no seco
     ought(at(made, "Alien.1979.1080p") != nullptr);
     same(told(at(made, "Alien.1979.1080p")->steps),
          std::string{"Alien.1979.1080p -> Alien (1979) | Alien (1979)/Alien.1979.1080p.mkv -> Alien (1979)/Alien (1979).mkv"});
+}
+
+// A film whose target stands under another spelling: on a case-sensitive disk "heat (1995)" and
+// "Heat (1995)" are two folders, but a share seen from Windows or macOS, and the media server, take
+// them for one. The loose film is then a clash instead of a second folder beside the first; a folder
+// renamed only in case is no clash with itself.
+TRIAL("Planning: a target that stands under another spelling is taken") {
+    const stdfs::path root = nooked("twa-plan-wielkosc-liter");
+
+    put(root, "heat (1995)/heat (1995).mkv");
+    put(root, "Heat.1995.mkv");
+    put(root, "alien (1979)/Alien (1979).mkv");
+
+    const Plan made = plan(film(root));
+
+    same(at(made, "Heat.1995.mkv")->standing, Standing::clashing);
+    ought(at(made, "alien (1979)")->standing != Standing::clashing);
+}
+
+// A folder that moves as a whole is checked inside too: its renames run after the move, so their
+// targets are looked for where they stand now. An old, unrelated "Heat (1995).srt" in the folder is
+// a clash before anything moves, not a stop halfway with the video renamed and the rest not.
+TRIAL("Planning: the renames inside a folder that moves are checked against its content") {
+    const stdfs::path root = nooked("twa-plan-wnetrze");
+
+    put(root, "Heat.1995.1080p/Heat.1995.1080p.mkv");
+    put(root, "Heat.1995.1080p/Heat.1995.1080p.srt");
+    put(root, "Heat.1995.1080p/Heat (1995).srt");
+
+    const Plan made = plan(film(root));
+
+    same(at(made, "Heat.1995.1080p")->standing, Standing::clashing);
 }

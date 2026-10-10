@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <string>
 #include <tuple>
@@ -26,11 +27,13 @@
 #include "talcite/menuseparator.hpp"
 #include "talcite/message.hpp"
 #include "talcite/tick.hpp"
+#include "talcite/meta.hpp"
 #include "talcite/seam.hpp"
 #include "xml.hpp"
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <thread>
 
 #include "talcite/shape.hpp"
 #include "twa/lang.hpp"
@@ -80,9 +83,10 @@ stdfs::path nook() {
     return made;
 }
 
-// Whether the panel has reached the folder `until` and read its entries, turning the loop meanwhile.
+// Whether the panel has reached the folder `until` and read its entries (in a library also its shelf
+// items), turning the loop meanwhile.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
-    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
+    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
 // A button by its text, anywhere under the node, the way a person sees it.
@@ -2113,4 +2117,62 @@ TRIAL("Screen: writing settings with a damaged file ends with a message") {
     same(kept, broken);
 
     stdfs::remove(settings.where(), why);
+}
+
+namespace {
+
+// A reader of tags that holds every file until the trial lets it go, so that a shelf scan can be
+// caught in the middle.
+class Held final : public talcite::MetaProvider {
+public:
+    // The name the seam reports.
+    [[nodiscard]] std::string_view name() const override { return "held"; }
+
+    // Waits until released, then describes nothing.
+    [[nodiscard]] std::string describe(talcite::meta::Reader&, talcite::meta::Description&) override {
+        while (!released.load()) std::this_thread::sleep_for(std::chrono::milliseconds{1});
+
+        return {};
+    }
+
+    // No pictures.
+    [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "No pictures here."; }
+
+    std::atomic<bool> released{false};
+};
+
+}
+
+// In a library the panel shows the listing at once, and the shelf scan, which on a network share
+// takes many times longer, fills in the items after it: here the scan waits on the tags of the
+// tracks, and the entries are there all the same.
+TRIAL("Screen: a library folder shows its entries before the shelf scan ends") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-ekran-skan-po");
+
+    std::error_code why;
+
+    stdfs::create_directories(root / "Artysta" / "Album (1999)", why);
+
+    std::ofstream{root / "Artysta" / "Album (1999)" / "01 - Jeden.mp3"} << "x";
+
+    founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::music}, twa::codecs::json()).await();
+
+    const auto held = std::make_shared<Held>();
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{{}, twa::codecs::Meta{held}}};
+
+    one.visit(one.left(), root / "Artysta");
+
+    ought(awaited(loop, [&one, &root] { return one.left()->where() == root / "Artysta" && !one.left()->entries().empty(); }));
+    ought(one.left()->shelving());
+    ought(one.left()->items().empty());
+
+    held->released.store(true);
+
+    ought(awaited(loop, [&one] { return !one.left()->shelving(); }));
+    same(one.left()->items().size(), std::size_t{1});
 }

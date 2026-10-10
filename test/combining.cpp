@@ -556,7 +556,7 @@ TRIAL("Card: in a music library it searches with the music list, not the film li
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     (void)one.render({{0, 0}, {100, 30}});
 

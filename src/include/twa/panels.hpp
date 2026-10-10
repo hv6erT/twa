@@ -157,6 +157,9 @@ private:
 
     void lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on);
 
+    void scan(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
+              std::vector<talcite::fs::Entry> listed, std::uint64_t which);
+
     void propose(const std::shared_ptr<Panel>& one);
 
     [[nodiscard]] talcite::Promise<shelf::Library> established(std::filesystem::path where, shelf::Inspection guess);
@@ -257,6 +260,7 @@ private:
     std::string unhinted_;
     std::array<std::optional<talcite::Promise<void>>, 2> visits_;
     std::array<std::optional<talcite::Promise<void>>, 2> lenses_;
+    std::array<std::optional<talcite::Promise<void>>, 2> scans_;
     std::array<std::optional<talcite::Promise<void>>, 2> proposals_;
     std::map<std::filesystem::path, shelf::Inspection> inspections_;
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;

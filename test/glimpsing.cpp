@@ -39,7 +39,7 @@ constexpr talcite::ui::Mods ctrl{.ctrl = true};
 
 // Waits until the panel stands in this folder and has listed its entries.
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
-    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
+    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty() && !one.shelving(); });
 }
 
 // A folder with two text files and a subfolder; the names tell which row is which.

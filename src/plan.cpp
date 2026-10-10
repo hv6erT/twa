@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <exception>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
@@ -646,13 +647,31 @@ bool unread(const Placement& one) {
            one.recognition->certainty == Certainty::low;
 }
 
-// Whether the item clashes on disk. A folder moved as a whole checks only its target, since nothing
-// lies in the new place yet. A folder that stays checks the renames inside it. A loose film that
-// creates a folder has nothing to collide with; one that does not create it lands in a folder that
-// already exists, and that is a clash, unless it is its own folder, in which case only the file
-// names count.
+// Whether the item clashes on disk. A folder moved as a whole checks its target, and the renames
+// inside it where they stand now, in the old folder: they run after the move, and an old, unrelated
+// "Heat (1995).srt" in the folder would stop the item halfway, with the video renamed and the rest
+// not. A folder that stays checks the renames inside it. A loose film that creates a folder has
+// nothing to collide with; one that does not create it lands in a folder that already exists, and
+// that is a clash, unless it is its own folder, in which case only the file names count.
 bool taken(const stdfs::path& root, const Placement& placement, bool boxed) {
-    if (boxed && placement.from != placement.to) return occupied(root, placement.from, placement.to);
+    if (boxed && placement.from != placement.to) {
+        if (occupied(root, placement.from, placement.to)) return true;
+
+        for (const Step& step : placement.steps) {
+            const Moved* moved = std::get_if<Moved>(&step);
+
+            if (moved == nullptr || moved->from == placement.from) continue;
+
+            const stdfs::path from = moved->from.lexically_relative(placement.to);
+            const stdfs::path to = moved->to.lexically_relative(placement.to);
+
+            if (from.empty() || to.empty() || *from.begin() == ".." || *to.begin() == "..") continue;
+
+            if (occupied(root, placement.from / from, placement.from / to)) return true;
+        }
+
+        return false;
+    }
 
     if (!boxed) {
         for (const Step& step : placement.steps)
@@ -1246,6 +1265,33 @@ void settle(const Library& on, Plan& plan) {
 
     plan.clashes.clear();
 
+    // A target that stands on disk under another spelling ("heat (1995)" for "Heat (1995)") is taken
+    // too: a case-sensitive disk keeps both side by side, but a share seen from Windows or macOS, and
+    // the media server, take them for one name. Targets right under the root, which is where films
+    // go, are checked against one listing of it; the item itself, renamed only in case, is no clash.
+    const Folder top = aimed.empty() ? Folder{} : listed(root);
+
+    const auto spelled_otherwise = [&top, &root](const Placement& one) {
+        if (one.to.empty() || std::next(one.to.begin()) != one.to.end()) return false;
+
+        const std::string key = unicode::caseless(text(one.to));
+
+        auto at = std::lower_bound(top.lows.begin(), top.lows.end(), key,
+                                   [&top](std::size_t which, const std::string& wanted) { return top.all[which].low < wanted; });
+
+        for (; at != top.lows.end() && top.all[*at].low == key; ++at) {
+            const Listed& there = top.all[*at];
+
+            std::error_code why;
+
+            if (there.path.filename() == one.to || stdfs::equivalent(there.path, root / one.from, why)) continue;
+
+            return true;
+        }
+
+        return false;
+    };
+
     for (const auto& [key, slot] : aimed) {
         const stdfs::path& to = slot.where;
         const std::vector<std::size_t>& which = slot.which;
@@ -1257,7 +1303,7 @@ void settle(const Library& on, Plan& plan) {
 
             const Placement& one = plan.placements[at];
 
-            if (!serials[at] && taken(root, one, stdfs::is_directory(root / one.from, why))) crowded = true;
+            if (!serials[at] && (taken(root, one, stdfs::is_directory(root / one.from, why)) || spelled_otherwise(one))) crowded = true;
         }
 
         if (!crowded) continue;

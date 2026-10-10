@@ -140,9 +140,10 @@ stdfs::path shelved(std::string_view name, std::optional<Tidy> tidy = std::nullo
     return root;
 }
 
-// Waits until the panel stands in `until` and has read its entries.
+// Waits until the panel stands in `until` and has read its entries (in a library also its shelf
+// items).
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
-    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
+    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
 // The button with this text in the tree under `under`, or null.

@@ -125,9 +125,10 @@ std::string remembered(const stdfs::path& root) {
     return std::string{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 }
 
-// Turns the loop until the panel shows `until` with its entries; says whether that happened.
+// Turns the loop until the panel shows `until` with its entries and shelf items; says whether that
+// happened.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
-    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
+    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
 // Turns the loop until the lens has finished and the panel has a judgment for `at`; says whether

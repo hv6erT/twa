@@ -941,7 +941,7 @@ stdfs::path nook() {
 // The promise's continuation comes back on the current thread's loop, so until the loop is turned the
 // panel must not change, even when the folder was read long ago. This checks that first by waiting
 // without turning (false if the panel changed anyway), and only then turns the loop until the panel
-// fills.
+// fills, in a library with its shelf items.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     for (int tries = 0; tries < 20; ++tries) {
         if (one.where() == until) return false;
@@ -949,7 +949,7 @@ bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& u
         std::this_thread::sleep_for(std::chrono::milliseconds{10});
     }
 
-    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
+    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
 }

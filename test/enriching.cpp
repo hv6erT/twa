@@ -553,7 +553,7 @@ TRIAL("Card: a screen with sources gives the card a web search in the language f
 
         one.visit(one.left(), where);
 
-        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
         (void)one.render({{0, 0}, {100, 30}});
 

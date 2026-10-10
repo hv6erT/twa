@@ -146,7 +146,7 @@ twa::ui::Panels& begun(talcite::Loop& loop, talcite::Term& term, twa::ui::Progra
 
 // Waits until the panel stands in the folder `where` with its entries listed.
 bool stood(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& where) {
-    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty(); });
+    return awaited(loop, [&one, &where] { return !one.computer() && one.where() == where && !one.entries().empty() && !one.shelving(); });
 }
 
 // Waits until the panel shows This computer with its places listed.

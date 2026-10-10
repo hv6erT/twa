@@ -53,6 +53,12 @@ public:
 
     void hold(std::vector<Place> given, const std::filesystem::path& focus = {});
 
+    void shelve(std::vector<shelf::Item> items);
+
+    void shelving(bool given);
+
+    [[nodiscard]] bool shelving() const;
+
     void detailed(const Place& one);
 
     [[nodiscard]] bool computer() const { return computer_; }
@@ -189,6 +195,7 @@ private:
     std::vector<std::string> shelf_columns_;
     bool hidden_ = false;
     bool shelved_ = false;
+    bool shelving_ = false;
     bool only_ = false;
     bool upward_ = false;
     bool computer_ = false;

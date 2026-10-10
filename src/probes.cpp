@@ -122,8 +122,10 @@ constexpr std::array<Marked, 15> folders{{{"trailers", Bonus::trailer},
 // A film's bonus by its file name (`suffixed` also returns the suffix, the separator and what comes
 // before it): a suffix after a hyphen from the Plex and Jellyfin list, and for a trailer and a
 // sample also after a dot, an underscore or a space, or as the whole name, which is how Jellyfin
-// reads them. Letter case does not matter. A suffix after a release tag ("x264-SHORT") is the name
-// of the group that released the file, not a bonus.
+// reads them. Letter case does not matter. A hyphen with a space on each side counts as the hyphen
+// ("Heat (1995) - Featurette"), since that is how people write it by hand; otherwise such a file
+// would pass for a version of the film. A suffix after a release tag ("x264-SHORT") is the name of
+// the group that released the file, not a bonus.
 std::optional<Suffix> suffixed(const std::filesystem::path& one) {
     const std::string original = talcite::fs::to_string(one.stem());
     const std::string stem = lowered(original);
@@ -136,11 +138,17 @@ std::optional<Suffix> suffixed(const std::filesystem::path& one) {
 
         if (stem.size() <= mark.size() || !stem.ends_with(mark)) continue;
 
-        const char before = stem[stem.size() - mark.size() - 1];
+        char before = stem[stem.size() - mark.size() - 1];
+        std::size_t gap = 1;
+
+        if (before == ' ' && stem.size() > mark.size() + 3 && stem.compare(stem.size() - mark.size() - 3, 3, " - ") == 0) {
+            before = '-';
+            gap = 3;
+        }
 
         if (before != '-' && !(loose && (before == '.' || before == '_' || before == ' '))) continue;
 
-        const std::string_view head = std::string_view{stem}.substr(0, stem.size() - mark.size() - 1);
+        const std::string_view head = std::string_view{stem}.substr(0, stem.size() - mark.size() - gap);
         const std::size_t cut = head.find_last_of(" ._-");
         const std::string_view token = cut == std::string_view::npos ? head : head.substr(cut + 1);
 

@@ -521,8 +521,11 @@ void Panels::restyle() {
 // settings that do not have .twa yet get it (`shelf::migrated`): a few existence checks on entry,
 // and the migration does not race with the first entry. The library comes back to the loop
 // together with the reading and stays with the panel (`shelves_`), and the card window takes it
-// from there, without the disk. Shelf containers are weighed only after the items are shown
-// (`Scales`), and a new visit drops the previous scales together with their reading.
+// from there, without the disk. In a library the listing is shown at once and the shelf scan comes
+// after it as a promise of its own (`scans_`): on a network share the scan of a library root takes
+// many times longer than its listing, and the panel would stay on the old folder all that time.
+// Shelf containers are weighed only after the items are shown (`Scales`), and a new visit drops the
+// previous scan and scales together with their reading.
 void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
     // An empty path is "This computer": .. from a root, a refresh and a step along the trail arrive
     // here the same way as any entry. The cursor stays on the place we came from.
@@ -543,11 +546,9 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     struct Read {
         std::vector<talcite::fs::Entry> entries;
-        std::vector<shelf::Item> items;
         std::optional<shelf::Library> on;
     };
 
-    const codecs::Readers readers = readers_;
     const codecs::Json json = codecs::json();
 
     // The previous visit of this panel is cancelled, not just abandoned: an abandoned one would not
@@ -558,6 +559,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
     again_[side] = false;
 
     dropped(kept);
+    dropped(scans_[side]);
     dropped(lenses_[side]);
     dropped(proposals_[side]);
 
@@ -574,35 +576,27 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
     kept.emplace(
         shelf::migrated(std::move(around), json)
             .then([where, json] { return shelf::found(where, json); })
-            .then([where, readers](std::optional<shelf::Library> on) {
-                return talcite::fs::list(where).then([where, readers, on](std::vector<talcite::fs::Entry> made) {
-                    // The shelf scan is a pool job of its own, not a part of the listing's
-                    // continuation: cancelling the visit then reaches it while it runs.
-                    return talcite::Promise<Read>{[where, readers, on, made = std::move(made)](auto resolve, auto) mutable {
-                        std::vector<shelf::Item> items = on ? shelf::scanned(where, made, *on, readers) : std::vector<shelf::Item>{};
-
-                        resolve(Read{std::move(made), std::move(items), on});
-                    }};
-                });
+            .then([where](std::optional<shelf::Library> on) {
+                return talcite::fs::list(where).then([on](std::vector<talcite::fs::Entry> made) { return Read{std::move(made), on}; });
             })
             .here()
-            .then([this, one, where, side](Read made) {
+            .then([this, one, where, side, which](Read made) {
                 // Entering another folder, not refreshing the same one: only then does a mailbox
                 // ask.
                 const bool arrived = one->computer() || one->where() != where;
 
-                std::vector<std::filesystem::path> folders;
-
-                for (const shelf::Item& item : made.items)
-                    if (!item.size) folders.push_back(item.path);
-
                 shelves_[side] = made.on;
 
-                one->hold(where, std::move(made.entries),
-                          made.on ? std::optional{std::move(made.items)} : std::nullopt);
+                const std::vector<talcite::fs::Entry> listed = made.on ? made.entries : std::vector<talcite::fs::Entry>{};
 
-                scales_[side] = std::make_shared<Scales>(one, std::move(folders));
-                scales_[side]->start();
+                // A refresh of the same library folder keeps the items it showed until the new scan
+                // brings its own, so the card columns do not go blank meanwhile; another folder
+                // starts without items.
+                std::vector<shelf::Item> interim = arrived || !one->shelved() ? std::vector<shelf::Item>{} : one->items();
+
+                one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt);
+
+                if (made.on) scan(one, where, *made.on, listed, which);
 
                 lens(one, made.on);
 
@@ -636,6 +630,39 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
             .finally([this, side, which] { visited(side, which); }));
 
     kept->start();
+}
+
+// The shelf scan of a library folder after its listing is shown: a pool job of its own, so that a
+// new visit, which cancels it, reaches it while it runs. The items go to the panel only when this
+// is still the panel's latest visit, and only then are the containers weighed.
+void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
+                  std::vector<talcite::fs::Entry> listed, std::uint64_t which) {
+    const std::size_t side = one == right_ ? 1 : 0;
+    const codecs::Readers readers = readers_;
+
+    one->shelving(true);
+
+    scans_[side].emplace(
+        talcite::Promise<std::vector<shelf::Item>>{[where, on, readers, listed = std::move(listed)](auto resolve, auto) {
+            resolve(shelf::scanned(where, listed, on, readers));
+        }}
+            .here()
+            .then([this, one, side, which](std::vector<shelf::Item> items) {
+                if (begun_[side] != which) return;
+
+                std::vector<std::filesystem::path> folders;
+
+                for (const shelf::Item& item : items)
+                    if (!item.size) folders.push_back(item.path);
+
+                one->shelve(std::move(items));
+
+                scales_[side] = std::make_shared<Scales>(one, std::move(folders));
+                scales_[side]->start();
+            })
+            .fail([one](const std::exception&) { one->shelving(false); }));
+
+    scans_[side]->start();
 }
 
 // The lens after entering the root of a film library: an offline plan on the pool (the cache

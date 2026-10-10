@@ -45,9 +45,10 @@ stdfs::path nook() {
     return made;
 }
 
-// Turns the loop until the panel stands in `until` and has read its entries.
+// Turns the loop until the panel stands in `until` and has read its entries (in a library also its
+// shelf items).
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
-    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty(); });
+    return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
 // The handbook at the path the screen asks for, in the substituted settings folder.
