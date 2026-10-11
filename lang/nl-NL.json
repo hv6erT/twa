@@ -1411,7 +1411,7 @@
     "fetching": "Details ophalen...",
     "searching": "Zoeken...",
     "widening": "Alle bronnen worden gevraagd...",
-    "empty": "Geen kandidaten — probeer een andere titel.",
+    "empty": "Geen kandidaten voor deze titel.",
     "badyear": "Het jaar is een getal, bijvoorbeeld 1995.",
     "directed": "Regie: {}",
     "minutes": "{} min",

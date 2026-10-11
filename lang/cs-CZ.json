@@ -1430,7 +1430,7 @@
     "fetching": "Stahování podrobností...",
     "searching": "Hledání...",
     "widening": "Dotaz na všechny zdroje...",
-    "empty": "Žádní kandidáti — zkuste jiný název.",
+    "empty": "Pro tento název žádní kandidáti.",
     "badyear": "Rok je číslo, například 1995.",
     "directed": "Režie: {}",
     "minutes": "{} min",

@@ -1183,10 +1183,33 @@ struct PlanDialog::Held {
         if (now != opened) {
             opened = now;
             built(line);
+            shown();
         }
 
         widen();
         told();
+    }
+
+    // Scrolls the list so that the choices of the opened item stand in view below it, as far as
+    // they fit, with the cursor where it was.
+    void shown() {
+        const std::optional<std::size_t> at = table->which();
+
+        if (!opened || !at) return;
+
+        std::optional<std::size_t> last;
+
+        for (std::size_t one = 0; one < lines.size(); ++one)
+            if (lines[one].kind == Kind::choice && lines[one].item == *opened) last = one;
+
+        if (!last) return;
+
+        const bool was = settling;
+
+        settling = true;
+        table->which(*last);
+        table->which(*at);
+        settling = was;
     }
 
     // Asks every source at once about the opened item when the plan's list may be partial: the
@@ -1542,9 +1565,15 @@ struct PlanDialog::Held {
 
     // Searches for another title from the fields, the kind from what the item is known as. A year
     // that is not a number stops the search with a sentence; an empty one means no year. The answer
-    // becomes the list the item offers, and the cursor goes to its first candidate.
+    // becomes the list the item offers, and the cursor goes to its first candidate; nothing found
+    // leaves the list as it was, with a sentence.
     void searched() {
-        if (!searching || seeking) return;
+        if (!searching) return;
+
+        // A search started by hand takes the place of one still on its way (asking every source, or
+        // an earlier title).
+        seeking.reset();
+        sought.reset();
 
         const Lang& said = Lang::instance();
         const std::size_t item = *searching;
@@ -1576,9 +1605,11 @@ struct PlanDialog::Held {
                             .then([this, alive = std::weak_ptr<int>{life}, item](std::vector<shelf::Ranked> got) {
                                 if (alive.expired()) return;
 
+                                // Nothing found leaves the item's choices as they were.
                                 const bool empty = got.empty();
 
-                                found[item] = std::move(got);
+                                if (!empty) found[item] = std::move(got);
+
                                 seeking.reset();
                                 sought.reset();
                                 closed_search();
@@ -1753,6 +1784,7 @@ struct PlanDialog::Held {
             if (taken(one)) aim = one;
 
         built(aim);
+        shown();
         widen();
         told();
     }

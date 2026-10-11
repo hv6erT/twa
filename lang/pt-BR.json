@@ -1430,7 +1430,7 @@
     "fetching": "Obtendo detalhes...",
     "searching": "Buscando...",
     "widening": "Consultando todas as fontes...",
-    "empty": "Nenhum candidato — tente outro título.",
+    "empty": "Nenhum candidato para este título.",
     "badyear": "O ano é um número, por exemplo 1995.",
     "directed": "Dirigido por {}",
     "minutes": "{} min",

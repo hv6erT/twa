@@ -1411,7 +1411,7 @@
     "fetching": "Fetching details...",
     "searching": "Searching...",
     "widening": "Asking every source...",
-    "empty": "No candidates — try another title.",
+    "empty": "No candidates for this title.",
     "badyear": "The year is a number, for example 1995.",
     "directed": "Directed by {}",
     "minutes": "{} min",

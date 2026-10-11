@@ -553,7 +553,7 @@ TRIAL("Candidates: without sources only the list, an empty list cannot be picked
 
     empty.modals->open(nothing);
 
-    ought(anywhere(empty.seen(), "No candidates — try another title."));
+    ought(anywhere(empty.seen(), "No candidates for this title."));
     ought(!button(*nothing, "Pick")->enabled());
 
     ought(pressed(empty, talcite::ui::Code::enter));
@@ -842,6 +842,37 @@ TRIAL("Plan: a pick after a search for another title follows the candidate from 
     same(one.candidates.front().candidate.id, std::string{"1398"});
     same(one.chosen, std::optional<std::size_t>{0});
     same(talcite::fs::to_string(one.to), std::string{"Stalker (1979)"});
+}
+
+// A search for another title that finds nothing leaves the item's choices as they were and says
+// so; the fields close and the list has the cursor again.
+TRIAL("Plan: a search that finds nothing keeps the item's choices") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-wybor-okno-pusto");
+
+    const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
+
+    Planning stage{drawn(root), searched(source)};
+
+    ought(pressed(stage, U'/'));
+
+    for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+
+    typed(stage, "Nic");
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "No candidates for this title."); }));
+
+    const talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "○ Solaris (1972)"));
+    ought(anywhere(seen, "○ Solaris (2002)"));
+    ought(!anywhere(seen, "Search another title:"));
+
+    // The list has the cursor: down goes to the first candidate.
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "Solaris (Солярис, 1972) — from TMDB"));
 }
 
 // The choices change nothing until one is taken: Enter on an item only goes to its choices, and Esc

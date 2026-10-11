@@ -1430,7 +1430,7 @@
     "fetching": "Recupero dei dettagli...",
     "searching": "Ricerca...",
     "widening": "Interrogazione di tutte le fonti...",
-    "empty": "Nessun candidato — prova un altro titolo.",
+    "empty": "Nessun candidato per questo titolo.",
     "badyear": "L'anno è un numero, per esempio 1995.",
     "directed": "Regia di {}",
     "minutes": "{} min",

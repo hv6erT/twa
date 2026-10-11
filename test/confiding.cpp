@@ -312,3 +312,44 @@ TRIAL("Plan: the window fits in 80 columns in every language") {
 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
+
+// The choices of an item open below it as the cursor arrives, and the list scrolls so that they
+// stand in view, also for the last item on a small screen.
+TRIAL("Plan: the choices of an item at the bottom scroll into view") {
+    talcite::Loop loop;
+
+    Plan plan;
+
+    plan.library = Library{"/filmy", Layout::jellyfin, Realm::film};
+
+    for (int at = 0; at < 14; ++at) {
+        Placement one;
+
+        one.from = "film" + std::to_string(at) + ".mkv";
+        one.to = "Film " + std::to_string(at);
+        one.recognition = known("Film " + std::to_string(at), std::nullopt, Certainty::low);
+        one.steps = {Made{one.to}, Moved{one.from, one.to / one.from}};
+        one.standing = Standing::doubtful;
+        one.candidates = {Ranked{film("Film " + std::to_string(at), 2000 + at, std::to_string(at)), 0.9, 1.0},
+                          Ranked{film("Film " + std::to_string(at), 1990 + at, "x" + std::to_string(at)), 0.88, 1.0}};
+
+        plan.placements.push_back(std::move(one));
+    }
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {80, 24}});
+    modals->open(std::make_shared<twa::ui::PlanDialog>(plan, Search{}));
+    (void)top.render({{0, 0}, {80, 24}});
+
+    ought(pressed(top, talcite::ui::Code::end));
+
+    const talcite::View seen = top.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(seen, "[ ] film13.mkv"));
+    ought(anywhere(seen, "○ Film 13 (2013)"));
+    ought(anywhere(seen, "○ none of them"));
+}
