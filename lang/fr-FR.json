@@ -695,7 +695,7 @@
     "redo": "Rétablir ce qui a été annulé",
     "destination": "Aller à un chemin, y compris un partage réseau",
     "sources": "Sources de métadonnées",
-    "sourced": "  Le rangement interroge TMDB (The Movie Database) sur les éléments\n  dont le nom sur le disque ne dit pas tout, et propose le titre\n  original avec l'année. Les réponses sont gardées dans le dossier\n  .twa de la bibliothèque : les mêmes fichiers ne sont demandés\n  qu'une fois.\n\n  TMDB demande une clé. La clé est gratuite : créez un compte\n  sur themoviedb.org et demandez une clé dans la partie API des\n  réglages du compte (themoviedb.org/settings/api). Saisissez la\n  clé d'API (v3) ou le jeton d'accès en lecture dans Options → Clés.\n  Sans clé, le plan ne connaît que les noms sur le disque.\n\n  Les séries sont aussi demandées à TVmaze, qui ne demande pas de\n  clé — sans clé TMDB, les films gardent donc leurs noms sur le\n  disque, tandis que les séries reçoivent quand même leurs années et\n  les titres des épisodes. Les titres des épisodes sur le disque\n  sont dans la langue originale de la série, comme les titres des\n  films.\n\n  Sans clé TMDB, les films sont demandés à Wikidata, qui ne demande\n  pas de clé non plus ; avec une clé, Wikidata complète ce qui manque\n  à TMDB.\n\n  Pour les anime, AniList est aussi interrogé ; il ne demande pas\n  de clé.\n\n  IMDb répond depuis une base locale sur cet ordinateur : Options → Métadonnées → Bases locales la télécharge (environ 0,7 Go, pour un usage personnel et non commercial) et l’actualise ; sans la base, IMDb ne trouve rien. IMDb est en dernier dans la liste des sources de films : il n’est interrogé que si les sources précédentes n’ont pas donné de réponse sûre.\n\n  Les sources interrogées, et leur ordre, se règlent dans Options →\n  Métadonnées. Les réponses de plusieurs sources sur un même film\n  forment un seul candidat. Une liste vide signifie que le programme\n  n'interroge personne.\n\n  Les éléments sûrs peuvent se passer de la fenêtre du plan :\n  Options → Étagère → Rangement, ou pour une seule bibliothèque dans\n  ses réglages. Le reste attend le bouton Montrer dans le message qui\n  suit le rangement.\n\n  La fiche d'un album interroge MusicBrainz, par titre et artiste ou\n  par le numéro des étiquettes des fichiers. Les pochettes viennent du\n  Cover Art Archive, les genres des auditeurs de ListenBrainz, et\n  Wikidata et Wikipédia complètent albums et films de ce qui manque\n  ailleurs. Aucune ne demande de clé. « Sources : » à côté d'une\n  suggestion dit d'où elle vient.\n\n  Le rangement d'une bibliothèque musicale interroge les mêmes sources\n  que la fiche d'un album. Un album va sous Artiste/Album (année), ses\n  pistes sous « NN - Titre ». Sous Plex, les pistes des disques (CD1,\n  Disc 2) passent dans le dossier de l'album, le numéro du disque\n  devant celui de la piste ; les autres serveurs lisent les disques\n  dans des sous-dossiers, qui restent donc. La pochette s'enregistre\n  en folder.jpg, la description dans album.nfo.\n\n  Données des séries par TVmaze (CC BY-SA). https://www.tvmaze.com\n  Données d’anime d’AniList. https://anilist.co\n  Données des films, séries et albums par Wikidata (CC0).\n  https://www.wikidata.org\n  Données musicales par MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Pochettes du Cover Art Archive. https://coverartarchive.org\n  Genres des auditeurs par ListenBrainz. https://listenbrainz.org\n  Résumés de Wikipédia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Le rangement interroge TMDB (The Movie Database) sur les éléments\n  dont le nom sur le disque ne dit pas tout, et propose le titre\n  original avec l'année. Les réponses sont gardées dans le dossier\n  .twa de la bibliothèque : les mêmes fichiers ne sont demandés\n  qu'une fois.\n\n  TMDB demande une clé. La clé est gratuite : créez un compte\n  sur themoviedb.org et demandez une clé dans la partie API des\n  réglages du compte (themoviedb.org/settings/api). Saisissez la\n  clé d'API (v3) ou le jeton d'accès en lecture dans Options → Clés.\n  Sans clé, le plan ne connaît que les noms sur le disque.\n\n  Les séries sont aussi demandées à TVmaze, qui ne demande pas de\n  clé — sans clé TMDB, les films gardent donc leurs noms sur le\n  disque, tandis que les séries reçoivent quand même leurs années et\n  les titres des épisodes. Les titres des épisodes sur le disque\n  sont dans la langue originale de la série, comme les titres des\n  films.\n\n  Sans clé TMDB, les films sont demandés à Wikidata, qui ne demande\n  pas de clé non plus ; avec une clé, Wikidata complète ce qui manque\n  à TMDB.\n\n  Pour les anime, AniList est aussi interrogé ; il ne demande pas\n  de clé.\n\n  IMDb répond depuis une base locale sur cet ordinateur : Options → Métadonnées → Bases locales la télécharge (environ 0,7 Go, pour un usage personnel et non commercial) et l’actualise ; sans la base, IMDb ne trouve rien. IMDb est en dernier dans la liste des sources de films : il n’est interrogé que si les sources précédentes n’ont pas donné de réponse sûre.\n\n  Les sources interrogées, et leur ordre, se règlent dans Options →\n  Métadonnées. Les réponses de plusieurs sources sur un même film\n  forment un seul candidat. Une liste vide signifie que le programme\n  n'interroge personne.\n\n  Les éléments sûrs peuvent se passer de la fenêtre du plan :\n  Options → Bibliothèques → Rangement, ou pour une seule bibliothèque dans\n  ses réglages. Le reste attend le bouton Montrer dans le message qui\n  suit le rangement.\n\n  La fiche d'un album interroge MusicBrainz, par titre et artiste ou\n  par le numéro des étiquettes des fichiers. Les pochettes viennent du\n  Cover Art Archive, les genres des auditeurs de ListenBrainz, et\n  Wikidata et Wikipédia complètent albums et films de ce qui manque\n  ailleurs. Aucune ne demande de clé. « Sources : » à côté d'une\n  suggestion dit d'où elle vient.\n\n  Le rangement d'une bibliothèque musicale interroge les mêmes sources\n  que la fiche d'un album. Un album va sous Artiste/Album (année), ses\n  pistes sous « NN - Titre ». Sous Plex, les pistes des disques (CD1,\n  Disc 2) passent dans le dossier de l'album, le numéro du disque\n  devant celui de la piste ; les autres serveurs lisent les disques\n  dans des sous-dossiers, qui restent donc. La pochette s'enregistre\n  en folder.jpg, la description dans album.nfo.\n\n  Données des séries par TVmaze (CC BY-SA). https://www.tvmaze.com\n  Données d’anime d’AniList. https://anilist.co\n  Données des films, séries et albums par Wikidata (CC0).\n  https://www.wikidata.org\n  Données musicales par MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Pochettes du Cover Art Archive. https://coverartarchive.org\n  Genres des auditeurs par ListenBrainz. https://listenbrainz.org\n  Résumés de Wikipédia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Boîtes aux lettres",
     "mailed": "  Une boîte aux lettres relie deux dossiers : celui où vous êtes (ici)\n  et un autre (là-bas). Commande → Boîtes aux lettres... les montre\n  et en crée de nouvelles.\n\n  Sortante porte d'ici vers là-bas, entrante de là-bas vers ici,\n  bidirectionnelle dans les deux sens. Une suppression va à la\n  corbeille du côté qu'elle atteint, et chaque synchronisation est\n  une entrée d'historique : on peut l'annuler. Un dossier ordinaire\n  garde son historique et sa corbeille dans son propre dossier .twa.\n\n  Quand vous entrez dans une boîte ou y déposez quelque chose avec twa,\n  la boîte regarde ce qui attend et demande. La fenêtre montre les\n  deux côtés : nouveaux, modifiés, supprimés, conflits et fichiers\n  exécutables. Les nouveaux et modifiés sont cochés ; suppressions,\n  conflits et exécutables, c'est vous qui les cochez. Pas maintenant\n  laisse tout tel quel : le titre du panneau dit combien attend, et\n  Synchroniser maintenant dans la liste redemande.\n\n  Modes : seule porte les fichiers nouveaux et modifiés sans demander\n  (jamais les exécutables) et demande pour le reste ; demander demande\n  toujours ; manuel ne fait que compter.\n\n  Une boîte à sens unique vers une bibliothèque de films dépose par le\n  plan, comme F5 vers la bibliothèque : reconnu, nommé selon la\n  disposition, avec NFO.\n",
     "chapter": {
@@ -825,7 +825,10 @@
       "sizes": "Format des tailles",
       "units": "Tailles divisées par",
       "prefixes": "Préfixes d'unités",
-      "guard": "Délai questions (ms)",
+      "popups": {
+        "title": "Fenêtres qui s’ouvrent d’elles-mêmes"
+      },
+      "guard": "Ignorent les touches (ms)",
       "about": "Ce que montrent les panneaux de fichiers, et dans quel ordre."
     },
     "editor": {
@@ -837,7 +840,6 @@
     },
     "shortcuts": {
       "title": "Raccourcis",
-      "about": "Touches des panneaux, de l'éditeur et de la visionneuse. F1 explique comment les écrire.",
       "panels": {
         "title": "Panneaux",
         "help": "Aide",
@@ -876,7 +878,8 @@
         "name": "Insérer le nom",
         "path": "Insérer le chemin",
         "older": "Commande précédente",
-        "newer": "Commande suivante"
+        "newer": "Commande suivante",
+        "about": "Touches des panneaux. F1 explique comment les écrire."
       },
       "editor": {
         "title": "Éditeur",
@@ -904,7 +907,8 @@
         "list": "Liste des fenêtres",
         "close": "Fermer la fenêtre",
         "help": "Aide",
-        "pull": "Barre de menus"
+        "pull": "Barre de menus",
+        "about": "Touches de l'éditeur. F1 explique comment les écrire."
       },
       "viewer": {
         "title": "Visionneuse",
@@ -913,7 +917,8 @@
         "pause": "Pause et lecture",
         "previous": "Image précédente",
         "next": "Image suivante",
-        "first": "Première image"
+        "first": "Première image",
+        "about": "Touches de la visionneuse. F1 explique comment les écrire."
       }
     },
     "libraries": {
@@ -921,18 +926,25 @@
       "add": "Ajouter...",
       "edit": "Modifier...",
       "forget": "Oublier",
-      "about": "Les filmothèques connues du programme ; chacune garde son propre historique sur le disque."
+      "about": "Les bibliothèques de films et de musique connues du programme, chacune avec son historique sur le disque, et dessous le fonctionnement du panneau dans une bibliothèque."
     },
     "shelf": {
-      "title": "Étagère",
+      "view": {
+        "title": "Ce que montre le panneau"
+      },
       "confirm_erase": "Confirmer l'effacement",
-      "least_room": "Espace libre min. (Mo)",
-      "only": "Seulement les reconnus",
+      "least_room": "Laisser libre sur le disque (Mo)",
+      "only": "Montrer seulement les reconnus",
       "columns": "Colonnes",
-      "about": "Comment le panneau travaille dans une bibliothèque : ce qu'il montre, quelles colonnes et quand il demande.",
+      "incoming": {
+        "title": "Dépôt et rangement"
+      },
       "drop": "Dépôt en bibliothèque",
       "recognize": "Dossiers de films",
-      "tidy": "Rangement"
+      "tidy": "Rangement",
+      "safety": {
+        "title": "Effacement et espace libre"
+      }
     },
     "metadata": {
       "title": "Métadonnées",
@@ -951,14 +963,17 @@
     },
     "share": {
       "title": "Partage",
-      "about": "Partager des films avec d’autres ordinateurs : démarrage à l’ouverture, ce qui n’entre jamais et l’antivirus.",
+      "about": "Partager des fichiers avec d’autres ordinateurs : démarrage à l’ouverture, ce qui n’entre jamais et l’antivirus.",
       "port": "Port",
       "limit": "Limite de vitesse (Ko/s)",
       "discovery": "Serveurs de découverte",
       "autostart": "Démarrer à l’ouverture",
       "scan": "Analyser ce qui arrive",
       "blocked": "Noms jamais acceptés",
-      "largest": "Go max. (0 : illimité)"
+      "incoming": {
+        "title": "Fichiers entrants"
+      },
+      "largest": "Taille max. (Go, 0 = sans limite)"
     },
     "log": {
       "title": "Journal",
@@ -1483,7 +1498,7 @@
     "unpictured": "L'affiche ne peut pas être montrée : le fichier n'est pas une image."
   },
   "drop": {
-    "place": "Selon la disposition",
+    "place": "Par le plan",
     "copy": "Copie simple",
     "title": "Déposer dans : {}",
     "after": "Dans la bibliothèque",
@@ -1996,9 +2011,9 @@
     }
   },
   "scan": {
-    "auto": "tout seul",
-    "ask": "demander",
-    "off": "jamais"
+    "auto": "Automatiquement",
+    "ask": "Demander",
+    "off": "Jamais"
   },
   "sweep": {
     "title": "Antivirus",

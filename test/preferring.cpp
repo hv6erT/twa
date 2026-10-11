@@ -16,6 +16,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
+#include "talcite/listitem.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/root.hpp"
 #include "talcite/modals.hpp"
@@ -239,11 +240,14 @@ TRIAL("Options: sections in file order, opening on appearance") {
 
     const std::vector<std::string> sections = stage.window->sections();
 
-    same(sections.size(), std::size_t{9});
+    same(sections.size(), std::size_t{10});
     same(sections.front(), std::string{"appearance"});
     same(sections[2], std::string{"editor"});
-    same(sections[3], std::string{"shortcuts"});
-    same(sections[7], std::string{"share"});
+    same(sections[3], std::string{"shortcuts.panels"});
+    same(sections[4], std::string{"shortcuts.editor"});
+    same(sections[5], std::string{"shortcuts.viewer"});
+    same(sections[6], std::string{"libraries"});
+    same(sections[8], std::string{"share"});
     same(sections.back(), std::string{"keys"});
     same(stage.window->shown(), std::string{"appearance"});
 
@@ -255,6 +259,68 @@ TRIAL("Options: sections in file order, opening on appearance") {
     ought(anywhere(shown, "Sharing"));
     ought(!anywhere(shown, "Log"));
     ought(anywhere(shown, "Ctrl+D"));
+}
+
+// The libraries page holds the list of libraries and, under it, how the panel works in one, in
+// blocks with headings; there is no page of its own for that. The three pages of keys stand under
+// one heading on the list, and the arrows on the list step over the heading.
+TRIAL("Options: libraries and the panel in a library on one page, the keys pages under a heading") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("libraries");
+
+    View shown = stage.render({{0, 0}, {80, 40}});
+
+    ought(anywhere(shown, "Add..."));
+    ought(anywhere(shown, "What the panel shows"));
+    ought(anywhere(shown, "Show only recognized items"));
+    ought(anywhere(shown, "Copying in and tidying up"));
+    ought(anywhere(shown, "Erasing and free room"));
+    ought(anywhere(shown, "Keep free on the disk (MB)"));
+    ought(!anywhere(shown, "Shelf"));
+
+    // The focus on the list of pages, at the editor; down goes to the keys of the panels.
+    stage.window->show("editor");
+
+    std::vector<talcite::ui::ListItem*> items;
+
+    const std::function<void(talcite::ui::Node&)> gather = [&gather, &items](talcite::ui::Node& under) {
+        if (auto* one = dynamic_cast<talcite::ui::ListItem*>(&under)) items.push_back(one);
+
+        for (std::size_t at = 0; at < under.children().many(); ++at) gather(*under.children()[at]);
+    };
+
+    gather(*stage.window);
+
+    talcite::ui::ListItem* editor = nullptr;
+
+    for (talcite::ui::ListItem* one : items)
+        if (one->text() == "Editor") editor = one;
+
+    ought(editor != nullptr);
+
+    if (editor == nullptr) return;
+
+    editor->focus();
+
+    talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
+
+    (void)stage.dispatch(down);
+
+    same(stage.window->shown(), std::string{"shortcuts.panels"});
+
+    talcite::ui::KeyEvent up{talcite::ui::Key{talcite::ui::Code::up}};
+
+    (void)stage.dispatch(up);
+
+    same(stage.window->shown(), std::string{"editor"});
+
+    // Find names the page of a hit by its title.
+    stage.window->find("mark block");
+
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "Editor ·"));
 }
 
 // On a page the up and down arrows move between the rows, as in the dialogs of Midnight Commander,
@@ -345,7 +411,7 @@ TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabula
 
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Name, Size, Modify"));
 
-    stage.window->show("shelf");
+    stage.window->show("libraries");
 
     // A long label beside it leaves the row a dozen or so cells; it shows the start of the list,
     // not its tail.
@@ -353,7 +419,7 @@ TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabula
 
     // Dropping into a library stands on the same page, as a choice.
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Copying into a library"));
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Put in place"));
+    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Through the plan"));
 
     settings.set("panel", "columns", std::vector<std::string>{"name", "sise", "year"});
 
@@ -496,7 +562,7 @@ TRIAL("Options: the window does not change its height between pages") {
 
     const auto shorter = edges();
 
-    stage.window->show("shortcuts");
+    stage.window->show("shortcuts.panels");
 
     const auto longer = edges();
 
@@ -1038,7 +1104,7 @@ TRIAL("Options: the keys page has a field for every action, and OK writes it und
 
     Stage stage{settings};
 
-    stage.window->show("shortcuts");
+    stage.window->show("shortcuts.panels");
 
     const View shown = stage.render({{0, 0}, {80, 40}});
 
@@ -1048,11 +1114,18 @@ TRIAL("Options: the keys page has a field for every action, and OK writes it und
     for (const twa::ui::Act act : twa::ui::Shortcuts::acts())
         ought(setting(*stage.window, {"shortcuts", "panels", std::string{twa::ui::Shortcuts::name(act)}}) != nullptr);
 
+    // The fields of the editor and the viewer stand on their own pages.
+    stage.window->show("shortcuts.editor");
+
     for (const twa::ui::Deed act : twa::ui::Keys<twa::ui::Deed>::acts())
         ought(setting(*stage.window, {"shortcuts", "editor", std::string{twa::ui::Keys<twa::ui::Deed>::name(act)}}) != nullptr);
 
+    stage.window->show("shortcuts.viewer");
+
     for (const twa::ui::Sight act : twa::ui::Keys<twa::ui::Sight>::acts())
         ought(setting(*stage.window, {"shortcuts", "viewer", std::string{twa::ui::Keys<twa::ui::Sight>::name(act)}}) != nullptr);
+
+    stage.window->show("shortcuts.panels");
 
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
     twa::ui::Setting<std::string>* menu = keyed(stage, "menu");
@@ -1085,7 +1158,7 @@ TRIAL("Options: auto shows its key beside the field, an action without a key a d
 
     Stage stage{settings};
 
-    stage.window->show("shortcuts");
+    stage.window->show("shortcuts.panels");
 
     twa::ui::Setting<std::string>* card = keyed(stage, "card");
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
@@ -1135,7 +1208,7 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
     Stage stage{settings};
 
     // The fields stand in the tree only while their page is shown; the window keeps them all.
-    stage.window->show("shortcuts");
+    stage.window->show("shortcuts.panels");
 
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
     twa::ui::Setting<std::string>* card = keyed(stage, "card");
@@ -1156,7 +1229,7 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
 
     ought(stage.modals->current() == stage.window.get());
     ought(!stage.window->changed());
-    same(stage.window->shown(), std::string{"shortcuts"});
+    same(stage.window->shown(), std::string{"shortcuts.panels"});
 
     View shown = stage.render({{0, 0}, {80, 40}});
 
@@ -1175,6 +1248,27 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
 
     ought(!anywhere(shown, "cannot be read"));
 
+    // A key of the editor that cannot be read takes OK to the editor's page.
+    stage.window->show("shortcuts.editor");
+
+    twa::ui::Setting<std::string>* block = setting(*stage.window, {"shortcuts", "editor", "copy"});
+
+    ought(block != nullptr);
+
+    if (block == nullptr) return;
+
+    block->value("Ctrl+");
+
+    stage.window->show("appearance");
+
+    pressed(stage, *ok);
+
+    ought(stage.modals->current() == stage.window.get());
+    same(stage.window->shown(), std::string{"shortcuts.editor"});
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "These keys cannot be read: Ctrl+"));
+
+    block->value("F5");
+
     pressed(stage, *ok);
 
     ought(stage.modals->current() == nullptr);
@@ -1188,7 +1282,7 @@ TRIAL("Options: two actions with one key both get a mark, and the hint names the
 
     Stage stage{settings};
 
-    stage.window->show("shortcuts");
+    stage.window->show("shortcuts.panels");
 
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
     twa::ui::Setting<std::string>* rescan = keyed(stage, "rescan");
@@ -1232,15 +1326,28 @@ TRIAL("Options: the keys page has the panels, the editor and the viewer, each ch
 
     Stage stage{settings};
 
-    stage.window->show("shortcuts");
+    stage.window->show("shortcuts.panels");
 
-    const View shown = stage.render({{0, 0}, {80, 100}});
+    View shown = stage.render({{0, 0}, {80, 100}});
 
-    ought(anywhere(shown, "Panels"));
-    ought(anywhere(shown, "Editor"));
-    ought(anywhere(shown, "Viewer"));
+    // The list of pages groups the three under one heading, which is no page of its own.
+    ought(anywhere(shown, "Shortcuts"));
+    ought(anywhere(shown, "  Panels"));
+    ought(anywhere(shown, "  Editor"));
+    ought(anywhere(shown, "  Viewer"));
+    ought(anywhere(shown, "Keys of the panels."));
+    ought(!anywhere(shown, "Mark block"));
+
+    stage.window->show("shortcuts.viewer");
+
+    ought(anywhere(stage.render({{0, 0}, {80, 100}}), "Pause or play"));
+
+    stage.window->show("shortcuts.editor");
+
+    shown = stage.render({{0, 0}, {80, 100}});
+
     ought(anywhere(shown, "Mark block"));
-    ought(anywhere(shown, "Pause or play"));
+    ought(!anywhere(shown, "Pause or play"));
 
     twa::ui::Setting<std::string>* copy = setting(*stage.window, {"shortcuts", "editor", "copy"});
     twa::ui::Setting<std::string>* save = setting(*stage.window, {"shortcuts", "editor", "save"});

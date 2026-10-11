@@ -689,7 +689,7 @@
     "redo": "Redo what was undone",
     "destination": "Go to a path, also a network share",
     "sources": "Metadata sources",
-    "sourced": "  Tidying up asks TMDB (The Movie Database) about items whose name\n  on disk does not tell everything, and proposes the original title\n  with the year. Answers are kept in the library's .twa folder, so\n  the same files are asked about only once.\n\n  TMDB needs a key. The key is free: create an account\n  on themoviedb.org and request a key in the API part of the account\n  settings (themoviedb.org/settings/api). Enter the API key (v3)\n  or the read access token in Options → Keys. Without a key the plan\n  knows only the names on disk.\n\n  Series are asked about also at TVmaze, which needs no key — so\n  without a TMDB key films keep the names on disk, while series\n  still get their years and episode titles. Episode titles on disk\n  are in the original language of the series, like film titles.\n\n  Without a TMDB key films are asked about at Wikidata, which needs\n  no key either; with a key Wikidata adds what TMDB lacks.\n\n  Anime is asked about also at AniList, which needs no key.\n\n  IMDb answers from a local base on this computer: Options → Metadata → Local bases downloads it (about 0.7 GB, for personal and non-commercial use) and refreshes it; without the base IMDb finds nothing. IMDb stands last on the list of film sources, so it is asked only when the sources before it gave no certain answer.\n\n  Which sources are asked, and in which order, is set in Options →\n  Metadata. Answers of one film from several sources become one\n  candidate. An empty list means the program asks nobody.\n\n  Certain items can go without the plan window: Options → Shelf →\n  Tidying up, or for one library in its settings. The rest waits\n  for the Show button in the message after tidying up.\n\n  An album card asks MusicBrainz, by title and artist or by the\n  number in the file tags. Covers come from the Cover Art Archive,\n  listeners' genres from ListenBrainz, and Wikidata and Wikipedia add\n  to albums and films what the others lack. None of them needs a key.\n  “Sources:” next to a suggestion tells where it came from.\n\n  Tidying a music library asks the same sources as an album card. An\n  album goes under Artist/Album (year), its tracks under “NN - Title”.\n  Under Plex, tracks from discs (CD1, Disc 2) move into the album\n  folder with the disc number before the track number; other servers\n  read discs from subfolders, so those stay. The cover goes in as\n  folder.jpg, the description into album.nfo.\n\n  Series data from TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime data from AniList. https://anilist.co\n  Film, series and album data from Wikidata (CC0).\n  https://www.wikidata.org\n  Music data from MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Covers from the Cover Art Archive. https://coverartarchive.org\n  Listeners' genres from ListenBrainz. https://listenbrainz.org\n  Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Tidying up asks TMDB (The Movie Database) about items whose name\n  on disk does not tell everything, and proposes the original title\n  with the year. Answers are kept in the library's .twa folder, so\n  the same files are asked about only once.\n\n  TMDB needs a key. The key is free: create an account\n  on themoviedb.org and request a key in the API part of the account\n  settings (themoviedb.org/settings/api). Enter the API key (v3)\n  or the read access token in Options → Keys. Without a key the plan\n  knows only the names on disk.\n\n  Series are asked about also at TVmaze, which needs no key — so\n  without a TMDB key films keep the names on disk, while series\n  still get their years and episode titles. Episode titles on disk\n  are in the original language of the series, like film titles.\n\n  Without a TMDB key films are asked about at Wikidata, which needs\n  no key either; with a key Wikidata adds what TMDB lacks.\n\n  Anime is asked about also at AniList, which needs no key.\n\n  IMDb answers from a local base on this computer: Options → Metadata → Local bases downloads it (about 0.7 GB, for personal and non-commercial use) and refreshes it; without the base IMDb finds nothing. IMDb stands last on the list of film sources, so it is asked only when the sources before it gave no certain answer.\n\n  Which sources are asked, and in which order, is set in Options →\n  Metadata. Answers of one film from several sources become one\n  candidate. An empty list means the program asks nobody.\n\n  Certain items can go without the plan window: Options → Libraries →\n  Tidying up, or for one library in its settings. The rest waits\n  for the Show button in the message after tidying up.\n\n  An album card asks MusicBrainz, by title and artist or by the\n  number in the file tags. Covers come from the Cover Art Archive,\n  listeners' genres from ListenBrainz, and Wikidata and Wikipedia add\n  to albums and films what the others lack. None of them needs a key.\n  “Sources:” next to a suggestion tells where it came from.\n\n  Tidying a music library asks the same sources as an album card. An\n  album goes under Artist/Album (year), its tracks under “NN - Title”.\n  Under Plex, tracks from discs (CD1, Disc 2) move into the album\n  folder with the disc number before the track number; other servers\n  read discs from subfolders, so those stay. The cover goes in as\n  folder.jpg, the description into album.nfo.\n\n  Series data from TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime data from AniList. https://anilist.co\n  Film, series and album data from Wikidata (CC0).\n  https://www.wikidata.org\n  Music data from MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Covers from the Cover Art Archive. https://coverartarchive.org\n  Listeners' genres from ListenBrainz. https://listenbrainz.org\n  Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Mailboxes",
     "mailed": "  A mailbox joins two folders: the one where you stand (here) and\n  another one (there). Command → Mailboxes... lists them and makes\n  new ones.\n\n  Outgoing carries from here to there, incoming from there to here,\n  two-way both ways. A removal goes to the bin of the side it\n  reaches, and every sync is an entry in history — it can be undone.\n  A plain folder keeps its history and bin in its own .twa folder.\n\n  When you enter a mailbox, or drop something into it with twa, the\n  mailbox looks at what waits and asks. The window shows both sides:\n  new, changed, removed, conflicts and runnable files. New and\n  changed files are ticked; removals, conflicts and runnable files\n  you tick yourself. Not now leaves everything as it is — the panel\n  title says how much waits, and Sync now in the list asks again.\n\n  Modes: by itself carries new and changed files without asking\n  (never runnable ones) and asks about the rest; ask always asks;\n  manually only counts.\n\n  A one-way mailbox into a film library drops in through the plan,\n  as F5 into the library does: recognized, named by the layout,\n  with NFO.\n",
     "chapter": {
@@ -819,7 +819,10 @@
       "sizes": "Size format",
       "units": "Divide sizes by",
       "prefixes": "Unit prefixes",
-      "guard": "Pop-up pause (ms)",
+      "popups": {
+        "title": "Windows that pop up by themselves"
+      },
+      "guard": "Ignore keys for (ms)",
       "about": "What the file panels show and in which order."
     },
     "editor": {
@@ -831,7 +834,6 @@
     },
     "shortcuts": {
       "title": "Shortcuts",
-      "about": "Keys of the panels, the editor and the viewer. F1 tells how to write them.",
       "panels": {
         "title": "Panels",
         "help": "Help",
@@ -870,7 +872,8 @@
         "name": "Insert the name",
         "path": "Insert the path",
         "older": "Earlier command",
-        "newer": "Later command"
+        "newer": "Later command",
+        "about": "Keys of the panels. F1 tells how to write them."
       },
       "editor": {
         "title": "Editor",
@@ -898,7 +901,8 @@
         "list": "Window list",
         "close": "Close window",
         "help": "Help",
-        "pull": "Menu bar"
+        "pull": "Menu bar",
+        "about": "Keys of the editor. F1 tells how to write them."
       },
       "viewer": {
         "title": "Viewer",
@@ -907,7 +911,8 @@
         "pause": "Pause or play",
         "previous": "Previous frame",
         "next": "Next frame",
-        "first": "First frame"
+        "first": "First frame",
+        "about": "Keys of the viewer. F1 tells how to write them."
       }
     },
     "libraries": {
@@ -915,18 +920,25 @@
       "add": "Add...",
       "edit": "Edit...",
       "forget": "Forget",
-      "about": "Film libraries known to the program; each keeps its own history on disk."
+      "about": "Film and music libraries known to the program, each with its own history on disk, and below them how the panel works inside one."
     },
     "shelf": {
-      "title": "Shelf",
+      "view": {
+        "title": "What the panel shows"
+      },
       "confirm_erase": "Confirm erasing",
-      "least_room": "Least free room (MB)",
-      "only": "Only recognized items",
+      "least_room": "Keep free on the disk (MB)",
+      "only": "Show only recognized items",
       "columns": "Columns",
-      "about": "How the panel works in a library: what it shows, which columns, and when it asks.",
+      "incoming": {
+        "title": "Copying in and tidying up"
+      },
       "drop": "Copying into a library",
       "recognize": "Film-like folders",
-      "tidy": "Tidying up"
+      "tidy": "Tidying up",
+      "safety": {
+        "title": "Erasing and free room"
+      }
     },
     "metadata": {
       "title": "Metadata",
@@ -945,14 +957,17 @@
     },
     "share": {
       "title": "Sharing",
-      "about": "Sharing films with other computers: start at login, what never comes in, and the antivirus.",
+      "about": "Sharing files with other computers: start at login, what never comes in, and the antivirus.",
       "port": "Port",
       "limit": "Speed limit (KB/s)",
       "discovery": "Discovery servers",
       "autostart": "Start at login to share",
       "scan": "Scan incoming files",
       "blocked": "Never accept files named",
-      "largest": "Largest file (GB, 0: any)"
+      "incoming": {
+        "title": "Incoming files"
+      },
+      "largest": "Largest file (GB, 0 = no limit)"
     },
     "log": {
       "title": "Log",
@@ -1464,7 +1479,7 @@
     "unpictured": "The poster cannot be shown: the file is not a picture."
   },
   "drop": {
-    "place": "Put in place by layout",
+    "place": "Through the plan",
     "copy": "Plain copy",
     "title": "Drop into: {}",
     "after": "In the library",
@@ -1972,9 +1987,9 @@
     }
   },
   "scan": {
-    "auto": "by itself",
-    "ask": "ask first",
-    "off": "never"
+    "auto": "Automatically",
+    "ask": "Ask first",
+    "off": "Never"
   },
   "sweep": {
     "title": "Antivirus",

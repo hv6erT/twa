@@ -51,7 +51,7 @@ namespace twa::ui {
 //
 // All nodes are created once, on opening, for all sections, because the draft lives in the nodes
 // and a person moves between pages and comes back; a page is only a matter of attaching the nodes
-// of its section under the column. `apply()` and `revert()` go over all nodes, and Find over all
+// of its blocks under the column. `apply()` and `revert()` go over all nodes, and Find over all
 // labels. The nodes do not duplicate values: they read them from their controls, and the defaults
 // from the store.
 //
@@ -62,8 +62,9 @@ namespace twa::ui {
 // column beside the fields belongs to the node; the window only adds the bottom line about Ctrl+D,
 // so that people know it is there.
 //
-// The Libraries page is a list, not fields: the `Shelves` node (shelves.cpp), also a `Knob`, so in
-// the window it is one more row of the node table, without a label. Its Edit and Add buttons raise
+// The Libraries page starts with a list, not fields: the `Shelves` node (shelves.cpp), also a `Knob`,
+// so in the window it is one more row of the node table, without a label; the settings of the panel
+// in a library follow it. Its Edit and Add buttons raise
 // `ShelfEvent`: the window then remembers the root (`shelved`; empty means the directory of the
 // active panel) and closes as after OK, because two windows at once make no sense. The screen
 // applies the draft and only then opens the library window; that window reads the list from the
@@ -93,9 +94,9 @@ enum class Offered : std::uint8_t {
     sizes, units, prefixes, scans
 };
 
-// An entry lives under its page's section, or one level deeper, under `inner`: the keys of the
+// An entry lives under its block's section, or one level deeper, under `inner`: the keys of the
 // editor are shortcuts.editor.copy, and their labels settings.shortcuts.editor.copy. A heading
-// names a group of entries under the same inner level (`Kind::heading`, its text the group's title).
+// opens a block (`Kind::heading`, its text under settings.<section>.<key>.title).
 // The local bases of the sources (`Kind::stocks`) are no setting but a part of the page with their
 // own heading and buttons (stocks.cpp), shown only when some source keeps a base.
 struct Entry {
@@ -107,29 +108,26 @@ struct Entry {
     std::string_view inner = {};
 };
 
+// A block of one page: the page it stands on (`page`, its title and description under
+// settings.<page>), the section of the store its entries live in, and the entries. A page may hold
+// several blocks, even from different sections, one under the other; the labels of a block stand in
+// one column of their own, so a block of long labels beside short fields does not push the choices
+// of another block out of the window.
 struct Page {
+    const char* page;
     const char* section;
     std::vector<Entry> entries;
 };
 
-// The entries of one screen's keys under a heading: one field for every action, in the order of the
+// The keys of one screen on a page of their own: one field for every action, in the order of the
 // settings. The field holds the written form of `Keys`, so what one types here is what stands in
 // the file.
 template <typename Action>
-void grouped(Page& into) {
-    into.entries.push_back({Keys<Action>::branch(), Kind::heading});
+Page keyed(const char* page) {
+    Page made{page, "shortcuts", {}};
 
     for (const Action act : Keys<Action>::acts())
-        into.entries.push_back({Keys<Action>::name(act), Kind::keys, 0, 0, Offered::none, Keys<Action>::branch()});
-}
-
-// The page of keys: the panel screen, the editor and the viewer, each under its heading.
-Page keyed() {
-    Page made{"shortcuts", {}};
-
-    grouped<Act>(made);
-    grouped<Deed>(made);
-    grouped<Sight>(made);
+        made.entries.push_back({Keys<Action>::name(act), Kind::keys, 0, 0, Offered::none, Keys<Action>::branch()});
 
     return made;
 }
@@ -277,7 +275,9 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
 }
 
 // The table of pages, in the order of the file. `libraries` is a list section and has no entries:
-// its page is the `Shelves` node. Word lists with a dictionary (the columns of the panel and the
+// its block is the `Shelves` node, and the behaviour of the panel in a library (`shelf`) stands
+// under it on the same page. The keys get a page for each screen, grouped under one heading on the
+// list of pages: a page of a group is named group.page. Word lists with a dictionary (the columns of the panel and the
 // shelf, the sources of films and music) are chosen in a window, under the names of their words; a
 // list without one (`share.blocked`) is a field with comma-separated words.
 //
@@ -286,6 +286,7 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
 std::vector<Page> tabled() {
     return {
         {"appearance",
+         "appearance",
          {{"skin", Kind::choice, 0, 0, Offered::skins},
           {"language", Kind::choice, 0, 0, Offered::languages},
           {"colors", Kind::choice, 0, 0, Offered::colors},
@@ -293,6 +294,7 @@ std::vector<Page> tabled() {
           {"pictures", Kind::choice, 0, 0, Offered::pictures},
           {"dropdown", Kind::flag}}},
         {"panel",
+         "panel",
          {{"hidden", Kind::flag},
           {"sort", Kind::choice, 0, 0, Offered::orders},
           {"reverse", Kind::flag},
@@ -301,35 +303,38 @@ std::vector<Page> tabled() {
           {"columns", Kind::list, 0, 0, Offered::columns},
           {"sizes", Kind::choice, 0, 0, Offered::sizes},
           {"units", Kind::choice, 0, 0, Offered::units},
-          {"prefixes", Kind::choice, 0, 0, Offered::prefixes},
-          {"guard", Kind::number, 0, 5000}}},
+          {"prefixes", Kind::choice, 0, 0, Offered::prefixes}}},
+        {"panel", "panel", {{"popups", Kind::heading}, {"guard", Kind::number, 0, 5000}}},
         {"editor",
+         "editor",
          {{"wrap", Kind::flag},
           {"scrollbar", Kind::flag},
           {"save", Kind::choice, 0, 0, Offered::saves}}},
-        keyed(),
-        {"libraries", {}},
-        {"shelf",
-         {{"confirm_erase", Kind::flag},
-          {"least_room", Kind::number, 0, 1000000},
-          {"only", Kind::flag},
-          {"columns", Kind::list, 0, 0, Offered::columns},
+        keyed<Act>("shortcuts.panels"),
+        keyed<Deed>("shortcuts.editor"),
+        keyed<Sight>("shortcuts.viewer"),
+        {"libraries", "libraries", {}},
+        {"libraries", "shelf", {{"view", Kind::heading}, {"only", Kind::flag}, {"columns", Kind::list, 0, 0, Offered::columns}}},
+        {"libraries",
+         "shelf",
+         {{"incoming", Kind::heading},
           {"drop", Kind::choice, 0, 0, Offered::drops},
           {"recognize", Kind::choice, 0, 0, Offered::recognitions},
           {"tidy", Kind::choice, 0, 0, Offered::tidies}}},
+        {"libraries",
+         "shelf",
+         {{"safety", Kind::heading}, {"confirm_erase", Kind::flag}, {"least_room", Kind::number, 0, 1000000}}},
         {"metadata",
+         "metadata",
          {{"results", Kind::number, 1, 50},
           {"language", Kind::choice, 0, 0, Offered::tongues},
           {"fallback", Kind::choice, 0, 0, Offered::tongues},
           {"films", Kind::list, 0, 0, Offered::films},
           {"music", Kind::list, 0, 0, Offered::music},
           {"stocks", Kind::stocks}}},
-        {"share",
-         {{"autostart", Kind::flag},
-          {"scan", Kind::choice, 0, 0, Offered::scans},
-          {"blocked", Kind::list},
-          {"largest", Kind::number, 0, 100000}}},
-        {"keys", {{"tmdb", Kind::secret}}},
+        {"share", "share", {{"autostart", Kind::flag}, {"scan", Kind::choice, 0, 0, Offered::scans}}},
+        {"share", "share", {{"incoming", Kind::heading}, {"blocked", Kind::list}, {"largest", Kind::number, 0, 100000}}},
+        {"keys", "keys", {{"tmdb", Kind::secret}}},
     };
 }
 
@@ -343,6 +348,7 @@ std::vector<Page> tabled() {
 // A node without its type: the window treats all of them alike through `Knob` (apply and revert),
 // and only whoever built it knows its type.
 struct Made {
+    std::string page;
     std::string section;
     std::string key;
     std::string label;
@@ -396,6 +402,16 @@ std::string labeled(const Lang& said, const Page& page, const Entry& one) {
     return said.get("settings", page.section, one.key);
 }
 
+// A text of a page from `Lang`: settings.<page>.<what>, and for a page of a group ("shortcuts.panels")
+// settings.shortcuts.panels.<what>.
+const std::string& paged_as(const Lang& said, std::string_view page, const char* what) {
+    const std::size_t dot = page.find('.');
+
+    if (dot == std::string_view::npos) return said.get("settings", page, what);
+
+    return said.get("settings", page.substr(0, dot), page.substr(dot + 1), what);
+}
+
 // Gives the choice under appearance.key the list that came after the window opened. The choice
 // keeps what is chosen in it now, also a value the window did not know yet.
 void relisted(const std::vector<Made>& all, std::string_view key, Offered kind, const Offers& offers) {
@@ -418,6 +434,9 @@ struct Preferences::Held {
     const Settings& settings;
 
     std::vector<std::string> sections;
+    // The page of every row of the list of pages, by its place in `sections`; nothing for the
+    // heading of a group.
+    std::vector<std::optional<std::size_t>> listed;
     std::vector<Made> all;
 
     std::shared_ptr<talcite::ui::Field> find;
@@ -465,7 +484,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     // Nodes for all pages, with labels aligned within the section, so the controls stand in one
     // column: the label is part of the node's row, not a separate column of the layout.
     for (const Page& page : tabled()) {
-        kept_->sections.emplace_back(page.section);
+        if (std::find(kept_->sections.begin(), kept_->sections.end(), page.page) == kept_->sections.end())
+            kept_->sections.emplace_back(page.page);
 
         int widest = 0;
 
@@ -475,14 +495,14 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
         for (const Entry& one : page.entries) {
             if (one.kind == Kind::heading) {
-                kept_->all.push_back(Made{page.section, {}, {}, std::make_shared<Heading>(labeled(said, page, one))});
+                kept_->all.push_back(Made{page.page, page.section, {}, {}, std::make_shared<Heading>(labeled(said, page, one))});
 
                 continue;
             }
 
             if (one.kind == Kind::stocks) {
                 if (!offers.stocked.empty())
-                    kept_->all.push_back(Made{page.section, std::string{one.key}, labeled(said, page, one),
+                    kept_->all.push_back(Made{page.page, page.section, std::string{one.key}, labeled(said, page, one),
                                               std::make_shared<Stocks>(offers.stocked, offers.restocks)});
 
                 continue;
@@ -543,10 +563,11 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
             const std::string key =
                 one.inner.empty() ? std::string{one.key} : std::string{one.inner} + "." + std::string{one.key};
 
-            kept_->all.push_back(Made{page.section, key, label, node});
+            kept_->all.push_back(Made{page.page, page.section, key, label, node});
         }
 
-        if (page.entries.empty()) kept_->all.push_back(Made{page.section, {}, {}, std::make_shared<Shelves>(settings)});
+        if (page.entries.empty())
+            kept_->all.push_back(Made{page.page, page.section, {}, {}, std::make_shared<Shelves>(settings)});
     }
 
     // Layout: Box, Frame, Column{ Find, Box{ Row{ list, Column{ title, Scroll{ page } } } }, bottom
@@ -578,16 +599,37 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     const auto middle = std::make_shared<talcite::ui::Row>(2);
 
     // The list of sections has a fixed width (the widest title plus room for the marker), because a
-    // layout row gives its children what they ask for, and a list without a width asks for all.
+    // layout row gives its children what they ask for, and a list without a width asks for all. The
+    // pages of a group stand indented under its heading, a row that cannot be chosen.
+    std::vector<std::shared_ptr<talcite::ui::ListItem>> rows;
+    std::string group;
+
+    for (std::size_t at = 0; at < kept_->sections.size(); ++at) {
+        const std::string& one = kept_->sections[at];
+        const std::size_t dot = one.find('.');
+        const std::string head = dot == std::string::npos ? std::string{} : one.substr(0, dot);
+
+        if (!head.empty() && head != group) {
+            const auto heading = std::make_shared<talcite::ui::ListItem>(said.get("settings", head, "title"));
+
+            heading->enabled(false);
+            rows.push_back(heading);
+            kept_->listed.emplace_back();
+        }
+
+        group = head;
+
+        rows.push_back(std::make_shared<talcite::ui::ListItem>((head.empty() ? "" : "  ") + paged_as(said, one, "title")));
+        kept_->listed.emplace_back(at);
+    }
+
     int widest = 0;
 
-    for (const std::string& one : kept_->sections)
-        widest = std::max(widest, talcite::measured(said.get("settings", one, "title")).wide);
+    for (const auto& one : rows) widest = std::max(widest, talcite::measured(one->text()).wide);
 
-    kept_->list = std::make_shared<talcite::ui::List>(widest + 2, static_cast<int>(kept_->sections.size()));
+    kept_->list = std::make_shared<talcite::ui::List>(widest + 2, static_cast<int>(rows.size()));
 
-    for (const std::string& one : kept_->sections)
-        kept_->list->children().add(std::make_shared<talcite::ui::ListItem>(said.get("settings", one, "title")));
+    for (const auto& one : rows) kept_->list->children().add(one);
 
     const auto right = std::make_shared<talcite::ui::Column>();
 
@@ -741,8 +783,9 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     // An arrow on the list switches the page; typing in Find switches to the list of matches.
     (void)kept_->list->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
-        if (const std::optional<std::size_t> at = kept_->list->which(); at.has_value())
-            if (kept_->sections[*at] != kept_->shown) show(kept_->sections[*at]);
+        if (const std::optional<std::size_t> at = kept_->list->which(); at.has_value() && *at < kept_->listed.size())
+            if (const std::optional<std::size_t> page = kept_->listed[*at]; page && kept_->sections[*page] != kept_->shown)
+                show(kept_->sections[*page]);
 
         return false;
     });
@@ -909,7 +952,8 @@ bool Preferences::readable() {
 
     if (!kept_->found.empty()) find({});
 
-    show("shortcuts");
+    for (const Made& one : kept_->all)
+        if (one.node.get() == wrong) show(one.page);
 
     wrong->focus();
 
@@ -929,7 +973,11 @@ void Preferences::show(std::string_view section) {
     if (found == kept_->sections.end()) return;
 
     kept_->shown = *found;
-    kept_->list->which(static_cast<std::size_t>(found - kept_->sections.begin()));
+
+    const auto page = static_cast<std::size_t>(found - kept_->sections.begin());
+
+    for (std::size_t row = 0; row < kept_->listed.size(); ++row)
+        if (kept_->listed[row] == page) kept_->list->which(row);
 
     paged();
 }
@@ -973,7 +1021,7 @@ void Preferences::paged() {
             if (label.find(wanted) == std::string::npos && key.find(wanted) == std::string::npos) continue;
 
             const auto row = std::make_shared<talcite::ui::Row>(1);
-            const auto prefix = std::make_shared<talcite::ui::Span>(said.get("settings", one.section, "title") + " ·");
+            const auto prefix = std::make_shared<talcite::ui::Span>(paged_as(said, one.page, "title") + " ·");
 
             prefix->role("twa.options.match");
 
@@ -987,10 +1035,10 @@ void Preferences::paged() {
         return;
     }
 
-    kept_->title->text(said.get("settings", kept_->shown, "about"));
+    kept_->title->text(paged_as(said, kept_->shown, "about"));
 
     for (const Made& one : kept_->all)
-        if (one.section == kept_->shown) kept_->page->children().add(one.node);
+        if (one.page == kept_->shown) kept_->page->children().add(one.node);
 }
 
 // Values from the nodes into the store; the screen calls it after OK, because it holds the

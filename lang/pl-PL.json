@@ -695,7 +695,7 @@
     "redo": "Ponowienie tego, co cofnięto",
     "destination": "Przejdź do ścieżki, także do udziału sieciowego",
     "sources": "Źródła metadanych",
-    "sourced": "  Porządkowanie pyta TMDB (The Movie Database) o pozycje, których\n  nazwa na dysku nie mówi wszystkiego, i proponuje tytuł oryginalny\n  z rokiem. Odpowiedzi pamięta w katalogu .twa biblioteki, więc\n  o te same pliki nie pyta znowu.\n\n  TMDB wymaga klucza. Klucz jest darmowy: załóż konto\n  na themoviedb.org, a w ustawieniach konta, w części API\n  (themoviedb.org/settings/api), poproś o klucz. Klucz API (v3)\n  albo token dostępu do odczytu wpisz w Opcje → Klucze. Bez klucza\n  plan zna tylko nazwy z dysku.\n\n  O seriale porządkowanie pyta też TVmaze, które klucza nie wymaga —\n  bez klucza TMDB filmy zostają przy nazwach z dysku, a seriale\n  i tak dostają lata i tytuły odcinków. Tytuły odcinków na dysku są\n  w języku oryginału serialu, jak tytuły filmów.\n\n  Bez klucza TMDB o filmy porządkowanie pyta Wikidata, która klucza\n  też nie wymaga; z kluczem Wikidata dopełnia to, czego brak w TMDB.\n\n  O anime porządkowanie pyta też AniList, który klucza nie wymaga.\n\n  IMDb odpowiada z lokalnej bazy na tym komputerze: Opcje → Metadane → Bazy lokalne pobiera ją (ok. 0,7 GB, do użytku osobistego i niekomercyjnego) i odświeża; bez bazy IMDb nic nie znajduje. IMDb stoi na końcu listy źródeł filmów, więc jest pytane tylko wtedy, gdy źródła przed nim nie dały pewnej odpowiedzi.\n\n  Które źródła pytać i w jakiej kolejności, mówi Opcje → Metadane.\n  Odpowiedzi o ten sam film z kilku źródeł stają się jednym\n  kandydatem. Pusta lista znaczy, że program nie pyta nikogo.\n\n  Pozycje pewne mogą iść bez okna planu: Opcje → Półka →\n  Porządkowanie albo osobno w ustawieniach biblioteki. Reszta czeka\n  na przycisk Pokaż w komunikacie po porządkowaniu.\n\n  Karta albumu pyta MusicBrainz — po tytule i wykonawcy albo po\n  numerze ze znaczników plików. Okładki daje Cover Art Archive,\n  gatunki od słuchaczy ListenBrainz, a Wikidata i Wikipedia dopełniają\n  albumy i filmy tym, czego brak u innych. Żadne nie wymaga klucza.\n  Skąd wzięła się podpowiedź, mówi „Źródła:” przy niej.\n\n  Porządkowanie biblioteki muzyki pyta te same źródła co karta albumu.\n  Album staje pod Wykonawca/Album (rok), a utwory pod „NN - Tytuł”.\n  Pod Pleksem utwory z płyt (CD1, Disc 2) idą do katalogu albumu\n  z numerem płyty przed numerem utworu; inne serwery czytają płyty\n  z podkatalogów, więc te zostają. Okładka staje jako folder.jpg,\n  a opis — w album.nfo.\n\n  Dane seriali z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dane o anime z AniList. https://anilist.co\n  Dane filmów, seriali i albumów z Wikidata (CC0).\n  https://www.wikidata.org\n  Dane muzyki z MusicBrainz (CC0, gatunki CC BY-NC-SA).\n  https://musicbrainz.org\n  Okładki z Cover Art Archive. https://coverartarchive.org\n  Gatunki od słuchaczy z ListenBrainz. https://listenbrainz.org\n  Zarysy z Wikipedii (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Porządkowanie pyta TMDB (The Movie Database) o pozycje, których\n  nazwa na dysku nie mówi wszystkiego, i proponuje tytuł oryginalny\n  z rokiem. Odpowiedzi pamięta w katalogu .twa biblioteki, więc\n  o te same pliki nie pyta znowu.\n\n  TMDB wymaga klucza. Klucz jest darmowy: załóż konto\n  na themoviedb.org, a w ustawieniach konta, w części API\n  (themoviedb.org/settings/api), poproś o klucz. Klucz API (v3)\n  albo token dostępu do odczytu wpisz w Opcje → Klucze. Bez klucza\n  plan zna tylko nazwy z dysku.\n\n  O seriale porządkowanie pyta też TVmaze, które klucza nie wymaga —\n  bez klucza TMDB filmy zostają przy nazwach z dysku, a seriale\n  i tak dostają lata i tytuły odcinków. Tytuły odcinków na dysku są\n  w języku oryginału serialu, jak tytuły filmów.\n\n  Bez klucza TMDB o filmy porządkowanie pyta Wikidata, która klucza\n  też nie wymaga; z kluczem Wikidata dopełnia to, czego brak w TMDB.\n\n  O anime porządkowanie pyta też AniList, który klucza nie wymaga.\n\n  IMDb odpowiada z lokalnej bazy na tym komputerze: Opcje → Metadane → Bazy lokalne pobiera ją (ok. 0,7 GB, do użytku osobistego i niekomercyjnego) i odświeża; bez bazy IMDb nic nie znajduje. IMDb stoi na końcu listy źródeł filmów, więc jest pytane tylko wtedy, gdy źródła przed nim nie dały pewnej odpowiedzi.\n\n  Które źródła pytać i w jakiej kolejności, mówi Opcje → Metadane.\n  Odpowiedzi o ten sam film z kilku źródeł stają się jednym\n  kandydatem. Pusta lista znaczy, że program nie pyta nikogo.\n\n  Pozycje pewne mogą iść bez okna planu: Opcje → Biblioteki →\n  Porządkowanie albo osobno w ustawieniach biblioteki. Reszta czeka\n  na przycisk Pokaż w komunikacie po porządkowaniu.\n\n  Karta albumu pyta MusicBrainz — po tytule i wykonawcy albo po\n  numerze ze znaczników plików. Okładki daje Cover Art Archive,\n  gatunki od słuchaczy ListenBrainz, a Wikidata i Wikipedia dopełniają\n  albumy i filmy tym, czego brak u innych. Żadne nie wymaga klucza.\n  Skąd wzięła się podpowiedź, mówi „Źródła:” przy niej.\n\n  Porządkowanie biblioteki muzyki pyta te same źródła co karta albumu.\n  Album staje pod Wykonawca/Album (rok), a utwory pod „NN - Tytuł”.\n  Pod Pleksem utwory z płyt (CD1, Disc 2) idą do katalogu albumu\n  z numerem płyty przed numerem utworu; inne serwery czytają płyty\n  z podkatalogów, więc te zostają. Okładka staje jako folder.jpg,\n  a opis — w album.nfo.\n\n  Dane seriali z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dane o anime z AniList. https://anilist.co\n  Dane filmów, seriali i albumów z Wikidata (CC0).\n  https://www.wikidata.org\n  Dane muzyki z MusicBrainz (CC0, gatunki CC BY-NC-SA).\n  https://musicbrainz.org\n  Okładki z Cover Art Archive. https://coverartarchive.org\n  Gatunki od słuchaczy z ListenBrainz. https://listenbrainz.org\n  Zarysy z Wikipedii (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Skrzynki",
     "mailed": "  Skrzynka łączy dwa katalogi: ten, w którym stoisz (tu), i drugi\n  (tam). Polecenie → Skrzynki... pokazuje je i zakłada nowe.\n\n  Nadawcza niesie stąd tam, odbiorcza stamtąd tu, dwustronna w obie\n  strony. Usunięcie idzie do kosza strony, do której dochodzi,\n  a każda synchronizacja to wpis historii — da się ją cofnąć. Zwykły\n  katalog trzyma historię i kosz we własnym katalogu .twa.\n\n  Gdy wchodzisz do skrzynki albo wrzucasz do niej coś przez twa,\n  skrzynka sprawdza, co czeka, i pyta. Okno pokazuje obie strony:\n  nowe, zmienione, usunięte, konflikty i pliki uruchamiane. Nowe\n  i zmienione są zaznaczone; usunięcia, konflikty i pliki\n  uruchamiane zaznaczasz sam. Nie teraz zostawia wszystko, jak jest\n  — tytuł panelu mówi, ile czeka, a Synchronizuj teraz w wykazie\n  pyta znowu.\n\n  Tryby: sama przenosi nowe i zmienione pliki bez pytania (nigdy\n  uruchamiane) i pyta o resztę; pytaj pyta zawsze; ręcznie tylko\n  liczy.\n\n  Jednostronna skrzynka do biblioteki filmów wrzuca planem, jak F5\n  do biblioteki: z rozpoznaniem, nazwami z układu i NFO.\n",
     "chapter": {
@@ -825,7 +825,10 @@
       "sizes": "Postać rozmiarów",
       "units": "Dziel rozmiary przez",
       "prefixes": "Przedrostki jednostek",
-      "guard": "Zwłoka pytań (ms)",
+      "popups": {
+        "title": "Okna, które pojawiają się same"
+      },
+      "guard": "Nie słuchają klawiszy (ms)",
       "about": "Co pokazują panele plików i w jakim porządku."
     },
     "editor": {
@@ -837,7 +840,6 @@
     },
     "shortcuts": {
       "title": "Skróty",
-      "about": "Klawisze paneli, edytora i podglądu. Jak je zapisywać, mówi F1.",
       "panels": {
         "title": "Panele",
         "help": "Pomoc",
@@ -876,7 +878,8 @@
         "name": "Wstawienie nazwy",
         "path": "Wstawienie ścieżki",
         "older": "Poprzednie polecenie",
-        "newer": "Następne polecenie"
+        "newer": "Następne polecenie",
+        "about": "Klawisze paneli. Jak je zapisywać, mówi F1."
       },
       "editor": {
         "title": "Edytor",
@@ -904,7 +907,8 @@
         "list": "Lista okien",
         "close": "Zamknięcie okna",
         "help": "Pomoc",
-        "pull": "Pasek menu"
+        "pull": "Pasek menu",
+        "about": "Klawisze edytora. Jak je zapisywać, mówi F1."
       },
       "viewer": {
         "title": "Podgląd",
@@ -913,7 +917,8 @@
         "pause": "Pauza i wznowienie",
         "previous": "Poprzednia klatka",
         "next": "Następna klatka",
-        "first": "Pierwsza klatka"
+        "first": "Pierwsza klatka",
+        "about": "Klawisze podglądu. Jak je zapisywać, mówi F1."
       }
     },
     "libraries": {
@@ -921,18 +926,25 @@
       "add": "Dodaj...",
       "edit": "Zmień...",
       "forget": "Zapomnij",
-      "about": "Biblioteki filmów znane programowi; każda trzyma własną historię na dysku."
+      "about": "Biblioteki filmów i muzyki znane programowi, każda z własną historią na dysku, a pod nimi to, jak panel działa w bibliotece."
     },
     "shelf": {
-      "title": "Półka",
+      "view": {
+        "title": "Co pokazuje panel"
+      },
       "confirm_erase": "Potwierdzaj kasowanie",
-      "least_room": "Min. wolnego (MB)",
-      "only": "Tylko rozpoznane",
+      "least_room": "Zostaw wolne na dysku (MB)",
+      "only": "Pokazuj tylko rozpoznane pozycje",
       "columns": "Kolumny",
-      "about": "Jak panel działa w bibliotece: co pokazuje, w jakich kolumnach i kiedy pyta.",
-      "drop": "Do biblioteki",
+      "incoming": {
+        "title": "Kopiowanie i porządkowanie"
+      },
+      "drop": "Kopia do biblioteki",
       "recognize": "Katalogi z filmami",
-      "tidy": "Porządkowanie"
+      "tidy": "Porządkowanie",
+      "safety": {
+        "title": "Kasowanie i wolne miejsce"
+      }
     },
     "metadata": {
       "title": "Metadane",
@@ -951,14 +963,17 @@
     },
     "share": {
       "title": "Udostępnianie",
-      "about": "Udostępnianie filmów innym komputerom: start przy logowaniu, czego nie przyjmować i program antywirusowy.",
+      "about": "Udostępnianie plików innym komputerom: start przy logowaniu, czego nie przyjmować i program antywirusowy.",
       "port": "Port",
       "limit": "Ograniczenie prędkości (KB/s)",
       "discovery": "Serwery odkrywania",
       "autostart": "Start przy logowaniu",
       "scan": "Skanuj przychodzące",
       "blocked": "Nigdy nie przyjmuj",
-      "largest": "Pliki do GB (0: bez)"
+      "incoming": {
+        "title": "Przychodzące pliki"
+      },
+      "largest": "Maks. plik (GB, 0 = bez limitu)"
     },
     "log": {
       "title": "Dziennik",
@@ -1483,8 +1498,8 @@
     "unpictured": "Plakatu nie da się pokazać: plik nie jest obrazem."
   },
   "drop": {
-    "place": "Układaj według układu",
-    "copy": "Zwykłe kopiowanie",
+    "place": "Przez plan",
+    "copy": "Zwykła kopia",
     "title": "Wrzucenie do: {}",
     "after": "W bibliotece",
     "certain": "Na miejsce ({})",
@@ -1996,9 +2011,9 @@
     }
   },
   "scan": {
-    "auto": "samo",
-    "ask": "najpierw pytaj",
-    "off": "nigdy"
+    "auto": "Automatycznie",
+    "ask": "Najpierw pytaj",
+    "off": "Nigdy"
   },
   "sweep": {
     "title": "Program antywirusowy",

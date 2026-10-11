@@ -695,7 +695,7 @@
     "redo": "Ripristina ciò che è stato annullato",
     "destination": "Vai a un percorso, anche a una condivisione di rete",
     "sources": "Fonti di metadati",
-    "sourced": "  Il riordino chiede a TMDB (The Movie Database) delle voci il cui\n  nome sul disco non dice tutto, e propone il titolo originale con\n  l'anno. Le risposte restano nella cartella .twa della biblioteca,\n  così sugli stessi file si chiede una volta sola.\n\n  TMDB richiede una chiave. La chiave è gratuita: crea un account\n  su themoviedb.org e chiedi una chiave nella parte API delle\n  impostazioni dell'account (themoviedb.org/settings/api). Inserisci\n  la chiave API (v3) o il token di accesso in lettura in Opzioni →\n  Chiavi. Senza chiave il piano conosce solo i nomi sul disco.\n\n  Sulle serie si chiede anche a TVmaze, che non richiede chiavi —\n  quindi senza chiave TMDB i film tengono i nomi sul disco, mentre le\n  serie ricevono comunque gli anni e i titoli degli episodi. I titoli\n  degli episodi sul disco sono nella lingua originale della serie,\n  come i titoli dei film.\n\n  Senza chiave TMDB sui film si chiede a Wikidata, che non richiede\n  chiavi neppure lei; con la chiave Wikidata aggiunge ciò che manca a\n  TMDB.\n\n  Sugli anime si chiede anche ad AniList, che non richiede chiavi.\n\n  IMDb risponde da una base locale su questo computer: Opzioni → Metadati → Basi locali la scarica (circa 0,7 GB, per uso personale e non commerciale) e la aggiorna; senza la base IMDb non trova nulla. IMDb è l'ultima nell'elenco delle fonti dei film, quindi viene interrogata solo se le fonti prima di lei non hanno dato una risposta sicura.\n\n  Quali fonti interrogare, e in che ordine, si imposta in Opzioni →\n  Metadati. Le risposte di più fonti sullo stesso film diventano un\n  solo candidato. Un elenco vuoto vuol dire che il programma non\n  chiede a nessuno.\n\n  Le voci sicure possono andare senza la finestra del piano:\n  Opzioni → Scaffale → Riordino, oppure per una sola biblioteca nelle\n  sue impostazioni. Il resto aspetta il pulsante Mostra nel messaggio\n  dopo il riordino.\n\n  La scheda di un album interroga MusicBrainz, per titolo e artista o\n  per il numero nei tag dei file. Le copertine vengono dal Cover Art\n  Archive, i generi degli ascoltatori da ListenBrainz, e Wikidata e\n  Wikipedia completano album e film con ciò che manca altrove. Nessuna\n  richiede una chiave. «Fonti:» accanto a un suggerimento dice da dove\n  viene.\n\n  Il riordino di una biblioteca musicale interroga le stesse fonti\n  della scheda di un album. Un album va sotto Artista/Album (anno), le\n  sue tracce sotto «NN - Titolo». Con Plex le tracce dei dischi (CD1,\n  Disc 2) passano nella cartella dell'album con il numero del disco\n  davanti a quello della traccia; gli altri server leggono i dischi\n  dalle sottocartelle, che quindi restano. La copertina va in\n  folder.jpg, la descrizione in album.nfo.\n\n  Dati delle serie da TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dati sugli anime da AniList. https://anilist.co\n  Dati di film, serie e album da Wikidata (CC0).\n  https://www.wikidata.org\n  Dati musicali da MusicBrainz (CC0, generi CC BY-NC-SA).\n  https://musicbrainz.org\n  Copertine dal Cover Art Archive. https://coverartarchive.org\n  Generi degli ascoltatori da ListenBrainz. https://listenbrainz.org\n  Sintesi da Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Il riordino chiede a TMDB (The Movie Database) delle voci il cui\n  nome sul disco non dice tutto, e propone il titolo originale con\n  l'anno. Le risposte restano nella cartella .twa della biblioteca,\n  così sugli stessi file si chiede una volta sola.\n\n  TMDB richiede una chiave. La chiave è gratuita: crea un account\n  su themoviedb.org e chiedi una chiave nella parte API delle\n  impostazioni dell'account (themoviedb.org/settings/api). Inserisci\n  la chiave API (v3) o il token di accesso in lettura in Opzioni →\n  Chiavi. Senza chiave il piano conosce solo i nomi sul disco.\n\n  Sulle serie si chiede anche a TVmaze, che non richiede chiavi —\n  quindi senza chiave TMDB i film tengono i nomi sul disco, mentre le\n  serie ricevono comunque gli anni e i titoli degli episodi. I titoli\n  degli episodi sul disco sono nella lingua originale della serie,\n  come i titoli dei film.\n\n  Senza chiave TMDB sui film si chiede a Wikidata, che non richiede\n  chiavi neppure lei; con la chiave Wikidata aggiunge ciò che manca a\n  TMDB.\n\n  Sugli anime si chiede anche ad AniList, che non richiede chiavi.\n\n  IMDb risponde da una base locale su questo computer: Opzioni → Metadati → Basi locali la scarica (circa 0,7 GB, per uso personale e non commerciale) e la aggiorna; senza la base IMDb non trova nulla. IMDb è l'ultima nell'elenco delle fonti dei film, quindi viene interrogata solo se le fonti prima di lei non hanno dato una risposta sicura.\n\n  Quali fonti interrogare, e in che ordine, si imposta in Opzioni →\n  Metadati. Le risposte di più fonti sullo stesso film diventano un\n  solo candidato. Un elenco vuoto vuol dire che il programma non\n  chiede a nessuno.\n\n  Le voci sicure possono andare senza la finestra del piano:\n  Opzioni → Biblioteche → Riordino, oppure per una sola biblioteca nelle\n  sue impostazioni. Il resto aspetta il pulsante Mostra nel messaggio\n  dopo il riordino.\n\n  La scheda di un album interroga MusicBrainz, per titolo e artista o\n  per il numero nei tag dei file. Le copertine vengono dal Cover Art\n  Archive, i generi degli ascoltatori da ListenBrainz, e Wikidata e\n  Wikipedia completano album e film con ciò che manca altrove. Nessuna\n  richiede una chiave. «Fonti:» accanto a un suggerimento dice da dove\n  viene.\n\n  Il riordino di una biblioteca musicale interroga le stesse fonti\n  della scheda di un album. Un album va sotto Artista/Album (anno), le\n  sue tracce sotto «NN - Titolo». Con Plex le tracce dei dischi (CD1,\n  Disc 2) passano nella cartella dell'album con il numero del disco\n  davanti a quello della traccia; gli altri server leggono i dischi\n  dalle sottocartelle, che quindi restano. La copertina va in\n  folder.jpg, la descrizione in album.nfo.\n\n  Dati delle serie da TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dati sugli anime da AniList. https://anilist.co\n  Dati di film, serie e album da Wikidata (CC0).\n  https://www.wikidata.org\n  Dati musicali da MusicBrainz (CC0, generi CC BY-NC-SA).\n  https://musicbrainz.org\n  Copertine dal Cover Art Archive. https://coverartarchive.org\n  Generi degli ascoltatori da ListenBrainz. https://listenbrainz.org\n  Sintesi da Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Caselle",
     "mailed": "  Una casella collega due cartelle: quella in cui ti trovi (qui) e\n  un'altra (là). Comando → Caselle... le mostra e ne crea di nuove.\n\n  In uscita porta da qui a là, in entrata da là a qui, bidirezionale\n  in entrambi i sensi. Una cancellazione va nel cestino del lato che\n  raggiunge, e ogni sincronizzazione è una voce della cronologia: si\n  può annullare. Una cartella normale tiene cronologia e cestino nella\n  propria cartella .twa.\n\n  Quando entri in una casella o ci metti qualcosa con twa, la casella\n  guarda cosa attende e chiede. La finestra mostra entrambi i lati:\n  nuovi, modificati, cancellati, conflitti e file eseguibili. Nuovi e\n  modificati sono spuntati; cancellazioni, conflitti ed eseguibili li\n  spunti tu. Non ora lascia tutto com'è: il titolo del pannello dice\n  quanto attende, e Sincronizza ora nell'elenco chiede di nuovo.\n\n  Modalità: da sola porta i file nuovi e modificati senza chiedere\n  (mai gli eseguibili) e chiede per il resto; chiedi chiede sempre;\n  a mano conta soltanto.\n\n  Una casella a senso unico verso una biblioteca di film inserisce con\n  il piano, come F5 verso la biblioteca: riconosciuto, con i nomi della\n  disposizione e con NFO.\n",
     "chapter": {
@@ -825,7 +825,10 @@
       "sizes": "Formato dimensioni",
       "units": "Dividi dimensioni per",
       "prefixes": "Prefissi di unità",
-      "guard": "Pausa domande (ms)",
+      "popups": {
+        "title": "Finestre che si aprono da sole"
+      },
+      "guard": "Ignorano i tasti per (ms)",
       "about": "Cosa mostrano i pannelli dei file e in quale ordine."
     },
     "editor": {
@@ -837,7 +840,6 @@
     },
     "shortcuts": {
       "title": "Scorciatoie",
-      "about": "Tasti dei pannelli, dell'editor e del visualizzatore. F1 spiega come scriverli.",
       "panels": {
         "title": "Pannelli",
         "help": "Aiuto",
@@ -876,7 +878,8 @@
         "name": "Inserire il nome",
         "path": "Inserire il percorso",
         "older": "Comando precedente",
-        "newer": "Comando successivo"
+        "newer": "Comando successivo",
+        "about": "Tasti dei pannelli. F1 spiega come scriverli."
       },
       "editor": {
         "title": "Editor",
@@ -904,16 +907,18 @@
         "list": "Elenco finestre",
         "close": "Chiudi finestra",
         "help": "Aiuto",
-        "pull": "Barra dei menu"
+        "pull": "Barra dei menu",
+        "about": "Tasti dell'editor. F1 spiega come scriverli."
       },
       "viewer": {
-        "title": "Visualizzatore",
+        "title": "Visualizza",
         "help": "Aiuto",
         "quit": "Esci",
         "pause": "Pausa e riproduzione",
         "previous": "Fotogramma precedente",
         "next": "Fotogramma successivo",
-        "first": "Primo fotogramma"
+        "first": "Primo fotogramma",
+        "about": "Tasti del visualizzatore. F1 spiega come scriverli."
       }
     },
     "libraries": {
@@ -921,18 +926,25 @@
       "add": "Aggiungi...",
       "edit": "Modifica...",
       "forget": "Dimentica",
-      "about": "Le videoteche note al programma; ognuna tiene la propria cronologia sul disco."
+      "about": "Le biblioteche di film e di musica note al programma, ognuna con la sua cronologia sul disco, e sotto come funziona il pannello dentro una biblioteca."
     },
     "shelf": {
-      "title": "Scaffale",
+      "view": {
+        "title": "Cosa mostra il pannello"
+      },
       "confirm_erase": "Conferma l'eliminazione",
-      "least_room": "Spazio libero min. (MB)",
-      "only": "Solo voci riconosciute",
+      "least_room": "Lascia libero sul disco (MB)",
+      "only": "Mostra solo voci riconosciute",
       "columns": "Colonne",
-      "about": "Come lavora il pannello in una biblioteca: cosa mostra, quali colonne e quando chiede.",
+      "incoming": {
+        "title": "Copia e riordino"
+      },
       "drop": "Copia in una biblioteca",
       "recognize": "Cartelle simili a film",
-      "tidy": "Riordino"
+      "tidy": "Riordino",
+      "safety": {
+        "title": "Eliminazione e spazio libero"
+      }
     },
     "metadata": {
       "title": "Metadati",
@@ -951,14 +963,17 @@
     },
     "share": {
       "title": "Condivisione",
-      "about": "Condividere film con altri computer: avvio all’accesso, cosa non accettare mai e l’antivirus.",
+      "about": "Condividere file con altri computer: avvio all’accesso, cosa non accettare mai e l’antivirus.",
       "port": "Porta",
       "limit": "Limite di velocità (KB/s)",
       "discovery": "Server di rilevamento",
       "autostart": "Avvia all’accesso",
       "scan": "Analizza in arrivo",
       "blocked": "Mai accettare i file",
-      "largest": "Max GB (0: illimitato)"
+      "incoming": {
+        "title": "File in arrivo"
+      },
+      "largest": "File max (GB, 0 = nessun limite)"
     },
     "log": {
       "title": "Registro",
@@ -1483,7 +1498,7 @@
     "unpictured": "La locandina non si può mostrare: il file non è un'immagine."
   },
   "drop": {
-    "place": "Secondo la struttura",
+    "place": "Tramite il piano",
     "copy": "Copia semplice",
     "title": "Inserisci in: {}",
     "after": "Nella biblioteca",
@@ -1996,9 +2011,9 @@
     }
   },
   "scan": {
-    "auto": "da solo",
-    "ask": "chiedi prima",
-    "off": "mai"
+    "auto": "Automaticamente",
+    "ask": "Chiedi prima",
+    "off": "Mai"
   },
   "sweep": {
     "title": "Antivirus",

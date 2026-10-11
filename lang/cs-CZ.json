@@ -695,7 +695,7 @@
     "redo": "Opakování toho, co bylo vráceno",
     "destination": "Přechod na cestu, i na sdílenou síťovou složku",
     "sources": "Zdroje metadat",
-    "sourced": "  Uspořádání se ptá TMDB (The Movie Database) na položky, jejichž\n  název na disku neřekne vše, a navrhuje původní název s rokem.\n  Odpovědi si pamatuje ve složce .twa knihovny, takže na tytéž\n  soubory se ptá jen jednou.\n\n  TMDB vyžaduje klíč. Klíč je zdarma: založte si účet\n  na themoviedb.org a v nastavení účtu, v části API\n  (themoviedb.org/settings/api), požádejte o klíč. Klíč API (v3)\n  nebo přístupový token pro čtení zadejte v Nastavení → Klíče. Bez\n  klíče zná plán jen názvy z disku.\n\n  Na seriály se uspořádání ptá i služby TVmaze, která klíč\n  nevyžaduje — bez klíče TMDB si filmy ponechají názvy z disku,\n  ale seriály přesto dostanou roky a názvy dílů. Názvy dílů\n  na disku jsou v původním jazyce seriálu, stejně jako názvy filmů.\n\n  Bez klíče TMDB se uspořádání na filmy ptá služby Wikidata, která\n  klíč také nevyžaduje; s klíčem Wikidata doplní, co v TMDB chybí.\n\n  Na anime se uspořádání ptá také AniList, který klíč nevyžaduje.\n\n  IMDb odpovídá z místní databáze v tomto počítači: Nastavení → Metadata → Místní databáze ji stáhne (asi 0,7 GB, pro osobní a nekomerční použití) a obnoví; bez databáze IMDb nic nenajde. IMDb stojí na konci seznamu zdrojů filmů, takže se ho program ptá, jen když zdroje před ním nedaly jistou odpověď.\n\n  Kterých zdrojů se ptát a v jakém pořadí, určuje Nastavení →\n  Metadata. Odpovědi o tomtéž filmu z několika zdrojů se stanou\n  jedním kandidátem. Prázdný seznam znamená, že se program\n  neptá nikoho.\n\n  Jisté položky mohou projít bez okna plánu: Nastavení → Police →\n  Uspořádání, nebo zvlášť v nastavení knihovny. Zbytek čeká\n  na tlačítko Zobrazit ve zprávě po uspořádání.\n\n  Karta alba se ptá MusicBrainz — podle názvu a interpreta nebo podle\n  čísla ze štítků souborů. Obaly dává Cover Art Archive, žánry od\n  posluchačů ListenBrainz a Wikidata s Wikipedií doplňují alba i filmy\n  o to, co jinde chybí. Žádný z nich nepotřebuje klíč. Odkud nápověda\n  pochází, říká „Zdroje:“ u ní.\n\n  Uspořádání hudební knihovny se ptá stejných zdrojů jako karta alba.\n  Album jde pod Interpret/Album (rok), jeho skladby pod „NN - Název“.\n  Pod Plexem jdou skladby z disků (CD1, Disc 2) do složky alba\n  s číslem disku před číslem skladby; jiné servery čtou disky\n  z podsložek, takže ty zůstávají. Obal se uloží jako folder.jpg\n  a popis do album.nfo.\n\n  Data seriálů z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Data anime z AniList. https://anilist.co\n  Data filmů, seriálů a alb z Wikidata (CC0). https://www.wikidata.org\n  Hudební data z MusicBrainz (CC0, žánry CC BY-NC-SA).\n  https://musicbrainz.org\n  Obaly z Cover Art Archive. https://coverartarchive.org\n  Žánry od posluchačů z ListenBrainz. https://listenbrainz.org\n  Shrnutí z Wikipedie (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Uspořádání se ptá TMDB (The Movie Database) na položky, jejichž\n  název na disku neřekne vše, a navrhuje původní název s rokem.\n  Odpovědi si pamatuje ve složce .twa knihovny, takže na tytéž\n  soubory se ptá jen jednou.\n\n  TMDB vyžaduje klíč. Klíč je zdarma: založte si účet\n  na themoviedb.org a v nastavení účtu, v části API\n  (themoviedb.org/settings/api), požádejte o klíč. Klíč API (v3)\n  nebo přístupový token pro čtení zadejte v Nastavení → Klíče. Bez\n  klíče zná plán jen názvy z disku.\n\n  Na seriály se uspořádání ptá i služby TVmaze, která klíč\n  nevyžaduje — bez klíče TMDB si filmy ponechají názvy z disku,\n  ale seriály přesto dostanou roky a názvy dílů. Názvy dílů\n  na disku jsou v původním jazyce seriálu, stejně jako názvy filmů.\n\n  Bez klíče TMDB se uspořádání na filmy ptá služby Wikidata, která\n  klíč také nevyžaduje; s klíčem Wikidata doplní, co v TMDB chybí.\n\n  Na anime se uspořádání ptá také AniList, který klíč nevyžaduje.\n\n  IMDb odpovídá z místní databáze v tomto počítači: Nastavení → Metadata → Místní databáze ji stáhne (asi 0,7 GB, pro osobní a nekomerční použití) a obnoví; bez databáze IMDb nic nenajde. IMDb stojí na konci seznamu zdrojů filmů, takže se ho program ptá, jen když zdroje před ním nedaly jistou odpověď.\n\n  Kterých zdrojů se ptát a v jakém pořadí, určuje Nastavení →\n  Metadata. Odpovědi o tomtéž filmu z několika zdrojů se stanou\n  jedním kandidátem. Prázdný seznam znamená, že se program\n  neptá nikoho.\n\n  Jisté položky mohou projít bez okna plánu: Nastavení → Knihovny →\n  Uspořádání, nebo zvlášť v nastavení knihovny. Zbytek čeká\n  na tlačítko Zobrazit ve zprávě po uspořádání.\n\n  Karta alba se ptá MusicBrainz — podle názvu a interpreta nebo podle\n  čísla ze štítků souborů. Obaly dává Cover Art Archive, žánry od\n  posluchačů ListenBrainz a Wikidata s Wikipedií doplňují alba i filmy\n  o to, co jinde chybí. Žádný z nich nepotřebuje klíč. Odkud nápověda\n  pochází, říká „Zdroje:“ u ní.\n\n  Uspořádání hudební knihovny se ptá stejných zdrojů jako karta alba.\n  Album jde pod Interpret/Album (rok), jeho skladby pod „NN - Název“.\n  Pod Plexem jdou skladby z disků (CD1, Disc 2) do složky alba\n  s číslem disku před číslem skladby; jiné servery čtou disky\n  z podsložek, takže ty zůstávají. Obal se uloží jako folder.jpg\n  a popis do album.nfo.\n\n  Data seriálů z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Data anime z AniList. https://anilist.co\n  Data filmů, seriálů a alb z Wikidata (CC0). https://www.wikidata.org\n  Hudební data z MusicBrainz (CC0, žánry CC BY-NC-SA).\n  https://musicbrainz.org\n  Obaly z Cover Art Archive. https://coverartarchive.org\n  Žánry od posluchačů z ListenBrainz. https://listenbrainz.org\n  Shrnutí z Wikipedie (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Schránky",
     "mailed": "  Schránka spojuje dvě složky: tu, ve které stojíš (zde), a jinou\n  (tam). Příkaz → Schránky... je ukáže a založí nové.\n\n  Odchozí nese odsud tam, příchozí odtamtud sem, oboustranná oběma\n  směry. Smazání jde do koše strany, ke které dojde, a každá\n  synchronizace je záznam v historii — dá se vrátit. Obyčejná složka\n  drží historii a koš ve vlastní složce .twa.\n\n  Když vstoupíš do schránky nebo do ní něco vložíš přes twa, schránka\n  zjistí, co čeká, a zeptá se. Okno ukazuje obě strany: nové,\n  změněné, smazané, konflikty a spustitelné soubory. Nové a změněné\n  jsou zaškrtnuté; smazání, konflikty a spustitelné soubory\n  zaškrtáváš sám. Teď ne nechá vše, jak je — titulek panelu říká,\n  kolik čeká, a Synchronizovat teď v seznamu se zeptá znovu.\n\n  Režimy: sama přenese nové a změněné soubory bez ptaní (nikdy\n  spustitelné) a na zbytek se zeptá; ptát se ptá vždy; ručně jen\n  počítá.\n\n  Jednostranná schránka do filmové knihovny vkládá plánem, jako F5\n  do knihovny: s rozpoznáním, názvy podle rozvržení a NFO.\n",
     "chapter": {
@@ -819,13 +819,16 @@
       "hidden": "Zobrazit skryté",
       "sort": "Výchozí řazení",
       "reverse": "Obráceně",
-      "exact": "Rozlišovat velikost písmen",
+      "exact": "Rozlišovat velká/malá",
       "runnable": "Spustitelné první",
       "columns": "Sloupce",
       "sizes": "Formát velikostí",
       "units": "Dělit velikosti",
       "prefixes": "Předpony jednotek",
-      "guard": "Prodleva otázek (ms)",
+      "popups": {
+        "title": "Okna, která se objeví sama"
+      },
+      "guard": "Nereagují na klávesy (ms)",
       "about": "Co ukazují panely souborů a v jakém pořadí."
     },
     "editor": {
@@ -837,7 +840,6 @@
     },
     "shortcuts": {
       "title": "Zkratky",
-      "about": "Klávesy panelů, editoru a prohlížeče. Jak je zapsat, řekne F1.",
       "panels": {
         "title": "Panely",
         "help": "Nápověda",
@@ -876,7 +878,8 @@
         "name": "Vložit název",
         "path": "Vložit cestu",
         "older": "Předchozí příkaz",
-        "newer": "Další příkaz"
+        "newer": "Další příkaz",
+        "about": "Klávesy panelů. Jak je zapsat, řekne F1."
       },
       "editor": {
         "title": "Editor",
@@ -904,7 +907,8 @@
         "list": "Seznam oken",
         "close": "Zavřít okno",
         "help": "Nápověda",
-        "pull": "Lišta nabídky"
+        "pull": "Lišta nabídky",
+        "about": "Klávesy editoru. Jak je zapsat, řekne F1."
       },
       "viewer": {
         "title": "Prohlížeč",
@@ -913,7 +917,8 @@
         "pause": "Pauza a přehrávání",
         "previous": "Předchozí snímek",
         "next": "Další snímek",
-        "first": "První snímek"
+        "first": "První snímek",
+        "about": "Klávesy prohlížeče. Jak je zapsat, řekne F1."
       }
     },
     "libraries": {
@@ -921,18 +926,25 @@
       "add": "Přidat...",
       "edit": "Upravit...",
       "forget": "Zapomenout",
-      "about": "Filmové knihovny známé programu; každá si na disku vede vlastní historii."
+      "about": "Filmové a hudební knihovny známé programu, každá s vlastní historií na disku, a pod nimi to, jak v knihovně funguje panel."
     },
     "shelf": {
-      "title": "Police",
+      "view": {
+        "title": "Co panel ukazuje"
+      },
       "confirm_erase": "Potvrzovat mazání",
-      "least_room": "Min. volné místo (MB)",
-      "only": "Jen rozpoznané položky",
+      "least_room": "Nechat volné na disku (MB)",
+      "only": "Ukazovat jen rozpoznané položky",
       "columns": "Sloupce",
-      "about": "Jak panel funguje v knihovně: co ukazuje, jaké sloupce a kdy se ptá.",
+      "incoming": {
+        "title": "Kopírování a uspořádání"
+      },
       "drop": "Kopírování do knihovny",
       "recognize": "Složky s filmy",
-      "tidy": "Uspořádání"
+      "tidy": "Uspořádání",
+      "safety": {
+        "title": "Mazání a volné místo"
+      }
     },
     "metadata": {
       "title": "Metadata",
@@ -951,14 +963,17 @@
     },
     "share": {
       "title": "Sdílení",
-      "about": "Sdílení filmů s jinými počítači: spuštění po přihlášení, co nepřijímat a antivirus.",
+      "about": "Sdílení souborů s jinými počítači: spuštění po přihlášení, co nepřijímat a antivirus.",
       "port": "Port",
       "limit": "Omezení rychlosti (KB/s)",
       "discovery": "Vyhledávací servery",
       "autostart": "Spouštět po přihlášení",
-      "scan": "Skenovat příchozí soubory",
+      "scan": "Skenovat příchozí",
       "blocked": "Nikdy nepřijímat soubory",
-      "largest": "Max. soubor (GB, 0: vše)"
+      "incoming": {
+        "title": "Příchozí soubory"
+      },
+      "largest": "Max. soubor (GB, 0 = bez omezení)"
     },
     "log": {
       "title": "Protokol",
@@ -1483,7 +1498,7 @@
     "unpictured": "Plakát nelze zobrazit: soubor není obrázek."
   },
   "drop": {
-    "place": "Umístit dle rozvržení",
+    "place": "Přes plán",
     "copy": "Prosté kopírování",
     "title": "Vložení do: {}",
     "after": "V knihovně",
@@ -1996,9 +2011,9 @@
     }
   },
   "scan": {
-    "auto": "samo",
-    "ask": "nejdřív se ptát",
-    "off": "nikdy"
+    "auto": "Automaticky",
+    "ask": "Nejdřív se ptát",
+    "off": "Nikdy"
   },
   "sweep": {
     "title": "Antivirus",
