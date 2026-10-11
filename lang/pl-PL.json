@@ -1069,6 +1069,7 @@
       "keyless": "Bez klucza {} filmy znane są tylko z nazw na dysku.",
       "refused": "{} nie przyjęło klucza.",
       "broken": "{} nie odpowiada — pozycje zostały na rozpoznaniu z dysku.",
+      "answered": "{} odpowiada błędem HTTP {} — pozycje zostały na rozpoznaniu z dysku.",
       "secured": "{}: {} Pozycje zostały na rozpoznaniu z dysku."
     },
     "rejected": "{} · żaden z kandydatów {} — wybór ręczny",

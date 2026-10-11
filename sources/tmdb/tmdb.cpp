@@ -680,7 +680,7 @@ private:
                 throw SourceTrouble{SourceTrouble::Why::refused, "TMDB refused the key."};
             }
 
-            if (got.status != 200) throw broken("TMDB answered " + std::to_string(got.status) + ".");
+            if (got.status != 200) throw kit::answered("TMDB", got.status);
 
             return got;
         });

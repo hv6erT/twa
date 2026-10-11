@@ -66,6 +66,7 @@ struct Hitch {
     std::string said;
     talcite::net::TlsTrouble::Why secure = talcite::net::TlsTrouble::Why::other;
     std::string host{};
+    std::optional<int> status{};
 
     friend bool operator==(const Hitch&, const Hitch&) = default;
 };

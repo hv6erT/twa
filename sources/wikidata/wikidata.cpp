@@ -515,7 +515,7 @@ private:
         const auto self = shared_from_this();
 
         return queue_.pulled(kit::requested(host, std::move(target))).then([self](const talcite::net::Response& got) {
-            if (got.status != 200) throw broken("Wikidata answered " + std::to_string(got.status) + ".");
+            if (got.status != 200) throw kit::answered("Wikidata", got.status);
 
             json::Value made;
 

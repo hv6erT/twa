@@ -2112,12 +2112,15 @@ std::size_t undecided(const Plan& plan) {
 }
 
 // Records a problem with a source in the plan, once per source and reason. The reason is the
-// source's refusal, and for a TLS handshake for which the adapter gave a reason, that reason too,
-// together with the server's name, because the dialog mentions it.
+// source's refusal with the HTTP status of its answer, when there was one, and for a TLS handshake
+// for which the adapter gave a reason, that reason too, together with the server's name, because the
+// dialog mentions them.
 void hindered(Plan& plan, std::string source, const std::exception& why) {
     const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
 
     Hitch made{.source = std::move(source), .why = trouble != nullptr ? trouble->why() : SourceTrouble::Why::broken, .said = why.what()};
+
+    if (trouble != nullptr) made.status = trouble->status();
 
     if (const talcite::net::TlsTrouble* tls = insecure(why)) {
         made.secure = tls->why();

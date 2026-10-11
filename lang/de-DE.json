@@ -1069,6 +1069,7 @@
       "keyless": "Ohne {}-Schlüssel sind Filme nur unter ihren Namen auf der Festplatte bekannt.",
       "refused": "{} hat den Schlüssel abgelehnt.",
       "broken": "{} antwortet nicht — die Einträge bleiben, wie von der Festplatte erkannt.",
+      "answered": "{} antwortete mit HTTP-Fehler {} — die Einträge bleiben bei der Erkennung von der Festplatte.",
       "secured": "{}: {} Die Einträge bleiben, wie von der Festplatte erkannt."
     },
     "rejected": "{} · keiner der Kandidaten von {} — von Hand gewählt",

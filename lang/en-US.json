@@ -1069,6 +1069,7 @@
       "keyless": "Without a {} key films are known only by their names on disk.",
       "refused": "{} refused the key.",
       "broken": "{} does not answer — the items stay as recognized from disk.",
+      "answered": "{} answered with HTTP error {} — the items stay as recognized from disk.",
       "secured": "{}: {} The items stay as recognized from disk."
     },
     "rejected": "{} · none of the candidates from {} — chosen by hand",

@@ -1069,6 +1069,7 @@
       "keyless": "Zonder {}-sleutel zijn films alleen bekend onder hun namen op schijf.",
       "refused": "{} heeft de sleutel geweigerd.",
       "broken": "{} antwoordt niet — de items blijven zoals herkend van schijf.",
+      "answered": "{} antwoordde met HTTP-fout {} — de items blijven zoals herkend van de schijf.",
       "secured": "{}: {} De items blijven zoals herkend van schijf."
     },
     "rejected": "{} · geen van de kandidaten van {} — met de hand gekozen",

@@ -90,7 +90,7 @@ public:
         return queue_.pulled(std::move(request)).then([](talcite::net::Response got) {
             if (got.status == 404) throw broken("The Cover Art Archive has no cover for this album.");
 
-            if (got.status != 200) throw broken("The Cover Art Archive answered " + std::to_string(got.status) + ".");
+            if (got.status != 200) throw kit::answered("The Cover Art Archive", got.status);
 
             return std::move(got.body);
         });

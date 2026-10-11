@@ -1069,6 +1069,7 @@
       "keyless": "Bez klíče {} jsou filmy známy jen podle názvů na disku.",
       "refused": "{} klíč nepřijala.",
       "broken": "{} neodpovídá — položky zůstávají rozpoznané jen z disku.",
+      "answered": "{} odpověděl chybou HTTP {} — položky zůstaly u rozpoznání z disku.",
       "secured": "{}: {} Položky zůstávají rozpoznané jen z disku."
     },
     "rejected": "{} · žádný z kandidátů z {} — vybráno ručně",

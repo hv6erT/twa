@@ -399,13 +399,15 @@ Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
 
 }
 
-// Source troubles stand above the view, each with its own sentence naming the source, and the view
-// and the status line stay below them. A plan without troubles has nothing above the view.
+// Source troubles stand above the view, each with its own sentence naming the source (and the HTTP
+// status, when the server answered with an error), and the view and the status line stay below
+// them. A plan without troubles has nothing above the view.
 TRIAL("Plan: source troubles stand above the view, each with its own sentence") {
     Stage stage{drawn({doubtful("zodiac.mkv", "Zodiac", 2007)},
                       {Hitch{"TMDB", SourceTrouble::Why::keyless, "There is no TMDB key."},
                        Hitch{"Atrapa", SourceTrouble::Why::refused, "No."},
                        Hitch{"Inna", SourceTrouble::Why::broken, "Down."},
+                       Hitch{"TVmaze", SourceTrouble::Why::broken, "TVmaze answered 429.", talcite::net::TlsTrouble::Why::other, {}, 429},
                        Hitch{"Wikidata", SourceTrouble::Why::broken, "Refused.", talcite::net::TlsTrouble::Why::ciphers,
                              "query.wikidata.org"}})};
 
@@ -414,6 +416,7 @@ TRIAL("Plan: source troubles stand above the view, each with its own sentence") 
     ought(anywhere(seen, "Without a TMDB key films are known only by their names on disk."));
     ought(anywhere(seen, "Atrapa refused the key."));
     ought(anywhere(seen, "Inna does not answer — the items stay as recognized from disk."));
+    ought(anywhere(seen, "TVmaze answered with HTTP error 429 — the items stay as recognized from disk."));
     ought(anywhere(seen, "Wikidata: This system does not know the ciphers query.wikidata.org requires. The"));
     ought(anywhere(seen, "To confirm (1)"));
     ought(anywhere(seen, "Zodiac (2007) · recognized from the file name, certainty low"));
@@ -447,9 +450,9 @@ TRIAL("Plan: source troubles stand above the view, each with its own sentence") 
     for (int y = 0; y < narrow.size().high; ++y)
         if (read(narrow, y).find("disk.") != std::string::npos) ++ends;
 
-    // Three sentences end with "disk.": the missing key, the source that does not answer, and the
-    // refused handshake.
-    same(ends, 3);
+    // Four sentences end with "disk.": the missing key, the source that does not answer, the one
+    // that answered with an error, and the refused handshake.
+    same(ends, 4);
     ought(anywhere(narrow, "║Without a TMDB key"));
     ought(!anywhere(narrow, "Without a TMDB key films are known only by their names on disk."));
 
@@ -459,6 +462,20 @@ TRIAL("Plan: source troubles stand above the view, each with its own sentence") 
 
     ought(!anywhere(quiet, "key"));
     ought(!anywhere(quiet, "does not answer"));
+}
+
+// A source that answered with an HTTP error passes the status on, and the plan keeps it with the
+// trouble; a trouble without an answer has none.
+TRIAL("Plan: the HTTP status of a source's answer reaches the plan's trouble") {
+    Plan plan;
+
+    hindered(plan, "Wikidata", SourceTrouble{SourceTrouble::Why::broken, "Wikidata answered 403.", 403});
+    hindered(plan, "TVmaze", SourceTrouble{SourceTrouble::Why::broken, "TVmaze is silent."});
+
+    same(plan.hitches.size(), std::size_t{2});
+    ought(plan.hitches[0].status == std::optional<int>{403});
+    same(plan.hitches[0].said, std::string{"Wikidata answered 403."});
+    ought(!plan.hitches[1].status.has_value());
 }
 
 // The origin line: an item following a candidate chosen by the program says which one, from where,

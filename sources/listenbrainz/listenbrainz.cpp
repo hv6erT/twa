@@ -123,7 +123,7 @@ public:
 
         return queue_.pulled(kit::requested(host, "/1/metadata/release_group/?release_group_mbids=" + kit::encoded(group) + "&inc=tag"))
             .then([self, group](const talcite::net::Response& got) {
-                if (got.status != 200) throw broken("ListenBrainz answered " + std::to_string(got.status) + ".");
+                if (got.status != 200) throw kit::answered("ListenBrainz", got.status);
 
                 json::Value made;
 

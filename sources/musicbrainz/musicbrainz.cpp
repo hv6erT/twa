@@ -286,7 +286,7 @@ private:
             try {
                 made = self->codec_.decoded(got.body);
             } catch (const std::exception&) {
-                if (got.status != 200) throw broken("MusicBrainz answered " + std::to_string(got.status) + ".");
+                if (got.status != 200) throw kit::answered("MusicBrainz", got.status);
 
                 throw broken("MusicBrainz answered with something that is not JSON.");
             }

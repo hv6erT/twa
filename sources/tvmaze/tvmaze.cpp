@@ -416,7 +416,7 @@ private:
     // broken exchange.
     [[nodiscard]] talcite::Promise<talcite::net::Response> pulled(talcite::net::Request request) {
         return queue_.pulled(std::move(request)).then([](talcite::net::Response got) {
-            if (got.status != 200) throw broken("TVmaze answered " + std::to_string(got.status) + ".");
+            if (got.status != 200) throw kit::answered("TVmaze", got.status);
 
             return got;
         });

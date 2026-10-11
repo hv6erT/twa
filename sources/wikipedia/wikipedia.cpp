@@ -172,7 +172,7 @@ private:
         const auto self = shared_from_this();
 
         return queue_.pulled(kit::requested(on, std::move(target))).then([self](const talcite::net::Response& got) {
-            if (got.status != 200) throw broken("Wikipedia answered " + std::to_string(got.status) + ".");
+            if (got.status != 200) throw kit::answered("Wikipedia", got.status);
 
             try {
                 return self->codec_.decoded(got.body);

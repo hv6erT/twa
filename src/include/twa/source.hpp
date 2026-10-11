@@ -48,12 +48,15 @@ class SourceTrouble : public talcite::Trouble {
 public:
     enum class Why : std::uint8_t { keyless, refused, broken };
 
-    SourceTrouble(Why why, const std::string& said);
+    SourceTrouble(Why why, const std::string& said, std::optional<int> status = std::nullopt);
 
     [[nodiscard]] Why why() const { return why_; }
 
+    [[nodiscard]] std::optional<int> status() const;
+
 private:
     Why why_;
+    std::optional<int> status_;
 };
 
 [[nodiscard]] const talcite::net::TlsTrouble* insecure(const std::exception& why);

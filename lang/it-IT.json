@@ -1069,6 +1069,7 @@
       "keyless": "Senza chiave {} i film sono noti solo con i nomi sul disco.",
       "refused": "{} ha rifiutato la chiave.",
       "broken": "{} non risponde — le voci restano come riconosciute dal disco.",
+      "answered": "{} ha risposto con l’errore HTTP {}: le voci restano come riconosciute dal disco.",
       "secured": "{}: {} Le voci restano come riconosciute dal disco."
     },
     "rejected": "{} · nessuno dei candidati da {} — scelto a mano",

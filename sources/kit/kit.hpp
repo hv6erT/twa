@@ -37,6 +37,8 @@ private:
 
 [[nodiscard]] shelf::SourceTrouble broken(const std::string& said);
 
+[[nodiscard]] shelf::SourceTrouble answered(std::string_view source, int status);
+
 [[nodiscard]] talcite::net::Request requested(std::string_view host, std::string target);
 
 [[nodiscard]] std::string encoded(std::string_view text);

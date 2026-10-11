@@ -144,7 +144,11 @@ private:
 }
 
 // A failure of a source, with its kind and the message for the user.
-SourceTrouble::SourceTrouble(Why why, const std::string& said) : talcite::Trouble(said), why_(why) {}
+SourceTrouble::SourceTrouble(Why why, const std::string& said, std::optional<int> status)
+    : talcite::Trouble(said), why_(why), status_(status) {}
+
+// The HTTP status of the answer that broke the exchange, when the source got one.
+std::optional<int> SourceTrouble::status() const { return status_; }
 
 // The TLS handshake failure for which the adapter could give a reason (ciphers, trust, expiry,
 // name), or null. A failure without a reason is reported like any other broken exchange with the

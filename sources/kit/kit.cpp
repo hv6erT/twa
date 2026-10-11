@@ -5,6 +5,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <string>
 #include <system_error>
 #include <utility>
 
@@ -169,6 +170,13 @@ talcite::Promise<talcite::net::Response> Queue::pulled(talcite::net::Request req
 // A broken exchange with the source's own description: the only refusal a source without a key
 // knows.
 shelf::SourceTrouble broken(const std::string& said) { return shelf::SourceTrouble{shelf::SourceTrouble::Why::broken, said}; }
+
+// A broken exchange because the source answered with another HTTP status than 200: the status goes
+// with it, so the plan can say what the server answered (403 is a refusal, 429 too many questions).
+shelf::SourceTrouble answered(std::string_view source, int status) {
+    return shelf::SourceTrouble{shelf::SourceTrouble::Why::broken,
+                                std::string{source} + " answered " + std::to_string(status) + ".", status};
+}
 
 // A GET request over HTTPS to port 443 that asks for JSON, which is how every source asks. A source
 // that wants an image removes the Accept header.

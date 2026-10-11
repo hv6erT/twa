@@ -172,12 +172,18 @@ target_link_libraries(twad PRIVATE twa-core talcite-pugixml ${TWA_CIPHER})
 add_dependencies(twa twad)
 
 # Contact in the User-Agent, which reads "twa/VERSION (CONTACT)": Wikimedia requires one from
-# everyone who queries its API and applies the tightest rate limit without it. Whoever builds the
-# program sets it to a web or e-mail address. It is empty by default, because the program sends no
-# one's data without the knowledge of whoever built it.
-set(TWA_CONTACT "" CACHE STRING "Contact in the User-Agent of requests to metadata sources (web or e-mail address)")
+# everyone who queries its API, limits requests without it the hardest and refuses them with 403
+# or 429. Whoever builds the program may set a web or e-mail address of their own; left empty, the
+# contact is the project's page, which names no person.
+set(TWA_CONTACT "" CACHE STRING "Contact in the User-Agent of requests to metadata sources (web or e-mail address; empty: the project's page)")
 
-target_compile_definitions(twa PRIVATE TWA_CONTACT="${TWA_CONTACT}")
+set(twa_contact "${TWA_CONTACT}")
+
+if(twa_contact STREQUAL "")
+    set(twa_contact "https://github.com/hv6erT/twa")
+endif()
+
+target_compile_definitions(twa PRIVATE TWA_CONTACT="${twa_contact}")
 
 # Windows manifest: paths longer than 260 characters without the `\\?\` prefix (`longPathAware`,
 # when the system has LongPathsEnabled on), UTF-8 as the process's ANSI code page (`activeCodePage`,

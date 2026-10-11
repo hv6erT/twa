@@ -418,6 +418,14 @@ std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said) {
             continue;
         }
 
+        // A server that answered, but not with the data: its HTTP status says why (403 a refusal,
+        // 429 too many questions), so the sentence carries it.
+        if (one.why == shelf::SourceTrouble::Why::broken && one.status) {
+            made += filled(said.get("plan", "hitch", "answered"), {one.source, std::to_string(*one.status)});
+
+            continue;
+        }
+
         const char* key = one.why == shelf::SourceTrouble::Why::keyless   ? "keyless"
                           : one.why == shelf::SourceTrouble::Why::refused ? "refused"
                                                                            : "broken";
@@ -934,9 +942,17 @@ std::string reported(const shelf::Plan& plan) {
     }
 
     const auto tidy = std::count_if(plan.placements.begin(), plan.placements.end(),
-                                    [](const shelf::Placement& one) { return one.standing == shelf::Standing::tidy; });
+                                    [](const shelf::Placement& one) { return one.standing == shelf::Standing::tidy && !one.twin; });
 
     if (tidy > 0) made += "\n" + filled(said.get(branch(plan.cause), "tidy"), {std::to_string(tidy)}) + "\n";
+
+    // The sources' problems, as the dialog says them, and each with the source's own words, which
+    // the dialog leaves out: the report is where the reason can be looked up.
+    if (!plan.hitches.empty()) {
+        made += "\n" + hitched(plan.hitches, said) + "\n";
+
+        for (const shelf::Hitch& one : plan.hitches) made += "  " + one.source + ": " + one.said + "\n";
+    }
 
     return made;
 }

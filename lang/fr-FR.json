@@ -1069,6 +1069,7 @@
       "keyless": "Sans clé {}, les films ne sont connus que par leurs noms sur le disque.",
       "refused": "{} a refusé la clé.",
       "broken": "{} ne répond pas — les éléments restent tels que reconnus sur le disque.",
+      "answered": "{} a répondu par l’erreur HTTP {} — les éléments restent tels que reconnus sur le disque.",
       "secured": "{} : {} Les éléments restent tels que reconnus sur le disque."
     },
     "rejected": "{} · aucun des candidats de {} — choisi à la main",
