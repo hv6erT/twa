@@ -1303,6 +1303,8 @@
     "clashing": "Conflictos ({}) — ya hay algo ahí",
     "unknown": "Desconocidos ({}) — llegan tal cual",
     "tidy": "Ya ahí ({})",
+    "twin": "Ya en la biblioteca ({}) — copias idénticas, no se traen",
+    "twinned": "Hay una copia idéntica en la biblioteca: {}",
     "carry": {
       "text": "Depositar: {}",
       "key": "D"

@@ -9,6 +9,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <tuple>
@@ -17,6 +18,7 @@
 
 #include "talcite/fs.hpp"
 #include "albums.hpp"
+#include "den.hpp"
 #include "drafts.hpp"
 #include "names.hpp"
 #include "probes.hpp"
@@ -951,6 +953,103 @@ bool same_bytes(const stdfs::path& one, const stdfs::path& two) {
     return true;
 }
 
+// The files of the library whose size is one of `sizes`, by size, with paths relative to the root;
+// `.twa` is left out. A file coming in is compared only with these, since a copy has its size to the
+// byte, and a library rarely holds two files of one size that are not copies.
+std::multimap<std::uintmax_t, stdfs::path> sized_in(const stdfs::path& root, const std::set<std::uintmax_t>& sizes) {
+    std::multimap<std::uintmax_t, stdfs::path> made;
+
+    for (const talcite::fs::Entry& one : talcite::fs::walk(root).await()) {
+        if (one.kind != talcite::fs::Kind::file || !sizes.contains(one.size)) continue;
+
+        const stdfs::path relative = one.where.lexically_normal().lexically_relative(root.lexically_normal());
+
+        if (relative.empty() || *relative.begin() == ".." || inside_den(relative)) continue;
+
+        made.emplace(one.size, relative);
+    }
+
+    return made;
+}
+
+// The films of a drop that the library already holds, byte for byte (`same_bytes`), wherever and
+// under whatever name: in another folder, in a genre folder, or not tidied yet. Such an item gets
+// the copy standing in the library as its `twin`, and `settle_dropped` brings nothing of it, so the
+// library does not get a second copy under a new name. An item is a twin only when every one of
+// its videos (versions, parts) is; a series is not looked at, since it adds episode by episode. A
+// file of that size standing where the item goes is left to `faced`, which brings what is new beside
+// it. The item's own file, when it is dropped from inside the library, is no copy of itself; a hard
+// link elsewhere in the library is, because the library already shows it.
+void twinned(const Library& on, Plan& plan) {
+    std::map<std::size_t, std::vector<std::pair<stdfs::path, std::uintmax_t>>> videos;
+    std::set<std::uintmax_t> sizes;
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        const Placement& one = plan.placements[at];
+
+        if (serialized(one)) continue;
+
+        std::vector<std::pair<stdfs::path, std::uintmax_t>> these;
+
+        for (const Member& member : members_of(one.from, one.along)) {
+            std::error_code why;
+
+            const std::uintmax_t size = stdfs::file_size(member.video, why);
+
+            if (why || size == 0) {
+                these.clear();
+
+                break;
+            }
+
+            these.emplace_back(member.video, size);
+        }
+
+        if (these.empty()) continue;
+
+        for (const auto& [video, size] : these) sizes.insert(size);
+
+        videos.emplace(at, std::move(these));
+    }
+
+    if (sizes.empty()) return;
+
+    const std::multimap<std::uintmax_t, stdfs::path> library = sized_in(on.root, sizes);
+
+    for (const auto& [at, these] : videos) {
+        std::set<stdfs::path> aims;
+
+        for (const stdfs::path& one : targets(plan.placements[at])) aims.insert(one.lexically_normal());
+
+        std::optional<stdfs::path> first;
+
+        for (const auto& [video, size] : these) {
+            if (unwanted()) return;
+
+            std::optional<stdfs::path> found;
+            bool aimed = false;
+
+            for (auto [one, end] = library.equal_range(size); one != end && !found && !aimed; ++one) {
+                const stdfs::path there = on.root / one->second;
+
+                aimed = aims.contains(one->second.lexically_normal());
+
+                if (!aimed && there.lexically_normal() != video.lexically_normal() && same_bytes(video, there)) found = one->second;
+            }
+
+            if (!found) {
+                first.reset();
+
+                break;
+            }
+
+            if (!first) first = found;
+        }
+
+        plan.placements[at].twin = first;
+    }
+}
+
 // The label of a version of a film, from the name of its file: the resolution when the name has
 // one (1080p, 2160p, 4K), otherwise the first release tag (BluRay, WEB-DL), otherwise "2". Jellyfin
 // and Plex take the files "Heat (1995).mkv" and "Heat (1995) - 1080p.mkv" in one folder as two
@@ -1138,6 +1237,12 @@ void settle_dropped(Plan& plan) {
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
+
+        // A film the library already holds byte for byte (`twinned`) brings nothing.
+        if (one.twin) {
+            one.present = true;
+            one.steps.clear();
+        }
 
         if (one.chosen && !one.steps.empty()) wanted[at] = Standing::certain;
         else if (one.recognition) wanted[at] = standing_of(*one.recognition);
@@ -1736,6 +1841,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         }
 
         for (Placement& one : gathered(std::move(serials), on, true)) made.placements.push_back(redrawn(on, std::move(one)));
+
+        twinned(on, made);
 
         settle(on, made);
 

@@ -52,6 +52,7 @@ struct Placement {
     Rivalry rivalry = Rivalry::version;
     bool present = false;
     std::filesystem::path content{};
+    std::optional<std::filesystem::path> twin{};
 };
 
 struct Clash {

@@ -1303,6 +1303,8 @@
     "clashing": "Conflicten ({}) — daar staat al iets",
     "unknown": "Onbekend ({}) — ze komen ongewijzigd binnen",
     "tidy": "Al daar ({})",
+    "twin": "Al in de bibliotheek ({}) — identieke kopieën, worden niet binnengehaald",
+    "twinned": "Een identieke kopie staat in de bibliotheek: {}",
     "carry": {
       "text": "Toevoegen: {}",
       "key": "T"

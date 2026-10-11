@@ -134,21 +134,25 @@ struct Section {
     const char* role;
     bool tickable;
     bool rivals;
+    bool twins = false;
 };
 
 // Items to confirm stand in two sections: those waiting for a candidate, and the films a drop
 // found in the library in another version (`Placement::rival`), which wait for another answer.
-constexpr std::array<Section, 5> sections{{
+// Items in order are only counted, except the films a drop found in the library byte for byte
+// elsewhere (`Placement::twin`): those show where the copy lies, since nothing of them comes in.
+constexpr std::array<Section, 6> sections{{
     {shelf::Standing::certain, "certain", "", true, false},
     {shelf::Standing::doubtful, "doubtful", "twa.plan.doubtful", true, false},
     {shelf::Standing::doubtful, "rival", "twa.plan.doubtful", true, true},
     {shelf::Standing::clashing, "clashing", "twa.plan.clash", false, false},
     {shelf::Standing::unknown, "unknown", "twa.plan.unknown", false, false},
+    {shelf::Standing::tidy, "twin", "twa.plan.unknown", false, false, true},
 }};
 
 // Whether the item belongs to the section.
 bool sectioned(const shelf::Placement& one, const Section& section) {
-    return one.standing == section.standing && one.rival.has_value() == section.rivals;
+    return one.standing == section.standing && one.rival.has_value() == section.rivals && one.twin.has_value() == section.twins;
 }
 
 // The section heading with its count of items, the same for the dialog and the report. A drop,
@@ -263,6 +267,9 @@ std::string whence_of(const shelf::Candidate& one, const Lang& said) {
 // disk.
 std::string described(const shelf::Placement& one, const shelf::Plan& plan, const Lang& said) {
     const shelf::Cause cause = plan.cause;
+
+    // A film the library already holds byte for byte: where.
+    if (one.twin) return filled(said.get("drop", "twinned"), {spelled(*one.twin)});
 
     // A clash is always at the item's destination: the plan gathers clashes by `to`. A series has
     // episode clashes, told below as a count.
@@ -476,6 +483,11 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
 // creation, a return to the trash) is a row with only the left side, and one taken out of the trash
 // a row with only the right side. An item without a move (unknown) is a single row "stays".
 std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause) {
+    // A film the library already holds: what was pointed at, beside the copy that stands there.
+    if (one.twin)
+        return {talcite::ui::DiffRow{talcite::ui::DiffSide{spelled(one.from.filename()), {}, std::nullopt},
+                                     talcite::ui::DiffSide{spelled(*one.twin), {}, std::nullopt}}};
+
     if (cause == shelf::Cause::drop) return brought_rows(one);
 
     std::optional<std::size_t> main;
@@ -678,10 +690,11 @@ struct PlanDialog::Held {
 
             if (these.empty()) continue;
 
-            // A drop ticks everything except clashes: unknown items and items to confirm land too, as
-            // they are, because that is why the user dropped them.
+            // A drop ticks everything except clashes and copies the library holds: unknown items and
+            // items to confirm land too, as they are, because that is why the user dropped them.
             const bool dropping = plan.cause == shelf::Cause::drop;
-            const bool tickable = section.tickable || (dropping && section.standing != shelf::Standing::clashing);
+            const bool tickable =
+                section.tickable || (dropping && section.standing != shelf::Standing::clashing && !section.twins);
 
             // That Enter opens the candidates is said once, at the heading of the items to confirm,
             // when tidying with a search at hand; a drop says it in its own heading.
@@ -723,7 +736,7 @@ struct PlanDialog::Held {
 
         const auto tidy = static_cast<std::size_t>(
             std::count_if(plan.placements.begin(), plan.placements.end(),
-                          [](const shelf::Placement& one) { return one.standing == shelf::Standing::tidy; }));
+                          [](const shelf::Placement& one) { return one.standing == shelf::Standing::tidy && !one.twin; }));
 
         if (tidy > 0) {
             hunks->push_back(

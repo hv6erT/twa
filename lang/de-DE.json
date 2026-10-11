@@ -1303,6 +1303,8 @@
     "clashing": "Kollisionen ({}) — dort steht schon etwas",
     "unknown": "Unbekannt ({}) — sie landen unverändert",
     "tidy": "Schon dort ({})",
+    "twin": "Schon in der Bibliothek ({}) — identische Kopien, werden nicht übernommen",
+    "twinned": "Eine identische Kopie liegt in der Bibliothek: {}",
     "carry": {
       "text": "Einwerfen: {}",
       "key": "E"

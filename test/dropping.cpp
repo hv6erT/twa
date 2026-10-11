@@ -510,6 +510,61 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
     same(inside(ground.down / "Heat (1995).mkv"), std::string{"wideo"});
 }
 
+// A film the library holds somewhere else byte for byte (not tidied yet, in another folder) does
+// not come in a second time: the item is in order, shows where the copy lies, and nothing of it is
+// carried out. A file of the same size with other bytes is no copy and comes as usual.
+TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, another of its size does") {
+    const Ground ground{"twa-wrzut-blizniak"};
+
+    put(ground.root, "Nieposortowane/heat.mkv", "wideo heat");
+    put(ground.root, "Nieposortowane/alien.mkv", "wideo xxxx");
+
+    const stdfs::path heat = put(ground.down, "Heat (1995).mkv", "wideo heat");
+    const stdfs::path alien = put(ground.down, "Alien (1979).mkv", "wideo obcy");
+
+    const Plan plan = dropped(ground.on, {heat, alien}, ground.root, false, coded()).await();
+
+    const Placement& twin = from(plan, heat);
+
+    ought(twin.twin == std::optional<stdfs::path>{pathed("Nieposortowane/heat.mkv")});
+    ought(twin.present);
+    ought(twin.steps.empty());
+    same(twin.standing, Standing::tidy);
+
+    const Placement& other = from(plan, alien);
+
+    ought(!other.twin.has_value());
+    same(other.standing, Standing::certain);
+    ought(plan.clashes.empty());
+
+    // The window lists it in a section of its own, beside the copy, without a box.
+    talcite::Loop loop;
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+
+    (void)top.render({{0, 0}, {100, 40}});
+
+    modals->open(std::make_shared<twa::ui::PlanDialog>(plan));
+
+    const talcite::View seen = top.render({{0, 0}, {100, 40}});
+
+    ought(anywhere(seen, "Already in the library (1) — identical copies, not brought in"));
+    ought(anywhere(seen, native("Heat (1995).mkv")));
+    ought(anywhere(seen, native("Nieposortowane/heat.mkv")));
+    ought(!anywhere(seen, "[ ] Heat (1995).mkv") && !anywhere(seen, "[x] Heat (1995).mkv"));
+    ought(anywhere(seen, "Drop in 1"));
+
+    modals->close();
+    settled(loop);
+
+    ought(carried(chronicle(ground.root), ticked(plan), {}, coded()).await().has_value());
+    ought(!there(ground.root / "Heat (1995)"));
+    ought(there(ground.root / "Alien (1979)" / "Alien (1979).mkv"));
+}
+
 // Another file of a film the library already holds is another version of it, since its place in the
 // layout comes from the same title and year. It waits for the person, set to join beside the old
 // file under a label from its name (1080p), its subtitle following it; the answer "in its place"

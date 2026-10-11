@@ -1303,6 +1303,8 @@
     "clashing": "Kolize ({}) — na místě už něco je",
     "unknown": "Neznámé ({}) — vloží se tak, jak jsou",
     "tidy": "Už na místě ({})",
+    "twin": "Už v knihovně ({}) — shodné kopie, nepřenesou se",
+    "twinned": "Shodná kopie je v knihovně: {}",
     "carry": {
       "text": "Vložit {}",
       "key": "V"

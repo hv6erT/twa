@@ -1303,6 +1303,8 @@
     "clashing": "Conflitos ({}) — já há algo lá",
     "unknown": "Desconhecidos ({}) — chegam como estão",
     "tidy": "Já lá ({})",
+    "twin": "Já na biblioteca ({}) — cópias idênticas, não são trazidas",
+    "twinned": "Há uma cópia idêntica na biblioteca: {}",
     "carry": {
       "text": "Enviar: {}",
       "key": "E"

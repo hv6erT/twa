@@ -1303,6 +1303,8 @@
     "clashing": "Kolizje ({}) — coś już tam stoi",
     "unknown": "Nieznane ({}) — lądują tak, jak są",
     "tidy": "Już na miejscu ({})",
+    "twin": "Już w bibliotece ({}) — identyczne kopie, nie zostaną wrzucone",
+    "twinned": "Identyczna kopia jest w bibliotece: {}",
     "carry": {
       "text": "Wrzuć {}",
       "key": "W"

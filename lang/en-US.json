@@ -1303,6 +1303,8 @@
     "clashing": "Clashes ({}) — something already stands there",
     "unknown": "Unknown ({}) — they land as they are",
     "tidy": "Already there ({})",
+    "twin": "Already in the library ({}) — identical copies, not brought in",
+    "twinned": "An identical copy is in the library: {}",
     "carry": {
       "text": "Drop in {}",
       "key": "D"
