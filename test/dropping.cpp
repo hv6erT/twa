@@ -228,6 +228,27 @@ TRIAL("Drop in: a well-named film goes to its place in the layout, with subtitle
     same(one.content, video);
 }
 
+// The room for a drop-in: what is copied counts, a move within one volume is a rename and takes no
+// room, and the free space must cover the files with `kept` bytes to spare.
+TRIAL("Drop in: the room counts copies, not a move within the volume, and the space to keep") {
+    const Ground ground{"twa-wrzut-miejsce"};
+
+    const stdfs::path video = put(ground.down, "Heat (1995).mkv", std::string(4096, 'x'));
+
+    const Plan copied = dropped(ground.on, {video}, ground.root, false, coded()).await();
+
+    ought(!roomed(copied, 0).await().has_value());
+
+    const std::optional<Shortage> short_of = roomed(copied, std::uintmax_t{1} << 62).await();
+
+    ought(short_of.has_value());
+    same(short_of ? short_of->needed : 0, std::uintmax_t{4096});
+
+    const Plan moved = dropped(ground.on, {video}, ground.root, true, coded()).await();
+
+    ought(!roomed(moved, std::uintmax_t{1} << 62).await().has_value());
+}
+
 // A folder with one film goes whole, but file by file: the video and its companions under the name
 // from the layout, the rest under their own, and a subfolder is made before its files.
 TRIAL("Drop in: a folder with one film comes file by file, a subfolder before its files") {

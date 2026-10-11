@@ -1863,11 +1863,12 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
 
     ought(overwrite->enabled());
 
-    // Overwrite had the focus when the question opened, so Enter now overwrites.
+    // Skip had the focus when the question opened, so Enter now skips: Enter pressed out of habit
+    // loses nothing.
     pressed(one, talcite::ui::Code::enter);
 
     ought(awaited(loop, [&one] { return !one.hauling(); }));
-    same(inside(where / "cel" / "a.txt"), std::string{"nowy"});
+    ought(inside(where / "cel" / "a.txt") != "nowy");
 }
 
 namespace {

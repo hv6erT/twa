@@ -1307,6 +1307,7 @@
     },
     "carrying": "Toevoegen...",
     "done": "{} van {} items toegevoegd.",
+    "room": "Te weinig vrije ruimte in de bibliotheek: nodig {}, vrij {}, vrij moet blijven {}.",
     "planning": "Bekijken wat er binnenkomt...",
     "plain": {
       "text": "Gewone kopie",

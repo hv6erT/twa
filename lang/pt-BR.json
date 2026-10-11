@@ -1307,6 +1307,7 @@
     },
     "carrying": "Enviando...",
     "done": "Enviados: {} de {} itens.",
+    "room": "Espaço livre insuficiente na biblioteca: necessários {}, livres {}, devem ficar livres {}.",
     "planning": "Examinando o que chega...",
     "plain": {
       "text": "Cópia simples",

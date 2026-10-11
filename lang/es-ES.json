@@ -1307,6 +1307,7 @@
     },
     "carrying": "Depositando...",
     "done": "Depositados: {} de {} elementos.",
+    "room": "No hay espacio suficiente en la biblioteca: se necesitan {}, libres {}, deben quedar libres {}.",
     "planning": "Revisando lo que llega...",
     "plain": {
       "text": "Copia simple",

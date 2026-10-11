@@ -510,13 +510,20 @@ void Panels::Menus::making(Panels& panels) {
 }
 
 // F8: the question as in Midnight Commander (Delete file or Delete directory with the name, or
-// Delete 3 files?), then the erasing queue.
+// Delete 3 files?), then the erasing queue. In a library the question can be switched off
+// (shelf.confirm_erase in the options, on by default); outside a library it is always asked.
 void Panels::Menus::erasing(Panels& panels) {
     const std::vector<const talcite::fs::Entry*> targets = panels.active()->targets();
 
     if (targets.empty()) return;
 
     const std::vector<std::filesystem::path> these = pathed(targets);
+
+    if (panels.active()->shelved() && !panels.settings_.get<bool>("shelf", "confirm_erase")) {
+        Batch::start(panels, Batch::Action::erase, these, {});
+
+        return;
+    }
 
     const Lang& said = Lang::instance();
 

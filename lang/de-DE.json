@@ -1307,6 +1307,7 @@
     },
     "carrying": "Werfe ein...",
     "done": "Eingeworfen: {} von {} Einträgen.",
+    "room": "Zu wenig freier Platz in der Bibliothek: benötigt {}, frei {}, frei bleiben müssen {}.",
     "planning": "Sehe mir an, was hereinkommt...",
     "plain": {
       "text": "Einfache Kopie",

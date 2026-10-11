@@ -1307,6 +1307,7 @@
     },
     "carrying": "Wrzucam...",
     "done": "Wrzucono {} z {} pozycji.",
+    "room": "Za mało miejsca w bibliotece: potrzeba {}, wolne {}, wolne musi zostać {}.",
     "planning": "Przeglądam to, co przychodzi...",
     "plain": {
       "text": "Zwykłe kopiowanie",

@@ -1307,6 +1307,7 @@
     },
     "carrying": "Dropping in...",
     "done": "Dropped in {} of {} items.",
+    "room": "Not enough free space in the library: {} needed, {} free, {} must stay free.",
     "planning": "Looking at what comes in...",
     "plain": {
       "text": "Plain copy",

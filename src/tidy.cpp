@@ -24,6 +24,7 @@
 #include "talcite/span.hpp"
 #include "twa/history.hpp"
 #include "twa/lang.hpp"
+#include "twa/sizes.hpp"
 #include "twa/plan.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/plandialog.hpp"
@@ -567,12 +568,39 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     dropping_->start();
 }
 
-// Runs the chosen plan: the pool moves, a window with a progress bar shows how much is left, and
-// Abort finishes after the current item; the history entry then tells what managed to happen. At
-// the end a message with the result, and the panels on the library are read again: one standing at
-// the root stays, one standing deeper goes back to the root, because its directory may just have
-// been renamed.
+// Runs the chosen plan. A drop-in first checks that the library has room for what it brings, with
+// shelf.least_room megabytes left free (`shelf::roomed`): a disk filled to the last byte breaks the
+// copy of a film halfway and leaves the system without room. Without room a message says how much
+// is missing and nothing starts.
 void Panels::carry(shelf::Plan plan, std::size_t undecided) {
+    if (plan.cause != shelf::Cause::drop) {
+        carried_out(std::move(plan), undecided);
+
+        return;
+    }
+
+    const auto least = static_cast<std::uintmax_t>(std::max(settings_.get<int>("shelf", "least_room"), 0));
+    const auto checked = std::make_shared<shelf::Plan>(plan);
+
+    tend(shelf::roomed(std::move(plan), least << 20).here().then([this, checked, undecided](std::optional<shelf::Shortage> shortage) {
+        if (!shortage) {
+            carried_out(std::move(*checked), undecided);
+
+            return;
+        }
+
+        failed(*modals_, filled(Lang::instance().get("drop", "room"),
+                                {spoken(shortage->needed), spoken(shortage->free), spoken(shortage->kept)}));
+    }),
+         {});
+}
+
+// Carries out the chosen plan: the pool moves, a window with a progress bar shows how much is left,
+// and Abort finishes after the current item; the history entry then tells what managed to happen.
+// At the end a message with the result, and the panels on the library are read again: one standing
+// at the root stays, one standing deeper goes back to the root, because its directory may just have
+// been renamed.
+void Panels::carried_out(shelf::Plan plan, std::size_t undecided) {
     const Lang& said = Lang::instance();
     const codecs::Json json = codecs::json();
 

@@ -157,4 +157,12 @@ struct Origin {
 
 [[nodiscard]] talcite::Promise<Plan> reversed(History history, Entry entry);
 
+struct Shortage {
+    std::uintmax_t needed = 0;
+    std::uintmax_t free = 0;
+    std::uintmax_t kept = 0;
+};
+
+[[nodiscard]] talcite::Promise<std::optional<Shortage>> roomed(Plan plan, std::uintmax_t kept);
+
 }

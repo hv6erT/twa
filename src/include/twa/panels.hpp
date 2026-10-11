@@ -191,6 +191,8 @@ private:
 
     void carry(shelf::Plan plan, std::size_t undecided = 0);
 
+    void carried_out(shelf::Plan plan, std::size_t undecided);
+
     void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
 
     [[nodiscard]] bool reachable(Act act) const;

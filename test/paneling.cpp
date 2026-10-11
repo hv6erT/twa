@@ -2176,3 +2176,46 @@ TRIAL("Screen: a library folder shows its entries before the shelf scan ends") {
     ought(awaited(loop, [&one] { return !one.left()->shelving(); }));
     same(one.left()->items().size(), std::size_t{1});
 }
+
+// In a library F8 can go without the question (shelf.confirm_erase off); outside a library, and in a
+// library with the option on, it asks as always.
+TRIAL("Screen: F8 in a library asks only with confirm_erase on") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-ekran-f8-biblioteka");
+
+    std::ofstream{root / "notatki.txt"} << "x";
+    std::ofstream{root / "lista.txt"} << "x";
+
+    founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).await();
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), root);
+
+    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
+    ought(one.left()->shelved());
+
+    const auto pointed = [&one](const char* name) {
+        for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
+            if (one.left()->entries()[at].where.filename() == name) one.left()->table()->which(at);
+    };
+
+    pointed("notatki.txt");
+
+    ought(pressed(one, talcite::ui::Code::f8));
+    ought(one.modals()->current() != nullptr);
+
+    one.modals()->close();
+
+    settings.set("shelf", "confirm_erase", false);
+
+    pointed("notatki.txt");
+
+    ought(pressed(one, talcite::ui::Code::f8));
+    ought(one.modals()->current() == nullptr);
+    ought(awaited(loop, [&root] { return !stdfs::exists(root / "notatki.txt"); }));
+    ought(stdfs::exists(root / "lista.txt"));
+}

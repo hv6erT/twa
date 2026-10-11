@@ -414,9 +414,10 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 }
 
 // The target already exists. The choices are the ones Midnight Commander offers: what to do with
-// this one and with all of them, or stop. The buttons say what they do (Overwrite, Skip, Overwrite
-// all, Skip all, Abort) and the window states one fact instead of asking two questions, so nobody
-// has to work out that None means skipping the rest. Append, Reget and the choices by date or size
+// this one and with all of them, or stop. The buttons say what they do (Skip, Overwrite, Skip all,
+// Overwrite all, Abort) and the window states one fact instead of asking two questions, so nobody
+// has to work out that None means skipping the rest. Skip comes first and is the default: unlike in
+// Midnight Commander, Enter pressed out of habit loses nothing. Append, Reget and the choices by date or size
 // are left out: nothing could handle them, and a button that lies is worse than none.
 // Abort ends this job; the jobs waiting behind it go on, and stopping them all is the separate
 // action of the screen (`Panels::halt`).
@@ -429,7 +430,7 @@ void Panels::Batch::clashed(const Looked& looked) {
 
     const auto self = shared_from_this();
     const auto asked = std::make_shared<Question>(said.get(key(action_), "title"), text, true,
-                                                  std::vector<const char*>{"overwrite", "skip", "overwriteall", "skipall", "abort"});
+                                                  std::vector<const char*>{"skip", "overwrite", "skipall", "overwriteall", "abort"});
     const std::weak_ptr<Question> weak = asked;
 
     (void)asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {

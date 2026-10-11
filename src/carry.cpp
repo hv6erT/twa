@@ -981,4 +981,56 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
     }};
 }
 
+// Whether the library has room for what the plan brings in: the certain items' files that are
+// copied, or moved from another volume (a move within one volume is a rename and takes no room),
+// against the free space of the library's volume less `kept` bytes, which must stay free
+// (shelf.least_room in the options). Nothing when there is room or nothing to bring; a size or a
+// volume that cannot be read counts as nothing, so a doubt never stops a plan by itself.
+talcite::Promise<std::optional<Shortage>> roomed(Plan plan, std::uintmax_t kept) {
+    return talcite::Promise<std::optional<Shortage>>{[plan = std::move(plan), kept](auto resolve, auto) {
+        const stdfs::path target = talcite::fs::mounted(plan.library.root).await();
+        const talcite::fs::Space space = talcite::fs::space(plan.library.root).await();
+
+        std::map<stdfs::path, stdfs::path> roots;
+        std::uintmax_t needed = 0;
+
+        for (const Placement& one : plan.placements) {
+            if (one.standing != Standing::certain) continue;
+
+            for (const Step& step : one.steps) {
+                const auto* brought = std::get_if<Brought>(&step);
+
+                if (brought == nullptr) continue;
+
+                std::error_code why;
+
+                const std::uintmax_t size = stdfs::is_regular_file(brought->origin, why) ? stdfs::file_size(brought->origin, why) : 0;
+
+                if (why || size == 0) continue;
+
+                if (brought->moved) {
+                    const stdfs::path folder = brought->origin.parent_path();
+
+                    auto found = roots.find(folder);
+
+                    if (found == roots.end()) found = roots.emplace(folder, talcite::fs::mounted(folder).await()).first;
+
+                    if (found->second == target) continue;
+                }
+
+                needed += size;
+            }
+        }
+
+        const std::uintmax_t free = space.free;
+
+        if (needed == 0 || space.total == 0 || needed + kept <= free) {
+            resolve(std::nullopt);
+
+            return;
+        }
+
+        resolve(Shortage{needed, free, kept});
+    }};
+}
 }

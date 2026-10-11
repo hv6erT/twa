@@ -1307,6 +1307,7 @@
     },
     "carrying": "Vkládám...",
     "done": "Vloženo {} z {} položek.",
+    "room": "V knihovně není dost místa: potřeba {}, volno {}, volných musí zůstat {}.",
     "planning": "Prohlížím, co přichází...",
     "plain": {
       "text": "Prosté kopírování",
