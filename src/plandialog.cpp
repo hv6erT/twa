@@ -141,10 +141,12 @@ struct Section {
 // found in the library in another version (`Placement::rival`), which wait for another answer.
 // Items in order are only counted, except the films a drop found in the library byte for byte
 // elsewhere (`Placement::twin`): those show where the copy lies, since nothing of them comes in.
-constexpr std::array<Section, 6> sections{{
+// Tidying shows such copies among the items to confirm: ticked, a copy goes to the trash.
+constexpr std::array<Section, 7> sections{{
     {shelf::Standing::certain, "certain", "", true, false},
     {shelf::Standing::doubtful, "doubtful", "twa.plan.doubtful", true, false},
     {shelf::Standing::doubtful, "rival", "twa.plan.doubtful", true, true},
+    {shelf::Standing::doubtful, "twin", "twa.plan.doubtful", true, false, true},
     {shelf::Standing::clashing, "clashing", "twa.plan.clash", false, false},
     {shelf::Standing::unknown, "unknown", "twa.plan.unknown", false, false},
     {shelf::Standing::tidy, "twin", "twa.plan.unknown", false, false, true},
@@ -269,7 +271,7 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
     const shelf::Cause cause = plan.cause;
 
     // A film the library already holds byte for byte: where.
-    if (one.twin) return filled(said.get("drop", "twinned"), {spelled(*one.twin)});
+    if (one.twin) return filled(said.get(cause == shelf::Cause::drop ? "drop" : "plan", "twinned"), {spelled(*one.twin)});
 
     // A clash is always at the item's destination: the plan gathers clashes by `to`. A series has
     // episode clashes, told below as a count.
@@ -367,10 +369,10 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
 // the first two too close, or all of them turned down by hand. A doubt about the files (Plex
 // parts, album tags) speaks for an item that is known well and has nothing to choose. Nothing for
 // an item that follows a candidate: its row shows where it goes, and the line below the view tells
-// the rest. That Enter opens the candidates the section heading says once for all its items
-// (`drawn`).
+// the rest, and nothing for a copy of another film, which its section explains. That Enter opens
+// the candidates the section heading says once for all its items (`drawn`).
 std::optional<std::string> reasoned(const shelf::Placement& one, const Lang& said) {
-    if (one.standing != shelf::Standing::doubtful) return std::nullopt;
+    if (one.standing != shelf::Standing::doubtful || one.twin) return std::nullopt;
 
     if (one.chosen.has_value() && *one.chosen < one.candidates.size()) return std::nullopt;
 
@@ -613,10 +615,14 @@ struct PlanDialog::Held {
             made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", "replace"), {spelled(*one.rival)})
                                                           : filled(said.get("plan", "rival", "version"), {spelled(*one.rival), video});
 
+        // A copy of another film goes nowhere: when tidying, a tick sends it to the trash; a drop
+        // brings nothing of it.
+        if (one.twin && plan.cause == shelf::Cause::tidy) made = said.get("plan", "binned");
+
         // The destination is that of the item's first move as the view shows it, in full: for a
         // loose film the file in its new folder, which is where the view cuts at eighty columns.
         if ((plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) &&
-            one.standing != shelf::Standing::clashing && !one.rival)
+            one.standing != shelf::Standing::clashing && !one.rival && !one.twin)
             for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
                 if (row.right.has_value() && !row.right->text.empty()) {
                     // A drop brings the thing from outside, so the same name on both sides is still
@@ -700,7 +706,8 @@ struct PlanDialog::Held {
             // when tidying with a search at hand; a drop says it in its own heading.
             std::string title = headed(plan, section, these.size());
 
-            if (plan.cause == shelf::Cause::tidy && section.standing == shelf::Standing::doubtful && search.has_value())
+            if (plan.cause == shelf::Cause::tidy && section.standing == shelf::Standing::doubtful && !section.twins &&
+                search.has_value())
                 title += said.get("plan", "reason", "enter");
 
             hunks->push_back(talcite::ui::DiffHunk{std::move(title), {}, false, {}});
@@ -1111,6 +1118,9 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
         const std::size_t which = *at;
         const shelf::Placement& one = mine.plan.placements[which];
+
+        // A copy of another film has nothing to choose: its tick decides.
+        if (one.twin) return true;
 
         // Another version of a film already in the library asks a question of its own instead of
         // the candidates: beside the old file, in its place, or not at all. It needs no search.

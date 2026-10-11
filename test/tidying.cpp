@@ -924,6 +924,52 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(stored(loop, settings));
 }
 
+// A copy of a film already in the library waits unticked in a section of its own, the line below
+// says where the other copy lies, and a tick sends the copy to the library's trash.
+TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticked") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-porzadek-kopia");
+    const std::string heat(1u << 20, 'h');
+
+    stdfs::create_directories(where / "Heat (1995)");
+    std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv", std::ios::binary} << heat;
+    std::ofstream{where / "heat.1995.mkv", std::ios::binary} << heat;
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::PlanDialog>(loop, one));
+
+    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(plan, "Identical copies (1) — ticked ones go to the library's trash"));
+    ought(anywhere(plan, "[ ] heat.1995.mkv"));
+    ought(anywhere(plan, native("Heat (1995)/Heat (1995).mkv")));
+    ought(anywhere(plan, "Identical copy of: " + native("Heat (1995)/Heat (1995).mkv")));
+    ought(anywhere(plan, "Ticked, it goes to the library's trash"));
+    ought(!anywhere(plan, "Goes to:"));
+    ought(!anywhere(plan, "Clashes ("));
+
+    ought(pressed(one, U' '));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "[x] heat.1995.mkv"));
+    ought(pressed(one, U'o'));
+    ought(said_in(loop, one, "Tidied up 1 of 1 items."));
+    ought(!stdfs::exists(where / "heat.1995.mkv"));
+    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
+    ought(stdfs::exists(where / ".twa" / "trash"));
+
+    one.modals()->close();
+}
+
 // A tidying up in which nothing succeeded does not offer undo, as there is nothing to undo.
 TRIAL("Undo: tidying up with no effect does not offer undo") {
     twa::Settings settings;

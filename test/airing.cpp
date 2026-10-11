@@ -1290,8 +1290,7 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
 
     const stdfs::path extras = ground.down / "Quux.S01.Extras";
 
-    // Bytes of its own: a file the library already holds byte for byte would not come at all.
-    put(extras, "Bonus.mkv", "dodatek");
+    put(extras, "Bonus.mkv");
 
     const Plan bonus = dropped(ground.on, {extras}, ground.root, false, coded()).await();
 

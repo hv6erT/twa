@@ -516,11 +516,11 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
 TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, another of its size does") {
     const Ground ground{"twa-wrzut-blizniak"};
 
-    put(ground.root, "Nieposortowane/heat.mkv", "wideo heat");
-    put(ground.root, "Nieposortowane/alien.mkv", "wideo xxxx");
+    put(ground.root, "Nieposortowane/heat.mkv", std::string(1u << 20, 'h'));
+    put(ground.root, "Nieposortowane/alien.mkv", std::string(1u << 20, 'x'));
 
-    const stdfs::path heat = put(ground.down, "Heat (1995).mkv", "wideo heat");
-    const stdfs::path alien = put(ground.down, "Alien (1979).mkv", "wideo obcy");
+    const stdfs::path heat = put(ground.down, "Heat (1995).mkv", std::string(1u << 20, 'h'));
+    const stdfs::path alien = put(ground.down, "Alien (1979).mkv", std::string(1u << 20, 'a'));
 
     const Plan plan = dropped(ground.on, {heat, alien}, ground.root, false, coded()).await();
 

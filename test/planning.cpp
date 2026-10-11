@@ -683,6 +683,37 @@ TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
     ought(clashed(plan(film(other))) == std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv"});
 }
 
+// A film the library holds twice byte for byte: the copy in order stays, the other goes to the
+// trash after a tick, and the two no longer clash over one target. Films of one size with other
+// bytes are no copies, and stubs below a mebibyte are never taken for copies.
+TRIAL("Plan: a byte-for-byte copy of a film waits for a tick to go to the trash, not for a clash") {
+    const stdfs::path root = nooked("twa-plan-kopia");
+
+    const std::string heat(1u << 20, 'h');
+
+    put(root, "Heat (1995)/Heat (1995).mkv", heat);
+    put(root, "heat.1995.mkv", heat);
+    put(root, "Alien (1979)/Alien (1979).mkv", std::string(1u << 20, 'a'));
+    put(root, "Aliens (1986)/Aliens (1986).mkv", std::string(1u << 20, 'b'));
+    put(root, "Rocky (1976)/Rocky (1976).mkv", "zaslepka");
+    put(root, "Rocky II (1979)/Rocky II (1979).mkv", "zaslepka");
+
+    const Plan made = plan(film(root));
+
+    const Placement* copy = at(made, "heat.1995.mkv");
+
+    ought(copy != nullptr);
+    same(copy->standing, Standing::doubtful);
+    ought(copy->twin == std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    same(told(copy->steps), std::string{"trash heat.1995.mkv"});
+    ought(!at(made, "Heat (1995)")->twin.has_value());
+    same(at(made, "Heat (1995)")->standing, Standing::tidy);
+    ought(made.clashes.empty());
+
+    for (const char* other : {"Alien (1979)", "Aliens (1986)", "Rocky (1976)", "Rocky II (1979)"})
+        ought(!at(made, other)->twin.has_value());
+}
+
 // A change of case alone is not a clash. On a case-insensitive file system (Windows, macOS)
 // `Heat (1995)` already "exists", since it is the same folder; `equivalent` decides, not the text. On
 // Linux the target simply does not exist.

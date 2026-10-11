@@ -953,6 +953,10 @@ bool same_bytes(const stdfs::path& one, const stdfs::path& two) {
     return true;
 }
 
+// The smallest video taken for a film when looking for copies. A smaller one is a stub (a file that
+// stands for a disc kept offline, a placeholder), and stubs are alike by design, not copies.
+constexpr std::uintmax_t smallest_film = 1ULL << 20;
+
 // The files of the library whose size is one of `sizes`, by size, with paths relative to the root;
 // `.twa` is left out. A file coming in is compared only with these, since a copy has its size to the
 // byte, and a library rarely holds two files of one size that are not copies.
@@ -975,11 +979,12 @@ std::multimap<std::uintmax_t, stdfs::path> sized_in(const stdfs::path& root, con
 // The films of a drop that the library already holds, byte for byte (`same_bytes`), wherever and
 // under whatever name: in another folder, in a genre folder, or not tidied yet. Such an item gets
 // the copy standing in the library as its `twin`, and `settle_dropped` brings nothing of it, so the
-// library does not get a second copy under a new name. An item is a twin only when every one of
-// its videos (versions, parts) is; a series is not looked at, since it adds episode by episode. A
-// file of that size standing where the item goes is left to `faced`, which brings what is new beside
-// it. The item's own file, when it is dropped from inside the library, is no copy of itself; a hard
-// link elsewhere in the library is, because the library already shows it.
+// library does not get a second copy under a new name. An item is a twin only when every one of its
+// videos (versions, parts) is, and none is a stub (`smallest_film`); a series is not looked at,
+// since it adds episode by episode. A file of that size standing where the item goes is left to
+// `faced`, which brings what is new beside it. The item's own file, when it is dropped from inside
+// the library, is no copy of itself; a hard link elsewhere in the library is, because the library
+// already shows it.
 void twinned(const Library& on, Plan& plan) {
     std::map<std::size_t, std::vector<std::pair<stdfs::path, std::uintmax_t>>> videos;
     std::set<std::uintmax_t> sizes;
@@ -996,7 +1001,7 @@ void twinned(const Library& on, Plan& plan) {
 
             const std::uintmax_t size = stdfs::file_size(member.video, why);
 
-            if (why || size == 0) {
+            if (why || size < smallest_film) {
                 these.clear();
 
                 break;
@@ -1047,6 +1052,95 @@ void twinned(const Library& on, Plan& plan) {
         }
 
         plan.placements[at].twin = first;
+    }
+}
+
+// The films of the library that are copies of another film in it, byte for byte (`same_bytes`):
+// every video of the item has its copy among the videos of one other item, and stubs
+// (`smallest_film`) do not count. Videos are compared only within one size, so a library is read
+// only where two files have exactly the same length. Of the items that copy one another, one stays:
+// the one already in order (nothing to do), else the one a recognition knows, else the first by
+// path. The others get it as their `twin` and, as their only steps, their videos into the library's
+// trash; `settle` makes them items to confirm, so nothing goes without the person's tick, and the
+// trash can be undone. Companions (subtitles, posters) stay where they are: one of them may be the
+// only copy. `videos` gives each item's videos by its source; a series is not among them.
+void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::vector<stdfs::path>>& videos) {
+    struct Video {
+        std::size_t item = 0;
+        stdfs::path at;
+    };
+
+    std::map<std::uintmax_t, std::vector<Video>> sized;
+    std::map<std::size_t, std::size_t> counts;
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        const auto found = videos.find(plan.placements[at].from);
+
+        if (found == videos.end() || found->second.empty()) continue;
+
+        for (const stdfs::path& one : found->second) {
+            std::error_code why;
+
+            const std::uintmax_t size = stdfs::file_size(one, why);
+
+            if (why || size < smallest_film) continue;
+
+            sized[size].push_back(Video{at, one});
+            ++counts[at];
+        }
+    }
+
+    // For each pair of items, how many videos of the first have their copy in the second.
+    std::map<std::pair<std::size_t, std::size_t>, std::size_t> copied;
+    std::map<std::pair<std::size_t, std::size_t>, stdfs::path> first;
+
+    for (const auto& [size, all] : sized) {
+        if (all.size() < 2) continue;
+
+        for (std::size_t one = 0; one < all.size(); ++one)
+            for (std::size_t two = one + 1; two < all.size(); ++two) {
+                if (unwanted()) return;
+
+                if (all[one].item == all[two].item || !same_bytes(all[one].at, all[two].at)) continue;
+
+                for (const auto& [mine, theirs] : {std::pair{one, two}, std::pair{two, one}}) {
+                    const std::pair key{all[mine].item, all[theirs].item};
+
+                    ++copied[key];
+
+                    if (!first.contains(key)) first[key] = all[theirs].at.lexically_relative(on.root);
+                }
+            }
+    }
+
+    // Which of two copies stays: in order before not, known before unknown, then by path.
+    const auto kept_before = [&plan](std::size_t one, std::size_t two) {
+        const Placement& left = plan.placements[one];
+        const Placement& right = plan.placements[two];
+
+        if (left.steps.empty() != right.steps.empty()) return left.steps.empty();
+
+        if (left.recognition.has_value() != right.recognition.has_value()) return left.recognition.has_value();
+
+        return left.from < right.from;
+    };
+
+    std::vector<bool> going(plan.placements.size(), false);
+
+    for (const auto& [key, many] : copied) {
+        const auto [item, other] = key;
+
+        if (many < counts[item] || going[item] || going[other] || !kept_before(other, item)) continue;
+
+        going[item] = true;
+
+        Placement& one = plan.placements[item];
+
+        one.twin = first[key];
+        one.to = one.from;
+        one.steps.clear();
+
+        for (const stdfs::path& video : videos.at(one.from)) one.steps.push_back(Trashed{video.lexically_relative(on.root)});
     }
 }
 
@@ -1327,7 +1421,8 @@ void settle_dropped(Plan& plan) {
 //
 // Standing: without a recognition and without a chosen candidate, unknown; without steps, in order;
 // in a clash, clashing; with a candidate the plan follows, certain; otherwise the recognition's
-// certainty says whether certain or to confirm. An item with doubts is at best to confirm.
+// certainty says whether certain or to confirm. An item with doubts is at best to confirm. A copy
+// of another film (`twin`) is to confirm and takes no part in clashes.
 //
 // A film recognized only weakly (a bare title, no year) is never in order by itself: its name is
 // the same as its target only because the target was made from that name, so a name the parser
@@ -1356,8 +1451,9 @@ void settle(const Library& on, Plan& plan) {
 
     std::map<std::string, Aimed> aimed;
 
+    // A copy on its way to the trash (`duplicated`) aims nowhere.
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
-        if (plan.placements[at].steps.empty()) continue;
+        if (plan.placements[at].steps.empty() || plan.placements[at].twin) continue;
 
         Aimed& slot = aimed[unicode::caseless(text(plan.placements[at].to))];
 
@@ -1429,6 +1525,13 @@ void settle(const Library& on, Plan& plan) {
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
+
+        // A copy of another film waits for the person's tick before it goes to the trash.
+        if (one.twin) {
+            one.standing = Standing::doubtful;
+
+            continue;
+        }
 
         if (!one.recognition && !one.chosen) one.standing = Standing::unknown;
         else if (one.steps.empty()) one.standing = !own[at].empty() ? Standing::clashing : unread(one) ? Standing::doubtful : Standing::tidy;
@@ -1598,6 +1701,22 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
         return made;
     }
 
+    // The videos of each film item by its source, for `duplicated`.
+    std::map<stdfs::path, std::vector<stdfs::path>> filmed;
+
+    // The videos of a film, as the members give them; a loose file without members is its own video.
+    const auto videos = [](const stdfs::path& video, const std::vector<Member>& members) {
+        std::vector<stdfs::path> made;
+
+        for (const Member& member : members) made.push_back(member.video);
+
+        std::error_code why;
+
+        if (made.empty() && stdfs::is_regular_file(video, why)) made.push_back(video);
+
+        return made;
+    };
+
     // The plan knows a bag (a folder with several films) for what it is, so the recognition does not
     // work it out anew for each film inside.
     const auto consider = [&](const stdfs::path& video, bool folder, const std::vector<Member>& members,
@@ -1608,6 +1727,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
             Placement one;
             one.from = video.lexically_relative(root);
 
+            filmed[one.from] = videos(video, members);
             made.placements.push_back(std::move(one));
 
             return;
@@ -1624,6 +1744,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
         // versions or parts has no single running time to compare.
         if (members.size() == 1) one.content = members.front().video;
 
+        filmed[one.from] = videos(video, members);
         made.placements.push_back(std::move(one));
     };
 
@@ -1704,6 +1825,8 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
     // films from the root join at the end, after they are gathered into versions.
     std::sort(made.placements.begin(), made.placements.end(),
               [](const Placement& one, const Placement& two) { return one.from < two.from; });
+
+    duplicated(on, made, filmed);
 
     settle(on, made);
 
