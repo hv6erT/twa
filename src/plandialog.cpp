@@ -29,7 +29,10 @@
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/image.hpp"
+#include "talcite/picture.hpp"
 #include "talcite/promise.hpp"
+#include "talcite/root.hpp"
 #include "talcite/row.hpp"
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
@@ -61,14 +64,18 @@
 //
 // Below the list a pane tells about the row at the cursor: what the item is and how that is known,
 // the direction and the outline of its candidate (fetched from the source only when the cursor
-// stops on it), and where it goes. Below the pane a line names the keys.
+// stops on it), and where it goes. On a screen of at least 30 rows, when the plan can have pictures,
+// the candidate's poster stands at the left of the pane, fetched the same way. Below the pane a
+// line names the keys.
 //
 // The groups are settled when the window opens and do not change: an item decided in the window
 // stays in its place, so the list does not jump under the cursor; the heading counts what is still
 // waiting. A choice computes the plan anew on the pool (`chosen`, `rivaled`); meanwhile the window
-// takes no other. The window only chooses: `chosen()` returns a copy of the plan with only the
-// ticked items, all as certain, because `carried` carries out only certain items, and `plan()`
-// returns the whole plan with the user's choices, for the match cache. The caller carries it out.
+// takes no other. The window chooses: `chosen()` returns a copy of the plan with only the ticked
+// items, all as certain, because `carried` carries out only certain items, and `plan()` returns the
+// whole plan with the user's choices, for the match cache. The caller carries it out. A window that
+// stays open for it (`stays`) shows the course as well: the sources' answers coming in before the
+// choosing (`matching`, `matched`), the bar of the run (`running`) and the result (`finished`).
 namespace twa::ui {
 
 // The `Lang` branch of texts for the plan's cause: "plan", "undo", "redo" or "drop". Tidying speaks
@@ -90,6 +97,12 @@ constexpr int plan_least = 8;
 
 // The rows of the details pane under the list for the outline of a candidate.
 constexpr int outline_rows = 2;
+
+// The poster of a candidate stands in the pane only on a screen of at least this many rows, and
+// then within this room, as much of it as its shape takes; the pane grows to its height, and the
+// outline gets the rows beside it.
+constexpr int poster_screen = 30;
+constexpr talcite::ui::Size thumbnail{12, 8};
 
 // The width of the title field of the search under the list.
 constexpr int lettering = 40;
@@ -826,6 +839,16 @@ struct PlanDialog::Held {
     std::optional<std::string> fetching;
     std::optional<talcite::Promise<void>> detailing;
 
+    // The posters of candidates for the pane, when the plan can have pictures at all (`pictorial`):
+    // fetched like the details, kept until the window closes, and a candidate whose poster cannot
+    // be had is not asked for again.
+    bool pictorial = false;
+    std::shared_ptr<talcite::ui::Image> poster;
+    std::map<std::string, talcite::Figure> figures;
+    std::set<std::string> figureless;
+    std::optional<std::string> painting;
+    std::optional<talcite::Promise<void>> picturing;
+
     // A search on the pool, for another title or every source at once, and the item it is for.
     std::optional<talcite::Promise<void>> seeking;
     std::optional<std::size_t> sought;
@@ -1319,6 +1342,7 @@ struct PlanDialog::Held {
             about->text(" ");
             story->text(" ");
             outcome->text(" ");
+            poster->clear();
 
             return;
         }
@@ -1327,6 +1351,7 @@ struct PlanDialog::Held {
             about->text(meant(plan, line->group));
             story->text(" ");
             outcome->text(" ");
+            poster->clear();
 
             return;
         }
@@ -1342,7 +1367,84 @@ struct PlanDialog::Held {
         }
 
         outlined_now();
+        pictured_now();
         outcome->text(fated(line->item));
+    }
+
+    // Whether the pane has room for a poster: the plan can have pictures, and the screen is tall
+    // enough. The screen, not the room a question about the size brings, because the window is
+    // asked with smaller rooms when it paints, and the pane must keep its height between the two.
+    [[nodiscard]] bool roomy() const {
+        if (!pictorial) return false;
+
+        const talcite::ui::Root* top = owner->root();
+
+        return top != nullptr && top->area().size.high >= poster_screen;
+    }
+
+    // The rows of the pane under the list: the item, the outline and the outcome, or the poster's
+    // height when it has room.
+    [[nodiscard]] int pane_rows() const { return roomy() ? thumbnail.high : 2 + outline_rows; }
+
+    // The poster of the candidate in the pane, as the details: from the window's cache at once, and
+    // without it, for a candidate among the choices, a question to its source; the pool checks and
+    // decodes the bytes. The poster shows if the cursor still asks for that candidate. One that
+    // cannot be had leaves the room empty: the details beside it say what the candidate is.
+    void pictured_now() {
+        const shelf::Candidate* one = roomy() ? outlined_one() : nullptr;
+
+        if (one == nullptr) {
+            poster->clear();
+
+            return;
+        }
+
+        const std::string key = keyed(*one);
+
+        if (const auto at = figures.find(key); at != figures.end()) {
+            poster->hold(at->second);
+
+            return;
+        }
+
+        poster->clear();
+
+        const std::optional<Line> line = current();
+
+        if (!line || line->kind != Kind::choice || painting == key || figureless.contains(key) || !shelf::picturable(*search, *one))
+            return;
+
+        painting = key;
+
+        const talcite::Seam<talcite::ImageProvider> seam = images;
+
+        picturing.emplace(shelf::posted(*search, *one)
+                              .then([seam](talcite::Bytes got) {
+                                  (void)shelf::proven(got, seam);
+
+                                  return talcite::figured(std::move(got), seam);
+                              })
+                              .here()
+                              .then([this, alive = std::weak_ptr<int>{life}, key](talcite::Figure figure) {
+                                  if (alive.expired()) return;
+
+                                  figures.emplace(key, std::move(figure));
+
+                                  if (painting == key) painting.reset();
+
+                                  const shelf::Candidate* now = roomy() ? outlined_one() : nullptr;
+
+                                  if (now != nullptr && keyed(*now) == key) poster->hold(figures.at(key));
+                              })
+                              .fail([this, alive = std::weak_ptr<int>{life}, key](const std::exception& why) {
+                                  if (alive.expired() || cancelled(why)) return;
+
+                                  figureless.insert(key);
+
+                                  if (painting == key) painting.reset();
+                              }));
+
+        picturing->start();
     }
 
     // The details of the candidate in the pane: from the window's cache at once, and without it,
@@ -1913,6 +2015,7 @@ struct PlanDialog::Held {
 
         pictures->children().clear();
         posters.reset();
+        pictorial = postered && images.bound();
 
         if (postered) {
             const char* words = plan.library.realm == shelf::Realm::music ? "covers" : "posters";
@@ -2192,7 +2295,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     const Held* mine = &kept;
 
     const auto box = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
-        const int below = 3 + outline_rows + (mine->posters ? 1 : 0) + (mine->searching ? 1 : 0);
+        const int below = 1 + mine->pane_rows() + (mine->posters ? 1 : 0) + (mine->searching ? 1 : 0);
         const int rows = 1 + mine->steady + mine->reach;
         const int most = std::max(room.high - below, 0);
 
@@ -2210,12 +2313,41 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     banner->children().add(kept.banner);
 
     // The outline of a candidate takes its rows always, so the window does not jump as the cursor
-    // goes from a candidate with a long outline to an item without one.
-    const auto telling = std::make_shared<talcite::ui::Box>([](talcite::ui::Size room) {
-        return talcite::ui::Size{room.wide, std::min(outline_rows, room.high)};
+    // goes from a candidate with a long outline to an item without one; beside a poster it gets the
+    // rows the poster leaves.
+    const auto telling = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
+        return talcite::ui::Size{room.wide, std::min(mine->pane_rows() - 2, room.high)};
     });
 
     telling->children().add(kept.story);
+
+    // The pane: the poster, when there is one, to the left of the item, the outline and the
+    // outcome, which take the rest of the width. An empty image asks for no room.
+    kept.poster = std::make_shared<talcite::ui::Image>();
+    kept.poster->role("twa.image");
+
+    const auto framed = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
+        return mine->poster->wants({std::min(thumbnail.wide, room.wide), std::min(thumbnail.high, room.high)});
+    });
+
+    framed->children().add(kept.poster);
+
+    const auto words = std::make_shared<talcite::ui::Column>();
+
+    words->children().add(kept.about);
+    words->children().add(telling);
+    words->children().add(kept.outcome);
+
+    const auto beside = std::make_shared<talcite::ui::Row>(1);
+
+    beside->children().add(framed);
+    beside->children().add(words);
+
+    const auto pane = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
+        return talcite::ui::Size{room.wide, std::min(mine->pane_rows(), room.high)};
+    });
+
+    pane->children().add(beside);
 
     // The fields for another title take their row only while they are in use.
     const auto seeking = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
@@ -2228,9 +2360,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     body()->children().add(banner);
     body()->children().add(box);
     body()->children().add(seeking);
-    body()->children().add(kept.about);
-    body()->children().add(telling);
-    body()->children().add(kept.outcome);
+    body()->children().add(pane);
     body()->children().add(kept.legend);
     body()->children().add(kept.pictures);
 

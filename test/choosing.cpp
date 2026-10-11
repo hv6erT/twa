@@ -657,18 +657,22 @@ Placement doubtful(std::string from, std::string title, int year, std::vector<Ca
 struct Planning : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::PlanDialog> window;
+    talcite::ui::Size screen;
 
-    // A 120×30 root with the plan window open over a modal layer.
-    Planning(Plan plan, std::optional<Search> search)
-        : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan), std::move(search))) {
+    // A root of `screen` (120×30 unless given) with the plan window open over a modal layer, with
+    // an image decoder when one is given.
+    Planning(Plan plan, std::optional<Search> search, talcite::Seam<talcite::ImageProvider> images = {},
+             talcite::ui::Size given = {120, 30})
+        : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan), std::move(search), std::move(images))),
+          screen(given) {
         children().add(modals);
-        (void)render({{0, 0}, {120, 30}});
+        (void)render({{0, 0}, screen});
         modals->open(window);
-        (void)render({{0, 0}, {120, 30}});
+        (void)render({{0, 0}, screen});
     }
 
     // Renders the whole screen.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {120, 30}}); }
+    [[nodiscard]] talcite::View seen() { return render({{0, 0}, screen}); }
 };
 
 // A Jellyfin film plan with one doubtful item, solaris.mkv, and both Solaris films as candidates.
@@ -1227,6 +1231,72 @@ TRIAL("Plan: a new NFO in the row, the files and the pane, posters for the ticke
     Planning bare{drawn(root), searched(source)};
 
     ought(!anywhere(bare.seen(), "Posters for the ticked"));
+}
+
+// The poster in the pane: on a screen of 30 rows, with an image decoder and sources, the pane shows
+// the poster of the candidate under the cursor among the choices, fetched once and then kept by
+// the window. A candidate without a poster leaves the room empty and asks nothing. On a screen of
+// 29 rows, or without a decoder, no poster is fetched and the pane keeps its plain height.
+TRIAL("Plan: the pane shows the poster of a candidate on a screen of 30 rows") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-wybor-okno-plakat");
+
+    std::ofstream{root / "solaris.mkv"} << "x";
+
+    Plan plan = drawn(root);
+
+    // The first candidate in the list has a poster, the other none.
+    plan.placements.front().candidates.front().candidate.poster = "https://obrazy/solaris.jpg";
+
+    const talcite::Seam<talcite::ImageProvider> images{talcite::adapters::stb::provider()};
+
+    const auto source = std::make_shared<Postered>();
+
+    {
+        Planning stage{plan, searched(source), images};
+
+        // The cursor starts on the item; its first choice is the candidate with a poster.
+        ought(!pictured(*stage.window));
+        same(source->posters.load(), 0);
+
+        ought(pressed(stage, talcite::ui::Code::down));
+        ought(awaited(loop, [&source, &stage] {
+            (void)stage.seen();
+
+            return source->posters.load() == 1 && pictured(*stage.window);
+        }));
+
+        // The details still stand beside the poster.
+        ought(anywhere(stage.seen(), "Solaris (1972)"));
+
+        ought(pressed(stage, talcite::ui::Code::down));
+        settled(loop);
+        ought(!pictured(*stage.window));
+        same(source->posters.load(), 1);
+
+        ought(pressed(stage, talcite::ui::Code::up));
+        ought(pictured(*stage.window));
+
+        settled(loop);
+        same(source->posters.load(), 1);
+    }
+
+    const auto fetched = [&loop, &plan](talcite::Seam<talcite::ImageProvider> decoder, talcite::ui::Size screen) {
+        const auto asked = std::make_shared<Postered>();
+
+        Planning stage{plan, searched(asked), std::move(decoder), screen};
+
+        (void)pressed(stage, talcite::ui::Code::down);
+        (void)stage.seen();
+        settled(loop);
+
+        return asked->posters.load() > 0 || pictured(*stage.window);
+    };
+
+    ought(!fetched(images, {120, 29}));
+    ought(!fetched({}, {120, 30}));
+    ought(fetched(images, {120, 30}));
 }
 
 // An item whose only step is an NFO stays where it is and says it carries an NFO. Among its files a
