@@ -239,8 +239,8 @@ TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
 
 // The panel in a library root: "…" next to the items while the lens is working, then the marks (in
 // order, certain, to confirm), the title of the candidate from the cache in the configured language,
-// and a status line saying where a certain item will go and how many candidates are waiting. The
-// source hears no question.
+// and a status line saying where a certain item will go and how many candidates are waiting; the
+// title column does not count them. The source hears no question.
 TRIAL("Lens: the panel in a library root shows marks, the candidate title and the status line") {
     talcite::Loop loop;
 
@@ -283,7 +283,8 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
     ought(line_with(seen, "/Heat (1995)").find(sign(left, "tidy")) != std::string::npos);
     ought(line_with(seen, "Alien (1979).mkv").find(sign(left, "certain")) != std::string::npos);
     ought(line_with(seen, "solaris.mkv").find(sign(left, "doubtful")) != std::string::npos);
-    ought(line_with(seen, "solaris.mkv").find("(2)") != std::string::npos);
+    // How many candidates wait is the status line's to say; the title cell stays clean.
+    ought(line_with(seen, "solaris.mkv").find("(2)") == std::string::npos);
     ought(line_with(seen, "matrix.mkv").find("Matrix") != std::string::npos);
 
     stand(one, root / "Alien (1979).mkv");

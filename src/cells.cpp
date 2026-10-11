@@ -409,8 +409,8 @@ talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool 
             case Column::title:
             case Column::year:
                 // The lens shows the title of the candidate the item will follow, in the language
-                // from the settings, and for an item awaiting confirmation it adds how many
-                // candidates there are.
+                // from the settings; an item still to decide shows what its card says, and how many
+                // candidates wait is told by the status line, not the cell.
                 if (!up && seen.judgment != nullptr && seen.judgment->identity) {
                     const shelf::Identity& known = *seen.judgment->identity;
 
@@ -420,15 +420,6 @@ talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool 
                         made.push_back(talcite::ui::TableCell{known.title, {}});
                     }
 
-                    break;
-                }
-
-                if (!up && column == Column::title && seen.judgment != nullptr &&
-                    seen.judgment->standing == shelf::Standing::doubtful && seen.judgment->candidates > 0) {
-                    const std::string title = item != nullptr ? carded(column, *item) : std::string{};
-
-                    made.push_back(talcite::ui::TableCell{
-                        (title.empty() ? std::string{} : title + " ") + "(" + std::to_string(seen.judgment->candidates) + ")", {}});
                     break;
                 }
 
