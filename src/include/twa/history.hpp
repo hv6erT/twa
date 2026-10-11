@@ -23,9 +23,17 @@ struct Made {
     friend bool operator==(const Made&, const Made&) = default;
 };
 
+struct Trace {
+    std::uintmax_t size = 0;
+    std::chrono::sys_seconds changed{};
+
+    friend bool operator==(const Trace&, const Trace&) = default;
+};
+
 struct Moved {
     std::filesystem::path from;
     std::filesystem::path to;
+    std::optional<Trace> trace{};
 
     friend bool operator==(const Moved&, const Moved&) = default;
 };
@@ -33,6 +41,7 @@ struct Moved {
 struct Wrote {
     std::filesystem::path at;
     bool fresh = true;
+    std::optional<Trace> trace{};
 
     friend bool operator==(const Wrote&, const Wrote&) = default;
 };
@@ -54,6 +63,7 @@ struct Brought {
     std::filesystem::path origin;
     std::filesystem::path at;
     bool moved = false;
+    std::optional<Trace> trace{};
 
     friend bool operator==(const Brought&, const Brought&) = default;
 };

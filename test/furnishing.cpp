@@ -385,7 +385,13 @@ TRIAL("Execution: a new NFO from the candidate's description, and the entry says
     const Entry entry = carried(chronicle(root), plan, {}, coded()).await().value();
 
     ought(entry.missed.empty());
-    ought(std::get<Wrote>(entry.steps.back()) == (Wrote{pathed("Heat (1995)/Heat (1995).nfo"), true}));
+    Wrote written = std::get<Wrote>(entry.steps.back());
+
+    ought(written.trace.has_value());
+
+    written.trace.reset();
+
+    ought(written == (Wrote{pathed("Heat (1995)/Heat (1995).nfo"), true}));
 
     const Read got = read_nfo(root / pathed("Heat (1995)/Heat (1995).nfo"));
 
@@ -435,7 +441,13 @@ TRIAL("Execution: an existing NFO is filled in, and the previous version goes to
 
     const stdfs::path nfo = pathed("Heat (1995)/Heat (1995).nfo");
 
-    ought(std::get<Wrote>(entry.steps.back()) == (Wrote{nfo, false}));
+    Wrote written = std::get<Wrote>(entry.steps.back());
+
+    ought(written.trace.has_value());
+
+    written.trace.reset();
+
+    ought(written == (Wrote{nfo, false}));
 
     const Read got = read_nfo(root / nfo);
 

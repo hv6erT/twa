@@ -776,6 +776,64 @@ TRIAL("Undo: a clash of one step is a clash of the whole item") {
     same(back.clashes.size(), std::size_t{1});
 }
 
+// A file that changed after the entry (a media server rewrote it, someone swapped it by hand)
+// makes its item doubtful, with the reason, so the user decides whether to undo it; an item whose
+// file stayed as the entry left it stays certain. The trace of each step goes into the history file
+// and comes back from it, and another size counts as a change just as another write time does.
+TRIAL("Undo: an item whose file changed since the entry is doubtful, the others stay certain") {
+    const stdfs::path root = nooked("twa-cofniecie-zmiana");
+
+    put(root, "a.mkv", "film a");
+    put(root, "b.mkv", "film b");
+    put(root, "c.mkv", "film c");
+
+    History history = chronicle(root);
+
+    const Entry entry = carried(history, by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")}),
+                                                        certain("b.mkv", {moved("b.mkv", "B.mkv")}),
+                                                        certain("c.mkv", {moved("c.mkv", "C.mkv")})}))
+                            .await()
+                            .value();
+
+    same(entry.steps.size(), std::size_t{3});
+    ought(std::get<Moved>(entry.steps.front()).trace.has_value());
+    same(std::get<Moved>(entry.steps.front()).trace->size, std::uintmax_t{6});
+
+    const std::vector<Entry> all = history.entries().await();
+
+    ought(all.back() == entry);
+
+    put(root, "B.mkv", "film b, cut anew");
+
+    std::error_code why;
+
+    stdfs::last_write_time(root / "C.mkv", stdfs::last_write_time(root / "C.mkv", why) + std::chrono::hours{30}, why);
+
+    const Plan back = reversed(history, all.back()).await();
+
+    const auto standing_of = [&back](const std::string& from) {
+        for (const Placement& one : back.placements)
+            if (slashed(one.from) == from) return one.standing;
+
+        return Standing::tidy;
+    };
+
+    same(back.placements.size(), std::size_t{3});
+    same(standing_of("A.mkv"), Standing::certain);
+    same(standing_of("B.mkv"), Standing::doubtful);
+    same(standing_of("C.mkv"), Standing::doubtful);
+
+    for (const Placement& one : back.placements)
+        ought(one.doubts == (one.standing == Standing::doubtful ? std::vector<Doubt>{Doubt::altered} : std::vector<Doubt>{}));
+
+    const Entry undone = carried(history, back).await().value();
+
+    ought(there(root, "a.mkv"));
+    ought(there(root, "B.mkv"));
+    ought(there(root, "C.mkv"));
+    same(undone.steps.size(), std::size_t{1});
+}
+
 // --- Entry ----------------------------------------------------------------------------------------
 
 // The skipped places and the number of the reverted entry come back from the file. An entry written

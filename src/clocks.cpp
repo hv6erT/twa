@@ -16,4 +16,18 @@ std::chrono::sys_seconds clocked(std::filesystem::file_time_type told) {
 #endif
 }
 
+// The same write time, within the tolerance of the medium. FAT records time in steps of two
+// seconds; FAT32 keeps local time, so after a daylight saving change Windows shows every file
+// shifted by an hour, and a whole library on a pen drive would look changed outside twa. Robocopy
+// does the same with /DST. The size must match anyway, and swapping a file for another of the same
+// length exactly one hour apart is less likely than the time change every owner of such a disk
+// sees.
+bool simultaneous(std::chrono::sys_seconds one, std::chrono::sys_seconds two) {
+    constexpr std::chrono::seconds grain{2};
+
+    const std::chrono::seconds apart = std::chrono::abs(one - two);
+
+    return apart <= grain || std::chrono::abs(apart - std::chrono::seconds{std::chrono::hours{1}}) <= grain;
+}
+
 }

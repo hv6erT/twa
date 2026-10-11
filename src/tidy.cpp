@@ -78,10 +78,12 @@ void refreshed(Panels& panels, const std::filesystem::path& root) {
         if (within(one->where(), root)) panels.visit(one, same(one->where(), root) ? one->where() : root);
 }
 
-// Whether a reversal plan has anything to show: something to do, or a clash that must be reported.
+// Whether a reversal plan has anything to show: something to do, something to decide (a file that
+// changed since the entry), or a clash that must be reported.
 bool worth(const shelf::Plan& plan) {
     return std::any_of(plan.placements.begin(), plan.placements.end(), [](const shelf::Placement& one) {
-        return one.standing == shelf::Standing::certain || one.standing == shelf::Standing::clashing;
+        return one.standing == shelf::Standing::certain || one.standing == shelf::Standing::doubtful ||
+               one.standing == shelf::Standing::clashing;
     });
 }
 
@@ -159,10 +161,11 @@ struct Walk {
     std::shared_ptr<shelf::Tally> tally;
     std::weak_ptr<talcite::ui::Span> said;
     std::optional<std::pair<std::uint64_t, std::filesystem::path>> stopped;
+    bool altered = false;
 };
 
 // Undoes the next later entry and goes on with the rest, until all are done, the run is halted, or
-// a clash stops it (`stopped`).
+// a clash or a file changed since the entry stops it (`stopped`, with `altered` for the latter).
 talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
     if (walk->at >= walk->later.size() || walk->tally->halted.load()) return done();
 
@@ -174,9 +177,11 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
                               {std::to_string(walk->at + 1), std::to_string(walk->later.size())}));
 
         // A clash stops the chain before running: further undos would stand on uncertain ground.
+        // So does a file changed since the entry: the chain has no window in which to ask about it.
         for (const shelf::Placement& placement : plan.placements)
-            if (placement.standing == shelf::Standing::clashing) {
-                walk->stopped = std::pair{one.number, placement.to};
+            if (placement.standing == shelf::Standing::clashing || placement.standing == shelf::Standing::doubtful) {
+                walk->stopped = std::pair{one.number, placement.standing == shelf::Standing::clashing ? placement.to : placement.from};
+                walk->altered = placement.standing == shelf::Standing::doubtful;
 
                 return done();
             }
@@ -1228,7 +1233,7 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                                               if (const auto open = shown.lock()) open->close();
 
                                               const std::string text =
-                                                  walk->stopped ? filled(said.get("history", "stopped"),
+                                                  walk->stopped ? filled(said.get("history", walk->altered ? "altered" : "stopped"),
                                                                          {std::to_string(walk->stopped->first),
                                                                           talcite::fs::to_string(walk->stopped->second)})
                                                   : walk->tally->halted.load()

@@ -179,6 +179,7 @@ const char* doubt_key(shelf::Doubt one) {
         case shelf::Doubt::parts_mixed: return "mixed";
         case shelf::Doubt::tags_mixed: return "discord";
         case shelf::Doubt::tags_unlike: return "unlike";
+        case shelf::Doubt::altered: return "altered";
     }
 
     return "many";
@@ -268,11 +269,16 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
     if (one.standing == shelf::Standing::clashing && !shelf::episodic(one))
         return filled(said.get("plan", "clash"), {spelled(one.to)});
 
-    // Undo and redo recognize nothing: they say where a thing goes back to, or that it is gone.
+    // Undo and redo recognize nothing: they say where a thing goes back to, or that it is gone,
+    // and that a file changed since the entry when it did.
     if (cause != shelf::Cause::tidy && cause != shelf::Cause::drop) {
         if (one.standing == shelf::Standing::unknown) return said.get("plan", "vanished");
 
-        return filled(said.get(branch(cause), "went"), {spelled(one.to)});
+        std::string made = filled(said.get(branch(cause), "went"), {spelled(one.to)});
+
+        for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
+
+        return made;
     }
 
     if (one.chosen.has_value() && *one.chosen < one.candidates.size()) {

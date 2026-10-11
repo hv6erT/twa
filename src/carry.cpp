@@ -18,6 +18,7 @@
 #include "twa/nfo.hpp"
 #include "twa/rewrite.hpp"
 
+#include "clocks.hpp"
 #include "den.hpp"
 #include "serials.hpp"
 #include "text.hpp"
@@ -35,6 +36,36 @@ namespace stdfs = std::filesystem;
 // A promise that is already resolved, for steps that have nothing to do.
 talcite::Promise<void> done() {
     return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+}
+
+// The size and write time of the file at the path; nothing for a folder, a link, a missing file or
+// a failed read.
+std::optional<Trace> traced_at(const stdfs::path& where) {
+    std::error_code why;
+
+    if (!stdfs::is_regular_file(stdfs::symlink_status(where, why))) return std::nullopt;
+
+    const std::uintmax_t size = stdfs::file_size(where, why);
+
+    if (why) return std::nullopt;
+
+    const stdfs::file_time_type written = stdfs::last_write_time(where, why);
+
+    if (why) return std::nullopt;
+
+    return Trace{size, clocked(written)};
+}
+
+// The step as the entry keeps it: a move, a bringing in and a write carry the trace of the file
+// they left at `where`, so that undoing later can tell whether someone changed it since.
+Step left(Step step, const stdfs::path& where) {
+    std::visit(
+        [&where](auto& one) {
+            if constexpr (requires { one.trace; }) one.trace = traced_at(where);
+        },
+        step);
+
+    return step;
 }
 
 // The state of one execution and its pump. There are as many steps as the plan has (a few thousand
@@ -102,8 +133,8 @@ talcite::Promise<void> shifted(const Ran& run, const stdfs::path& from, const st
     const auto failed = std::make_shared<bool>(false);
 
     talcite::Promise<void> tried = talcite::fs::rename(run->at(from), to)
-                                       .then([weak, step] {
-                                           if (const Ran held = weak.lock()) held->entry.steps.push_back(step);
+                                       .then([weak, step, to] {
+                                           if (const Ran held = weak.lock()) held->entry.steps.push_back(left(step, to));
                                        })
                                        .fail([failed](const std::exception&) { *failed = true; });
 
@@ -345,8 +376,8 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
                     .then([rewrite] { return rewrite.seal(); })
                     .then([] { return true; });
             })
-            .then([weak, step, fresh](bool written) {
-                if (const Ran held = weak.lock(); held && written) held->entry.steps.push_back(Wrote{step.at, *fresh});
+            .then([weak, step, fresh, where](bool written) {
+                if (const Ran held = weak.lock(); held && written) held->entry.steps.push_back(left(Wrote{step.at, *fresh}, where));
             })
             .fail([failed, rewrite](const std::exception&) {
                 rewrite.drop();
@@ -376,8 +407,8 @@ talcite::Promise<void> brought(const Ran& run, const Brought& step) {
     tally->watched(carrying);
 
     talcite::Promise<void> tried = carrying
-                                       .then([weak, step] {
-                                           if (const Ran held = weak.lock()) held->entry.steps.push_back(step);
+                                       .then([weak, step, to] {
+                                           if (const Ran held = weak.lock()) held->entry.steps.push_back(left(step, to));
                                        })
                                        .fail([failed](const std::exception&) { *failed = true; });
 
@@ -678,14 +709,18 @@ bool vacated(stdfs::path relative, const std::vector<Moved>& planned) {
     return false;
 }
 
-// The undoing of one step, against today's disk and the moves planned before it.
+// The undoing of one step, against today's disk and the moves planned before it. `altered` marks
+// a step whose file is no longer what the step left there.
 struct Undone {
     Placement placement;
     std::optional<Clash> clash;
+    bool altered = false;
 };
 
 // Undoes one step: the placement that reverses it and its standing, plus the clash if there is one;
-// nothing for a step that has no reverse (`Seen`).
+// nothing for a step that has no reverse (`Seen`). A step that would be undone, while its file has
+// another size or write time than the step left (rewritten by a media server, swapped by hand, or
+// a history copied from another library), is marked altered; a step without a trace never is.
 std::optional<Undone> undone(const History& history, const Entry& entry, const Step& step,
                              const std::vector<Moved>& planned) {
     std::error_code why;
@@ -693,6 +728,16 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
     const auto stands = [&history, &why, &planned](const stdfs::path& relative) {
         return !vacated(relative, planned) &&
                stdfs::exists(stdfs::symlink_status(history.root() / located(relative, planned), why));
+    };
+
+    const auto checked = [&history, &planned](Undone made, const stdfs::path& relative, const std::optional<Trace>& trace) {
+        if (!trace || made.placement.standing != Standing::certain) return made;
+
+        const std::optional<Trace> now = traced_at(history.root() / located(relative, planned));
+
+        made.altered = now && (now->size != trace->size || !simultaneous(now->changed, trace->changed));
+
+        return made;
     };
 
     // The thing goes back from `now` to `then`.
@@ -737,20 +782,21 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
         return made;
     };
 
-    if (const auto* one = std::get_if<Moved>(&step); one != nullptr && inside_incoming(one->from)) return dropped(one->to);
+    if (const auto* one = std::get_if<Moved>(&step); one != nullptr && inside_incoming(one->from))
+        return checked(dropped(one->to), one->to, one->trace);
 
-    if (const auto* one = std::get_if<Moved>(&step)) return back(one->to, one->from);
+    if (const auto* one = std::get_if<Moved>(&step)) return checked(back(one->to, one->from), one->to, one->trace);
 
     // Things brought in from outside the library go to the trash, also after F6: the history
     // travels with the disk, so the place a thing came from means nothing on another computer. The
     // trash keeps it for as many days as the library's trash setting says.
-    if (const auto* one = std::get_if<Brought>(&step)) return dropped(one->at);
+    if (const auto* one = std::get_if<Brought>(&step)) return checked(dropped(one->at), one->at, one->trace);
 
     // An NFO that twa created goes to the trash; a completed one goes to the trash too, and the
     // version from that entry's `kept/` comes back in its place. Without that version there is
     // nothing to go back to.
     if (const auto* one = std::get_if<Wrote>(&step)) {
-        if (one->fresh) return dropped(one->at);
+        if (one->fresh) return checked(dropped(one->at), one->at, one->trace);
 
         const stdfs::path was = history.kept(entry, one->at).lexically_relative(history.root());
 
@@ -768,7 +814,7 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
         made.placement.steps.push_back(Moved{was, one->at});
         made.placement.standing = Standing::certain;
 
-        return made;
+        return checked(std::move(made), one->at, one->trace);
     }
 
     if (const auto* one = std::get_if<Trashed>(&step))
@@ -889,8 +935,10 @@ talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::
 // A placement of several steps: its "from" and "to" are the move of the placement itself (the
 // film's folder or the video alone; in an undo entry the last of the moves, in any other the
 // first), its steps are the reversals of all its steps from the end, and its standing is clashing
-// when any step clashes, certain when there is something to undo, unknown when something is
-// nowhere, and tidy when everything has already come back.
+// when any step clashes, certain when there is something to undo, doubtful (with the `altered`
+// doubt) when there is something to undo but a file changed since the entry, so that the user
+// decides and nothing is undone by default, unknown when something is nowhere, and tidy when
+// everything has already come back.
 talcite::Promise<Plan> reversed(History history, Entry entry) {
     return talcite::Promise<Plan>{[history = std::move(history), entry = std::move(entry)](auto resolve, auto) {
         Plan made;
@@ -914,6 +962,7 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
             bool clashing = false;
             bool certain = false;
             bool unknown = false;
+            bool altered = false;
             bool any = false;
 
             for (std::size_t at = upto; at > from; --at) {
@@ -940,6 +989,7 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
                 clashing = clashing || one->placement.standing == Standing::clashing;
                 certain = certain || one->placement.standing == Standing::certain;
                 unknown = unknown || one->placement.standing == Standing::unknown;
+                altered = altered || one->altered;
 
                 for (Step& step : one->placement.steps) {
                     if (const auto* move = std::get_if<Moved>(&step)) planned.push_back(*move);
@@ -970,9 +1020,11 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
             }
 
             placement.standing = clashing  ? Standing::clashing
-                                 : certain ? Standing::certain
+                                 : certain ? (altered ? Standing::doubtful : Standing::certain)
                                  : unknown ? Standing::unknown
                                            : Standing::tidy;
+
+            if (placement.standing == Standing::doubtful) placement.doubts.push_back(Doubt::altered);
 
             made.placements.push_back(std::move(placement));
         }

@@ -1119,7 +1119,8 @@
       "mixed": " · Plex exige toutes les parties dans un même format",
       "discord": " · les pistes ne s'accordent pas sur l'album",
       "unlike": " · les étiquettes contredisent le nom du dossier",
-      "yearless": " · pas d’année dans le nom"
+      "yearless": " · pas d’année dans le nom",
+      "altered": " · fichier modifié depuis"
     }
   },
   "undo": {
@@ -1177,6 +1178,7 @@
     "asked": "Revenir à l'état après l'entrée {} ? Entrées à annuler : {}.",
     "returning": "Annulation de l'entrée {} sur {}...",
     "stopped": "Arrêté à l'entrée {} : conflit à {}.",
+    "altered": "Arrêté à l'entrée {} : fichier {} modifié depuis.",
     "returned": "Revenu à l'état après l'entrée {}.",
     "halted": "Arrêté après {} sur {} entrées.",
     "none": "Pas encore d'historique.",

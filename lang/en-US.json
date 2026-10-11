@@ -1119,7 +1119,8 @@
       "mixed": " · Plex needs every part in one format",
       "discord": " · the tracks disagree on the album",
       "unlike": " · the tags disagree with the folder name",
-      "yearless": " · no year in the name"
+      "yearless": " · no year in the name",
+      "altered": " · file changed since then"
     }
   },
   "undo": {
@@ -1177,6 +1178,7 @@
     "asked": "Return to the state after entry {}? Entries to undo: {}.",
     "returning": "Undoing entry {} of {}...",
     "stopped": "Stopped at entry {}: a clash at {}.",
+    "altered": "Stopped at entry {}: file {} changed since then.",
     "returned": "Back to the state after entry {}.",
     "halted": "Stopped after {} of {} entries.",
     "none": "No history yet.",

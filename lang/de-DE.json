@@ -1119,7 +1119,8 @@
       "mixed": " · Plex braucht alle Teile im selben Format",
       "discord": " · die Titel sind sich beim Album uneinig",
       "unlike": " · die Tags widersprechen dem Ordnernamen",
-      "yearless": " · im Namen fehlt das Jahr"
+      "yearless": " · im Namen fehlt das Jahr",
+      "altered": " · Datei seitdem geändert"
     }
   },
   "undo": {
@@ -1177,6 +1178,7 @@
     "asked": "Zum Stand nach Eintrag {} zurück? Rückgängig zu machende Einträge: {}.",
     "returning": "Mache Eintrag {} von {} rückgängig...",
     "stopped": "Angehalten bei Eintrag {}: Kollision bei {}.",
+    "altered": "Angehalten bei Eintrag {}: Datei {} seitdem geändert.",
     "returned": "Zurück beim Stand nach Eintrag {}.",
     "halted": "Angehalten nach {} von {} Einträgen.",
     "none": "Noch kein Verlauf.",

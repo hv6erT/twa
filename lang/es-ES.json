@@ -1119,7 +1119,8 @@
       "mixed": " · Plex exige todas las partes en el mismo formato",
       "discord": " · las pistas no coinciden en el álbum",
       "unlike": " · las etiquetas no coinciden con el nombre de la carpeta",
-      "yearless": " · el nombre no tiene año"
+      "yearless": " · el nombre no tiene año",
+      "altered": " · archivo modificado desde entonces"
     }
   },
   "undo": {
@@ -1177,6 +1178,7 @@
     "asked": "¿Volver al estado tras la entrada {}? Entradas por deshacer: {}.",
     "returning": "Deshaciendo la entrada {} de {}...",
     "stopped": "Detenido en la entrada {}: conflicto en {}.",
+    "altered": "Detenido en la entrada {}: el archivo {} se modificó desde entonces.",
     "returned": "De vuelta al estado tras la entrada {}.",
     "halted": "Detenido tras {} de {} entradas.",
     "none": "Aún no hay historial.",

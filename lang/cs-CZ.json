@@ -1119,7 +1119,8 @@
       "mixed": " · Plex vyžaduje všechny části ve stejném formátu",
       "discord": " · skladby se neshodují v albu",
       "unlike": " · štítky říkají něco jiného než název složky",
-      "yearless": " · v názvu chybí rok"
+      "yearless": " · v názvu chybí rok",
+      "altered": " · soubor se od té doby změnil"
     }
   },
   "undo": {
@@ -1177,6 +1178,7 @@
     "asked": "Vrátit se ke stavu po záznamu {}? Záznamů k vrácení: {}.",
     "returning": "Vracím záznam {} z {}...",
     "stopped": "Zastaveno u záznamu {}: kolize u {}.",
+    "altered": "Zastaveno u záznamu {}: soubor {} se od té doby změnil.",
     "returned": "Zpět ve stavu po záznamu {}.",
     "halted": "Zastaveno po {} z {} záznamů.",
     "none": "Zatím žádná historie.",

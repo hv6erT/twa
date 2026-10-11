@@ -103,9 +103,21 @@ const Placement& from(const Plan& plan, const stdfs::path& origin) {
     throw std::runtime_error{"There is no item " + talcite::fs::to_string(origin) + "."};
 }
 
-// Whether the steps contain this one.
+// The step without the trace of the file it left, so that a step from an entry compares with one
+// written out in a trial.
+Step untraced(Step step) {
+    std::visit(
+        [](auto& one) {
+            if constexpr (requires { one.trace; }) one.trace.reset();
+        },
+        step);
+
+    return step;
+}
+
+// Whether the steps contain this one, traces aside.
 bool has(const std::vector<Step>& steps, const Step& wanted) {
-    return std::find(steps.begin(), steps.end(), wanted) != steps.end();
+    return std::any_of(steps.begin(), steps.end(), [&wanted](const Step& one) { return untraced(one) == untraced(wanted); });
 }
 
 // The position of the step among the steps, or their count when it is missing.

@@ -1134,6 +1134,41 @@ TRIAL("Undo: a lone clash shows in the window") {
     ought(pressed(one, talcite::ui::Code::escape));
 }
 
+// An undo whose film changed after the tidying up shows it to confirm, unticked, and says why; Esc
+// leaves it as it is.
+TRIAL("Undo: a file changed since the entry waits for a confirmation in the window") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-cofnij-zmiana");
+
+    std::ofstream{where / "Alien (1979).mkv"} << "wideo";
+
+    (void)tidied_by_hand(where);
+
+    std::ofstream{where / "Alien (1979)" / "Alien (1979).mkv"} << "wideo, wersja reżyserska";
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(undo_pressed(one));
+    ought(showing<twa::ui::PlanDialog>(loop, one));
+
+    const talcite::View shown = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(shown, "To confirm (1)"));
+    ought(!anywhere(shown, "To undo ("));
+    ought(anywhere(shown, "file changed since then"));
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
+}
+
 // Outside a library Ctrl+Z and Ctrl+Y do nothing, as there is no history to show.
 TRIAL("Undo and redo: nothing happens outside a library") {
     twa::Settings settings;
@@ -1519,6 +1554,45 @@ TRIAL("History: a clash stops the return, and the message says where") {
     ought(said_in(loop, one, "Return to the state after entry 1? Entries to undo: 1."));
     ought(pressed(one, U'Y'));
     ought(said_in(loop, one, "Stopped at entry 3: a clash at Heat (1995).mkv."));
+    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
+    same(history.entries().await().size(), std::size_t{3});
+
+    one.modals()->close();
+}
+
+// A file changed since an entry stops the return before that entry, as a clash does, and the
+// message names the file.
+TRIAL("History: a file changed since the entry stops the return, and the message says which") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-historia-zmiana");
+
+    std::ofstream{where / "Alien (1979).mkv"} << "wideo";
+
+    History history = tidied_by_hand(where);
+
+    std::ofstream{where / "Heat (1995).mkv"} << "wideo";
+
+    (void)carried(history, planned(film(where), xml()).await()).await();
+
+    std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "wideo, inna wersja";
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(chronicle_at(loop, one, 2));
+    ought(pressed(one, U'R'));
+    ought(said_in(loop, one, "Return to the state after entry 1? Entries to undo: 1."));
+    ought(pressed(one, U'Y'));
+    ought(said_in(loop, one, "Stopped at entry 3: file " + talcite::fs::to_string(stdfs::path{"Heat (1995)"} / "Heat (1995).mkv") +
+                                 " changed since then."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
     same(history.entries().await().size(), std::size_t{3});
 

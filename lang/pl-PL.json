@@ -1119,7 +1119,8 @@
       "mixed": " · Plex chce wszystkich części w jednym formacie",
       "discord": " · utwory mają niezgodne znaczniki albumu",
       "unlike": " · znaczniki mówią co innego niż nazwa katalogu",
-      "yearless": " · w nazwie nie ma roku"
+      "yearless": " · w nazwie nie ma roku",
+      "altered": " · plik zmieniony od tamtej pory"
     }
   },
   "undo": {
@@ -1177,6 +1178,7 @@
     "asked": "Wrócić do stanu po wpisie {}? Wpisów do cofnięcia: {}.",
     "returning": "Cofam wpis {} z {}...",
     "stopped": "Zatrzymano na wpisie {}: kolizja przy {}.",
+    "altered": "Zatrzymano na wpisie {}: plik {} zmieniony od tamtej pory.",
     "returned": "Wrócono do stanu po wpisie {}.",
     "halted": "Przerwano po {} z {} wpisów.",
     "none": "Historii jeszcze nie ma.",

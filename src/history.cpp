@@ -266,6 +266,16 @@ std::optional<Enum> unword(const std::array<std::pair<Enum, std::string_view>, M
     return std::nullopt;
 }
 
+// The trace of what a step left on the disk, added to the step's record as "left" when the step
+// has one: the size and the write time of the file, so that an undo can tell whether it changed.
+Value traced(Object made, const std::optional<Trace>& trace) {
+    if (trace)
+        made.push_back(Member{"left", Value{Object{{"size", Value{static_cast<std::int64_t>(trace->size)}},
+                                                   {"changed", Value{static_cast<std::int64_t>(trace->changed.time_since_epoch().count())}}}}});
+
+    return Value{std::move(made)};
+}
+
 // Turns each kind of step into its JSON record for the history file.
 struct Encoder {
     // A created file or directory: where.
@@ -275,12 +285,13 @@ struct Encoder {
 
     // A move or rename: from where and to where.
     Value operator()(const Moved& one) const {
-        return Value{Object{{"kind", Value{"moved"}}, {"from", Value{spelled(one.from)}}, {"to", Value{spelled(one.to)}}}};
+        return traced(Object{{"kind", Value{"moved"}}, {"from", Value{spelled(one.from)}}, {"to", Value{spelled(one.to)}}},
+                       one.trace);
     }
 
     // A written file: where, and whether it was new rather than overwritten.
     Value operator()(const Wrote& one) const {
-        return Value{Object{{"kind", Value{"wrote"}}, {"at", Value{spelled(one.at)}}, {"fresh", Value{one.fresh}}}};
+        return traced(Object{{"kind", Value{"wrote"}}, {"at", Value{spelled(one.at)}}, {"fresh", Value{one.fresh}}}, one.trace);
     }
 
     // A file sent to the trash: where it came from.
@@ -299,12 +310,28 @@ struct Encoder {
     // since the history travels with the disk to other computers), to where, and whether the source
     // went away (F6) or stayed (F5).
     Value operator()(const Brought& one) const {
-        return Value{Object{{"kind", Value{"brought"}},
-                            {"origin", Value{spelled(one.origin)}},
-                            {"at", Value{spelled(one.at)}},
-                            {"moved", Value{one.moved}}}};
+        return traced(Object{{"kind", Value{"brought"}},
+                              {"origin", Value{spelled(one.origin)}},
+                              {"at", Value{spelled(one.at)}},
+                              {"moved", Value{one.moved}}},
+                       one.trace);
     }
 };
+
+// The trace from a step's record. A record without one (an older history, a folder) or with a
+// broken one has none: the trace only warns, so it never makes a step unreadable.
+std::optional<Trace> trace_of(const Value& one) {
+    const Value* left = talcite::json::member(one, "left");
+
+    if (left == nullptr) return std::nullopt;
+
+    const std::optional<std::int64_t> size = number_of(*left, "size");
+    const std::optional<std::int64_t> changed = number_of(*left, "changed");
+
+    if (!size || !changed || *size < 0) return std::nullopt;
+
+    return Trace{static_cast<std::uintmax_t>(*size), std::chrono::sys_seconds{std::chrono::seconds{*changed}}};
+}
 
 // A step read back from its JSON record, or nothing when the record is incomplete or of an unknown
 // kind.
@@ -327,16 +354,16 @@ std::optional<Step> stepped(const Value& one) {
         const auto from = path_of("from");
         const auto to = path_of("to");
 
-        if (from && to) return Moved{*from, *to};
+        if (from && to) return Moved{*from, *to, trace_of(one)};
     } else if (*kind == "wrote") {
-        if (const auto at = path_of("at")) return Wrote{*at, flag_of(one, "fresh")};
+        if (const auto at = path_of("at")) return Wrote{*at, flag_of(one, "fresh"), trace_of(one)};
     } else if (*kind == "trashed") {
         if (const auto from = path_of("from")) return Trashed{*from};
     } else if (*kind == "brought") {
         const auto origin = path_of("origin");
         const auto at = path_of("at");
 
-        if (origin && at) return Brought{*origin, *at, flag_of(one, "moved")};
+        if (origin && at) return Brought{*origin, *at, flag_of(one, "moved"), trace_of(one)};
     } else if (*kind == "seen") {
         const std::string* how = text_of(one, "how");
         const auto at = path_of("at");
@@ -674,20 +701,6 @@ Inventory counted(const stdfs::path& root, const std::vector<talcite::fs::Entry>
     return made;
 }
 
-// The same write time, within the tolerance of the medium. FAT records time in steps of two
-// seconds; FAT32 keeps local time, so after a daylight saving change Windows shows every file
-// shifted by an hour, and a whole library on a pen drive would look changed outside twa. Robocopy
-// does the same with /DST. The size must match anyway, and swapping a file for another of the same
-// length exactly one hour apart is less likely than the time change every owner of such a disk
-// sees.
-bool alike(std::chrono::sys_seconds one, std::chrono::sys_seconds two) {
-    constexpr std::chrono::seconds grain{2};
-
-    const std::chrono::seconds apart = std::chrono::abs(one - two);
-
-    return apart <= grain || std::chrono::abs(apart - std::chrono::seconds{std::chrono::hours{1}}) <= grain;
-}
-
 // The difference between two inventories, both sorted by path. A directory only appears or
 // vanishes: its change time moves with every file inside, so a "changed directory" would only echo
 // changes already visible on the files.
@@ -711,7 +724,7 @@ std::vector<Step> compared(const Inventory& was, const Inventory& now) {
             if (before.folder != after.folder) {
                 made.push_back(Seen{Noticed::vanished, before.at});
                 made.push_back(Seen{Noticed::appeared, after.at});
-            } else if (!after.folder && (before.size != after.size || !alike(before.changed, after.changed))) {
+            } else if (!after.folder && (before.size != after.size || !simultaneous(before.changed, after.changed))) {
                 made.push_back(Seen{Noticed::altered, after.at});
             }
 

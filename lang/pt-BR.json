@@ -1119,7 +1119,8 @@
       "mixed": " · O Plex exige todas as partes no mesmo formato",
       "discord": " · as faixas discordam sobre o álbum",
       "unlike": " · as etiquetas não batem com o nome da pasta",
-      "yearless": " · o nome não tem ano"
+      "yearless": " · o nome não tem ano",
+      "altered": " · arquivo alterado desde então"
     }
   },
   "undo": {
@@ -1177,6 +1178,7 @@
     "asked": "Voltar ao estado depois da entrada {}? Entradas a desfazer: {}.",
     "returning": "Desfazendo a entrada {} de {}...",
     "stopped": "Parado na entrada {}: conflito em {}.",
+    "altered": "Parado na entrada {}: arquivo {} alterado desde então.",
     "returned": "De volta ao estado depois da entrada {}.",
     "halted": "Parado após {} de {} entradas.",
     "none": "Nenhum histórico ainda.",
