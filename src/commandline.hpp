@@ -1,0 +1,60 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+
+#include "talcite/event.hpp"
+#include "talcite/field.hpp"
+#include "talcite/span.hpp"
+#include "talcite/view.hpp"
+#include "twa/panels.hpp"
+
+namespace twa::ui {
+
+class CommandField : public talcite::ui::Field {
+public:
+    explicit CommandField(Panels& owner);
+
+protected:
+    bool handle(talcite::ui::KeyEvent& what) override;
+
+private:
+    Panels& owner_;
+};
+
+class CommandPrompt : public talcite::ui::Span {
+public:
+    explicit CommandPrompt(const Panels& owner);
+
+    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
+
+protected:
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+
+private:
+    [[nodiscard]] std::string said() const;
+
+    const Panels& owner_;
+};
+
+struct Panels::Commands {
+    static bool typed(Panels& panels, const talcite::ui::KeyEvent& what);
+
+    static bool steered(Panels& panels, const talcite::ui::KeyEvent& what);
+
+    static void submitted(Panels& panels);
+
+    static void recalled(Panels& panels, bool older);
+
+    static void inserted(Panels& panels, const std::string& text);
+
+    static void named(Panels& panels);
+
+    static void pathed(Panels& panels);
+
+    static void changed(Panels& panels, std::string_view where);
+
+    static void ran(Panels& panels, const std::string& line);
+};
+
+}

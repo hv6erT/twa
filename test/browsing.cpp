@@ -3027,8 +3027,17 @@ TRIAL("Panel: search jumps to the entry, Backspace shortens, Esc and movement en
     ought(one->current()->where.empty());
     same(names(*one).front(), std::string{"_notes.txt"});
 
-    // A letter starts the search, ignoring case: a lowercase a finds an uppercase A.
+    // Without the search key a letter is not the panel's: on the screen it goes to the command line.
     talcite::ui::KeyEvent first{talcite::ui::Key{U'a'}};
+
+    ought(!top.dispatch(first));
+    ought(one->search().empty() && !one->seeking());
+
+    // The search key starts the search, with a slash in the status line, and a letter extends it,
+    // ignoring case: a lowercase a finds an uppercase A.
+    one->seek();
+
+    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/                                     │"});
 
     ought(top.dispatch(first));
     same(one->search(), std::string{"a"});
@@ -3063,6 +3072,8 @@ TRIAL("Panel: search jumps to the entry, Backspace shortens, Esc and movement en
     // An underscore searches too: file names start with one more often than one would like.
     talcite::ui::KeyEvent underscore{talcite::ui::Key{U'_'}};
 
+    one->seek();
+
     ought(top.dispatch(underscore));
     same(one->search(), std::string{"_"});
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"_notes.txt"});
@@ -3071,6 +3082,8 @@ TRIAL("Panel: search jumps to the entry, Backspace shortens, Esc and movement en
 
     // A new search, and a move in the table that ends it.
     talcite::ui::KeyEvent again{talcite::ui::Key{U'b'}};
+
+    one->seek();
 
     ought(top.dispatch(again));
     same(one->search(), std::string{"b"});
@@ -3091,6 +3104,7 @@ TRIAL("Panel: search does not swallow + - and *, because they select") {
     (void)top.render({{0, 0}, {40, 10}});
 
     one->table()->focus();
+    one->seek();
 
     for (const char32_t letter : {U'+', U'-', U'*'}) {
         talcite::ui::KeyEvent what{talcite::ui::Key{letter}};
@@ -3255,6 +3269,7 @@ TRIAL("Panel: a longer search goes from the hit, a shorter one from the start") 
     (void)top.render({{0, 0}, {40, 10}});
 
     one->table()->focus();
+    one->seek();
 
     for (const char32_t letter : {U'b', U'c'}) {
         talcite::ui::KeyEvent typed{talcite::ui::Key{letter}};

@@ -9,6 +9,7 @@
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "twa/lang.hpp"
+#include "commandline.hpp"
 
 namespace twa::ui {
 
@@ -77,10 +78,16 @@ bool Panels::pasted(bool always) {
 
 // A paste from the terminal while the table of a panel has the focus. Windows Terminal keeps Ctrl+V
 // for itself and sends the clipboard's text instead, the paths of copied files included, so the
-// clipboard is asked for files first (`pasted`). Plain text, and a paste anywhere else, goes on as
-// before.
+// clipboard is asked for files first (`pasted`). Plain text pasted over a panel goes to the command
+// line, as typing does; a paste anywhere else goes on as before.
 bool Panels::handle(talcite::ui::PasteEvent& what) {
-    if (modals_->current() == nullptr && active_->table()->focused() && pasted(false)) return true;
+    if (modals_->current() == nullptr && active_->table()->focused()) {
+        if (pasted(false)) return true;
+
+        Commands::inserted(*this, what.text());
+
+        return true;
+    }
 
     return Root::handle(what);
 }

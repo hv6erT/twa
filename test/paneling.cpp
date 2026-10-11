@@ -283,7 +283,8 @@ TRIAL("Screen: Tab moves to the other panel and back") {
 // reach.
 //
 // The trial first asks about a letter with the bar idle, because that half of the mechanism is the
-// easiest one to lose while fixing the other: F over a panel must not unfold `File`.
+// easiest one to lose while fixing the other: F over a panel must not unfold `File`; it goes to the
+// command line, and Esc takes it away again.
 TRIAL("Screen: F9 enters the bar, and a title's letter unfolds its menu") {
     twa::Settings settings;
 
@@ -296,6 +297,12 @@ TRIAL("Screen: F9 enters the bar, and a title's letter unfolds its menu") {
     (void)one.dispatch(early);
 
     ought(unfolded(*one.menubar()) == nullptr);
+    same(one.command()->text(), std::string{"F"});
+
+    talcite::ui::KeyEvent cleared{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    ought(one.dispatch(cleared));
+    ought(one.command()->text().empty());
     ought(one.left()->table()->focused());
 
     talcite::ui::KeyEvent pull{talcite::ui::Key{talcite::ui::Code::f9}};
@@ -1724,8 +1731,8 @@ TRIAL("Screen: in Polish the card is under Alt+K, and the menu and the help say 
     one.modals()->close();
 
     ought(pressed(one, talcite::ui::Code::f1));
-    ought(anywhere(one.render({{0, 0}, {80, 50}}), "Alt+K"));
-    ought(anywhere(one.render({{0, 0}, {80, 50}}), "Karta pozycji pod wskazaniem"));
+    ought(anywhere(one.render({{0, 0}, {80, 56}}), "Alt+K"));
+    ought(anywhere(one.render({{0, 0}, {80, 56}}), "Karta pozycji pod wskazaniem"));
 
     one.modals()->close();
 

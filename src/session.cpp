@@ -53,7 +53,8 @@ constexpr const char* plain_text = R"({
   "panels": {
     "active": "left",
     "went": [],
-    "shares": []
+    "shares": [],
+    "commands": []
   }
 })";
 

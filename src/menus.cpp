@@ -29,6 +29,7 @@
 #include "twa/settings.hpp"
 #include "dialogs.hpp"
 #include "libraries.hpp"
+#include "commandline.hpp"
 #include "bars.hpp"
 #include "promises.hpp"
 
@@ -787,6 +788,18 @@ void Panels::Menus::did(Panels& one, Act act) {
         case Act::undo: one.undo_library(); return;
         case Act::redo: one.redo_library(); return;
         case Act::destination: one.open_destination(); return;
+        // The quick search starts with its key, as Ctrl+S in Midnight Commander, since the letters
+        // belong to the command line; the panel takes the focus back for it, should the line have
+        // it. The line takes the name, the path and earlier commands.
+        case Act::search:
+            one.active()->table()->focus();
+            one.active()->seek();
+
+            return;
+        case Act::name: Commands::named(one); return;
+        case Act::path: Commands::pathed(one); return;
+        case Act::older: Commands::recalled(one, true); return;
+        case Act::newer: Commands::recalled(one, false); return;
     }
 }
 

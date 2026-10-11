@@ -672,8 +672,8 @@
     "quick": "Schnellansicht anstelle des anderen Panels",
     "info": "Info anstelle des anderen Panels",
     "seek": "Ein anderer Titel für den Eintrag",
-    "back": "Das Gesuchte kürzen",
-    "stop": "Suche oder Warten auf einen Ordner beenden",
+    "back": "Befehl oder Suchtext kürzen",
+    "stop": "Befehlszeile leeren, Suche oder Warten auf einen Ordner beenden",
     "rescan": "Aktives Panel neu einlesen",
     "hidden": "Punktdateien zeigen oder verbergen",
     "trail": "Auf dem Weg vor und zurück",
@@ -719,7 +719,13 @@
     "sharing": "Freigabe",
     "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne\n  Server dazwischen. Befehl → Freigeben... macht eine Einladung aus\n  dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie\n  viele Dateien, wie viele Daten, wie vielen Computern und wie\n  schnell. Die Einladung hat einen kurzen Code Etikett-Wort zum\n  Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit\n  einem Passwortaustausch (CPace), daher lässt sich der Code aus einem\n  belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Code zeigt Adressen: in diesem Netz genügt der\n  Code allein, die andere Seite findet Sie selbst. Aus der Welt\n  braucht die andere Seite die Adresse; den Port öffnet der Router,\n  wenn er es kann. Bekommt der Router eine Adresse, die nicht\n  öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das\n  Fenster sagt es.\n\n  Befehl → Einladungen... zeigt sie alle: anhalten, fortsetzen, um\n  eine Woche verlängern, widerrufen (sofort, auch ein laufendes\n  Laden), Code zeigen, vergessen.\n\n  Befehl → Empfangen... zeigt, was Sie von anderen nehmen. Einladung\n  annehmen... nimmt den Code, die Adresse (leer: in diesem Netz\n  suchen) und die Filmbibliothek. Das Laden läuft im Hintergrund, auch\n  nach dem Schließen von twa, und setzt nach einer Pause dort fort, wo\n  es stand. In die Bibliothek legt das Angekommene über den Plan ab,\n  wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung\n  vertrauen. Befehl → Freunde... → Freund einladen... gibt einen Code\n  wie beim Freigeben; die andere Seite fügt ihn mit Mit Code\n  hinzufügen... hinzu — oder hakt Auch Freunde werden an, wenn sie\n  eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann\n  denselben langen Schlüssel und sehen denselben Fingerabdruck, um ihn\n  laut zu vergleichen. Danach ist kein Code mehr nötig: Jetzt rufen\n  findet den Freund unter der letzten Adresse oder in diesem Netz.\n  Mein Computer kennzeichnet Ihren zweiten Computer; Entfernen löscht\n  den Schlüssel sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz:\n  Freunde... → Postfächer... → Neu... schlägt einem Freund ein\n  Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der\n  Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer\n  die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes\n  an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt\n  wie gewohnt, und der Dienst holt das Gewählte — dann kommen die\n  Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows\n  trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen →\n  Freigabe nennt Dateien, die nie angenommen werden (standardmäßig\n  Programme und Skripte), und die größte Datei — solche Dateien werden\n  gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft\n  sie der Virenschutz des Systems (unter Windows der Anlagendienst,\n  der Defender oder einen anderen registrierten Virenschutz ruft;\n  unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder\n  nie. Eine gemeldete Datei bleibt im Wartebereich.\n",
     "console": "Die alte Windows-Konsole",
-    "consoled": "  Das Programm zeichnet mit den Zeichen des Terminals: Rahmen, Pfeile\n  und Buchstaben aller Sprachen. Die alte Windows-Konsole (Windows 7,\n  8 und 8.1 oder die Legacykonsole aus den Einstellungen) kennt mit\n  einer Rasterschrift nur einen Teil davon, deshalb stellt das\n  Programm das Fenster für seine Laufzeit auf Consolas oder Lucida\n  Console um und gibt beim Beenden die alte Schrift zurück. Gelingt\n  die Umstellung nicht, erscheinen Rahmen und manche Buchstaben als\n  Fragezeichen — dann ist in den Eigenschaften des Fensters auf der\n  Registerkarte „Schriftart“ eine TrueType-Schrift zu wählen."
+    "consoled": "  Das Programm zeichnet mit den Zeichen des Terminals: Rahmen, Pfeile\n  und Buchstaben aller Sprachen. Die alte Windows-Konsole (Windows 7,\n  8 und 8.1 oder die Legacykonsole aus den Einstellungen) kennt mit\n  einer Rasterschrift nur einen Teil davon, deshalb stellt das\n  Programm das Fenster für seine Laufzeit auf Consolas oder Lucida\n  Console um und gibt beim Beenden die alte Schrift zurück. Gelingt\n  die Umstellung nicht, erscheinen Rahmen und manche Buchstaben als\n  Fragezeichen — dann ist in den Eigenschaften des Fensters auf der\n  Registerkarte „Schriftart“ eine TrueType-Schrift zu wählen.",
+    "typing": "Befehl eingeben: Enter führt ihn im Ordner des Bereichs aus, cd wechselt den Ordner",
+    "searching": "Schnellsuche nach Namen; erneut für den nächsten Treffer",
+    "older": "Früherer Befehl",
+    "newer": "Späterer Befehl",
+    "named": "Der Name unter dem Cursor in die Befehlszeile",
+    "pathed": "Der Pfad des Bereichs in die Befehlszeile"
   },
   "kind": {
     "movie": "Film",
@@ -857,7 +863,12 @@
         "tidy": "Aufräumen",
         "undo": "Rückgängig",
         "redo": "Wiederholen",
-        "destination": "Gehe zu"
+        "destination": "Gehe zu",
+        "search": "Schnellsuche",
+        "name": "Name einfügen",
+        "path": "Pfad einfügen",
+        "older": "Früherer Befehl",
+        "newer": "Späterer Befehl"
       },
       "editor": {
         "title": "Editor",
@@ -1964,5 +1975,18 @@
     "untrusted": "Dieses System vertraut dem Aussteller des Zertifikats von {} nicht — unter älterem Windows hilft meist eine Aktualisierung der Stammzertifikate.",
     "expired": "Das Zertifikat von {} ist abgelaufen oder noch nicht gültig — prüfen Sie die Uhr des Computers.",
     "misnamed": "Das Zertifikat des Servers gehört nicht zu {} — die Verbindung wurde möglicherweise abgefangen."
+  },
+  "line": {
+    "search": {
+      "shortcut": "Ctrl+S, Alt+S"
+    },
+    "older": {
+      "shortcut": "Alt+P, Ctrl+Up"
+    },
+    "newer": {
+      "shortcut": "Alt+N, Ctrl+Down"
+    },
+    "folderless": "Ein Befehl läuft in einem Ordner; hier geht nur cd.",
+    "terminal": "Der Bildschirm hat kein Terminal, dem er den Befehl übergeben könnte."
   }
 }

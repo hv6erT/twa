@@ -649,10 +649,10 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
         one.modals()->close();
 
         ought(pressed(one, talcite::ui::Code::f1));
-        ought(anywhere(one.render({{0, 0}, {100, 44}}), "Alt+U"));
-        ought(anywhere(one.render({{0, 0}, {100, 44}}), "Uporządkowanie biblioteki"));
-        ought(anywhere(one.render({{0, 0}, {100, 44}}), "Cofnięcie ostatniego porządkowania biblioteki"));
-        ought(anywhere(one.render({{0, 0}, {100, 44}}), "Ponowienie tego, co cofnięto"));
+        ought(anywhere(one.render({{0, 0}, {100, 54}}), "Alt+U"));
+        ought(anywhere(one.render({{0, 0}, {100, 54}}), "Uporządkowanie biblioteki"));
+        ought(anywhere(one.render({{0, 0}, {100, 54}}), "Cofnięcie ostatniego porządkowania biblioteki"));
+        ought(anywhere(one.render({{0, 0}, {100, 54}}), "Ponowienie tego, co cofnięto"));
 
         one.modals()->close();
 

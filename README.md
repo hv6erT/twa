@@ -19,6 +19,10 @@ File manager
   terminal supports it, and with block characters elsewhere.
 - An editor with several windows, search and replace (also with regular expressions), undo and a
   safe save mode that writes beside the file, then renames.
+- A command line, as in Midnight Commander: what is typed over the panels goes into it, Enter
+  runs it in the panel's folder, `cd` moves the panel, Alt+P and Alt+N recall earlier commands,
+  Alt+Enter and Ctrl+X P put in the name under the cursor and the panel's path. The quick search
+  starts with Ctrl+S.
 - A user menu (F2) read from `handbook.json`, with conditions and macros for the current and
   marked files.
 - Mouse support, 29 skins (including the Midnight Commander ones) and 14 languages.

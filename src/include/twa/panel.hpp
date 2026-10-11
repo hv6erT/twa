@@ -129,6 +129,10 @@ public:
 
     void search(std::string given);
 
+    [[nodiscard]] bool seeking() const { return seeking_; }
+
+    void seek();
+
     [[nodiscard]] std::vector<const talcite::fs::Entry*> marked() const;
 
     [[nodiscard]] std::vector<const talcite::fs::Entry*> targets() const;
@@ -188,6 +192,7 @@ private:
     Filter filter_;
     Trail trail_;
     std::string search_;
+    bool seeking_ = false;
     std::optional<std::string> tidied_by_;
     std::optional<std::size_t> painted_;
     bool painting_ = false;

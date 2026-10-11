@@ -155,7 +155,7 @@ std::string stated(const Panel& one, bool upward) {
     // During a search the status line shows the searched text after a slash, as Midnight Commander
     // does (display_mini_info while quick search is active), and in the color of a field, not of the
     // panel.
-    if (!one.search().empty()) return "/" + one.search();
+    if (one.seeking()) return "/" + one.search();
 
     // On This computer the status line tells where the place lies: the name in the column is often
     // a word (Downloads), and the user wants to know where Enter leads.
@@ -316,9 +316,9 @@ Panel::Panel(stdfs::path where)
 
     // A move in the table ends the search: the arrows reach the table before the panel, so this is
     // how the panel learns about them. A cursor move made by the search itself lands here too, but
-    // then `search_` is empty for the moment (see `search`), so only a move from elsewhere ends it.
+    // then the search is off for the moment (see `search`), so only a move from elsewhere ends it.
     (void)table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
-        if (search_.empty()) told();
+        if (!seeking_) told();
         else search({});
 
         return false;
@@ -477,6 +477,7 @@ void Panel::spread(const stdfs::path& focus) {
     if (best.has_value()) table_->which(*best);
 
     search_.clear();
+    seeking_ = false;
     status_->role("twa.panel.status");
     told();
 
@@ -768,10 +769,11 @@ void Panel::search(std::string given) {
     if (lows_.size() != rows) lows_ = spoken();
 
     // A move caused by the search itself must not end it, while every other move in the table does,
-    // so `search_` is empty while the cursor is moved. This does not change the outcome (the text is
+    // so the search is off while the cursor is moved. This does not change the outcome (the text is
     // set below anyway, so the handler would break nothing); it only saves a call to `search` inside
     // `search`.
     search_.clear();
+    seeking_ = false;
 
     const std::size_t first = upward_ ? 1 : 0;
     const std::size_t from = longer && table_->which().has_value() ? std::max(first, *table_->which()) : first;
@@ -785,8 +787,48 @@ void Panel::search(std::string given) {
             }
 
     search_ = std::move(given);
+    seeking_ = !search_.empty();
 
-    status_->role(search_.empty() ? "twa.panel.status" : "twa.input");
+    status_->role(seeking_ ? "twa.input" : "twa.panel.status");
+    told();
+}
+
+// The search key (Ctrl+S as in Midnight Commander): the first press starts a search with an empty
+// text, so that the letters that follow go to the search and not to the command line; a press
+// during a search with a text goes to the next entry whose name starts with it, from the top again
+// after the last.
+void Panel::seek() {
+    if (!seeking_) {
+        seeking_ = true;
+        status_->role("twa.input");
+        told();
+
+        return;
+    }
+
+    if (search_.empty()) return;
+
+    const std::string wanted = lowered(search_);
+    const std::size_t rows = computer_ ? places_.size() : entries_.size();
+
+    if (lows_.size() != rows) lows_ = spoken();
+
+    const std::size_t first = upward_ ? 1 : 0;
+    const std::size_t from = table_->which().value_or(first);
+
+    for (std::size_t step = 1; step <= lows_.size(); ++step) {
+        const std::size_t at = (from + step) % lows_.size();
+
+        if (at < first || !lows_[at].starts_with(wanted)) continue;
+
+        // The move is the search's own, so it must not end it.
+        seeking_ = false;
+        table_->which(at);
+        seeking_ = true;
+
+        break;
+    }
+
     told();
 }
 
@@ -954,7 +996,7 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
 
     table_->refresh();
 
-    if (search_.empty()) told();
+    if (!seeking_) told();
 }
 
 // The lens result for an entry of the current directory, or null.
@@ -1112,11 +1154,10 @@ bool Panel::stretched(const talcite::ui::KeyEvent& what) {
 
 namespace {
 
-// Whether a character starts or extends a quick search: an ASCII letter or digit, a dot, an
-// underscore, or any character beyond ASCII. The + - and * keys are not here: in Midnight Commander
-// they mark, and marking is older than searching and more of a reflex. Midnight Commander starts a
-// search with Ctrl+S, because there the letters belong to the command line; our command line does
-// not take letters yet, and when it does, this will change as well.
+// Whether a character extends a quick search: an ASCII letter or digit, a dot, an underscore, or any
+// character beyond ASCII. The + - and * keys are not here: in Midnight Commander they mark, and
+// marking is older than searching and more of a reflex. As in Midnight Commander, a search starts
+// with its own key (`seek`), because the letters belong to the command line.
 bool seekable(char32_t one) {
     return one == U'.' || one == U'_' ||
            (one < 128 && std::isalnum(static_cast<int>(one)) != 0) || one > 127;
@@ -1124,20 +1165,20 @@ bool seekable(char32_t one) {
 
 }
 
-// The panel's keys. Searchable characters start and extend the quick search, Backspace shortens it,
-// and an empty text or Esc ends it. Enter picks. Marking with Insert and the other keys of the
+// The panel's keys. During a search the searchable characters extend it, Backspace shortens it, and
+// Backspace on an empty text or Esc ends it. Enter picks. Marking with Insert and the other keys of the
 // screen live in `Shortcuts`, so they can be changed in the settings.
 bool Panel::handle(talcite::ui::KeyEvent& what) {
     const talcite::ui::Mods mods = what.mods();
 
     if (!mods.ctrl && !mods.alt) {
-        if (what.key().code() == talcite::ui::Code::escape && !search_.empty()) {
+        if (what.key().code() == talcite::ui::Code::escape && seeking_) {
             search({});
 
             return true;
         }
 
-        if (what.key().code() == talcite::ui::Code::backspace && !search_.empty()) {
+        if (what.key().code() == talcite::ui::Code::backspace && seeking_) {
             std::string said = search_;
 
             while (!said.empty() && (static_cast<unsigned char>(said.back()) & 0xc0) == 0x80)
@@ -1150,7 +1191,7 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
             return true;
         }
 
-        if (const char32_t letter = what.key().letter(); letter != 0 && seekable(letter)) {
+        if (const char32_t letter = what.key().letter(); seeking_ && letter != 0 && seekable(letter)) {
             std::string said = search_;
 
             talcite::utf8::encode(letter, said);

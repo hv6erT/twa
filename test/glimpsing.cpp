@@ -114,12 +114,13 @@ TRIAL("Ctrl+X: Q and I toggle the view on the other side, a foreign key and Esc 
     ought(pressed(one, U'i'));
     ought(one.look(1) == Look::info);
 
-    // A foreign key: the prefix goes away, nothing happens, and the letter does not search.
+    // A foreign key: the prefix goes away, nothing happens, and the letter goes nowhere.
     ought(pressed(one, U'x', ctrl));
     ought(pressed(one, U'b'));
     ought(!one.prefixed());
     ought(one.look(1) == Look::info);
     same(one.left()->search(), std::string{});
+    same(one.command()->text(), std::string{});
 
     ought(pressed(one, U'x', ctrl));
     ought(pressed(one, talcite::ui::Code::escape));
@@ -131,9 +132,9 @@ TRIAL("Ctrl+X: Q and I toggle the view on the other side, a foreign key and Esc 
     ought(pressed(one, U'q'));
     ought(one.look(1) == Look::quick);
 
-    // Without the prefix a letter goes back to searching.
+    // Without the prefix a letter goes back to the command line.
     ought(pressed(one, U'b'));
-    same(one.left()->search(), std::string{"b"});
+    same(one.command()->text(), std::string{"b"});
 }
 
 // With a window open, Ctrl+X is not a prefix: the window has its own keys.

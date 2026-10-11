@@ -672,8 +672,8 @@
     "quick": "Quick view in place of the other panel",
     "info": "Information in place of the other panel",
     "seek": "Another title for the item",
-    "back": "Shorten what you are seeking",
-    "stop": "Stop seeking or waiting for a folder",
+    "back": "Shorten the command or what you are seeking",
+    "stop": "Clear the command line, stop seeking or waiting for a folder",
     "rescan": "Reread the active panel",
     "hidden": "Show or hide dot files",
     "trail": "Back and forth along the trail",
@@ -719,7 +719,13 @@
     "sharing": "Sharing",
     "shared": "  Sharing gives films to another computer directly, with no server in\n  between. Command → Share... makes an invitation from what you point\n  at in the panel: kinds of files, how long it is valid, how many\n  files, how much data, how many computers and how fast. The\n  invitation has a short code, label-word, to read out; the word never\n  travels over the network — both sides check it with a password\n  exchange (CPace), so a code cannot be guessed from an overheard\n  conversation.\n\n  The window with the code shows addresses: in this network the code\n  alone is enough, the other side finds you itself. From the world the\n  other side needs the address; the router opens the port by itself if\n  it can. When the router gets an address that is not public (CGNAT),\n  nobody reaches you from the world, and the window says so.\n\n  Command → Invitations... lists them: pause, resume, extend by a\n  week, revoke (at once, also a running download), show the code,\n  forget.\n\n  Command → Received... lists what you take from others. Accept\n  invitation... takes the code, the address (empty: look in this\n  network) and the film library. Downloading goes on in the\n  background, also after twa is closed, and resumes after a break.\n  Into the library drops what came through the plan, as F5 into the\n  library does: recognized, named by the layout, with NFO.\n\n  Friends are computers you trust for longer than one invitation.\n  Command → Friends... → Invite a friend... gives a code, as sharing\n  does; the other side adds it with Add with a code... — or ticks Also\n  become friends when accepting an invitation that lets the taker\n  become a friend. Both sides then hold the same long key and see the\n  same fingerprint, to compare aloud. From then on no code is needed:\n  Call now finds the friend at the last known address or in this\n  network. My computer marks your own second computer; Remove erases\n  the key at once and tells the other side.\n\n  Mailboxes with friends work like ordinary ones, across the network:\n  Friends... → Mailboxes... → New... proposes one to a friend with\n  this end in the folder of the active panel; the friend picks their\n  end with Accept here. The side the files flow to always writes them\n  itself: twa looks at the friend’s end when you enter the mailbox or\n  when the friend says it has something new, asks as usual, and the\n  daemon fetches what you chose — then the files go into place with\n  history and undo. On Windows each file that came over the network\n  carries the mark of its origin.\n\n  What comes over the network goes through a sieve first: Options →\n  Sharing names files that are never accepted (programs and scripts by\n  default) and the largest file — such files are not even downloaded.\n  Before files go into place, the system’s antivirus scans them (on\n  Windows the attachment service, which calls Defender or another\n  registered antivirus; on Linux ClamAV, if installed) — by itself,\n  after asking, or never. A flagged file stays in the waiting room.\n",
     "console": "The old Windows console",
-    "consoled": "  The program draws with the terminal's characters: frames, arrows and\n  the letters of every language. The old Windows console (Windows 7, 8\n  and 8.1, or the legacy console from the settings) with a raster font\n  knows only some of them, so while it runs the program switches the\n  window to Consolas or Lucida Console and gives the old font back on\n  leaving. If the switch fails, frames and some letters come out as\n  question marks — then a TrueType font has to be picked on the Font\n  tab of the window's Properties."
+    "consoled": "  The program draws with the terminal's characters: frames, arrows and\n  the letters of every language. The old Windows console (Windows 7, 8\n  and 8.1, or the legacy console from the settings) with a raster font\n  knows only some of them, so while it runs the program switches the\n  window to Consolas or Lucida Console and gives the old font back on\n  leaving. If the switch fails, frames and some letters come out as\n  question marks — then a TrueType font has to be picked on the Font\n  tab of the window's Properties.",
+    "typing": "Type a command: Enter runs it in the panel's folder, cd changes the folder",
+    "searching": "Quick search by name; again for the next match",
+    "older": "Earlier command",
+    "newer": "Later command",
+    "named": "The name under the cursor into the command line",
+    "pathed": "The panel's path into the command line"
   },
   "kind": {
     "movie": "Movie",
@@ -857,7 +863,12 @@
         "tidy": "Tidy up",
         "undo": "Undo",
         "redo": "Redo",
-        "destination": "Go to"
+        "destination": "Go to",
+        "search": "Quick search",
+        "name": "Insert the name",
+        "path": "Insert the path",
+        "older": "Earlier command",
+        "newer": "Later command"
       },
       "editor": {
         "title": "Editor",
@@ -1964,5 +1975,18 @@
     "untrusted": "This system does not trust the issuer of the certificate of {} — on older Windows, updating the root certificates usually helps.",
     "expired": "The certificate of {} has expired or is not valid yet — check the computer's clock.",
     "misnamed": "The server's certificate does not belong to {} — the connection may have been intercepted."
+  },
+  "line": {
+    "search": {
+      "shortcut": "Ctrl+S, Alt+S"
+    },
+    "older": {
+      "shortcut": "Alt+P, Ctrl+Up"
+    },
+    "newer": {
+      "shortcut": "Alt+N, Ctrl+Down"
+    },
+    "folderless": "A command runs in a folder; here only cd works.",
+    "terminal": "The screen has no terminal to hand the command to."
   }
 }

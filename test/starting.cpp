@@ -462,6 +462,7 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 
     // Seeking goes by the row names, without the folder slash.
     one->table()->focus();
+    one->seek();
 
     ought(pressed(top, U'h'));
     ought(one->place() != nullptr && one->place()->where == home.where);
@@ -1100,6 +1101,48 @@ TRIAL("Program: last brings the filter back with the folder") {
     same(outcome(loop, read.read()), std::string{});
     same(read.get<std::string>("left", "filter"), std::string{"*.txt"});
     ought(read.get<bool>("left", "exact"));
+}
+
+// The commands the command line ran come back from the state, newest first, and a command run now
+// goes into it at the top.
+TRIAL("Program: the command line's history comes back from the state, and a new command goes into it") {
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-start-polecenia");
+
+    std::ofstream{base / "a.txt"} << "x";
+
+    const stdfs::path file = aside("last");
+    const stdfs::path state = file.parent_path() / "state.json";
+
+    stated(file, "{\"left\": {\"where\": " + quoted(base) + "}, \"right\": {\"where\": \"\"}, "
+                 "\"panels\": {\"commands\": [\"ls -l\", \"pwd\"]}}");
+
+    twa::Settings settings{file};
+
+    talcite::Term term{{}, muted()};
+    twa::ui::Program program{term, settings, {}, {}, pocketed()};
+
+    twa::ui::Panels& one = begun(loop, term, program);
+
+    ought(stood(loop, *one.left(), base));
+    ought(one.commands() == (std::vector<std::string>{"ls -l", "pwd"}));
+
+    typed(one, "cd .");
+    ought(pressed(one, talcite::ui::Code::enter));
+
+    std::string written;
+
+    ought(awaited(loop, [&] {
+        written = peeked(state);
+
+        return written.find("cd .") != std::string::npos;
+    }));
+
+    twa::Session read{state};
+
+    same(outcome(loop, read.read()), std::string{});
+    ought(read.get<std::vector<std::string>>("panels", "commands") == (std::vector<std::string>{"cd .", "ls -l", "pwd"}));
 }
 
 // Each panel keeps its own sort order in the state, as each panel of Midnight Commander keeps its

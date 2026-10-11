@@ -95,7 +95,12 @@ constexpr const char* plain_text = R"({
       "tidy": "auto",
       "undo": "auto",
       "redo": "auto",
-      "destination": "auto"
+      "destination": "auto",
+      "search": "auto",
+      "name": "Alt+Enter",
+      "path": "Ctrl+X P",
+      "older": "auto",
+      "newer": "auto"
     },
     "editor": {
       "open": "",

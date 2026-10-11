@@ -60,6 +60,7 @@
 #include "searches.hpp"
 #include "promises.hpp"
 #include "usermenu.hpp"
+#include "commandline.hpp"
 #include "libraries.hpp"
 #include "mailroom.hpp"
 #include "postroom.hpp"
@@ -118,7 +119,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
       left_(std::make_shared<Panel>()),
       right_(std::make_shared<Panel>()), active_(left_),
       hint_(std::make_shared<talcite::ui::Span>("")),
-      command_(std::make_shared<talcite::ui::Field>(0)) {
+      command_(std::make_shared<CommandField>(*this)) {
     mailroom_ = std::make_shared<Mailroom>(*this);
     shareroom_ = std::make_shared<Shareroom>(*this);
     postroom_ = std::make_shared<Postroom>(*this);
@@ -145,7 +146,22 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
     hint_->role("twa.hint");
     hint_->elide(talcite::ui::Elide::right);
-    command_->role("twa.command");
+
+    // The command line: the prompt with the active panel's folder, and the field, which takes what is
+    // typed over the panels (`Commands`).
+    // The field stands in a box that takes the rest of the row, one row high.
+    const auto line = std::make_shared<talcite::ui::Row>();
+    const auto rest = std::make_shared<talcite::ui::Box>([](Size room) { return Size{room.wide, std::min(room.high, 1)}; });
+
+    rest->children().add(command_);
+    line->children().add(std::make_shared<CommandPrompt>(*this));
+    line->children().add(rest);
+
+    (void)command_->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+        Commands::submitted(*this);
+
+        return true;
+    });
 
     // The hint line: the panel's sentence on the left, and at the right end, while they run, the
     // progress of file operations and of the build of a local base.
@@ -161,7 +177,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
     column->children().add(split);
     column->children().add(strip);
-    column->children().add(command_);
+    column->children().add(line);
 
     menubar_->content(column);
     legend_->content(menubar_);
@@ -893,6 +909,9 @@ void Panels::shares(std::vector<std::filesystem::path> given) { shares_ = std::m
 // Restores the history of the "Go to..." window.
 void Panels::went(std::vector<std::filesystem::path> given) { went_ = std::move(given); }
 
+// Restores the commands the command line ran, newest first.
+void Panels::commands(std::vector<std::string> given) { commands_ = std::move(given); }
+
 // The panels moved elsewhere: we announce it, and whoever holds the program's state remembers it.
 void Panels::placed() {
     PlacedEvent what;
@@ -916,37 +935,40 @@ void Panels::open_destination() {
     (void)asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
-        if (!one || !one->changed()) return false;
-
-        // A share address (\\NAS\films, //NAS/films, smb://NAS/films, with an IP and with a user)
-        // goes into the history in the system's spelling and takes the share way, not the path
-        // way: a smb:// path loses a slash when normalized.
-        if (const auto share = talcite::fs::addressed(one->value())) {
-            went_to(talcite::fs::from_string(talcite::fs::written(*share)));
-            approach(active_, *share);
-
-            return false;
-        }
-
-        std::filesystem::path wanted = talcite::fs::from_string(one->value());
-
-        wanted.make_preferred();
-
-        if (wanted.is_relative() && !active_->where().empty()) wanted = active_->where() / wanted;
-
-        wanted = wanted.lexically_normal();
-
-        // dir/.. normalizes to a trailing slash: the same folder, but a different panel path.
-        if (!wanted.has_filename() && wanted.has_relative_path()) wanted = wanted.parent_path();
-
-        went_to(wanted);
-
-        arrive(active_, wanted);
+        if (one && one->changed()) steer_to(one->value());
 
         return false;
     });
 
     modals_->open(asked);
+}
+
+// The active panel to a typed place, shared by "Go to..." and `cd` on the command line. A share
+// address (\\NAS\films, //NAS/films, smb://NAS/films, with an IP and with a user) goes into the
+// history in the system's spelling and takes the share way, not the path way: a smb:// path loses a
+// slash when normalized. A path goes into the history and through `arrive`.
+void Panels::steer_to(std::string typed) {
+    if (const auto share = talcite::fs::addressed(typed)) {
+        went_to(talcite::fs::from_string(talcite::fs::written(*share)));
+        approach(active_, *share);
+
+        return;
+    }
+
+    std::filesystem::path wanted = talcite::fs::from_string(typed);
+
+    wanted.make_preferred();
+
+    if (wanted.is_relative() && !active_->where().empty()) wanted = active_->where() / wanted;
+
+    wanted = wanted.lexically_normal();
+
+    // dir/.. normalizes to a trailing slash: the same folder, but a different panel path.
+    if (!wanted.has_filename() && wanted.has_relative_path()) wanted = wanted.parent_path();
+
+    went_to(wanted);
+
+    arrive(active_, wanted);
 }
 
 // The history of "Go to...": newest at the top, no repeats, twenty entries.
@@ -1554,6 +1576,9 @@ void Panels::open_user_menu() {
 // here only when nobody lower down took it, so an open menu still gets its keys first, and the
 // table's own keys (arrows, Enter, the quick search) stay with the table.
 bool Panels::handle(talcite::ui::KeyEvent& what) {
+    // The command line's Esc and the keys that walk the panel while the line has the focus.
+    if (Commands::steered(*this, what)) return true;
+
     // Esc abandons the wait for a remembered place (`arrive`) and a reading still running: the panel
     // stays where it was, and a panel that has not been anywhere yet goes to "This computer".
     if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl) {
@@ -1768,7 +1793,7 @@ void Panels::shown(const std::string& text) {
 // Keys the screen takes before the focus: the prefix of a two-step chord and Shift marking in the
 // panel (see below). A key that starts a chord in the settings (Ctrl+X by default, as in MC's
 // mc.default.keymap) waits for the next one, and the next one belongs to the prefix, not to the
-// focus, which would take a letter for the quick search; hence here, before the panel sees it. The
+// focus, which would take a letter for the command line; hence here, before the panel sees it. The
 // prefix lasts one key: a chord's second key does its action, Esc and any other key just abandon
 // it. The hint line shows the prefix while it waits. With a window open there is no prefix: the
 // window has its own keys.
@@ -1802,7 +1827,9 @@ bool Panels::foresee(talcite::ui::KeyEvent& what) {
     // for a plain arrow.
     if (modals_->current() == nullptr && active_->table()->focused() && active_->stretched(what)) return true;
 
-    return false;
+    // What is typed over a panel goes to the command line; the focus moves there before the key
+    // reaches it, for the same reason.
+    return Commands::typed(*this, what);
 }
 
 }

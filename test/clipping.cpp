@@ -174,8 +174,9 @@ TRIAL("Clipboard: Ctrl+V copies into the active panel, after a cut Ctrl+X V move
 }
 
 // Windows Terminal turns Ctrl+V into a paste of the clipboard's text, so a terminal paste in a panel
-// asks the clipboard for files first. Without files the paste goes on unhandled, as before.
-TRIAL("Clipboard: a terminal paste in a panel pastes files, and plain text goes on") {
+// asks the clipboard for files first. Without files the text goes to the command line, as typing
+// does.
+TRIAL("Clipboard: a terminal paste in a panel pastes files, and plain text goes to the command line") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -190,7 +191,14 @@ TRIAL("Clipboard: a terminal paste in a panel pastes files, and plain text goes 
 
     talcite::ui::PasteEvent plain{"zwykły tekst"};
 
-    ought(!one.dispatch(plain));
+    ought(one.dispatch(plain));
+    same(one.command()->text(), std::string{"zwykły tekst"});
+    ought(one.command()->focused());
+
+    // Esc empties the line and gives the keys back to the panel.
+    ought(pressed(one, talcite::ui::Code::escape));
+    same(one.command()->text(), std::string{});
+    ought(one.left()->table()->focused());
 
     ought(pressed(one, talcite::ui::Code::tab));
 

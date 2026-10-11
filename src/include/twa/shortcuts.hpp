@@ -45,7 +45,12 @@ enum class Act : std::uint8_t {
     tidy,
     undo,
     redo,
-    destination
+    destination,
+    search,
+    name,
+    path,
+    older,
+    newer
 };
 
 struct Chord {

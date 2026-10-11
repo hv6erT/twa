@@ -678,8 +678,8 @@
     "quick": "Vista rápida en lugar del otro panel",
     "info": "Información en lugar del otro panel",
     "seek": "Otro título para el elemento",
-    "back": "Acortar lo que se busca",
-    "stop": "Dejar de buscar o de esperar una carpeta",
+    "back": "Acortar la orden o lo que se busca",
+    "stop": "Vaciar la línea de órdenes, dejar de buscar o de esperar una carpeta",
     "rescan": "Releer el panel activo",
     "hidden": "Mostrar u ocultar los archivos que empiezan por punto",
     "trail": "Adelante y atrás por el camino recorrido",
@@ -725,7 +725,13 @@
     "sharing": "Compartir",
     "shared": "  Compartir da películas a otro equipo directamente, sin un servidor\n  en medio. Órdenes → Compartir... crea una invitación con lo que\n  señala en el panel: tipos de archivos, cuánto tiempo vale, cuántos\n  archivos, cuántos datos, para cuántos equipos y a qué velocidad. La\n  invitación tiene un código corto etiqueta-palabra para dictar; la\n  palabra nunca viaja por la red — ambos lados la comprueban con un\n  intercambio de contraseña (CPace), así que el código no se puede\n  adivinar de una conversación escuchada.\n\n  La ventana con el código muestra direcciones: en esta red basta con\n  el código, el otro lado le encuentra solo. Desde el mundo el otro\n  lado necesita la dirección; el puerto lo abre el router si sabe. Si\n  el router recibe una dirección que no es pública (CGNAT), desde el\n  mundo nadie llega aquí — la ventana lo dice.\n\n  Órdenes → Invitaciones... las muestra todas: pausar, reanudar,\n  ampliar una semana, revocar (al momento, también una descarga en\n  curso), mostrar el código, olvidar.\n\n  Órdenes → Recibidas... muestra lo que toma de otros. Aceptar\n  invitación... toma el código, la dirección (vacía: buscar en esta\n  red) y la biblioteca de películas. La descarga sigue en segundo\n  plano, también tras cerrar twa, y tras una pausa continúa donde se\n  quedó. A la biblioteca deja lo que llegó a través del plan, como F5\n  a la biblioteca: reconocido, nombrado según el diseño, con NFO.\n\n  Los amigos son ordenadores en los que confías más allá de una\n  invitación. Orden → Amigos... → Invitar a un amigo... da un código,\n  como al compartir; la otra parte lo añade con Añadir con código... —\n  o marca Hacernos también amigos al aceptar una invitación que lo\n  permite. Las dos partes tienen entonces la misma clave larga y ven\n  la misma huella para compararla en voz alta. Desde entonces no hace\n  falta código: Llamar ahora encuentra al amigo en la última dirección\n  o en esta red. Mi ordenador marca tu segundo ordenador; Quitar borra\n  la clave enseguida y se lo dice a la otra parte.\n\n  Los buzones con amigos funcionan como los normales, pero por la red:\n  Amigos... → Buzones... → Nuevo... propone un buzón a un amigo, con\n  este extremo en la carpeta del panel activo; el amigo elige el suyo\n  con Aceptar aquí. Los archivos los escribe siempre el lado hacia el\n  que fluyen: twa mira el extremo del amigo al entrar en el buzón o\n  cuando el amigo avisa de algo nuevo, pregunta como siempre y el\n  servicio trae lo elegido — luego los archivos van a su sitio con\n  historial y deshacer. En Windows cada archivo llegado por la red\n  lleva la marca de su origen.\n\n  Lo que llega por la red pasa primero por un filtro: Opciones →\n  Compartir indica qué archivos no se aceptan nunca (por defecto,\n  programas y scripts) y el tamaño máximo — esos archivos ni se\n  descargan. Antes de ir a su sitio, el antivirus del sistema los\n  analiza (en Windows el servicio de adjuntos, que llama a Defender u\n  otro antivirus registrado; en Linux ClamAV, si está instalado) —\n  solo, tras preguntar o nunca. Un archivo marcado se queda en la sala\n  de espera.\n",
     "console": "La consola antigua de Windows",
-    "consoled": "  El programa dibuja con los caracteres del terminal: marcos, flechas\n  y letras de todos los idiomas. La consola antigua de Windows\n  (Windows 7, 8 y 8.1, o la consola heredada de la configuración) con\n  una fuente de mapa de bits solo conoce parte de ellos, así que\n  mientras se ejecuta el programa cambia la ventana a Consolas\n  o Lucida Console y al salir devuelve la fuente anterior. Si el\n  cambio no se logra, los marcos y algunas letras salen como signos de\n  interrogación; entonces hay que elegir una fuente TrueType en la\n  pestaña Fuente de las propiedades de la ventana."
+    "consoled": "  El programa dibuja con los caracteres del terminal: marcos, flechas\n  y letras de todos los idiomas. La consola antigua de Windows\n  (Windows 7, 8 y 8.1, o la consola heredada de la configuración) con\n  una fuente de mapa de bits solo conoce parte de ellos, así que\n  mientras se ejecuta el programa cambia la ventana a Consolas\n  o Lucida Console y al salir devuelve la fuente anterior. Si el\n  cambio no se logra, los marcos y algunas letras salen como signos de\n  interrogación; entonces hay que elegir una fuente TrueType en la\n  pestaña Fuente de las propiedades de la ventana.",
+    "typing": "Escribir una orden: Intro la ejecuta en la carpeta del panel, cd cambia de carpeta",
+    "searching": "Búsqueda rápida por nombre; de nuevo para la siguiente coincidencia",
+    "older": "Orden anterior",
+    "newer": "Orden siguiente",
+    "named": "El nombre bajo el cursor a la línea de órdenes",
+    "pathed": "La ruta del panel a la línea de órdenes"
   },
   "kind": {
     "movie": "Película",
@@ -863,7 +869,12 @@
         "tidy": "Ordenar",
         "undo": "Deshacer",
         "redo": "Rehacer",
-        "destination": "Ir a"
+        "destination": "Ir a",
+        "search": "Búsqueda rápida",
+        "name": "Insertar nombre",
+        "path": "Insertar ruta",
+        "older": "Orden anterior",
+        "newer": "Orden siguiente"
       },
       "editor": {
         "title": "Editor",
@@ -1989,5 +2000,18 @@
     "untrusted": "Este sistema no confía en el emisor del certificado de {}; en Windows antiguos suele ayudar actualizar los certificados raíz.",
     "expired": "El certificado de {} ha caducado o aún no es válido; compruebe el reloj del equipo.",
     "misnamed": "El certificado del servidor no pertenece a {}; es posible que la conexión haya sido interceptada."
+  },
+  "line": {
+    "search": {
+      "shortcut": "Ctrl+S, Alt+S"
+    },
+    "older": {
+      "shortcut": "Alt+P, Ctrl+Up"
+    },
+    "newer": {
+      "shortcut": "Alt+N, Ctrl+Down"
+    },
+    "folderless": "Una orden se ejecuta en una carpeta; aquí solo funciona cd.",
+    "terminal": "La pantalla no tiene un terminal al que entregar la orden."
   }
 }

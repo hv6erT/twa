@@ -678,8 +678,8 @@
     "quick": "Vista rapida al posto dell'altro pannello",
     "info": "Informazioni al posto dell'altro pannello",
     "seek": "Un altro titolo per la voce",
-    "back": "Accorcia ciò che cerchi",
-    "stop": "Smetti di cercare o di attendere una cartella",
+    "back": "Accorciare il comando o ciò che si cerca",
+    "stop": "Svuotare la riga di comando, smettere di cercare o di attendere una cartella",
     "rescan": "Rileggi il pannello attivo",
     "hidden": "Mostra o nascondi i file che iniziano con un punto",
     "trail": "Avanti e indietro lungo il percorso",
@@ -725,7 +725,13 @@
     "sharing": "Condivisione",
     "shared": "  La condivisione dà film a un altro computer direttamente, senza un\n  server in mezzo. Comando → Condividi... crea un invito da ciò che\n  indichi nel pannello: tipi di file, per quanto vale, quanti file,\n  quanti dati, per quanti computer e a quale velocità. L'invito ha un\n  codice breve etichetta-parola da dettare; la parola non viaggia mai\n  in rete — entrambe le parti la verificano con uno scambio di\n  password (CPace), quindi il codice non si indovina da una\n  conversazione ascoltata.\n\n  La finestra del codice mostra gli indirizzi: in questa rete basta il\n  codice, l'altra parte ti trova da sola. Dal mondo l'altra parte ha\n  bisogno dell'indirizzo; la porta la apre il router, se sa farlo. Se\n  il router riceve un indirizzo che non è pubblico (CGNAT), dal mondo\n  nessuno arriva qui — la finestra lo dice.\n\n  Comando → Inviti... li mostra tutti: sospendi, riprendi, proroga di\n  una settimana, revoca (subito, anche un download in corso), mostra\n  il codice, dimentica.\n\n  Comando → Ricevuti... mostra ciò che prendi dagli altri. Accetta\n  invito... prende il codice, l'indirizzo (vuoto: cerca in questa\n  rete) e la biblioteca di film. Il download prosegue in background,\n  anche dopo la chiusura di twa, e dopo una pausa riprende da dove si\n  era fermato. In biblioteca deposita ciò che è arrivato tramite il\n  piano, come F5 verso la biblioteca: riconosciuto, nominato secondo\n  lo schema, con NFO.\n\n  Gli amici sono computer di cui ti fidi oltre un singolo invito.\n  Comando → Amici... → Invita un amico... dà un codice, come la\n  condivisione; l’altra parte lo aggiunge con Aggiungi con codice... —\n  oppure spunta Diventare anche amici accettando un invito che lo\n  consente. Le due parti hanno allora la stessa chiave lunga e vedono\n  la stessa impronta da confrontare a voce. Da quel momento il codice\n  non serve: Chiama ora trova l’amico all’ultimo indirizzo o in questa\n  rete. Il mio computer segna il tuo secondo computer; Rimuovi\n  cancella subito la chiave e lo dice all’altra parte.\n\n  Le caselle con amici funzionano come quelle normali, attraverso la\n  rete: Amici... → Caselle... → Nuova... propone una casella a un\n  amico, con questo capo nella cartella del pannello attivo; l’amico\n  sceglie il suo con Accetta qui. I file li scrive sempre il lato\n  verso cui vanno: twa guarda il capo dell’amico quando entri nella\n  casella o quando l’amico avvisa di novità, chiede come al solito e\n  il servizio prende quanto scelto — poi i file vanno al loro posto\n  con cronologia e annullamento. Su Windows ogni file arrivato dalla\n  rete porta il segno della sua origine.\n\n  Ciò che arriva dalla rete passa prima da un setaccio: Opzioni →\n  Condivisione indica i file da non accettare mai (di base programmi e\n  script) e il file più grande — quei file non vengono neppure\n  scaricati. Prima che i file vadano al loro posto, li analizza\n  l’antivirus di sistema (su Windows il servizio allegati, che chiama\n  Defender o un altro antivirus registrato; su Linux ClamAV, se c’è) —\n  da solo, dopo aver chiesto o mai. Un file segnalato resta nella sala\n  d’attesa.\n",
     "console": "La vecchia console di Windows",
-    "consoled": "  Il programma disegna con i caratteri del terminale: cornici, frecce\n  e lettere di tutte le lingue. La vecchia console di Windows (Windows\n  7, 8 e 8.1, oppure la console legacy delle impostazioni) con un tipo\n  di carattere raster ne conosce solo una parte, quindi durante\n  l'esecuzione il programma passa la finestra a Consolas o Lucida\n  Console e all'uscita restituisce il carattere precedente. Se il\n  cambio non riesce, cornici e alcune lettere appaiono come punti\n  interrogativi: occorre allora scegliere un carattere TrueType nella\n  scheda Tipo di carattere delle proprietà della finestra."
+    "consoled": "  Il programma disegna con i caratteri del terminale: cornici, frecce\n  e lettere di tutte le lingue. La vecchia console di Windows (Windows\n  7, 8 e 8.1, oppure la console legacy delle impostazioni) con un tipo\n  di carattere raster ne conosce solo una parte, quindi durante\n  l'esecuzione il programma passa la finestra a Consolas o Lucida\n  Console e all'uscita restituisce il carattere precedente. Se il\n  cambio non riesce, cornici e alcune lettere appaiono come punti\n  interrogativi: occorre allora scegliere un carattere TrueType nella\n  scheda Tipo di carattere delle proprietà della finestra.",
+    "typing": "Scrivere un comando: Invio lo esegue nella cartella del pannello, cd cambia cartella",
+    "searching": "Ricerca rapida per nome; di nuovo per la corrispondenza successiva",
+    "older": "Comando precedente",
+    "newer": "Comando successivo",
+    "named": "Il nome sotto il cursore nella riga di comando",
+    "pathed": "Il percorso del pannello nella riga di comando"
   },
   "kind": {
     "movie": "Film",
@@ -863,7 +869,12 @@
         "tidy": "Riordina",
         "undo": "Annulla",
         "redo": "Ripeti",
-        "destination": "Vai a"
+        "destination": "Vai a",
+        "search": "Ricerca rapida",
+        "name": "Inserire il nome",
+        "path": "Inserire il percorso",
+        "older": "Comando precedente",
+        "newer": "Comando successivo"
       },
       "editor": {
         "title": "Editor",
@@ -1989,5 +2000,18 @@
     "untrusted": "Questo sistema non si fida dell'emittente del certificato di {}: su Windows meno recenti di solito aiuta aggiornare i certificati radice.",
     "expired": "Il certificato di {} è scaduto o non è ancora valido: controlla l'orologio del computer.",
     "misnamed": "Il certificato del server non appartiene a {}: la connessione potrebbe essere stata intercettata."
+  },
+  "line": {
+    "search": {
+      "shortcut": "Ctrl+S"
+    },
+    "older": {
+      "shortcut": "Alt+P, Ctrl+Up"
+    },
+    "newer": {
+      "shortcut": "Alt+N, Ctrl+Down"
+    },
+    "folderless": "Un comando viene eseguito in una cartella; qui funziona solo cd.",
+    "terminal": "Lo schermo non ha un terminale a cui passare il comando."
   }
 }

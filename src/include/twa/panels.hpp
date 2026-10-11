@@ -92,6 +92,10 @@ public:
 
     void went(std::vector<std::filesystem::path> given);
 
+    [[nodiscard]] const std::vector<std::string>& commands() const { return commands_; }
+
+    void commands(std::vector<std::string> given);
+
     [[nodiscard]] const std::shared_ptr<talcite::ui::Span>& hint() const { return hint_; }
 
     [[nodiscard]] Look look(std::size_t side) const { return looks_.at(side); }
@@ -143,6 +147,8 @@ private:
 
     struct UserMenu;
 
+    struct Commands;
+
     void quit();
 
     void unbidden(const std::shared_ptr<talcite::ui::Modal>& one);
@@ -175,6 +181,8 @@ private:
 
     [[nodiscard]] talcite::Promise<shelf::Library> established(std::filesystem::path where, shelf::Inspection guess);
     void open_destination();
+
+    void steer_to(std::string typed);
 
     void ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share share, std::string trouble);
 
@@ -287,6 +295,9 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> approaches_;
     std::vector<std::filesystem::path> shares_;
     std::vector<std::filesystem::path> went_;
+    std::vector<std::string> commands_;
+    std::optional<std::size_t> recalled_;
+    std::string draft_;
     std::array<std::shared_ptr<Scales>, 2> scales_;
     std::optional<talcite::Promise<void>> inspection_;
     std::optional<talcite::Promise<void>> tidying_;

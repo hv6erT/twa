@@ -678,8 +678,8 @@
     "quick": "Szybki widok w miejscu drugiego panelu",
     "info": "Informacje w miejscu drugiego panelu",
     "seek": "Szukanie innego tytułu dla pozycji",
-    "back": "Skrócenie szukanego napisu",
-    "stop": "Koniec szukania albo czekania na katalog",
+    "back": "Skrócenie polecenia albo szukanego napisu",
+    "stop": "Wyczyszczenie wiersza poleceń, koniec szukania albo czekania na katalog",
     "rescan": "Ponowne odczytanie czynnego panelu",
     "hidden": "Pokazanie lub ukrycie plików z kropką",
     "trail": "Wędrówka po śladzie w tył i w przód",
@@ -725,7 +725,13 @@
     "sharing": "Udostępnianie",
     "shared": "  Udostępnianie daje filmy innemu komputerowi wprost, bez serwera\n  pośrodku. Polecenia → Udostępnij... robi zaproszenie z tego, co\n  wskazane w panelu: rodzaje plików, jak długo ważne, ile plików, ile\n  danych, ilu komputerom i jak szybko. Zaproszenie ma krótki kod\n  etykieta-słowo do podyktowania; słowo nigdy nie idzie siecią — obie\n  strony sprawdzają je wymianą hasła (CPace), więc z podsłuchanej\n  rozmowy kodu nie da się zgadnąć.\n\n  Okno z kodem pokazuje adresy: w tej sieci wystarczy sam kod, druga\n  strona znajdzie cię sama. Ze świata druga strona potrzebuje adresu;\n  port otwiera router, jeśli umie. Gdy router dostaje adres, który nie\n  jest publiczny (CGNAT), ze świata nikt tu nie wejdzie — okno to\n  powie.\n\n  Polecenia → Zaproszenia... pokazuje je wszystkie: wstrzymaj, wznów,\n  przedłuż o tydzień, odwołaj (od razu, także trwające pobieranie),\n  pokaż kod, zapomnij.\n\n  Polecenia → Przyjęte... pokazuje to, co bierzesz od innych. Przyjmij\n  zaproszenie... bierze kod, adres (puste — szukaj w tej sieci) i\n  bibliotekę filmów. Pobieranie idzie w tle, także po zamknięciu twa,\n  i wraca po przerwie od miejsca, w którym stanęło. Do biblioteki\n  wrzuca to, co przyszło, przez plan, jak F5 do biblioteki:\n  rozpoznane, nazwane według układu, z NFO.\n\n  Znajomi to komputery, którym ufasz dłużej niż na jedno zaproszenie.\n  Polecenia → Znajomi... → Zaproś znajomego... daje kod, jak przy\n  udostępnianiu; druga strona dodaje go przez Dodaj z kodem... — albo\n  zaznacza Zostańmy też znajomymi, przyjmując zaproszenie, które na to\n  pozwala. Obie strony mają wtedy ten sam długi klucz i widzą ten sam\n  odcisk do porównania na głos. Od tej chwili kod nie jest potrzebny:\n  Zawołaj teraz znajduje znajomego pod ostatnim adresem albo w tej\n  sieci. Mój komputer oznacza twój drugi komputer; Usuń od razu\n  wymazuje klucz i mówi o tym drugiej stronie.\n\n  Skrzynki ze znajomymi działają jak zwykłe, tylko przez sieć:\n  Znajomi... → Skrzynki... → Nowa... proponuje skrzynkę znajomemu, z\n  tym końcem w katalogu czynnego panelu; znajomy wybiera swój koniec\n  przez Przyjmij tutaj. Pliki zapisuje zawsze strona, do której płyną:\n  twa przegląda koniec znajomego, gdy wejdziesz do skrzynki albo gdy\n  znajomy da znać, że ma coś nowego, pyta jak zwykle, a demon pobiera\n  to, co wybrano — potem pliki idą na miejsce z historią i cofaniem.\n  Na Windows każdy plik, który przyszedł przez sieć, nosi znak\n  pochodzenia.\n\n  To, co przychodzi przez sieć, idzie najpierw przez sito: Opcje →\n  Udostępnianie mówią, jakich plików nigdy nie przyjmować (domyślnie\n  programy i skrypty), i jaki może być największy plik — takie pliki\n  nawet się nie pobierają. Zanim pliki trafią na miejsce, skanuje je\n  program antywirusowy systemu (na Windows usługa załączników, która\n  woła Defendera albo inny zarejestrowany program; na Linuksie ClamAV,\n  jeśli jest) — sam, po pytaniu albo wcale. Plik zgłoszony zostaje w\n  poczekalni.\n",
     "console": "Stara konsola Windows",
-    "consoled": "  Program rysuje znakami terminala: ramkami, strzałkami i literami\n  każdego języka. Stara konsola Windows (Windows 7, 8 i 8.1 albo\n  „starsza konsola” z ustawień) z czcionką rastrową zna tylko część\n  z nich, więc na czas pracy program przełącza okno na Consolas albo\n  Lucida Console, a przy wyjściu oddaje dawną czcionkę. Gdy\n  przełączenie się nie uda, ramki i część liter wyjdą jako znaki\n  zapytania — wtedy we właściwościach okna, na karcie Czcionka, trzeba\n  wybrać czcionkę TrueType."
+    "consoled": "  Program rysuje znakami terminala: ramkami, strzałkami i literami\n  każdego języka. Stara konsola Windows (Windows 7, 8 i 8.1 albo\n  „starsza konsola” z ustawień) z czcionką rastrową zna tylko część\n  z nich, więc na czas pracy program przełącza okno na Consolas albo\n  Lucida Console, a przy wyjściu oddaje dawną czcionkę. Gdy\n  przełączenie się nie uda, ramki i część liter wyjdą jako znaki\n  zapytania — wtedy we właściwościach okna, na karcie Czcionka, trzeba\n  wybrać czcionkę TrueType.",
+    "typing": "Pisanie polecenia: Enter uruchamia je w katalogu panelu, cd zmienia katalog",
+    "searching": "Szybkie szukanie po nazwie; ponownie — następne trafienie",
+    "older": "Poprzednie polecenie",
+    "newer": "Następne polecenie",
+    "named": "Nazwa spod kursora do wiersza poleceń",
+    "pathed": "Ścieżka panelu do wiersza poleceń"
   },
   "kind": {
     "movie": "Film",
@@ -863,7 +869,12 @@
         "tidy": "Porządkowanie",
         "undo": "Cofnięcie",
         "redo": "Ponowienie",
-        "destination": "Przejście do ścieżki"
+        "destination": "Przejście do ścieżki",
+        "search": "Szybkie szukanie",
+        "name": "Wstawienie nazwy",
+        "path": "Wstawienie ścieżki",
+        "older": "Poprzednie polecenie",
+        "newer": "Następne polecenie"
       },
       "editor": {
         "title": "Edytor",
@@ -1989,5 +2000,18 @@
     "untrusted": "Ten system nie ufa wystawcy certyfikatu {} — na starszym Windows zwykle pomaga aktualizacja certyfikatów głównych.",
     "expired": "Certyfikat {} wygasł albo jeszcze nie obowiązuje — sprawdź zegar komputera.",
     "misnamed": "Certyfikat serwera nie należy do {} — połączenie mogło zostać przechwycone."
+  },
+  "line": {
+    "search": {
+      "shortcut": "Ctrl+S"
+    },
+    "older": {
+      "shortcut": "Alt+P, Ctrl+Up"
+    },
+    "newer": {
+      "shortcut": "Ctrl+Down"
+    },
+    "folderless": "Polecenie działa w katalogu; tutaj działa tylko cd.",
+    "terminal": "Ekran nie ma terminala, któremu mógłby oddać polecenie."
   }
 }

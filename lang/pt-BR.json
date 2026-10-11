@@ -678,8 +678,8 @@
     "quick": "Visão rápida no lugar do outro painel",
     "info": "Informações no lugar do outro painel",
     "seek": "Outro título para o item",
-    "back": "Encurtar o que se busca",
-    "stop": "Parar a busca ou a espera por uma pasta",
+    "back": "Encurtar o comando ou o que se busca",
+    "stop": "Limpar a linha de comando, parar de buscar ou de esperar uma pasta",
     "rescan": "Reler o painel ativo",
     "hidden": "Mostrar ou ocultar os arquivos que começam com ponto",
     "trail": "Para frente e para trás no caminho percorrido",
@@ -725,7 +725,13 @@
     "sharing": "Compartilhamento",
     "shared": "  O compartilhamento dá filmes a outro computador diretamente, sem\n  servidor no meio. Comando → Compartilhar... cria um convite com o\n  que você aponta no painel: tipos de arquivos, por quanto tempo vale,\n  quantos arquivos, quantos dados, para quantos computadores e com que\n  velocidade. O convite tem um código curto rótulo-palavra para ditar;\n  a palavra nunca passa pela rede — os dois lados a conferem com uma\n  troca de senha (CPace), então o código não se adivinha de uma\n  conversa escutada.\n\n  A janela do código mostra endereços: nesta rede basta o código, o\n  outro lado encontra você sozinho. Do mundo o outro lado precisa do\n  endereço; a porta o roteador abre, se souber. Se o roteador recebe\n  um endereço que não é público (CGNAT), do mundo ninguém chega aqui —\n  a janela diz isso.\n\n  Comando → Convites... mostra todos: pausar, retomar, estender uma\n  semana, revogar (na hora, também um download em andamento), mostrar\n  o código, esquecer.\n\n  Comando → Recebidos... mostra o que você pega dos outros. Aceitar\n  convite... pega o código, o endereço (vazio: procurar nesta rede) e\n  a biblioteca de filmes. O download segue em segundo plano, também\n  depois de fechar o twa, e depois de uma pausa continua de onde\n  parou. Para a biblioteca coloca o que chegou pelo plano, como F5\n  para a biblioteca: reconhecido, nomeado pelo layout, com NFO.\n\n  Amigos são computadores em que você confia além de um convite.\n  Comando → Amigos... → Convidar amigo... dá um código, como no\n  compartilhamento; o outro lado adiciona com Adicionar com código...\n  — ou marca Virar amigos também ao aceitar um convite que permite\n  isso. Os dois lados ficam com a mesma chave longa e veem a mesma\n  impressão para comparar em voz alta. Daí em diante não precisa de\n  código: Chamar agora acha o amigo no último endereço ou nesta rede.\n  Meu computador marca o seu segundo computador; Remover apaga a chave\n  na hora e avisa o outro lado.\n\n  Caixas com amigos funcionam como as comuns, pela rede: Amigos... →\n  Caixas... → Nova... propõe uma caixa a um amigo, com esta ponta na\n  pasta do painel ativo; o amigo escolhe a dele com Aceitar aqui. Os\n  arquivos são sempre gravados pelo lado para onde vão: o twa olha a\n  ponta do amigo quando você entra na caixa ou quando o amigo avisa\n  que tem algo novo, pergunta como sempre e o serviço busca o\n  escolhido — depois os arquivos vão para o lugar com histórico e\n  desfazer. No Windows cada arquivo vindo da rede leva a marca da sua\n  origem.\n\n  O que chega pela rede passa antes por uma peneira: Opções →\n  Compartilhar diz quais arquivos nunca aceitar (por padrão programas\n  e scripts) e o maior arquivo — esses arquivos nem são baixados.\n  Antes de irem para o lugar, o antivírus do sistema verifica os\n  arquivos (no Windows o serviço de anexos, que chama o Defender ou\n  outro antivírus registrado; no Linux o ClamAV, se houver) — sozinho,\n  depois de perguntar ou nunca. Um arquivo apontado fica na sala de\n  espera.\n",
     "console": "O console antigo do Windows",
-    "consoled": "  O programa desenha com os caracteres do terminal: molduras, setas\n  e letras de todos os idiomas. O console antigo do Windows (Windows\n  7, 8 e 8.1, ou o console herdado das configurações) com uma fonte de\n  varredura conhece só parte deles; por isso, enquanto roda,\n  o programa troca a janela para Consolas ou Lucida Console e, ao\n  sair, devolve a fonte anterior. Se a troca não der certo, molduras\n  e algumas letras aparecem como pontos de interrogação — então\n  é preciso escolher uma fonte TrueType na guia Fonte das propriedades\n  da janela."
+    "consoled": "  O programa desenha com os caracteres do terminal: molduras, setas\n  e letras de todos os idiomas. O console antigo do Windows (Windows\n  7, 8 e 8.1, ou o console herdado das configurações) com uma fonte de\n  varredura conhece só parte deles; por isso, enquanto roda,\n  o programa troca a janela para Consolas ou Lucida Console e, ao\n  sair, devolve a fonte anterior. Se a troca não der certo, molduras\n  e algumas letras aparecem como pontos de interrogação — então\n  é preciso escolher uma fonte TrueType na guia Fonte das propriedades\n  da janela.",
+    "typing": "Digitar um comando: Enter o executa na pasta do painel, cd muda de pasta",
+    "searching": "Busca rápida por nome; de novo para a próxima correspondência",
+    "older": "Comando anterior",
+    "newer": "Comando seguinte",
+    "named": "O nome sob o cursor para a linha de comando",
+    "pathed": "O caminho do painel para a linha de comando"
   },
   "kind": {
     "movie": "Filme",
@@ -863,7 +869,12 @@
         "tidy": "Organizar",
         "undo": "Desfazer",
         "redo": "Refazer",
-        "destination": "Ir para"
+        "destination": "Ir para",
+        "search": "Busca rápida",
+        "name": "Inserir o nome",
+        "path": "Inserir o caminho",
+        "older": "Comando anterior",
+        "newer": "Comando seguinte"
       },
       "editor": {
         "title": "Editor",
@@ -1989,5 +2000,18 @@
     "untrusted": "Este sistema não confia no emissor do certificado de {} — em Windows mais antigos, atualizar os certificados raiz costuma resolver.",
     "expired": "O certificado de {} expirou ou ainda não é válido — confira o relógio do computador.",
     "misnamed": "O certificado do servidor não pertence a {} — a conexão pode ter sido interceptada."
+  },
+  "line": {
+    "search": {
+      "shortcut": "Ctrl+S, Alt+S"
+    },
+    "older": {
+      "shortcut": "Alt+P, Ctrl+Up"
+    },
+    "newer": {
+      "shortcut": "Alt+N, Ctrl+Down"
+    },
+    "folderless": "Um comando roda em uma pasta; aqui só cd funciona.",
+    "terminal": "A tela não tem um terminal para entregar o comando."
   }
 }
