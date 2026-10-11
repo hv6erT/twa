@@ -1233,6 +1233,7 @@
   "sources": {
     "tmdb": "TMDB",
     "tvmaze": "TVmaze",
+    "anilist": "AniList",
     "wikidata": "Wikidata",
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
@@ -1251,6 +1252,7 @@
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     "site": "https://www.themoviedb.org",
     "tvmaze": "시리즈 데이터 출처: TVmaze (CC BY-SA) — https://www.tvmaze.com",
+    "anilist": "애니메이션 데이터: AniList — https://anilist.co",
     "wikidata": "영화, 시리즈 및 앨범 데이터 출처: Wikidata (CC0) — https://www.wikidata.org",
     "musicbrainz": "음악 데이터 출처: MusicBrainz (CC0, 장르는 CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "커버 출처: Cover Art Archive — https://coverartarchive.org",

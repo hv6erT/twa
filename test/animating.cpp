@@ -1,0 +1,366 @@
+#include "twa/source.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "twa/codecs.hpp"
+
+#include "anilist/anilist.hpp"
+
+#include "proving.hpp"
+
+// The AniList source on a fake fetcher: every POST takes the next recorded answer in turn, and with
+// none left the answer is 404. The response shapes come from the AniList API, cut down to what the
+// source reads. Nothing goes to the network.
+
+using namespace twa::shelf;
+
+namespace {
+
+namespace anilist = twa::sources::anilist;
+
+// A response with the status and the body.
+talcite::net::Response answer(int status, const std::string& body) {
+    talcite::net::Response made;
+
+    made.status = status;
+    made.body = talcite::bytes(body);
+
+    return made;
+}
+
+// A fake fetcher that answers POSTs with recorded answers in turn and GETs with images, keeping every
+// request.
+class Recorded : public Fetcher {
+public:
+    // The fetcher's name.
+    [[nodiscard]] std::string_view name() const override { return "recorded"; }
+
+    // Adds the next answers to POSTs.
+    void said(std::vector<talcite::net::Response> answers) {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        for (talcite::net::Response& one : answers) posts_.push_back(std::move(one));
+    }
+
+    // Keeps the request and answers with an image body for the AniList image host, 404 otherwise.
+    [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request request) override {
+        const talcite::net::Response got = request.url.host == "s4.anilist.co" ? answer(200, "obraz") : answer(404, "{}");
+
+        {
+            const std::lock_guard<std::mutex> held{guard_};
+
+            requests.push_back(std::move(request));
+        }
+
+        return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
+    }
+
+    // Keeps the request and answers with the next recorded answer, or 404 when none is left.
+    [[nodiscard]] talcite::Promise<talcite::net::Response> post(talcite::net::Request request) override {
+        talcite::net::Response got = answer(404, "{}");
+
+        {
+            const std::lock_guard<std::mutex> held{guard_};
+
+            requests.push_back(std::move(request));
+
+            if (!posts_.empty()) {
+                got = posts_.front();
+                posts_.pop_front();
+            }
+        }
+
+        return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
+    }
+
+    std::vector<talcite::net::Request> requests;
+
+private:
+    std::mutex guard_;
+    std::deque<talcite::net::Response> posts_;
+};
+
+// A fetcher that only fetches: POST stays with the default refusal.
+class Plain : public Fetcher {
+public:
+    // The fetcher's name.
+    [[nodiscard]] std::string_view name() const override { return "plain"; }
+
+    // Answers every GET with 404.
+    [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request) override {
+        return talcite::Promise<talcite::net::Response>{[](auto resolve, auto) { resolve(answer(404, "{}")); }};
+    }
+};
+
+struct Stage {
+    std::shared_ptr<Recorded> web = std::make_shared<Recorded>();
+    std::shared_ptr<Source> source = anilist::source(talcite::Seam<Fetcher>{web}, twa::codecs::json(),
+                                                     anilist::Setting{1, 3, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}});
+};
+
+const Tongue polish{"pl-PL", "en-US"};
+
+// An identity of the kind with the title.
+Identity wanted(Kind kind, std::string title) {
+    Identity made;
+
+    made.kind = kind;
+    made.title = std::move(title);
+
+    return made;
+}
+
+// The body of a request as text.
+std::string text_of(const talcite::net::Request& one) { return talcite::text(one.body); }
+
+constexpr const char* searched = R"json({"data": {"Page": {"media": [
+  {"id": 199, "idMal": 199, "format": "MOVIE", "status": "FINISHED", "episodes": 1, "duration": 125, "seasonYear": 2001,
+   "countryOfOrigin": "JP", "genres": ["Adventure", "Fantasy"],
+   "title": {"romaji": "Sen to Chihiro no Kamikakushi", "english": "Spirited Away", "native": "千と千尋の神隠し"},
+   "startDate": {"year": 2001, "month": 7, "day": 20}, "endDate": {"year": 2001, "month": 7, "day": 20},
+   "description": "Chihiro<br><br>wanders <i>into</i> a world &amp; more.",
+   "coverImage": {"extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx199.jpg", "large": null},
+   "studios": {"nodes": [{"name": "Studio Ghibli"}]}},
+  {"id": 1, "idMal": 1, "format": "TV", "status": "FINISHED", "episodes": 26, "duration": 24, "seasonYear": 1998,
+   "countryOfOrigin": "JP", "genres": ["Action"],
+   "title": {"romaji": "Cowboy Bebop", "english": "Cowboy Bebop", "native": "カウボーイビバップ"},
+   "startDate": {"year": 1998, "month": 4, "day": 3}, "endDate": {"year": 1999, "month": 4, "day": 24},
+   "description": null, "coverImage": {"extraLarge": null, "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1.jpg"},
+   "studios": {"nodes": []}},
+  {"id": 5, "idMal": null, "format": "MUSIC", "title": {"romaji": "Piosenka"}},
+  {"id": 7, "format": "TV", "status": "RELEASING", "title": {"romaji": "Nanatsu", "english": null, "native": "七つ"},
+   "startDate": {"year": null, "month": null, "day": null}, "seasonYear": 2024, "countryOfOrigin": "XX"}
+]}}})json";
+
+// The candidate for Spirited Away, AniList id 199.
+Candidate spirited() {
+    Candidate made;
+
+    made.source = "anilist";
+    made.id = "199";
+    made.card.identity = wanted(Kind::movie, "Spirited Away");
+
+    return made;
+}
+
+}
+
+// A search is a POST of a GraphQL query with the title in its variables to graphql.anilist.co. A
+// film is a movie and a TV entry a series; music videos are left out. The English title leads and
+// the romanized one is the original beside it, or the native one when the two are the same; without
+// an English title the romanized one leads and the native one is the original. Years, the premiere, the runtime, genres, the studio, the
+// country, the outline without tags, the AniList and MyAnimeList ids and the poster come along.
+TRIAL("AniList: a search is a GraphQL POST and gives films and series") {
+    Stage stage;
+
+    stage.web->said({answer(200, searched)});
+
+    const std::vector<Candidate> found = stage.source->seek(wanted(Kind::movie, "Spirited Away"), polish).await();
+
+    same(stage.web->requests.size(), std::size_t{1});
+
+    const talcite::net::Request& asked = stage.web->requests.front();
+
+    same(asked.method, std::string{"POST"});
+    same(asked.url.host, std::string{"graphql.anilist.co"});
+    same(asked.url.target, std::string{"/"});
+    ought(text_of(asked).find("\"search\"") != std::string::npos && text_of(asked).find("\"Spirited Away\"") != std::string::npos);
+    ought(text_of(asked).find("type: ANIME") != std::string::npos);
+    ought(std::any_of(asked.headers.begin(), asked.headers.end(), [](const talcite::net::Header& one) {
+        return one.name == "Content-Type" && one.value == "application/json";
+    }));
+
+    same(found.size(), std::size_t{3});
+
+    const Candidate& film = found[0];
+
+    same(film.source, std::string{"anilist"});
+    same(film.id, std::string{"199"});
+    same(film.card.identity.kind, Kind::movie);
+    same(film.card.identity.title, std::string{"Spirited Away"});
+    same(*film.card.description.get<std::string>(Trait::original), std::string{"Sen to Chihiro no Kamikakushi"});
+    ought(film.card.identity.years.from == std::optional<int>{2001});
+    ought(!film.card.identity.years.to.has_value());
+    ought(*film.card.description.get<std::chrono::minutes>(Trait::runtime) == std::chrono::minutes{125});
+    same(*film.card.description.get<std::string>(Trait::plot), std::string{"Chihiro wanders into a world & more."});
+    same(film.card.description.get<std::vector<std::string>>(Trait::studio)->front(), std::string{"Studio Ghibli"});
+    same(film.card.description.get<std::vector<std::string>>(Trait::country)->front(), std::string{"Japan"});
+    same(film.card.description.get<std::vector<std::string>>(Trait::genre)->size(), std::size_t{2});
+
+    const auto& ids = *film.card.description.get<std::map<std::string, std::string>>(Trait::ids);
+
+    same(ids.at("anilist"), std::string{"199"});
+    same(ids.at("mal"), std::string{"199"});
+    same(film.poster, std::string{"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx199.jpg"});
+
+    const Candidate& series = found[1];
+
+    same(series.card.identity.kind, Kind::series);
+    same(series.card.identity.title, std::string{"Cowboy Bebop"});
+    ought(series.card.identity.years.from == std::optional<int>{1998});
+    ought(series.card.identity.years.to == std::optional<int>{1999});
+    same(*series.card.description.get<std::string>(Trait::status), std::string{"Ended"});
+    same(*series.card.description.get<std::string>(Trait::original), std::string{"カウボーイビバップ"});
+    same(series.poster, std::string{"https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1.jpg"});
+    ought(series.card.description.get<std::string>(Trait::plot) == nullptr);
+
+    const Candidate& running = found[2];
+
+    same(running.card.identity.title, std::string{"Nanatsu"});
+    same(*running.card.description.get<std::string>(Trait::original), std::string{"七つ"});
+    ought(running.card.identity.years.from == std::optional<int>{2024});
+    ought(!running.card.identity.years.to.has_value());
+    same(*running.card.description.get<std::string>(Trait::status), std::string{"Continuing"});
+    ought(running.card.description.get<std::vector<std::string>>(Trait::country) == nullptr);
+    ought(running.card.description.get<std::map<std::string, std::string>>(Trait::ids)->count("mal") == 0);
+
+    same(stage.source->name(), std::string_view{"AniList"});
+    same(stage.source->id(), std::string_view{"anilist"});
+    ought(stage.source->suits(Kind::movie) && stage.source->suits(Kind::series) && !stage.source->suits(Kind::album));
+    same(stage.source->address(film.card), std::string{"https://anilist.co/anime/199"});
+
+    // An album, or a title-less identity, asks nobody.
+    ought(stage.source->seek(wanted(Kind::album, "Spirited Away"), polish).await().empty());
+    ought(stage.source->seek(wanted(Kind::movie, ""), polish).await().empty());
+    same(stage.web->requests.size(), std::size_t{1});
+}
+
+// Details ask by the AniList id and add the characters with their Japanese voice actors: the actor
+// is the person, the character the role; an edge without a voice actor gives no one.
+TRIAL("AniList: details add the voice actors as the cast") {
+    Stage stage;
+
+    stage.web->said({answer(200, R"json({"data": {"Media":
+      {"id": 199, "format": "MOVIE", "title": {"romaji": "Sen to Chihiro no Kamikakushi", "english": "Spirited Away"},
+       "characters": {"edges": [
+         {"node": {"name": {"full": "Chihiro Ogino"}}, "voiceActors": [{"name": {"full": "Rumi Hiiragi"}, "image": {"medium": "https://s4.anilist.co/a.png"}}]},
+         {"node": {"name": {"full": "Bez głosu"}}, "voiceActors": []},
+         {"node": {"name": {"full": "Haku"}}, "voiceActors": [{"name": {"full": "Miyu Irino"}, "image": null}]}]}}}})json")});
+
+    const Card made = stage.source->detail(spirited(), polish).await();
+
+    ought(text_of(stage.web->requests.front()).find("199") != std::string::npos);
+    ought(text_of(stage.web->requests.front()).find("voiceActors(language: JAPANESE)") != std::string::npos);
+
+    const auto& cast = *made.description.get<std::vector<Actor>>(Trait::cast);
+
+    same(cast.size(), std::size_t{2});
+    same(cast[0].name, std::string{"Rumi Hiiragi"});
+    same(cast[0].role, std::string{"Chihiro Ogino"});
+    same(cast[0].thumb, std::string{"https://s4.anilist.co/a.png"});
+    same(cast[1].name, std::string{"Miyu Irino"});
+    same(cast[1].thumb, std::string{});
+}
+
+// An id the item carries finds the entry: the AniList id first, else the MyAnimeList one; a missing
+// entry (AniList answers 404) is no candidate, and without either id nobody is asked.
+TRIAL("AniList: an AniList or MyAnimeList id finds the entry, a missing one finds nothing") {
+    Stage stage;
+
+    stage.web->said({answer(200, R"json({"data": {"Media": {"id": 1, "format": "TV", "title": {"english": "Cowboy Bebop"}}}})json"),
+                     answer(404, R"json({"errors": [{"message": "Not Found.", "status": 404}], "data": {"Media": null}})json")});
+
+    const std::vector<Candidate> found = stage.source->identified({{"mal", "1"}, {"imdb", "tt0213338"}}, polish).await();
+
+    same(found.size(), std::size_t{1});
+    same(found.front().id, std::string{"1"});
+    ought(text_of(stage.web->requests[0]).find("Media(idMal: $id") != std::string::npos);
+
+    ought(stage.source->identified({{"anilist", "999999"}}, polish).await().empty());
+    ought(text_of(stage.web->requests[1]).find("Media(id: $id") != std::string::npos);
+
+    ought(stage.source->identified({{"imdb", "tt0213338"}}, polish).await().empty());
+    ought(stage.source->identified({{"anilist", "1x"}}, polish).await().empty());
+    same(stage.web->requests.size(), std::size_t{2});
+}
+
+// An answer with errors is a broken exchange with AniList's message; 429 is retried; another status
+// is a broken exchange carrying the status; a body that is not JSON is broken too.
+TRIAL("AniList: errors, a retried 429, another status and a body that is not JSON") {
+    Stage stage;
+
+    stage.web->said({answer(200, R"json({"errors": [{"message": "Invalid query"}], "data": null})json")});
+
+    try {
+        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).await();
+
+        ought(false);
+    } catch (const SourceTrouble& trouble) {
+        same(trouble.why(), SourceTrouble::Why::broken);
+        same(std::string{trouble.what()}, std::string{"AniList refused: Invalid query."});
+    }
+
+    stage.web->said({answer(429, "{}"), answer(200, R"json({"data": {"Page": {"media": []}}})json")});
+
+    ought(stage.source->seek(wanted(Kind::series, "Lost"), polish).await().empty());
+
+    stage.web->said({answer(500, "{}"), answer(500, "{}"), answer(403, "{}")});
+
+    try {
+        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).await();
+
+        ought(false);
+    } catch (const SourceTrouble& trouble) {
+        ought(trouble.status() == std::optional<int>{403});
+    }
+
+    stage.web->said({answer(200, "nie JSON")});
+
+    try {
+        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).await();
+
+        ought(false);
+    } catch (const SourceTrouble& trouble) {
+        same(trouble.why(), SourceTrouble::Why::broken);
+    }
+}
+
+// A poster only from the AniList image host, over HTTPS, at the path from the address; a foreign
+// address is rejected without asking anybody. A fetcher that cannot POST makes every question a
+// broken exchange.
+TRIAL("AniList: a poster from the image host, a foreign address and a fetcher without POST") {
+    Stage stage;
+
+    Candidate one = spirited();
+
+    one.poster = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx199.jpg";
+
+    const talcite::Bytes got = stage.source->poster(one).await();
+
+    same(talcite::text(got), std::string{"obraz"});
+    same(stage.web->requests.front().url.host, std::string{"s4.anilist.co"});
+    same(stage.web->requests.front().url.target, std::string{"/file/anilistcdn/media/anime/cover/large/bx199.jpg"});
+
+    for (const char* foreign : {"https://example.com/file/anilistcdn/a.jpg", "https://s4.anilist.co/file/anilistcdn/../a.jpg",
+                                "http://s4.anilist.co/file/anilistcdn/a.jpg"}) {
+        one.poster = foreign;
+
+        try {
+            (void)stage.source->poster(one).await();
+
+            ought(false);
+        } catch (const SourceTrouble& trouble) {
+            same(trouble.why(), SourceTrouble::Why::broken);
+        }
+    }
+
+    const std::shared_ptr<Source> plain = anilist::source(talcite::Seam<Fetcher>{std::make_shared<Plain>()}, twa::codecs::json(),
+                                                          anilist::Setting{1, 1, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}});
+
+    try {
+        (void)plain->seek(wanted(Kind::movie, "Akira"), polish).await();
+
+        ought(false);
+    } catch (const SourceTrouble& trouble) {
+        same(std::string{trouble.what()}, std::string{"This fetcher does not send POST."});
+    }
+}

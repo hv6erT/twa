@@ -18,6 +18,14 @@
 // with recorded answers and a screen's trial on a fake source, and neither goes to the network.
 namespace twa::shelf {
 
+// A POST with the request's body (GraphQL services ask that way). A fetcher that only fetches
+// refuses it, so a source that needs it reports a broken exchange instead of sending a GET.
+talcite::Promise<talcite::net::Response> Fetcher::post(talcite::net::Request) {
+    return talcite::Promise<talcite::net::Response>{[](auto, auto reject) {
+        reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "This fetcher does not send POST."}));
+    }};
+}
+
 // Candidates by a database id the item already carries (an IMDb id from the release's NFO). A
 // source that cannot look ids up answers with an empty list, and the title search goes on.
 talcite::Promise<std::vector<Candidate>> Source::identified(std::map<std::string, std::string>, Tongue) {
@@ -65,9 +73,28 @@ public:
     // The fetcher's name for diagnostics.
     [[nodiscard]] std::string_view name() const override { return "talcite HTTP"; }
 
-    // Sends a GET, adding the User-Agent header unless the request already has one (the header
-    // name is compared case-insensitively).
+    // Sends a GET with the User-Agent (`agented`).
     [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request request) override {
+        agented(request);
+
+        return client_.get(std::move(request));
+    }
+
+    // Sends a POST of the request's body with the User-Agent (`agented`).
+    [[nodiscard]] talcite::Promise<talcite::net::Response> post(talcite::net::Request request) override {
+        agented(request);
+
+        talcite::Bytes body = std::move(request.body);
+
+        request.body.clear();
+
+        return client_.post(std::move(request), std::move(body));
+    }
+
+private:
+    // Adds the User-Agent header unless the request already has one (the header name is compared
+    // case-insensitively).
+    void agented(talcite::net::Request& request) const {
         const bool told = std::any_of(request.headers.begin(), request.headers.end(), [](const talcite::net::Header& one) {
             constexpr std::string_view wanted = "user-agent";
 
@@ -77,11 +104,8 @@ public:
         });
 
         if (!agent_.empty() && !told) request.headers.push_back(talcite::net::Header{"User-Agent", agent_});
-
-        return client_.get(std::move(request));
     }
 
-private:
     talcite::net::HttpClient client_;
     std::string agent_;
 };

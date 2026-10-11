@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "talcite/http.hpp"
 #include "talcite/json.hpp"
@@ -41,11 +42,17 @@ private:
 
 [[nodiscard]] talcite::net::Request requested(std::string_view host, std::string target);
 
+[[nodiscard]] talcite::net::Request posted(std::string_view host, std::string target, talcite::Bytes body);
+
 [[nodiscard]] std::string encoded(std::string_view text);
 
 [[nodiscard]] const std::string* text_of(const talcite::json::Value& one, std::string_view name);
 
 [[nodiscard]] std::optional<std::int64_t> number_of(const talcite::json::Value& one, std::string_view name);
+
+[[nodiscard]] std::vector<std::string> texts(const talcite::json::Value& one, std::string_view name);
+
+[[nodiscard]] std::string unmarked(std::string_view given);
 
 [[nodiscard]] std::optional<std::chrono::year_month_day> dated(const std::string* text);
 

@@ -172,6 +172,7 @@ TRIAL("About: name, metadata sources, logo from the file and the TMDB sentence")
     ought(anywhere(first, "This product uses the TMDB API but is not endorsed or certified by TMDB."));
     ought(anywhere(first, "https://www.themoviedb.org"));
     ought(anywhere(first, "Series data from TVmaze (CC BY-SA) — https://www.tvmaze.com"));
+    ought(anywhere(first, "Anime data from AniList — https://anilist.co"));
     ought(anywhere(first, "Film, series and album data from Wikidata (CC0) — https://www.wikidata.org"));
     ought(anywhere(first, "Music data from MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org"));
     ought(anywhere(first, "Covers from the Cover Art Archive — https://coverartarchive.org"));

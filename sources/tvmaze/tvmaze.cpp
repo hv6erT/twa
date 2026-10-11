@@ -45,73 +45,8 @@ constexpr std::size_t cast_most = 20;
 
 using kit::broken;
 using kit::requested;
-
-// A TVmaze summary is a piece of HTML (<p>...<b>...</b></p>): the tags go, a few entities turn
-// back into characters, and runs of whitespace merge into one space.
-std::string unmarked(std::string_view given) {
-    std::string bare;
-
-    for (std::size_t at = 0; at < given.size(); ++at) {
-        if (given[at] == '<') {
-            const std::size_t shut = given.find('>', at);
-
-            if (shut == std::string_view::npos) break;
-
-            bare += ' ';
-            at = shut;
-
-            continue;
-        }
-
-        bare += given[at];
-    }
-
-    constexpr std::pair<std::string_view, std::string_view> entities[] = {
-        {"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&#39;", "'"}, {"&apos;", "'"}, {"&nbsp;", " "}};
-
-    std::string made;
-
-    for (std::size_t at = 0; at < bare.size();) {
-        bool replaced = false;
-
-        if (bare[at] == '&')
-            for (const auto& [entity, sign] : entities)
-                if (bare.compare(at, entity.size(), entity) == 0) {
-                    made += sign;
-                    at += entity.size();
-                    replaced = true;
-
-                    break;
-                }
-
-        if (replaced) continue;
-
-        const char one = bare[at++];
-        const bool blank = one == ' ' || one == '\n' || one == '\t' || one == '\r';
-
-        if (blank && (made.empty() || made.back() == ' ')) continue;
-
-        made += blank ? ' ' : one;
-    }
-
-    while (!made.empty() && made.back() == ' ') made.pop_back();
-
-    return made;
-}
-
-// The non-empty strings of the named array member; nothing when the member is not an array.
-std::vector<std::string> texts(const json::Value& one, std::string_view name) {
-    std::vector<std::string> made;
-
-    const json::Value* found = json::member(one, name);
-
-    if (found == nullptr || found->array() == nullptr) return made;
-
-    for (const json::Value& each : *found->array())
-        if (const std::string* said = each.string(); said != nullptr && !said->empty()) made.push_back(*said);
-
-    return made;
-}
+using kit::texts;
+using kit::unmarked;
 
 // The image address: "original", or "medium" when there is none; empty without an image.
 std::string pictured(const json::Value& one) {

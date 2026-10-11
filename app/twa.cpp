@@ -26,6 +26,7 @@
 #ifndef _WIN32
 #include "digest.hpp"
 #endif
+#include "anilist/anilist.hpp"
 #include "coverart/coverart.hpp"
 #include "listenbrainz/listenbrainz.hpp"
 #include "musicbrainz/musicbrainz.hpp"
@@ -81,12 +82,13 @@ int main(int count, char** given) {
     twa::Settings settings;
 
     // The metadata sources: fetching over HTTP with the system's TLS, API keys from the settings (the
-    // vault reads them on the loop, so it is created after the terminal, which sets the loop up),
-    // then TMDB, Wikidata and TVmaze for films (the last two need no key, TVmaze serves only series),
-    // and MusicBrainz, Cover Art Archive and ListenBrainz for music. Wikipedia completes both, also
-    // without a key. The core knows only the `Source` seam; which sources to ask, and in what order,
-    // is the domain's list in the settings: `metadata.films`, `metadata.music`. The proxy comes from
-    // the environment variables (https_proxy, no_proxy), as in curl.
+    // vault reads them on the loop, so it is created after the terminal, which sets the loop up), then
+    // TMDB, Wikidata, TVmaze and AniList for films (the last three need no key, TVmaze serves only
+    // series, AniList only anime), and MusicBrainz, Cover Art Archive and ListenBrainz for music.
+    // Wikipedia completes both, also without a key. The core knows only the `Source` seam; which
+    // sources to ask, and in what order, is the domain's list in the settings: `metadata.films`,
+    // `metadata.music`. The proxy comes from the environment variables (https_proxy, no_proxy), as in
+    // curl.
     //
     // The User-Agent carries the version and the contact address from CMake (`TWA_CONTACT`).
     // Wikimedia requires it, and it does no harm elsewhere.
@@ -103,6 +105,7 @@ int main(int count, char** given) {
         talcite::Seam<twa::shelf::Source>{twa::sources::tmdb::source(fetcher, vault, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::wikidata::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::tvmaze::source(fetcher, twa::codecs::json())},
+        talcite::Seam<twa::shelf::Source>{twa::sources::anilist::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::musicbrainz::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::coverart::source(fetcher)},
         talcite::Seam<twa::shelf::Source>{twa::sources::listenbrainz::source(fetcher, twa::codecs::json())},

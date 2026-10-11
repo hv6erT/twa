@@ -21,7 +21,7 @@ target_include_directories(twa-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PRO
 # needs no fake parser, as the seam itself is tested in talcite, where it is defined. The `Store`
 # tests, on the other hand, check the files directly: paths, removal of empty branches, writing
 # through a rename. Otherwise those would be checked only through `Settings`.
-target_link_libraries(twa-test PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-wikidata twa-source-musicbrainz twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-nlohmann talcite-stb talcite-tags ${TWA_CIPHER})
+target_link_libraries(twa-test PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-anilist twa-source-wikidata twa-source-musicbrainz twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-nlohmann talcite-stb talcite-tags ${TWA_CIPHER})
 
 # The naming test also checks names from talcite, so it has to know where the library lies. If
 # talcite moves into a third_party directory, this one path changes and nothing else.

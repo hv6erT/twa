@@ -140,6 +140,10 @@ add_library(twa-source-tvmaze STATIC sources/tvmaze/tvmaze.cpp sources/tvmaze/tv
 
 target_link_libraries(twa-source-tvmaze PUBLIC twa-source-kit)
 
+add_library(twa-source-anilist STATIC sources/anilist/anilist.cpp sources/anilist/anilist.hpp)
+
+target_link_libraries(twa-source-anilist PUBLIC twa-source-kit)
+
 add_library(twa-source-wikidata STATIC sources/wikidata/wikidata.cpp sources/wikidata/wikidata.hpp)
 
 target_link_libraries(twa-source-wikidata PUBLIC twa-source-kit)
@@ -204,7 +208,7 @@ endif()
 
 # The program is linked with the adapters pugixml (NFO), tags (music tags), stb (images in F3) and
 # TLS, and with the metadata sources; as above, whoever assembles the program supplies the seams.
-target_link_libraries(twa PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-wikidata twa-source-musicbrainz
+target_link_libraries(twa PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-anilist twa-source-wikidata twa-source-musicbrainz
                       twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-tags talcite-stb ${TWA_TLS})
 
 # Languages, skins and images (the TMDB logo for the About window) are copied next to the

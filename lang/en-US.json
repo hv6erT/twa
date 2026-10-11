@@ -1233,6 +1233,7 @@
   "sources": {
     "tmdb": "TMDB",
     "tvmaze": "TVmaze",
+    "anilist": "AniList",
     "wikidata": "Wikidata",
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
@@ -1251,6 +1252,7 @@
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     "site": "https://www.themoviedb.org",
     "tvmaze": "Series data from TVmaze (CC BY-SA) — https://www.tvmaze.com",
+    "anilist": "Anime data from AniList — https://anilist.co",
     "wikidata": "Film, series and album data from Wikidata (CC0) — https://www.wikidata.org",
     "musicbrainz": "Music data from MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Covers from the Cover Art Archive — https://coverartarchive.org",

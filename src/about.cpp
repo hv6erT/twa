@@ -120,12 +120,13 @@ private:
 // The About window: the name and one sentence on what the program is, and below them "Metadata
 // sources", which is what the TMDB terms require: the logo (`Logo`), the sentence saying TMDB does
 // not endorse the program, and the site address. Below that come the sentence the TVmaze license
-// (CC BY-SA) requires and a sentence on Wikidata: its data is CC0 and needs no attribution, but the
-// source should be visible. Then one sentence each on MusicBrainz (genres under CC BY-NC-SA), the
-// Cover Art Archive, ListenBrainz and Wikipedia (CC BY-SA). Under the name stands the version from
-// CMake (`TWA_VERSION`). Under the sentence on the program stand the copyright and the license with
-// its disclaimer of warranty: GPL 3 (section 5d) requires them in every interactive interface. The
-// window does nothing else: OK and Esc close it.
+// (CC BY-SA) requires, a sentence on AniList, which asks for none but should be visible, and one on
+// Wikidata: its data is CC0 and needs no attribution, but the source should be visible. Then one
+// sentence each on MusicBrainz (genres under CC BY-NC-SA), the Cover Art Archive, ListenBrainz and
+// Wikipedia (CC BY-SA). Under the name stands the version from CMake (`TWA_VERSION`). Under the
+// sentence on the program stand the copyright and the license with its disclaimer of warranty: GPL
+// 3 (section 5d) requires them in every interactive interface. The window does nothing else: OK and
+// Esc close it.
 About::About(talcite::Seam<talcite::ImageProvider> images) : talcite::ui::Form(Lang::instance().get("about", "title")) {
     const Lang& said = Lang::instance();
 
@@ -147,6 +148,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images) : talcite::ui::Form(L
     body()->children().add(centered(said.get("about", "site")));
     body()->children().add(spanned(" "));
     body()->children().add(centered(said.get("about", "tvmaze")));
+    body()->children().add(centered(said.get("about", "anilist")));
     body()->children().add(centered(said.get("about", "wikidata")));
     body()->children().add(centered(said.get("about", "musicbrainz")));
     body()->children().add(centered(said.get("about", "coverart")));

@@ -137,7 +137,9 @@ constexpr std::chrono::seconds longest_hold{30};
 talcite::Promise<talcite::net::Response> tried(const Shared& held, talcite::net::Request request, int attempt) {
     return entered(held)
         .then([held] { return quieted(held); })
-        .then([held, request] { return held->fetcher.provider().get(request); })
+        .then([held, request] {
+            return request.method == "POST" ? held->fetcher.provider().post(request) : held->fetcher.provider().get(request);
+        })
         .finally([held] { left(held); })
         .then([held, request, attempt](talcite::net::Response got) -> talcite::Promise<talcite::net::Response> {
             const bool again = got.status == 429 || got.status >= 500;
@@ -192,6 +194,18 @@ talcite::net::Request requested(std::string_view host, std::string target) {
     return made;
 }
 
+// A POST over HTTPS to port 443 that sends JSON and asks for JSON, which is how a GraphQL service is
+// asked.
+talcite::net::Request posted(std::string_view host, std::string target, talcite::Bytes body) {
+    talcite::net::Request made = requested(host, std::move(target));
+
+    made.method = "POST";
+    made.headers.push_back({"Content-Type", "application/json"});
+    made.body = std::move(body);
+
+    return made;
+}
+
 // Percent-encodes a value for a query: everything except the unreserved characters (RFC 3986).
 std::string encoded(std::string_view text) {
     static constexpr std::string_view digits = "0123456789ABCDEF";
@@ -223,6 +237,73 @@ const std::string* text_of(const json::Value& one, std::string_view name) {
     const std::string* text = found->string();
 
     return text == nullptr || text->empty() ? nullptr : text;
+}
+
+// A summary written as a piece of HTML (TVmaze's <p>...<b>...</b></p>, AniList's <br> and <i>): the
+// tags go, a few entities turn back into characters, and runs of whitespace merge into one space.
+std::string unmarked(std::string_view given) {
+    std::string bare;
+
+    for (std::size_t at = 0; at < given.size(); ++at) {
+        if (given[at] == '<') {
+            const std::size_t shut = given.find('>', at);
+
+            if (shut == std::string_view::npos) break;
+
+            bare += ' ';
+            at = shut;
+
+            continue;
+        }
+
+        bare += given[at];
+    }
+
+    constexpr std::pair<std::string_view, std::string_view> entities[] = {
+        {"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&#39;", "'"}, {"&apos;", "'"}, {"&nbsp;", " "}};
+
+    std::string made;
+
+    for (std::size_t at = 0; at < bare.size();) {
+        bool replaced = false;
+
+        if (bare[at] == '&')
+            for (const auto& [entity, sign] : entities)
+                if (bare.compare(at, entity.size(), entity) == 0) {
+                    made += sign;
+                    at += entity.size();
+                    replaced = true;
+
+                    break;
+                }
+
+        if (replaced) continue;
+
+        const char one = bare[at++];
+        const bool blank = one == ' ' || one == '\n' || one == '\t' || one == '\r';
+
+        if (blank && (made.empty() || made.back() == ' ')) continue;
+
+        made += blank ? ' ' : one;
+    }
+
+    while (!made.empty() && made.back() == ' ') made.pop_back();
+
+    return made;
+}
+
+// The non-empty strings of the named array member; nothing when the member is not an array.
+std::vector<std::string> texts(const json::Value& one, std::string_view name) {
+    std::vector<std::string> made;
+
+    const json::Value* found = json::member(one, name);
+
+    if (found == nullptr || found->array() == nullptr) return made;
+
+    for (const json::Value& each : *found->array())
+        if (const std::string* said = each.string(); said != nullptr && !said->empty()) made.push_back(*said);
+
+    return made;
 }
 
 // The integer of a field, or nothing when the field is missing or not an integer.

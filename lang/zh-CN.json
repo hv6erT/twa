@@ -1233,6 +1233,7 @@
   "sources": {
     "tmdb": "TMDB",
     "tvmaze": "TVmaze",
+    "anilist": "AniList",
     "wikidata": "Wikidata",
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
@@ -1251,6 +1252,7 @@
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     "site": "https://www.themoviedb.org",
     "tvmaze": "剧集数据来自 TVmaze（CC BY-SA）— https://www.tvmaze.com",
+    "anilist": "动画数据来自 AniList — https://anilist.co",
     "wikidata": "电影、剧集和专辑数据来自 Wikidata（CC0）— https://www.wikidata.org",
     "musicbrainz": "音乐数据来自 MusicBrainz（CC0，流派为 CC BY-NC-SA）— https://musicbrainz.org",
     "coverart": "封面来自 Cover Art Archive— https://coverartarchive.org",

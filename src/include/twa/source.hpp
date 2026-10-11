@@ -66,6 +66,8 @@ public:
     [[nodiscard]] static constexpr std::string_view kind() { return "fetcher"; }
 
     [[nodiscard]] virtual talcite::Promise<talcite::net::Response> get(talcite::net::Request request) = 0;
+
+    [[nodiscard]] virtual talcite::Promise<talcite::net::Response> post(talcite::net::Request request);
 };
 
 class Vault : public talcite::Provider {
