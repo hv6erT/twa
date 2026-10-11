@@ -1081,6 +1081,7 @@
     },
     "target": "Gaat naar: {}",
     "rival": {
+      "heading": "Andere versie in de bibliotheek ({}) — Enter: ernaast, in de plaats of overslaan",
       "title": "Andere versie",
       "asked": "De bibliotheek heeft al {}.\nHet nieuwe bestand: {}\n\nErnaast toevoegen als andere versie, in de plaats van het oude zetten (het oude gaat naar de prullenbak) of overslaan?",
       "version": "Naast {} als {}",

@@ -1081,6 +1081,7 @@
     },
     "target": "Va in: {}",
     "rival": {
+      "heading": "Altra versione nella libreria ({}) — Invio: accanto, al suo posto o salta",
       "title": "Altra versione",
       "asked": "La libreria ha già {}.\nIl nuovo file: {}\n\nAggiungerlo accanto come altra versione, metterlo al posto del vecchio (il vecchio va nel cestino) o saltarlo?",
       "version": "Accanto a {} come {}",

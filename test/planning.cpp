@@ -714,6 +714,39 @@ TRIAL("Plan: a byte-for-byte copy of a film waits for a tick to go to the trash,
         ought(!at(made, other)->twin.has_value());
 }
 
+// A film whose folder already stands with another version of it, other bytes: no clash but an item
+// to confirm, set to join beside the old video under a label, its subtitle following; the answer
+// "in its place" sends the old video to the trash first.
+TRIAL("Plan: another version of a film whose folder stands waits for an answer, not for a clash") {
+    const stdfs::path root = nooked("twa-plan-wersja");
+
+    put(root, "Heat (1995)/Heat (1995).mkv", std::string(1u << 20, 'h'));
+    put(root, "Heat (1995).mkv", std::string(1u << 20, 'k'));
+    put(root, "Heat (1995).en.srt", "napisy");
+
+    const Plan made = plan(film(root));
+
+    const Placement* other = at(made, "Heat (1995).mkv");
+
+    ought(other != nullptr);
+    same(other->standing, Standing::doubtful);
+    ought(other->rival == std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    ought(!other->twin.has_value());
+    same(told(other->steps), std::string{"Heat (1995).mkv -> Heat (1995)/Heat (1995) - 2.mkv"
+                                         " | Heat (1995).en.srt -> Heat (1995)/Heat (1995) - 2.en.srt"});
+    ought(made.clashes.empty());
+
+    const std::size_t which = static_cast<std::size_t>(other - made.placements.data());
+    const Plan replaced = rivaled(made, which, Rivalry::replace).await();
+    const Placement& instead = replaced.placements[which];
+
+    same(instead.standing, Standing::doubtful);
+    same(told(instead.steps), std::string{"trash Heat (1995)/Heat (1995).mkv"
+                                          " | Heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
+                                          " | Heat (1995).en.srt -> Heat (1995)/Heat (1995).en.srt"});
+    ought(replaced.clashes.empty());
+}
+
 // A change of case alone is not a clash. On a case-insensitive file system (Windows, macOS)
 // `Heat (1995)` already "exists", since it is the same folder; `equivalent` decides, not the text. On
 // Linux the target simply does not exist.

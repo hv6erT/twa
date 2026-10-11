@@ -1081,6 +1081,7 @@
     },
     "target": "Va dans : {}",
     "rival": {
+      "heading": "Autre version dans la bibliothèque ({}) — Entrée : à côté, à sa place ou passer",
       "title": "Autre version",
       "asked": "La bibliothèque contient déjà {}.\nLe nouveau fichier : {}\n\nL'ajouter à côté comme autre version, le mettre à la place de l'ancien (l'ancien va à la corbeille) ou le passer ?",
       "version": "À côté de {} sous le nom {}",

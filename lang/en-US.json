@@ -1081,6 +1081,7 @@
     },
     "target": "Goes to: {}",
     "rival": {
+      "heading": "Another version in the library ({}) — Enter: beside, in its place or skip",
       "title": "Another version",
       "asked": "The library already has {}.\nThe new file: {}\n\nAdd it beside the old one as another version, put it in the old one's place (the old one goes to the trash), or skip it?",
       "version": "Beside {} as {}",

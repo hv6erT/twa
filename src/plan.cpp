@@ -1413,6 +1413,112 @@ void settle_dropped(Plan& plan) {
             clashing[at] || (plan.placements[at].steps.empty() && !own[at].empty()) ? Standing::clashing : wanted[at];
 }
 
+// A loose film whose folder from the layout already stands with another version of the same film in
+// it: a video named after the film, of other bytes (an identical one makes the item a copy,
+// `duplicated`). The video standing there is the rival (`rival`), and `rivalry` says what happens, as on a drop (`faced`):
+// the film joins as a version beside it, under its name with a label (`labelled`), its companions
+// and NFO following, or it takes the place of the old video, which goes to the library's trash
+// together with the files the item would cover. Only a film that is certain (by recognition or by
+// the person's candidate) is looked at, since the folder's name is the film's; and only one that
+// would move into the folder, not a folder moved as a whole, which would have to be merged, nor a
+// folder that holds several films. Called once for a fresh item; one with a rival is left as it is.
+void hosted(const stdfs::path& root, Placement& one) {
+    std::error_code why;
+
+    if (one.rival || one.twin || one.steps.empty() || one.from.parent_path() == one.to) return;
+
+    if (!one.chosen && (!one.recognition || standing_of(*one.recognition) != Standing::certain)) return;
+
+    if (!stdfs::is_regular_file(root / one.from, why) || !stdfs::is_directory(root / one.to, why)) return;
+
+    if (std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return std::holds_alternative<Made>(step); }))
+        return;
+
+    const auto main = std::find_if(one.steps.begin(), one.steps.end(), [&one](const Step& step) {
+        const auto* moved = std::get_if<Moved>(&step);
+
+        return moved != nullptr && moved->from == one.from;
+    });
+
+    if (main == one.steps.end()) return;
+
+    const Moved film = std::get<Moved>(*main);
+    const std::vector<stdfs::path> there = films_in(listed(root / one.to));
+
+    if (there.empty() || grouped(there, text(one.to.filename())).size() != 1) return;
+
+    // The rival is a video named after the film as the layout names it, the one under exactly the
+    // film's name first; a video named otherwise may be another film put there, so that stays a
+    // clash, and so does a video of the same bytes.
+    const std::string stem = text(film.to.stem());
+
+    std::optional<stdfs::path> rival;
+
+    for (const stdfs::path& each : there)
+        if (each.filename() == film.to.filename() || (!rival && text(each.stem()).starts_with(stem))) rival = each;
+
+    if (!rival || same_bytes(root / one.from, *rival)) return;
+
+    one.rival = rival->lexically_relative(root);
+
+    std::vector<Step> made;
+
+    if (one.rivalry == Rivalry::replace) {
+        made.push_back(Trashed{*one.rival});
+
+        for (const Step& step : one.steps) {
+            if (const auto* moved = std::get_if<Moved>(&step);
+                moved != nullptr && moved->to != *one.rival && stdfs::exists(root / moved->to, why))
+                made.push_back(Trashed{moved->to});
+
+            made.push_back(step);
+        }
+
+        one.steps = std::move(made);
+
+        return;
+    }
+
+    // A version: the label, with a number after it while that name is taken too.
+    const std::string label = labelled(root / one.from);
+
+    std::string fresh = stem + " - " + label;
+
+    for (int count = 2; stdfs::exists(root / one.to / talcite::fs::from_string(fresh + text(film.to.extension())), why); ++count)
+        fresh = stem + " - " + label + " " + std::to_string(count);
+
+    for (Step step : one.steps) {
+        if (auto* moved = std::get_if<Moved>(&step)) {
+            moved->to = restemmed(moved->to, stem, fresh);
+        } else if (auto* wrote = std::get_if<Wrote>(&step)) {
+            wrote->at = restemmed(wrote->at, stem, fresh);
+            wrote->fresh = !stdfs::exists(root / wrote->at, why);
+        }
+
+        made.push_back(std::move(step));
+    }
+
+    one.steps = std::move(made);
+}
+
+// Whether an item with a rival (`hosted`) lands on something: any of its targets stands, unless the
+// item sends it to the trash first.
+bool crowding(const stdfs::path& root, const Placement& one) {
+    std::vector<stdfs::path> cleared;
+
+    for (const Step& step : one.steps) {
+        if (const auto* thrown = std::get_if<Trashed>(&step)) cleared.push_back(thrown->from);
+
+        const auto* moved = std::get_if<Moved>(&step);
+
+        if (moved != nullptr && std::find(cleared.begin(), cleared.end(), moved->to) == cleared.end() &&
+            occupied(root, moved->from, moved->to))
+            return true;
+    }
+
+    return false;
+}
+
 }
 
 // The clashes and standings of the whole plan, anew. An item with steps collides with another when
@@ -1422,7 +1528,8 @@ void settle_dropped(Plan& plan) {
 // Standing: without a recognition and without a chosen candidate, unknown; without steps, in order;
 // in a clash, clashing; with a candidate the plan follows, certain; otherwise the recognition's
 // certainty says whether certain or to confirm. An item with doubts is at best to confirm. A copy
-// of another film (`twin`) is to confirm and takes no part in clashes.
+// of another film (`twin`) is to confirm and takes no part in clashes. Another version of a film
+// whose folder stands (`hosted`) is to confirm too: it waits for the person's answer.
 //
 // A film recognized only weakly (a bare title, no year) is never in order by itself: its name is
 // the same as its target only because the target was made from that name, so a name the parser
@@ -1443,7 +1550,11 @@ void settle(const Library& on, Plan& plan) {
     std::vector<bool> serials(plan.placements.size(), false);
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
-        if (!serialized(plan.placements[at])) continue;
+        if (!serialized(plan.placements[at])) {
+            hosted(root, plan.placements[at]);
+
+            continue;
+        }
 
         own[at] = shelved(on, plan.placements[at], *followed(plan.placements[at])).clashes;
         serials[at] = true;
@@ -1504,7 +1615,10 @@ void settle(const Library& on, Plan& plan) {
 
             const Placement& one = plan.placements[at];
 
-            if (!serials[at] && (taken(root, one, stdfs::is_directory(root / one.from, why)) || spelled_otherwise(one))) crowded = true;
+            if (serials[at]) continue;
+
+            if (one.rival ? crowding(root, one) : (taken(root, one, stdfs::is_directory(root / one.from, why)) || spelled_otherwise(one)))
+                crowded = true;
         }
 
         if (!crowded) continue;
@@ -1536,6 +1650,7 @@ void settle(const Library& on, Plan& plan) {
         if (!one.recognition && !one.chosen) one.standing = Standing::unknown;
         else if (one.steps.empty()) one.standing = !own[at].empty() ? Standing::clashing : unread(one) ? Standing::doubtful : Standing::tidy;
         else if (clashing[at]) one.standing = Standing::clashing;
+        else if (one.rival) one.standing = Standing::doubtful;
         else if (one.chosen) one.standing = Standing::certain;
         else one.standing = standing_of(*one.recognition);
 

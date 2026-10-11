@@ -970,6 +970,51 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     one.modals()->close();
 }
 
+// Another version of a film whose folder already stands waits, unticked, for the answer to the
+// question Enter asks; "beside" ticks it, and carried out it stands next to the old video under a
+// label.
+TRIAL("Tidy up: another version of a film in its folder asks, and joins beside the old one") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-porzadek-wersja");
+
+    stdfs::create_directories(where / "Heat (1995)");
+    std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv", std::ios::binary} << std::string(1u << 20, 'h');
+    std::ofstream{where / "Heat (1995).mkv", std::ios::binary} << std::string(1u << 20, 'k');
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::PlanDialog>(loop, one));
+
+    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(plan, "Another version in the library (1) — Enter: beside, in its place or skip"));
+    ought(anywhere(plan, "[ ] Heat (1995).mkv"));
+    ought(anywhere(plan, native("Beside Heat (1995)/Heat (1995).mkv as Heat (1995) - 2.mkv")));
+    ought(!anywhere(plan, "Clashes ("));
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "[< Add beside >]"));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "[x] Heat (1995).mkv"); }));
+    ought(pressed(one, U'o'));
+    ought(said_in(loop, one, "Tidied up 1 of 1 items."));
+    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995) - 2.mkv"));
+    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
+    ought(!stdfs::exists(where / "Heat (1995).mkv"));
+
+    one.modals()->close();
+}
+
 // A tidying up in which nothing succeeded does not offer undo, as there is nothing to undo.
 TRIAL("Undo: tidying up with no effect does not offer undo") {
     twa::Settings settings;

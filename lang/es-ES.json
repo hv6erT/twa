@@ -1081,6 +1081,7 @@
     },
     "target": "Va a: {}",
     "rival": {
+      "heading": "Otra versión en la biblioteca ({}) — Enter: al lado, en su lugar u omitir",
       "title": "Otra versión",
       "asked": "La biblioteca ya tiene {}.\nEl archivo nuevo: {}\n\n¿Añadirlo al lado como otra versión, ponerlo en lugar del antiguo (el antiguo va a la papelera) u omitirlo?",
       "version": "Junto a {} como {}",

@@ -1081,6 +1081,7 @@
     },
     "target": "Trafi do: {}",
     "rival": {
+      "heading": "Inna wersja w bibliotece ({}) — Enter: obok, w miejsce albo pomiń",
       "title": "Inna wersja",
       "asked": "W bibliotece jest już {}.\nNowy plik: {}\n\nDodać go obok jako drugą wersję, wstawić w miejsce starego (stary trafi do kosza) czy pominąć?",
       "version": "Obok {} jako {}",

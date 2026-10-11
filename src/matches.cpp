@@ -876,7 +876,8 @@ void finished(const Held& hunt) {
 // Matches the items "to be confirmed": the memory, and without it the sources, at most `lanes`
 // items at once. Progress and interruption go through `Tally`, as in execution. A source trouble
 // does not interrupt the plan: it goes into `hitches`, and the items stay on the local recognition.
-// A copy of another film (`Placement::twin`) waits only for a tick, so it is not matched.
+// A copy of another film (`Placement::twin`) waits only for a tick and another version of a known
+// film (`Placement::rival`) for the person's answer, so neither is matched.
 talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally) {
     auto hunt = std::make_shared<Hunt>();
 
@@ -890,7 +891,7 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
     for (std::size_t at = 0; at < hunt->plan.placements.size(); ++at) {
         const Placement& one = hunt->plan.placements[at];
 
-        if (one.standing == Standing::doubtful && one.recognition && !one.twin) hunt->wanted.push_back(at);
+        if (one.standing == Standing::doubtful && one.recognition && !one.twin && !one.rival) hunt->wanted.push_back(at);
     }
 
     hunt->stamps.resize(hunt->wanted.size());

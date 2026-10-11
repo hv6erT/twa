@@ -1081,6 +1081,7 @@
     },
     "target": "Ziel: {}",
     "rival": {
+      "heading": "Andere Version in der Bibliothek ({}) — Enter: daneben, an ihre Stelle oder überspringen",
       "title": "Andere Version",
       "asked": "Die Bibliothek hat bereits {}.\nDie neue Datei: {}\n\nAls weitere Version daneben hinzufügen, an die Stelle der alten setzen (die alte kommt in den Papierkorb) oder überspringen?",
       "version": "Neben {} als {}",

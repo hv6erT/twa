@@ -161,6 +161,10 @@ bool sectioned(const shelf::Placement& one, const Section& section) {
 // and the certain and unknown sections, speak with the cause's branch; the sections to confirm and
 // the clashes with the plan's shared texts.
 std::string headed(const shelf::Plan& plan, const Section& section, std::size_t many) {
+    // Another version found while tidying: the plan's own heading, since the drop speaks of its own.
+    if (section.rivals && plan.cause != shelf::Cause::drop)
+        return filled(Lang::instance().get("plan", "rival", "heading"), {std::to_string(many)});
+
     const bool own = plan.cause == shelf::Cause::drop || section.standing == shelf::Standing::certain ||
                      section.standing == shelf::Standing::unknown || section.rivals;
 
@@ -366,13 +370,13 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
 }
 
 // Why an item to confirm waits, in a few words for its own row: no candidate, the best too weak,
-// the first two too close, or all of them turned down by hand. A doubt about the files (Plex
-// parts, album tags) speaks for an item that is known well and has nothing to choose. Nothing for
-// an item that follows a candidate: its row shows where it goes, and the line below the view tells
-// the rest, and nothing for a copy of another film, which its section explains. That Enter opens
-// the candidates the section heading says once for all its items (`drawn`).
+// the first two too close, or all of them turned down by hand. A doubt about the files (Plex parts,
+// album tags) speaks for an item that is known well and has nothing to choose. Nothing for an item
+// that follows a candidate: its row shows where it goes, and the line below the view tells the
+// rest, and nothing for a copy or another version of a film, which their sections explain. That
+// Enter opens the candidates the section heading says once for all its items (`drawn`).
 std::optional<std::string> reasoned(const shelf::Placement& one, const Lang& said) {
-    if (one.standing != shelf::Standing::doubtful || one.twin) return std::nullopt;
+    if (one.standing != shelf::Standing::doubtful || one.twin || one.rival) return std::nullopt;
 
     if (one.chosen.has_value() && *one.chosen < one.candidates.size()) return std::nullopt;
 
@@ -607,9 +611,13 @@ struct PlanDialog::Held {
         // stands beside it under its own name, or takes its place.
         std::string video;
 
-        for (const shelf::Step& step : one.steps)
+        for (const shelf::Step& step : one.steps) {
             if (const auto* file = std::get_if<shelf::Brought>(&step); file != nullptr && shelf::media(file->at) == shelf::Media::video)
                 video = spelled(file->at.filename());
+
+            if (const auto* moved = std::get_if<shelf::Moved>(&step); moved != nullptr && moved->from == one.from)
+                video = spelled(moved->to.filename());
+        }
 
         if (one.rival)
             made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", "replace"), {spelled(*one.rival)})
@@ -706,7 +714,7 @@ struct PlanDialog::Held {
             // when tidying with a search at hand; a drop says it in its own heading.
             std::string title = headed(plan, section, these.size());
 
-            if (plan.cause == shelf::Cause::tidy && section.standing == shelf::Standing::doubtful && !section.twins &&
+            if (plan.cause == shelf::Cause::tidy && section.standing == shelf::Standing::doubtful && !section.twins && !section.rivals &&
                 search.has_value())
                 title += said.get("plan", "reason", "enter");
 
@@ -779,9 +787,14 @@ struct PlanDialog::Held {
 
         std::string brought;
 
-        for (const shelf::Step& step : one.steps)
+        // The file that comes: brought in from outside, or, when tidying, the film's own video.
+        for (const shelf::Step& step : one.steps) {
             if (const auto* file = std::get_if<shelf::Brought>(&step); file != nullptr && shelf::media(file->at) == shelf::Media::video)
                 brought = spelled(file->origin.filename());
+
+            if (const auto* moved = std::get_if<shelf::Moved>(&step); moved != nullptr && moved->from == one.from)
+                brought = spelled(moved->from.filename());
+        }
 
         const auto asked = std::make_shared<Question>(said.get("plan", "rival", "title"),
                                                       filled(said.get("plan", "rival", "asked"), {spelled(*one.rival), brought}),

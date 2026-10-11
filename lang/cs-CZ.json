@@ -1081,6 +1081,7 @@
     },
     "target": "Přesune se do: {}",
     "rival": {
+      "heading": "Jiná verze v knihovně ({}) — Enter: vedle, místo ní nebo přeskočit",
       "title": "Jiná verze",
       "asked": "Knihovna už obsahuje {}.\nNový soubor: {}\n\nPřidat ho vedle jako další verzi, dát ho na místo starého (starý půjde do koše), nebo přeskočit?",
       "version": "Vedle {} jako {}",
