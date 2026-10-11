@@ -1365,6 +1365,7 @@
     "refresh": "Refresh",
     "stop": "Stop",
     "none": "{}: no local base",
+    "unknown": "{}: reading the state of the base…",
     "made": {
       "one": "{}: base of {} · {} film or series",
       "other": "{}: base of {} · {} films and series"

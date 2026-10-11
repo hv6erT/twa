@@ -154,6 +154,43 @@ private:
     std::function<void(std::exception_ptr)> reject_;
 };
 
+// A base whose state comes only when the trial gives it, as from a pool busy with other work.
+class Late : public Stocked {
+public:
+    // Keeps the answer for `answer`.
+    [[nodiscard]] talcite::Promise<Stock> stock() override {
+        return talcite::Promise<Stock>{[this](auto resolve, auto) {
+            const std::lock_guard<std::mutex> held{late_};
+
+            told_ = resolve;
+        }};
+    }
+
+    // Whether the state was asked for and waits.
+    [[nodiscard]] bool asking() const {
+        const std::lock_guard<std::mutex> held{late_};
+
+        return static_cast<bool>(told_);
+    }
+
+    // Gives the state that was asked for.
+    void answer(Stock made) {
+        std::function<void(Stock)> told;
+
+        {
+            const std::lock_guard<std::mutex> held{late_};
+
+            told.swap(told_);
+        }
+
+        if (told) told(made);
+    }
+
+private:
+    mutable std::mutex late_;
+    std::function<void(Stock)> told_;
+};
+
 // A button by its text, anywhere under the node, the way a person sees it.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
@@ -266,7 +303,7 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb", Stock{day(2026, 1, 2), 123, "PL"}}}, restocks};
 
         same(spoken(*shown.window, "IMDb:"),
-             std::string{"IMDb: base of 2026-01-02 · 123 films and series · local titles: PL The base is over 30 days old; a refresh is "
+             std::string{"IMDb: base of 2026-01-02 · 123 films and series · local titles: PL. The base is over 30 days old; a refresh is "
                          "advised."});
         ought(button(*shown.window, "Refresh") != nullptr);
     }
@@ -338,6 +375,15 @@ TRIAL("Screen: a local base is built in the background, with its progress in the
 
         window->show("metadata");
 
+        // The state of the base comes from the pool after the window opened; until then the button
+        // waits.
+        if (!awaited(loop, [&window, &text] {
+                const talcite::ui::Button* shown = button(*window, text);
+
+                return shown != nullptr && shown->enabled();
+            }))
+            return false;
+
         talcite::ui::Button* found = button(*window, text);
 
         if (found == nullptr) return false;
@@ -380,6 +426,46 @@ TRIAL("Screen: a local base is built in the background, with its progress in the
 
 // The tray at the right end of the hint line: its parts stand side by side from the right, two cells
 // apart; a part with nothing to say takes no room, and on a narrow row the leftmost part gives way.
+// The options window opens at once, without waiting for the pool: the state of a base still being
+// read says so, and its button waits; once the state comes, the page shows it and the button works.
+TRIAL("Options: the window opens before the state of the base is read") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const auto source = std::make_shared<Late>();
+
+    twa::ui::Panels one{settings, {}, {talcite::Seam<Source>{source}}};
+
+    (void)one.render({{0, 0}, {100, 24}});
+
+    auto* options = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
+
+    ought(options != nullptr);
+
+    options->pick();
+
+    auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
+
+    ought(window != nullptr);
+
+    window->show("metadata");
+
+    same(spoken(*window, "IMDb:"), std::string{"IMDb: reading the state of the base…"});
+    ought(button(*window, "Download") != nullptr && !button(*window, "Download")->enabled());
+
+    ought(awaited(loop, [&source] { return source->asking(); }));
+
+    source->answer(Stock{day(2026, 1, 2), 123456, "PL"});
+
+    ought(awaited(loop, [&window] { return spoken(*window, "IMDb:").starts_with("IMDb: base of 2026-01-02"); }));
+    ought(spoken(*window, "IMDb:").find("123\xc2\xa0" "456 films and series") != std::string::npos);
+    ought(button(*window, "Refresh") != nullptr && button(*window, "Refresh")->enabled());
+
+    one.modals()->close();
+    settled(loop);
+}
+
 TRIAL("Hint line: the tray lays its parts out from the right") {
     const auto tray = std::make_shared<twa::ui::Tray>();
 

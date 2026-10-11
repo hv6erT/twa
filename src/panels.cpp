@@ -1336,9 +1336,12 @@ void Panels::open_card() {
     modals_->open(made);
 }
 
-// The options window. The lists of skins and languages live on disk, so the pool reads them
-// (`skins::all`, `Lang::all`), and the window opens only with them ready (`Offers`); it reads
-// nothing itself.
+// The options window. It opens at once, with what the screen already knows: the sources, the
+// languages with their names once read in this session, and no skins yet. What lives on disk the
+// pool reads meanwhile (`skins::all`, `Lang::named`, the state of each local base) and hands to the
+// open window as it comes (`skinned`, `voiced`, `restated`); the window reads nothing itself, and
+// none of it holds the window up, however busy the pool is. A list that cannot be read leaves the
+// window with what it has, and a base whose state cannot be read stands as none.
 //
 // The screen cannot tell OK from Cancel by the closing alone, so it asks the window (`changed`);
 // after Cancel there is nothing to apply, because the store has not changed. The screen applies
@@ -1358,158 +1361,177 @@ void Panels::open_card() {
 // window opens at the end, with the list already changed. The caller can name the page the window
 // opens on ("Enter the key..." in the plan window opens Keys straight away).
 void Panels::open_options(std::string section) {
-    const auto offers = std::make_shared<Offers>();
+    Offers offers;
 
     for (const talcite::Seam<shelf::Source>& one : sources_) {
-        if (serves(one.provider(), shelf::Realm::film)) offers->films.emplace_back(one.provider().id());
-        if (serves(one.provider(), shelf::Realm::music)) offers->music.emplace_back(one.provider().id());
+        if (serves(one.provider(), shelf::Realm::film)) offers.films.emplace_back(one.provider().id());
+        if (serves(one.provider(), shelf::Realm::music)) offers.music.emplace_back(one.provider().id());
         if (one.provider().stocks())
-            offers->stocked.push_back(Stocked{std::string{one.provider().id()}, std::string{one.provider().name()}});
+            offers.stocked.push_back(Stocked{std::string{one.provider().id()}, std::string{one.provider().name()}, {}, false});
     }
 
-    offers->restocks = restocks_;
+    offers.restocks = restocks_;
+    offers.skins = skinned_;
+    offers.languages = voiced_;
 
-    talcite::Promise<void> skins =
-        skins::all().then([offers](std::vector<std::string> made) { offers->skins = std::move(made); });
-    talcite::Promise<void> languages =
-        Lang::named().then([offers](std::vector<Spoken> made) { offers->languages = std::move(made); });
+    const std::string colored = settings_.get<std::string>("appearance", "colors");
+    const std::string lettered = settings_.get<std::string>("appearance", "glyphs");
+    const std::string pictured = settings_.get<std::string>("appearance", "pictures");
+    const std::string spoken = settings_.get<std::string>("appearance", "language");
+    const Sort ordered = settled(settings_);
 
-    // The state of every local base is read on the pool too. Each reading writes only its own
-    // entry, which already stands in the list, so the readings do not get in each other's way.
-    std::vector<talcite::Promise<void>> stocks;
+    const auto made = std::make_shared<Preferences>(settings_, std::move(offers));
+    const std::weak_ptr<Preferences> weak = made;
 
-    for (std::size_t at = 0; at < offers->stocked.size(); ++at)
-        for (const talcite::Seam<shelf::Source>& one : sources_)
-            if (one.provider().id() == offers->stocked[at].id)
-                stocks.push_back(one.provider().stock().then([offers, at](shelf::Stock made) { offers->stocked[at].stock = std::move(made); }));
+    if (!section.empty()) made->show(section);
 
-    // A list of skins or languages that could not be read does not block the way to the options:
-    // the window opens with what arrived (`all_settled`) rather than not at all. Neither does the
-    // state of a local base; one that could not be read stands as none.
-    tend(talcite::Promise<void>::all_settled(std::move(skins), std::move(languages),
-                                             talcite::Promise<void>::all_settled(std::move(stocks)))
+    (void)made->on<talcite::ui::CloseEvent>([this, weak, colored, lettered, pictured, spoken,
+                                             ordered](talcite::ui::CloseEvent&) {
+        const auto kept = weak.lock();
+
+        if (!kept || !kept->changed()) return false;
+
+        const std::vector<shelf::Library> before = libraries(settings_);
+
+        kept->apply(settings_);
+
+        unlisted(before);
+
+        Menus::stored(*this);
+
+        // The keys may have changed; with a new language, "auto" keys change again
+        // once it is read.
+        rekeyed();
+
+        const Settings& now = settings_;
+
+        // The options also concern screens the panels do not know, such as an editor
+        // in the screen list. We announce the confirmation when the skin and the
+        // language are there (or it is known they will not be); whoever holds the
+        // screens tunes them. Each reading reports its own trouble, and the join waits
+        // for both, however they end.
+        const auto noted = [this](const std::exception& why) {
+            if (!cancelled(why)) failed(*modals_, why.what());
+        };
+
+        talcite::Promise<void> dressed = skins::read(now.get<std::string>("appearance", "skin"))
+                                             .here()
+                                             .then([this](talcite::ui::Skin worn) { skin(std::move(worn)); })
+                                             .fail(noted);
+
+        const std::string language = now.get<std::string>("appearance", "language");
+
+        talcite::Promise<void> worded =
+            language == spoken ? talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}
+                               : Lang::instance()
+                                     .read(language)
+                                     .here()
+                                     .then([this] {
+                                         shortcuts_ = Shortcuts::read(settings_);
+
+                                         rebuilt();
+
+                                         for (const std::shared_ptr<Panel>& one : {left_, right_})
+                                             one->reword();
+                                     })
+                                     .fail(noted);
+
+        tend(talcite::Promise<void>::all_settled(std::move(dressed), std::move(worded))
+                 .here()
+                 .then([this] {
+                     PreferencesEvent what;
+
+                     (void)trigger(what);
+                 }),
+             {});
+
+        if (now.get<std::string>("appearance", "colors") != colored ||
+            now.get<std::string>("appearance", "glyphs") != lettered ||
+            now.get<std::string>("appearance", "pictures") != pictured)
+            restyle();
+
+        // The switches and columns from the settings go to both panels; otherwise the
+        // Panel page of the options would take effect only after a restart. The panel
+        // re-sifts new columns itself and does not read the folder again.
+        // How sizes are written is shared by the whole program; the panels re-sift
+        // after a change, and the viewer frame takes it on its next announcement.
+        const Sizes was = sizes();
+        const Sizes wanted = sizes_of(now);
+
+        sizes(wanted);
+
+        const bool resized = was.brief != wanted.brief || was.thousand != wanted.thousand || was.norm != wanted.norm;
+
+        // A new default order is a decision about both panels, so it replaces the
+        // order each of them kept; an unchanged default leaves them as they are.
+        const bool reordered = settled(now) != ordered;
+
+        for (const std::shared_ptr<Panel>& one : {left_, right_}) {
+            if (resized) one->reword();
+
+            if (reordered) one->sort(settled(now));
+
+            one->hidden(now.get<bool>("panel", "hidden"));
+            one->only(now.get<bool>("shelf", "only"));
+            one->columns(now.get<std::vector<std::string>>("panel", "columns"),
+                         now.get<std::vector<std::string>>("shelf", "columns"));
+        }
+
+        menubar_->dropdown(now.get<bool>("appearance", "dropdown"));
+        shareroom_->autostart(now.get<bool>("share", "autostart"));
+        shareroom_->sieved(share::sieve_of(now));
+
+        if (reordered) placed();
+
+        if (const std::optional<std::filesystem::path>& root = kept->shelved(); root.has_value())
+            open_library(*root);
+
+        if (const std::optional<std::string>& id = kept->stocked(); id.has_value()) restock(*id);
+
+        return false;
+    });
+
+    modals_->open(made);
+
+    // The lists come to the open window as the pool reads them; the language names are read once a
+    // session, since the files do not change under a running program.
+    tend(skins::all()
              .here()
-             .then([this, offers, section] {
-                 const std::string colored = settings_.get<std::string>("appearance", "colors");
-                 const std::string lettered = settings_.get<std::string>("appearance", "glyphs");
-                 const std::string pictured = settings_.get<std::string>("appearance", "pictures");
-                 const std::string spoken = settings_.get<std::string>("appearance", "language");
-                 const Sort ordered = settled(settings_);
+             .then([this, weak](std::vector<std::string> got) {
+                 skinned_ = got;
 
-                 const auto made = std::make_shared<Preferences>(settings_, std::move(*offers));
-                 const std::weak_ptr<Preferences> weak = made;
-
-                 if (!section.empty()) made->show(section);
-
-                 (void)made->on<talcite::ui::CloseEvent>([this, weak, colored, lettered, pictured, spoken,
-                                                          ordered](talcite::ui::CloseEvent&) {
-                     const auto kept = weak.lock();
-
-                     if (!kept || !kept->changed()) return false;
-
-                     const std::vector<shelf::Library> before = libraries(settings_);
-
-                     kept->apply(settings_);
-
-                     unlisted(before);
-
-                     Menus::stored(*this);
-
-                     // The keys may have changed; with a new language, "auto" keys change again
-                     // once it is read.
-                     rekeyed();
-
-                     const Settings& now = settings_;
-
-                     // The options also concern screens the panels do not know, such as an editor
-                     // in the screen list. We announce the confirmation when the skin and the
-                     // language are there (or it is known they will not be); whoever holds the
-                     // screens tunes them. Each reading reports its own trouble, and the join waits
-                     // for both, however they end.
-                     const auto noted = [this](const std::exception& why) {
-                         if (!cancelled(why)) failed(*modals_, why.what());
-                     };
-
-                     talcite::Promise<void> dressed = skins::read(now.get<std::string>("appearance", "skin"))
-                                                          .here()
-                                                          .then([this](talcite::ui::Skin worn) { skin(std::move(worn)); })
-                                                          .fail(noted);
-
-                     const std::string language = now.get<std::string>("appearance", "language");
-
-                     talcite::Promise<void> worded =
-                         language == spoken ? talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}
-                                            : Lang::instance()
-                                                  .read(language)
-                                                  .here()
-                                                  .then([this] {
-                                                      shortcuts_ = Shortcuts::read(settings_);
-
-                                                      rebuilt();
-
-                                                      for (const std::shared_ptr<Panel>& one : {left_, right_})
-                                                          one->reword();
-                                                  })
-                                                  .fail(noted);
-
-                     tend(talcite::Promise<void>::all_settled(std::move(dressed), std::move(worded))
-                              .here()
-                              .then([this] {
-                                  PreferencesEvent what;
-
-                                  (void)trigger(what);
-                              }),
-                          {});
-
-                     if (now.get<std::string>("appearance", "colors") != colored ||
-                         now.get<std::string>("appearance", "glyphs") != lettered ||
-                         now.get<std::string>("appearance", "pictures") != pictured)
-                         restyle();
-
-                     // The switches and columns from the settings go to both panels; otherwise the
-                     // Panel page of the options would take effect only after a restart. The panel
-                     // re-sifts new columns itself and does not read the folder again.
-                     // How sizes are written is shared by the whole program; the panels re-sift
-                     // after a change, and the viewer frame takes it on its next announcement.
-                     const Sizes was = sizes();
-                     const Sizes wanted = sizes_of(now);
-
-                     sizes(wanted);
-
-                     const bool resized = was.brief != wanted.brief || was.thousand != wanted.thousand || was.norm != wanted.norm;
-
-                     // A new default order is a decision about both panels, so it replaces the
-                     // order each of them kept; an unchanged default leaves them as they are.
-                     const bool reordered = settled(now) != ordered;
-
-                     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
-                         if (resized) one->reword();
-
-                         if (reordered) one->sort(settled(now));
-
-                         one->hidden(now.get<bool>("panel", "hidden"));
-                         one->only(now.get<bool>("shelf", "only"));
-                         one->columns(now.get<std::vector<std::string>>("panel", "columns"),
-                                      now.get<std::vector<std::string>>("shelf", "columns"));
-                     }
-
-                     menubar_->dropdown(now.get<bool>("appearance", "dropdown"));
-                     shareroom_->autostart(now.get<bool>("share", "autostart"));
-                     shareroom_->sieved(share::sieve_of(now));
-
-                     if (reordered) placed();
-
-                     if (const std::optional<std::filesystem::path>& root = kept->shelved(); root.has_value())
-                         open_library(*root);
-
-                     if (const std::optional<std::string>& id = kept->stocked(); id.has_value()) restock(*id);
-
-                     return false;
-                 });
-
-                 modals_->open(made);
-             }),
+                 if (const auto kept = weak.lock()) kept->skinned(std::move(got));
+             })
+             .fail([](const std::exception&) {}),
          {});
+
+    if (voiced_.empty())
+        tend(Lang::named()
+                 .here()
+                 .then([this, weak](std::vector<Spoken> got) {
+                     voiced_ = got;
+
+                     if (const auto kept = weak.lock()) kept->voiced(std::move(got));
+                 })
+                 .fail([](const std::exception&) {}),
+             {});
+
+    for (const talcite::Seam<shelf::Source>& one : sources_) {
+        if (!one.provider().stocks()) continue;
+
+        const std::string id{one.provider().id()};
+
+        tend(one.provider()
+                 .stock()
+                 .here()
+                 .then([weak, id](shelf::Stock got) {
+                     if (const auto kept = weak.lock()) kept->restated(id, std::move(got));
+                 })
+                 .fail([weak, id](const std::exception&) {
+                     if (const auto kept = weak.lock()) kept->restated(id, {});
+                 }),
+             {});
+    }
 }
 
 // Download, Refresh or Stop beside a local base on the Metadata page. One build runs at a time,

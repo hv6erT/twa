@@ -1381,6 +1381,7 @@
     "refresh": "Odśwież",
     "stop": "Zatrzymaj",
     "none": "{}: brak bazy lokalnej",
+    "unknown": "{}: odczyt stanu bazy…",
     "made": {
       "one": "{}: baza z {} · {} film lub serial",
       "few": "{}: baza z {} · {} filmy i seriale",

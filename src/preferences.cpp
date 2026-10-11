@@ -357,6 +357,22 @@ std::string labeled(const Lang& said, const Page& page, const Entry& one) {
     return said.get("settings", page.section, one.key);
 }
 
+// Gives the choice under appearance.key the list that came after the window opened. The choice
+// keeps what is chosen in it now, also a value the window did not know yet.
+void relisted(const std::vector<Made>& all, std::string_view key, Offered kind, const Offers& offers) {
+    for (const Made& one : all) {
+        if (one.section != "appearance" || one.key != key) continue;
+
+        if (const auto node = std::dynamic_pointer_cast<Setting<std::string>>(one.node)) {
+            auto [values, labels] = offered(kind, offers);
+
+            node->options(std::move(values), std::move(labels));
+        }
+
+        return;
+    }
+}
+
 }
 
 struct Preferences::Held {
@@ -955,6 +971,20 @@ const std::optional<std::filesystem::path>& Preferences::shelved() const { retur
 // The source whose local base the Metadata page asks to build or to stop building; nothing when the
 // window was closed otherwise.
 const std::optional<std::string>& Preferences::stocked() const { return kept_->stocked; }
+
+// The list of skins, read on the pool after the window opened.
+void Preferences::skinned(std::vector<std::string> skins) { relisted(kept_->all, "skin", Offered::skins, Offers{.skins = std::move(skins)}); }
+
+// The languages of the program with their names, read on the pool after the window opened.
+void Preferences::voiced(std::vector<Spoken> languages) {
+    relisted(kept_->all, "language", Offered::languages, Offers{.languages = std::move(languages)});
+}
+
+// The state of a local base, read on the pool after the window opened.
+void Preferences::restated(const std::string& id, shelf::Stock stock) {
+    for (const Made& one : kept_->all)
+        if (const auto node = std::dynamic_pointer_cast<Stocks>(one.node)) node->stated(id, stock);
+}
 
 // Brings every node back to the value in the settings, dropping the draft.
 void Preferences::revert() {

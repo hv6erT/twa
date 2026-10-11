@@ -1365,6 +1365,7 @@
     "refresh": "Vernieuwen",
     "stop": "Stoppen",
     "none": "{}: geen lokale database",
+    "unknown": "{}: de staat van de database wordt gelezen…",
     "made": {
       "one": "{}: database van {} · {} film of serie",
       "other": "{}: database van {} · {} films en series"

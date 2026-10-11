@@ -1381,6 +1381,7 @@
     "refresh": "Obnovit",
     "stop": "Zastavit",
     "none": "{}: žádná místní databáze",
+    "unknown": "{}: čtení stavu databáze…",
     "made": {
       "one": "{}: databáze z {} · {} film nebo seriál",
       "few": "{}: databáze z {} · {} filmy a seriály",

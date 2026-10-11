@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -32,6 +33,22 @@ constexpr int stale = 30;
 
 // The width of the bar in the hint line, as for file operations.
 constexpr int barred = 16;
+
+// A count with its thousands set apart by a no-break space, so that 123456 reads as 123 456 and
+// never breaks across lines.
+std::string grouped(std::uint64_t many) {
+    const std::string digits = std::to_string(many);
+
+    std::string made;
+
+    for (std::size_t at = 0; at < digits.size(); ++at) {
+        if (at > 0 && (digits.size() - at) % 3 == 0) made += "\xc2\xa0";
+
+        made += digits[at];
+    }
+
+    return made;
+}
 
 // Whether the build under way is the source's own.
 bool running(const Restocks& restocks, const std::string& id) { return restocks.now.has_value() && restocks.now->id == id; }
@@ -109,6 +126,18 @@ void Stocks::apply(Settings&) const {}
 // Nor anything to bring back.
 void Stocks::revert(const Settings&) {}
 
+// The state of a source's base, read on the pool after the page was built.
+void Stocks::stated(const std::string& id, shelf::Stock stock) {
+    for (Line& one : lines_) {
+        if (one.stocked.id != id) continue;
+
+        one.stocked.stock = std::move(stock);
+        one.stocked.known = true;
+    }
+
+    refreshed();
+}
+
 // A frame every 100 ms while a build runs, so its progress moves on the page.
 std::optional<std::chrono::milliseconds> Stocks::due() const {
     if (!restocks_->now.has_value()) return std::nullopt;
@@ -132,6 +161,17 @@ void Stocks::refreshed() {
     for (Line& one : lines_) {
         const Stocked& stocked = one.stocked;
 
+        // The state is still being read: the button waits for it, since it could say Download for
+        // a base that is there.
+        one.button->enabled(stocked.known);
+
+        if (!stocked.known) {
+            one.state->text(filled(said.get("stock", "unknown"), {stocked.name}));
+            one.button->text(said.get("stock", "download"));
+
+            continue;
+        }
+
         if (running(*restocks_, stocked.id)) {
             const auto percent = static_cast<int>(std::floor(std::clamp(restocks_->now->progress->share(), 0.0, 1.0) * 100.0));
 
@@ -151,12 +191,13 @@ void Stocks::refreshed() {
         const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(*stocked.stock.made);
 
         std::string text = filled(said.counted(stocked.stock.entries, "stock", "made"),
-                                  {stocked.name, dated(std::chrono::year_month_day{day}), std::to_string(stocked.stock.entries)});
+                                  {stocked.name, dated(std::chrono::year_month_day{day}), grouped(stocked.stock.entries)});
 
         if (!stocked.stock.region.empty()) text += " · " + filled(said.get("stock", "region"), {stocked.stock.region});
 
+        // The advice is a sentence of its own after the description, which has no full stop.
         if (std::chrono::system_clock::now() - *stocked.stock.made > std::chrono::days{stale})
-            text += " " + filled(said.counted(stale, "stock", "old"), {std::to_string(stale)});
+            text += ". " + filled(said.counted(stale, "stock", "old"), {std::to_string(stale)});
 
         one.state->text(std::move(text));
         one.button->text(said.get("stock", "refresh"));

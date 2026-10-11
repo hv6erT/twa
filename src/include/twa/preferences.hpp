@@ -49,6 +49,12 @@ public:
 
     [[nodiscard]] const std::optional<std::string>& stocked() const;
 
+    void skinned(std::vector<std::string> skins);
+
+    void voiced(std::vector<Spoken> languages);
+
+    void restated(const std::string& id, shelf::Stock stock);
+
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;
 

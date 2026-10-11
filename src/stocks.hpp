@@ -39,6 +39,8 @@ public:
 
     [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override;
 
+    void stated(const std::string& id, shelf::Stock stock);
+
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 

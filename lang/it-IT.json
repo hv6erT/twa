@@ -1381,6 +1381,7 @@
     "refresh": "Aggiorna",
     "stop": "Ferma",
     "none": "{}: nessuna base locale",
+    "unknown": "{}: lettura dello stato della base…",
     "made": {
       "one": "{}: base del {} · {} film o serie",
       "many": "{}: base del {} · {} di film e serie",

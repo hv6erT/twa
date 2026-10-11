@@ -370,6 +370,40 @@ TRIAL("Setting: Ctrl+D restores the built-in value, apply writes into the store"
     ought(!settings.changed("panel", "hidden"));
 }
 
+// The list of a choice may come after the value: a stored skin or language not yet on the list
+// joins it on revert(), so the window shows what is set. From the program a word outside the list
+// still does not go in.
+TRIAL("Setting: revert takes a stored value missing from the list of a choice") {
+    twa::Settings settings;
+
+    Sheet top;
+
+    const auto skin = std::make_shared<Setting<std::string>>(settings, "Skin", std::vector<std::string>{"appearance", "skin"});
+
+    skin->options({"default"}, {"Default"});
+
+    top.children().add(skin);
+    (void)top.render({{0, 0}, {60, 1}});
+
+    settings.set("appearance", "skin", "later");
+    skin->revert(settings);
+
+    same(skin->value(), std::string{"later"});
+    ought(read(top.render({{0, 0}, {60, 1}}), 0).find("later") != std::string::npos);
+    same(top.heard.size(), std::size_t{1});
+
+    skin->value("default");
+    skin->value("nonsense");
+
+    same(skin->value(), std::string{"default"});
+
+    // The list that arrives afterwards keeps the value chosen now.
+    skin->value("later");
+    skin->options({"default", "later", "other"}, {"Default", "Later", "Other"});
+
+    same(skin->value(), std::string{"later"});
+}
+
 // A key to a service is shown as dots, while the value and saving work as in any field. The
 // built-in column shows the built-in value (empty here), not what was typed.
 TRIAL("Setting: a concealed one shows dots, while the value stays plain for saving") {

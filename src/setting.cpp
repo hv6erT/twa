@@ -488,6 +488,19 @@ void Setting<T>::revert(const Settings& from) {
 
     stated();
 
+    // A stored value missing from a choice joins its list, as when the setting is built: the list
+    // may come later than the value (skins and languages are read on the pool), and the window has
+    // to show what is set.
+    if constexpr (std::is_same_v<T, std::string>) {
+        if (kept_->select && std::find(kept_->options.begin(), kept_->options.end(), stored) == kept_->options.end()) {
+            kept_->options.push_back(stored);
+
+            if (!kept_->labels.empty()) kept_->labels.push_back(stored);
+
+            kept_->built(*this, value());
+        }
+    }
+
     if (value() != stored) value(stored);
 }
 

@@ -33,6 +33,7 @@
 #include "twa/codecs.hpp"
 #include "twa/event.hpp"
 #include "twa/infoview.hpp"
+#include "twa/lang.hpp"
 #include "twa/panel.hpp"
 #include "twa/plan.hpp"
 #include "twa/quickview.hpp"
@@ -298,6 +299,8 @@ private:
     std::vector<std::filesystem::path> shares_;
     std::vector<std::filesystem::path> went_;
     std::vector<std::string> commands_;
+    std::vector<std::string> skinned_;
+    std::vector<Spoken> voiced_;
     std::optional<std::size_t> recalled_;
     std::string draft_;
     std::array<std::shared_ptr<Scales>, 2> scales_;

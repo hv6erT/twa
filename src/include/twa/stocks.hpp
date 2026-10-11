@@ -13,6 +13,7 @@ struct Stocked {
     std::string id;
     std::string name;
     shelf::Stock stock{};
+    bool known = true;
 };
 
 struct Restock {

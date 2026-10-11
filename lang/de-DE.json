@@ -1365,6 +1365,7 @@
     "refresh": "Aktualisieren",
     "stop": "Anhalten",
     "none": "{}: keine lokale Datenbank",
+    "unknown": "{}: Stand der Datenbank wird gelesen…",
     "made": {
       "one": "{}: Datenbank vom {} · {} Film oder Serie",
       "other": "{}: Datenbank vom {} · {} Filme und Serien"
