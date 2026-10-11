@@ -1093,7 +1093,12 @@ TRIAL("Tidy up: None of them on an unticked item goes to the match memory") {
     (void)one.render({{0, 0}, {120, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+
+    // The window opens while the sources are still asked; the choices come with "Carry out".
+    ought(awaited(loop, [&one] {
+        return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr &&
+               anywhere(one.render({{0, 0}, {120, 30}}), "Carry out");
+    }));
 
     // Down past both Solaris films to "none of them".
     for (int step = 0; step < 3; ++step) ought(pressed(one, talcite::ui::Code::down));

@@ -712,7 +712,7 @@
     "whole": "Marcar o desmarcar todo el grupo",
     "leap": "Grupo siguiente o anterior",
     "shut": "Cerrar sin cambios",
-    "planned": "  La ventana del plan ordena los elementos en grupos. Primero van los elementos por decidir: la fila dice por qué espera cada uno, y debajo están sus opciones — los candidatos, ninguno y otro título (/). Los listos van a sus sitios; los de destino ocupado y los desconocidos se quedan donde están; los que están en orden no necesitan nada.\n\n  La columna Certeza dice cuán seguro está el plan de qué es un elemento: total — elegido a mano, o el elemento lleva identificadores de una base de datos; alta — una fuente decidió, o el nombre tiene título y año; media — encajan varios candidatos, o un nombre de escena tiene año; baja — el mejor candidato encaja poco, o el nombre solo tiene título; mínima — nada encaja.\n\n  Traer a una biblioteca añade dos casos. Ya en la biblioteca: el mismo archivo, igual en tamaño y contenido, ya está allí, así que no se copia nada; al mover, el origen se queda donde estaba. Otra versión: la biblioteca tiene la misma película en otro archivo; espera entre los elementos por decidir, y sus opciones añaden el archivo nuevo junto al antiguo con una etiqueta en el nombre, como Heat (1995) - 1080p.mkv, lo ponen en lugar del antiguo (el antiguo va a la papelera) o lo omiten.",
+    "planned": "  La ventana se abre enseguida. Mientras responden las fuentes, una barra sobre la lista cuenta las respuestas y los elementos por decidir indican que se está consultando a las fuentes; Abortar o Esc deja de esperar y conserva lo que ya ha llegado. Ejecutar trabaja en la misma ventana: una barra muestra el avance, Abortar o Esc se detiene tras el elemento actual y al final la ventana da el resultado y ofrece Deshacer la entrada.\n\n  La ventana del plan ordena los elementos en grupos. Primero van los elementos por decidir: la fila dice por qué espera cada uno, y debajo están sus opciones — los candidatos, ninguno y otro título (/). Los listos van a sus sitios; los de destino ocupado y los desconocidos se quedan donde están; los que están en orden no necesitan nada.\n\n  La columna Certeza dice cuán seguro está el plan de qué es un elemento: total — elegido a mano, o el elemento lleva identificadores de una base de datos; alta — una fuente decidió, o el nombre tiene título y año; media — encajan varios candidatos, o un nombre de escena tiene año; baja — el mejor candidato encaja poco, o el nombre solo tiene título; mínima — nada encaja.\n\n  Traer a una biblioteca añade dos casos. Ya en la biblioteca: el mismo archivo, igual en tamaño y contenido, ya está allí, así que no se copia nada; al mover, el origen se queda donde estaba. Otra versión: la biblioteca tiene la misma película en otro archivo; espera entre los elementos por decidir, y sus opciones añaden el archivo nuevo junto al antiguo con una etiqueta en el nombre, como Heat (1995) - 1080p.mkv, lo ponen en lugar del antiguo (el antiguo va a la papelera) o lo omiten.",
     "take": "Elegir el candidato",
     "aside": "Campo o botón siguiente",
     "back_aside": "Campo o botón anterior",
@@ -1177,7 +1177,8 @@
       "rival": "otra versión en la biblioteca",
       "beside": "junto al antiguo, como {}",
       "instead": "en lugar de {}",
-      "gone": "ya no está en el disco"
+      "gone": "ya no está en el disco",
+      "seeking": "consultando las fuentes…"
     },
     "extra": {
       "subtitles": "subtítulos",

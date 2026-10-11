@@ -442,7 +442,12 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
     ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     ought(pressed(panels, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&panels] { return dynamic_cast<twa::ui::PlanDialog*>(panels.modals()->current()) != nullptr; }));
+
+    // The window opens while the source is asked; "Carry out" comes once it has answered.
+    ought(awaited(loop, [&panels] {
+        return dynamic_cast<twa::ui::PlanDialog*>(panels.modals()->current()) != nullptr &&
+               anywhere(panels.render({{0, 0}, {140, 30}}), "Carry out");
+    }));
     same(source->calls.load(), 1);
     ought(anywhere(panels.render({{0, 0}, {140, 30}}), "— from TMDB"));
 

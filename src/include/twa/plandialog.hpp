@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,6 +24,16 @@ public:
     [[nodiscard]] std::optional<shelf::Plan> chosen() const;
 
     [[nodiscard]] const shelf::Plan& plan() const;
+
+    void stays();
+
+    void matching(std::shared_ptr<shelf::Tally> tally);
+
+    void matched(shelf::Plan plan);
+
+    void running(std::shared_ptr<shelf::Tally> tally, std::shared_ptr<const std::atomic<bool>> over);
+
+    void finished(std::string said);
 
 private:
     struct Held;

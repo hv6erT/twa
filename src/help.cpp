@@ -400,8 +400,9 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
 
         listed(made, said, said.get("help", "chapter", chapter), *lines, column, wide);
 
-        // The plan chapter ends with what its groups and confidence words mean, and the two cases
-        // of a drop: the headings name a group, while the keys alone do not say why an item waits.
+        // The plan chapter ends with how the window goes from the sources' answers to the result,
+        // what its groups and confidence words mean, and the two cases of a drop: the headings
+        // name a group, while the keys alone do not say why an item waits.
         if (std::string_view{chapter} == "plan") {
             paragraphs(made, said.get("help", "planned"), wide);
             made += '\n';

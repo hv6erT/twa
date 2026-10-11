@@ -381,8 +381,9 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
 
     ought(pressed(one, U'o'));
 
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."));
+    // The result stands in the plan window itself, which stays open through the run.
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
+    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).srt"));
     ought(!stdfs::exists(where / "Alien (1979).mkv"));
@@ -502,8 +503,9 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
 
     ought(pressed(one, U'o'));
 
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."));
+    // The result stands in the plan window itself, which stays open through the run.
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
+    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
     ought(stdfs::exists(where / "Band" / "Album (1999)" / "01 - Song.flac"));
     ought(stdfs::exists(where / "Band" / "Album (1999)" / "01 - Song.lrc"));
     ought(!stdfs::exists(where / "Band" / "Album (1999)" / "1 - Song.flac"));
@@ -627,18 +629,16 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
 
     ought(pressed(one, U'o'));
 
-    // Execution starts after the choices are saved to the match cache, so the window with the
-    // progress bar appears a moment later.
-    ought(opened(loop, one));
-
-    talcite::ui::Button* halt = button(*one.modals()->current(), "Abort");
-
-    ought(halt != nullptr);
+    // Execution starts after the choices are saved to the match cache, so the plan window shows
+    // its bar and Abort a moment later.
+    ought(awaited(loop, [&one] {
+        return one.modals()->current() != nullptr && button(*one.modals()->current(), "Abort") != nullptr;
+    }));
 
     ought(pressed(one, U'A'));
 
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Stopped after"));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Stopped after"); }));
+    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
 
     one.modals()->close();
 
@@ -708,11 +708,7 @@ TRIAL("Tidy up: a taken place skips the item, and the message says so") {
 
     ought(pressed(one, U'o'));
 
-    ought(showing<talcite::ui::Message>(loop, one));
-
-    const talcite::View said = one.render({{0, 0}, {100, 30}});
-
-    ought(anywhere(said, "Skipped 1"));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Skipped 1"); }));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
     ought(stdfs::exists(where / "Alien (1979).mkv"));
 
@@ -947,9 +943,8 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(pressed(one, U'U'));
     ought(said_in(loop, one, "Undid 1 of 1 item."));
 
-    const talcite::View said = one.render({{0, 0}, {100, 30}});
-
-    ought(anywhere(said, "History: twa-cofnij-przycisk"));
+    // The result stands in the undo window itself, and an undo offers no undo of its own.
+    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
     ought(button(*one.modals()->current(), "Undo entry") == nullptr);
     ought(stdfs::exists(where / "Alien (1979).mkv"));
     ought(stdfs::exists(where / "Alien (1979).srt"));

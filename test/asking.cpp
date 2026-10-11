@@ -390,8 +390,8 @@ struct Tidied {
     bool matching = false;
 };
 
-// Tidies up the folder with Alt+T until the plan window appears, checking on every turn whether
-// the window with the matching bar is showing.
+// Tidies up the folder with Alt+T until the plan window lets the person choose (its Carry out
+// button stands), checking on every turn whether the matching bar is showing.
 Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     Tidied made;
 
@@ -400,9 +400,11 @@ Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     if (!pressed(one, U't', talcite::ui::Mods{.alt = true})) return made;
 
     made.planned = awaited(loop, [&one, &made] {
-        if (anywhere(one.render({{0, 0}, {140, 30}}), "Matching")) made.matching = true;
+        const talcite::View seen = one.render({{0, 0}, {140, 30}});
 
-        return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr;
+        if (anywhere(seen, "Matching")) made.matching = true;
+
+        return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr && anywhere(seen, "Carry out");
     });
 
     return made;
@@ -640,10 +642,11 @@ TRIAL("Plan: undo says where the thing goes back to, even with a candidate in th
     ought(!anywhere(stage.seen(), "from TMDB"));
 }
 
-// Matching in the panels window: the items to confirm go to the source, and a window with a bar
-// says how many have come. Abort ends after the queries in flight (four at a time; the fifth item
-// never goes to the source), and the plan window comes up with what has arrived.
-TRIAL("Tidy up: matching has a window with a bar, and Abort gives the plan with what has come") {
+// Matching in the plan window: it comes up at once with the plan as it stands, the items waiting
+// for a decision say they wait for the sources, and a bar above the list says how many have come.
+// Abort ends after the queries in flight (four at a time; the fifth item never goes to the
+// source), and the window shows the plan with what has arrived, to choose from.
+TRIAL("Tidy up: matching shows in the plan window with a bar, and Abort gives the plan with what has come") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -665,24 +668,27 @@ TRIAL("Tidy up: matching has a window with a bar, and Abort gives the plan with 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(awaited(loop, [&source] { return source->parked() == 4; }));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Matching 0 of 5..."); }));
+    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
     ought(button(*one.modals()->current(), "Abort") != nullptr);
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+    ought(button(*one.modals()->current(), "Carry out 0") == nullptr);
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "asking the sources…"));
 
     ought(pressed(one, U'A'));
 
     // A query in flight runs to the end; aborting does not leave it without an answer.
     settled(loop, 10);
 
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Matching"));
 
     source->released();
 
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 5 of 5"); }));
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "To decide: 5 of 5"));
     ought(!anywhere(plan, "Matching"));
+    ought(!anywhere(plan, "asking the sources"));
+    ought(button(*one.modals()->current(), "Abort") == nullptr);
     same(source->calls.load(), 4);
     same(source->parked(), std::size_t{0});
 
@@ -722,9 +728,9 @@ TRIAL("Tidy up: a matching failure closes the window with the bar") {
     ought(stored(loop, settings));
 }
 
-// The bar counts the answers: once all have come, the window with the bar goes away by itself, and
-// the plan shows the candidate the item followed.
-TRIAL("Tidy up: after the answer the window with the bar goes away, and the plan names the candidate") {
+// The bar counts the answers: once all have come, the bar goes away by itself, and the plan shows
+// the candidate the item followed.
+TRIAL("Tidy up: after the answer the bar goes away, and the plan names the candidate") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1115,6 +1121,79 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
 
     one.modals()->close();
 
+    ought(stored(loop, settings));
+}
+
+// Carrying out stays in the plan window: the bar of the run takes the place of the buttons' work,
+// Abort is the only button, and the keys of the list choose nothing meanwhile. The result comes
+// above the same list, with Undo entry and Close, and Close ends the window.
+TRIAL("Tidy up: the run and its result stay in the plan window") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-l7-ekran-wynik");
+
+    std::ofstream{where / "heat.mkv"} << "wideo";
+
+    const auto source = std::make_shared<Answering>(std::vector<Candidate>{movie("Gorączka", 1995, "949", "Heat")});
+
+    source->holding.store(true);
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, sourced(source)};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+    ought(tidied(loop, one).planned);
+
+    const auto* window = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+
+    ought(window != nullptr);
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&one, &source] {
+        return source->parked() == 1 && anywhere(one.render({{0, 0}, {140, 30}}), "Fetching descriptions and posters");
+    }));
+
+    ought(one.modals()->current() == window);
+    ought(button(*one.modals()->current(), "Abort") != nullptr);
+    ought(button(*one.modals()->current(), "Cancel") == nullptr);
+    ought(!anywhere(one.render({{0, 0}, {140, 30}}), "Carry out"));
+
+    // Space, Enter and the arrows change nothing on the screen while it runs.
+    const auto text = [&one] {
+        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+        std::string made;
+
+        for (int y = 0; y < seen.size().high; ++y) made += read(seen, y) + "\n";
+
+        return made;
+    };
+
+    const std::string before = text();
+
+    (void)pressed(one, U' ');
+    (void)pressed(one, talcite::ui::Code::down);
+    (void)pressed(one, talcite::ui::Code::enter);
+
+    same(text(), before);
+
+    source->released();
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Tidied up 1 of 1 item."); }));
+
+    const talcite::View shown = one.render({{0, 0}, {140, 30}});
+
+    ought(one.modals()->current() == window);
+    ought(anywhere(shown, "Gorączka"));
+    ought(!anywhere(shown, "Fetching descriptions and posters"));
+    ought(button(*one.modals()->current(), "Abort") == nullptr);
+    ought(button(*one.modals()->current(), "Undo entry") != nullptr);
+    ought(button(*one.modals()->current(), "Close") != nullptr);
+    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
+
+    ought(pressed(one, U'C'));
+    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
     ought(stored(loop, settings));
 }
 

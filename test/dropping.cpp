@@ -914,9 +914,10 @@ TRIAL("Drop in: F5 into a library opens the plan, Drop in puts the film in place
     ought(anywhere(plan, "[x] Heat (1995).mkv"));
     ought(button(*one.modals()->current(), "Plain copy") != nullptr);
 
+    // The plan window itself tells the result once the work is done.
     ought(pressed(one, U'd'));
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
+    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "═ Drop into:"));
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
@@ -1199,7 +1200,8 @@ TRIAL("Drop in: with a source a candidate taken in the list gives the NFO its de
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::PlanDialog>(loop, one));
 
-    (void)one.render({{0, 0}, {100, 30}});
+    // The window opens while the source is still asked; the choices come with the drop button.
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 1"); }));
 
     // The source's candidate settles the item; Enter goes to its choices, on the one it follows,
     // and Enter there confirms it.
@@ -1213,7 +1215,7 @@ TRIAL("Drop in: with a source a candidate taken in the list gives the NFO its de
     }));
 
     ought(pressed(one, U'd'));
-    ought(showing<talcite::ui::Message>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
     ought(inside(ground.root / "Heat (1995)" / "Heat (1995).nfo").find("Ze szczegółów.") != std::string::npos);
 
@@ -1280,8 +1282,7 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "In place (1)"));
 
     ought(pressed(one, U'd'));
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
     same(inside(root / "Album (1999)" / "01 - Song.flac"), std::string{"dzwiek"});
 
     one.modals()->close();

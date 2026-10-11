@@ -706,7 +706,7 @@
     "whole": "Tick or untick the whole group",
     "leap": "Next or previous group",
     "shut": "Close without changes",
-    "planned": "  The plan window sorts the items into groups. First come the items to decide: the row says why each waits, and its choices stand under it — the candidates, none of them, and another title (/). Ready items go to their places; items whose target is taken and unknown ones stay where they are; items in order need nothing.\n\n  The Confidence column says how sure the plan is of what an item is: full — chosen by hand, or the item carries database ids itself; high — a source decided, or the name has a title and a year; medium — several candidates fit, or a scene name has a year; low — the best candidate fits poorly, or the name has only a title; minimal — nothing fits.\n\n  Dropping into a library brings two more cases. Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied; when moving, the source stays where it was. Another version: the library has the same film in a different file; it waits among the items to decide, and its choices add the new file beside the old one with a label in its name, such as Heat (1995) - 1080p.mkv, put it in the old one's place (the old one goes to the trash), or skip it.",
+    "planned": "  The window opens at once. While the sources answer, a bar above the list counts the answers and the items to decide say they are asking the sources; Abort or Esc stops waiting and keeps what has come. Carry out works in the same window: a bar shows the run, Abort or Esc stops after the current item, and at the end the window tells the result and offers Undo entry.\n\n  The plan window sorts the items into groups. First come the items to decide: the row says why each waits, and its choices stand under it — the candidates, none of them, and another title (/). Ready items go to their places; items whose target is taken and unknown ones stay where they are; items in order need nothing.\n\n  The Confidence column says how sure the plan is of what an item is: full — chosen by hand, or the item carries database ids itself; high — a source decided, or the name has a title and a year; medium — several candidates fit, or a scene name has a year; low — the best candidate fits poorly, or the name has only a title; minimal — nothing fits.\n\n  Dropping into a library brings two more cases. Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied; when moving, the source stays where it was. Another version: the library has the same film in a different file; it waits among the items to decide, and its choices add the new file beside the old one with a label in its name, such as Heat (1995) - 1080p.mkv, put it in the old one's place (the old one goes to the trash), or skip it.",
     "take": "Pick the candidate",
     "aside": "Next field or button",
     "back_aside": "Previous field or button",
@@ -1166,7 +1166,8 @@
       "rival": "another version is in the library",
       "beside": "beside the old one, as {}",
       "instead": "in place of {}",
-      "gone": "no longer on disk"
+      "gone": "no longer on disk",
+      "seeking": "asking the sources…"
     },
     "extra": {
       "subtitles": "subtitles",

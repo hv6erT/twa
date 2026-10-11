@@ -43,6 +43,8 @@
 
 namespace twa::ui {
 
+class PlanDialog;
+
 enum class Look : std::uint8_t { listing, quick, info };
 
 class Panels : public talcite::ui::Root {
@@ -197,9 +199,9 @@ private:
 
     void open_tidy();
 
-    void carry(shelf::Plan plan, std::size_t undecided = 0);
+    void carry(shelf::Plan plan, std::size_t undecided = 0, std::weak_ptr<PlanDialog> host = {});
 
-    void carried_out(shelf::Plan plan, std::size_t undecided);
+    void carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<PlanDialog> host = {});
 
     void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
 
@@ -218,6 +220,10 @@ private:
                                                   std::vector<std::filesystem::path> these = {});
 
     void offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these = {});
+
+    [[nodiscard]] std::shared_ptr<PlanDialog> windowed(shelf::Plan plan, std::string title);
+
+    void furnished(PlanDialog& dialog, std::vector<std::filesystem::path> these);
 
     void decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these);
 

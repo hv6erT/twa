@@ -506,9 +506,9 @@ TRIAL("Mailbox on screen: into a library through the drop-in plan") {
     ought(showing<twa::ui::PlanDialog>(loop, one));
     ought(says(one, "Heat (1995).mkv"));
 
+    // The plan window itself tells the result once the work is done.
     ought(pressed(one, U'd'));
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(says(one, "Dropped in 1 of 1 item."));
+    ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
     same(inside(office.there / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
 
     one.modals()->close();
@@ -676,7 +676,7 @@ TRIAL("Mailbox on screen: an incoming one into a library at the here end") {
     ought(pressed(one, U'd'));
     ought(showing<twa::ui::PlanDialog>(loop, one));
     ought(pressed(one, U'd'));
-    ought(showing<talcite::ui::Message>(loop, one));
+    ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
     same(inside(office.here / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
 
     one.modals()->close();
@@ -723,7 +723,7 @@ TRIAL("Mailbox on screen: a drop in into another library does not settle the mai
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::PlanDialog>(loop, one));
     ought(pressed(one, U'd'));
-    ought(showing<talcite::ui::Message>(loop, one));
+    ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
     same(inside(elsewhere / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
 
     one.modals()->close();

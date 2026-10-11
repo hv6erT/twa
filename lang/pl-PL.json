@@ -712,7 +712,7 @@
     "whole": "Zaznaczenie lub odznaczenie całej grupy",
     "leap": "Następna lub poprzednia grupa",
     "shut": "Zamknięcie bez zmian",
-    "planned": "  Okno planu dzieli pozycje na grupy. Najpierw idą pozycje do decyzji: wiersz mówi, dlaczego każda czeka, a pod nim stoją jej wybory — kandydaci, „żaden z nich” i inny tytuł (/). Gotowe trafią na swoje miejsca; te z zajętym miejscem i nieznane zostają tam, gdzie są; pozycje w porządku nie wymagają niczego.\n\n  Kolumna Pewność mówi, jak pewny jest plan tego, czym jest pozycja: całkowita — wybór ręczny albo identyfikatory bazy w samej pozycji; wysoka — źródło rozstrzygnęło albo nazwa ma tytuł i rok; średnia — pasuje kilku kandydatów albo nazwa scenowa ma rok; niska — najlepszy kandydat pasuje słabo albo nazwa ma sam tytuł; znikoma — nic nie pasuje.\n\n  Wrzucanie do biblioteki dokłada dwa przypadki. Już w bibliotece: ten sam plik, równy rozmiarem i treścią, już tam stoi, więc nic się nie kopiuje; przy przenoszeniu źródło zostaje tam, gdzie było. Inna wersja: biblioteka ma ten sam film w innym pliku; czeka wśród pozycji do decyzji, a jej wybory dodają nowy plik obok starego, z etykietą w nazwie, np. Heat (1995) - 1080p.mkv, stawiają go w miejscu starego (stary idzie do kosza) albo go pomijają.",
+    "planned": "  Okno otwiera się od razu. Gdy źródła odpowiadają, pasek nad listą liczy odpowiedzi, a pozycje do decyzji mówią, że trwa pytanie źródeł; Przerwij albo Esc kończy czekanie i zostawia to, co już przyszło. Wykonaj działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na końcu okno podaje wynik i proponuje Cofnij wpis.\n\n  Okno planu dzieli pozycje na grupy. Najpierw idą pozycje do decyzji: wiersz mówi, dlaczego każda czeka, a pod nim stoją jej wybory — kandydaci, „żaden z nich” i inny tytuł (/). Gotowe trafią na swoje miejsca; te z zajętym miejscem i nieznane zostają tam, gdzie są; pozycje w porządku nie wymagają niczego.\n\n  Kolumna Pewność mówi, jak pewny jest plan tego, czym jest pozycja: całkowita — wybór ręczny albo identyfikatory bazy w samej pozycji; wysoka — źródło rozstrzygnęło albo nazwa ma tytuł i rok; średnia — pasuje kilku kandydatów albo nazwa scenowa ma rok; niska — najlepszy kandydat pasuje słabo albo nazwa ma sam tytuł; znikoma — nic nie pasuje.\n\n  Wrzucanie do biblioteki dokłada dwa przypadki. Już w bibliotece: ten sam plik, równy rozmiarem i treścią, już tam stoi, więc nic się nie kopiuje; przy przenoszeniu źródło zostaje tam, gdzie było. Inna wersja: biblioteka ma ten sam film w innym pliku; czeka wśród pozycji do decyzji, a jej wybory dodają nowy plik obok starego, z etykietą w nazwie, np. Heat (1995) - 1080p.mkv, stawiają go w miejscu starego (stary idzie do kosza) albo go pomijają.",
     "take": "Wybór kandydata",
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
@@ -1177,7 +1177,8 @@
       "rival": "inna wersja jest w bibliotece",
       "beside": "obok starego, jako {}",
       "instead": "w miejsce {}",
-      "gone": "brak na dysku"
+      "gone": "brak na dysku",
+      "seeking": "pytanie źródeł…"
     },
     "extra": {
       "subtitles": "napisy",

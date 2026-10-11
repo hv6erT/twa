@@ -74,6 +74,8 @@ private:
     std::filesystem::path where_;
 };
 
+class ChosenEvent : public talcite::ui::Event {};
+
 class CarriedEvent : public talcite::ui::Event {
 public:
     CarriedEvent(std::filesystem::path root, shelf::Entry entry) : root_(std::move(root)), entry_(std::move(entry)) {}

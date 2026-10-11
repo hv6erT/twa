@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -33,6 +34,7 @@
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "talcite/tick.hpp"
+#include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/match.hpp"
 #include "cells.hpp"
@@ -44,6 +46,7 @@
 #include "planrows.hpp"
 #include "promises.hpp"
 #include "serials.hpp"
+#include "tallies.hpp"
 #include "text.hpp"
 
 // The plan window is a list in groups, read from the top: first what waits for a decision, then
@@ -689,6 +692,10 @@ enum class Kind : std::uint8_t { group, item, choice, file };
 // What a choice row does when taken.
 enum class Pick : std::uint8_t { candidate, none, search, keep, bin, version, replace, skip };
 
+// What the window is doing: waiting for the sources' answers, letting the person choose, carrying
+// out the choice, or telling how it went.
+enum class Phase : std::uint8_t { matching, choosing, running, finished };
+
 // A row of the list: a group heading, an item, one of the choices under the opened item, or one of
 // the files an unfolded item carries. `index` is the candidate of a candidate choice and the file
 // row of a file.
@@ -725,6 +732,23 @@ talcite::ui::TableCell badged(shelf::Confidence level, const Lang& said) {
     return talcite::ui::TableCell{said.get("plan", "confidence", confident(level)), std::string{"twa.confidence."} + confident(level)};
 }
 
+// The moment in a report's name: 20261009-153000. `std::format` is C++20; Apple's libc++ provides
+// it only from macOS 13.3 (twa targets 11) and otherwise does not define __cpp_lib_format, so there
+// we build it by hand.
+std::string compacted(std::chrono::sys_seconds when) {
+#if defined(__cpp_lib_format)
+    return std::format("{:%Y%m%d-%H%M%S}", when);
+#else
+    const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(when);
+    const std::chrono::year_month_day date{day};
+    const std::chrono::hh_mm_ss<std::chrono::seconds> time{when - day};
+
+    return std::to_string(static_cast<int>(date.year())) + padded(static_cast<int>(static_cast<unsigned>(date.month()))) +
+           padded(static_cast<int>(static_cast<unsigned>(date.day()))) + "-" + padded(static_cast<int>(time.hours().count())) +
+           padded(static_cast<int>(time.minutes().count())) + padded(static_cast<int>(time.seconds().count()));
+#endif
+}
+
 // The key of a candidate in the cache of details, the same shape as in the matching cache.
 std::string keyed(const shelf::Candidate& one) { return one.source + ":" + one.id; }
 
@@ -746,6 +770,8 @@ std::string video_of(const shelf::Placement& one) {
 }
 
 struct PlanDialog::Held {
+    PlanDialog* owner = nullptr;
+
     shelf::Plan plan;
     std::optional<shelf::Search> search;
     talcite::Seam<talcite::ImageProvider> images;
@@ -774,6 +800,18 @@ struct PlanDialog::Held {
     std::shared_ptr<talcite::ui::Span> legend;
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<talcite::ui::Tick> posters;
+
+    // What the window does now; whether it stays open to carry out the choice and tell the result
+    // (`stays`), and the tally of the sources' answers or of the run it shows meanwhile.
+    Phase phase = Phase::choosing;
+    bool staying = false;
+    std::shared_ptr<shelf::Tally> tally;
+
+    // The rows that change with the plan and the phase: the sources' problems above the list, the
+    // progress or the result above them, and the poster box under the pane.
+    std::shared_ptr<talcite::ui::Column> troubles;
+    std::shared_ptr<talcite::ui::Column> banner;
+    std::shared_ptr<talcite::ui::Column> pictures;
 
     // The search for another title: a row that stands under the list only while it is in use.
     std::shared_ptr<talcite::ui::Column> slot;
@@ -842,7 +880,7 @@ struct PlanDialog::Held {
     // (beside, in its place, or skip), and any recognized or unknown thing with candidates or with
     // sources to search. A clash and a copy the library already holds have none.
     [[nodiscard]] bool choosy(std::size_t item) const {
-        if (!choosing_kind()) return false;
+        if (!choosing_kind() || phase != Phase::choosing) return false;
 
         const shelf::Placement& one = plan.placements[item];
         const Group group = grouped(one);
@@ -940,6 +978,9 @@ struct PlanDialog::Held {
         }
 
         if (group == Group::unknown && plan.cause == shelf::Cause::tidy) return said.get("plan", "row", "stays");
+
+        // While the sources answer, what waits for them says so.
+        if (phase == Phase::matching && group == Group::decide && !one.twin && !one.rival) return said.get("plan", "row", "seeking");
 
         if (!ticked[item])
             if (const std::optional<std::string> why = reasoned(one, said)) return *why;
@@ -1427,8 +1468,10 @@ struct PlanDialog::Held {
     }
 
     // The number of ticked items on the carry-out button, with the decisions still waiting, and the
-    // button enabled only when something is ticked.
+    // button enabled only when something is ticked. Outside the choosing there is no such button.
     void counted() {
+        if (!carry) return;
+
         const Lang& said = Lang::instance();
 
         std::size_t many = 0;
@@ -1695,6 +1738,17 @@ struct PlanDialog::Held {
 
         if (!line) return false;
 
+        // Outside the choosing the list only shows: the arrows walk and fold, nothing is ticked or
+        // chosen; the letters of the buttons still reach them.
+        if (phase != Phase::choosing) {
+            const char32_t letter = what.key().letter();
+
+            if (what.key().code() == talcite::ui::Code::enter || letter == U' ' || letter == U'/' || letter == U'+' || letter == U'-')
+                return true;
+
+            if (what.key().code() != talcite::ui::Code::left && what.key().code() != talcite::ui::Code::right) return false;
+        }
+
         if (what.mods().ctrl) {
             if (what.key().code() == talcite::ui::Code::down || what.key().code() == talcite::ui::Code::up) {
                 leapt(what.key().code() == talcite::ui::Code::down);
@@ -1760,6 +1814,8 @@ struct PlanDialog::Held {
     // or the first, opening them when the item is not waiting for a decision; on a heading the
     // group opens or closes.
     void entered(const Line& line) {
+        if (phase != Phase::choosing && line.kind != Kind::group) return;
+
         if (line.kind == Kind::group) {
             folded(line.group, !grouping_of(line.group).open);
 
@@ -1788,29 +1844,221 @@ struct PlanDialog::Held {
         widen();
         told();
     }
+
+    // Takes a plan to show: its items into their groups, the certain ones ticked (a drop ticks
+    // everything it can land as it is, but not another version of a film the library has), the
+    // choices the match cache remembers as taken, the sources' problems above the list, and the
+    // poster box when some candidate has a picture. What was found, opened or unfolded for an
+    // earlier plan goes.
+    void planted(shelf::Plan made) {
+        const Lang& said = Lang::instance();
+
+        plan = std::move(made);
+
+        const std::size_t many = plan.placements.size();
+
+        ticked.assign(many, false);
+        settled.assign(many, false);
+        groupings.clear();
+        found.clear();
+        widened.clear();
+        unfolded.clear();
+        opened.reset();
+
+        for (const Group group : groups) groupings.push_back(Grouping{group, {}, true});
+
+        for (std::size_t at = 0; at < many; ++at) {
+            const shelf::Placement& one = plan.placements[at];
+            const Group group = grouped(one);
+
+            grouping_of(group).items.push_back(at);
+
+            ticked[at] = group == Group::ready || (plan.cause == shelf::Cause::drop && tickable(at) && !one.rival);
+
+            // For another version or a copy the question is another one, still open.
+            settled[at] = one.confirmed && !one.candidates.empty() && !one.rival && !one.twin;
+        }
+
+        // What waits for a decision is open; what is ready is open only when nothing waits, since
+        // then it is all there is to look at. What is unknown opens only when dropping, where it
+        // lands as it is; the clashes and the copies the library already holds stand open, since
+        // they are few and say why something does not happen.
+        const bool waiting = !grouping_of(Group::decide).items.empty();
+
+        grouping_of(Group::ready).open = !waiting;
+        grouping_of(Group::unknown).open = plan.cause == shelf::Cause::drop;
+
+        // A problem with a source stands above the list, wrapped: the column gives the list what is
+        // left.
+        troubles->children().clear();
+
+        if (!plan.hitches.empty()) {
+            const auto hitch = std::make_shared<talcite::ui::Span>(hitched(plan.hitches, said));
+
+            hitch->role("twa.hint");
+            hitch->wrapped(true);
+
+            troubles->children().add(hitch);
+        }
+
+        // Posters and album covers, on request, for the ticked items that follow a candidate with a
+        // picture: when tidying or dropping with sources and some candidate in the plan has one,
+        // even one not chosen, because the person may still choose it.
+        const bool postered = searchable() && choosing_kind() &&
+                              std::any_of(plan.placements.begin(), plan.placements.end(), [this](const shelf::Placement& one) {
+                                  return std::any_of(one.candidates.begin(), one.candidates.end(), [this](const shelf::Ranked& each) {
+                                      return shelf::picturable(*search, each.candidate);
+                                  });
+                              });
+
+        pictures->children().clear();
+        posters.reset();
+
+        if (postered) {
+            const char* words = plan.library.realm == shelf::Realm::music ? "covers" : "posters";
+
+            posters = std::make_shared<talcite::ui::Tick>(said.get("plan", words, "text"));
+
+            if (std::size_t at = 0; !said.get("plan", words, "key").empty())
+                posters->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("plan", words, "key"), at)});
+
+            pictures->children().add(posters);
+        }
+    }
+
+    // The bar of a phase above the list: the counts of the tally under the `Lang` key (`after`
+    // once `over` is set), and the bar itself.
+    void barred(const char* key, std::shared_ptr<const std::atomic<bool>> over, std::string after) {
+        banner->children().clear();
+        banner->children().add(std::make_shared<Counted>(tally, key, std::move(over), std::move(after)));
+        banner->children().add(std::make_shared<Tallied>(50, tally));
+    }
+
+    // Abort as the only button while the sources answer or the plan is carried out: the tally stops
+    // after what is under way, and what came stays.
+    void aborting() {
+        const Lang& said = Lang::instance();
+
+        owner->buttons().clear();
+        carry.reset();
+
+        const auto halt = owner->buttons().add(said.get("dialog", "abort", "text"));
+
+        if (std::size_t at = 0; !said.get("dialog", "abort", "key").empty())
+            halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
+
+        (void)halt->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            if (tally) tally->halt();
+
+            return true;
+        });
+    }
+
+    // The buttons of the choosing: carry out (counting the ticked ones and what still waits), the
+    // report, and Cancel. Carry out hands over the ticked items as certain; a window that stays
+    // announces the choice and waits for the run, any other closes.
+    void armed() {
+        const Lang& said = Lang::instance();
+        PlanDialog& self = *owner;
+
+        self.buttons().clear();
+
+        carry = self.buttons().add(std::string{});
+
+        const auto report = self.buttons().add(said.get("plan", "report", "text"));
+        const auto cancel = self.buttons().add(said.get("dialog", "cancel", "text"));
+
+        for (const auto& [button, part, key] :
+             {std::tuple{carry, branch(plan.cause), "carry"}, std::tuple{report, "plan", "report"}, std::tuple{cancel, "dialog", "cancel"}}) {
+            std::size_t at = 0;
+
+            const std::string& letter = said.get(part, key, "key");
+
+            if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+        }
+
+        carry->primary(true);
+
+        // The report goes to .twa/reports in the library root, under the date and time, next to
+        // the history twa keeps there anyway, without asking for a place. It is written on the
+        // pool; the first line of the pane says where it lies. The promise is released in the last
+        // link, not in `finally`, because that link itself belongs to the promise being released.
+        (void)report->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            if (reporting) return true;
+
+            const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+            const std::string stamp = compacted(cells::localized(now));
+            const std::filesystem::path folder = plan.library.root / ".twa" / "reports";
+            const std::filesystem::path where = folder / talcite::fs::from_string("plan-" + stamp + ".txt");
+            const std::string text = reported(plan);
+
+            reporting.emplace(talcite::fs::make_folder(folder)
+                                  .then([where, text] { return talcite::fs::write(where, talcite::bytes(text)); })
+                                  .here()
+                                  .then([this, alive = std::weak_ptr<int>{life}, where] {
+                                      if (alive.expired()) return;
+
+                                      about->text(filled(Lang::instance().get("plan", "report", "saved"), {spelled(where)}));
+                                      reporting.reset();
+                                  })
+                                  .fail([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
+                                      if (alive.expired() || cancelled(why)) return;
+
+                                      about->text(filled(Lang::instance().get("plan", "report", "failed"), {why.what()}));
+                                      reporting.reset();
+                                  }));
+
+            reporting->start();
+
+            return true;
+        });
+
+        (void)carry->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            PlanDialog& window = *owner;
+            const auto held = window.shared_from_this();
+
+            shelf::Plan made = plan;
+
+            made.placements.clear();
+            made.clashes.clear();
+
+            for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+                if (!ticked[at]) continue;
+
+                shelf::Placement one = plan.placements[at];
+
+                one.standing = shelf::Standing::certain;
+                one.pictured = posters && posters->ticked() && search && one.chosen && *one.chosen < one.candidates.size() &&
+                               shelf::picturable(*search, one.candidates[*one.chosen].candidate);
+
+                made.placements.push_back(std::move(one));
+            }
+
+            chosen = std::move(made);
+
+            if (!staying) {
+                window.close();
+
+                return true;
+            }
+
+            ChosenEvent what;
+
+            (void)window.trigger(what);
+
+            return true;
+        });
+
+        (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            PlanDialog& window = *owner;
+            const auto held = window.shared_from_this();
+
+            window.close();
+
+            return true;
+        });
+    }
 };
-
-namespace {
-
-// The moment in a report's name: 20261009-153000. `std::format` is C++20; Apple's libc++ provides
-// it only from macOS 13.3 (twa targets 11) and otherwise does not define __cpp_lib_format, so there
-// we build it by hand.
-std::string compacted(std::chrono::sys_seconds when) {
-#if defined(__cpp_lib_format)
-    return std::format("{:%Y%m%d-%H%M%S}", when);
-#else
-    const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(when);
-    const std::chrono::year_month_day date{day};
-    const std::chrono::hh_mm_ss<std::chrono::seconds> time{when - day};
-
-    return std::to_string(static_cast<int>(date.year())) + padded(static_cast<int>(static_cast<unsigned>(date.month()))) +
-           padded(static_cast<int>(static_cast<unsigned>(date.day()))) + "-" + padded(static_cast<int>(time.hours().count())) +
-           padded(static_cast<int>(time.minutes().count())) + padded(static_cast<int>(time.seconds().count()));
-#endif
-}
-
-}
-
 
 // The plan report as text for a file: with a thousand items the plan window is not enough to review
 // calmly what will happen. The report says the same as the window, in the same order of groups and
@@ -1876,9 +2124,9 @@ std::string reported(const shelf::Plan& plan) {
     return made;
 }
 
-// Builds the window: the sources' problems above the list, the list in its groups, the pane and
-// the line of keys below it, the poster box, the fields for another title while they are in use,
-// and the carry-out, Report and Cancel buttons.
+// Builds the window: the sources' problems above the list, then the progress or the result, the
+// list in its groups, the fields for another title while they are in use, the pane and the line of
+// keys below it, the poster box, and the buttons of the phase.
 PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
                        talcite::Seam<talcite::ImageProvider> images)
     : talcite::ui::Form(filled(Lang::instance().get("plan", "title"), {spelled(plan.library.root.filename())})),
@@ -1886,40 +2134,10 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
-    kept.plan = std::move(plan);
+    kept.owner = this;
     kept.search = std::move(search);
     kept.images = std::move(images);
-
-    const std::size_t many = kept.plan.placements.size();
-
-    kept.ticked.assign(many, false);
-    kept.settled.assign(many, false);
-
-    for (const Group group : groups) kept.groupings.push_back(Grouping{group, {}, true});
-
-    for (std::size_t at = 0; at < many; ++at) {
-        const shelf::Placement& one = kept.plan.placements[at];
-        const Group group = grouped(one);
-
-        kept.grouping_of(group).items.push_back(at);
-
-        // Certain items start ticked; a drop ticks everything it can land as it is, but not
-        // another version of a film the library has, which is skipped until decided otherwise.
-        kept.ticked[at] = group == Group::ready || (kept.plan.cause == shelf::Cause::drop && kept.tickable(at) && !one.rival);
-
-        // A choice the match cache remembers, a candidate or none of them, was taken before; for
-        // another version or a copy the question is another one, still open.
-        kept.settled[at] = one.confirmed && !one.candidates.empty() && !one.rival && !one.twin;
-    }
-
-    // What waits for a decision is open; what is ready is open only when nothing waits, since then
-    // it is all there is to look at. What is unknown opens only when dropping, where it lands as it
-    // is; the clashes and the copies the library already holds stand open, since they are few and
-    // say why something does not happen.
-    const bool waiting = !kept.grouping_of(Group::decide).items.empty();
-
-    kept.grouping_of(Group::ready).open = !waiting;
-    kept.grouping_of(Group::unknown).open = kept.plan.cause == shelf::Cause::drop;
+    kept.plan.cause = plan.cause;
 
     kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
     kept.table->role("twa.table");
@@ -1962,15 +2180,9 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     kept.seeker->children().add(kept.year);
     kept.slot = std::make_shared<talcite::ui::Column>();
 
-    // Posters and album covers, on request, for the ticked items that follow a candidate with a
-    // picture. The box stands when tidying or dropping with sources, when some candidate in the plan
-    // has a picture, even one not chosen, because the user may still choose it.
-    const bool postered =
-        kept.searchable() && kept.choosing_kind() &&
-        std::any_of(kept.plan.placements.begin(), kept.plan.placements.end(), [&kept](const shelf::Placement& one) {
-            return std::any_of(one.candidates.begin(), one.candidates.end(),
-                               [&kept](const shelf::Ranked& each) { return shelf::picturable(*kept.search, each.candidate); });
-        });
+    kept.troubles = std::make_shared<talcite::ui::Column>();
+    kept.banner = std::make_shared<talcite::ui::Column>();
+    kept.pictures = std::make_shared<talcite::ui::Column>();
 
     // The window is as tall as the list, but not taller than the room (`spare` has taken the menu and
     // key bar rows from it): a row for the column titles and a row for each line. The wish must give
@@ -1979,8 +2191,8 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     // subtract from a smaller room, and the excess would go into empty rows by the buttons.
     const Held* mine = &kept;
 
-    const auto box = std::make_shared<talcite::ui::Box>([postered, mine](talcite::ui::Size room) {
-        const int below = 3 + outline_rows + (postered ? 1 : 0) + (mine->searching ? 1 : 0);
+    const auto box = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
+        const int below = 3 + outline_rows + (mine->posters ? 1 : 0) + (mine->searching ? 1 : 0);
         const int rows = 1 + mine->steady + mine->reach;
         const int most = std::max(room.high - below, 0);
 
@@ -1988,6 +2200,14 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     });
 
     box->children().add(kept.table);
+
+    // The progress or the result above the list takes its rows only in those phases, as many as
+    // its lines need at the width of the window.
+    const auto banner = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
+        return talcite::ui::Size{room.wide, mine->banner->wants(room).high};
+    });
+
+    banner->children().add(kept.banner);
 
     // The outline of a candidate takes its rows always, so the window does not jump as the cursor
     // goes from a candidate with a long outline to an item without one.
@@ -1997,16 +2217,6 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     telling->children().add(kept.story);
 
-    // A problem with a source stands above the list, wrapped: the column gives the list what is left.
-    if (!kept.plan.hitches.empty()) {
-        const auto hitch = std::make_shared<talcite::ui::Span>(hitched(kept.plan.hitches, said));
-
-        hitch->role("twa.hint");
-        hitch->wrapped(true);
-
-        body()->children().add(hitch);
-    }
-
     // The fields for another title take their row only while they are in use.
     const auto seeking = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
         return mine->searching ? talcite::ui::Size{room.wide, std::min(1, room.high)} : talcite::ui::Size{};
@@ -2014,88 +2224,24 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     seeking->children().add(kept.slot);
 
+    body()->children().add(kept.troubles);
+    body()->children().add(banner);
     body()->children().add(box);
     body()->children().add(seeking);
     body()->children().add(kept.about);
     body()->children().add(telling);
     body()->children().add(kept.outcome);
     body()->children().add(kept.legend);
-
-    if (postered) {
-        const char* words = kept.plan.library.realm == shelf::Realm::music ? "covers" : "posters";
-
-        kept.posters = std::make_shared<talcite::ui::Tick>(said.get("plan", words, "text"));
-
-        if (std::size_t at = 0; !said.get("plan", words, "key").empty())
-            kept.posters->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("plan", words, "key"), at)});
-
-        body()->children().add(kept.posters);
-    }
+    body()->children().add(kept.pictures);
 
     spare(*this);
     helpful(*this, "plan");
 
-    kept.carry = buttons().add(std::string{});
+    kept.planted(std::move(plan));
+    kept.armed();
 
-    const auto report = buttons().add(said.get("plan", "report", "text"));
-    const auto cancel = buttons().add(said.get("dialog", "cancel", "text"));
-
-    for (const auto& [button, part, key] :
-         {std::tuple{kept.carry, branch(kept.plan.cause), "carry"}, std::tuple{report, "plan", "report"},
-          std::tuple{cancel, "dialog", "cancel"}}) {
-        std::size_t at = 0;
-
-        const std::string& letter = said.get(part, key, "key");
-
-        if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
-    }
-
-    kept.carry->primary(true);
-
-    // The report goes to .twa/reports in the library root, under the date and time, next to the
-    // history twa keeps there anyway, without asking for a place. It is written on the pool; the
-    // first line of the pane says where it lies. The promise is released in the last link, as with
-    // a choice, not in `finally`, because that link itself belongs to the promise being released.
-    (void)report->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        Held& mine = *kept_;
-
-        if (mine.reporting) return true;
-
-        const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        const std::string stamp = compacted(cells::localized(now));
-        const std::filesystem::path folder = mine.plan.library.root / ".twa" / "reports";
-        const std::filesystem::path where = folder / talcite::fs::from_string("plan-" + stamp + ".txt");
-        const std::string text = reported(mine.plan);
-        const std::weak_ptr<PlanDialog> weak = std::static_pointer_cast<PlanDialog>(shared_from_this());
-
-        mine.reporting.emplace(talcite::fs::make_folder(folder)
-                                   .then([where, text] { return talcite::fs::write(where, talcite::bytes(text)); })
-                                   .here()
-                                   .then([weak, where] {
-                                       const auto one = weak.lock();
-
-                                       if (!one) return;
-
-                                       one->kept_->about->text(
-                                           filled(Lang::instance().get("plan", "report", "saved"), {spelled(where)}));
-                                       one->kept_->reporting.reset();
-                                   })
-                                   .fail([weak](const std::exception& why) {
-                                       const auto one = weak.lock();
-
-                                       if (!one || cancelled(why)) return;
-
-                                       one->kept_->about->text(
-                                           filled(Lang::instance().get("plan", "report", "failed"), {why.what()}));
-                                       one->kept_->reporting.reset();
-                                   }));
-
-        mine.reporting->start();
-
-        return true;
-    });
-
-    // The cursor starts on the first item, in what waits for a decision when anything does; the list shows its top, the first heading in view.
+    // The cursor starts on the first item, in what waits for a decision when anything does; the
+    // list shows its top, the first heading in view.
     kept.built(std::nullopt);
     kept.followed();
     kept.table->first(0);
@@ -2132,44 +2278,18 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
             return true;
         });
 
-    (void)kept.carry->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-        Held& mine = *kept_;
-
-        shelf::Plan made = mine.plan;
-
-        made.placements.clear();
-        made.clashes.clear();
-
-        for (std::size_t at = 0; at < mine.plan.placements.size(); ++at) {
-            if (!mine.ticked[at]) continue;
-
-            shelf::Placement one = mine.plan.placements[at];
-
-            one.standing = shelf::Standing::certain;
-            one.pictured = mine.posters && mine.posters->ticked() && mine.search && one.chosen && *one.chosen < one.candidates.size() &&
-                           shelf::picturable(*mine.search, one.candidates[*one.chosen].candidate);
-
-            made.placements.push_back(std::move(one));
-        }
-
-        mine.chosen = std::move(made);
-
-        close();
-
-        return true;
-    });
-
-    (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    });
-
+    // Esc closes the window while choosing and after the result; while the sources answer or the
+    // plan is carried out it is Abort, as in the windows with a bar.
     (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
+
+        Held& mine = *kept_;
+
+        if (mine.phase == Phase::matching || mine.phase == Phase::running) {
+            if (mine.tally) mine.tally->halt();
+
+            return true;
+        }
 
         const auto held = shared_from_this();
 
@@ -2187,5 +2307,85 @@ std::optional<shelf::Plan> PlanDialog::chosen() const { return kept_->chosen; }
 
 // The whole plan with the user's choices, for the match cache.
 const shelf::Plan& PlanDialog::plan() const { return kept_->plan; }
+
+// The window stays open after Carry out: it announces the choice (`ChosenEvent`) and waits for the
+// run to show its progress (`running`) and its result (`finished`).
+void PlanDialog::stays() { kept_->staying = true; }
+
+// The sources are being asked: the window shows the plan as it stands, with a bar of the answers
+// above it, and Abort; nothing can be chosen until the answers are in (`matched`).
+void PlanDialog::matching(std::shared_ptr<shelf::Tally> tally) {
+    Held& mine = *kept_;
+
+    mine.phase = Phase::matching;
+    mine.tally = std::move(tally);
+    mine.barred("matching", nullptr, {});
+    mine.aborting();
+    mine.refreshed(mine.current());
+}
+
+// The plan with the sources' answers: the window shows it anew, and the person chooses.
+void PlanDialog::matched(shelf::Plan plan) {
+    Held& mine = *kept_;
+
+    mine.phase = Phase::choosing;
+    mine.tally.reset();
+    mine.banner->children().clear();
+    mine.planted(std::move(plan));
+    mine.armed();
+    mine.built(std::nullopt);
+    mine.followed();
+    mine.table->first(0);
+    mine.counted();
+    mine.told();
+}
+
+// The choice is being carried out: the bar of the run above the list (descriptions and posters
+// first when `over` is not yet set), and Abort.
+void PlanDialog::running(std::shared_ptr<shelf::Tally> tally, std::shared_ptr<const std::atomic<bool>> over) {
+    Held& mine = *kept_;
+    const bool covered = mine.plan.library.realm == shelf::Realm::music;
+
+    mine.phase = Phase::running;
+    mine.tally = std::move(tally);
+    mine.closed_search();
+    mine.barred(covered ? "covering" : "readying", std::move(over), Lang::instance().get(branch(mine.plan.cause), "carrying"));
+    mine.aborting();
+    mine.refreshed(mine.current());
+}
+
+// The result of the run, in the sentences of the message it replaces, and Close; the caller adds
+// what follows from it (Undo, Show the rest).
+void PlanDialog::finished(std::string said) {
+    Held& mine = *kept_;
+
+    mine.phase = Phase::finished;
+    mine.tally.reset();
+    mine.banner->children().clear();
+
+    const auto told = std::make_shared<talcite::ui::Span>(said);
+
+    told->wrapped(true);
+    mine.banner->children().add(told);
+
+    buttons().clear();
+
+    const auto closing = buttons().add(Lang::instance().get("history", "close", "text"));
+
+    if (std::size_t at = 0; !Lang::instance().get("history", "close", "key").empty())
+        closing->keys().add(talcite::ui::Key{talcite::utf8::decode(Lang::instance().get("history", "close", "key"), at)});
+
+    closing->primary(true);
+
+    (void)closing->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        const auto held = shared_from_this();
+
+        close();
+
+        return true;
+    });
+
+    mine.refreshed(mine.current());
+}
 
 }

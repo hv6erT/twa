@@ -712,7 +712,7 @@
     "whole": "Označení či odznačení celé skupiny",
     "leap": "Další či předchozí skupina",
     "shut": "Zavření beze změn",
-    "planned": "  Okno plánu dělí položky do skupin. Nejprve jdou položky k rozhodnutí: řádek říká, proč každá čeká, a pod ním stojí její volby — kandidáti, „žádný z nich“ a jiný název (/). Připravené se přesunou na svá místa; ty s obsazeným cílem a neznámé zůstanou, kde jsou; položky v pořádku nepotřebují nic.\n\n  Sloupec Jistota říká, jak jistý si je plán tím, co položka je: úplná — volba ručně, nebo položka sama nese identifikátory databáze; vysoká — zdroj rozhodl, nebo název má titul a rok; střední — sedí několik kandidátů, nebo scénový název má rok; nízká — nejlepší kandidát sedí slabě, nebo název má jen titul; mizivá — nic nesedí.\n\n  Vkládání do knihovny přidává dva případy. Už v knihovně: týž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje; při přesunu zdroj zůstane, kde byl. Jiná verze: knihovna má týž film v jiném souboru; čeká mezi položkami k rozhodnutí a její volby přidají nový soubor vedle starého se štítkem v názvu, např. Heat (1995) - 1080p.mkv, postaví ho na místo starého (starý jde do koše), nebo ho přeskočí.",
+    "planned": "  Okno se otevře hned. Během odpovědí zdrojů ukazuje pruh nad seznamem jejich počet a položky k rozhodnutí hlásí dotaz na zdroje; Přerušit nebo Esc ukončí čekání a ponechá, co už přišlo. Provést běží ve stejném okně: pruh ukazuje průběh, Přerušit nebo Esc zastaví po aktuální položce a na konci okno sdělí výsledek a nabídne Vrátit záznam.\n\n  Okno plánu dělí položky do skupin. Nejprve jdou položky k rozhodnutí: řádek říká, proč každá čeká, a pod ním stojí její volby — kandidáti, „žádný z nich“ a jiný název (/). Připravené se přesunou na svá místa; ty s obsazeným cílem a neznámé zůstanou, kde jsou; položky v pořádku nepotřebují nic.\n\n  Sloupec Jistota říká, jak jistý si je plán tím, co položka je: úplná — volba ručně, nebo položka sama nese identifikátory databáze; vysoká — zdroj rozhodl, nebo název má titul a rok; střední — sedí několik kandidátů, nebo scénový název má rok; nízká — nejlepší kandidát sedí slabě, nebo název má jen titul; mizivá — nic nesedí.\n\n  Vkládání do knihovny přidává dva případy. Už v knihovně: týž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje; při přesunu zdroj zůstane, kde byl. Jiná verze: knihovna má týž film v jiném souboru; čeká mezi položkami k rozhodnutí a její volby přidají nový soubor vedle starého se štítkem v názvu, např. Heat (1995) - 1080p.mkv, postaví ho na místo starého (starý jde do koše), nebo ho přeskočí.",
     "take": "Výběr kandidáta",
     "aside": "Další pole nebo tlačítko",
     "back_aside": "Předchozí pole nebo tlačítko",
@@ -1177,7 +1177,8 @@
       "rival": "jiná verze je v knihovně",
       "beside": "vedle starého, jako {}",
       "instead": "místo {}",
-      "gone": "na disku už není"
+      "gone": "na disku už není",
+      "seeking": "dotaz na zdroje…"
     },
     "extra": {
       "subtitles": "titulky",

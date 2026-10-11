@@ -28,7 +28,8 @@ Libraries
   a neutral scheme.
 - Tidy up (Alt+T) shows a plan first: what waits for a decision, with its choices right in the list,
   then what is ready, and what stays put. Each item says in a word how sure the plan is of it.
-  Nothing moves before you agree. It can also write NFO files, posters and covers.
+  Nothing moves before you agree. The same window shows the sources' answers coming in, the run,
+  and its result with undo. It can also write NFO files, posters and covers.
 - Undo (Ctrl+Z), redo (Ctrl+Y) and a per-library history with a return to any earlier state.
 - The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover.
 - Music is named from the tags inside the files: `Artist/Album (year)/NN - Title`.
