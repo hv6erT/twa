@@ -2156,6 +2156,9 @@ struct PlanDialog::Held {
 
             return true;
         });
+
+        // The focus may have stood on a button that is gone; in the window it goes to the list.
+        if (owner->root() != nullptr) table->focus();
     }
 
     // The buttons of the choosing: carry out (counting the ticked ones and what still waits), the
@@ -2221,6 +2224,10 @@ struct PlanDialog::Held {
             PlanDialog& window = *owner;
             const auto held = window.shared_from_this();
 
+            // A choice still being computed has not reached the plan yet: carrying out now would
+            // leave it out.
+            if (choosing) return true;
+
             shelf::Plan made = plan;
 
             made.placements.clear();
@@ -2245,6 +2252,11 @@ struct PlanDialog::Held {
 
                 return true;
             }
+
+            // Until the run shows its bar the window is already past the choosing: a second press,
+            // or a key in the list, would start or change a run that is on its way.
+            phase = Phase::running;
+            carry->enabled(false);
 
             ChosenEvent what;
 
@@ -2550,6 +2562,10 @@ void PlanDialog::founded() {
 
     mine.fresh = true;
     mine.built(mine.current());
+
+    // The cursor may stand on the library itself, when there is no item to start on: its layouts
+    // open at once.
+    mine.followed();
     mine.table->first(0);
     mine.told();
 }
@@ -2575,6 +2591,10 @@ void PlanDialog::matched(shelf::Plan plan) {
     mine.banner->children().clear();
     mine.planted(std::move(plan));
     mine.armed();
+
+    // The buttons are new, so the focus, which may have stood on Abort, goes to the list.
+    if (root() != nullptr) mine.table->focus();
+
     mine.built(std::nullopt);
     mine.followed();
     mine.table->first(0);
@@ -2626,6 +2646,9 @@ void PlanDialog::finished(std::string said) {
 
         return true;
     });
+
+    // The focus, which may have stood on Abort, goes to Close, so that Enter closes the window.
+    if (root() != nullptr) closing->focus();
 
     mine.refreshed(mine.current());
 }

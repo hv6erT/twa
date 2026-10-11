@@ -208,6 +208,8 @@ private:
 
     void open_tidy();
 
+    void open_tidy(std::filesystem::path where);
+
     void carry(shelf::Plan plan, std::size_t undecided = 0, std::weak_ptr<PlanDialog> host = {});
 
     void carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<PlanDialog> host = {});

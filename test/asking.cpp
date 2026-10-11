@@ -28,6 +28,7 @@
 #include "talcite/tls.hpp"
 #include "twa/codecs.hpp"
 #include "twa/lang.hpp"
+#include "twa/event.hpp"
 #include "twa/panels.hpp"
 #include "twa/plan.hpp"
 #include "twa/preferences.hpp"
@@ -967,6 +968,94 @@ TRIAL("Tidy up: only the sources from the settings are asked, and an empty list 
 
     one.modals()->close();
 
+    ought(stored(loop, settings));
+}
+
+// Abort with the focus on it while the sources answer: when the answers come the buttons are new,
+// and the focus goes to the list, so the window keeps its keys; Esc closes it.
+TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it had the focus on") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-pytanie-fokus");
+
+    std::ofstream{where / "heat.mkv"} << "wideo";
+
+    const auto source = std::make_shared<Parked>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, sourced(source)};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {140, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(awaited(loop, [&source] { return source->parked() == 1; }));
+
+    auto* const window = one.modals()->current();
+
+    ought(window != nullptr && button(*window, "Abort") != nullptr);
+
+    button(*window, "Abort")->focus();
+
+    source->released();
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Carry out"); }));
+
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    ought(stored(loop, settings));
+}
+
+// Carry out pressed twice before the run shows its bar starts one run: the second press finds the
+// window already past the choosing.
+TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-pytanie-dwa-razy");
+
+    std::ofstream{where / "heat.mkv"} << "wideo";
+
+    const auto source = std::make_shared<Answering>(std::vector<Candidate>{movie("Gorączka", 1995, "949", "Heat")});
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, sourced(source)};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+    ought(tidied(loop, one).planned);
+
+    auto* const window = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+
+    ought(window != nullptr);
+
+    int chosen = 0;
+
+    (void)window->on<twa::ui::ChosenEvent>([&chosen](twa::ui::ChosenEvent&) {
+        ++chosen;
+
+        return false;
+    });
+
+    ought(pressed(one, U'o'));
+    (void)pressed(one, U'o');
+
+    same(chosen, 1);
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Tidied up 1 of 1 item."); }));
+
+    settled(loop, 10);
+
+    ought(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
+    ought(!stdfs::exists(where / ".twa" / "history" / "00000002.json"));
+    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
+
+    one.modals()->close();
     ought(stored(loop, settings));
 }
 

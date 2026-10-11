@@ -310,15 +310,19 @@ talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where
     });
 }
 
-// Tidy up for the active panel: finds or founds the library, plans on the pool behind a waiting
-// window, then matches and opens the plan window.
+// Tidy up for the active panel.
 void Panels::open_tidy() {
     // On "This computer" there is no library under the panel, and an empty path would look for one
     // from the program's current directory.
     if (active_->computer()) return;
 
+    open_tidy(active_->where());
+}
+
+// Tidy up for a folder: finds or founds the library, plans on the pool behind a waiting window,
+// then matches and opens the plan window.
+void Panels::open_tidy(std::filesystem::path where) {
     const Lang& said = Lang::instance();
-    const std::filesystem::path where = active_->where();
     const codecs::Readers readers = readers_;
     const codecs::Xml xml = readers_.xml;
     const codecs::Json json = codecs::json();
@@ -615,7 +619,8 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
 // Runs the chosen plan, in the plan window that chose it (`host`) when there is one. A drop-in first
 // checks that the library has room for what it brings, with shelf.least_room megabytes left free
 // (`shelf::roomed`): a disk filled to the last byte breaks the copy of a film halfway and leaves the
-// system without room. Without room a message says how much is missing and nothing starts.
+// system without room. Without room the window that chose, or a message, says how much is missing
+// and nothing starts.
 void Panels::carry(shelf::Plan plan, std::size_t undecided, std::weak_ptr<PlanDialog> host) {
     if (plan.cause != shelf::Cause::drop) {
         carried_out(std::move(plan), undecided, std::move(host));
@@ -633,8 +638,12 @@ void Panels::carry(shelf::Plan plan, std::size_t undecided, std::weak_ptr<PlanDi
             return;
         }
 
-        failed(*modals_, filled(Lang::instance().get("drop", "room"),
-                                {spoken(shortage->needed), spoken(shortage->free), spoken(shortage->kept)}));
+        const std::string text = filled(Lang::instance().get("drop", "room"),
+                                        {spoken(shortage->needed), spoken(shortage->free), spoken(shortage->kept)});
+
+        // The plan window that chose tells it in place of the result; without one, a message.
+        if (const auto shown = host.lock()) shown->finished(text);
+        else failed(*modals_, text);
     }),
          {});
 }
@@ -651,6 +660,10 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
     const std::filesystem::path root = plan.library.root;
     const shelf::Cause cause = plan.cause;
     const char* titled = cause == shelf::Cause::tidy ? "plan" : cause == shelf::Cause::drop ? "drop" : "history";
+
+    // The first plan carried out settles a library founded by twa itself, with the window or without
+    // it (`fresh_`).
+    if (cause == shelf::Cause::tidy) fresh_.erase(root);
     const std::string title = filled(said.get(titled, "title"), {talcite::fs::to_string(root.filename())});
 
     // After a drop-in the panel the person dropped from is read again without marks: after F6 what
@@ -889,8 +902,8 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
     dialog->stays();
 
     // A library twa founded by itself shows as the first row of its plan, with the layouts as
-    // choices. Another layout founds it anew and tidying up starts again with it; a library that
-    // cannot be written says why.
+    // choices. Another layout founds it anew and tidying up starts again with it, in that library
+    // whichever panel is active by then; a library that cannot be written says why.
     if (tidying && fresh_.contains(dialog->plan().library.root)) {
         dialog->founded();
 
@@ -910,7 +923,7 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
 
             tend(established(was.root, guess)
                      .here()
-                     .then([this](const shelf::Library&) { open_tidy(); })
+                     .then([this](const shelf::Library& made) { open_tidy(made.root); })
                      .fail([this](const std::exception& why) {
                          if (cancelled(why)) return;
 
@@ -930,9 +943,6 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
         std::optional<shelf::Plan> chosen = kept->chosen();
 
         if (!chosen.has_value()) return false;
-
-        // The first plan carried out settles the library's layout.
-        fresh_.erase(kept->plan().library.root);
 
         if (!tidying) {
             carry(std::move(*chosen), 0, held);

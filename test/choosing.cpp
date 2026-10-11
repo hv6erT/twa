@@ -731,6 +731,38 @@ TRIAL("Plan: a candidate taken in the list ticks the item and counts it decided"
     ought(one.confirmed);
 }
 
+// Carry out while a choice is still being computed does nothing: the choice has not reached the
+// plan, and carrying out then would leave it out. Once the plan is in, Carry out takes it.
+TRIAL("Plan: Carry out waits for a choice being computed") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-wybor-okno-w-toku");
+
+    std::ofstream{root / "solaris.mkv"} << "x";
+
+    Planning stage{drawn(root), searched({})};
+
+    // Ticked by hand first, so that Carry out is not dark while the choice is computed.
+    ought(pressed(stage, U' '));
+    ought(anywhere(stage.seen(), "Carry out 1"));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    (void)pressed(stage, U'o');
+
+    ought(!stage.window->chosen().has_value());
+    ought(stage.modals->current() == stage.window.get());
+
+    ought(awaited(loop, [&stage] { return stage.window->plan().placements.front().confirmed; }));
+    ought(pressed(stage, U'o'));
+
+    const std::optional<Plan> chosen = stage.window->chosen();
+
+    ought(chosen.has_value() && chosen->placements.size() == 1 && chosen->placements.front().chosen == std::optional<std::size_t>{1});
+}
+
 // "None of them" leaves the item with the recognition from disk where it is, unticked, and counts it
 // as decided; the pane says that the person rejected the candidates.
 TRIAL("Plan: None of them leaves the item where it is, and the pane says so") {
@@ -1297,6 +1329,24 @@ TRIAL("Plan: the pane shows the poster of a candidate on a screen of 30 rows") {
     ought(!fetched(images, {120, 29}));
     ought(!fetched({}, {120, 30}));
     ought(fetched(images, {120, 30}));
+}
+
+// A new library with nothing in it to tidy: the cursor starts on the library itself, and its
+// layouts stand open at once, so Enter takes the cursor to the present one.
+TRIAL("Plan: a new library with nothing to tidy opens its layouts under the cursor") {
+    Plan plan;
+
+    plan.library = Library{nooked("twa-wybor-okno-nowa-pusta"), Layout::jellyfin, Realm::film};
+
+    Planning stage{plan, std::nullopt};
+
+    stage.window->founded();
+
+    ought(anywhere(stage.seen(), "▾ New library: Films"));
+    ought(anywhere(stage.seen(), "● Jellyfin"));
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(anywhere(stage.seen(), "The library keeps the layout Jellyfin."));
 }
 
 // An item whose only step is an NFO stays where it is and says it carries an NFO. Among its files a

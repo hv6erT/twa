@@ -1,10 +1,13 @@
 #include "twa/panels.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "talcite/event.hpp"
@@ -301,12 +304,23 @@ TRIAL("Command line: Alt+Enter puts the name under the cursor, Ctrl+X P the pane
     ought(pressed(one, talcite::ui::Code::enter, ctrl));
     same(one.command()->text(), "cat a.txt " + twa::quoted("b c.txt") + " ");
 
-    // A folder on Windows has a colon and backslashes, which the shell's quotes keep together.
+    // The folder goes in quoted only when something in it needs the quotes; for `cmd` a backslash and
+    // a colon do not, for `sh` a slash does not.
+    const std::string path = talcite::fs::to_string(where);
+
 #ifdef _WIN32
-    const std::string folder = twa::quoted(talcite::fs::to_string(where));
+    constexpr std::string_view usual{"._-+@\\:"};
 #else
-    const std::string folder = talcite::fs::to_string(where);
+    constexpr std::string_view usual{"._-+,/@="};
 #endif
+
+    const bool plain = std::all_of(path.begin(), path.end(), [usual](char one) {
+        const auto code = static_cast<unsigned char>(one);
+
+        return code >= 0x80 || std::isalnum(code) != 0 || usual.find(one) != std::string_view::npos;
+    });
+
+    const std::string folder = plain ? path : twa::quoted(path);
 
     ought(pressed(one, U'x', ctrl));
     ought(pressed(one, U'p'));

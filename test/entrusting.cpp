@@ -322,6 +322,39 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
     settled(loop);
 }
 
+// A folder that twa founds as a library on its own offers its layout in the plan's first row only
+// until its first plan is carried out; carried out without the plan window, after the question, it
+// is settled as well, and Show gives the rest without that row.
+TRIAL("Certain items alone: a library founded on the way is settled by the run without the window") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    settings.set("shelf", "tidy", std::string{"certain"});
+
+    const stdfs::path root = nooked("twa-pewne-nowa");
+
+    put(root, "Alien (1979).mkv");
+    put(root, "solaris.mkv");
+
+    const auto source = solaris();
+
+    twa::ui::Panels one{settings, xml(), sourced(source)};
+
+    one.visit(one.left(), root);
+
+    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty(); }));
+    ought(tidied(loop, one) == Outcome::asked);
+    ought(clicked(*one.modals()->current(), "Carry out"));
+    ought(told(loop, one, "Tidied up 1 of 1 item."));
+    ought(clicked(*one.modals()->current(), "Show"));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+    ought(!anywhere(one.render({{0, 0}, {140, 30}}), "New library"));
+
+    one.modals()->close();
+    settled(loop);
+}
+
 TRIAL("Certain items alone: Don't ask again saves the consent, then no question, also after a restart") {
     talcite::Loop loop;
 

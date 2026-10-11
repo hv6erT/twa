@@ -53,12 +53,20 @@ std::size_t counted(const std::string& said) {
 
 // One word for the shell, quoted only when it needs it: a name of letters, digits and the usual
 // punctuation of file names goes in as it is, the way a person types it, and anything else in the
-// shell's quotes (`quoted`), so that a space or an asterisk does not split or expand it.
+// shell's quotes (`quoted`), so that a space or an asterisk does not split or expand it. The usual
+// punctuation differs: for `cmd` a comma and an equals sign split arguments, while a backslash and
+// a colon belong to every path.
 std::string shelled(std::string_view said) {
-    const auto plain = [](char one) {
+#ifdef _WIN32
+    constexpr std::string_view usual{"._-+@\\:"};
+#else
+    constexpr std::string_view usual{"._-+,/@="};
+#endif
+
+    const auto plain = [usual](char one) {
         const auto code = static_cast<unsigned char>(one);
 
-        return code >= 0x80 || (code < 128 && std::isalnum(code) != 0) || std::string_view{"._-+,/@="}.find(one) != std::string_view::npos;
+        return code >= 0x80 || (code < 128 && std::isalnum(code) != 0) || usual.find(one) != std::string_view::npos;
     };
 
     if (!said.empty() && std::all_of(said.begin(), said.end(), plain)) return std::string{said};
