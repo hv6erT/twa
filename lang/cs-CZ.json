@@ -721,6 +721,8 @@
     "turn": "Změna hodnoty výběru",
     "keyed": "  Na stránce Zkratky jsou alternativy za čárkou, dvě klávesy jedné zkratky za mezerou (Ctrl+X X); auto vezme klávesu jazyka a prázdné pole nechá akci jen v nabídce.",
     "restore": "Obnovení výchozí hodnoty nastavení",
+    "picks": "Na seznamu názvů (sloupce, zdroje): otevře jeho okno",
+    "moves": "V tom okně: posune položku; mezerník ji zapne nebo vypne",
     "unsift": "Vymazání pole Hledat, potom zavření",
     "sharing": "Sdílení",
     "shared": "  Sdílení dává filmy jinému počítači přímo, bez serveru mezi nimi.\n  Příkaz → Sdílet... vytvoří pozvánku z toho, co ukazujete v panelu:\n  druhy souborů, jak dlouho platí, kolik souborů, kolik dat, kolika\n  počítačům a jak rychle. Pozvánka má krátký kód štítek-slovo k\n  nadiktování; slovo nikdy nejde sítí — obě strany ho ověřují výměnou\n  hesla (CPace), takže z odposlechnutého rozhovoru kód uhodnout nelze.\n\n  Okno s kódem ukazuje adresy: v této síti stačí samotný kód, druhá\n  strana vás najde sama. Ze světa druhá strana potřebuje adresu; port\n  otevře router, pokud to umí. Když router dostane adresu, která není\n  veřejná (CGNAT), ze světa se sem nikdo nedostane — okno to řekne.\n\n  Příkaz → Pozvánky... je ukáže všechny: pozastavit, obnovit,\n  prodloužit o týden, odvolat (hned, i běžící stahování), ukázat kód,\n  zapomenout.\n\n  Příkaz → Přijaté... ukazuje, co berete od jiných. Přijmout\n  pozvánku... vezme kód, adresu (prázdná — hledat v této síti) a\n  filmovou knihovnu. Stahování běží na pozadí, i po zavření twa, a po\n  přestávce pokračuje tam, kde stálo. Do knihovny vloží, co přišlo,\n  přes plán, jako F5 do knihovny: rozpoznané, pojmenované podle\n  rozvržení, s NFO.\n\n  Přátelé jsou počítače, kterým věříte déle než na jednu pozvánku.\n  Příkaz → Přátelé... → Pozvat přítele... dá kód jako při sdílení;\n  druhá strana ho přidá přes Přidat kódem... — nebo zaškrtne Staňme se\n  i přáteli, když přijímá pozvánku, která to dovoluje. Obě strany pak\n  mají stejný dlouhý klíč a vidí stejný otisk k porovnání nahlas. Od\n  té chvíle kód není potřeba: Zavolat teď najde přítele na poslední\n  adrese nebo v této síti. Můj počítač označí váš druhý počítač;\n  Odebrat hned smaže klíč a řekne to druhé straně.\n\n  Schránky s přáteli fungují jako běžné, jen přes síť: Přátelé... →\n  Schránky... → Nová... navrhne příteli schránku s tímto koncem ve\n  složce aktivního panelu; přítel si vybere svůj konec přes Přijmout\n  zde. Soubory vždy zapisuje strana, ke které tečou: twa prohlédne\n  konec přítele, když vstoupíte do schránky nebo když přítel dá vědět,\n  že má něco nového, zeptá se jako obvykle a démon stáhne vybrané —\n  pak jdou soubory na místo s historií a vrácením. Ve Windows nese\n  každý soubor ze sítě značku původu.\n\n  Co přichází sítí, jde nejdřív přes síto: Možnosti → Sdílení říká,\n  jaké soubory nikdy nepřijímat (výchozí jsou programy a skripty) a\n  jak velký smí být největší soubor — takové soubory se ani nestahují.\n  Než soubory půjdou na místo, prohledá je antivirus systému (ve\n  Windows služba příloh, která volá Defender nebo jiný registrovaný\n  antivirus; v Linuxu ClamAV, pokud je) — sám, po dotazu, nebo vůbec.\n  Označený soubor zůstane v čekárně.\n",
@@ -1374,6 +1376,20 @@
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipedie",
     "imdb": "IMDb"
+  },
+  "columns": {
+    "name": "Jméno",
+    "size": "Velikost",
+    "written": "Čas změny",
+    "title": "Název",
+    "year": "Rok",
+    "genre": "Žánr",
+    "runtime": "Délka",
+    "rated": "Věková přístupnost",
+    "state": "Stav v knihovně"
+  },
+  "picker": {
+    "hint": "Mezerník položku zapíná a vypíná; Ctrl+↑ a Ctrl+↓ ji posouvají."
   },
   "stock": {
     "download": "Stáhnout",

@@ -715,6 +715,8 @@
     "turn": "Wert einer Auswahl ändern",
     "keyed": "  Auf der Seite Tastenkürzel stehen Alternativen nach einem Komma, die zwei Tasten einer Folge nach einem Leerzeichen (Ctrl+X X); auto nimmt die Taste der Sprache, ein leeres Feld lässt die Aktion nur im Menü.",
     "restore": "Standardwert der Einstellung wiederherstellen",
+    "picks": "Auf einer Namensliste (Spalten, Quellen): öffnet ihr Fenster",
+    "moves": "In diesem Fenster: verschiebt den Eintrag; Leertaste schaltet ihn ein oder aus",
     "unsift": "„Suchen“ leeren, dann schließen",
     "sharing": "Freigabe",
     "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne\n  Server dazwischen. Befehl → Freigeben... macht eine Einladung aus\n  dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie\n  viele Dateien, wie viele Daten, wie vielen Computern und wie\n  schnell. Die Einladung hat einen kurzen Code Etikett-Wort zum\n  Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit\n  einem Passwortaustausch (CPace), daher lässt sich der Code aus einem\n  belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Code zeigt Adressen: in diesem Netz genügt der\n  Code allein, die andere Seite findet Sie selbst. Aus der Welt\n  braucht die andere Seite die Adresse; den Port öffnet der Router,\n  wenn er es kann. Bekommt der Router eine Adresse, die nicht\n  öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das\n  Fenster sagt es.\n\n  Befehl → Einladungen... zeigt sie alle: anhalten, fortsetzen, um\n  eine Woche verlängern, widerrufen (sofort, auch ein laufendes\n  Laden), Code zeigen, vergessen.\n\n  Befehl → Empfangen... zeigt, was Sie von anderen nehmen. Einladung\n  annehmen... nimmt den Code, die Adresse (leer: in diesem Netz\n  suchen) und die Filmbibliothek. Das Laden läuft im Hintergrund, auch\n  nach dem Schließen von twa, und setzt nach einer Pause dort fort, wo\n  es stand. In die Bibliothek legt das Angekommene über den Plan ab,\n  wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung\n  vertrauen. Befehl → Freunde... → Freund einladen... gibt einen Code\n  wie beim Freigeben; die andere Seite fügt ihn mit Mit Code\n  hinzufügen... hinzu — oder hakt Auch Freunde werden an, wenn sie\n  eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann\n  denselben langen Schlüssel und sehen denselben Fingerabdruck, um ihn\n  laut zu vergleichen. Danach ist kein Code mehr nötig: Jetzt rufen\n  findet den Freund unter der letzten Adresse oder in diesem Netz.\n  Mein Computer kennzeichnet Ihren zweiten Computer; Entfernen löscht\n  den Schlüssel sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz:\n  Freunde... → Postfächer... → Neu... schlägt einem Freund ein\n  Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der\n  Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer\n  die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes\n  an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt\n  wie gewohnt, und der Dienst holt das Gewählte — dann kommen die\n  Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows\n  trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen →\n  Freigabe nennt Dateien, die nie angenommen werden (standardmäßig\n  Programme und Skripte), und die größte Datei — solche Dateien werden\n  gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft\n  sie der Virenschutz des Systems (unter Windows der Anlagendienst,\n  der Defender oder einen anderen registrierten Virenschutz ruft;\n  unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder\n  nie. Eine gemeldete Datei bleibt im Wartebereich.\n",
@@ -1358,6 +1360,20 @@
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipedia",
     "imdb": "IMDb"
+  },
+  "columns": {
+    "name": "Name",
+    "size": "Größe",
+    "written": "Änderungszeit",
+    "title": "Titel",
+    "year": "Jahr",
+    "genre": "Genre",
+    "runtime": "Laufzeit",
+    "rated": "Altersfreigabe",
+    "state": "Stand in der Bibliothek"
+  },
+  "picker": {
+    "hint": "Leertaste schaltet einen Eintrag ein oder aus; Strg+↑ und Strg+↓ verschieben ihn."
   },
   "stock": {
     "download": "Herunterladen",

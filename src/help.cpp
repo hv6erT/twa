@@ -110,11 +110,13 @@ constexpr std::array<Said, 5> chosen{{{"↑ ↓", "walk"},
 
 constexpr std::array<Said, 3> carded{{{"Tab", "aside"}, {"Shift+Tab", "back_aside"}, {"Esc", "shut"}}};
 
-constexpr std::array<Said, 6> optioned{{{"a-z", "sift"},
+constexpr std::array<Said, 8> optioned{{{"a-z", "sift"},
                                         {"↑ ↓", "flip"},
                                         {"← →", "turn"},
                                         {"Tab", "aside"},
                                         {"Ctrl+D", "restore"},
+                                        {"Enter", "picks"},
+                                        {"Ctrl+↑ ↓", "moves"},
                                         {"Esc", "unsift"}}};
 
 // A line ready to be written out: the keys as shown and the description's key in the translation.

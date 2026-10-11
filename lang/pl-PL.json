@@ -716,12 +716,14 @@
     "take": "Wybór kandydata",
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
-    "sift": "Wpisane w polu Find pokazuje pasujące ustawienia ze wszystkich stron",
+    "sift": "Wpisane w polu Szukaj pokazuje pasujące ustawienia ze wszystkich stron",
     "flip": "W polu Szukaj następna albo poprzednia strona, gdzie indziej następny albo poprzedni wiersz",
     "turn": "Zmiana wartości wyboru",
     "keyed": "  Na stronie Skróty zamienniki idą po przecinku, dwa klawisze jednego skrótu po spacji (Ctrl+X X); auto bierze klawisz języka, a puste pole zostawia czynność tylko w menu.",
     "restore": "Przywrócenie wartości domyślnej ustawienia",
-    "unsift": "Wyczyszczenie Find, potem zamknięcie",
+    "picks": "Na liście nazw (kolumny, źródła): otwiera jej okno",
+    "moves": "W tym oknie: przesuwa pozycję; Spacja ją włącza i wyłącza",
+    "unsift": "Wyczyszczenie pola Szukaj, potem zamknięcie",
     "sharing": "Udostępnianie",
     "shared": "  Udostępnianie daje filmy innemu komputerowi wprost, bez serwera\n  pośrodku. Polecenia → Udostępnij... robi zaproszenie z tego, co\n  wskazane w panelu: rodzaje plików, jak długo ważne, ile plików, ile\n  danych, ilu komputerom i jak szybko. Zaproszenie ma krótki kod\n  etykieta-słowo do podyktowania; słowo nigdy nie idzie siecią — obie\n  strony sprawdzają je wymianą hasła (CPace), więc z podsłuchanej\n  rozmowy kodu nie da się zgadnąć.\n\n  Okno z kodem pokazuje adresy: w tej sieci wystarczy sam kod, druga\n  strona znajdzie cię sama. Ze świata druga strona potrzebuje adresu;\n  port otwiera router, jeśli umie. Gdy router dostaje adres, który nie\n  jest publiczny (CGNAT), ze świata nikt tu nie wejdzie — okno to\n  powie.\n\n  Polecenia → Zaproszenia... pokazuje je wszystkie: wstrzymaj, wznów,\n  przedłuż o tydzień, odwołaj (od razu, także trwające pobieranie),\n  pokaż kod, zapomnij.\n\n  Polecenia → Przyjęte... pokazuje to, co bierzesz od innych. Przyjmij\n  zaproszenie... bierze kod, adres (puste — szukaj w tej sieci) i\n  bibliotekę filmów. Pobieranie idzie w tle, także po zamknięciu twa,\n  i wraca po przerwie od miejsca, w którym stanęło. Do biblioteki\n  wrzuca to, co przyszło, przez plan, jak F5 do biblioteki:\n  rozpoznane, nazwane według układu, z NFO.\n\n  Znajomi to komputery, którym ufasz dłużej niż na jedno zaproszenie.\n  Polecenia → Znajomi... → Zaproś znajomego... daje kod, jak przy\n  udostępnianiu; druga strona dodaje go przez Dodaj z kodem... — albo\n  zaznacza Zostańmy też znajomymi, przyjmując zaproszenie, które na to\n  pozwala. Obie strony mają wtedy ten sam długi klucz i widzą ten sam\n  odcisk do porównania na głos. Od tej chwili kod nie jest potrzebny:\n  Zawołaj teraz znajduje znajomego pod ostatnim adresem albo w tej\n  sieci. Mój komputer oznacza twój drugi komputer; Usuń od razu\n  wymazuje klucz i mówi o tym drugiej stronie.\n\n  Skrzynki ze znajomymi działają jak zwykłe, tylko przez sieć:\n  Znajomi... → Skrzynki... → Nowa... proponuje skrzynkę znajomemu, z\n  tym końcem w katalogu czynnego panelu; znajomy wybiera swój koniec\n  przez Przyjmij tutaj. Pliki zapisuje zawsze strona, do której płyną:\n  twa przegląda koniec znajomego, gdy wejdziesz do skrzynki albo gdy\n  znajomy da znać, że ma coś nowego, pyta jak zwykle, a demon pobiera\n  to, co wybrano — potem pliki idą na miejsce z historią i cofaniem.\n  Na Windows każdy plik, który przyszedł przez sieć, nosi znak\n  pochodzenia.\n\n  To, co przychodzi przez sieć, idzie najpierw przez sito: Opcje →\n  Udostępnianie mówią, jakich plików nigdy nie przyjmować (domyślnie\n  programy i skrypty), i jaki może być największy plik — takie pliki\n  nawet się nie pobierają. Zanim pliki trafią na miejsce, skanuje je\n  program antywirusowy systemu (na Windows usługa załączników, która\n  woła Defendera albo inny zarejestrowany program; na Linuksie ClamAV,\n  jeśli jest) — sam, po pytaniu albo wcale. Plik zgłoszony zostaje w\n  poczekalni.\n",
     "console": "Stara konsola Windows",
@@ -1374,6 +1376,20 @@
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipedia",
     "imdb": "IMDb"
+  },
+  "columns": {
+    "name": "Nazwa",
+    "size": "Rozmiar",
+    "written": "Czas modyfikacji",
+    "title": "Tytuł",
+    "year": "Rok",
+    "genre": "Gatunek",
+    "runtime": "Czas trwania",
+    "rated": "Kategoria wiekowa",
+    "state": "Stan w bibliotece"
+  },
+  "picker": {
+    "hint": "Spacja włącza i wyłącza pozycję; Ctrl+↑ i Ctrl+↓ ją przesuwają."
   },
   "stock": {
     "download": "Pobierz",

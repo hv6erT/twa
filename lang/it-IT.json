@@ -721,6 +721,8 @@
     "turn": "Cambiare il valore di una scelta",
     "keyed": "  Nella pagina Scorciatoie le alternative vanno dopo una virgola, i due tasti di una scorciatoia dopo uno spazio (Ctrl+X X); auto prende il tasto della lingua, un campo vuoto lascia l'azione solo nel menu.",
     "restore": "Ripristina il valore predefinito dell'impostazione",
+    "picks": "Su un elenco di nomi (colonne, fonti): apre la sua finestra",
+    "moves": "In quella finestra: sposta la voce; Spazio la attiva o disattiva",
     "unsift": "Svuota Trova, poi chiudi",
     "sharing": "Condivisione",
     "shared": "  La condivisione dà film a un altro computer direttamente, senza un\n  server in mezzo. Comando → Condividi... crea un invito da ciò che\n  indichi nel pannello: tipi di file, per quanto vale, quanti file,\n  quanti dati, per quanti computer e a quale velocità. L'invito ha un\n  codice breve etichetta-parola da dettare; la parola non viaggia mai\n  in rete — entrambe le parti la verificano con uno scambio di\n  password (CPace), quindi il codice non si indovina da una\n  conversazione ascoltata.\n\n  La finestra del codice mostra gli indirizzi: in questa rete basta il\n  codice, l'altra parte ti trova da sola. Dal mondo l'altra parte ha\n  bisogno dell'indirizzo; la porta la apre il router, se sa farlo. Se\n  il router riceve un indirizzo che non è pubblico (CGNAT), dal mondo\n  nessuno arriva qui — la finestra lo dice.\n\n  Comando → Inviti... li mostra tutti: sospendi, riprendi, proroga di\n  una settimana, revoca (subito, anche un download in corso), mostra\n  il codice, dimentica.\n\n  Comando → Ricevuti... mostra ciò che prendi dagli altri. Accetta\n  invito... prende il codice, l'indirizzo (vuoto: cerca in questa\n  rete) e la biblioteca di film. Il download prosegue in background,\n  anche dopo la chiusura di twa, e dopo una pausa riprende da dove si\n  era fermato. In biblioteca deposita ciò che è arrivato tramite il\n  piano, come F5 verso la biblioteca: riconosciuto, nominato secondo\n  lo schema, con NFO.\n\n  Gli amici sono computer di cui ti fidi oltre un singolo invito.\n  Comando → Amici... → Invita un amico... dà un codice, come la\n  condivisione; l’altra parte lo aggiunge con Aggiungi con codice... —\n  oppure spunta Diventare anche amici accettando un invito che lo\n  consente. Le due parti hanno allora la stessa chiave lunga e vedono\n  la stessa impronta da confrontare a voce. Da quel momento il codice\n  non serve: Chiama ora trova l’amico all’ultimo indirizzo o in questa\n  rete. Il mio computer segna il tuo secondo computer; Rimuovi\n  cancella subito la chiave e lo dice all’altra parte.\n\n  Le caselle con amici funzionano come quelle normali, attraverso la\n  rete: Amici... → Caselle... → Nuova... propone una casella a un\n  amico, con questo capo nella cartella del pannello attivo; l’amico\n  sceglie il suo con Accetta qui. I file li scrive sempre il lato\n  verso cui vanno: twa guarda il capo dell’amico quando entri nella\n  casella o quando l’amico avvisa di novità, chiede come al solito e\n  il servizio prende quanto scelto — poi i file vanno al loro posto\n  con cronologia e annullamento. Su Windows ogni file arrivato dalla\n  rete porta il segno della sua origine.\n\n  Ciò che arriva dalla rete passa prima da un setaccio: Opzioni →\n  Condivisione indica i file da non accettare mai (di base programmi e\n  script) e il file più grande — quei file non vengono neppure\n  scaricati. Prima che i file vadano al loro posto, li analizza\n  l’antivirus di sistema (su Windows il servizio allegati, che chiama\n  Defender o un altro antivirus registrato; su Linux ClamAV, se c’è) —\n  da solo, dopo aver chiesto o mai. Un file segnalato resta nella sala\n  d’attesa.\n",
@@ -1374,6 +1376,20 @@
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipedia",
     "imdb": "IMDb"
+  },
+  "columns": {
+    "name": "Nome",
+    "size": "Dimensione",
+    "written": "Ora di modifica",
+    "title": "Titolo",
+    "year": "Anno",
+    "genre": "Genere",
+    "runtime": "Durata",
+    "rated": "Classificazione per età",
+    "state": "Stato nella libreria"
+  },
+  "picker": {
+    "hint": "Spazio attiva o disattiva una voce; Ctrl+↑ e Ctrl+↓ la spostano."
   },
   "stock": {
     "download": "Scarica",

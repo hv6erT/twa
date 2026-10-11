@@ -29,6 +29,7 @@
 #include "twa/settings.hpp"
 #include "twa/shortcuts.hpp"
 
+#include "picker.hpp"
 #include "sights.hpp"
 #include "strokes.hpp"
 
@@ -181,13 +182,18 @@ int ellipses(const View& shown) {
     return made;
 }
 
-// The fields without the focus whose text is wider than the field: each of them ends with an
-// ellipsis on purpose, and that is no label cut short.
+// The fields without the focus whose text is wider than the field, and the rows of lists with names
+// longer than their room: each of them ends with an ellipsis on purpose, and that is no label cut
+// short.
 int resting(const talcite::ui::Node& under) {
     int made = 0;
 
     if (const auto* one = dynamic_cast<const talcite::ui::Field*>(&under);
         one != nullptr && !one->focused() && talcite::measured(one->text()).wide > one->area().size.wide)
+        ++made;
+
+    if (const auto* one = dynamic_cast<const twa::ui::Chooser*>(&under);
+        one != nullptr && talcite::measured(one->text()).wide > one->area().size.wide - 2)
         ++made;
 
     for (std::size_t at = 0; at < under.children().many(); ++at) made += resting(*under.children()[at]);
@@ -327,9 +333,9 @@ TRIAL("Options: arrows and show switch the page") {
     same(stage.window->shown(), std::string{"share"});
 }
 
-// Word lists on the pages: the columns of the panel and the shelf are a comma-separated field with
-// the value from the store; OK writes a vector. The columns have a vocabulary from the panel, so a
-// foreign word does not reach the file.
+// Word lists on the pages: the columns of the panel and the shelf stand under their names, with the
+// value from the store; OK writes a vector. The columns have a vocabulary from the panel, so a
+// foreign word does not reach the file. A list without a vocabulary is a field with commas.
 TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabulary guards the columns") {
     twa::Settings settings;
 
@@ -337,13 +343,13 @@ TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabula
 
     stage.window->show("panel");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "name, size, written"));
+    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Name, Size, Modify"));
 
     stage.window->show("shelf");
 
-    // A long label beside it leaves the field a dozen or so cells; it shows the start of the list,
+    // A long label beside it leaves the row a dozen or so cells; it shows the start of the list,
     // not its tail.
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "state, name"));
+    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "State in"));
 
     // Dropping into a library stands on the same page, as a choice.
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Copying into a library"));
@@ -357,6 +363,10 @@ TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabula
 
     same(settings.get<std::vector<std::string>>("panel", "columns"),
          (std::vector<std::string>{"name", "year"}));
+
+    stage.window->show("share");
+
+    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "*.exe, *.com"));
 
 }
 
@@ -929,6 +939,34 @@ TRIAL("Options: languages on the list under their own names") {
     ought(!anywhere(shown, "(xx-XX)"));
 }
 
+// The languages of descriptions from the sources stand under their own names with the code too, as
+// the languages of the program do; a code outside the list, written in the file, stands alone.
+TRIAL("Options: languages of descriptions under their own names") {
+    twa::Settings settings;
+
+    settings.set("metadata", "language", "uk-UA");
+
+    Stage stage{settings};
+
+    stage.window->show("metadata");
+
+    View shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, "Українська (uk-UA)"));
+    ought(anywhere(shown, "English (en-US)"));
+
+    settings.set("metadata", "fallback", "eo");
+
+    Stage other{settings};
+
+    other.window->show("metadata");
+
+    shown = other.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, "eo"));
+    ought(!anywhere(shown, "(eo)"));
+}
+
 // The hint line tells the default of the focused setting; the setting's row has only an asterisk.
 // With focus outside a setting, or with the default value, the plain hint shows.
 TRIAL("Options: the hint line tells the default of the focused setting") {
@@ -1038,6 +1076,54 @@ TRIAL("Options: the keys page has a field for every action, and OK writes it und
     same(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F2, Ctrl+K"});
     same(settings.get<std::string>("shortcuts", "panels", "menu"), std::string{});
     ought(!settings.changed("shortcuts", "panels", "move"));
+}
+
+// "auto" on the keys page says beside it which key it stands for, and a field without a key gets a
+// dash; both follow the draft as it is typed, and typing keeps the focus in the field.
+TRIAL("Options: auto shows its key beside the field, an action without a key a dash") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("shortcuts");
+
+    twa::ui::Setting<std::string>* card = keyed(stage, "card");
+    twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
+
+    ought(card != nullptr && copy != nullptr);
+
+    if (card == nullptr || copy == nullptr) return;
+
+    same(card->value(), std::string{"auto"});
+
+    // The screen row of the setting, on a screen tall enough for the whole page.
+    const auto line = [&stage](const twa::ui::Setting<std::string>& one) {
+        const View shown = stage.render({{0, 0}, {100, 200}});
+        const std::optional<talcite::ui::Area> there = one.screen_area();
+
+        return there.has_value() ? read(shown, there->at.y) : std::string{};
+    };
+
+    const std::string dash = "\xe2\x80\x94";
+
+    ought(line(*card).find("(Alt+C)") != std::string::npos);
+    ought(line(*copy).find(dash) == std::string::npos);
+    ought(line(*copy).find('(') == std::string::npos);
+
+    // Emptied by keys: the dash comes, and the field keeps the focus, so typing goes on in it.
+    card->focus();
+
+    for (int at = 0; at < 4; ++at) pressed(stage, talcite::ui::Code::backspace);
+
+    same(card->value(), std::string{});
+    ought(line(*card).find(dash) != std::string::npos);
+    ought(line(*card).find("(Alt+C)") == std::string::npos);
+
+    typed(stage, "auto");
+
+    same(card->value(), std::string{"auto"});
+    ought(line(*card).find("(Alt+C)") != std::string::npos);
+    ought(line(*card).find(dash) == std::string::npos);
 }
 
 // Keys that cannot be read get an exclamation mark, the hint line says why when the field has the

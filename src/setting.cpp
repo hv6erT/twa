@@ -16,10 +16,12 @@
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
+#include "talcite/view.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/settings.hpp"
 #include "twa/store.hpp"
+#include "picker.hpp"
 #include "text.hpp"
 
 namespace twa::ui {
@@ -35,12 +37,15 @@ namespace twa::ui {
 // The control follows the type: `bool` is a `Tick`, `int` a field of digits (with a range when one
 // is given), `std::string` a `Field`, or a `Select` when there is a list of words; a list of words
 // (`std::vector<std::string>`) is a wider field with comma-separated words, as on the item card, and
-// its list of values is then a dictionary rather than a choice. The row holds the label, the control
-// and an asterisk that appears only when the value differs from the built-in one, so a single glance
-// shows what the user changed; a value the window warns about has an exclamation mark in place of
-// the asterisk (`flagged`). What they would get back (`fallback`) is shown in the window's hint
-// line for the focused setting. The row itself has no room for it: a label, a 24-column field and the
-// built-in value do not fit in an 80-column window.
+// its list of values is then a dictionary rather than a choice. A list of words with labels for its
+// dictionary is chosen in a window instead (`Chooser` in the row, `Picker` above the page), with the
+// labels in place of the words. The row holds the label, the control and an asterisk that appears
+// only when the value differs from the built-in one, so a single glance shows what the user changed;
+// a value the window warns about has an exclamation mark in place of the asterisk (`flagged`). What
+// they would get back (`fallback`) is shown in the window's hint line for the focused setting. The
+// row itself has no room for it: a label, a 24-column field and the built-in value do not fit in an
+// 80-column window. A text field may have a word beside it that says what its value stands for
+// (`aside`), such as the key behind "auto".
 //
 // The value lives in the control as a draft: `value()` reads it from there, and only `apply(into)`
 // writes it into `Settings`. `restore()` brings back the built-in value, and it is the only kind of
@@ -92,8 +97,10 @@ struct Setting<T>::Held {
     std::shared_ptr<talcite::ui::Tick> tick;
     std::shared_ptr<talcite::ui::Field> field;
     std::shared_ptr<talcite::ui::Select> select;
+    std::shared_ptr<Chooser> chooser;
     std::shared_ptr<talcite::ui::Span> mark;
     std::shared_ptr<talcite::ui::Span> told;
+    std::shared_ptr<talcite::ui::Span> beside;
     bool flagged = false;
     bool stored = false;
 
@@ -104,12 +111,32 @@ struct Setting<T>::Held {
     T last{};
     T plain{};
 
+    // The words chosen in the window, for a list of words with labels; the control only shows them.
+    Words picked;
+
     // The setting's path in the store, as the store takes it.
     [[nodiscard]] std::vector<std::string_view> roaded() const {
         return {road.begin(), road.end()};
     }
 
     void built(talcite::ui::Node& owner, const T& given);
+
+    void picking(Setting<T>& owner);
+
+    // The words by their labels, joined with commas; a word without a label stands for itself.
+    [[nodiscard]] std::string named(const Words& these) const {
+        Words made;
+
+        for (const std::string& one : these) {
+            const auto found = std::find(options.begin(), options.end(), one);
+
+            made.push_back(found != options.end() && labels.size() == options.size()
+                               ? labels[static_cast<std::size_t>(found - options.begin())]
+                               : one);
+        }
+
+        return joined(made);
+    }
 
     // The value now in the control. A number field that is empty, holds only "-" or does not parse
     // gives the last known value, and a valid number is clamped to the range. A selection gives the
@@ -132,7 +159,7 @@ struct Setting<T>::Held {
                 return last;
             }
         } else if constexpr (std::is_same_v<T, Words>) {
-            Words made = split(field->text(), ',');
+            Words made = chooser ? picked : split(field->text(), ',');
 
             // A dictionary: known words stay and the rest are dropped, as a range clamps a number.
             if (!options.empty())
@@ -162,10 +189,15 @@ struct Setting<T>::Held {
         } else if constexpr (std::is_same_v<T, int>) {
             field->text(std::to_string(given));
         } else if constexpr (std::is_same_v<T, Words>) {
-            // The cursor goes to the start, so a field shorter than the list shows its beginning
-            // rather than its tail; next to a long label the field can be short.
-            field->text(joined(given));
-            field->cursor(0);
+            if (chooser) {
+                picked = given;
+                chooser->text(named(read()));
+            } else {
+                // The cursor goes to the start, so a field shorter than the list shows its beginning
+                // rather than its tail; next to a long label the field can be short.
+                field->text(joined(given));
+                field->cursor(0);
+            }
         } else {
             if (select) {
                 std::string which = given;
@@ -189,10 +221,15 @@ struct Setting<T>::Held {
 // about the stored value (`told`), so its field draws dots and the word stands after the mark.
 template <typename T>
 void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
+    // The words that outlive a rebuild (`told`, `beside`) leave the old row first: a node has one
+    // parent.
+    if (row) row->children().clear();
+
     row = std::make_shared<talcite::ui::Row>(2);
     tick.reset();
     field.reset();
     select.reset();
+    chooser.reset();
 
     row->children().add(std::make_shared<talcite::ui::Span>(label));
 
@@ -210,21 +247,45 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
 
         row->children().add(field);
     } else if constexpr (std::is_same_v<T, Words>) {
-        field = std::make_shared<talcite::ui::Field>(wordy);
-
         // A word list is wide, and next to a long label it would take the place of the mark after
         // it: the row hands its children what is left in turn. The field gives way instead, keeping
-        // the gap and the mark their three cells, and shows the start of the list (`shown`).
+        // the gap and the mark their three cells, and shows the start of the list (`shown`). The
+        // chooser of a list with labels gives way the same, but is as wide as a selection at most,
+        // so its mark stands in the column of theirs.
+        const int most = labels.empty() ? wordy : letters;
         const auto sized = std::make_shared<talcite::ui::Box>(
-            [](talcite::ui::Size room) { return talcite::ui::Size{std::clamp(room.wide - 3, 1, wordy), 1}; });
+            [most](talcite::ui::Size room) { return talcite::ui::Size{std::clamp(room.wide - 3, 1, most), 1}; });
 
-        sized->children().add(field);
+        if (!labels.empty()) {
+            chooser = std::make_shared<Chooser>();
+            sized->children().add(chooser);
+        } else {
+            field = std::make_shared<talcite::ui::Field>(wordy);
+            sized->children().add(field);
+        }
+
         row->children().add(sized);
     } else {
         if (options.empty()) {
             field = std::make_shared<talcite::ui::Field>(letters);
             field->concealed(told != nullptr);
-            row->children().add(field);
+
+            // The field gives way to the word beside it (`aside`), keeping the gap and the mark their
+            // three cells; without the word (an empty span opens no gap) it is as wide as a field
+            // always was. The word changes without a rebuild, so typing keeps the focus.
+            if (!beside) {
+                beside = std::make_shared<talcite::ui::Span>(std::string{});
+                beside->role("twa.setting.plain");
+            }
+
+            const auto sized = std::make_shared<talcite::ui::Box>([word = beside](talcite::ui::Size room) {
+                const int taken = talcite::measured(word->text()).wide;
+
+                return talcite::ui::Size{std::clamp(room.wide - 3 - taken - (taken > 0 ? 2 : 0), 1, letters), 1};
+            });
+
+            sized->children().add(field);
+            row->children().add(sized);
         } else {
             // The selection is as wide as a text field rather than its longest entry, so the
             // controls of a page stand in one even column with the drop-down mark in one place.
@@ -243,10 +304,50 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
 
     if (told) row->children().add(told);
 
+    if (beside) row->children().add(beside);
+
     owner.children().clear();
     owner.children().add(row);
 
     shown(given);
+}
+
+// The window of a list with labels, above the page: every word of the dictionary, the chosen ones
+// first in their order, then the rest in the dictionary's order. OK puts the window's answer into
+// the setting, which notifies as any change from the program does; Cancel leaves it alone. The
+// window holds the setting weakly, since the page may be rebuilt while it is open.
+template <typename T>
+void Setting<T>::Held::picking(Setting<T>& owner) {
+    if constexpr (std::is_same_v<T, Words>) {
+        const Words now = read();
+
+        std::vector<Pick> picks;
+
+        for (const std::string& one : now) picks.push_back(Pick{one, named({one}), true});
+
+        for (std::size_t at = 0; at < options.size(); ++at)
+            if (std::find(now.begin(), now.end(), options[at]) == now.end())
+                picks.push_back(Pick{options[at], at < labels.size() ? labels[at] : options[at], false});
+
+        // The label comes padded to the column of the page; the title of the window does not need
+        // the spaces.
+        const std::shared_ptr<Picker> window = picked_over(owner, trimmed(label), std::move(picks));
+
+        if (!window) return;
+
+        const std::weak_ptr<talcite::ui::Node> weak = owner.shared_from_this();
+        const Picker* self = window.get();
+
+        (void)window->on<talcite::ui::CloseEvent>([weak, self](talcite::ui::CloseEvent&) {
+            const auto kept = std::static_pointer_cast<Setting<T>>(weak.lock());
+
+            if (kept && self->chosen().has_value()) kept->value(*self->chosen());
+
+            return false;
+        });
+    } else {
+        (void)owner;
+    }
 }
 
 // Creates the setting at `road` (a section and a key at least), showing the stored value and
@@ -289,7 +390,14 @@ Setting<T>::Setting(const Settings& from, std::string label, std::vector<std::st
         return false;
     });
 
-    (void)on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    // The chooser of a list with labels asks for its window; any other pick may be a change.
+    (void)on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent& what) {
+        if (kept_->chooser && what.target() == kept_->chooser.get()) {
+            kept_->picking(*this);
+
+            return true;
+        }
+
         noted();
 
         return false;
@@ -310,19 +418,19 @@ void Setting<T>::options(std::vector<std::string> given) {
 // value ("16"). Without labels the list shows the values. A current value missing from the list is
 // added to it, so the user sees what is set, for example a skin whose file is gone.
 //
-// For a list of words the values form a dictionary, not a choice: the field stays a field, and
-// `value()` drops words outside it, so a typo in a column name does not reach the file. Labels do not
-// apply here. The current value is not added to the dictionary: the dictionary says what the panel
-// knows.
+// For a list of words the values form a dictionary, not a choice: `value()` drops words outside
+// it, so a typo in a column name does not reach the file. Without labels the field stays a field;
+// with them the list is chosen in a window, under the labels. The current value is not added to the
+// dictionary: the dictionary says what the panel knows.
 template <typename T>
 void Setting<T>::options(std::vector<std::string> given, std::vector<std::string> labels) {
     if constexpr (std::is_same_v<T, Words>) {
-        (void)labels;
-
-        kept_->options = std::move(given);
-        kept_->labels.clear();
+        if (labels.size() != given.size()) labels.clear();
 
         const T now = value();
+
+        kept_->options = std::move(given);
+        kept_->labels = std::move(labels);
 
         kept_->built(*this, now);
         hinted();
@@ -417,6 +525,13 @@ void Setting<T>::flagged(bool on) {
     hinted();
 }
 
+// A word after the mark that tells what the value stands for, such as the key behind "auto" on the
+// keys page; an empty word takes it away. Only a text field has the place for it.
+template <typename T>
+void Setting<T>::aside(std::string text) {
+    if (kept_->beside) kept_->beside->text(std::move(text));
+}
+
 // The label shown in front of the control.
 template <typename T>
 const std::string& Setting<T>::label() const {
@@ -505,22 +620,27 @@ void Setting<T>::revert(const Settings& from) {
 }
 
 // Focusing a setting focuses its control: the node itself does not take the focus, since it has no
-// way to answer keys; the `Tick`, the field or the selection does.
+// way to answer keys; the `Tick`, the field, the selection or the chooser does.
 template <typename T>
 void Setting<T>::focus() {
     if (kept_->tick) kept_->tick->focus();
     else if (kept_->select) kept_->select->focus();
+    else if (kept_->chooser) kept_->chooser->focus();
     else if (kept_->field) kept_->field->focus();
 }
 
-// The built-in value to show, or empty when the value matches it. For a choice with labels it is
-// given by its label, as in the list ("16 colors", not "16"); a value without a label stands for
-// itself.
+// The built-in value to show, or empty when the value matches it. For a choice or a list with
+// labels it is given by its labels, as in the list ("16 colors", not "16"); a value without a label
+// stands for itself.
 template <typename T>
 std::string Setting<T>::fallback() const {
     if (!differs()) return {};
 
     std::string said = spelled(plain());
+
+    if constexpr (std::is_same_v<T, Words>) {
+        if (!kept_->labels.empty()) said = kept_->named(plain());
+    }
 
     if constexpr (std::is_same_v<T, std::string>) {
         const auto found = std::find(kept_->options.begin(), kept_->options.end(), plain());

@@ -715,6 +715,8 @@
     "turn": "De waarde van een keuze wijzigen",
     "keyed": "  Op de pagina Sneltoetsen staan alternatieven na een komma, de twee toetsen van een reeks na een spatie (Ctrl+X X); auto neemt de toets van de taal, een leeg veld laat de actie alleen in het menu.",
     "restore": "Standaardwaarde van de instelling herstellen",
+    "picks": "Op een lijst met namen (kolommen, bronnen): opent het venster ervan",
+    "moves": "In dat venster: verplaatst het item; Spatie zet het aan of uit",
     "unsift": "“Zoeken” wissen, daarna sluiten",
     "sharing": "Delen",
     "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder\n  server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u\n  in het paneel aanwijst: soorten bestanden, hoe lang ze geldt,\n  hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe\n  snel. De uitnodiging heeft een korte code label-woord om voor te\n  lezen; het woord gaat nooit over het netwerk — beide kanten\n  controleren het met een wachtwoorduitwisseling (CPace), dus de code\n  valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de code toont adressen: in dit netwerk is de code\n  alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de\n  andere kant het adres nodig; de poort opent de router als hij dat\n  kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan\n  komt uit de wereld hier niemand — het venster zegt het.\n\n  Opdracht → Uitnodigingen... toont ze allemaal: pauzeren, hervatten,\n  een week verlengen, intrekken (meteen, ook een lopende download),\n  code tonen, vergeten.\n\n  Opdracht → Ontvangen... toont wat u van anderen neemt. Uitnodiging\n  aannemen... neemt de code, het adres (leeg: zoek in dit netwerk) en\n  de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na\n  het sluiten van twa, en gaat na een pauze verder waar het stond.\n  Naar de bibliotheek zet wat aankwam via het plan neer, zoals F5 naar\n  de bibliotheek: herkend, benoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging.\n  Opdracht → Vrienden... → Vriend uitnodigen... geeft een code, zoals\n  bij delen; de andere kant voegt hem toe met Toevoegen met code... —\n  of vinkt Ook vrienden worden aan bij het aannemen van een\n  uitnodiging die dat toestaat. Beide kanten hebben dan dezelfde lange\n  sleutel en zien dezelfde vingerafdruk om hardop te vergelijken.\n  Daarna is geen code meer nodig: Nu roepen vindt de vriend op het\n  laatste adres of in dit netwerk. Mijn computer markeert je tweede\n  computer; Verwijderen wist de sleutel meteen en zegt het de andere\n  kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk:\n  Vrienden... → Postvakken... → Nieuw... stelt een vriend een postvak\n  voor, met dit eind in de map van het actieve paneel; de vriend kiest\n  zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar\n  ze heen gaan: twa kijkt naar het eind van de vriend als je het\n  postvak opent of als de vriend iets nieuws meldt, vraagt zoals\n  altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op\n  hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk\n  bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties →\n  Delen noemt bestanden die nooit worden aangenomen (standaard\n  programma’s en scripts) en het grootste bestand — zulke bestanden\n  worden niet eens gehaald. Voordat bestanden op hun plek komen, scant\n  de virusscanner van het systeem ze (op Windows de bijlagedienst, die\n  Defender of een andere geregistreerde scanner aanroept; op Linux\n  ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld\n  bestand blijft in de wachtruimte.\n",
@@ -1358,6 +1360,20 @@
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipedia",
     "imdb": "IMDb"
+  },
+  "columns": {
+    "name": "Naam",
+    "size": "Omvang",
+    "written": "Wijzigingstijd",
+    "title": "Titel",
+    "year": "Jaar",
+    "genre": "Genre",
+    "runtime": "Speelduur",
+    "rated": "Leeftijdsclassificatie",
+    "state": "Staat in de bibliotheek"
+  },
+  "picker": {
+    "hint": "Spatie zet een item aan of uit; Ctrl+↑ en Ctrl+↓ verplaatsen het."
   },
   "stock": {
     "download": "Downloaden",

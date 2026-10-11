@@ -1,10 +1,12 @@
 #include "twa/preferences.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -182,21 +184,70 @@ std::pair<std::vector<std::string>, std::vector<std::string>> voiced(const std::
 
 // The languages of descriptions from the sources, written the way the sources want them: language
 // and country ("pl-PL"), because TMDB tells apart, for example, the Portuguese of Portugal and of
-// Brazil. The list is a choice to start with, not a limit: a value outside it, written in the file,
-// joins the list like any other.
-std::vector<std::string> tongues() {
-    return {"pl-PL", "en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "pt-PT",
-            "pt-BR", "cs-CZ", "sk-SK", "uk-UA", "ru-RU", "sv-SE", "nl-NL", "ja-JP", "zh-CN", "ko-KR"};
+// Brazil. Each goes under its own name with the code, as the languages of the program do,
+// "Deutsch (de-DE)": the name in its own language needs no translation, and the code tells the two
+// Englishes apart. The list is a choice to start with, not a limit: a value outside it, written in
+// the file, joins the list under its code.
+std::pair<std::vector<std::string>, std::vector<std::string>> tongues() {
+    static constexpr std::array<std::pair<const char*, const char*>, 18> known{{
+        {"pl-PL", "Polski"},     {"en-US", "English"},   {"en-GB", "English"},    {"de-DE", "Deutsch"},
+        {"fr-FR", "Français"},   {"es-ES", "Español"},   {"it-IT", "Italiano"},   {"pt-PT", "Português"},
+        {"pt-BR", "Português"},  {"cs-CZ", "Čeština"},   {"sk-SK", "Slovenčina"}, {"uk-UA", "Українська"},
+        {"ru-RU", "Русский"},    {"sv-SE", "Svenska"},   {"nl-NL", "Nederlands"}, {"ja-JP", "日本語"},
+        {"zh-CN", "简体中文"},   {"ko-KR", "한국어"},
+    }};
+
+    std::vector<std::string> codes;
+
+    for (const auto& [code, name] : known) codes.emplace_back(code);
+
+    auto [values, labels] = systemic(codes);
+
+    for (std::size_t at = 0; at < known.size(); ++at)
+        labels[at + 1] = std::string{known[at].second} + " (" + known[at].first + ")";
+
+    return {std::move(values), std::move(labels)};
 }
 
-// The values and labels of a source; a word list takes only the values, and the `none` source has
-// no dictionary.
+// The columns a panel knows, under their names from `Lang` (columns.<key>), so the page speaks the
+// language of the program rather than that of the settings file.
+std::pair<std::vector<std::string>, std::vector<std::string>> columned() {
+    const Lang& said = Lang::instance();
+
+    std::vector<std::string> values = Panel::columns();
+    std::vector<std::string> labels;
+
+    for (const std::string& one : values) labels.push_back(said.get("columns", one));
+
+    return {std::move(values), std::move(labels)};
+}
+
+// Sources under their names from `Lang` (sources.<id>, "TMDB", "IMDb"); a source the language files
+// do not name, such as one added later, stands under its id.
+std::pair<std::vector<std::string>, std::vector<std::string>> sourced(const std::vector<std::string>& ids) {
+    const Lang& said = Lang::instance();
+
+    std::vector<std::string> labels;
+
+    for (const std::string& one : ids) {
+        try {
+            labels.push_back(said.get("sources", one));
+        } catch (const std::out_of_range&) {
+            labels.push_back(one);
+        }
+    }
+
+    return {ids, std::move(labels)};
+}
+
+// The values and labels of a source; for a word list they are its dictionary, and the `none` source
+// has no dictionary.
 std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered one, const Offers& offers) {
     switch (one) {
         case Offered::none: return {};
         case Offered::skins: return plain(offers.skins);
         case Offered::languages: return voiced(offers.languages);
-        case Offered::tongues: return systemic(tongues());
+        case Offered::tongues: return tongues();
         case Offered::colors:
             return labeled("options",
                            {{"auto", "auto"}, {"mono", "mono"}, {"16", "ansi"}, {"256", "palette"}, {"rgb", "rgb"}});
@@ -207,11 +258,11 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
                                     {"size", "size"},
                                     {"written", "written"},
                                     {"none", "none"}});
-        case Offered::columns: return plain(Panel::columns());
+        case Offered::columns: return columned();
         case Offered::saves: return labeled("save", {{"safe", "safe"}, {"auto", "auto"}, {"direct", "direct"}});
         case Offered::drops: return labeled("drop", {{"place", "place"}, {"copy", "copy"}});
-        case Offered::films: return plain(offers.films);
-        case Offered::music: return plain(offers.music);
+        case Offered::films: return sourced(offers.films);
+        case Offered::music: return sourced(offers.music);
         case Offered::recognitions: return labeled("recognize", {{"ask", "ask"}, {"auto", "auto"}, {"menu", "menu"}});
         case Offered::tidies: return labeled("tidy", {{"plan", "plan"}, {"certain", "certain"}});
         case Offered::pictures:
@@ -226,8 +277,9 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
 }
 
 // The table of pages, in the order of the file. `libraries` is a list section and has no entries:
-// its page is the `Shelves` node. Word lists (`panel.columns`, `shelf.columns`) are a field with
-// comma-separated words; the columns have their dictionary from the panel.
+// its page is the `Shelves` node. Word lists with a dictionary (the columns of the panel and the
+// shelf, the sources of films and music) are chosen in a window, under the names of their words; a
+// list without one (`share.blocked`) is a field with comma-separated words.
 //
 // Pages exist only for what works: a setting whose feature is not there yet gets no row, and the
 // log has no page at all.
@@ -468,8 +520,9 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                 }
                 case Kind::list: {
                     const auto shaped = made<std::vector<std::string>>(settings, page, one, label);
+                    auto [values, labels] = offered(one.offered, offers);
 
-                    shaped->options(offered(one.offered, offers).first);
+                    shaped->options(std::move(values), std::move(labels));
 
                     node = shaped;
                     break;
@@ -585,8 +638,11 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     // The bottom as in every form: the hint on its own line, the buttons centered below it.
     const auto bottom = std::make_shared<talcite::ui::Row>(1);
 
+    // The default of a long list may not fit on the line; it ends with an ellipsis rather than a
+    // cut.
     kept_->hint = std::make_shared<talcite::ui::Span>(said.get("settings", "hint"));
     kept_->hint->role("twa.hint");
+    kept_->hint->elide(talcite::ui::Elide::right);
 
     const auto ok = std::make_shared<talcite::ui::Button>(said.get("dialog", "ok", "text"));
     const auto cancel = std::make_shared<talcite::ui::Button>(said.get("dialog", "cancel", "text"));
@@ -749,7 +805,7 @@ namespace {
 // Checks the draft of one screen's keys, as that screen would read it: a field that cannot be read
 // and two actions that want one key get an exclamation mark, and `warned` says why. The draft goes
 // into settings of its own, so nothing reaches the real ones before OK; a field that cannot be read
-// stays out of it, as the screen would ignore it too.
+// stays out of it, as the screen would ignore it too. Each field also gets the word beside it.
 template <typename Action>
 void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*, std::string>& warned) {
     const Lang& said = Lang::instance();
@@ -784,6 +840,23 @@ void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*
 
     for (const Keyed<Action>& one : fields)
         if (warned.contains(one.node.get())) one.node->flagged(true);
+
+    // Beside the field, what it stands for when the text does not say: the key behind "auto", as the
+    // language gives it and the clashes leave it, and a dash for an action without a key. Of several
+    // keys the first stands there, as on the key bar; the room beside a field is short.
+    constexpr const char* dash = "\xe2\x80\x94";
+
+    for (const Keyed<Action>& one : fields) {
+        const std::string now = trimmed(one.node->value());
+
+        if (now == "auto") {
+            const std::string got = keys.shown(one.act);
+
+            one.node->aside("(" + (got.empty() ? std::string{dash} : got) + ")");
+        } else {
+            one.node->aside(now.empty() ? std::string{dash} : std::string{});
+        }
+    }
 }
 
 // The first field of one screen's keys that cannot be read, or null.

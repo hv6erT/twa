@@ -35,6 +35,8 @@ public:
 
     void flagged(bool on);
 
+    void aside(std::string text);
+
     [[nodiscard]] const std::string& label() const;
 
     [[nodiscard]] const std::vector<std::string>& road() const;

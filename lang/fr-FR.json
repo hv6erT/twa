@@ -721,6 +721,8 @@
     "turn": "Changer la valeur d’une liste",
     "keyed": "  Sur la page Raccourcis, les variantes suivent une virgule, les deux touches d'un raccourci un espace (Ctrl+X X) ; auto prend la touche de la langue, un champ vide laisse l'action dans le menu seulement.",
     "restore": "Rétablir la valeur par défaut du réglage",
+    "picks": "Sur une liste de noms (colonnes, sources) : ouvre sa fenêtre",
+    "moves": "Dans cette fenêtre : déplace l’élément ; Espace l’active ou le désactive",
     "unsift": "Vider Chercher, puis fermer",
     "sharing": "Partage",
     "shared": "  Le partage donne des films à un autre ordinateur directement, sans\n  serveur entre les deux. Commande → Partager... crée une invitation\n  avec ce que vous désignez dans le panneau : types de fichiers, durée\n  de validité, combien de fichiers, combien de données, pour combien\n  d'ordinateurs et à quelle vitesse. L'invitation a un code court\n  étiquette-mot à dicter ; le mot ne passe jamais par le réseau — les\n  deux côtés le vérifient par un échange de mot de passe (CPace), donc\n  le code ne se devine pas d'une conversation écoutée.\n\n  La fenêtre du code montre des adresses : dans ce réseau, le code\n  seul suffit, l'autre côté vous trouve tout seul. Depuis le monde,\n  l'autre côté a besoin de l'adresse ; le port est ouvert par le\n  routeur s'il sait le faire. Si le routeur reçoit une adresse qui\n  n'est pas publique (CGNAT), personne n'arrive ici depuis le monde —\n  la fenêtre le dit.\n\n  Commande → Invitations... les montre toutes : suspendre, reprendre,\n  prolonger d'une semaine, révoquer (tout de suite, même un\n  téléchargement en cours), afficher le code, oublier.\n\n  Commande → Reçues... montre ce que vous prenez chez les autres.\n  Accepter une invitation... prend le code, l'adresse (vide : chercher\n  dans ce réseau) et la bibliothèque de films. Le téléchargement\n  continue en arrière-plan, même après la fermeture de twa, et reprend\n  après une pause là où il s'était arrêté. Dans la bibliothèque dépose\n  ce qui est arrivé via le plan, comme F5 vers la bibliothèque :\n  reconnu, nommé selon la disposition, avec NFO.\n\n  Les amis sont des ordinateurs auxquels vous faites confiance au-delà\n  d’une invitation. Commande → Amis... → Inviter un ami... donne un\n  code, comme le partage ; l’autre côté l’ajoute avec Ajouter avec un\n  code... — ou coche Devenir aussi amis en acceptant une invitation\n  qui le permet. Les deux côtés ont alors la même longue clé et voient\n  la même empreinte, à comparer à voix haute. Ensuite plus besoin de\n  code : Appeler trouve l’ami à la dernière adresse connue ou dans ce\n  réseau. Mon ordinateur marque votre second ordinateur ; Retirer\n  efface la clé aussitôt et prévient l’autre côté.\n\n  Les boîtes avec des amis marchent comme les boîtes ordinaires, à\n  travers le réseau : Amis... → Boîtes... → Nouvelle... propose une\n  boîte à un ami, avec ce bout dans le dossier du panneau actif ;\n  l’ami choisit le sien avec Accepter ici. Les fichiers sont toujours\n  écrits par le côté vers lequel ils vont : twa regarde le bout de\n  l’ami quand vous entrez dans la boîte ou quand l’ami signale du\n  nouveau, demande comme d’habitude, et le service récupère ce qui a\n  été choisi — puis les fichiers vont à leur place avec historique et\n  annulation. Sous Windows chaque fichier venu du réseau porte la\n  marque de son origine.\n\n  Ce qui arrive par le réseau passe d’abord par un tamis : Options →\n  Partage indique les fichiers jamais acceptés (programmes et scripts\n  par défaut) et le plus gros fichier — ces fichiers ne sont même pas\n  téléchargés. Avant que les fichiers aillent en place, l’antivirus du\n  système les analyse (sous Windows le service des pièces jointes, qui\n  appelle Defender ou un autre antivirus enregistré ; sous Linux\n  ClamAV, s’il est là) — tout seul, après question ou jamais. Un\n  fichier signalé reste dans la salle d’attente.\n",
@@ -1374,6 +1376,20 @@
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipédia",
     "imdb": "IMDb"
+  },
+  "columns": {
+    "name": "Nom",
+    "size": "Taille",
+    "written": "Date de modification",
+    "title": "Titre",
+    "year": "Année",
+    "genre": "Genre",
+    "runtime": "Durée",
+    "rated": "Classification",
+    "state": "État dans la bibliothèque"
+  },
+  "picker": {
+    "hint": "Espace active ou désactive un élément ; Ctrl+↑ et Ctrl+↓ le déplacent."
   },
   "stock": {
     "download": "Télécharger",
