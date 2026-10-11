@@ -10,6 +10,7 @@
 #include "talcite/dialog.hpp"
 #include "twa/lang.hpp"
 #include "twa/settings.hpp"
+#include "twa/stocks.hpp"
 
 namespace twa::ui {
 
@@ -18,6 +19,8 @@ struct Offers {
     std::vector<Spoken> languages{};
     std::vector<std::string> films{};
     std::vector<std::string> music{};
+    std::vector<Stocked> stocked{};
+    std::shared_ptr<const Restocks> restocks{};
 };
 
 class Preferences : public talcite::ui::Dialog {
@@ -43,6 +46,8 @@ public:
     [[nodiscard]] bool changed() const;
 
     [[nodiscard]] const std::optional<std::filesystem::path>& shelved() const;
+
+    [[nodiscard]] const std::optional<std::string>& stocked() const;
 
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;

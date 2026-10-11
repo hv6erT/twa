@@ -905,6 +905,7 @@
       "fallback": "Запасной язык",
       "films": "Источники фильмов",
       "music": "Источники музыки",
+      "stocks": "Локальные базы",
       "about": "Откуда берутся описания и на каком языке."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Википедия"
+    "wikipedia": "Википедия",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Загрузить",
+    "refresh": "Обновить",
+    "stop": "Остановить",
+    "none": "{}: локальной базы нет",
+    "made": "{}: база от {} · фильмы и сериалы: {}",
+    "region": "локальные названия: {}",
+    "old": "Базе больше {} дней; рекомендуется обновить.",
+    "fetching": "{}: загрузка {}/{}",
+    "reading": "{}: чтение {}/{}",
+    "writing": "{}: запись базы",
+    "ready": "База {} готова · фильмы и сериалы: {}",
+    "failed": "База {} не создана: {}",
+    "stopped": "База {}: создание остановлено",
+    "notes": {
+      "imdb": "Наборы данных IMDb для личного некоммерческого использования. Загрузка — около 0,7 ГБ; база занимает на диске до 1 ГБ."
+    }
   },
   "about": {
     "title": "О программе",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Музыка: данные MusicBrainz (CC0, жанры CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Обложки: Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Жанры от слушателей: ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Краткие описания: Википедия (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Краткие описания: Википедия (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Кандидаты: {}",

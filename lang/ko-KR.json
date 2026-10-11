@@ -905,6 +905,7 @@
       "fallback": "대체 언어",
       "films": "영화 소스(질의 순서)",
       "music": "음악 소스(질의 순서)",
+      "stocks": "로컬 데이터베이스",
       "about": "설명을 가져오는 곳과 언어."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "위키백과"
+    "wikipedia": "위키백과",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "다운로드",
+    "refresh": "새로 고침",
+    "stop": "중지",
+    "none": "{}: 로컬 데이터베이스 없음",
+    "made": "{}: {} 데이터베이스 · 영화 및 시리즈: {}",
+    "region": "현지 제목: {}",
+    "old": "데이터베이스가 {}일 이상 지났습니다. 새로 고침을 권장합니다.",
+    "fetching": "{}: 다운로드 {}/{}",
+    "reading": "{}: 읽기 {}/{}",
+    "writing": "{}: 데이터베이스 쓰기",
+    "ready": "{} 데이터베이스 준비됨 · 영화 및 시리즈: {}",
+    "failed": "{} 데이터베이스가 만들어지지 않음: {}",
+    "stopped": "{} 데이터베이스: 생성 중지됨",
+    "notes": {
+      "imdb": "개인적·비상업적 용도의 IMDb 데이터 세트. 다운로드는 약 0.7 GB이며 데이터베이스는 디스크에서 최대 1 GB를 차지합니다."
+    }
   },
   "about": {
     "title": "정보",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "음악 데이터 출처: MusicBrainz (CC0, 장르는 CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "커버 출처: Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "청취자 장르 출처: ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "요약 출처: Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "요약 출처: Wikipedia (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "후보: {}",

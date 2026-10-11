@@ -83,6 +83,9 @@ set(ADAPTERS_NLOHMANN ON CACHE BOOL "" FORCE)
 set(ADAPTERS_STB ON CACHE BOOL "" FORCE)
 set(ADAPTERS_TAGS ON CACHE BOOL "" FORCE)
 
+# Unpacking gzip for the IMDb data sets: miniz, vendored in talcite-adapters.
+set(ADAPTERS_MINIZ ON CACHE BOOL "" FORCE)
+
 # TLS for the metadata sources: Schannel, built into the system, on Windows; the distribution's
 # OpenSSL elsewhere. The user neither installs nor points to anything.
 if(WIN32)
@@ -143,6 +146,13 @@ target_link_libraries(twa-source-tvmaze PUBLIC twa-source-kit)
 add_library(twa-source-anilist STATIC sources/anilist/anilist.cpp sources/anilist/anilist.hpp)
 
 target_link_libraries(twa-source-anilist PUBLIC twa-source-kit)
+
+# The IMDb source reads a local base it builds from IMDb's data sets; the gzip of the data sets is
+# unpacked through talcite's `UnpackProvider` seam, which whoever assembles the program supplies.
+add_library(twa-source-imdb STATIC sources/imdb/imdb.cpp sources/imdb/imdb.hpp sources/imdb/base.cpp sources/imdb/base.hpp
+            sources/imdb/build.cpp)
+
+target_link_libraries(twa-source-imdb PUBLIC twa-source-kit)
 
 add_library(twa-source-wikidata STATIC sources/wikidata/wikidata.cpp sources/wikidata/wikidata.hpp)
 
@@ -208,8 +218,9 @@ endif()
 
 # The program is linked with the adapters pugixml (NFO), tags (music tags), stb (images in F3) and
 # TLS, and with the metadata sources; as above, whoever assembles the program supplies the seams.
-target_link_libraries(twa PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-anilist twa-source-wikidata twa-source-musicbrainz
-                      twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-tags talcite-stb ${TWA_TLS})
+target_link_libraries(twa PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-anilist twa-source-imdb twa-source-wikidata
+                      twa-source-musicbrainz twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-tags
+                      talcite-stb talcite-miniz ${TWA_TLS})
 
 # Languages, skins and images (the TMDB logo for the About window) are copied next to the
 # executable on every build. The program looks for them there when the user's directory lacks them,
@@ -226,8 +237,8 @@ add_custom_command(TARGET twa POST_BUILD
 # Installation (`cmake --install`): the program goes to `bin/` and the data to `share/twa/`, where
 # `paths::installed` looks for them relative to the program's directory, so an installation can be
 # moved as a whole. The twa license (GPL 3.0 or later) and the licenses of the code that goes into
-# the executable go with the program to `share/doc/twa/`: talcite and talcite-adapters, pugixml and
-# nlohmann/json (all MIT), and stb_image (MIT or public domain). The skins taken from Midnight
+# the executable go with the program to `share/doc/twa/`: talcite and talcite-adapters, pugixml,
+# nlohmann/json and miniz (all MIT), and stb_image (MIT or public domain). The skins taken from Midnight
 # Commander carry their license in `skins/`.
 include(GNUInstallDirs)
 
@@ -246,6 +257,8 @@ install(FILES "${TALCITE_ADAPTERS_DIR}/pugixml/third_party/LICENSE.md"
 
 install(FILES "${TALCITE_ADAPTERS_DIR}/nlohmann/third_party/LICENSE.MIT"
         DESTINATION "${CMAKE_INSTALL_DOCDIR}/nlohmann")
+
+install(FILES "${TALCITE_ADAPTERS_DIR}/miniz/third_party/LICENSE" DESTINATION "${CMAKE_INSTALL_DOCDIR}/miniz")
 
 if(TWA_TESTS)
   enable_testing()

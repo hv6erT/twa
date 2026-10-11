@@ -35,6 +35,7 @@
 #include "strokes.hpp"
 #include "dialogs.hpp"
 #include "shelves.hpp"
+#include "stocks.hpp"
 #include "text.hpp"
 
 namespace twa::ui {
@@ -74,7 +75,7 @@ namespace twa::ui {
 
 namespace {
 
-enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, heading };
+enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, heading, stocks };
 
 // One row of the table of pages: the key in the section, the type, and what the type needs: a range
 // for a number, a list of values with labels for a choice, a dictionary for a word list (without a
@@ -93,6 +94,8 @@ enum class Offered : std::uint8_t {
 // An entry lives under its page's section, or one level deeper, under `inner`: the keys of the
 // editor are shortcuts.editor.copy, and their labels settings.shortcuts.editor.copy. A heading
 // names a group of entries under the same inner level (`Kind::heading`, its text the group's title).
+// The local bases of the sources (`Kind::stocks`) are no setting but a part of the page with their
+// own heading and buttons (stocks.cpp), shown only when some source keeps a base.
 struct Entry {
     std::string_view key;
     Kind kind;
@@ -267,7 +270,8 @@ std::vector<Page> tabled() {
           {"language", Kind::choice, 0, 0, Offered::tongues},
           {"fallback", Kind::choice, 0, 0, Offered::tongues},
           {"films", Kind::list, 0, 0, Offered::films},
-          {"music", Kind::list, 0, 0, Offered::music}}},
+          {"music", Kind::list, 0, 0, Offered::music},
+          {"stocks", Kind::stocks}}},
         {"share",
          {{"autostart", Kind::flag},
           {"scan", Kind::choice, 0, 0, Offered::scans},
@@ -363,6 +367,7 @@ struct Preferences::Held {
     std::string found;
     bool changed = false;
     std::optional<std::filesystem::path> shelved;
+    std::optional<std::string> stocked;
 
     explicit Held(const Settings& given) : settings(given) {}
 };
@@ -397,11 +402,20 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         int widest = 0;
 
         for (const Entry& one : page.entries)
-            if (one.kind != Kind::heading) widest = std::max(widest, talcite::measured(labeled(said, page, one)).wide);
+            if (one.kind != Kind::heading && one.kind != Kind::stocks)
+                widest = std::max(widest, talcite::measured(labeled(said, page, one)).wide);
 
         for (const Entry& one : page.entries) {
             if (one.kind == Kind::heading) {
                 kept_->all.push_back(Made{page.section, {}, {}, std::make_shared<Heading>(labeled(said, page, one))});
+
+                continue;
+            }
+
+            if (one.kind == Kind::stocks) {
+                if (!offers.stocked.empty())
+                    kept_->all.push_back(Made{page.section, std::string{one.key}, labeled(said, page, one),
+                                              std::make_shared<Stocks>(offers.stocked, offers.restocks)});
 
                 continue;
             }
@@ -412,6 +426,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
             switch (one.kind) {
                 case Kind::heading: break;
+                case Kind::stocks: break;
                 case Kind::flag: node = made<bool>(settings, page, one, label); break;
                 case Kind::number: {
                     const auto shaped = made<int>(settings, page, one, label);
@@ -631,6 +646,20 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         const auto kept = shared_from_this();
 
         kept_->shelved = what.root();
+        kept_->changed = true;
+
+        close();
+
+        return true;
+    });
+
+    // Download, Refresh or Stop beside a local base: as with the libraries, the window remembers the
+    // source and closes as after OK; the screen applies the draft and then starts or stops the
+    // build.
+    (void)on<StockEvent>([this](StockEvent& what) {
+        const auto kept = shared_from_this();
+
+        kept_->stocked = what.id();
         kept_->changed = true;
 
         close();
@@ -909,6 +938,10 @@ bool Preferences::handle(talcite::ui::KeyEvent& what) {
 // The root for which the libraries page asks for the library window (empty means the directory of
 // the active panel); nothing when the window was closed otherwise.
 const std::optional<std::filesystem::path>& Preferences::shelved() const { return kept_->shelved; }
+
+// The source whose local base the Metadata page asks to build or to stop building; nothing when the
+// window was closed otherwise.
+const std::optional<std::string>& Preferences::stocked() const { return kept_->stocked; }
 
 // Brings every node back to the value in the settings, dropping the draft.
 void Preferences::revert() {

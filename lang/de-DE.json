@@ -905,6 +905,7 @@
       "fallback": "Ersatzsprache",
       "films": "Filmquellen (Folge)",
       "music": "Musikquellen (Folge)",
+      "stocks": "Lokale Datenbanken",
       "about": "Woher die Beschreibungen kommen und in welcher Sprache."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Wikipedia"
+    "wikipedia": "Wikipedia",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Herunterladen",
+    "refresh": "Aktualisieren",
+    "stop": "Anhalten",
+    "none": "{}: keine lokale Datenbank",
+    "made": "{}: Datenbank vom {} · Filme und Serien: {}",
+    "region": "lokale Titel: {}",
+    "old": "Die Datenbank ist älter als {} Tage; eine Aktualisierung wird empfohlen.",
+    "fetching": "{}: Herunterladen {}/{}",
+    "reading": "{}: Lesen {}/{}",
+    "writing": "{}: Schreiben der Datenbank",
+    "ready": "Datenbank {} bereit · Filme und Serien: {}",
+    "failed": "Datenbank {} nicht erstellt: {}",
+    "stopped": "Datenbank {}: Aufbau angehalten",
+    "notes": {
+      "imdb": "IMDb-Datensätze für die persönliche, nicht kommerzielle Nutzung. Der Download umfasst etwa 0,7 GB; die Datenbank belegt bis zu 1 GB auf dem Datenträger."
+    }
   },
   "about": {
     "title": "Über das Programm",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Musikdaten von MusicBrainz (CC0, Genres CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Cover vom Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Genres der Hörer von ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Zusammenfassungen aus Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Zusammenfassungen aus Wikipedia (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Kandidaten: {}",

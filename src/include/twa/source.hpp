@@ -1,9 +1,13 @@
 #pragma once
 
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -44,6 +48,41 @@ struct Candidate {
     friend bool operator==(const Candidate&, const Candidate&) = default;
 };
 
+struct Stock {
+    std::optional<std::chrono::sys_seconds> made{};
+    std::uint64_t entries = 0;
+    std::string region{};
+
+    friend bool operator==(const Stock&, const Stock&) = default;
+};
+
+class Stocking {
+public:
+    enum class Step : std::uint8_t { fetching, reading, writing };
+
+    void stepped(Step step, std::size_t part, std::size_t parts);
+
+    void watched(std::optional<talcite::Promise<talcite::net::Response>> download);
+
+    void shared(double share);
+
+    [[nodiscard]] Step step() const;
+
+    [[nodiscard]] std::size_t part() const;
+
+    [[nodiscard]] std::size_t parts() const;
+
+    [[nodiscard]] double share() const;
+
+private:
+    mutable std::mutex guard_;
+    Step step_ = Step::fetching;
+    std::size_t part_ = 0;
+    std::size_t parts_ = 0;
+    double share_ = 0;
+    std::optional<talcite::Promise<talcite::net::Response>> download_;
+};
+
 class SourceTrouble : public talcite::Trouble {
 public:
     enum class Why : std::uint8_t { keyless, refused, broken };
@@ -68,6 +107,9 @@ public:
     [[nodiscard]] virtual talcite::Promise<talcite::net::Response> get(talcite::net::Request request) = 0;
 
     [[nodiscard]] virtual talcite::Promise<talcite::net::Response> post(talcite::net::Request request);
+
+    [[nodiscard]] virtual talcite::Promise<talcite::net::Response> save(talcite::net::Request request,
+                                                                        std::filesystem::path into);
 };
 
 class Vault : public talcite::Provider {
@@ -105,6 +147,12 @@ public:
     [[nodiscard]] virtual talcite::Promise<Description> added(Card known, Tongue tongue);
 
     [[nodiscard]] virtual std::string address(const Card& one) const;
+
+    [[nodiscard]] virtual bool stocks() const;
+
+    [[nodiscard]] virtual talcite::Promise<Stock> stock();
+
+    [[nodiscard]] virtual talcite::Promise<Stock> restocked(Tongue tongue, std::shared_ptr<Stocking> progress);
 };
 
 [[nodiscard]] std::shared_ptr<Fetcher> fetcher(talcite::net::HttpClient client, std::string agent = {});

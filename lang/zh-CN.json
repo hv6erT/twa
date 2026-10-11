@@ -905,6 +905,7 @@
       "fallback": "备用语言",
       "films": "电影来源（按查询顺序）",
       "music": "音乐来源（按查询顺序）",
+      "stocks": "本地数据库",
       "about": "简介从哪里获取，使用哪种语言。"
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "维基百科"
+    "wikipedia": "维基百科",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "下载",
+    "refresh": "刷新",
+    "stop": "停止",
+    "none": "{}：无本地数据库",
+    "made": "{}：{} 的数据库 · 电影和剧集：{}",
+    "region": "本地标题：{}",
+    "old": "数据库已超过 {} 天，建议刷新。",
+    "fetching": "{}：正在下载 {}/{}",
+    "reading": "{}：正在读取 {}/{}",
+    "writing": "{}：正在写入数据库",
+    "ready": "{} 数据库已就绪 · 电影和剧集：{}",
+    "failed": "未能创建 {} 数据库：{}",
+    "stopped": "{} 数据库：已停止创建",
+    "notes": {
+      "imdb": "IMDb 数据集，仅供个人非商业用途。下载约 0.7 GB；数据库在磁盘上最多占用 1 GB。"
+    }
   },
   "about": {
     "title": "关于",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "音乐数据来自 MusicBrainz（CC0，流派为 CC BY-NC-SA）— https://musicbrainz.org",
     "coverart": "封面来自 Cover Art Archive— https://coverartarchive.org",
     "listenbrainz": "听众流派来自 ListenBrainz— https://listenbrainz.org",
-    "wikipedia": "摘要来自维基百科（CC BY-SA）— https://www.wikipedia.org"
+    "wikipedia": "摘要来自维基百科（CC BY-SA）— https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "候选：{}",

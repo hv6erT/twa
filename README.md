@@ -2,8 +2,9 @@
 
 twa is a two-panel terminal file manager in the style of Midnight Commander, made for film,
 series and music libraries. It tidies a library with a plan shown before every change, keeps a
-history that can be undone, and fetches metadata from TMDB, TVmaze, Wikidata, MusicBrainz and
-Wikipedia. It also shares files directly between computers, with no server in between.
+history that can be undone, and fetches metadata from TMDB, TVmaze, AniList, IMDb, Wikidata,
+MusicBrainz and Wikipedia. It also shares files directly between computers, with no server in
+between.
 
 twa runs on Windows (7 to 11), Linux, FreeBSD and macOS, in any terminal.
 
@@ -33,7 +34,9 @@ Libraries
 - Tidying up works for film and music libraries; books are not yet supported.
 
 Metadata sources
-- Films and series: TMDB, Wikidata, TVmaze (series) and Wikipedia.
+- Films and series: TMDB, Wikidata, TVmaze (series), AniList (anime), IMDb and Wikipedia.
+  IMDb answers from a local base built from its data sets, downloaded on demand in Options →
+  Metadata (about 0.7 GB to download, up to 1 GB on disk, for personal and non-commercial use).
 - Music: MusicBrainz, the Cover Art Archive, Wikidata, Wikipedia and ListenBrainz.
 - The order of sources can be changed in Options → Metadata. Answers are cached in the library.
 

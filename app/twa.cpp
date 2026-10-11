@@ -28,12 +28,14 @@
 #endif
 #include "anilist/anilist.hpp"
 #include "coverart/coverart.hpp"
+#include "imdb/imdb.hpp"
 #include "listenbrainz/listenbrainz.hpp"
 #include "musicbrainz/musicbrainz.hpp"
 #include "tmdb/tmdb.hpp"
 #include "tvmaze/tvmaze.hpp"
 #include "wikidata/wikidata.hpp"
 #include "wikipedia/wikipedia.hpp"
+#include "unpack.hpp"
 #include "xml.hpp"
 
 namespace {
@@ -83,8 +85,10 @@ int main(int count, char** given) {
 
     // The metadata sources: fetching over HTTP with the system's TLS, API keys from the settings (the
     // vault reads them on the loop, so it is created after the terminal, which sets the loop up), then
-    // TMDB, Wikidata, TVmaze and AniList for films (the last three need no key, TVmaze serves only
-    // series, AniList only anime), and MusicBrainz, Cover Art Archive and ListenBrainz for music.
+    // TMDB, Wikidata, TVmaze, AniList and IMDb for films (the last four need no key, TVmaze serves
+    // only series, AniList only anime, and IMDb answers from a local base built from its data sets,
+    // which it keeps in the cache folder and unpacks with miniz), and MusicBrainz, Cover Art Archive
+    // and ListenBrainz for music.
     // Wikipedia completes both, also without a key. The core knows only the `Source` seam; which
     // sources to ask, and in what order, is the domain's list in the settings: `metadata.films`,
     // `metadata.music`. The proxy comes from the environment variables (https_proxy, no_proxy), as in
@@ -106,6 +110,8 @@ int main(int count, char** given) {
         talcite::Seam<twa::shelf::Source>{twa::sources::wikidata::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::tvmaze::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::anilist::source(fetcher, twa::codecs::json())},
+        talcite::Seam<twa::shelf::Source>{twa::sources::imdb::source(
+            fetcher, talcite::Seam<talcite::UnpackProvider>{talcite::adapters::miniz::provider()}, twa::paths::cached() / "imdb")},
         talcite::Seam<twa::shelf::Source>{twa::sources::musicbrainz::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::coverart::source(fetcher)},
         talcite::Seam<twa::shelf::Source>{twa::sources::listenbrainz::source(fetcher, twa::codecs::json())},

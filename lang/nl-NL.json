@@ -905,6 +905,7 @@
       "fallback": "Reservetaal",
       "films": "Filmbronnen, volgorde",
       "music": "Muziekbronnen, volgorde",
+      "stocks": "Lokale databases",
       "about": "Waar de beschrijvingen vandaan komen en in welke taal."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Wikipedia"
+    "wikipedia": "Wikipedia",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Downloaden",
+    "refresh": "Vernieuwen",
+    "stop": "Stoppen",
+    "none": "{}: geen lokale database",
+    "made": "{}: database van {} · films en series: {}",
+    "region": "lokale titels: {}",
+    "old": "De database is ouder dan {} dagen; vernieuwen wordt aangeraden.",
+    "fetching": "{}: downloaden {}/{}",
+    "reading": "{}: lezen {}/{}",
+    "writing": "{}: database schrijven",
+    "ready": "Database {} klaar · films en series: {}",
+    "failed": "Database {} niet gemaakt: {}",
+    "stopped": "Database {}: opbouw gestopt",
+    "notes": {
+      "imdb": "IMDb-datasets voor persoonlijk, niet-commercieel gebruik. De download is ongeveer 0,7 GB; de database neemt tot 1 GB schijfruimte in."
+    }
   },
   "about": {
     "title": "Over",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Muziekgegevens van MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Hoezen van het Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Genres van luisteraars van ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Samenvattingen van Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Samenvattingen van Wikipedia (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Kandidaten: {}",

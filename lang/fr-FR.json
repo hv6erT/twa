@@ -905,6 +905,7 @@
       "fallback": "Langue de secours",
       "films": "Sources des films",
       "music": "Sources de musique",
+      "stocks": "Bases locales",
       "about": "D'où viennent les descriptions, et en quelle langue."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Wikipédia"
+    "wikipedia": "Wikipédia",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Télécharger",
+    "refresh": "Actualiser",
+    "stop": "Arrêter",
+    "none": "{} : aucune base locale",
+    "made": "{} : base du {} · films et séries : {}",
+    "region": "titres locaux : {}",
+    "old": "La base a plus de {} jours ; une actualisation est conseillée.",
+    "fetching": "{} : téléchargement {}/{}",
+    "reading": "{} : lecture {}/{}",
+    "writing": "{} : écriture de la base",
+    "ready": "Base {} prête · films et séries : {}",
+    "failed": "Base {} non créée : {}",
+    "stopped": "Base {} : création arrêtée",
+    "notes": {
+      "imdb": "Jeux de données IMDb pour un usage personnel et non commercial. Le téléchargement fait environ 0,7 Go ; la base occupe jusqu’à 1 Go sur le disque."
+    }
   },
   "about": {
     "title": "À propos",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Données musicales par MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Pochettes du Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Genres des auditeurs par ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Résumés de Wikipédia (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Résumés de Wikipédia (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Candidats : {}",

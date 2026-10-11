@@ -511,4 +511,14 @@ std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std
     return made;
 }
 
+// A title in the form used for comparison (`plain`), written in UTF-8: the key under which a source
+// with a local base looks titles up, so that its keys and our comparison agree.
+std::string plained(std::string_view title) {
+    std::string made;
+
+    for (const char32_t one : plain(title)) talcite::utf8::encode(one, made);
+
+    return made;
+}
+
 }

@@ -1,7 +1,11 @@
 #include "twa/source.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <exception>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -23,6 +27,14 @@ namespace twa::shelf {
 talcite::Promise<talcite::net::Response> Fetcher::post(talcite::net::Request) {
     return talcite::Promise<talcite::net::Response>{[](auto, auto reject) {
         reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "This fetcher does not send POST."}));
+    }};
+}
+
+// A download of the answer's body into a file (a data set of hundreds of megabytes). A fetcher that
+// only fetches refuses it, as it refuses a POST.
+talcite::Promise<talcite::net::Response> Fetcher::save(talcite::net::Request, std::filesystem::path) {
+    return talcite::Promise<talcite::net::Response>{[](auto, auto reject) {
+        reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "This fetcher does not download into files."}));
     }};
 }
 
@@ -58,6 +70,80 @@ bool Source::pictures(const Card&) const { return false; }
 // source does not know the card.
 std::string Source::address(const Card&) const { return {}; }
 
+// A local base: a source that keeps a copy of its data on the disk (the IMDb data sets) says yes
+// here, and the options window offers to download it and to refresh it. By default a source asks
+// over the network and keeps nothing.
+bool Source::stocks() const { return false; }
+
+// The state of the local base: when it was made and how many entries it holds; nothing made means
+// there is none. A source without a base has none.
+talcite::Promise<Stock> Source::stock() {
+    return talcite::Promise<Stock>{[](auto resolve, auto) { resolve(Stock{}); }};
+}
+
+// Builds the local base anew, reporting the progress in `progress`; the old base serves until the
+// new one is whole. A source without a base refuses.
+talcite::Promise<Stock> Source::restocked(Tongue, std::shared_ptr<Stocking>) {
+    return talcite::Promise<Stock>{[](auto, auto reject) {
+        reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::refused, "This source keeps no local base."}));
+    }};
+}
+
+// The progress of building a local base, written by the source's work on the pool and read by the
+// screen on every frame: the step (downloading, reading, writing), which part of how many (a data
+// set is one part), and the share of the step done. While a part downloads, the share is the
+// download's own progress, so the work does not have to wake up just to copy it over.
+void Stocking::stepped(Step step, std::size_t part, std::size_t parts) {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    step_ = step;
+    part_ = part;
+    parts_ = parts;
+    share_ = 0;
+}
+
+// The download whose progress stands for the share, or nothing once it is over.
+void Stocking::watched(std::optional<talcite::Promise<talcite::net::Response>> download) {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    download_ = std::move(download);
+}
+
+// The share of the current step done, between 0 and 1.
+void Stocking::shared(double share) {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    share_ = share;
+}
+
+// The current step.
+Stocking::Step Stocking::step() const {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    return step_;
+}
+
+// The current part, counted from 1; zero for a step that is not about one part.
+std::size_t Stocking::part() const {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    return part_;
+}
+
+// How many parts there are.
+std::size_t Stocking::parts() const {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    return parts_;
+}
+
+// The share of the current step done: the watched download's progress while there is one.
+double Stocking::share() const {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    return download_ ? download_->progress() : share_;
+}
+
 namespace {
 
 // talcite's `HttpClient` behind the seam, the default way of fetching. A User-Agent goes with every
@@ -89,6 +175,13 @@ public:
         request.body.clear();
 
         return client_.post(std::move(request), std::move(body));
+    }
+
+    // Downloads the body into the file with the User-Agent (`agented`); talcite's client streams it.
+    [[nodiscard]] talcite::Promise<talcite::net::Response> save(talcite::net::Request request, std::filesystem::path into) override {
+        agented(request);
+
+        return client_.save(std::move(request), std::move(into));
     }
 
 private:

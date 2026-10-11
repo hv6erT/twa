@@ -905,6 +905,7 @@
       "fallback": "Idioma de reserva",
       "films": "Fuentes de películas",
       "music": "Fuentes de música",
+      "stocks": "Bases locales",
       "about": "De dónde vienen las descripciones y en qué idioma."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Wikipedia"
+    "wikipedia": "Wikipedia",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Descargar",
+    "refresh": "Actualizar",
+    "stop": "Detener",
+    "none": "{}: sin base local",
+    "made": "{}: base del {} · películas y series: {}",
+    "region": "títulos locales: {}",
+    "old": "La base tiene más de {} días; se recomienda actualizarla.",
+    "fetching": "{}: descarga {}/{}",
+    "reading": "{}: lectura {}/{}",
+    "writing": "{}: escritura de la base",
+    "ready": "Base de {} lista · películas y series: {}",
+    "failed": "Base de {} no creada: {}",
+    "stopped": "Base de {}: creación detenida",
+    "notes": {
+      "imdb": "Conjuntos de datos de IMDb para uso personal y no comercial. La descarga ocupa unos 0,7 GB; la base ocupa hasta 1 GB en disco."
+    }
   },
   "about": {
     "title": "Acerca de",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Datos musicales de MusicBrainz (CC0, géneros CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Portadas del Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Géneros de los oyentes de ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Resúmenes de Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Resúmenes de Wikipedia (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Candidatos: {}",

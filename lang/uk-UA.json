@@ -905,6 +905,7 @@
       "fallback": "Запасна мова",
       "films": "Джерела фільмів",
       "music": "Джерела музики",
+      "stocks": "Локальні бази",
       "about": "Звідки беруться описи і якою мовою."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Вікіпедія"
+    "wikipedia": "Вікіпедія",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Завантажити",
+    "refresh": "Оновити",
+    "stop": "Зупинити",
+    "none": "{}: локальної бази немає",
+    "made": "{}: база від {} · фільми та серіали: {}",
+    "region": "локальні назви: {}",
+    "old": "Базі понад {} днів; рекомендовано оновити.",
+    "fetching": "{}: завантаження {}/{}",
+    "reading": "{}: читання {}/{}",
+    "writing": "{}: запис бази",
+    "ready": "База {} готова · фільми та серіали: {}",
+    "failed": "База {} не створена: {}",
+    "stopped": "База {}: створення зупинено",
+    "notes": {
+      "imdb": "Набори даних IMDb для особистого некомерційного використання. Завантаження — близько 0,7 ГБ; база займає на диску до 1 ГБ."
+    }
   },
   "about": {
     "title": "Про програму",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Музичні дані з MusicBrainz (CC0, жанри CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Обкладинки з Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Жанри від слухачів з ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Стислі описи з Вікіпедії (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Стислі описи з Вікіпедії (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Кандидати: {}",

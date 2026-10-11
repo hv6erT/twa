@@ -2,6 +2,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "twa/card.hpp"
@@ -31,5 +32,7 @@ struct Ranked {
 void completed(Card& into, const Card& from);
 
 [[nodiscard]] std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std::string> order);
+
+[[nodiscard]] std::string plained(std::string_view title);
 
 }

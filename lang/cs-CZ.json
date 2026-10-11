@@ -905,6 +905,7 @@
       "fallback": "Náhradní jazyk",
       "films": "Zdroje filmů (pořadí)",
       "music": "Zdroje hudby (pořadí)",
+      "stocks": "Místní databáze",
       "about": "Odkud se berou popisy a v jakém jazyce."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Wikipedie"
+    "wikipedia": "Wikipedie",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Stáhnout",
+    "refresh": "Obnovit",
+    "stop": "Zastavit",
+    "none": "{}: žádná místní databáze",
+    "made": "{}: databáze z {} · filmy a seriály: {}",
+    "region": "místní názvy: {}",
+    "old": "Databáze je starší než {} dní; doporučuje se obnovit.",
+    "fetching": "{}: stahování {}/{}",
+    "reading": "{}: čtení {}/{}",
+    "writing": "{}: zápis databáze",
+    "ready": "Databáze {} připravena · filmy a seriály: {}",
+    "failed": "Databáze {} nevznikla: {}",
+    "stopped": "Databáze {}: sestavení zastaveno",
+    "notes": {
+      "imdb": "Datové sady IMDb pro osobní a nekomerční použití. Stažení má asi 0,7 GB; databáze zabere na disku do 1 GB."
+    }
   },
   "about": {
     "title": "O programu",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Hudební data z MusicBrainz (CC0, žánry CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Obaly z Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Žánry od posluchačů z ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Shrnutí z Wikipedie (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Shrnutí z Wikipedie (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Kandidáti: {}",

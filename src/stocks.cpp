@@ -1,0 +1,220 @@
+#include "stocks.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <string>
+#include <utility>
+
+#include "talcite/row.hpp"
+#include "twa/lang.hpp"
+#include "text.hpp"
+
+// Local bases of the sources that keep one (the IMDb data sets): their state on the Metadata page
+// of the options, and the progress of a build at the right end of the hint line. The build itself is
+// the screen's (`Panels::restock`); these nodes only read it, frame by frame, from `Restocks`,
+// which the screen fills while a build runs and empties when it ends, and from the build's
+// `Stocking`, which the pool writes.
+//
+// The page lists every source with a base: what the base holds and from when, a note on what the
+// download costs, and one button that downloads the base, refreshes it, or stops the build under
+// way. Like Edit... on the Libraries page, the button goes through the screen, so it raises a
+// `StockEvent`; the options window remembers the source and closes as after OK, and the screen
+// starts or stops the build. A base older than `stale` days gets a sentence that a refresh is
+// advised: IMDb renews its data sets every day, but a month changes little in a film library.
+namespace twa::ui {
+
+namespace {
+
+constexpr int stale = 30;
+
+// The width of the bar in the hint line, as for file operations.
+constexpr int barred = 16;
+
+// Whether the build under way is the source's own.
+bool running(const Restocks& restocks, const std::string& id) { return restocks.now.has_value() && restocks.now->id == id; }
+
+}
+
+// The sentence of a build under way: which source, which step, which part of how many.
+std::string underway(const Restock& one) {
+    const Lang& said = Lang::instance();
+
+    const shelf::Stocking& progress = *one.progress;
+
+    const std::string part = std::to_string(progress.part());
+    const std::string parts = std::to_string(progress.parts());
+
+    switch (progress.step()) {
+        case shelf::Stocking::Step::fetching: return filled(said.get("stock", "fetching"), {one.name, part, parts});
+        case shelf::Stocking::Step::reading: return filled(said.get("stock", "reading"), {one.name, part, parts});
+        case shelf::Stocking::Step::writing: break;
+    }
+
+    return filled(said.get("stock", "writing"), {one.name});
+}
+
+// The page part with a heading and, for every source with a base, its state, its note and its
+// button.
+Stocks::Stocks(std::vector<Stocked> stocked, std::shared_ptr<const Restocks> restocks)
+    : restocks_(std::move(restocks)), rows_(std::make_shared<talcite::ui::Column>()) {
+    const Lang& said = Lang::instance();
+
+    const auto heading = std::make_shared<talcite::ui::Span>(said.get("settings", "metadata", "stocks"));
+
+    heading->role("twa.frame.title");
+
+    rows_->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    rows_->children().add(heading);
+
+    for (Stocked& one : stocked) {
+        const auto note = std::make_shared<talcite::ui::Span>(said.get("stock", "notes", one.id));
+
+        Line line{std::move(one), std::make_shared<talcite::ui::Span>(std::string{}), note,
+                  std::make_shared<talcite::ui::Button>(std::string{})};
+
+        line.state->wrapped(true);
+        line.note->wrapped(true);
+        line.note->role("twa.hint");
+
+        const auto row = std::make_shared<talcite::ui::Row>();
+
+        row->children().add(line.button);
+
+        rows_->children().add(line.state);
+        rows_->children().add(line.note);
+        rows_->children().add(row);
+
+        (void)line.button->on<talcite::ui::PickEvent>([this, id = line.stocked.id](talcite::ui::PickEvent&) {
+            StockEvent asked{id};
+
+            (void)trigger(asked);
+
+            return true;
+        });
+
+        lines_.push_back(std::move(line));
+    }
+
+    children().add(rows_);
+
+    refreshed();
+}
+
+// A base is no setting: nothing to write.
+void Stocks::apply(Settings&) const {}
+
+// Nor anything to bring back.
+void Stocks::revert(const Settings&) {}
+
+// A frame every 100 ms while a build runs, so its progress moves on the page.
+std::optional<std::chrono::milliseconds> Stocks::due() const {
+    if (!restocks_->now.has_value()) return std::nullopt;
+
+    return std::chrono::milliseconds{100};
+}
+
+// Reads the build under way before every frame.
+talcite::View Stocks::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    refreshed();
+
+    return Knob::paint(given, seen);
+}
+
+// The state and the button of every source: the build under way with its share and Stop; else the
+// base with its date, its size and its region, and Refresh, with the advice to refresh an old one;
+// else that there is none yet, and Download.
+void Stocks::refreshed() {
+    const Lang& said = Lang::instance();
+
+    for (Line& one : lines_) {
+        const Stocked& stocked = one.stocked;
+
+        if (running(*restocks_, stocked.id)) {
+            const auto percent = static_cast<int>(std::floor(std::clamp(restocks_->now->progress->share(), 0.0, 1.0) * 100.0));
+
+            one.state->text(underway(*restocks_->now) + " · " + std::to_string(percent) + "%");
+            one.button->text(said.get("stock", "stop"));
+
+            continue;
+        }
+
+        if (!stocked.stock.made) {
+            one.state->text(filled(said.get("stock", "none"), {stocked.name}));
+            one.button->text(said.get("stock", "download"));
+
+            continue;
+        }
+
+        const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(*stocked.stock.made);
+
+        std::string text = filled(said.get("stock", "made"),
+                                  {stocked.name, dated(std::chrono::year_month_day{day}), std::to_string(stocked.stock.entries)});
+
+        if (!stocked.stock.region.empty()) text += " · " + filled(said.get("stock", "region"), {stocked.stock.region});
+
+        if (std::chrono::system_clock::now() - *stocked.stock.made > std::chrono::days{stale})
+            text += " " + filled(said.get("stock", "old"), {std::to_string(stale)});
+
+        one.state->text(std::move(text));
+        one.button->text(said.get("stock", "refresh"));
+    }
+}
+
+// The hint line's part for a build: text and bar, like that of file operations.
+Restocking::Restocking(std::shared_ptr<const Restocks> restocks)
+    : restocks_(std::move(restocks)), text_(std::make_shared<talcite::ui::Span>(std::string{})),
+      bar_(std::make_shared<talcite::ui::Gauge>(barred)) {
+    text_->role("twa.hint");
+
+    children().add(text_);
+    children().add(bar_);
+}
+
+// The text and the bar.
+int Restocking::capacity() const { return 2; }
+
+// Nothing while no build runs; otherwise the text, a space and the bar.
+talcite::ui::Size Restocking::wants(talcite::ui::Size room) const {
+    if (!restocks_->now.has_value() || room.high <= 0) return {};
+
+    return {std::min(room.wide, talcite::measured(underway(*restocks_->now)).wide + 1 + barred), 1};
+}
+
+// A frame every 100 ms while a build runs.
+std::optional<std::chrono::milliseconds> Restocking::due() const {
+    if (!restocks_->now.has_value()) return std::nullopt;
+
+    return std::chrono::milliseconds{100};
+}
+
+// Reads the build on every frame. When the row is too narrow for both, the bar keeps its place at
+// the right and the text gives way on the left.
+talcite::View Restocking::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    talcite::View made{seen.size};
+
+    made.clear({{0, 0}, seen.size});
+
+    if (!restocks_->now.has_value() || given.wide <= 0 || given.high <= 0) return made;
+
+    text_->text(underway(*restocks_->now));
+    bar_->part(std::clamp(restocks_->now->progress->share(), 0.0, 1.0));
+
+    const int bar = std::min(barred, given.wide);
+    const int text = std::max(0, given.wide - bar - 1);
+
+    const std::array<talcite::ui::Area, 2> put{{{{0, 0}, {text, 1}}, {{given.wide - bar, 0}, {bar, 1}}}};
+    const std::array<std::shared_ptr<talcite::ui::Node>, 2> parts{text_, bar_};
+
+    for (std::size_t which = 0; which < 2; ++which) {
+        const talcite::ui::Area part = talcite::ui::Area::crossed(seen, put[which]);
+
+        made.draw(parts[which]->render(put[which], part - put[which].at), part.at - seen.at);
+    }
+
+    return made;
+}
+
+}

@@ -1,5 +1,6 @@
 #include "twa/preferences.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -40,7 +41,7 @@ using twa::ui::Preferences;
 namespace {
 
 // The window lives in curtains above the root, as in the program; otherwise it has no focus and no
-// keys. The root does what the screen does: after a close with OK it applies the changes to its
+// keys. It is offered a local base, so the Metadata page shows its part in every trial. The root does what the screen does: after a close with OK it applies the changes to its
 // `Settings&`, and when the libraries page asked for the `Library settings` window (`shelved`), it
 // remembers the root.
 struct Stage : talcite::ui::Root {
@@ -52,7 +53,11 @@ struct Stage : talcite::ui::Root {
     // Opens the Options window on the given settings and renders it once at 80×24.
     explicit Stage(twa::Settings& given)
         : settings(given),
-          window(std::make_shared<Preferences>(given, twa::ui::Offers{twa::skins::all().await(), twa::Lang::named().await()})) {
+          window(std::make_shared<Preferences>(
+              given, twa::ui::Offers{.skins = twa::skins::all().await(),
+                                     .languages = twa::Lang::named().await(),
+                                     .stocked = {twa::ui::Stocked{"imdb", "IMDb", {std::chrono::sys_days{std::chrono::year{2026} / 1 / 2}, 123, "PL"}}},
+                                     .restocks = std::make_shared<twa::ui::Restocks>()})) {
         children().add(modals);
         (void)render({{0, 0}, {80, 24}});
         modals->open(window);

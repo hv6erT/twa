@@ -149,8 +149,9 @@ twa::ui::About* about(twa::ui::Panels& one) {
 }
 
 // The window gives the program's name, and below it the metadata sources: the logo, the sentence TMDB
-// requires and the address, then the sentence the TVmaze license requires and the sentences on the
-// sources that need no key: Wikidata, MusicBrainz, the Cover Art Archive, ListenBrainz and Wikipedia.
+// requires and the address, then the sentence the TVmaze license requires, the sentence IMDb requires
+// and the sentences on the sources that need no key: AniList, Wikidata, MusicBrainz, the Cover Art
+// Archive, ListenBrainz and Wikipedia.
 // The logo is read from its file only when the window opens; until then the caption "TMDB" stands in.
 // The image takes three rows, below the program's name and the sources heading (with an empty row
 // between them) and above the TMDB sentence.
@@ -173,6 +174,7 @@ TRIAL("About: name, metadata sources, logo from the file and the TMDB sentence")
     ought(anywhere(first, "https://www.themoviedb.org"));
     ought(anywhere(first, "Series data from TVmaze (CC BY-SA) — https://www.tvmaze.com"));
     ought(anywhere(first, "Anime data from AniList — https://anilist.co"));
+    ought(anywhere(first, "Information courtesy of IMDb (https://www.imdb.com). Used with permission."));
     ought(anywhere(first, "Film, series and album data from Wikidata (CC0) — https://www.wikidata.org"));
     ought(anywhere(first, "Music data from MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org"));
     ought(anywhere(first, "Covers from the Cover Art Archive — https://coverartarchive.org"));

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 #include "talcite/skin.hpp"
@@ -95,6 +96,54 @@ talcite::View Strip::paint(Size given, Area seen) {
     drawn(*children()[0], {{0, 0}, {left, given.high}});
 
     if (right > 0) drawn(*children()[1], {{given.wide - right, 0}, {right, given.high}});
+
+    return made;
+}
+
+
+// The right end of the hint line when more than one kind of work reports its progress there (file
+// operations, the build of a local base): the parts stand side by side, two cells apart, each as
+// wide as it asks; a part with nothing to say takes no room and no gap. When the row is narrow, the
+// rightmost parts keep their room and the leftmost give way.
+int Tray::capacity() const { return 4; }
+
+// As wide as the parts that have something to say, with their gaps; one row.
+Size Tray::wants(Size room) const {
+    int wide = 0;
+
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) {
+        const int asked = one->wants(room).wide;
+
+        if (asked <= 0) continue;
+
+        wide += (wide > 0 ? 2 : 0) + asked;
+    }
+
+    return {std::min(wide, room.wide), wide > 0 ? std::min(1, room.high) : 0};
+}
+
+// Lays the parts out from the right end.
+talcite::View Tray::paint(Size given, Area seen) {
+    talcite::View made{seen.size};
+
+    made.clear({{0, 0}, seen.size});
+
+    int right = given.wide;
+
+    for (std::size_t which = children().many(); which-- > 0 && right > 0;) {
+        talcite::ui::Node& one = *children()[which];
+
+        const int asked = std::min(one.wants(given).wide, right);
+
+        if (asked <= 0) continue;
+
+        const Area where{{right - asked, 0}, {asked, given.high}};
+        const Area part = Area::crossed(seen, where);
+
+        made.draw(one.render(where, part - where.at), part.at - seen.at);
+
+        right -= asked + 2;
+    }
 
     return made;
 }

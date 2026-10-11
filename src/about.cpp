@@ -120,7 +120,8 @@ private:
 // The About window: the name and one sentence on what the program is, and below them "Metadata
 // sources", which is what the TMDB terms require: the logo (`Logo`), the sentence saying TMDB does
 // not endorse the program, and the site address. Below that come the sentence the TVmaze license
-// (CC BY-SA) requires, a sentence on AniList, which asks for none but should be visible, and one on
+// (CC BY-SA) requires, a sentence on AniList, which asks for none but should be visible, the
+// sentence IMDb requires of anyone using its data sets (in English, as IMDb words it), and one on
 // Wikidata: its data is CC0 and needs no attribution, but the source should be visible. Then one
 // sentence each on MusicBrainz (genres under CC BY-NC-SA), the Cover Art Archive, ListenBrainz and
 // Wikipedia (CC BY-SA). Under the name stands the version from CMake (`TWA_VERSION`). Under the
@@ -131,9 +132,10 @@ About::About(talcite::Seam<talcite::ImageProvider> images) : talcite::ui::Form(L
     const Lang& said = Lang::instance();
 
     // Everything is centered: the name and the sentence on the program, a divider with the sources
-    // heading, the logo, the TMDB sentence and the address. The TMDB sentence sets the width: it has
-    // to stand on one line, because that is how the attribution requirement reads, and everything
-    // else lines up against it.
+    // heading, the logo, the TMDB sentence and the address, and right below them the other sources,
+    // with no empty row, so the whole window fits a terminal of 24 rows. The TMDB sentence sets the
+    // width: it has to stand on one line, because that is how the attribution requirement reads, and
+    // everything else lines up against it.
     body()->children().add(centered(said.get("about", "name"), "twa.frame.title"));
     body()->children().add(centered(filled(said.get("about", "version"), {TWA_VERSION})));
     body()->children().add(centered(said.get("about", "what")));
@@ -146,9 +148,9 @@ About::About(talcite::Seam<talcite::ImageProvider> images) : talcite::ui::Form(L
     body()->children().add(std::make_shared<Logo>(std::move(images)));
     body()->children().add(centered(said.get("about", "notice")));
     body()->children().add(centered(said.get("about", "site")));
-    body()->children().add(spanned(" "));
     body()->children().add(centered(said.get("about", "tvmaze")));
     body()->children().add(centered(said.get("about", "anilist")));
+    body()->children().add(centered(said.get("about", "imdb")));
     body()->children().add(centered(said.get("about", "wikidata")));
     body()->children().add(centered(said.get("about", "musicbrainz")));
     body()->children().add(centered(said.get("about", "coverart")));

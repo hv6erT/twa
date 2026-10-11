@@ -39,6 +39,7 @@
 #include "twa/shelf.hpp"
 #include "twa/shortcuts.hpp"
 #include "twa/source.hpp"
+#include "twa/stocks.hpp"
 
 namespace twa::ui {
 
@@ -48,6 +49,13 @@ class Panels : public talcite::ui::Root {
 public:
     explicit Panels(Settings& settings, codecs::Readers readers = {}, std::vector<talcite::Seam<shelf::Source>> sources = {},
                     talcite::Seam<talcite::ImageProvider> images = {}, talcite::Seam<talcite::Clipboard> clipboard = {});
+
+    ~Panels() override;
+
+    Panels(const Panels&) = delete;
+    Panels& operator=(const Panels&) = delete;
+    Panels(Panels&&) = delete;
+    Panels& operator=(Panels&&) = delete;
 
     [[nodiscard]] const std::shared_ptr<Panel>& left() const { return left_; }
 
@@ -229,6 +237,8 @@ private:
 
     void open_options(std::string section = {});
 
+    void restock(const std::string& id);
+
     void tend(talcite::Promise<void> work, std::filesystem::path touched);
 
     [[nodiscard]] talcite::Promise<void> after_library_writes() const;
@@ -310,6 +320,8 @@ private:
     std::shared_ptr<Mailroom> mailroom_;
     std::shared_ptr<Shareroom> shareroom_;
     std::shared_ptr<Postroom> postroom_;
+
+    std::shared_ptr<Restocks> restocks_ = std::make_shared<Restocks>();
 };
 
 }

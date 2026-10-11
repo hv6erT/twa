@@ -905,6 +905,7 @@
       "fallback": "Język zapasowy",
       "films": "Źródła filmów",
       "music": "Źródła muzyki",
+      "stocks": "Bazy lokalne",
       "about": "Skąd biorą się opisy i w jakim języku."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Wikipedia"
+    "wikipedia": "Wikipedia",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Pobierz",
+    "refresh": "Odśwież",
+    "stop": "Zatrzymaj",
+    "none": "{}: brak bazy lokalnej",
+    "made": "{}: baza z {} · filmy i seriale: {}",
+    "region": "tytuły lokalne: {}",
+    "old": "Baza ma ponad {} dni; zalecane odświeżenie.",
+    "fetching": "{}: pobieranie {}/{}",
+    "reading": "{}: odczyt {}/{}",
+    "writing": "{}: zapis bazy",
+    "ready": "Baza {} gotowa · filmy i seriale: {}",
+    "failed": "Baza {} nie powstała: {}",
+    "stopped": "Baza {}: budowa przerwana",
+    "notes": {
+      "imdb": "Zbiory danych IMDb do użytku osobistego i niekomercyjnego. Pobranie to ok. 0,7 GB; baza zajmuje do 1 GB na dysku."
+    }
   },
   "about": {
     "title": "O programie",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Dane muzyki z MusicBrainz (CC0, gatunki CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Okładki z Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Gatunki od słuchaczy z ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Zarysy z Wikipedii (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Zarysy z Wikipedii (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Kandydaci: {}",

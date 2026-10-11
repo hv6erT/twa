@@ -905,6 +905,7 @@
       "fallback": "Fallback language",
       "films": "Film sources, in order",
       "music": "Music sources, in order",
+      "stocks": "Local bases",
       "about": "Where descriptions come from and in which language."
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "Wikipedia"
+    "wikipedia": "Wikipedia",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "Download",
+    "refresh": "Refresh",
+    "stop": "Stop",
+    "none": "{}: no local base",
+    "made": "{}: base of {} · films and series: {}",
+    "region": "local titles: {}",
+    "old": "The base is over {} days old; a refresh is advised.",
+    "fetching": "{}: downloading {}/{}",
+    "reading": "{}: reading {}/{}",
+    "writing": "{}: writing the base",
+    "ready": "{} base ready · films and series: {}",
+    "failed": "{} base not built: {}",
+    "stopped": "{} base: build stopped",
+    "notes": {
+      "imdb": "IMDb data sets, for personal and non-commercial use. The download is about 0.7 GB; the base takes up to 1 GB of disk."
+    }
   },
   "about": {
     "title": "About",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "Music data from MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "Covers from the Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "Listeners' genres from ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Outlines from Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "Outlines from Wikipedia (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "Candidates: {}",

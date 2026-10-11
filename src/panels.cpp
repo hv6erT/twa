@@ -64,6 +64,7 @@
 #include "mailroom.hpp"
 #include "postroom.hpp"
 #include "shareroom.hpp"
+#include "stocks.hpp"
 
 namespace twa::ui {
 
@@ -146,13 +147,17 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     hint_->elide(talcite::ui::Elide::right);
     command_->role("twa.command");
 
-    // The hint line: the panel's sentence on the left, the progress of file operations at the right
-    // end while something runs.
+    // The hint line: the panel's sentence on the left, and at the right end, while they run, the
+    // progress of file operations and of the build of a local base.
     const auto strip = std::make_shared<Strip>();
+    const auto tray = std::make_shared<Tray>();
+
+    tray->children().add(std::make_shared<Restocking>(restocks_));
+    tray->children().add(std::make_shared<Underway>(queue_->meter()));
 
     strip->role("twa.hint");
     strip->children().add(hint_);
-    strip->children().add(std::make_shared<Underway>(queue_->meter()));
+    strip->children().add(tray);
 
     column->children().add(split);
     column->children().add(strip);
@@ -1336,16 +1341,31 @@ void Panels::open_options(std::string section) {
     for (const talcite::Seam<shelf::Source>& one : sources_) {
         if (serves(one.provider(), shelf::Realm::film)) offers->films.emplace_back(one.provider().id());
         if (serves(one.provider(), shelf::Realm::music)) offers->music.emplace_back(one.provider().id());
+        if (one.provider().stocks())
+            offers->stocked.push_back(Stocked{std::string{one.provider().id()}, std::string{one.provider().name()}});
     }
+
+    offers->restocks = restocks_;
 
     talcite::Promise<void> skins =
         skins::all().then([offers](std::vector<std::string> made) { offers->skins = std::move(made); });
     talcite::Promise<void> languages =
         Lang::named().then([offers](std::vector<Spoken> made) { offers->languages = std::move(made); });
 
+    // The state of every local base is read on the pool too. Each reading writes only its own
+    // entry, which already stands in the list, so the readings do not get in each other's way.
+    std::vector<talcite::Promise<void>> stocks;
+
+    for (std::size_t at = 0; at < offers->stocked.size(); ++at)
+        for (const talcite::Seam<shelf::Source>& one : sources_)
+            if (one.provider().id() == offers->stocked[at].id)
+                stocks.push_back(one.provider().stock().then([offers, at](shelf::Stock made) { offers->stocked[at].stock = std::move(made); }));
+
     // A list of skins or languages that could not be read does not block the way to the options:
-    // the window opens with what arrived (`all_settled`) rather than not at all.
-    tend(talcite::Promise<void>::all_settled(std::move(skins), std::move(languages))
+    // the window opens with what arrived (`all_settled`) rather than not at all. Neither does the
+    // state of a local base; one that could not be read stands as none.
+    tend(talcite::Promise<void>::all_settled(std::move(skins), std::move(languages),
+                                             talcite::Promise<void>::all_settled(std::move(stocks)))
              .here()
              .then([this, offers, section] {
                  const std::string colored = settings_.get<std::string>("appearance", "colors");
@@ -1460,12 +1480,65 @@ void Panels::open_options(std::string section) {
                      if (const std::optional<std::filesystem::path>& root = kept->shelved(); root.has_value())
                          open_library(*root);
 
+                     if (const std::optional<std::string>& id = kept->stocked(); id.has_value()) restock(*id);
+
                      return false;
                  });
 
                  modals_->open(made);
              }),
          {});
+}
+
+// Download, Refresh or Stop beside a local base on the Metadata page. One build runs at a time,
+// in the background: the panels stay free, the progress stands in the hint line (`Restocking`), and
+// a sentence there says how it ended. Stop cancels the build; the source then leaves its old base
+// as it was. The language of the metadata says which region's titles the base keeps.
+void Panels::restock(const std::string& id) {
+    if (restocks_->now.has_value()) {
+        if (restocks_->now->id == id) restocks_->now->running.cancel();
+
+        return;
+    }
+
+    const auto found = std::find_if(sources_.begin(), sources_.end(),
+                                    [&id](const talcite::Seam<shelf::Source>& one) { return one.provider().id() == id; });
+
+    if (found == sources_.end()) return;
+
+    shelf::Source& source = found->provider();
+
+    const std::string name{source.name()};
+    const shelf::Tongue tongue{Lang::spoken(settings_.get<std::string>("metadata", "language")),
+                               Lang::spoken(settings_.get<std::string>("metadata", "fallback"))};
+
+    const auto progress = std::make_shared<shelf::Stocking>();
+
+    talcite::Promise<shelf::Stock> work = source.restocked(tongue, progress);
+
+    restocks_->now.emplace(Restock{id, name, progress, work});
+
+    tend(work.here()
+             .then([this, name](const shelf::Stock& made) {
+                 restocks_->now.reset();
+
+                 announce(filled(Lang::instance().get("stock", "ready"), {name, std::to_string(made.entries)}));
+             })
+             .fail([this, name](const std::exception& why) {
+                 restocks_->now.reset();
+
+                 const Lang& words = Lang::instance();
+
+                 announce(cancelled(why) ? filled(words.get("stock", "stopped"), {name})
+                                         : filled(words.get("stock", "failed"), {name, why.what()}));
+             }),
+         {});
+}
+
+// A build still under way is cancelled, so the pool, which the program waits for at the end, is not
+// held by it.
+Panels::~Panels() {
+    if (restocks_->now.has_value()) restocks_->now->running.cancel();
 }
 
 // F2: the user menu, in usermenu.cpp.

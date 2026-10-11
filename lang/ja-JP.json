@@ -905,6 +905,7 @@
       "fallback": "代替言語",
       "films": "映画のソース(問合せ順)",
       "music": "音楽のソース(問合せ順)",
+      "stocks": "ローカルデータベース",
       "about": "説明の取得元とその言語。"
     },
     "keys": {
@@ -1238,7 +1239,26 @@
     "musicbrainz": "MusicBrainz",
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
-    "wikipedia": "ウィキペディア"
+    "wikipedia": "ウィキペディア",
+    "imdb": "IMDb"
+  },
+  "stock": {
+    "download": "ダウンロード",
+    "refresh": "更新",
+    "stop": "停止",
+    "none": "{}: ローカルデータベースなし",
+    "made": "{}: {} のデータベース · 映画とシリーズ: {}",
+    "region": "ローカルタイトル: {}",
+    "old": "データベースは {} 日以上前のものです。更新を推奨します。",
+    "fetching": "{}: ダウンロード中 {}/{}",
+    "reading": "{}: 読み込み中 {}/{}",
+    "writing": "{}: データベース書き込み中",
+    "ready": "{} データベース準備完了 · 映画とシリーズ: {}",
+    "failed": "{} データベースは作成されませんでした: {}",
+    "stopped": "{} データベース: 作成を停止しました",
+    "notes": {
+      "imdb": "IMDb データセット (個人的・非商用の利用に限る)。ダウンロードは約 0.7 GB、データベースはディスク上で最大 1 GB を使用します。"
+    }
   },
   "about": {
     "title": "バージョン情報",
@@ -1257,7 +1277,8 @@
     "musicbrainz": "音楽データ: MusicBrainz (CC0、ジャンルは CC BY-NC-SA) — https://musicbrainz.org",
     "coverart": "カバー: Cover Art Archive — https://coverartarchive.org",
     "listenbrainz": "リスナーのジャンル: ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "概要: Wikipedia (CC BY-SA) — https://www.wikipedia.org"
+    "wikipedia": "概要: Wikipedia (CC BY-SA) — https://www.wikipedia.org",
+    "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
     "title": "候補: {}",
