@@ -25,7 +25,8 @@ File manager
 
 Libraries
 - A folder becomes a library of films, music or books, laid out for Plex, Jellyfin, Emby, Kodi or
-  a neutral scheme.
+  a neutral scheme. When tidying up founds one by itself, the first row of the plan offers the
+  other layouts.
 - Tidy up (Alt+T) shows a plan first: what waits for a decision, with its choices right in the list,
   then what is ready, and what stays put. Each item says in a word how sure the plan is of it.
   Nothing moves before you agree. The same window shows the sources' answers coming in, the run,

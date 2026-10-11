@@ -27,6 +27,8 @@ public:
 
     void stays();
 
+    void founded();
+
     void matching(std::shared_ptr<shelf::Tally> tally);
 
     void matched(shelf::Plan plan);

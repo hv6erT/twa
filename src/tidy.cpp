@@ -278,7 +278,9 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
 // A library from recognition, without a window: the film realm, the layout from the guess (neutral
 // without NFO), `.twa` on the disk, and after it an entry in the list of libraries in the settings.
 // Shared by Alt+U on a directory outside a library and by `shelf.recognize` set to auto on
-// entering. Runs on the loop, because it writes the settings.
+// entering. Runs on the loop, because it writes the settings. Nobody chose the layout, so the
+// library counts as new (`fresh_`) until its first plan is carried out: its plan window offers
+// the other layouts in the meantime.
 talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where, shelf::Inspection guess) {
     const codecs::Json json = codecs::json();
 
@@ -301,6 +303,8 @@ talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where
 
         set_libraries(settings_, list);
         Menus::stored(*this);
+
+        fresh_.insert(made.root);
 
         return made;
     });
@@ -884,6 +888,40 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
 
     dialog->stays();
 
+    // A library twa founded by itself shows as the first row of its plan, with the layouts as
+    // choices. Another layout founds it anew and tidying up starts again with it; a library that
+    // cannot be written says why.
+    if (tidying && fresh_.contains(dialog->plan().library.root)) {
+        dialog->founded();
+
+        (void)dialog->on<LaidEvent>([this, held](LaidEvent& what) {
+            const auto kept = held.lock();
+
+            if (!kept) return false;
+
+            const shelf::Library was = kept->plan().library;
+
+            shelf::Inspection guess;
+
+            guess.realm = was.realm;
+            guess.layout = what.layout();
+
+            kept->close();
+
+            tend(established(was.root, guess)
+                     .here()
+                     .then([this](const shelf::Library&) { open_tidy(); })
+                     .fail([this](const std::exception& why) {
+                         if (cancelled(why)) return;
+
+                         failed(*modals_, why.what());
+                     }),
+                 {});
+
+            return true;
+        });
+    }
+
     (void)dialog->on<ChosenEvent>([this, held, tidying](ChosenEvent&) {
         const auto kept = held.lock();
 
@@ -892,6 +930,9 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
         std::optional<shelf::Plan> chosen = kept->chosen();
 
         if (!chosen.has_value()) return false;
+
+        // The first plan carried out settles the library's layout.
+        fresh_.erase(kept->plan().library.root);
 
         if (!tidying) {
             carry(std::move(*chosen), 0, held);

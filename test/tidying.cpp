@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -409,6 +410,93 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
 
     ought(carry != nullptr && !carry->enabled());
 
+    ought(stored(loop, settings));
+}
+
+// A library that Alt+T founds by itself stands as the first row of its plan: the cursor on it opens
+// its layouts, the pane says what each does, and another layout founds the library anew and starts
+// tidying up again with it, with the row still there. The first plan carried out settles the
+// library, and the next tidying up has no such row.
+TRIAL("Tidy up: a library founded by Alt+T offers its layout in the first row") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-porzadek-uklad");
+
+    std::ofstream{where / "Alien (1979).mkv"} << "wideo";
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::PlanDialog>(loop, one));
+
+    const auto* first = one.modals()->current();
+    const auto screen = [&one] { return one.render({{0, 0}, {100, 30}}); };
+
+    ought(anywhere(screen(), "▸ New library: Films"));
+    ought(row(screen(), "New library: Films").find("layout: Neutral") != std::string::npos);
+    ought(anywhere(screen(), native("[x] Alien (1979).mkv")));
+
+    // Up past the group heading to the library: its layouts open under it.
+    ought(pressed(one, talcite::ui::Code::up));
+    ought(pressed(one, talcite::ui::Code::up));
+    ought(anywhere(screen(), "▾ New library: Films"));
+    ought(anywhere(screen(), "● Neutral"));
+    ought(anywhere(screen(), "○ Plex"));
+    ought(anywhere(screen(), "This folder became a library just now"));
+
+    // Enter goes to the present layout, which keeps everything as it is.
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(anywhere(screen(), "The library keeps the layout Neutral."));
+    ought(pressed(one, talcite::ui::Code::enter));
+    settled(loop);
+    ought(one.modals()->current() == first);
+    ought(anywhere(screen(), "The library keeps the layout Neutral."));
+
+    for (int step = 0; step < 4; ++step) ought(pressed(one, talcite::ui::Code::up));
+
+    ought(anywhere(screen(), "Tidying up starts anew with the layout Plex."));
+    ought(pressed(one, talcite::ui::Code::enter));
+
+    // A new plan window comes with the new layout in the row.
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return dynamic_cast<const twa::ui::PlanDialog*>(one.modals()->current()) != nullptr &&
+               row(seen, "New library: Films").find("layout: Plex") != std::string::npos && anywhere(seen, "Carry out 1");
+    }));
+
+    std::stringstream written;
+
+    written << std::ifstream{where / ".twa" / "library.json"}.rdbuf();
+
+    ought(written.str().find("\"plex\"") != std::string::npos);
+
+    const std::vector<twa::shelf::Library> listed =
+        twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries"));
+
+    same(listed.size(), std::size_t{1});
+    ought(listed.front().layout == twa::shelf::Layout::plex);
+
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
+    ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
+
+    one.modals()->close();
+    settled(loop);
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(!anywhere(screen(), "New library"));
+
+    one.modals()->close();
     ought(stored(loop, settings));
 }
 

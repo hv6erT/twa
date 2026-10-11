@@ -8,6 +8,7 @@
 #include "talcite/bytes.hpp"
 #include "talcite/child.hpp"
 #include "talcite/event.hpp"
+#include "twa/convention.hpp"
 #include "twa/history.hpp"
 #include "twa/order.hpp"
 
@@ -75,6 +76,16 @@ private:
 };
 
 class ChosenEvent : public talcite::ui::Event {};
+
+class LaidEvent : public talcite::ui::Event {
+public:
+    explicit LaidEvent(shelf::Layout layout) : layout_(layout) {}
+
+    [[nodiscard]] shelf::Layout layout() const { return layout_; }
+
+private:
+    shelf::Layout layout_;
+};
 
 class CarriedEvent : public talcite::ui::Event {
 public:

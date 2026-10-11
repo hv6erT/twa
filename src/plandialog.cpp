@@ -699,8 +699,13 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
 
 namespace {
 
-// What a row of the list stands for.
-enum class Kind : std::uint8_t { group, item, choice, file };
+// What a row of the list stands for: besides the groups and their items, a library founded just now
+// stands as the first row, with its layouts as choices.
+enum class Kind : std::uint8_t { group, item, choice, file, library, layout };
+
+// The layouts a new library can take, in the order its choices stand.
+constexpr std::array<shelf::Layout, 5> layouts{shelf::Layout::plex, shelf::Layout::jellyfin, shelf::Layout::emby,
+                                                shelf::Layout::kodi, shelf::Layout::neutral};
 
 // What a choice row does when taken.
 enum class Pick : std::uint8_t { candidate, none, search, keep, bin, version, replace, skip };
@@ -803,6 +808,11 @@ struct PlanDialog::Held {
     // list changes only with a choice, through `chosen`).
     std::set<std::size_t> unfolded;
     std::optional<std::size_t> opened;
+
+    // Whether the library was founded just now by twa, from its own guess (`founded`), and whether
+    // the cursor stands on it, so that its layouts stand open under it.
+    bool fresh = false;
+    bool laying = false;
     std::map<std::size_t, std::vector<shelf::Ranked>> found;
     std::set<std::size_t> widened;
 
@@ -1043,6 +1053,22 @@ struct PlanDialog::Held {
     [[nodiscard]] talcite::ui::TableRow rowed_line(const Line& line) const {
         const Lang& said = Lang::instance();
 
+        if (line.kind == Kind::library) {
+            const std::string realm = said.get("realm", std::string{shelf::name_of(plan.library.realm)});
+            const std::string laid = said.get("layout", std::string{shelf::convention(plan.library.layout).name});
+
+            return {talcite::ui::TableCell{(laying ? "▾ " : "▸ ") + filled(said.get("plan", "library", "row"), {realm}), "twa.plan.group"},
+                    talcite::ui::TableCell{filled(said.get("plan", "library", "laid"), {laid}), {}}, talcite::ui::TableCell{}};
+        }
+
+        if (line.kind == Kind::layout) {
+            const shelf::Layout one = layouts[line.index];
+            const std::string mark = one == plan.library.layout ? "    ● " : "    ○ ";
+
+            return {talcite::ui::TableCell{mark + said.get("layout", std::string{shelf::convention(one).name}), {}}, talcite::ui::TableCell{},
+                    talcite::ui::TableCell{}};
+        }
+
         if (line.kind == Kind::group) {
             const Grouping& mine = *std::find_if(groupings.begin(), groupings.end(),
                                                  [&line](const Grouping& each) { return each.group == line.group; });
@@ -1159,6 +1185,13 @@ struct PlanDialog::Held {
         lines.clear();
         rows->clear();
 
+        if (fresh) {
+            lines.push_back(Line{Kind::library});
+
+            if (laying && phase == Phase::choosing)
+                for (std::size_t at = 0; at < layouts.size(); ++at) lines.push_back(Line{Kind::layout, Group::decide, 0, Pick::candidate, at});
+        }
+
         for (const Grouping& one : groupings) {
             if (one.items.empty()) continue;
 
@@ -1180,8 +1213,9 @@ struct PlanDialog::Held {
 
         for (const Line& line : lines) rows->push_back(rowed_line(line));
 
-        steady = static_cast<int>(std::count_if(lines.begin(), lines.end(), [](const Line& one) { return one.kind != Kind::choice; }));
-        reach = 0;
+        steady = static_cast<int>(std::count_if(lines.begin(), lines.end(),
+                                                [](const Line& one) { return one.kind != Kind::choice && one.kind != Kind::layout; }));
+        reach = fresh && phase == Phase::choosing ? static_cast<int>(layouts.size()) : 0;
 
         for (const Grouping& one : groupings)
             if (one.open && one.group != Group::tidy)
@@ -1221,6 +1255,9 @@ struct PlanDialog::Held {
         if (aim) {
             if (const auto at = find([&aim](const Line& one) { return one == *aim; })) return *at;
 
+            if (aim->kind == Kind::library || aim->kind == Kind::layout)
+                if (const auto at = find([](const Line& one) { return one.kind == Kind::library; })) return *at;
+
             if (aim->kind != Kind::group)
                 if (const auto at = find([&aim](const Line& one) { return one.kind == Kind::item && one.item == aim->item; })) return *at;
 
@@ -1241,11 +1278,16 @@ struct PlanDialog::Held {
 
         std::optional<std::size_t> now = opened;
 
-        if (!line || line->kind == Kind::group) now.reset();
+        // On the new library its layouts open, as the choices of an item do.
+        const bool library = line && (line->kind == Kind::library || line->kind == Kind::layout);
+        const bool lay = library && phase == Phase::choosing;
+
+        if (!line || line->kind == Kind::group || library) now.reset();
         else if (line->item != opened) now = line->group == Group::decide && choosy(line->item) ? std::optional{line->item} : std::nullopt;
 
-        if (now != opened) {
+        if (now != opened || lay != laying) {
             opened = now;
+            laying = lay;
             built(line);
             shown();
         }
@@ -1259,12 +1301,13 @@ struct PlanDialog::Held {
     void shown() {
         const std::optional<std::size_t> at = table->which();
 
-        if (!opened || !at) return;
+        if ((!opened && !laying) || !at) return;
 
         std::optional<std::size_t> last;
 
         for (std::size_t one = 0; one < lines.size(); ++one)
-            if (lines[one].kind == Kind::choice && lines[one].item == *opened) last = one;
+            if ((opened && lines[one].kind == Kind::choice && lines[one].item == *opened) || (laying && lines[one].kind == Kind::layout))
+                last = one;
 
         if (!last) return;
 
@@ -1319,7 +1362,7 @@ struct PlanDialog::Held {
     [[nodiscard]] const shelf::Candidate* outlined_one() const {
         const std::optional<Line> line = current();
 
-        if (!line || line->kind == Kind::group) return nullptr;
+        if (!line || line->kind == Kind::group || line->kind == Kind::library || line->kind == Kind::layout) return nullptr;
 
         if (line->kind == Kind::choice && line->pick == Pick::candidate) return &offered(line->item)[line->index].candidate;
 
@@ -1352,6 +1395,26 @@ struct PlanDialog::Held {
             story->text(" ");
             outcome->text(" ");
             poster->clear();
+
+            return;
+        }
+
+        // The new library: what became of the folder, and what a layout among its choices does.
+        if (line->kind == Kind::library || line->kind == Kind::layout) {
+            about->text(said.get("plan", "library", "about"));
+            story->text(" ");
+            poster->clear();
+
+            if (line->kind == Kind::library) {
+                outcome->text(" ");
+
+                return;
+            }
+
+            const shelf::Layout one = layouts[line->index];
+            const std::string laid = said.get("layout", std::string{shelf::convention(one).name});
+
+            outcome->text(filled(said.get("plan", "library", one == plan.library.layout ? "kept" : "again"), {laid}));
 
             return;
         }
@@ -1851,6 +1914,24 @@ struct PlanDialog::Held {
             if (what.key().code() != talcite::ui::Code::left && what.key().code() != talcite::ui::Code::right) return false;
         }
 
+        // On the new library and its layouts: Enter and Space take the layout at the cursor, and the
+        // keys of the items do nothing.
+        if ((line->kind == Kind::library || line->kind == Kind::layout) && !what.mods().ctrl && !what.mods().alt) {
+            const char32_t letter = what.key().letter();
+
+            if (what.key().code() == talcite::ui::Code::enter || letter == U' ') {
+                entered(*line);
+
+                return true;
+            }
+
+            if (what.key().code() == talcite::ui::Code::left || what.key().code() == talcite::ui::Code::right || letter == U'/' ||
+                letter == U'+' || letter == U'-')
+                return true;
+
+            return false;
+        }
+
         if (what.mods().ctrl) {
             if (what.key().code() == talcite::ui::Code::down || what.key().code() == talcite::ui::Code::up) {
                 leapt(what.key().code() == talcite::ui::Code::down);
@@ -1917,6 +1998,26 @@ struct PlanDialog::Held {
     // group opens or closes.
     void entered(const Line& line) {
         if (phase != Phase::choosing && line.kind != Kind::group) return;
+
+        // On the new library the cursor goes to its present layout; a layout other than the present
+        // one is announced (`LaidEvent`) for the caller to found the library anew and plan again.
+        if (line.kind == Kind::library) {
+            const auto at = std::find(layouts.begin(), layouts.end(), plan.library.layout);
+
+            refreshed(Line{Kind::layout, Group::decide, 0, Pick::candidate, static_cast<std::size_t>(at - layouts.begin())});
+
+            return;
+        }
+
+        if (line.kind == Kind::layout) {
+            if (layouts[line.index] == plan.library.layout) return;
+
+            LaidEvent what{layouts[line.index]};
+
+            (void)owner->trigger(what);
+
+            return;
+        }
 
         if (line.kind == Kind::group) {
             folded(line.group, !grouping_of(line.group).open);
@@ -2441,6 +2542,17 @@ const shelf::Plan& PlanDialog::plan() const { return kept_->plan; }
 // The window stays open after Carry out: it announces the choice (`ChosenEvent`) and waits for the
 // run to show its progress (`running`) and its result (`finished`).
 void PlanDialog::stays() { kept_->staying = true; }
+
+// The plan's library was founded just now by twa from its own guess: it stands as the first row of
+// the list, its layouts as its choices, and taking another one is announced (`LaidEvent`).
+void PlanDialog::founded() {
+    Held& mine = *kept_;
+
+    mine.fresh = true;
+    mine.built(mine.current());
+    mine.table->first(0);
+    mine.told();
+}
 
 // The sources are being asked: the window shows the plan as it stands, with a bar of the answers
 // above it, and Abort; nothing can be chosen until the answers are in (`matched`).

@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -281,6 +282,7 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> scans_;
     std::array<std::optional<talcite::Promise<void>>, 2> proposals_;
     std::map<std::filesystem::path, shelf::Inspection> inspections_;
+    std::set<std::filesystem::path> fresh_;
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
     std::array<std::optional<talcite::Promise<void>>, 2> approaches_;
     std::vector<std::filesystem::path> shares_;
