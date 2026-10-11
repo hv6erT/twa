@@ -1451,6 +1451,7 @@
     },
     "room": "Zu wenig freier Platz in der Bibliothek: benötigt {}, frei {}, frei bleiben müssen {}.",
     "planning": "Eingang wird gesichtet...",
+    "ahead": "In die Bibliothek „{}“: zuerst der Plan, vorher geschieht nichts.",
     "plain": {
       "text": "Einfache Kopie",
       "key": "f"

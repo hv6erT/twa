@@ -1471,6 +1471,7 @@
     },
     "room": "Spazio libero insufficiente nella libreria: servono {}, liberi {}, devono restare liberi {}.",
     "planning": "Esame di ciò che arriva...",
+    "ahead": "Nella libreria «{}»: prima il piano, prima di esso non accade nulla.",
     "plain": {
       "text": "Copia semplice",
       "key": "C"

@@ -1471,6 +1471,7 @@
     },
     "room": "V knihovně není dost místa: potřeba {}, volno {}, volných musí zůstat {}.",
     "planning": "Prohlížení příchozího...",
+    "ahead": "Do knihovny „{}“: nejdřív plán, před ním se nic nestane.",
     "plain": {
       "text": "Prosté kopírování",
       "key": "P"

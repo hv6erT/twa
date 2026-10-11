@@ -1471,6 +1471,7 @@
     },
     "room": "Za mało miejsca w bibliotece: potrzeba {}, wolne {}, wolne musi zostać {}.",
     "planning": "Przeglądanie tego, co przychodzi...",
+    "ahead": "Do biblioteki „{}”: najpierw plan, przed nim nic się nie dzieje.",
     "plain": {
       "text": "Zwykłe kopiowanie",
       "key": "k"

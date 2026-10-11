@@ -32,6 +32,7 @@
 #include "twa/source.hpp"
 
 #include "image.hpp"
+#include "libraries.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -925,6 +926,67 @@ TRIAL("Drop in: F5 into a library opens the plan, Drop in puts the film in place
     ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
 
     one.modals()->close();
+    settled(loop);
+}
+
+// F5 towards a library known from the settings says under the field that the plan comes first, and
+// Enter opens it. Towards an ordinary folder, or with the setting for plain copies, the window has
+// no such sentence.
+TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-zapowiedz"};
+    const stdfs::path plain = nooked("twa-wrzut-zapowiedz-zwykly");
+
+    twa::set_libraries(settings, {ground.on});
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+
+    const std::string said = "Into the library “" + talcite::fs::to_string(ground.root.filename()) + "”: the plan comes first";
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), said));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::PlanDialog>(loop, one));
+
+    one.modals()->close();
+    settled(loop);
+
+    // The same window towards an ordinary folder says nothing of a plan.
+    one.visit(one.right(), plain);
+
+    ought(awaited(loop, [&one, &plain] { return one.right()->where() == plain; }));
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Copy file"));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Into the library"));
+    ought(pressed(one, talcite::ui::Code::escape));
+
+    // With plain copies set, a library is an ordinary target too.
+    settings.set("shelf", "drop", std::string{"copy"});
+
+    one.visit(one.right(), ground.root);
+
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Copy file"));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Into the library"));
+    ought(pressed(one, talcite::ui::Code::escape));
+
     settled(loop);
 }
 

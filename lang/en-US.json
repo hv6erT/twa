@@ -1451,6 +1451,7 @@
     },
     "room": "Not enough free space in the library: {} needed, {} free, {} must stay free.",
     "planning": "Looking at what comes in...",
+    "ahead": "Into the library “{}”: the plan comes first, nothing happens before it.",
     "plain": {
       "text": "Plain copy",
       "key": "l"

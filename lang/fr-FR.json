@@ -1471,6 +1471,7 @@
     },
     "room": "Espace libre insuffisant dans la bibliothèque : {} nécessaires, {} libres, {} doivent rester libres.",
     "planning": "Examen de ce qui arrive...",
+    "ahead": "Vers la bibliothèque « {} » : d’abord le plan, rien ne se passe avant.",
     "plain": {
       "text": "Copie simple",
       "key": "C"

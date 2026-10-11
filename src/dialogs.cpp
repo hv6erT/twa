@@ -87,6 +87,16 @@ Prompt::Prompt(std::string title, const std::string& prompt, const std::string& 
     });
 }
 
+// A sentence under the field, in the hint color and wrapped to the window: what the answer will
+// lead to.
+void Prompt::hinted(const std::string& text) {
+    const auto hint = std::make_shared<talcite::ui::Span>(text);
+
+    hint->role("twa.hint");
+    hint->wrapped(true);
+    body()->children().add(hint);
+}
+
 // The "go to" window: one field with a history, the places typed most recently under the arrow,
 // newest on top, like the field histories of Midnight Commander. The field starts with the active
 // panel's directory so it can be corrected instead of typed anew. The answer is text; the screen

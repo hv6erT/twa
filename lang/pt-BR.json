@@ -1471,6 +1471,7 @@
     },
     "room": "Espaço livre insuficiente na biblioteca: necessários {}, livres {}, devem ficar livres {}.",
     "planning": "Examinando o que chega...",
+    "ahead": "Para a biblioteca “{}”: primeiro o plano; antes dele nada acontece.",
     "plain": {
       "text": "Cópia simples",
       "key": "C"

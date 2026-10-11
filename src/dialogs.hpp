@@ -112,6 +112,8 @@ public:
 
     [[nodiscard]] bool changed() const { return changed_; }
 
+    void hinted(const std::string& text);
+
 private:
     std::shared_ptr<talcite::ui::Field> field_;
     std::string value_;

@@ -1451,6 +1451,7 @@
     },
     "room": "Te weinig vrije ruimte in de bibliotheek: nodig {}, vrij {}, vrij moet blijven {}.",
     "planning": "Bekijken wat er binnenkomt...",
+    "ahead": "Naar de bibliotheek ‘{}’: eerst het plan, daarvoor gebeurt er niets.",
     "plain": {
       "text": "Gewone kopie",
       "key": "G"
