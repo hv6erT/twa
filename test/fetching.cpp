@@ -320,8 +320,8 @@ TRIAL("Downloads: the whole invitation arrives byte for byte, and the word goes 
 
     const std::optional<Invitation> after = giving.invitation(invitation);
 
-    // An empty file is not sent as a piece, so it does not count against the file limit; it costs
-    // nothing.
+    // An empty file is only asked about, whether it is still empty, so it does not count against the
+    // file limit; it costs nothing.
     ought(after && after->use.files == 2 && after->use.persons.size() == 1);
 }
 
@@ -583,6 +583,31 @@ TRIAL("Downloads: a file changing all the time ends in a trouble") {
 
     ought(troubled);
     same(taker.stage(id), std::string{"waiting"});
+}
+
+// A file empty in the forest that gets its content while the rest comes is asked about at the end:
+// "changed" starts over, and the file arrives with its content, not empty.
+TRIAL("Downloads: a file empty when listed and written meanwhile does not arrive empty") {
+    const Film film = filmed("twa-pobieranie-pusty-zapisany");
+
+    written(film.folder / "Heat.mkv", ladder(8u << 20));
+    written(film.folder / "Heat.en.srt", "");
+
+    const Giving giving{film.root};
+    const auto [invitation, code] =
+        giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
+
+    const stdfs::path library = nooked("twa-pobieranie-pusty-zapisany-u-biorcy");
+    const Taker taker{nooked("twa-pobieranie-pusty-zapisany-biorca"), std::nullopt, std::chrono::milliseconds{60'000}};
+    const std::string id = taker.fetched(code, giving.address().spelled(), library);
+
+    std::this_thread::sleep_for(300ms);
+
+    written(film.folder / "Heat.en.srt", "1\n00:00:01,000 --> 00:00:02,000\nHeat\n");
+
+    ought(taker.reached(id, "done"));
+    same(inside(fetched_into(library, id) / "Heat.en.srt"), std::string{"1\n00:00:01,000 --> 00:00:02,000\nHeat\n"});
+    same(inside(fetched_into(library, id) / "Heat.mkv"), ladder(8u << 20));
 }
 
 TRIAL("Downloads: pause, stop and forget") {

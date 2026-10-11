@@ -425,14 +425,26 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         const stdfs::path where = fetching_in(*one) / one->files[at].shared.shown;
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        step(talcite::fs::make_folder(where.parent_path())
+        // The source is asked about the empty file as about a piece without bytes: a file caught
+        // empty in the forest while being written must not end up empty here, so "changed" starts
+        // over in a new talk, as for any piece.
+        step(visit->read(one->files[at].shared.index, 0, 1)
+                 .then([where](const talcite::Bytes&) { return talcite::fs::make_folder(where.parent_path()); })
                  .then([where] { return talcite::fs::write(where, talcite::Bytes{}); })
                  .on(loop)
                  .then([weak, which, at] {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->emptied(which, at + 1);
                  })
                  .fail([weak, which](const std::exception& why) {
-                     if (const std::shared_ptr<Held> self = weak.lock()) self->troubled(which, why.what());
+                     const std::shared_ptr<Held> self = weak.lock();
+
+                     if (!self) return;
+
+                     const auto* refusal = dynamic_cast<const Refused*>(&why);
+
+                     if (refusal == nullptr || refusal->reason() != "changed") return self->missed(which, why);
+
+                     self->changed(which);
                  }));
     }
 

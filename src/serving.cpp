@@ -797,8 +797,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
             // The first piece of a file for this person counts the file towards the limits, and only
             // then is it checked whether it fits. A file already started (also in an earlier session)
-            // can be finished.
-            fresh = !resumed(*invitation, one->person, placed.shared.shown);
+            // can be finished. An empty file costs nothing: the taker asks about it only to learn
+            // that it is still empty.
+            fresh = placed.shared.size > 0 && !resumed(*invitation, one->person, placed.shared.shown);
 
             if (fresh && !fits(*invitation, placed.shared.shown, placed.shared.size))
                 return replied(*one, Object{{"n", echo}, {"refused", Value{"exhausted"}}});
