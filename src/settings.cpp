@@ -149,7 +149,8 @@ constexpr const char* plain_text = R"({
     "language": "auto",
     "fallback": "en-US",
     "films": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb", "wikipedia"],
-    "music": ["musicbrainz", "coverart", "wikidata", "wikipedia", "listenbrainz"]
+    "music": ["musicbrainz", "coverart", "wikidata", "wikipedia", "listenbrainz"],
+    "spare": ["imdb"]
   },
   "keys": {
     "tmdb": ""

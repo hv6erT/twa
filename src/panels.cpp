@@ -758,7 +758,7 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
             const Lang& said = Lang::instance();
 
-            tell(side, filled(said.get("panel", "proposal"),
+            tell(side, filled(said.counted(positions, "panel", "proposal"),
                               {std::to_string(positions), shortcuts_.shown(Act::tidy)}));
 
             return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
@@ -1522,7 +1522,7 @@ void Panels::restock(const std::string& id) {
              .then([this, name](const shelf::Stock& made) {
                  restocks_->now.reset();
 
-                 announce(filled(Lang::instance().get("stock", "ready"), {name, std::to_string(made.entries)}));
+                 announce(filled(Lang::instance().counted(made.entries, "stock", "ready"), {name, std::to_string(made.entries)}));
              })
              .fail([this, name](const std::exception& why) {
                  restocks_->now.reset();

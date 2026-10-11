@@ -2,8 +2,10 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -40,6 +42,19 @@ public:
         return text(road, Reach::plain);
     }
 
+    template <typename... Keys>
+    [[nodiscard]] const std::string& counted(std::uint64_t many, const Keys&... keys) const {
+        static_assert(sizeof...(Keys) >= 1, "twa::Lang::counted: the path needs at least one part");
+
+        std::array<std::string_view, sizeof...(Keys) + 1> road{std::string_view{keys}..., std::string_view{}};
+
+        return numbered(road, many);
+    }
+
+    [[nodiscard]] static std::string_view form(std::string_view code, std::uint64_t many);
+
+    [[nodiscard]] static std::vector<std::string_view> forms(std::string_view code);
+
     [[nodiscard]] static talcite::Promise<std::vector<std::string>> all();
 
     [[nodiscard]] static talcite::Promise<std::vector<Spoken>> named();
@@ -58,10 +73,11 @@ private:
     Lang();
     ~Lang();
 
+    [[nodiscard]] const std::string& numbered(std::span<std::string_view> road, std::uint64_t many) const;
+
     std::string code_;
 };
 
 [[nodiscard]] std::string filled(std::string said, std::initializer_list<std::string_view> with);
-
 
 }

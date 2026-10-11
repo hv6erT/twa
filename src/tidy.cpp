@@ -258,6 +258,7 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
         if (found != sources.end() && !twice) made.sources.push_back(*found);
     }
 
+    made.spare = settings.get<std::vector<std::string>>("metadata", "spare");
     made.tongue = shelf::Tongue{Lang::spoken(settings.get<std::string>("metadata", "language")),
                                 Lang::spoken(settings.get<std::string>("metadata", "fallback"))};
     made.most = static_cast<std::size_t>(std::clamp(settings.get<int>("metadata", "results"), 1, 50));
@@ -696,8 +697,10 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided) {
                 const std::string done = std::to_string(tally->done.load());
                 const std::string whole = std::to_string(tally->whole.load());
 
-                std::string text = tally->halted.load() ? filled(said.get("plan", "halted"), {done, whole})
-                                                        : filled(said.get(branch(cause), "done"), {done, whole});
+                const std::size_t all = tally->whole.load();
+
+                std::string text = tally->halted.load() ? filled(said.counted(all, "plan", "halted"), {done, whole})
+                                                        : filled(said.counted(all, branch(cause), "done"), {done, whole});
 
                 // Without an entry nothing moved: there is nothing missed and nothing to undo.
                 if (entry && !entry->missed.empty())
@@ -1237,7 +1240,7 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                                                                          {std::to_string(walk->stopped->first),
                                                                           talcite::fs::to_string(walk->stopped->second)})
                                                   : walk->tally->halted.load()
-                                                      ? filled(said.get("history", "halted"),
+                                                      ? filled(said.counted(walk->later.size(), "history", "halted"),
                                                                {std::to_string(walk->at), std::to_string(walk->later.size())})
                                                       : filled(said.get("history", "returned"), {std::to_string(number)});
 

@@ -68,7 +68,7 @@ std::string phrased(const char* what, const std::vector<const talcite::fs::Entry
     if (these.size() == 1)
         return filled(said.get(what, these.front()->kind == talcite::fs::Kind::folder ? "directory" : "file"), {talcite::fs::to_string(these.front()->where.filename())});
 
-    return filled(said.get(what, "many"), {std::to_string(these.size())});
+    return filled(said.counted(these.size(), what, "many"), {std::to_string(these.size())});
 }
 
 }

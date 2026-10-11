@@ -173,7 +173,7 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
     kept.status->role("twa.hint");
 
     const std::string what = kept.scope.size() == 1 ? talcite::fs::to_string(kept.scope.front())
-                                                    : filled(said.get("invite", "items"), {std::to_string(kept.scope.size())});
+                                                    : filled(said.counted(kept.scope.size(), "invite", "items"), {std::to_string(kept.scope.size())});
 
     body()->children().add(std::make_shared<talcite::ui::Span>(filled(said.get("invite", "what"), {what})));
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("invite", "name")));

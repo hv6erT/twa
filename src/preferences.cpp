@@ -87,7 +87,7 @@ enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, headi
 // only when the window is built. Skins and languages lie on the disk, so the window does not read
 // them: it gets ready lists (`Offers`) from the screen, which read them on the pool.
 enum class Offered : std::uint8_t {
-    none, skins, languages, tongues, colors, glyphs, orders, columns, saves, drops, films, music, recognitions, tidies, pictures,
+    none, skins, languages, tongues, colors, glyphs, orders, columns, saves, drops, films, music, spares, recognitions, tidies, pictures,
     sizes, units, prefixes, scans
 };
 
@@ -189,6 +189,17 @@ std::vector<std::string> tongues() {
             "pt-BR", "cs-CZ", "sk-SK", "uk-UA", "ru-RU", "sv-SE", "nl-NL", "ja-JP", "zh-CN", "ko-KR"};
 }
 
+// The names of both lists, each once, in the order they come: the sources of films, then those of
+// music that are not among them.
+std::vector<std::string> united(const std::vector<std::string>& one, const std::vector<std::string>& two) {
+    std::vector<std::string> made = one;
+
+    for (const std::string& name : two)
+        if (std::find(made.begin(), made.end(), name) == made.end()) made.push_back(name);
+
+    return made;
+}
+
 // The values and labels of a source; a word list takes only the values, and the `none` source has
 // no dictionary.
 std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered one, const Offers& offers) {
@@ -212,6 +223,7 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
         case Offered::drops: return labeled("drop", {{"place", "place"}, {"copy", "copy"}});
         case Offered::films: return plain(offers.films);
         case Offered::music: return plain(offers.music);
+        case Offered::spares: return plain(united(offers.films, offers.music));
         case Offered::recognitions: return labeled("recognize", {{"ask", "ask"}, {"auto", "auto"}, {"menu", "menu"}});
         case Offered::tidies: return labeled("tidy", {{"plan", "plan"}, {"certain", "certain"}});
         case Offered::pictures:
@@ -271,6 +283,7 @@ std::vector<Page> tabled() {
           {"fallback", Kind::choice, 0, 0, Offered::tongues},
           {"films", Kind::list, 0, 0, Offered::films},
           {"music", Kind::list, 0, 0, Offered::music},
+          {"spare", Kind::list, 0, 0, Offered::spares},
           {"stocks", Kind::stocks}}},
         {"share",
          {{"autostart", Kind::flag},

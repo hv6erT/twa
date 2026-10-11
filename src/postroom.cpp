@@ -519,7 +519,7 @@ void Panels::Postroom::chosen(mail::Post sent, mail::Survey survey, std::vector<
                              return finished();
                          }
 
-                         panels_.announce(filled(Lang::instance().get("boxes", "pulling"), {std::to_string(much), survey.box.far}));
+                         panels_.announce(filled(Lang::instance().counted(much, "boxes", "pulling"), {std::to_string(much), survey.box.far}));
 
                          pending_ = Pending{*id->string(), std::move(sent), std::move(survey), std::move(choices)};
                      })
@@ -553,7 +553,7 @@ void Panels::Postroom::deliver(Pending pending) {
 
     const Lang& said = Lang::instance();
     const auto question = std::make_shared<Question>(said.get("sweep", "title"),
-                                                     filled(said.get("sweep", "asked"), {std::to_string(files.size())}), false,
+                                                     filled(said.counted(files.size(), "sweep", "asked"), {std::to_string(files.size())}), false,
                                                      std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = question;
 
@@ -614,7 +614,7 @@ void Panels::Postroom::delivering(Pending pending) {
                          panels_.announce(std::string{});
 
                          (void)noted(*panels_.modals_, title,
-                                     filled(Lang::instance().get("boxes", "brought"), {std::to_string(tally->done.load())}), nullptr);
+                                     filled(Lang::instance().counted(tally->done.load(), "boxes", "brought"), {std::to_string(tally->done.load())}), nullptr);
 
                          for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
                              if (!one->computer() && within(one->where(), here)) panels_.revisit(one->where());

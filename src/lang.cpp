@@ -216,6 +216,62 @@ talcite::Promise<void> Lang::read(std::string code) {
         });
 }
 
+// The plural form a number takes in a language, by the rules of the Unicode CLDR for whole numbers:
+// "one", "few", "many" or "other". English, German, Dutch, Italian, Spanish and Portuguese tell one
+// thing from many, French and Portuguese count zero as one too, and the Romance languages give
+// whole millions a form of their own, with a preposition before the noun. Polish, Russian and
+// Ukrainian have few for 2-4 (but not 12-14) and many for the rest, Russian and Ukrainian also one
+// for 21, 31 and so on; Czech has few for 2-4 alone. Japanese, Korean and Chinese do not inflect.
+// A language the table does not know has the other form only.
+std::string_view Lang::form(std::string_view code, std::uint64_t many) {
+    const std::string tongue = folded(code.substr(0, code.find('-')));
+
+    const std::uint64_t tens = many % 10;
+    const std::uint64_t hundreds = many % 100;
+    const bool millions = many != 0 && many % 1'000'000 == 0;
+
+    if (tongue == "en" || tongue == "de" || tongue == "nl") return many == 1 ? "one" : "other";
+
+    if (tongue == "es" || tongue == "it") return many == 1 ? "one" : millions ? "many" : "other";
+
+    if (tongue == "fr" || tongue == "pt") return many <= 1 ? "one" : millions ? "many" : "other";
+
+    if (tongue == "cs") return many == 1 ? "one" : many >= 2 && many <= 4 ? "few" : "other";
+
+    const bool few = tens >= 2 && tens <= 4 && (hundreds < 12 || hundreds > 14);
+
+    if (tongue == "pl") return many == 1 ? "one" : few ? "few" : "many";
+
+    if (tongue == "ru" || tongue == "uk") return tens == 1 && hundreds != 11 ? "one" : few ? "few" : "many";
+
+    return "other";
+}
+
+// The plural forms a language uses for whole numbers, each once: those a text with a number must
+// have in that language's file.
+std::vector<std::string_view> Lang::forms(std::string_view code) {
+    std::vector<std::string_view> made;
+
+    for (const std::uint64_t many : {0, 1, 2, 5, 11, 21, 22, 1'000'000})
+        if (const std::string_view one = form(code, many); std::find(made.begin(), made.end(), one) == made.end())
+            made.push_back(one);
+
+    return made;
+}
+
+// The text for a number: under the path stands an object with one text for each plural form of the
+// language (`form`). The chosen language gives its own form; a file that lacks it (a translation
+// from outside the program) gives way to English, with the English form for the number.
+const std::string& Lang::numbered(std::span<std::string_view> road, std::uint64_t many) const {
+    road.back() = form(code_, many);
+
+    if (changed(Road{road.data(), road.size()})) return text(road, Reach::whole);
+
+    road.back() = form(base, many);
+
+    return text(road, Reach::plain);
+}
+
 // Fills a text from `Lang`: each {} takes one value in turn, from the left. When values run out, the
 // {} stays as it was; extra values are lost. There is no formatting, because nothing here needs
 // more. The search continues after the inserted text, so that a {} inside a value (a path may have

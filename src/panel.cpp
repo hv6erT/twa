@@ -46,7 +46,7 @@ void totaled(Panel& one) {
 
     for (const Entry* each : these) much += each->size;
 
-    std::string said = Lang::instance().get("panel", "marked", these.size() == 1 ? "one" : "many");
+    std::string said = Lang::instance().counted(these.size(), "panel", "marked");
 
     for (const std::string& with : {cells::grouped(much), std::to_string(these.size())}) {
         const std::size_t at = said.find("{}");

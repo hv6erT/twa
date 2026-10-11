@@ -1095,7 +1095,7 @@ TRIAL("Editor: F7 searches, Shift+F7 repeats, F4 replaces one and all") {
     ought(pressed(one, talcite::ui::Code::enter));
 
     ought(dynamic_cast<talcite::ui::Message*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "1 replacements made"));
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "1 replacement made"));
     ought(pressed(one, talcite::ui::Code::escape));
 
     same(page->text(), std::string{"siano szpilka siano szpilka siano"});

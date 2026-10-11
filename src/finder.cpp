@@ -87,7 +87,7 @@ void Finder::search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode
             const std::size_t much = page.replace_all(comb, sought_.with);
 
             (void)noted(*modals_, said.get("search", "replace"),
-                        filled(said.get("search", "replaced"), {std::to_string(much)}), nullptr);
+                        filled(said.counted(much, "search", "replaced"), {std::to_string(much)}), nullptr);
 
             return false;
         }

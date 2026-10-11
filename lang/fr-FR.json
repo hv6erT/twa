@@ -234,11 +234,16 @@
     },
     "marked": {
       "one": "{} dans {} fichier",
-      "many": "{} dans {} fichiers"
+      "many": "{} dans {} de fichiers",
+      "other": "{} dans {} fichiers"
     },
     "reading": "Lecture…",
     "lens": "",
-    "proposal": "On dirait des films, éléments : {}.  {} — ranger"
+    "proposal": {
+      "one": "On dirait des films : {} élément.  {} — ranger",
+      "many": "On dirait des films : {} d’éléments.  {} — ranger",
+      "other": "On dirait des films : {} éléments.  {} — ranger"
+    }
   },
   "legend": {
     "help": "Aide",
@@ -417,7 +422,11 @@
     "title": "Supprimer",
     "file": "Supprimer le fichier\n« {} » ?",
     "directory": "Supprimer le répertoire\n« {} » ?",
-    "many": "Supprimer des fichiers : {} ?"
+    "many": {
+      "one": "Supprimer {} fichier ?",
+      "many": "Supprimer {} de fichiers ?",
+      "other": "Supprimer {} fichiers ?"
+    }
   },
   "halt": {
     "title": "Arrêter",
@@ -436,13 +445,21 @@
     "title": "Copier",
     "file": "Copier le fichier « {} » vers :",
     "directory": "Copier le répertoire « {} » vers :",
-    "many": "Copier des fichiers ({}) vers :"
+    "many": {
+      "one": "Copier {} fichier vers :",
+      "many": "Copier {} de fichiers vers :",
+      "other": "Copier {} fichiers vers :"
+    }
   },
   "move": {
     "title": "Déplacer",
     "file": "Déplacer le fichier « {} » vers :",
     "directory": "Déplacer le répertoire « {} » vers :",
-    "many": "Déplacer des fichiers ({}) vers :"
+    "many": {
+      "one": "Déplacer {} fichier vers :",
+      "many": "Déplacer {} de fichiers vers :",
+      "other": "Déplacer {} fichiers vers :"
+    }
   },
   "select": {
     "on": "Sélectionner",
@@ -628,7 +645,11 @@
     "backwards": "En arrière",
     "all": "Tout remplacer",
     "missing": "Texte introuvable",
-    "replaced": "Remplacements effectués : {}"
+    "replaced": {
+      "one": "{} remplacement effectué",
+      "many": "{} de remplacements effectués",
+      "other": "{} remplacements effectués"
+    }
   },
   "help": {
     "title": "Aide",
@@ -674,7 +695,7 @@
     "redo": "Rétablir ce qui a été annulé",
     "destination": "Aller à un chemin, y compris un partage réseau",
     "sources": "Sources de métadonnées",
-    "sourced": "  Le rangement interroge TMDB (The Movie Database) sur les éléments\n  dont le nom sur le disque ne dit pas tout, et propose le titre\n  original avec l'année. Les réponses sont gardées dans le dossier\n  .twa de la bibliothèque : les mêmes fichiers ne sont demandés\n  qu'une fois.\n\n  TMDB demande une clé. La clé est gratuite : créez un compte\n  sur themoviedb.org et demandez une clé dans la partie API des\n  réglages du compte (themoviedb.org/settings/api). Saisissez la\n  clé d'API (v3) ou le jeton d'accès en lecture dans Options → Clés.\n  Sans clé, le plan ne connaît que les noms sur le disque.\n\n  Les séries sont aussi demandées à TVmaze, qui ne demande pas de\n  clé — sans clé TMDB, les films gardent donc leurs noms sur le\n  disque, tandis que les séries reçoivent quand même leurs années et\n  les titres des épisodes. Les titres des épisodes sur le disque\n  sont dans la langue originale de la série, comme les titres des\n  films.\n\n  Sans clé TMDB, les films sont demandés à Wikidata, qui ne demande\n  pas de clé non plus ; avec une clé, Wikidata complète ce qui manque\n  à TMDB.\n\n  Les sources interrogées, et leur ordre, se règlent dans Options →\n  Métadonnées. Les réponses de plusieurs sources sur un même film\n  forment un seul candidat. Une liste vide signifie que le programme\n  n'interroge personne.\n\n  Les éléments sûrs peuvent se passer de la fenêtre du plan :\n  Options → Étagère → Rangement, ou pour une seule bibliothèque dans\n  ses réglages. Le reste attend le bouton Montrer dans le message qui\n  suit le rangement.\n\n  La fiche d'un album interroge MusicBrainz, par titre et artiste ou\n  par le numéro des étiquettes des fichiers. Les pochettes viennent du\n  Cover Art Archive, les genres des auditeurs de ListenBrainz, et\n  Wikidata et Wikipédia complètent albums et films de ce qui manque\n  ailleurs. Aucune ne demande de clé. « Sources : » à côté d'une\n  suggestion dit d'où elle vient.\n\n  Le rangement d'une bibliothèque musicale interroge les mêmes sources\n  que la fiche d'un album. Un album va sous Artiste/Album (année), ses\n  pistes sous « NN - Titre ». Sous Plex, les pistes des disques (CD1,\n  Disc 2) passent dans le dossier de l'album, le numéro du disque\n  devant celui de la piste ; les autres serveurs lisent les disques\n  dans des sous-dossiers, qui restent donc. La pochette s'enregistre\n  en folder.jpg, la description dans album.nfo.\n\n  Données des séries par TVmaze (CC BY-SA). https://www.tvmaze.com\n  Données des films, séries et albums par Wikidata (CC0).\n  https://www.wikidata.org\n  Données musicales par MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Pochettes du Cover Art Archive. https://coverartarchive.org\n  Genres des auditeurs par ListenBrainz. https://listenbrainz.org\n  Résumés de Wikipédia (CC BY-SA). https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Le rangement interroge TMDB (The Movie Database) sur les éléments\n  dont le nom sur le disque ne dit pas tout, et propose le titre\n  original avec l'année. Les réponses sont gardées dans le dossier\n  .twa de la bibliothèque : les mêmes fichiers ne sont demandés\n  qu'une fois.\n\n  TMDB demande une clé. La clé est gratuite : créez un compte\n  sur themoviedb.org et demandez une clé dans la partie API des\n  réglages du compte (themoviedb.org/settings/api). Saisissez la\n  clé d'API (v3) ou le jeton d'accès en lecture dans Options → Clés.\n  Sans clé, le plan ne connaît que les noms sur le disque.\n\n  Les séries sont aussi demandées à TVmaze, qui ne demande pas de\n  clé — sans clé TMDB, les films gardent donc leurs noms sur le\n  disque, tandis que les séries reçoivent quand même leurs années et\n  les titres des épisodes. Les titres des épisodes sur le disque\n  sont dans la langue originale de la série, comme les titres des\n  films.\n\n  Sans clé TMDB, les films sont demandés à Wikidata, qui ne demande\n  pas de clé non plus ; avec une clé, Wikidata complète ce qui manque\n  à TMDB.\n\n  Pour les anime, AniList est aussi interrogé ; il ne demande pas\n  de clé.\n\n  IMDb répond depuis une base locale sur cet ordinateur : Options →\n  Métadonnées → Bases locales la télécharge (environ 0,7 Go, pour\n  un usage personnel et non commercial) et l’actualise ; sans la\n  base, IMDb ne trouve rien. Une source de la liste « En cas de\n  doute » est interrogée en dernier, et seulement si les\n  autres n’ont pas donné de réponse sûre ; IMDb y figure dès le\n  départ.\n\n  Les sources interrogées, et leur ordre, se règlent dans Options →\n  Métadonnées. Les réponses de plusieurs sources sur un même film\n  forment un seul candidat. Une liste vide signifie que le programme\n  n'interroge personne.\n\n  Les éléments sûrs peuvent se passer de la fenêtre du plan :\n  Options → Étagère → Rangement, ou pour une seule bibliothèque dans\n  ses réglages. Le reste attend le bouton Montrer dans le message qui\n  suit le rangement.\n\n  La fiche d'un album interroge MusicBrainz, par titre et artiste ou\n  par le numéro des étiquettes des fichiers. Les pochettes viennent du\n  Cover Art Archive, les genres des auditeurs de ListenBrainz, et\n  Wikidata et Wikipédia complètent albums et films de ce qui manque\n  ailleurs. Aucune ne demande de clé. « Sources : » à côté d'une\n  suggestion dit d'où elle vient.\n\n  Le rangement d'une bibliothèque musicale interroge les mêmes sources\n  que la fiche d'un album. Un album va sous Artiste/Album (année), ses\n  pistes sous « NN - Titre ». Sous Plex, les pistes des disques (CD1,\n  Disc 2) passent dans le dossier de l'album, le numéro du disque\n  devant celui de la piste ; les autres serveurs lisent les disques\n  dans des sous-dossiers, qui restent donc. La pochette s'enregistre\n  en folder.jpg, la description dans album.nfo.\n\n  Données des séries par TVmaze (CC BY-SA). https://www.tvmaze.com\n  Données d’anime d’AniList. https://anilist.co\n  Données des films, séries et albums par Wikidata (CC0).\n  https://www.wikidata.org\n  Données musicales par MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Pochettes du Cover Art Archive. https://coverartarchive.org\n  Genres des auditeurs par ListenBrainz. https://listenbrainz.org\n  Résumés de Wikipédia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Boîtes aux lettres",
     "mailed": "  Une boîte aux lettres relie deux dossiers : celui où vous êtes (ici)\n  et un autre (là-bas). Commande → Boîtes aux lettres... les montre\n  et en crée de nouvelles.\n\n  Sortante porte d'ici vers là-bas, entrante de là-bas vers ici,\n  bidirectionnelle dans les deux sens. Une suppression va à la\n  corbeille du côté qu'elle atteint, et chaque synchronisation est\n  une entrée d'historique : on peut l'annuler. Un dossier ordinaire\n  garde son historique et sa corbeille dans son propre dossier .twa.\n\n  Quand vous entrez dans une boîte ou y déposez quelque chose avec twa,\n  la boîte regarde ce qui attend et demande. La fenêtre montre les\n  deux côtés : nouveaux, modifiés, supprimés, conflits et fichiers\n  exécutables. Les nouveaux et modifiés sont cochés ; suppressions,\n  conflits et exécutables, c'est vous qui les cochez. Pas maintenant\n  laisse tout tel quel : le titre du panneau dit combien attend, et\n  Synchroniser maintenant dans la liste redemande.\n\n  Modes : seule porte les fichiers nouveaux et modifiés sans demander\n  (jamais les exécutables) et demande pour le reste ; demander demande\n  toujours ; manuel ne fait que compter.\n\n  Une boîte à sens unique vers une bibliothèque de films dépose par le\n  plan, comme F5 vers la bibliothèque : reconnu, nommé selon la\n  disposition, avec NFO.\n",
     "chapter": {
@@ -905,6 +926,7 @@
       "fallback": "Langue de secours",
       "films": "Sources des films",
       "music": "Sources de musique",
+      "spare": "En cas de doute",
       "stocks": "Bases locales",
       "about": "D'où viennent les descriptions, et en quelle langue."
     },
@@ -936,7 +958,11 @@
     "realm": "Domaine",
     "layout": "Disposition",
     "guessed": "deviné d'après le contenu",
-    "found": "trouvé dans des fichiers NFO : {}",
+    "found": {
+      "one": "trouvé dans {} fichier NFO",
+      "many": "trouvé dans {} de fichiers NFO",
+      "other": "trouvé dans {} fichiers NFO"
+    },
     "none": "aucun fichier NFO trouvé",
     "stats": "Dossiers : {}, avec NFO : {}",
     "forget": {
@@ -1055,8 +1081,16 @@
     "stranger": "Non reconnu — reste où il est",
     "planning": "Examen de la bibliothèque...",
     "carrying": "Rangement...",
-    "done": "Rangés : {} sur {} éléments.",
-    "halted": "Arrêté après {} sur {} éléments.",
+    "done": {
+      "one": "Rangé : {} sur {} élément.",
+      "many": "Rangés : {} sur {} d’éléments.",
+      "other": "Rangés : {} sur {} éléments."
+    },
+    "halted": {
+      "one": "Arrêté après {} sur {} élément.",
+      "many": "Arrêté après {} sur {} d’éléments.",
+      "other": "Arrêté après {} sur {} éléments."
+    },
     "missed": "Ignorés : {} — cible occupée ou source disparue.",
     "films": "Le rangement ne fonctionne pour l'instant que dans les filmothèques et les bibliothèques musicales.",
     "vanished": "Il n'est plus sur le disque",
@@ -1117,8 +1151,16 @@
       "text": "Saisir la clé...",
       "key": "S"
     },
-    "episodes": " · épisodes : {}",
-    "tracks": " · pistes : {}",
+    "episodes": {
+      "one": " · {} épisode",
+      "many": " · {} d’épisodes",
+      "other": " · {} épisodes"
+    },
+    "tracks": {
+      "one": " · {} piste",
+      "many": " · {} de pistes",
+      "other": " · {} pistes"
+    },
     "collided": " · restent en place, leur cible est occupée : {}",
     "doubt": {
       "many": " · Plex lit au plus 8 parties",
@@ -1141,7 +1183,11 @@
     },
     "went": "Revient à : {}",
     "carrying": "Annulation...",
-    "done": "Annulés : {} sur {} éléments.",
+    "done": {
+      "one": "Annulé : {} sur {} élément.",
+      "many": "Annulés : {} sur {} d’éléments.",
+      "other": "Annulés : {} sur {} éléments."
+    },
     "none": "Rien à annuler."
   },
   "redo": {
@@ -1156,7 +1202,11 @@
     },
     "went": "Va de nouveau à : {}",
     "carrying": "Rétablissement...",
-    "done": "Rétablis : {} sur {} éléments.",
+    "done": {
+      "one": "Rétabli : {} sur {} élément.",
+      "many": "Rétablis : {} sur {} d’éléments.",
+      "other": "Rétablis : {} sur {} éléments."
+    },
     "none": "Rien à rétablir."
   },
   "history": {
@@ -1186,7 +1236,11 @@
     "stopped": "Arrêté à l'entrée {} : conflit à {}.",
     "altered": "Arrêté à l'entrée {} : fichier {} modifié depuis.",
     "returned": "Revenu à l'état après l'entrée {}.",
-    "halted": "Arrêté après {} sur {} entrées.",
+    "halted": {
+      "one": "Arrêté après {} sur {} entrée.",
+      "many": "Arrêté après {} sur {} d’entrées.",
+      "other": "Arrêté après {} sur {} entrées."
+    },
     "none": "Pas encore d'historique.",
     "before": "Avant",
     "after": "Après",
@@ -1247,13 +1301,25 @@
     "refresh": "Actualiser",
     "stop": "Arrêter",
     "none": "{} : aucune base locale",
-    "made": "{} : base du {} · films et séries : {}",
+    "made": {
+      "one": "{} : base du {} · {} film ou série",
+      "many": "{} : base du {} · {} de films et séries",
+      "other": "{} : base du {} · {} films et séries"
+    },
     "region": "titres locaux : {}",
-    "old": "La base a plus de {} jours ; une actualisation est conseillée.",
+    "old": {
+      "one": "La base a plus de {} jour ; une actualisation est conseillée.",
+      "many": "La base a plus de {} de jours ; une actualisation est conseillée.",
+      "other": "La base a plus de {} jours ; une actualisation est conseillée."
+    },
     "fetching": "{} : téléchargement {}/{}",
     "reading": "{} : lecture {}/{}",
     "writing": "{} : écriture de la base",
-    "ready": "Base {} prête · films et séries : {}",
+    "ready": {
+      "one": "Base {} prête : {} film ou série",
+      "many": "Base {} prête : {} de films et séries",
+      "other": "Base {} prête : {} films et séries"
+    },
     "failed": "Base {} non créée : {}",
     "stopped": "Base {} : création arrêtée",
     "notes": {
@@ -1308,7 +1374,7 @@
     "directed": "Réalisé par {}",
     "minutes": "{} min",
     "hitch": {
-      "keyless": "La recherche sur le web demande une clé — saisissez-la dans Options → Clés ; l'aide (F1) explique comment l'obtenir.",
+      "keyless": "La recherche sur le web demande une clé — elle se saisit dans Options → Clés ; l'aide (F1) explique comment l'obtenir.",
       "refused": "La source a refusé la clé — vérifiez-la dans Options → Clés.",
       "broken": "La source ne répond pas — réessayez dans un instant."
     },
@@ -1326,7 +1392,7 @@
     "title": "Déposer dans : {}",
     "after": "Dans la bibliothèque",
     "certain": "En place ({})",
-    "doubtful": "À confirmer ({}) — ils arrivent tels quels tant que vous ne choisissez pas de candidat (Entrée)",
+    "doubtful": "À confirmer ({}) — ils arrivent tels quels jusqu’au choix d’un candidat (Entrée)",
     "rival": "Autre version dans la bibliothèque ({}) — Entrée : à côté, à sa place ou passer",
     "clashing": "Conflits ({}) — quelque chose s'y trouve déjà",
     "unknown": "Inconnus ({}) — ils arrivent tels quels",
@@ -1338,7 +1404,11 @@
       "key": "D"
     },
     "carrying": "Dépôt...",
-    "done": "Déposés : {} sur {} éléments.",
+    "done": {
+      "one": "Déposé : {} sur {} élément.",
+      "many": "Déposés : {} sur {} d’éléments.",
+      "other": "Déposés : {} sur {} éléments."
+    },
     "room": "Espace libre insuffisant dans la bibliothèque : {} nécessaires, {} libres, {} doivent rester libres.",
     "planning": "Examen de ce qui arrive...",
     "plain": {
@@ -1363,7 +1433,7 @@
     "own": "seule",
     "ask": "demander",
     "manual": "manuel",
-    "here": "Cette extrémité (où vous êtes) :",
+    "here": "Cette extrémité (dossier du panneau actif) :",
     "there": "Autre extrémité :",
     "here_is": "Ici :      {}",
     "there_is": "Là-bas :  {}",
@@ -1378,13 +1448,13 @@
     },
     "absolute": "Indiquez l'autre extrémité par un chemin complet.",
     "nested": "Les extrémités ne peuvent pas être l'une dans l'autre.",
-    "nowhere": "Placez-vous d'abord dans un dossier : la boîte commence là où vous êtes.",
+    "nowhere": "La boîte commence dans le dossier du panneau actif — il faut d'abord entrer dans un dossier.",
     "fresh": "Nouveaux ({})",
     "altered": "Modifiés ({})",
     "removed": "Supprimés ({}) — l'autre côté va à la corbeille",
     "clash": "Conflits ({}) — modifiés des deux côtés, cochez le côté qui gagne",
-    "risky": "Fichiers exécutables ({}) — vérifiez-les avant de cocher",
-    "runnable": "ce fichier se lance tout seul — ne le laissez entrer que si vous faites confiance à sa provenance",
+    "risky": "Fichiers exécutables ({}) — à vérifier avant de cocher",
+    "runnable": "ce fichier se lance tout seul — à ne laisser entrer que d’une provenance sûre",
     "library": "Éléments en attente : {} — pour la bibliothèque {}.\nLes déposer par le plan ?",
     "carrying": "Synchronisation : {} sur {}...",
     "done": "Synchronisés : {} sur {}.",
@@ -1495,7 +1565,11 @@
   "invite": {
     "title": "Partager",
     "what": "Quoi : {}",
-    "items": "{} éléments",
+    "items": {
+      "one": "{} élément",
+      "many": "{} d’éléments",
+      "other": "{} éléments"
+    },
     "name": "Nom (pour vous) :",
     "kinds": "Types de fichiers :",
     "video": {
@@ -1551,7 +1625,11 @@
     "label": "Code",
     "state_column": "État",
     "used_column": "Pris",
-    "used": "{} fichiers · {}",
+    "used": {
+      "one": "{} fichier · {}",
+      "many": "{} de fichiers · {}",
+      "other": "{} fichiers · {}"
+    },
     "state": {
       "active": "active",
       "paused": "suspendue",
@@ -1689,7 +1767,7 @@
     "empty": "rien n'est arrivé",
     "no-library": "cette bibliothèque n'est plus dans les réglages",
     "no-friendship": "l’invitation n’offre pas l’amitié",
-    "unknown-friend": "l’autre côté ne nous connaît plus",
+    "unknown-friend": "l’autre côté ne connaît plus cet ordinateur",
     "wrong-key": "les clés ne correspondent pas"
   },
   "friends": {
@@ -1699,7 +1777,7 @@
     "seen_column": "Dernier échange",
     "mine_mark": "{} · mon ordinateur",
     "empty": "Pas encore d’amis. Invitez un ami ou ajoutez-le avec un code de sa part.",
-    "print": "Empreinte : {} — comparez-la à voix haute.",
+    "print": "Empreinte : {} — à comparer à voix haute avec l’ami.",
     "refused": "Refusé : {}",
     "trouble": "Dernier souci : {}",
     "reaches": "Adresses : {}",
@@ -1774,8 +1852,16 @@
     "close_title": "Fermer la boîte",
     "close_asked": "Fermer {} ? Les fichiers restent en place ; l’ami est prévenu.",
     "nothing": "{} : rien de neuf chez l’ami.",
-    "pulling": "Récupération de {} fichiers de {}…",
-    "brought": "Arrivés : {} fichiers.",
+    "pulling": {
+      "one": "Récupération de {} fichier de {}…",
+      "many": "Récupération de {} de fichiers de {}…",
+      "other": "Récupération de {} fichiers de {}…"
+    },
+    "brought": {
+      "one": "Arrivé : {} fichier.",
+      "many": "Arrivés : {} de fichiers.",
+      "other": "Arrivés : {} fichiers."
+    },
     "way": {
       "sending": "vers l’ami",
       "receiving": "de l’ami",
@@ -1814,7 +1900,11 @@
   },
   "sweep": {
     "title": "Antivirus",
-    "asked": "Analyser {} fichiers entrants avec l’antivirus avant de les mettre en place ?",
+    "asked": {
+      "one": "Analyser {} fichier entrant avec l’antivirus avant de le mettre en place ?",
+      "many": "Analyser {} de fichiers entrants avec l’antivirus avant de les mettre en place ?",
+      "other": "Analyser {} fichiers entrants avec l’antivirus avant de les mettre en place ?"
+    },
     "scanning": "Analyse des fichiers entrants…",
     "infected": "L’antivirus a signalé : {}. Ils restent dans la salle d’attente, pas en place.",
     "unanswered": "Aucun antivirus n’a répondu — les fichiers n’ont pas été analysés."

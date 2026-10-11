@@ -51,7 +51,7 @@ struct InvitationsDialog::Held {
         rows->clear();
 
         for (const share::Invitation& one : invitations) {
-            const std::string used = filled(said.get("invitations", "used"),
+            const std::string used = filled(said.counted(one.use.files, "invitations", "used"),
                                             {std::to_string(one.use.files), spoken(one.use.bytes)});
 
             rows->push_back(talcite::ui::TableRow{

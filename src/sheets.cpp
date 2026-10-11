@@ -11,9 +11,8 @@ namespace twa::ui {
 
 // What a film is made of, in one read-only line: the cuts by label (the main one in a word from the
 // language file), for a cut in parts how many there are, and how many extras. Numbers come after a
-// colon, as everywhere, because `Lang` does not inflect plurals. A film with one file and no extras
-// gets no line (an empty string). The card (above its page of fields), the quick view and Info show
-// this line.
+// colon, as labels do in a compact line. A film with one file and no extras gets no line (an empty
+// string). The card (above its page of fields), the quick view and Info show this line.
 std::string composition(const shelf::Item& item) {
     const Lang& said = Lang::instance();
 

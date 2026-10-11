@@ -266,7 +266,7 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb", Stock{day(2026, 1, 2), 123, "PL"}}}, restocks};
 
         same(spoken(*shown.window, "IMDb:"),
-             std::string{"IMDb: base of 2026-01-02 · films and series: 123 · local titles: PL The base is over 30 days old; a refresh is "
+             std::string{"IMDb: base of 2026-01-02 · 123 films and series · local titles: PL The base is over 30 days old; a refresh is "
                          "advised."});
         ought(button(*shown.window, "Refresh") != nullptr);
     }
@@ -277,7 +277,7 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb", Stock{now, 5, ""}}}, restocks};
 
         same(spoken(*shown.window, "IMDb:"), "IMDb: base of " + twa::dated(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(now)}) +
-                                                 " · films and series: 5");
+                                                 " · 5 films and series");
     }
 
     const auto progress = std::make_shared<Stocking>();
@@ -355,7 +355,7 @@ TRIAL("Screen: a local base is built in the background, with its progress in the
 
     source->finish(Stock{day(2026, 10, 1), 42, "PL"});
 
-    ought(awaited(loop, [&one] { return one.hint()->text() == "IMDb base ready · films and series: 42"; }));
+    ought(awaited(loop, [&one] { return one.hint()->text() == "IMDb base ready: 42 films and series"; }));
     ought(!anywhere(one.render({{0, 0}, {100, 24}}), "IMDb: downloading"));
 
     // The page now shows the base and offers a refresh; the refresh is stopped from the page.

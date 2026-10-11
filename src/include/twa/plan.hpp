@@ -100,6 +100,7 @@ private:
 
 struct Search {
     std::vector<talcite::Seam<Source>> sources;
+    std::vector<std::string> spare{};
     Tongue tongue;
     std::size_t most = 8;
     bool offline = false;

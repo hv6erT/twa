@@ -86,6 +86,43 @@ void planted(std::string_view code, std::string_view what) {
     output << what;
 }
 
+// A language file read as JSON.
+talcite::json::Value decoded(const stdfs::path& where) {
+    std::ifstream input{where, std::ios::binary};
+
+    const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+
+    return twa::codecs::json().decoded(talcite::bytes(text));
+}
+
+// Whether the value is a text with a number in English: an object of its two plural forms.
+bool counts(const talcite::json::Value& one) {
+    const talcite::json::Object* members = one.object();
+
+    const talcite::json::Value* most = talcite::json::member(one, "other");
+
+    return members != nullptr && members->size() == 2 && talcite::json::member(one, "one") != nullptr && most != nullptr &&
+           most->string() != nullptr;
+}
+
+// Whether the key, without its last part, leads in English to a text with a number.
+bool plural(const talcite::json::Value& english, const std::vector<std::string>& parts) {
+    const talcite::json::Value* at = &english;
+
+    for (std::size_t which = 0; which + 1 < parts.size() && at != nullptr; ++which) at = talcite::json::member(*at, parts[which]);
+
+    return at != nullptr && counts(*at);
+}
+
+// How many places for values the text has.
+std::size_t holes(const std::string& said) {
+    std::size_t made = 0;
+
+    for (std::size_t at = said.find("{}"); at != std::string::npos; at = said.find("{}", at + 2)) ++made;
+
+    return made;
+}
+
 // The keys of a shortcut entry as the program reads it (`Shortcuts::parsed`), the first key of each
 // alternative; none for an entry that cannot be read.
 std::vector<talcite::ui::Key> keyed_from(std::string_view written) {
@@ -248,6 +285,8 @@ TRIAL("Language: the list is en-US first, then the files in alphabetical order")
 TRIAL("Language: shipped translations have only keys that English knows") {
     Lang& one = fresh();
 
+    const talcite::json::Value english = decoded(root() / "lang" / "en-US.json");
+
     std::error_code why;
 
     int seen = 0;
@@ -259,10 +298,14 @@ TRIAL("Language: shipped translations have only keys that English knows") {
 
         shipped.disk().take(shipped.disk().read().await());
 
+        const std::vector<std::string_view> forms = Lang::forms(talcite::fs::to_string(file.path().stem()));
+
         // `plain` throws on a key outside English, so every key of the translation must pass
         // through it; a typo in a shipped file must not go unnoticed. Keys have two to four parts
         // (`menu.file`, `panel.rescan.key`, the labels of the keys of a screen under
-        // settings.shortcuts), and `plain` takes the parts as separate arguments.
+        // settings.shortcuts), and `plain` takes the parts as separate arguments. A plural form
+        // other than English's (Polish "few") stands under a text English counts too: its form must
+        // be one the language has, and the English "other" must be there.
         for (const std::string& key : shipped.keys()) {
             std::vector<std::string> parts;
 
@@ -274,6 +317,12 @@ TRIAL("Language: shipped translations have only keys that English knows") {
                 if (dot == std::string::npos) break;
 
                 from = dot + 1;
+            }
+
+            if (plural(english, parts)) {
+                ought(std::find(forms.begin(), forms.end(), parts.back()) != forms.end());
+
+                parts.back() = "other";
             }
 
             ought(parts.size() >= 2 && parts.size() <= 4);
@@ -530,15 +579,7 @@ TRIAL("Language: the shortcuts in every language file read, do not repeat and av
 // every text has as many places for values ({}) as the English one. Otherwise filling would lose a
 // number or a file name, and the screen would not show it until the right moment came.
 TRIAL("Language: shipped translations are complete and have the same places for values") {
-    const auto read = [](const stdfs::path& where) {
-        std::ifstream input{where, std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        return twa::codecs::json().decoded(talcite::bytes(text));
-    };
-
-    const talcite::json::Value english = read(root() / "lang" / "en-US.json");
+    const talcite::json::Value english = decoded(root() / "lang" / "en-US.json");
 
     std::size_t files = 0;
 
@@ -547,13 +588,43 @@ TRIAL("Language: shipped translations are complete and have the same places for 
 
         ++files;
 
-        const talcite::json::Value other = read(file.path());
+        const talcite::json::Value other = decoded(file.path());
         const std::string named = talcite::fs::to_string(file.path().stem());
 
         const std::function<void(const talcite::json::Value&, const talcite::json::Value*, const std::string&)> compared =
             [&](const talcite::json::Value& base, const talcite::json::Value* mine, const std::string& road) {
                 if (mine == nullptr) {
                     ::proving::fell(__FILE__, __LINE__, named + ": missing " + road);
+
+                    return;
+                }
+
+                // A text with a number has the plural forms of its own language, each with the
+                // places of the English text; no other form.
+                if (counts(base)) {
+                    const talcite::json::Value* most = talcite::json::member(base, "other");
+                    const std::size_t places = holes(*most->string());
+
+                    if (mine->object() == nullptr) {
+                        ::proving::fell(__FILE__, __LINE__, named + ": " + road + " has no plural forms");
+
+                        return;
+                    }
+
+                    const std::vector<std::string_view> forms = Lang::forms(named);
+
+                    for (const std::string_view form : forms) {
+                        const talcite::json::Value* text = talcite::json::member(*mine, form);
+
+                        if (text == nullptr || text->string() == nullptr)
+                            ::proving::fell(__FILE__, __LINE__, named + ": " + road + " lacks the form " + std::string{form});
+                        else if (holes(*text->string()) != places)
+                            ::proving::fell(__FILE__, __LINE__, named + ": " + road + "." + std::string{form} + " has a different number of {} than English");
+                    }
+
+                    for (const talcite::json::Member& member : *mine->object())
+                        if (std::find(forms.begin(), forms.end(), member.name) == forms.end())
+                            ::proving::fell(__FILE__, __LINE__, named + ": " + road + " has the form " + member.name + ", which the language does not use");
 
                     return;
                 }
@@ -573,14 +644,6 @@ TRIAL("Language: shipped translations are complete and have the same places for 
 
                     return;
                 }
-
-                const auto holes = [](const std::string& said) {
-                    std::size_t made = 0;
-
-                    for (std::size_t at = said.find("{}"); at != std::string::npos; at = said.find("{}", at + 2)) ++made;
-
-                    return made;
-                };
 
                 if (holes(*base.string()) != holes(*mine->string()))
                     ::proving::fell(__FILE__, __LINE__, named + ": " + road + " has a different number of {} than English");
@@ -623,4 +686,50 @@ TRIAL("Language: the named list takes meta.name from each file") {
 
     ought(found("yy-YY") != nullptr);
     same(found("yy-YY")->name, std::string{"Ypsilon"});
+}
+
+// The plural forms follow the rules of each language for whole numbers: Polish one, few and many
+// (22 is few, 12 and 112 are many), Russian also one for 21, Czech few for 2-4 alone, French one for
+// zero, the Romance languages many for whole millions, and languages without inflection one form.
+// A counted text takes its language's form, and a file without that form gives way to English.
+TRIAL("Language: a counted text takes the plural form of the language") {
+    same(Lang::form("pl-PL", 1), std::string_view{"one"});
+    same(Lang::form("pl-PL", 2), std::string_view{"few"});
+    same(Lang::form("pl-PL", 5), std::string_view{"many"});
+    same(Lang::form("pl-PL", 12), std::string_view{"many"});
+    same(Lang::form("pl-PL", 22), std::string_view{"few"});
+    same(Lang::form("pl-PL", 112), std::string_view{"many"});
+    same(Lang::form("pl-PL", 0), std::string_view{"many"});
+    same(Lang::form("ru-RU", 21), std::string_view{"one"});
+    same(Lang::form("ru-RU", 11), std::string_view{"many"});
+    same(Lang::form("uk-UA", 34), std::string_view{"few"});
+    same(Lang::form("cs-CZ", 4), std::string_view{"few"});
+    same(Lang::form("cs-CZ", 22), std::string_view{"other"});
+    same(Lang::form("fr-FR", 0), std::string_view{"one"});
+    same(Lang::form("pt-BR", 1), std::string_view{"one"});
+    same(Lang::form("es-ES", 2'000'000), std::string_view{"many"});
+    same(Lang::form("es-ES", 2'000'001), std::string_view{"other"});
+    same(Lang::form("en-US", 0), std::string_view{"other"});
+    same(Lang::form("de-DE", 1), std::string_view{"one"});
+    same(Lang::form("ja-JP", 1), std::string_view{"other"});
+    same(Lang::form("xx-XX", 1), std::string_view{"other"});
+
+    same(Lang::forms("pl-PL"), (std::vector<std::string_view>{"many", "one", "few"}));
+    same(Lang::forms("en-US"), (std::vector<std::string_view>{"other", "one"}));
+    same(Lang::forms("zh-CN"), std::vector<std::string_view>{"other"});
+
+    Lang& one = fresh();
+
+    same(one.counted(1, "erase", "many"), std::string{"Delete {} file?"});
+    same(one.counted(3, "erase", "many"), std::string{"Delete {} files?"});
+
+    planted("pl-PL", R"({"erase":{"many":{"one":"Usunąć {} plik?","few":"Usunąć {} pliki?"}}})");
+
+    ought(spoken(one, "pl-PL"));
+
+    same(one.counted(1, "erase", "many"), std::string{"Usunąć {} plik?"});
+    same(one.counted(22, "erase", "many"), std::string{"Usunąć {} pliki?"});
+    same(one.counted(5, "erase", "many"), std::string{"Delete {} files?"});
+
+    threw((void)one.counted(1, "erase", "nie-ma"));
 }

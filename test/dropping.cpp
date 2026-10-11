@@ -904,7 +904,7 @@ TRIAL("Drop in: F5 into a library opens the plan, Drop in puts the film in place
 
     ought(pressed(one, U'd'));
     ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 items."));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "═ Drop into:"));
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
@@ -1114,7 +1114,7 @@ TRIAL("Drop in: the window has its own sections, ticks all but clashes, Enter gi
 
     ought(anywhere(seen, "In the library"));
     ought(anywhere(seen, "In place (1)"));
-    ought(anywhere(seen, "To confirm (1) — they land as they are until you pick a candidate (Enter)"));
+    ought(anywhere(seen, "To confirm (1) — they land as they are until a candidate is picked (Enter)"));
     ought(anywhere(seen, "Unknown (1) — they land as they are"));
     ought(anywhere(seen, "Clashes (1) — something already stands there"));
     ought(anywhere(seen, native("[x] Alien (1979)/")));
@@ -1271,7 +1271,7 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
 
     ought(pressed(one, U'd'));
     ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 items."));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."));
     same(inside(root / "Album (1999)" / "01 - Song.flac"), std::string{"dzwiek"});
 
     one.modals()->close();

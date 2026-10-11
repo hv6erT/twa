@@ -361,7 +361,7 @@ TRIAL("Certain items alone: Don't ask again saves the consent, then no question,
 
     ought(turned(loop, *again.left(), root));
     ought(tidied(loop, again) == Outcome::done);
-    ought(told(loop, again, "Tidied up 1 of 1 items."));
+    ought(told(loop, again, "Tidied up 1 of 1 item."));
     ought(stdfs::exists(root / "Zodiac (2007)" / "Zodiac (2007).mkv"));
 
     again.modals()->close();

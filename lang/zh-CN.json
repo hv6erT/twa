@@ -233,12 +233,13 @@
       "key": "R"
     },
     "marked": {
-      "one": "{}，{} 个文件",
-      "many": "{}，{} 个文件"
+      "other": "{}，{} 个文件"
     },
     "reading": "正在读取…",
     "lens": "",
-    "proposal": "看起来是电影：{} 项。  {} — 整理"
+    "proposal": {
+      "other": "看起来是电影：{} 项。  {} — 整理"
+    }
   },
   "legend": {
     "help": "帮助",
@@ -417,7 +418,9 @@
     "title": "删除",
     "file": "删除文件\n“{}”？",
     "directory": "删除目录\n“{}”？",
-    "many": "删除 {} 个文件？"
+    "many": {
+      "other": "删除 {} 个文件？"
+    }
   },
   "halt": {
     "title": "停止",
@@ -436,13 +439,17 @@
     "title": "复制",
     "file": "将文件“{}”复制到：",
     "directory": "将目录“{}”复制到：",
-    "many": "将 {} 个文件复制到："
+    "many": {
+      "other": "将 {} 个文件复制到："
+    }
   },
   "move": {
     "title": "移动",
     "file": "将文件“{}”移动到：",
     "directory": "将目录“{}”移动到：",
-    "many": "将 {} 个文件移动到："
+    "many": {
+      "other": "将 {} 个文件移动到："
+    }
   },
   "select": {
     "on": "选择",
@@ -628,7 +635,9 @@
     "backwards": "反向搜索",
     "all": "全部替换",
     "missing": "未找到搜索内容",
-    "replaced": "已替换 {} 处"
+    "replaced": {
+      "other": "已替换 {} 处"
+    }
   },
   "help": {
     "title": "帮助",
@@ -674,7 +683,7 @@
     "redo": "重做已撤销的操作",
     "destination": "转到某个路径，也可以是网络共享",
     "sources": "元数据来源",
-    "sourced": "  整理时，对于磁盘上的名称不能说明全部信息的项，程序会向 TMDB\n  （The Movie Database）查询，并建议使用原始标题加年份。\n  查询结果保存在片库的 .twa 文件夹中，因此同样的文件\n  只会查询一次。\n\n  TMDB 需要密钥。密钥是免费的：在 themoviedb.org 注册账户，\n  然后在账户设置的 API 部分申请密钥\n  （themoviedb.org/settings/api）。在“选项 → 密钥”中填入 API\n  密钥（v3）或读取访问令牌。没有密钥时，计划只能依据磁盘上的\n  名称。\n\n  剧集还会向 TVmaze 查询，它不需要密钥——因此即使没有 TMDB\n  密钥、电影保留磁盘上的名称，剧集仍能获得年份和各集标题。\n  磁盘上的各集标题与电影标题一样，\n  使用剧集的原始语言。\n\n  没有 TMDB 密钥时，电影会向 Wikidata 查询，它同样不需要密钥；\n  有密钥时，Wikidata 会补充 TMDB 缺少的信息。\n\n  查询哪些来源以及查询顺序，可在“选项 →\n  元数据”中设置。同一部电影来自多个来源的结果会合并为一个候选。\n  列表为空表示程序不向任何来源查询。\n\n  确定的项可以不经计划窗口直接执行：“选项 → 片架 →\n  整理”，或在单个片库的设置中设定。其余项在整理后的消息中\n  等待点击“显示”按钮。\n\n  专辑卡片会按标题和艺术家，或按文件标签中的编号询问 MusicBrainz。\n  封面来自 Cover Art Archive，听众的流派来自 ListenBrainz，Wikidata\n  和维基百科为专辑和电影补上其他来源缺少的内容。它们都不需要密钥。\n  建议旁边的“来源：”说明它从何而来。\n\n  整理音乐库时询问的来源与专辑卡片相同。专辑放到“艺术家/专辑 (年份)”下，\n  曲目命名为“NN - 标题”。在 Plex 下，各碟（CD1、Disc 2）的曲目移入专辑\n  文件夹，碟号放在曲号之前；其他服务器从子文件夹读取各碟，因此子文件夹\n  保留。封面存为 folder.jpg，简介写入 album.nfo。\n\n  剧集数据来自 TVmaze（CC BY-SA）。https://www.tvmaze.com\n  电影、剧集和专辑数据来自 Wikidata（CC0）。https://www.wikidata.org\n  音乐数据来自 MusicBrainz（CC0，流派为 CC BY-NC-SA）。https://musicbrainz.org\n  封面来自 Cover Art Archive。https://coverartarchive.org\n  听众流派来自 ListenBrainz。https://listenbrainz.org\n  摘要来自维基百科（CC BY-SA）。https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  整理时，对于磁盘上的名称不能说明全部信息的项，程序会向 TMDB\n  （The Movie Database）查询，并建议使用原始标题加年份。\n  查询结果保存在片库的 .twa 文件夹中，因此同样的文件\n  只会查询一次。\n\n  TMDB 需要密钥。密钥是免费的：在 themoviedb.org 注册账户，\n  然后在账户设置的 API 部分申请密钥\n  （themoviedb.org/settings/api）。在“选项 → 密钥”中填入 API\n  密钥（v3）或读取访问令牌。没有密钥时，计划只能依据磁盘上的\n  名称。\n\n  剧集还会向 TVmaze 查询，它不需要密钥——因此即使没有 TMDB\n  密钥、电影保留磁盘上的名称，剧集仍能获得年份和各集标题。\n  磁盘上的各集标题与电影标题一样，\n  使用剧集的原始语言。\n\n  没有 TMDB 密钥时，电影会向 Wikidata 查询，它同样不需要密钥；\n  有密钥时，Wikidata 会补充 TMDB 缺少的信息。\n\n  动画还会向 AniList 查询，它不需要密钥。\n\n  IMDb 依据本机上的本地数据库作答：在“选项 → 元数据 → 本地数据库”\n  中下载（约 0.7 GB，仅供个人非商业用途）并刷新；没有数据库时\n  IMDb 什么也找不到。“仅在不确定时”列表中的来源最后才被查询，\n  而且只在其他来源没有给出确定答案时才查询；IMDb 从一开始就在\n  这个列表里。\n\n  查询哪些来源以及查询顺序，可在“选项 →\n  元数据”中设置。同一部电影来自多个来源的结果会合并为一个候选。\n  列表为空表示程序不向任何来源查询。\n\n  确定的项可以不经计划窗口直接执行：“选项 → 片架 →\n  整理”，或在单个片库的设置中设定。其余项在整理后的消息中\n  等待点击“显示”按钮。\n\n  专辑卡片会按标题和艺术家，或按文件标签中的编号询问 MusicBrainz。\n  封面来自 Cover Art Archive，听众的流派来自 ListenBrainz，Wikidata\n  和维基百科为专辑和电影补上其他来源缺少的内容。它们都不需要密钥。\n  建议旁边的“来源：”说明它从何而来。\n\n  整理音乐库时询问的来源与专辑卡片相同。专辑放到“艺术家/专辑 (年份)”下，\n  曲目命名为“NN - 标题”。在 Plex 下，各碟（CD1、Disc 2）的曲目移入专辑\n  文件夹，碟号放在曲号之前；其他服务器从子文件夹读取各碟，因此子文件夹\n  保留。封面存为 folder.jpg，简介写入 album.nfo。\n\n  剧集数据来自 TVmaze（CC BY-SA）。https://www.tvmaze.com\n  动画数据来自 AniList。https://anilist.co\n  电影、剧集和专辑数据来自 Wikidata（CC0）。https://www.wikidata.org\n  音乐数据来自 MusicBrainz（CC0，流派为 CC BY-NC-SA）。https://musicbrainz.org\n  封面来自 Cover Art Archive。https://coverartarchive.org\n  听众流派来自 ListenBrainz。https://listenbrainz.org\n  摘要来自维基百科（CC BY-SA）。https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "同步文件夹",
     "mailed": "  同步文件夹连接两个文件夹:你所在的那个(这边)和另一个(那边)。\n  命令 → 同步文件夹... 列出它们并新建。\n\n  发送从这边送到那边,接收从那边送到这边,双向则两边都送。删除会进入\n  它到达那一侧的回收站,每次同步都是历史中的一条记录,可以撤销。\n  普通文件夹把历史和回收站放在自己的 .twa 文件夹里。\n\n  当你进入同步文件夹,或用 twa 往里放东西时,它会查看待处理的内容并\n  询问。窗口显示两边:新增、修改、删除、冲突和可执行文件。新增和修改\n  已勾选;删除、冲突和可执行文件由你自己勾选。以后再说 保持原样 —\n  面板标题会显示等待的数量,列表中的 立即同步 会再次询问。\n\n  模式:自动 不经询问就送新增和修改的文件(可执行文件除外),其余的\n  再询问;询问 总是询问;手动 只计数。\n\n  通向电影片库的单向同步文件夹像 F5 放入片库一样按计划放入:识别、\n  按布局命名并写 NFO。\n",
     "chapter": {
@@ -905,6 +914,7 @@
       "fallback": "备用语言",
       "films": "电影来源（按查询顺序）",
       "music": "音乐来源（按查询顺序）",
+      "spare": "仅在不确定时",
       "stocks": "本地数据库",
       "about": "简介从哪里获取，使用哪种语言。"
     },
@@ -936,7 +946,9 @@
     "realm": "类别",
     "layout": "布局",
     "guessed": "根据内容推测",
-    "found": "在 {} 个 NFO 文件中找到",
+    "found": {
+      "other": "在 {} 个 NFO 文件中找到"
+    },
     "none": "未找到 NFO 文件",
     "stats": "{} 个文件夹，其中 {} 个有 NFO",
     "forget": {
@@ -1055,8 +1067,12 @@
     "stranger": "未识别 — 保留原位",
     "planning": "正在检查片库...",
     "carrying": "正在整理...",
-    "done": "已整理 {} / {} 项。",
-    "halted": "在 {} / {} 项后停止。",
+    "done": {
+      "other": "已整理 {} / {} 项。"
+    },
+    "halted": {
+      "other": "在 {} / {} 项后停止。"
+    },
     "missed": "跳过 {} 项：目标已被占用或源已不存在。",
     "films": "目前整理功能仅适用于电影和音乐库。",
     "vanished": "它已不在磁盘上",
@@ -1117,8 +1133,12 @@
       "text": "输入密钥(K)...",
       "key": "K"
     },
-    "episodes": " · {} 集",
-    "tracks": " · {} 首",
+    "episodes": {
+      "other": " · {} 集"
+    },
+    "tracks": {
+      "other": " · {} 首"
+    },
     "collided": " · 保留原位，目标已被占用：{}",
     "doubt": {
       "many": " · Plex 最多播放 8 个分段",
@@ -1141,7 +1161,9 @@
     },
     "went": "移回：{}",
     "carrying": "正在撤销...",
-    "done": "已撤销 {} / {} 项。",
+    "done": {
+      "other": "已撤销 {} / {} 项。"
+    },
     "none": "没有可撤销的操作。"
   },
   "redo": {
@@ -1156,7 +1178,9 @@
     },
     "went": "再次移到：{}",
     "carrying": "正在重做...",
-    "done": "已重做 {} / {} 项。",
+    "done": {
+      "other": "已重做 {} / {} 项。"
+    },
     "none": "没有可重做的操作。"
   },
   "history": {
@@ -1186,7 +1210,9 @@
     "stopped": "在第 {} 条处停止：{} 处有冲突。",
     "altered": "在第 {} 条处停止：此后 {} 已更改。",
     "returned": "已返回到第 {} 条之后的状态。",
-    "halted": "在 {} / {} 条后停止。",
+    "halted": {
+      "other": "在 {} / {} 条后停止。"
+    },
     "none": "尚无历史记录。",
     "before": "之前",
     "after": "之后",
@@ -1247,13 +1273,19 @@
     "refresh": "刷新",
     "stop": "停止",
     "none": "{}：无本地数据库",
-    "made": "{}：{} 的数据库 · 电影和剧集：{}",
+    "made": {
+      "other": "{}：{} 的数据库 · 电影和剧集 {} 部"
+    },
     "region": "本地标题：{}",
-    "old": "数据库已超过 {} 天，建议刷新。",
+    "old": {
+      "other": "数据库已超过 {} 天，建议刷新。"
+    },
     "fetching": "{}：正在下载 {}/{}",
     "reading": "{}：正在读取 {}/{}",
     "writing": "{}：正在写入数据库",
-    "ready": "{} 数据库已就绪 · 电影和剧集：{}",
+    "ready": {
+      "other": "{} 数据库已就绪：电影和剧集 {} 部"
+    },
     "failed": "未能创建 {} 数据库：{}",
     "stopped": "{} 数据库：已停止创建",
     "notes": {
@@ -1308,7 +1340,7 @@
     "directed": "导演：{}",
     "minutes": "{} 分钟",
     "hitch": {
-      "keyless": "网上搜索需要密钥 — 请在“选项 → 密钥”中填写；帮助（F1）介绍了如何获取。",
+      "keyless": "网上搜索需要密钥 — 在“选项 → 密钥”中填写；帮助（F1）介绍了如何获取。",
       "refused": "来源拒绝了该密钥 — 请在“选项 → 密钥”中检查。",
       "broken": "来源没有响应 — 请稍后重试。"
     },
@@ -1338,7 +1370,9 @@
       "key": "D"
     },
     "carrying": "正在放入...",
-    "done": "已放入 {} / {} 项。",
+    "done": {
+      "other": "已放入 {} / {} 项。"
+    },
     "room": "库中可用空间不足：需要 {}，可用 {}，需保留 {}。",
     "planning": "正在检查放入的内容...",
     "plain": {
@@ -1363,7 +1397,7 @@
     "own": "自动",
     "ask": "询问",
     "manual": "手动",
-    "here": "这一端(你所在之处):",
+    "here": "这一端(当前面板的文件夹):",
     "there": "另一端:",
     "here_is": "这边:{}",
     "there_is": "那边:{}",
@@ -1378,13 +1412,13 @@
     },
     "absolute": "请用完整路径填写另一端。",
     "nested": "两端不能互相包含。",
-    "nowhere": "请先进入一个文件夹 — 同步文件夹从你所在之处开始。",
+    "nowhere": "同步文件夹从当前面板的文件夹开始 — 需先进入一个文件夹。",
     "fresh": "新增 ({})",
     "altered": "修改 ({})",
     "removed": "删除 ({}) — 另一侧进入回收站",
     "clash": "冲突 ({}) — 两侧都已修改,请勾选胜出的一侧",
-    "risky": "可执行文件 ({}) — 勾选前请先检查",
-    "runnable": "此文件会自行运行 — 只有信任其来源时才放它进来",
+    "risky": "可执行文件 ({}) — 勾选前需检查",
+    "runnable": "此文件会自行运行 — 仅在来源可信时放入",
     "library": "有 {} 个项目等待放入片库 {}。\n按计划放入吗?",
     "carrying": "正在同步 {} / {}...",
     "done": "已同步 {} / {}。",
@@ -1495,7 +1529,9 @@
   "invite": {
     "title": "共享",
     "what": "内容：{}",
-    "items": "{} 项",
+    "items": {
+      "other": "{} 项"
+    },
     "name": "名称（自己看）：",
     "kinds": "文件类型：",
     "video": {
@@ -1551,7 +1587,9 @@
     "label": "代码",
     "state_column": "状态",
     "used_column": "已取",
-    "used": "{} 个文件 · {}",
+    "used": {
+      "other": "{} 个文件 · {}"
+    },
     "state": {
       "active": "有效",
       "paused": "已暂停",
@@ -1689,7 +1727,7 @@
     "empty": "什么也没收到",
     "no-library": "这个片库已不在设置中",
     "no-friendship": "该邀请不提供好友关系",
-    "unknown-friend": "对方已不再认识我们",
+    "unknown-friend": "对方已不再认识这台计算机",
     "wrong-key": "密钥不一致"
   },
   "friends": {
@@ -1699,7 +1737,7 @@
     "seen_column": "上次联系",
     "mine_mark": "{} · 我的电脑",
     "empty": "还没有好友。邀请一位好友，或用对方的代码添加。",
-    "print": "指纹：{} — 请大声核对。",
+    "print": "指纹：{} — 与好友大声核对。",
     "refused": "已拒绝：{}",
     "trouble": "最近的问题：{}",
     "reaches": "地址：{}",
@@ -1774,8 +1812,12 @@
     "close_title": "关闭信箱",
     "close_asked": "关闭 {}？文件留在原处，好友会收到通知。",
     "nothing": "{}：好友那边没有新内容。",
-    "pulling": "正在获取 {} 个文件，来自 {}…",
-    "brought": "已到达：{} 个文件。",
+    "pulling": {
+      "other": "正在获取 {} 个文件，来自 {}…"
+    },
+    "brought": {
+      "other": "已到达：{} 个文件。"
+    },
     "way": {
       "sending": "给好友",
       "receiving": "来自好友",
@@ -1814,7 +1856,9 @@
   },
   "sweep": {
     "title": "杀毒软件",
-    "asked": "在放到位之前，用杀毒软件扫描 {} 个传入的文件吗？",
+    "asked": {
+      "other": "在放到位之前，用杀毒软件扫描 {} 个传入的文件吗？"
+    },
     "scanning": "正在扫描传入的文件…",
     "infected": "杀毒软件标记了：{}。它们留在等候区，不放到位。",
     "unanswered": "没有杀毒软件响应 — 文件未被扫描。"

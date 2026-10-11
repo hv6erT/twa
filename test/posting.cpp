@@ -508,7 +508,7 @@ TRIAL("Mailbox on screen: into a library through the drop-in plan") {
 
     ought(pressed(one, U'd'));
     ought(showing<talcite::ui::Message>(loop, one));
-    ought(says(one, "Dropped in 1 of 1 items."));
+    ought(says(one, "Dropped in 1 of 1 item."));
     same(inside(office.there / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
 
     one.modals()->close();

@@ -234,11 +234,14 @@
     },
     "marked": {
       "one": "{} in {} Datei",
-      "many": "{} in {} Dateien"
+      "other": "{} in {} Dateien"
     },
-    "reading": "Lese…",
+    "reading": "Lesen…",
     "lens": "",
-    "proposal": "Sieht nach Filmen aus, Einträge: {}.  {} — aufräumen"
+    "proposal": {
+      "one": "Sieht nach Filmen aus: {} Eintrag.  {} — aufräumen",
+      "other": "Sieht nach Filmen aus: {} Einträge.  {} — aufräumen"
+    }
   },
   "legend": {
     "help": "Hilfe",
@@ -417,7 +420,10 @@
     "title": "Löschen",
     "file": "Datei\n„{}“ löschen?",
     "directory": "Verzeichnis\n„{}“ löschen?",
-    "many": "Dateien löschen: {}?"
+    "many": {
+      "one": "{} Datei löschen?",
+      "other": "{} Dateien löschen?"
+    }
   },
   "halt": {
     "title": "Abbrechen",
@@ -426,9 +432,9 @@
     "quit": "Ein Dateivorgang läuft noch.\nAbbrechen und beenden?"
   },
   "queue": {
-    "copy": "Kopiere {}/{}",
-    "move": "Verschiebe {}/{}",
-    "erase": "Lösche {}/{}",
+    "copy": "Kopieren {}/{}",
+    "move": "Verschieben {}/{}",
+    "erase": "Löschen {}/{}",
     "bytes": "{} von {}",
     "waiting": "+{} wartend"
   },
@@ -436,13 +442,19 @@
     "title": "Kopieren",
     "file": "Datei „{}“ kopieren nach:",
     "directory": "Verzeichnis „{}“ kopieren nach:",
-    "many": "Dateien kopieren ({}) nach:"
+    "many": {
+      "one": "{} Datei kopieren nach:",
+      "other": "{} Dateien kopieren nach:"
+    }
   },
   "move": {
     "title": "Verschieben",
     "file": "Datei „{}“ verschieben nach:",
     "directory": "Verzeichnis „{}“ verschieben nach:",
-    "many": "Dateien verschieben ({}) nach:"
+    "many": {
+      "one": "{} Datei verschieben nach:",
+      "other": "{} Dateien verschieben nach:"
+    }
   },
   "select": {
     "on": "Auswählen",
@@ -454,7 +466,7 @@
     "exists": "Die Datei existiert bereits."
   },
   "edit": {
-    "saving": "speichere…",
+    "saving": "speichern…",
     "marking": "Markieren",
     "title": "Bearbeiten",
     "help": "Hilfe",
@@ -628,7 +640,10 @@
     "backwards": "Rückwärts",
     "all": "Alle ersetzen",
     "missing": "Suchtext nicht gefunden",
-    "replaced": "Ersetzungen: {}"
+    "replaced": {
+      "one": "{} Ersetzung vorgenommen",
+      "other": "{} Ersetzungen vorgenommen"
+    }
   },
   "help": {
     "title": "Hilfe",
@@ -674,7 +689,7 @@
     "redo": "Rückgängig Gemachtes wiederholen",
     "destination": "Zu einem Pfad gehen, auch zu einer Netzwerkfreigabe",
     "sources": "Metadatenquellen",
-    "sourced": "  Das Aufräumen fragt TMDB (The Movie Database) nach Einträgen, deren\n  Name auf der Festplatte nicht alles sagt, und schlägt den\n  Originaltitel mit dem Jahr vor. Die Antworten bleiben im Ordner\n  .twa der Bibliothek, sodass nach denselben Dateien nur einmal\n  gefragt wird.\n\n  TMDB braucht einen Schlüssel. Der Schlüssel ist kostenlos: Legen\n  Sie ein Konto auf themoviedb.org an und beantragen Sie einen\n  Schlüssel im API-Teil der Kontoeinstellungen\n  (themoviedb.org/settings/api). Tragen Sie den API-Schlüssel (v3)\n  oder das Lesezugriffstoken unter Optionen → Schlüssel ein. Ohne\n  Schlüssel kennt der Plan nur die Namen auf der Festplatte.\n\n  Nach Serien wird auch TVmaze gefragt, das keinen Schlüssel braucht —\n  ohne TMDB-Schlüssel behalten Filme also ihre Namen auf der\n  Festplatte, Serien bekommen aber trotzdem ihre Jahre und\n  Folgentitel. Folgentitel auf der Festplatte stehen in der\n  Originalsprache der Serie, wie Filmtitel.\n\n  Ohne TMDB-Schlüssel wird nach Filmen bei Wikidata gefragt, das\n  ebenfalls keinen Schlüssel braucht; mit Schlüssel ergänzt\n  Wikidata, was TMDB fehlt.\n\n  Welche Quellen gefragt werden und in welcher Reihenfolge, steht\n  unter Optionen → Metadaten. Antworten mehrerer Quellen zu einem\n  Film werden ein Kandidat. Eine leere Liste heißt, dass das\n  Programm niemanden fragt.\n\n  Sichere Einträge können ohne das Planfenster gehen: Optionen →\n  Regal → Aufräumen, oder für eine Bibliothek in ihren\n  Einstellungen. Der Rest wartet auf die Schaltfläche Zeigen in der\n  Meldung nach dem Aufräumen.\n\n  Die Albumkarte fragt MusicBrainz – nach Titel und Interpret oder\n  nach der Nummer aus den Tags der Dateien. Cover liefert das Cover\n  Art Archive, Genres der Hörer ListenBrainz, und Wikidata und\n  Wikipedia ergänzen Alben und Filme um das, was anderen fehlt. Keine\n  dieser Quellen braucht einen Schlüssel. Woher ein Vorschlag stammt,\n  sagt „Quellen:“ daneben.\n\n  Das Aufräumen einer Musikbibliothek fragt dieselben Quellen wie die\n  Albumkarte. Ein Album kommt unter Interpret/Album (Jahr), seine\n  Titel unter „NN - Titel“. Unter Plex wandern Titel von Discs (CD1,\n  Disc 2) in den Albumordner, mit der Discnummer vor der Titelnummer;\n  andere Server lesen Discs aus Unterordnern, also bleiben diese. Das\n  Cover kommt als folder.jpg, die Beschreibung in album.nfo.\n\n  Seriendaten von TVmaze (CC BY-SA). https://www.tvmaze.com\n  Film-, Serien- und Albumdaten von Wikidata (CC0).\n  https://www.wikidata.org\n  Musikdaten von MusicBrainz (CC0, Genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Cover vom Cover Art Archive. https://coverartarchive.org\n  Genres der Hörer von ListenBrainz. https://listenbrainz.org\n  Zusammenfassungen aus Wikipedia (CC BY-SA). https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Das Aufräumen fragt TMDB (The Movie Database) nach Einträgen, deren\n  Name auf der Festplatte nicht alles sagt, und schlägt den\n  Originaltitel mit dem Jahr vor. Die Antworten bleiben im Ordner\n  .twa der Bibliothek, sodass nach denselben Dateien nur einmal\n  gefragt wird.\n\n  TMDB braucht einen Schlüssel. Der Schlüssel ist kostenlos: Legen\n  Sie ein Konto auf themoviedb.org an und beantragen Sie einen\n  Schlüssel im API-Teil der Kontoeinstellungen\n  (themoviedb.org/settings/api). Tragen Sie den API-Schlüssel (v3)\n  oder das Lesezugriffstoken unter Optionen → Schlüssel ein. Ohne\n  Schlüssel kennt der Plan nur die Namen auf der Festplatte.\n\n  Nach Serien wird auch TVmaze gefragt, das keinen Schlüssel braucht —\n  ohne TMDB-Schlüssel behalten Filme also ihre Namen auf der\n  Festplatte, Serien bekommen aber trotzdem ihre Jahre und\n  Folgentitel. Folgentitel auf der Festplatte stehen in der\n  Originalsprache der Serie, wie Filmtitel.\n\n  Ohne TMDB-Schlüssel wird nach Filmen bei Wikidata gefragt, das\n  ebenfalls keinen Schlüssel braucht; mit Schlüssel ergänzt\n  Wikidata, was TMDB fehlt.\n\n  Nach Anime wird auch AniList gefragt, das keinen Schlüssel braucht.\n\n  IMDb antwortet aus einer lokalen Datenbank auf diesem Computer:\n  Optionen → Metadaten → Lokale Datenbanken lädt sie herunter (etwa\n  0,7 GB, für die persönliche, nicht kommerzielle Nutzung) und\n  aktualisiert sie; ohne Datenbank findet IMDb nichts. Eine Quelle\n  auf der Liste „Nur bei Unsicherheit“ wird zuletzt gefragt, und nur\n  dann, wenn die anderen keine sichere Antwort gaben; IMDb steht von\n  Anfang an dort.\n\n  Welche Quellen gefragt werden und in welcher Reihenfolge, steht\n  unter Optionen → Metadaten. Antworten mehrerer Quellen zu einem\n  Film werden ein Kandidat. Eine leere Liste heißt, dass das\n  Programm niemanden fragt.\n\n  Sichere Einträge können ohne das Planfenster gehen: Optionen →\n  Regal → Aufräumen, oder für eine Bibliothek in ihren\n  Einstellungen. Der Rest wartet auf die Schaltfläche Zeigen in der\n  Meldung nach dem Aufräumen.\n\n  Die Albumkarte fragt MusicBrainz – nach Titel und Interpret oder\n  nach der Nummer aus den Tags der Dateien. Cover liefert das Cover\n  Art Archive, Genres der Hörer ListenBrainz, und Wikidata und\n  Wikipedia ergänzen Alben und Filme um das, was anderen fehlt. Keine\n  dieser Quellen braucht einen Schlüssel. Woher ein Vorschlag stammt,\n  sagt „Quellen:“ daneben.\n\n  Das Aufräumen einer Musikbibliothek fragt dieselben Quellen wie die\n  Albumkarte. Ein Album kommt unter Interpret/Album (Jahr), seine\n  Titel unter „NN - Titel“. Unter Plex wandern Titel von Discs (CD1,\n  Disc 2) in den Albumordner, mit der Discnummer vor der Titelnummer;\n  andere Server lesen Discs aus Unterordnern, also bleiben diese. Das\n  Cover kommt als folder.jpg, die Beschreibung in album.nfo.\n\n  Seriendaten von TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime-Daten von AniList. https://anilist.co\n  Film-, Serien- und Albumdaten von Wikidata (CC0).\n  https://www.wikidata.org\n  Musikdaten von MusicBrainz (CC0, Genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Cover vom Cover Art Archive. https://coverartarchive.org\n  Genres der Hörer von ListenBrainz. https://listenbrainz.org\n  Zusammenfassungen aus Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Postfächer",
     "mailed": "  Ein Postfach verbindet zwei Ordner: den, in dem du stehst (hier),\n  und einen anderen (dort). Befehl → Postfächer... zeigt sie und\n  legt neue an.\n\n  Ausgehend trägt von hier nach dort, eingehend von dort nach hier,\n  beidseitig in beide Richtungen. Eine Löschung geht in den Papierkorb\n  der Seite, die sie erreicht, und jeder Abgleich ist ein Eintrag im\n  Verlauf — er lässt sich rückgängig machen. Ein einfacher Ordner\n  hält Verlauf und Papierkorb im eigenen Ordner .twa.\n\n  Wenn du ein Postfach betrittst oder mit twa etwas hineinlegst,\n  sieht das Postfach nach, was wartet, und fragt. Das Fenster zeigt\n  beide Seiten: neu, geändert, gelöscht, Konflikte und ausführbare\n  Dateien. Neue und geänderte sind angekreuzt; Löschungen, Konflikte\n  und ausführbare Dateien kreuzt du selbst an. Nicht jetzt lässt alles,\n  wie es ist — der Paneltitel sagt, wie viel wartet, und Jetzt\n  abgleichen in der Liste fragt erneut.\n\n  Modi: selbst trägt neue und geänderte Dateien ohne Frage (nie\n  ausführbare) und fragt nach dem Rest; fragen fragt immer; manuell\n  zählt nur.\n\n  Ein einseitiges Postfach in eine Filmbibliothek legt mit dem Plan\n  ein, wie F5 in die Bibliothek: erkannt, nach dem Schema benannt,\n  mit NFO.\n",
     "chapter": {
@@ -905,6 +920,7 @@
       "fallback": "Ersatzsprache",
       "films": "Filmquellen (Folge)",
       "music": "Musikquellen (Folge)",
+      "spare": "Nur bei Unsicherheit",
       "stocks": "Lokale Datenbanken",
       "about": "Woher die Beschreibungen kommen und in welcher Sprache."
     },
@@ -936,7 +952,10 @@
     "realm": "Bereich",
     "layout": "Aufbau",
     "guessed": "aus dem Inhalt erraten",
-    "found": "gefunden in NFO-Dateien: {}",
+    "found": {
+      "one": "gefunden in {} NFO-Datei",
+      "other": "gefunden in {} NFO-Dateien"
+    },
     "none": "keine NFO-Dateien gefunden",
     "stats": "Ordner: {}, mit NFO: {}",
     "forget": {
@@ -960,7 +979,7 @@
     "unset": "-",
     "yes": "ja",
     "no": "nein",
-    "writing": "schreibe…",
+    "writing": "schreiben…",
     "nowhere": "Diese Art hat keine NFO-Datei",
     "unbound": "XML-Unterstützung ist nicht verfügbar",
     "invalid": "Ungültiger Wert in {}.",
@@ -1000,7 +1019,7 @@
       "key": "W"
     },
     "seeking": "Suche im Web…",
-    "fetching": "Hole die Beschreibung…",
+    "fetching": "Beschreibung wird geholt…",
     "sourced": "Beschreibung bereit — „Schreiben“ speichert sie.",
     "whence": "Quellen: {}",
     "poster": {
@@ -1011,8 +1030,8 @@
       "text": "Cover holen",
       "key": "C"
     },
-    "posting": "Schreibe die NFO und hole das Poster…",
-    "covering": "Schreibe die NFO und hole das Cover…",
+    "posting": "NFO wird geschrieben, Poster wird geholt…",
+    "covering": "NFO wird geschrieben, Cover wird geholt…",
     "unpostered": "Die NFO ist geschrieben, das Poster nicht: {}",
     "uncovered": "Die NFO ist geschrieben, das Cover nicht: {}",
     "section": {
@@ -1053,10 +1072,16 @@
     "described": "{} · erkannt aus {}, Sicherheit {}",
     "clash": "Ziel belegt: {}",
     "stranger": "Nicht erkannt — bleibt, wo es ist",
-    "planning": "Durchsuche die Bibliothek...",
-    "carrying": "Räume auf...",
-    "done": "Aufgeräumt: {} von {} Einträgen.",
-    "halted": "Angehalten nach {} von {} Einträgen.",
+    "planning": "Bibliothek wird durchsucht...",
+    "carrying": "Aufräumen...",
+    "done": {
+      "one": "Aufgeräumt: {} von {} Eintrag.",
+      "other": "Aufgeräumt: {} von {} Einträgen."
+    },
+    "halted": {
+      "one": "Angehalten nach {} von {} Eintrag.",
+      "other": "Angehalten nach {} von {} Einträgen."
+    },
     "missed": "Übersprungen: {} — Ziel belegt oder Quelle verschwunden.",
     "films": "Aufräumen geht vorerst nur in Film- und Musikbibliotheken.",
     "vanished": "Es ist nicht mehr auf der Festplatte",
@@ -1108,8 +1133,8 @@
       "saved": "Bericht gespeichert: {}",
       "failed": "Bericht lässt sich nicht speichern: {}"
     },
-    "readying": "Hole Beschreibungen und Poster {} von {}...",
-    "covering": "Hole Beschreibungen und Cover {} von {}...",
+    "readying": "Beschreibungen und Poster {} von {}...",
+    "covering": "Beschreibungen und Cover {} von {}...",
     "undescribed": "NFO ohne Details aus der Quelle: {} — aus den Suchergebnissen erstellt.",
     "unpostered": "Poster, die nicht kamen oder keine Bilder sind: {}.",
     "uncovered": "Cover, die nicht kamen oder keine Bilder sind: {}.",
@@ -1117,8 +1142,14 @@
       "text": "Schlüssel eingeben...",
       "key": "S"
     },
-    "episodes": " · Folgen: {}",
-    "tracks": " · Titel: {}",
+    "episodes": {
+      "one": " · {} Folge",
+      "other": " · {} Folgen"
+    },
+    "tracks": {
+      "one": " · {} Titel",
+      "other": " · {} Titel"
+    },
     "collided": " · bleiben stehen, ihr Ziel ist belegt: {}",
     "doubt": {
       "many": " · Plex spielt höchstens 8 Teile ab",
@@ -1140,8 +1171,11 @@
       "key": "R"
     },
     "went": "Geht zurück nach: {}",
-    "carrying": "Mache rückgängig...",
-    "done": "Rückgängig gemacht: {} von {} Einträgen.",
+    "carrying": "Rückgängig machen...",
+    "done": {
+      "one": "Rückgängig gemacht: {} von {} Eintrag.",
+      "other": "Rückgängig gemacht: {} von {} Einträgen."
+    },
     "none": "Nichts rückgängig zu machen."
   },
   "redo": {
@@ -1155,8 +1189,11 @@
       "key": "W"
     },
     "went": "Geht wieder nach: {}",
-    "carrying": "Wiederhole...",
-    "done": "Wiederholt: {} von {} Einträgen.",
+    "carrying": "Wiederholen...",
+    "done": {
+      "one": "Wiederholt: {} von {} Eintrag.",
+      "other": "Wiederholt: {} von {} Einträgen."
+    },
     "none": "Nichts zu wiederholen."
   },
   "history": {
@@ -1182,11 +1219,14 @@
       "key": "S"
     },
     "asked": "Zum Stand nach Eintrag {} zurück? Rückgängig zu machende Einträge: {}.",
-    "returning": "Mache Eintrag {} von {} rückgängig...",
+    "returning": "Eintrag {} von {} wird rückgängig gemacht...",
     "stopped": "Angehalten bei Eintrag {}: Kollision bei {}.",
     "altered": "Angehalten bei Eintrag {}: Datei {} seitdem geändert.",
     "returned": "Zurück beim Stand nach Eintrag {}.",
-    "halted": "Angehalten nach {} von {} Einträgen.",
+    "halted": {
+      "one": "Angehalten nach {} von {} Eintrag.",
+      "other": "Angehalten nach {} von {} Einträgen."
+    },
     "none": "Noch kein Verlauf.",
     "before": "Vorher",
     "after": "Nachher",
@@ -1247,13 +1287,22 @@
     "refresh": "Aktualisieren",
     "stop": "Anhalten",
     "none": "{}: keine lokale Datenbank",
-    "made": "{}: Datenbank vom {} · Filme und Serien: {}",
+    "made": {
+      "one": "{}: Datenbank vom {} · {} Film oder Serie",
+      "other": "{}: Datenbank vom {} · {} Filme und Serien"
+    },
     "region": "lokale Titel: {}",
-    "old": "Die Datenbank ist älter als {} Tage; eine Aktualisierung wird empfohlen.",
+    "old": {
+      "one": "Die Datenbank ist älter als {} Tag; eine Aktualisierung wird empfohlen.",
+      "other": "Die Datenbank ist älter als {} Tage; eine Aktualisierung wird empfohlen."
+    },
     "fetching": "{}: Herunterladen {}/{}",
     "reading": "{}: Lesen {}/{}",
     "writing": "{}: Schreiben der Datenbank",
-    "ready": "Datenbank {} bereit · Filme und Serien: {}",
+    "ready": {
+      "one": "Datenbank {} bereit: {} Film oder Serie",
+      "other": "Datenbank {} bereit: {} Filme und Serien"
+    },
     "failed": "Datenbank {} nicht erstellt: {}",
     "stopped": "Datenbank {}: Aufbau angehalten",
     "notes": {
@@ -1300,15 +1349,15 @@
       "text": "Suchen",
       "key": "S"
     },
-    "fetching": "Hole Details...",
+    "fetching": "Details werden geholt...",
     "searching": "Suche...",
-    "widening": "Frage alle Quellen...",
+    "widening": "Alle Quellen werden gefragt...",
     "empty": "Keine Kandidaten — versuchen Sie einen anderen Titel.",
     "badyear": "Das Jahr ist eine Zahl, zum Beispiel 1995.",
     "directed": "Regie: {}",
     "minutes": "{} Min.",
     "hitch": {
-      "keyless": "Die Websuche braucht einen Schlüssel — tragen Sie ihn unter Optionen → Schlüssel ein; die Hilfe (F1) sagt, wie man ihn bekommt.",
+      "keyless": "Die Websuche braucht einen Schlüssel — er wird unter Optionen → Schlüssel eingetragen; die Hilfe (F1) sagt, wie man ihn bekommt.",
       "refused": "Die Quelle hat den Schlüssel abgelehnt — prüfen Sie ihn unter Optionen → Schlüssel.",
       "broken": "Die Quelle antwortet nicht — versuchen Sie es gleich noch einmal."
     },
@@ -1316,7 +1365,7 @@
       "text": "Poster",
       "key": "P"
     },
-    "posting": "Hole das Poster...",
+    "posting": "Poster wird geholt...",
     "posterless": "Dieser Kandidat hat kein Poster.",
     "unpictured": "Das Poster kann nicht gezeigt werden: Die Datei ist kein Bild."
   },
@@ -1326,7 +1375,7 @@
     "title": "Einwerfen in: {}",
     "after": "In der Bibliothek",
     "certain": "An Ort und Stelle ({})",
-    "doubtful": "Zu bestätigen ({}) — sie landen unverändert, bis Sie einen Kandidaten wählen (Enter)",
+    "doubtful": "Zu bestätigen ({}) — sie landen unverändert bis zur Wahl eines Kandidaten (Enter)",
     "rival": "Andere Version in der Bibliothek ({}) — Enter: daneben, an ihre Stelle oder überspringen",
     "clashing": "Kollisionen ({}) — dort steht schon etwas",
     "unknown": "Unbekannt ({}) — sie landen unverändert",
@@ -1337,10 +1386,13 @@
       "text": "Einwerfen: {}",
       "key": "E"
     },
-    "carrying": "Werfe ein...",
-    "done": "Eingeworfen: {} von {} Einträgen.",
+    "carrying": "Einwerfen...",
+    "done": {
+      "one": "Eingeworfen: {} von {} Eintrag.",
+      "other": "Eingeworfen: {} von {} Einträgen."
+    },
     "room": "Zu wenig freier Platz in der Bibliothek: benötigt {}, frei {}, frei bleiben müssen {}.",
-    "planning": "Sehe mir an, was hereinkommt...",
+    "planning": "Eingang wird gesichtet...",
     "plain": {
       "text": "Einfache Kopie",
       "key": "f"
@@ -1363,7 +1415,7 @@
     "own": "selbst",
     "ask": "fragen",
     "manual": "manuell",
-    "here": "Dieses Ende (wo du stehst):",
+    "here": "Dieses Ende (Ordner des aktiven Panels):",
     "there": "Anderes Ende:",
     "here_is": "Hier: {}",
     "there_is": "Dort: {}",
@@ -1378,15 +1430,15 @@
     },
     "absolute": "Gib das andere Ende als vollständigen Pfad an.",
     "nested": "Die Enden dürfen nicht ineinander liegen.",
-    "nowhere": "Stell dich zuerst in einen Ordner — das Postfach beginnt, wo du stehst.",
+    "nowhere": "Das Postfach beginnt im Ordner des aktiven Panels — zuerst einen Ordner öffnen.",
     "fresh": "Neu ({})",
     "altered": "Geändert ({})",
     "removed": "Gelöscht ({}) — die andere Seite geht in den Papierkorb",
     "clash": "Konflikte ({}) — auf beiden Seiten geändert, kreuze die Seite an, die gewinnt",
-    "risky": "Ausführbare Dateien ({}) — prüfe sie, bevor du sie ankreuzt",
-    "runnable": "diese Datei startet von selbst — lass sie nur herein, wenn du ihrer Herkunft traust",
+    "risky": "Ausführbare Dateien ({}) — vor dem Ankreuzen prüfen",
+    "runnable": "diese Datei startet von selbst — nur aus vertrauenswürdiger Herkunft hereinlassen",
     "library": "Wartende Einträge: {} — für die Bibliothek {}.\nMit dem Plan einlegen?",
-    "carrying": "Gleiche ab: {} von {}...",
+    "carrying": "Abgleich {} von {}...",
     "done": "Abgeglichen: {} von {}.",
     "itself": "Postfach {}: Dateien, die von selbst gingen: {}."
   },
@@ -1450,7 +1502,7 @@
     "prompt": "Ordner oder Freigabe:"
   },
   "share": {
-    "reaching": "Verbinde mit {}…",
+    "reaching": "Verbindung mit {}…",
     "login": {
       "title": "Netzwerkfreigabe",
       "asks": "{} verlangt eine Anmeldung.",
@@ -1495,7 +1547,10 @@
   "invite": {
     "title": "Freigeben",
     "what": "Was: {}",
-    "items": "{} Einträge",
+    "items": {
+      "one": "{} Eintrag",
+      "other": "{} Einträge"
+    },
     "name": "Name (für Sie):",
     "kinds": "Dateiarten:",
     "video": {
@@ -1551,7 +1606,10 @@
     "label": "Code",
     "state_column": "Zustand",
     "used_column": "Genommen",
-    "used": "{} Dateien · {}",
+    "used": {
+      "one": "{} Datei · {}",
+      "other": "{} Dateien · {}"
+    },
     "state": {
       "active": "aktiv",
       "paused": "angehalten",
@@ -1689,7 +1747,7 @@
     "empty": "nichts ist angekommen",
     "no-library": "diese Bibliothek steht nicht mehr in den Einstellungen",
     "no-friendship": "die Einladung bietet keine Freundschaft an",
-    "unknown-friend": "die andere Seite kennt uns nicht mehr",
+    "unknown-friend": "die andere Seite kennt diesen Computer nicht mehr",
     "wrong-key": "die Schlüssel passen nicht"
   },
   "friends": {
@@ -1699,7 +1757,7 @@
     "seen_column": "Zuletzt",
     "mine_mark": "{} · mein Computer",
     "empty": "Noch keine Freunde. Laden Sie einen ein oder fügen Sie einen mit Code hinzu.",
-    "print": "Fingerabdruck: {} — vergleichen Sie ihn laut miteinander.",
+    "print": "Fingerabdruck: {} — laut mit dem Freund vergleichen.",
     "refused": "Abgelehnt: {}",
     "trouble": "Letztes Problem: {}",
     "reaches": "Adressen: {}",
@@ -1774,8 +1832,14 @@
     "close_title": "Postfach schließen",
     "close_asked": "{} schließen? Die Dateien bleiben, der Freund erfährt es.",
     "nothing": "{}: nichts Neues vom Freund.",
-    "pulling": "Hole {} Dateien von {}…",
-    "brought": "Angekommen: {} Dateien.",
+    "pulling": {
+      "one": "{} Datei wird von {} geholt…",
+      "other": "{} Dateien werden von {} geholt…"
+    },
+    "brought": {
+      "one": "Angekommen: {} Datei.",
+      "other": "Angekommen: {} Dateien."
+    },
     "way": {
       "sending": "zum Freund",
       "receiving": "vom Freund",
@@ -1814,8 +1878,11 @@
   },
   "sweep": {
     "title": "Virenschutz",
-    "asked": "{} eingehende Dateien mit dem Virenschutz prüfen, bevor sie an ihren Platz kommen?",
-    "scanning": "Prüfe eingehende Dateien…",
+    "asked": {
+      "one": "{} eingehende Datei mit dem Virenschutz prüfen, bevor sie an ihren Platz kommt?",
+      "other": "{} eingehende Dateien mit dem Virenschutz prüfen, bevor sie an ihren Platz kommen?"
+    },
+    "scanning": "Eingehende Dateien werden geprüft…",
     "infected": "Der Virenschutz hat gemeldet: {}. Sie bleiben im Wartebereich, nicht am Platz.",
     "unanswered": "Kein Virenschutz hat geantwortet — die Dateien wurden nicht geprüft."
   },

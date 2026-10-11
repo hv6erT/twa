@@ -129,7 +129,7 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
         kept_->known ? std::string{" "} : guess.realm ? said.get("library", "guessed") : std::string{" "});
     const auto layouted = std::make_shared<talcite::ui::Span>(
         kept_->known ? std::string{" "}
-        : guess.layout ? filled(said.get("library", "found"), {std::to_string(guess.described)})
+        : guess.layout ? filled(said.counted(guess.described, "library", "found"), {std::to_string(guess.described)})
                        : said.get("library", "none"));
 
     realmed->role("twa.hint");

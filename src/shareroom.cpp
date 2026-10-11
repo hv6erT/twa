@@ -531,7 +531,7 @@ void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path>
 
     const Lang& said = Lang::instance();
     const auto question = std::make_shared<Question>(said.get("sweep", "title"),
-                                                     filled(said.get("sweep", "asked"), {std::to_string(these.size())}), false,
+                                                     filled(said.counted(these.size(), "sweep", "asked"), {std::to_string(these.size())}), false,
                                                      std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = question;
 

@@ -377,7 +377,7 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
                          if (quiet) {
                              panels_.announce(filled(said.get("mail", "itself"), {addressed(box), done}));
                          } else {
-                             std::string text = tally->halted.load() ? filled(said.get("plan", "halted"), {done, whole})
+                             std::string text = tally->halted.load() ? filled(said.counted(tally->whole.load(), "plan", "halted"), {done, whole})
                                                                      : filled(said.get("mail", "done"), {done, whole});
 
                              if (made.missed > 0)

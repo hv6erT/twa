@@ -233,7 +233,7 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     picked(taking.top(), "Sync");
 
     ought(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.mkv") && stdfs::exists(taken / "Heat (1995)" / "Heat.srt"); }));
-    ought(awaited(loop, [&taking] { return taking.says("Brought: 2 files"); }));
+    ought(awaited(loop, [&taking] { return taking.says("Brought in 2 files"); }));
 
     same(talcite::fs::modified(taken / "Heat (1995)" / "Heat.mkv").await(), talcite::fs::modified(given / "Heat (1995)" / "Heat.mkv").await());
 
@@ -329,7 +329,7 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     picked(taking.top(), "Sync");
 
-    ought(awaited(loop, [&taking] { return taking.says("Scan 1 incoming files"); }));
+    ought(awaited(loop, [&taking] { return taking.says("Scan 1 incoming file"); }));
 
     picked(taking.top(), "No");
 

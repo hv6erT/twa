@@ -328,11 +328,11 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
                               {title, whence, said.get("plan", "certainty", certainty_key(known.certainty))});
 
     // An album: how many tracks it carries.
-    if (!one.parts.empty() && !shelf::episodic(one)) made += filled(said.get("plan", "tracks"), {std::to_string(one.parts.size())});
+    if (!one.parts.empty() && !shelf::episodic(one)) made += filled(said.counted(one.parts.size(), "plan", "tracks"), {std::to_string(one.parts.size())});
 
     // A series: how many episodes it carries, and how many of them stay because their place is taken.
     if (shelf::episodic(one)) {
-        made += filled(said.get("plan", "episodes"), {std::to_string(one.parts.size())});
+        made += filled(said.counted(one.parts.size(), "plan", "episodes"), {std::to_string(one.parts.size())});
 
         const auto collided = std::count_if(plan.clashes.begin(), plan.clashes.end(), [&one](const shelf::Clash& clash) {
             return std::any_of(one.parts.begin(), one.parts.end(), [&clash](const shelf::Part& part) {

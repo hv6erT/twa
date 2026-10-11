@@ -345,7 +345,7 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     ought(pressed(one, U'o'));
 
     ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 items."));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).srt"));
     ought(!stdfs::exists(where / "Alien (1979).mkv"));
@@ -465,7 +465,7 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
     ought(pressed(one, U'o'));
 
     ought(showing<talcite::ui::Message>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 items."));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."));
     ought(stdfs::exists(where / "Band" / "Album (1999)" / "01 - Song.flac"));
     ought(stdfs::exists(where / "Band" / "Album (1999)" / "01 - Song.lrc"));
     ought(!stdfs::exists(where / "Band" / "Album (1999)" / "1 - Song.flac"));
@@ -884,7 +884,7 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(showing<twa::ui::PlanDialog>(loop, one));
     ought(pressed(one, U'o'));
-    ought(said_in(loop, one, "Tidied up 1 of 1 items."));
+    ought(said_in(loop, one, "Tidied up 1 of 1 item."));
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Skipped"));
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
 
@@ -901,7 +901,7 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(button(*one.modals()->current(), "Undo 1") != nullptr);
 
     ought(pressed(one, U'U'));
-    ought(said_in(loop, one, "Undid 1 of 1 items."));
+    ought(said_in(loop, one, "Undid 1 of 1 item."));
 
     const talcite::View said = one.render({{0, 0}, {100, 30}});
 
@@ -962,7 +962,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     ought(pressed(one, U' '));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "[x] heat.1995.mkv"));
     ought(pressed(one, U'o'));
-    ought(said_in(loop, one, "Tidied up 1 of 1 items."));
+    ought(said_in(loop, one, "Tidied up 1 of 1 item."));
     ought(!stdfs::exists(where / "heat.1995.mkv"));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
     ought(stdfs::exists(where / ".twa" / "trash"));
@@ -1007,7 +1007,7 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "[x] Heat (1995).mkv"); }));
     ought(pressed(one, U'o'));
-    ought(said_in(loop, one, "Tidied up 1 of 1 items."));
+    ought(said_in(loop, one, "Tidied up 1 of 1 item."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995) - 2.mkv"));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
     ought(!stdfs::exists(where / "Heat (1995).mkv"));
@@ -1078,7 +1078,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(showing<twa::ui::PlanDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 1: Tidy up, items: 1"));
     ought(pressed(one, U'U'));
-    ought(said_in(loop, one, "Undid 1 of 1 items."));
+    ought(said_in(loop, one, "Undid 1 of 1 item."));
     ought(stdfs::exists(where / "Alien (1979).mkv"));
 
     one.modals()->close();
@@ -1099,7 +1099,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), ".twa"));
 
     ought(pressed(one, U'R'));
-    ought(said_in(loop, one, "Redid 1 of 1 items."));
+    ought(said_in(loop, one, "Redid 1 of 1 item."));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
 
     one.modals()->close();
@@ -1122,7 +1122,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), ".twa"));
 
     ought(pressed(one, U'U'));
-    ought(said_in(loop, one, "Undid 1 of 1 items."));
+    ought(said_in(loop, one, "Undid 1 of 1 item."));
 
     one.modals()->close();
 
@@ -1426,7 +1426,7 @@ TRIAL("Undo: a second Ctrl+Z reaches an earlier entry, and the history window un
     ought(showing<twa::ui::PlanDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 3: Tidy up, items: 1"));
     ought(pressed(one, U'U'));
-    ought(said_in(loop, one, "Undid 1 of 1 items."));
+    ought(said_in(loop, one, "Undid 1 of 1 item."));
 
     one.modals()->close();
 
@@ -1607,7 +1607,7 @@ TRIAL("History: aborting stops the return") {
     ought(said_in(loop, one, "Return to the state after entry 1? Entries to undo: 1."));
     ought(pressed(one, U'Y'));
     ought(pressed(one, U'A'));
-    ought(said_in(loop, one, "Stopped after 0 of 1 entries."));
+    ought(said_in(loop, one, "Stopped after 0 of 1 entry."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
     same(history.entries().await().size(), std::size_t{3});
 

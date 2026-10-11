@@ -1002,7 +1002,7 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
         ought(awaited(loop, [&one, &said] {
             const talcite::View seen = one.render({{0, 0}, {140, 30}});
 
-            if (!anywhere(seen, "Tidied up 1 of 1 items.")) return false;
+            if (!anywhere(seen, "Tidied up 1 of 1 item.")) return false;
 
             for (int y = 0; y < seen.size().high; ++y) said += read(seen, y) + "\n";
 
@@ -1214,7 +1214,7 @@ TRIAL("Tidy up music: a cover for the ticked, and the message talks about covers
         ought(awaited(loop, [&one, &said] {
             const talcite::View seen = one.render({{0, 0}, {140, 30}});
 
-            if (!anywhere(seen, "Tidied up 1 of 1 items.")) return false;
+            if (!anywhere(seen, "Tidied up 1 of 1 item.")) return false;
 
             for (int y = 0; y < seen.size().high; ++y) said += read(seen, y) + "\n";
 

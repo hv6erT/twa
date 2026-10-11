@@ -234,11 +234,16 @@
     },
     "marked": {
       "one": "{} v {} souboru",
-      "many": "{} v {} souborech"
+      "few": "{} v {} souborech",
+      "other": "{} v {} souborech"
     },
-    "reading": "Načítám…",
+    "reading": "Načítání…",
     "lens": "",
-    "proposal": "Vypadá to na filmy, položek: {}.  {} — uspořádat"
+    "proposal": {
+      "one": "Vypadá to na filmy: {} položka.  {} — uspořádat",
+      "few": "Vypadá to na filmy: {} položky.  {} — uspořádat",
+      "other": "Vypadá to na filmy: {} položek.  {} — uspořádat"
+    }
   },
   "legend": {
     "help": "Pomoc",
@@ -417,7 +422,11 @@
     "title": "Mazání",
     "file": "Smazat soubor\n„{}“?",
     "directory": "Smazat složku\n„{}“?",
-    "many": "Smazat vybrané ({})?"
+    "many": {
+      "one": "Smazat {} soubor?",
+      "few": "Smazat {} soubory?",
+      "other": "Smazat {} souborů?"
+    }
   },
   "halt": {
     "title": "Přerušit",
@@ -426,9 +435,9 @@
     "quit": "Probíhá operace se soubory.\nPřerušit ji a ukončit?"
   },
   "queue": {
-    "copy": "Kopíruji {}/{}",
-    "move": "Přesouvám {}/{}",
-    "erase": "Mažu {}/{}",
+    "copy": "Kopírování {}/{}",
+    "move": "Přesouvání {}/{}",
+    "erase": "Mazání {}/{}",
     "bytes": "{} z {}",
     "waiting": "+{} ve frontě"
   },
@@ -436,13 +445,21 @@
     "title": "Kopírování",
     "file": "Kopírovat soubor „{}“ do:",
     "directory": "Kopírovat složku „{}“ do:",
-    "many": "Kopírovat vybrané ({}) do:"
+    "many": {
+      "one": "Kopírovat {} soubor do:",
+      "few": "Kopírovat {} soubory do:",
+      "other": "Kopírovat {} souborů do:"
+    }
   },
   "move": {
     "title": "Přesun",
     "file": "Přesunout soubor „{}“ do:",
     "directory": "Přesunout složku „{}“ do:",
-    "many": "Přesunout vybrané ({}) do:"
+    "many": {
+      "one": "Přesunout {} soubor do:",
+      "few": "Přesunout {} soubory do:",
+      "other": "Přesunout {} souborů do:"
+    }
   },
   "select": {
     "on": "Vybrat",
@@ -454,7 +471,7 @@
     "exists": "Soubor již existuje."
   },
   "edit": {
-    "saving": "ukládám…",
+    "saving": "ukládání…",
     "marking": "Označování",
     "title": "Úpravy",
     "help": "Pomoc",
@@ -628,7 +645,11 @@
     "backwards": "Pozpátku",
     "all": "Nahradit vše",
     "missing": "Hledaný text nenalezen",
-    "replaced": "Nahrazeno: {}"
+    "replaced": {
+      "one": "Provedena {} náhrada",
+      "few": "Provedeny {} náhrady",
+      "other": "Provedeno {} náhrad"
+    }
   },
   "help": {
     "title": "Nápověda",
@@ -674,7 +695,7 @@
     "redo": "Opakování toho, co bylo vráceno",
     "destination": "Přechod na cestu, i na sdílenou síťovou složku",
     "sources": "Zdroje metadat",
-    "sourced": "  Uspořádání se ptá TMDB (The Movie Database) na položky, jejichž\n  název na disku neřekne vše, a navrhuje původní název s rokem.\n  Odpovědi si pamatuje ve složce .twa knihovny, takže na tytéž\n  soubory se ptá jen jednou.\n\n  TMDB vyžaduje klíč. Klíč je zdarma: založte si účet\n  na themoviedb.org a v nastavení účtu, v části API\n  (themoviedb.org/settings/api), požádejte o klíč. Klíč API (v3)\n  nebo přístupový token pro čtení zadejte v Nastavení → Klíče. Bez\n  klíče zná plán jen názvy z disku.\n\n  Na seriály se uspořádání ptá i služby TVmaze, která klíč\n  nevyžaduje — bez klíče TMDB si filmy ponechají názvy z disku,\n  ale seriály přesto dostanou roky a názvy dílů. Názvy dílů\n  na disku jsou v původním jazyce seriálu, stejně jako názvy filmů.\n\n  Bez klíče TMDB se uspořádání na filmy ptá služby Wikidata, která\n  klíč také nevyžaduje; s klíčem Wikidata doplní, co v TMDB chybí.\n\n  Kterých zdrojů se ptát a v jakém pořadí, určuje Nastavení →\n  Metadata. Odpovědi o tomtéž filmu z několika zdrojů se stanou\n  jedním kandidátem. Prázdný seznam znamená, že se program\n  neptá nikoho.\n\n  Jisté položky mohou projít bez okna plánu: Nastavení → Police →\n  Uspořádání, nebo zvlášť v nastavení knihovny. Zbytek čeká\n  na tlačítko Zobrazit ve zprávě po uspořádání.\n\n  Karta alba se ptá MusicBrainz — podle názvu a interpreta nebo podle\n  čísla ze štítků souborů. Obaly dává Cover Art Archive, žánry od\n  posluchačů ListenBrainz a Wikidata s Wikipedií doplňují alba i filmy\n  o to, co jinde chybí. Žádný z nich nepotřebuje klíč. Odkud nápověda\n  pochází, říká „Zdroje:“ u ní.\n\n  Uspořádání hudební knihovny se ptá stejných zdrojů jako karta alba.\n  Album jde pod Interpret/Album (rok), jeho skladby pod „NN - Název“.\n  Pod Plexem jdou skladby z disků (CD1, Disc 2) do složky alba\n  s číslem disku před číslem skladby; jiné servery čtou disky\n  z podsložek, takže ty zůstávají. Obal se uloží jako folder.jpg\n  a popis do album.nfo.\n\n  Data seriálů z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Data filmů, seriálů a alb z Wikidata (CC0). https://www.wikidata.org\n  Hudební data z MusicBrainz (CC0, žánry CC BY-NC-SA).\n  https://musicbrainz.org\n  Obaly z Cover Art Archive. https://coverartarchive.org\n  Žánry od posluchačů z ListenBrainz. https://listenbrainz.org\n  Shrnutí z Wikipedie (CC BY-SA). https://www.wikipedia.org\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "sourced": "  Uspořádání se ptá TMDB (The Movie Database) na položky, jejichž\n  název na disku neřekne vše, a navrhuje původní název s rokem.\n  Odpovědi si pamatuje ve složce .twa knihovny, takže na tytéž\n  soubory se ptá jen jednou.\n\n  TMDB vyžaduje klíč. Klíč je zdarma: založte si účet\n  na themoviedb.org a v nastavení účtu, v části API\n  (themoviedb.org/settings/api), požádejte o klíč. Klíč API (v3)\n  nebo přístupový token pro čtení zadejte v Nastavení → Klíče. Bez\n  klíče zná plán jen názvy z disku.\n\n  Na seriály se uspořádání ptá i služby TVmaze, která klíč\n  nevyžaduje — bez klíče TMDB si filmy ponechají názvy z disku,\n  ale seriály přesto dostanou roky a názvy dílů. Názvy dílů\n  na disku jsou v původním jazyce seriálu, stejně jako názvy filmů.\n\n  Bez klíče TMDB se uspořádání na filmy ptá služby Wikidata, která\n  klíč také nevyžaduje; s klíčem Wikidata doplní, co v TMDB chybí.\n\n  Na anime se uspořádání ptá také AniList, který klíč nevyžaduje.\n\n  IMDb odpovídá z místní databáze v tomto počítači: Nastavení →\n  Metadata → Místní databáze ji stáhne (asi 0,7 GB, pro osobní\n  a nekomerční použití) a obnoví; bez databáze IMDb nic nenajde.\n  Zdroj ze seznamu „Jen při nejistotě“ se ptá až nakonec, a jen\n  když ostatní nedaly jistou odpověď; IMDb tam stojí od začátku.\n\n  Kterých zdrojů se ptát a v jakém pořadí, určuje Nastavení →\n  Metadata. Odpovědi o tomtéž filmu z několika zdrojů se stanou\n  jedním kandidátem. Prázdný seznam znamená, že se program\n  neptá nikoho.\n\n  Jisté položky mohou projít bez okna plánu: Nastavení → Police →\n  Uspořádání, nebo zvlášť v nastavení knihovny. Zbytek čeká\n  na tlačítko Zobrazit ve zprávě po uspořádání.\n\n  Karta alba se ptá MusicBrainz — podle názvu a interpreta nebo podle\n  čísla ze štítků souborů. Obaly dává Cover Art Archive, žánry od\n  posluchačů ListenBrainz a Wikidata s Wikipedií doplňují alba i filmy\n  o to, co jinde chybí. Žádný z nich nepotřebuje klíč. Odkud nápověda\n  pochází, říká „Zdroje:“ u ní.\n\n  Uspořádání hudební knihovny se ptá stejných zdrojů jako karta alba.\n  Album jde pod Interpret/Album (rok), jeho skladby pod „NN - Název“.\n  Pod Plexem jdou skladby z disků (CD1, Disc 2) do složky alba\n  s číslem disku před číslem skladby; jiné servery čtou disky\n  z podsložek, takže ty zůstávají. Obal se uloží jako folder.jpg\n  a popis do album.nfo.\n\n  Data seriálů z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Data anime z AniList. https://anilist.co\n  Data filmů, seriálů a alb z Wikidata (CC0). https://www.wikidata.org\n  Hudební data z MusicBrainz (CC0, žánry CC BY-NC-SA).\n  https://musicbrainz.org\n  Obaly z Cover Art Archive. https://coverartarchive.org\n  Žánry od posluchačů z ListenBrainz. https://listenbrainz.org\n  Shrnutí z Wikipedie (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "mailbox": "Schránky",
     "mailed": "  Schránka spojuje dvě složky: tu, ve které stojíš (zde), a jinou\n  (tam). Příkaz → Schránky... je ukáže a založí nové.\n\n  Odchozí nese odsud tam, příchozí odtamtud sem, oboustranná oběma\n  směry. Smazání jde do koše strany, ke které dojde, a každá\n  synchronizace je záznam v historii — dá se vrátit. Obyčejná složka\n  drží historii a koš ve vlastní složce .twa.\n\n  Když vstoupíš do schránky nebo do ní něco vložíš přes twa, schránka\n  zjistí, co čeká, a zeptá se. Okno ukazuje obě strany: nové,\n  změněné, smazané, konflikty a spustitelné soubory. Nové a změněné\n  jsou zaškrtnuté; smazání, konflikty a spustitelné soubory\n  zaškrtáváš sám. Teď ne nechá vše, jak je — titulek panelu říká,\n  kolik čeká, a Synchronizovat teď v seznamu se zeptá znovu.\n\n  Režimy: sama přenese nové a změněné soubory bez ptaní (nikdy\n  spustitelné) a na zbytek se zeptá; ptát se ptá vždy; ručně jen\n  počítá.\n\n  Jednostranná schránka do filmové knihovny vkládá plánem, jako F5\n  do knihovny: s rozpoznáním, názvy podle rozvržení a NFO.\n",
     "chapter": {
@@ -905,6 +926,7 @@
       "fallback": "Náhradní jazyk",
       "films": "Zdroje filmů (pořadí)",
       "music": "Zdroje hudby (pořadí)",
+      "spare": "Jen při nejistotě",
       "stocks": "Místní databáze",
       "about": "Odkud se berou popisy a v jakém jazyce."
     },
@@ -936,7 +958,11 @@
     "realm": "Oblast",
     "layout": "Rozvržení",
     "guessed": "odhadnuto z obsahu",
-    "found": "podle souborů NFO: {}",
+    "found": {
+      "one": "podle {} souboru NFO",
+      "few": "podle {} souborů NFO",
+      "other": "podle {} souborů NFO"
+    },
     "none": "žádné soubory NFO",
     "stats": "složek: {}, s NFO: {}",
     "forget": {
@@ -999,8 +1025,8 @@
       "text": "Hledat na webu",
       "key": "H"
     },
-    "seeking": "Hledám na webu…",
-    "fetching": "Stahuji popis…",
+    "seeking": "Hledání na webu…",
+    "fetching": "Stahování popisu…",
     "sourced": "Popis je připraven — uloží ho „Zapsat“.",
     "whence": "Zdroje: {}",
     "poster": {
@@ -1011,8 +1037,8 @@
       "text": "Stáhnout obal",
       "key": "b"
     },
-    "posting": "Zapisuji NFO a stahuji plakát…",
-    "covering": "Zapisuji NFO a stahuji obal…",
+    "posting": "Zápis NFO a stahování plakátu…",
+    "covering": "Zápis NFO a stahování obalu…",
     "unpostered": "NFO je zapsáno, plakát ne: {}",
     "uncovered": "NFO je zapsáno, obal ne: {}",
     "section": {
@@ -1053,14 +1079,22 @@
     "described": "{} · rozpoznáno z {}, jistota {}",
     "clash": "Cíl obsazen: {}",
     "stranger": "Nerozpoznáno — zůstává na místě",
-    "planning": "Procházím knihovnu...",
-    "carrying": "Uspořádávám...",
-    "done": "Uspořádáno {} z {} položek.",
-    "halted": "Zastaveno po {} z {} položek.",
+    "planning": "Procházení knihovny...",
+    "carrying": "Uspořádávání...",
+    "done": {
+      "one": "Uspořádáno {} z {} položky.",
+      "few": "Uspořádáno {} z {} položek.",
+      "other": "Uspořádáno {} z {} položek."
+    },
+    "halted": {
+      "one": "Zastaveno po {} z {} položky.",
+      "few": "Zastaveno po {} z {} položek.",
+      "other": "Zastaveno po {} z {} položek."
+    },
     "missed": "Přeskočeno {}: cíl obsazen nebo zdroj zmizel.",
     "films": "Uspořádání zatím funguje jen pro knihovny filmů a hudby.",
     "vanished": "Na disku už není",
-    "matching": "Porovnávám {} z {}...",
+    "matching": "Porovnávání {} z {}...",
     "matched": "{} — z {}, shoda {} %",
     "picked": "{} — z {}, vybráno ručně",
     "undecided": "{} · kandidáti z {}: {}, žádný nerozhoduje",
@@ -1108,8 +1142,8 @@
       "saved": "Zpráva uložena: {}",
       "failed": "Zprávu nelze uložit: {}"
     },
-    "readying": "Stahuji popisy a plakáty {} z {}...",
-    "covering": "Stahuji popisy a obaly {} z {}...",
+    "readying": "Stahování popisů a plakátů {} z {}...",
+    "covering": "Stahování popisů a obalů {} z {}...",
     "undescribed": "NFO bez podrobností ze zdroje: {} — vzniklo z výsledků hledání.",
     "unpostered": "Plakáty, které nedorazily nebo nejsou obrázky: {}.",
     "uncovered": "Obaly, které nedorazily nebo nejsou obrázky: {}.",
@@ -1117,8 +1151,16 @@
       "text": "Zadat klíč...",
       "key": "k"
     },
-    "episodes": " · dílů: {}",
-    "tracks": " · skladeb: {}",
+    "episodes": {
+      "one": " · {} díl",
+      "few": " · {} díly",
+      "other": " · {} dílů"
+    },
+    "tracks": {
+      "one": " · {} skladba",
+      "few": " · {} skladby",
+      "other": " · {} skladeb"
+    },
     "collided": " · zůstávají na místě, cíl je obsazen: {}",
     "doubt": {
       "many": " · Plex přehraje nejvýše 8 částí",
@@ -1140,8 +1182,12 @@
       "key": "V"
     },
     "went": "Vrací se do: {}",
-    "carrying": "Vracím...",
-    "done": "Vráceno {} z {} položek.",
+    "carrying": "Vracení...",
+    "done": {
+      "one": "Vráceno {} z {} položky.",
+      "few": "Vráceno {} z {} položek.",
+      "other": "Vráceno {} z {} položek."
+    },
     "none": "Není co vracet."
   },
   "redo": {
@@ -1155,8 +1201,12 @@
       "key": "O"
     },
     "went": "Jde znovu do: {}",
-    "carrying": "Opakuji...",
-    "done": "Opakováno {} z {} položek.",
+    "carrying": "Opakování...",
+    "done": {
+      "one": "Opakováno {} z {} položky.",
+      "few": "Opakováno {} z {} položek.",
+      "other": "Opakováno {} z {} položek."
+    },
     "none": "Není co opakovat."
   },
   "history": {
@@ -1182,11 +1232,15 @@
       "key": "Z"
     },
     "asked": "Vrátit se ke stavu po záznamu {}? Záznamů k vrácení: {}.",
-    "returning": "Vracím záznam {} z {}...",
+    "returning": "Vracení záznamu {} z {}...",
     "stopped": "Zastaveno u záznamu {}: kolize u {}.",
     "altered": "Zastaveno u záznamu {}: soubor {} se od té doby změnil.",
     "returned": "Zpět ve stavu po záznamu {}.",
-    "halted": "Zastaveno po {} z {} záznamů.",
+    "halted": {
+      "one": "Zastaveno po {} z {} záznamu.",
+      "few": "Zastaveno po {} z {} záznamů.",
+      "other": "Zastaveno po {} z {} záznamů."
+    },
     "none": "Zatím žádná historie.",
     "before": "Před",
     "after": "Po",
@@ -1247,13 +1301,25 @@
     "refresh": "Obnovit",
     "stop": "Zastavit",
     "none": "{}: žádná místní databáze",
-    "made": "{}: databáze z {} · filmy a seriály: {}",
+    "made": {
+      "one": "{}: databáze z {} · {} film nebo seriál",
+      "few": "{}: databáze z {} · {} filmy a seriály",
+      "other": "{}: databáze z {} · {} filmů a seriálů"
+    },
     "region": "místní názvy: {}",
-    "old": "Databáze je starší než {} dní; doporučuje se obnovit.",
+    "old": {
+      "one": "Databáze je starší než {} den; doporučuje se obnovit.",
+      "few": "Databáze je starší než {} dny; doporučuje se obnovit.",
+      "other": "Databáze je starší než {} dní; doporučuje se obnovit."
+    },
     "fetching": "{}: stahování {}/{}",
     "reading": "{}: čtení {}/{}",
     "writing": "{}: zápis databáze",
-    "ready": "Databáze {} připravena · filmy a seriály: {}",
+    "ready": {
+      "one": "Databáze {} připravena: {} film nebo seriál",
+      "few": "Databáze {} připravena: {} filmy a seriály",
+      "other": "Databáze {} připravena: {} filmů a seriálů"
+    },
     "failed": "Databáze {} nevznikla: {}",
     "stopped": "Databáze {}: sestavení zastaveno",
     "notes": {
@@ -1300,15 +1366,15 @@
       "text": "Hledat",
       "key": "H"
     },
-    "fetching": "Stahuji podrobnosti...",
-    "searching": "Hledám...",
-    "widening": "Ptám se všech zdrojů...",
+    "fetching": "Stahování podrobností...",
+    "searching": "Hledání...",
+    "widening": "Dotaz na všechny zdroje...",
     "empty": "Žádní kandidáti — zkuste jiný název.",
     "badyear": "Rok je číslo, například 1995.",
     "directed": "Režie: {}",
     "minutes": "{} min",
     "hitch": {
-      "keyless": "Hledání na webu vyžaduje klíč — zadejte ho v Nastavení → Klíče; jak ho získat, řekne nápověda (F1).",
+      "keyless": "Hledání na webu vyžaduje klíč — zadává se v Nastavení → Klíče; jak ho získat, řekne nápověda (F1).",
       "refused": "Zdroj klíč nepřijal — zkontrolujte ho v Nastavení → Klíče.",
       "broken": "Zdroj neodpovídá — zkuste to za chvíli."
     },
@@ -1316,7 +1382,7 @@
       "text": "Plakát",
       "key": "P"
     },
-    "posting": "Stahuji plakát...",
+    "posting": "Stahování plakátu...",
     "posterless": "Tento kandidát nemá plakát.",
     "unpictured": "Plakát nelze zobrazit: soubor není obrázek."
   },
@@ -1326,7 +1392,7 @@
     "title": "Vložení do: {}",
     "after": "V knihovně",
     "certain": "Na místo ({})",
-    "doubtful": "K potvrzení ({}) — vloží se tak, jak jsou, dokud nevyberete kandidáta (Enter)",
+    "doubtful": "K potvrzení ({}) — vloží se tak, jak jsou, do výběru kandidáta (Enter)",
     "rival": "Jiná verze v knihovně ({}) — Enter: vedle, místo ní nebo přeskočit",
     "clashing": "Kolize ({}) — na místě už něco je",
     "unknown": "Neznámé ({}) — vloží se tak, jak jsou",
@@ -1337,10 +1403,14 @@
       "text": "Vložit {}",
       "key": "V"
     },
-    "carrying": "Vkládám...",
-    "done": "Vloženo {} z {} položek.",
+    "carrying": "Vkládání...",
+    "done": {
+      "one": "Vloženo {} z {} položky.",
+      "few": "Vloženo {} z {} položek.",
+      "other": "Vloženo {} z {} položek."
+    },
     "room": "V knihovně není dost místa: potřeba {}, volno {}, volných musí zůstat {}.",
-    "planning": "Prohlížím, co přichází...",
+    "planning": "Prohlížení příchozího...",
     "plain": {
       "text": "Prosté kopírování",
       "key": "P"
@@ -1363,7 +1433,7 @@
     "own": "sama",
     "ask": "ptát se",
     "manual": "ručně",
-    "here": "Tento konec (kde stojíš):",
+    "here": "Tento konec (složka aktivního panelu):",
     "there": "Druhý konec:",
     "here_is": "Zde: {}",
     "there_is": "Tam: {}",
@@ -1378,15 +1448,15 @@
     },
     "absolute": "Zadej druhý konec celou cestou.",
     "nested": "Konce nesmějí ležet jeden v druhém.",
-    "nowhere": "Nejprve se postav do složky — schránka začíná tam, kde stojíš.",
+    "nowhere": "Schránka začíná ve složce aktivního panelu — nejprve je třeba vstoupit do složky.",
     "fresh": "Nové ({})",
     "altered": "Změněné ({})",
     "removed": "Smazané ({}) — druhá strana jde do koše",
     "clash": "Konflikty ({}) — změněno na obou stranách, zaškrtni stranu, která vyhraje",
-    "risky": "Spustitelné soubory ({}) — zkontroluj je, než je zaškrtneš",
-    "runnable": "tento soubor se spouští sám — pusť ho dovnitř, jen pokud věříš jeho původu",
+    "risky": "Spustitelné soubory ({}) — ke kontrole před zaškrtnutím",
+    "runnable": "tento soubor se spouští sám — pouštět jen z důvěryhodného zdroje",
     "library": "Čeká položek: {} — na knihovnu {}.\nVložit je plánem?",
-    "carrying": "Synchronizuji {} z {}...",
+    "carrying": "Synchronizace {} z {}...",
     "done": "Synchronizováno {} z {}.",
     "itself": "Schránka {}: souborů, které prošly samy: {}."
   },
@@ -1450,7 +1520,7 @@
     "prompt": "Složka nebo sdílení:"
   },
   "share": {
-    "reaching": "Připojuji k {}…",
+    "reaching": "Připojování k {}…",
     "login": {
       "title": "Síťové sdílení",
       "asks": "{} vyžaduje přihlášení.",
@@ -1495,7 +1565,11 @@
   "invite": {
     "title": "Sdílet",
     "what": "Co: {}",
-    "items": "položek: {}",
+    "items": {
+      "one": "{} položka",
+      "few": "{} položky",
+      "other": "{} položek"
+    },
     "name": "Název (pro vás):",
     "kinds": "Druhy souborů:",
     "video": {
@@ -1551,7 +1625,11 @@
     "label": "Kód",
     "state_column": "Stav",
     "used_column": "Vzato",
-    "used": "souborů: {} · {}",
+    "used": {
+      "one": "{} soubor · {}",
+      "few": "{} soubory · {}",
+      "other": "{} souborů · {}"
+    },
     "state": {
       "active": "aktivní",
       "paused": "pozastavená",
@@ -1649,7 +1727,7 @@
     "bad_code": "Toto není kód z pozvánky — má tvar štítek-slovo.",
     "bad_address": "Adresa se zadává s portem, např. 203.0.113.7:50000; více — oddělené čárkou.",
     "befriend": {
-      "text": "Staňme se i přáteli",
+      "text": "Stát se i přáteli",
       "key": "t"
     }
   },
@@ -1689,7 +1767,7 @@
     "empty": "nic nepřišlo",
     "no-library": "tato knihovna už v nastavení není",
     "no-friendship": "pozvánka přátelství nenabízí",
-    "unknown-friend": "druhá strona nás už nezná",
+    "unknown-friend": "druhá strana už tento počítač nezná",
     "wrong-key": "klíče nesouhlasí"
   },
   "friends": {
@@ -1699,7 +1777,7 @@
     "seen_column": "Naposledy",
     "mine_mark": "{} · můj počítač",
     "empty": "Zatím žádní přátelé. Pozvěte přítele, nebo ho přidejte kódem od něj.",
-    "print": "Otisk: {} — porovnejte ho nahlas.",
+    "print": "Otisk: {} — k porovnání nahlas s přítelem.",
     "refused": "Odmítnuto: {}",
     "trouble": "Poslední potíž: {}",
     "reaches": "Adresy: {}",
@@ -1774,8 +1852,16 @@
     "close_title": "Zavřít schránku",
     "close_asked": "Zavřít {}? Soubory zůstanou na místě a přítel se to dozví.",
     "nothing": "{}: od přítele nic nového.",
-    "pulling": "Stahuji soubory ({}) od {}…",
-    "brought": "Přišlo souborů: {}.",
+    "pulling": {
+      "one": "Stahování {} souboru od {}…",
+      "few": "Stahování {} souborů od {}…",
+      "other": "Stahování {} souborů od {}…"
+    },
+    "brought": {
+      "one": "Přišel {} soubor.",
+      "few": "Přišly {} soubory.",
+      "other": "Přišlo {} souborů."
+    },
     "way": {
       "sending": "k příteli",
       "receiving": "od přítele",
@@ -1814,8 +1900,12 @@
   },
   "sweep": {
     "title": "Antivirus",
-    "asked": "Prohledat {} příchozích souborů antivirem, než půjdou na místo?",
-    "scanning": "Prohledávám příchozí soubory…",
+    "asked": {
+      "one": "Prohledat {} příchozí soubor antivirem, než půjde na místo?",
+      "few": "Prohledat {} příchozí soubory antivirem, než půjdou na místo?",
+      "other": "Prohledat {} příchozích souborů antivirem, než půjdou na místo?"
+    },
+    "scanning": "Prohledávání příchozích souborů…",
     "infected": "Antivirus označil: {}. Zůstávají v čekárně, ne na místě.",
     "unanswered": "Žádný antivirus neodpověděl — soubory nebyly prohledány."
   },

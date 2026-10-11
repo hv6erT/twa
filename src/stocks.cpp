@@ -150,13 +150,13 @@ void Stocks::refreshed() {
 
         const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(*stocked.stock.made);
 
-        std::string text = filled(said.get("stock", "made"),
+        std::string text = filled(said.counted(stocked.stock.entries, "stock", "made"),
                                   {stocked.name, dated(std::chrono::year_month_day{day}), std::to_string(stocked.stock.entries)});
 
         if (!stocked.stock.region.empty()) text += " · " + filled(said.get("stock", "region"), {stocked.stock.region});
 
         if (std::chrono::system_clock::now() - *stocked.stock.made > std::chrono::days{stale})
-            text += " " + filled(said.get("stock", "old"), {std::to_string(stale)});
+            text += " " + filled(said.counted(stale, "stock", "old"), {std::to_string(stale)});
 
         one.state->text(std::move(text));
         one.button->text(said.get("stock", "refresh"));
