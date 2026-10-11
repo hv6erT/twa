@@ -267,7 +267,6 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
         if (found != sources.end() && !twice) made.sources.push_back(*found);
     }
 
-    made.spare = settings.get<std::vector<std::string>>("metadata", "spare");
     made.tongue = shelf::Tongue{Lang::spoken(settings.get<std::string>("metadata", "language")),
                                 Lang::spoken(settings.get<std::string>("metadata", "fallback"))};
     made.most = static_cast<std::size_t>(std::clamp(settings.get<int>("metadata", "results"), 1, 50));

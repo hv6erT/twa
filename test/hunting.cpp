@@ -1354,51 +1354,6 @@ TRIAL("Manual search: all sources, ranking against the wanted identity, trimming
     ought(sought(both({std::make_shared<Scripted>(table())}), series).await().empty());
 }
 
-// A spare source (`Search::spare`) is asked after the others, and only when they gave no decisive
-// candidate: Heat (1995) settles without it, the two films named Solaris do not.
-TRIAL("Manual search: a spare source answers only when the others are not sure") {
-    const auto second = std::make_shared<Second>();
-
-    Search search = both({second, std::make_shared<Scripted>(table())});
-
-    search.spare = {"druga"};
-
-    const std::vector<Ranked> heat = sought(search, asked_for("heat", 1995)).await();
-
-    same(heat.size(), std::size_t{1});
-    same(second->calls.load(), 0);
-
-    const std::vector<Ranked> solaris = sought(search, asked_for("solaris")).await();
-
-    same(solaris.size(), std::size_t{3});
-    same(second->calls.load(), 1);
-}
-
-// In tidying up a spare source is asked last, whatever its place on the list, and only for an
-// item the others do not decide; its candidates then join the item's list.
-TRIAL("Matching: a spare source is asked last, and only when the others do not decide") {
-    const stdfs::path root = nooked("twa-dopasowanie-zapasowe");
-
-    put(root, "heat.mkv");
-    put(root, "solaris.mkv");
-
-    const auto second = std::make_shared<Second>();
-
-    Search search = both({second, std::make_shared<Scripted>(table())});
-
-    search.spare = {"druga"};
-
-    const Plan made = matched(plan(film(root)), search, twa::codecs::json(), {}).await();
-
-    same(at(made, "heat.mkv").standing, Standing::certain);
-    same(second->calls.load(), 1);
-
-    const Placement& solaris = at(made, "solaris.mkv");
-
-    ought(std::any_of(solaris.candidates.begin(), solaris.candidates.end(),
-                      [](const Ranked& one) { return one.candidate.source == "druga"; }));
-}
-
 // A refusal by one source does not spoil the results of the others; when none answers, the promise
 // carries the first refusal, with its reason, so that the window can say why there is nothing. An
 // error from outside the sources is a broken exchange.

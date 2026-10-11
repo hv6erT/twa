@@ -360,11 +360,6 @@ std::optional<std::size_t> confirmed_in(const std::vector<Ranked>& ranked, const
     return std::nullopt;
 }
 
-// Whether the source is a spare one: asked only when the others are not sure (`Search::spare`).
-bool spared(const Search& search, const Source& one) {
-    return std::find(search.spare.begin(), search.spare.end(), one.id()) != search.spare.end();
-}
-
 // The sources of the current search, in the order of the settings; this order leads when merging.
 std::vector<std::string> ordered(const Search& search) {
     std::vector<std::string> made;
@@ -402,8 +397,6 @@ struct Hunt {
     Memory memory;
     std::int64_t now = 0;
     std::vector<std::string> order;
-    // The sources in the order they are asked: the others first, then the spare ones.
-    std::vector<std::size_t> asking;
 
     std::vector<std::size_t> wanted;
     std::vector<std::optional<Stamp>> stamps;
@@ -510,13 +503,11 @@ talcite::Promise<std::vector<Candidate>> sought(talcite::Seam<Source> from, Reco
         });
 }
 
-// Asks the sources in turn for one item, from the step `step` of the asking order (`Hunt::asking`);
+// Asks the sources in turn for one item, in the order of the settings from the source `source` on;
 // candidates from all of them go to one list.
-talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_t step) {
+talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_t source) {
     // After Abort the item asks no further source: what came so far is its answer.
-    if (step >= hunt->asking.size() || hunt->tally->halted.load()) return done();
-
-    const std::size_t source = hunt->asking[step];
+    if (source >= hunt->search.sources.size() || hunt->tally->halted.load()) return done();
 
     const Placement& one = hunt->plan.placements[hunt->wanted[slot]];
     const Identity& identity = one.recognition->identity;
@@ -534,7 +525,7 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
     const std::vector<std::string>& before = hunt->skipped[slot];
     const bool known = std::find(before.begin(), before.end(), from.id()) != before.end();
 
-    if (!open || known || !from.suits(identity.kind)) return asked_from(hunt, slot, step + 1);
+    if (!open || known || !from.suits(identity.kind)) return asked_from(hunt, slot, source + 1);
 
     const Weak weak = hunt;
 
@@ -551,10 +542,9 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
                                        });
 
     // Order is precedence: when the candidates gathered so far, merged into works, already decide,
-    // the further sources are not asked, the spare ones last of all. Each source appends only to
-    // this item's `found`, and this item is driven by one pump at a time, so it is read without a
-    // lock.
-    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, slot, step] {
+    // the further sources are not asked. Each source appends only to this item's `found`, and this
+    // item is driven by one pump at a time, so it is read without a lock.
+    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, slot, source] {
         const Held held = weak.lock();
 
         if (!held) return done();
@@ -563,7 +553,7 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
 
         if (decisive(ranked(*at.recognition, merged(held->found[slot], held->order)))) return done();
 
-        return asked_from(held, slot, step + 1);
+        return asked_from(held, slot, source + 1);
     });
 }
 
@@ -899,10 +889,6 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
     hunt->now = seconds(std::chrono::system_clock::now());
     hunt->order = ordered(hunt->search);
 
-    for (const bool spare : {false, true})
-        for (std::size_t at = 0; at < hunt->search.sources.size(); ++at)
-            if (spared(hunt->search, hunt->search.sources[at].provider()) == spare) hunt->asking.push_back(at);
-
     for (std::size_t at = 0; at < hunt->plan.placements.size(); ++at) {
         const Placement& one = hunt->plan.placements[at];
 
@@ -1097,15 +1083,13 @@ struct Gathered {
     bool answered = false;
 };
 
-// Asks, all at once, the sources that know the kind and are spare or not as `spare` says; each
-// answer goes into its own slot of `gathered`. Settles when every one of them has answered or
-// refused.
-talcite::Promise<void> gathered_from(const Search& search, const Identity& wanted, const std::shared_ptr<Gathered>& gathered,
-                                     bool spare) {
+// Asks, all at once, the sources that know the kind; each answer goes into its own slot of
+// `gathered`. Settles when every one of them has answered or refused.
+talcite::Promise<void> gathered_from(const Search& search, const Identity& wanted, const std::shared_ptr<Gathered>& gathered) {
     std::vector<talcite::Promise<void>> asked;
 
     for (const talcite::Seam<Source>& one : search.sources) {
-        if (!one.provider().suits(wanted.kind) || spared(search, one.provider()) != spare) continue;
+        if (!one.provider().suits(wanted.kind)) continue;
 
         std::size_t slot = 0;
 
@@ -1171,9 +1155,8 @@ std::vector<Ranked> scored(Gathered& gathered, const Identity& wanted, const std
 }
 
 // A manual search: all sources that know the kind, at once; the candidates go into one list, are
-// scored against what the user seeks, and cut to `most`. Spare sources (`Search::spare`) are asked
-// afterwards, and only when the others gave no decisive candidate. A source that refuses does not
-// spoil the others' result; when none answers and some refused, the promise carries the refusal so
+// scored against what the user seeks, and cut to `most`. A source that refuses does not spoil the
+// others' result; when none answers and some refused, the promise carries the refusal so
 // that the dialog can say why there is nothing, preferring a key refusal over a broken exchange.
 talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted) {
     const auto gathered = std::make_shared<Gathered>();
@@ -1194,16 +1177,7 @@ talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted) {
         return made;
     };
 
-    return gathered_from(*kept, wanted, gathered, false).then([gathered, kept, wanted, finished]() -> talcite::Promise<std::vector<Ranked>> {
-        const bool spares = std::any_of(kept->sources.begin(), kept->sources.end(), [&](const talcite::Seam<Source>& one) {
-            return one.provider().suits(wanted.kind) && spared(*kept, one.provider());
-        });
-
-        if (!spares || decisive(scored(*gathered, wanted, ordered(*kept))))
-            return talcite::Promise<std::vector<Ranked>>{[finished](auto resolve, auto) { resolve(finished()); }};
-
-        return gathered_from(*kept, wanted, gathered, true).then([kept, finished] { return finished(); });
-    });
+    return gathered_from(*kept, wanted, gathered).then(finished);
 }
 
 // The candidates an item already had, joined with the answers of every source: a candidate already

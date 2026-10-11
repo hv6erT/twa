@@ -370,6 +370,17 @@ TRIAL("Poster: from the source of its address, else from the first with a pictur
     threw(posted(ordered({one, refusing}), bare).await());
 }
 
+// Order is precedence: tidying up stops at the first source that decides, so the local base of IMDb,
+// last on the list, answers only for what the network sources did not settle.
+TRIAL("Settings: the film sources end with IMDb") {
+    const twa::Settings settings;
+
+    const auto films = settings.get<std::vector<std::string>>("metadata", "films");
+
+    ought(!films.empty());
+    same(films.back(), std::string{"imdb"});
+}
+
 TRIAL("Settings: every realm has its own list of sources, books none") {
     twa::Settings settings;
 
