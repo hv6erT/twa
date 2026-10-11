@@ -1206,6 +1206,71 @@ talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted) {
     });
 }
 
+// The candidates an item already had, joined with the answers of every source: a candidate already
+// listed (by its key or one absorbed into it) is not added twice, but what came merged with it from
+// other sources joins it (`also`, and the card completed); the rest merges by work in the order of
+// the sources (`merged`), and each work keeps the best score among the entries it is made of. The
+// list is ordered by score again, equal scores in the order they came.
+std::vector<Ranked> joined(std::vector<Ranked> had, std::vector<Ranked> found, const Search& search) {
+    std::vector<Ranked> all = std::move(had);
+
+    for (Ranked& one : found) {
+        const std::string key = keyed(one.candidate);
+
+        const auto there = std::find_if(all.begin(), all.end(), [&key](const Ranked& each) {
+            return keyed(each.candidate) == key ||
+                   std::find(each.candidate.also.begin(), each.candidate.also.end(), key) != each.candidate.also.end();
+        });
+
+        if (there == all.end()) {
+            all.push_back(std::move(one));
+
+            continue;
+        }
+
+        for (const std::string& absorbed : one.candidate.also)
+            if (absorbed != keyed(there->candidate) &&
+                std::find(there->candidate.also.begin(), there->candidate.also.end(), absorbed) == there->candidate.also.end())
+                there->candidate.also.push_back(absorbed);
+
+        completed(there->candidate.card, one.candidate.card);
+    }
+
+    std::vector<Candidate> pooled;
+
+    for (const Ranked& one : all) pooled.push_back(one.candidate);
+
+    std::vector<std::string> order;
+
+    for (const talcite::Seam<Source>& one : search.sources) order.emplace_back(one.provider().id());
+
+    std::vector<Ranked> made;
+
+    for (Candidate& one : merged(std::move(pooled), order)) {
+        Ranked ranked{one, 0.0, 0.0};
+        bool first = true;
+
+        for (const Ranked& each : all) {
+            const std::string key = keyed(each.candidate);
+
+            if (key != keyed(one) && std::find(one.also.begin(), one.also.end(), key) == one.also.end()) continue;
+
+            if (first || each.score > ranked.score) {
+                ranked.score = each.score;
+                ranked.coverage = each.coverage;
+            }
+
+            first = false;
+        }
+
+        made.push_back(std::move(ranked));
+    }
+
+    std::stable_sort(made.begin(), made.end(), [](const Ranked& one, const Ranked& two) { return one.score > two.score; });
+
+    return made;
+}
+
 // The details of a candidate, assembled from several sources. First the leading source, whose
 // refusal is a refusal of the details. Then, at once, every other enabled source that knows the
 // candidate: one absorbed when merging (`also`) gives its own details, and one that recognizes the

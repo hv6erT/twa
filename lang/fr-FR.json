@@ -677,7 +677,7 @@
     "halt": "Arrêter les opérations et vider la file",
     "quick": "Vue rapide à la place de l'autre panneau",
     "info": "Infos à la place de l'autre panneau",
-    "seek": "Chercher par nom en tapant",
+    "seek": "Un autre titre pour l'élément",
     "back": "Raccourcir ce qu'on cherche",
     "stop": "Arrêter la recherche ou l'attente d'un dossier",
     "rescan": "Relire le panneau actif",
@@ -706,11 +706,13 @@
     },
     "walk": "Se déplacer entre les éléments",
     "leaf": "Se déplacer d'une page",
-    "unfold": "Afficher ou masquer les fichiers d'un élément",
+    "unfold": "Afficher ou masquer les fichiers de l'élément, ou ouvrir et replier un groupe",
     "tick": "Cocher ou décocher l'élément",
-    "choose": "Candidats pour l'élément",
+    "choose": "Prendre le choix, ou aller aux choix de l'élément",
+    "whole": "Cocher ou décocher tout le groupe",
+    "leap": "Groupe suivant ou précédent",
     "shut": "Fermer sans modifications",
-    "planned": "  La fenêtre du plan range les éléments en sections, et le titre de chacune dit ce qu'il advient de ses éléments. Pour les éléments à confirmer, on ne sait pas au juste ce qu'ils sont : la ligne dit pourquoi, et Entrée montre les candidats.\n\n  Déposer dans une bibliothèque ajoute deux sections. Déjà là : le même fichier, égal en taille et en contenu, se trouve déjà à la cible, donc rien n'est copié ; lors d'un déplacement, la source reste où elle était. Autre version : la bibliothèque a le même film dans un autre fichier. Entrée demande s'il faut ajouter le nouveau fichier à côté de l'ancien avec une étiquette dans son nom, comme Heat (1995) - 1080p.mkv, le mettre à la place de l'ancien (l'ancien va à la corbeille) ou le passer.",
+    "planned": "  La fenêtre du plan range les éléments en groupes. D'abord les éléments à décider : la ligne dit pourquoi chacun attend, et ses choix se trouvent dessous — les candidats, aucun et un autre titre (/). Les éléments prêts vont à leur place ; ceux dont la cible est occupée et les inconnus restent où ils sont ; ceux en ordre n'ont besoin de rien.\n\n  La colonne Certitude dit à quel point le plan est sûr de ce qu'est un élément : totale — choisi à la main, ou l'élément porte lui-même des identifiants de base ; haute — une source a tranché, ou le nom a un titre et une année ; moyenne — plusieurs candidats correspondent, ou un nom de scène a une année ; faible — le meilleur candidat correspond mal, ou le nom n'a qu'un titre ; minime — rien ne correspond.\n\n  Déposer dans une bibliothèque ajoute deux cas. Déjà dans la bibliothèque : le même fichier, égal en taille et en contenu, s'y trouve déjà, donc rien n'est copié ; en déplaçant, la source reste où elle était. Autre version : la bibliothèque a le même film dans un autre fichier ; il attend parmi les éléments à décider, et ses choix ajoutent le nouveau fichier à côté de l'ancien avec une étiquette dans le nom, comme Heat (1995) - 1080p.mkv, le mettent à la place de l'ancien (l'ancien va à la corbeille) ou l'ignorent.",
     "take": "Choisir le candidat",
     "aside": "Champ ou bouton suivant",
     "back_aside": "Champ ou bouton précédent",
@@ -1052,22 +1054,14 @@
     "title": "Ranger : {}",
     "before": "Maintenant",
     "after": "Après",
-    "certain": "Sûrs ({})",
-    "doubtful": "À confirmer ({})",
-    "twin": "Copies identiques ({}) — les cochées vont dans la corbeille de la bibliothèque",
+    "certain": "Prêts ({})",
     "twinned": "Copie identique de : {}",
-    "binned": "Cochée, elle va dans la corbeille de la bibliothèque",
-    "clashing": "Conflits ({})",
-    "unknown": "Inconnus ({}) — ils restent où ils sont",
-    "tidy": "En ordre, rien à faire ({})",
+    "clashing": "Cible occupée ({})",
+    "unknown": "Inconnus ({})",
+    "tidy": "En ordre ({})",
     "carry": {
       "text": "Exécuter : {}",
       "key": "E"
-    },
-    "certainty": {
-      "low": "faible",
-      "fair": "moyenne",
-      "high": "élevée"
     },
     "evidence": {
       "name": "le nom du fichier",
@@ -1076,7 +1070,7 @@
       "ids": "les identifiants de base de données",
       "tags": "les balises du fichier"
     },
-    "described": "{} · reconnu d'après {}, certitude {}",
+    "described": "{} · reconnu d'après {}",
     "clash": "Cible occupée : {}",
     "stranger": "Non reconnu — reste où il est",
     "planning": "Examen de la bibliothèque...",
@@ -1095,11 +1089,9 @@
     "films": "Le rangement ne fonctionne pour l'instant que dans les filmothèques et les bibliothèques musicales.",
     "vanished": "Il n'est plus sur le disque",
     "matching": "Correspondance {} sur {}...",
-    "matched": "{} — de {}, correspondance {} %",
+    "matched": "{} — de {}",
     "picked": "{} — de {}, choisi à la main",
     "undecided": "{} · candidats de {} : {}, aucun ne l'emporte",
-    "feeble": " (meilleure correspondance {} %)",
-    "close": " (deux très proches : {} % et {} %)",
     "hitch": {
       "keyless": "Sans clé {}, les films ne sont connus que par leurs noms sur le disque.",
       "refused": "{} a refusé la clé.",
@@ -1109,17 +1101,14 @@
     },
     "rejected": "{} · aucun des candidats de {} — choisi à la main",
     "reason": {
-      "none": "aucun candidat",
-      "feeble": "meilleure correspondance {} %",
-      "close": "deux très proches : {} % et {} %",
-      "rejected": "aucun des candidats",
-      "enter": " — Entrée : candidats"
+      "none": "introuvable dans les sources",
+      "feeble": "rien ne correspond bien",
+      "close": "plusieurs correspondent : {}",
+      "fits": "correspond bien : {}",
+      "rejected": "aucun des candidats"
     },
     "target": "Va dans : {}",
     "rival": {
-      "heading": "Autre version dans la bibliothèque ({}) — Entrée : à côté, à sa place ou passer",
-      "title": "Autre version",
-      "asked": "La bibliothèque contient déjà {}.\nLe nouveau fichier : {}\n\nL'ajouter à côté comme autre version, le mettre à la place de l'ancien (l'ancien va à la corbeille) ou le passer ?",
       "version": "À côté de {} sous le nom {}",
       "replace": "À la place de {}, l'ancien à la corbeille"
     },
@@ -1169,6 +1158,68 @@
       "unlike": " · les étiquettes contredisent le nom du dossier",
       "yearless": " · pas d’année dans le nom",
       "altered": " · fichier modifié depuis"
+    },
+    "decide": "À décider : {} sur {}",
+    "confidence": {
+      "title": "Certitude",
+      "full": "totale",
+      "high": "haute",
+      "medium": "moyenne",
+      "low": "faible",
+      "minimal": "minime"
+    },
+    "row": {
+      "stays": "reste où il est",
+      "outside": "reste hors de la bibliothèque",
+      "twin": "copie de {}",
+      "there": "déjà là : {}",
+      "clash": "cible occupée : {}",
+      "rival": "autre version dans la bibliothèque",
+      "beside": "à côté de l'ancien, comme {}",
+      "instead": "à la place de {}",
+      "gone": "n'est plus sur le disque"
+    },
+    "extra": {
+      "subtitles": "sous-titres",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} fichier",
+        "many": "{} fichiers",
+        "other": "{} fichiers"
+      }
+    },
+    "choice": {
+      "none": "aucun",
+      "stays": "reste où il est",
+      "search": "autre titre…",
+      "bin": "dans la corbeille de la bibliothèque",
+      "version": "à côté de l'ancien",
+      "version_note": "comme autre version",
+      "replace": "à la place de l'ancien",
+      "replace_note": "l'ancien va à la corbeille",
+      "skip": "ignorer",
+      "skip_note": "rien ne se passe"
+    },
+    "file": {
+      "new": "(nouveau)",
+      "binned": "(à la corbeille)"
+    },
+    "keys": {
+      "full": "Espace cocher · Entrée choisir · → fichiers · / chercher · F1 aide",
+      "chosen": "Espace cocher · Entrée choisir · → fichiers · F1 aide",
+      "plain": "Espace cocher · → fichiers · F1 aide"
+    },
+    "waiting": {
+      "one": " · {} en attente",
+      "many": " · {} en attente",
+      "other": " · {} en attente"
+    },
+    "about": {
+      "decide": "Chaque élément attend un choix ; d'ici là, il reste où il est.",
+      "ready": "À l'exécution, ils vont à leur place.",
+      "clashing": "Quelque chose occupe déjà leur cible ; ils restent où ils sont.",
+      "unknown": "Non reconnus ; ils restent où ils sont.",
+      "tidy": "Déjà à leur place ; rien à faire."
     }
   },
   "undo": {
@@ -1188,7 +1239,12 @@
       "many": "Annulés : {} sur {} d’éléments.",
       "other": "Annulés : {} sur {} éléments."
     },
-    "none": "Rien à annuler."
+    "none": "Rien à annuler.",
+    "about": {
+      "ready": "Ils retournent là où ils étaient.",
+      "unknown": "Plus sur le disque.",
+      "tidy": "Déjà là où ils étaient ; rien à faire."
+    }
   },
   "redo": {
     "title": "Rétablir l'entrée {} : {}",
@@ -1207,7 +1263,12 @@
       "many": "Rétablis : {} sur {} d’éléments.",
       "other": "Rétablis : {} sur {} éléments."
     },
-    "none": "Rien à rétablir."
+    "none": "Rien à rétablir.",
+    "about": {
+      "ready": "Ils retournent là où l'entrée les avait mis.",
+      "unknown": "Plus sur le disque.",
+      "tidy": "Déjà là où l'entrée les avait mis ; rien à faire."
+    }
   },
   "history": {
     "title": "Historique : {}",
@@ -1351,7 +1412,7 @@
     "named": "Titre",
     "original": "Original",
     "released": "Année",
-    "match": "Score",
+    "match": "Certitude",
     "wanted": "Chercher un autre titre :",
     "year": "année :",
     "pick": {
@@ -1392,12 +1453,10 @@
     "title": "Déposer dans : {}",
     "after": "Dans la bibliothèque",
     "certain": "En place ({})",
-    "doubtful": "À confirmer ({}) — ils arrivent tels quels jusqu’au choix d’un candidat (Entrée)",
-    "rival": "Autre version dans la bibliothèque ({}) — Entrée : à côté, à sa place ou passer",
-    "clashing": "Conflits ({}) — quelque chose s'y trouve déjà",
-    "unknown": "Inconnus ({}) — ils arrivent tels quels",
+    "clashing": "Cible occupée ({})",
+    "unknown": "Inconnus ({})",
     "tidy": "Déjà là ({})",
-    "twin": "Déjà dans la bibliothèque ({}) — copies identiques, non apportées",
+    "twin": "Déjà dans la bibliothèque ({})",
     "twinned": "Une copie identique est dans la bibliothèque : {}",
     "carry": {
       "text": "Déposer : {}",
@@ -1414,6 +1473,13 @@
     "plain": {
       "text": "Copie simple",
       "key": "C"
+    },
+    "about": {
+      "ready": "Ils vont à leur place dans la bibliothèque.",
+      "clashing": "Quelque chose occupe déjà leur cible ; ils restent dehors.",
+      "unknown": "Non reconnus ; ils arrivent tels quels.",
+      "present": "Copies identiques ; rien n'en est apporté.",
+      "tidy": "La bibliothèque les a déjà ; rien à faire."
     }
   },
   "mail": {

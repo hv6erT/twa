@@ -306,8 +306,8 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "To confirm (1)"));
-    ought(!anywhere(plan, "Certain ("));
+    ought(anywhere(plan, "To decide: 1 of 1"));
+    ought(!anywhere(plan, "Ready ("));
     same(source->calls.load(), 1);
 
     one.modals()->close();
@@ -388,7 +388,7 @@ TRIAL("Certain items alone: Show the plan in the question gives the plan window,
     ought(clicked(*one.modals()->current(), "Show the plan"));
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Certain (2)"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Ready (2)"));
     ought(stdfs::exists(root / "Alien (1979).mkv"));
 
     one.modals()->close();

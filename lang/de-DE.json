@@ -671,7 +671,7 @@
     "halt": "Dateivorgänge abbrechen und die Warteschlange leeren",
     "quick": "Schnellansicht anstelle des anderen Panels",
     "info": "Info anstelle des anderen Panels",
-    "seek": "Beim Tippen nach Namen suchen",
+    "seek": "Ein anderer Titel für den Eintrag",
     "back": "Das Gesuchte kürzen",
     "stop": "Suche oder Warten auf einen Ordner beenden",
     "rescan": "Aktives Panel neu einlesen",
@@ -700,11 +700,13 @@
     },
     "walk": "Zwischen Einträgen bewegen",
     "leaf": "Seitenweise bewegen",
-    "unfold": "Dateien eines Eintrags zeigen oder verbergen",
+    "unfold": "Dateien des Eintrags zeigen oder verbergen, oder eine Gruppe auf- und zuklappen",
     "tick": "Eintrag an- oder abhaken",
-    "choose": "Kandidaten für den Eintrag",
+    "choose": "Die Wahl unter dem Cursor nehmen, oder zu den Wahlen des Eintrags gehen",
+    "whole": "Die ganze Gruppe an- oder abhaken",
+    "leap": "Nächste oder vorige Gruppe",
     "shut": "Ohne Änderungen schließen",
-    "planned": "  Das Planfenster teilt die Einträge in Abschnitte, und jede Überschrift sagt, was mit ihren Einträgen geschieht. Bei Einträgen zum Bestätigen ist unsicher, was sie sind: Die Zeile sagt warum, und Enter zeigt die Kandidaten.\n\n  Das Ablegen in eine Bibliothek fügt zwei Abschnitte hinzu. Schon dort: Dieselbe Datei, gleich in Größe und Inhalt, steht schon am Ziel, also wird nichts kopiert; beim Verschieben bleibt die Quelle, wo sie war. Andere Version: Die Bibliothek hat denselben Film in einer anderen Datei. Enter fragt, ob die neue Datei neben die alte kommt, mit einer Kennung im Namen wie Heat (1995) - 1080p.mkv, ob sie an die Stelle der alten tritt (die alte geht in den Papierkorb) oder ob sie übersprungen wird.",
+    "planned": "  Das Planfenster ordnet die Einträge in Gruppen. Zuerst kommen die zu entscheidenden: Die Zeile sagt, warum jeder wartet, und darunter stehen seine Wahlen — die Kandidaten, keiner davon und ein anderer Titel (/). Bereite Einträge kommen an ihre Plätze; solche mit belegtem Ziel und unbekannte bleiben, wo sie sind; Einträge in Ordnung brauchen nichts.\n\n  Die Spalte Sicherheit sagt, wie sicher der Plan ist, was ein Eintrag ist: voll — von Hand gewählt, oder der Eintrag trägt selbst Datenbank-IDs; hoch — eine Quelle hat entschieden, oder der Name hat Titel und Jahr; mittel — mehrere Kandidaten passen, oder ein Szene-Name hat ein Jahr; gering — der beste Kandidat passt schwach, oder der Name hat nur einen Titel; minimal — nichts passt.\n\n  Das Hereinbringen in eine Bibliothek bringt zwei weitere Fälle. Schon in der Bibliothek: dieselbe Datei, gleich in Größe und Inhalt, steht schon dort, also wird nichts kopiert; beim Verschieben bleibt die Quelle, wo sie war. Andere Version: Die Bibliothek hat denselben Film in einer anderen Datei; sie wartet unter den zu entscheidenden Einträgen, und ihre Wahlen stellen die neue Datei mit einer Bezeichnung im Namen neben die alte, etwa Heat (1995) - 1080p.mkv, setzen sie an die Stelle der alten (die alte kommt in den Papierkorb) oder überspringen sie.",
     "take": "Den Kandidaten wählen",
     "aside": "Nächstes Feld oder nächste Schaltfläche",
     "back_aside": "Voriges Feld oder vorige Schaltfläche",
@@ -1045,22 +1047,14 @@
     "title": "Aufräumen: {}",
     "before": "Jetzt",
     "after": "Danach",
-    "certain": "Sicher ({})",
-    "doubtful": "Zu bestätigen ({})",
-    "twin": "Identische Kopien ({}) — angehakte kommen in den Papierkorb der Bibliothek",
+    "certain": "Bereit ({})",
     "twinned": "Identische Kopie von: {}",
-    "binned": "Angehakt kommt sie in den Papierkorb der Bibliothek",
-    "clashing": "Kollisionen ({})",
-    "unknown": "Unbekannt ({}) — sie bleiben, wo sie sind",
-    "tidy": "In Ordnung, nichts zu tun ({})",
+    "clashing": "Ziel belegt ({})",
+    "unknown": "Unbekannt ({})",
+    "tidy": "In Ordnung ({})",
     "carry": {
       "text": "Ausführen: {}",
       "key": "A"
-    },
-    "certainty": {
-      "low": "niedrig",
-      "fair": "mittel",
-      "high": "hoch"
     },
     "evidence": {
       "name": "dem Dateinamen",
@@ -1069,7 +1063,7 @@
       "ids": "Datenbank-IDs",
       "tags": "den Tags der Datei"
     },
-    "described": "{} · erkannt aus {}, Sicherheit {}",
+    "described": "{} · erkannt aus {}",
     "clash": "Ziel belegt: {}",
     "stranger": "Nicht erkannt — bleibt, wo es ist",
     "planning": "Bibliothek wird durchsucht...",
@@ -1086,11 +1080,9 @@
     "films": "Aufräumen geht vorerst nur in Film- und Musikbibliotheken.",
     "vanished": "Es ist nicht mehr auf der Festplatte",
     "matching": "Abgleich {} von {}...",
-    "matched": "{} — von {}, Übereinstimmung {}%",
+    "matched": "{} — von {}",
     "picked": "{} — von {}, von Hand gewählt",
     "undecided": "{} · Kandidaten von {}: {}, keiner entscheidet",
-    "feeble": " (beste Übereinstimmung {}%)",
-    "close": " (zwei dicht beieinander: {}% und {}%)",
     "hitch": {
       "keyless": "Ohne {}-Schlüssel sind Filme nur unter ihren Namen auf der Festplatte bekannt.",
       "refused": "{} hat den Schlüssel abgelehnt.",
@@ -1100,17 +1092,14 @@
     },
     "rejected": "{} · keiner der Kandidaten von {} — von Hand gewählt",
     "reason": {
-      "none": "keine Kandidaten",
-      "feeble": "beste Übereinstimmung {}%",
-      "close": "zwei dicht beieinander: {}% und {}%",
-      "rejected": "keiner der Kandidaten",
-      "enter": " — Enter: Kandidaten"
+      "none": "in den Quellen nicht gefunden",
+      "feeble": "nichts passt gut",
+      "close": "mehrere passen: {}",
+      "fits": "passt gut: {}",
+      "rejected": "keiner der Kandidaten"
     },
     "target": "Ziel: {}",
     "rival": {
-      "heading": "Andere Version in der Bibliothek ({}) — Enter: daneben, an ihre Stelle oder überspringen",
-      "title": "Andere Version",
-      "asked": "Die Bibliothek hat bereits {}.\nDie neue Datei: {}\n\nAls weitere Version daneben hinzufügen, an die Stelle der alten setzen (die alte kommt in den Papierkorb) oder überspringen?",
       "version": "Neben {} als {}",
       "replace": "Anstelle von {}, die alte in den Papierkorb"
     },
@@ -1158,6 +1147,66 @@
       "unlike": " · die Tags widersprechen dem Ordnernamen",
       "yearless": " · im Namen fehlt das Jahr",
       "altered": " · Datei seitdem geändert"
+    },
+    "decide": "Zu entscheiden: {} von {}",
+    "confidence": {
+      "title": "Sicherheit",
+      "full": "voll",
+      "high": "hoch",
+      "medium": "mittel",
+      "low": "gering",
+      "minimal": "minimal"
+    },
+    "row": {
+      "stays": "bleibt, wo es ist",
+      "outside": "bleibt außerhalb der Bibliothek",
+      "twin": "Kopie von {}",
+      "there": "schon da: {}",
+      "clash": "Ziel belegt: {}",
+      "rival": "andere Version in der Bibliothek",
+      "beside": "neben der alten, als {}",
+      "instead": "anstelle von {}",
+      "gone": "nicht mehr auf der Platte"
+    },
+    "extra": {
+      "subtitles": "Untertitel",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} Datei",
+        "other": "{} Dateien"
+      }
+    },
+    "choice": {
+      "none": "keiner davon",
+      "stays": "bleibt, wo es ist",
+      "search": "anderer Titel…",
+      "bin": "in den Papierkorb der Bibliothek",
+      "version": "neben der alten",
+      "version_note": "als weitere Version",
+      "replace": "anstelle der alten",
+      "replace_note": "die alte kommt in den Papierkorb",
+      "skip": "überspringen",
+      "skip_note": "nichts geschieht"
+    },
+    "file": {
+      "new": "(neu)",
+      "binned": "(in den Papierkorb)"
+    },
+    "keys": {
+      "full": "Leertaste markieren · Enter wählen · → Dateien · / suchen · F1 Hilfe",
+      "chosen": "Leertaste markieren · Enter wählen · → Dateien · F1 Hilfe",
+      "plain": "Leertaste markieren · → Dateien · F1 Hilfe"
+    },
+    "waiting": {
+      "one": " · {} wartet",
+      "other": " · {} warten"
+    },
+    "about": {
+      "decide": "Jeder Eintrag braucht eine Wahl; bis dahin bleibt er, wo er ist.",
+      "ready": "Beim Ausführen kommen sie an ihre Plätze.",
+      "clashing": "An ihrem Ziel steht schon etwas; sie bleiben, wo sie sind.",
+      "unknown": "Nicht erkannt; sie bleiben, wo sie sind.",
+      "tidy": "Schon an ihrem Platz; nichts zu tun."
     }
   },
   "undo": {
@@ -1176,7 +1225,12 @@
       "one": "Rückgängig gemacht: {} von {} Eintrag.",
       "other": "Rückgängig gemacht: {} von {} Einträgen."
     },
-    "none": "Nichts rückgängig zu machen."
+    "none": "Nichts rückgängig zu machen.",
+    "about": {
+      "ready": "Sie kehren dorthin zurück, wo sie waren.",
+      "unknown": "Nicht mehr auf der Platte.",
+      "tidy": "Schon dort, wo sie waren; nichts zu tun."
+    }
   },
   "redo": {
     "title": "Eintrag {} wiederholen: {}",
@@ -1194,7 +1248,12 @@
       "one": "Wiederholt: {} von {} Eintrag.",
       "other": "Wiederholt: {} von {} Einträgen."
     },
-    "none": "Nichts zu wiederholen."
+    "none": "Nichts zu wiederholen.",
+    "about": {
+      "ready": "Sie kommen wieder dorthin, wohin der Eintrag sie brachte.",
+      "unknown": "Nicht mehr auf der Platte.",
+      "tidy": "Schon dort, wohin der Eintrag sie brachte; nichts zu tun."
+    }
   },
   "history": {
     "title": "Verlauf: {}",
@@ -1334,7 +1393,7 @@
     "named": "Titel",
     "original": "Original",
     "released": "Jahr",
-    "match": "Treffer",
+    "match": "Sicherheit",
     "wanted": "Anderen Titel suchen:",
     "year": "Jahr:",
     "pick": {
@@ -1375,12 +1434,10 @@
     "title": "Einwerfen in: {}",
     "after": "In der Bibliothek",
     "certain": "An Ort und Stelle ({})",
-    "doubtful": "Zu bestätigen ({}) — sie landen unverändert bis zur Wahl eines Kandidaten (Enter)",
-    "rival": "Andere Version in der Bibliothek ({}) — Enter: daneben, an ihre Stelle oder überspringen",
-    "clashing": "Kollisionen ({}) — dort steht schon etwas",
-    "unknown": "Unbekannt ({}) — sie landen unverändert",
+    "clashing": "Ziel belegt ({})",
+    "unknown": "Unbekannt ({})",
     "tidy": "Schon dort ({})",
-    "twin": "Schon in der Bibliothek ({}) — identische Kopien, werden nicht übernommen",
+    "twin": "Schon in der Bibliothek ({})",
     "twinned": "Eine identische Kopie liegt in der Bibliothek: {}",
     "carry": {
       "text": "Einwerfen: {}",
@@ -1396,6 +1453,13 @@
     "plain": {
       "text": "Einfache Kopie",
       "key": "f"
+    },
+    "about": {
+      "ready": "Sie kommen an ihre Plätze in der Bibliothek.",
+      "clashing": "An ihrem Ziel steht schon etwas; sie bleiben außerhalb.",
+      "unknown": "Nicht erkannt; sie landen, wie sie sind.",
+      "present": "Identische Kopien; nichts davon wird hereingebracht.",
+      "tidy": "Die Bibliothek hat sie schon; nichts zu tun."
     }
   },
   "mail": {

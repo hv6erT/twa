@@ -21,7 +21,6 @@
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
-#include "twa/candidatesdialog.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/historydialog.hpp"
@@ -537,7 +536,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
     same(other.standing, Standing::certain);
     ought(plan.clashes.empty());
 
-    // The window lists it in a section of its own, beside the copy, without a box.
+    // The window lists it in a group of its own, with where the copy stands, without a box.
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -551,9 +550,9 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
 
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(seen, "Already in the library (1) — identical copies, not brought in"));
+    ought(anywhere(seen, "Already in the library (1)"));
     ought(anywhere(seen, native("Heat (1995).mkv")));
-    ought(anywhere(seen, native("Nieposortowane/heat.mkv")));
+    ought(anywhere(seen, native("already there: Nieposortowane/heat.mkv")));
     ought(!anywhere(seen, "[ ] Heat (1995).mkv") && !anywhere(seen, "[x] Heat (1995).mkv"));
     ought(anywhere(seen, "Drop in 1"));
 
@@ -641,10 +640,11 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
     same(inside(fresh.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
 }
 
-// In the window another version stands in a section of its own, ticked, set to join beside the old
-// file; Enter asks about it instead of opening candidates, "Replace" computes the plan anew with the
-// old file to the trash, and "Skip" unticks it.
-TRIAL("Drop in: the window asks about another version, Replace and Skip answer it") {
+// In the window another version waits for a decision, unticked, so that nothing happens to the old
+// file unless the person says so; its choices stand in the list under it. "In place of the old one"
+// computes the plan anew with the old file to the trash and ticks it, "skip" unticks it, and
+// "beside the old one" places it under a label from its name.
+TRIAL("Drop in: another version waits in the list, and its choices place it or skip it") {
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-wersja-okno"};
@@ -670,33 +670,45 @@ TRIAL("Drop in: the window asks about another version, Replace and Skip answer i
 
     const talcite::View seen = top.render({{0, 0}, {120, 40}});
 
-    ought(anywhere(seen, "Another version in the library (1) — Enter: beside, in its place or skip"));
-    ought(anywhere(seen, "[x] heat.1995.1080p.mkv"));
-    ought(anywhere(seen, native("Beside Heat (1995)/Heat (1995).mkv as Heat (1995) - 1080p.mkv")));
+    ought(anywhere(seen, "To decide: 1 of 1"));
+    ought(anywhere(seen, "[ ] heat.1995.1080p.mkv"));
+    ought(anywhere(seen, "another version is in the library"));
+    ought(anywhere(seen, "○ beside the old one"));
+    ought(anywhere(seen, "○ in place of the old one"));
+    ought(anywhere(seen, "● skip"));
+    ought(anywhere(seen, "stays outside the library"));
+    ought(anywhere(seen, "Drop in 0 · 1 waiting"));
 
+    talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
+    talcite::ui::KeyEvent up{talcite::ui::Key{talcite::ui::Code::up}};
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
+    // In place of the old one: the plan comes back from the pool with the old file to the trash.
+    ought(top.dispatch(down));
+    ought(top.dispatch(down));
     ought(top.dispatch(enter));
-    ought(dynamic_cast<twa::ui::PlanDialog*>(modals->current()) == nullptr);
-    ought(anywhere(top.render({{0, 0}, {120, 40}}), "Another version"));
-    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[< Add beside >]"));
-
-    // Replace, by its letter: the plan comes back from the pool with the old file to the trash.
-    talcite::ui::KeyEvent replace{talcite::ui::Key{U'e'}};
-
-    ought(top.dispatch(replace));
     ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::replace; }));
     ought(has(window->plan().placements.front().steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
-    ought(anywhere(top.render({{0, 0}, {120, 40}}), native("In place of Heat (1995)/Heat (1995).mkv, the old one to the trash")));
-    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[x] heat.1995.1080p.mkv"));
+
+    const talcite::View instead = top.render({{0, 0}, {120, 40}});
+
+    ought(anywhere(instead, native("In place of Heat (1995)/Heat (1995).mkv, the old one to the trash")));
+    ought(anywhere(instead, "[x] heat.1995.1080p.mkv"));
+    ought(anywhere(instead, "● in place of the old one"));
+    ought(anywhere(instead, "To decide: 0 of 1"));
 
     // Skip: the item stays in the plan unticked, so nothing happens to it.
+    ought(top.dispatch(down));
     ought(top.dispatch(enter));
-
-    talcite::ui::KeyEvent skip{talcite::ui::Key{U'S'}};
-
-    ought(top.dispatch(skip));
     ought(anywhere(top.render({{0, 0}, {120, 40}}), "[ ] heat.1995.1080p.mkv"));
+
+    // Beside the old one, under a label from its name.
+    ought(top.dispatch(up));
+    ought(top.dispatch(up));
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::version; }));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "beside the old one, as Heat (1995) - 1080p.mkv"); }));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[x] heat.1995.1080p.mkv"));
 }
 
 // F6: files move one by one, the record has them as `Brought` with `moved` (also when read back from
@@ -1054,10 +1066,11 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
     settled(loop);
 }
 
-// The drop-in window: its own headings, everything ticked except clashes (unknown items and those to
-// confirm land too), "from → to" rows with the source folder on the left, a status line with the
-// recognition, the posters field when a candidate has a poster, and Enter for the candidates.
-TRIAL("Drop in: the window has its own sections, ticks all but clashes, Enter gives candidates") {
+// The drop-in window: its own headings, everything ticked except clashes (unknown items and those
+// waiting for a decision land too), the choices of the waiting item in the list, the files of a
+// folder with the source folder on the left, a pane with the recognition, and the posters field
+// when a candidate has a poster.
+TRIAL("Drop in: the window has its own groups, ticks all but clashes, and offers choices in the list") {
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-okno"};
@@ -1113,59 +1126,56 @@ TRIAL("Drop in: the window has its own sections, ticks all but clashes, Enter gi
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
     ought(anywhere(seen, "In the library"));
-    ought(anywhere(seen, "In place (1)"));
-    ought(anywhere(seen, "To confirm (1) — they land as they are until a candidate is picked (Enter)"));
-    ought(anywhere(seen, "Unknown (1) — they land as they are"));
-    ought(anywhere(seen, "Clashes (1) — something already stands there"));
-    ought(anywhere(seen, native("[x] Alien (1979)/")));
+    ought(anywhere(seen, "To decide: 1 of 1"));
+    ought(anywhere(seen, "▸ In place (1)"));
+    ought(anywhere(seen, "▾ Unknown (1)"));
+    ought(anywhere(seen, "▾ Target taken (1)"));
     ought(anywhere(seen, "[x] heat.1995.1080p.mkv"));
-    ought(anywhere(seen, "[x] notes.txt"));
     ought(anywhere(seen, "[x] notes.txt"));
     ought(!anywhere(seen, native("[ ] Zajety/")) && !anywhere(seen, native("[x] Zajety/")));
     ought(anywhere(seen, "Drop in 3"));
     ought(anywhere(seen, "Posters for the ticked"));
-    ought(anywhere(seen, "Alien (1979) · recognized from the file name, certainty high"));
-    ought(anywhere(seen, native("Goes to: Alien (1979)/ · new NFO: Alien (1979).nfo")));
 
-    // A folder: the source folder on the left, the folder from the layout on the right, files below.
+    // The item waiting for a decision lands as it is, and its choices stand open under it.
+    ought(anywhere(seen, "heat (1995) · recognized from the file name"));
+    ought(row(seen, "○ Gorączka (1995)").find("low") != std::string::npos);
+    ought(anywhere(seen, "○ none of them"));
+    ought(anywhere(seen, "· another title…"));
+
+    // Past the choices to the heading of what lands in place, open it, and down to the folder.
+    for (int step = 0; step < 4; ++step) ought(pressed(top, talcite::ui::Code::down));
+
+    ought(pressed(top, talcite::ui::Code::right));
+    ought(pressed(top, talcite::ui::Code::down));
+
+    const talcite::View folder_at = top.render({{0, 0}, {100, 40}});
+
+    ought(anywhere(folder_at, native("[x] Alien (1979)/")));
+    ought(anywhere(folder_at, "Alien (1979) · recognized from the file name"));
+    ought(anywhere(folder_at, native("Goes to: Alien (1979)/ · new NFO: Alien (1979).nfo")));
+
+    // Its files: the source folder on the left and the folder from the layout on the right, the
+    // files below; a subfolder has no row of its own, it follows from the files; the poster and the
+    // NFO arrive new.
     ought(pressed(top, talcite::ui::Code::right));
 
     const talcite::View open = top.render({{0, 0}, {100, 40}});
 
-    int both = 0;
-
-    for (int y = 0; y < open.size().high; ++y) {
-        const std::string row = read(open, y);
-
-        if (row.find(native("Alien (1979)/ ")) != std::string::npos &&
-            row.find(native("│ Alien (1979)/ ")) != std::string::npos)
-            ++both;
-    }
-
-    same(both, 1);
-
-    // A subfolder has no row of its own, it follows from the files; the poster and NFO arrive.
     for (int y = 0; y < open.size().high; ++y) ought(read(open, y).find(native("Subs/ ")) == std::string::npos);
 
     ought(anywhere(open, native("Alien (1979)/Subs/en.srt")));
-    ought(anywhere(open, native("│ Alien (1979)/poster.jpg")));
-    ought(anywhere(open, native("│ Alien (1979)/Alien (1979).nfo")));
+    ought(row(open, native("Alien (1979)/poster.jpg")).find("(new)") != std::string::npos);
+    ought(row(open, native("Alien (1979)/Alien (1979).nfo")).find("(new)") != std::string::npos);
     ought(anywhere(open, native("Alien (1979)/Alien.1979.mkv")));
     ought(anywhere(open, native("Alien (1979)/Alien (1979).mkv")));
-
-    ought(pressed(top, talcite::ui::Code::down));
-    ought(anywhere(top.render({{0, 0}, {100, 40}}), "heat (1995) · recognized from the file name, certainty medium"));
-    ought(pressed(top, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::CandidatesDialog*>(modals->current()) != nullptr);
-    ought(button(*modals->current(), "Poster") != nullptr);
 
     settled(loop);
 }
 
-// A drop in with sources: an uncertain item goes to matching, Enter in the window gives its
-// candidates, and the chosen candidate arranges it with an NFO that already holds the details from
-// the source, before execution.
-TRIAL("Drop in: with a source Enter gives candidates and the NFO has the details") {
+// A drop in with sources: an uncertain item goes to matching, its candidates stand in the list, and
+// the chosen candidate arranges it with an NFO that already holds the details from the source,
+// before execution.
+TRIAL("Drop in: with a source a candidate taken in the list gives the NFO its details") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1191,15 +1201,15 @@ TRIAL("Drop in: with a source Enter gives candidates and the NFO has the details
 
     (void)one.render({{0, 0}, {100, 30}});
 
+    // The source's candidate settles the item; Enter goes to its choices, on the one it follows,
+    // and Enter there confirms it.
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::CandidatesDialog>(loop, one));
-
-    (void)one.render({{0, 0}, {100, 30}});
-
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "● Gorączka (1995)"));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] {
-        return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr &&
-               anywhere(one.render({{0, 0}, {100, 30}}), "In place (1)");
+        const auto* window = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+
+        return window != nullptr && window->plan().placements.front().confirmed;
     }));
 
     ought(pressed(one, U'd'));

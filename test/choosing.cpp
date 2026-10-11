@@ -41,9 +41,9 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// Choosing a candidate: the candidates window with details fetched for the cursor and a manual
-// search, Enter in the plan window, and a person's choices in the match memory, all on a fake
-// source.
+// Choosing a candidate: the candidates window of the card with details fetched for the cursor and a
+// manual search, the choices in the plan window's list, and a person's choices in the match memory,
+// all on a fake source.
 
 using namespace twa::shelf;
 
@@ -331,7 +331,8 @@ TRIAL("Candidates: the list, details fetched lazily for the cursor, Enter picks"
     ought(anywhere(first, "Candidates: Solaris"));
     ought(anywhere(first, "Солярис"));
     ought(anywhere(first, "2002"));
-    ought(anywhere(first, "100%"));
+    ought(row(first, "2002").find("high") != std::string::npos);
+    ought(!anywhere(first, "%"));
 
     // An original title equal to the title is not repeated in its column.
     const std::string stalker = row(first, "Stalker");
@@ -403,50 +404,6 @@ int framed(const talcite::View& seen) {
 
 }
 
-// Widened, as the plan window opens it, the window asks every source at once and joins the
-// answers with the list it was given: a candidate already there is not listed twice, the same work
-// from another source merges into it, and a new one joins below. The given list can be chosen
-// from while the answers are on their way.
-TRIAL("Candidates: widened, every source is asked and its answers join the given list") {
-    talcite::Loop loop;
-
-    const auto tmdb = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{{"Solaris", solarises()}});
-
-    Candidate wiki = movie("Solaris", 1972, "Q1", "Солярис");
-
-    wiki.source = "wikidata";
-
-    const auto wikidata = std::make_shared<Elsewhere>(std::map<std::string, std::vector<Candidate>>{{"Solaris", {wiki}}});
-
-    Search search = searched(tmdb);
-
-    search.sources.push_back(talcite::Seam<Source>{wikidata});
-
-    Stage stage;
-
-    const auto window = std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris", 1972), scored({solarises().front()}),
-                                                                     search, talcite::Seam<talcite::ImageProvider>{}, true);
-
-    stage.modals->open(window);
-
-    ought(shows(loop, stage, "2002"));
-
-    same(tmdb->asked().size(), std::size_t{1});
-    same(wikidata->asked().size(), std::size_t{1});
-
-    ought(pressed(stage, talcite::ui::Code::enter));
-
-    const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
-
-    ought(answer.has_value());
-    same(answer->candidates.size(), std::size_t{2});
-    same(answer->candidates.front().candidate.id, std::string{"593"});
-
-    const std::vector<std::string>& also = answer->candidates.front().candidate.also;
-
-    ought(std::find(also.begin(), also.end(), std::string{"wikidata:Q1"}) != also.end());
-    same(answer->candidates[1].candidate.id, std::string{"2103"});
-}
 
 // The list is as tall as its candidates with the heading: one candidate gets the least of three
 // rows and eight get nine, so a lone answer does not stand among empty rows.
@@ -726,10 +683,11 @@ Plan drawn(const stdfs::path& root) {
 
 }
 
-// Enter in the plan window opens the candidates of the item under the cursor; a pick recomputes the
-// plan: the item moves to the certain ones and is ticked, the cursor stands on it, and the status
-// line says "chosen by hand". `plan()` returns the plan with the pick.
-TRIAL("Plan: Enter opens the candidates, a pick moves the item to the certain ones and ticks it") {
+// The choices of an item waiting for a decision stand open under it. Taking a candidate recomputes
+// the plan: the item is ticked and counts as decided, the candidate gets its mark, the item's
+// confidence is full, and the pane says the person chose it. `plan()` returns the plan with the
+// pick.
+TRIAL("Plan: a candidate taken in the list ticks the item and counts it decided") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno");
@@ -738,25 +696,30 @@ TRIAL("Plan: Enter opens the candidates, a pick moves the item to the certain on
 
     Planning stage{drawn(root), searched({})};
 
-    ought(anywhere(stage.seen(), "To confirm (1)"));
-    ought(anywhere(stage.seen(), "Carry out 0"));
+    const talcite::View before = stage.seen();
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(anywhere(before, "To decide: 1 of 1"));
+    ought(anywhere(before, "Carry out 0 · 1 waiting"));
+    ought(anywhere(before, "○ Solaris (1972)"));
+    ought(anywhere(before, "○ Solaris (2002)"));
+    ought(anywhere(before, "fits well: 1972"));
 
-    auto* candidates = dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current());
-
-    ought(candidates != nullptr);
-
+    ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Certain (1)"); }));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To decide: 0 of 1"); }));
 
     const talcite::View seen = stage.seen();
 
     ought(anywhere(seen, "Carry out 1"));
-    ought(anywhere(seen, "Solaris (2002) — from TMDB, chosen by hand"));
-    ought(!anywhere(seen, "To confirm"));
+    ought(anywhere(seen, "[x] solaris.mkv"));
+    ought(anywhere(seen, "● Solaris (2002)"));
+    ought(row(seen, "[x] solaris.mkv").find("full") != std::string::npos);
+
+    // On the item the pane says who chose.
+    ought(pressed(stage, talcite::ui::Code::left));
+    ought(anywhere(stage.seen(), "Solaris (2002) — from TMDB, chosen by hand"));
 
     const Placement& one = stage.window->plan().placements.front();
 
@@ -764,9 +727,9 @@ TRIAL("Plan: Enter opens the candidates, a pick moves the item to the certain on
     ought(one.confirmed);
 }
 
-// "None of them" leaves the item with the recognition from disk and the ticks as they were; the
-// status line says that the person rejected the candidates.
-TRIAL("Plan: None of them leaves the item, and the status line says so") {
+// "None of them" leaves the item with the recognition from disk where it is, unticked, and counts it
+// as decided; the pane says that the person rejected the candidates.
+TRIAL("Plan: None of them leaves the item where it is, and the pane says so") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-zaden");
@@ -778,28 +741,24 @@ TRIAL("Plan: None of them leaves the item, and the status line says so") {
     ought(pressed(stage, U' '));
     ought(anywhere(stage.seen(), "Carry out 1"));
 
+    for (int step = 0; step < 3; ++step) ought(pressed(stage, talcite::ui::Code::down));
+
     ought(pressed(stage, talcite::ui::Code::enter));
-
-    auto* candidates = dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current());
-
-    ought(candidates != nullptr);
-
-    clicked(*candidates, "None of them");
 
     ought(awaited(loop, [&stage] { return stage.window->plan().placements.front().confirmed; }));
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "To confirm (1)"));
-    ought(anywhere(seen, "Carry out 1"));
+    ought(anywhere(seen, "To decide: 0 of 1"));
+    ought(anywhere(seen, "Carry out 0"));
+    ought(anywhere(seen, "● none of them"));
     ought(anywhere(seen, "none of the candidates from TMDB — chosen by hand"));
     ought(!stage.window->plan().placements.front().chosen.has_value());
 }
 
-// A pick rearranges the sections, and the cursor follows the item it concerned: the status line
-// tells about it. An item whose new target is taken goes to the clashes and is not ticked, since
-// there is nothing to carry out.
-TRIAL("Plan: the cursor follows the picked item, and a clash is not ticked") {
+// A pick keeps the item where it stood in the list, and the cursor stays with it. An item whose new
+// target is taken becomes a clash and is not ticked, since there is nothing to carry out.
+TRIAL("Plan: the cursor stays with the picked item, and a clash is not ticked") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-kursor");
@@ -819,14 +778,14 @@ TRIAL("Plan: the cursor follows the picked item, and a clash is not ticked") {
     {
         Planning stage{plan, searched({})};
 
+        ought(anywhere(stage.seen(), "Solaris (1972) · recognized from the file name"));
         ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), "Solaris (1972) · recognized from the file name, certainty low"));
-        ought(pressed(stage, talcite::ui::Code::enter));
         ought(pressed(stage, talcite::ui::Code::down));
         ought(pressed(stage, talcite::ui::Code::enter));
 
-        ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Certain (2)"); }));
-        ought(anywhere(stage.seen(), "Solaris (2002) — from TMDB, chosen by hand"));
+        ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To decide: 0 of 1"); }));
+        ought(anywhere(stage.seen(), "Solaris (2002) — from TMDB"));
+        ought(anywhere(stage.seen(), "● Solaris (2002)"));
         ought(anywhere(stage.seen(), "Carry out 2"));
     }
 
@@ -837,16 +796,18 @@ TRIAL("Plan: the cursor follows the picked item, and a clash is not ticked") {
     Planning stage{plan, searched({})};
 
     ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::enter));
     ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Clashes (1)"); }));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), native("target taken: Solaris (2002)")); }));
+    ought(anywhere(stage.seen(), "    solaris.mkv"));
     ought(anywhere(stage.seen(), "Carry out 1"));
 }
 
-// A pick from the list of a manual search: the item gets the new list, and the pick points into it.
-TRIAL("Plan: a pick after a manual search follows the candidate from the new list") {
+// Another title: `/` opens the fields under the list, filled with what the item is known as; Enter
+// there searches, the answer becomes the item's choices with the cursor on the first, and a pick
+// from them points into the new list.
+TRIAL("Plan: a pick after a search for another title follows the candidate from the new list") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-reczny");
@@ -858,21 +819,20 @@ TRIAL("Plan: a pick after a manual search follows the candidate from the new lis
 
     Planning stage{drawn(root), searched(source)};
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(anywhere(stage.seen(), "· another title…"));
 
-    auto* candidates = dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current());
-
-    ought(candidates != nullptr);
-    ought(pressed(stage, talcite::ui::Code::tab));
+    ought(pressed(stage, U'/'));
+    ought(anywhere(stage.seen(), "Search another title:"));
 
     for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
 
     typed(stage, "Stalker");
 
     ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "1398"); }));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "○ Stalker (1979)"); }));
+    ought(!anywhere(stage.seen(), "Search another title:"));
 
-    clicked(*candidates, "Pick");
+    ought(pressed(stage, talcite::ui::Code::enter));
 
     ought(awaited(loop, [&stage] { return stage.window->plan().placements.front().confirmed; }));
 
@@ -884,9 +844,10 @@ TRIAL("Plan: a pick after a manual search follows the candidate from the new lis
     same(talcite::fs::to_string(one.to), std::string{"Stalker (1979)"});
 }
 
-// Enter does nothing without a search and in an undo; Cancel in the candidates window leaves the
-// plan as it was.
-TRIAL("Plan: Enter does nothing without a search or in an undo, Cancel leaves the plan") {
+// The choices change nothing until one is taken: Enter on an item only goes to its choices, and Esc
+// in the fields for another title closes the fields, not the window. Undo has no choices. Esc
+// closes the window and leaves the plan as it was.
+TRIAL("Plan: choices change nothing until taken, undo has none, and Esc leaves the plan") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-nic");
@@ -894,8 +855,10 @@ TRIAL("Plan: Enter does nothing without a search or in an undo, Cancel leaves th
     {
         Planning stage{drawn(root), std::nullopt};
 
+        ought(anywhere(stage.seen(), "○ Solaris (1972)"));
         ought(pressed(stage, talcite::ui::Code::enter));
         ought(dynamic_cast<twa::ui::PlanDialog*>(stage.modals->current()) != nullptr);
+        ought(!stage.window->plan().placements.front().confirmed);
     }
 
     {
@@ -905,20 +868,79 @@ TRIAL("Plan: Enter does nothing without a search or in an undo, Cancel leaves th
 
         Planning stage{undo, searched({})};
 
+        ought(!anywhere(stage.seen(), "○ Solaris"));
         ought(pressed(stage, talcite::ui::Code::enter));
         ought(dynamic_cast<twa::ui::PlanDialog*>(stage.modals->current()) != nullptr);
     }
 
-    Planning stage{drawn(root), searched({})};
+    const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    Planning stage{drawn(root), searched(source)};
+
+    ought(pressed(stage, U'/'));
+    ought(anywhere(stage.seen(), "Search another title:"));
+    ought(pressed(stage, talcite::ui::Code::escape));
+    ought(!anywhere(stage.seen(), "Search another title:"));
+    ought(dynamic_cast<twa::ui::PlanDialog*>(stage.modals->current()) != nullptr);
+
     ought(pressed(stage, talcite::ui::Code::escape));
 
     settled(loop, 10);
 
-    ought(dynamic_cast<twa::ui::PlanDialog*>(stage.modals->current()) != nullptr);
+    ought(stage.modals->current() == nullptr);
     ought(!stage.window->plan().placements.front().confirmed);
-    ought(anywhere(stage.seen(), "To confirm (1)"));
+    ought(!stage.window->chosen().has_value());
+}
+
+// An item the program matched may know the candidates of its first source alone: the sources are
+// asked in turn while planning, and the asking stops once a candidate decides. Opening its choices
+// asks every source at once; the answers join the list the item offers, a candidate already there
+// is not listed twice, the same work from another source merges into it, and a new one joins below.
+// The candidate the item follows keeps its mark.
+TRIAL("Plan: opening a matched item's choices asks every source, and the answers join its list") {
+    talcite::Loop loop;
+
+    const auto tmdb = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{{"Solaris", solarises()}});
+
+    Candidate wiki = movie("Solaris", 1972, "Q1", "Солярис");
+
+    wiki.source = "wikidata";
+
+    const auto wikidata = std::make_shared<Elsewhere>(std::map<std::string, std::vector<Candidate>>{{"Solaris", {wiki}}});
+
+    Search search = searched(tmdb);
+
+    search.sources.push_back(talcite::Seam<Source>{wikidata});
+
+    const stdfs::path root = nooked("twa-wybor-poszerzenie");
+
+    Plan plan;
+
+    plan.library = Library{root, Layout::jellyfin, Realm::film};
+
+    Placement matched = doubtful("solaris.mkv", "Solaris", 1972, {solarises().front()});
+
+    matched.chosen = 0;
+    matched.standing = Standing::certain;
+
+    plan.placements = {matched};
+
+    Planning stage{plan, search};
+
+    ought(!anywhere(stage.seen(), "Solaris (2002)"));
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "○ Solaris (2002)"); }));
+
+    same(tmdb->asked().size(), std::size_t{1});
+    same(wikidata->asked().size(), std::size_t{1});
+
+    const talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "● Solaris (1972)"));
+
+    // The work from Wikidata merged into the one from TMDB: Solaris (1972) stands once.
+    ought(!anywhere(seen, "○ Solaris (1972)"));
 }
 
 namespace {
@@ -978,14 +1000,13 @@ TRIAL("Tidy up: a person's pick goes to the match memory before execution, Cance
     ought(planned());
 
     const auto pick = [&loop, &one] {
-        // The first item is certain (the Heat candidate settles it), with the cursor on it; below
-        // it, to be confirmed, is Solaris, and the first on its list is Solaris from 1972.
+        // Solaris waits for a decision, with the cursor on it and its choices open; the first on its
+        // list is Solaris from 1972. Heat is ready, since its candidate settles it.
+        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "To decide: 1 of 1"); }));
         ought(pressed(one, talcite::ui::Code::down));
         ought(pressed(one, talcite::ui::Code::enter));
-        ought(dynamic_cast<twa::ui::CandidatesDialog*>(one.modals()->current()) != nullptr);
-        ought(pressed(one, talcite::ui::Code::enter));
 
-        return awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "Certain (2)"); });
+        return awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "To decide: 0 of 1"); });
     };
 
     ought(pick());
@@ -1043,14 +1064,10 @@ TRIAL("Tidy up: None of them on an unticked item goes to the match memory") {
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
 
-    ought(pressed(one, talcite::ui::Code::down));
+    // Down past both Solaris films to "none of them".
+    for (int step = 0; step < 3; ++step) ought(pressed(one, talcite::ui::Code::down));
+
     ought(pressed(one, talcite::ui::Code::enter));
-
-    auto* candidates = dynamic_cast<twa::ui::CandidatesDialog*>(one.modals()->current());
-
-    ought(candidates != nullptr);
-
-    clicked(*candidates, "None of them");
 
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "none of the candidates"); }));
     ought(anywhere(one.render({{0, 0}, {120, 30}}), "Carry out 1"));
@@ -1086,19 +1103,26 @@ TRIAL("Plan: an unknown item searches by the file name without the extension") {
 
     plan.placements = {stranger};
 
-    Planning stage{plan, searched({})};
+    const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr);
-    ought(anywhere(stage.seen(), "Candidates: Nieznany.Film"));
-    ought(row(stage.seen(), "Candidates:").find(".mkv") == std::string::npos);
+    Planning stage{plan, searched(source)};
+
+    // The unknown ones are folded; open them and go to the item.
+    ought(pressed(stage, talcite::ui::Code::right));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, U'/'));
+
+    const std::string fields = row(stage.seen(), "Search another title:");
+
+    ought(fields.find("Nieznany.Film") != std::string::npos);
+    ought(fields.find(".mkv") == std::string::npos);
 }
 
-// NFO and posters in the plan window: an item following a candidate shows the new NFO as a row,
-// and the status line says the NFO will be created. The "Posters for the ticked" box appears when
-// tidying with sources and some candidate has a poster; when ticked, it gives a poster to the
-// ticked items whose candidate has one.
-TRIAL("Plan: a new NFO as a row and in the status line, posters for the ticked on request") {
+// NFO and posters in the plan window: an item following a candidate says in its row that it carries
+// an NFO, shows it among its files as new, and the pane says the NFO will be created. The "Posters
+// for the ticked" box appears when tidying with sources and some candidate has a poster; when
+// ticked, it gives a poster to the ticked items whose candidate has one.
+TRIAL("Plan: a new NFO in the row, the files and the pane, posters for the ticked on request") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-wybor-okno-nfo");
@@ -1116,20 +1140,23 @@ TRIAL("Plan: a new NFO as a row and in the status line, posters for the ticked o
 
         ought(anywhere(stage.seen(), "Posters for the ticked"));
 
-        ought(pressed(stage, talcite::ui::Code::enter));
+        ought(pressed(stage, talcite::ui::Code::down));
         ought(pressed(stage, talcite::ui::Code::down));
         ought(pressed(stage, talcite::ui::Code::enter));
 
-        ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Certain (1)"); }));
+        ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To decide: 0 of 1"); }));
+
+        // On the item: its row carries the NFO, its files show it as new, the pane says so.
+        ought(pressed(stage, talcite::ui::Code::left));
 
         const talcite::View seen = stage.seen();
 
-        // The new NFO is the item's second row: under "+1", and once expanded only on the right.
-        ought(anywhere(seen, "+1"));
+        ought(anywhere(seen, native("Solaris (2002)/  + NFO")));
+        ought(anywhere(seen, "new NFO: Solaris (2002).nfo"));
+
         ought(pressed(stage, talcite::ui::Code::right));
         ought(anywhere(stage.seen(), native("Solaris (2002)/Solaris (2002).nfo")));
-        ought(row(stage.seen(), native("Solaris (2002)/Solaris (2002).nfo")).find("solaris") == std::string::npos);
-        ought(anywhere(seen, "new NFO: Solaris (2002).nfo"));
+        ought(row(stage.seen(), native("Solaris (2002)/Solaris (2002).nfo")).find("(new)") != std::string::npos);
 
         if (posters) ought(pressed(stage, U'P'));
 
@@ -1166,10 +1193,12 @@ TRIAL("Plan: a new NFO as a row and in the status line, posters for the ticked o
     ought(!anywhere(bare.seen(), "Posters for the ticked"));
 }
 
-// NFO rows in the plan window: an item whose only step is a new NFO stands with a first row that
-// "stays", and under it the new NFO on the right. An NFO being completed has no row, since it
-// already stands as a companion file or in the folder; the status line tells about it.
-TRIAL("Plan: an item with only an NFO stands as a row, an NFO being completed has no row") {
+// An item whose only step is an NFO stays where it is and says it carries an NFO. Among its files a
+// new NFO stands as new; an NFO being completed has no file row, since it already stands as a
+// companion file or in the folder.
+TRIAL("Plan: an item with only an NFO stays and carries it, an NFO being completed has no file row") {
+    talcite::Loop loop;
+
     const stdfs::path root = nooked("twa-wybor-okno-samo-nfo");
 
     const auto placed = [](std::string from, bool fresh) {
@@ -1193,17 +1222,17 @@ TRIAL("Plan: an item with only an NFO stands as a row, an NFO being completed ha
 
     Planning stage{plan, std::nullopt};
 
+    ought(row(stage.seen(), "[x] Heat (1995)").find("stays where it is  + NFO") != std::string::npos);
+    ought(row(stage.seen(), "[x] Zodiac (2007)").find("stays where it is  + NFO") != std::string::npos);
+
     ought(pressed(stage, talcite::ui::Code::right));
+    ought(row(stage.seen(), native("Heat (1995)/Heat (1995).nfo")).find("(new)") != std::string::npos);
 
-    const talcite::View seen = stage.seen();
-
-    // The item's first row has it on both sides; on the left it stands with a check box.
-    const std::string first = row(seen, "[x] Heat (1995)");
-
-    ought(first.find("Heat (1995)", first.find("Heat (1995)") + 1) != std::string::npos);
-    ought(anywhere(seen, native("Heat (1995)/Heat (1995).nfo")));
-    ought(!anywhere(seen, native("Zodiac (2007)/Heat (1995).nfo")));
-    ought(!anywhere(seen, "+1"));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::right));
+    ought(!anywhere(stage.seen(), native("Zodiac (2007)/Heat (1995).nfo")));
 }
 
 // A poster on request: the "Poster" button fetches the poster of the candidate under the cursor,

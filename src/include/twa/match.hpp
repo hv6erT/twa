@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,6 +26,12 @@ struct Ranked {
 [[nodiscard]] bool assured(const Ranked& best);
 
 [[nodiscard]] bool decisive(const std::vector<Ranked>& ranked);
+
+[[nodiscard]] std::size_t contested(const std::vector<Ranked>& ranked);
+
+enum class Confidence : std::uint8_t { minimal, low, medium, high, full };
+
+[[nodiscard]] Confidence confidence(const Ranked& one);
 
 [[nodiscard]] Identity adopted(const Candidate& one);
 

@@ -21,7 +21,6 @@
 #include "talcite/root.hpp"
 #include "talcite/modals.hpp"
 #include "twa/codecs.hpp"
-#include "twa/candidatesdialog.hpp"
 #include "twa/history.hpp"
 #include "twa/match.hpp"
 #include "twa/plandialog.hpp"
@@ -1040,12 +1039,12 @@ TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "Certain (1)"));
+    ought(anywhere(seen, "Ready (1)"));
     ought(anywhere(seen, native("[x] Show (2005)/")));
     ought(pressed(stage, talcite::ui::Code::right));
     ought(anywhere(stage.seen(), "Show.2005.S01E02.1080p.mkv"));
     ought(anywhere(stage.seen(), native("Show (2005)/Season 01/Show S01E02.mkv")));
-    ought(anywhere(seen, "Show (2005) · recognized from the folder name, certainty high · 3 episodes · stay put, their target is taken: 1"));
+    ought(anywhere(seen, "Show (2005) · recognized from the folder name · 3 episodes · stay put, their target is taken: 1"));
 
     // A series without clashes does not mention them, even when a film clashes in the plan. A series
     // from which nothing goes says the same sentence, not "target taken".
@@ -1058,8 +1057,8 @@ TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
 
     Shown clean{plan(film(other))};
 
-    ought(anywhere(clean.seen(), "Clashes (2)"));
-    ought(anywhere(clean.seen(), "Show (2005) · recognized from the file name, certainty high · 2 episodes"));
+    ought(anywhere(clean.seen(), "Target taken (2)"));
+    ought(anywhere(clean.seen(), "Show (2005) · recognized from the file name · 2 episodes"));
     ought(!anywhere(clean.seen(), "stay put"));
 
     const stdfs::path full = nooked("twa-seriale-okno-pelno");
@@ -1069,7 +1068,7 @@ TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
 
     Shown blocked{plan(film(full))};
 
-    ought(anywhere(blocked.seen(), "Show (2005) · recognized from the folder name, certainty high · 2 episodes · stay put, their target is taken: 1"));
+    ought(anywhere(blocked.seen(), "Show (2005) · recognized from the folder name · 2 episodes · stay put, their target is taken: 1"));
 }
 
 // --- Drop in -------------------------------------------------------------------------------------
@@ -1447,10 +1446,10 @@ TRIAL("Series: picking a candidate in the dialog gives the episode titles") {
 
     Shown stage{made, shown(source)};
 
+    // The series waits with its candidates open under it; the first is taken.
+    ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr);
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Certain (1)"); }));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To decide: 0 of 1"); }));
 
     same(told(stage.window->plan().placements.front().steps),
          std::string{"made Fargo (2008-2013) | made Fargo (2008-2013)/Season 01"
@@ -1458,7 +1457,7 @@ TRIAL("Series: picking a candidate in the dialog gives the episode titles") {
                      " | nfo Fargo (2008-2013)/tvshow.nfo | nfo Fargo (2008-2013)/Season 01/season.nfo"
                      " | nfo Fargo (2008-2013)/Season 01/Fargo S01E01 - Episode 1x1.nfo"});
 
-    // The status line reports a series' NFO files as counts instead of listing every file.
+    // The pane reports a series' NFO files as counts instead of listing every file.
     ought(anywhere(stage.seen(), "NFO new: 3, filled in: 0"));
     ought(!anywhere(stage.seen(), "new NFO: tvshow.nfo"));
 }

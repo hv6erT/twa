@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <exception>
 #include <map>
@@ -32,26 +31,19 @@
 #include "pictures.hpp"
 #include "promises.hpp"
 
-// The candidates window, shared by the plan window and the card. At the top the candidates with
-// their scores, as many rows as there are candidates, up to ten; below them the details of the candidate under the cursor: direction, running time,
-// the sources with their addresses and the start of the outline; below those the fields of a manual
-// search (title and year, when there are sources). Details are fetched lazily, only when the cursor
-// stops on a candidate, and kept until the window closes, so the cursor coming back does not ask
-// the source a second time. The window only chooses: `answer()` hands back the chosen candidate
-// with the list it was chosen from (a new list after a manual search), or "None of them"; nothing
-// means Cancel.
+// The candidates window of the card. At the top the candidates with how well each fits, as many
+// rows as there are candidates, up to ten; below them the details of the candidate under the
+// cursor: direction, running time, the sources with their addresses and the start of the outline;
+// below those the fields of a manual search (title and year, when there are sources). Details are
+// fetched lazily, only when the cursor stops on a candidate, and kept until the window closes, so
+// the cursor coming back does not ask the source a second time. The window only chooses: `answer()`
+// hands back the chosen candidate with the list it was chosen from (a new list after a manual
+// search), or "None of them"; nothing means Cancel.
 //
 // Poster on request: the Poster button fetches the poster of the candidate under the cursor, checks
 // it the same way as a poster for the library (`proven`) and puts a thumbnail beside the details.
 // Nothing goes to disk; the window keeps the posters until it closes, so the cursor coming back
 // shows them at once. Without an image decoder or without sources there is no such button.
-//
-// Widened on request (the plan window asks for it): the sources are asked in turn while planning,
-// and the asking stops once the candidates decide, so an item may know the candidates of the first
-// source alone. On opening, the window asks every source that knows the kind at once, the way a
-// manual search does, and joins the answers with the list it was given; a candidate the list
-// already has stays with its score, and the same work from another source merges into it. A
-// manual search started meanwhile takes the place of the widening.
 namespace twa::ui {
 
 namespace {
@@ -67,9 +59,6 @@ constexpr int described = 4;
 // the details grow to its height.
 constexpr talcite::ui::Size thumbnail{16, 10};
 
-// A score from 0 to 1 as a rounded percentage.
-std::string percent(double score) { return std::to_string(std::lround(score * 100.0)) + "%"; }
-
 // The candidate's original title, or an empty string when it is the same as the shown title.
 std::string original_of(const shelf::Candidate& one) {
     const std::string* original = one.card.description.get<std::string>(shelf::Trait::original);
@@ -84,49 +73,6 @@ std::string year_of(const shelf::Candidate& one) {
 
 // The candidate's key in the cache of details, the same shape as in the matching cache.
 std::string keyed(const shelf::Candidate& one) { return one.source + ":" + one.id; }
-
-// The details as one text: direction and running time on the first line, the sources with their
-// addresses below it, and the outline (or the plot) below those. The sources come before the
-// outline, because the outline can be longer than the room under the list.
-std::string told(const shelf::Candidate& one, const shelf::Search& search, const Lang& said) {
-    const shelf::Card& card = one.card;
-
-    std::string head;
-
-    if (const auto* directors = card.description.get<std::vector<std::string>>(shelf::Trait::director);
-        directors != nullptr && !directors->empty()) {
-        std::string names;
-
-        for (const std::string& one : *directors) names += (names.empty() ? "" : ", ") + one;
-
-        head = filled(said.get("candidates", "directed"), {names});
-    }
-
-    if (const auto* runtime = card.description.get<std::chrono::minutes>(shelf::Trait::runtime)) {
-        if (!head.empty()) head += "  ·  ";
-
-        head += filled(said.get("candidates", "minutes"), {std::to_string(runtime->count())});
-    }
-
-    std::string story;
-
-    if (const auto* outline = card.description.get<std::string>(shelf::Trait::outline); outline != nullptr && !outline->empty())
-        story = *outline;
-    else if (const auto* plot = card.description.get<std::string>(shelf::Trait::plot))
-        story = *plot;
-
-    std::string made = head;
-
-    for (const std::string& line : {credited(shelf::origins(search, one), said), story}) {
-        if (line.empty()) continue;
-
-        if (!made.empty()) made += "\n";
-
-        made += line;
-    }
-
-    return made;
-}
 
 // Adds a button with the text and the hot key of the candidates.KEY entry of the language file.
 std::shared_ptr<talcite::ui::Button> buttoned_as(talcite::ui::Form& form, const Lang& said, const char* key) {
@@ -167,73 +113,12 @@ struct CandidatesDialog::Held {
 
     std::optional<Answer> answer;
 
+    // Alive while the window is: an answer from the pool that reaches the loop after the window
+    // closed finds it expired and touches nothing.
+    std::shared_ptr<int> life = std::make_shared<int>(0);
+
     // The keys of the candidates as listed, to keep the cursor on its candidate across a refill.
     std::vector<std::string> shown;
-
-    // Joins the answers of every source with the list: a candidate already listed (by its key or
-    // one absorbed into it) is not added twice, but what came merged with it from other sources
-    // joins it (`also`, and the card completed); the rest merges by work in the order of the
-    // sources (`merged`), and each work keeps the best score among the entries it is made of. The
-    // list is ordered by score again, equal scores in the order they came.
-    void joined(std::vector<shelf::Ranked> found) {
-        std::vector<shelf::Ranked> all = candidates;
-
-        for (shelf::Ranked& one : found) {
-            const std::string key = keyed(one.candidate);
-
-            const auto there = std::find_if(all.begin(), all.end(), [&key](const shelf::Ranked& each) {
-                return keyed(each.candidate) == key ||
-                       std::find(each.candidate.also.begin(), each.candidate.also.end(), key) != each.candidate.also.end();
-            });
-
-            if (there == all.end()) {
-                all.push_back(std::move(one));
-
-                continue;
-            }
-
-            for (const std::string& absorbed : one.candidate.also)
-                if (absorbed != keyed(there->candidate) &&
-                    std::find(there->candidate.also.begin(), there->candidate.also.end(), absorbed) == there->candidate.also.end())
-                    there->candidate.also.push_back(absorbed);
-
-            shelf::completed(there->candidate.card, one.candidate.card);
-        }
-
-        std::vector<shelf::Candidate> pooled;
-
-        for (const shelf::Ranked& one : all) pooled.push_back(one.candidate);
-
-        std::vector<std::string> order;
-
-        for (const talcite::Seam<shelf::Source>& one : search.sources) order.emplace_back(one.provider().id());
-
-        std::vector<shelf::Ranked> made;
-
-        for (shelf::Candidate& one : shelf::merged(std::move(pooled), order)) {
-            shelf::Ranked ranked{one, 0.0, 0.0};
-            bool first = true;
-
-            for (const shelf::Ranked& each : all) {
-                const std::string key = keyed(each.candidate);
-
-                if (key != keyed(one) && std::find(one.also.begin(), one.also.end(), key) == one.also.end()) continue;
-
-                if (first || each.score > ranked.score) {
-                    ranked.score = each.score;
-                    ranked.coverage = each.coverage;
-                }
-
-                first = false;
-            }
-
-            made.push_back(std::move(ranked));
-        }
-
-        std::stable_sort(made.begin(), made.end(), [](const shelf::Ranked& one, const shelf::Ranked& two) { return one.score > two.score; });
-
-        candidates = std::move(made);
-    }
 
     // Fills the list again, on opening and after a search. The cursor stays on the candidate it
     // stood on when that candidate is still on the list, and otherwise goes to the first.
@@ -251,7 +136,8 @@ struct CandidatesDialog::Held {
             rows->push_back(talcite::ui::TableRow{talcite::ui::TableCell{one.candidate.card.identity.title, {}},
                                                   talcite::ui::TableCell{original_of(one.candidate), {}},
                                                   talcite::ui::TableCell{year_of(one.candidate), {}},
-                                                  talcite::ui::TableCell{percent(one.score), {}}});
+                                                  talcite::ui::TableCell{Lang::instance().get("plan", "confidence", confident(shelf::confidence(one))),
+                                                                         std::string{"twa.confidence."} + confident(shelf::confidence(one))}});
 
         const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows;
 
@@ -301,7 +187,7 @@ struct CandidatesDialog::Held {
 // Search button are there only with sources, and the Poster button only with sources and an image
 // decoder.
 CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
-                                   talcite::Seam<talcite::ImageProvider> images, bool widened)
+                                   talcite::Seam<talcite::ImageProvider> images)
     : talcite::ui::Form(filled(Lang::instance().get("candidates", "title"), {wanted.title})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -324,10 +210,17 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         return std::max(yearly, talcite::measured(said.get("candidates", key)).wide);
     };
 
+    // The confidence column is as wide as its longest word, or its heading.
+    int fitting = narrow("match");
+
+    for (const shelf::Confidence level : {shelf::Confidence::full, shelf::Confidence::high, shelf::Confidence::medium,
+                                          shelf::Confidence::low, shelf::Confidence::minimal})
+        fitting = std::max(fitting, talcite::measured(said.get("plan", "confidence", confident(level))).wide);
+
     kept.table->columns({talcite::ui::TableColumn{said.get("candidates", "named"), 0, talcite::ui::Justify::left},
                          talcite::ui::TableColumn{said.get("candidates", "original"), 24, talcite::ui::Justify::left},
                          talcite::ui::TableColumn{said.get("candidates", "released"), narrow("released"), talcite::ui::Justify::right},
-                         talcite::ui::TableColumn{said.get("candidates", "match"), narrow("match"), talcite::ui::Justify::right}});
+                         talcite::ui::TableColumn{said.get("candidates", "match"), fitting, talcite::ui::Justify::right}});
 
     // The list is as tall as its candidates with the heading, at least three rows and at most ten,
     // and never more than the room leaves beside the details and the search: a single candidate
@@ -437,7 +330,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         const std::string key = keyed(one);
 
         if (const auto found = mine.details.find(key); found != mine.details.end()) {
-            mine.detail->text(told(found->second, mine.search, words));
+            mine.detail->text(outlined(found->second, mine.search, words));
 
             return;
         }
@@ -455,7 +348,9 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
         mine.detailing.emplace(shelf::detailed(mine.search, one)
                                    .here()
-                                   .then([this, key](shelf::Candidate got) {
+                                   .then([this, alive = std::weak_ptr<int>{mine.life}, key](shelf::Candidate got) {
+                                       if (alive.expired()) return;
+
                                        Held& self = *kept_;
 
                                        self.details[key] = std::move(got);
@@ -463,10 +358,10 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
                                        if (const std::optional<std::size_t> now = self.current();
                                            now && keyed(self.candidates[*now].candidate) == key)
-                                           self.detail->text(told(self.details[key], self.search, Lang::instance()));
+                                           self.detail->text(outlined(self.details[key], self.search, Lang::instance()));
                                    })
-                                   .fail([this, key](const std::exception& why) {
-                                       if (cancelled(why)) return;
+                                   .fail([this, alive = std::weak_ptr<int>{mine.life}, key](const std::exception& why) {
+                                       if (alive.expired() || cancelled(why)) return;
 
                                        Held& self = *kept_;
 
@@ -570,7 +465,9 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
         mine.seeking.emplace(shelf::sought(mine.search, asked)
                                  .here()
-                                 .then([this, followed](std::vector<shelf::Ranked> found) {
+                                 .then([this, alive = std::weak_ptr<int>{mine.life}, followed](std::vector<shelf::Ranked> found) {
+                                     if (alive.expired()) return;
+
                                      Held& self = *kept_;
 
                                      self.candidates = std::move(found);
@@ -580,8 +477,8 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
                                      followed();
                                  })
-                                 .fail([this](const std::exception& why) {
-                                     if (cancelled(why)) return;
+                                 .fail([this, alive = std::weak_ptr<int>{mine.life}](const std::exception& why) {
+                                     if (alive.expired() || cancelled(why)) return;
 
                                      kept_->status->text(troubled(why, Lang::instance()));
                                  }));
@@ -635,7 +532,9 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
                                        return talcite::figured(std::move(got), images);
                                    })
                                    .here()
-                                   .then([this, key](talcite::Figure figure) {
+                                   .then([this, alive = std::weak_ptr<int>{mine.life}, key](talcite::Figure figure) {
+                                       if (alive.expired()) return;
+
                                        Held& self = *kept_;
 
                                        self.posters.emplace(key, std::move(figure));
@@ -643,8 +542,8 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
                                        self.status->text(" ");
                                        self.pictured();
                                    })
-                                   .fail([this](const std::exception& why) {
-                                       if (cancelled(why)) return;
+                                   .fail([this, alive = std::weak_ptr<int>{mine.life}](const std::exception& why) {
+                                       if (alive.expired() || cancelled(why)) return;
 
                                        Held& self = *kept_;
 
@@ -677,34 +576,6 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
         return true;
     });
-
-    // Widening: every source at once, joined with the given list. The given candidates stay on
-    // the screen meanwhile and can be picked; a manual search takes the slot and so its place.
-    if (widened && searchable) {
-        kept.status->text(said.get("candidates", "widening"));
-
-        kept.seeking.emplace(shelf::sought(kept.search, wanted)
-                                 .here()
-                                 .then([this, followed](std::vector<shelf::Ranked> found) {
-                                     Held& self = *kept_;
-
-                                     self.joined(std::move(found));
-                                     self.listed();
-
-                                     followed();
-                                 })
-                                 .fail([this](const std::exception& why) {
-                                     if (cancelled(why)) return;
-
-                                     Held& self = *kept_;
-
-                                     // The given list is still worth choosing from; the sentence says
-                                     // what is missing from it.
-                                     self.status->text(troubled(why, Lang::instance()));
-                                 }));
-
-        kept.seeking->start();
-    }
 
     escapable(*this);
     helpful(*this, "candidates");

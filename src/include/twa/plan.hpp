@@ -125,6 +125,8 @@ struct Judgment {
 
 [[nodiscard]] std::size_t undecided(const Plan& plan);
 
+[[nodiscard]] std::optional<Confidence> confidence(const Placement& one);
+
 void hindered(Plan& plan, std::string source, const std::exception& why);
 
 [[nodiscard]] talcite::Promise<Plan> dropped(Library on, std::vector<std::filesystem::path> these,
@@ -142,6 +144,8 @@ void hindered(Plan& plan, std::string source, const std::exception& why);
 [[nodiscard]] talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted);
 
 [[nodiscard]] talcite::Promise<Candidate> detailed(Search search, Candidate one);
+
+[[nodiscard]] std::vector<Ranked> joined(std::vector<Ranked> had, std::vector<Ranked> found, const Search& search);
 
 struct Origin {
     std::string source;

@@ -677,7 +677,7 @@
     "halt": "Přerušení operací se soubory a vyprázdnění fronty",
     "quick": "Rychlé zobrazení místo druhého panelu",
     "info": "Info místo druhého panelu",
-    "seek": "Hledání podle jména během psaní",
+    "seek": "Jiný název pro položku",
     "back": "Zkrácení hledaného textu",
     "stop": "Konec hledání nebo čekání na složku",
     "rescan": "Nové načtení aktivního panelu",
@@ -706,11 +706,13 @@
     },
     "walk": "Pohyb mezi položkami",
     "leaf": "Posun o stránku",
-    "unfold": "Zobrazení nebo skrytí souborů položky",
+    "unfold": "Zobrazení či skrytí souborů položky, nebo rozbalení a sbalení skupiny",
     "tick": "Označení nebo zrušení označení položky",
-    "choose": "Kandidáti pro položku",
+    "choose": "Volba pod kurzorem, nebo přechod k volbám položky",
+    "whole": "Označení či odznačení celé skupiny",
+    "leap": "Další či předchozí skupina",
     "shut": "Zavření beze změn",
-    "planned": "  Okno plánu dělí položky do oddílů a nadpis každého říká, co se s jeho položkami stane. U položek k potvrzení není jisté, čím jsou: řádek říká proč a Enter ukáže kandidáty.\n\n  Vkládání do knihovny přidává dva oddíly. Už na místě: tentýž soubor, stejný velikostí i obsahem, už v cíli stojí, takže se nic nekopíruje; při přesunu zůstává zdroj tam, kde byl. Jiná verze: knihovna má tentýž film v jiném souboru. Enter se zeptá, zda nový soubor přidat vedle starého se štítkem v názvu, např. Heat (1995) - 1080p.mkv, dát ho na místo starého (starý jde do koše), nebo ho přeskočit.",
+    "planned": "  Okno plánu dělí položky do skupin. Nejprve jdou položky k rozhodnutí: řádek říká, proč každá čeká, a pod ním stojí její volby — kandidáti, „žádný z nich“ a jiný název (/). Připravené se přesunou na svá místa; ty s obsazeným cílem a neznámé zůstanou, kde jsou; položky v pořádku nepotřebují nic.\n\n  Sloupec Jistota říká, jak jistý si je plán tím, co položka je: úplná — volba ručně, nebo položka sama nese identifikátory databáze; vysoká — zdroj rozhodl, nebo název má titul a rok; střední — sedí několik kandidátů, nebo scénový název má rok; nízká — nejlepší kandidát sedí slabě, nebo název má jen titul; mizivá — nic nesedí.\n\n  Vkládání do knihovny přidává dva případy. Už v knihovně: týž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje; při přesunu zdroj zůstane, kde byl. Jiná verze: knihovna má týž film v jiném souboru; čeká mezi položkami k rozhodnutí a její volby přidají nový soubor vedle starého se štítkem v názvu, např. Heat (1995) - 1080p.mkv, postaví ho na místo starého (starý jde do koše), nebo ho přeskočí.",
     "take": "Výběr kandidáta",
     "aside": "Další pole nebo tlačítko",
     "back_aside": "Předchozí pole nebo tlačítko",
@@ -1052,22 +1054,14 @@
     "title": "Uspořádat: {}",
     "before": "Nyní",
     "after": "Potom",
-    "certain": "Jisté ({})",
-    "doubtful": "K potvrzení ({})",
-    "twin": "Shodné kopie ({}) — zaškrtnuté jdou do koše knihovny",
+    "certain": "Připraveno ({})",
     "twinned": "Shodná kopie souboru: {}",
-    "binned": "Zaškrtnutá jde do koše knihovny",
-    "clashing": "Kolize ({})",
-    "unknown": "Neznámé ({}) — zůstanou na místě",
-    "tidy": "V pořádku, beze změn ({})",
+    "clashing": "Cíl obsazen ({})",
+    "unknown": "Neznámé ({})",
+    "tidy": "V pořádku ({})",
     "carry": {
       "text": "Provést {}",
       "key": "P"
-    },
-    "certainty": {
-      "low": "nízká",
-      "fair": "střední",
-      "high": "vysoká"
     },
     "evidence": {
       "name": "názvu souboru",
@@ -1076,7 +1070,7 @@
       "ids": "identifikátorů databáze",
       "tags": "značek v souboru"
     },
-    "described": "{} · rozpoznáno z {}, jistota {}",
+    "described": "{} · rozpoznáno z {}",
     "clash": "Cíl obsazen: {}",
     "stranger": "Nerozpoznáno — zůstává na místě",
     "planning": "Procházení knihovny...",
@@ -1095,11 +1089,9 @@
     "films": "Uspořádání zatím funguje jen pro knihovny filmů a hudby.",
     "vanished": "Na disku už není",
     "matching": "Porovnávání {} z {}...",
-    "matched": "{} — z {}, shoda {} %",
+    "matched": "{} — z {}",
     "picked": "{} — z {}, vybráno ručně",
     "undecided": "{} · kandidáti z {}: {}, žádný nerozhoduje",
-    "feeble": " (nejlepší shoda {} %)",
-    "close": " (dva těsně u sebe: {} % a {} %)",
     "hitch": {
       "keyless": "Bez klíče {} jsou filmy známy jen podle názvů na disku.",
       "refused": "{} klíč nepřijala.",
@@ -1109,17 +1101,14 @@
     },
     "rejected": "{} · žádný z kandidátů z {} — vybráno ručně",
     "reason": {
-      "none": "žádní kandidáti",
-      "feeble": "nejlepší shoda {} %",
-      "close": "dva těsně u sebe: {} % a {} %",
-      "rejected": "žádný z kandidátů",
-      "enter": " — Enter: kandidáti"
+      "none": "ve zdrojích nenalezeno",
+      "feeble": "nic dobře nesedí",
+      "close": "sedí několik: {}",
+      "fits": "dobře sedí: {}",
+      "rejected": "žádný z kandidátů"
     },
     "target": "Přesune se do: {}",
     "rival": {
-      "heading": "Jiná verze v knihovně ({}) — Enter: vedle, místo ní nebo přeskočit",
-      "title": "Jiná verze",
-      "asked": "Knihovna už obsahuje {}.\nNový soubor: {}\n\nPřidat ho vedle jako další verzi, dát ho na místo starého (starý půjde do koše), nebo přeskočit?",
       "version": "Vedle {} jako {}",
       "replace": "Místo {}, starý do koše"
     },
@@ -1169,6 +1158,68 @@
       "unlike": " · štítky říkají něco jiného než název složky",
       "yearless": " · v názvu chybí rok",
       "altered": " · soubor se od té doby změnil"
+    },
+    "decide": "K rozhodnutí: {} z {}",
+    "confidence": {
+      "title": "Jistota",
+      "full": "úplná",
+      "high": "vysoká",
+      "medium": "střední",
+      "low": "nízká",
+      "minimal": "mizivá"
+    },
+    "row": {
+      "stays": "zůstane na místě",
+      "outside": "zůstane mimo knihovnu",
+      "twin": "kopie „{}“",
+      "there": "už tam je: {}",
+      "clash": "cíl obsazen: {}",
+      "rival": "jiná verze je v knihovně",
+      "beside": "vedle starého, jako {}",
+      "instead": "místo {}",
+      "gone": "na disku už není"
+    },
+    "extra": {
+      "subtitles": "titulky",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} soubor",
+        "few": "{} soubory",
+        "other": "{} souborů"
+      }
+    },
+    "choice": {
+      "none": "žádný z nich",
+      "stays": "zůstane na místě",
+      "search": "jiný název…",
+      "bin": "do koše knihovny",
+      "version": "vedle starého",
+      "version_note": "jako jiná verze",
+      "replace": "místo starého",
+      "replace_note": "starý jde do koše",
+      "skip": "přeskočení",
+      "skip_note": "nic se nestane"
+    },
+    "file": {
+      "new": "(nový)",
+      "binned": "(do koše)"
+    },
+    "keys": {
+      "full": "Mezerník označení · Enter volba · → soubory · / hledání · F1 nápověda",
+      "chosen": "Mezerník označení · Enter volba · → soubory · F1 nápověda",
+      "plain": "Mezerník označení · → soubory · F1 nápověda"
+    },
+    "waiting": {
+      "one": " · {} čeká",
+      "few": " · {} čekají",
+      "other": " · {} čeká"
+    },
+    "about": {
+      "decide": "Každá položka čeká na volbu; do té doby zůstane na místě.",
+      "ready": "Po provedení se přesunou na svá místa.",
+      "clashing": "Na jejich místě už něco je; zůstanou, kde jsou.",
+      "unknown": "Nerozpoznáno; zůstanou na místě.",
+      "tidy": "Už jsou na svých místech; není co dělat."
     }
   },
   "undo": {
@@ -1188,7 +1239,12 @@
       "few": "Vráceno {} z {} položek.",
       "other": "Vráceno {} z {} položek."
     },
-    "none": "Není co vracet."
+    "none": "Není co vracet.",
+    "about": {
+      "ready": "Vrátí se tam, kde byly.",
+      "unknown": "Na disku už nejsou.",
+      "tidy": "Už jsou tam, kde byly; není co dělat."
+    }
   },
   "redo": {
     "title": "Opakovat záznam {}: {}",
@@ -1207,7 +1263,12 @@
       "few": "Opakováno {} z {} položek.",
       "other": "Opakováno {} z {} položek."
     },
-    "none": "Není co opakovat."
+    "none": "Není co opakovat.",
+    "about": {
+      "ready": "Znovu se přesunou tam, kam je vzal záznam.",
+      "unknown": "Na disku už nejsou.",
+      "tidy": "Už jsou tam, kam je vzal záznam; není co dělat."
+    }
   },
   "history": {
     "title": "Historie: {}",
@@ -1351,7 +1412,7 @@
     "named": "Název",
     "original": "Původní",
     "released": "Rok",
-    "match": "Shoda",
+    "match": "Jistota",
     "wanted": "Hledat jiný název:",
     "year": "rok:",
     "pick": {
@@ -1392,12 +1453,10 @@
     "title": "Vložení do: {}",
     "after": "V knihovně",
     "certain": "Na místo ({})",
-    "doubtful": "K potvrzení ({}) — vloží se tak, jak jsou, do výběru kandidáta (Enter)",
-    "rival": "Jiná verze v knihovně ({}) — Enter: vedle, místo ní nebo přeskočit",
-    "clashing": "Kolize ({}) — na místě už něco je",
-    "unknown": "Neznámé ({}) — vloží se tak, jak jsou",
+    "clashing": "Cíl obsazen ({})",
+    "unknown": "Neznámé ({})",
     "tidy": "Už na místě ({})",
-    "twin": "Už v knihovně ({}) — shodné kopie, nepřenesou se",
+    "twin": "Už v knihovně ({})",
     "twinned": "Shodná kopie je v knihovně: {}",
     "carry": {
       "text": "Vložit {}",
@@ -1414,6 +1473,13 @@
     "plain": {
       "text": "Prosté kopírování",
       "key": "P"
+    },
+    "about": {
+      "ready": "Přesunou se na svá místa v knihovně.",
+      "clashing": "Na jejich místě už něco je; zůstanou mimo knihovnu.",
+      "unknown": "Nerozpoznáno; přistanou tak, jak jsou.",
+      "present": "Shodné kopie; nic z nich se nepřenese.",
+      "tidy": "Knihovna je už má; není co dělat."
     }
   },
   "mail": {

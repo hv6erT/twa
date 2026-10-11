@@ -87,11 +87,14 @@ constexpr std::array<Said, 4> menus{{{"← →", "sides"}, {"↓", "drop"}, {"a-
 
 // Chapters for dialogs: F1 in the plan, candidates, card and options dialogs opens help right at
 // that dialog's chapter. The keys are the ones the dialog really takes, as above.
-constexpr std::array<Said, 6> planned{{{"↑ ↓", "walk"},
+constexpr std::array<Said, 9> planned{{{"↑ ↓", "walk"},
                                        {"PgUp PgDn", "leaf"},
+                                       {"Ctrl+↑ ↓", "leap"},
                                        {"→ ←", "unfold"},
                                        {"Space", "tick"},
                                        {"Enter", "choose"},
+                                       {"/", "seek"},
+                                       {"+ -", "whole"},
                                        {"Esc", "shut"}}};
 
 constexpr std::array<Said, 5> chosen{{{"↑ ↓", "walk"},
@@ -397,8 +400,8 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
 
         listed(made, said, said.get("help", "chapter", chapter), *lines, column, wide);
 
-        // The plan chapter ends with what its sections mean, the two of a drop among them: the
-        // headings name a section, while the keys alone do not say why an item waits there.
+        // The plan chapter ends with what its groups and confidence words mean, and the two cases
+        // of a drop: the headings name a group, while the keys alone do not say why an item waits.
         if (std::string_view{chapter} == "plan") {
             paragraphs(made, said.get("help", "planned"), wide);
             made += '\n';

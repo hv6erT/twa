@@ -671,7 +671,7 @@
     "halt": "Stop file operations and empty the queue",
     "quick": "Quick view in place of the other panel",
     "info": "Information in place of the other panel",
-    "seek": "Seek by name as you type",
+    "seek": "Another title for the item",
     "back": "Shorten what you are seeking",
     "stop": "Stop seeking or waiting for a folder",
     "rescan": "Reread the active panel",
@@ -700,11 +700,13 @@
     },
     "walk": "Move between items",
     "leaf": "Move by a page",
-    "unfold": "Show or hide the files of an item",
+    "unfold": "Show or hide the item's files, or open and fold a group",
     "tick": "Tick or untick the item",
-    "choose": "Candidates for the item",
+    "choose": "Take the choice, or go to the item's choices",
+    "whole": "Tick or untick the whole group",
+    "leap": "Next or previous group",
     "shut": "Close without changes",
-    "planned": "  The plan window sorts the items into sections, and each heading says what happens to its items. Items to confirm are in doubt about what they are: the row says why, and Enter lists the candidates.\n\n  Dropping into a library adds two sections. Already there: the same file, equal in size and contents, already stands at the target, so nothing is copied; when moving, the source stays where it was. Another version: the library has the same film in a different file. Enter asks whether to add the new file beside the old one with a label in its name, such as Heat (1995) - 1080p.mkv, to put it in the old one's place (the old one goes to the trash), or to skip it.",
+    "planned": "  The plan window sorts the items into groups. First come the items to decide: the row says why each waits, and its choices stand under it — the candidates, none of them, and another title (/). Ready items go to their places; items whose target is taken and unknown ones stay where they are; items in order need nothing.\n\n  The Confidence column says how sure the plan is of what an item is: full — chosen by hand, or the item carries database ids itself; high — a source decided, or the name has a title and a year; medium — several candidates fit, or a scene name has a year; low — the best candidate fits poorly, or the name has only a title; minimal — nothing fits.\n\n  Dropping into a library brings two more cases. Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied; when moving, the source stays where it was. Another version: the library has the same film in a different file; it waits among the items to decide, and its choices add the new file beside the old one with a label in its name, such as Heat (1995) - 1080p.mkv, put it in the old one's place (the old one goes to the trash), or skip it.",
     "take": "Pick the candidate",
     "aside": "Next field or button",
     "back_aside": "Previous field or button",
@@ -1045,22 +1047,14 @@
     "title": "Tidy up: {}",
     "before": "Now",
     "after": "After",
-    "certain": "Certain ({})",
-    "doubtful": "To confirm ({})",
-    "twin": "Identical copies ({}) — ticked ones go to the library's trash",
+    "certain": "Ready ({})",
     "twinned": "Identical copy of: {}",
-    "binned": "Ticked, it goes to the library's trash",
-    "clashing": "Clashes ({})",
-    "unknown": "Unknown ({}) — they stay where they are",
-    "tidy": "In order, nothing to do ({})",
+    "clashing": "Target taken ({})",
+    "unknown": "Unknown ({})",
+    "tidy": "In order ({})",
     "carry": {
       "text": "Carry out {}",
       "key": "o"
-    },
-    "certainty": {
-      "low": "low",
-      "fair": "medium",
-      "high": "high"
     },
     "evidence": {
       "name": "the file name",
@@ -1069,7 +1063,7 @@
       "ids": "database ids",
       "tags": "the tags in the file"
     },
-    "described": "{} · recognized from {}, certainty {}",
+    "described": "{} · recognized from {}",
     "clash": "Target taken: {}",
     "stranger": "Not recognized — stays where it is",
     "planning": "Looking through the library...",
@@ -1086,11 +1080,9 @@
     "films": "Tidying up works for film and music libraries only for now.",
     "vanished": "It is no longer on disk",
     "matching": "Matching {} of {}...",
-    "matched": "{} — from {}, match {}%",
+    "matched": "{} — from {}",
     "picked": "{} — from {}, chosen by hand",
     "undecided": "{} · candidates from {}: {}, none decides",
-    "feeble": " (best match {}%)",
-    "close": " (two close together: {}% and {}%)",
     "hitch": {
       "keyless": "Without a {} key films are known only by their names on disk.",
       "refused": "{} refused the key.",
@@ -1100,17 +1092,14 @@
     },
     "rejected": "{} · none of the candidates from {} — chosen by hand",
     "reason": {
-      "none": "no candidates",
-      "feeble": "best match {}%",
-      "close": "two close together: {}% and {}%",
-      "rejected": "none of the candidates",
-      "enter": " — Enter: candidates"
+      "none": "not found in the sources",
+      "feeble": "nothing fits well",
+      "close": "several fit: {}",
+      "fits": "fits well: {}",
+      "rejected": "none of the candidates"
     },
     "target": "Goes to: {}",
     "rival": {
-      "heading": "Another version in the library ({}) — Enter: beside, in its place or skip",
-      "title": "Another version",
-      "asked": "The library already has {}.\nThe new file: {}\n\nAdd it beside the old one as another version, put it in the old one's place (the old one goes to the trash), or skip it?",
       "version": "Beside {} as {}",
       "replace": "In place of {}, the old one to the trash"
     },
@@ -1158,6 +1147,66 @@
       "unlike": " · the tags disagree with the folder name",
       "yearless": " · no year in the name",
       "altered": " · file changed since then"
+    },
+    "decide": "To decide: {} of {}",
+    "confidence": {
+      "title": "Confidence",
+      "full": "full",
+      "high": "high",
+      "medium": "medium",
+      "low": "low",
+      "minimal": "minimal"
+    },
+    "row": {
+      "stays": "stays where it is",
+      "outside": "stays outside the library",
+      "twin": "copy of {}",
+      "there": "already there: {}",
+      "clash": "target taken: {}",
+      "rival": "another version is in the library",
+      "beside": "beside the old one, as {}",
+      "instead": "in place of {}",
+      "gone": "no longer on disk"
+    },
+    "extra": {
+      "subtitles": "subtitles",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} file",
+        "other": "{} files"
+      }
+    },
+    "choice": {
+      "none": "none of them",
+      "stays": "stays where it is",
+      "search": "another title…",
+      "bin": "to the library's trash",
+      "version": "beside the old one",
+      "version_note": "as another version",
+      "replace": "in place of the old one",
+      "replace_note": "the old one goes to the trash",
+      "skip": "skip",
+      "skip_note": "nothing happens"
+    },
+    "file": {
+      "new": "(new)",
+      "binned": "(to the trash)"
+    },
+    "keys": {
+      "full": "Space tick · Enter choose · → files · / search · F1 help",
+      "chosen": "Space tick · Enter choose · → files · F1 help",
+      "plain": "Space tick · → files · F1 help"
+    },
+    "waiting": {
+      "one": " · {} waiting",
+      "other": " · {} waiting"
+    },
+    "about": {
+      "decide": "Each needs a choice; until one is made, it stays where it is.",
+      "ready": "They go to their places when carried out.",
+      "clashing": "Something already stands where they would go; they stay where they are.",
+      "unknown": "Not recognized; they stay where they are.",
+      "tidy": "Already where they belong; nothing to do."
     }
   },
   "undo": {
@@ -1176,7 +1225,12 @@
       "one": "Undid {} of {} item.",
       "other": "Undid {} of {} items."
     },
-    "none": "Nothing to undo."
+    "none": "Nothing to undo.",
+    "about": {
+      "ready": "They go back where they were.",
+      "unknown": "No longer on disk.",
+      "tidy": "Already where they were; nothing to do."
+    }
   },
   "redo": {
     "title": "Redo entry {}: {}",
@@ -1194,7 +1248,12 @@
       "one": "Redid {} of {} item.",
       "other": "Redid {} of {} items."
     },
-    "none": "Nothing to redo."
+    "none": "Nothing to redo.",
+    "about": {
+      "ready": "They go again where the entry took them.",
+      "unknown": "No longer on disk.",
+      "tidy": "Already where the entry took them; nothing to do."
+    }
   },
   "history": {
     "title": "History: {}",
@@ -1334,7 +1393,7 @@
     "named": "Title",
     "original": "Original",
     "released": "Year",
-    "match": "Match",
+    "match": "Confidence",
     "wanted": "Search another title:",
     "year": "year:",
     "pick": {
@@ -1375,12 +1434,10 @@
     "title": "Drop into: {}",
     "after": "In the library",
     "certain": "In place ({})",
-    "doubtful": "To confirm ({}) — they land as they are until a candidate is picked (Enter)",
-    "rival": "Another version in the library ({}) — Enter: beside, in its place or skip",
-    "clashing": "Clashes ({}) — something already stands there",
-    "unknown": "Unknown ({}) — they land as they are",
+    "clashing": "Target taken ({})",
+    "unknown": "Unknown ({})",
     "tidy": "Already there ({})",
-    "twin": "Already in the library ({}) — identical copies, not brought in",
+    "twin": "Already in the library ({})",
     "twinned": "An identical copy is in the library: {}",
     "carry": {
       "text": "Drop in {}",
@@ -1396,6 +1453,13 @@
     "plain": {
       "text": "Plain copy",
       "key": "l"
+    },
+    "about": {
+      "ready": "They land in their places in the library.",
+      "clashing": "Something already stands where they would go; they stay outside.",
+      "unknown": "Not recognized; they land as they are.",
+      "present": "Identical copies; nothing of them is brought in.",
+      "tidy": "The library already has them; nothing to do."
     }
   },
   "mail": {

@@ -677,7 +677,7 @@
     "halt": "Interrompere le operazioni e svuotare la coda",
     "quick": "Vista rapida al posto dell'altro pannello",
     "info": "Informazioni al posto dell'altro pannello",
-    "seek": "Cerca per nome mentre scrivi",
+    "seek": "Un altro titolo per la voce",
     "back": "Accorcia ciò che cerchi",
     "stop": "Smetti di cercare o di attendere una cartella",
     "rescan": "Rileggi il pannello attivo",
@@ -706,11 +706,13 @@
     },
     "walk": "Spostati tra le voci",
     "leaf": "Spostati di una pagina",
-    "unfold": "Mostra o nascondi i file di una voce",
+    "unfold": "Mostrare o nascondere i file della voce, oppure aprire e chiudere un gruppo",
     "tick": "Spunta o togli la spunta alla voce",
-    "choose": "Candidati per la voce",
+    "choose": "Prendere la scelta, oppure andare alle scelte della voce",
+    "whole": "Spuntare o togliere la spunta a tutto il gruppo",
+    "leap": "Gruppo successivo o precedente",
     "shut": "Chiudi senza modifiche",
-    "planned": "  La finestra del piano divide le voci in sezioni, e l'intestazione di ciascuna dice che cosa succede alle sue voci. Delle voci da confermare non si sa con certezza che cosa siano: la riga dice perché, e Invio mostra i candidati.\n\n  Rilasciare in una libreria aggiunge due sezioni. Già lì: lo stesso file, uguale per dimensione e contenuto, è già nella destinazione, quindi non si copia nulla; spostando, l'origine resta dov'era. Altra versione: la libreria ha lo stesso film in un altro file. Invio chiede se aggiungere il nuovo file accanto al vecchio con un'etichetta nel nome, come Heat (1995) - 1080p.mkv, metterlo al posto del vecchio (il vecchio va nel cestino) o saltarlo.",
+    "planned": "  La finestra del piano divide le voci in gruppi. Prima vengono le voci da decidere: la riga dice perché ciascuna attende, e sotto stanno le sue scelte — i candidati, nessuno e un altro titolo (/). Le voci pronte vanno al loro posto; quelle con la destinazione occupata e le sconosciute restano dove sono; quelle in ordine non richiedono nulla.\n\n  La colonna Certezza dice quanto il piano è sicuro di cosa sia una voce: piena — scelta a mano, oppure la voce porta essa stessa identificativi di database; alta — una fonte ha deciso, oppure il nome ha titolo e anno; media — corrispondono diversi candidati, oppure un nome da scena ha un anno; bassa — il miglior candidato corrisponde poco, oppure il nome ha solo il titolo; minima — non corrisponde nulla.\n\n  Portare in una libreria aggiunge due casi. Già nella libreria: lo stesso file, uguale per dimensione e contenuto, è già lì, quindi non si copia nulla; spostando, l'origine resta dov'era. Altra versione: la libreria ha lo stesso film in un altro file; attende tra le voci da decidere, e le sue scelte aggiungono il nuovo file accanto al vecchio con un'etichetta nel nome, come Heat (1995) - 1080p.mkv, lo mettono al posto del vecchio (il vecchio va nel cestino) oppure lo saltano.",
     "take": "Scegli il candidato",
     "aside": "Campo o pulsante successivo",
     "back_aside": "Campo o pulsante precedente",
@@ -1052,22 +1054,14 @@
     "title": "Riordina: {}",
     "before": "Ora",
     "after": "Dopo",
-    "certain": "Sicuri ({})",
-    "doubtful": "Da confermare ({})",
-    "twin": "Copie identiche ({}) — quelle spuntate vanno nel cestino della libreria",
+    "certain": "Pronti ({})",
     "twinned": "Copia identica di: {}",
-    "binned": "Spuntata, va nel cestino della libreria",
-    "clashing": "Conflitti ({})",
-    "unknown": "Sconosciuti ({}) — restano dove sono",
-    "tidy": "In ordine, niente da fare ({})",
+    "clashing": "Destinazione occupata ({})",
+    "unknown": "Sconosciuti ({})",
+    "tidy": "In ordine ({})",
     "carry": {
       "text": "Esegui: {}",
       "key": "E"
-    },
-    "certainty": {
-      "low": "bassa",
-      "fair": "media",
-      "high": "alta"
     },
     "evidence": {
       "name": "il nome del file",
@@ -1076,7 +1070,7 @@
       "ids": "gli ID dei database",
       "tags": "i tag del file"
     },
-    "described": "{} · riconosciuto da {}, certezza {}",
+    "described": "{} · riconosciuto da {}",
     "clash": "Destinazione occupata: {}",
     "stranger": "Non riconosciuto — resta dov'è",
     "planning": "Esame della biblioteca...",
@@ -1095,11 +1089,9 @@
     "films": "Per ora il riordino funziona solo nelle videoteche e nelle biblioteche musicali.",
     "vanished": "Non è più sul disco",
     "matching": "Confronto {} di {}...",
-    "matched": "{} — da {}, corrispondenza {}%",
+    "matched": "{} — da {}",
     "picked": "{} — da {}, scelto a mano",
     "undecided": "{} · candidati da {}: {}, nessuno decide",
-    "feeble": " (migliore corrispondenza {}%)",
-    "close": " (due molto vicini: {}% e {}%)",
     "hitch": {
       "keyless": "Senza chiave {} i film sono noti solo con i nomi sul disco.",
       "refused": "{} ha rifiutato la chiave.",
@@ -1109,17 +1101,14 @@
     },
     "rejected": "{} · nessuno dei candidati da {} — scelto a mano",
     "reason": {
-      "none": "nessun candidato",
-      "feeble": "migliore corrispondenza {}%",
-      "close": "due molto vicini: {}% e {}%",
-      "rejected": "nessuno dei candidati",
-      "enter": " — Invio: candidati"
+      "none": "non trovato nelle fonti",
+      "feeble": "niente corrisponde bene",
+      "close": "ne corrispondono diversi: {}",
+      "fits": "corrisponde bene: {}",
+      "rejected": "nessuno dei candidati"
     },
     "target": "Va in: {}",
     "rival": {
-      "heading": "Altra versione nella libreria ({}) — Invio: accanto, al suo posto o salta",
-      "title": "Altra versione",
-      "asked": "La libreria ha già {}.\nIl nuovo file: {}\n\nAggiungerlo accanto come altra versione, metterlo al posto del vecchio (il vecchio va nel cestino) o saltarlo?",
       "version": "Accanto a {} come {}",
       "replace": "Al posto di {}, il vecchio nel cestino"
     },
@@ -1169,6 +1158,68 @@
       "unlike": " · i tag non corrispondono al nome della cartella",
       "yearless": " · nel nome manca l’anno",
       "altered": " · file modificato da allora"
+    },
+    "decide": "Da decidere: {} di {}",
+    "confidence": {
+      "title": "Certezza",
+      "full": "piena",
+      "high": "alta",
+      "medium": "media",
+      "low": "bassa",
+      "minimal": "minima"
+    },
+    "row": {
+      "stays": "resta dov'è",
+      "outside": "resta fuori dalla libreria",
+      "twin": "copia di {}",
+      "there": "già presente: {}",
+      "clash": "destinazione occupata: {}",
+      "rival": "altra versione nella libreria",
+      "beside": "accanto al vecchio, come {}",
+      "instead": "al posto di {}",
+      "gone": "non è più sul disco"
+    },
+    "extra": {
+      "subtitles": "sottotitoli",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} file",
+        "many": "{} file",
+        "other": "{} file"
+      }
+    },
+    "choice": {
+      "none": "nessuno",
+      "stays": "resta dov'è",
+      "search": "altro titolo…",
+      "bin": "nel cestino della libreria",
+      "version": "accanto al vecchio",
+      "version_note": "come altra versione",
+      "replace": "al posto del vecchio",
+      "replace_note": "il vecchio va nel cestino",
+      "skip": "salta",
+      "skip_note": "non succede nulla"
+    },
+    "file": {
+      "new": "(nuovo)",
+      "binned": "(nel cestino)"
+    },
+    "keys": {
+      "full": "Spazio spunta · Invio scelta · → file · / ricerca · F1 aiuto",
+      "chosen": "Spazio spunta · Invio scelta · → file · F1 aiuto",
+      "plain": "Spazio spunta · → file · F1 aiuto"
+    },
+    "waiting": {
+      "one": " · {} in attesa",
+      "many": " · {} in attesa",
+      "other": " · {} in attesa"
+    },
+    "about": {
+      "decide": "Ogni voce attende una scelta; fino ad allora resta dov'è.",
+      "ready": "All'esecuzione vanno al loro posto.",
+      "clashing": "Al loro posto c'è già qualcosa; restano dove sono.",
+      "unknown": "Non riconosciuti; restano dove sono.",
+      "tidy": "Già al loro posto; niente da fare."
     }
   },
   "undo": {
@@ -1188,7 +1239,12 @@
       "many": "Annullati: {} di {} di elementi.",
       "other": "Annullati: {} di {} elementi."
     },
-    "none": "Niente da annullare."
+    "none": "Niente da annullare.",
+    "about": {
+      "ready": "Tornano dov'erano.",
+      "unknown": "Non più sul disco.",
+      "tidy": "Già dov'erano; niente da fare."
+    }
   },
   "redo": {
     "title": "Ripristina la voce {}: {}",
@@ -1207,7 +1263,12 @@
       "many": "Ripristinati: {} di {} di elementi.",
       "other": "Ripristinati: {} di {} elementi."
     },
-    "none": "Niente da ripristinare."
+    "none": "Niente da ripristinare.",
+    "about": {
+      "ready": "Tornano dove li aveva portati la voce.",
+      "unknown": "Non più sul disco.",
+      "tidy": "Già dove li aveva portati la voce; niente da fare."
+    }
   },
   "history": {
     "title": "Cronologia: {}",
@@ -1351,7 +1412,7 @@
     "named": "Titolo",
     "original": "Originale",
     "released": "Anno",
-    "match": "Corrisp.",
+    "match": "Certezza",
     "wanted": "Cerca un altro titolo:",
     "year": "anno:",
     "pick": {
@@ -1392,12 +1453,10 @@
     "title": "Inserisci in: {}",
     "after": "Nella biblioteca",
     "certain": "Al loro posto ({})",
-    "doubtful": "Da confermare ({}) — arrivano così come sono fino alla scelta di un candidato (Invio)",
-    "rival": "Altra versione nella libreria ({}) — Invio: accanto, al suo posto o salta",
-    "clashing": "Conflitti ({}) — lì c'è già qualcosa",
-    "unknown": "Sconosciuti ({}) — arrivano così come sono",
+    "clashing": "Destinazione occupata ({})",
+    "unknown": "Sconosciuti ({})",
     "tidy": "Già lì ({})",
-    "twin": "Già nella libreria ({}) — copie identiche, non vengono portate",
+    "twin": "Già nella libreria ({})",
     "twinned": "Una copia identica è nella libreria: {}",
     "carry": {
       "text": "Inserisci: {}",
@@ -1414,6 +1473,13 @@
     "plain": {
       "text": "Copia semplice",
       "key": "C"
+    },
+    "about": {
+      "ready": "Vanno al loro posto nella libreria.",
+      "clashing": "Al loro posto c'è già qualcosa; restano fuori.",
+      "unknown": "Non riconosciuti; entrano così come sono.",
+      "present": "Copie identiche; non viene portato nulla.",
+      "tidy": "La libreria li ha già; niente da fare."
     }
   },
   "mail": {

@@ -671,7 +671,7 @@
     "halt": "Bewerkingen stoppen en de wachtrij legen",
     "quick": "Snelle weergave in plaats van het andere paneel",
     "info": "Info in plaats van het andere paneel",
-    "seek": "Zoeken op naam tijdens het typen",
+    "seek": "Een andere titel voor het item",
     "back": "Zoekterm inkorten",
     "stop": "Zoeken of wachten op een map stoppen",
     "rescan": "Actief paneel opnieuw inlezen",
@@ -700,11 +700,13 @@
     },
     "walk": "Tussen items bewegen",
     "leaf": "Per pagina bewegen",
-    "unfold": "Bestanden van een item tonen of verbergen",
+    "unfold": "De bestanden van het item tonen of verbergen, of een groep openen en sluiten",
     "tick": "Item aan- of afvinken",
-    "choose": "Kandidaten voor het item",
+    "choose": "De keuze nemen, of naar de keuzes van het item gaan",
+    "whole": "De hele groep aan- of uitvinken",
+    "leap": "Volgende of vorige groep",
     "shut": "Sluiten zonder wijzigingen",
-    "planned": "  Het planvenster deelt de items in secties, en elke kop zegt wat er met de items gebeurt. Van items om te bevestigen is niet zeker wat ze zijn: de regel zegt waarom, en Enter toont de kandidaten.\n\n  Neerzetten in een bibliotheek voegt twee secties toe. Al daar: hetzelfde bestand, gelijk in grootte en inhoud, staat al op het doel, dus er wordt niets gekopieerd; bij verplaatsen blijft de bron waar hij was. Andere versie: de bibliotheek heeft dezelfde film in een ander bestand. Enter vraagt of het nieuwe bestand naast het oude komt met een label in de naam, zoals Heat (1995) - 1080p.mkv, of het de plaats van het oude inneemt (het oude gaat naar de prullenbak), of dat het wordt overgeslagen.",
+    "planned": "  Het planvenster deelt de items in groepen. Eerst komen de items om te beslissen: de rij zegt waarom elk wacht, en eronder staan zijn keuzes — de kandidaten, geen van deze en een andere titel (/). Klare items gaan naar hun plek; items met een bezet doel en onbekende blijven waar ze zijn; items in orde hebben niets nodig.\n\n  De kolom Zekerheid zegt hoe zeker het plan is van wat een item is: volledig — met de hand gekozen, of het item draagt zelf database-id's; hoog — een bron heeft beslist, of de naam heeft een titel en een jaar; gemiddeld — meerdere kandidaten passen, of een scènenaam heeft een jaar; laag — de beste kandidaat past slecht, of de naam heeft alleen een titel; minimaal — niets past.\n\n  Binnenbrengen in een bibliotheek voegt twee gevallen toe. Al in de bibliotheek: hetzelfde bestand, gelijk in grootte en inhoud, staat er al, dus er wordt niets gekopieerd; bij verplaatsen blijft de bron waar ze was. Andere versie: de bibliotheek heeft dezelfde film in een ander bestand; die wacht tussen de items om te beslissen, en de keuzes zetten het nieuwe bestand naast het oude met een label in de naam, zoals Heat (1995) - 1080p.mkv, zetten het in de plaats van het oude (het oude gaat naar de prullenbak) of slaan het over.",
     "take": "De kandidaat kiezen",
     "aside": "Volgend veld of volgende knop",
     "back_aside": "Vorig veld of vorige knop",
@@ -1045,22 +1047,14 @@
     "title": "Opruimen: {}",
     "before": "Nu",
     "after": "Daarna",
-    "certain": "Zeker ({})",
-    "doubtful": "Te bevestigen ({})",
-    "twin": "Identieke kopieën ({}) — aangevinkte gaan naar de prullenbak van de bibliotheek",
+    "certain": "Klaar ({})",
     "twinned": "Identieke kopie van: {}",
-    "binned": "Aangevinkt gaat ze naar de prullenbak van de bibliotheek",
-    "clashing": "Conflicten ({})",
-    "unknown": "Onbekend ({}) — ze blijven waar ze zijn",
-    "tidy": "Op orde, niets te doen ({})",
+    "clashing": "Doel bezet ({})",
+    "unknown": "Onbekend ({})",
+    "tidy": "In orde ({})",
     "carry": {
       "text": "Uitvoeren: {}",
       "key": "U"
-    },
-    "certainty": {
-      "low": "laag",
-      "fair": "gemiddeld",
-      "high": "hoog"
     },
     "evidence": {
       "name": "de bestandsnaam",
@@ -1069,7 +1063,7 @@
       "ids": "database-ID's",
       "tags": "de tags in het bestand"
     },
-    "described": "{} · herkend aan {}, zekerheid {}",
+    "described": "{} · herkend aan {}",
     "clash": "Doel bezet: {}",
     "stranger": "Niet herkend — blijft waar het is",
     "planning": "De bibliotheek doorzoeken...",
@@ -1086,11 +1080,9 @@
     "films": "Opruimen werkt voorlopig alleen in film- en muziekbibliotheken.",
     "vanished": "Het staat niet meer op schijf",
     "matching": "Vergelijken: {} van {}...",
-    "matched": "{} — van {}, overeenkomst {}%",
+    "matched": "{} — van {}",
     "picked": "{} — van {}, met de hand gekozen",
     "undecided": "{} · kandidaten van {}: {}, geen ervan beslist",
-    "feeble": " (beste overeenkomst {}%)",
-    "close": " (twee dicht bij elkaar: {}% en {}%)",
     "hitch": {
       "keyless": "Zonder {}-sleutel zijn films alleen bekend onder hun namen op schijf.",
       "refused": "{} heeft de sleutel geweigerd.",
@@ -1100,17 +1092,14 @@
     },
     "rejected": "{} · geen van de kandidaten van {} — met de hand gekozen",
     "reason": {
-      "none": "geen kandidaten",
-      "feeble": "beste overeenkomst {}%",
-      "close": "twee dicht bij elkaar: {}% en {}%",
-      "rejected": "geen van de kandidaten",
-      "enter": " — Enter: kandidaten"
+      "none": "niet gevonden in de bronnen",
+      "feeble": "niets past goed",
+      "close": "meerdere passen: {}",
+      "fits": "past goed: {}",
+      "rejected": "geen van de kandidaten"
     },
     "target": "Gaat naar: {}",
     "rival": {
-      "heading": "Andere versie in de bibliotheek ({}) — Enter: ernaast, in de plaats of overslaan",
-      "title": "Andere versie",
-      "asked": "De bibliotheek heeft al {}.\nHet nieuwe bestand: {}\n\nErnaast toevoegen als andere versie, in de plaats van het oude zetten (het oude gaat naar de prullenbak) of overslaan?",
       "version": "Naast {} als {}",
       "replace": "In de plaats van {}, het oude naar de prullenbak"
     },
@@ -1158,6 +1147,66 @@
       "unlike": " · de tags spreken de mapnaam tegen",
       "yearless": " · geen jaartal in de naam",
       "altered": " · bestand sindsdien gewijzigd"
+    },
+    "decide": "Te beslissen: {} van {}",
+    "confidence": {
+      "title": "Zekerheid",
+      "full": "volledig",
+      "high": "hoog",
+      "medium": "gemiddeld",
+      "low": "laag",
+      "minimal": "minimaal"
+    },
+    "row": {
+      "stays": "blijft waar het is",
+      "outside": "blijft buiten de bibliotheek",
+      "twin": "kopie van {}",
+      "there": "staat er al: {}",
+      "clash": "doel bezet: {}",
+      "rival": "andere versie in de bibliotheek",
+      "beside": "naast het oude, als {}",
+      "instead": "in plaats van {}",
+      "gone": "niet meer op schijf"
+    },
+    "extra": {
+      "subtitles": "ondertitels",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} bestand",
+        "other": "{} bestanden"
+      }
+    },
+    "choice": {
+      "none": "geen van deze",
+      "stays": "blijft waar het is",
+      "search": "andere titel…",
+      "bin": "naar de prullenbak van de bibliotheek",
+      "version": "naast het oude",
+      "version_note": "als andere versie",
+      "replace": "in plaats van het oude",
+      "replace_note": "het oude gaat naar de prullenbak",
+      "skip": "overslaan",
+      "skip_note": "er gebeurt niets"
+    },
+    "file": {
+      "new": "(nieuw)",
+      "binned": "(naar de prullenbak)"
+    },
+    "keys": {
+      "full": "Spatie aanvinken · Enter kiezen · → bestanden · / zoeken · F1 help",
+      "chosen": "Spatie aanvinken · Enter kiezen · → bestanden · F1 help",
+      "plain": "Spatie aanvinken · → bestanden · F1 help"
+    },
+    "waiting": {
+      "one": " · {} wacht",
+      "other": " · {} wachten"
+    },
+    "about": {
+      "decide": "Elk item wacht op een keuze; tot dan blijft het waar het is.",
+      "ready": "Bij uitvoeren gaan ze naar hun plek.",
+      "clashing": "Op hun doel staat al iets; ze blijven waar ze zijn.",
+      "unknown": "Niet herkend; ze blijven waar ze zijn.",
+      "tidy": "Al op hun plek; niets te doen."
     }
   },
   "undo": {
@@ -1176,7 +1225,12 @@
       "one": "{} van {} item ongedaan gemaakt.",
       "other": "{} van {} items ongedaan gemaakt."
     },
-    "none": "Niets om ongedaan te maken."
+    "none": "Niets om ongedaan te maken.",
+    "about": {
+      "ready": "Ze gaan terug naar waar ze waren.",
+      "unknown": "Niet meer op schijf.",
+      "tidy": "Al waar ze waren; niets te doen."
+    }
   },
   "redo": {
     "title": "Stap {} opnieuw uitvoeren: {}",
@@ -1194,7 +1248,12 @@
       "one": "{} van {} item opnieuw uitgevoerd.",
       "other": "{} van {} items opnieuw uitgevoerd."
     },
-    "none": "Niets om opnieuw uit te voeren."
+    "none": "Niets om opnieuw uit te voeren.",
+    "about": {
+      "ready": "Ze gaan opnieuw naar waar de vermelding ze bracht.",
+      "unknown": "Niet meer op schijf.",
+      "tidy": "Al waar de vermelding ze bracht; niets te doen."
+    }
   },
   "history": {
     "title": "Geschiedenis: {}",
@@ -1334,7 +1393,7 @@
     "named": "Titel",
     "original": "Origineel",
     "released": "Jaar",
-    "match": "Match",
+    "match": "Zekerheid",
     "wanted": "Andere titel zoeken:",
     "year": "jaar:",
     "pick": {
@@ -1375,12 +1434,10 @@
     "title": "Toevoegen aan: {}",
     "after": "In de bibliotheek",
     "certain": "Op hun plaats ({})",
-    "doubtful": "Te bevestigen ({}) — ze komen ongewijzigd binnen tot er een kandidaat gekozen is (Enter)",
-    "rival": "Andere versie in de bibliotheek ({}) — Enter: ernaast, in de plaats of overslaan",
-    "clashing": "Conflicten ({}) — daar staat al iets",
-    "unknown": "Onbekend ({}) — ze komen ongewijzigd binnen",
+    "clashing": "Doel bezet ({})",
+    "unknown": "Onbekend ({})",
     "tidy": "Al daar ({})",
-    "twin": "Al in de bibliotheek ({}) — identieke kopieën, worden niet binnengehaald",
+    "twin": "Al in de bibliotheek ({})",
     "twinned": "Een identieke kopie staat in de bibliotheek: {}",
     "carry": {
       "text": "Toevoegen: {}",
@@ -1396,6 +1453,13 @@
     "plain": {
       "text": "Gewone kopie",
       "key": "G"
+    },
+    "about": {
+      "ready": "Ze gaan naar hun plek in de bibliotheek.",
+      "clashing": "Op hun doel staat al iets; ze blijven buiten.",
+      "unknown": "Niet herkend; ze komen binnen zoals ze zijn.",
+      "present": "Identieke kopieën; er wordt niets van binnengebracht.",
+      "tidy": "De bibliotheek heeft ze al; niets te doen."
     }
   },
   "mail": {

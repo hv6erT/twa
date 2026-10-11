@@ -114,6 +114,17 @@ struct Stage : talcite::ui::Root {
 
     // The stage rendered at 140x30.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {140, 30}}); }
+
+    // Walks down the list, through the choices open under an item, until the text shows.
+    bool walked(std::string_view text) {
+        for (int step = 0; step < 12; ++step) {
+            if (anywhere(seen(), text)) return true;
+
+            (void)pressed(*this, talcite::ui::Code::down);
+        }
+
+        return anywhere(seen(), text);
+    }
 };
 
 // A fake source under the name TMDB: it answers every query with the same candidates, or with a
@@ -399,10 +410,10 @@ Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
 
 }
 
-// Source troubles stand above the view, each with its own sentence naming the source (and the HTTP
-// status, when the server answered with an error), and the view and the status line stay below
-// them. A plan without troubles has nothing above the view.
-TRIAL("Plan: source troubles stand above the view, each with its own sentence") {
+// Source troubles stand above the list, each with its own sentence naming the source (and the HTTP
+// status, when the server answered with an error), and the list and the pane stay below them. A
+// plan without troubles has nothing above the list.
+TRIAL("Plan: source troubles stand above the list, each with its own sentence") {
     Stage stage{drawn({doubtful("zodiac.mkv", "Zodiac", 2007)},
                       {Hitch{"TMDB", SourceTrouble::Why::keyless, "There is no TMDB key."},
                        Hitch{"Atrapa", SourceTrouble::Why::refused, "No."},
@@ -418,13 +429,13 @@ TRIAL("Plan: source troubles stand above the view, each with its own sentence") 
     ought(anywhere(seen, "Inna does not answer — the items stay as recognized from disk."));
     ought(anywhere(seen, "TVmaze answered with HTTP error 429 — the items stay as recognized from disk."));
     ought(anywhere(seen, "Wikidata: This system does not know the ciphers query.wikidata.org requires. The"));
-    ought(anywhere(seen, "To confirm (1)"));
-    ought(anywhere(seen, "Zodiac (2007) · recognized from the file name, certainty low"));
+    ought(anywhere(seen, "To decide: 1 of 1"));
+    ought(anywhere(seen, "Zodiac (2007) · recognized from the file name"));
     ought(anywhere(seen, "Carry out 0"));
 
-    // The sentences stand above the view, in the order they came.
+    // The sentences stand above the list, in the order they came.
     const std::string first = row(seen, "Without a TMDB key");
-    const std::string header = row(seen, "To confirm (1)");
+    const std::string header = row(seen, "To decide: 1 of 1");
 
     ought(!first.empty() && !header.empty());
 
@@ -433,7 +444,7 @@ TRIAL("Plan: source troubles stand above the view, each with its own sentence") 
 
     for (int y = 0; y < seen.size().high; ++y) {
         if (above < 0 && read(seen, y).find("Without a TMDB key") != std::string::npos) above = y;
-        if (view < 0 && read(seen, y).find("To confirm (1)") != std::string::npos) view = y;
+        if (view < 0 && read(seen, y).find("To decide: 1 of 1") != std::string::npos) view = y;
     }
 
     ought(above >= 0 && view > above);
@@ -478,11 +489,11 @@ TRIAL("Plan: the HTTP status of a source's answer reaches the plan's trouble") {
     ought(!plan.hitches[1].status.has_value());
 }
 
-// The origin line: an item following a candidate chosen by the program says which one, from where,
-// and with what match (rounded, not truncated); one following the user's choice says it was by
-// hand; and one with candidates but no decision says how many and from where, after the
-// recognition from disk.
-TRIAL("Plan: the status line says which candidate and source the item knows what it is from") {
+// The first line of the pane: an item following a candidate chosen by the program says which one
+// and from where; one following the user's choice says it was by hand; and one with candidates but
+// no decision says how many and from where, after the recognition from disk. How sure each is the
+// row says in a word.
+TRIAL("Plan: the pane says which candidate and source the item knows what it is from") {
     Placement heat = doubtful("heat.mkv", "Heat", 1995);
 
     heat.candidates = {Ranked{movie("Gorączka", 1995, "949", "Heat"), 0.966}};
@@ -501,18 +512,21 @@ TRIAL("Plan: the status line says which candidate and source the item knows what
 
     Stage stage{drawn({heat, picked, open})};
 
-    ought(anywhere(stage.seen(), "Gorączka (Heat, 1995) — from TMDB, match 97%"));
+    ought(anywhere(stage.seen(), "Gorączka (Heat, 1995) — from TMDB"));
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "Solaris (2002) — from TMDB, chosen by hand"));
+    ought(stage.walked("Solaris (2002) — from TMDB, chosen by hand"));
+    ought(stage.walked("Zodiac (2007) · recognized from the file name · candidates from TMDB: 3, none decides"));
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "Zodiac (2007) · recognized from the file name, certainty low · candidates from TMDB: 3, none decides"));
+    // How sure each item is: the program's choice high, the person's full, an open one low.
+    ought(row(stage.seen(), "[ ] heat.mkv").find("high") != std::string::npos);
+    ought(row(stage.seen(), "[ ] solaris.mkv").find("full") != std::string::npos);
+    ought(row(stage.seen(), "[ ] zodiac.mkv").find("low") != std::string::npos);
 }
 
-// Why an item waits for a decision: the best candidate scores too little, or the first two stand too
-// close to choose between; a film known by a bare title says that its name has no year.
-TRIAL("Plan: the status line says why nothing decides") {
+// Why an item waits for a decision, in its row: nothing fits well, or several fit too closely to
+// choose between, told apart by year; a film known by a bare title says in the pane that its name
+// has no year.
+TRIAL("Plan: the row says why nothing decides") {
     Placement feeble = doubtful("zodiac.mkv", "Zodiac", 2007);
 
     feeble.candidates = {Ranked{movie("Zodiac", 2007, "1949"), 0.7}, Ranked{movie("Zodiac", 1996, "2"), 0.6}};
@@ -529,19 +543,21 @@ TRIAL("Plan: the status line says why nothing decides") {
 
     Stage stage{drawn({feeble, close, bare})};
 
-    ought(anywhere(stage.seen(), "candidates from TMDB: 2, none decides (best match 70%)"));
+    const talcite::View seen = stage.seen();
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "candidates from TMDB: 2, none decides (two close together: 93% and 88%)"));
+    ought(anywhere(seen, "Zodiac (2007) · recognized from the file name · candidates from TMDB: 2, none decides"));
+    ought(row(seen, "[ ] zodiac.mkv").find("nothing fits well") != std::string::npos);
+    ought(row(seen, "[ ] solaris.mkv").find("several fit: 2002, 1972") != std::string::npos);
+    ought(row(seen, "[ ] rocky.mkv").find("nothing fits well") != std::string::npos);
+    ought(!anywhere(seen, "%"));
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "Rocky · recognized from the file name, certainty low · no year in the name"));
+    ought(stage.walked("Rocky · recognized from the file name · no year in the name"));
 }
 
 // The candidate's name: the original title in parentheses only when it exists and differs from the
 // title; the year when there is one; without both, the title alone. A choice outside the list of
 // candidates means no choice.
-TRIAL("Plan: the candidate in the status line has no needless parentheses, a choice outside the list means nothing") {
+TRIAL("Plan: the candidate in the pane has no needless parentheses, a choice outside the list means nothing") {
     const auto described = [](Candidate one, std::optional<std::size_t> chosen) {
         Placement made = doubtful("x.mkv", "Iks", 2001);
 
@@ -555,7 +571,7 @@ TRIAL("Plan: the candidate in the status line has no needless parentheses, a cho
 
     const talcite::View same_title = described(movie("Solaris", std::nullopt, "1", "Solaris"), 0);
 
-    ought(anywhere(same_title, "Solaris — from TMDB, match 85%"));
+    ought(anywhere(same_title, "Solaris — from TMDB"));
     ought(!anywhere(same_title, "(Solaris"));
     ought(!anywhere(same_title, "Solaris ()"));
     ought(anywhere(described(movie("Solaris", 1972, "1"), 0), "Solaris (1972) — from TMDB"));
@@ -566,7 +582,7 @@ TRIAL("Plan: the candidate in the status line has no needless parentheses, a cho
 
     joined.also = {"wikidata:Q1", "tvmaze:5", "wikidata:Q2"};
 
-    ought(anywhere(described(joined, 0), "Solaris (1972) — from TMDB, Wikidata, TVmaze, match 85%"));
+    ought(anywhere(described(joined, 0), "Solaris (1972) — from TMDB, Wikidata, TVmaze"));
 
     Candidate blank = movie("Solaris", 1972, "1");
 
@@ -576,7 +592,7 @@ TRIAL("Plan: the candidate in the status line has no needless parentheses, a cho
 
     const talcite::View beyond = described(movie("Solaris", 1972, "1"), 3);
 
-    ought(anywhere(beyond, "Iks (2001) · recognized from the file name, certainty low · candidates from TMDB: 1, none decides"));
+    ought(anywhere(beyond, "Iks (2001) · recognized from the file name · candidates from TMDB: 1, none decides"));
 }
 
 // Candidates from several sources: each source once, separated by commas, in the order of its first
@@ -665,7 +681,7 @@ TRIAL("Tidy up: matching has a window with a bar, and Abort gives the plan with 
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "To confirm (5)"));
+    ought(anywhere(plan, "To decide: 5 of 5"));
     ought(!anywhere(plan, "Matching"));
     same(source->calls.load(), 4);
     same(source->parked(), std::size_t{0});
@@ -732,10 +748,10 @@ TRIAL("Tidy up: after the answer the window with the bar goes away, and the plan
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "Certain (1)"));
+    ought(anywhere(plan, "Ready (1)"));
     // Only the candidate knows the year, so the year is no evidence: the title and the kind carry
     // the score, and both match in full.
-    ought(anywhere(plan, "Gorączka (Heat, 1995) — from TMDB, match 100%"));
+    ought(anywhere(plan, "Gorączka (Heat, 1995) — from TMDB"));
     ought(!anywhere(plan, "Matching"));
 
     one.modals()->close();
@@ -872,7 +888,7 @@ TRIAL("Tidy up: without sources or without doubtful items there is no window wit
 
         ought(got.planned);
         ought(!got.matching);
-        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To confirm (1)"));
+        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 1 of 1"));
 
         one.modals()->close();
     }
@@ -929,7 +945,7 @@ TRIAL("Tidy up: only the sources from the settings are asked, and an empty list 
         ought(got.planned);
         ought(!got.matching);
         same(source->calls.load(), 0);
-        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To confirm (1)"));
+        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 1 of 1"));
 
         one.modals()->close();
     }

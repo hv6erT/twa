@@ -507,11 +507,16 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(line_of(planned.seen(), "Plan window") > 0);
     ought(line_of(planned.seen(), "Function keys") < 0);
 
-    // The plan chapter says what its sections mean, the two of a drop as well, below its keys.
+    // The plan chapter says what its groups and confidence words mean, the two cases of a drop as
+    // well, below its keys.
     const talcite::View chapter = planned.seen();
 
-    ought(line_of(chapter, "The plan window sorts the items into sections") > line_of(chapter, "Plan window"));
-    ought(line_of(chapter, "Dropping into a library adds two sections") > 0);
+    ought(line_of(chapter, "The plan window sorts the items into groups") > line_of(chapter, "Plan window"));
+    ought(line_of(chapter, "The Confidence column says how sure") > 0);
+
+    // The cases of a drop close the chapter, a page further.
+    ought(pressed(planned, talcite::ui::Code::pagedown));
+    ought(line_of(planned.seen(), "Dropping into a library brings two more cases") > 0);
 
     const stdfs::path root = nooked("twa-ksztalt-f1-karta");
 

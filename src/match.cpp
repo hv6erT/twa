@@ -60,6 +60,11 @@ constexpr double enough = 0.85;
 constexpr double ahead = 0.10;
 constexpr double covered = 0.7;
 
+// The scores below `enough` that still say something: from `likely` a candidate may well be the
+// item, from `faint` it only resembles it.
+constexpr double likely = 0.6;
+constexpr double faint = 0.35;
+
 // Comparisons of scores carry rounding error: 0.6 + 0.15 + 0.1 in floating point need not give
 // exactly 0.85, and a threshold has to work as a threshold.
 constexpr double slack = 1e-9;
@@ -356,12 +361,36 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
 // evidence that covers at least `covered` of the whole weight.
 bool assured(const Ranked& best) { return best.score >= enough - slack && best.coverage >= covered - slack; }
 
+// How well a candidate fits the item, in the words the plan shows instead of a score: assured is
+// high, a likely score medium, a faint resemblance low, anything less minimal. A candidate alone
+// never reaches full, which only a person or the item's own database ids give (`confidence` of a
+// placement).
+Confidence confidence(const Ranked& one) {
+    if (assured(one)) return Confidence::high;
+    if (one.score >= likely - slack) return Confidence::medium;
+    if (one.score >= faint - slack) return Confidence::low;
+
+    return Confidence::minimal;
+}
+
 // Whether the best of the ranked candidates decides: assured, and either alone or ahead of the
 // second by `ahead`.
 bool decisive(const std::vector<Ranked>& ranked) {
     if (ranked.empty() || !assured(ranked.front())) return false;
 
     return ranked.size() == 1 || ranked.front().score - ranked[1].score >= ahead - slack;
+}
+
+// How many candidates at the head of the ranked list stand so close to the best that none of them
+// decides: those within `ahead` of the best score, the best included. Nothing ranked gives none.
+std::size_t contested(const std::vector<Ranked>& ranked) {
+    if (ranked.empty()) return 0;
+
+    std::size_t made = 1;
+
+    while (made < ranked.size() && ranked.front().score - ranked[made].score < ahead - slack) ++made;
+
+    return made;
 }
 
 // The identity for the name on disk, taken from a candidate: the original title, or the title when

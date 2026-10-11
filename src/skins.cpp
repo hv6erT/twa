@@ -372,10 +372,10 @@ const Made& plain_made() {
 // values lie under the settings file: the file holds the departures, and whatever it does not say
 // is taken from here.
 //
-// The layers are joined level by level, not as JSON text, and that matters: `mono` writes its
-// styles flat (29 of 29 entries), while the bundled skins write them by level (1690 of 2441), so
-// merging two documents would give entries of mixed shape, in which `leveled()` would see a level
-// and quietly lose a flat "foreground". Once assembled, both sides speak one language: `Shades` with
+// The layers are joined level by level, not as JSON text, and that matters: `mono` writes most of
+// its styles flat (only the colored badges go by level), while the bundled skins write most of
+// theirs by level, so merging two documents would give entries of mixed shape, in which
+// `leveled()` would see a level and quietly lose a flat "foreground". Once assembled, both sides speak one language: `Shades` with
 // four levels and `Signs` with two, and a flat style fills all four (`Shades(Style)`), so there is
 // something to fill from.
 //

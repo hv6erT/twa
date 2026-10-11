@@ -677,7 +677,7 @@
     "halt": "Detener las operaciones y vaciar la cola",
     "quick": "Vista rápida en lugar del otro panel",
     "info": "Información en lugar del otro panel",
-    "seek": "Buscar por nombre al escribir",
+    "seek": "Otro título para el elemento",
     "back": "Acortar lo que se busca",
     "stop": "Dejar de buscar o de esperar una carpeta",
     "rescan": "Releer el panel activo",
@@ -706,11 +706,13 @@
     },
     "walk": "Moverse entre elementos",
     "leaf": "Moverse por páginas",
-    "unfold": "Mostrar u ocultar los archivos de un elemento",
+    "unfold": "Mostrar u ocultar los archivos del elemento, o abrir y plegar un grupo",
     "tick": "Marcar o desmarcar el elemento",
-    "choose": "Candidatos del elemento",
+    "choose": "Tomar la opción, o ir a las opciones del elemento",
+    "whole": "Marcar o desmarcar todo el grupo",
+    "leap": "Grupo siguiente o anterior",
     "shut": "Cerrar sin cambios",
-    "planned": "  La ventana del plan reparte los elementos en secciones, y el encabezado de cada una dice qué pasará con sus elementos. De los elementos por confirmar no se sabe con certeza qué son: la fila dice por qué, y Enter muestra los candidatos.\n\n  Soltar en una biblioteca añade dos secciones. Ya ahí: el mismo archivo, igual en tamaño y contenido, ya está en el destino, así que no se copia nada; al mover, el origen se queda donde estaba. Otra versión: la biblioteca tiene la misma película en otro archivo. Enter pregunta si añadir el archivo nuevo al lado del antiguo con una etiqueta en el nombre, como Heat (1995) - 1080p.mkv, ponerlo en lugar del antiguo (el antiguo va a la papelera) u omitirlo.",
+    "planned": "  La ventana del plan ordena los elementos en grupos. Primero van los elementos por decidir: la fila dice por qué espera cada uno, y debajo están sus opciones — los candidatos, ninguno y otro título (/). Los listos van a sus sitios; los de destino ocupado y los desconocidos se quedan donde están; los que están en orden no necesitan nada.\n\n  La columna Certeza dice cuán seguro está el plan de qué es un elemento: total — elegido a mano, o el elemento lleva identificadores de una base de datos; alta — una fuente decidió, o el nombre tiene título y año; media — encajan varios candidatos, o un nombre de escena tiene año; baja — el mejor candidato encaja poco, o el nombre solo tiene título; mínima — nada encaja.\n\n  Traer a una biblioteca añade dos casos. Ya en la biblioteca: el mismo archivo, igual en tamaño y contenido, ya está allí, así que no se copia nada; al mover, el origen se queda donde estaba. Otra versión: la biblioteca tiene la misma película en otro archivo; espera entre los elementos por decidir, y sus opciones añaden el archivo nuevo junto al antiguo con una etiqueta en el nombre, como Heat (1995) - 1080p.mkv, lo ponen en lugar del antiguo (el antiguo va a la papelera) o lo omiten.",
     "take": "Elegir el candidato",
     "aside": "Campo o botón siguiente",
     "back_aside": "Campo o botón anterior",
@@ -1052,22 +1054,14 @@
     "title": "Ordenar: {}",
     "before": "Ahora",
     "after": "Después",
-    "certain": "Seguros ({})",
-    "doubtful": "Por confirmar ({})",
-    "twin": "Copias idénticas ({}) — las marcadas van a la papelera de la biblioteca",
+    "certain": "Listos ({})",
     "twinned": "Copia idéntica de: {}",
-    "binned": "Marcada, va a la papelera de la biblioteca",
-    "clashing": "Conflictos ({})",
-    "unknown": "Desconocidos ({}) — se quedan donde están",
-    "tidy": "En orden, sin cambios ({})",
+    "clashing": "Destino ocupado ({})",
+    "unknown": "Desconocidos ({})",
+    "tidy": "En orden ({})",
     "carry": {
       "text": "Ejecutar: {}",
       "key": "E"
-    },
-    "certainty": {
-      "low": "baja",
-      "fair": "media",
-      "high": "alta"
     },
     "evidence": {
       "name": "el nombre del archivo",
@@ -1076,7 +1070,7 @@
       "ids": "los ids de bases de datos",
       "tags": "las etiquetas del archivo"
     },
-    "described": "{} · reconocido por {}, certeza {}",
+    "described": "{} · reconocido por {}",
     "clash": "Destino ocupado: {}",
     "stranger": "No reconocido — se queda donde está",
     "planning": "Revisando la biblioteca...",
@@ -1095,11 +1089,9 @@
     "films": "Por ahora la ordenación funciona solo en videotecas y bibliotecas de música.",
     "vanished": "Ya no está en el disco",
     "matching": "Comparando {} de {}...",
-    "matched": "{} — de {}, coincidencia {} %",
+    "matched": "{} — de {}",
     "picked": "{} — de {}, elegido a mano",
     "undecided": "{} · candidatos de {}: {}, ninguno decide",
-    "feeble": " (mejor coincidencia {} %)",
-    "close": " (dos muy parejos: {} % y {} %)",
     "hitch": {
       "keyless": "Sin clave de {}, las películas solo se conocen por sus nombres en el disco.",
       "refused": "{} rechazó la clave.",
@@ -1109,17 +1101,14 @@
     },
     "rejected": "{} · ninguno de los candidatos de {} — elegido a mano",
     "reason": {
-      "none": "sin candidatos",
-      "feeble": "mejor coincidencia {} %",
-      "close": "dos muy parejos: {} % y {} %",
-      "rejected": "ninguno de los candidatos",
-      "enter": " — Enter: candidatos"
+      "none": "no encontrado en las fuentes",
+      "feeble": "nada encaja bien",
+      "close": "encajan varios: {}",
+      "fits": "encaja bien: {}",
+      "rejected": "ninguno de los candidatos"
     },
     "target": "Va a: {}",
     "rival": {
-      "heading": "Otra versión en la biblioteca ({}) — Enter: al lado, en su lugar u omitir",
-      "title": "Otra versión",
-      "asked": "La biblioteca ya tiene {}.\nEl archivo nuevo: {}\n\n¿Añadirlo al lado como otra versión, ponerlo en lugar del antiguo (el antiguo va a la papelera) u omitirlo?",
       "version": "Junto a {} como {}",
       "replace": "En lugar de {}, el antiguo a la papelera"
     },
@@ -1169,6 +1158,68 @@
       "unlike": " · las etiquetas no coinciden con el nombre de la carpeta",
       "yearless": " · el nombre no tiene año",
       "altered": " · archivo modificado desde entonces"
+    },
+    "decide": "Por decidir: {} de {}",
+    "confidence": {
+      "title": "Certeza",
+      "full": "total",
+      "high": "alta",
+      "medium": "media",
+      "low": "baja",
+      "minimal": "mínima"
+    },
+    "row": {
+      "stays": "se queda donde está",
+      "outside": "se queda fuera de la biblioteca",
+      "twin": "copia de {}",
+      "there": "ya está: {}",
+      "clash": "destino ocupado: {}",
+      "rival": "otra versión en la biblioteca",
+      "beside": "junto al antiguo, como {}",
+      "instead": "en lugar de {}",
+      "gone": "ya no está en el disco"
+    },
+    "extra": {
+      "subtitles": "subtítulos",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} archivo",
+        "many": "{} archivos",
+        "other": "{} archivos"
+      }
+    },
+    "choice": {
+      "none": "ninguno",
+      "stays": "se queda donde está",
+      "search": "otro título…",
+      "bin": "a la papelera de la biblioteca",
+      "version": "junto al antiguo",
+      "version_note": "como otra versión",
+      "replace": "en lugar del antiguo",
+      "replace_note": "el antiguo va a la papelera",
+      "skip": "omitir",
+      "skip_note": "no pasa nada"
+    },
+    "file": {
+      "new": "(nuevo)",
+      "binned": "(a la papelera)"
+    },
+    "keys": {
+      "full": "Espacio marcar · Intro elegir · → archivos · / buscar · F1 ayuda",
+      "chosen": "Espacio marcar · Intro elegir · → archivos · F1 ayuda",
+      "plain": "Espacio marcar · → archivos · F1 ayuda"
+    },
+    "waiting": {
+      "one": " · {} pendiente",
+      "many": " · {} pendientes",
+      "other": " · {} pendientes"
+    },
+    "about": {
+      "decide": "Cada uno necesita una elección; hasta entonces se queda donde está.",
+      "ready": "Al ejecutar van a sus sitios.",
+      "clashing": "Ya hay algo en su destino; se quedan donde están.",
+      "unknown": "Sin reconocer; se quedan donde están.",
+      "tidy": "Ya están en su sitio; nada que hacer."
     }
   },
   "undo": {
@@ -1188,7 +1239,12 @@
       "many": "Deshechos: {} de {} de elementos.",
       "other": "Deshechos: {} de {} elementos."
     },
-    "none": "Nada que deshacer."
+    "none": "Nada que deshacer.",
+    "about": {
+      "ready": "Vuelven a donde estaban.",
+      "unknown": "Ya no están en el disco.",
+      "tidy": "Ya están donde estaban; nada que hacer."
+    }
   },
   "redo": {
     "title": "Rehacer la entrada {}: {}",
@@ -1207,7 +1263,12 @@
       "many": "Rehechos: {} de {} de elementos.",
       "other": "Rehechos: {} de {} elementos."
     },
-    "none": "Nada que rehacer."
+    "none": "Nada que rehacer.",
+    "about": {
+      "ready": "Vuelven a donde los llevó la entrada.",
+      "unknown": "Ya no están en el disco.",
+      "tidy": "Ya están donde los llevó la entrada; nada que hacer."
+    }
   },
   "history": {
     "title": "Historial: {}",
@@ -1351,7 +1412,7 @@
     "named": "Título",
     "original": "Original",
     "released": "Año",
-    "match": "Coincid.",
+    "match": "Certeza",
     "wanted": "Buscar otro título:",
     "year": "año:",
     "pick": {
@@ -1392,12 +1453,10 @@
     "title": "Depositar en: {}",
     "after": "En la biblioteca",
     "certain": "En su sitio ({})",
-    "doubtful": "Por confirmar ({}) — llegan tal cual hasta elegir un candidato (Intro)",
-    "rival": "Otra versión en la biblioteca ({}) — Enter: al lado, en su lugar u omitir",
-    "clashing": "Conflictos ({}) — ya hay algo ahí",
-    "unknown": "Desconocidos ({}) — llegan tal cual",
+    "clashing": "Destino ocupado ({})",
+    "unknown": "Desconocidos ({})",
     "tidy": "Ya ahí ({})",
-    "twin": "Ya en la biblioteca ({}) — copias idénticas, no se traen",
+    "twin": "Ya en la biblioteca ({})",
     "twinned": "Hay una copia idéntica en la biblioteca: {}",
     "carry": {
       "text": "Depositar: {}",
@@ -1414,6 +1473,13 @@
     "plain": {
       "text": "Copia simple",
       "key": "C"
+    },
+    "about": {
+      "ready": "Van a sus sitios en la biblioteca.",
+      "clashing": "Ya hay algo en su destino; se quedan fuera.",
+      "unknown": "Sin reconocer; entran tal como están.",
+      "present": "Copias idénticas; no se trae nada de ellas.",
+      "tidy": "La biblioteca ya los tiene; nada que hacer."
     }
   },
   "mail": {

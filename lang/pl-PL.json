@@ -677,7 +677,7 @@
     "halt": "Przerwanie operacji na plikach i opróżnienie kolejki",
     "quick": "Szybki widok w miejscu drugiego panelu",
     "info": "Informacje w miejscu drugiego panelu",
-    "seek": "Szukanie po nazwie w miarę pisania",
+    "seek": "Szukanie innego tytułu dla pozycji",
     "back": "Skrócenie szukanego napisu",
     "stop": "Koniec szukania albo czekania na katalog",
     "rescan": "Ponowne odczytanie czynnego panelu",
@@ -706,11 +706,13 @@
     },
     "walk": "Przejście między pozycjami",
     "leaf": "Przejście o stronę",
-    "unfold": "Pokazanie lub ukrycie plików pozycji",
+    "unfold": "Pokazanie lub ukrycie plików pozycji albo rozwinięcie i zwinięcie grupy",
     "tick": "Zaznaczenie lub odznaczenie pozycji",
-    "choose": "Kandydaci dla pozycji",
+    "choose": "Wybór pod kursorem albo przejście do wyborów pozycji",
+    "whole": "Zaznaczenie lub odznaczenie całej grupy",
+    "leap": "Następna lub poprzednia grupa",
     "shut": "Zamknięcie bez zmian",
-    "planned": "  Okno planu dzieli pozycje na sekcje, a nagłówek każdej mówi, co stanie się z jej pozycjami. Przy pozycjach do potwierdzenia nie wiadomo na pewno, czym są: wiersz mówi dlaczego, a Enter pokazuje kandydatów.\n\n  Wrzucanie do biblioteki dodaje dwie sekcje. Już na miejscu: ten sam plik, równy rozmiarem i treścią, stoi już w celu, więc nic się nie kopiuje; przy przenoszeniu źródło zostaje tam, gdzie było. Inna wersja: biblioteka ma ten sam film w innym pliku. Enter pyta, czy dodać nowy plik obok starego, z etykietą w nazwie, np. Heat (1995) - 1080p.mkv, postawić go w miejscu starego (stary idzie do kosza), czy go pominąć.",
+    "planned": "  Okno planu dzieli pozycje na grupy. Najpierw idą pozycje do decyzji: wiersz mówi, dlaczego każda czeka, a pod nim stoją jej wybory — kandydaci, „żaden z nich” i inny tytuł (/). Gotowe trafią na swoje miejsca; te z zajętym miejscem i nieznane zostają tam, gdzie są; pozycje w porządku nie wymagają niczego.\n\n  Kolumna Pewność mówi, jak pewny jest plan tego, czym jest pozycja: całkowita — wybór ręczny albo identyfikatory bazy w samej pozycji; wysoka — źródło rozstrzygnęło albo nazwa ma tytuł i rok; średnia — pasuje kilku kandydatów albo nazwa scenowa ma rok; niska — najlepszy kandydat pasuje słabo albo nazwa ma sam tytuł; znikoma — nic nie pasuje.\n\n  Wrzucanie do biblioteki dokłada dwa przypadki. Już w bibliotece: ten sam plik, równy rozmiarem i treścią, już tam stoi, więc nic się nie kopiuje; przy przenoszeniu źródło zostaje tam, gdzie było. Inna wersja: biblioteka ma ten sam film w innym pliku; czeka wśród pozycji do decyzji, a jej wybory dodają nowy plik obok starego, z etykietą w nazwie, np. Heat (1995) - 1080p.mkv, stawiają go w miejscu starego (stary idzie do kosza) albo go pomijają.",
     "take": "Wybór kandydata",
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
@@ -1052,22 +1054,14 @@
     "title": "Uporządkuj: {}",
     "before": "Teraz",
     "after": "Potem",
-    "certain": "Pewne ({})",
-    "doubtful": "Do potwierdzenia ({})",
-    "twin": "Identyczne kopie ({}) — zaznaczone trafią do kosza biblioteki",
+    "certain": "Gotowe ({})",
     "twinned": "Identyczna kopia pliku: {}",
-    "binned": "Zaznaczona trafi do kosza biblioteki",
-    "clashing": "Kolizje ({})",
-    "unknown": "Nieznane ({}) — zostają na miejscu",
-    "tidy": "W porządku, bez zmian ({})",
+    "clashing": "Miejsce zajęte ({})",
+    "unknown": "Nieznane ({})",
+    "tidy": "W porządku ({})",
     "carry": {
       "text": "Wykonaj {}",
       "key": "W"
-    },
-    "certainty": {
-      "low": "niska",
-      "fair": "średnia",
-      "high": "wysoka"
     },
     "evidence": {
       "name": "nazwy pliku",
@@ -1076,7 +1070,7 @@
       "ids": "identyfikatorów bazy",
       "tags": "znaczników w pliku"
     },
-    "described": "{} · rozpoznane z {}, pewność {}",
+    "described": "{} · rozpoznane z {}",
     "clash": "Miejsce zajęte: {}",
     "stranger": "Nie rozpoznano — zostaje na miejscu",
     "planning": "Przeglądanie biblioteki...",
@@ -1095,11 +1089,9 @@
     "films": "Porządkowanie działa na razie tylko dla bibliotek filmów i muzyki.",
     "vanished": "Tego już nie ma na dysku",
     "matching": "Dopasowywanie {} z {}...",
-    "matched": "{} — z {}, zgodność {}%",
+    "matched": "{} — z {}",
     "picked": "{} — z {}, wybór ręczny",
     "undecided": "{} · kandydaci z {}: {}, żaden nie rozstrzyga",
-    "feeble": " (najlepsza zgodność {}%)",
-    "close": " (dwaj blisko siebie: {}% i {}%)",
     "hitch": {
       "keyless": "Bez klucza {} filmy znane są tylko z nazw na dysku.",
       "refused": "{} nie przyjęło klucza.",
@@ -1109,17 +1101,14 @@
     },
     "rejected": "{} · żaden z kandydatów {} — wybór ręczny",
     "reason": {
-      "none": "brak kandydatów",
-      "feeble": "najlepsza zgodność {}%",
-      "close": "dwaj blisko siebie: {}% i {}%",
-      "rejected": "żaden z kandydatów",
-      "enter": " — Enter: kandydaci"
+      "none": "brak w źródłach",
+      "feeble": "nic nie pasuje dobrze",
+      "close": "pasuje kilka: {}",
+      "fits": "pasuje dobrze: {}",
+      "rejected": "żaden z kandydatów"
     },
     "target": "Trafi do: {}",
     "rival": {
-      "heading": "Inna wersja w bibliotece ({}) — Enter: obok, w miejsce albo pomiń",
-      "title": "Inna wersja",
-      "asked": "W bibliotece jest już {}.\nNowy plik: {}\n\nDodać go obok jako drugą wersję, wstawić w miejsce starego (stary trafi do kosza) czy pominąć?",
       "version": "Obok {} jako {}",
       "replace": "W miejsce {}, stary do kosza"
     },
@@ -1169,6 +1158,68 @@
       "unlike": " · znaczniki mówią co innego niż nazwa katalogu",
       "yearless": " · w nazwie nie ma roku",
       "altered": " · plik zmieniony od tamtej pory"
+    },
+    "decide": "Do decyzji: {} z {}",
+    "confidence": {
+      "title": "Pewność",
+      "full": "całkowita",
+      "high": "wysoka",
+      "medium": "średnia",
+      "low": "niska",
+      "minimal": "znikoma"
+    },
+    "row": {
+      "stays": "zostaje na miejscu",
+      "outside": "zostaje poza biblioteką",
+      "twin": "kopia „{}”",
+      "there": "już jest: {}",
+      "clash": "miejsce zajęte: {}",
+      "rival": "inna wersja jest w bibliotece",
+      "beside": "obok starego, jako {}",
+      "instead": "w miejsce {}",
+      "gone": "brak na dysku"
+    },
+    "extra": {
+      "subtitles": "napisy",
+      "nfo": "NFO",
+      "files": {
+        "one": "{} plik",
+        "few": "{} pliki",
+        "many": "{} plików"
+      }
+    },
+    "choice": {
+      "none": "żaden z nich",
+      "stays": "zostaje na miejscu",
+      "search": "inny tytuł…",
+      "bin": "do kosza biblioteki",
+      "version": "obok starego",
+      "version_note": "jako inna wersja",
+      "replace": "w miejsce starego",
+      "replace_note": "stary trafia do kosza",
+      "skip": "pominięcie",
+      "skip_note": "nic się nie dzieje"
+    },
+    "file": {
+      "new": "(nowy)",
+      "binned": "(do kosza)"
+    },
+    "keys": {
+      "full": "Spacja zaznaczenie · Enter wybór · → pliki · / szukanie · F1 pomoc",
+      "chosen": "Spacja zaznaczenie · Enter wybór · → pliki · F1 pomoc",
+      "plain": "Spacja zaznaczenie · → pliki · F1 pomoc"
+    },
+    "waiting": {
+      "one": " · {} czeka",
+      "few": " · {} czekają",
+      "many": " · {} czeka"
+    },
+    "about": {
+      "decide": "Każda pozycja czeka na wybór; do tego czasu zostaje na miejscu.",
+      "ready": "Po wykonaniu trafią na swoje miejsca.",
+      "clashing": "Na ich miejscu już coś stoi; zostają tam, gdzie są.",
+      "unknown": "Nie rozpoznano; zostają na miejscu.",
+      "tidy": "Już są na swoich miejscach; nic do zrobienia."
     }
   },
   "undo": {
@@ -1188,7 +1239,12 @@
       "few": "Cofnięto {} z {} pozycji.",
       "many": "Cofnięto {} z {} pozycji."
     },
-    "none": "Nie ma czego cofać."
+    "none": "Nie ma czego cofać.",
+    "about": {
+      "ready": "Wrócą tam, gdzie były.",
+      "unknown": "Brak na dysku.",
+      "tidy": "Już są tam, gdzie były; nic do zrobienia."
+    }
   },
   "redo": {
     "title": "Ponów wpis {}: {}",
@@ -1207,7 +1263,12 @@
       "few": "Ponowiono {} z {} pozycji.",
       "many": "Ponowiono {} z {} pozycji."
     },
-    "none": "Nie ma czego ponawiać."
+    "none": "Nie ma czego ponawiać.",
+    "about": {
+      "ready": "Trafią ponownie tam, gdzie zabrał je wpis.",
+      "unknown": "Brak na dysku.",
+      "tidy": "Już są tam, gdzie zabrał je wpis; nic do zrobienia."
+    }
   },
   "history": {
     "title": "Historia: {}",
@@ -1351,7 +1412,7 @@
     "named": "Tytuł",
     "original": "Oryginalny",
     "released": "Rok",
-    "match": "Zgodność",
+    "match": "Pewność",
     "wanted": "Szukaj innym tytułem:",
     "year": "rok:",
     "pick": {
@@ -1392,12 +1453,10 @@
     "title": "Wrzucenie do: {}",
     "after": "W bibliotece",
     "certain": "Na miejsce ({})",
-    "doubtful": "Do potwierdzenia ({}) — lądują tak, jak są, do wyboru kandydata (Enter)",
-    "rival": "Inna wersja w bibliotece ({}) — Enter: obok, w miejsce albo pomiń",
-    "clashing": "Kolizje ({}) — coś już tam stoi",
-    "unknown": "Nieznane ({}) — lądują tak, jak są",
+    "clashing": "Miejsce zajęte ({})",
+    "unknown": "Nieznane ({})",
     "tidy": "Już na miejscu ({})",
-    "twin": "Już w bibliotece ({}) — identyczne kopie, nie zostaną wrzucone",
+    "twin": "Już w bibliotece ({})",
     "twinned": "Identyczna kopia jest w bibliotece: {}",
     "carry": {
       "text": "Wrzuć {}",
@@ -1414,6 +1473,13 @@
     "plain": {
       "text": "Zwykłe kopiowanie",
       "key": "k"
+    },
+    "about": {
+      "ready": "Trafią na swoje miejsca w bibliotece.",
+      "clashing": "Na ich miejscu już coś stoi; zostają poza biblioteką.",
+      "unknown": "Nie rozpoznano; lądują tak, jak są.",
+      "present": "Identyczne kopie; nic z nich nie zostanie wrzucone.",
+      "tidy": "Biblioteka już je ma; nic do zrobienia."
     }
   },
   "mail": {

@@ -27,7 +27,7 @@ public:
     };
 
     CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
-                     talcite::Seam<talcite::ImageProvider> images = {}, bool widened = false);
+                     talcite::Seam<talcite::ImageProvider> images = {});
 
     ~CandidatesDialog() override;
 

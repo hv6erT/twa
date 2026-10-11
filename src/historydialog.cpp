@@ -32,8 +32,8 @@
 #include "planrows.hpp"
 
 // The library history window: entries at the top, newest first; below them, the steps of the entry
-// under the cursor, in the same diff view as the plan window (one hunk per item, a film together
-// with its subtitles). The window only chooses: "Undo entry" and "Return to this state" hand back
+// under the cursor, in a diff view of the same rows as the files of an item in the plan window (one
+// hunk per item, a film together with its subtitles). The window only chooses: "Undo entry" and "Return to this state" hand back
 // the entry number (`reverting`, `returning`), and the screen does the undoing, through the plan
 // window and execution.
 namespace twa::ui {

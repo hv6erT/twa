@@ -42,6 +42,10 @@ void helpful(talcite::ui::Modal& one, std::string section);
 
 [[nodiscard]] std::string credited(const std::vector<shelf::Origin>& from, const Lang& said);
 
+[[nodiscard]] std::string outlined(const shelf::Candidate& one, const shelf::Search& search, const Lang& said);
+
+[[nodiscard]] const char* confident(shelf::Confidence level);
+
 std::shared_ptr<talcite::ui::Message> noted(talcite::ui::Modals& modals, const std::string& title,
                                             const std::string& said, const char* role);
 

@@ -29,6 +29,86 @@ inline constexpr const char* mono = R"json({
     },
     "twa.state.unknown": {},
     "twa.state.pending": {},
+    "twa.confidence.full": {
+      "mono": {},
+      "16": {
+        "foreground": "black",
+        "background": "brightgreen"
+      },
+      "256": {
+        "foreground": "color16",
+        "background": "color77"
+      },
+      "rgb": {
+        "foreground": "#000000",
+        "background": "#5cc46f"
+      }
+    },
+    "twa.confidence.high": {
+      "mono": {},
+      "16": {
+        "foreground": "black",
+        "background": "green"
+      },
+      "256": {
+        "foreground": "color16",
+        "background": "color150"
+      },
+      "rgb": {
+        "foreground": "#000000",
+        "background": "#a6d96a"
+      }
+    },
+    "twa.confidence.medium": {
+      "mono": {},
+      "16": {
+        "foreground": "black",
+        "background": "yellow"
+      },
+      "256": {
+        "foreground": "color16",
+        "background": "color221"
+      },
+      "rgb": {
+        "foreground": "#000000",
+        "background": "#f2c94c"
+      }
+    },
+    "twa.confidence.low": {
+      "mono": {
+        "bold": true
+      },
+      "16": {
+        "foreground": "black",
+        "background": "brown"
+      },
+      "256": {
+        "foreground": "color16",
+        "background": "color215"
+      },
+      "rgb": {
+        "foreground": "#000000",
+        "background": "#f59a4a"
+      }
+    },
+    "twa.confidence.minimal": {
+      "mono": {
+        "bold": true,
+        "under": true
+      },
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      },
+      "256": {
+        "foreground": "color16",
+        "background": "color167"
+      },
+      "rgb": {
+        "foreground": "#000000",
+        "background": "#e5534b"
+      }
+    },
     "twa.table": {},
     "twa.table.head": {
       "bold": true
@@ -45,6 +125,9 @@ inline constexpr const char* mono = R"json({
     },
     "twa.hint": {
       "faint": true
+    },
+    "twa.plan.group": {
+      "bold": true
     },
     "twa.setting": {},
     "twa.setting.plain": {

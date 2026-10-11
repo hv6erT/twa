@@ -2111,6 +2111,42 @@ std::size_t undecided(const Plan& plan) {
     }));
 }
 
+// How sure the plan is of what an item is, in five steps, from the strongest evidence it has. A
+// candidate the person chose, or database ids the item carries itself, leave no doubt; a candidate
+// the program chose decides by itself, so it stands high. Without a choice the name on disk speaks
+// (high with a title and a year, medium for a scene name with a year, low for a bare title), and
+// the sources can raise that: two candidates that both fit make it medium, since the item is one of
+// them. A rejection of every candidate leaves the name alone. An identical copy has nothing to be
+// sure of, and an item with neither a name nor a candidate is minimal.
+std::optional<Confidence> confidence(const Placement& one) {
+    if (one.twin) return std::nullopt;
+
+    const bool chosen = one.chosen && *one.chosen < one.candidates.size();
+
+    if (chosen && one.confirmed) return Confidence::full;
+
+    if (one.recognition && std::find(one.recognition->evidence.begin(), one.recognition->evidence.end(), Evidence::ids) !=
+                               one.recognition->evidence.end())
+        return Confidence::full;
+
+    if (chosen) return Confidence::high;
+
+    if (!one.recognition) return Confidence::minimal;
+
+    Confidence made = one.recognition->certainty == Certainty::high   ? Confidence::high
+                      : one.recognition->certainty == Certainty::fair ? Confidence::medium
+                                                                      : Confidence::low;
+
+    if (!one.confirmed && !one.candidates.empty()) {
+        const Ranked& best = one.candidates.front();
+        const Confidence sourced = assured(best) ? Confidence::medium : std::min(shelf::confidence(best), Confidence::low);
+
+        made = std::max(made, sourced);
+    }
+
+    return made;
+}
+
 // Records a problem with a source in the plan, once per source and reason. The reason is the
 // source's refusal with the HTTP status of its answer, when there was one, and for a TLS handshake
 // for which the adapter gave a reason, that reason too, together with the server's name, because the
