@@ -277,8 +277,8 @@ TRIAL("Command line: Alt+P and Alt+N walk earlier commands and bring back what w
     same(one.command()->text(), std::string{"second"});
 }
 
-// Alt+Enter puts the name under the cursor into the line with a space after it, quoted for the shell
-// when it needs it, and Ctrl+X P puts the panel's folder.
+// Alt+Enter and Ctrl+Enter put the name under the cursor into the line with a space after it, quoted
+// for the shell when it needs it, and Ctrl+X P puts the panel's folder.
 TRIAL("Command line: Alt+Enter puts the name under the cursor, Ctrl+X P the panel's folder") {
     twa::Settings settings;
 
@@ -296,8 +296,9 @@ TRIAL("Command line: Alt+Enter puts the name under the cursor, Ctrl+X P the pane
     ought(pressed(one, talcite::ui::Code::enter, alt));
     same(one.command()->text(), std::string{"cat a.txt "});
 
+    // Ctrl+Enter does the same, for Windows Terminal, which keeps Alt+Enter for full screen.
     aimed(one, "b c.txt");
-    ought(pressed(one, talcite::ui::Code::enter, alt));
+    ought(pressed(one, talcite::ui::Code::enter, ctrl));
     same(one.command()->text(), "cat a.txt " + twa::quoted("b c.txt") + " ");
 
     // A folder on Windows has a colon and backslashes, which the shell's quotes keep together.

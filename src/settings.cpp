@@ -97,7 +97,7 @@ constexpr const char* plain_text = R"({
       "redo": "auto",
       "destination": "auto",
       "search": "auto",
-      "name": "Alt+Enter",
+      "name": "Alt+Enter, Ctrl+Enter",
       "path": "Ctrl+X P",
       "older": "auto",
       "newer": "auto"

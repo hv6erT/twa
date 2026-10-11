@@ -298,9 +298,17 @@ void Panels::Commands::pathed(Panels& panels) {
 
 // `cd` moves the active panel, the way "Go to..." does (`steer_to`): without an argument home, with
 // `-` back along the trail, with ~ from home, and with a relative path from the panel's folder, or
-// from home on This computer. A path in quotes loses them, as the shell would take them off.
+// from home on This computer. A path in quotes loses them, as the shell would take them off. On
+// Windows the /d of cmd, which lets cd change the drive too, is taken off: the panel changes drives
+// anyway.
 void Panels::Commands::changed(Panels& panels, std::string_view where) {
     std::string wanted = trimmed(where);
+
+#ifdef _WIN32
+    if (wanted.size() >= 2 && wanted[0] == '/' && (wanted[1] == 'd' || wanted[1] == 'D') &&
+        (wanted.size() == 2 || wanted[2] == ' ' || wanted[2] == '\t'))
+        wanted = trimmed(std::string_view{wanted}.substr(2));
+#endif
 
     if (wanted.size() >= 2 && (wanted.front() == '"' || wanted.front() == '\'') && wanted.back() == wanted.front())
         wanted = wanted.substr(1, wanted.size() - 2);
