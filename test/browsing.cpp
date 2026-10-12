@@ -1014,6 +1014,25 @@ TRIAL("Panel: names sort in the alphabet of the program's language") {
     same(names(*one), (Names{"ąb", "az", "Łódź", "Lublin", "Żółw", "Zorro"}));
 }
 
+// Numbers in names are numbers: Part 2 before Part 10, also when the sort is case-sensitive, where
+// uppercase still comes before lowercase.
+TRIAL("Panel: numbers in names sort as numbers, case-sensitive too") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("Part 10.mkv", 1), sized("Part 2.mkv", 2), sized("Part 1.mkv", 3), sized("part 3.mkv", 4)});
+
+    using Names = std::vector<std::string>;
+
+    same(names(*one), (Names{"Part 1.mkv", "Part 2.mkv", "part 3.mkv", "Part 10.mkv"}));
+
+    twa::ui::Sort how;
+
+    how.exact = true;
+    one->sort(how);
+
+    same(names(*one), (Names{"Part 1.mkv", "Part 2.mkv", "Part 10.mkv", "part 3.mkv"}));
+}
+
 TRIAL("Panel: sorting with none keeps the order from the disk, .. stays first") {
     talcite::ui::Root top;
 
