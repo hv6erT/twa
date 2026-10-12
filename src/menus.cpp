@@ -31,7 +31,6 @@
 #include "libraries.hpp"
 #include "commandline.hpp"
 #include "bars.hpp"
-#include "promises.hpp"
 
 // The menu bar, the key bar and the small operation windows of the panels screen. All of them are
 // static members of `Panels::Menus`, a private nested class of the screen: the builders and windows
@@ -44,11 +43,9 @@ namespace {
 
 // The message about a failed operation: the sentence from `Lang` (`error.copy` and so on) with the
 // path, and below it `what()`, in English like every error. It returns just the handler for the
-// promise's `fail`, a talcite mechanism, not a function to be passed further.
+// promise's `recover`, a talcite mechanism, not a function to be passed further.
 auto blamed(Panels& panels, const char* key, const std::filesystem::path& where) {
     return [&panels, key, where](const std::exception& why) {
-        if (cancelled(why)) return;
-
         failed(*panels.modals(),
                filled(Lang::instance().get("error", key), {talcite::fs::to_string(where)}) + "\n" + why.what());
     };
@@ -98,9 +95,7 @@ Sort settled(const Settings& settings) {
 // while the promise of the write must outlive the window, so the screen's duties hold it. A refusal
 // of the disk or a damaged file ends in a message instead of vanishing silently.
 void Panels::Menus::stored(Panels& panels) {
-    panels.tend(panels.settings_.write().here().fail([&panels](const std::exception& why) {
-        if (cancelled(why)) return;
-
+    panels.tend(panels.settings_.write().here().recover([&panels](const std::exception& why) {
         failed(*panels.modals(),
                filled(Lang::instance().get("error", "save"), {talcite::fs::to_string(panels.settings_.where())}) + "\n" +
                    why.what());
@@ -505,7 +500,7 @@ void Panels::Menus::making(Panels& panels) {
         // name than the one typed.
         const std::filesystem::path where = panels.active()->where() / talcite::fs::from_string(one->value());
 
-        panels.tend(talcite::fs::make_folder(where).here().fail(blamed(panels, "make", where)), where.parent_path());
+        panels.tend(talcite::fs::make_folder(where).here().recover(blamed(panels, "make", where)), where.parent_path());
 
         return false;
     });

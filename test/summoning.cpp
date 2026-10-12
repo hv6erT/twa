@@ -82,8 +82,8 @@ public:
         if (over(0ms)) return;
 
         try {
-            if (const std::optional<Link> link = Link::reached(place_.runtime, twa::codecs::json()).await())
-                static_cast<void>(link->asked("quit").timeout(patience).await());
+            if (const std::optional<Link> link = Link::reached(place_.runtime, twa::codecs::json()).get())
+                static_cast<void>(link->asked("quit").timeout(patience).get());
         } catch (const std::exception&) {
         }
     }
@@ -109,7 +109,7 @@ Link linked(const stdfs::path& runtime) {
     const auto until = std::chrono::steady_clock::now() + 5s;
 
     while (std::chrono::steady_clock::now() < until) {
-        if (std::optional<Link> got = Link::reached(runtime, twa::codecs::json()).await()) return *got;
+        if (std::optional<Link> got = Link::reached(runtime, twa::codecs::json()).get()) return *got;
 
         std::this_thread::sleep_for(20ms);
     }
@@ -122,7 +122,7 @@ Link linked(const stdfs::path& runtime) {
 template <typename T>
 bool refused(talcite::Promise<T> one) {
     try {
-        static_cast<void>(one.timeout(patience).await());
+        static_cast<void>(std::move(one).timeout(patience).get());
     } catch (const talcite::Overdue&) {
         return false;
     } catch (const std::exception&) {
@@ -134,7 +134,7 @@ bool refused(talcite::Promise<T> one) {
 
 // Asks the daemon and waits for the answer within `patience`.
 Answer ask(const Link& link, std::string what, Object with = {}) {
-    return link.asked(std::move(what), std::move(with)).timeout(patience).await();
+    return link.asked(std::move(what), std::move(with)).timeout(patience).get();
 }
 
 // A member of a successful answer, or null.
@@ -178,8 +178,8 @@ Pair paired(const std::string& name) {
     auto meeting = made.gate.accept(2000ms);
     auto joining = talcite::net::Stream::connect(talcite::net::Address::local(talcite::fs::to_string(where)), 2000ms);
 
-    made.server = meeting.await();
-    made.client = joining.await();
+    made.server = std::move(meeting).get();
+    made.client = std::move(joining).get();
 
     return made;
 }
@@ -251,7 +251,7 @@ TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame 
     // a reader it fills up after a few hundred and writing rightly stops.
     auto reading = std::async(std::launch::async, [server] {
         for (int each = 0; each < 1000; ++each) {
-            const std::optional<Value> got = server.heard().timeout(patience).await();
+            const std::optional<Value> got = server.heard().timeout(patience).get();
 
             const Value* number = got ? talcite::json::member(*got, "n") : nullptr;
 
@@ -265,7 +265,7 @@ TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame 
 
     for (int each = 0; each < 1000; ++each) last.emplace(client.said(Value{Object{{"n", Value{each}}}}));
 
-    last->timeout(patience).await();
+    std::move(*last).timeout(patience).get();
 
     ought(reading.wait_for(patience) == std::future_status::ready);
     same(reading.get(), 1000);
@@ -277,13 +277,13 @@ TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame 
 
     client.close();
 
-    ought(!server.heard().timeout(patience).await().has_value());
+    ought(!server.heard().timeout(patience).get().has_value());
 
-    threw(client.said(Value{1}).await());
+    threw(client.said(Value{1}).get());
     // A refusal at once, not silence until the deadline: the queue of a broken talk wakes no one
     // any more.
     ought(refused(twin.said(Value{1})));
-    threw(client.heard().timeout(patience).await());
+    threw(client.heard().timeout(patience).get());
 
     // A cut frame: three bytes of the body out of four, then the end.
     Pair cut = paired("urwana");
@@ -294,10 +294,10 @@ TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame 
 
     half.pop_back();
 
-    cut.client.write(half, 2000ms).await();
+    cut.client.write(half, 2000ms).get();
     cut.client.close();
 
-    threw(listener.heard().timeout(patience).await());
+    threw(listener.heard().timeout(patience).get());
 }
 
 // A daemon stood in by the trial: a listener in place of the socket and answers by hand, so we see
@@ -310,13 +310,13 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
 
     auto meeting = gate.accept(patience);
 
-    const std::optional<Link> link = Link::reached(runtime, twa::codecs::json()).timeout(patience).await();
+    const std::optional<Link> link = Link::reached(runtime, twa::codecs::json()).timeout(patience).get();
 
     ought(link.has_value());
 
     if (!link) return;
 
-    Talk daemon{meeting.await(), twa::codecs::json()};
+    Talk daemon{std::move(meeting).get(), twa::codecs::json()};
 
     // A thousand and one events before anyone asks: the oldest one is dropped.
     std::optional<talcite::Promise<void>> last;
@@ -324,14 +324,12 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
     for (int each = 0; each < 1001; ++each)
         last.emplace(daemon.said(Value{Object{{"event", Value{"tick"}}, {"n", Value{each}}}}));
 
-    last->timeout(patience).await();
+    std::move(*last).timeout(patience).get();
 
     // The question after the events: when the answer comes, the events already lie in the queue.
     auto asking = link->asked("hello");
 
-    asking.start();
-
-    const std::optional<Value> question = daemon.heard().timeout(patience).await();
+    const std::optional<Value> question = daemon.heard().timeout(patience).get();
 
     ought(question.has_value());
 
@@ -341,25 +339,25 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
 
     // An answer without a result and without a reason is the refusal `bad`; one with someone else's
     // number is skipped.
-    daemon.said(Value{Object{{"re", Value{std::int64_t{999}}}, {"ok", Value{Object{}}}}}).timeout(patience).await();
-    daemon.said(Value{Object{{"re", number != nullptr ? *number : Value{}}}}).timeout(patience).await();
+    daemon.said(Value{Object{{"re", Value{std::int64_t{999}}}, {"ok", Value{Object{}}}}}).timeout(patience).get();
+    daemon.said(Value{Object{{"re", number != nullptr ? *number : Value{}}}}).timeout(patience).get();
 
-    const Answer answer = asking.timeout(patience).await();
+    const Answer answer = std::move(asking).timeout(patience).get();
 
     ought(!answer.ok.has_value());
     same(answer.error, std::string{"bad"});
 
-    const Value first = link->told().timeout(patience).await();
+    const Value first = link->told().timeout(patience).get();
 
     ought(talcite::json::member(first, "n") != nullptr && *talcite::json::member(first, "n") == Value{1});
 
     // A message without an answer number and without an event goes nowhere.
-    daemon.said(Value{Object{{"coś", Value{1}}}}).timeout(patience).await();
+    daemon.said(Value{Object{{"coś", Value{1}}}}).timeout(patience).get();
 
     int counted = 1;
 
     for (; counted < 1000; ++counted) {
-        const Value next = link->told().timeout(patience).await();
+        const Value next = link->told().timeout(patience).get();
 
         if (talcite::json::member(next, "n") == nullptr || *talcite::json::member(next, "n") != Value{counted + 1}) break;
     }
@@ -371,15 +369,12 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
     auto waiting = link->told();
     auto pending = link->asked("list");
 
-    waiting.start();
-    pending.start();
-
-    ought(daemon.heard().timeout(patience).await().has_value());
+    ought(daemon.heard().timeout(patience).get().has_value());
 
     daemon.close();
 
-    ought(refused(waiting));
-    ought(refused(pending));
+    ought(refused(std::move(waiting)));
+    ought(refused(std::move(pending)));
 }
 
 // --- Daemon ---------------------------------------------------------------------------------------
@@ -416,8 +411,8 @@ TRIAL("Daemon: greeting, a second copy stops at the lock, ending on request") {
         std::this_thread::sleep_for(10ms);
 
     ought(!stdfs::exists(socket_in(place.runtime)));
-    threw(link.told().timeout(patience).await());
-    threw(link.asked("hello").timeout(patience).await());
+    threw(link.told().timeout(patience).get());
+    threw(link.asked("hello").timeout(patience).get());
 
     Running two{place};
     const Link again = linked(place.runtime);
@@ -463,7 +458,7 @@ TRIAL("Daemon: an invitation through the talk — code, state, an event for the 
 
         // Both get the event, including the one who made the change.
         for (const Link* each : {&other, &mine}) {
-            const Value event = each->told().timeout(patience).await();
+            const Value event = each->told().timeout(patience).get();
 
             same(text(talcite::json::member(event, "event")), std::string{"invitations"});
 
@@ -515,7 +510,7 @@ TRIAL("Daemon: an invitation through the talk — code, state, an event for the 
     }
 
     // On disk: revoked, without the word.
-    const std::vector<Invitation> kept_ones = recalled(place.state, twa::codecs::json()).await();
+    const std::vector<Invitation> kept_ones = recalled(place.state, twa::codecs::json()).get();
 
     same(kept_ones.size(), std::size_t{1});
     ought(!kept_ones.empty() && kept_ones.front().revoked && kept_ones.front().code.word.empty());
@@ -543,7 +538,7 @@ TRIAL("Daemon: an invitation through the talk — code, state, an event for the 
         ought(two.over(5s));
     }
 
-    ought(recalled(place.state, twa::codecs::json()).await().empty());
+    ought(recalled(place.state, twa::codecs::json()).get().empty());
 }
 
 TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on") {
@@ -567,7 +562,7 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
         try {
             raw = talcite::net::Stream::connect(
                       talcite::net::Address::local(talcite::fs::to_string(socket_in(place.runtime))), 2000ms)
-                      .await();
+                      .get();
         } catch (const std::exception&) {
             std::this_thread::sleep_for(20ms);
         }
@@ -579,16 +574,16 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
 
     const Talk talk{*raw, twa::codecs::json()};
 
-    talk.said(Value{Object{{"id", Value{7}}}}).await();
+    talk.said(Value{Object{{"id", Value{7}}}}).get();
 
-    const std::optional<Value> no_ask = talk.heard().timeout(patience).await();
+    const std::optional<Value> no_ask = talk.heard().timeout(patience).get();
 
     ought(no_ask && talcite::json::member(*no_ask, "re") != nullptr && *talcite::json::member(*no_ask, "re") == Value{7});
     ought(no_ask && text(talcite::json::member(*no_ask, "error")) == "bad");
 
-    talk.said(Value{Array{Value{1}, Value{2}}}).await();
+    talk.said(Value{Array{Value{1}, Value{2}}}).get();
 
-    const std::optional<Value> not_object = talk.heard().timeout(patience).await();
+    const std::optional<Value> not_object = talk.heard().timeout(patience).get();
 
     ought(not_object && talcite::json::member(*not_object, "re") != nullptr &&
           talcite::json::member(*not_object, "re")->type() == talcite::json::Type::null);
@@ -599,11 +594,11 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
     // A frame over a mebibyte breaks this one talk; the daemon and the other clients stay.
     talcite::net::Stream greedy = talcite::net::Stream::connect(
                                       talcite::net::Address::local(talcite::fs::to_string(socket_in(place.runtime))), 2000ms)
-                                      .await();
+                                      .get();
 
-    greedy.write(talcite::Bytes{std::byte{0}, std::byte{0x20}, std::byte{0}, std::byte{0}}, 2000ms).await();
+    greedy.write(talcite::Bytes{std::byte{0}, std::byte{0x20}, std::byte{0}, std::byte{0}}, 2000ms).get();
 
-    ought(greedy.read(16, 5000ms).await().empty());
+    ought(greedy.read(16, 5000ms).get().empty());
     ought(ask(link, "hello").ok.has_value());
 
     ought(ask(link, "quit").ok.has_value());
@@ -632,7 +627,7 @@ TRIAL("Daemon: ends after silence, but not while someone talks or an invitation 
 
     // An active invitation keeps the daemon up without clients; a paused one does not.
     kept(place.state, twa::codecs::json(), {fresh(proposal(root), {}, std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()))})
-        .await();
+        .get();
 
     {
         Running two{place, quick};
@@ -865,12 +860,12 @@ TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or sil
     daemon.environment = {talcite::Variable{"XDG_RUNTIME_DIR", talcite::fs::to_string(xdg)},
                           talcite::Variable{"XDG_CONFIG_HOME", talcite::fs::to_string(root / "config")}};
 
-    const Link link = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).await();
+    const Link link = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).get();
 
     ought(ask(link, "hello").ok.has_value());
 
     // A second call finds the daemon and does not wake another.
-    const Link again = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).await();
+    const Link again = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).get();
 
     ought(ask(again, "hello").ok.has_value());
 
@@ -888,7 +883,7 @@ TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or sil
 
     missing.program = root / "nie-ma-takiego";
 
-    threw(Link::summoned(runtime, twa::codecs::json(), missing, 1s).timeout(patience).await());
+    threw(Link::summoned(runtime, twa::codecs::json(), missing, 1s).timeout(patience).get());
 
     talcite::Command silent = daemon;
 
@@ -896,7 +891,7 @@ TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or sil
 
     const auto started = std::chrono::steady_clock::now();
 
-    threw(Link::summoned(runtime, twa::codecs::json(), silent, 300ms).timeout(patience).await());
+    threw(Link::summoned(runtime, twa::codecs::json(), silent, 300ms).timeout(patience).get());
 
     // Refused after the patience, not after the trial's deadline.
     const auto waited_for = std::chrono::steady_clock::now() - started;
@@ -960,7 +955,7 @@ TRIAL("Talk with the daemon: someone else at the daemon's address — twa does n
     } const ended{child};
 
     ought(eventually([&path] { return stdfs::exists(path); }));
-    ought(!Link::reached(runtime, twa::codecs::json()).timeout(patience).await().has_value());
+    ought(!Link::reached(runtime, twa::codecs::json()).timeout(patience).get().has_value());
 }
 
 #endif

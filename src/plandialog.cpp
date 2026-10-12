@@ -47,7 +47,6 @@
 #include "dialogs.hpp"
 #include "pictures.hpp"
 #include "planrows.hpp"
-#include "promises.hpp"
 #include "serials.hpp"
 #include "tallies.hpp"
 #include "text.hpp"
@@ -1346,15 +1345,13 @@ struct PlanDialog::Held {
                                 built(current());
                                 told();
                             })
-                            .fail([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
-                                if (alive.expired() || cancelled(why)) return;
+                            .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
+                                if (alive.expired()) return;
 
                                 about->text(troubled(why, Lang::instance()));
                                 seeking.reset();
                                 sought.reset();
                             }));
-
-        seeking->start();
     }
 
     // The candidate whose details belong in the pane: the one under the cursor, or the one the item
@@ -1499,15 +1496,13 @@ struct PlanDialog::Held {
 
                                   if (now != nullptr && keyed(*now) == key) poster->hold(figures.at(key));
                               })
-                              .fail([this, alive = std::weak_ptr<int>{life}, key](const std::exception& why) {
-                                  if (alive.expired() || cancelled(why)) return;
+                              .recover([this, alive = std::weak_ptr<int>{life}, key](const std::exception&) {
+                                  if (alive.expired()) return;
 
                                   figureless.insert(key);
 
                                   if (painting == key) painting.reset();
                               }));
-
-        picturing->start();
     }
 
     // The details of the candidate in the pane: from the window's cache at once, and without it,
@@ -1562,16 +1557,14 @@ struct PlanDialog::Held {
                                   if (const shelf::Candidate* now = outlined_one(); now != nullptr && keyed(*now) == key)
                                       story->text(outlined(details[key], *search, Lang::instance()));
                               })
-                              .fail([this, alive = std::weak_ptr<int>{life}, key](const std::exception& why) {
-                                  if (alive.expired() || cancelled(why)) return;
+                              .recover([this, alive = std::weak_ptr<int>{life}, key](const std::exception& why) {
+                                  if (alive.expired()) return;
 
                                   fetching.reset();
 
                                   if (const shelf::Candidate* now = outlined_one(); now != nullptr && keyed(*now) == key)
                                       story->text(troubled(why, Lang::instance()));
                               }));
-
-        detailing->start();
     }
 
     // What happens to an item, for the last line of the pane: another version beside the old file or
@@ -1736,14 +1729,12 @@ struct PlanDialog::Held {
                                  refreshed(aim);
                                  choosing.reset();
                              })
-                             .fail([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
-                                 if (alive.expired() || cancelled(why)) return;
+                             .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
+                                 if (alive.expired()) return;
 
                                  about->text(why.what());
                                  choosing.reset();
                              }));
-
-        choosing->start();
     }
 
     // Opens the fields for another title under the list, filled with what the item is known as, and
@@ -1829,15 +1820,13 @@ struct PlanDialog::Held {
 
                                 if (empty) about->text(Lang::instance().get("candidates", "empty"));
                             })
-                            .fail([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
-                                if (alive.expired() || cancelled(why)) return;
+                            .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
+                                if (alive.expired()) return;
 
                                 about->text(troubled(why, Lang::instance()));
                                 seeking.reset();
                                 sought.reset();
                             }));
-
-        seeking->start();
     }
 
     // The group a line belongs to.
@@ -2208,14 +2197,12 @@ struct PlanDialog::Held {
                                       about->text(filled(Lang::instance().get("plan", "report", "saved"), {spelled(where)}));
                                       reporting.reset();
                                   })
-                                  .fail([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
-                                      if (alive.expired() || cancelled(why)) return;
+                                  .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
+                                      if (alive.expired()) return;
 
                                       about->text(filled(Lang::instance().get("plan", "report", "failed"), {why.what()}));
                                       reporting.reset();
                                   }));
-
-            reporting->start();
 
             return true;
         });

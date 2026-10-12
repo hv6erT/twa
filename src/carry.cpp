@@ -5,6 +5,7 @@
 #include <exception>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -32,11 +33,6 @@ namespace twa::shelf {
 namespace {
 
 namespace stdfs = std::filesystem;
-
-// A promise that is already resolved, for steps that have nothing to do.
-talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
-}
 
 // The size and write time of the file at the path; nothing for a folder, a link, a missing file or
 // a failed read.
@@ -71,12 +67,14 @@ Step left(Step step, const stdfs::path& where) {
 // The state of one execution and its pump. There are as many steps as the plan has (a few thousand
 // for a thousand films), so we do not build one promise chain out of them: a chain keeps its whole
 // history until it ends. Instead there is a pump: each step is a separate promise, started by the
-// continuation of the previous one. Only the current one is held (`flight`; observers in the ticket
-// are weak, so a dropped promise would cut the execution short). The next one replaces it in the
-// continuation, and the link that is running at the moment is kept alive by the wake-up itself. The
-// promises point to the state weakly; otherwise the state and its promise would hold each other
-// forever. The state lives as long as the promise handed to the caller; dropping it stops the pump
-// after the current step. Steps run one after another, so the state has one user at a time.
+// continuation of the previous one. Only the current one is held (`flight`), since a dropped promise
+// would cancel its step. The next one replaces it in the continuation, and the link that is running
+// at the moment is kept alive by the wake-up itself. The pump's continuation holds the state, so the
+// state lives while a step runs; the steps point to it weakly. Giving up the promise handed to the
+// caller (`settle`) stops the pump after the current step, which still lands in the entry: a step
+// cut in the middle would stand on disk but not in the history. Steps run one after another, so the
+// state has one user at a time. Only the pump itself can overlap: a step starts at once and may end,
+// on another thread, before the pump that started it has stored it, hence `pumping`.
 struct Run {
     // Takes over everything one execution needs.
     Run(History given, Plan wanted, std::shared_ptr<Tally> counted, codecs::Xml xml)
@@ -95,9 +93,9 @@ struct Run {
     bool broken = false;
     bool swept = false;
 
+    std::mutex pumping;
     std::optional<talcite::Promise<void>> flight;
-    talcite::Promise<void>::Resolve resolve;
-    std::optional<talcite::Reject> reject;
+    std::optional<talcite::Settle<void>> settle;
 
     // The absolute path of a path relative to the library.
     [[nodiscard]] stdfs::path at(const stdfs::path& relative) const { return history.root() / relative; }
@@ -132,19 +130,16 @@ talcite::Promise<void> shifted(const Ran& run, const stdfs::path& from, const st
     const Weak weak = run;
     const auto failed = std::make_shared<bool>(false);
 
-    talcite::Promise<void> tried = talcite::fs::rename(run->at(from), to)
-                                       .then([weak, step, to] {
-                                           if (const Ran held = weak.lock()) held->entry.steps.push_back(left(step, to));
-                                       })
-                                       .fail([failed](const std::exception&) { *failed = true; });
-
-    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, failed, from, to, noted] {
-        return talcite::Promise<void>{[weak, failed, from, to, noted](auto resolve, auto) {
-            if (const Ran held = weak.lock(); held && *failed) held->missed(noted, why_not(held->at(from), to));
-
-            resolve();
-        }};
-    });
+    return talcite::fs::rename(run->at(from), to)
+        .then([weak, step, to] {
+            if (const Ran held = weak.lock()) held->entry.steps.push_back(left(step, to));
+        })
+        .recover([failed](const std::exception&) { *failed = true; })
+        .then([weak, failed, from, to, noted] {
+            return talcite::run(talcite::io(), [weak, failed, from, to, noted]() {
+                if (const Ran held = weak.lock(); held && *failed) held->missed(noted, why_not(held->at(from), to));
+            });
+        });
 }
 
 // Creates a folder. A folder that already stands does not go into the entry, since undoing would
@@ -154,35 +149,31 @@ talcite::Promise<void> made(const Ran& run, const Made& step) {
     const Weak weak = run;
     const stdfs::path where = run->at(step.at);
 
-    return talcite::Promise<int>{[where](auto resolve, auto) {
+    return talcite::run(talcite::io(), [where]() -> int {
                std::error_code why;
 
                const stdfs::file_status told = stdfs::symlink_status(where, why);
 
-               resolve(stdfs::exists(told) ? (stdfs::is_directory(told) ? 1 : 2) : 0);
-           }}
+               return stdfs::exists(told) ? (stdfs::is_directory(told) ? 1 : 2) : 0;
+           })
         .then([weak, step, where](int stood) -> talcite::Promise<void> {
             const Ran held = weak.lock();
 
-            if (!held || stood == 1) return done();
+            if (!held || stood == 1) return talcite::ready();
 
             if (stood == 2) {
                 held->missed(step.at, Amiss::taken);
 
-                return done();
+                return talcite::ready();
             }
 
-            const auto failed = std::make_shared<bool>(false);
-
-            talcite::Promise<void> tried = talcite::fs::make_folder(where)
-                                               .then([weak, step] {
-                                                   if (const Ran again = weak.lock()) again->entry.steps.push_back(step);
-                                               })
-                                               .fail([failed](const std::exception&) { *failed = true; });
-
-            return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, failed, step] {
-                if (const Ran again = weak.lock(); again && *failed) again->missed(step.at, Amiss::refused);
-            });
+            return talcite::fs::make_folder(where)
+                .then([weak, step] {
+                    if (const Ran again = weak.lock()) again->entry.steps.push_back(step);
+                })
+                .recover([weak, step](const std::exception&) {
+                    if (const Ran again = weak.lock()) again->missed(step.at, Amiss::refused);
+                });
         });
 }
 
@@ -199,44 +190,39 @@ talcite::Promise<void> trashed(const Ran& run, const Trashed& step) {
 
     enum class Found : std::uint8_t { crowded, merged, plain };
 
-    return talcite::Promise<Found>{[where, to](auto resolve, auto) {
+    return talcite::run(talcite::io(), [where, to]() -> Found {
                std::error_code why;
 
                const bool folder = stdfs::is_directory(where, why);
 
-               if (folder && !stdfs::is_empty(where, why)) resolve(Found::crowded);
-               else if (folder && stdfs::is_directory(to, why)) resolve(Found::merged);
-               else resolve(Found::plain);
-           }}
+               if (folder && !stdfs::is_empty(where, why)) return Found::crowded;
+               else if (folder && stdfs::is_directory(to, why)) return Found::merged;
+               else return Found::plain;
+           })
         .then([weak, step, to, where](Found found) -> talcite::Promise<void> {
             const Ran held = weak.lock();
 
-            if (!held) return done();
+            if (!held) return talcite::ready();
 
             if (found == Found::crowded) {
                 held->missed(step.from, Amiss::taken);
 
-                return done();
+                return talcite::ready();
             }
 
-            if (found == Found::merged) {
-                const auto failed = std::make_shared<bool>(false);
-
-                talcite::Promise<void> tried = talcite::fs::erase(where)
-                                                   .then([weak, step] {
-                                                       if (const Ran again = weak.lock()) again->entry.steps.push_back(step);
-                                                   })
-                                                   .fail([failed](const std::exception&) { *failed = true; });
-
-                return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, failed, step] {
-                    if (const Ran again = weak.lock(); again && *failed) again->missed(step.from, Amiss::refused);
-                });
-            }
+            if (found == Found::merged)
+                return talcite::fs::erase(where)
+                    .then([weak, step] {
+                        if (const Ran again = weak.lock()) again->entry.steps.push_back(step);
+                    })
+                    .recover([weak, step](const std::exception&) {
+                        if (const Ran again = weak.lock()) again->missed(step.from, Amiss::refused);
+                    });
 
             return talcite::fs::make_folder(to.parent_path()).then([weak, step, to]() -> talcite::Promise<void> {
                 const Ran again = weak.lock();
 
-                if (!again) return done();
+                if (!again) return talcite::ready();
 
                 return shifted(again, step.from, to, step, step.from);
             });
@@ -307,7 +293,7 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
     if (!card) {
         run->missed(step.at, Amiss::refused);
 
-        return done();
+        return talcite::ready();
     }
 
     // A series has many NFO files: the series', the seasons' and the episodes'. The cards for a
@@ -331,16 +317,14 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
     const Layout layout = run->plan.library.layout;
     const Rewrite rewrite{where, Rewrite::Way::automatic};
     const auto fresh = std::make_shared<bool>(true);
-    const auto failed = std::make_shared<bool>(false);
 
-    talcite::Promise<void> tried =
-        talcite::fs::exists(where)
+    return talcite::fs::exists(where)
             .then([where, fresh](bool there) -> talcite::Promise<talcite::Bytes> {
                 *fresh = !there;
 
                 if (there) return talcite::fs::read(where);
 
-                return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+                return talcite::ready(talcite::Bytes{});
             })
             .then([codec, layout, cards](talcite::Bytes got) {
                 Nfo one{codec};
@@ -364,14 +348,15 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
                 return std::pair{got, one.bytes()};
             })
             .then([aside, rewrite, fresh](std::pair<talcite::Bytes, talcite::Bytes> made) -> talcite::Promise<bool> {
-                if (made.second.empty()) return talcite::Promise<bool>{[](auto resolve, auto) { resolve(false); }};
+                if (made.second.empty()) return talcite::ready(false);
 
-                talcite::Promise<void> kept = *fresh ? done()
+                talcite::Promise<void> kept = *fresh ? talcite::ready()
                                                      : talcite::fs::make_folder(aside.parent_path()).then([aside, was = made.first] {
                                                            return talcite::fs::write(aside, was);
                                                        });
 
-                return kept.then([rewrite] { return rewrite.open(); })
+                return std::move(kept)
+                    .then([rewrite] { return rewrite.open(); })
                     .then([rewrite, bytes = made.second] { return rewrite.write(bytes); })
                     .then([rewrite] { return rewrite.seal(); })
                     .then([] { return true; });
@@ -379,15 +364,10 @@ talcite::Promise<void> wrote(const Ran& run, const Wrote& step) {
             .then([weak, step, fresh, where](bool written) {
                 if (const Ran held = weak.lock(); held && written) held->entry.steps.push_back(left(Wrote{step.at, *fresh}, where));
             })
-            .fail([failed, rewrite](const std::exception&) {
-                rewrite.drop();
-
-                *failed = true;
-            });
-
-    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, failed, step] {
-        if (const Ran held = weak.lock(); held && *failed) held->missed(step.at, Amiss::refused);
-    });
+            .recover([weak, step](const std::exception&) {
+                if (const Ran held = weak.lock()) held->missed(step.at, Amiss::refused);
+            })
+            .finally([rewrite] { rewrite.drop(); });
 }
 
 // Brought in from outside the library: a copy (F5) or a move (F6) to the place from the plan,
@@ -401,22 +381,18 @@ talcite::Promise<void> brought(const Ran& run, const Brought& step) {
     const auto failed = std::make_shared<bool>(false);
     const std::shared_ptr<Tally> tally = run->tally;
 
-    talcite::Promise<void> carrying = step.moved ? talcite::fs::move(step.origin, to, talcite::fs::Conflict::fail)
-                                                 : talcite::fs::copy(step.origin, to, talcite::fs::Conflict::fail);
+    return tally
+        ->watched(step.moved ? talcite::fs::move(step.origin, to, talcite::fs::Conflict::fail)
+                             : talcite::fs::copy(step.origin, to, talcite::fs::Conflict::fail))
+        .then([weak, step, to] {
+            if (const Ran held = weak.lock()) held->entry.steps.push_back(left(step, to));
+        })
+        .recover([failed](const std::exception&) { *failed = true; })
+        .then([weak, failed, step, to, tally] {
+            tally->unwatched();
 
-    tally->watched(carrying);
-
-    talcite::Promise<void> tried = carrying
-                                       .then([weak, step, to] {
-                                           if (const Ran held = weak.lock()) held->entry.steps.push_back(left(step, to));
-                                       })
-                                       .fail([failed](const std::exception&) { *failed = true; });
-
-    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, failed, step, to, tally] {
-        tally->watched(std::nullopt);
-
-        if (const Ran held = weak.lock(); held && *failed) held->missed(step.at, why_not(step.origin, to));
-    });
+            if (const Ran held = weak.lock(); held && *failed) held->missed(step.at, why_not(step.origin, to));
+        });
 }
 
 // Carries out one step of any kind. A `Seen` step has nothing to carry out and counts as refused.
@@ -433,7 +409,7 @@ talcite::Promise<void> performed(const Ran& run, const Step& step) {
 
     run->missed(std::get<Seen>(step).at, Amiss::refused);
 
-    return done();
+    return talcite::ready();
 }
 
 // System clutter that does not make a folder non-empty: Windows thumbnails and the view settings of
@@ -467,7 +443,7 @@ talcite::Promise<void> cleared(const Ran& run, const stdfs::path& folder) {
     const Weak weak = run;
     const stdfs::path where = run->at(folder);
 
-    return talcite::Promise<std::optional<std::vector<stdfs::path>>>{[where, folder](auto resolve, auto) {
+    return talcite::run(talcite::io(), [where, folder]() -> std::optional<std::vector<stdfs::path>> {
                // A folder that no longer exists (it moved away, or went to the trash with the
                // previous one) cannot be read, and it is not a folder to trash either.
                std::error_code why;
@@ -475,33 +451,31 @@ talcite::Promise<void> cleared(const Ran& run, const stdfs::path& folder) {
 
                for (const stdfs::directory_entry& one : stdfs::directory_iterator{where, why}) {
                    if (!litter(lowered(talcite::fs::to_string(one.path().filename())))) {
-                       resolve(std::nullopt);
-
-                       return;
+                       return std::nullopt;
                    }
 
                    if (one.is_directory(why) && !one.is_symlink(why)) swept(one.path(), folder / one.path().filename(), junk);
                    else junk.push_back(folder / one.path().filename());
                }
 
-               resolve(why ? std::nullopt : std::optional{std::move(junk)});
-           }}
+               return why ? std::nullopt : std::optional{std::move(junk)};
+           })
         .then([weak, folder](const std::optional<std::vector<stdfs::path>>& junk) -> talcite::Promise<void> {
-            if (!junk) return done();
+            if (!junk) return talcite::ready();
 
-            talcite::Promise<void> made = done();
+            talcite::Promise<void> made = talcite::ready();
 
             for (const stdfs::path& one : *junk)
-                made = made.then([weak, one] {
+                made = std::move(made).then([weak, one] {
                     const Ran held = weak.lock();
 
-                    return held ? trashed(held, Trashed{one}) : done();
+                    return held ? trashed(held, Trashed{one}) : talcite::ready();
                 });
 
-            return made.then([weak, folder] {
+            return std::move(made).then([weak, folder] {
                 const Ran held = weak.lock();
 
-                return held ? trashed(held, Trashed{folder}) : done();
+                return held ? trashed(held, Trashed{folder}) : talcite::ready();
             });
         });
 }
@@ -522,13 +496,13 @@ talcite::Promise<void> emptied(const Ran& run) {
 
     const Weak weak = run;
 
-    talcite::Promise<void> made = done();
+    talcite::Promise<void> made = talcite::ready();
 
     for (const stdfs::path& one : folders)
-        made = made.then([weak, one] {
+        made = std::move(made).then([weak, one] {
             const Ran held = weak.lock();
 
-            return held ? cleared(held, one) : done();
+            return held ? cleared(held, one) : talcite::ready();
         });
 
     return made;
@@ -557,14 +531,14 @@ talcite::Promise<void> entered(const Ran& run) {
     return run->history.begun(run->plan.cause).then([weak](Entry made) -> talcite::Promise<void> {
         const Ran held = weak.lock();
 
-        if (!held) return done();
+        if (!held) return talcite::ready();
 
         held->entry = std::move(made);
         held->entry.reverts = held->plan.reverts;
 
         opening(*held);
 
-        return held->entry.reverts ? held->history.noted(held->entry) : done();
+        return held->entry.reverts ? held->history.noted(held->entry) : talcite::ready();
     });
 }
 
@@ -613,36 +587,46 @@ std::optional<talcite::Promise<void>> next(const Ran& run) {
 }
 
 // Starts the next unit and holds it in `flight`; its continuation pumps again, a failure rejects
-// the whole execution, and with nothing left the execution resolves.
+// the whole execution, and with nothing left the execution resolves. An execution nobody wants any
+// more starts no further unit. The pump holds `pumping` until the new unit is stored, so the
+// continuation of a unit that ends at once waits for it; the unit replaced is let go of after the
+// lock, since it is the one whose continuation runs now.
 void pumped(const Ran& run) {
+    std::optional<talcite::Promise<void>> gone;
+
+    const std::lock_guard<std::mutex> held{run->pumping};
+
+    gone = std::move(run->flight);
+    run->flight.reset();
+
+    if (run->settle->stop().stopped()) return;
+
     std::optional<talcite::Promise<void>> unit = next(run);
 
     if (!unit) {
-        run->resolve();
+        (void)run->settle->value();
 
         return;
     }
 
-    const Weak weak = run;
+    run->flight = std::move(*unit)
+                      .then([run] { pumped(run); })
+                      .recover([run](const std::exception& why) {
+                          const std::lock_guard<std::mutex> held{run->pumping};
 
-    run->flight = unit->then([weak] {
-                          if (const Ran held = weak.lock()) pumped(held);
-                      })
-                      .fail([weak](const std::exception& why) {
-                          if (const Ran held = weak.lock()) (*held->reject)(why.what());
+                          (void)run->settle->fail(why.what());
                       });
-
-    run->flight->start();
 }
 
 // The promise of the whole execution: it resolves when the pump runs out of units.
 talcite::Promise<void> pumping(const Ran& run) {
-    return talcite::Promise<void>{[run](auto resolve, auto reject) {
-        run->resolve = std::move(resolve);
-        run->reject.emplace(std::move(reject));
+    auto [made, settle] = talcite::promised<void>();
 
-        pumped(run);
-    }};
+    run->settle.emplace(std::move(settle));
+
+    pumped(run);
+
+    return std::move(made);
 }
 
 // Whether two paths name the same place once normalized.
@@ -837,39 +821,84 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
     return std::nullopt;
 }
 
+// The failure of an operation cut short by Abort.
+std::exception_ptr aborted() { return std::make_exception_ptr(talcite::Rejected{"Aborted."}); }
+
 }
 
-// The operation of the placement being carried out now, or none; the bar reads its share from it.
-// The pool sets it and the loop reads it, hence the lock.
-void Tally::watched(std::optional<talcite::Promise<void>> now) {
-    const std::lock_guard<std::mutex> held{guard_};
+// The operation of the placement being carried out now: the bar reads its share from it, and Abort
+// cuts it short. The step waits for the promise returned here, which ends as the operation does,
+// or fails at once on Abort. It fails rather than ending cancelled, so the step still counts as
+// missed and the pump goes on to close the entry. After an Abort the next operation is let go of at
+// once. The pool sets it and the loop reads it, hence the lock; `halted` is read under it, so an
+// Abort either finds the operation here or is seen before the operation is kept.
+talcite::Promise<void> Tally::watched(talcite::Promise<void> now) {
+    {
+        const std::lock_guard<std::mutex> held{guard_};
 
-    now_ = std::move(now);
+        if (!halted.load()) {
+            talcite::SharedPromise<void> running = std::move(now).share();
+
+            auto [stopped, stopping] = talcite::promised<void>();
+
+            std::vector<talcite::Promise<void>> either;
+
+            either.push_back(running.view());
+            either.push_back(std::move(stopped));
+
+            now_ = std::move(running);
+            stopping_.emplace(std::move(stopping));
+
+            return talcite::race(std::move(either));
+        }
+    }
+
+    return talcite::failed<void>(aborted());
 }
 
-// Abort: no further item starts, and the operation running now (a film being copied in) is
-// cancelled, so the window does not wait for the rest of a copy of several gigabytes. talcite leaves
-// no half-written target; the step counts as missed. The operation is cancelled outside the lock,
-// because cancelling runs its continuations at once, and they report back here.
-void Tally::halt() {
-    halted.store(true);
-
-    std::optional<talcite::Promise<void>> running;
+// The step is over: nothing runs for the bar any more. What the tally held is let go of outside the
+// lock.
+void Tally::unwatched() {
+    talcite::SharedPromise<void> running;
+    std::optional<talcite::Settle<void>> stopping;
 
     {
         const std::lock_guard<std::mutex> held{guard_};
 
-        running = now_;
+        running = std::move(now_);
+        stopping = std::move(stopping_);
+
+        stopping_.reset();
+    }
+}
+
+// Abort: no further item starts, and the operation running now (a film being copied in) is
+// cancelled, so the window does not wait for the rest of a copy of several gigabytes. talcite leaves
+// no half-written target; the step counts as missed. The operation is let go of outside the lock:
+// it was the last to want it, and dropping it cancels it.
+void Tally::halt() {
+    halted.store(true);
+
+    talcite::SharedPromise<void> running;
+    std::optional<talcite::Settle<void>> stopping;
+
+    {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        running = std::move(now_);
+        stopping = std::move(stopping_);
+
+        stopping_.reset();
     }
 
-    if (running) running->cancel();
+    if (stopping) (void)stopping->fail(aborted());
 }
 
 // The done share of the placement being carried out now, between 0 and 1, or 0 when none runs.
 double Tally::share() const {
     const std::lock_guard<std::mutex> held{guard_};
 
-    return now_ ? now_->progress() : 0.0;
+    return now_ ? now_.progress().fraction() : 0.0;
 }
 
 // Execution. First the changes made outside twa (`noticed`), so that they enter the history before
@@ -899,7 +928,7 @@ talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::
     // A run aborted before it began (during the fetching of descriptions) carries out nothing, so it
     // does not walk the whole library for changes from outside either.
     talcite::Promise<std::optional<Entry>> seen =
-        run->tally->halted.load() ? talcite::Promise<std::optional<Entry>>{[](auto resolve, auto) { resolve(std::nullopt); }}
+        run->tally->halted.load() ? talcite::ready(std::optional<Entry>(std::nullopt))
                                   : run->history.noticed();
 
     return std::move(seen)
@@ -909,7 +938,7 @@ talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::
                 for (const Placement& one : run->plan.placements) pruned(one.from);
 
             if (!run->begun)
-                return talcite::Promise<std::optional<Entry>>{[](auto resolve, auto) { resolve(std::nullopt); }};
+                return talcite::ready(std::optional<Entry>(std::nullopt));
 
             run->entry.finished = true;
 
@@ -940,7 +969,7 @@ talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::
 // decides and nothing is undone by default, unknown when something is nowhere, and tidy when
 // everything has already come back.
 talcite::Promise<Plan> reversed(History history, Entry entry) {
-    return talcite::Promise<Plan>{[history = std::move(history), entry = std::move(entry)](auto resolve, auto) {
+    return talcite::run(talcite::io(), [history = std::move(history), entry = std::move(entry)]() -> Plan {
         Plan made;
         made.library.root = history.root();
         made.cause = Cause::undo;
@@ -1029,8 +1058,8 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
             made.placements.push_back(std::move(placement));
         }
 
-        resolve(std::move(made));
-    }};
+        return made;
+    });
 }
 
 // Whether the library has room for what the plan brings in: the certain items' files that are
@@ -1039,9 +1068,9 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
 // (shelf.least_room in the options). Nothing when there is room or nothing to bring; a size or a
 // volume that cannot be read counts as nothing, so a doubt never stops a plan by itself.
 talcite::Promise<std::optional<Shortage>> roomed(Plan plan, std::uintmax_t kept) {
-    return talcite::Promise<std::optional<Shortage>>{[plan = std::move(plan), kept](auto resolve, auto) {
-        const stdfs::path target = talcite::fs::mounted(plan.library.root).await();
-        const talcite::fs::Space space = talcite::fs::space(plan.library.root).await();
+    return talcite::run(talcite::io(), [plan = std::move(plan), kept]() -> std::optional<Shortage> {
+        const stdfs::path target = talcite::fs::mounted(plan.library.root).get();
+        const talcite::fs::Space space = talcite::fs::space(plan.library.root).get();
 
         std::map<stdfs::path, stdfs::path> roots;
         std::uintmax_t needed = 0;
@@ -1065,7 +1094,7 @@ talcite::Promise<std::optional<Shortage>> roomed(Plan plan, std::uintmax_t kept)
 
                     auto found = roots.find(folder);
 
-                    if (found == roots.end()) found = roots.emplace(folder, talcite::fs::mounted(folder).await()).first;
+                    if (found == roots.end()) found = roots.emplace(folder, talcite::fs::mounted(folder).get()).first;
 
                     if (found->second == target) continue;
                 }
@@ -1077,12 +1106,10 @@ talcite::Promise<std::optional<Shortage>> roomed(Plan plan, std::uintmax_t kept)
         const std::uintmax_t free = space.free;
 
         if (needed == 0 || space.total == 0 || needed + kept <= free) {
-            resolve(std::nullopt);
-
-            return;
+            return std::nullopt;
         }
 
-        resolve(Shortage{needed, free, kept});
-    }};
+        return Shortage{needed, free, kept};
+    });
 }
 }

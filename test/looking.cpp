@@ -71,13 +71,13 @@ Color solid(int red, int green, int blue) {
 TRIAL("Appearance: the list sees a file at once, the built-in skin first, the rest alphabetically") {
     fresh();
 
-    same(skins::all().await().size(), std::size_t{1});
-    same(skins::all().await().front(), std::string{"mono"});
+    same(skins::all().get().size(), std::size_t{1});
+    same(skins::all().get().front(), std::string{"mono"});
 
     planted("zmierzch", R"({"styles":{}})");
     planted("brzask", R"({"styles":{}})");
 
-    const std::vector<std::string> all = skins::all().await();
+    const std::vector<std::string> all = skins::all().get();
 
     same(all.size(), std::size_t{3});
     same(all[0], std::string{"mono"});
@@ -91,15 +91,15 @@ TRIAL("Appearance: the list sees a file at once, the built-in skin first, the re
 TRIAL("Appearance: read throws on a missing file and on a broken one") {
     fresh();
 
-    threw((void)skins::read("nie-ma-takiej").await());
+    threw((void)skins::read("nie-ma-takiej").get());
 
     planted("zepsuta", "{to nie jest json");
 
-    threw((void)skins::read("zepsuta").await());
+    threw((void)skins::read("zepsuta").get());
 
     planted("nieobiekt", "42");
 
-    threw((void)skins::read("nieobiekt").await());
+    threw((void)skins::read("nieobiekt").get());
 }
 
 // The built-in skin has no file and cannot fail: it is the only name for which a missing file is
@@ -107,7 +107,7 @@ TRIAL("Appearance: read throws on a missing file and on a broken one") {
 TRIAL("Appearance: the built-in skin reads without a file, draws without colors and knows unicode too") {
     fresh();
 
-    talcite::ui::Skin made = skins::read("mono").await();
+    talcite::ui::Skin made = skins::read("mono").get();
 
     same(made.lines(talcite::ui::Border::thin).across, U'-');
     same(made.lines(talcite::ui::Border::twin).upright, U'#');
@@ -138,7 +138,7 @@ TRIAL("Appearance: plain is the built-in skin, without the disk, even when a mon
 
     ought(made.style("talcite.normal").foreground.transparent);
 
-    talcite::ui::Skin read = skins::read("mono").await();
+    talcite::ui::Skin read = skins::read("mono").get();
 
     read.colors(Colors::rgb);
 
@@ -152,7 +152,7 @@ TRIAL("Appearance: a role under twa. is visible also under the name the library 
 
     planted("proba", R"({"styles":{"twa.list.focus":{"foreground":"brightred","background":"blue"}}})");
 
-    const talcite::ui::Skin made = skins::read("proba").await();
+    const talcite::ui::Skin made = skins::read("proba").get();
 
     same(made.style("talcite.list.focus").foreground, solid(255, 0, 0));
     same(made.style("talcite.list.focus").background, solid(0, 0, 128));
@@ -172,7 +172,7 @@ TRIAL("Appearance: a color in every spelling of Midnight Commander") {
         "twa.g": {"foreground": "color7"},
         "twa.h": {"foreground": "color232"}}})");
 
-    const talcite::ui::Skin made = skins::read("barwy").await();
+    const talcite::ui::Skin made = skins::read("barwy").get();
 
     same(made.style("twa.a").foreground, solid(255, 0, 0));
     same(made.style("twa.b").foreground, solid(255, 0, 0));
@@ -191,7 +191,7 @@ TRIAL("Appearance: attributes as the words of Style") {
     planted("cechy", R"({"styles":{"twa.x":{"bold":true,"under":true,"italic":true,"faint":true,
         "reverse":true,"crossed":true}}})");
 
-    const Style got = skins::read("cechy").await().style("twa.x");
+    const Style got = skins::read("cechy").get().style("twa.x");
 
     ought(got.bold && got.under && got.italic && got.faint && got.reverse && got.crossed);
     ought(got.foreground.transparent && got.background.transparent);
@@ -202,7 +202,7 @@ TRIAL("Appearance: an unknown color skips the role, not the file") {
 
     planted("zla", R"({"styles":{"twa.list.focus":{"foreground":"purpura"},"twa.x":{"foreground":"white"}}})");
 
-    const talcite::ui::Skin made = skins::read("zla").await();
+    const talcite::ui::Skin made = skins::read("zla").get();
 
     // A role with an unknown color stays as talcite's built-in one: reversed, without colors.
     ought(made.style("talcite.list.focus").reverse);
@@ -215,7 +215,7 @@ TRIAL("Appearance: variants by level, the highest one not above the terminal's")
 
     planted("poziomy", R"({"styles":{"twa.x":{"16":{"foreground":"red"},"rgb":{"foreground":"#123456"}}}})");
 
-    talcite::ui::Skin made = skins::read("poziomy").await();
+    talcite::ui::Skin made = skins::read("poziomy").get();
 
     made.colors(Colors::ansi);
     same(made.style("twa.x").foreground, solid(128, 0, 0));
@@ -239,7 +239,7 @@ TRIAL("Appearance: a role written for fewer colors keeps them on a richer termin
 
     planted("niski", R"({"styles":{"twa.menu":{"16":{"foreground":"red","background":"blue"}}}})");
 
-    talcite::ui::Skin made = skins::read("niski").await();
+    talcite::ui::Skin made = skins::read("niski").get();
 
     for (const Colors level : {Colors::ansi, Colors::palette, Colors::rgb}) {
         made.colors(level);
@@ -258,7 +258,7 @@ TRIAL("Appearance: a glyph with an ASCII and a unicode version") {
     planted("znaki", R"({"glyphs":{"twa.line.thin.across":{"ascii":"-","unicode":"═"},
         "twa.scroll.up":"^"}})");
 
-    talcite::ui::Skin made = skins::read("znaki").await();
+    talcite::ui::Skin made = skins::read("znaki").get();
 
     same(made.glyph("talcite.line.thin.across"), U'-');
     same(made.glyph("talcite.scroll.up"), U'^');
@@ -275,7 +275,7 @@ TRIAL("Appearance: a glyph longer than one character is rejected and mono is the
 
     planted("dlugi", R"({"glyphs":{"twa.scroll.up":"^^"}})");
 
-    talcite::ui::Skin made = skins::read("dlugi").await();
+    talcite::ui::Skin made = skins::read("dlugi").get();
 
     // A rejected glyph falls back to the layer below, which is `mono`, not talcite's built-in table,
     // which at this level would give U+25B2, a unicode character on a terminal without unicode.
@@ -293,15 +293,15 @@ TRIAL("Appearance: a user file with the built-in name covers it and the list has
 
     planted("mono", R"({"styles":{"twa.normal":{"foreground":"brightred"}}})");
 
-    same(skins::all().await().size(), std::size_t{1});
+    same(skins::all().get().size(), std::size_t{1});
 
-    same(skins::read("mono").await().style("talcite.normal").foreground, solid(255, 0, 0));
+    same(skins::read("mono").get().style("talcite.normal").foreground, solid(255, 0, 0));
 
     std::error_code why;
 
     stdfs::remove(skins::where() / "mono.json", why);
 
-    ought(skins::read("mono").await().style("talcite.normal").foreground.transparent);
+    ought(skins::read("mono").get().style("talcite.normal").foreground.transparent);
 }
 
 // The default twilight-dark is a file like any other: only the chosen skin is held in memory, and
@@ -309,11 +309,11 @@ TRIAL("Appearance: a user file with the built-in name covers it and the list has
 TRIAL("Appearance: the shipped twilight-dark has ASCII for every glyph and three color levels for the background") {
     fresh();
 
-    threw((void)skins::read("twilight-dark").await());
+    threw((void)skins::read("twilight-dark").get());
 
     shipped("twilight-dark");
 
-    talcite::ui::Skin made = skins::read("twilight-dark").await();
+    talcite::ui::Skin made = skins::read("twilight-dark").get();
 
     same(made.lines(talcite::ui::Border::thin).across, U'-');
     same(made.lines(talcite::ui::Border::twin).upright, U'#');
@@ -341,7 +341,7 @@ TRIAL("Appearance: twilight-dark has dark messages and controls and a violet sel
 
     shipped("twilight-dark");
 
-    talcite::ui::Skin made = skins::read("twilight-dark").await();
+    talcite::ui::Skin made = skins::read("twilight-dark").get();
 
     made.colors(Colors::rgb);
 
@@ -373,7 +373,7 @@ TRIAL("Appearance: mono lies under every skin, not talcite's built-in one") {
 
     planted("niepelna", R"({"styles":{"twa.normal":{"foreground":"white"}}})");
 
-    talcite::ui::Skin made = skins::read("niepelna").await();
+    talcite::ui::Skin made = skins::read("niepelna").get();
 
     made.colors(Colors::rgb);
 
@@ -405,7 +405,7 @@ TRIAL("Appearance: a glyph with only unicode takes its ASCII version from mono")
 
     planted("sam-unicode", R"({"glyphs":{"twa.scroll.up":{"unicode":"◆"}}})");
 
-    talcite::ui::Skin made = skins::read("sam-unicode").await();
+    talcite::ui::Skin made = skins::read("sam-unicode").get();
 
     same(made.glyph("talcite.scroll.up"), U'^');
 
@@ -422,7 +422,7 @@ TRIAL("Appearance: a talcite. key written directly beats the one derived from tw
 
     planted("jawny", R"({"styles":{"talcite.frame":{"foreground":"red"},"twa.frame":{"foreground":"blue"}}})");
 
-    talcite::ui::Skin made = skins::read("jawny").await();
+    talcite::ui::Skin made = skins::read("jawny").get();
 
     made.colors(Colors::rgb);
 
@@ -448,7 +448,7 @@ TRIAL("Appearance: shipped skins stay within ASCII on a terminal without unicode
 
         shipped(name);
 
-        const talcite::ui::Skin made = skins::read(name).await();
+        const talcite::ui::Skin made = skins::read(name).get();
 
         std::ifstream input{file.path(), std::ios::binary};
 
@@ -495,7 +495,7 @@ TRIAL("Appearance: shipped skins dim menu items and key-bar fields with a visibl
 
         shipped(name);
 
-        talcite::ui::Skin made = skins::read(name).await();
+        talcite::ui::Skin made = skins::read(name).get();
 
         for (const Colors level : {Colors::ansi, Colors::palette, Colors::rgb}) {
             made.colors(level);
@@ -522,7 +522,7 @@ TRIAL("Appearance: shipped skins dim menu items and key-bar fields with a visibl
 
     ought(seen > 20);
 
-    talcite::ui::Skin plain = skins::read("mono").await();
+    talcite::ui::Skin plain = skins::read("mono").get();
 
     ought(plain.style("talcite.menu.disabled").faint);
     ought(plain.style("talcite.legend.disabled").faint);
@@ -545,7 +545,7 @@ TRIAL("Appearance: shipped skins set a text field off from its window") {
 
         shipped(name);
 
-        talcite::ui::Skin made = skins::read(name).await();
+        talcite::ui::Skin made = skins::read(name).get();
 
         for (const Colors level : {Colors::ansi, Colors::palette, Colors::rgb}) {
             made.colors(level);

@@ -108,7 +108,7 @@ std::vector<Friend> stored_agreed(const stdfs::path& state) {
     std::vector<Friend> made;
 
     static_cast<void>(eventually([&made, &state] {
-        made = recalled_friends(state, twa::codecs::json()).await();
+        made = recalled_friends(state, twa::codecs::json()).get();
 
         return made.size() == 1 && made.front().key.size() == friend_key_size && made.front().code.word.empty();
     }));
@@ -120,7 +120,7 @@ std::vector<Friend> stored_agreed(const stdfs::path& state) {
 template <typename T>
 std::string failure(talcite::Promise<T> one) {
     try {
-        static_cast<void>(one.timeout(patience).await());
+        static_cast<void>(std::move(one).timeout(patience).get());
     } catch (const std::exception& why) {
         return why.what();
     }
@@ -256,9 +256,9 @@ TRIAL("Friends: saving keeps the key and the word apart, and without secrets a r
 
     crooked.id = "krzywy";
 
-    kept_friends(folder, json, {agreed, crooked, asking, agreed}).await();
+    kept_friends(folder, json, {agreed, crooked, asking, agreed}).get();
 
-    same(recalled_friends(folder, json).await(), (std::vector<Friend>{agreed, asking}));
+    same(recalled_friends(folder, json).get(), (std::vector<Friend>{agreed, asking}));
 
     // The file is closed before the next save; on Windows an open file cannot be replaced.
     const std::string plain = [&folder] {
@@ -279,7 +279,7 @@ TRIAL("Friends: saving keeps the key and the word apart, and without secrets a r
 
     stdfs::remove(folder / "friend-secrets.json");
 
-    const std::vector<Friend> lost = recalled_friends(folder, json).await();
+    const std::vector<Friend> lost = recalled_friends(folder, json).get();
 
     same(lost.size(), std::size_t{2});
 
@@ -293,14 +293,14 @@ TRIAL("Friends: saving keeps the key and the word apart, and without secrets a r
     Friend named = agreed;
 
     named.name = std::string(300, 'a');
-    kept_friends(folder, json, {named}).await();
+    kept_friends(folder, json, {named}).get();
 
     {
         std::ofstream{folder / "friend-secrets.json", std::ios::binary}
             << text(hidden(json, 1, {{agreed.id + "/key", talcite::base64(talcite::random(16))}}));
     }
 
-    const std::vector<Friend> shortened = recalled_friends(folder, json).await();
+    const std::vector<Friend> shortened = recalled_friends(folder, json).get();
 
     same(shortened.size(), std::size_t{1});
 
@@ -313,11 +313,11 @@ TRIAL("Friends: saving keeps the key and the word apart, and without secrets a r
     std::ofstream{folder / "friends.json", std::ios::binary}
         << text(encoded(json, Value{Object{{"version", Value{std::int64_t{2}}}, {"friends", Value{talcite::json::Array{described(named)}}}}}));
 
-    ought(recalled_friends(folder, json).await().empty());
+    ought(recalled_friends(folder, json).get().empty());
 
     std::ofstream{folder / "friends.json", std::ios::binary} << "{zepsute";
 
-    ought(recalled_friends(folder, json).await().empty());
+    ought(recalled_friends(folder, json).get().empty());
 }
 
 // How to reach the other side: the given addresses, and on request also the beacon on the local
@@ -341,8 +341,8 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
 
     const std::string dead = talcite::net::Address::loopback(talcite::net::Family::four, 9).spelled();
 
-    const std::vector<talcite::net::Address> only = whereabouts({dead}, code.label, false, how, twa::codecs::json()).await();
-    const std::vector<talcite::net::Address> also = whereabouts({dead, dead}, code.label, true, how, twa::codecs::json()).await();
+    const std::vector<talcite::net::Address> only = whereabouts({dead}, code.label, false, how, twa::codecs::json()).get();
+    const std::vector<talcite::net::Address> also = whereabouts({dead, dead}, code.label, true, how, twa::codecs::json()).get();
 
     same(only.size(), std::size_t{1});
     same(also.size(), std::size_t{2});
@@ -352,7 +352,7 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
     ought(giver.asked("pause", Object{{"invitation", Value{invitation}}}).ok.has_value());
 
     try {
-        static_cast<void>(visited({giver.address()}, code, "komputer-ani", how, twa::codecs::json()).await());
+        static_cast<void>(visited({giver.address()}, code, "komputer-ani", how, twa::codecs::json()).get());
         ought(false);
     } catch (const Refused&) {
         ought(false);
@@ -361,7 +361,7 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
     }
 
     try {
-        static_cast<void>(visited({}, code, "komputer-ani", how, twa::codecs::json()).await());
+        static_cast<void>(visited({}, code, "komputer-ani", how, twa::codecs::json()).get());
         ought(false);
     } catch (const Refused&) {
         ought(false);
@@ -571,7 +571,7 @@ TRIAL("Friends: a request without the other side waits and keeps the daemon up w
         std::thread door{[&gate, &knocks, &going] {
             while (going.load()) {
                 try {
-                    talcite::net::Stream one = gate.accept(talcite::net::Patience{100}).await();
+                    talcite::net::Stream one = gate.accept(talcite::net::Patience{100}).get();
 
                     ++knocks;
                     one.close();
@@ -648,7 +648,7 @@ TRIAL("Friends: a call also seeks with the beacon, one at a time, and a refusal 
         befriended(giver, coined(Alphabet::mixed, {}), talcite::net::Address::loopback(talcite::net::Family::four, 9).spelled(), "Nikt");
 
     ought(decent_friend_id(waiting));
-    ought(whereabouts({}, friend_label(waiting), false, how, twa::codecs::json()).await().empty());
+    ought(whereabouts({}, friend_label(waiting), false, how, twa::codecs::json()).get().empty());
 
     // The mark of a waiting request does not open a friend's talk; there is no key yet.
     same(refusal(Visit::called(giver.address(), Kin{waiting, talcite::random(friend_key_size)}, "obcy-komputer", ciphers(),
@@ -709,12 +709,12 @@ TRIAL("Friends: a malformed request, a short key half, a mark already taken and 
     const std::string id = friend_id();
     const std::string misunderstood = "The other side did not understand: bad.";
 
-    Visit visit = giver.visit(code).timeout(patience).await();
+    Visit visit = giver.visit(code).timeout(patience).get();
 
     same(failure(visit.befriend(id, talcite::random(friend_key_size / 2), Bearings{})), misunderstood);
     ought(friends_of(giver).empty());
 
-    const Befriended got = visit.befriend(id, talcite::random(friend_key_size), Bearings{}).timeout(patience).await();
+    const Befriended got = visit.befriend(id, talcite::random(friend_key_size), Bearings{}).timeout(patience).get();
 
     same(got.half.size(), friend_key_size);
     same(failure(visit.befriend(id, talcite::random(friend_key_size), Bearings{})), misunderstood);
@@ -725,7 +725,7 @@ TRIAL("Friends: a malformed request, a short key half, a mark already taken and 
     // A greeting with both an invitation label and a friendship mark is refused; neither is chosen.
     const twa::codecs::Json json = twa::codecs::json();
 
-    talcite::net::Stream stream = talcite::net::Stream::connect(giver.address(), patience).await();
+    talcite::net::Stream stream = talcite::net::Stream::connect(giver.address(), patience).get();
 
     greet(stream, json,
           Value{Object{{"versions", Value{talcite::json::Array{Value{wire_version}, Value{wire_version}}}},
@@ -733,7 +733,7 @@ TRIAL("Friends: a malformed request, a short key half, a mark already taken and 
                        {"friend", Value{id}},
                        {"person", Value{"komputer-ani"}}}},
           patience)
-        .await();
+        .get();
 
-    same(text_of(talcite::json::member(greeted(stream, json, patience).await(), "refused")), std::string{"bad"});
+    same(text_of(talcite::json::member(greeted(stream, json, patience).get(), "refused")), std::string{"bad"});
 }

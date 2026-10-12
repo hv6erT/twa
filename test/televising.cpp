@@ -67,7 +67,7 @@ public:
             }
         }
 
-        return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
+        return talcite::ready(talcite::net::Response(got));
     }
 
     std::vector<talcite::net::Request> requests;
@@ -144,7 +144,7 @@ TRIAL("TVmaze: a series search gives candidates") {
 
     stage.web->said("/search/shows?q=The%20Wire", {answer(200, searched)});
 
-    const std::vector<Candidate> found = stage.source->seek(series("The Wire"), polish).await();
+    const std::vector<Candidate> found = stage.source->seek(series("The Wire"), polish).get();
 
     same(stage.web->requests.size(), std::size_t{1});
     same(stage.web->requests.front().url.host, std::string{"api.tvmaze.com"});
@@ -184,8 +184,8 @@ TRIAL("TVmaze: a series search gives candidates") {
 
     film.kind = Kind::movie;
 
-    ought(stage.source->seek(film, polish).await().empty());
-    ought(stage.source->seek(series(""), polish).await().empty());
+    ought(stage.source->seek(film, polish).get().empty());
+    ought(stage.source->seek(series(""), polish).get().empty());
     same(stage.web->requests.size(), std::size_t{1});
     ought(stage.source->suits(Kind::series));
     ought(!stage.source->suits(Kind::movie));
@@ -209,7 +209,7 @@ TRIAL("TVmaze: details with the cast") {
         {"person": {"name": "Idris Elba", "image": null}, "character": null})" + crowd + R"(
       ]}})")});
 
-    const Card card = stage.source->detail(wire(), polish).await();
+    const Card card = stage.source->detail(wire(), polish).get();
 
     const auto& cast = *card.description.get<std::vector<Actor>>(Trait::cast);
 
@@ -228,7 +228,7 @@ TRIAL("TVmaze: a series from a live recording, the episode runtime") {
 
     stage.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "language": "English", "genres": ["Drama", "Crime"], "status": "Ended", "runtime": 60, "averageRuntime": 60, "premiered": "2002-06-02", "ended": "2008-03-09", "network": {"name": "HBO", "country": {"name": "United States"}}, "webChannel": null, "externals": {"imdb": "tt0306414", "thetvdb": 79126}, "summary": "<p>The first season of <b>The Wire</b> (2002) concentrated on the often-futile efforts of police to infiltrate a West Baltimore drug ring headed by Avon Barksda</p>", "_embedded": {"cast": [{"person": {"name": "Lance Reddick"}, "character": {"name": "Lt. Cedric Daniels"}}, {"person": {"name": "Sonja Sohn"}, "character": {"name": "Det. Shakima \"Kima\" Greggs"}}]}})json")});
 
-    const Card card = stage.source->detail(wire(), polish).await();
+    const Card card = stage.source->detail(wire(), polish).get();
 
     same(card.identity.title, std::string{"The Wire"});
     same(card.identity.years, (Years{2002, 2008}));
@@ -241,14 +241,14 @@ TRIAL("TVmaze: a series from a live recording, the episode runtime") {
     uneven.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "premiered": "2002-06-02",
         "runtime": null, "averageRuntime": 58})json")});
 
-    same(*uneven.source->detail(wire(), polish).await().description.get<std::chrono::minutes>(Trait::runtime),
+    same(*uneven.source->detail(wire(), polish).get().description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{58});
 
     Stage none;
 
     none.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "runtime": 0})json")});
 
-    ought(none.source->detail(wire(), polish).await().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
+    ought(none.source->detail(wire(), polish).get().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
 }
 
 // Episodes come from one list per series: two seasons are one request. An episode without a number
@@ -260,8 +260,8 @@ TRIAL("TVmaze: the episodes of a season from one list per series") {
 
     stage.web->said("/shows/179/episodes", {answer(200, episodes)});
 
-    const std::vector<Card> first = stage.source->episodes(wire(), 1, polish).await();
-    const std::vector<Card> second = stage.source->episodes(wire(), 2, polish).await();
+    const std::vector<Card> first = stage.source->episodes(wire(), 1, polish).get();
+    const std::vector<Card> second = stage.source->episodes(wire(), 2, polish).get();
 
     same(stage.web->requests.size(), std::size_t{1});
     same(first.size(), std::size_t{2});
@@ -282,7 +282,7 @@ TRIAL("TVmaze: the episodes of a season from one list per series") {
 
     other.id = "181";
 
-    ought(stage.source->episodes(other, 0, polish).await().empty());
+    ought(stage.source->episodes(other, 0, polish).get().empty());
     same(stage.web->requests.size(), std::size_t{1});
 }
 
@@ -292,7 +292,7 @@ TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
     Stage stage;
 
     try {
-        (void)stage.source->detail(wire(), polish).await();
+        (void)stage.source->detail(wire(), polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {
@@ -301,12 +301,12 @@ TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
 
     stage.web->said("/search/shows?q=Lost", {answer(429, "{}"), answer(200, "[]")});
 
-    ought(stage.source->seek(series("Lost"), polish).await().empty());
+    ought(stage.source->seek(series("Lost"), polish).get().empty());
 
     stage.web->said("/search/shows?q=Odd", {answer(200, "{}")});
 
     try {
-        (void)stage.source->seek(series("Odd"), polish).await();
+        (void)stage.source->seek(series("Odd"), polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {
@@ -320,7 +320,7 @@ TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
     other.id = "180";
 
     try {
-        (void)stage.source->episodes(other, 1, polish).await();
+        (void)stage.source->episodes(other, 1, polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {
@@ -330,7 +330,7 @@ TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
     stage.web->said("/search/shows?q=Bad", {answer(200, "nie JSON")});
 
     try {
-        (void)stage.source->seek(series("Bad"), polish).await();
+        (void)stage.source->seek(series("Bad"), polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {
@@ -350,7 +350,7 @@ TRIAL("TVmaze: a poster from the image host, a foreign address is rejected") {
 
     one.poster = "https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg";
 
-    same(talcite::text(stage.source->poster(one).await()), std::string{"obraz"});
+    same(talcite::text(stage.source->poster(one).get()), std::string{"obraz"});
     same(stage.web->requests.front().url.host, std::string{"static.tvmaze.com"});
     ought(stage.web->requests.front().url.secure);
 
@@ -360,7 +360,7 @@ TRIAL("TVmaze: a poster from the image host, a foreign address is rejected") {
         one.poster = address;
 
         try {
-            (void)stage.source->poster(one).await();
+            (void)stage.source->poster(one).get();
 
             ought(false);
         } catch (const SourceTrouble& trouble) {

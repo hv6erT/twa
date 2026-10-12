@@ -11,7 +11,6 @@
 #include "talcite/address.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/stream.hpp"
-#include "talcite/time.hpp"
 #include "talcite/trouble.hpp"
 #include "twa/daemon.hpp"
 #include "twa/talk.hpp"
@@ -48,13 +47,11 @@ constexpr talcite::net::Patience connecting{2000};
 
 struct Link::Held {
     struct Waiting {
-        talcite::Promise<Answer>::Resolve resolve;
-        talcite::Reject reject;
+        talcite::Settle<Answer> settle;
     };
 
     struct Listening {
-        talcite::Promise<Value>::Resolve resolve;
-        talcite::Reject reject;
+        talcite::Settle<Value> settle;
     };
 
     Talk talk;
@@ -101,7 +98,7 @@ struct Link::Held {
                                               heard(held, std::move(*got));
                                               read(held);
                                           })
-                                          .fail([weak, mine](const std::exception& why) {
+                                          .recover([weak, mine](const std::exception& why) {
                                               const std::shared_ptr<Held> held = weak.lock();
 
                                               if (!held) return;
@@ -110,8 +107,7 @@ struct Link::Held {
                                               ended(held, std::make_exception_ptr(talcite::Trouble{why.what()}));
                                           });
 
-        self->flights.held(mine, next);
-        next.start();
+        self->flights.held(mine, std::move(next));
     }
 
     // An answer goes to whoever asked; an event goes to whoever waits for one, or to the queue. An
@@ -140,31 +136,35 @@ struct Link::Held {
 
             if (!made.ok && made.error.empty()) made.error = "bad";
 
-            asker->resolve(std::move(made));
+            (void)asker->settle.value(std::move(made));
 
             return;
         }
 
         if (talcite::json::member(got, "event") == nullptr) return;
 
-        std::optional<Listening> listener;
+        // A listener that gave up its promise takes nothing: the event goes to the next one, or to
+        // the queue.
+        for (;;) {
+            std::optional<Listening> listener;
 
-        {
-            const std::lock_guard<std::mutex> kept{self->guard};
+            {
+                const std::lock_guard<std::mutex> kept{self->guard};
 
-            if (self->listening.empty()) {
-                self->events.push_back(std::move(got));
+                if (self->listening.empty()) {
+                    self->events.push_back(std::move(got));
 
-                if (self->events.size() > events_kept) self->events.pop_front();
+                    if (self->events.size() > events_kept) self->events.pop_front();
 
-                return;
+                    return;
+                }
+
+                listener.emplace(std::move(self->listening.front()));
+                self->listening.pop_front();
             }
 
-            listener.emplace(std::move(self->listening.front()));
-            self->listening.pop_front();
+            if (listener->settle.value(got)) return;
         }
-
-        listener->resolve(std::move(got));
     }
 
     // Ends the conversation once: everyone waiting for an answer or an event is rejected with the
@@ -184,45 +184,43 @@ struct Link::Held {
             listeners.swap(self->listening);
         }
 
-        for (auto& [number, one] : askers) one.reject(why);
+        for (auto& [number, one] : askers) (void)one.settle.fail(why);
 
-        for (Listening& one : listeners) one.reject(why);
+        for (Listening& one : listeners) (void)one.settle.fail(why);
     }
 };
 
 namespace {
 
 // One knock: a conversation or nothing, never a rejection, since nobody listening is a result, not
-// a trouble. `all_settled` waits for the connection attempt to end whatever its outcome, and a
-// settled promise gives its result at once. The other side must be the same user: on older
-// Windows the daemon's address is a named pipe, and pipe names are shared by the whole machine,
-// so someone else could pretend to be the daemon, and invitation codes go to the daemon.
+// a trouble. `outcome` waits for the connection attempt to end whatever its result. The other side
+// must be the same user: on older Windows the daemon's address is a named pipe, and pipe names are
+// shared by the whole machine, so someone else could pretend to be the daemon, and invitation codes
+// go to the daemon.
 talcite::Promise<std::optional<talcite::net::Stream>> knocked(const stdfs::path& runtime) {
-    talcite::Promise<talcite::net::Stream> joining =
-        talcite::net::Stream::connect(talcite::net::Address::local(talcite::fs::to_string(socket_in(runtime))), connecting);
+    return talcite::net::Stream::connect(talcite::net::Address::local(talcite::fs::to_string(socket_in(runtime))), connecting)
+        .outcome()
+        .then([](talcite::Outcome<talcite::net::Stream> got) -> std::optional<talcite::net::Stream> {
+            if (!got.ok()) return std::nullopt;
 
-    return talcite::Promise<void>::all_settled(joining).then([joining]() mutable -> std::optional<talcite::net::Stream> {
-        try {
-            talcite::net::Stream made = joining.await();
+            talcite::net::Stream made = std::move(got).value();
 
             if (ours(made.kindred())) return made;
 
             made.close();
-        } catch (const std::exception&) {
-        }
 
-        return std::nullopt;
-    });
+            return std::nullopt;
+        });
 }
 
 // Knocks every `knocking` until the daemon answers, and fails once `until` has passed.
 talcite::Promise<Link> waited(stdfs::path runtime, codecs::Json json, std::chrono::steady_clock::time_point until) {
     return Link::reached(runtime, json).then([runtime, json, until](std::optional<Link> got) -> talcite::Promise<Link> {
-        if (got) return talcite::Promise<Link>{[one = std::move(*got)](auto resolve, auto) { resolve(one); }};
+        if (got) return talcite::ready(Link(std::move(*got)));
 
         if (std::chrono::steady_clock::now() >= until) throw talcite::Trouble{"twad did not answer."};
 
-        return talcite::Time::later(knocking).then([runtime, json, until] { return waited(runtime, json, until); });
+        return talcite::later(knocking).then([runtime, json, until] { return waited(runtime, json, until); });
     });
 }
 
@@ -248,7 +246,7 @@ talcite::Promise<Link> Link::summoned(stdfs::path runtime, codecs::Json json, ta
                                       std::chrono::milliseconds patience) {
     return reached(runtime, json)
         .then([runtime, json, daemon = std::move(daemon), patience](std::optional<Link> got) -> talcite::Promise<Link> {
-            if (got) return talcite::Promise<Link>{[one = std::move(*got)](auto resolve, auto) { resolve(one); }};
+            if (got) return talcite::ready(Link(std::move(*got)));
 
             const auto until = std::chrono::steady_clock::now() + patience;
 
@@ -262,36 +260,32 @@ talcite::Promise<Link> Link::summoned(stdfs::path runtime, codecs::Json json, ta
 talcite::Promise<Answer> Link::asked(std::string ask, Object with) const {
     const std::shared_ptr<Held> self = held_;
 
-    return talcite::Promise<Answer>{[self, ask = std::move(ask), with = std::move(with)](auto resolve, auto reject) mutable {
-        if (!self) {
-            reject("The link to twad is closed.");
+    if (!self) return talcite::failed<Answer>(std::make_exception_ptr(talcite::Rejected{"The link to twad is closed."}));
 
-            return;
-        }
+    talcite::Promise<Answer> made;
+    std::int64_t number = 0;
 
-        std::int64_t number = 0;
+    {
+        const std::lock_guard<std::mutex> kept{self->guard};
 
-        {
-            const std::lock_guard<std::mutex> kept{self->guard};
+        if (self->over) return talcite::failed<Answer>(self->why);
 
-            if (self->over) {
-                reject(self->why);
+        auto [promise, settle] = talcite::promised<Answer>();
 
-                return;
-            }
+        made = std::move(promise);
+        number = ++self->numbered;
+        self->waiting.emplace(number, Held::Waiting{std::move(settle)});
+    }
 
-            number = ++self->numbered;
-            self->waiting.emplace(number, Held::Waiting{std::move(resolve), reject});
-        }
+    Object message{{"id", Value{number}}, {"ask", Value{std::move(ask)}}};
 
-        Object message{{"id", Value{number}}, {"ask", Value{ask}}};
+    for (Member& one : with) message.push_back(std::move(one));
 
-        for (Member& one : with) message.push_back(std::move(one));
+    // A failed write breaks the conversation, and its end rejects this request; there is nothing
+    // to do here. The frame goes out whether or not anyone keeps this promise.
+    static_cast<void>(self->talk.said(Value{std::move(message)}));
 
-        // A failed write breaks the conversation, and its end rejects this request; there is
-        // nothing to do here.
-        static_cast<void>(self->talk.said(Value{std::move(message)}));
-    }};
+    return made;
 }
 
 // The next event from the daemon: from the queue when one waits there, otherwise the next one to
@@ -299,37 +293,25 @@ talcite::Promise<Answer> Link::asked(std::string ask, Object with) const {
 talcite::Promise<Value> Link::told() const {
     const std::shared_ptr<Held> self = held_;
 
-    return talcite::Promise<Value>{[self](auto resolve, auto reject) {
-        if (!self) {
-            reject("The link to twad is closed.");
+    if (!self) return talcite::failed<Value>(std::make_exception_ptr(talcite::Rejected{"The link to twad is closed."}));
 
-            return;
-        }
+    const std::lock_guard<std::mutex> kept{self->guard};
 
-        std::unique_lock<std::mutex> kept{self->guard};
+    if (!self->events.empty()) {
+        Value one = std::move(self->events.front());
 
-        if (!self->events.empty()) {
-            Value one = std::move(self->events.front());
+        self->events.pop_front();
 
-            self->events.pop_front();
-            kept.unlock();
+        return talcite::ready(std::move(one));
+    }
 
-            resolve(std::move(one));
+    if (self->over) return talcite::failed<Value>(self->why);
 
-            return;
-        }
+    auto [made, settle] = talcite::promised<Value>();
 
-        if (self->over) {
-            const std::exception_ptr why = self->why;
+    self->listening.push_back(Held::Listening{std::move(settle)});
 
-            kept.unlock();
-            reject(why);
-
-            return;
-        }
-
-        self->listening.push_back(Held::Listening{std::move(resolve), reject});
-    }};
+    return std::move(made);
 }
 
 // Closes the conversation and lets go of it; the link is closed afterwards.

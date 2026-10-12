@@ -4,7 +4,9 @@
 #include <charconv>
 #include <deque>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -26,6 +28,34 @@ namespace {
 // the server counts the requests of a key or an address, not of one thread. `next` is the earliest
 // moment of the next start, for services that want requests spaced out (`spacing`; MusicBrainz and
 // ListenBrainz allow one per second).
+struct Lane;
+
+using Shared = std::shared_ptr<Lane>;
+
+void left(const Shared& held);
+
+// A place in the queue, from the moment it is granted. Letting go of it gives the place back, so a
+// place handed to a request that has meanwhile been cancelled, or whose chain never gets to use it,
+// still comes back to the queue.
+class Slot {
+public:
+    explicit Slot(Shared held) : held_(std::move(held)) {}
+
+    Slot(Slot&& other) noexcept = default;
+    Slot& operator=(Slot&& other) = delete;
+
+    Slot(const Slot&) = delete;
+    Slot& operator=(const Slot&) = delete;
+
+    // Gives the place back, unless it has moved on to another slot.
+    ~Slot() {
+        if (held_) left(held_);
+    }
+
+private:
+    Shared held_;
+};
+
 struct Lane {
     Lane(talcite::Seam<shelf::Fetcher> given, Pace paced) : fetcher(std::move(given)), pace(paced) {}
 
@@ -34,51 +64,57 @@ struct Lane {
 
     std::mutex guard;
     std::size_t busy = 0;
-    std::deque<talcite::Promise<void>::Resolve> waiting;
+    std::deque<talcite::Settle<Slot>> waiting;
     std::chrono::steady_clock::time_point quiet{};
     std::chrono::steady_clock::time_point next{};
 };
 
-using Shared = std::shared_ptr<Lane>;
+// Takes a place in the queue: at once while fewer than `together` requests are in flight, otherwise
+// when `left` hands a freed place over.
+talcite::Promise<Slot> entered(const Shared& held) {
+    {
+        const std::lock_guard<std::mutex> locked{held->guard};
 
-// Takes a place in the queue: resolves at once while fewer than `together` requests are in flight,
-// otherwise when `left` hands the freed place over.
-talcite::Promise<void> entered(const Shared& held) {
-    return talcite::Promise<void>{[held](auto resolve, auto) {
+        if (held->busy >= std::max<std::size_t>(held->pace.together, 1)) {
+            auto [made, settle] = talcite::promised<Slot>();
+
+            held->waiting.push_back(std::move(settle));
+
+            return std::move(made);
+        }
+
+        ++held->busy;
+    }
+
+    return talcite::ready(Slot{held});
+}
+
+// Gives the place back: hands it to the first waiting request that still wants it, or lowers the
+// count of requests in flight when nobody waits. A request cancelled while waiting is passed over;
+// one cancelled just as the place reaches it lets go of the place, which comes back here.
+void left(const Shared& held) {
+    for (;;) {
+        std::optional<talcite::Settle<Slot>> next;
+
         {
             const std::lock_guard<std::mutex> locked{held->guard};
 
-            if (held->busy >= std::max<std::size_t>(held->pace.together, 1)) {
-                held->waiting.push_back(std::move(resolve));
+            if (held->waiting.empty()) {
+                --held->busy;
 
                 return;
             }
 
-            ++held->busy;
-        }
-
-        resolve();
-    }};
-}
-
-// Gives the place back: wakes the first waiting request, which takes the place over, or lowers the
-// count of requests in flight when nobody waits.
-void left(const Shared& held) {
-    talcite::Promise<void>::Resolve next;
-
-    {
-        const std::lock_guard<std::mutex> locked{held->guard};
-
-        if (held->waiting.empty()) {
-            --held->busy;
-        } else {
-            next = std::move(held->waiting.front());
-
+            next.emplace(std::move(held->waiting.front()));
             held->waiting.pop_front();
         }
-    }
 
-    if (next) next();
+        if (next->stop().stopped()) continue;
+
+        (void)next->value(Slot{held});
+
+        return;
+    }
 }
 
 // Waits until the hold is over, if there is one, and until the spacing after the previous start has
@@ -98,11 +134,11 @@ talcite::Promise<void> quieted(const Shared& held) {
         if (until <= now) {
             held->next = now + held->pace.spacing;
 
-            return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+            return talcite::ready();
         }
     }
 
-    return talcite::Time::later(std::chrono::ceil<std::chrono::milliseconds>(until - now)).then([held] { return quieted(held); });
+    return talcite::later(std::chrono::ceil<std::chrono::milliseconds>(until - now)).then([held] { return quieted(held); });
 }
 
 // Holds off every request of the queue for `much` from now, unless a longer hold is already set.
@@ -136,18 +172,22 @@ constexpr std::chrono::seconds longest_hold{30};
 // refusal, goes back to the source, which knows itself what its 401 or 404 means.
 talcite::Promise<talcite::net::Response> tried(const Shared& held, talcite::net::Request request, int attempt) {
     return entered(held)
-        .then([held] { return quieted(held); })
-        .then([held, request] {
-            return request.method == "POST" ? held->fetcher.provider().post(request) : held->fetcher.provider().get(request);
+        .then([held, request](Slot slot) {
+            const auto kept = std::make_shared<std::optional<Slot>>(std::move(slot));
+
+            return quieted(held)
+                .then([held, request] {
+                    return request.method == "POST" ? held->fetcher.provider().post(request)
+                                                    : held->fetcher.provider().get(request);
+                })
+                .finally([kept] { kept->reset(); });
         })
-        .finally([held] { left(held); })
         .then([held, request, attempt](talcite::net::Response got) -> talcite::Promise<talcite::net::Response> {
             const bool again = got.status == 429 || got.status >= 500;
             const std::chrono::milliseconds hold = again ? waited(got, held->pace.pause, attempt) : std::chrono::milliseconds{0};
 
             if (!again || attempt >= held->pace.attempts || hold > longest_hold)
-                return talcite::Promise<talcite::net::Response>{
-                    [got = std::move(got)](auto resolve, auto) mutable { resolve(std::move(got)); }};
+                return talcite::ready(talcite::net::Response(std::move(got)));
 
             hushed(held, hold);
 

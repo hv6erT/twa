@@ -18,7 +18,6 @@
 #include "twa/lang.hpp"
 #include "dialogs.hpp"
 #include "menus.hpp"
-#include "promises.hpp"
 #include "shell.hpp"
 
 // The command line under the panels, as in Midnight Commander. Typing over a panel goes into it, and
@@ -378,11 +377,7 @@ void Panels::Commands::ran(Panels& panels, const std::string& line) {
 
                         if (!there.empty() && there != where) panels.revisit(there);
                     })
-                    .fail([&panels](const std::exception& why) {
-                        if (cancelled(why)) return;
-
-                        failed(*panels.modals_, why.what());
-                    }),
+                    .recover([&panels](const std::exception& why) { failed(*panels.modals_, why.what()); }),
                 {});
 }
 

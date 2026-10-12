@@ -25,30 +25,26 @@ namespace twa::shelf {
 // A POST with the request's body (GraphQL services ask that way). A fetcher that only fetches
 // refuses it, so a source that needs it reports a broken exchange instead of sending a GET.
 talcite::Promise<talcite::net::Response> Fetcher::post(talcite::net::Request) {
-    return talcite::Promise<talcite::net::Response>{[](auto, auto reject) {
-        reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "This fetcher does not send POST."}));
-    }};
+    return talcite::failed<talcite::net::Response>(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "This fetcher does not send POST."}));
 }
 
 // A download of the answer's body into a file (a data set of hundreds of megabytes). A fetcher that
 // only fetches refuses it, as it refuses a POST.
 talcite::Promise<talcite::net::Response> Fetcher::save(talcite::net::Request, std::filesystem::path) {
-    return talcite::Promise<talcite::net::Response>{[](auto, auto reject) {
-        reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "This fetcher does not download into files."}));
-    }};
+    return talcite::failed<talcite::net::Response>(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "This fetcher does not download into files."}));
 }
 
 // Candidates by a database id the item already carries (an IMDb id from the release's NFO). A
 // source that cannot look ids up answers with an empty list, and the title search goes on.
 talcite::Promise<std::vector<Candidate>> Source::identified(std::map<std::string, std::string>, Tongue) {
-    return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+    return talcite::ready(std::vector<Candidate>{});
 }
 
 // A source that does not know series does not know their episodes either, so by default it answers
 // with an empty list rather than a refusal: missing episodes are not a fault of the source, only
 // the limit of what it can do.
 talcite::Promise<std::vector<Card>> Source::episodes(Candidate, int, Tongue) {
-    return talcite::Promise<std::vector<Card>>{[](auto resolve, auto) { resolve(std::vector<Card>{}); }};
+    return talcite::ready(std::vector<Card>{});
 }
 
 // Completion by identifier: a source that does not search, or searches for something else, can add
@@ -58,7 +54,7 @@ bool Source::knows(const Card&) const { return false; }
 
 // What the source adds to a card it knows; by default an empty description.
 talcite::Promise<Description> Source::added(Card, Tongue) {
-    return talcite::Promise<Description>{[](auto resolve, auto) { resolve(Description{}); }};
+    return talcite::ready(Description{});
 }
 
 // Picture by identifier: a source that keeps pictures under the card's identifiers (Cover Art
@@ -78,15 +74,13 @@ bool Source::stocks() const { return false; }
 // The state of the local base: when it was made and how many entries it holds; nothing made means
 // there is none. A source without a base has none.
 talcite::Promise<Stock> Source::stock() {
-    return talcite::Promise<Stock>{[](auto resolve, auto) { resolve(Stock{}); }};
+    return talcite::ready(Stock{});
 }
 
 // Builds the local base anew, reporting the progress in `progress`; the old base serves until the
 // new one is whole. A source without a base refuses.
 talcite::Promise<Stock> Source::restocked(Tongue, std::shared_ptr<Stocking>) {
-    return talcite::Promise<Stock>{[](auto, auto reject) {
-        reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::refused, "This source keeps no local base."}));
-    }};
+    return talcite::failed<Stock>(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::refused, "This source keeps no local base."}));
 }
 
 // The progress of building a local base, written by the source's work on the pool and read by the
@@ -102,8 +96,8 @@ void Stocking::stepped(Step step, std::size_t part, std::size_t parts) {
     share_ = 0;
 }
 
-// The download whose progress stands for the share, or nothing once it is over.
-void Stocking::watched(std::optional<talcite::Promise<talcite::net::Response>> download) {
+// The download whose progress stands for the share, or an empty one once it is over.
+void Stocking::watched(talcite::SharedPromise<talcite::net::Response> download) {
     const std::lock_guard<std::mutex> held{guard_};
 
     download_ = std::move(download);
@@ -141,7 +135,7 @@ std::size_t Stocking::parts() const {
 double Stocking::share() const {
     const std::lock_guard<std::mutex> held{guard_};
 
-    return download_ ? download_->progress() : share_;
+    return download_ ? download_.progress().fraction() : share_;
 }
 
 namespace {
@@ -251,7 +245,7 @@ public:
 private:
     // An already resolved promise, used as the start of a chain moved onto the loop.
     [[nodiscard]] static talcite::Promise<void> arrived() {
-        return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+        return talcite::ready();
     }
 
     Settings* settings_;

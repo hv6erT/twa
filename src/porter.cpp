@@ -29,8 +29,10 @@ public:
             .then([inside, lasting](const talcite::net::Router& router) {
                 return router.open(talcite::net::Carrier::tcp, inside, lasting);
             })
-            .fail([weak](const std::exception&) {
+            .recover([weak](const std::exception&) -> talcite::net::Opening {
                 if (const std::shared_ptr<Routed> self = weak.lock()) self->forgotten();
+
+                throw;
             });
     }
 
@@ -48,7 +50,7 @@ private:
             const std::scoped_lock hold{guard_};
 
             if (router_)
-                return talcite::Promise<talcite::net::Router>{[router = *router_](auto resolve, auto) { resolve(router); }};
+                return talcite::ready(talcite::net::Router(*router_));
         }
 
         const std::weak_ptr<Routed> weak = weak_from_this();

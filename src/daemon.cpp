@@ -185,17 +185,17 @@ public:
     // `Ending::failed` when anything else goes wrong, `Ending::finished` when the daemon may run.
     [[nodiscard]] Ending opened() {
         try {
-            talcite::fs::make_folder(place_.runtime).await();
+            talcite::fs::make_folder(place_.runtime).get();
 
-            std::optional<talcite::Claim> claim = talcite::Claim::taken(lock_in(place_.runtime)).await();
+            std::optional<talcite::Claim> claim = talcite::Claim::taken(lock_in(place_.runtime)).get();
 
             if (!claim) return Ending::already;
 
             claim_ = std::move(*claim);
-            invitations_ = recalled(place_.state, json_).await();
-            fetches_ = recalled_fetches(place_.state, json_).await();
-            friendships_.recalled(recalled_friends(place_.state, json_).await());
-            boxes_.recalled(recalled_boxes(place_.state, json_).await());
+            invitations_ = recalled(place_.state, json_).get();
+            fetches_ = recalled_fetches(place_.state, json_).get();
+            friendships_.recalled(recalled_friends(place_.state, json_).get());
+            boxes_.recalled(recalled_boxes(place_.state, json_).get());
             gate_ = talcite::net::Listener{talcite::net::Address::local(talcite::fs::to_string(socket_in(place_.runtime)))};
 
             if (serving_) {
@@ -221,7 +221,7 @@ public:
     [[nodiscard]] Server started(Serving how) {
         if (how.where.port() != 0) return Server{*this, std::move(how), json_, loop_};
 
-        if (const std::optional<std::uint16_t> before = recalled_port(place_.state, json_).await()) {
+        if (const std::optional<std::uint16_t> before = recalled_port(place_.state, json_).get()) {
             Serving there = how;
 
             there.where.port(*before);
@@ -234,7 +234,7 @@ public:
 
         Server made{*this, std::move(how), json_, loop_};
 
-        kept_port(place_.state, json_, made.mine().port()).await();
+        kept_port(place_.state, json_, made.mine().port()).get();
 
         return made;
     }
@@ -267,14 +267,12 @@ public:
         friendships_.close();
 
         // Replies the callers were waiting for will no longer arrive; the talks are closed below.
-        for (auto& [number, one] : replying_) one.cancel();
-
         replying_.clear();
 
         // Forgotten fetches are erased from disk completely before the daemon exits.
         for (talcite::Promise<void>& one : erasing_) {
             try {
-                one.timeout(std::chrono::milliseconds{10'000}).await();
+                std::move(one).timeout(std::chrono::milliseconds{10'000}).get();
             } catch (const std::exception&) {
             }
         }
@@ -334,15 +332,14 @@ private:
                                               self->welcomed(std::move(one));
                                               self->accepted();
                                           })
-                                          .fail([weak](const std::exception&) {
+                                          .recover([weak](const std::exception&) {
                                               // A gate that stopped accepting ends the daemon: without it
                                               // twa has no way to find it, and a second copy cannot start
                                               // while this one holds the lock.
                                               if (const std::shared_ptr<Daemon> self = weak.lock()) self->ending_ = true;
                                           });
 
-        accepting_.emplace(next);
-        next.start();
+        accepting_.emplace(std::move(next));
     }
 
     // Takes in a new caller if the system confirms it is the same user; anyone else is hung up on.
@@ -384,12 +381,11 @@ private:
                                               self->answered(number, *got);
                                               self->listened(number);
                                           })
-                                          .fail([weak, number](const std::exception&) {
+                                          .recover([weak, number](const std::exception&) {
                                               if (const std::shared_ptr<Daemon> self = weak.lock()) self->left(number);
                                           });
 
-        found->second->listening.emplace(next);
-        next.start();
+        found->second->listening.emplace(std::move(next));
     }
 
     // Closes the talk with a caller who left and forgets the caller.
@@ -584,10 +580,9 @@ private:
         if (ask == "quit" && !quitting_) {
             const std::weak_ptr<Daemon> weak = weak_from_this();
 
-            quitting_.emplace(talcite::Promise<void>::all_settled(sent).on(loop_).then([weak] {
+            quitting_.emplace(std::move(sent).outcome().on(loop_).then([weak](const talcite::Outcome<void>&) {
                 if (const std::shared_ptr<Daemon> self = weak.lock()) self->ending_ = true;
             }));
-            quitting_->start();
         }
     }
 
@@ -597,7 +592,8 @@ private:
         const std::weak_ptr<Daemon> weak = weak_from_this();
 
         talcite::Promise<void> next =
-            coming.on(loop_)
+            std::move(coming)
+                .on(loop_)
                 .then([weak, number, which, id](const Handled& got) {
                     const std::shared_ptr<Daemon> self = weak.lock();
 
@@ -606,7 +602,7 @@ private:
                     self->replied(number, id, got);
                     self->replying_.erase(which);
                 })
-                .fail([weak, number, which, id](const std::exception& why) {
+                .recover([weak, number, which, id](const std::exception& why) {
                     const std::shared_ptr<Daemon> self = weak.lock();
 
                     if (!self) return;
@@ -615,8 +611,7 @@ private:
                     self->replying_.erase(which);
                 });
 
-        replying_.emplace(which, next);
-        next.start();
+        replying_.emplace(which, std::move(next));
     }
 
     // Sends a late reply, if the caller is still there.
@@ -667,7 +662,7 @@ private:
                                           .then([weak] {
                                               if (const std::shared_ptr<Daemon> self = weak.lock()) self->resaved();
                                           })
-                                          .fail([weak](const std::exception& why) {
+                                          .recover([weak](const std::exception& why) {
                                               const std::shared_ptr<Daemon> self = weak.lock();
 
                                               if (!self) return;
@@ -677,8 +672,7 @@ private:
                                               self->resaved();
                                           });
 
-        saving_.emplace(next);
-        next.start();
+        saving_.emplace(std::move(next));
     }
 
     // A save finished: start another one if something changed meanwhile.
@@ -706,7 +700,7 @@ private:
                                           .then([weak, wanted] {
                                               if (const std::shared_ptr<Daemon> self = weak.lock()) self->resynced(wanted);
                                           })
-                                          .fail([weak, wanted](const std::exception& why) {
+                                          .recover([weak, wanted](const std::exception& why) {
                                               const std::shared_ptr<Daemon> self = weak.lock();
 
                                               if (!self) return;
@@ -716,8 +710,7 @@ private:
                                               self->resynced(wanted);
                                           });
 
-        enrolling_.emplace(next);
-        next.start();
+        enrolling_.emplace(std::move(next));
     }
 
     // A fetch as the talk shows it: its description plus stage, whether it runs now, and bytes
@@ -808,7 +801,6 @@ private:
             std::erase_if(fetches_.all, [&id](const Fetch& each) { return each.id == id; });
 
             erasing_.push_back(talcite::fs::erase(folder));
-            erasing_.back().start();
 
             fetched();
 

@@ -181,10 +181,9 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
                                     .then([weak](const talcite::net::Opening& one) {
                                         if (const std::shared_ptr<Held> self = weak.lock()) self->opened(one);
                                     })
-                                    .fail([weak](const std::exception& why) {
+                                    .recover([weak](const std::exception& why) {
                                         if (const std::shared_ptr<Held> self = weak.lock()) self->refused(why);
                                     }));
-            door_flight->start();
 
             return;
         }
@@ -205,7 +204,7 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
                                 .then([weak] {
                                     if (const std::shared_ptr<Held> self = weak.lock()) self->door_busy = false;
                                 })
-                                .fail([weak](const std::exception& why) {
+                                .recover([weak](const std::exception& why) {
                                     const std::shared_ptr<Held> self = weak.lock();
 
                                     if (!self) return;
@@ -213,7 +212,6 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
                                     self->door_busy = false;
                                     self->troubles.push_back(std::string{"The router did not close the port: "} + why.what());
                                 }));
-        door_flight->start();
     }
 
     // Records a successful opening. Renewal comes halfway through the lease, but not more often than
@@ -264,7 +262,7 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
                                         self->changed = true;
                                     }
                                 })
-                                .fail([weak](const std::exception&) {
+                                .recover([weak](const std::exception&) {
                                     const std::shared_ptr<Held> self = weak.lock();
 
                                     if (!self) return;
@@ -272,7 +270,6 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
                                     self->scanning = false;
                                     self->scanned_at = Clock::now();
                                 }));
-        scan_flight->start();
     }
 
     std::shared_ptr<Porter> porter;
@@ -362,7 +359,7 @@ void Presence::close() {
     held_->door.reset();
 
     try {
-        held_->porter->closed(one).timeout(closing).await();
+        held_->porter->closed(one).timeout(closing).get();
     } catch (const std::exception&) {
     }
 }

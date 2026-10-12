@@ -5,7 +5,6 @@
 #include <chrono>
 #include <cstddef>
 #include <exception>
-#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -63,17 +62,17 @@ public:
 
     // Finds nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // Gives the card back.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // Has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"none"})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"none"}));
     }
 
     // Keeps a base.
@@ -83,7 +82,7 @@ public:
     [[nodiscard]] talcite::Promise<Stock> stock() override {
         const std::lock_guard<std::mutex> held{guard_};
 
-        return talcite::Promise<Stock>{[made = state_](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(Stock(state_));
     }
 
     // A build: reports the download of the first of three parts, half done, and waits for the trial.
@@ -93,56 +92,56 @@ public:
 
         ++asked;
 
-        return talcite::Promise<Stock>{[this](auto resolve, auto reject) {
-            const std::lock_guard<std::mutex> held{guard_};
+        auto [made, settle] = talcite::promised<Stock>();
 
-            resolve_ = resolve;
-            reject_ = [reject](std::exception_ptr why) { reject(why); };
-        }};
+        const std::lock_guard<std::mutex> held{guard_};
+
+        settle_.emplace(std::move(settle));
+
+        return std::move(made);
     }
 
     // Whether a build waits for the trial.
     [[nodiscard]] bool waiting() const {
         const std::lock_guard<std::mutex> held{guard_};
 
-        return static_cast<bool>(resolve_);
+        return settle_.has_value();
     }
 
     // Ends the waiting build with a base.
     void finish(Stock made) {
-        std::function<void(Stock)> resolve;
+        std::optional<talcite::Settle<Stock>> settle;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
 
             state_ = made;
-            resolve.swap(resolve_);
-            reject_ = {};
+            settle.swap(settle_);
         }
 
-        resolve(made);
+        if (settle) (void)settle->value(made);
     }
 
     // Ends the waiting build with a failure.
     void fail(const std::string& why) {
-        std::function<void(std::exception_ptr)> reject;
+        std::optional<talcite::Settle<Stock>> settle;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
 
-            reject.swap(reject_);
-            resolve_ = {};
+            settle.swap(settle_);
         }
 
-        reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, why}));
+        if (settle) (void)settle->fail(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, why}));
     }
 
     // Forgets a build the screen cancelled.
     void dropped() {
+        std::optional<talcite::Settle<Stock>> settle;
+
         const std::lock_guard<std::mutex> held{guard_};
 
-        resolve_ = {};
-        reject_ = {};
+        settle.swap(settle_);
     }
 
     int asked = 0;
@@ -150,8 +149,7 @@ public:
 private:
     mutable std::mutex guard_;
     Stock state_{};
-    std::function<void(Stock)> resolve_;
-    std::function<void(std::exception_ptr)> reject_;
+    std::optional<talcite::Settle<Stock>> settle_;
 };
 
 // A base whose state comes only when the trial gives it, as from a pool busy with other work.
@@ -159,23 +157,25 @@ class Late : public Stocked {
 public:
     // Keeps the answer for `answer`.
     [[nodiscard]] talcite::Promise<Stock> stock() override {
-        return talcite::Promise<Stock>{[this](auto resolve, auto) {
-            const std::lock_guard<std::mutex> held{late_};
+        auto [made, settle] = talcite::promised<Stock>();
 
-            told_ = resolve;
-        }};
+        const std::lock_guard<std::mutex> held{late_};
+
+        told_.emplace(std::move(settle));
+
+        return std::move(made);
     }
 
     // Whether the state was asked for and waits.
     [[nodiscard]] bool asking() const {
         const std::lock_guard<std::mutex> held{late_};
 
-        return static_cast<bool>(told_);
+        return told_.has_value();
     }
 
     // Gives the state that was asked for.
     void answer(Stock made) {
-        std::function<void(Stock)> told;
+        std::optional<talcite::Settle<Stock>> told;
 
         {
             const std::lock_guard<std::mutex> held{late_};
@@ -183,12 +183,12 @@ public:
             told.swap(told_);
         }
 
-        if (told) told(made);
+        if (told) (void)told->value(std::move(made));
     }
 
 private:
     mutable std::mutex late_;
-    std::function<void(Stock)> told_;
+    std::optional<talcite::Settle<Stock>> told_;
 };
 
 // A button by its text, anywhere under the node, the way a person sees it.
@@ -322,7 +322,9 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
     progress->stepped(Stocking::Step::reading, 2, 3);
     progress->shared(0.256);
 
-    restocks->now.emplace(twa::ui::Restock{"imdb", "IMDb", progress, talcite::Promise<Stock>{[](auto, auto) {}}});
+    auto [running, unfinished] = talcite::promised<void>();
+
+    restocks->now.emplace(twa::ui::Restock{"imdb", "IMDb", progress, std::move(running)});
 
     {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb"}}, restocks};

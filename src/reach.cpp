@@ -40,22 +40,19 @@ void added(Addresses& into, const Addresses& more) {
 // Resolves the reaches one after another from index `at`, gathering every address each name
 // resolves to (a name may have several). A reach that cannot be resolved drops out silently.
 talcite::Promise<Addresses> resolved(std::shared_ptr<const std::vector<std::string>> reaches, std::size_t at, Addresses found) {
-    if (at == reaches->size())
-        return talcite::Promise<Addresses>{[found = std::move(found)](auto resolve, auto) mutable { resolve(std::move(found)); }};
+    if (at == reaches->size()) return talcite::ready(std::move(found));
 
     const auto [host, port] = split((*reaches)[at]);
     const auto gathered = std::make_shared<Addresses>(std::move(found));
 
-    talcite::Promise<Addresses> looked = talcite::net::resolve(host, port);
+    return talcite::net::resolve(host, port).outcome().then([reaches, at, gathered](talcite::Outcome<Addresses> got) {
+        try {
+            added(*gathered, std::move(got).value());
+        } catch (const std::exception&) {
+        }
 
-    return talcite::Promise<void>::all_settled(looked).then([reaches, at, gathered, looked]() mutable {
-            try {
-                added(*gathered, looked.await());
-            } catch (const std::exception&) {
-            }
-
-            return resolved(reaches, at + 1, std::move(*gathered));
-        });
+        return resolved(reaches, at + 1, std::move(*gathered));
+    });
 }
 
 // Opens one talk at `where`, introducing ourselves with the knock: an invitation code or a
@@ -73,27 +70,24 @@ talcite::Promise<Visit> knocked(talcite::net::Address where, const Knock& knock,
 talcite::Promise<Reached> tried(std::shared_ptr<const Addresses> candidates, std::size_t at, std::shared_ptr<const Knock> knock,
                                 std::string person, Taking how, codecs::Json json, std::vector<std::string> refusals) {
     if (at == candidates->size()) {
-        return talcite::Promise<Reached>{[empty = candidates->empty(), refusals = std::move(refusals)](auto, auto reject) {
-            if (empty) return reject(std::make_exception_ptr(talcite::Trouble{"nowhere"}));
+        if (candidates->empty()) return talcite::failed<Reached>(std::make_exception_ptr(talcite::Trouble{"nowhere"}));
 
-            if (std::all_of(refusals.begin(), refusals.end(), [](const std::string& each) { return lasting(each); }))
-                return reject(std::make_exception_ptr(Refused{refusals.front()}));
+        if (std::all_of(refusals.begin(), refusals.end(), [](const std::string& each) { return lasting(each); }))
+            return talcite::failed<Reached>(std::make_exception_ptr(Refused{refusals.front()}));
 
-            reject(std::make_exception_ptr(talcite::Trouble{refusals.back()}));
-        }};
+        return talcite::failed<Reached>(std::make_exception_ptr(talcite::Trouble{refusals.back()}));
     }
 
     const talcite::net::Address where = (*candidates)[at];
 
-    talcite::Promise<Visit> knocking = knocked(where, *knock, person, how, json);
-
-    return talcite::Promise<void>::all_settled(knocking)
-        .then([candidates, at, knock, person, how, json, refusals = std::move(refusals), where,
-               knocking]() mutable -> talcite::Promise<Reached> {
+    return knocked(where, *knock, person, how, json)
+        .outcome()
+        .then([candidates, at, knock, person, how, json, refusals = std::move(refusals),
+               where](talcite::Outcome<Visit> got) mutable -> talcite::Promise<Reached> {
             try {
-                Reached made{knocking.await(), where};
+                Reached made{std::move(got).value(), where};
 
-                return talcite::Promise<Reached>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
+                return talcite::ready(std::move(made));
             } catch (const Refused& why) {
                 refusals.push_back(why.reason());
             } catch (const std::exception&) {
@@ -116,15 +110,15 @@ talcite::Promise<Addresses> whereabouts(std::vector<std::string> reaches, std::s
 
     return resolved(std::make_shared<const std::vector<std::string>>(std::move(reaches)), 0, {})
         .then([seeking, label = std::move(label), kept, json](Addresses found) -> talcite::Promise<Addresses> {
-            if (!seeking) return talcite::Promise<Addresses>{[found = std::move(found)](auto resolve, auto) mutable { resolve(std::move(found)); }};
+            if (!seeking) return talcite::ready(std::move(found));
 
             const auto gathered = std::make_shared<Addresses>(std::move(found));
 
-            talcite::Promise<Addresses> seen = nearby(label, kept.beacon, json, kept.seeking, kept.beacon_to);
-
-            return talcite::Promise<void>::all_settled(seen).then([gathered, seen]() mutable {
+            return nearby(label, kept.beacon, json, kept.seeking, kept.beacon_to)
+                .outcome()
+                .then([gathered](talcite::Outcome<Addresses> got) {
                     try {
-                        added(*gathered, seen.await());
+                        added(*gathered, std::move(got).value());
                     } catch (const std::exception&) {
                     }
 

@@ -53,11 +53,11 @@ std::string inside(const stdfs::path& where) {
 Rewrite rewritten(const stdfs::path& where, Rewrite::Way way, std::string_view text) {
     const Rewrite one{where, way};
 
-    one.open().await();
+    one.open().get();
 
-    for (std::size_t at = 0; at < text.size(); at += 3) one.write(talcite::bytes(text.substr(at, 3))).await();
+    for (std::size_t at = 0; at < text.size(); at += 3) one.write(talcite::bytes(text.substr(at, 3))).get();
 
-    one.seal().await();
+    one.seal().get();
 
     return one;
 }
@@ -112,7 +112,7 @@ TRIAL("Rewrite: a directory in place of a file rejects the open") {
 
     stdfs::create_directories(where / "katalog");
 
-    threw(Rewrite(where / "katalog", Rewrite::Way::automatic).open().await());
+    threw(Rewrite(where / "katalog", Rewrite::Way::automatic).open().get());
 }
 
 #ifndef _WIN32
@@ -125,7 +125,7 @@ TRIAL("Rewrite: a named pipe rejects the open and stays a pipe") {
 
     ought(::mkfifo(pipe.c_str(), 0600) == 0);
 
-    threw(Rewrite(pipe, Rewrite::Way::safe).open().await());
+    threw(Rewrite(pipe, Rewrite::Way::safe).open().get());
 
     ought(stdfs::is_fifo(pipe));
     same(leftovers(where), std::size_t{0});
@@ -143,8 +143,8 @@ TRIAL("Rewrite: the side file has a different name every time") {
     const Rewrite first{one, Rewrite::Way::safe};
     const Rewrite second{one, Rewrite::Way::safe};
 
-    first.open().await();
-    second.open().await();
+    first.open().get();
+    second.open().get();
 
     same(leftovers(where), std::size_t{2});
 
@@ -162,8 +162,8 @@ TRIAL("Rewrite: drop leaves the target and cleans up the side file") {
 
     const Rewrite made{one, Rewrite::Way::safe};
 
-    made.open().await();
-    made.write(talcite::bytes("połowa")).await();
+    made.open().get();
+    made.write(talcite::bytes("połowa")).get();
     made.drop();
 
     // Nothing comes back from here to the loop, so the bell will not ring; `awaited` polls instead.
@@ -252,13 +252,13 @@ TRIAL("Rewrite: given permissions reach the side file before the contents go") {
     const stdfs::perms narrow = stdfs::perms::owner_read | stdfs::perms::owner_write;
     const Rewrite made{one, Rewrite::Way::automatic, narrow};
 
-    made.open().await();
+    made.open().get();
 
     for (const stdfs::directory_entry& each : stdfs::directory_iterator{where})
         if (each.path().extension() == ".new") same(each.status().permissions(), narrow);
 
-    made.write(talcite::bytes("{\"a\":1}")).await();
-    made.seal().await();
+    made.write(talcite::bytes("{\"a\":1}")).get();
+    made.seal().get();
 
     same(stdfs::status(one).permissions(), narrow);
     same(inside(one), std::string{"{\"a\":1}"});

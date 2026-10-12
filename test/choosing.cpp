@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -69,12 +68,11 @@ Candidate movie(std::string title, std::optional<int> year, std::string id, std:
 // card with a director, runtime and outline, and it counts how often details were asked for. The
 // details keep the fake alive, because a pool thread may finish them after the trial that did not
 // wait for them.
-class Listed : public Source, public std::enable_shared_from_this<Listed> {
+class Listed : public Source {
 public:
     // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
     }
 
     // A fake answering searches from the table, or always failing with `trouble` when given.
@@ -102,15 +100,13 @@ public:
         const auto found = answers_.find(wanted.title);
         std::vector<Candidate> given = found == answers_.end() ? std::vector<Candidate>{} : found->second;
 
-        return talcite::Promise<std::vector<Candidate>>{[given, trouble = trouble_](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [given, trouble = trouble_]() -> std::vector<Candidate> {
             if (trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*trouble, "The fake refuses."}));
-
-                return;
+                throw SourceTrouble{*trouble, "The fake refuses."};
             }
 
-            resolve(given);
-        }};
+            return given;
+        });
     }
 
     // The candidate's card with a director, runtime and outline made from its id. While `holding`
@@ -118,25 +114,21 @@ public:
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
         details.fetch_add(1);
 
-        return talcite::Promise<Card>{[self = shared_from_this(), one](auto resolve, auto) {
-            Card made = one.card;
+        Card made = one.card;
 
-            made.description.set(Trait::director, std::vector<std::string>{"Reżyser " + one.id});
-            made.description.set(Trait::runtime, std::chrono::minutes{100 + std::stoi(one.id) % 50});
-            made.description.set(Trait::outline, std::string{"Zarys " + one.id + "."});
+        made.description.set(Trait::director, std::vector<std::string>{"Reżyser " + one.id});
+        made.description.set(Trait::runtime, std::chrono::minutes{100 + std::stoi(one.id) % 50});
+        made.description.set(Trait::outline, std::string{"Zarys " + one.id + "."});
 
-            {
-                const std::lock_guard<std::mutex> held{self->guard_};
+        if (!holding) return talcite::ready(std::move(made));
 
-                if (self->holding) {
-                    self->held_.push_back([resolve, made] { resolve(made); });
+        auto [later, settle] = talcite::promised<Card>();
 
-                    return;
-                }
-            }
+        const std::lock_guard<std::mutex> held{guard_};
 
-            resolve(made);
-        }};
+        held_.push_back(Parked{std::move(made), std::move(settle)});
+
+        return std::move(later);
     }
 
     // How many detail answers are parked, held back so that an answer can arrive when the cursor is
@@ -149,7 +141,7 @@ public:
 
     // Lets all parked detail answers go.
     void released() {
-        std::vector<std::function<void()>> going;
+        std::vector<Parked> going;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -157,7 +149,7 @@ public:
             going.swap(held_);
         }
 
-        for (auto& one : going) one();
+        for (Parked& one : going) (void)one.settle.value(std::move(one.card));
     }
 
     std::atomic<bool> holding{false};
@@ -172,12 +164,18 @@ public:
     std::atomic<int> details{0};
 
 private:
+    // A detail answer held back, with the settle of its promise.
+    struct Parked {
+        Card card;
+        talcite::Settle<Card> settle;
+    };
+
     std::map<std::string, std::vector<Candidate>> answers_;
     std::optional<SourceTrouble::Why> trouble_;
 
     mutable std::mutex guard_;
     std::vector<Identity> asked_;
-    std::vector<std::function<void()>> held_;
+    std::vector<Parked> held_;
 };
 
 // A search over the one source (none when null) in pl-PL with en-US as a fallback.
@@ -288,15 +286,13 @@ public:
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
-        return talcite::Promise<talcite::Bytes>{[bytes = bytes, refusing = refusing](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [bytes = bytes, refusing = refusing]() -> talcite::Bytes {
             if (refusing) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*refusing, "Handshake rejected.", "obrazy.test"}));
-
-                return;
+                throw talcite::net::TlsTrouble{*refusing, "Handshake rejected.", "obrazy.test"};
             }
 
-            resolve(bytes);
-        }};
+            return bytes;
+        });
     }
 
     std::atomic<int> posters{0};

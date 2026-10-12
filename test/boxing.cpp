@@ -115,7 +115,7 @@ struct Pair {
 // The friendship key as the daemon with this state directory knows it, for talking as a friend
 // directly.
 std::optional<Kin> kin_in(const stdfs::path& state) {
-    for (const Friend& one : recalled_friends(state, twa::codecs::json()).await())
+    for (const Friend& one : recalled_friends(state, twa::codecs::json()).get())
         if (bond(one) == Bond::agreed) return Kin{one.id, one.key};
 
     return std::nullopt;
@@ -125,7 +125,7 @@ std::optional<Kin> kin_in(const stdfs::path& state) {
 // other exception.
 std::string refused_with(talcite::Promise<Value> one) {
     try {
-        const Value got = one.timeout(patience).await();
+        const Value got = std::move(one).timeout(patience).get();
 
         return text_of(talcite::json::member(got, "refused"));
     } catch (const Refused& why) {
@@ -174,9 +174,9 @@ TRIAL("Mailboxes with friends: the direction seen from the other side, the recor
 
     const stdfs::path folder = nooked("twa-skrzynki-zapis");
 
-    kept_boxes(folder, twa::codecs::json(), {one, proposed}).await();
+    kept_boxes(folder, twa::codecs::json(), {one, proposed}).get();
 
-    same(recalled_boxes(folder, twa::codecs::json()).await(), (std::vector<Box>{one, proposed}));
+    same(recalled_boxes(folder, twa::codecs::json()).get(), (std::vector<Box>{one, proposed}));
 
     // An agreed mailbox without our end, and a malformed id, do not come back.
     Box broken = one;
@@ -205,14 +205,14 @@ TRIAL("Mailboxes with friends: the direction seen from the other side, the recor
 
     ought(cut && cut->name.size() == 200);
 
-    kept_boxes(folder, twa::codecs::json(), {one, one}).await();
+    kept_boxes(folder, twa::codecs::json(), {one, one}).get();
 
-    same(recalled_boxes(folder, twa::codecs::json()).await().size(), std::size_t{1});
+    same(recalled_boxes(folder, twa::codecs::json()).get().size(), std::size_t{1});
 
     written(folder / "boxes.json", text(encoded(twa::codecs::json(), Value{Object{{"version", Value{std::int64_t{2}}},
                                                                                    {"boxes", Value{Array{described(one)}}}}})));
 
-    ought(recalled_boxes(folder, twa::codecs::json()).await().empty());
+    ought(recalled_boxes(folder, twa::codecs::json()).get().empty());
 
     same(staging_of(one), one.here / ".twa" / "boxes" / one.id);
 
@@ -242,18 +242,18 @@ TRIAL("Mailboxes with friends: a drop from the staging area records the friend's
     const std::chrono::sys_seconds when{std::chrono::seconds{1'700'000'000}};
 
     written(staging_of(one) / at, "napisy");
-    talcite::fs::modified(staging_of(one) / at, when).await();
+    talcite::fs::modified(staging_of(one) / at, when).get();
 
     const twa::mail::Mailbox box = mailbox_of(one);
     const twa::mail::Post post{nooked("twa-skrzynki-ksiega-ustawienia"), {}, twa::codecs::json()};
     const twa::mail::Listing remote{{at, twa::mail::Found{twa::mail::Stamp{6, when}, false}}};
 
     twa::mail::Survey survey =
-        twa::mail::compared(box, twa::mail::recalled(post, box).await(), twa::mail::listed(box.here, box.media).await(), remote);
+        twa::mail::compared(box, twa::mail::recalled(post, box).get(), twa::mail::listed(box.here, box.media).get(), remote);
 
     same(survey.differences.size(), std::size_t{1});
 
-    const twa::mail::Delivery got = twa::mail::delivered(post, survey, {twa::mail::Choice{at, twa::mail::Side::there}}, nullptr, remote).await();
+    const twa::mail::Delivery got = twa::mail::delivered(post, survey, {twa::mail::Choice{at, twa::mail::Side::there}}, nullptr, remote).get();
 
     ought(stdfs::exists(one.here / at));
     ought(!stdfs::exists(staging_of(one) / at));
@@ -279,9 +279,9 @@ TRIAL("Mailboxes with friends: a fetch of chosen files remembers the choice and 
 
     const stdfs::path folder = nooked("twa-skrzynki-pobranie");
 
-    kept_fetches(folder, twa::codecs::json(), Fetches{"0123456789abcdef", {one}}).await();
+    kept_fetches(folder, twa::codecs::json(), Fetches{"0123456789abcdef", {one}}).get();
 
-    const Fetches back = recalled_fetches(folder, twa::codecs::json()).await();
+    const Fetches back = recalled_fetches(folder, twa::codecs::json()).get();
 
     same(back.all.size(), std::size_t{1});
 
@@ -403,7 +403,7 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
     same(pair.taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).error, std::string{"bad"});
 
     if (const std::optional<Kin> taker_kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-droga-bierze" / "stan")) {
-        Visit talk = Visit::called(pair.giver.address(), *taker_kin, "komputer-biorcy", ciphers(), twa::codecs::json()).timeout(patience).await();
+        Visit talk = Visit::called(pair.giver.address(), *taker_kin, "komputer-biorcy", ciphers(), twa::codecs::json()).timeout(patience).get();
 
         same(refusal(talk.opened(mine->id)), std::string{"unknown"});
 
@@ -470,7 +470,7 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
 
     ought(stdfs::exists(arrived));
     ought(!stdfs::exists(staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.mkv"));
-    same(talcite::fs::modified(arrived).await(), talcite::fs::modified(given / "Heat (1995)" / "Heat.srt").await());
+    same(talcite::fs::modified(arrived).get(), talcite::fs::modified(given / "Heat (1995)" / "Heat.srt").get());
 
     // Closing at the taker's: the mailbox disappears at the sharer's too.
     ought(pair.taker.asked("close-box", Object{{"box", Value{theirs->id}}}).ok.has_value());
@@ -508,7 +508,7 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
     ought(taker_kin.has_value());
 
     if (taker_kin) {
-        Visit talk = Visit::called(pair.giver.address(), *taker_kin, "komputer-biorcy", ciphers(), twa::codecs::json()).timeout(patience).await();
+        Visit talk = Visit::called(pair.giver.address(), *taker_kin, "komputer-biorcy", ciphers(), twa::codecs::json()).timeout(patience).get();
 
         const auto proposal = [](const std::string& id) {
             return Object{{"ask", Value{"box"}}, {"id", Value{id}}, {"name", Value{"x"}}, {"kind", Value{"sending"}}, {"media", Value{"video"}}};
@@ -547,7 +547,7 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
         }));
 
         if (stranger) {
-            Visit talk = Visit::called(pair.giver.address(), *stranger, "komputer-innego", ciphers(), twa::codecs::json()).timeout(patience).await();
+            Visit talk = Visit::called(pair.giver.address(), *stranger, "komputer-innego", ciphers(), twa::codecs::json()).timeout(patience).get();
 
             same(refused_with(talk.asked(Object{{"ask", Value{"box-closed"}}, {"id", Value{theirs->id}}})), std::string{"unknown"});
             same(refusal(talk.opened(theirs->id)), std::string{"unknown"});

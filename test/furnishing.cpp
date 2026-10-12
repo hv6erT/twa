@@ -135,13 +135,13 @@ std::size_t index_of(const Plan& from, const std::string& relative) {
 
 // The library's plan with a candidate chosen for one item, the same way a user's choice goes.
 Plan chose(const Library& on, const std::string& relative, Candidate one = heat()) {
-    Plan made = planned(on, coded()).await();
+    Plan made = planned(on, coded()).get();
 
     const std::size_t at = index_of(made, relative);
 
     made.placements[at].candidates = {Ranked{std::move(one), 1.0}};
 
-    return chosen(std::move(made), at, 0).await();
+    return chosen(std::move(made), at, 0).get();
 }
 
 // The placement coming from the given relative path.
@@ -232,22 +232,20 @@ public:
 
     // Any search finds Heat.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{heat()}); }};
+        return talcite::ready(std::vector<Candidate>{heat()});
     }
 
     // Counts the question and gives the detailed card, or a refusal while `failing` is set.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
         details.fetch_add(1);
 
-        return talcite::Promise<Card>{[this](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [this]() -> Card {
             if (failing.load()) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
-
-                return;
+                throw SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."};
             }
 
-            resolve(detailed_card());
-        }};
+            return detailed_card();
+        });
     }
 
     // Records the poster address asked for and gives `picture`, or a refusal when there is none.
@@ -258,17 +256,15 @@ public:
             asked.push_back(one.poster);
         }
 
-        return talcite::Promise<talcite::Bytes>{[this](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [this]() -> talcite::Bytes {
             const std::lock_guard<std::mutex> held{guard_};
 
             if (!picture) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake has no poster."}));
-
-                return;
+                throw SourceTrouble{SourceTrouble::Why::broken, "The fake has no poster."};
             }
 
-            resolve(*picture);
-        }};
+            return *picture;
+        });
     }
 
     std::atomic<int> details{0};
@@ -333,13 +329,13 @@ TRIAL("Plan: the NFO follows the candidate, either new, riding with the video, o
     ought(std::get<Wrote>(at(staying, "rocky.1976").steps.back()) == (Wrote{pathed("Heat (1995)/movie.nfo"), false}));
 
     // Recognition from the disk has no NFO step, also after the candidates are rejected.
-    ought(!wrote_in(at(planned(film(root), coded()).await(), "rocky.1976").steps));
+    ought(!wrote_in(at(planned(film(root), coded()).get(), "rocky.1976").steps));
 
-    Plan none = planned(film(root), coded()).await();
+    Plan none = planned(film(root), coded()).get();
 
     none.placements[index_of(none, "heat.mkv")].candidates = {Ranked{heat(), 1.0}};
 
-    ought(!wrote_in(at(chosen(none, index_of(none, "heat.mkv"), std::nullopt).await(), "heat.mkv").steps));
+    ought(!wrote_in(at(chosen(none, index_of(none, "heat.mkv"), std::nullopt).get(), "heat.mkv").steps));
 }
 
 // A library without NFO files (`described` off) gets no step. An item already in order that
@@ -382,7 +378,7 @@ TRIAL("Execution: a new NFO from the candidate's description, and the entry says
 
     Plan plan = only(chose(film(root), "heat.mkv"), "heat.mkv");
 
-    const Entry entry = carried(chronicle(root), plan, {}, coded()).await().value();
+    const Entry entry = carried(chronicle(root), plan, {}, coded()).get().value();
 
     ought(entry.missed.empty());
     Wrote written = std::get<Wrote>(entry.steps.back());
@@ -409,7 +405,7 @@ TRIAL("Execution: a new NFO from the candidate's description, and the entry says
     plan = only(chose(film(other), "heat.mkv"), "heat.mkv");
     plan.placements.front().described = detailed_card();
 
-    (void)carried(chronicle(other), plan, {}, coded()).await();
+    (void)carried(chronicle(other), plan, {}, coded()).get();
 
     const Read detailed = read_nfo(other / pathed("Heat (1995)/Heat (1995).nfo"));
 
@@ -435,7 +431,7 @@ TRIAL("Execution: an existing NFO is filled in, and the previous version goes to
 
     plan.placements.front().described = detailed_card();
 
-    const Entry entry = carried(history, plan, {}, coded()).await().value();
+    const Entry entry = carried(history, plan, {}, coded()).get().value();
 
     ought(entry.missed.empty());
 
@@ -488,7 +484,7 @@ TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and 
 
     const Plan plan = only(chose(film(root), "Heat (1995)", thin), "Heat (1995)");
 
-    const std::optional<Entry> entry = carried(chronicle(root), plan, {}, coded()).await();
+    const std::optional<Entry> entry = carried(chronicle(root), plan, {}, coded()).get();
 
     ought(!entry || (!wrote_in(entry->steps) && entry->missed.empty()));
     same(inside(root / pathed("Heat (1995)/Heat (1995).nfo")), full);
@@ -502,7 +498,7 @@ TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and 
     put(other, "Heat (1995)/Heat (1995).nfo", lacking);
 
     const Entry filled = carried(chronicle(other), only(chose(film(other), "Heat (1995)", thin), "Heat (1995)"), {}, coded())
-                             .await()
+                             .get()
                              .value();
 
     ought(wrote_in(filled.steps).has_value());
@@ -518,7 +514,7 @@ TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and 
     put(other, "Heat (1995)/Heat (1995).nfo", partly);
 
     const Entry merged = carried(chronicle(other), only(chose(film(other), "Heat (1995)", thin), "Heat (1995)"), {}, coded())
-                             .await()
+                             .get()
                              .value();
 
     ought(wrote_in(merged.steps).has_value());
@@ -529,7 +525,7 @@ TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and 
     put(broken, "Heat (1995)/Heat (1995).nfo", "<movie><title>Heat");
 
     const Plan spoiled = only(chose(film(broken), "Heat (1995)"), "Heat (1995)");
-    const Entry refused = carried(chronicle(broken), spoiled, {}, coded()).await().value();
+    const Entry refused = carried(chronicle(broken), spoiled, {}, coded()).get().value();
 
     same(refused.missed.size(), std::size_t{1});
     same(refused.missed.front().why, Amiss::refused);
@@ -539,7 +535,7 @@ TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and 
 
     put(blind, "heat.mkv", "film");
 
-    const Entry unbound = carried(chronicle(blind), only(chose(film(blind), "heat.mkv"), "heat.mkv")).await().value();
+    const Entry unbound = carried(chronicle(blind), only(chose(film(blind), "heat.mkv"), "heat.mkv")).get().value();
 
     same(unbound.missed.size(), std::size_t{1});
     ought(!there(blind, "Heat (1995)/Heat (1995).nfo"));
@@ -557,24 +553,24 @@ TRIAL("Undo: a new NFO goes to the bin, and redo brings it back") {
 
     History history = chronicle(root);
 
-    const Entry entry = carried(history, only(chose(film(root), "heat.mkv"), "heat.mkv"), {}, coded()).await().value();
+    const Entry entry = carried(history, only(chose(film(root), "heat.mkv"), "heat.mkv"), {}, coded()).get().value();
     const std::string written = inside(root / pathed("Heat (1995)/Heat (1995).nfo"));
 
-    const Plan back = reversed(history, entry).await();
+    const Plan back = reversed(history, entry).get();
 
     ought(back.clashes.empty());
 
-    const Entry undone = carried(history, back).await().value();
+    const Entry undone = carried(history, back).get().value();
 
     ought(undone.missed.empty());
     ought(there(root, "heat.mkv"));
     ought(!there(root, "Heat (1995)"));
 
-    const Plan again = reversed(history, undone).await();
+    const Plan again = reversed(history, undone).get();
 
     ought(again.clashes.empty());
 
-    const Entry redone = carried(history, again).await().value();
+    const Entry redone = carried(history, again).get().value();
 
     ought(redone.missed.empty());
     same(inside(root / pathed("Heat (1995)/Heat (1995).nfo")), written);
@@ -593,28 +589,28 @@ TRIAL("Undo: a filled-in NFO returns to its previous version, and redo to the fi
 
     History history = chronicle(root);
 
-    const Entry entry = carried(history, only(chose(film(root), "heat"), "heat"), {}, coded()).await().value();
+    const Entry entry = carried(history, only(chose(film(root), "heat"), "heat"), {}, coded()).get().value();
     const std::string filled = inside(root / pathed("Heat (1995)/Heat (1995).nfo"));
 
     ought(filled != before);
 
-    const Plan back = reversed(history, entry).await();
+    const Plan back = reversed(history, entry).get();
 
     ought(back.clashes.empty());
 
     for (const Placement& one : back.placements) same(one.standing, Standing::certain);
 
-    const Entry undone = carried(history, back).await().value();
+    const Entry undone = carried(history, back).get().value();
 
     ought(undone.missed.empty());
     same(inside(root / pathed("heat/heat.nfo")), before);
     ought(there(root, "heat/heat.mkv"));
 
-    const Plan again = reversed(history, undone).await();
+    const Plan again = reversed(history, undone).get();
 
     ought(again.clashes.empty());
 
-    const Entry redone = carried(history, again).await().value();
+    const Entry redone = carried(history, again).get().value();
 
     ought(redone.missed.empty());
     same(inside(root / pathed("Heat (1995)/Heat (1995).nfo")), filled);
@@ -645,17 +641,17 @@ TRIAL("Undo: a place emptied and filled again before the step is taken") {
 
     plan.placements = {one};
 
-    const Entry entry = carried(history, plan).await().value();
+    const Entry entry = carried(history, plan).get().value();
 
     same(inside(root / "p"), std::string{"zet"});
     same(inside(root / "r"), std::string{"q"});
 
-    const Plan back = reversed(history, entry).await();
+    const Plan back = reversed(history, entry).get();
 
     ought(back.clashes.empty());
     same(back.placements.front().standing, Standing::certain);
 
-    const Entry undone = carried(history, back).await().value();
+    const Entry undone = carried(history, back).get().value();
 
     ought(undone.missed.empty());
     same(inside(root / "zet"), std::string{"zet"});
@@ -674,13 +670,13 @@ TRIAL("Undo: without a version in kept the filled-in NFO stays") {
     History history = chronicle(root);
 
     const Entry entry =
-        carried(history, only(chose(film(root), "Heat (1995)"), "Heat (1995)"), {}, coded()).await().value();
+        carried(history, only(chose(film(root), "Heat (1995)"), "Heat (1995)"), {}, coded()).get().value();
 
     std::error_code why;
 
     stdfs::remove_all(root / ".twa" / "kept", why);
 
-    const Plan back = reversed(history, entry).await();
+    const Plan back = reversed(history, entry).get();
 
     same(back.placements.size(), std::size_t{1});
     same(back.placements.front().standing, Standing::unknown);
@@ -699,7 +695,7 @@ TRIAL("Before execution: details for the NFO, and without them the candidate's c
     const auto source = std::make_shared<Furnished>();
 
     const Plan plan = only(chose(film(root), "heat.mkv"), "heat.mkv");
-    const Plan ready = readied(plan, searched(source), images()).await();
+    const Plan ready = readied(plan, searched(source), images()).get();
 
     same(source->details.load(), 1);
     ought(ready.placements.front().described == detailed_card());
@@ -707,11 +703,11 @@ TRIAL("Before execution: details for the NFO, and without them the candidate's c
 
     source->failing.store(true);
 
-    const Plan bare = readied(plan, searched(source), images()).await();
+    const Plan bare = readied(plan, searched(source), images()).get();
 
     ought(!bare.placements.front().described);
 
-    const Plan none = readied(only(chose(film(root, false), "heat.mkv"), "heat.mkv"), searched(source), images()).await();
+    const Plan none = readied(only(chose(film(root, false), "heat.mkv"), "heat.mkv"), searched(source), images()).get();
 
     same(source->details.load(), 2);
     ought(!none.placements.front().described);
@@ -733,7 +729,7 @@ TRIAL("Before execution: the poster goes to incoming, execution moves it into th
 
     plan.placements.front().pictured = true;
 
-    const Plan ready = readied(plan, searched(source), images()).await();
+    const Plan ready = readied(plan, searched(source), images()).get();
     const Placement& one = ready.placements.front();
 
     same(source->asked, std::vector<std::string>{"https://obrazy/heat.jpg"});
@@ -748,13 +744,13 @@ TRIAL("Before execution: the poster goes to incoming, execution moves it into th
 
     History history = chronicle(root);
 
-    const Entry entry = carried(history, ready, {}, coded()).await().value();
+    const Entry entry = carried(history, ready, {}, coded()).get().value();
 
     ought(entry.missed.empty());
     ought(there(root, "Heat (1995)/poster.png"));
     ought(stdfs::is_empty(root / ".twa" / "incoming"));
 
-    const Entry undone = carried(history, reversed(history, entry).await()).await().value();
+    const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
     ought(undone.missed.empty());
     ought(!there(root, "Heat (1995)"));
@@ -784,7 +780,7 @@ TRIAL("Before execution: a poster that exists is not fetched, and a bad poster d
 
         plan.placements.front().pictured = true;
 
-        return readied(plan, searched(source), images()).await().placements.front();
+        return readied(plan, searched(source), images()).get().placements.front();
     };
 
     const Placement folder = tried("heat");
@@ -803,7 +799,7 @@ TRIAL("Before execution: a poster that exists is not fetched, and a bad poster d
 
         plan.placements.front().pictured = true;
 
-        const Placement one = readied(plan, searched(source), std::move(decoder)).await().placements.front();
+        const Placement one = readied(plan, searched(source), std::move(decoder)).get().placements.front();
 
         return one.pictured && std::holds_alternative<Wrote>(one.steps.back());
     };
@@ -850,7 +846,7 @@ TRIAL("Before execution: only certain items without details and with a poster, a
 
     doubtful.placements.front().standing = Standing::doubtful;
 
-    (void)readied(doubtful, searched(source), images(), tally).await();
+    (void)readied(doubtful, searched(source), images(), tally).get();
 
     same(source->details.load(), 0);
     same(tally->whole.load(), std::size_t{0});
@@ -869,14 +865,14 @@ TRIAL("Before execution: only certain items without details and with a poster, a
     unposted.placements.front().described = heat().card;
     unposted.placements.front().pictured = true;
 
-    (void)readied(unposted, searched(source), images(), tally).await();
+    (void)readied(unposted, searched(source), images(), tally).get();
 
     same(tally->whole.load(), std::size_t{0});
     ought(source->asked.empty());
 
     source->picture = picture();
 
-    const Plan ready = readied(described, searched(source), images(), tally).await();
+    const Plan ready = readied(described, searched(source), images(), tally).get();
 
     same(source->details.load(), 0);
     ought(ready.placements.front().described == heat().card);
@@ -892,7 +888,7 @@ TRIAL("Before execution: only certain items without details and with a poster, a
 
     both.sources.push_back(talcite::Seam<Source>{source});
 
-    (void)readied(described, both, images()).await();
+    (void)readied(described, both, images()).get();
 
     ought(other->asked.empty());
     same(source->asked.size(), std::size_t{2});
@@ -918,7 +914,7 @@ TRIAL("Before execution: a folder poster.jpg and a poster.txt are not a poster")
 
     plan.placements.front().pictured = true;
 
-    const Plan ready = readied(plan, searched(source), images()).await();
+    const Plan ready = readied(plan, searched(source), images()).get();
 
     same(source->asked.size(), std::size_t{1});
     ought(std::holds_alternative<Moved>(ready.placements.front().steps.back()));
@@ -942,7 +938,7 @@ TRIAL("Before execution: a halt asks nothing, and old leftovers in incoming are 
     tally->halted.store(true);
 
     const Plan plan = only(chose(film(root), "heat.mkv"), "heat.mkv");
-    const Plan ready = readied(plan, searched(source), images(), tally).await();
+    const Plan ready = readied(plan, searched(source), images(), tally).get();
 
     same(source->details.load(), 0);
     ought(!ready.placements.front().described);
@@ -954,7 +950,7 @@ TRIAL("Before execution: a halt asks nothing, and old leftovers in incoming are 
 
     const auto counted = std::make_shared<Tally>();
 
-    (void)readied(plan, searched(source), images(), counted).await();
+    (void)readied(plan, searched(source), images(), counted).get();
 
     same(counted->done.load(), std::size_t{1});
 }
@@ -966,21 +962,21 @@ TRIAL("Before execution: a halt asks nothing, and old leftovers in incoming are 
 TRIAL("Library: described is in library.json, and without it it is on") {
     const stdfs::path root = nooked("twa-l7-biblioteka");
 
-    founded(film(root, false), twa::codecs::json()).await();
+    founded(film(root, false), twa::codecs::json()).get();
 
-    ought(!found(root, twa::codecs::json()).await()->described);
+    ought(!found(root, twa::codecs::json()).get()->described);
 
-    founded(film(root), twa::codecs::json()).await();
+    founded(film(root), twa::codecs::json()).get();
 
-    ought(found(root, twa::codecs::json()).await()->described);
+    ought(found(root, twa::codecs::json()).get()->described);
 
     put(root, ".twa/library.json", R"({"version": 1, "realm": "film", "layout": "jellyfin", "forgotten": false})");
 
-    ought(found(root, twa::codecs::json()).await()->described);
+    ought(found(root, twa::codecs::json()).get()->described);
 
     put(root, ".twa/library.json", R"({"version": 1, "realm": "film", "layout": "jellyfin", "described": "nie"})");
 
-    ought(found(root, twa::codecs::json()).await()->described);
+    ought(found(root, twa::codecs::json()).get()->described);
 }
 
 namespace {

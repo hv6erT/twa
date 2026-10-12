@@ -64,13 +64,11 @@ public:
         asked_ = lasting;
 
         if (failing_)
-            return talcite::Promise<talcite::net::Opening>{[](auto, auto reject) {
-                reject(std::make_exception_ptr(talcite::Trouble{"The router is silent."}));
-            }};
+            return talcite::failed<talcite::net::Opening>(std::make_exception_ptr(talcite::Trouble{"The router is silent."}));
 
         const talcite::net::Opening made{talcite::net::Opener::upnp, talcite::net::Carrier::tcp, inside, outside_, lasting_};
 
-        return talcite::Promise<talcite::net::Opening>{[made](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(talcite::net::Opening(made));
     }
 
     // Records which opening was taken down.
@@ -80,7 +78,7 @@ public:
         ++closed_;
         last_ = one;
 
-        return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+        return talcite::ready();
     }
 
     // Makes the next openings fail, or succeed again.
@@ -238,7 +236,7 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
     std::vector<talcite::net::Address> found;
 
     ought(soon([&] {
-        found = nearby(code.label, beacon, json, talcite::net::Patience{300}, to).await();
+        found = nearby(code.label, beacon, json, talcite::net::Patience{300}, to).get();
 
         return !found.empty();
     }));
@@ -246,10 +244,10 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
     same(found.size(), std::size_t{1});
     ought(!found.empty() && found.front() == giving.address());
 
-    ought(nearby("zzzz", beacon, json, talcite::net::Patience{300}, to).await().empty());
+    ought(nearby("zzzz", beacon, json, talcite::net::Patience{300}, to).get().empty());
 
     // A query sent twice to the same address: two answers, one address.
-    same(nearby(code.label, beacon, json, talcite::net::Patience{300}, {to.front(), to.front()}).await().size(),
+    same(nearby(code.label, beacon, json, talcite::net::Patience{300}, {to.front(), to.front()}).get().size(),
          std::size_t{1});
 
     // A beacon that answers with junk: the answer is dropped instead of becoming an address.
@@ -259,18 +257,18 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
 
     ought(nearby("abcd", liar.mine().port(), json, talcite::net::Patience{300},
                  {talcite::net::Address::loopback(talcite::net::Family::four, liar.mine().port())})
-              .await()
+              .get()
               .empty());
 
     liar.close();
 
     same(giving.state("pause", id), std::string{"paused"});
 
-    ought(soon([&] { return nearby(code.label, beacon, json, talcite::net::Patience{300}, to).await().empty(); }));
+    ought(soon([&] { return nearby(code.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
 
     same(giving.state("resume", id), std::string{"active"});
 
-    ought(soon([&] { return !nearby(code.label, beacon, json, talcite::net::Patience{300}, to).await().empty(); }));
+    ought(soon([&] { return !nearby(code.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
 }
 
 // A beacon's answer holds the version and the port; anything else is dropped.
@@ -314,7 +312,7 @@ TRIAL("Presence: the router port is opened, renewed and taken down") {
         bool told_door = false;
 
         for (int each = 0; each < 20 && !told_door; ++each) {
-            const Value one = giving.link().told().timeout(patience).await();
+            const Value one = giving.link().told().timeout(patience).get();
             const Value* about = talcite::json::member(one, "where");
             const Value* door = about != nullptr ? talcite::json::member(*about, "door") : nullptr;
 
@@ -374,7 +372,7 @@ TRIAL("Presence: a router refusal is a trouble and a new attempt after a pause")
     std::optional<Value> trouble;
 
     for (int each = 0; each < 50 && !trouble; ++each) {
-        const Value one = giving.link().told().timeout(patience).await();
+        const Value one = giving.link().told().timeout(patience).get();
 
         if (text_of(talcite::json::member(one, "event")) == "trouble") trouble = one;
     }
@@ -429,18 +427,18 @@ TRIAL("Presence: a daemon without a server knows no addresses") {
     std::optional<Link> link;
 
     ought(soon([&] {
-        link = Link::reached(place.runtime, twa::codecs::json()).await();
+        link = Link::reached(place.runtime, twa::codecs::json()).get();
 
         return link.has_value();
     }));
 
     if (!link) return;
 
-    const Answer got = link->asked("where").timeout(patience).await();
+    const Answer got = link->asked("where").timeout(patience).get();
 
     ought(!got.ok);
     same(got.error, std::string{"not-serving"});
 
-    static_cast<void>(link->asked("quit").timeout(patience).await());
+    static_cast<void>(link->asked("quit").timeout(patience).get());
     static_cast<void>(ended.wait_for(patience));
 }

@@ -277,7 +277,7 @@ TRIAL("Places: folders, volumes, shares and libraries, in order, without repeats
     // environment variable.
     same(made.front().group, Place::Group::folder);
 #ifdef _WIN32
-    same(std::optional<stdfs::path>{made.front().where}, talcite::fs::folder(talcite::fs::Known::home).await());
+    same(std::optional<stdfs::path>{made.front().where}, talcite::fs::folder(talcite::fs::Known::home).get());
 #else
     same(made.front().where, house);
 #endif
@@ -338,7 +338,7 @@ TRIAL("Places: the details of a volume and whether a library is reachable") {
 TRIAL("Places: a volume the system knows nothing about is unreachable") {
     talcite::Loop loop;
 
-    const std::vector<stdfs::path> roots = talcite::fs::roots().await();
+    const std::vector<stdfs::path> roots = talcite::fs::roots().get();
 
     std::wstring letter;
 

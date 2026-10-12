@@ -18,7 +18,7 @@ public:
 
     Scales(const std::shared_ptr<Panel>& panel, std::vector<std::filesystem::path> folders);
 
-    ~Scales();
+    ~Scales() = default;
 
     Scales(const Scales&) = delete;
     Scales& operator=(const Scales&) = delete;
@@ -28,18 +28,13 @@ public:
     void start();
 
 private:
-    struct Pan {
-        talcite::Promise<void> promise;
-        std::shared_ptr<bool> done;
-    };
-
     void freed();
 
     std::weak_ptr<Panel> panel_;
     std::vector<std::filesystem::path> folders_;
     std::size_t next_ = 0;
     std::size_t busy_ = 0;
-    std::vector<Pan> pans_;
+    std::vector<talcite::Promise<void>> pans_;
 };
 
 }

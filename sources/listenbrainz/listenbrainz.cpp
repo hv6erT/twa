@@ -102,12 +102,12 @@ public:
 
     // ListenBrainz does not search, so a search always finds nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // Nothing to detail: the candidate's card is handed back as it is.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[card = std::move(one.card)](auto resolve, auto) mutable { resolve(std::move(card)); }};
+        return talcite::ready(Card(std::move(one.card)));
     }
 
     // Looks up the album's genres by its release group id. A card without the id gets an empty
@@ -116,7 +116,7 @@ public:
         const std::string* found = kit::known_as(known, group_key);
 
         if (found == nullptr)
-            return talcite::Promise<shelf::Description>{[](auto resolve, auto) { resolve(shelf::Description{}); }};
+            return talcite::ready(shelf::Description{});
 
         const std::string group = *found;
         const auto self = shared_from_this();
@@ -139,8 +139,7 @@ public:
 
     // ListenBrainz keeps no covers, so asking for one always rejects.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(broken("ListenBrainz keeps no covers."))); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("ListenBrainz keeps no covers.")));
     }
 
 private:

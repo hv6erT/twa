@@ -147,9 +147,9 @@ TRIAL("Sharing: the receiver gets the forest and files byte for byte, the invita
 
     const auto [id, code] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 2, std::nullopt}));
 
-    const Visit visit = giving.visit(code).timeout(patience).await();
+    const Visit visit = giving.visit(code).timeout(patience).get();
 
-    const std::vector<Shared> forest = visit.opened().timeout(patience).await();
+    const std::vector<Shared> forest = visit.opened().timeout(patience).get();
 
     same(forest.size(), std::size_t{2});
 
@@ -160,18 +160,18 @@ TRIAL("Sharing: the receiver gets the forest and files byte for byte, the invita
     ought(forest[0].media == twa::shelf::Media::video);
     ought(forest[1].shown == stdfs::path{"Heat (1995)"} / "Heat.srt");
 
-    same(text(visit.read(0, 0, widest_read).timeout(patience).await()), film.video);
-    same(text(visit.read(0, 1'500'000, widest_read).timeout(patience).await()), film.video.substr(1'500'000));
-    same(text(visit.read(0, 1'000, 10).timeout(patience).await()), film.video.substr(1'000, 10));
-    same(text(visit.read(1, 0, widest_read).timeout(patience).await()), film.subtitles);
-    ought(visit.read(0, 2'500'000, 1).timeout(patience).await().empty());
+    same(text(visit.read(0, 0, widest_read).timeout(patience).get()), film.video);
+    same(text(visit.read(0, 1'500'000, widest_read).timeout(patience).get()), film.video.substr(1'500'000));
+    same(text(visit.read(0, 1'000, 10).timeout(patience).get()), film.video.substr(1'000, 10));
+    same(text(visit.read(1, 0, widest_read).timeout(patience).get()), film.subtitles);
+    ought(visit.read(0, 2'500'000, 1).timeout(patience).get().empty());
 
     // The receiver does not even ask for what is not in the forest.
-    threw(static_cast<void>(visit.read(2, 0, 1).await()));
-    threw(static_cast<void>(visit.read(0, 2'500'001, 1).await()));
+    threw(static_cast<void>(visit.read(2, 0, 1).get()));
+    threw(static_cast<void>(visit.read(0, 2'500'001, 1).get()));
 
     // The forest a second time: the same one, counted once per session.
-    ought(visit.opened().timeout(patience).await() == forest);
+    ought(visit.opened().timeout(patience).get() == forest);
 
     const std::optional<Invitation> after = giving.invitation(id);
 
@@ -187,9 +187,9 @@ TRIAL("Sharing: the receiver gets the forest and files byte for byte, the invita
           stdfs::path{after->log.front().what} == stdfs::path{"Heat (1995)"} / "Heat.mkv");
 
     // A second person fits within the limit of two, a third does not.
-    const Visit second = giving.visit(code, "komputer-bartka").timeout(patience).await();
+    const Visit second = giving.visit(code, "komputer-bartka").timeout(patience).get();
 
-    same(second.opened().timeout(patience).await().size(), std::size_t{2});
+    same(second.opened().timeout(patience).get().size(), std::size_t{2});
     same(refusal(giving.visit(code, "komputer-celiny")), std::string{"crowded"});
 }
 
@@ -292,16 +292,16 @@ TRIAL("Sharing: pausing, a changed file and revoking act at once, during a sessi
 
     const auto [id, code] = giving.invited(proposed_for(film));
 
-    const Visit visit = giving.visit(code).timeout(patience).await();
+    const Visit visit = giving.visit(code).timeout(patience).get();
 
-    same(visit.opened().timeout(patience).await().size(), std::size_t{2});
+    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
     same(giving.state("pause", id), std::string{"paused"});
     same(refusal(visit.read(0, 0, 10)), std::string{"paused"});
     same(refusal(giving.visit(code)), std::string{"paused"});
 
     same(giving.state("resume", id), std::string{"active"});
-    same(text(visit.read(0, 0, 10).timeout(patience).await()), film.video.substr(0, 10));
+    same(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
 
     // A file changed after the forest was counted: another write time means other content.
     stdfs::last_write_time(film.folder / "Heat.srt", stdfs::last_write_time(film.folder / "Heat.srt") + std::chrono::seconds{30});
@@ -323,22 +323,22 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
 
     const auto [id, code] = giving.invited(only_video);
 
-    const Visit visit = giving.visit(code).timeout(patience).await();
+    const Visit visit = giving.visit(code).timeout(patience).get();
 
-    same(visit.opened().timeout(patience).await().size(), std::size_t{2});
-    same(text(visit.read(0, 0, 10).timeout(patience).await()), film.video.substr(0, 10));
+    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
+    same(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
 
     // The same file is still allowed, a second one is not.
-    same(text(visit.read(0, 10, 10).timeout(patience).await()), film.video.substr(10, 10));
+    same(text(visit.read(0, 10, 10).timeout(patience).get()), film.video.substr(10, 10));
     same(refusal(visit.read(1, 0, 10)), std::string{"exhausted"});
 
     // A started file can be finished in the next session, though the invitation is already used up;
     // a used-up invitation does not let a new person in at all.
     {
-        const Visit again = giving.visit(code).timeout(patience).await();
+        const Visit again = giving.visit(code).timeout(patience).get();
 
-        same(again.opened().timeout(patience).await().size(), std::size_t{2});
-        same(text(again.read(0, 20, 10).timeout(patience).await()), film.video.substr(20, 10));
+        same(again.opened().timeout(patience).get().size(), std::size_t{2});
+        same(text(again.read(0, 20, 10).timeout(patience).get()), film.video.substr(20, 10));
         same(refusal(again.read(1, 0, 10)), std::string{"exhausted"});
     }
 
@@ -351,8 +351,8 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
 
     const auto [other_id, other_code] = giving.invited(subtitles);
 
-    const Visit reader = giving.visit(other_code).timeout(patience).await();
-    const std::vector<Shared> forest = reader.opened().timeout(patience).await();
+    const Visit reader = giving.visit(other_code).timeout(patience).get();
+    const std::vector<Shared> forest = reader.opened().timeout(patience).get();
 
     same(forest.size(), std::size_t{1});
     ought(!forest.empty() && forest.front().media == twa::shelf::Media::subtitle);
@@ -360,13 +360,13 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
     // Four mebibytes per second: two packets mean at least half a second of pauses.
     const auto [slow_id, slow_code] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
-    const Visit slow = giving.visit(slow_code).timeout(patience).await();
+    const Visit slow = giving.visit(slow_code).timeout(patience).get();
 
-    same(slow.opened().timeout(patience).await().size(), std::size_t{2});
+    same(slow.opened().timeout(patience).get().size(), std::size_t{2});
 
     const auto started = std::chrono::steady_clock::now();
 
-    same(text(slow.read(0, 0, 2u << 20).timeout(patience).await()), film.video.substr(0, 2u << 20));
+    same(text(slow.read(0, 0, 2u << 20).timeout(patience).get()), film.video.substr(0, 2u << 20));
     ought(std::chrono::steady_clock::now() - started >= 450ms);
 }
 
@@ -394,23 +394,23 @@ std::string faked(const talcite::net::Listener& gate, const Code& code, Script s
     const twa::codecs::Json json = twa::codecs::json();
 
     try {
-        talcite::net::Stream stream = gate.accept(patience).await();
+        talcite::net::Stream stream = gate.accept(patience).get();
 
-        static_cast<void>(greeted(stream, json, patience).await());
+        static_cast<void>(greeted(stream, json, patience).get());
 
-        greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, patience).await();
+        greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, patience).get();
 
         const talcite::net::Channel channel =
             talcite::net::Channel::opened(stream, spoken(talcite::net::Side::answering, code),
                                           ciphers(), patience)
-                .await();
+                .get();
 
-        const Envelope open = unenveloped(json, channel.receive(patience).await());
+        const Envelope open = unenveloped(json, channel.receive(patience).get());
         const Value number = *talcite::json::member(open.head, "n");
 
-        channel.send(enveloped(json, Value{Object{{"n", number}, {"forest", script.forest}}}), patience).await();
+        channel.send(enveloped(json, Value{Object{{"n", number}, {"forest", script.forest}}}), patience).get();
 
-        const Envelope read = unenveloped(json, channel.receive(patience).await());
+        const Envelope read = unenveloped(json, channel.receive(patience).get());
         const Value asked = *talcite::json::member(read.head, "n");
 
         for (auto& [head, body] : script.replies) {
@@ -418,10 +418,10 @@ std::string faked(const talcite::net::Listener& gate, const Code& code, Script s
 
             full.insert(full.begin(), Member{"n", script.echo_wrong ? Value{999} : asked});
 
-            channel.send(enveloped(json, Value{std::move(full)}, body), patience).await();
+            channel.send(enveloped(json, Value{std::move(full)}, body), patience).get();
         }
 
-        static_cast<void>(channel.receive(2000ms).await());
+        static_cast<void>(channel.receive(2000ms).get());
     } catch (const std::exception&) {
     }
 
@@ -449,23 +449,23 @@ std::string halved(std::size_t much) {
         const twa::codecs::Json json = twa::codecs::json();
 
         try {
-            talcite::net::Stream stream = gate.accept(patience).await();
+            talcite::net::Stream stream = gate.accept(patience).get();
 
-            static_cast<void>(greeted(stream, json, patience).await());
+            static_cast<void>(greeted(stream, json, patience).get());
 
-            greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, patience).await();
+            greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, patience).get();
 
             const talcite::net::Channel channel =
-                talcite::net::Channel::opened(stream, spoken(talcite::net::Side::answering, code), ciphers(), patience).await();
+                talcite::net::Channel::opened(stream, spoken(talcite::net::Side::answering, code), ciphers(), patience).get();
 
-            const Envelope asked = unenveloped(json, channel.receive(patience).await());
+            const Envelope asked = unenveloped(json, channel.receive(patience).get());
 
             channel.send(enveloped(json, Value{Object{{"n", *talcite::json::member(asked.head, "n")},
                                                       {"half", Value{talcite::base64(talcite::random(much))}}}}),
                          patience)
-                .await();
+                .get();
 
-            static_cast<void>(channel.receive(2000ms).await());
+            static_cast<void>(channel.receive(2000ms).get());
         } catch (const std::exception&) {
         }
     });
@@ -475,9 +475,9 @@ std::string halved(std::size_t much) {
     try {
         const Visit visit = Visit::made(gate.mine(), code, "komputer-ani", agreed(), ciphers(), twa::codecs::json())
                                 .timeout(patience)
-                                .await();
+                                .get();
 
-        made = std::to_string(visit.befriend(friend_id(), talcite::random(friend_key_size), Bearings{}).timeout(patience).await().half.size());
+        made = std::to_string(visit.befriend(friend_id(), talcite::random(friend_key_size), Bearings{}).timeout(patience).get().half.size());
     } catch (const std::exception& why) {
         made = std::string{"refused: "} + why.what();
     }
@@ -500,11 +500,11 @@ std::string taken(Script script) {
     try {
         const Visit visit = Visit::made(gate.mine(), code, "komputer-ani", agreed(), ciphers(), twa::codecs::json())
                                 .timeout(patience)
-                                .await();
+                                .get();
 
-        static_cast<void>(visit.opened().timeout(patience).await());
+        static_cast<void>(visit.opened().timeout(patience).get());
 
-        made = text(visit.read(0, 0, 10).timeout(patience).await());
+        made = text(visit.read(0, 0, 10).timeout(patience).get());
     } catch (const std::exception& why) {
         made = std::string{"refused: "} + why.what();
     }
@@ -524,19 +524,17 @@ TRIAL("Sharing: a file changed during a chunk is refused at the chunk's end") {
     const auto [id, code] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
-    const Visit visit = giving.visit(code).timeout(patience).await();
+    const Visit visit = giving.visit(code).timeout(patience).get();
 
-    same(visit.opened().timeout(patience).await().size(), std::size_t{2});
+    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
     talcite::Promise<talcite::Bytes> reading = visit.read(0, 0, 2u << 20);
-
-    reading.start();
 
     std::this_thread::sleep_for(100ms);
 
     written(film.folder / "Heat.mkv", film.video + "dopisane");
 
-    same(refusal(reading), std::string{"changed"});
+    same(refusal(std::move(reading)), std::string{"changed"});
 }
 
 TRIAL("Sharing: the receiver does not trust the sharer's packets") {
@@ -581,15 +579,15 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
     const Giving giving{film.root};
 
     // A greeting over four kilobytes: the sharer ends the talk and reads no further.
-    talcite::net::Stream greedy = talcite::net::Stream::connect(giving.address(), patience).await();
+    talcite::net::Stream greedy = talcite::net::Stream::connect(giving.address(), patience).get();
 
-    greedy.write(talcite::Bytes{std::byte{0}, std::byte{0}, std::byte{0x13}, std::byte{0x88}}, patience).await();
+    greedy.write(talcite::Bytes{std::byte{0}, std::byte{0}, std::byte{0x13}, std::byte{0x88}}, patience).get();
 
-    ought(greedy.read(16, patience).await().empty());
+    ought(greedy.read(16, patience).get().empty());
 
     const auto [id, code] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 2u << 20}));
 
-    const Visit visit = giving.visit(code).timeout(patience).await();
+    const Visit visit = giving.visit(code).timeout(patience).get();
 
     // A receiver that does not check its own questions: a chunk outside the file, a file outside the
     // forest, a chunk before the forest and an unknown question; the sharer refuses each, and the
@@ -597,26 +595,26 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
     {
         const twa::codecs::Json json = twa::codecs::json();
 
-        talcite::net::Stream stream = talcite::net::Stream::connect(giving.address(), patience).await();
+        talcite::net::Stream stream = talcite::net::Stream::connect(giving.address(), patience).get();
 
         greet(stream, json,
               Value{Object{{"versions", Value{Array{Value{wire_version}, Value{wire_version}}}},
                            {"label", Value{code.label}},
                            {"person", Value{"komputer-ani"}}}},
               patience)
-            .await();
+            .get();
 
-        ought(talcite::json::member(greeted(stream, json, patience).await(), "version") != nullptr);
+        ought(talcite::json::member(greeted(stream, json, patience).get(), "version") != nullptr);
 
         const talcite::net::Channel channel =
             talcite::net::Channel::opened(stream, spoken(talcite::net::Side::calling, code),
                                           ciphers(), patience)
-                .await();
+                .get();
 
         const auto asked = [&](Object head) {
-            channel.send(enveloped(json, Value{std::move(head)}), patience).await();
+            channel.send(enveloped(json, Value{std::move(head)}), patience).get();
 
-            return unenveloped(json, channel.receive(patience).await()).head;
+            return unenveloped(json, channel.receive(patience).get()).head;
         };
 
         const auto error_of = [](const Value& head) { return text_of(talcite::json::member(head, "error")); };
@@ -639,7 +637,7 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
     same(refusal(visit.opened()), std::string{"paused"});
     same(giving.state("resume", id), std::string{"active"});
 
-    same(visit.opened().timeout(patience).await().size(), std::size_t{2});
+    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
     // Four packets at two mebibytes per second take two seconds; revoking after a moment catches the
     // download halfway.

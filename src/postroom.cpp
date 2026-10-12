@@ -17,7 +17,6 @@
 #include "twa/wire.hpp"
 #include "dialogs.hpp"
 #include "libraries.hpp"
-#include "promises.hpp"
 #include "shareroom.hpp"
 #include "sweep.hpp"
 #include "tallies.hpp"
@@ -126,7 +125,7 @@ void Panels::Postroom::known(std::vector<share::Box> boxes) {
 
     if (panels_.settings_.get<bool>("share", "boxes") != any) {
         panels_.settings_.set("share", "boxes", any);
-        panels_.tend(panels_.settings_.write().fail([](const std::exception&) {}), {});
+        panels_.tend(panels_.settings_.write().recover([](const std::exception&) {}), {});
     }
 
     if (const auto open = open_.lock()) open->refreshed(shown());
@@ -208,8 +207,8 @@ void Panels::Postroom::open_list(std::optional<std::string> cursor) {
                          open_ = dialog;
                          panels_.modals_->open(dialog);
                      })
-                     .fail([this](const std::exception& why) {
-                         if (!cancelled(why)) troubled(why.what());
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
                      }),
                  {});
 }
@@ -272,8 +271,8 @@ void Panels::Postroom::offer() {
                                                   open_list(id != nullptr && id->string() != nullptr ? std::optional{*id->string()}
                                                                                                      : std::nullopt);
                                               })
-                                              .fail([this](const std::exception& why) {
-                                                  if (!cancelled(why)) troubled(why.what());
+                                              .recover([this](const std::exception& why) {
+                                                  troubled(why.what());
                                               }),
                                           {});
 
@@ -282,8 +281,8 @@ void Panels::Postroom::offer() {
 
                          panels_.modals_->open(dialog);
                      })
-                     .fail([this](const std::exception& why) {
-                         if (!cancelled(why)) troubled(why.what());
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
                      }),
                  {});
 }
@@ -305,8 +304,8 @@ void Panels::Postroom::accept(const std::string& id) {
 
                          open_list(id);
                      })
-                     .fail([this](const std::exception& why) {
-                         if (!cancelled(why)) troubled(why.what());
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
                      }),
                  {});
 }
@@ -332,8 +331,8 @@ void Panels::Postroom::close(const std::string& id) {
 
                              open_list();
                          })
-                         .fail([this](const std::exception& why) {
-                             if (!cancelled(why)) troubled(why.what());
+                         .recover([this](const std::exception& why) {
+                             troubled(why.what());
                          }),
                      {});
 
@@ -359,7 +358,7 @@ void Panels::Postroom::looked(const stdfs::path& where, bool written) {
 
                              looked(where, written);
                          })
-                         .fail([](const std::exception&) {}),
+                         .recover([](const std::exception&) {}),
                      {});
 
         return;
@@ -369,7 +368,7 @@ void Panels::Postroom::looked(const stdfs::path& where, bool written) {
         if (one.course != share::Course::agreed || !within(where, one.here)) continue;
 
         if (written && mail::flows(one.kind, mail::Side::here))
-            panels_.tend(asked("news-box", Object{{"box", Value{one.id}}}).then([](const share::Answer&) {}).fail([](const std::exception&) {}), {});
+            panels_.tend(asked("news-box", Object{{"box", Value{one.id}}}).then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
 
         if (!written && mail::flows(one.kind, mail::Side::there)) return sync(one.id, false);
     }
@@ -404,8 +403,8 @@ void Panels::Postroom::sync(const std::string& id, bool forced) {
 
                          compared(box, forest != nullptr ? *forest : Value{Array{}}, forced);
                      })
-                     .fail([this, forced](const std::exception& why) {
-                         if (forced && !cancelled(why)) troubled(why.what());
+                     .recover([this, forced](const std::exception& why) {
+                         if (forced) troubled(why.what());
 
                          finished();
                      }),
@@ -471,8 +470,8 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
 
                          panels_.unbidden(dialog);
                      })
-                     .fail([this, forced](const std::exception& why) {
-                         if (forced && !cancelled(why)) troubled(why.what());
+                     .recover([this, forced](const std::exception& why) {
+                         if (forced) troubled(why.what());
 
                          finished();
                      }),
@@ -523,8 +522,8 @@ void Panels::Postroom::chosen(mail::Post sent, mail::Survey survey, std::vector<
 
                          pending_ = Pending{*id->string(), std::move(sent), std::move(survey), std::move(choices)};
                      })
-                     .fail([this](const std::exception& why) {
-                         if (!cancelled(why)) troubled(why.what());
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
 
                          finished();
                      }),
@@ -590,8 +589,8 @@ void Panels::Postroom::swept_deliver(Pending pending, std::vector<stdfs::path> f
 
                          delivering(std::move(pending));
                      })
-                     .fail([this](const std::exception& why) {
-                         if (!cancelled(why)) troubled(why.what());
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
 
                          finished();
                      }),
@@ -620,12 +619,12 @@ void Panels::Postroom::delivering(Pending pending) {
                              if (!one->computer() && within(one->where(), here)) panels_.revisit(one->where());
 
                          if (!fetch.empty())
-                             panels_.tend(asked("forget-fetch", Object{{"fetch", Value{fetch}}}).then([](const share::Answer&) {}).fail([](const std::exception&) {}), {});
+                             panels_.tend(asked("forget-fetch", Object{{"fetch", Value{fetch}}}).then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
 
                          finished();
                      })
-                     .fail([this](const std::exception& why) {
-                         if (!cancelled(why)) troubled(why.what());
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
 
                          finished();
                      }),

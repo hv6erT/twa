@@ -75,7 +75,7 @@ TRIAL("Paths: fetched prefers the user's file, then the shipped one, and gives n
     const stdfs::path beside = twa::paths::shipped() / relative;
 
     const auto fetched = [&relative] {
-        const std::optional<talcite::Bytes> got = twa::paths::fetched(relative).await();
+        const std::optional<talcite::Bytes> got = twa::paths::fetched(relative).get();
 
         return got ? talcite::text(*got) : std::string{"<nic>"};
     };
@@ -118,7 +118,7 @@ TRIAL("Paths: fetched reaches for installed data when there is none beside the p
     const stdfs::path kept = twa::paths::installed() / relative;
 
     const auto fetched = [&relative] {
-        const std::optional<talcite::Bytes> got = twa::paths::fetched(relative).await();
+        const std::optional<talcite::Bytes> got = twa::paths::fetched(relative).get();
 
         return got ? talcite::text(*got) : std::string{"<nic>"};
     };
@@ -157,7 +157,7 @@ TRIAL("Paths: listed gathers names from all folders, alphabetically and without 
     stdfs::remove_all(beside, why);
     stdfs::remove_all(kept, why);
 
-    ought(twa::paths::listed(relative, ".json").await().empty());
+    ought(twa::paths::listed(relative, ".json").get().empty());
 
     planted(own / "zmierzch.json", "{}");
     planted(own / "brzask.json", "{}");
@@ -168,7 +168,7 @@ TRIAL("Paths: listed gathers names from all folders, alphabetically and without 
     planted(kept / "akwarela.json", "{}");
     stdfs::create_directories(own / "katalog.json", why);
 
-    same(twa::paths::listed(relative, ".json").await(),
+    same(twa::paths::listed(relative, ".json").get(),
          (std::vector<std::string>{"akwarela", "brzask", "kolor", "zmierzch"}));
 
     stdfs::remove_all(own, why);

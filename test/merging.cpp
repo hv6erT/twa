@@ -79,17 +79,17 @@ public:
         const auto found = answers_.find(wanted.title);
         const std::vector<Candidate> given = found == answers_.end() ? std::vector<Candidate>{} : found->second;
 
-        return talcite::Promise<std::vector<Candidate>>{[given](auto resolve, auto) { resolve(given); }};
+        return talcite::ready(std::vector<Candidate>(given));
     }
 
     // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return talcite::ready(talcite::Bytes{});
     }
 
     std::atomic<int> calls{0};
@@ -117,9 +117,9 @@ Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, R
 
 // The plan for the root, matched against the sources of the search.
 Plan hunted(const stdfs::path& root, Search given) {
-    return matched(planned(film(root), twa::codecs::Xml{talcite::adapters::pugixml::codec()}).await(), std::move(given),
+    return matched(planned(film(root), twa::codecs::Xml{talcite::adapters::pugixml::codec()}).get(), std::move(given),
                    twa::codecs::json())
-        .await();
+        .get();
 }
 
 // The contents of the library's match cache, .twa/matches.json.
@@ -286,7 +286,7 @@ TRIAL("Sources: the same work from two sources is one candidate and decides") {
     wanted.title = "Heat";
     wanted.years.from = 1995;
 
-    const std::vector<Ranked> found = sought(search({tmdb, wiki}), wanted).await();
+    const std::vector<Ranked> found = sought(search({tmdb, wiki}), wanted).get();
 
     same(found.size(), std::size_t{1});
     ought(decisive(found));
@@ -429,9 +429,9 @@ TRIAL("Cache: the user's choice also finds a candidate absorbed by an earlier so
 
     ought(old != offered.end());
 
-    first = chosen(std::move(first), 0, static_cast<std::size_t>(old - offered.begin())).await();
+    first = chosen(std::move(first), 0, static_cast<std::size_t>(old - offered.begin())).get();
 
-    memorized(first, twa::codecs::json()).await();
+    memorized(first, twa::codecs::json()).get();
 
     // TMDB before Wikidata: TMDB leads, and the choice "wikidata:Q1" sits in its `also`.
     const Plan led = hunted(root, search({tmdb, wiki}));
@@ -473,9 +473,9 @@ TRIAL("Cache: candidates of a turned-off source do not return, the user's choice
     same(wiki->calls.load(), 1);
 
     // The user's choice stays, even when its source is turned off.
-    first = chosen(std::move(first), 0, std::size_t{1}).await();
+    first = chosen(std::move(first), 0, std::size_t{1}).get();
 
-    memorized(first, twa::codecs::json()).await();
+    memorized(first, twa::codecs::json()).get();
 
     const Plan kept = hunted(root, search({wiki}));
 
@@ -503,9 +503,9 @@ TRIAL("Cache: the chosen candidate of a turned-off source appears in the entry o
 
     ought(old != offered.end());
 
-    first = chosen(std::move(first), 0, static_cast<std::size_t>(old - offered.begin())).await();
+    first = chosen(std::move(first), 0, static_cast<std::size_t>(old - offered.begin())).get();
 
-    memorized(first, twa::codecs::json()).await();
+    memorized(first, twa::codecs::json()).get();
 
     // The choice alone, with a title in Cyrillic, does not decide, so Wikidata, which has not answered
     // yet, hears the question.

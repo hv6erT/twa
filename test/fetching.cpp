@@ -171,7 +171,7 @@ TRIAL("Downloads: record and back, the word apart, no word means a refusal, the 
     const stdfs::path root = nooked("twa-pobieranie-zapis");
     const twa::codecs::Json json = twa::codecs::json();
 
-    const Fetches empty = recalled_fetches(root, json).await();
+    const Fetches empty = recalled_fetches(root, json).get();
 
     ought(empty.all.empty());
     same(empty.person.size(), std::size_t{16});
@@ -190,7 +190,7 @@ TRIAL("Downloads: record and back, the word apart, no word means a refusal, the 
 
     these.all = {one, two};
 
-    kept_fetches(root, json, these).await();
+    kept_fetches(root, json, these).get();
 
     ought(inside(root / "fetches.json").find("abcdefghjk") == std::string::npos);
     ought(inside(root / "fetch-secrets.json").find(one.id) != std::string::npos);
@@ -201,7 +201,7 @@ TRIAL("Downloads: record and back, the word apart, no word means a refusal, the 
          stdfs::perms::owner_read | stdfs::perms::owner_write);
 #endif
 
-    const Fetches back = recalled_fetches(root, json).await();
+    const Fetches back = recalled_fetches(root, json).get();
 
     same(back.person, these.person);
     same(back.all.size(), std::size_t{2});
@@ -214,15 +214,15 @@ TRIAL("Downloads: record and back, the word apart, no word means a refusal, the 
     // Without the words file an unfinished fetch has no way to complete.
     stdfs::remove(root / "fetch-secrets.json");
 
-    const Fetches lost = recalled_fetches(root, json).await();
+    const Fetches lost = recalled_fetches(root, json).get();
 
     ought(lost.all.size() == 2 && lost.all[0].refusal == "forgotten" && lost.all[1].refusal.empty());
 
     // A malformed words file (words not as an object) counts as no words at all.
-    kept_fetches(root, json, these).await();
+    kept_fetches(root, json, these).get();
     written(root / "fetch-secrets.json", R"({"version":1,"shielded":false,"words":["abcdefghjk"]})");
 
-    const Fetches odd_words = recalled_fetches(root, json).await();
+    const Fetches odd_words = recalled_fetches(root, json).get();
 
     ought(odd_words.all.size() == 2 && odd_words.all[0].refusal == "forgotten");
 
@@ -230,7 +230,7 @@ TRIAL("Downloads: record and back, the word apart, no word means a refusal, the 
     written(root / "fetches.json",
             R"({"version":1,"person":"ZLY","fetches":[{"id":"x"},)" + text(json.encoded(described(one))) + "]}");
 
-    const Fetches odd = recalled_fetches(root, json).await();
+    const Fetches odd = recalled_fetches(root, json).get();
 
     same(odd.all.size(), std::size_t{1});
     ought(odd.person != "ZLY" && odd.person.size() == 16);
@@ -688,7 +688,7 @@ TRIAL("Downloads: progress flows in events along the way") {
     std::vector<std::uint64_t> seen;
 
     for (int each = 0; each < 100 && seen.size() < 3; ++each) {
-        const Value one = taker.link().told().timeout(patience).await();
+        const Value one = taker.link().told().timeout(patience).get();
 
         if (text_of(talcite::json::member(one, "event")) != "fetches") continue;
 
@@ -709,12 +709,12 @@ TRIAL("Downloads: without the word resuming is a refusal") {
     const stdfs::path root = nooked("twa-pobieranie-bez-slowa");
     const twa::codecs::Json json = twa::codecs::json();
 
-    Fetches these = recalled_fetches(root / "stan", json).await();
+    Fetches these = recalled_fetches(root / "stan", json).get();
 
     these.all.push_back(ordered(Code{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, root / "biblioteka", std::chrono::sys_seconds{}));
     these.all.back().paused = true;
 
-    kept_fetches(root / "stan", json, these).await();
+    kept_fetches(root / "stan", json, these).get();
     stdfs::remove(root / "stan" / "fetch-secrets.json");
 
     const Taker taker{root, std::nullopt};
@@ -738,7 +738,7 @@ TRIAL("Downloads: a waiting fetch keeps the daemon alive") {
     std::optional<Link> link;
 
     for (int each = 0; each < 200 && !link; ++each) {
-        link = Link::reached(place.runtime, twa::codecs::json()).await();
+        link = Link::reached(place.runtime, twa::codecs::json()).get();
 
         if (!link) std::this_thread::sleep_for(20ms);
     }
@@ -751,7 +751,7 @@ TRIAL("Downloads: a waiting fetch keeps the daemon alive") {
                                                     {"reaches", Value{"127.0.0.1:9"}},
                                                     {"library", Value{talcite::fs::stored(root / "biblioteka")}}})
                             .timeout(patience)
-                            .await();
+                            .get();
     const Value* fetch = made.ok ? talcite::json::member(*made.ok, "fetch") : nullptr;
 
     ought(fetch != nullptr);
@@ -764,9 +764,9 @@ TRIAL("Downloads: a waiting fetch keeps the daemon alive") {
 
     ought(ended.wait_for(1500ms) == std::future_status::timeout);
 
-    link = Link::reached(place.runtime, twa::codecs::json()).await();
+    link = Link::reached(place.runtime, twa::codecs::json()).get();
 
-    ought(link && link->asked("cancel-fetch", Object{{"fetch", Value{id}}}).timeout(patience).await().ok.has_value());
+    ought(link && link->asked("cancel-fetch", Object{{"fetch", Value{id}}}).timeout(patience).get().ok.has_value());
 
     if (link) link->close();
 

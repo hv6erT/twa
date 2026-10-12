@@ -52,11 +52,6 @@ std::int64_t now() {
     return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
-// An already resolved promise.
-talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
-}
-
 struct Aired {
     std::string title;
     std::string original;
@@ -149,8 +144,8 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
     return made;
 }
 
-// Writes the episode cache through a `Rewrite` (open, write, seal); on failure the rewrite is
-// dropped.
+// Writes the episode cache through a `Rewrite` (open, write, seal); a failed or abandoned rewrite
+// is dropped.
 talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const codecs::Json& codec) {
     Object shows;
 
@@ -187,7 +182,7 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
     return one.open()
         .then([one, made = std::move(made)] { return one.write(made); })
         .then([one] { return one.seal(); })
-        .fail([one](const std::exception&) { one.drop(); });
+        .finally([one] { one.drop(); });
 }
 
 // The cache key of a candidate's series: the source and the id, as in tmdb:1396.
@@ -294,51 +289,47 @@ talcite::Promise<void> asked(const Held& run, const Work& work) {
     const Tongue tongue = run->search.tongue;
 
     if (!work.season) {
-        talcite::Promise<void> tried = from.detail(show, tongue)
-                                           .then([run, key](const Card& card) {
-                                               Show& kept = run->memory[key];
+        return from.detail(show, tongue)
+            .then([run, key](const Card& card) {
+                Show& kept = run->memory[key];
 
-                                               kept.asked = now();
-                                               kept.years = card.identity.years;
+                kept.asked = now();
+                kept.years = card.identity.years;
 
-                                               if (const std::string* language = card.description.get<std::string>(Trait::language))
-                                                   kept.language = *language;
+                if (const std::string* language = card.description.get<std::string>(Trait::language))
+                    kept.language = *language;
 
-                                               run->changed = true;
-                                           })
-                                           .fail([run, &from](const std::exception& why) { troubled(*run, from, why); });
-
-        return talcite::Promise<void>::all_settled(std::move(tried));
+                run->changed = true;
+            })
+            .recover([run, &from](const std::exception& why) { troubled(*run, from, why); });
     }
 
     const int season = *work.season;
     const Candidate told = run->memory.contains(key) ? informed(show, run->memory[key]) : show;
 
-    talcite::Promise<void> tried = from.episodes(told, season, tongue)
-                                       .then([run, key, season, tongue](const std::vector<Card>& cards) {
-                                           Season made;
+    return from.episodes(told, season, tongue)
+        .then([run, key, season, tongue](const std::vector<Card>& cards) {
+            Season made;
 
-                                           made.tongue = tongue.language;
+            made.tongue = tongue.language;
 
-                                           for (const Card& card : cards) {
-                                               const std::string* original = card.description.get<std::string>(Trait::original);
+            for (const Card& card : cards) {
+                const std::string* original = card.description.get<std::string>(Trait::original);
 
-                                               made.episodes[*card.identity.number] =
-                                                   Aired{card.identity.title, original != nullptr ? *original : std::string{}};
-                                           }
+                made.episodes[*card.identity.number] =
+                    Aired{card.identity.title, original != nullptr ? *original : std::string{}};
+            }
 
-                                           run->memory[key].seasons[season] = std::move(made);
-                                           run->changed = true;
-                                       })
-                                       .fail([run, &from](const std::exception& why) { troubled(*run, from, why); });
-
-    return talcite::Promise<void>::all_settled(std::move(tried));
+            run->memory[key].seasons[season] = std::move(made);
+            run->changed = true;
+        })
+        .recover([run, &from](const std::exception& why) { troubled(*run, from, why); });
 }
 
 // Asks the questions from `at` onwards, one at a time, counting progress in the tally, until the
 // end or until the tally is halted.
 talcite::Promise<void> worked(const Held& run, std::size_t at) {
-    if (at >= run->works.size() || run->tally->halted.load()) return done();
+    if (at >= run->works.size() || run->tally->halted.load()) return talcite::ready();
 
     return asked(run, run->works[at]).then([run, at] {
         run->tally->done.fetch_add(1);
@@ -381,17 +372,15 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
     run->codec = std::move(codec);
     run->tally = tally ? std::move(tally) : std::make_shared<Tally>();
 
-    return talcite::Promise<void>{[run](auto resolve, auto) {
+    return talcite::run(talcite::io(), [run]() {
                run->memory = recalled(run->plan.library.root, run->codec);
                // Offline (for the lens) only the cache is used, with no questions about episodes.
                if (!run->search.offline) run->works = planned_works(*run);
                run->tally->whole.fetch_add(run->works.size());
-
-               resolve();
-           }}
+           })
         .then([run] { return worked(run, 0); })
         .then([run] {
-            return talcite::Promise<bool>{[run](auto resolve, auto) {
+            return talcite::run(talcite::io(), [run]() -> bool {
                 bool touched = false;
 
                 for (Placement& one : run->plan.placements) {
@@ -415,11 +404,11 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
 
                 if (touched) settle(run->plan.library, run->plan);
 
-                resolve(run->changed);
-            }};
+                return run->changed;
+            });
         })
         .then([run](bool changed) {
-            if (!changed) return done();
+            if (!changed) return talcite::ready();
 
             const stdfs::path root = run->plan.library.root;
 
@@ -427,7 +416,7 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
 
             stdfs::create_directories(root / den, why);
 
-            return talcite::Promise<void>::all_settled(kept(root, run->memory, run->codec));
+            return kept(root, run->memory, run->codec).recover([](const std::exception&) {});
         })
         .then([run] { return std::move(run->plan); });
 }

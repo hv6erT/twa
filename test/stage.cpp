@@ -249,7 +249,7 @@ void settled(talcite::Loop& loop, int turns) {
 }
 
 // A promise taken to its end on the trial's loop, including one that comes back to the loop on the
-// way (`here`), where `await` would hang. Gives an empty string on fulfilment, the error text on
+// way (`here`), where `get` would hang. Gives an empty string on fulfilment, the error text on
 // rejection, and, when it does not settle in time, a string that says so. The loop collects the
 // result (`on`), so that the end marker is written and read on the same thread; a promise ending
 // on the pool would otherwise race with the trial reading it.
@@ -257,16 +257,15 @@ std::string outcome(talcite::Loop& loop, talcite::Promise<void> what) {
     const auto over = std::make_shared<bool>(false);
     const auto said = std::make_shared<std::string>();
 
-    talcite::Promise<void> kept = what.on(loop)
+    talcite::Promise<void> kept = std::move(what)
+                                      .on(loop)
                                       .then([over] { *over = true; })
-                                      .fail([over, said](const std::exception& why) {
+                                      .recover([over, said](const std::exception& why) {
                                           *said = why.what();
                                           *over = true;
 
                                           if (said->empty()) *said = "rejected without a word";
                                       });
-
-    kept.start();
 
     if (!awaited(loop, [over] { return *over; })) return "did not settle in time";
 

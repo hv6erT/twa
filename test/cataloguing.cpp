@@ -67,7 +67,7 @@ public:
             }
         }
 
-        return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
+        return talcite::ready(talcite::net::Response(got));
     }
 
     // The targets of all requests so far, in order.
@@ -198,7 +198,7 @@ TRIAL("Wikidata: a film search gives candidates with the Polish and original tit
     stage.web->said(entities("Q496255%7CQ42%7CQ1079"),
                     {answer(200, R"({"entities": {"Q496255": )" + heat + R"(, "Q42": )" + person + R"(, "Q1079": )" + show + "}}")});
 
-    const std::vector<Candidate> found = stage.source->seek(wanted("Heat"), polish).await();
+    const std::vector<Candidate> found = stage.source->seek(wanted("Heat"), polish).get();
 
     same(stage.web->targets(), (std::vector<std::string>{searched("Heat", "pl"), entities("Q496255%7CQ42%7CQ1079")}));
     same(stage.web->requests.front().url.host, std::string{"www.wikidata.org"});
@@ -221,7 +221,7 @@ TRIAL("Wikidata: a film search gives candidates with the Polish and original tit
     stage.web->said(searched("Breaking%20Bad", "pl"), {answer(200, R"({"search": [{"id": "Q496255"}, {"id": "Q1079"}]})")});
     stage.web->said(entities("Q496255%7CQ1079"), {answer(200, R"({"entities": {"Q496255": )" + heat + R"(, "Q1079": )" + show + "}}")});
 
-    const std::vector<Candidate> shows = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).await();
+    const std::vector<Candidate> shows = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).get();
 
     same(shows.size(), std::size_t{1});
     same(shows.front().id, std::string{"Q1079"});
@@ -242,7 +242,7 @@ TRIAL("Wikidata: a series with its airing years and TMDB and TVmaze numbers") {
     stage.web->said(searched("Breaking%20Bad", "pl"), {answer(200, R"({"search": [{"id": "Q1079"}]})")});
     stage.web->said(entities("Q1079"), {answer(200, R"({"entities": {"Q1079": )" + show + "}}")});
 
-    const std::vector<Candidate> found = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).await();
+    const std::vector<Candidate> found = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).get();
 
     same(found.size(), std::size_t{1});
 
@@ -266,7 +266,7 @@ TRIAL("Wikidata: a series with its airing years and TMDB and TVmaze numbers") {
     stage.web->said(searched("Breaking%20Bad", "pl"), {answer(200, R"({"search": [{"id": "Q1079"}]})")});
     stage.web->said(entities("Q1079"), {answer(200, R"({"entities": {"Q1079": )" + odd + "}}")});
 
-    const std::vector<Candidate> again = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).await();
+    const std::vector<Candidate> again = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).get();
 
     same(again.size(), std::size_t{1});
     ought(!ids_of(again.front()).contains("imdb"));
@@ -284,7 +284,7 @@ TRIAL("Wikidata: without hits in the configured language it searches in English,
     stage.web->said(searched("Heat", "en"), {answer(200, R"({"search": [{"id": "Q496255"}]})")});
     stage.web->said(entities("Q496255"), {answer(200, R"({"entities": {"Q496255": )" + heat + "}}")});
 
-    same(stage.source->seek(wanted("Heat"), polish).await().size(), std::size_t{1});
+    same(stage.source->seek(wanted("Heat"), polish).get().size(), std::size_t{1});
     same(stage.web->targets(), (std::vector<std::string>{searched("Heat", "pl"), searched("Heat", "en"), entities("Q496255")}));
 
     Stage empty;
@@ -292,14 +292,14 @@ TRIAL("Wikidata: without hits in the configured language it searches in English,
     empty.web->said(searched("Nic", "pl"), {answer(200, R"({"search": []})")});
     empty.web->said(searched("Nic", "en"), {answer(200, R"({"search": []})")});
 
-    ought(empty.source->seek(wanted("Nic"), polish).await().empty());
+    ought(empty.source->seek(wanted("Nic"), polish).get().empty());
     same(empty.web->requests.size(), std::size_t{2});
 
     Stage english;
 
     english.web->said(searched("Nic", "en"), {answer(200, R"({"search": []})")});
 
-    ought(english.source->seek(wanted("Nic"), Tongue{"en-US", "en-US"}).await().empty());
+    ought(english.source->seek(wanted("Nic"), Tongue{"en-US", "en-US"}).get().empty());
     same(english.web->requests.size(), std::size_t{1});
 
     Stage brazil;
@@ -307,13 +307,13 @@ TRIAL("Wikidata: without hits in the configured language it searches in English,
     brazil.web->said(searched("Nic", "pt-br"), {answer(200, R"({"search": [{"id": "Q496255"}]})")});
     brazil.web->said(entities("Q496255", "labels%7Cclaims", "pt-br%7Cpl%7Cen"), {answer(200, R"({"entities": {"Q496255": )" + heat + "}}")});
 
-    const std::vector<Candidate> found = brazil.source->seek(wanted("Nic"), Tongue{"pt-BR", "pl-PL"}).await();
+    const std::vector<Candidate> found = brazil.source->seek(wanted("Nic"), Tongue{"pt-BR", "pl-PL"}).get();
 
     same(found.size(), std::size_t{1});
     same(found.front().card.identity.title, std::string{"Gorączka"});
 
-    ought(english.source->seek(wanted(""), polish).await().empty());
-    ought(english.source->seek(wanted("Heat", Kind::episode), polish).await().empty());
+    ought(english.source->seek(wanted(""), polish).get().empty());
+    ought(english.source->seek(wanted("Heat", Kind::episode), polish).get().empty());
     same(english.web->requests.size(), std::size_t{1});
 }
 
@@ -335,7 +335,7 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
     one.source = "wikidata";
     one.id = "Q496255";
 
-    const Card card = stage.source->detail(one, polish).await();
+    const Card card = stage.source->detail(one, polish).get();
 
     same(card.identity.title, std::string{"Gorączka"});
     same(*card.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
@@ -350,7 +350,7 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
 
     one.id = "Q42";
 
-    threw((void)human.source->detail(one, polish).await());
+    threw((void)human.source->detail(one, polish).get());
 
     // An entity that points at no other items makes no request for labels.
     Stage bare;
@@ -359,7 +359,7 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
 
     one.id = "Q1079";
 
-    same(bare.source->detail(one, polish).await().identity.title, std::string{"Breaking Bad"});
+    same(bare.source->detail(one, polish).get().identity.title, std::string{"Breaking Bad"});
     same(bare.web->requests.size(), std::size_t{1});
 }
 
@@ -368,7 +368,7 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
 TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is retried, there are no posters") {
     const auto why = [](auto promise) -> std::optional<SourceTrouble::Why> {
         try {
-            (void)promise.await();
+            (void)std::move(promise).get();
         } catch (const SourceTrouble& trouble) {
             return trouble.why();
         } catch (...) {
@@ -395,7 +395,7 @@ TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is re
     std::string said;
 
     try {
-        (void)stage.source->seek(wanted("Blad"), polish).await();
+        (void)stage.source->seek(wanted("Blad"), polish).get();
     } catch (const SourceTrouble& trouble) {
         said = trouble.what();
     }
@@ -405,7 +405,7 @@ TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is re
     stage.web->said(searched("Tlok", "pl"), {answer(429, ""), answer(200, R"({"search": []})")});
     stage.web->said(searched("Tlok", "en"), {answer(200, R"({"search": []})")});
 
-    ought(stage.source->seek(wanted("Tlok"), polish).await().empty());
+    ought(stage.source->seek(wanted("Tlok"), polish).get().empty());
 
     Candidate one;
 

@@ -86,7 +86,7 @@ TRIAL("Store: the lower layer gives the value, the upper one covers it, and the 
     same(one.get<int>("panel", "width"), 40);
     same(one.plain<int>("panel", "width"), 80);
 
-    one.disk().write().await();
+    one.disk().write().get();
 
     same(slurped(where), std::string{"{\n  \"panel\": {\n    \"width\": 40\n  }\n}\n"});
 
@@ -176,7 +176,7 @@ TRIAL("Store: read returns the layer, and only take applies it") {
 
     const twa::Store::Disk& disk = one.disk();
 
-    const talcite::json::Value layer = disk.read().await();
+    const talcite::json::Value layer = disk.read().get();
 
     same(one.get<int>("panel", "rows"), 25);
     ought(!one.changed("panel", "rows"));
@@ -206,7 +206,7 @@ TRIAL("Store: a number outside int gives way to the lower layer, while a boundar
 
     one.lay(R"({"panel":{"width":80,"rows":25,"sort":1}})");
 
-    one.disk().take(one.disk().read().await());
+    one.disk().take(one.disk().read().get());
 
     same(one.get<int>("panel", "width"), 80);
     same(one.get<int>("panel", "rows"), 25);
@@ -228,7 +228,7 @@ TRIAL("Store: a value of the wrong type in the upper layer gives way to the lowe
 
     one.lay(spare);
 
-    one.disk().take(one.disk().read().await());
+    one.disk().take(one.disk().read().get());
 
     same(one.get<int>("panel", "width"), 80);
     same(one.get<int>("panel", "rows"), 3);
@@ -337,7 +337,7 @@ TRIAL("Store: loading overlays the upper layer rather than replacing it") {
     one.set("panel", "rows", 3);
     one.set("panel", "width", 10);
 
-    one.disk().take(one.disk().read().await());
+    one.disk().take(one.disk().read().get());
 
     same(one.get<int>("panel", "width"), 60);
     same(one.get<int>("panel", "rows"), 3);
@@ -355,7 +355,7 @@ TRIAL("Store: reading without a file throws and touches nothing") {
     one.set("panel", "width", 40);
 
     ought(!stdfs::exists(one.disk().where()));
-    threw(one.disk().read().await());
+    threw(one.disk().read().get());
 
     same(one.get<int>("panel", "width"), 40);
 }
@@ -376,7 +376,7 @@ TRIAL("Store: a broken file throws and touches nothing") {
     one.set("panel", "width", 40);
 
     ought(stdfs::exists(one.disk().where()));
-    threw(one.disk().read().await());
+    threw(one.disk().read().get());
 
     same(one.get<int>("panel", "width"), 40);
 
@@ -400,7 +400,7 @@ TRIAL("Store: content that is not an object throws instead of inserting an empty
 
         one.set("panel", "width", 40);
 
-        threw(one.disk().read().await());
+        threw(one.disk().read().get());
         threw(one.lay(what));
 
         same(one.keys().size(), std::size_t{1});
@@ -443,7 +443,7 @@ TRIAL("Store: removing a key takes the empty branches with it") {
 
     ought(!one.changed("log", "level"));
 
-    one.disk().write().await();
+    one.disk().write().get();
 
     same(slurped(where), std::string{"{\n  \"panel\": {\n    \"width\": 40\n  }\n}\n"});
 
@@ -468,7 +468,7 @@ TRIAL("Store: where switches the file and leaves the content alone") {
     ought(one.disk().where() == second);
     ought(!stdfs::exists(one.disk().where()));
 
-    one.disk().write().await();
+    one.disk().write().get();
 
     ought(!stdfs::exists(first));
     ought(stdfs::exists(second));
@@ -485,7 +485,7 @@ TRIAL("Store: no file beside is left after a save") {
 
     one.set("panel", "width", 40);
 
-    one.disk().write().await();
+    one.disk().write().get();
 
     stdfs::path beside = where;
 
@@ -498,7 +498,7 @@ TRIAL("Store: no file beside is left after a save") {
 
     two.lay(spare);
 
-    two.disk().take(two.disk().read().await());
+    two.disk().take(two.disk().read().get());
 
     same(two.get<int>("panel", "width"), 40);
 
@@ -520,7 +520,7 @@ TRIAL("Store: a failed save leaves no file beside") {
 
     one.set("panel", "width", 40);
 
-    threw(one.disk().write().await());
+    threw(one.disk().write().get());
 
     stdfs::path beside = where;
 
@@ -569,7 +569,7 @@ TRIAL("Store: an encoder refusal is a rejected promise, not an exception from th
     ought(!sync);
     ought(written.has_value());
 
-    if (written) threw(written->await());
+    if (written) threw(std::move(*written).get());
 
     std::error_code why;
 
@@ -593,16 +593,15 @@ TRIAL("Store: saves run in order and the last one stays on disk") {
         one.set("panel", "width", width);
 
         writes.push_back(one.disk().write());
-        writes.back().start();
     }
 
-    for (talcite::Promise<void>& each : writes) each.await();
+    for (talcite::Promise<void>& each : writes) std::move(each).get();
 
     Kept two{where, twa::codecs::json()};
 
     two.lay(spare);
 
-    two.disk().take(two.disk().read().await());
+    two.disk().take(two.disk().read().get());
 
     same(two.get<int>("panel", "width"), 40);
 
@@ -623,11 +622,11 @@ TRIAL("Store: a failed save does not stop the next one") {
 
     one.set("panel", "width", 40);
 
-    threw(one.disk().write().await());
+    threw(one.disk().write().get());
 
     stdfs::remove_all(where, why);
 
-    one.disk().write().await();
+    one.disk().write().get();
 
     same(slurped(where).empty(), false);
 
@@ -646,7 +645,7 @@ TRIAL("Store: reading does not create the folder") {
     Kept one{where, twa::codecs::json()};
 
     ought(!stdfs::exists(one.disk().where()));
-    threw(one.disk().read().await());
+    threw(one.disk().read().get());
     ought(!stdfs::exists(where.parent_path()));
 
     stdfs::remove_all(where.parent_path().parent_path(), why);
@@ -666,7 +665,7 @@ TRIAL("Store: the folder is created on save") {
 
     one.set("panel", "width", 40);
 
-    one.disk().write().await();
+    one.disk().write().get();
 
     ought(stdfs::exists(where));
 
@@ -686,7 +685,7 @@ TRIAL("Store: the saved file cannot be read by just anyone") {
 
     one.set("panel", "width", 40);
 
-    one.disk().write().await();
+    one.disk().write().get();
 
     struct stat told{};
 
@@ -713,7 +712,7 @@ TRIAL("Store: an object in the file where a value belongs does not break the rea
 
     one.set("panel", "width", 40);
 
-    one.disk().take(one.disk().read().await());
+    one.disk().take(one.disk().read().get());
 
     same(one.get<int>("panel", "width"), 80);
     same(one.get<std::string>("log", "level"), std::string{"warned"});
@@ -739,7 +738,7 @@ TRIAL("Store: without a JSON provider the disk refuses with Unbound, while memor
     bool amiss = false;
 
     try {
-        one.disk().write().await();
+        one.disk().write().get();
     } catch (const talcite::Unbound&) {
         amiss = true;
     }
@@ -762,7 +761,7 @@ TRIAL("Store: without a JSON provider the disk refuses with Unbound, while memor
     amiss = false;
 
     try {
-        one.disk().take(one.disk().read().await());
+        one.disk().take(one.disk().read().get());
     } catch (const talcite::Unbound&) {
         amiss = true;
     }

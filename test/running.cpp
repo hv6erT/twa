@@ -76,8 +76,7 @@ class Told : public twa::shelf::Source {
 public:
     // Always rejects: the stand-in has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(twa::shelf::Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
     }
 
     // The name shown to the user, as for the real TMDB source.
@@ -101,13 +100,12 @@ public:
         made.card.identity.title = "Heat";
         made.card.identity.years.from = 1995;
 
-        return talcite::Promise<std::vector<twa::shelf::Candidate>>{
-            [made](auto resolve, auto) { resolve(std::vector<twa::shelf::Candidate>{made}); }};
+        return talcite::run(talcite::io(), [made]() -> std::vector<twa::shelf::Candidate> { return std::vector<twa::shelf::Candidate>{made}; });
     }
 
     // The candidate's own card, unchanged.
     [[nodiscard]] talcite::Promise<twa::shelf::Card> detail(twa::shelf::Candidate one, twa::shelf::Tongue) override {
-        return talcite::Promise<twa::shelf::Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> twa::shelf::Card { return one.card; });
     }
 
     std::atomic<int> calls{0};

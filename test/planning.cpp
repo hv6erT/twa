@@ -27,7 +27,7 @@
 #include "unwanted.hpp"
 
 // Recognition with certainty, and the plan for tidying up films. The plan runs on the pool and does
-// not come back to the loop, so the trials wait for the promise directly (`await`). Steps are
+// not come back to the loop, so the trials wait for the promise directly (`get`). Steps are
 // compared as text, so that a mismatch shows the whole plan and not just that it differs.
 
 using namespace twa::shelf;
@@ -68,7 +68,7 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
 Library film(const stdfs::path& root, Layout layout = Layout::jellyfin) { return Library{root, layout, Realm::film}; }
 
 // The tidy-up plan of the library, waited for directly.
-Plan plan(const Library& on) { return planned(on, coded()).await(); }
+Plan plan(const Library& on) { return planned(on, coded()).get(); }
 
 // The steps as one line of text: "made X", "X -> Y", "trash X", separated by " | ".
 std::string told(const std::vector<Step>& steps) {
@@ -737,7 +737,7 @@ TRIAL("Plan: another version of a film whose folder stands waits for an answer, 
     ought(made.clashes.empty());
 
     const std::size_t which = static_cast<std::size_t>(other - made.placements.data());
-    const Plan replaced = rivaled(made, which, Rivalry::replace).await();
+    const Plan replaced = rivaled(made, which, Rivalry::replace).get();
     const Placement& instead = replaced.placements[which];
 
     same(instead.standing, Standing::doubtful);
@@ -1580,7 +1580,7 @@ TRIAL("Plan: dropping in versions as a folder and loose") {
 
     put(away, "Alien (1979) - Directors Cut.pl.srt");
 
-    const Plan made = dropped(film(root), {folder, main, cut}, root, false, coded()).await();
+    const Plan made = dropped(film(root), {folder, main, cut}, root, false, coded()).get();
 
     same(made.placements.size(), std::size_t{2});
 
@@ -1608,12 +1608,11 @@ TRIAL("Plan: dropping in with extras, and versions as they are") {
     put(away, "Heat (1995)/Heat (1995).mkv");
     put(away, "Heat (1995)/Making of-featurette.mkv");
 
-    const Plan made = dropped(film(root, Layout::emby), {folder}, root, false, coded()).await();
+    const Plan made = dropped(film(root, Layout::emby), {folder}, root, false, coded()).get();
 
     same(made.placements.size(), std::size_t{1});
 
     const std::vector<Step>& steps = made.placements.front().steps;
-
 
     ought(steps.size() >= 2 && steps[0] == Step{Made{pathed("Heat (1995)")}} && steps[1] == Step{Made{pathed("Heat (1995)/Featurettes")}});
     ought(std::find(steps.begin(), steps.end(),
@@ -1625,7 +1624,7 @@ TRIAL("Plan: dropping in with extras, and versions as they are") {
     const stdfs::path main = put(loose, "Heat 1995/Heat 1995.mkv");
     const stdfs::path cut = put(loose, "Heat 1995/Heat 1995 - DC.mkv");
 
-    const Plan asis = dropped(film(root), {main, cut}, root, false, coded()).await();
+    const Plan asis = dropped(film(root), {main, cut}, root, false, coded()).get();
 
     same(asis.placements.size(), std::size_t{1});
 
@@ -1862,7 +1861,7 @@ TRIAL("Plan: a candidate for a film on discs keeps the discs in the plan") {
 
     made.placements[which].candidates = {Ranked{heat, 0.9}};
 
-    const Plan picked = chosen(made, which, 0).await();
+    const Plan picked = chosen(made, which, 0).get();
 
     same(told(picked.placements[which].steps),
          std::string{"Goraczka -> Heat (1995)"
@@ -1873,7 +1872,7 @@ TRIAL("Plan: a candidate for a film on discs keeps the discs in the plan") {
     // With descriptions: a new NFO at the end, under the layout name in the film folder.
     made.library.described = true;
 
-    const Plan noted = chosen(made, which, 0).await();
+    const Plan noted = chosen(made, which, 0).get();
     const std::vector<Step>& steps = noted.placements[which].steps;
 
     ought(!steps.empty());
@@ -1910,16 +1909,13 @@ TRIAL("Planning: a cancelled pool job hears it, and outside the pool nothing rin
     const auto began = std::make_shared<std::atomic<bool>>(false);
     const auto ended = std::make_shared<std::atomic<bool>>(false);
 
-    talcite::Promise<void> job{[began, ended](auto resolve, auto) {
+    talcite::Promise<void> job = talcite::run(talcite::io(), [began, ended] {
         began->store(true);
 
         while (!twa::unwanted()) std::this_thread::sleep_for(std::chrono::milliseconds{1});
 
         ended->store(true);
-        resolve();
-    }};
-
-    job.start();
+    });
 
     for (int tries = 0; tries < 2000 && !began->load(); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds{1});
 

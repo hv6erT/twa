@@ -27,7 +27,6 @@
 #include "postroom.hpp"
 #include "libraries.hpp"
 #include "menus.hpp"
-#include "promises.hpp"
 #include "tallies.hpp"
 
 // Mailboxes on screen: when to survey a mailbox, whom to ask and what to show. Like `Batch`, this
@@ -172,9 +171,7 @@ void Panels::Mailroom::next() {
                      .then([this, why](std::pair<mail::Post, mail::Survey> made) {
                          handled(std::move(made.first), std::move(made.second), why);
                      })
-                     .fail([this, why](const std::exception& trouble) {
-                         if (cancelled(trouble)) return;
-
+                     .recover([this, why](const std::exception& trouble) {
                          // An end that is not there (an unplugged disk, a share without network)
                          // asks nothing, unless the user asked for this survey.
                          if (why == Why::forced) failed(*panels_.modals_, trouble.what());
@@ -394,9 +391,7 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
 
                          finished();
                      })
-                     .fail([this, weak, ends](const std::exception& why) {
-                         if (cancelled(why)) return;
-
+                     .recover([this, weak, ends](const std::exception& why) {
                          if (const auto kept = weak.lock()) kept->close();
 
                          failed(*panels_.modals_, why.what());
@@ -437,14 +432,13 @@ void Panels::Mailroom::carried(const CarriedEvent& what) {
     const mail::Ledger ledger = mail::received(survey, what.entry());
     const std::string name = survey.box.name;
 
-    panels_.tend(mail::kept(post(), survey.box, ledger).here().then([this, name] {
-        queued(name, Why::refresh);
-        next();
-    }).fail([this](const std::exception& why) {
-        if (cancelled(why)) return;
-
-        failed(*panels_.modals_, why.what());
-    }),
+    panels_.tend(mail::kept(post(), survey.box, ledger)
+                     .here()
+                     .then([this, name] {
+                         queued(name, Why::refresh);
+                         next();
+                     })
+                     .recover([this](const std::exception& why) { failed(*panels_.modals_, why.what()); }),
                  {});
 }
 
@@ -529,7 +523,7 @@ void Panels::Mailroom::edit(mail::Mailbox box, bool known) {
         if (kept->closed()) {
             marked(made, 0);
 
-            panels_.tend(mail::forgotten(post(), made).here().fail([](const std::exception&) {}), {});
+            panels_.tend(mail::forgotten(post(), made).here().recover([](const std::exception&) {}), {});
 
             return false;
         }

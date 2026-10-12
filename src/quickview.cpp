@@ -7,7 +7,6 @@
 #include "talcite/fs.hpp"
 #include "twa/lang.hpp"
 #include "loading.hpp"
-#include "promises.hpp"
 #include "sheets.hpp"
 
 namespace twa::ui {
@@ -23,8 +22,8 @@ namespace twa::ui {
 // with a caption (a folder, `..`, a place under This computer, a file that cannot be opened). The
 // frame carries the name of what is being looked at.
 //
-// The latest cursor position wins: each new `look` cancels the reading for the previous one
-// (`dropped`), so scrolling quickly through a list does not leave a queue of files on the pool that
+// The latest cursor position wins: each new `look` drops the reading for the previous one, which
+// cancels it, so scrolling quickly through a list does not leave a queue of files on the pool that
 // nobody is looking at any more.
 QuickView::QuickView(talcite::Seam<talcite::ImageProvider> images)
     : images_(std::move(images)), holder_(std::make_shared<talcite::ui::Box>()),
@@ -52,7 +51,7 @@ QuickView::QuickView(talcite::Seam<talcite::ImageProvider> images)
 }
 
 // Cancels any reading still under way.
-QuickView::~QuickView() { dropped(loading_); }
+QuickView::~QuickView() { loading_.reset(); }
 
 // Puts `inside` into the box in place of what was there, unless it is already shown.
 void QuickView::hold(const std::shared_ptr<talcite::ui::Node>& inside) {
@@ -98,7 +97,7 @@ void QuickView::look(const Pointed& what) {
 
 // Cancels any reading and shows the empty space titled `title` with the caption `said`.
 void QuickView::emptied(std::string title, std::string said) {
-    dropped(loading_);
+    loading_.reset();
 
     where_.clear();
     sheet_text_.clear();
@@ -117,7 +116,7 @@ void QuickView::emptied(std::string title, std::string said) {
 void QuickView::filed(const std::filesystem::path& where) {
     if (where == where_ && !carded()) return;
 
-    dropped(loading_);
+    loading_.reset();
 
     where_ = where;
     sheet_text_.clear();
@@ -138,16 +137,12 @@ void QuickView::filed(const std::filesystem::path& where) {
                              if (made.figure.has_value()) preview_->show(where, std::move(*made.figure));
                              else preview_->show(where, std::move(made.feed), std::move(made.head));
                          })
-                         .fail([this, where](const std::exception& why) {
-                             if (cancelled(why)) return;
-
+                         .recover([this, where](const std::exception&) {
                              emptied(talcite::fs::to_string(where.filename()),
                                      filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}));
 
                              where_ = where;
                          }));
-
-    loading_->start();
 }
 
 // A shelf item: the poster and the card. The poster is read on the pool (the whole file, with the
@@ -168,7 +163,7 @@ void QuickView::shelved(const shelf::Item& item) {
 
     if (same) return;
 
-    dropped(loading_);
+    loading_.reset();
     preview_->clear();
     poster_->clear();
 
@@ -182,13 +177,7 @@ void QuickView::shelved(const shelf::Item& item) {
                              poster_->hold(std::move(figure));
                              poster_->play(true);
                          })
-                         .fail([this](const std::exception& why) {
-                             if (cancelled(why)) return;
-
-                             postered_ = false;
-                         }));
-
-    loading_->start();
+                         .recover([this](const std::exception&) { postered_ = false; }));
 }
 
 // Tab from the active panel moves the focus here, to whatever can be scrolled.

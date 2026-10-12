@@ -29,7 +29,6 @@
 
 #include "dialogs.hpp"
 #include "pictures.hpp"
-#include "promises.hpp"
 
 // The candidates window of the card. At the top the candidates with how well each fits, as many
 // rows as there are candidates, up to ten; below them the details of the candidate under the
@@ -360,8 +359,8 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
                                            now && keyed(self.candidates[*now].candidate) == key)
                                            self.detail->text(outlined(self.details[key], self.search, Lang::instance()));
                                    })
-                                   .fail([this, alive = std::weak_ptr<int>{mine.life}, key](const std::exception& why) {
-                                       if (alive.expired() || cancelled(why)) return;
+                                   .recover([this, alive = std::weak_ptr<int>{mine.life}, key](const std::exception& why) {
+                                       if (alive.expired()) return;
 
                                        Held& self = *kept_;
 
@@ -371,8 +370,6 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
                                            now && keyed(self.candidates[*now].candidate) == key)
                                            self.detail->text(troubled(why, Lang::instance()));
                                    }));
-
-        mine.detailing->start();
     };
 
     followed();
@@ -477,13 +474,11 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
                                      followed();
                                  })
-                                 .fail([this, alive = std::weak_ptr<int>{mine.life}](const std::exception& why) {
-                                     if (alive.expired() || cancelled(why)) return;
+                                 .recover([this, alive = std::weak_ptr<int>{mine.life}](const std::exception& why) {
+                                     if (alive.expired()) return;
 
                                      kept_->status->text(troubled(why, Lang::instance()));
                                  }));
-
-        mine.seeking->start();
     };
 
     if (seek)
@@ -542,8 +537,8 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
                                        self.status->text(" ");
                                        self.pictured();
                                    })
-                                   .fail([this, alive = std::weak_ptr<int>{mine.life}](const std::exception& why) {
-                                       if (alive.expired() || cancelled(why)) return;
+                                   .recover([this, alive = std::weak_ptr<int>{mine.life}](const std::exception& why) {
+                                       if (alive.expired()) return;
 
                                        Held& self = *kept_;
 
@@ -557,8 +552,6 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
                                                              ? troubled(why, Lang::instance())
                                                              : Lang::instance().get("candidates", "unpictured"));
                                    }));
-
-        mine.picturing->start();
     };
 
     if (pictured) {

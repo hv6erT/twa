@@ -155,9 +155,7 @@ std::uintmax_t weight(const stdfs::path& folder) {
                                           made = one;
                                           over = true;
                                       })
-                                      .fail([&over](const std::exception&) { over = true; });
-
-    kept.start();
+                                      .recover([&over](const std::exception&) { over = true; });
 
     (void)awaited(loop, [&over] { return over; });
 
@@ -1105,9 +1103,7 @@ std::vector<talcite::fs::Entry> listed(const stdfs::path& folder) {
                                           made = std::move(got);
                                           over = true;
                                       })
-                                      .fail([&over](const std::exception&) { over = true; });
-
-    kept.start();
+                                      .recover([&over](const std::exception&) { over = true; });
 
     (void)awaited(loop, [&over] { return over; });
 

@@ -55,10 +55,11 @@ talcite::Promise<std::filesystem::path> scripted(const std::string& body) {
         .then([where] { return where; });
 }
 
-// After the run the script is removed on the pool; the loop does not wait, and should it fail, the
-// file stays in the temporary directory, just as after `Rewrite::drop`.
+// After the run the script is removed on the pool; the loop does not wait, so the erasing is let go
+// of to finish on its own, and should it fail, the file stays in the temporary directory, just as
+// after `Rewrite::drop`.
 void cleared(const std::filesystem::path& script) {
-    if (!script.empty()) talcite::fs::erase(script).start();
+    if (!script.empty()) talcite::fs::erase(script).detach();
 }
 
 // A pause at the end of a terminal script: after another program the screen repaints at once, and

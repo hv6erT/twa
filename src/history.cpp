@@ -88,11 +88,6 @@ stdfs::path relative_to(const stdfs::path& root, const stdfs::path& where) {
     return made;
 }
 
-// A promise that is already resolved, to start a chain with.
-talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
-}
-
 // Writes a file of twa: always to a file beside it and then a rename. These are our own files, so
 // there are no links and no foreign owner that `auto` would have to spare.
 talcite::Promise<void> put(stdfs::path where, talcite::Bytes what) {
@@ -102,7 +97,7 @@ talcite::Promise<void> put(stdfs::path where, talcite::Bytes what) {
         .then([one] { return one.open(); })
         .then([one, what = std::move(what)] { return one.write(what); })
         .then([one] { return one.seal(); })
-        .fail([one](const std::exception&) { one.drop(); });
+        .finally([one] { one.drop(); });
 }
 
 // A JSON value encoded for a file, with a closing newline.
@@ -209,7 +204,7 @@ talcite::Promise<void> declared(const Library& one, bool forgotten, const codecs
 
 // Writes the exclusion files of the media servers into the twa directory, one after another.
 talcite::Promise<void> marked(const stdfs::path& root) {
-    talcite::Promise<void> made = done();
+    talcite::Promise<void> made = talcite::ready();
 
     for (const Marker& one : markers) {
         const stdfs::path where = den_of(root) / stdfs::path{one.name};
@@ -218,7 +213,7 @@ talcite::Promise<void> marked(const stdfs::path& root) {
 
         for (const char letter : one.text) what.push_back(static_cast<std::byte>(letter));
 
-        made = made.then([where, what] { return put(where, what); });
+        made = std::move(made).then([where, what] { return put(where, what); });
     }
 
     return made;
@@ -827,11 +822,10 @@ struct History::Held {
                     });
                 })
                 .then([taken] { *taken = true; })
-                .fail([why](const std::exception& trouble) { *why = trouble.what(); });
+                .recover([why](const std::exception& trouble) { *why = trouble.what(); });
 
-        return talcite::Promise<void>::all_settled(std::move(tried))
-            .then([held, made, left, taken, why, file]() mutable -> talcite::Promise<Entry> {
-                if (*taken) return talcite::Promise<Entry>{[made](auto resolve, auto) { resolve(made); }};
+        return std::move(tried).then([held, made, left, taken, why, file]() mutable -> talcite::Promise<Entry> {
+                if (*taken) return talcite::ready(Entry(made));
 
                 if (left == 0 || why->find("already exists") == std::string::npos)
                     throw talcite::fs::Trouble{*why, file};
@@ -916,7 +910,7 @@ const stdfs::path& History::root() const { return kept_->root; }
 talcite::Promise<std::vector<Entry>> History::entries() const {
     const std::shared_ptr<Held> held = kept_;
 
-    return talcite::Promise<std::vector<Entry>>{[held](auto resolve, auto) {
+    return talcite::run(talcite::io(), [held]() -> std::vector<Entry> {
         std::vector<std::pair<std::uint64_t, stdfs::path>> files;
 
         std::error_code why;
@@ -944,8 +938,8 @@ talcite::Promise<std::vector<Entry>> History::entries() const {
             }
         }
 
-        resolve(std::move(made));
-    }};
+        return made;
+    });
 }
 
 // The entry is created before anything happens: unfinished, with no steps. The executor appends the
@@ -954,14 +948,14 @@ talcite::Promise<std::vector<Entry>> History::entries() const {
 talcite::Promise<Entry> History::begun(Cause cause) {
     const std::shared_ptr<Held> held = kept_;
 
-    return talcite::Promise<Entry>{[held, cause](auto resolve, auto) {
+    return talcite::run(talcite::io(), [held, cause]() -> Entry {
                Entry made;
                made.number = held->next();
                made.when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
                made.cause = cause;
 
-               resolve(std::move(made));
-           }}
+               return made;
+           })
         .then([held](Entry made) { return Held::claimed(held, std::move(made), 1000); })
         .then([held](Entry made) {
             held->remembered(made);
@@ -992,7 +986,7 @@ talcite::Promise<void> History::noted(Entry entry) {
         for (std::size_t at = from->starts; at < entry.starts.size(); ++at)
             recorded(bytes, held->codec, at, "start", talcite::json::Value{static_cast<std::int64_t>(entry.starts[at])});
 
-        if (bytes.empty()) return done();
+        if (bytes.empty()) return talcite::ready();
 
         return talcite::fs::open(journal, talcite::fs::Mode::write)
             .then([bytes = std::move(bytes)](talcite::fs::File file) {
@@ -1035,15 +1029,13 @@ talcite::Promise<std::optional<Entry>> History::noticed() {
             }
         }
 
-        using Out = talcite::Promise<std::optional<Entry>>;
-
         const auto stored_inventory = [held, now] { return put(held->inventory_file(), coded(held->codec, written(now))); };
 
         if (!was) return stored_inventory().then([] { return std::optional<Entry>{}; });
 
         std::vector<Step> steps = compared(*was, now);
 
-        if (steps.empty()) return Out{[](auto resolve, auto) { resolve(std::optional<Entry>{}); }};
+        if (steps.empty()) return talcite::ready(std::optional<Entry>{});
 
         Entry made;
         made.number = held->next();
@@ -1084,7 +1076,7 @@ stdfs::path History::trash(const Entry& entry, const stdfs::path& at) const {
 talcite::Promise<std::size_t> History::swept(std::chrono::days keep) {
     const std::shared_ptr<Held> held = kept_;
 
-    return talcite::Promise<std::size_t>{[held, keep](auto resolve, auto) {
+    return talcite::run(talcite::io(), [held, keep]() -> std::size_t {
         const auto now = std::chrono::system_clock::now();
 
         std::size_t gone = 0;
@@ -1128,8 +1120,8 @@ talcite::Promise<std::size_t> History::swept(std::chrono::days keep) {
             if (!bad) ++gone;
         }
 
-        resolve(gone);
-    }};
+        return gone;
+    });
 }
 
 // --- Library on the disk -------------------------------------------------------------------------
@@ -1138,14 +1130,12 @@ talcite::Promise<std::size_t> History::swept(std::chrono::days keep) {
 // deepest one wins. A forgotten library does not hide the one it lies in: the search goes on as if
 // it were not there.
 talcite::Promise<std::optional<Library>> found(stdfs::path where, codecs::Json codec) {
-    return talcite::Promise<std::optional<Library>>{[where = std::move(where), codec](auto resolve, auto) {
+    return talcite::run(talcite::io(), [where = std::move(where), codec]() -> std::optional<Library> {
         stdfs::path at = where.lexically_normal();
 
         for (;;) {
             if (std::optional<Claim> got = claimed(at, codec); got && !got->forgotten) {
-                resolve(std::optional<Library>{got->library});
-
-                return;
+                return std::optional<Library>{got->library};
             }
 
             const stdfs::path up = at.parent_path();
@@ -1155,8 +1145,8 @@ talcite::Promise<std::optional<Library>> found(stdfs::path where, codecs::Json c
             at = up;
         }
 
-        resolve(std::optional<Library>{});
-    }};
+        return std::optional<Library>{};
+    });
 }
 
 // Creates or changes a library: `.twa`, its description and the exclusion files. Repeating it
@@ -1179,7 +1169,7 @@ talcite::Promise<void> founded(Library made, codecs::Json codec) {
 #else
         (void)root;
 
-        return done();
+        return talcite::ready();
 #endif
     });
 }
@@ -1188,9 +1178,9 @@ talcite::Promise<void> founded(Library made, codecs::Json codec) {
 // founding the library again brings back everything that was there. A root without `.twa` has
 // nothing to forget.
 talcite::Promise<void> forgotten(stdfs::path root, codecs::Json codec) {
-    return talcite::Promise<std::optional<Claim>>{[root, codec](auto resolve, auto) { resolve(claimed(root, codec)); }}
+    return talcite::run(talcite::io(), [root, codec]() -> std::optional<Claim> { return claimed(root, codec); })
         .then([codec](std::optional<Claim> got) -> talcite::Promise<void> {
-            if (!got) return done();
+            if (!got) return talcite::ready();
 
             return declared(got->library, true, codec);
         });
@@ -1204,7 +1194,7 @@ talcite::Promise<void> forgotten(stdfs::path root, codecs::Json codec) {
 // directory in place before the description, so a second visit at the same moment would see `.twa`,
 // skip founding and look for a library whose description is still being written.
 talcite::Promise<void> migrated(std::vector<Library> known, codecs::Json codec) {
-    return talcite::Promise<std::vector<Library>>{[known = std::move(known)](auto resolve, auto) {
+    return talcite::run(talcite::io(), [known = std::move(known)]() -> std::vector<Library> {
                std::vector<Library> wanted;
 
                for (const Library& one : known) {
@@ -1214,16 +1204,16 @@ talcite::Promise<void> migrated(std::vector<Library> known, codecs::Json codec) 
                        wanted.push_back(one);
                }
 
-               resolve(std::move(wanted));
-           }}
+               return wanted;
+           })
         .then([codec](std::vector<Library> wanted) {
-            talcite::Promise<void> made = done();
+            talcite::Promise<void> made = talcite::ready();
 
             // A root where `.twa` cannot be created (a disc, a read-only share) stops neither the
             // rest nor the caller: the move runs in the background of a visit, and the visit must
             // not fail because of it.
             for (const Library& one : wanted)
-                made = made.then([one, codec] { return talcite::Promise<void>::all_settled(founded(one, codec)); });
+                made = std::move(made).then([one, codec] { return founded(one, codec).recover([](const std::exception&) {}); });
 
             return made;
         });

@@ -163,10 +163,10 @@ bool within(const stdfs::path& inner, const stdfs::path& outer) {
 talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, std::vector<stdfs::path> shares) {
     const auto made = std::make_shared<std::vector<Place>>();
 
-    talcite::Promise<void> chain{[](auto resolve, auto) { resolve(); }};
+    talcite::Promise<void> chain = talcite::ready();
 
     for (const talcite::fs::Known one : folders)
-        chain = chain.then([one] { return talcite::fs::folder(one); }).then([made, one](std::optional<stdfs::path> got) {
+        chain = std::move(chain).then([one] { return talcite::fs::folder(one); }).then([made, one](std::optional<stdfs::path> got) {
             if (!got) return;
 
             Place place;
@@ -178,7 +178,8 @@ talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, s
             made->push_back(std::move(place));
         });
 
-    return chain.then([] { return talcite::fs::roots(); })
+    return std::move(chain)
+        .then([] { return talcite::fs::roots(); })
         .then([made, known = std::move(known), shares = std::move(shares)](std::vector<stdfs::path> roots) {
             for (stdfs::path& one : roots) {
                 Place place;
@@ -224,11 +225,11 @@ talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, s
 // stick) gives an empty path, which means "This computer". A link counts as a folder; where it leads
 // only reading it will tell.
 talcite::Promise<stdfs::path> reached(stdfs::path where) {
-    if (where.empty()) return talcite::Promise<stdfs::path>{[](auto resolve, auto) { resolve(stdfs::path{}); }};
+    if (where.empty()) return talcite::ready(stdfs::path{});
 
     return talcite::fs::kind(where).then([where](talcite::fs::Kind told) {
         if (told == talcite::fs::Kind::folder || told == talcite::fs::Kind::link)
-            return talcite::Promise<stdfs::path>{[where](auto resolve, auto) { resolve(where); }};
+            return talcite::ready(stdfs::path(where));
 
         return reached(above(where));
     });
@@ -240,7 +241,7 @@ talcite::Promise<stdfs::path> reached(stdfs::path where) {
 // known folder has already been checked.
 talcite::Promise<Place> detailed(Place one) {
     if (one.group == Place::Group::folder)
-        return talcite::Promise<Place>{[one = std::move(one)](auto resolve, auto) mutable { resolve(std::move(one)); }};
+        return talcite::ready(Place(std::move(one)));
 
     if (one.group == Place::Group::library)
         return talcite::fs::kind(one.where).then([one](talcite::fs::Kind told) mutable {

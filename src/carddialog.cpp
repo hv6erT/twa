@@ -41,7 +41,6 @@
 #include "sheets.hpp"
 #include "dialogs.hpp"
 #include "pictures.hpp"
-#include "promises.hpp"
 #include "strokes.hpp"
 #include "text.hpp"
 
@@ -576,7 +575,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                         talcite::ui::Modals* modals = layered(*this);
 
                         // The promise is released in the last link, as in the plan dialog: released
-                        // at the start, it would take `fail` with it, and a problem with the
+                        // at the start, it would take `recover` with it, and a problem with the
                         // candidates dialog would leave the status line at "searching".
                         if (modals == nullptr) {
                             self.seeking.reset();
@@ -613,14 +612,10 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                                                            kept_->seeking.reset();
                                                            kept_->adopted(got);
                                                        })
-                                                       .fail([this](const std::exception& why) {
-                                                           if (cancelled(why)) return;
-
+                                                       .recover([this](const std::exception& why) {
                                                            kept_->seeking.reset();
                                                            kept_->status->text(troubled(why, Lang::instance()));
                                                        }));
-
-                            kept_->seeking->start();
 
                             return false;
                         });
@@ -629,14 +624,10 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
                         kept_->seeking.reset();
                     })
-                    .fail([this](const std::exception& why) {
-                        if (cancelled(why)) return;
-
+                    .recover([this](const std::exception& why) {
                         kept_->seeking.reset();
                         kept_->status->text(troubled(why, Lang::instance()));
                     }));
-
-            mine.seeking->start();
 
             return true;
         });
@@ -760,8 +751,7 @@ void CardDialog::write() {
             .then([where](bool there) -> talcite::Promise<talcite::Bytes> {
                 if (there) return talcite::fs::read(where);
 
-                return talcite::Promise<talcite::Bytes>{
-                    [](const auto& resolve, const auto&) { resolve(talcite::Bytes{}); }};
+                return talcite::ready(talcite::Bytes{});
             })
             .then([codec, card, layout, forgotten](talcite::Bytes got) {
                 shelf::Nfo one{codec};
@@ -782,7 +772,7 @@ void CardDialog::write() {
                    layout]() -> talcite::Promise<void> {
                 *noted = true;
 
-                if (!wanted) return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+                if (!wanted) return talcite::ready();
 
                 // The poster after the NFO: downloaded, checked, and written like the NFO, through
                 // `Rewrite`.
@@ -798,7 +788,7 @@ void CardDialog::write() {
 
                         return put.open().then([put, got] { return put.write(got); }).then([put] { return put.seal(); });
                     })
-                    .fail([aside](const std::exception&) {
+                    .finally([aside] {
                         if (*aside) (*aside)->drop();
                     });
             })
@@ -812,9 +802,7 @@ void CardDialog::write() {
                 self->kept_->writing.reset();
                 self->close();
             })
-            .fail([weak, rewrite, noted, words](const std::exception& why) {
-                if (!*noted) rewrite.drop();
-
+            .recover([weak, noted, words](const std::exception& why) {
                 const auto self = weak.lock();
 
                 if (!self) return;
@@ -831,9 +819,10 @@ void CardDialog::write() {
 
                 self->kept_->status->text(*noted ? filled(Lang::instance().get("card", words.missed), {told}) : told);
                 self->kept_->writing.reset();
-            }));
-
-    kept_->writing->start();
+            })
+            // Whatever the ending, a write that did not seal leaves nothing beside the NFO; a sealed
+            // one has nothing left to drop.
+            .finally([rewrite] { rewrite.drop(); }));
 }
 
 // Whether a writing is in progress; meanwhile the dialog cannot be closed.

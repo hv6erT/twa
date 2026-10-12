@@ -448,9 +448,9 @@ TRIAL("Mailbox: the ledger to disk and back, also with a name outside UTF-8") {
 
     const Post office = post(root);
 
-    kept(office, one, written_one).await();
+    kept(office, one, written_one).get();
 
-    ought(recalled(office, one).await() == written_one);
+    ought(recalled(office, one).get() == written_one);
 
     // Other ends (the mailbox was redirected) and a broken file give an empty ledger, and the
     // comparison starts from zero.
@@ -458,7 +458,7 @@ TRIAL("Mailbox: the ledger to disk and back, also with a name outside UTF-8") {
 
     moved.there = root / "gdzie-indziej";
 
-    ought(recalled(office, moved).await().records.empty());
+    ought(recalled(office, moved).get().records.empty());
 
     // A stamp of the wrong shape (a negative size, three numbers instead of two) is not a stamp; a
     // record without any stamp drops out, and the rest stays.
@@ -479,7 +479,7 @@ TRIAL("Mailbox: the ledger to disk and back, also with a name outside UTF-8") {
                 ", \"records\": [{\"at\": \"c.mkv\", \"here\": [-1, 5]}, {\"at\": \"d.mkv\", \"here\": [1, 5, 7]},"
                 " {\"at\": \"\", \"here\": [1, 5]}, {\"at\": \"e.mkv\", \"here\": [1, 5], \"there\": [2, 6, 0]}]}");
 
-    const Ledger shaped = recalled(office, one).await();
+    const Ledger shaped = recalled(office, one).get();
 
     same(shaped.records.size(), std::size_t{1});
     ought(!shaped.records.empty() && shaped.records.front().at == stdfs::path{"e.mkv"} &&
@@ -490,13 +490,13 @@ TRIAL("Mailbox: the ledger to disk and back, also with a name outside UTF-8") {
             "{\"version\": 2, \"here\": " + quoted(one.here) + ", \"there\": " + quoted(one.there) +
                 ", \"records\": [{\"at\": \"e.mkv\", \"here\": [1, 5]}]}");
 
-    ought(recalled(office, one).await().records.empty());
+    ought(recalled(office, one).get().records.empty());
 
     written(office.folder / (one.name + ".json"), "{ zepsute");
 
-    ought(recalled(office, one).await().records.empty());
+    ought(recalled(office, one).get().records.empty());
 
-    forgotten(office, one).await();
+    forgotten(office, one).get();
 
     ought(!stdfs::exists(office.folder / (one.name + ".json")));
 }
@@ -516,7 +516,7 @@ TRIAL("Mailbox: the listing of an end skips .twa, copies in progress and other k
     written(root / "xHeat.mkv.a1B2c3.part", "plik");
     written(root / ".Heat.mkv.a1B2c3x.part", "plik");
 
-    const Listing all = listed(root, {}).await();
+    const Listing all = listed(root, {}).get();
 
     same(all.size(), std::size_t{5});
     ought(all.count("xHeat.mkv.a1B2c3.part") == 1);
@@ -524,7 +524,7 @@ TRIAL("Mailbox: the listing of an end skips .twa, copies in progress and other k
     ought(all.count(stdfs::path{"Heat (1995)"} / "Heat.mkv") == 1);
     same(all.at(stdfs::path{"Heat (1995)"} / "Heat.mkv").stamp.size, std::uintmax_t{5});
 
-    const Listing films = listed(root, {twa::shelf::Media::video, twa::shelf::Media::subtitle}).await();
+    const Listing films = listed(root, {twa::shelf::Media::video, twa::shelf::Media::subtitle}).get();
 
     same(films.size(), std::size_t{2});
     ought(films.count("notatka.txt") == 0);
@@ -613,15 +613,15 @@ TRIAL("Mailbox: delivery of a sending mailbox with history on the target side") 
 
     stdfs::create_directories(one.there, made);
 
-    const Survey first = surveyed(office, one).await();
+    const Survey first = surveyed(office, one).get();
 
     same(first.differences.size(), std::size_t{3});
 
-    const Delivery initial = delivered(office, first, offered(first)).await();
+    const Delivery initial = delivered(office, first, offered(first)).get();
 
     same(initial.entries.size(), std::size_t{1});
     same(inside(one.there / "a" / "nowy.mkv"), std::string{"nowy"});
-    ought(surveyed(office, one).await().differences.empty());
+    ought(surveyed(office, one).get().differences.empty());
 
     // A change and a removal on the mailbox side.
     written(one.here / "zmieniany.mkv", "nowa wersja");
@@ -630,13 +630,13 @@ TRIAL("Mailbox: delivery of a sending mailbox with history on the target side") 
 
     stdfs::remove(one.here / "znika.mkv", why);
 
-    const Survey second = surveyed(office, one).await();
+    const Survey second = surveyed(office, one).get();
 
     same(second.differences.size(), std::size_t{2});
     ought(difference(second, "znika.mkv")->change == Change::removed);
     same(offered(second).size(), std::size_t{1});
 
-    const Delivery update = delivered(office, second, offered(second)).await();
+    const Delivery update = delivered(office, second, offered(second)).get();
 
     same(inside(one.there / "zmieniany.mkv"), std::string{"nowa wersja"});
     ought(stdfs::exists(one.there / "znika.mkv"));
@@ -650,14 +650,14 @@ TRIAL("Mailbox: delivery of a sending mailbox with history on the target side") 
     }
 
     // The removal keeps waiting, and with consent goes to the bin.
-    const Survey third = surveyed(office, one).await();
+    const Survey third = surveyed(office, one).get();
 
     same(third.differences.size(), std::size_t{1});
 
-    (void)delivered(office, third, std::vector<Choice>{Choice{"znika.mkv", Side::here}}).await();
+    (void)delivered(office, third, std::vector<Choice>{Choice{"znika.mkv", Side::here}}).get();
 
     ought(!stdfs::exists(one.there / "znika.mkv"));
-    ought(surveyed(office, one).await().differences.empty());
+    ought(surveyed(office, one).get().differences.empty());
 }
 
 // A delivery is undone like any history entry: what was brought goes to the bin, and the old version
@@ -672,12 +672,12 @@ TRIAL("Mailbox: a delivery can be undone") {
 
     // Without a ledger a different file on both sides is a conflict; the user takes the mailbox's
     // version.
-    const Survey first = surveyed(office, one).await();
+    const Survey first = surveyed(office, one).get();
 
     same(first.differences.size(), std::size_t{1});
     ought(!first.differences.empty() && first.differences.front().change == Change::clash);
 
-    const Delivery made = delivered(office, first, std::vector<Choice>{Choice{"film.mkv", Side::here}}).await();
+    const Delivery made = delivered(office, first, std::vector<Choice>{Choice{"film.mkv", Side::here}}).get();
 
     same(inside(one.there / "film.mkv"), std::string{"nowy"});
     same(made.entries.size(), std::size_t{1});
@@ -687,18 +687,18 @@ TRIAL("Mailbox: a delivery can be undone") {
     const twa::shelf::History history{one.there, twa::codecs::json()};
 
     // The entry read from disk calls itself a mailbox sync, not a drop-in.
-    const std::vector<twa::shelf::Entry> read = history.entries().await();
+    const std::vector<twa::shelf::Entry> read = history.entries().get();
 
     ought(!read.empty() && read.back().cause == twa::shelf::Cause::sync);
 
-    const twa::shelf::Plan undo = twa::shelf::reversed(history, made.entries.front()).await();
+    const twa::shelf::Plan undo = twa::shelf::reversed(history, made.entries.front()).get();
 
     // The undo item is its first step, as with a drop-in: the old version returns from the bin to its
     // place.
     ought(!undo.placements.empty() && undo.placements.front().to == stdfs::path{"film.mkv"} &&
           undo.placements.front().from != stdfs::path{"film.mkv"});
 
-    (void)twa::shelf::carried(history, undo).await();
+    (void)twa::shelf::carried(history, undo).get();
 
     same(inside(one.there / "film.mkv"), std::string{"stary"});
 }
@@ -720,16 +720,16 @@ TRIAL("Mailbox: a receiving mailbox that moves empties the other end") {
 
     stdfs::create_directories(one.here, why);
 
-    const Survey first = surveyed(office, one).await();
+    const Survey first = surveyed(office, one).get();
 
     same(first.differences.size(), std::size_t{1});
 
-    (void)delivered(office, first, offered(first)).await();
+    (void)delivered(office, first, offered(first)).get();
 
     same(inside(one.here / "Pobrane" / "film.mkv"), std::string{"film"});
     ought(!stdfs::exists(one.there / "Pobrane"));
     ought(stdfs::exists(one.there));
-    ought(surveyed(office, one).await().differences.empty());
+    ought(surveyed(office, one).get().differences.empty());
 }
 
 // A move removes only empty folders after itself: a file the user did not choose stays together
@@ -750,9 +750,9 @@ TRIAL("Mailbox: a move leaves a folder in which something stayed") {
 
     stdfs::create_directories(one.here, why);
 
-    const Survey first = surveyed(office, one).await();
+    const Survey first = surveyed(office, one).get();
 
-    (void)delivered(office, first, std::vector<Choice>{Choice{stdfs::path{"Pobrane"} / "film.mkv", Side::there}}).await();
+    (void)delivered(office, first, std::vector<Choice>{Choice{stdfs::path{"Pobrane"} / "film.mkv", Side::there}}).get();
 
     same(inside(one.here / "Pobrane" / "film.mkv"), std::string{"film"});
     ought(!stdfs::exists(one.there / "Pobrane" / "film.mkv"));
@@ -770,13 +770,13 @@ TRIAL("Mailbox: a refusal in the middle of delivery comes back after the ledger 
     written(one.here / "film.mkv", "film");
     written(one.there / ".twa", "plik");
 
-    const Survey first = surveyed(office, one).await();
+    const Survey first = surveyed(office, one).get();
 
-    threw(delivered(office, first, offered(first)).await());
+    threw(delivered(office, first, offered(first)).get());
 
     ought(stdfs::exists(office.folder / (one.name + ".json")));
     ought(!stdfs::exists(one.there / "film.mkv"));
-    same(surveyed(office, one).await().differences.size(), std::size_t{1});
+    same(surveyed(office, one).get().differences.size(), std::size_t{1});
 }
 
 // A removal from a moving mailbox whose folder on the source side is gone: cleaning up empty folders
@@ -793,26 +793,26 @@ TRIAL("Mailbox: a missing folder to clean up does not lose the ledger") {
     written(one.here / "a" / "b" / "film.mkv", "film");
     written(one.there / "a" / "b" / "film.mkv", "film");
 
-    const Survey first = surveyed(office, one).await();
+    const Survey first = surveyed(office, one).get();
 
-    kept(office, one, advanced(first, {}, first.here, first.there)).await();
+    kept(office, one, advanced(first, {}, first.here, first.there)).get();
 
     std::error_code why;
 
     stdfs::remove_all(one.here / "a", why);
 
-    const Survey second = surveyed(office, one).await();
+    const Survey second = surveyed(office, one).get();
 
     same(second.differences.size(), std::size_t{1});
     ought(!second.differences.empty() && second.differences.front().change == Change::removed);
 
     const Delivery made =
-        delivered(office, second, std::vector<Choice>{Choice{stdfs::path{"a"} / "b" / "film.mkv", Side::here}}).await();
+        delivered(office, second, std::vector<Choice>{Choice{stdfs::path{"a"} / "b" / "film.mkv", Side::here}}).get();
 
     ought(!stdfs::exists(one.there / "a" / "b" / "film.mkv"));
     same(made.entries.size(), std::size_t{1});
     ought(made.ledger.records.empty());
-    ought(surveyed(office, one).await().differences.empty());
+    ought(surveyed(office, one).get().differences.empty());
 }
 
 // A sending mailbox into a library carries through the drop-in plan: the survey does not read the
@@ -825,18 +825,18 @@ TRIAL("Mailbox: into a library the survey knows the library, and a plain deliver
     written(one.here / "heat.mkv", "x");
     written(one.there / "obcy.mkv", "y");
 
-    const Survey made = surveyed(office, one).await();
+    const Survey made = surveyed(office, one).get();
 
     ought(made.library.has_value() && made.library->root == root / "filmy");
     ought(made.there.empty());
     same(made.differences.size(), std::size_t{1});
 
-    threw(delivered(office, made, offered(made)).await());
+    threw(delivered(office, made, offered(made)).get());
 
     // A music library has no drop-in plan: a mailbox into it is a plain delivery, with the other side
     // read as always.
     const Post music = post(root, {twa::shelf::Library{root / "filmy", twa::shelf::Layout::neutral, twa::shelf::Realm::music}});
-    const Survey tunes = surveyed(music, one).await();
+    const Survey tunes = surveyed(music, one).get();
 
     ought(!tunes.library.has_value());
     same(tunes.there.size(), std::size_t{1});
@@ -850,5 +850,5 @@ TRIAL("Mailbox: an unreachable end is a refusal, not emptiness") {
 
     written(one.here / "film.mkv", "x");
 
-    threw(surveyed(post(root), one).await());
+    threw(surveyed(post(root), one).get());
 }

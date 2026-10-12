@@ -494,7 +494,7 @@ talcite::Promise<void> kept_fetches(stdfs::path folder, codecs::Json json, Fetch
                                           {"fetches", Value{std::move(list)}}}});
         secret = hidden(json, version, words);
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     return talcite::fs::make_folder(folder)

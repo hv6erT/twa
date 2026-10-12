@@ -1955,7 +1955,7 @@ TRIAL("Screen: the card from the right panel takes the right panel's library") {
 
     twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film},
                         twa::codecs::json())
-        .await();
+        .get();
 
     twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
 
@@ -1998,7 +1998,7 @@ TRIAL("Screen: the library window in a library's subfolder makes a new, nested o
 
     twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film},
                         twa::codecs::json())
-        .await();
+        .get();
 
     twa::ui::Panels one{settings};
 
@@ -2166,7 +2166,7 @@ TRIAL("Screen: a library folder shows its entries before the shelf scan ends") {
 
     std::ofstream{root / "Artysta" / "Album (1999)" / "01 - Jeden.mp3"} << "x";
 
-    founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::music}, twa::codecs::json()).await();
+    founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::music}, twa::codecs::json()).get();
 
     const auto held = std::make_shared<Held>();
 
@@ -2196,7 +2196,7 @@ TRIAL("Screen: F8 in a library asks only with confirm_erase on") {
     std::ofstream{root / "notatki.txt"} << "x";
     std::ofstream{root / "lista.txt"} << "x";
 
-    founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).await();
+    founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     twa::ui::Panels one{settings};
 

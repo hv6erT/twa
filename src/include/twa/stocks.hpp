@@ -20,7 +20,7 @@ struct Restock {
     std::string id;
     std::string name;
     std::shared_ptr<shelf::Stocking> progress;
-    talcite::Promise<shelf::Stock> running;
+    talcite::Promise<void> running;
 };
 
 struct Restocks {

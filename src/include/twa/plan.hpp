@@ -87,7 +87,9 @@ struct Tally {
     std::atomic<std::size_t> whole{0};
     std::atomic<bool> halted{false};
 
-    void watched(std::optional<talcite::Promise<void>> now);
+    [[nodiscard]] talcite::Promise<void> watched(talcite::Promise<void> now);
+
+    void unwatched();
 
     void halt();
 
@@ -95,7 +97,8 @@ struct Tally {
 
 private:
     mutable std::mutex guard_;
-    std::optional<talcite::Promise<void>> now_;
+    talcite::SharedPromise<void> now_;
+    std::optional<talcite::Settle<void>> stopping_;
 };
 
 struct Search {

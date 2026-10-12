@@ -16,7 +16,6 @@
 #include "twa/lang.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
-#include "promises.hpp"
 #include "sheets.hpp"
 
 namespace twa::ui {
@@ -139,9 +138,9 @@ InfoView::InfoView()
 
 // Drops the pending volume and owner lookups, so that none of them calls back into a dead view.
 InfoView::~InfoView() {
-    dropped(volumed_);
-    dropped(owned_);
-    dropped(grouped_);
+    volumed_.reset();
+    owned_.reset();
+    grouped_.reset();
 }
 
 // Shows what the panel now points at, starting the volume and owner lookups for a new entry.
@@ -157,9 +156,9 @@ void InfoView::look(const Pointed& what) {
     // The volume and the owner are looked up again only for another entry: the panel also sends
     // `PointedEvent` on a lens change and on weighing, and then rewriting the text is enough.
     if (now != was || now.empty()) {
-        dropped(volumed_);
-        dropped(owned_);
-        dropped(grouped_);
+        volumed_.reset();
+        owned_.reset();
+        grouped_.reset();
 
         volume_.reset();
         owner_.clear();
@@ -174,8 +173,7 @@ void InfoView::look(const Pointed& what) {
 
                                      told();
                                  })
-                                 .fail([](const std::exception&) {}));
-            volumed_->start();
+                                 .recover([](const std::exception&) {}));
 
             if (what.entry && what.entry->owner) {
                 owned_.emplace(talcite::fs::owner(*what.entry->owner)
@@ -185,8 +183,7 @@ void InfoView::look(const Pointed& what) {
 
                                        told();
                                    })
-                                   .fail([](const std::exception&) {}));
-                owned_->start();
+                                   .recover([](const std::exception&) {}));
             }
 
             if (what.entry && what.entry->group) {
@@ -197,8 +194,7 @@ void InfoView::look(const Pointed& what) {
 
                                          told();
                                      })
-                                     .fail([](const std::exception&) {}));
-                grouped_->start();
+                                     .recover([](const std::exception&) {}));
             }
         }
     }

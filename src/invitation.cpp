@@ -669,7 +669,7 @@ talcite::Promise<void> kept(stdfs::path folder, codecs::Json json, std::vector<I
         open = encoded(json, Value{Object{{"version", Value{version}}, {"invitations", Value{std::move(list)}}}});
         secret = hidden(json, version, words);
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     return talcite::fs::make_folder(folder)
@@ -709,7 +709,7 @@ talcite::Promise<void> kept_port(stdfs::path folder, codecs::Json json, std::uin
     try {
         made = encoded(json, Value{Object{{"version", Value{version}}, {"port", Value{static_cast<std::int64_t>(port)}}}});
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     return talcite::fs::make_folder(folder).then(

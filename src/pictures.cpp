@@ -42,21 +42,16 @@ namespace {
 // the first poster that arrives; after the last source it rejects with "no poster".
 talcite::Promise<talcite::Bytes> asked_for(std::vector<talcite::Seam<Source>> these, std::size_t at, Candidate one) {
     if (at >= these.size())
-        return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
-            reject(std::make_exception_ptr(std::runtime_error{"No source has a poster for the candidate."}));
-        }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No source has a poster for the candidate."}));
 
     const talcite::Seam<Source> each = these[at];
     const auto got = std::make_shared<std::optional<talcite::Bytes>>();
 
-    talcite::Promise<void> tried =
-        guarded<talcite::Bytes>([&each, &one] { return each.provider().poster(one); }).then([got](talcite::Bytes made) {
-            *got = std::move(made);
-        });
-
-    return talcite::Promise<void>::all_settled(std::move(tried))
+    return guarded<talcite::Bytes>([&each, &one] { return each.provider().poster(one); })
+        .then([got](talcite::Bytes made) { *got = std::move(made); })
+        .recover([](const std::exception&) {})
         .then([got, these = std::move(these), at, one]() -> talcite::Promise<talcite::Bytes> {
-            if (*got) return talcite::Promise<talcite::Bytes>{[made = std::move(**got)](auto resolve, auto) mutable { resolve(std::move(made)); }};
+            if (*got) return talcite::ready(talcite::Bytes(std::move(**got)));
 
             return asked_for(these, at + 1, one);
         });

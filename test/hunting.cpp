@@ -72,7 +72,7 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
 Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
 
 // The local plan of the library, without sources, waited for.
-Plan plan(const Library& on) { return planned(on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}).await(); }
+Plan plan(const Library& on) { return planned(on, twa::codecs::Xml{talcite::adapters::pugixml::codec()}).get(); }
 
 // A film candidate of the fake source, with the poster path /id.jpg and an optional original title.
 Candidate movie(std::string title, std::optional<int> year, std::string id, std::string original = {}) {
@@ -102,8 +102,7 @@ class Scripted : public Source {
 public:
     // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
     }
 
     // A fake with the answer table; with `movies` false it suits no kind.
@@ -112,7 +111,6 @@ public:
 
     // The name the program shows for this source.
     [[nodiscard]] std::string_view name() const override { return "atrapa"; }
-
 
     // The id stored with candidates and in the match memory.
     [[nodiscard]] std::string_view id() const override { return "atrapa"; }
@@ -134,21 +132,17 @@ public:
         const auto found = answers_.find(wanted.title);
         const Answer answer = found == answers_.end() ? Answer{} : found->second;
 
-        return talcite::Promise<std::vector<Candidate>>{[answer](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [answer]() -> std::vector<Candidate> {
             if (answer.handshake) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*answer.handshake, "Handshake rejected.", "api.atrapa.test"}));
-
-                return;
+                throw talcite::net::TlsTrouble{*answer.handshake, "Handshake rejected.", "api.atrapa.test"};
             }
 
             if (answer.trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*answer.trouble, "The fake refuses."}));
-
-                return;
+                throw SourceTrouble{*answer.trouble, "The fake refuses."};
             }
 
-            resolve(answer.candidates);
-        }};
+            return answer.candidates;
+        });
     }
 
     // Records the IMDb id asked for as "id:tt…" and answers from the id table; an unknown id or
@@ -168,7 +162,7 @@ public:
             }
         }
 
-        return talcite::Promise<std::vector<Candidate>>{[made](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(std::vector<Candidate>(made));
     }
 
     // Answers for an IMDb id.
@@ -180,7 +174,7 @@ public:
 
     // The candidate's own card, unchanged.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // The titles asked for so far, sorted, since the pool asks in any order.
@@ -211,8 +205,7 @@ class Parked : public Source {
 public:
     // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
     }
 
     // The name the program shows for this source.
@@ -226,16 +219,18 @@ public:
 
     // Parks the answer until `released`.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[this](auto resolve, auto) {
-            const std::lock_guard<std::mutex> held{guard_};
+        auto [made, settle] = talcite::promised<std::vector<Candidate>>();
 
-            waiting_.push_back(std::move(resolve));
-        }};
+        const std::lock_guard<std::mutex> held{guard_};
+
+        waiting_.push_back(std::move(settle));
+
+        return std::move(made);
     }
 
     // The candidate's own card, unchanged.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // How many answers are parked, that is, how many questions are in flight.
@@ -247,7 +242,7 @@ public:
 
     // Answers every parked question with an empty list.
     void released() {
-        std::vector<talcite::Promise<std::vector<Candidate>>::Resolve> going;
+        std::vector<talcite::Settle<std::vector<Candidate>>> going;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -255,12 +250,12 @@ public:
             going.swap(waiting_);
         }
 
-        for (auto& one : going) one(std::vector<Candidate>{});
+        for (auto& one : going) (void)one.value(std::vector<Candidate>{});
     }
 
 private:
     mutable std::mutex guard_;
-    std::vector<talcite::Promise<std::vector<Candidate>>::Resolve> waiting_;
+    std::vector<talcite::Settle<std::vector<Candidate>>> waiting_;
 };
 
 // The fake source whose details carry a running time by candidate id; it counts the details asked.
@@ -277,7 +272,7 @@ public:
         if (const auto found = minutes_.find(one.id); found != minutes_.end())
             one.card.description.set(Trait::runtime, std::chrono::minutes{found->second});
 
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     std::atomic<int> details{0};
@@ -344,7 +339,7 @@ Search searched(const std::shared_ptr<Scripted>& one, std::size_t most = 8) {
 
 // The library's plan matched against the fake, waited for.
 Plan hunted(const Library& on, const std::shared_ptr<Scripted>& one, std::shared_ptr<Tally> tally = {}) {
-    return matched(plan(on), searched(one), twa::codecs::json(), std::move(tally)).await();
+    return matched(plan(on), searched(one), twa::codecs::json(), std::move(tally)).get();
 }
 
 // The item that starts at the relative path; throws when there is none.
@@ -506,7 +501,7 @@ TRIAL("Matching: the running time of the file decides between two films under on
 
     search.meta = twa::codecs::Meta{std::make_shared<Stopwatch>()};
 
-    const Plan made = matched(plan(film(root)), search, twa::codecs::json()).await();
+    const Plan made = matched(plan(film(root)), search, twa::codecs::json()).get();
     const Placement& one = at(made, "solaris.mkv");
 
     same(one.standing, Standing::certain);
@@ -521,7 +516,7 @@ TRIAL("Matching: the running time of the file decides between two films under on
     offline.offline = true;
 
     const int calls = source->calls.load();
-    const Plan again = matched(plan(film(root)), offline, twa::codecs::json()).await();
+    const Plan again = matched(plan(film(root)), offline, twa::codecs::json()).get();
 
     same(at(again, "solaris.mkv").chosen, std::optional<std::size_t>{0});
     same(at(again, "solaris.mkv").candidates.front().candidate.id, std::string{"2103"});
@@ -548,7 +543,7 @@ TRIAL("Matching: Abort and the lens read no film files") {
 
     tally->halted.store(true);
 
-    (void)matched(plan(film(root)), search, twa::codecs::json(), tally).await();
+    (void)matched(plan(film(root)), search, twa::codecs::json(), tally).get();
 
     same(watch->read.load(), 0);
     same(source->calls.load(), 0);
@@ -557,7 +552,7 @@ TRIAL("Matching: Abort and the lens read no film files") {
 
     offline.offline = true;
 
-    (void)matched(plan(film(root)), offline, twa::codecs::json()).await();
+    (void)matched(plan(film(root)), offline, twa::codecs::json()).get();
 
     same(watch->read.load(), 0);
 }
@@ -570,7 +565,7 @@ TRIAL("Matching: without the file's running time, or with one that fits nobody, 
     put(root, "solaris.mkv", "101");
 
     const auto blind = std::make_shared<Timed>(table(), lengths());
-    const Plan unread = matched(plan(film(root)), searched(blind), twa::codecs::json()).await();
+    const Plan unread = matched(plan(film(root)), searched(blind), twa::codecs::json()).get();
 
     ought(!at(unread, "solaris.mkv").chosen.has_value());
     same(blind->details.load(), 0);
@@ -585,7 +580,7 @@ TRIAL("Matching: without the file's running time, or with one that fits nobody, 
 
     search.meta = twa::codecs::Meta{std::make_shared<Stopwatch>()};
 
-    const Plan made = matched(plan(film(other)), search, twa::codecs::json()).await();
+    const Plan made = matched(plan(film(other)), search, twa::codecs::json()).get();
 
     same(at(made, "solaris.mkv").standing, Standing::doubtful);
     ought(!at(made, "solaris.mkv").chosen.has_value());
@@ -734,7 +729,7 @@ TRIAL("Matching: at most as many candidates as the search allows") {
     put(root, "solaris.mkv");
 
     const auto source = std::make_shared<Scripted>(table());
-    const Plan made = matched(plan(film(root)), searched(source, 1), twa::codecs::json()).await();
+    const Plan made = matched(plan(film(root)), searched(source, 1), twa::codecs::json()).get();
 
     same(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
 
@@ -827,7 +822,7 @@ TRIAL("Cache: a refused save does not stop the matching") {
     const auto source = std::make_shared<Scripted>(table());
     const twa::codecs::Json refusing{std::make_shared<Unwritable>()};
 
-    const Plan made = matched(plan(film(root)), searched(source), refusing, {}).await();
+    const Plan made = matched(plan(film(root)), searched(source), refusing, {}).get();
 
     same(at(made, "heat.mkv").standing, Standing::certain);
     ought(!stdfs::exists(root / ".twa" / "matches.json"));
@@ -908,7 +903,7 @@ TRIAL("Choice: a person's candidate and none of them") {
     const std::size_t which = index_of(made, "solaris.mkv");
     const std::string local = slashed(made.placements[which].to);
 
-    const Plan picked = chosen(made, which, 1).await();
+    const Plan picked = chosen(made, which, 1).get();
     const Placement& one = picked.placements[which];
 
     same(one.chosen, std::optional<std::size_t>{1});
@@ -917,7 +912,7 @@ TRIAL("Choice: a person's candidate and none of them") {
     same(slashed(one.to), std::string{"Solaris (2002)"});
 
     // "None of them" returns to the local recognition, but that is a person's decision too.
-    const Plan undone = chosen(picked, which, std::nullopt).await();
+    const Plan undone = chosen(picked, which, std::nullopt).get();
     const Placement& back = undone.placements[which];
 
     ought(!back.chosen.has_value());
@@ -925,8 +920,8 @@ TRIAL("Choice: a person's candidate and none of them") {
     same(back.standing, Standing::doubtful);
     same(slashed(back.to), local);
 
-    threw(chosen(made, which, 2).await());
-    threw(chosen(made, 9, std::nullopt).await());
+    threw(chosen(made, which, 2).get());
+    threw(chosen(made, 9, std::nullopt).get());
 }
 
 TRIAL("Choice: a remembered pick returns in the next run, and so does none") {
@@ -936,9 +931,9 @@ TRIAL("Choice: a remembered pick returns in the next run, and so does none") {
 
     const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
     const std::size_t which = index_of(made, "solaris.mkv");
-    const Plan picked = chosen(made, which, 1).await();
+    const Plan picked = chosen(made, which, 1).get();
 
-    memorized(picked, twa::codecs::json()).await();
+    memorized(picked, twa::codecs::json()).get();
 
     ought(remembered(root).find("\"atrapa:2103\"") != std::string::npos);
 
@@ -952,9 +947,9 @@ TRIAL("Choice: a remembered pick returns in the next run, and so does none") {
     same(one.standing, Standing::certain);
     same(slashed(one.to), std::string{"Solaris (2002)"});
 
-    const Plan undone = chosen(again, index_of(again, "solaris.mkv"), std::nullopt).await();
+    const Plan undone = chosen(again, index_of(again, "solaris.mkv"), std::nullopt).get();
 
-    memorized(undone, twa::codecs::json()).await();
+    memorized(undone, twa::codecs::json()).get();
 
     ought(remembered(root).find("\"atrapa:2103\"") == std::string::npos);
     ought(remembered(root).find("\"chosen\": \"\"") != std::string::npos);
@@ -979,7 +974,7 @@ TRIAL("Choice: a remembered none keeps the program from picking the settling can
     same(made.placements[which].chosen, std::optional<std::size_t>{0});
     ought(!made.placements[which].confirmed);
 
-    memorized(chosen(made, which, std::nullopt).await(), twa::codecs::json()).await();
+    memorized(chosen(made, which, std::nullopt).get(), twa::codecs::json()).get();
 
     const Plan again = hunted(film(root), std::make_shared<Scripted>(table()));
     const Placement& one = at(again, "heat.mkv");
@@ -992,7 +987,7 @@ TRIAL("Choice: a remembered none keeps the program from picking the settling can
 
     plain.placements[index_of(plain, "heat.mkv")].confirmed = false;
 
-    memorized(plain, twa::codecs::json()).await();
+    memorized(plain, twa::codecs::json()).get();
 
     ought(remembered(root).find("\"chosen\"") == std::string::npos);
 
@@ -1013,7 +1008,7 @@ TRIAL("Choice: candidates from a manual search go to the cache with the pick") {
 
     made.placements[which].candidates = ranked(Recognition{}, {movie("Solaris", 1968, "77777")});
 
-    memorized(chosen(made, which, 0).await(), twa::codecs::json()).await();
+    memorized(chosen(made, which, 0).get(), twa::codecs::json()).get();
 
     const std::string written = remembered(root);
 
@@ -1039,9 +1034,9 @@ TRIAL("Choice: remembered also without an earlier entry") {
 
     stdfs::remove(root / ".twa" / "matches.json", why);
 
-    const Plan picked = chosen(made, index_of(made, "solaris.mkv"), 0).await();
+    const Plan picked = chosen(made, index_of(made, "solaris.mkv"), 0).get();
 
-    memorized(picked, twa::codecs::json()).await();
+    memorized(picked, twa::codecs::json()).get();
 
     const std::string written = remembered(root);
 
@@ -1051,7 +1046,7 @@ TRIAL("Choice: remembered also without an earlier entry") {
     // Nothing to change, nothing to save.
     stdfs::remove(root / ".twa" / "matches.json", why);
 
-    memorized(plan(film(root)), twa::codecs::json()).await();
+    memorized(plan(film(root)), twa::codecs::json()).get();
 
     ought(!stdfs::exists(root / ".twa" / "matches.json"));
 }
@@ -1072,8 +1067,6 @@ TRIAL("Matching: at most four items in flight at once") {
     talcite::Promise<void> going = matched(plan(film(root)), search, twa::codecs::json()).then([over](const Plan&) {
         over->store(true);
     });
-
-    going.start();
 
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds{10};
 
@@ -1100,7 +1093,7 @@ TRIAL("Matching: a folder with a film follows the candidate whole, and the cache
     put(root, "solaris.720p/solaris.720p.pl.srt");
 
     const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
-    const Plan picked = chosen(made, index_of(made, "solaris.720p"), 1).await();
+    const Plan picked = chosen(made, index_of(made, "solaris.720p"), 1).get();
     const Placement& one = at(picked, "solaris.720p");
 
     same(slashed(one.to), std::string{"Solaris (2002)"});
@@ -1204,7 +1197,7 @@ TRIAL("Cache: a pick made by the matching alone is not stored as a person's pick
 
     same(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
 
-    memorized(made, twa::codecs::json()).await();
+    memorized(made, twa::codecs::json()).get();
 
     ought(remembered(root).find("\"chosen\"") == std::string::npos);
 }
@@ -1221,12 +1214,12 @@ TRIAL("Choice: an unknown item with a candidate someone gave follows it") {
 
     made.placements[which].candidates = ranked(Recognition{}, {movie("Gorączka", 1995, "949", "Heat")});
 
-    const Plan picked = chosen(made, which, 0).await();
+    const Plan picked = chosen(made, which, 0).get();
 
     same(picked.placements[which].standing, Standing::certain);
     same(slashed(picked.placements[which].to), std::string{"Heat (1995)"});
 
-    const Plan undone = chosen(picked, which, std::nullopt).await();
+    const Plan undone = chosen(picked, which, std::nullopt).get();
 
     same(undone.placements[which].standing, Standing::unknown);
     ought(undone.placements[which].steps.empty());
@@ -1241,8 +1234,7 @@ class Second : public Source {
 public:
     // This fake has no posters: every poster request is rejected.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
     }
 
     // A fake that answers, or always fails with `trouble` when given; with `movies` false it suits
@@ -1265,30 +1257,28 @@ public:
         told = tongue;
         calls.fetch_add(1);
 
-        return talcite::Promise<std::vector<Candidate>>{[trouble = trouble_, wanted](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [trouble = trouble_, wanted]() -> std::vector<Candidate> {
             if (trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*trouble, "The second fake refuses."}));
-
-                return;
+                throw SourceTrouble{*trouble, "The second fake refuses."};
             }
 
             Candidate one = movie(wanted.title, 1990, "5");
 
             one.source = "druga";
 
-            resolve(std::vector<Candidate>{one});
-        }};
+            return std::vector<Candidate>{one};
+        });
     }
 
     // The candidate's card with a tagline that marks this source.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) {
+        return talcite::run(talcite::io(), [one]() -> Card {
             Card made = one.card;
 
             made.description.set(Trait::tagline, std::string{"z drugiej"});
 
-            resolve(made);
-        }};
+            return made;
+        });
     }
 
     Tongue told;
@@ -1330,13 +1320,13 @@ Identity asked_for(std::string title, std::optional<int> year = std::nullopt) {
 TRIAL("Manual search: all sources, ranking against the wanted identity, trimming") {
     const auto second = std::make_shared<Second>();
     const std::vector<Ranked> found =
-        sought(both({std::make_shared<Scripted>(table()), second}), asked_for("solaris", 2002)).await();
+        sought(both({std::make_shared<Scripted>(table()), second}), asked_for("solaris", 2002)).get();
 
     same(found.size(), std::size_t{3});
     same(found.front().candidate.id, std::string{"2103"});
     same(second->told.language, std::string{"pl-PL"});
 
-    const std::vector<Ranked> one = sought(both({std::make_shared<Scripted>(table()), second}, 1), asked_for("solaris", 1972)).await();
+    const std::vector<Ranked> one = sought(both({std::make_shared<Scripted>(table()), second}, 1), asked_for("solaris", 1972)).get();
 
     same(one.size(), std::size_t{1});
     same(one.front().candidate.id, std::string{"593"});
@@ -1344,14 +1334,14 @@ TRIAL("Manual search: all sources, ranking against the wanted identity, trimming
     // A source that does not know the kind is not asked; without any source the result is empty.
     const auto skipped = std::make_shared<Scripted>(table(), false);
 
-    ought(sought(both({skipped}), asked_for("solaris")).await().empty());
+    ought(sought(both({skipped}), asked_for("solaris")).get().empty());
     same(skipped->calls.load(), 0);
 
     Identity series = asked_for("solaris");
 
     series.kind = Kind::series;
 
-    ought(sought(both({std::make_shared<Scripted>(table())}), series).await().empty());
+    ought(sought(both({std::make_shared<Scripted>(table())}), series).get().empty());
 }
 
 // A refusal by one source does not spoil the results of the others; when none answers, the promise
@@ -1361,14 +1351,14 @@ TRIAL("Manual search: one source's refusal does not spoil the others, a refusal 
     const std::vector<Ranked> found =
         sought(both({std::make_shared<Second>(SourceTrouble::Why::keyless), std::make_shared<Scripted>(table())}),
                asked_for("heat"))
-            .await();
+            .get();
 
     same(found.size(), std::size_t{1});
 
     // A key refusal wins over a broken exchange in either order.
     const auto why_of = [](std::vector<std::shared_ptr<Source>> sources) -> std::optional<SourceTrouble::Why> {
         try {
-            (void)sought(both(std::move(sources)), asked_for("heat")).await();
+            (void)sought(both(std::move(sources)), asked_for("heat")).get();
         } catch (const SourceTrouble& trouble) {
             return trouble.why();
         }
@@ -1391,7 +1381,7 @@ TRIAL("Manual search: one source's refusal does not spoil the others, a refusal 
     bool broken = false;
 
     try {
-        (void)sought(both({std::make_shared<Scripted>(table())}), asked_for("popsute")).await();
+        (void)sought(both({std::make_shared<Scripted>(table())}), asked_for("popsute")).get();
     } catch (const SourceTrouble& trouble) {
         broken = trouble.why() == SourceTrouble::Why::broken;
     }
@@ -1408,11 +1398,11 @@ TRIAL("Details: from the candidate's source, and an error without it") {
 
     theirs.source = "druga";
 
-    const Card got = detailed(search, theirs).await().card;
+    const Card got = detailed(search, theirs).get().card;
 
     same(*got.description.get<std::string>(Trait::tagline), std::string{"z drugiej"});
 
-    const Card ours = detailed(search, movie("Heat", 1995, "949")).await().card;
+    const Card ours = detailed(search, movie("Heat", 1995, "949")).get().card;
 
     ought(ours.description.get<std::string>(Trait::tagline) == nullptr);
 
@@ -1420,7 +1410,7 @@ TRIAL("Details: from the candidate's source, and an error without it") {
 
     stray.source = "nikt";
 
-    threw(detailed(search, stray).await());
+    threw(detailed(search, stray).get());
 }
 
 // A source that throws before it hands over a promise, for the search and the details (the poster
@@ -1461,8 +1451,8 @@ TRIAL("A source throwing before its promise gives a rejection, not an exception 
 
     ought(found.has_value() && card.has_value());
 
-    if (found) threw(found->await());
-    if (card) threw(card->await());
+    if (found) threw(std::move(*found).get());
+    if (card) threw(std::move(*card).get());
 }
 
 // The memory keeps all candidates from the network, the item only those trimmed to `Search::most`.
@@ -1473,13 +1463,13 @@ TRIAL("Choice: an item without a person's decision does not trim the remembered 
 
     put(root, "solaris.mkv");
 
-    const Plan made = matched(plan(film(root)), searched(std::make_shared<Scripted>(table()), 1), twa::codecs::json()).await();
+    const Plan made = matched(plan(film(root)), searched(std::make_shared<Scripted>(table()), 1), twa::codecs::json()).get();
 
     same(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
     ought(remembered(root).find("\"2103\"") != std::string::npos);
     ought(remembered(root).find("\"593\"") != std::string::npos);
 
-    memorized(made, twa::codecs::json()).await();
+    memorized(made, twa::codecs::json()).get();
 
     ought(remembered(root).find("\"2103\"") != std::string::npos);
     ought(remembered(root).find("\"593\"") != std::string::npos);

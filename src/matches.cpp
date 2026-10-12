@@ -24,7 +24,6 @@
 #include "probes.hpp"
 #include "twa/rewrite.hpp"
 #include "guarded.hpp"
-#include "unwanted.hpp"
 
 // Matching a plan against the sources, and its memory. The plan is computed locally (`planned`);
 // here the items "to be confirmed" ask the sources, the candidates are scored by us (`ranked`), and
@@ -327,14 +326,13 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
     }
 
     // A refusal to encode (for example a string JSON will not accept) rejects the promise rather than
-    // throwing before the promise exists: callers collect it through `all_settled`, and the plan goes
-    // on.
+    // throwing before the promise exists: callers let it pass (`recover`), and the plan goes on.
     talcite::Bytes made;
 
     try {
         made = codec.encoded(Value{Object{{"version", Value{version}}, {"entries", Value{std::move(entries)}}}});
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     made.push_back(std::byte{'\n'});
@@ -344,7 +342,7 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
     return one.open()
         .then([one, made = std::move(made)] { return one.write(made); })
         .then([one] { return one.seal(); })
-        .fail([one](const std::exception&) { one.drop(); });
+        .finally([one] { one.drop(); });
 }
 
 // The remembered candidate the user once followed, as long as a source still returns it.
@@ -385,9 +383,9 @@ std::vector<Candidate> allowed(const std::vector<Candidate>& remembered, const s
 }
 
 // The state of one matching run. The items to ask line up in a queue (`wanted`), and a few pumps
-// (`lanes`) take one at a time from it; each holds only its current promise, like the execution
-// pump. An item's result lands in its own slot (`found`), so the pumps share no data apart from
-// source troubles and the counter, which are under a lock or atomic.
+// (`lanes`) take one at a time from it; each waits only for its current item. An item's result
+// lands in its own slot (`found`), so the pumps share no data apart from source troubles and the
+// counter, which are under a lock or atomic.
 struct Hunt {
     Plan plan;
     Search search;
@@ -410,25 +408,13 @@ struct Hunt {
     std::vector<std::uint8_t> asked;
 
     std::atomic<std::size_t> next{0};
-    std::atomic<std::size_t> running{0};
 
     std::mutex guard;
     std::vector<bool> closed;
-
-    std::vector<std::optional<talcite::Promise<void>>> flights;
-    std::optional<talcite::Promise<void>> ending;
-
-    talcite::Promise<Plan>::Resolve resolve;
-    std::optional<talcite::Reject> reject;
 };
 
 using Held = std::shared_ptr<Hunt>;
 using Weak = std::weak_ptr<Hunt>;
-
-// A promise that is already resolved.
-talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
-}
 
 // Records a trouble with a source, once per source and reason. A missing key and a rejected key
 // close the source until the end of the run, since every further question would end the same way.
@@ -476,7 +462,7 @@ talcite::Promise<std::vector<Candidate>> titled_from(talcite::Seam<Source> from,
             const std::optional<std::string> shorter = got.empty() && left > 0 ? shortened(wanted.title) : std::nullopt;
 
             if (!shorter)
-                return talcite::Promise<std::vector<Candidate>>{[got = std::move(got)](auto resolve, auto) mutable { resolve(std::move(got)); }};
+                return talcite::ready(std::vector<Candidate>(std::move(got)));
 
             Identity less = wanted;
 
@@ -499,7 +485,7 @@ talcite::Promise<std::vector<Candidate>> sought(talcite::Seam<Source> from, Reco
         .then([from, identity = known.identity, tongue, left](std::vector<Candidate> got) -> talcite::Promise<std::vector<Candidate>> {
             if (got.empty()) return titled_from(from, identity, tongue, left);
 
-            return talcite::Promise<std::vector<Candidate>>{[got = std::move(got)](auto resolve, auto) mutable { resolve(std::move(got)); }};
+            return talcite::ready(std::vector<Candidate>(std::move(got)));
         });
 }
 
@@ -507,7 +493,7 @@ talcite::Promise<std::vector<Candidate>> sought(talcite::Seam<Source> from, Reco
 // candidates from all of them go to one list.
 talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_t source) {
     // After Abort the item asks no further source: what came so far is its answer.
-    if (source >= hunt->search.sources.size() || hunt->tally->halted.load()) return done();
+    if (source >= hunt->search.sources.size() || hunt->tally->halted.load()) return talcite::ready();
 
     const Placement& one = hunt->plan.placements[hunt->wanted[slot]];
     const Identity& identity = one.recognition->identity;
@@ -537,21 +523,21 @@ talcite::Promise<void> asked_from(const Held& hunt, std::size_t slot, std::size_
                                                held->answered[slot].push_back(named);
                                            }
                                        })
-                                       .fail([weak, source](const std::exception& why) {
+                                       .recover([weak, source](const std::exception& why) {
                                            if (const Held held = weak.lock()) troubled(*held, source, why);
                                        });
 
     // Order is precedence: when the candidates gathered so far, merged into works, already decide,
     // the further sources are not asked. Each source appends only to this item's `found`, and this
     // item is driven by one pump at a time, so it is read without a lock.
-    return talcite::Promise<void>::all_settled(std::move(tried)).then([weak, slot, source] {
+    return std::move(tried).then([weak, slot, source] {
         const Held held = weak.lock();
 
-        if (!held) return done();
+        if (!held) return talcite::ready();
 
         const Placement& at = held->plan.placements[held->wanted[slot]];
 
-        if (decisive(ranked(*at.recognition, merged(held->found[slot], held->order)))) return done();
+        if (decisive(ranked(*at.recognition, merged(held->found[slot], held->order)))) return talcite::ready();
 
         return asked_from(held, slot, source + 1);
     });
@@ -569,11 +555,11 @@ constexpr double reach = 0.2;
 talcite::Promise<void> timed_up(const Held& hunt, std::size_t slot) {
     const Placement& one = hunt->plan.placements[hunt->wanted[slot]];
 
-    if (!one.recognition || !one.recognition->runtime || hunt->tally->halted.load()) return done();
+    if (!one.recognition || !one.recognition->runtime || hunt->tally->halted.load()) return talcite::ready();
 
     const std::vector<Ranked> sorted = ranked(*one.recognition, merged(hunt->found[slot], hunt->order));
 
-    if (sorted.empty() || decisive(sorted)) return done();
+    if (sorted.empty() || decisive(sorted)) return talcite::ready();
 
     struct Told {
         std::mutex guard;
@@ -612,11 +598,11 @@ talcite::Promise<void> timed_up(const Held& hunt, std::size_t slot) {
                             }));
     }
 
-    if (asked.empty()) return done();
+    if (asked.empty()) return talcite::ready();
 
     const Weak weak = hunt;
 
-    return talcite::Promise<void>::all_settled(std::move(asked)).then([weak, slot, told] {
+    return settled(std::move(asked)).then([weak, slot, told](const std::vector<talcite::Outcome<void>>&) {
         const Held held = weak.lock();
 
         if (!held) return;
@@ -628,8 +614,6 @@ talcite::Promise<void> timed_up(const Held& hunt, std::size_t slot) {
                 if (keyed(each) == key) each.card.description.set(Trait::runtime, minutes);
     });
 }
-
-void finished(const Held& hunt);
 
 // The memory entry after a run that asked the sources: the candidates of this run (including what
 // the memory already gave), plus the candidates of sources disabled today from a matching entry,
@@ -731,145 +715,141 @@ std::optional<talcite::Promise<void>> next(const Held& hunt) {
             .then([weak, slot] {
                 const Held held = weak.lock();
 
-                return held ? timed_up(held, slot) : done();
+                return held ? timed_up(held, slot) : talcite::ready();
             })
             .then([tally] { tally->done.fetch_add(1); });
     }
 }
 
-// Runs one pump on `lane`: takes the next item and, when its questions are done, takes the next one
-// again. The last pump to run dry finishes the run.
-void pumped(const Held& hunt, std::size_t lane) {
-    std::optional<talcite::Promise<void>> unit = next(hunt);
-
-    if (!unit) {
-        if (hunt->running.fetch_sub(1) == 1) finished(hunt);
-
-        return;
-    }
-
-    const Weak weak = hunt;
-
-    hunt->flights[lane] = unit->then([weak, lane] {
-                                  if (const Held held = weak.lock()) pumped(held, lane);
-                              })
-                              .fail([weak](const std::exception& why) {
-                                  if (const Held held = weak.lock()) (*held->reject)(why.what());
-                              });
-
-    hunt->flights[lane]->start();
+// One pump: takes the next item and, when its questions are done, takes the next one again, until
+// the queue runs dry or Abort comes.
+talcite::Promise<void> pumped(Held hunt) {
+    while (std::optional<talcite::Promise<void>> unit = next(hunt)) co_await std::move(*unit);
 }
 
 // The end of the run, on the pool: scoring, choice, new places, collisions of the whole plan, and
 // the memory. Items that an interruption did not let through stay as they were.
-void finished(const Held& hunt) {
-    const Weak weak = hunt;
+talcite::Promise<Plan> finished(Held hunt) {
+    const bool changed = co_await talcite::run(talcite::io(), [hunt]() -> bool {
+        Hunt& one = *hunt;
+        const bool remembering = one.plan.cause != Cause::drop;
 
-    hunt->ending = talcite::Promise<bool>{[weak](auto resolve, auto) {
-                       const Held held = weak.lock();
+        bool changed = false;
 
-                       if (!held) return;
+        for (std::size_t slot = 0; slot < one.wanted.size(); ++slot) {
+            if (slot >= one.next.load()) break;
 
-                       Hunt& one = *held;
-                       const stdfs::path root = one.plan.library.root;
-                       const bool remembering = one.plan.cause != Cause::drop;
+            Placement& placement = one.plan.placements[one.wanted[slot]];
+            const std::string name = spelled(placement.from);
 
-                       bool changed = false;
+            std::optional<std::string> remembered;
 
-                       for (std::size_t slot = 0; slot < one.wanted.size(); ++slot) {
-                           if (slot >= one.next.load()) break;
+            if (const auto was = one.memory.find(name); was != one.memory.end()) remembered = was->second.chosen;
 
-                           Placement& placement = one.plan.placements[one.wanted[slot]];
-                           const std::string name = spelled(placement.from);
+            // A run with a source trouble does not store answers: an empty list after a missing
+            // key would stay in the memory, and nobody would ask once the key is entered.
+            if (remembering && one.plan.hitches.empty() && one.asked[slot] != 0 && one.stamps[slot]) {
+                one.memory[name] = renewed(one, slot, remembered);
+                changed = true;
+            }
 
-                           std::optional<std::string> remembered;
+            std::vector<Ranked> sorted = ranked(*placement.recognition, merged(one.found[slot], one.order));
 
-                           if (const auto was = one.memory.find(name); was != one.memory.end())
-                               remembered = was->second.chosen;
+            if (sorted.size() > one.search.most) sorted.resize(one.search.most);
 
-                           // A run with a source trouble does not store answers: an empty list after
-                           // a missing key would stay in the memory, and nobody would ask once the key
-                           // is entered.
-                           if (remembering && one.plan.hitches.empty() && one.asked[slot] != 0 && one.stamps[slot]) {
-                               one.memory[name] = renewed(one, slot, remembered);
-                               changed = true;
-                           }
+            placement.candidates = std::move(sorted);
+            placement.chosen.reset();
+            placement.confirmed = false;
 
-                           std::vector<Ranked> sorted =
-                               ranked(*placement.recognition, merged(one.found[slot], one.order));
+            if (const std::optional<std::size_t> kept = confirmed_in(placement.candidates, remembered)) {
+                placement.chosen = kept;
+                placement.confirmed = true;
+            } else if (remembered && remembered->empty()) {
+                // "None of them": the user already rejected the candidates once, so the program
+                // does not choose instead, even if one of them decides.
+                placement.confirmed = true;
+            } else if (decisive(placement.candidates)) {
+                placement.chosen = 0;
+            }
 
-                           if (sorted.size() > one.search.most) sorted.resize(one.search.most);
+            if (placement.chosen) placement = redrawn(one.plan.library, std::move(placement));
+        }
 
-                           placement.candidates = std::move(sorted);
-                           placement.chosen.reset();
-                           placement.confirmed = false;
+        // Entries for paths no longer in the plan are removed, but not when offline: the lens only
+        // looks and does not touch the disk.
+        std::map<std::string, bool> present;
 
-                           if (const std::optional<std::size_t> kept = confirmed_in(placement.candidates, remembered)) {
-                               placement.chosen = kept;
-                               placement.confirmed = true;
-                           } else if (remembered && remembered->empty()) {
-                               // "None of them": the user already rejected the candidates once, so the
-                               // program does not choose instead, even if one of them decides.
-                               placement.confirmed = true;
-                           } else if (decisive(placement.candidates)) {
-                               placement.chosen = 0;
-                           }
+        for (const Placement& each : one.plan.placements) present[spelled(each.from)] = true;
 
-                           if (placement.chosen) placement = redrawn(one.plan.library, std::move(placement));
-                       }
+        for (auto at = one.memory.begin(); !one.search.offline && at != one.memory.end();) {
+            if (present.contains(at->first)) {
+                ++at;
+            } else {
+                at = one.memory.erase(at);
+                changed = true;
+            }
+        }
 
-                       // Entries for paths no longer in the plan are removed, but not when offline:
-                       // the lens only looks and does not touch the disk.
-                       std::map<std::string, bool> present;
+        settle(one.plan.library, one.plan);
 
-                       for (const Placement& each : one.plan.placements) present[spelled(each.from)] = true;
+        return changed;
+    });
 
-                       for (auto at = one.memory.begin(); !one.search.offline && at != one.memory.end();) {
-                           if (present.contains(at->first)) {
-                               ++at;
-                           } else {
-                               at = one.memory.erase(at);
-                               changed = true;
-                           }
-                       }
+    if (changed) {
+        const stdfs::path root = hunt->plan.library.root;
 
-                       settle(one.plan.library, one.plan);
+        std::error_code why;
 
-                       resolve(changed);
-                   }}
-                       .then([weak](bool changed) {
-                           const Held held = weak.lock();
+        stdfs::create_directories(root / den, why);
 
-                           if (!held || !changed) return done();
+        // A memory that cannot be written does not spoil the plan; the next run asks the network.
+        co_await kept(root, hunt->memory, hunt->codec).recover([](const std::exception&) {});
+    }
 
-                           const stdfs::path root = held->plan.library.root;
+    // A series that follows a candidate also takes the years and episode titles from the source.
+    co_return co_await aired(std::move(hunt->plan), hunt->search, hunt->codec, hunt->tally);
+}
 
-                           std::error_code why;
+// Before the pumps, on the pool: the memory, the file marks and the running times of the films.
+void prepared(Hunt& hunt, const talcite::Work& work) {
+    // A drop-in has no memory: its items lie outside the library, while the memory knows items by
+    // their paths in the library, and would remove the entries of all items missing from the
+    // drop-in plan.
+    if (hunt.plan.cause != Cause::drop) hunt.memory = recalled(hunt.plan.library.root, hunt.codec);
 
-                           stdfs::create_directories(root / den, why);
+    // Abort and a cancelled run stop here too, between items: the matching window shows no
+    // progress yet, and on a network share this part alone can take a while.
+    const auto stopping = [&hunt, &work] { return hunt.tally->halted.load() || work.stop().stopped(); };
 
-                           // A memory that cannot be written does not spoil the plan; the next run asks
-                           // the network.
-                           return talcite::Promise<void>::all_settled(kept(root, held->memory, held->codec));
-                       })
-                       .then([weak]() -> talcite::Promise<void> {
-                           const Held held = weak.lock();
+    for (std::size_t slot = 0; slot < hunt.wanted.size() && !stopping(); ++slot)
+        hunt.stamps[slot] = stamped(hunt.plan.library.root, hunt.plan.placements[hunt.wanted[slot]].from);
 
-                           if (!held) return done();
+    // The running time of each film's one video file: from the memory when the file is the same,
+    // otherwise read from its container here, on the pool, since the pumps do not touch the disk.
+    // Without the network (the lens) the file is not read: a lens runs at every visit of the
+    // library, and the memory already holds what a tidying run read.
+    for (std::size_t slot = 0; slot < hunt.wanted.size() && !stopping(); ++slot) {
+        Placement& one = hunt.plan.placements[hunt.wanted[slot]];
 
-                           // A series that follows a candidate also takes the years and episode titles
-                           // from the source.
-                           return aired(std::move(held->plan), held->search, held->codec, held->tally).then([weak](Plan made) {
-                               if (const Held again = weak.lock()) again->resolve(std::move(made));
-                           });
-                       })
-                       // Trouble anywhere at the end of the run rejects the matching, rather than
-                       // leaving a promise that never settles and a plan dialog that waits forever.
-                       .fail([weak](const std::exception& why) {
-                           if (const Held held = weak.lock()) (*held->reject)(why.what());
-                       });
+        if (one.content.empty() || one.recognition->identity.kind != Kind::movie || one.recognition->runtime) continue;
 
-    hunt->ending->start();
+        if (const auto was = hunt.memory.find(spelled(one.from));
+            was != hunt.memory.end() && hunt.stamps[slot] && was->second.stamp == *hunt.stamps[slot] && was->second.lasted) {
+            one.recognition->runtime = std::chrono::seconds{*was->second.lasted};
+
+            continue;
+        }
+
+        if (hunt.search.offline || !hunt.search.meta.bound()) continue;
+
+        try {
+            const talcite::meta::Description told = hunt.search.meta.described(one.content).get();
+
+            if (told.properties.duration)
+                one.recognition->runtime = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
+        } catch (const std::exception&) {
+        }
+    }
 }
 
 }
@@ -901,55 +881,25 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
     hunt->answered.resize(hunt->wanted.size());
     hunt->asked.resize(hunt->wanted.size(), 0);
     hunt->closed.resize(hunt->search.sources.size(), false);
-    hunt->flights.resize(lanes);
     hunt->tally->whole.store(hunt->wanted.size());
 
-    return talcite::Promise<Plan>{[hunt](auto resolve, auto reject) {
-        hunt->resolve = std::move(resolve);
-        hunt->reject.emplace(std::move(reject));
-        // A drop-in has no memory: its items lie outside the library, while the memory knows items by
-        // their paths in the library, and would remove the entries of all items missing from the
-        // drop-in plan.
-        if (hunt->plan.cause != Cause::drop) hunt->memory = recalled(hunt->plan.library.root, hunt->codec);
+    co_await talcite::run(talcite::io(), [hunt](talcite::Work& work) { prepared(*hunt, work); });
 
-        // Abort and a cancelled run stop here too, between items: the matching window shows no
-        // progress yet, and on a network share this part alone can take a while.
-        const auto stopping = [&hunt] { return hunt->tally->halted.load() || unwanted(); };
+    std::vector<talcite::Promise<void>> pumps;
 
-        for (std::size_t slot = 0; slot < hunt->wanted.size() && !stopping(); ++slot)
-            hunt->stamps[slot] = stamped(hunt->plan.library.root, hunt->plan.placements[hunt->wanted[slot]].from);
+    for (std::size_t lane = 0; lane < lanes; ++lane) pumps.push_back(pumped(hunt));
 
-        // The running time of each film's one video file: from the memory when the file is the same,
-        // otherwise read from its container here, on the pool, since the pumps do not touch the
-        // disk. Without the network (the lens) the file is not read: a lens runs at every visit of
-        // the library, and the memory already holds what a tidying run read.
-        for (std::size_t slot = 0; slot < hunt->wanted.size() && !stopping(); ++slot) {
-            Placement& one = hunt->plan.placements[hunt->wanted[slot]];
+    // Trouble anywhere after the preparation rejects the matching with its text, rather than
+    // leaving a promise that never settles and a plan dialog that waits forever.
+    try {
+        co_await talcite::all(std::move(pumps));
 
-            if (one.content.empty() || one.recognition->identity.kind != Kind::movie || one.recognition->runtime) continue;
-
-            if (const auto was = hunt->memory.find(spelled(one.from));
-                was != hunt->memory.end() && hunt->stamps[slot] && was->second.stamp == *hunt->stamps[slot] && was->second.lasted) {
-                one.recognition->runtime = std::chrono::seconds{*was->second.lasted};
-
-                continue;
-            }
-
-            if (hunt->search.offline || !hunt->search.meta.bound()) continue;
-
-            try {
-                const talcite::meta::Description told = hunt->search.meta.described(one.content).await();
-
-                if (told.properties.duration)
-                    one.recognition->runtime = std::chrono::duration_cast<std::chrono::seconds>(*told.properties.duration);
-            } catch (const std::exception&) {
-            }
-        }
-
-        hunt->running.store(lanes);
-
-        for (std::size_t lane = 0; lane < lanes; ++lane) pumped(hunt, lane);
-    }};
+        co_return co_await finished(hunt);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception& why) {
+        throw talcite::Rejected{why.what()};
+    }
 }
 
 // The user's choice: the candidate the item follows, or "none of them", in which case the item
@@ -957,7 +907,7 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
 // next matching will not change. The place, steps and collisions of the whole plan are computed
 // again; collisions ask the disk, so this runs on the pool.
 talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<std::size_t> candidate) {
-    return talcite::Promise<Plan>{[plan = std::move(plan), placement, candidate](auto resolve, auto) mutable {
+    return talcite::run(talcite::io(), [plan = std::move(plan), placement, candidate]() mutable -> Plan {
         if (placement >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
 
         Placement& one = plan.placements[placement];
@@ -975,15 +925,15 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 
         settle(plan.library, plan);
 
-        resolve(std::move(plan));
-    }};
+        return std::move(plan);
+    });
 }
 
 // The person's answer about a version (`Placement::rival`): beside the old file, or in its place.
 // The item gets its steps from the layout anew, and `settle` faces the library with them the way
 // the answer says.
 talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how) {
-    return talcite::Promise<Plan>{[plan = std::move(plan), placement, how](auto resolve, auto) mutable {
+    return talcite::run(talcite::io(), [plan = std::move(plan), placement, how]() mutable -> Plan {
         if (placement >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
 
         Placement& one = plan.placements[placement];
@@ -995,8 +945,8 @@ talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how) {
 
         settle(plan.library, plan);
 
-        resolve(std::move(plan));
-    }};
+        return std::move(plan);
+    });
 }
 
 // Stores the user's choices in the memory. An item whose candidate the user followed records it in
@@ -1007,7 +957,7 @@ talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how) {
 talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec) {
     const stdfs::path root = plan.library.root;
 
-    return talcite::Promise<std::optional<Memory>>{[plan, codec, root](auto resolve, auto) {
+    return talcite::run(talcite::io(), [plan, codec, root]() -> std::optional<Memory> {
                Memory memory = recalled(root, codec);
 
                bool changed = false;
@@ -1058,10 +1008,10 @@ talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec) {
                    }
                }
 
-               resolve(changed ? std::optional<Memory>{std::move(memory)} : std::nullopt);
-           }}
+               return changed ? std::optional<Memory>{std::move(memory)} : std::nullopt;
+           })
         .then([root, codec](const std::optional<Memory>& memory) {
-            if (!memory) return done();
+            if (!memory) return talcite::ready();
 
             std::error_code why;
 
@@ -1110,7 +1060,7 @@ talcite::Promise<void> gathered_from(const Search& search, const Identity& wante
                                 gathered->found[slot] = std::move(got);
                                 gathered->answered = true;
                             })
-                            .fail([gathered](const std::exception& why) {
+                            .recover([gathered](const std::exception& why) {
                                 const std::lock_guard<std::mutex> held{gathered->guard};
 
                                 const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
@@ -1132,7 +1082,7 @@ talcite::Promise<void> gathered_from(const Search& search, const Identity& wante
                             }));
     }
 
-    return talcite::Promise<void>::all_settled(std::move(asked));
+    return talcite::all(std::move(asked));
 }
 
 // The candidates gathered so far, merged into works in the order of the settings and scored
@@ -1258,9 +1208,7 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
                                      [&one](const talcite::Seam<Source>& each) { return each.provider().id() == one.source; });
 
     if (leader == search.sources.end())
-        return talcite::Promise<Candidate>{[](auto, auto reject) {
-            reject(std::make_exception_ptr(std::runtime_error{"There is no source for the candidate."}));
-        }};
+        return talcite::failed<Candidate>(std::make_exception_ptr(std::runtime_error{"There is no source for the candidate."}));
 
     const talcite::Seam<Source> first = *leader;
 
@@ -1313,7 +1261,7 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
                 }
             }
 
-            return talcite::Promise<void>::all_settled(std::move(asked)).then([heard, search, one, card = std::move(card)]() mutable {
+            return settled(std::move(asked)).then([heard, search, one, card = std::move(card)](const std::vector<talcite::Outcome<void>>&) mutable {
                 const std::lock_guard<std::mutex> held{heard->guard};
 
                 Candidate made = one;

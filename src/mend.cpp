@@ -96,9 +96,7 @@ struct Mend::Held {
         mending.emplace((key == "repair" ? settings.repair() : settings.restore())
                             .here()
                             .then([this] { done(); })
-                            .fail([this](const std::exception& why) { asked(why.what()); }));
-
-        mending->start();
+                            .recover([this](const std::exception& why) { asked(why.what()); }));
     }
 
     // Tells whoever listens on the screen that the question is settled.

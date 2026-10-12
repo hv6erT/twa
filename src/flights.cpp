@@ -5,11 +5,10 @@
 
 namespace twa::share {
 
-// Promise chains in flight, kept until they end. The observers in a promise's ticket are weak, so a
-// chain nobody holds never runs to completion; yet a chain over a network operation starts at once
-// and can finish on another thread before the caller gets to store it. Hence the number: a chain
-// gets one before it is built, ends with `closed`, and `held` does not store a chain that has
-// already finished.
+// Promise chains in flight, kept until they end. A chain nobody holds is cancelled; yet a chain over
+// a network operation starts at once and can finish on another thread before the caller gets to
+// store it. Hence the number: a chain gets one before it is built, ends with `closed`, and `held`
+// does not store a chain that has already finished.
 //
 // Hands out the number for the next chain.
 std::uint64_t Flights::opened() {

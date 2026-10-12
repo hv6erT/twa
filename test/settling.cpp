@@ -253,7 +253,7 @@ TRIAL("Settings: the file holds only the difference") {
 
     one.set("appearance", "skin", "wieczor");
 
-    one.write().await();
+    one.write().get();
 
     ought(inside() == parsed(R"({"appearance":{"skin":"wieczor"}})"));
 }
@@ -283,7 +283,7 @@ TRIAL("Settings: a foreign key survives a save") {
     planted(R"({"nowe":{"cos":1}})");
 
     ought(reread(loop, one));
-    one.write().await();
+    one.write().get();
 
     ought(inside() == parsed(R"({"nowe":{"cos":1}})"));
 
@@ -301,7 +301,7 @@ TRIAL("Settings: read reverts what was not saved") {
 
     one.set("appearance", "skin", "wieczor");
 
-    one.write().await();
+    one.write().get();
 
     one.set("appearance", "skin", "poranek");
 
@@ -324,7 +324,7 @@ TRIAL("Settings: a string, a number, a boolean and a list come back as what they
     one.set("panel", "hidden", true);
     one.set("panel", "columns", std::vector<std::string>{"name", "size"});
 
-    one.write().await();
+    one.write().get();
     ought(reread(loop, one));
 
     same(one.get<std::string>("appearance", "skin"), std::string{"poranek"});
@@ -351,7 +351,7 @@ TRIAL("Settings: the list of shelves is built in empty and comes back from the f
     one.set("libraries", Listed{{{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}}});
 
     ought(one.changed("libraries"));
-    one.write().await();
+    one.write().get();
 
     one.reset();
 
@@ -399,7 +399,7 @@ TRIAL("Settings: the saved file cannot be read by just anyone") {
 
     one.set("appearance", "skin", "wieczor");
 
-    one.write().await();
+    one.write().get();
 
     struct stat told{};
 
@@ -432,7 +432,7 @@ TRIAL("Settings: a broken file is damaged, and saving leaves it alone") {
 
     one.set("panel", "hidden", true);
 
-    threw(one.write().await());
+    threw(one.write().get());
 
     same(text(), broken);
 
@@ -441,7 +441,7 @@ TRIAL("Settings: a broken file is damaged, and saving leaves it alone") {
 
     ought(!one.damaged());
 
-    one.write().await();
+    one.write().get();
 
     ought(!one.damaged());
 }

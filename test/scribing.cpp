@@ -1229,7 +1229,7 @@ TRIAL("Editor: settings at construction, on a file read and on tune") {
     ought(one.skin().style("talcite.normal").foreground.transparent);
 
     // The program supplies the skin, the same one the panels wear; the editor does not read it.
-    one.tune(twa::skins::read("proba-edytor").await());
+    one.tune(twa::skins::read("proba-edytor").get());
 
     ought(page->scrollbar());
     ought(!page->wrapped());

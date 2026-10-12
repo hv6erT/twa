@@ -61,7 +61,7 @@ public:
             requests.push_back(std::move(request));
         }
 
-        return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
+        return talcite::ready(talcite::net::Response(got));
     }
 
     // Keeps the request and answers with the next recorded answer, or 404 when none is left.
@@ -79,7 +79,7 @@ public:
             }
         }
 
-        return talcite::Promise<talcite::net::Response>{[got](auto resolve, auto) { resolve(got); }};
+        return talcite::ready(talcite::net::Response(got));
     }
 
     std::vector<talcite::net::Request> requests;
@@ -97,7 +97,7 @@ public:
 
     // Answers every GET with 404.
     [[nodiscard]] talcite::Promise<talcite::net::Response> get(talcite::net::Request) override {
-        return talcite::Promise<talcite::net::Response>{[](auto resolve, auto) { resolve(answer(404, "{}")); }};
+        return talcite::ready(talcite::net::Response(answer(404, "{}")));
     }
 };
 
@@ -164,7 +164,7 @@ TRIAL("AniList: a search is a GraphQL POST and gives films and series") {
 
     stage.web->said({answer(200, searched)});
 
-    const std::vector<Candidate> found = stage.source->seek(wanted(Kind::movie, "Spirited Away"), polish).await();
+    const std::vector<Candidate> found = stage.source->seek(wanted(Kind::movie, "Spirited Away"), polish).get();
 
     same(stage.web->requests.size(), std::size_t{1});
 
@@ -229,8 +229,8 @@ TRIAL("AniList: a search is a GraphQL POST and gives films and series") {
     same(stage.source->address(film.card), std::string{"https://anilist.co/anime/199"});
 
     // An album, or a title-less identity, asks nobody.
-    ought(stage.source->seek(wanted(Kind::album, "Spirited Away"), polish).await().empty());
-    ought(stage.source->seek(wanted(Kind::movie, ""), polish).await().empty());
+    ought(stage.source->seek(wanted(Kind::album, "Spirited Away"), polish).get().empty());
+    ought(stage.source->seek(wanted(Kind::movie, ""), polish).get().empty());
     same(stage.web->requests.size(), std::size_t{1});
 }
 
@@ -246,7 +246,7 @@ TRIAL("AniList: details add the voice actors as the cast") {
          {"node": {"name": {"full": "Bez głosu"}}, "voiceActors": []},
          {"node": {"name": {"full": "Haku"}}, "voiceActors": [{"name": {"full": "Miyu Irino"}, "image": null}]}]}}}})json")});
 
-    const Card made = stage.source->detail(spirited(), polish).await();
+    const Card made = stage.source->detail(spirited(), polish).get();
 
     ought(text_of(stage.web->requests.front()).find("199") != std::string::npos);
     ought(text_of(stage.web->requests.front()).find("voiceActors(language: JAPANESE)") != std::string::npos);
@@ -269,17 +269,17 @@ TRIAL("AniList: an AniList or MyAnimeList id finds the entry, a missing one find
     stage.web->said({answer(200, R"json({"data": {"Media": {"id": 1, "format": "TV", "title": {"english": "Cowboy Bebop"}}}})json"),
                      answer(404, R"json({"errors": [{"message": "Not Found.", "status": 404}], "data": {"Media": null}})json")});
 
-    const std::vector<Candidate> found = stage.source->identified({{"mal", "1"}, {"imdb", "tt0213338"}}, polish).await();
+    const std::vector<Candidate> found = stage.source->identified({{"mal", "1"}, {"imdb", "tt0213338"}}, polish).get();
 
     same(found.size(), std::size_t{1});
     same(found.front().id, std::string{"1"});
     ought(text_of(stage.web->requests[0]).find("Media(idMal: $id") != std::string::npos);
 
-    ought(stage.source->identified({{"anilist", "999999"}}, polish).await().empty());
+    ought(stage.source->identified({{"anilist", "999999"}}, polish).get().empty());
     ought(text_of(stage.web->requests[1]).find("Media(id: $id") != std::string::npos);
 
-    ought(stage.source->identified({{"imdb", "tt0213338"}}, polish).await().empty());
-    ought(stage.source->identified({{"anilist", "1x"}}, polish).await().empty());
+    ought(stage.source->identified({{"imdb", "tt0213338"}}, polish).get().empty());
+    ought(stage.source->identified({{"anilist", "1x"}}, polish).get().empty());
     same(stage.web->requests.size(), std::size_t{2});
 }
 
@@ -291,7 +291,7 @@ TRIAL("AniList: errors, a retried 429, another status and a body that is not JSO
     stage.web->said({answer(200, R"json({"errors": [{"message": "Invalid query"}], "data": null})json")});
 
     try {
-        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).await();
+        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {
@@ -301,12 +301,12 @@ TRIAL("AniList: errors, a retried 429, another status and a body that is not JSO
 
     stage.web->said({answer(429, "{}"), answer(200, R"json({"data": {"Page": {"media": []}}})json")});
 
-    ought(stage.source->seek(wanted(Kind::series, "Lost"), polish).await().empty());
+    ought(stage.source->seek(wanted(Kind::series, "Lost"), polish).get().empty());
 
     stage.web->said({answer(500, "{}"), answer(500, "{}"), answer(403, "{}")});
 
     try {
-        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).await();
+        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {
@@ -316,7 +316,7 @@ TRIAL("AniList: errors, a retried 429, another status and a body that is not JSO
     stage.web->said({answer(200, "nie JSON")});
 
     try {
-        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).await();
+        (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {
@@ -334,7 +334,7 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
 
     one.poster = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx199.jpg";
 
-    const talcite::Bytes got = stage.source->poster(one).await();
+    const talcite::Bytes got = stage.source->poster(one).get();
 
     same(talcite::text(got), std::string{"obraz"});
     same(stage.web->requests.front().url.host, std::string{"s4.anilist.co"});
@@ -345,7 +345,7 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
         one.poster = foreign;
 
         try {
-            (void)stage.source->poster(one).await();
+            (void)stage.source->poster(one).get();
 
             ought(false);
         } catch (const SourceTrouble& trouble) {
@@ -357,7 +357,7 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
                                                           anilist::Setting{1, 1, std::chrono::milliseconds{1}, std::chrono::milliseconds{0}});
 
     try {
-        (void)plain->seek(wanted(Kind::movie, "Akira"), polish).await();
+        (void)plain->seek(wanted(Kind::movie, "Akira"), polish).get();
 
         ought(false);
     } catch (const SourceTrouble& trouble) {

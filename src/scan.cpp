@@ -570,7 +570,7 @@ const Tagged* Above::tags(const stdfs::path& file) const {
 
     if (readers_.meta.bound()) {
         try {
-            const talcite::meta::Description told = readers_.meta.described(file).await();
+            const talcite::meta::Description told = readers_.meta.described(file).get();
 
             if (!told.fields.empty()) made = tags_of(told);
         } catch (const std::exception&) {

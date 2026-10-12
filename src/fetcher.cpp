@@ -137,7 +137,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                      .then([weak, which](std::vector<talcite::net::Address> found) {
                          if (const std::shared_ptr<Held> self = weak.lock()) self->connected(which, std::move(found), 0, {});
                      })
-                     .fail([weak, which](const std::exception& why) {
+                     .recover([weak, which](const std::exception& why) {
                          if (const std::shared_ptr<Held> self = weak.lock()) self->troubled(which, why.what());
                      }));
 
@@ -168,7 +168,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
 
                      if (const std::shared_ptr<Held> self = weak.lock()) self->resolved(which, at + 1, *gathered);
                  })
-                 .fail([weak, which, at, gathered](const std::exception&) {
+                 .recover([weak, which, at, gathered](const std::exception&) {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->resolved(which, at + 1, *gathered);
                  }));
     }
@@ -204,7 +204,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
             const Friend* known = holder.kin(one->kin);
 
             if (known == nullptr || bond(*known) != Bond::agreed)
-                return talcite::Promise<Visit>{[](auto, auto reject) { reject(std::make_exception_ptr(Refused{"unknown-friend"})); }};
+                return talcite::failed<Visit>(std::make_exception_ptr(Refused{"unknown-friend"}));
 
             return Visit::called((*shared_candidates)[at], Kin{known->id, known->key}, holder.person(), how.cipher, json);
         }();
@@ -225,7 +225,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                      self->visit = std::move(made);
                      self->listed(which);
                  })
-                 .fail([weak, which, at, shared_candidates, shared_refusals](const std::exception& why) {
+                 .recover([weak, which, at, shared_candidates, shared_refusals](const std::exception& why) {
                      const std::shared_ptr<Held> self = weak.lock();
 
                      if (!self) return;
@@ -262,7 +262,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                      self->holder.touched(true);
                      self->spaced(which);
                  })
-                 .fail([weak, which](const std::exception& why) {
+                 .recover([weak, which](const std::exception& why) {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->missed(which, why);
                  }));
     }
@@ -289,7 +289,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
 
                      self->next_file(which);
                  })
-                 .fail([weak, which](const std::exception& why) {
+                 .recover([weak, which](const std::exception& why) {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->troubled(which, why.what());
                  }));
     }
@@ -332,7 +332,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
 
                      self->chunk(which, at);
                  })
-                 .fail([weak, which](const std::exception& why) {
+                 .recover([weak, which](const std::exception& why) {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->troubled(which, why.what());
                  }));
     }
@@ -378,7 +378,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                      self->holder.touched(false);
                      self->chunk(which, at);
                  })
-                 .fail([weak, which](const std::exception& why) {
+                 .recover([weak, which](const std::exception& why) {
                      const std::shared_ptr<Held> self = weak.lock();
 
                      if (!self) return;
@@ -435,7 +435,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  .then([weak, which, at] {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->emptied(which, at + 1);
                  })
-                 .fail([weak, which](const std::exception& why) {
+                 .recover([weak, which](const std::exception& why) {
                      const std::shared_ptr<Held> self = weak.lock();
 
                      if (!self) return;
@@ -475,7 +475,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  .then([weak, which, at] {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->stamped(which, at + 1);
                  })
-                 .fail([weak, which](const std::exception& why) {
+                 .recover([weak, which](const std::exception& why) {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->troubled(which, why.what());
                  }));
     }
@@ -543,11 +543,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         }
     }
 
-    // Holds the step's promise until the next one replaces it, and starts it.
-    void step(talcite::Promise<void> next) {
-        flight.emplace(std::move(next));
-        flight->start();
-    }
+    // Holds the step's promise until the next one replaces it; a dropped one would be cancelled.
+    void step(talcite::Promise<void> next) { flight.emplace(std::move(next)); }
 
     Holder& holder;
     Taking how;

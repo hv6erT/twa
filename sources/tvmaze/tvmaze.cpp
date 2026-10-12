@@ -236,7 +236,7 @@ public:
     // Searches series by title; anything but a series with a title finds nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue) override {
         if (wanted.kind != shelf::Kind::series || wanted.title.empty())
-            return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+            return talcite::ready(std::vector<Candidate>{});
 
         return asked("/search/shows?q=" + encoded(wanted.title)).then([source = std::string{id()}](const json::Value& got) {
             if (got.array() == nullptr) throw broken("TVmaze answered a search that is not a list.");
@@ -274,7 +274,7 @@ public:
     // request per series, then from the source's memory. TVmaze has no season zero.
     [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue) override {
         if (season < 1)
-            return talcite::Promise<std::vector<Card>>{[](auto resolve, auto) { resolve(std::vector<Card>{}); }};
+            return talcite::ready(std::vector<Card>{});
 
         shelf::Identity numbered;
 
@@ -304,9 +304,7 @@ public:
         const std::optional<std::string> path = filed(one.poster);
 
         if (!path)
-            return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
-                reject(std::make_exception_ptr(broken("The poster address does not belong to TVmaze.")));
-            }};
+            return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("The poster address does not belong to TVmaze.")));
 
         return pulled(requested(image_host, *path)).then([](talcite::net::Response got) { return std::move(got.body); });
     }
@@ -318,7 +316,7 @@ private:
             const std::lock_guard<std::mutex> held{guard_};
 
             if (const auto found = lists_.find(show); found != lists_.end())
-                return talcite::Promise<json::Value>{[got = found->second](auto resolve, auto) mutable { resolve(std::move(got)); }};
+                return talcite::ready(json::Value(found->second));
         }
 
         const auto self = shared_from_this();

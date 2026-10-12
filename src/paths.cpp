@@ -193,7 +193,7 @@ std::vector<stdfs::path> places() {
 talcite::Promise<std::optional<talcite::Bytes>> first_of(std::shared_ptr<const std::vector<stdfs::path>> among,
                                                          std::size_t at) {
     if (at >= among->size())
-        return talcite::Promise<std::optional<talcite::Bytes>>{[](auto resolve, auto) { resolve(std::nullopt); }};
+        return talcite::ready(std::optional<talcite::Bytes>(std::nullopt));
 
     const stdfs::path here = (*among)[at];
 
@@ -247,7 +247,7 @@ talcite::Promise<std::vector<std::string>> listed(const stdfs::path& relative, s
         }));
     }
 
-    return talcite::Promise<void>::all_settled(std::move(reads)).then([found] {
+    return settled(std::move(reads)).then([found](const std::vector<talcite::Outcome<void>>&) {
         std::vector<std::string> made;
 
         for (const auto& one : found) made.insert(made.end(), one->begin(), one->end());

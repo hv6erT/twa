@@ -45,11 +45,6 @@ constexpr std::size_t lanes = 4;
 // Leftovers in `incoming` older than a day: posters from an execution that did not finish.
 constexpr std::chrono::hours stale{24};
 
-// A promise that is already resolved.
-talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
-}
-
 // The bytes in lowercase hexadecimal, two digits per byte.
 std::string hex(const talcite::Bytes& got) {
     static constexpr std::string_view digits = "0123456789abcdef";
@@ -74,12 +69,6 @@ struct Readying {
 
     std::vector<std::size_t> wanted;
     std::atomic<std::size_t> next{0};
-    std::atomic<std::size_t> running{0};
-
-    std::vector<std::optional<talcite::Promise<void>>> flights;
-
-    talcite::Promise<Plan>::Resolve resolve;
-    std::optional<talcite::Reject> reject;
 };
 
 using Held = std::shared_ptr<Readying>;
@@ -152,7 +141,7 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
     const std::optional<talcite::Seam<Source>> source =
         candidate != nullptr && episodic(one) ? source_of(ready->search, *candidate) : std::nullopt;
 
-    if (!source) return done();
+    if (!source) return talcite::ready();
 
     Candidate told = *candidate;
 
@@ -165,28 +154,29 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
     const Weak weak = ready;
     const Tongue tongue = ready->search.tongue;
 
-    talcite::Promise<void> made = done();
+    talcite::Promise<void> made = talcite::ready();
 
     for (const int season : seasons)
-        made = made.then([weak, at, source = *source, told, season, tongue] {
-            talcite::Promise<void> tried = source.provider().episodes(told, season, tongue).then([weak, at, season](std::vector<Card> got) {
-                const Held held = weak.lock();
+        made = std::move(made).then([weak, at, source = *source, told, season, tongue] {
+            return source.provider()
+                .episodes(told, season, tongue)
+                .then([weak, at, season](std::vector<Card> got) {
+                    const Held held = weak.lock();
 
-                if (!held) return;
+                    if (!held) return;
 
-                for (Part& part : held->plan.placements[at].parts) {
-                    if (*part.identity.parent->number != season) continue;
+                    for (Part& part : held->plan.placements[at].parts) {
+                        if (*part.identity.parent->number != season) continue;
 
-                    const int first = *part.identity.number;
-                    const int last = part.identity.through.value_or(first);
+                        const int first = *part.identity.number;
+                        const int last = part.identity.through.value_or(first);
 
-                    for (int number = first; number <= last; ++number)
-                        for (const Card& card : got)
-                            if (card.identity.number == number) part.described.push_back(card);
-                }
-            });
-
-            return talcite::Promise<void>::all_settled(std::move(tried));
+                        for (int number = first; number <= last; ++number)
+                            for (const Card& card : got)
+                                if (card.identity.number == number) part.described.push_back(card);
+                    }
+                })
+                .recover([](const std::exception&) {});
         });
 
     return made;
@@ -197,21 +187,23 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
 talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     Placement& one = ready->plan.placements[at];
 
-    if (!noting(one)) return done();
+    if (!noting(one)) return talcite::ready();
 
     const Weak weak = ready;
 
-    talcite::Promise<void> show = done();
+    talcite::Promise<void> show = talcite::ready();
 
     if (!one.described)
-        show = talcite::Promise<void>::all_settled(detailed(ready->search, *candidate_of(one)).then([weak, at](Candidate got) {
-            if (const Held held = weak.lock()) held->plan.placements[at].described = std::move(got.card);
-        }));
+        show = detailed(ready->search, *candidate_of(one))
+                   .then([weak, at](Candidate got) {
+                       if (const Held held = weak.lock()) held->plan.placements[at].described = std::move(got.card);
+                   })
+                   .recover([](const std::exception&) {});
 
-    return show.then([weak, at] {
+    return std::move(show).then([weak, at] {
         const Held held = weak.lock();
 
-        return held ? chaptered(held, at) : done();
+        return held ? chaptered(held, at) : talcite::ready();
     });
 }
 
@@ -221,7 +213,7 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     const Placement& one = ready->plan.placements[at];
     const Candidate* candidate = candidate_of(one);
 
-    if (!one.pictured || !picturable(ready->search, *candidate)) return done();
+    if (!one.pictured || !picturable(ready->search, *candidate)) return talcite::ready();
 
     const Weak weak = ready;
     const stdfs::path root = ready->plan.library.root;
@@ -231,53 +223,47 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     // in the item's listing.
     const auto inside = std::make_shared<std::vector<talcite::fs::Entry>>();
 
-    talcite::Promise<void> listing = talcite::Promise<void>::all_settled(
-        talcite::fs::list(root / one.from).then([inside](std::vector<talcite::fs::Entry> got) { *inside = std::move(got); }));
+    return talcite::fs::list(root / one.from)
+        .then([inside](std::vector<talcite::fs::Entry> got) { *inside = std::move(got); })
+        .recover([](const std::exception&) {})
+        .then([weak, at, inside]() -> talcite::Promise<talcite::Bytes> {
+            const std::vector<talcite::fs::Entry>& got = *inside;
 
-    talcite::Promise<void> tried =
-        std::move(listing)
-            .then([weak, at, inside]() -> talcite::Promise<talcite::Bytes> {
-                const std::vector<talcite::fs::Entry>& got = *inside;
+            const Held held = weak.lock();
 
-                const Held held = weak.lock();
+            if (!held) return talcite::ready(talcite::Bytes{});
 
-                if (!held) return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+            Placement& mine = held->plan.placements[at];
 
-                Placement& mine = held->plan.placements[at];
+            if (postered(got, mine)) {
+                mine.pictured = false;
 
-                if (postered(got, mine)) {
-                    mine.pictured = false;
+                return talcite::ready(talcite::Bytes{});
+            }
 
-                    return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
-                }
+            return posted(held->search, *candidate_of(mine));
+        })
+        .then([weak, at, root](talcite::Bytes got) -> talcite::Promise<void> {
+            const Held held = weak.lock();
 
-                return posted(held->search, *candidate_of(mine));
-            })
-            .then([weak, at, root](talcite::Bytes got) -> talcite::Promise<void> {
-                const Held held = weak.lock();
+            if (!held || got.empty()) return talcite::ready();
 
-                if (!held || got.empty()) return done();
+            const std::string ending = proven(got, held->images);
+            const stdfs::path name = incoming() / talcite::fs::from_string(hex(talcite::random(6)) + ending);
 
-                const std::string ending = proven(got, held->images);
-                const stdfs::path name = incoming() / talcite::fs::from_string(hex(talcite::random(6)) + ending);
+            return talcite::fs::make_folder(root / incoming())
+                .then([root, name, got] { return talcite::fs::write(root / name, got, talcite::fs::Conflict::fail); })
+                .then([weak, at, name, ending] {
+                    if (const Held again = weak.lock()) {
+                        Placement& mine = again->plan.placements[at];
+                        const Kind kind = candidate_of(mine)->card.identity.kind;
 
-                return talcite::fs::make_folder(root / incoming())
-                    .then([root, name, got] { return talcite::fs::write(root / name, got, talcite::fs::Conflict::fail); })
-                    .then([weak, at, name, ending] {
-                        if (const Held again = weak.lock()) {
-                            Placement& mine = again->plan.placements[at];
-                            const Kind kind = candidate_of(mine)->card.identity.kind;
-
-                            mine.steps.push_back(Moved{name, mine.to / talcite::fs::from_string(std::string{pictured_as(kind)} + ending)});
-                        }
-                    });
-            });
-
-    return talcite::Promise<void>::all_settled(std::move(tried));
+                        mine.steps.push_back(Moved{name, mine.to / talcite::fs::from_string(std::string{pictured_as(kind)} + ending)});
+                    }
+                });
+        })
+        .recover([](const std::exception&) {});
 }
-
-// Resolves the preparation with the completed plan.
-void finished(const Held& ready) { ready->resolve(std::move(ready->plan)); }
 
 // The work for the next wanted item (details, then the poster, then one more done in the tally),
 // or nothing when halted or when all items are taken.
@@ -296,32 +282,14 @@ std::optional<talcite::Promise<void>> next(const Held& ready) {
         .then([weak, at] {
             const Held held = weak.lock();
 
-            return held ? picturing(held, at) : done();
+            return held ? picturing(held, at) : talcite::ready();
         })
         .then([tally] { tally->done.fetch_add(1); });
 }
 
-// Runs items one after another in one lane; the last lane to run dry resolves the plan, and an
-// error rejects it.
-void pumped(const Held& ready, std::size_t lane) {
-    std::optional<talcite::Promise<void>> unit = next(ready);
-
-    if (!unit) {
-        if (ready->running.fetch_sub(1) == 1) finished(ready);
-
-        return;
-    }
-
-    const Weak weak = ready;
-
-    ready->flights[lane] = unit->then([weak, lane] {
-                                   if (const Held held = weak.lock()) pumped(held, lane);
-                               })
-                               .fail([weak](const std::exception& why) {
-                                   if (const Held held = weak.lock()) (*held->reject)(why.what());
-                               });
-
-    ready->flights[lane]->start();
+// Runs items one after another in one lane, until halted or until all items are taken.
+talcite::Promise<void> pumped(Held ready) {
+    while (std::optional<talcite::Promise<void>> unit = next(ready)) co_await std::move(*unit);
 }
 
 // Sweeps away the leftovers of an execution that did not finish. What cannot be removed stays until
@@ -333,12 +301,12 @@ talcite::Promise<void> swept(const stdfs::path& root) {
         .then([](std::vector<talcite::fs::Entry> got) {
             const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
 
-            talcite::Promise<void> made = done();
+            talcite::Promise<void> made = talcite::ready();
 
             for (const talcite::fs::Entry& one : got)
                 if (one.kind == talcite::fs::Kind::file && now - one.modified > stale)
-                    made = made.then([gone = one.where] {
-                        return talcite::Promise<void>::all_settled(talcite::fs::erase(gone));
+                    made = std::move(made).then([gone = one.where] {
+                        return talcite::fs::erase(gone).recover([](const std::exception&) {});
                     });
 
             return made;
@@ -348,7 +316,8 @@ talcite::Promise<void> swept(const stdfs::path& root) {
 }
 
 // Prepares a plan for execution: details and posters for the items that need them, at most `lanes`
-// at a time, after sweeping stale leftovers out of `incoming`.
+// at a time, after sweeping stale leftovers out of `incoming`. An error in a lane rejects the
+// preparation with its text.
 talcite::Promise<Plan> readied(Plan plan, Search search, talcite::Seam<talcite::ImageProvider> images,
                                std::shared_ptr<Tally> tally) {
     auto ready = std::make_shared<Readying>();
@@ -361,21 +330,24 @@ talcite::Promise<Plan> readied(Plan plan, Search search, talcite::Seam<talcite::
     for (std::size_t at = 0; at < ready->plan.placements.size(); ++at)
         if (needs(ready->plan.placements[at], ready->search)) ready->wanted.push_back(at);
 
-    ready->flights.resize(lanes);
     ready->tally->done.store(0);
     ready->tally->whole.store(ready->wanted.size());
 
-    const stdfs::path root = ready->plan.library.root;
+    co_await swept(ready->plan.library.root).recover([](const std::exception&) {});
 
-    return talcite::Promise<void>::all_settled(swept(root)).then([ready] {
-        return talcite::Promise<Plan>{[ready](auto resolve, auto reject) {
-            ready->resolve = std::move(resolve);
-            ready->reject.emplace(std::move(reject));
-            ready->running.store(lanes);
+    std::vector<talcite::Promise<void>> pumps;
 
-            for (std::size_t lane = 0; lane < lanes; ++lane) pumped(ready, lane);
-        }};
-    });
+    for (std::size_t lane = 0; lane < lanes; ++lane) pumps.push_back(pumped(ready));
+
+    try {
+        co_await talcite::all(std::move(pumps));
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception& why) {
+        throw talcite::Rejected{why.what()};
+    }
+
+    co_return std::move(ready->plan);
 }
 
 }

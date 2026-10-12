@@ -112,12 +112,12 @@ std::string_view word_of(Verdict one) {
 
 // An already resolved promise, for steps that have nothing left to do.
 talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+    return talcite::ready();
 }
 
 // A promise already resolved with false: stop sending packets.
 talcite::Promise<bool> stop() {
-    return talcite::Promise<bool>{[](auto resolve, auto) { resolve(false); }};
+    return talcite::ready(false);
 }
 
 // The name shown for one root of the scope: its own name, or, when that is already taken, the name
@@ -138,7 +138,7 @@ stdfs::path named_root(const stdfs::path& root, std::set<std::string>& taken) {
 talcite::Promise<std::vector<Placed>> gathered(std::vector<stdfs::path> scope, std::vector<shelf::Media> media,
                                                std::size_t at, std::vector<Placed> made, std::set<std::string> taken) {
     if (at == scope.size())
-        return talcite::Promise<std::vector<Placed>>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
+        return talcite::ready(std::vector<Placed>(std::move(made)));
 
     const stdfs::path root = scope[at];
 
@@ -299,10 +299,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                                               self->welcomed(std::move(one));
                                               self->accepted();
                                           })
-                                          .fail([](const std::exception&) {});
+                                          .recover([](const std::exception&) {});
 
-        accepting.emplace(next);
-        next.start();
+        accepting.emplace(std::move(next));
     }
 
     // Ends a session: closes its channel and stream and forgets it.
@@ -324,12 +323,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        talcite::Promise<void> next = step.on(loop).fail([weak, number](const std::exception&) {
+        one->working.emplace(std::move(step).on(loop).recover([weak, number](const std::exception&) {
             if (const std::shared_ptr<Held> self = weak.lock()) self->dropped(number);
-        });
-
-        one->working.emplace(next);
-        next.start();
+        }));
     }
 
     // Takes in a new connection, unless `most_visitors` sessions are already open, and waits for its
@@ -360,10 +356,10 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        stepped(number, talcite::Promise<void>::all_settled(
-                            greet(one->stream, json, Value{Object{{"refused", Value{std::string{why}}}}}, greeting_patience))
+        stepped(number, greet(one->stream, json, Value{Object{{"refused", Value{std::string{why}}}}}, greeting_patience)
+                            .outcome()
                             .on(loop)
-                            .then([weak, number] {
+                            .then([weak, number](const talcite::Outcome<void>&) {
                                 if (const std::shared_ptr<Held> self = weak.lock()) self->dropped(number);
                             }));
     }
@@ -475,7 +471,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
                     self->listened(number);
                 })
-                .fail([weak, number](const std::exception&) {
+                .recover([weak, number](const std::exception&) {
                     const std::shared_ptr<Held> self = weak.lock();
 
                     if (!self) return;
@@ -487,8 +483,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                     self->dropped(number);
                 });
 
-        one->working.emplace(next);
-        next.start();
+        one->working.emplace(std::move(next));
     }
 
     // A friend we have just agreed a key with: its last conversation is now, and it has no trouble.
@@ -916,11 +911,11 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                                                                    {"sha256", Value{hex_of(got.first)}}},
                                                             got.second);
 
-                if (speed == 0) return sent.then([] { return true; });
+                if (speed == 0) return std::move(sent).then([] { return true; });
 
                 const auto pause = std::chrono::milliseconds{static_cast<std::int64_t>(much * 1000 / speed)};
 
-                return sent.then([pause] { return talcite::Time::later(pause); }).then([] { return true; });
+                return std::move(sent).then([pause] { return talcite::later(pause); }).then([] { return true; });
             })
             .on(loop)
             .then([weak, number, echo, shared, file, at, much, end](bool going) {

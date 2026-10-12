@@ -20,7 +20,6 @@
 #include "twa/sizes.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
-#include "promises.hpp"
 
 // Operations on files. Like Midnight Commander, a job does not do everything at once and does not
 // give up at the first obstacle: it asks and waits for the answer. The answer comes from the
@@ -58,20 +57,13 @@ using Weights = std::vector<Weight>;
 // " 45%" beside it.
 constexpr int barred = 16;
 
-// A promise already fulfilled with the given value.
-template <typename Value>
-[[nodiscard]] talcite::Promise<Value> ready(Value given) {
-    return talcite::Promise<Value>{[given](auto resolve, auto) { resolve(given); }};
-}
-
 // The weights of the entries from number `at` on, appended to `made`. An entry weighs what talcite
 // counts while it carries the entry: a file its bytes, a folder the bytes of its files plus one step
 // for every entry inside and one for itself, so the share an operation reports lands on its own
 // slice of the whole. A link, a device or a vanished entry is one step without bytes. Deleting
 // reads only the steps, since removing a large film takes no longer than removing a small one.
 [[nodiscard]] talcite::Promise<Weights> weighed(std::shared_ptr<const Paths> these, std::size_t at, Weights made) {
-    if (at == these->size())
-        return talcite::Promise<Weights>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
+    if (at == these->size()) return talcite::ready(std::move(made));
 
     const std::filesystem::path root = (*these)[at];
 
@@ -114,7 +106,7 @@ template <typename Value>
 [[nodiscard]] double share(const Meter& meter) {
     if (meter.many == 0 || !meter.doing.has_value()) return 0.0;
 
-    const double now = meter.now ? meter.now->progress() : 0.0;
+    const double now = meter.now ? meter.now->progress().fraction() : 0.0;
 
     if (meter.weights.size() != meter.many)
         return std::min(1.0, (static_cast<double>(meter.at) + now) / static_cast<double>(meter.many));
@@ -139,7 +131,7 @@ template <typename Value>
 [[nodiscard]] std::optional<std::pair<std::uintmax_t, std::uintmax_t>> borne(const Meter& meter) {
     if (meter.weights.size() != meter.many || meter.many == 0) return std::nullopt;
 
-    const double now = meter.now ? meter.now->progress() : 0.0;
+    const double now = meter.now ? meter.now->progress().fraction() : 0.0;
 
     std::uintmax_t whole = 0;
     std::uintmax_t done = 0;
@@ -231,7 +223,7 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
 
     panels_.tend(talcite::fs::kind(target)
                      .then([target](talcite::fs::Kind kind) -> talcite::Promise<talcite::fs::Kind> {
-                         if (kind != talcite::fs::Kind::link) return ready(kind);
+                         if (kind != talcite::fs::Kind::link) return talcite::ready(kind);
 
                          return talcite::fs::canonical(target).then(
                              [](std::filesystem::path real) { return talcite::fs::kind(real); });
@@ -244,8 +236,8 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
 
                          self->step();
                      })
-                     .fail([self](const std::exception& why) {
-                         if (cancelled(why) || self->over_) return;
+                     .recover([self](const std::exception&) {
+                         if (self->over_) return;
 
                          self->into_ = self->these_.size() > 1;
 
@@ -270,20 +262,12 @@ void Panels::Batch::weigh() {
 
                         self->meter_->weights = std::move(got);
                     })
-                    .fail([](const std::exception&) {});
-
-    weighing_->start();
+                    .recover([](const std::exception&) {});
 }
 
-// Stops the job: the running operation is cancelled (talcite removes a half-copied file) and the job
-// ends as after the last entry. Once the job is over, this does nothing.
-void Panels::Batch::aborted() {
-    if (over_) return;
-
-    if (meter_ && meter_->now) meter_->now->cancel();
-
-    finish();
-}
+// Stops the job: it ends as after the last entry, and letting go of the running operation there
+// cancels it (talcite removes a half-copied file). Once the job is over, this does nothing.
+void Panels::Batch::aborted() { finish(); }
 
 // One step of the job: the next file, or the end. The job checks whether the target exists itself
 // before it starts, because telling "the target already exists" from other failures by the text of
@@ -333,7 +317,7 @@ void Panels::Batch::step() {
             looked->theirs = std::move(theirs);
 
             if (looked->theirs.kind == talcite::fs::Kind::none)
-                return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+                return talcite::ready();
 
             return talcite::fs::equivalent(from, to).then([looked, from](bool same) {
                 looked->same = same;
@@ -342,7 +326,8 @@ void Panels::Batch::step() {
             });
         });
 
-    panels_.tend(asked.here()
+    panels_.tend(std::move(asked)
+                     .here()
                      .then([self, looked, from, to] {
                          if (self->over_) return;
 
@@ -365,18 +350,19 @@ void Panels::Batch::step() {
 
                          self->clashed(*looked);
                      })
-                     .fail([self, from](const std::exception& why) {
-                         if (cancelled(why) || self->over_) return;
+                     .recover([self, from](const std::exception& why) {
+                         if (self->over_) return;
 
                          self->troubled(from, why.what());
                      }),
                  {});
 }
 
-// Runs one operation as a single promise together with its continuation. In talcite, cancelling
-// the tail reaches the source, so the operation need not be held separately. An interrupted
-// operation is not a failure (`cancelled`). A job that is over touches the meter no more: by then
-// it may belong to the next job in the queue.
+// Runs one operation as a single promise together with its continuation, which the meter holds. In
+// talcite, cancelling the tail reaches the source, so the operation need not be held separately,
+// and a cancelled one runs none of the continuation. A job that is over touches the meter no more:
+// by then it may belong to the next job in the queue. Whatever the ending, the folder the step wrote
+// to is read again once the operation has really stopped (`Revisit`).
 void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, talcite::fs::Conflict how) {
     const auto self = shared_from_this();
 
@@ -386,31 +372,28 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 
     const std::filesystem::path touched = action_ == Action::erase ? from.parent_path() : to.parent_path();
 
-    // The meter reads the progress of the operation itself, not of its continuation, which only
-    // knows "not yet" and "done". It lets go of the operation when it settles, so the job and the
-    // operation do not hold each other after the end.
-    meter_->now = what;
+    // The meter reads the progress of the chain, which follows the operation's own. It lets go of the
+    // chain when the operation settles: an ended chain would count as a whole entry on top of the
+    // ones behind it, and the job and the chain would hold each other.
+    meter_->now = std::move(what)
+                      .here()
+                      .then([self] {
+                          if (self->over_) return;
 
-    panels_.tend(what.here()
-                     .then([self] {
-                         if (self->over_) return;
+                          self->meter_->now.reset();
 
-                         self->meter_->now.reset();
+                          ++self->at_;
 
-                         ++self->at_;
+                          self->step();
+                      })
+                      .recover([self, from](const std::exception& why) {
+                          if (self->over_) return;
 
-                         self->step();
-                     })
-                     .fail([self, from](const std::exception& why) {
-                         if (self->over_) return;
+                          self->meter_->now.reset();
 
-                         self->meter_->now.reset();
-
-                         if (cancelled(why)) return;
-
-                         self->troubled(from, why.what());
-                     }),
-                 touched);
+                          self->troubled(from, why.what());
+                      })
+                      .finally(Revisit{panels_.life_, &panels_, touched});
 }
 
 // The target already exists. The choices are the ones Midnight Commander offers: what to do with
@@ -508,7 +491,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
 // The end of the job, also of an aborted one. The marks stay: an entry that was moved or deleted
 // leaves the panel by itself, and one that was skipped or failed stays marked, so the panel shows
 // what was not done. The source folder is read again: a move changes it, while a step refreshes
-// only the folder it wrote to (`tend` with `touched`), so the target already has its refresh and a
+// only the folder it wrote to (`Revisit` with `touched`), so the target already has its refresh and a
 // second one would repeat the same read. The queue hears last, because it may hand the meter to the
 // next job at once.
 void Panels::Batch::finish() {
@@ -516,7 +499,7 @@ void Panels::Batch::finish() {
 
     over_ = true;
 
-    dropped(weighing_);
+    weighing_.reset();
 
     if (meter_) meter_->now.reset();
 

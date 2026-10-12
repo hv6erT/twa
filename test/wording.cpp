@@ -249,7 +249,7 @@ TRIAL("Language: without en-US, read rejects and changes nothing") {
         ought(said.find("en-US.json") != std::string::npos);
     }
 
-    same(Lang::all().await().size(), std::size_t{2});
+    same(Lang::all().get().size(), std::size_t{2});
 
     same(one.code(), std::string{"pl-PL"});
     same(one.get("menu", "file", "text"), std::string{"Plik"});
@@ -274,7 +274,7 @@ TRIAL("Language: the list is en-US first, then the files in alphabetical order")
     planted("pl-PL", R"({})");
     planted("de-DE", R"({})");
 
-    const std::vector<std::string> all = Lang::all().await();
+    const std::vector<std::string> all = Lang::all().get();
 
     same(all.size(), std::size_t{3});
     same(all[0], std::string{"en-US"});
@@ -296,7 +296,7 @@ TRIAL("Language: shipped translations have only keys that English knows") {
 
         Shipped shipped{file.path(), twa::codecs::json()};
 
-        shipped.disk().take(shipped.disk().read().await());
+        shipped.disk().take(shipped.disk().read().get());
 
         const std::vector<std::string_view> forms = Lang::forms(talcite::fs::to_string(file.path().stem()));
 
@@ -357,7 +357,7 @@ TRIAL("Language: a file next to the program counts, and the user's file covers i
         output << R"({"menu":{"file":{"text":"Datei"}}})";
     }
 
-    const std::vector<std::string> all = Lang::all().await();
+    const std::vector<std::string> all = Lang::all().get();
 
     ought(std::find(all.begin(), all.end(), "de-DE") != all.end());
 
@@ -369,7 +369,7 @@ TRIAL("Language: a file next to the program counts, and the user's file covers i
 
     ought(spoken(one, "de-DE"));
     same(one.get("menu", "file", "text"), std::string{"Akte"});
-    same(Lang::all().await().size(), std::size_t{2});
+    same(Lang::all().get().size(), std::size_t{2});
 
     stdfs::remove_all(beside / "lang", why);
 }
@@ -663,7 +663,7 @@ TRIAL("Language: the named list takes meta.name from each file") {
     planted("xx-XX", R"({"menu": {"quit": "Raus"}})");
     planted("yy-YY", R"({"meta": {"name": "Ypsilon"}})");
 
-    const std::vector<twa::Spoken> made = Lang::named().await();
+    const std::vector<twa::Spoken> made = Lang::named().get();
 
     std::error_code why;
 

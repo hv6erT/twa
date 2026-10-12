@@ -364,7 +364,7 @@ talcite::Promise<void> sheltered(const stdfs::path& where, talcite::Bytes given)
     return one.open()
         .then([one, given = std::move(given)] { return one.write(given); })
         .then([one] { return one.seal(); })
-        .fail([one](const std::exception&) { one.drop(); });
+        .finally([one] { one.drop(); });
 }
 
 }
@@ -414,15 +414,15 @@ talcite::Promise<void> Settings::read() {
     talcite::Promise<talcite::json::Value> content = disk().read();
 
     talcite::Promise<void> looked =
-        talcite::fs::kind(where()).then([present, layer, content](talcite::fs::Kind kind) mutable {
+        talcite::fs::kind(where()).then([present, layer, content = std::move(content)](talcite::fs::Kind kind) mutable {
             *present = kind == talcite::fs::Kind::file || kind == talcite::fs::Kind::link;
 
-            if (!*present) return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+            if (!*present) return talcite::ready();
 
-            return content.then([layer](talcite::json::Value made) { *layer = std::move(made); });
+            return std::move(content).then([layer](talcite::json::Value made) { *layer = std::move(made); });
         });
 
-    return talcite::Promise<void>::all_settled(std::move(looked)).here().then([this, present, layer] {
+    return std::move(looked).recover([](const std::exception&) {}).here().then([this, present, layer] {
         reset();
 
         damaged_ = *present && !layer->has_value();
@@ -438,9 +438,7 @@ bool Settings::damaged() const { return damaged_; }
 // comes as a rejection. With a damaged file it rejects at once, without touching the disk.
 talcite::Promise<void> Settings::write() const {
     if (damaged_)
-        return talcite::Promise<void>{[](auto, auto reject) {
-            reject(std::make_exception_ptr(talcite::Trouble{"The settings file is damaged and stays untouched."}));
-        }};
+        return talcite::failed<void>(std::make_exception_ptr(talcite::Trouble{"The settings file is damaged and stays untouched."}));
 
     return disk().write();
 }

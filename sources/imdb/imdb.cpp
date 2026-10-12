@@ -64,7 +64,7 @@ constexpr std::uintmax_t room = std::uintmax_t{2} * 1024 * 1024 * 1024;
 // An already settled promise.
 template <typename Value>
 talcite::Promise<Value> ready(Value given) {
-    return talcite::Promise<Value>{[given = std::move(given)](auto resolve, auto) mutable { resolve(std::move(given)); }};
+    return talcite::ready(Value(std::move(given)));
 }
 
 // Whether an IMDb kind of title is a series.
@@ -155,16 +155,14 @@ public:
 
         const auto self = shared_from_this();
 
-        return talcite::Promise<std::vector<Candidate>>{[self, wanted = std::move(wanted), tongue](auto resolve, auto) {
+        return talcite::run(talcite::io(), [self, wanted = std::move(wanted), tongue]() -> std::vector<Candidate> {
             const std::shared_lock<std::shared_mutex> held{self->guard_};
 
             const std::filesystem::path base = self->base();
             const std::optional<State> state = stated(base);
 
             if (!state) {
-                resolve(std::vector<Candidate>{});
-
-                return;
+                return std::vector<Candidate>{};
             }
 
             const std::string key = shelf::plained(wanted.title);
@@ -204,8 +202,8 @@ public:
             for (const Title& one : found)
                 made.push_back(Candidate{.card = carded(one, state->region, tongue), .source = "imdb", .id = named(one.id)});
 
-            resolve(std::move(made));
-        }};
+            return made;
+        });
     }
 
     // The work under its IMDb id, when the item already carries one.
@@ -217,7 +215,7 @@ public:
 
         const auto self = shared_from_this();
 
-        return talcite::Promise<std::vector<Candidate>>{[self, number = *number, tongue](auto resolve, auto) {
+        return talcite::run(talcite::io(), [self, number = *number, tongue]() -> std::vector<Candidate> {
             const std::shared_lock<std::shared_mutex> held{self->guard_};
 
             const std::filesystem::path base = self->base();
@@ -228,8 +226,8 @@ public:
 
             if (title) made.push_back(Candidate{.card = carded(*title, state->region, tongue), .source = "imdb", .id = named(title->id)});
 
-            resolve(std::move(made));
-        }};
+            return made;
+        });
     }
 
     // The card of a candidate, read again from the base; a candidate the base no longer holds (it
@@ -237,7 +235,7 @@ public:
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue tongue) override {
         const auto self = shared_from_this();
 
-        return talcite::Promise<Card>{[self, one = std::move(one), tongue](auto resolve, auto) {
+        return talcite::run(talcite::io(), [self, one = std::move(one), tongue]() -> Card {
             const std::shared_lock<std::shared_mutex> held{self->guard_};
 
             const std::filesystem::path base = self->base();
@@ -245,8 +243,8 @@ public:
             const std::optional<std::uint32_t> number = numbered(one.id);
             const std::optional<Title> title = state && number ? read(base, *number) : std::nullopt;
 
-            resolve(title ? carded(*title, state->region, tongue) : one.card);
-        }};
+            return title ? carded(*title, state->region, tongue) : one.card;
+        });
     }
 
     // The episodes of a season of the series, in the order of their numbers. IMDb knows episodes
@@ -265,7 +263,7 @@ public:
 
         const auto self = shared_from_this();
 
-        return talcite::Promise<std::vector<Card>>{[self, parent = *parent, season, numbered_season](auto resolve, auto) {
+        return talcite::run(talcite::io(), [self, parent = *parent, season, numbered_season]() -> std::vector<Card> {
             const std::shared_lock<std::shared_mutex> held{self->guard_};
 
             const std::filesystem::path base = self->base();
@@ -273,9 +271,7 @@ public:
             std::vector<Card> made;
 
             if (!stated(base)) {
-                resolve(std::move(made));
-
-                return;
+                return made;
             }
 
             for (const std::string& line : sought(bucket(base, "episodes", parent % buckets), seasoned(parent, season), most_episodes)) {
@@ -299,14 +295,13 @@ public:
                 made.push_back(std::move(card));
             }
 
-            resolve(std::move(made));
-        }};
+            return made;
+        });
     }
 
     // IMDb's data sets have no images.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(kit::broken("IMDb gives no posters."))); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(kit::broken("IMDb gives no posters.")));
     }
 
     // The source keeps a local base.
@@ -317,13 +312,13 @@ public:
     [[nodiscard]] talcite::Promise<shelf::Stock> stock() override {
         const auto self = shared_from_this();
 
-        return talcite::Promise<shelf::Stock>{[self](auto resolve, auto) {
+        return talcite::run(talcite::io(), [self]() -> shelf::Stock {
             const std::shared_lock<std::shared_mutex> held{self->guard_};
 
             const std::optional<State> state = stated(self->base());
 
-            resolve(state ? shelf::Stock{state->made, state->titles, state->region} : shelf::Stock{});
-        }};
+            return state ? shelf::Stock{state->made, state->titles, state->region} : shelf::Stock{};
+        });
     }
 
     // Builds the base anew for the region of the language, beside the old one, and swaps them once
@@ -332,7 +327,7 @@ public:
     [[nodiscard]] talcite::Promise<shelf::Stock> restocked(Tongue tongue, std::shared_ptr<shelf::Stocking> progress) override {
         const auto self = shared_from_this();
 
-        return talcite::Promise<shelf::Stock>{[self, tongue, progress](auto resolve, auto) {
+        return talcite::run(talcite::io(), [self, tongue, progress]() -> shelf::Stock {
             if (self->building_.exchange(true))
                 throw SourceTrouble{SourceTrouble::Why::refused, "The IMDb base is already being built."};
 
@@ -357,7 +352,7 @@ public:
 
                 self->building_.store(false);
 
-                resolve(shelf::Stock{made.made, made.titles, made.region});
+                return shelf::Stock{made.made, made.titles, made.region};
             } catch (...) {
                 std::filesystem::remove_all(next, ignored);
 
@@ -365,7 +360,7 @@ public:
 
                 throw;
             }
-        }};
+        });
     }
 
 private:

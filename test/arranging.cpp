@@ -79,7 +79,7 @@ twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::c
 Library music(const stdfs::path& root, Layout layout = Layout::plex) { return Library{root, layout, Realm::music}; }
 
 // The plan of the library, with tags read by the fake tagger.
-Plan drawn(const Library& on) { return planned(on, faked(coded())).await(); }
+Plan drawn(const Library& on) { return planned(on, faked(coded())).get(); }
 
 // The item that comes from this relative path; throws when there is none.
 // The name comes as a view: a string made from a literal would be a temporary, and the compiler would
@@ -159,7 +159,7 @@ Plan chose(const Library& on, const std::string& relative, Candidate one) {
 
     made.placements[which].candidates = {Ranked{std::move(one), 1.0}};
 
-    return chosen(std::move(made), which, 0).await();
+    return chosen(std::move(made), which, 0).get();
 }
 
 }
@@ -398,7 +398,7 @@ TRIAL("Music plan: a candidate moves the album to its place with the same track 
 
         made.placements[which].candidates = {Ranked{group("The Wall", "Pink Floyd", 1980), 1.0}};
 
-        const Plan none = chosen(std::move(made), which, std::nullopt).await();
+        const Plan none = chosen(std::move(made), which, std::nullopt).get();
 
         same(slashed(at(none, "floyd/the wall").to), std::string{"Pink Floyd/The Wall (1979)"});
 
@@ -415,7 +415,7 @@ TRIAL("Music plan: a candidate moves the album to its place with the same track 
         made.placements[which].steps.push_back(Moved{"elsewhere.jpg", made.placements[which].to / "folder.jpg"});
         made.placements[which].candidates = {Ranked{group("The Wall", "Pink Floyd", 1980), 1.0}};
 
-        const std::string steps = told(chosen(std::move(made), which, 0).await().placements[which]);
+        const std::string steps = told(chosen(std::move(made), which, 0).get().placements[which]);
 
         ought(steps.find("elsewhere.jpg") == std::string::npos);
         ought(steps.find("folder.jpg") == std::string::npos);
@@ -457,7 +457,7 @@ TRIAL("Music plan: a candidate for an album nobody recognized moves only the fol
 
     plan.placements.front().candidates = given.candidates;
 
-    const Plan made = chosen(std::move(plan), 0, 0).await();
+    const Plan made = chosen(std::move(plan), 0, 0).get();
 
     same(told(made.placements.front()),
          lines({"made Pink Floyd", "moved x > Pink Floyd/The Wall (1979)", "wrote Pink Floyd/The Wall (1979)/album.nfo fresh"}));
@@ -477,7 +477,7 @@ TRIAL("Music execution: the discs move out, an empty one goes to the trash, undo
 
     History history{root, twa::codecs::json()};
 
-    const Entry entry = carried(history, plan, {}, coded()).await().value();
+    const Entry entry = carried(history, plan, {}, coded()).get().value();
 
     ought(entry.missed.empty());
     ought(there(root, "Artist/Album (1979)/101 - One.mp3"));
@@ -488,7 +488,7 @@ TRIAL("Music execution: the discs move out, an empty one goes to the trash, undo
     // The band folder the album left went to the trash together with its Explorer settings.
     ought(!there(root, "band"));
 
-    const Entry undone = carried(history, reversed(history, entry).await()).await().value();
+    const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
     ought(undone.missed.empty());
     ought(there(root, "band/album/CD1/x.mp3"));
@@ -511,12 +511,12 @@ TRIAL("Music execution: undo does not throw away a folder that stood before tidy
 
     History history{root, twa::codecs::json()};
 
-    const Entry entry = carried(history, plan, {}, coded()).await().value();
+    const Entry entry = carried(history, plan, {}, coded()).get().value();
 
     ought(there(root, "Pink Floyd/Animals (1979)/01 - Dogs.mp3"));
     ought(!there(root, "Nowy folder"));
 
-    const Entry undone = carried(history, reversed(history, entry).await()).await().value();
+    const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
     ought(undone.missed.empty());
     ought(there(root, "Nowy folder/a.mp3"));
@@ -561,19 +561,19 @@ public:
 
     // No candidates.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // The candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
+        return talcite::ready(Card(one.card));
     }
 
     // Counts the question and gives a tiny PNG.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         asked.fetch_add(1);
 
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(png()); }};
+        return talcite::ready(talcite::Bytes(png()));
     }
 
     // Pictures for every album card.
@@ -621,7 +621,7 @@ TRIAL("Before execution: an album cover without an address comes from the pictur
 
     plan.placements.front().pictured = true;
 
-    const Plan ready = readied(plan, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).await();
+    const Plan ready = readied(plan, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).get();
 
     same(covers->asked.load(), 1);
 
@@ -644,7 +644,7 @@ TRIAL("Before execution: an album cover without an address comes from the pictur
         only.placements.front().pictured = true;
         only.placements.front().standing = Standing::certain;
 
-        const Plan got = readied(only, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).await();
+        const Plan got = readied(only, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).get();
 
         same(covers->asked.load(), 2);
         ought(told(got.placements.front()).find("folder.png") != std::string::npos);
@@ -657,7 +657,7 @@ TRIAL("Before execution: an album cover without an address comes from the pictur
 
     again.placements.front().pictured = true;
 
-    const Plan kept = readied(again, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).await();
+    const Plan kept = readied(again, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).get();
 
     same(covers->asked.load(), 2);
     ought(!kept.placements.front().pictured);
@@ -684,7 +684,7 @@ TRIAL("Music drop in: a certain album arrives at its place in the layout file by
     put(outside, "whatever/CD2/y.mp3", identified("1/1", "Two", "id3v2|TPOS|2/2\n"));
     put(outside, "whatever/folder.jpg");
 
-    const Plan plan = dropped(music(root), {outside / "whatever"}, root, false, faked(coded())).await();
+    const Plan plan = dropped(music(root), {outside / "whatever"}, root, false, faked(coded())).get();
 
     same(plan.placements.size(), std::size_t{1});
 
@@ -698,7 +698,7 @@ TRIAL("Music drop in: a certain album arrives at its place in the layout file by
                            "brought whatever/folder.jpg > Artist/Album (1979)/folder.jpg"}));
 
     // Jellyfin: the discs arrive as subfolders, each created before its files.
-    same(told(dropped(music(root, Layout::jellyfin), {outside / "whatever"}, root, false, faked(coded())).await().placements.front()),
+    same(told(dropped(music(root, Layout::jellyfin), {outside / "whatever"}, root, false, faked(coded())).get().placements.front()),
          lines({"made Artist", "made Artist/Album (1979)", "made Artist/Album (1979)/CD1",
                 "brought CD1/x.lrc > Artist/Album (1979)/CD1/101 - One.lrc",
                 "brought CD1/x.mp3 > Artist/Album (1979)/CD1/101 - One.mp3", "made Artist/Album (1979)/CD2",
@@ -707,7 +707,7 @@ TRIAL("Music drop in: a certain album arrives at its place in the layout file by
 
     History history{root, twa::codecs::json()};
 
-    const Entry entry = carried(history, plan, {}, coded()).await().value();
+    const Entry entry = carried(history, plan, {}, coded()).get().value();
 
     ought(entry.missed.empty());
     ought(there(root, "Artist/Album (1979)/101 - One.mp3"));
@@ -728,7 +728,7 @@ TRIAL("Music drop in: an uncertain album lands as it is, and a candidate arrange
     // Pointed at in any order, in the plan in order; an artist folder with a loose track is not an
     // album.
     Plan plan = dropped(music(root), {outside / "whatever", outside / "song.mp3", outside / "Artist"}, root, false,
-                        faked(coded())).await();
+                        faked(coded())).get();
 
     same(plan.placements.size(), std::size_t{3});
     same(slashed(plan.placements[0].from.filename()), std::string{"Artist"});
@@ -742,7 +742,7 @@ TRIAL("Music drop in: an uncertain album lands as it is, and a candidate arrange
 
     plan.placements[which].candidates = {Ranked{group("The Wall", "Pink Floyd", 1979), 1.0}};
 
-    const Plan made = chosen(std::move(plan), which, 0).await();
+    const Plan made = chosen(std::move(plan), which, 0).get();
 
     same(told(made.placements[which]),
          lines({"made Pink Floyd", "made Pink Floyd/The Wall (1979)", "brought whatever/a.mp3 > Pink Floyd/The Wall (1979)/01 - A.mp3",
@@ -762,7 +762,7 @@ TRIAL("Music execution: album.nfo after a candidate speaks of the album, not of 
 
     History history{root, twa::codecs::json()};
 
-    const Entry entry = carried(history, plan, {}, coded()).await().value();
+    const Entry entry = carried(history, plan, {}, coded()).get().value();
 
     ought(entry.missed.empty());
 
@@ -792,24 +792,24 @@ public:
 
     // No candidates.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // The candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
+        return talcite::ready(Card(one.card));
     }
 
     // Counts the question and answers with no episodes.
     [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate, int, Tongue) override {
         asked.fetch_add(1);
 
-        return talcite::Promise<std::vector<Card>>{[](auto resolve, auto) { resolve(std::vector<Card>{}); }};
+        return talcite::ready(std::vector<Card>{});
     }
 
     // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return talcite::ready(talcite::Bytes{});
     }
 
     std::atomic<int> asked{0};
@@ -833,7 +833,7 @@ TRIAL("Before execution: an album with tracks gets details, but nobody asks abou
 
     for (Placement& one : plan.placements) one.standing = Standing::certain;
 
-    const Plan ready = readied(plan, search, {}).await();
+    const Plan ready = readied(plan, search, {}).get();
 
     ought(ready.placements.front().described.has_value());
     same(source->asked.load(), 0);

@@ -26,7 +26,7 @@ using Files = std::vector<stdfs::path>;
 // taken as it is, a folder is walked recursively. The result is `made` with the files appended.
 talcite::Promise<Files> gathered(std::shared_ptr<const Files> roots, std::size_t at, Files made) {
     if (at == roots->size())
-        return talcite::Promise<Files>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
+        return talcite::ready(Files(std::move(made)));
 
     const stdfs::path root = (*roots)[at];
 
@@ -50,7 +50,7 @@ talcite::Promise<Files> gathered(std::shared_ptr<const Files> roots, std::size_t
 // counting each one the antivirus could not judge.
 talcite::Promise<Swept> scanned(std::shared_ptr<const Files> files, std::size_t at, std::string source, Swept made) {
     if (at == files->size())
-        return talcite::Promise<Swept>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
+        return talcite::ready(Swept(std::move(made)));
 
     const stdfs::path one = (*files)[at];
 

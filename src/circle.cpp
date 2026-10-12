@@ -116,11 +116,9 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
         next();
     }
 
-    // Keeps the promise of the current conversation, so that `close` can cancel it, and starts it.
-    void step(talcite::Promise<void> one) {
-        working.emplace(one);
-        one.start();
-    }
+    // Keeps the promise of the current conversation: dropping it would cancel the conversation, and
+    // `close` does so on purpose.
+    void step(talcite::Promise<void> one) { working.emplace(std::move(one)); }
 
     // The request for friendship: finds the friend, sends our half of the key and our addresses,
     // and on success derives the shared key and erases the invitation word. A lasting refusal is
@@ -174,7 +172,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
 
                      self->finished();
                  })
-                 .fail([weak, id](const std::exception& why) {
+                 .recover([weak, id](const std::exception& why) {
                      const std::shared_ptr<Held> self = weak.lock();
 
                      if (!self) return;
@@ -243,7 +241,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
 
                      self->finished();
                  })
-                 .fail([weak, id](const std::exception& why) {
+                 .recover([weak, id](const std::exception& why) {
                      const std::shared_ptr<Held> self = weak.lock();
 
                      if (!self) return;
@@ -280,7 +278,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
                  .then([weak] {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->finished();
                  })
-                 .fail([weak](const std::exception&) {
+                 .recover([weak](const std::exception&) {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->finished();
                  }));
     }
@@ -366,8 +364,6 @@ bool Circle::working() const { return held_->current.has_value() || !held_->jobs
 void Circle::close() {
     held_->closed = true;
     held_->jobs.clear();
-
-    if (held_->working) held_->working->cancel();
 
     held_->working.reset();
     held_->current.reset();

@@ -77,7 +77,7 @@ TRIAL("Scan: files under the roots one by one, a dangerous one by name, no answe
     {
         const Scanner scanner{root / "bin"};
 
-        const Swept got = swept({root / "Heat (1995)", root / "Heat.srt"}, "twa").await();
+        const Swept got = swept({root / "Heat (1995)", root / "Heat.srt"}, "twa").get();
 
         same(got.files, std::size_t{3});
         same(got.unanswered, std::size_t{0});
@@ -90,14 +90,14 @@ TRIAL("Scan: files under the roots one by one, a dangerous one by name, no answe
     {
         const Scanner none{root / "pusto", false};
 
-        const Swept got = swept({root / "Heat (1995)"}, "twa").await();
+        const Swept got = swept({root / "Heat (1995)"}, "twa").get();
 
         same(got.files, std::size_t{2});
         same(got.unanswered, std::size_t{2});
         ought(got.infected.empty());
     }
 
-    const Swept nothing = swept({}, "twa").await();
+    const Swept nothing = swept({}, "twa").get();
 
     same(nothing.files, std::size_t{0});
 #endif

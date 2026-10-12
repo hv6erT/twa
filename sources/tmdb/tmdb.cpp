@@ -337,7 +337,7 @@ bool spoken(std::string_view tongue, std::string_view language) { return tongue.
 
 // A promise that is already fulfilled.
 talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+    return talcite::ready();
 }
 
 // Fills in missing episode plots from a response in another language.
@@ -394,8 +394,7 @@ public:
         const auto self = shared_from_this();
 
         return searched(wanted, tongue, true).then([self, wanted, tongue](std::vector<Candidate> found) {
-            if (!found.empty() || !wanted.years.from) return talcite::Promise<std::vector<Candidate>>{
-                [found = std::move(found)](auto resolve, auto) mutable { resolve(std::move(found)); }};
+            if (!found.empty() || !wanted.years.from) return talcite::ready(std::vector<Candidate>(std::move(found)));
 
             return self->searched(wanted, tongue, false);
         });
@@ -409,7 +408,7 @@ public:
         const auto imdb = ids.find("imdb");
 
         if (imdb == ids.end() || !imdb_shaped(imdb->second))
-            return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+            return talcite::ready(std::vector<Candidate>{});
 
         return asked("/find/" + imdb->second, {{"external_source", "imdb_id"}, {"language", tongue.language}})
             .then([source = std::string{id()}, wanted = imdb->second](const json::Value& got) {
@@ -457,7 +456,7 @@ public:
                 Card made = show ? showed(got) : carded(got);
 
                 if (made.description.has(shelf::Trait::plot) || tongue.fallback.empty() || tongue.fallback == tongue.language)
-                    return talcite::Promise<Card>{[made = std::move(made)](auto resolve, auto) mutable { resolve(std::move(made)); }};
+                    return talcite::ready(Card(std::move(made)));
 
                 // Only the plot and the tagline come from the fallback; a film and a series have them
                 // under the same fields.
@@ -548,9 +547,7 @@ public:
         const std::optional<std::string> file = filed(one.poster);
 
         if (!file)
-            return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
-                reject(std::make_exception_ptr(broken("The poster address does not belong to TMDB.")));
-            }};
+            return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("The poster address does not belong to TMDB.")));
 
         talcite::net::Request request;
 
@@ -568,7 +565,7 @@ private:
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> searched(const shelf::Identity& wanted, const Tongue& tongue,
                                                                    bool yearly) {
         if (wanted.title.empty())
-            return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+            return talcite::ready(std::vector<Candidate>{});
 
         const bool show = wanted.kind == shelf::Kind::series;
 
@@ -601,7 +598,7 @@ private:
         {
             const std::lock_guard<std::mutex> held{guard_};
 
-            if (key_) return talcite::Promise<std::string>{[key = *key_](auto resolve, auto) { resolve(key); }};
+            if (key_) return talcite::ready(std::string(*key_));
         }
 
         const auto self = shared_from_this();

@@ -36,7 +36,6 @@
 #include "libraries.hpp"
 #include "menus.hpp"
 #include "planrows.hpp"
-#include "promises.hpp"
 #include "searches.hpp"
 #include "tallies.hpp"
 
@@ -59,17 +58,6 @@ bool within(const std::filesystem::path& where, const std::filesystem::path& roo
     const std::filesystem::path relative = where.lexically_normal().lexically_relative(root.lexically_normal());
 
     return !relative.empty() && *relative.begin() != "..";
-}
-
-// A promise already resolved with the given value.
-template <typename T>
-talcite::Promise<T> given(T value) {
-    return talcite::Promise<T>{[value = std::move(value)](auto resolve, auto) { resolve(value); }};
-}
-
-// A promise that is already resolved, to start a chain with.
-talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
 }
 
 // Panels standing in the library are read again: those at the root stay there, those deeper go back
@@ -110,12 +98,12 @@ talcite::Promise<shelf::Plan> reversal(const shelf::History& history, const shel
 // entry that is already fully undone gives an "all in order" plan, and the search goes on.
 talcite::Promise<Sought> hunted(shelf::History history, std::shared_ptr<const std::vector<shelf::Entry>> list,
                                 std::shared_ptr<const std::vector<std::size_t>> order, std::size_t at) {
-    if (at >= order->size()) return given(Sought{true, std::nullopt, {}});
+    if (at >= order->size()) return talcite::ready(Sought{true, std::nullopt, {}});
 
     const shelf::Entry one = (*list)[(*order)[at]];
 
     return reversal(history, one).then([history, list, order, at, one](shelf::Plan plan) -> talcite::Promise<Sought> {
-        if (worth(plan)) return given(Sought{true, std::move(plan), one});
+        if (worth(plan)) return talcite::ready(Sought{true, std::move(plan), one});
 
         return hunted(history, list, order, at + 1);
     });
@@ -168,7 +156,7 @@ struct Walk {
 // Undoes the next later entry and goes on with the rest, until all are done, the run is halted, or
 // a clash or a file changed since the entry stops it (`stopped`, with `altered` for the latter).
 talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
-    if (walk->at >= walk->later.size() || walk->tally->halted.load()) return done();
+    if (walk->at >= walk->later.size() || walk->tally->halted.load()) return talcite::ready();
 
     const shelf::Entry one = walk->later[walk->at];
 
@@ -184,7 +172,7 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
                 walk->stopped = std::pair{one.number, placement.standing == shelf::Standing::clashing ? placement.to : placement.from};
                 walk->altered = placement.standing == shelf::Standing::doubtful;
 
-                return done();
+                return talcite::ready();
             }
 
         if (!worth(plan)) {
@@ -287,13 +275,14 @@ talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where
                               .layout = guess.layout.value_or(shelf::Layout::neutral),
                               .realm = guess.realm.value_or(shelf::Realm::film)};
 
-    talcite::Promise<void> written = after_library_writes().then([made, json] { return shelf::founded(made, json); });
+    const talcite::SharedPromise<void> written =
+        after_library_writes().then([made, json] { return shelf::founded(made, json); }).share();
 
     library_written(written);
 
     // Into the list of known roots only after founding: a root where `.twa` failed (a read-only
     // medium) does not stay on the list and does not come back on every visit.
-    return written.here().then([this, made] {
+    return written.view().here().then([this, made] {
         std::vector<shelf::Library> list = libraries(settings_);
 
         std::erase_if(list, [&made](const shelf::Library& one) { return same(one.root, made.root); });
@@ -328,7 +317,7 @@ void Panels::open_tidy(std::filesystem::path where) {
 
     const std::string title = filled(said.get("plan", "title"), {talcite::fs::to_string(where.filename())});
 
-    dropped(tidying_);
+    tidying_.reset();
 
     // A window for the time the library is being looked through: with a few thousand items the plan
     // takes seconds, and Cancel stops it instead of waiting for a result nobody wants any more.
@@ -336,7 +325,7 @@ void Panels::open_tidy(std::filesystem::path where) {
     const std::weak_ptr<talcite::ui::Message> weak = waiting;
 
     (void)buttoned(*waiting, "cancel")->on<talcite::ui::PickEvent>([this, weak](talcite::ui::PickEvent&) {
-        dropped(tidying_);
+        tidying_.reset();
 
         if (const auto kept = weak.lock()) kept->close();
 
@@ -348,7 +337,7 @@ void Panels::open_tidy(std::filesystem::path where) {
     (void)waiting->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
-        dropped(tidying_);
+        tidying_.reset();
 
         if (const auto kept = weak.lock()) kept->close();
 
@@ -369,19 +358,19 @@ void Panels::open_tidy(std::filesystem::path where) {
         shelf::found(where, json)
             .here()
             .then([this, where, xml, json](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Library>> {
-                if (on.has_value()) return given(std::move(on));
+                if (on.has_value()) return talcite::ready(std::move(on));
 
                 return talcite::fs::list(where)
                     .then([where, xml](std::vector<talcite::fs::Entry>) { return shelf::inspected(where, xml); })
                     .here()
                     .then([this, where](shelf::Inspection guess) -> talcite::Promise<std::optional<shelf::Library>> {
-                        if (!guess.realm || !shelf::tidies(*guess.realm)) return given(std::optional<shelf::Library>{});
+                        if (!guess.realm || !shelf::tidies(*guess.realm)) return talcite::ready(std::optional<shelf::Library>{});
 
                         return established(where, guess).then([](shelf::Library made) { return std::optional{made}; });
                     });
             })
             .then([readers](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
-                if (!on.has_value() || !shelf::tidies(on->realm)) return given(std::optional<shelf::Plan>{});
+                if (!on.has_value() || !shelf::tidies(on->realm)) return talcite::ready(std::optional<shelf::Plan>{});
 
                 return shelf::planned(*on, readers).then([](shelf::Plan made) { return std::optional{std::move(made)}; });
             })
@@ -392,22 +381,18 @@ void Panels::open_tidy(std::filesystem::path where) {
                 if (!made.has_value()) {
                     (void)noted(*modals_, title, Lang::instance().get("plan", "films"), nullptr);
 
-                    return done();
+                    return talcite::ready();
                 }
 
                 return assessed(std::move(*made), title, matching);
             })
-            .fail([this, shut, matching](const std::exception& why) {
+            .recover([this, shut, matching](const std::exception& why) {
                 if (const auto kept = matching->lock()) kept->close();
-
-                if (cancelled(why)) return;
 
                 shut();
 
                 failed(*modals_, why.what());
             }));
-
-    tidying_->start();
 }
 
 // Matching in the sources, then the plan window, shared by tidying up and drop-in. The items to
@@ -429,7 +414,7 @@ talcite::Promise<void> Panels::assessed(shelf::Plan plan, std::string title,
     if (!doubtful) {
         decided(std::move(plan), std::move(named), std::move(these));
 
-        return done();
+        return talcite::ready();
     }
 
     const Lang& said = Lang::instance();
@@ -523,7 +508,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
 
     tend(talcite::fs::kind(to)
              .then([to, json](talcite::fs::Kind kind) -> talcite::Promise<std::optional<shelf::Library>> {
-                 if (kind != talcite::fs::Kind::folder) return given(std::optional<shelf::Library>{});
+                 if (kind != talcite::fs::Kind::folder) return talcite::ready(std::optional<shelf::Library>{});
 
                  return shelf::found(to, json);
              })
@@ -542,9 +527,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
 
                  open_drop(*on, these, to, moving);
              })
-             .fail([this, these, to, action, from](const std::exception& why) {
-                 if (cancelled(why)) return;
-
+             .recover([this, these, to, action, from](const std::exception&) {
                  Batch::start(*this, action, these, to, from);
              }),
          {});
@@ -564,7 +547,7 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     // break off the new one.
     if (const auto old = drop_note_.lock()) old->close();
 
-    dropped(dropping_);
+    dropping_.reset();
 
     const auto waiting = std::make_shared<talcite::ui::Message>(title, said.get("drop", "planning"), unboxed);
     const std::weak_ptr<talcite::ui::Message> weak = waiting;
@@ -572,7 +555,7 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     drop_note_ = waiting;
 
     (void)buttoned(*waiting, "cancel")->on<talcite::ui::PickEvent>([this, weak](talcite::ui::PickEvent&) {
-        dropped(dropping_);
+        dropping_.reset();
 
         if (const auto kept = weak.lock()) kept->close();
 
@@ -584,7 +567,7 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     (void)waiting->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
-        dropped(dropping_);
+        dropping_.reset();
 
         if (const auto kept = weak.lock()) kept->close();
 
@@ -602,17 +585,13 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
 
                               return assessed(std::move(made), title, matching, these);
                           })
-                          .fail([this, weak, matching](const std::exception& why) {
+                          .recover([this, weak, matching](const std::exception& why) {
                               if (const auto kept = matching->lock()) kept->close();
-
-                              if (cancelled(why)) return;
 
                               if (const auto kept = weak.lock()) kept->close();
 
                               failed(*modals_, why.what());
                           }));
-
-    dropping_->start();
 }
 
 // Runs the chosen plan, in the plan window that chose it (`host`) when there is one. A drop-in first
@@ -727,14 +706,14 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
 
     const std::weak_ptr<talcite::ui::Form> weak = progress;
 
-    dropped(carrying_);
+    carrying_.reset();
 
     const auto ready = std::make_shared<shelf::Plan>();
 
     shelf::Search search = searched(settings_, sources_, plan.library.realm);
 
     talcite::Promise<shelf::Plan> prepared =
-        readying ? shelf::readied(std::move(plan), std::move(search), images_, tally) : given(std::move(plan));
+        readying ? shelf::readied(std::move(plan), std::move(search), images_, tally) : talcite::ready(std::move(plan));
 
     carrying_.emplace(
         std::move(prepared)
@@ -858,9 +837,7 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
                     revisit(source);
                 }
             })
-            .fail([this, weak, host](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this, weak, host](const std::exception& why) {
                 if (const auto kept = weak.lock()) kept->close();
 
                 if (const auto shown = host.lock()) {
@@ -871,8 +848,6 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
 
                 failed(*modals_, why.what());
             }));
-
-    carrying_->start();
 }
 
 }
@@ -923,9 +898,7 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
             tend(established(was.root, guess)
                      .here()
                      .then([this](const shelf::Library& made) { open_tidy(made.root); })
-                     .fail([this](const std::exception& why) {
-                         if (cancelled(why)) return;
-
+                     .recover([this](const std::exception& why) {
                          failed(*modals_, why.what());
                      }),
                  {});
@@ -949,7 +922,8 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
             return true;
         }
 
-        tend(talcite::Promise<void>::all_settled(shelf::memorized(kept->plan(), codecs::json()))
+        tend(shelf::memorized(kept->plan(), codecs::json())
+                 .recover([](const std::exception&) {})
                  .here()
                  .then([this, held, chosen = std::move(*chosen)] { carry(chosen, 0, held); }),
              {});
@@ -1064,12 +1038,12 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
 
         trusted.trusted = true;
 
-        talcite::Promise<void> written =
-            after_library_writes().then([trusted, json = codecs::json()] { return shelf::founded(trusted, json); });
+        const talcite::SharedPromise<void> written =
+            after_library_writes().then([trusted, json = codecs::json()] { return shelf::founded(trusted, json); }).share();
 
         library_written(written);
 
-        tend(talcite::Promise<void>::all_settled(std::move(written)).here().then([this, held, rest] { carry(*held, rest); }), {});
+        tend(written.view().recover([](const std::exception&) {}).here().then([this, held, rest] { carry(*held, rest); }), {});
 
         return false;
     });
@@ -1089,13 +1063,13 @@ void Panels::remainder(std::filesystem::path root) {
 
     for (const shelf::Realm one : shelf::realms()) searches.emplace(one, searched(settings_, sources_, one));
 
-    dropped(tidying_);
+    tidying_.reset();
 
     tidying_.emplace(
         shelf::found(root, json)
             .then([readers = readers_, searches = std::move(searches), json](
                       std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
-                if (!on.has_value()) return given(std::optional<shelf::Plan>{});
+                if (!on.has_value()) return talcite::ready(std::optional<shelf::Plan>{});
 
                 return shelf::reckoned(*on, readers, searches.at(on->realm), json).then([](shelf::Plan made) { return std::optional{std::move(made)}; });
             })
@@ -1103,13 +1077,9 @@ void Panels::remainder(std::filesystem::path root) {
             .then([this](std::optional<shelf::Plan> made) {
                 if (made.has_value()) offered(std::move(*made), {});
             })
-            .fail([this](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this](const std::exception& why) {
                 failed(*modals_, why.what());
             }));
-
-    tidying_->start();
 }
 
 // Ctrl+Z: undoes the latest action in the library under the active panel.
@@ -1128,12 +1098,12 @@ void Panels::retraced(bool again) {
     const std::filesystem::path where = active_->where();
     const codecs::Json json = codecs::json();
 
-    dropped(tidying_);
+    tidying_.reset();
 
     tidying_.emplace(
         shelf::found(where, json)
             .then([json, again](std::optional<shelf::Library> on) -> talcite::Promise<Sought> {
-                if (!on.has_value()) return given(Sought{});
+                if (!on.has_value()) return talcite::ready(Sought{});
 
                 const shelf::History history{on->root, json};
 
@@ -1161,13 +1131,9 @@ void Panels::retraced(bool again) {
                 offered(std::move(*got.plan), filled(said.get(branch(cause), "title"),
                                                      {std::to_string(got.entry.number), told(got.entry)}));
             })
-            .fail([this](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this](const std::exception& why) {
                 failed(*modals_, why.what());
             }));
-
-    tidying_->start();
 }
 
 // Undoes one chosen entry, from the message after tidying up and from the history window. An undo
@@ -1175,7 +1141,7 @@ void Panels::retraced(bool again) {
 void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
 
-    dropped(tidying_);
+    tidying_.reset();
 
     tidying_.emplace(
         shelf::History{root, json}
@@ -1187,7 +1153,7 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
                             return Sought{true, worth(plan) ? std::optional{std::move(plan)} : std::nullopt, one};
                         });
 
-                return given(Sought{true, std::nullopt, {}});
+                return talcite::ready(Sought{true, std::nullopt, {}});
             })
             .here()
             .then([this](Sought got) {
@@ -1207,13 +1173,9 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
                 offered(std::move(*got.plan), filled(said.get(branch(cause), "title"),
                                                      {std::to_string(got.entry.number), told(got.entry)}));
             })
-            .fail([this](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this](const std::exception& why) {
                 failed(*modals_, why.what());
             }));
-
-    tidying_->start();
 }
 
 // The history window of the library under the active panel; a choice from it goes to undoing an
@@ -1224,12 +1186,12 @@ void Panels::open_history() {
     const std::filesystem::path where = active_->where();
     const codecs::Json json = codecs::json();
 
-    dropped(tidying_);
+    tidying_.reset();
 
     tidying_.emplace(
         shelf::found(where, json)
             .then([json](std::optional<shelf::Library> on) -> talcite::Promise<Chronicled> {
-                if (!on.has_value()) return given(Chronicled{});
+                if (!on.has_value()) return talcite::ready(Chronicled{});
 
                 const std::filesystem::path root = on->root;
 
@@ -1268,13 +1230,9 @@ void Panels::open_history() {
 
                 modals_->open(dialog);
             })
-            .fail([this](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this](const std::exception& why) {
                 failed(*modals_, why.what());
             }));
-
-    tidying_->start();
 }
 
 // Going back to the state after an entry: undoing, one by one, all later entries, newest first,
@@ -1285,7 +1243,7 @@ void Panels::open_history() {
 void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
 
-    dropped(tidying_);
+    tidying_.reset();
 
     tidying_.emplace(
         shelf::History{root, json}
@@ -1347,7 +1305,7 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
 
                     const std::weak_ptr<talcite::ui::Form> shown = progress;
 
-                    dropped(carrying_);
+                    carrying_.reset();
 
                     carrying_.emplace(walked(walk)
                                           .here()
@@ -1369,28 +1327,20 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
 
                                               refreshed(*this, root);
                                           })
-                                          .fail([this, shown](const std::exception& why) {
-                                              if (cancelled(why)) return;
-
+                                          .recover([this, shown](const std::exception& why) {
                                               if (const auto open = shown.lock()) open->close();
 
                                               failed(*modals_, why.what());
                                           }));
-
-                    carrying_->start();
 
                     return false;
                 });
 
                 modals_->open(asked);
             })
-            .fail([this](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this](const std::exception& why) {
                 failed(*modals_, why.what());
             }));
-
-    tidying_->start();
 }
 
 }

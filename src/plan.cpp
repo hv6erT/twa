@@ -963,7 +963,7 @@ constexpr std::uintmax_t smallest_film = 1ULL << 20;
 std::multimap<std::uintmax_t, stdfs::path> sized_in(const stdfs::path& root, const std::set<std::uintmax_t>& sizes) {
     std::multimap<std::uintmax_t, stdfs::path> made;
 
-    for (const talcite::fs::Entry& one : talcite::fs::walk(root).await()) {
+    for (const talcite::fs::Entry& one : talcite::fs::walk(root).get()) {
         if (one.kind != talcite::fs::Kind::file || !sizes.contains(one.size)) continue;
 
         const stdfs::path relative = one.where.lexically_normal().lexically_relative(root.lexically_normal());
@@ -1955,8 +1955,8 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
 // film pointed at in the same folder travels with it and is not a separate item. Writes nothing.
 talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs::path into, bool moving,
                                codecs::Readers readers) {
-    return talcite::Promise<Plan>{[on = std::move(on), these = std::move(these), into = std::move(into), moving,
-                                   readers = std::move(readers)](auto resolve, auto) {
+    return talcite::run(talcite::io(), [on = std::move(on), these = std::move(these), into = std::move(into), moving,
+                                   readers = std::move(readers)]() -> Plan {
         Plan made;
         made.library = on;
         made.cause = Cause::drop;
@@ -1987,9 +1987,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
             settle(on, made);
 
-            resolve(std::move(made));
-
-            return;
+            return made;
         }
 
         std::map<stdfs::path, Folder> folders;
@@ -2033,7 +2031,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         std::vector<Serial> serials;
 
         for (const stdfs::path& one : sorted) {
-            if (unwanted()) return;
+            if (unwanted()) throw talcite::Cancelled{};
 
             if (std::find(riding.begin(), riding.end(), one) != riding.end()) continue;
 
@@ -2084,16 +2082,16 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
         settle(on, made);
 
-        resolve(std::move(made));
-    }};
+        return made;
+    });
 }
 
 // The plan of the whole library, on the pool. It writes nothing; this is checked directly, with a
 // listing before and after.
 talcite::Promise<Plan> planned(Library on, codecs::Readers readers) {
-    return talcite::Promise<Plan>{[on = std::move(on), readers = std::move(readers)](auto resolve, auto) {
-        resolve(drawn(on, readers));
-    }};
+    return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers)]() -> Plan {
+        return drawn(on, readers);
+    });
 }
 
 // Certain by themselves: how many items would be carried out without the plan dialog. Items in

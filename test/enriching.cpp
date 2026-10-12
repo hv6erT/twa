@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -147,26 +146,21 @@ public:
             language_ = tongue.language;
         }
 
-        return talcite::Promise<std::vector<Candidate>>{[trouble = trouble_, posted = posted, refusing = refusing](auto resolve,
-                                                                                                           auto reject) {
+        return talcite::run(talcite::io(), [trouble = trouble_, posted = posted, refusing = refusing]() -> std::vector<Candidate> {
             if (refusing) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*refusing, "Handshake rejected.", "api.themoviedb.org"}));
-
-                return;
+                throw talcite::net::TlsTrouble{*refusing, "Handshake rejected.", "api.themoviedb.org"};
             }
 
             if (trouble) {
-                reject(std::make_exception_ptr(SourceTrouble{*trouble, "The fake refuses."}));
-
-                return;
+                throw SourceTrouble{*trouble, "The fake refuses."};
             }
 
             Candidate one = heat();
 
             one.poster = posted;
 
-            resolve(std::vector<Candidate>{one});
-        }};
+            return std::vector<Candidate>{one};
+        });
     }
 
     // Counts the request and answers with `given` or the full card; refuses while `failing`, and
@@ -174,46 +168,39 @@ public:
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
         details.fetch_add(1);
 
-        return talcite::Promise<Card>{[this](auto resolve, auto reject) {
-            if (failing.load()) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is out of order."}));
+        if (failing.load())
+            return talcite::failed<Card>(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is out of order."}));
 
-                return;
-            }
+        Card made = given ? *given : detailed_card();
 
-            const std::lock_guard<std::mutex> held{guard_};
+        if (!holding.load()) return talcite::ready(std::move(made));
 
-            if (holding.load()) {
-                held_.push_back([resolve, made = given ? *given : detailed_card()] { resolve(made); });
+        auto [later, settle] = talcite::promised<Card>();
 
-                return;
-            }
+        const std::lock_guard<std::mutex> held{guard_};
 
-            resolve(given ? *given : detailed_card());
-        }};
+        held_.push_back(Parked{std::move(made), std::move(settle)});
+
+        return std::move(later);
     }
 
     // The poster: the bytes from `picture`, or a refusal without them.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
-        return talcite::Promise<talcite::Bytes>{[this](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [this]() -> talcite::Bytes {
             const std::lock_guard<std::mutex> held{guard_};
 
             if (unposted) {
-                reject(std::make_exception_ptr(talcite::net::TlsTrouble{*unposted, "Handshake rejected.", "image.tmdb.org"}));
-
-                return;
+                throw talcite::net::TlsTrouble{*unposted, "Handshake rejected.", "image.tmdb.org"};
             }
 
             if (!picture) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake has no poster."}));
-
-                return;
+                throw SourceTrouble{SourceTrouble::Why::broken, "The fake has no poster."};
             }
 
-            resolve(*picture);
-        }};
+            return *picture;
+        });
     }
 
     // The identities the fake has been asked about, in order.
@@ -239,7 +226,7 @@ public:
 
     // Lets all the held-back detail answers through.
     void released() {
-        std::vector<std::function<void()>> going;
+        std::vector<Parked> going;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -247,7 +234,7 @@ public:
             going.swap(held_);
         }
 
-        for (auto& one : going) one();
+        for (Parked& one : going) (void)one.settle.value(std::move(one.card));
     }
 
     std::optional<Card> given;
@@ -264,12 +251,18 @@ public:
     std::optional<talcite::net::TlsTrouble::Why> unposted;
 
 private:
+    // A detail answer held back, with the settle of its promise.
+    struct Parked {
+        Card card;
+        talcite::Settle<Card> settle;
+    };
+
     std::optional<SourceTrouble::Why> trouble_;
 
     mutable std::mutex guard_;
     std::vector<Identity> asked_;
     std::string language_;
-    std::vector<std::function<void()>> held_;
+    std::vector<Parked> held_;
 };
 
 // A search over the one source (or none), in Polish with English as the fallback.
@@ -538,7 +531,7 @@ TRIAL("Card: a screen with sources gives the card a web search in the language f
 
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "x";
 
-    founded(Library{where, Layout::jellyfin, Realm::film}, twa::codecs::json()).await();
+    founded(Library{where, Layout::jellyfin, Realm::film}, twa::codecs::json()).get();
 
     settings.set("metadata", "language", std::string{"de-DE"});
 
@@ -892,7 +885,7 @@ public:
 
     // Answers every question with The Wall by Pink Floyd, without a poster address.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) {
+        return talcite::run(talcite::io(), []() -> std::vector<Candidate> {
             Candidate one;
 
             one.source = "musicbrainz";
@@ -904,20 +897,20 @@ public:
             one.card.description.set(Trait::genre, Value{std::vector<std::string>{"Progressive Rock"}});
             one.card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"musicbrainzreleasegroup", "f2026101"}}});
 
-            resolve(std::vector<Candidate>{one});
-        }};
+            return std::vector<Candidate>{one};
+        });
     }
 
     // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
+        return talcite::ready(Card(one.card));
     }
 
     // Counts the request and answers with the test PNG.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(picture()); }};
+        return talcite::ready(talcite::Bytes(picture()));
     }
 
     // The fake has an image for every album card.

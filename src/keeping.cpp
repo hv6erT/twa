@@ -43,14 +43,13 @@ talcite::Promise<void> rewritten(stdfs::path where, talcite::Bytes made, std::op
     return one.open()
         .then([one, made = std::move(made)] { return one.write(made); })
         .then([one] { return one.seal(); })
-        .fail([one](const std::exception&) { one.drop(); });
+        .finally([one] { one.drop(); });
 }
 
 // The contents of the file at `where`, or no bytes when the file does not exist.
 talcite::Promise<talcite::Bytes> read_or_empty(stdfs::path where) {
     return talcite::fs::exists(where).then([where](bool there) {
-        return there ? talcite::fs::read(where)
-                     : talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return there ? talcite::fs::read(where) : talcite::ready(talcite::Bytes{});
     });
 }
 
@@ -115,15 +114,15 @@ talcite::Promise<void> zoned(stdfs::path where) {
 
     stream += L":Zone.Identifier";
 
-    talcite::Promise<void> marking = talcite::fs::open(stream, talcite::fs::Mode::truncate).then([](talcite::fs::File file) {
-        return file.write(0, talcite::bytes("[ZoneTransfer]\r\nZoneId=3\r\n")).then([file](std::size_t) mutable { file.close(); });
-    });
-
-    return talcite::Promise<void>::all_settled(marking);
+    return talcite::fs::open(stream, talcite::fs::Mode::truncate)
+        .then([](talcite::fs::File file) {
+            return file.write(0, talcite::bytes("[ZoneTransfer]\r\nZoneId=3\r\n")).then([file](std::size_t) mutable { file.close(); });
+        })
+        .recover([](const std::exception&) {});
 #else
     static_cast<void>(where);
 
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+    return talcite::ready();
 #endif
 }
 

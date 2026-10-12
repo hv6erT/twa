@@ -62,7 +62,7 @@ public:
 
     void stepped(Step step, std::size_t part, std::size_t parts);
 
-    void watched(std::optional<talcite::Promise<talcite::net::Response>> download);
+    void watched(talcite::SharedPromise<talcite::net::Response> download);
 
     void shared(double share);
 
@@ -80,7 +80,7 @@ private:
     std::size_t part_ = 0;
     std::size_t parts_ = 0;
     double share_ = 0;
-    std::optional<talcite::Promise<talcite::net::Response>> download_;
+    talcite::SharedPromise<talcite::net::Response> download_;
 };
 
 class SourceTrouble : public talcite::Trouble {

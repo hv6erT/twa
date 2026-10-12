@@ -3,6 +3,7 @@
 #include <deque>
 #include <exception>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 #include "talcite/trouble.hpp"
@@ -29,65 +30,15 @@ namespace {
 
 constexpr std::size_t reading = 64 * 1024;
 
-// The outcome of one sent frame. It waits for someone to ask for it, or for the frame to go out.
-struct Sent {
-    std::mutex guard;
-    bool over = false;
-    std::exception_ptr why;
-    std::optional<talcite::Promise<void>::Resolve> resolve;
-    std::optional<talcite::Reject> reject;
-
-    // Settles the outcome once: with `failure` a rejection, without it success. A promise already
-    // waiting is told outside the lock; later calls do nothing.
-    void settled(std::exception_ptr failure) {
-        std::optional<talcite::Promise<void>::Resolve> resolving;
-        std::optional<talcite::Reject> rejecting;
-
-        {
-            const std::lock_guard<std::mutex> kept{guard};
-
-            if (over) return;
-
-            over = true;
-            why = failure;
-            resolving.swap(resolve);
-            rejecting.swap(reject);
-        }
-
-        if (failure && rejecting) (*rejecting)(failure);
-        else if (!failure && resolving) (*resolving)();
-    }
-
-    // A promise of the outcome: it waits when the frame has not gone out yet, or settles at once.
-    talcite::Promise<void> promised(const std::shared_ptr<Sent>& self) {
-        return talcite::Promise<void>{[self](auto resolve, auto reject) {
-            std::unique_lock<std::mutex> kept{self->guard};
-
-            if (!self->over) {
-                self->resolve.emplace(std::move(resolve));
-                self->reject.emplace(std::move(reject));
-
-                return;
-            }
-
-            const std::exception_ptr failure = self->why;
-
-            kept.unlock();
-
-            if (failure) reject(failure);
-            else resolve();
-        }};
-    }
-};
-
+// A frame waiting in the queue, with the settle of the promise that tells when it went out.
 struct Out {
     talcite::Bytes bytes;
-    std::shared_ptr<Sent> sent;
+    talcite::Settle<void> sent;
 };
 
 // A promise rejected at once with the given reason.
 talcite::Promise<void> refused(const char* why) {
-    return talcite::Promise<void>{[why](auto, auto reject) { reject(why); }};
+    return talcite::failed<void>(std::make_exception_ptr(talcite::Rejected{why}));
 }
 
 }
@@ -134,7 +85,7 @@ struct Talk::Held {
 
         closing.close();
 
-        for (Out& each : left) each.sent->settled(why);
+        for (Out& each : left) (void)each.sent.fail(why);
     }
 
     // Writes the next frame from the queue; an empty queue ends writing until `said` wakes it.
@@ -162,23 +113,23 @@ struct Talk::Held {
 
                                               if (!held) return;
 
-                                              std::shared_ptr<Sent> done;
+                                              std::optional<talcite::Settle<void>> done;
 
                                               {
                                                   const std::lock_guard<std::mutex> kept{held->guard};
 
                                                   if (!held->queue.empty()) {
-                                                      done = held->queue.front().sent;
+                                                      done.emplace(std::move(held->queue.front().sent));
                                                       held->queue.pop_front();
                                                   }
                                               }
 
-                                              if (done) done->settled(nullptr);
+                                              if (done) (void)done->value();
 
                                               held->flights.closed(mine);
                                               pumped(held);
                                           })
-                                          .fail([weak, mine](const std::exception& why) {
+                                          .recover([weak, mine](const std::exception& why) {
                                               const std::shared_ptr<Held> held = weak.lock();
 
                                               if (!held) return;
@@ -187,19 +138,16 @@ struct Talk::Held {
                                               broke(held, std::make_exception_ptr(talcite::Trouble{why.what()}));
                                           });
 
-        self->flights.held(mine, step);
-        step.start();
+        self->flights.held(mine, std::move(step));
     }
 
     // One frame: from what has already arrived, or after the next piece from the socket.
     static talcite::Promise<std::optional<talcite::Bytes>> framing(const std::shared_ptr<Held>& self) {
         try {
             if (std::optional<talcite::Bytes> got = unframed(self->pending))
-                return talcite::Promise<std::optional<talcite::Bytes>>{
-                    [got = std::move(*got)](auto resolve, auto) mutable { resolve(std::optional{std::move(got)}); }};
+                return talcite::ready(std::optional<talcite::Bytes>{std::move(*got)});
         } catch (...) {
-            return talcite::Promise<std::optional<talcite::Bytes>>{
-                [why = std::current_exception()](auto, auto reject) { reject(why); }};
+            return talcite::failed<std::optional<talcite::Bytes>>(std::current_exception());
         }
 
         return self->stream.read(reading, talcite::net::Patience{0})
@@ -207,8 +155,7 @@ struct Talk::Held {
                 if (got.empty()) {
                     if (!self->pending.empty()) throw talcite::Trouble{"The talk ended in the middle of a frame."};
 
-                    return talcite::Promise<std::optional<talcite::Bytes>>{
-                        [](auto resolve, auto) { resolve(std::optional<talcite::Bytes>{}); }};
+                    return talcite::ready(std::optional<talcite::Bytes>{});
                 }
 
                 self->pending.insert(self->pending.end(), got.begin(), got.end());
@@ -265,10 +212,10 @@ talcite::Promise<void> Talk::said(talcite::json::Value what) const {
     try {
         body = framed(held_->json.encoded(what));
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
-    const auto sent = std::make_shared<Sent>();
+    auto [made, settle] = talcite::promised<void>();
 
     bool start = false;
 
@@ -277,7 +224,7 @@ talcite::Promise<void> Talk::said(talcite::json::Value what) const {
 
         if (held_->broken) return refused("The talk is broken.");
 
-        held_->queue.push_back(Out{std::move(body), sent});
+        held_->queue.push_back(Out{std::move(body), std::move(settle)});
 
         start = !held_->writing;
         held_->writing = true;
@@ -285,13 +232,13 @@ talcite::Promise<void> Talk::said(talcite::json::Value what) const {
 
     if (start) Held::pumped(held_);
 
-    return sent->promised(sent);
+    return std::move(made);
 }
 
 // Reads the next message. Nothing means the peer ended the talk after a full frame.
 talcite::Promise<std::optional<talcite::json::Value>> Talk::heard() const {
     if (!held_)
-        return talcite::Promise<std::optional<talcite::json::Value>>{[](auto, auto reject) { reject("The talk is closed."); }};
+        return talcite::failed<std::optional<talcite::json::Value>>(std::make_exception_ptr(talcite::Rejected{"The talk is closed."}));
 
     const std::shared_ptr<Held> self = held_;
 

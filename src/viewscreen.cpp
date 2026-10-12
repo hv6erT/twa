@@ -20,7 +20,6 @@
 #include "bars.hpp"
 #include "dialogs.hpp"
 #include "loading.hpp"
-#include "promises.hpp"
 #include "sights.hpp"
 
 namespace twa::ui {
@@ -221,17 +220,15 @@ void ViewScreen::tune(const talcite::ui::Skin& worn) {
 // another file has come in the meantime.
 //
 // The promise in `viewing_` is the only guard against late answers. Whoever replaces it (the next
-// `view`, `show`) or lets it go (`leave`) cancels it: the old file's continuation does not run and
-// the reading on the pool stops. That is why fulfillment and rejection do not ask whether the slate
-// still waits for this file; there is no other way for it not to. Cancelling runs the rejection at
-// once, on this thread, so the rejection first asks whether it is an interruption (`cancelled`);
-// otherwise every leave during reading would end with a "Cannot open" window. For the same reason we
-// cancel before the slate foretells the new file. The test: a file that cannot be opened, right
-// after it a good one; no message appears.
+// `view`, `show`) or lets it go (`leave`) cancels it: the old file's continuations do not run, the
+// rejection included, and the reading on the pool stops. That is why fulfillment and rejection do
+// not ask whether the slate still waits for this file; there is no other way for it not to, and no
+// leave during reading ends with a "Cannot open" window. We cancel before the slate foretells the
+// new file. The test: a file that cannot be opened, right after it a good one; no message appears.
 void ViewScreen::view(std::filesystem::path where) {
     if (preview_->where() == where) return;
 
-    dropped(viewing_);
+    viewing_.reset();
 
     preview_->await(where);
     laid(*this);
@@ -257,9 +254,7 @@ void ViewScreen::view(std::filesystem::path where) {
 
                 laid(*this);
             })
-            .fail([this, where](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this, where](const std::exception&) {
                 preview_->clear();
                 laid(*this);
 
@@ -274,8 +269,6 @@ void ViewScreen::view(std::filesystem::path where) {
                         return false;
                     });
             }));
-
-    viewing_->start();
 }
 
 // Shows content from memory, the output of a command, under the given title. The same path as
@@ -284,7 +277,7 @@ void ViewScreen::view(std::filesystem::path where) {
 // and nothing goes through the pool. Every output is shown, even under the same title, since it is
 // a new run of the command.
 void ViewScreen::show(std::string title, talcite::Bytes what) {
-    dropped(viewing_);
+    viewing_.reset();
 
     preview_->announce(title);
     preview_->show(talcite::fs::from_string(title), std::move(what));
@@ -297,7 +290,7 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
 // screen does not take itself off a list, since it does not know it is on one. The viewer has
 // nothing to ask about, so it always leaves: it never sends `StayEvent`.
 void ViewScreen::leave() {
-    dropped(viewing_);
+    viewing_.reset();
     preview_->clear();
     laid(*this);
 

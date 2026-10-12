@@ -17,7 +17,7 @@ template <typename T, typename Ask>
     try {
         return std::forward<Ask>(ask)();
     } catch (...) {
-        return talcite::Promise<T>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<T>(std::current_exception());
     }
 }
 

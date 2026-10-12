@@ -19,8 +19,6 @@
 #include <vector>
 
 #include "kit/kit.hpp"
-#include "talcite/bell.hpp"
-#include "talcite/pool.hpp"
 #include "talcite/promise.hpp"
 #include "twa/match.hpp"
 
@@ -43,7 +41,7 @@
 // episode's id, the episode is written to the bucket of its series.
 //
 // The work runs on one pool thread and blocks it, as copying does; every downloaded piece and every
-// unpacked megabyte checks the pool's bell, so cancelling stops it within a moment. Whatever it
+// unpacked megabyte asks whether the work is still wanted, so cancelling stops it within a moment. Whatever it
 // leaves behind (the folder being built) is removed by the caller.
 namespace twa::sources::imdb {
 
@@ -63,9 +61,9 @@ constexpr std::size_t passes = 4;
 // The title IMDb gives an episode it knows no title for ("Episode #1.2"), which says nothing.
 constexpr std::string_view placeholder = "Episode #";
 
-// Stops the work when the pool has rung its bell for it (the promise was cancelled).
+// Stops the work when nobody wants it any more (its promise was given up).
 void heard() {
-    if (const talcite::Bell* bell = talcite::ringing(); bell != nullptr && bell->rang()) throw talcite::Cancelled{};
+    if (const talcite::Stop* stop = talcite::Stop::current(); stop != nullptr && stop->stopped()) throw talcite::Cancelled{};
 }
 
 // A field of an IMDb file as text: "\N" means nothing.
@@ -83,21 +81,22 @@ void downloaded(shelf::Fetcher& fetcher, std::string_view name, const std::files
                 std::size_t part, std::size_t parts) {
     progress.stepped(Stocking::Step::fetching, part, parts);
 
-    talcite::Promise<talcite::net::Response> download = fetcher.save(kit::requested(host, "/" + std::string{name}), into);
+    const talcite::SharedPromise<talcite::net::Response> download =
+        fetcher.save(kit::requested(host, "/" + std::string{name}), into).share();
 
     progress.watched(download);
 
     talcite::net::Response got;
 
     try {
-        got = download.await();
+        got = download.get();
     } catch (...) {
-        progress.watched(std::nullopt);
+        progress.watched({});
 
         throw;
     }
 
-    progress.watched(std::nullopt);
+    progress.watched({});
 
     if (got.status != 200) throw kit::answered("IMDb", got.status);
 }

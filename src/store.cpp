@@ -285,7 +285,7 @@ struct Store::Held {
     Value plain{talcite::json::Object{}};
     Value mine{talcite::json::Object{}};
     Store::Disk disk;
-    std::optional<talcite::Promise<void>> written;
+    talcite::SharedPromise<void> written;
 
     explicit Held(codecs::Json given) : codec(std::move(given)), disk(*this) {}
 };
@@ -347,8 +347,9 @@ void Store::Disk::take(const Value& layer) {
 // Only the user's layer goes to disk. There is no point in saving the lower one; it is in the
 // program.
 //
-// Saves run one after another: each waits for the previous one, successful or not
-// (`all_settled`), like the writes of a library description in `Panels::after_library_writes`.
+// Saves run one after another: each waits for the previous one, successful or not (`recover`),
+// like the writes of a library description in `Panels::after_library_writes`. The store holds the
+// latest save, so it goes on to the end even when the caller drops its promise.
 // Two windows closed in quick succession would otherwise rename onto the same file at once; Linux
 // tolerates that, but Windows refuses the second ("Cannot rename"), and an error about saving the
 // settings would appear on screen. The order of saves is the order of calls, so the latest
@@ -363,7 +364,7 @@ talcite::Promise<void> Store::Disk::write() const {
     try {
         made = held_.codec.encoded(held_.mine);
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     made.push_back(std::byte{'\n'});
@@ -372,24 +373,20 @@ talcite::Promise<void> Store::Disk::write() const {
 
     const stdfs::path folder = where_.parent_path();
 
-    talcite::Promise<void> prior = held_.written.has_value()
-                                       ? talcite::Promise<void>::all_settled(talcite::Promise<void>{*held_.written})
-                                       : talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+    talcite::Promise<void> prior = held_.written ? held_.written.view().recover([](const std::exception&) {}) : talcite::ready();
 
-    talcite::Promise<void> done = prior
-                                      .then([folder] {
-                                          return folder.empty()
-                                                     ? talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}
-                                                     : talcite::fs::make_folder(folder);
-                                      })
-                                      .then([one] { return one.open(); })
-                                      .then([one, made = std::move(made)] { return one.write(made); })
-                                      .then([one] { return one.seal(); })
-                                      .fail([one](const std::exception&) { one.drop(); });
+    const talcite::SharedPromise<void> done =
+        std::move(prior)
+            .then([folder] { return folder.empty() ? talcite::ready() : talcite::fs::make_folder(folder); })
+            .then([one] { return one.open(); })
+            .then([one, made = std::move(made)] { return one.write(made); })
+            .then([one] { return one.seal(); })
+            .finally([one] { one.drop(); })
+            .share();
 
-    held_.written.emplace(done);
+    held_.written = done;
 
-    return done;
+    return done.view();
 }
 
 // A store with empty layers whose user layer lives at `where`, encoded and decoded by `codec`.

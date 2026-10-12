@@ -56,8 +56,8 @@ struct Stage : talcite::ui::Root {
     explicit Stage(twa::Settings& given)
         : settings(given),
           window(std::make_shared<Preferences>(
-              given, twa::ui::Offers{.skins = twa::skins::all().await(),
-                                     .languages = twa::Lang::named().await(),
+              given, twa::ui::Offers{.skins = twa::skins::all().get(),
+                                     .languages = twa::Lang::named().get(),
                                      .stocked = {twa::ui::Stocked{"imdb", "IMDb", {std::chrono::sys_days{std::chrono::year{2026} / 1 / 2}, 123, "PL"}}},
                                      .restocks = std::make_shared<twa::ui::Restocks>()})) {
         children().add(modals);

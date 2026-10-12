@@ -214,7 +214,7 @@ public:
     // Anything other than an album with a title resolves to an empty list without a request.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue) override {
         if (wanted.kind != Kind::album || wanted.title.empty())
-            return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+            return talcite::ready(std::vector<Candidate>{});
 
         std::string query = "releasegroup:" + phrased(wanted.title);
 
@@ -248,16 +248,14 @@ public:
         const std::string* group = kit::known_as(known, group_key);
 
         if (group == nullptr)
-            return talcite::Promise<shelf::Description>{[](auto resolve, auto) { resolve(shelf::Description{}); }};
+            return talcite::ready(shelf::Description{});
 
         return looked(*group).then([](Card got) { return got.description; });
     }
 
     // Always rejects: covers come from the Cover Art Archive, not from MusicBrainz.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
-            reject(std::make_exception_ptr(broken("MusicBrainz keeps no covers; they live in the Cover Art Archive.")));
-        }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("MusicBrainz keeps no covers; they live in the Cover Art Archive.")));
     }
 
 private:

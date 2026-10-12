@@ -91,17 +91,17 @@ public:
 
     // No candidates for anything.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // The card as it came.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // No posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"none"})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"none"}));
     }
 };
 

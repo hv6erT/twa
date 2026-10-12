@@ -99,17 +99,17 @@ public:
         const auto found = answers_.find(wanted.title);
         const std::vector<Candidate> given = found == answers_.end() ? std::vector<Candidate>{} : found->second;
 
-        return talcite::Promise<std::vector<Candidate>>{[given](auto resolve, auto) { resolve(given); }};
+        return talcite::ready(std::vector<Candidate>(given));
     }
 
     // The candidate's own card, without asking anything.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return talcite::ready(talcite::Bytes{});
     }
 
     std::atomic<int> calls{0};
@@ -135,7 +135,7 @@ stdfs::path shelved(std::string_view name, std::optional<Tidy> tidy = std::nullo
     put(root, "Heat (1995).mkv");
     put(root, "solaris.mkv");
 
-    founded(Library{root, Layout::jellyfin, Realm::film, false, tidy, trusted}, twa::codecs::json()).await();
+    founded(Library{root, Layout::jellyfin, Realm::film, false, tidy, trusted}, twa::codecs::json()).get();
 
     return root;
 }
@@ -232,30 +232,30 @@ TRIAL("Certain items alone: library.json carries tidy and trusted, an older desc
     const stdfs::path root = nooked("twa-pewne-opis");
     const twa::codecs::Json json = twa::codecs::json();
 
-    founded(Library{root, Layout::jellyfin, Realm::film, true, Tidy::certain, true}, json).await();
+    founded(Library{root, Layout::jellyfin, Realm::film, true, Tidy::certain, true}, json).get();
 
-    std::optional<Library> read = found(root, json).await();
+    std::optional<Library> read = found(root, json).get();
 
     ought(read.has_value());
     ought(read->tidy == std::optional{Tidy::certain});
     ought(read->trusted);
 
-    founded(Library{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false}, json).await();
+    founded(Library{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false}, json).get();
 
-    read = found(root, json).await();
+    read = found(root, json).get();
 
     ought(read->tidy == std::optional{Tidy::plan});
     ought(!read->trusted);
 
-    founded(Library{root, Layout::jellyfin, Realm::film, true}, json).await();
+    founded(Library{root, Layout::jellyfin, Realm::film, true}, json).get();
 
     ought(described(root).find("\"tidy\"") == std::string::npos);
-    ought(!found(root, json).await()->tidy.has_value());
+    ought(!found(root, json).get()->tidy.has_value());
 
     std::ofstream{root / ".twa" / "library.json", std::ios::binary | std::ios::trunc}
         << R"({"version": 1, "realm": "film", "layout": "jellyfin", "forgotten": false, "tidy": "always"})";
 
-    read = found(root, json).await();
+    read = found(root, json).get();
 
     ought(read.has_value());
     ought(!read->tidy.has_value());
@@ -440,7 +440,7 @@ TRIAL("Certain items alone: Show the plan in the question gives the plan window,
 
     put(lone, "solaris.mkv");
 
-    founded(Library{lone, Layout::jellyfin, Realm::film, false}, twa::codecs::json()).await();
+    founded(Library{lone, Layout::jellyfin, Realm::film, false}, twa::codecs::json()).get();
 
     one.visit(one.left(), lone);
 

@@ -97,12 +97,12 @@ public:
 
     // Wikipedia does not search: no candidates, ever.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // Nothing to add to a candidate's card: it comes back as it is.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[card = std::move(one.card)](auto resolve, auto) mutable { resolve(std::move(card)); }};
+        return talcite::ready(Card(std::move(one.card)));
     }
 
     // First Wikidata says which language editions of the article exist, then we take the summary of
@@ -111,7 +111,7 @@ public:
         const std::string* found = kit::known_as(known, "wikidata");
 
         if (found == nullptr)
-            return talcite::Promise<shelf::Description>{[](auto resolve, auto) { resolve(shelf::Description{}); }};
+            return talcite::ready(shelf::Description{});
 
         const std::string entity = *found;
         const std::vector<std::string> wanted = languages(tongue);
@@ -155,14 +155,13 @@ public:
                         });
                 }
 
-                return talcite::Promise<shelf::Description>{[](auto resolve, auto) { resolve(shelf::Description{}); }};
+                return talcite::ready(shelf::Description{});
             });
     }
 
     // Wikipedia gives no posters: always rejects.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(broken("Wikipedia gives no posters."))); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("Wikipedia gives no posters.")));
     }
 
 private:

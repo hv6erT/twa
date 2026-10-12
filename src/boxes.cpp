@@ -114,7 +114,7 @@ Reply Boxes::told(const std::string& kin, Object head, Value reply) {
 
     if (!telling) return now(Handled{std::nullopt, "unknown-friend"});
 
-    return Reply{telling->on(loop_).then([reply = std::move(reply)] { return Handled{reply, {}}; })};
+    return Reply{std::move(*telling).on(loop_).then([reply = std::move(reply)] { return Handled{reply, {}}; })};
 }
 
 // Answers one ask of twa about boxes (see the list at the top of this file), or nothing when the
@@ -157,9 +157,9 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
         boxed();
 
         // A proposal that did not get through is not a box: it disappears and twa gets the reason.
-        return Reply{talcite::Promise<void>::all_settled(*telling).on(loop_).then([this, id, telling = *telling]() mutable {
+        return Reply{std::move(*telling).outcome().on(loop_).then([this, id](const talcite::Outcome<void>& got) {
             try {
-                telling.await();
+                got.value();
             } catch (const std::exception& why) {
                 unboxed(id);
 
@@ -190,7 +190,7 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
 
         // The box is already closed here; a friend the message did not reach learns of it at the
         // next conversation.
-        return Reply{talcite::Promise<void>::all_settled(*telling).then([] { return Handled{Value{Object{}}, {}}; })};
+        return Reply{std::move(*telling).outcome().then([](const talcite::Outcome<void>&) { return Handled{Value{Object{}}, {}}; })};
     }
 
     if (ask == "accept-box") {
@@ -207,9 +207,9 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
 
         // An agreement that did not get through leaves the proposal as it was: twa gets the reason
         // and can try again.
-        return Reply{talcite::Promise<void>::all_settled(*telling).on(loop_).then([this, id, end, telling = *telling]() mutable {
+        return Reply{std::move(*telling).outcome().on(loop_).then([this, id, end](const talcite::Outcome<void>& got) {
             try {
-                telling.await();
+                got.value();
             } catch (const std::exception& why) {
                 return Handled{std::nullopt, reason_of(why)};
             }
@@ -236,11 +236,11 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
 
     if (!looking) return now(Handled{std::nullopt, "unknown-friend"});
 
-    return Reply{talcite::Promise<void>::all_settled(*looking).on(loop_).then([this, id, looking = *looking]() mutable {
+    return Reply{std::move(*looking).outcome().on(loop_).then([this, id](talcite::Outcome<std::vector<Shared>> got) {
         std::vector<Shared> forest;
 
         try {
-            forest = looking.await();
+            forest = std::move(got).value();
         } catch (const std::exception& why) {
             if (Box* troubled = box(id)) {
                 troubled->trouble = reason_of(why);

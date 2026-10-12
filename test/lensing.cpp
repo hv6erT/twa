@@ -86,17 +86,17 @@ public:
         const auto found = answers_.find(wanted.title);
         const std::vector<Candidate> given = found == answers_.end() ? std::vector<Candidate>{} : found->second;
 
-        return talcite::Promise<std::vector<Candidate>>{[given](auto resolve, auto) { resolve(given); }};
+        return talcite::ready(std::vector<Candidate>(given));
     }
 
     // Gives the candidate's own card as the details.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // Gives an empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return talcite::ready(talcite::Bytes{});
     }
 
     std::atomic<int> calls{0};
@@ -214,7 +214,7 @@ TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
     const auto source = std::make_shared<Counted>(std::map<std::string, std::vector<Candidate>>{
         {"heat", {movie("Gorączka", 1995, "949", "Heat")}}, {"gone", {movie("Gone", 2000, "1", "Gone")}}});
 
-    (void)matched(planned(film(root), xml()).await(), search(source), twa::codecs::json()).await();
+    (void)matched(planned(film(root), xml()).get(), search(source), twa::codecs::json()).get();
 
     same(source->calls.load(), 2);
 
@@ -225,7 +225,7 @@ TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
     const std::string before = remembered(root);
     const auto written = stdfs::last_write_time(root / ".twa" / "matches.json");
 
-    const Plan made = reckoned(film(root), xml(), search(source), twa::codecs::json()).await();
+    const Plan made = reckoned(film(root), xml(), search(source), twa::codecs::json()).get();
 
     same(source->calls.load(), 2);
     same(remembered(root), before);
@@ -253,13 +253,13 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
     put(root, "solaris.mkv");
     put(root, "matrix.mkv");
 
-    founded(film(root), twa::codecs::json()).await();
+    founded(film(root), twa::codecs::json()).get();
 
     const auto source = std::make_shared<Counted>(std::map<std::string, std::vector<Candidate>>{
         {"matrix", {movie("Matrix", 1999, "603", "The Matrix")}},
         {"solaris", {movie("Solaris", 1972, "593", "Solaris"), movie("Solaris", 2002, "2103", "Solaris")}}});
 
-    (void)matched(planned(film(root), xml()).await(), search(source), twa::codecs::json()).await();
+    (void)matched(planned(film(root), xml()).get(), search(source), twa::codecs::json()).get();
 
     const int asked = source->calls.load();
 
@@ -326,7 +326,7 @@ TRIAL("Lens: a folder of several items takes the most urgent state, and work in 
     put(root, "solaris.mkv");
     put(root, "notatki.txt", "x");
 
-    founded(film(root), twa::codecs::json()).await();
+    founded(film(root), twa::codecs::json()).get();
 
     twa::ui::Panels one{settings, xml()};
 
@@ -393,7 +393,7 @@ TRIAL("Lens: only in a library root, and leaving cancels the work") {
     put(root, "Heat (1995)/Heat (1995).mkv");
     put(root, "solaris.mkv");
 
-    founded(film(root), twa::codecs::json()).await();
+    founded(film(root), twa::codecs::json()).get();
 
     const stdfs::path outside = nooked("twa-soczewka-poza");
 
@@ -457,7 +457,7 @@ TRIAL("Lens: a music library has marks, and an artist folder takes the state of 
 
     put(root, "Band/Album (1999)/1 - Song.flac");
 
-    founded(Library{root, Layout::jellyfin, Realm::music}, twa::codecs::json()).await();
+    founded(Library{root, Layout::jellyfin, Realm::music}, twa::codecs::json()).get();
 
     twa::ui::Panels one{settings, xml()};
 
@@ -541,7 +541,7 @@ TRIAL("Proposal: a folder of films gets a sentence and the others do not") {
     put(library, "solaris.avi");
     put(library, "heat.mkv");
 
-    founded(film(library), twa::codecs::json()).await();
+    founded(film(library), twa::codecs::json()).get();
 
     twa::ui::Panels one{settings, xml()};
 

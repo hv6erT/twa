@@ -164,14 +164,14 @@ public:
 
     // Every search finds Breaking Bad.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{breaking()}); }};
+        return talcite::ready(std::vector<Candidate>{breaking()});
     }
 
     // The series details, counted in `details`.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
         details.fetch_add(1);
 
-        return talcite::Promise<Card>{[](auto resolve, auto) { resolve(show_card()); }};
+        return talcite::ready(Card(show_card()));
     }
 
     // The episodes of a season, recording which seasons and languages were asked for; refuses while
@@ -187,11 +187,9 @@ public:
             languages.push_back(language != nullptr ? *language : "");
         }
 
-        return talcite::Promise<std::vector<Card>>{[this, season](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [this, season]() -> std::vector<Card> {
             if (failing.load()) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
-
-                return;
+                throw SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."};
             }
 
             std::vector<Card> made;
@@ -202,15 +200,15 @@ public:
                                             season == 2 && number == 1 ? std::string{}
                                                                        : "Odcinek " + std::to_string(season) + "x" + std::to_string(number)));
 
-            resolve(std::move(made));
-        }};
+            return made;
+        });
     }
 
     // The poster, counted in `posters`.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         posters.fetch_add(1);
 
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(picture()); }};
+        return talcite::ready(talcite::Bytes(picture()));
     }
 
     std::atomic<int> details{0};
@@ -241,7 +239,7 @@ talcite::Seam<talcite::ImageProvider> images() {
 // The library's plan with the candidate chosen for the first series item, by the same road as a
 // person's choice, reduced to that series alone, certain, as the plan window returns it.
 Plan chose(const Library& on) {
-    Plan made = planned(on, coded()).await();
+    Plan made = planned(on, coded()).get();
 
     std::size_t at = 0;
 
@@ -251,7 +249,7 @@ Plan chose(const Library& on) {
 
     made.placements[at].candidates = {Ranked{breaking(), 1.0}};
 
-    Plan picked = chosen(std::move(made), at, 0).await();
+    Plan picked = chosen(std::move(made), at, 0).get();
 
     Placement one = picked.placements[at];
 
@@ -336,7 +334,7 @@ TRIAL("Series: no season.nfo in Kodi, no NFO in a library without descriptions o
 
     ought(notes(chose(shelf_of(root, Layout::jellyfin, false)).placements.front()).empty());
 
-    for (const Placement& each : planned(shelf_of(root), coded()).await().placements) ought(notes(each).empty());
+    for (const Placement& each : planned(shelf_of(root), coded()).get().placements) ought(notes(each).empty());
 }
 
 // An NFO that already exists is filled in (`~`): tvshow.nfo in a series directory that is being
@@ -374,7 +372,7 @@ TRIAL("Series: a fully blocked series has no NFO steps") {
     put(root, "Breaking.Bad.S01E01.mkv", "e1");
     put(root, "Breaking Bad (2008-2013)", "plik w miejscu katalogu");
 
-    Plan made = planned(shelf_of(root), coded()).await();
+    Plan made = planned(shelf_of(root), coded()).get();
 
     std::size_t at = 0;
 
@@ -382,7 +380,7 @@ TRIAL("Series: a fully blocked series has no NFO steps") {
 
     made.placements[at].candidates = {Ranked{breaking(), 1.0}};
 
-    ought(notes(chosen(std::move(made), at, 0).await().placements[at]).empty());
+    ought(notes(chosen(std::move(made), at, 0).get().placements[at]).empty());
 }
 
 // --- Readying and running -----------------------------------------------------------------------
@@ -400,7 +398,7 @@ TRIAL("Series: readying gives episode details, the run writes NFO, undo removes 
 
     const auto source = std::make_shared<Captioned>();
 
-    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).await();
+    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
     const Placement& one = ready.placements.front();
 
     same(source->details.load(), 1);
@@ -413,7 +411,7 @@ TRIAL("Series: readying gives episode details, the run writes NFO, undo removes 
 
     History history = chronicle(root);
 
-    const Entry entry = carried(history, ready, {}, coded()).await().value();
+    const Entry entry = carried(history, ready, {}, coded()).get().value();
 
     ought(entry.missed.empty());
 
@@ -449,7 +447,7 @@ TRIAL("Series: readying gives episode details, the run writes NFO, undo removes 
     same(episode_in(double_nfo, 3).title, std::string{"Odcinek 1x3"});
     same(episode_in(double_nfo, 3).plot, std::string{"Zarys 1x3."});
 
-    const Entry undone = carried(history, reversed(history, entry).await()).await().value();
+    const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
     ought(undone.missed.empty());
     ought(!there(root, "Breaking Bad (2008-2013)"));
@@ -468,13 +466,13 @@ TRIAL("Series: episodes without details get NFO from their identity, and a secon
 
     source->failing = true;
 
-    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).await();
+    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
 
     ought(ready.placements.front().parts.front().described.empty());
 
     History history = chronicle(root);
 
-    ought(carried(history, ready, {}, coded()).await().value().missed.empty());
+    ought(carried(history, ready, {}, coded()).get().value().missed.empty());
 
     const stdfs::path nfo = root / "Breaking Bad (2008-2013)" / "Season 01" / "Breaking Bad S01E01 - Pilot.nfo";
 
@@ -486,8 +484,8 @@ TRIAL("Series: episodes without details get NFO from their identity, and a secon
 
     const std::string before = inside(nfo);
 
-    const Plan again = readied(chose(shelf_of(root)), searched(source), images()).await();
-    const std::optional<Entry> second = carried(history, again, {}, coded()).await();
+    const Plan again = readied(chose(shelf_of(root)), searched(source), images()).get();
+    const std::optional<Entry> second = carried(history, again, {}, coded()).get();
 
     // The details arrived this time, so the outline is added, but the title from the disk stays,
     // because an NFO is only filled in.
@@ -501,7 +499,7 @@ TRIAL("Series: episodes without details get NFO from their identity, and a secon
     // Comparing bytes alone is not enough, because the signature carries the time only to the
     // second.
     const std::optional<Entry> third =
-        carried(history, readied(chose(shelf_of(root)), searched(source), images()).await(), {}, coded()).await();
+        carried(history, readied(chose(shelf_of(root)), searched(source), images()).get(), {}, coded()).get();
 
     if (third)
         for (const Step& step : third->steps) ought(!std::holds_alternative<Wrote>(step));
@@ -521,9 +519,9 @@ TRIAL("Series: the NFO of a file with two episodes gets a second root") {
 
     const auto source = std::make_shared<Captioned>();
 
-    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).await();
+    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
 
-    ought(carried(chronicle(root), ready, {}, coded()).await().value().missed.empty());
+    ought(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
 
     const stdfs::path nfo = root / "Breaking Bad (2008-2013)" / "Season 01" / "Breaking Bad S01E02-E03.nfo";
 
@@ -547,7 +545,7 @@ TRIAL("Series: the series poster goes in its directory, and an existing one is e
 
     plan.placements.front().pictured = true;
 
-    const Plan ready = readied(plan, searched(source), images()).await();
+    const Plan ready = readied(plan, searched(source), images()).get();
 
     same(source->posters.load(), 1);
 
@@ -556,7 +554,7 @@ TRIAL("Series: the series poster goes in its directory, and an existing one is e
     ought(moved != nullptr);
     same(slashed(moved->to), std::string{"Breaking Bad (2008-2013)/poster.png"});
 
-    ought(carried(chronicle(root), ready, {}, coded()).await().value().missed.empty());
+    ought(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
     ought(there(root, "Breaking Bad (2008-2013)/poster.png"));
 
     put(root, "Breaking.Bad.S02.720p/Breaking.Bad.S02E01.mkv", "e4");
@@ -565,7 +563,7 @@ TRIAL("Series: the series poster goes in its directory, and an existing one is e
 
     more.placements.front().pictured = true;
 
-    const Plan second = readied(more, searched(source), images()).await();
+    const Plan second = readied(more, searched(source), images()).get();
 
     same(source->posters.load(), 1);
     ought(!second.placements.front().pictured);
@@ -649,9 +647,9 @@ TRIAL("Series: an empty title from the source keeps the title from the disk") {
 
     const auto source = std::make_shared<Captioned>();
 
-    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).await();
+    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
 
-    ought(carried(chronicle(root), ready, {}, coded()).await().value().missed.empty());
+    ought(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
 
     const Episode one = episode_in(root / "Breaking Bad (2008-2013)" / "Season 02" / "Breaking Bad S02E01 - Grilled.nfo", 1);
 

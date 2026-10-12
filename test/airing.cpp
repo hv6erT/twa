@@ -35,7 +35,7 @@
 // plan that gathers a series from several places into one item and arranges it in season
 // directories; clashes of single episodes; execution with undo; dropping a series in from outside.
 // The plan runs on the pool and never returns to the loop, so the trials wait on the promises
-// directly (`await`).
+// directly (`get`).
 
 using namespace twa::shelf;
 
@@ -89,7 +89,7 @@ bool there(const stdfs::path& root, const std::string& relative) {
 Library film(const stdfs::path& root, Layout layout = Layout::jellyfin) { return Library{root, layout, Realm::film}; }
 
 // The plan for the library, waited for.
-Plan plan(const Library& on) { return planned(on, coded()).await(); }
+Plan plan(const Library& on) { return planned(on, coded()).get(); }
 
 // The history of the library at the root.
 History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
@@ -190,7 +190,7 @@ struct Ground {
     explicit Ground(std::string_view name)
         : root(nooked(std::string{name} + "-lib")), down(nooked(std::string{name} + "-dl")),
           on{root, Layout::jellyfin, Realm::film, true} {
-        founded(on, twa::codecs::json()).await();
+        founded(on, twa::codecs::json()).get();
     }
 };
 
@@ -210,17 +210,17 @@ public:
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         calls.fetch_add(1);
 
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) { resolve(one.card); }};
+        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
     }
 
     // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return talcite::ready(talcite::Bytes{});
     }
 
     std::atomic<int> calls{0};
@@ -246,7 +246,7 @@ public:
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         sought.fetch_add(1);
 
-        return talcite::Promise<std::vector<Candidate>>{[found = found_](auto resolve, auto) { resolve(found); }};
+        return talcite::ready(std::vector<Candidate>(found_));
     }
 
     // Counts the request and answers with the candidate's card, its years 2008-2013 (open-ended
@@ -257,11 +257,9 @@ public:
         const bool refusing = failing;
         const bool running = ongoing;
 
-        return talcite::Promise<Card>{[one, refusing, running](auto resolve, auto reject) {
+        return talcite::run(talcite::io(), [one, refusing, running]() -> Card {
             if (refusing) {
-                reject(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
-
-                return;
+                throw SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."};
             }
 
             Card made = one.card;
@@ -269,8 +267,8 @@ public:
             made.identity.years = Years{2008, running ? std::nullopt : std::optional<int>{2013}};
             made.description.set(Trait::language, std::string{"en"});
 
-            resolve(made);
-        }};
+            return made;
+        });
     }
 
     // Counts the request, halts `stopping` if set, and answers with three episodes of the season;
@@ -282,7 +280,7 @@ public:
 
         const bool knew = show.card.description.has(Trait::language);
 
-        return talcite::Promise<std::vector<Card>>{[season, tongue, knew](auto resolve, auto) {
+        return talcite::run(talcite::io(), [season, tongue, knew]() -> std::vector<Card> {
             std::vector<Card> made;
 
             // The source knows the third episode of every season, but without a title.
@@ -305,13 +303,13 @@ public:
                 made.push_back(std::move(one));
             }
 
-            resolve(made);
-        }};
+            return made;
+        });
     }
 
     // An empty poster.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return talcite::ready(talcite::Bytes{});
     }
 
     std::atomic<int> sought{0};
@@ -965,7 +963,7 @@ TRIAL("Series: execution and undo come back byte for byte") {
 
     History history = chronicle(root);
 
-    const Entry entry = carried(history, ticked(made)).await().value();
+    const Entry entry = carried(history, ticked(made)).get().value();
 
     ought(entry.missed.empty());
     same(entry.starts.size(), std::size_t{1});
@@ -982,16 +980,16 @@ TRIAL("Series: execution and undo come back byte for byte") {
 
     same(plan(film(root)).placements.front().standing, Standing::tidy);
 
-    const Plan back = reversed(history, entry).await();
+    const Plan back = reversed(history, entry).get();
 
     ought(back.clashes.empty());
 
-    const Entry undone = carried(history, back).await().value();
+    const Entry undone = carried(history, back).get().value();
 
     ought(undone.missed.empty());
     ought(surveyed(root) == before);
 
-    ought(carried(history, reversed(history, undone).await()).await().value().missed.empty());
+    ought(carried(history, reversed(history, undone).get()).get().value().missed.empty());
     ought(surveyed(root) == after);
 }
 
@@ -1010,7 +1008,7 @@ TRIAL("Series: matching does not ask film sources about a series and does not ca
     search.sources.push_back(talcite::Seam<Source>{source});
 
     const auto tally = std::make_shared<Tally>();
-    const Plan made = matched(plan(film(root)), search, twa::codecs::json(), tally).await();
+    const Plan made = matched(plan(film(root)), search, twa::codecs::json(), tally).get();
 
     same(source->calls.load(), 1);
     same(tally->done.load(), std::size_t{2});
@@ -1022,7 +1020,7 @@ TRIAL("Series: matching does not ask film sources about a series and does not ca
     ought(memory.find("Fargo") == std::string::npos);
 
     // A film source knows no episodes: it answers with an empty list, not a refusal.
-    ought(source->episodes(Candidate{}, 1, Tongue{}).await().empty());
+    ought(source->episodes(Candidate{}, 1, Tongue{}).get().empty());
 }
 
 // The plan dialog says of a series how many episodes it carries and how many stay put because their
@@ -1087,7 +1085,7 @@ TRIAL("Series: a dropped pack adds episodes to a series that already exists") {
     put(pack, "Show.S01E02.720p.en.srt");
     put(pack, "RARBG.txt");
 
-    const Plan made = dropped(ground.on, {pack}, ground.root, false, coded()).await();
+    const Plan made = dropped(ground.on, {pack}, ground.root, false, coded()).get();
 
     same(made.placements.size(), std::size_t{1});
 
@@ -1111,7 +1109,7 @@ TRIAL("Series: dropping in after a candidate fills in the brought tvshow.nfo") {
     put(home, "tvshow.nfo", "<tvshow/>");
     put(home, "Season 1/Firefly S01E01 - Serenity.mkv", "pierwszy");
 
-    Plan made = dropped(ground.on, {home}, ground.root, true, coded()).await();
+    Plan made = dropped(ground.on, {home}, ground.root, true, coded()).get();
 
     Candidate firefly = show_candidate("1", "Firefly", 2002);
 
@@ -1119,7 +1117,7 @@ TRIAL("Series: dropping in after a candidate fills in the brought tvshow.nfo") {
 
     made.placements.front().candidates = {Ranked{firefly, 1.0}};
 
-    const std::string steps = told(chosen(std::move(made), 0, 0).await().placements.front().steps, ground.down);
+    const std::string steps = told(chosen(std::move(made), 0, 0).get().placements.front().steps, ground.down);
 
     ought(steps.find("nfo+ Firefly (2002-2003)/tvshow.nfo") != std::string::npos);
     ought(steps.find("nfo Firefly (2002-2003)/Season 01/Firefly S01E01 - Serenity.nfo") != std::string::npos);
@@ -1140,7 +1138,7 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
     const stdfs::path loose = put(ground.down, "Firefly.S01E02.mkv", "drugi");
 
     const Survey before = surveyed(ground.root);
-    const Plan made = dropped(ground.on, {home, loose}, ground.root, true, coded()).await();
+    const Plan made = dropped(ground.on, {home, loose}, ground.root, true, coded()).get();
 
     same(made.placements.size(), std::size_t{1});
 
@@ -1159,14 +1157,14 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
 
     History history = chronicle(ground.root);
 
-    const Entry entry = carried(history, made).await().value();
+    const Entry entry = carried(history, made).get().value();
 
     ought(entry.missed.empty());
     same(inside(ground.root / "Firefly (2002-2003)" / "Season 01" / "Firefly S01E02.mkv"), std::string{"drugi"});
     ought(!stdfs::exists(home));
     ought(!stdfs::exists(loose));
 
-    ought(carried(history, reversed(history, entry).await()).await().value().missed.empty());
+    ought(carried(history, reversed(history, entry).get()).get().value().missed.empty());
     ought(surveyed(ground.root) == before);
 }
 
@@ -1179,7 +1177,7 @@ TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into th
     const stdfs::path first = put(ground.down, "Lost.S01E01.mkv");
     const stdfs::path second = put(ground.down, "Lost.S01E02.mkv");
 
-    const Plan doubtful = dropped(ground.on, {first, second}, ground.root, false, coded()).await();
+    const Plan doubtful = dropped(ground.on, {first, second}, ground.root, false, coded()).get();
 
     same(doubtful.placements.size(), std::size_t{2});
 
@@ -1194,7 +1192,7 @@ TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into th
     const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv");
     const stdfs::path free = put(ground.down, "Show.2005.S01E03.mkv");
 
-    const Plan clashing = dropped(ground.on, {taken, free}, ground.root, false, coded()).await();
+    const Plan clashing = dropped(ground.on, {taken, free}, ground.root, false, coded()).get();
 
     same(clashing.placements.size(), std::size_t{1});
     same(clashing.placements.front().standing, Standing::certain);
@@ -1224,7 +1222,7 @@ TRIAL("Series: details of dropping in") {
 
     const stdfs::path third = put(ground.down, "Show.2005.S03E01.mkv");
 
-    const Plan made = dropped(ground.on, {first, second, subtitled, third}, ground.root, false, coded()).await();
+    const Plan made = dropped(ground.on, {first, second, subtitled, third}, ground.root, false, coded()).get();
 
     same(made.placements.size(), std::size_t{1});
     same(told(made.placements.front().steps, ground.down),
@@ -1242,7 +1240,7 @@ TRIAL("Series: details of dropping in") {
     put(home, "S01/folder.jpg", "pierwszy");
     put(home, "Season 1/folder.jpg", "drugi");
 
-    const Plan folder = dropped(ground.on, {home}, ground.root, false, coded()).await();
+    const Plan folder = dropped(ground.on, {home}, ground.root, false, coded()).get();
 
     same(told(folder.placements.front().steps, ground.down),
          std::string{"@/Show (2005)/Show.S01E06.mkv => Show (2005)/Season 01/Show S01E06.mkv"
@@ -1259,7 +1257,7 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv");
 
     const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv");
-    const Plan blocked = dropped(ground.on, {taken}, ground.root, false, coded()).await();
+    const Plan blocked = dropped(ground.on, {taken}, ground.root, false, coded()).get();
 
     same(blocked.placements.front().standing, Standing::clashing);
 
@@ -1268,7 +1266,7 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     put(pack, "Lost.S01E01.720p.mkv");
     put(pack, "Lost.S01E01.1080p.mkv");
 
-    const Plan doubtful = dropped(ground.on, {pack}, ground.root, false, coded()).await();
+    const Plan doubtful = dropped(ground.on, {pack}, ground.root, false, coded()).get();
 
     same(doubtful.placements.front().standing, Standing::doubtful);
     ought(doubtful.clashes.empty());
@@ -1277,13 +1275,13 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     put(ground.root, "Breaking.Bad.2008.720p/Breaking.Bad.S01E01.mkv");
 
     const stdfs::path fargo = put(ground.down, "Fargo.2014.S01E01.mkv");
-    const Plan movie = dropped(ground.on, {fargo}, ground.root, false, coded()).await();
+    const Plan movie = dropped(ground.on, {fargo}, ground.root, false, coded()).get();
 
     same(movie.placements.front().recognition->identity.kind, Kind::series);
     same(movie.placements.front().standing, Standing::clashing);
 
     const stdfs::path bad = put(ground.down, "Breaking.Bad.S03E01.mkv");
-    const Plan unkempt = dropped(ground.on, {bad}, ground.root, false, coded()).await();
+    const Plan unkempt = dropped(ground.on, {bad}, ground.root, false, coded()).get();
 
     same(unkempt.placements.front().standing, Standing::doubtful);
 
@@ -1291,7 +1289,7 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
 
     put(extras, "Bonus.mkv");
 
-    const Plan bonus = dropped(ground.on, {extras}, ground.root, false, coded()).await();
+    const Plan bonus = dropped(ground.on, {extras}, ground.root, false, coded()).get();
 
     same(bonus.placements.front().standing, Standing::unknown);
     ought(!bonus.placements.front().recognition.has_value());
@@ -1318,7 +1316,7 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
     const auto source = std::make_shared<Showing>(std::vector<Candidate>{show_candidate("169", "Breaking Bad", 2008)});
     const auto counted = std::make_shared<Tally>();
 
-    const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json(), counted).await();
+    const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json(), counted).get();
     const Placement& one = made.placements.front();
 
     const std::string wanted = "made Breaking Bad (2008-2013)"
@@ -1353,7 +1351,7 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
     ought(memory.find("Episode 1x2") != std::string::npos);
 
     const auto tally = std::make_shared<Tally>();
-    const Plan again = matched(plan(film(root)), shown(source), twa::codecs::json(), tally).await();
+    const Plan again = matched(plan(film(root)), shown(source), twa::codecs::json(), tally).get();
 
     same(told(again.placements.front().steps), wanted);
     same(source->sought.load(), 1);
@@ -1369,7 +1367,7 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
 
     quiet.offline = true;
 
-    (void)matched(plan(film(root)), quiet, twa::codecs::json()).await();
+    (void)matched(plan(film(root)), quiet, twa::codecs::json()).get();
 
     same(source->sought.load(), 1);
     same(source->aired.load(), 2);
@@ -1378,7 +1376,7 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
     // back from the cache, so the series needs confirming, and the question goes to the source that
     // may be asked. Nobody is asked about episodes.
     const auto other = std::make_shared<Showing>(std::vector<Candidate>{}, "other");
-    const Plan without = matched(plan(film(root)), shown(other), twa::codecs::json()).await();
+    const Plan without = matched(plan(film(root)), shown(other), twa::codecs::json()).get();
 
     same(without.placements.front().standing, Standing::doubtful);
     ought(without.placements.front().candidates.empty());
@@ -1386,7 +1384,7 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
     same(other->detailed.load() + other->aired.load(), 0);
     same(source->aired.load(), 2);
 
-    const Plan grown = matched(plan(film(root)), shown(source), twa::codecs::json()).await();
+    const Plan grown = matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
     same(source->aired.load(), 3);
     ought(told(grown.placements.front().steps).find("Breaking.Bad.S02E07.mkv -> Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E07.mkv") !=
@@ -1396,7 +1394,7 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
 
     english.tongue = Tongue{"en-US", "en-US"};
 
-    const Plan translated = matched(plan(film(root)), english, twa::codecs::json()).await();
+    const Plan translated = matched(plan(film(root)), english, twa::codecs::json()).get();
 
     same(source->aired.load(), 5);
     ought(told(translated.placements.front().steps).find("Breaking Bad S01E01 - Episode 1x1.mkv") != std::string::npos);
@@ -1414,7 +1412,7 @@ TRIAL("Series: a refusal of details is a hitch, and the episode titles come anyw
 
     source->failing = true;
 
-    const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json()).await();
+    const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
     same(made.hitches.size(), std::size_t{1});
     same(made.hitches.front().source, std::string{"TVmaze"});
@@ -1423,7 +1421,7 @@ TRIAL("Series: a refusal of details is a hitch, and the episode titles come anyw
                      " | nfo Lost (2004)/tvshow.nfo | nfo Lost (2004)/Season 01/season.nfo"
                      " | nfo Lost (2004)/Season 01/Lost S01E01 - Odcinek 1-1 (pl-PL).nfo"});
 
-    (void)matched(plan(film(root)), shown(source), twa::codecs::json()).await();
+    (void)matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
     same(source->detailed.load(), 2);
 }
@@ -1440,7 +1438,7 @@ TRIAL("Series: picking a candidate in the dialog gives the episode titles") {
     const auto source = std::make_shared<Showing>(
         std::vector<Candidate>{show_candidate("1", "Fargo", 2014), show_candidate("2", "Fargo", 2014)});
 
-    const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json()).await();
+    const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
     ought(!made.placements.front().chosen.has_value());
 
@@ -1482,14 +1480,14 @@ TRIAL("Series: the cache of a running series' years, a halt, and a clash from th
 
     running->ongoing = true;
 
-    (void)matched(plan(film(root)), shown(running), twa::codecs::json()).await();
-    (void)matched(plan(film(root)), shown(running), twa::codecs::json()).await();
+    (void)matched(plan(film(root)), shown(running), twa::codecs::json()).get();
+    (void)matched(plan(film(root)), shown(running), twa::codecs::json()).get();
 
     same(running->detailed.load(), 1);
 
     aged(root);
 
-    (void)matched(plan(film(root)), shown(running), twa::codecs::json()).await();
+    (void)matched(plan(film(root)), shown(running), twa::codecs::json()).get();
 
     same(running->detailed.load(), 2);
 
@@ -1499,11 +1497,11 @@ TRIAL("Series: the cache of a running series' years, a halt, and a clash from th
 
     const auto finished = std::make_shared<Showing>(std::vector<Candidate>{show_candidate("7", "Dark", 2017)});
 
-    (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).await();
+    (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).get();
 
     aged(ended);
 
-    (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).await();
+    (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).get();
 
     same(finished->detailed.load(), 1);
 
@@ -1513,7 +1511,7 @@ TRIAL("Series: the cache of a running series' years, a halt, and a clash from th
 
     std::ofstream{where, std::ios::binary} << std::regex_replace(was, std::regex{R"("version": 1)"}, R"("version": 2)");
 
-    (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).await();
+    (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).get();
 
     same(finished->detailed.load(), 2);
 
@@ -1528,7 +1526,7 @@ TRIAL("Series: the cache of a running series' years, a halt, and a clash from th
 
     stopped->stopping = tally;
 
-    (void)matched(plan(film(halted)), shown(stopped), twa::codecs::json(), tally).await();
+    (void)matched(plan(film(halted)), shown(stopped), twa::codecs::json(), tally).get();
 
     same(stopped->aired.load(), 1);
 
@@ -1543,7 +1541,7 @@ TRIAL("Series: the cache of a running series' years, a halt, and a clash from th
 
     same(plan(film(twins)).clashes.size(), std::size_t{0});
 
-    const Plan clashing = matched(plan(film(twins)), shown(source), twa::codecs::json()).await();
+    const Plan clashing = matched(plan(film(twins)), shown(source), twa::codecs::json()).get();
 
     same(clashing.clashes.size(), std::size_t{1});
 }

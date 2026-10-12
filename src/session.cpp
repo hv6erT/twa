@@ -80,14 +80,14 @@ talcite::Promise<void> Session::read() {
     talcite::Promise<talcite::json::Value> content = disk().read();
 
     talcite::Promise<void> looked =
-        talcite::fs::kind(where()).then([layer, content](talcite::fs::Kind kind) mutable {
+        talcite::fs::kind(where()).then([layer, content = std::move(content)](talcite::fs::Kind kind) mutable {
             if (kind != talcite::fs::Kind::file && kind != talcite::fs::Kind::link)
-                return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+                return talcite::ready();
 
-            return content.then([layer](talcite::json::Value made) { *layer = std::move(made); });
+            return std::move(content).then([layer](talcite::json::Value made) { *layer = std::move(made); });
         });
 
-    return talcite::Promise<void>::all_settled(std::move(looked)).here().then([this, layer] {
+    return std::move(looked).recover([](const std::exception&) {}).here().then([this, layer] {
         reset();
 
         if (layer->has_value()) disk().take(**layer);

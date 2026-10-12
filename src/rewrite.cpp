@@ -19,17 +19,6 @@ namespace {
 namespace stdfs = std::filesystem;
 namespace fs = talcite::fs;
 
-// A promise already fulfilled with the given value.
-template <typename Value>
-[[nodiscard]] talcite::Promise<Value> ready(Value given) {
-    return talcite::Promise<Value>{[given](auto resolve, auto) { resolve(given); }};
-}
-
-// A promise already fulfilled, with no value.
-[[nodiscard]] talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
-}
-
 // The side file takes the name of the target, six random hex digits and ".new". A fixed name such as
 // file.new would truncate someone else's file that happened to have that name; a random one makes
 // that practically impossible.
@@ -118,7 +107,7 @@ talcite::Promise<void> Rewrite::open() const {
             if (told.kind != fs::Kind::link) {
                 held->real = held->where;
 
-                return ready(std::move(told));
+                return talcite::ready(std::move(told));
             }
 
             return fs::canonical(held->where).then([held](stdfs::path real) {
@@ -153,7 +142,7 @@ talcite::Promise<void> Rewrite::open() const {
                 .then([held, into, wanted, narrowed](fs::File opened) -> talcite::Promise<void> {
                     held->file = std::move(opened);
 
-                    if (!narrowed) return done();
+                    if (!narrowed) return talcite::ready();
 
                     return fs::rights(into, *wanted);
                 });
@@ -178,28 +167,31 @@ talcite::Promise<void> Rewrite::write(talcite::Bytes what) const {
 // puts it over the target. Without the flush, a power loss on a NAS right after the save could
 // leave an empty file under the real name, since the rename may reach the disk before the
 // contents; and this is how the library history is written, from which film moves are undone. A
-// rename that replaces is durable on its own in talcite.
+// rename that replaces is durable on its own in talcite. After it nothing lies beside any more, so a
+// later `drop` has nothing to erase.
 talcite::Promise<void> Rewrite::seal() const {
     const std::shared_ptr<Held> held = kept_;
 
     return held->file.sync().then([held]() -> talcite::Promise<void> {
         held->file.close();
 
-        if (held->direct) return done();
+        if (held->direct) return talcite::ready();
 
-        return fs::rename(held->aside, held->real, fs::Conflict::overwrite);
+        return fs::rename(held->aside, held->real, fs::Conflict::overwrite).then([held] { held->aside.clear(); });
     });
 }
 
-// Cleans up after an error: the side file is erased in the pool, and the target stays untouched.
-// When writing in place there is nothing left to undo; that is the price of this way, and why
-// "auto" picks it only when it must.
+// Cleans up after an error or a cancellation: the side file is erased in the pool, and the target
+// stays untouched. A sealed save has nothing left beside, so dropping it after the end does nothing;
+// that is why a chain may drop in `finally`, whatever its ending. When writing in place there is
+// nothing left to undo; that is the price of this way, and why "auto" picks it only when it must.
+// The erasing is let go on purpose: nobody waits for it, and it must finish all the same.
 void Rewrite::drop() const {
     kept_->file.close();
 
     if (kept_->direct || kept_->aside.empty()) return;
 
-    fs::erase(kept_->aside).start();
+    fs::erase(kept_->aside).detach();
 }
 
 // Whether this save writes the target in place rather than beside it.

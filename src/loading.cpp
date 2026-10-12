@@ -44,7 +44,7 @@ talcite::Promise<Loaded> loaded(const Headed& got, const talcite::Seam<talcite::
     const bool pictorial = talcite::format_of(made.head.bytes) != talcite::Format::none && images.bound() &&
                            made.head.whole <= pictured;
 
-    if (!pictorial) return talcite::Promise<Loaded>{[made](auto resolve, auto) { resolve(made); }};
+    if (!pictorial) return talcite::ready(Loaded(made));
 
     return got.file.read(0, made.head.whole).then([made, images](talcite::Bytes raw) mutable {
         made.figure = talcite::figured(std::move(raw), images);

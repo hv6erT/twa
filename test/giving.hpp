@@ -124,7 +124,7 @@ private:
 template <typename T>
 std::string refusal(talcite::Promise<T> one) {
     try {
-        static_cast<void>(one.timeout(patience).await());
+        static_cast<void>(std::move(one).timeout(patience).get());
     } catch (const twa::share::Refused& why) {
         return why.reason();
     } catch (const std::exception& why) {

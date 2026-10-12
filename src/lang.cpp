@@ -100,7 +100,7 @@ talcite::Promise<std::vector<Spoken>> Lang::named() {
                 if (name != nullptr && name->string() != nullptr) (*made)[at].name = *name->string();
             }));
 
-        return talcite::Promise<void>::all_settled(std::move(each)).then([made] { return std::move(*made); });
+        return settled(std::move(each)).then([made](const std::vector<talcite::Outcome<void>>&) { return std::move(*made); });
     });
 }
 
@@ -181,7 +181,7 @@ talcite::Promise<void> Lang::read(std::string code) {
     // The pool decodes the chosen language. A file that is missing, cannot be read or is not an
     // object leaves English alone, silently, because `code()` reveals it anyway.
     talcite::Promise<void> chosen =
-        code == base ? talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}
+        code == base ? talcite::ready()
                      : paths::fetched(filed(code)).then([found, codec](std::optional<talcite::Bytes> got) {
                            if (!got) return;
 
@@ -190,9 +190,14 @@ talcite::Promise<void> Lang::read(std::string code) {
                            if (made.object() != nullptr) found->chosen = std::move(made);
                        });
 
-    return talcite::Promise<void>::all_settled(std::move(english), std::move(chosen))
+    std::vector<talcite::Promise<void>> both;
+
+    both.push_back(std::move(english));
+    both.push_back(std::move(chosen));
+
+    return settled(std::move(both))
         .here()
-        .then([this, found, code] {
+        .then([this, found, code](const std::vector<talcite::Outcome<void>>&) {
             std::string said =
                 "Cannot load the language file:\n" + talcite::fs::to_string(where() / (std::string{base} + ending));
 

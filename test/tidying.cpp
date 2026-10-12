@@ -817,11 +817,11 @@ Library film(const stdfs::path& where) { return Library{where, Layout::jellyfin,
 
 // A film library with one tidying up done without the screen.
 History tidied_by_hand(const stdfs::path& where) {
-    (void)founded(film(where), twa::codecs::json()).await();
+    (void)founded(film(where), twa::codecs::json()).get();
 
     History history{where, twa::codecs::json()};
 
-    (void)carried(history, planned(film(where), xml()).await()).await();
+    (void)carried(history, planned(film(where), xml()).get()).get();
 
     return history;
 }
@@ -1276,7 +1276,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(anywhere(one.render({{0, 0}, {100, 30}}), native("Goes again to: Alien (1979)/Alien (1979).mkv")));
     ought(pressed(one, talcite::ui::Code::escape));
 
-    (void)carried(history, planned(film(where), xml()).await()).await();
+    (void)carried(history, planned(film(where), xml()).get()).get();
 
     ought(commanded(one, 5) != nullptr);
 
@@ -1286,7 +1286,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
 
     one.modals()->close();
 
-    same(history.entries().await().size(), std::size_t{5});
+    same(history.entries().get().size(), std::size_t{5});
 }
 
 // A drop from outside is an operation like tidying up: Ctrl+Z undoes it, and a drop after an undo
@@ -1302,24 +1302,24 @@ TRIAL("Undo and redo: a drop is an operation") {
 
     History history = tidied_by_hand(where);
 
-    const Entry first = history.entries().await().back();
+    const Entry first = history.entries().get().back();
 
-    (void)carried(history, reversed(history, first).await()).await();
+    (void)carried(history, reversed(history, first).get()).get();
 
     std::error_code why;
 
     stdfs::create_directories(where / "Heat (1995)", why);
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "wideo";
 
-    (void)history.inventoried().await();
+    (void)history.inventoried().get();
 
-    Entry dropped = history.begun(Cause::drop).await();
+    Entry dropped = history.begun(Cause::drop).get();
 
     dropped.steps = {Moved{"heat.mkv", "Heat (1995)/Heat (1995).mkv"}};
     dropped.starts = {0};
     dropped.finished = true;
 
-    history.noted(dropped).await();
+    history.noted(dropped).get();
 
     twa::ui::Panels one{settings, xml()};
 
@@ -1556,7 +1556,7 @@ TRIAL("Undo: a second Ctrl+Z reaches an earlier entry, and the history window un
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).await()).await();
+    (void)carried(history, planned(film(where), xml()).get()).get();
 
     twa::ui::Panels one{settings, xml()};
 
@@ -1610,9 +1610,9 @@ TRIAL("History: returning to a state undoes later entries one by one, undos incl
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    const Entry second = carried(history, planned(film(where), xml()).await()).await().value();
+    const Entry second = carried(history, planned(film(where), xml()).get()).get().value();
 
-    (void)carried(history, reversed(history, second).await()).await();
+    (void)carried(history, reversed(history, second).get()).get();
 
     ought(stdfs::exists(where / "Heat (1995).mkv"));
 
@@ -1648,7 +1648,7 @@ TRIAL("History: returning to a state undoes later entries one by one, undos incl
     ought(stdfs::exists(where / "Heat (1995).mkv"));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
 
-    const std::vector<Entry> all = history.entries().await();
+    const std::vector<Entry> all = history.entries().get();
 
     same(all.size(), std::size_t{8});
     same(all[1].cause, Cause::outside);
@@ -1680,14 +1680,14 @@ TRIAL("History: returning without asking, a refusal, and an entry that is alread
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).await()).await();
+    (void)carried(history, planned(film(where), xml()).get()).get();
 
     std::error_code why;
 
     stdfs::rename(where / "Heat (1995)" / "Heat (1995).mkv", where / "Heat (1995).mkv", why);
     stdfs::remove(where / "Heat (1995)", why);
 
-    ought(history.noticed().await().has_value());
+    ought(history.noticed().get().has_value());
 
     twa::ui::Panels one{settings, xml()};
 
@@ -1716,7 +1716,7 @@ TRIAL("History: returning without asking, a refusal, and an entry that is alread
     ought(said_in(loop, one, "Return to the state after entry 1? Entries to undo: 1."));
     ought(pressed(one, U'Y'));
     ought(said_in(loop, one, "Back to the state after entry 1."));
-    same(history.entries().await().size(), std::size_t{4});
+    same(history.entries().get().size(), std::size_t{4});
 
     one.modals()->close();
 }
@@ -1736,7 +1736,7 @@ TRIAL("History: aborting stops the return") {
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).await()).await();
+    (void)carried(history, planned(film(where), xml()).get()).get();
 
     twa::ui::Panels one{settings, xml()};
 
@@ -1753,7 +1753,7 @@ TRIAL("History: aborting stops the return") {
     ought(pressed(one, U'A'));
     ought(said_in(loop, one, "Stopped after 0 of 1 entry."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
-    same(history.entries().await().size(), std::size_t{3});
+    same(history.entries().get().size(), std::size_t{3});
 
     one.modals()->close();
 }
@@ -1772,7 +1772,7 @@ TRIAL("History: a clash stops the return, and the message says where") {
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).await()).await();
+    (void)carried(history, planned(film(where), xml()).get()).get();
 
     std::ofstream{where / "Heat (1995).mkv"} << "ktoś inny";
 
@@ -1790,7 +1790,7 @@ TRIAL("History: a clash stops the return, and the message says where") {
     ought(pressed(one, U'Y'));
     ought(said_in(loop, one, "Stopped at entry 3: a clash at Heat (1995).mkv."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
-    same(history.entries().await().size(), std::size_t{3});
+    same(history.entries().get().size(), std::size_t{3});
 
     one.modals()->close();
 }
@@ -1810,7 +1810,7 @@ TRIAL("History: a file changed since the entry stops the return, and the message
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).await()).await();
+    (void)carried(history, planned(film(where), xml()).get()).get();
 
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "wideo, inna wersja";
 
@@ -1829,7 +1829,7 @@ TRIAL("History: a file changed since the entry stops the return, and the message
     ought(said_in(loop, one, "Stopped at entry 3: file " + talcite::fs::to_string(stdfs::path{"Heat (1995)"} / "Heat (1995).mkv") +
                                  " changed since then."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
-    same(history.entries().await().size(), std::size_t{3});
+    same(history.entries().get().size(), std::size_t{3});
 
     one.modals()->close();
 }
@@ -1920,17 +1920,17 @@ public:
 
     // A search finds nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // The details are the candidate's own card.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[card = one.card](auto resolve, auto) { resolve(card); }};
+        return talcite::ready(Card(one.card));
     }
 
     // The poster is empty.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+        return talcite::ready(talcite::Bytes{});
     }
 
     // It has a picture for every album card.

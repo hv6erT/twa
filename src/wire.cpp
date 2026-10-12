@@ -303,12 +303,12 @@ std::string hex_of(const talcite::Bytes& bytes) {
 // Reads exactly as many bytes as needed and not one more: after the greeting the encrypted channel
 // takes over the same stream, and a byte read too far would be lost from its key agreement.
 talcite::Promise<talcite::Bytes> exactly(talcite::net::Stream stream, std::size_t much, talcite::net::Patience patience) {
-    if (much == 0) return talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+    if (much == 0) return talcite::ready(talcite::Bytes{});
 
     return stream.read(much, patience).then([stream, much, patience](talcite::Bytes got) -> talcite::Promise<talcite::Bytes> {
         if (got.empty()) throw talcite::Trouble{"The other side left in the middle of the greeting."};
 
-        if (got.size() == much) return talcite::Promise<talcite::Bytes>{[got](auto resolve, auto) { resolve(got); }};
+        if (got.size() == much) return talcite::ready(talcite::Bytes(got));
 
         return exactly(stream, much - got.size(), patience).then([got](talcite::Bytes rest) {
             talcite::Bytes made = got;
@@ -342,7 +342,7 @@ talcite::Promise<void> greet(talcite::net::Stream stream, const codecs::Json& js
     try {
         made = framed(json.encoded(what));
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     return stream.write(std::move(made), patience);

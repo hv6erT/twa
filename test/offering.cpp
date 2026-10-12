@@ -164,12 +164,12 @@ public:
     [[nodiscard]] talcite::Promise<talcite::net::Opening> opened(std::uint16_t inside, std::chrono::seconds lasting) override {
         const talcite::net::Opening made{talcite::net::Opener::upnp, talcite::net::Carrier::tcp, inside, outside_, lasting};
 
-        return talcite::Promise<talcite::net::Opening>{[made](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(talcite::net::Opening(made));
     }
 
     // Closing always succeeds.
     [[nodiscard]] talcite::Promise<void> closed(talcite::net::Opening) override {
-        return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+        return talcite::ready();
     }
 
 private:

@@ -155,15 +155,15 @@ struct Program::Held {
     // The skin from the settings, or the built-in one when that cannot be loaded. This is the only
     // place that swallows that failure, and the only one entitled to: there is nobody to abort the
     // start. The name in the settings stays untouched: a skin file that has gone missing is no
-    // reason to forget which one the user chose. The promise always fulfills: `all_settled` waits
-    // for the read however it ends, and the built-in skin is in reserve from the beginning.
+    // reason to forget which one the user chose. The promise always fulfills: `recover` lets the read
+    // end however it ends, and the built-in skin is in reserve from the beginning.
     [[nodiscard]] talcite::Promise<talcite::ui::Skin> worn() const {
         const auto made = std::make_shared<talcite::ui::Skin>(skins::plain());
 
-        talcite::Promise<void> reading = skins::read(settings.get<std::string>("appearance", "skin"))
-                                             .then([made](talcite::ui::Skin got) { *made = std::move(got); });
-
-        return talcite::Promise<void>::all_settled(std::move(reading)).then([made] { return *made; });
+        return skins::read(settings.get<std::string>("appearance", "skin"))
+            .then([made](talcite::ui::Skin got) { *made = std::move(got); })
+            .recover([](const std::exception&) {})
+            .then([made] { return *made; });
     }
 
     // The start as a chain of promises: the settings file, the language from the settings, the skin
@@ -181,9 +181,7 @@ struct Program::Held {
                                  if (settings.damaged()) mended(std::move(skin));
                                  else started(std::move(skin));
                              })
-                             .fail([this](const std::exception& why) { fatal(why.what()); }));
-
-        starting->start();
+                             .recover([this](const std::exception& why) { fatal(why.what()); }));
     }
 
     // The language and the skin from the current settings, at the start and after repairing the
@@ -203,9 +201,7 @@ struct Program::Held {
             starting.emplace(dressed()
                                  .here()
                                  .then([this](talcite::ui::Skin again) { started(std::move(again)); })
-                                 .fail([this](const std::exception& why) { fatal(why.what()); }));
-
-            starting->start();
+                                 .recover([this](const std::exception& why) { fatal(why.what()); }));
 
             return true;
         });
@@ -327,7 +323,7 @@ struct Program::Held {
             // finish the write, and this is the last moment it is known where the panels stood. A
             // disk problem does not stop the exit: the state is a convenience, not the user's data.
             try {
-                kept().await();
+                kept().get();
             } catch (const std::exception&) {
             }
 
@@ -616,16 +612,14 @@ struct Program::Held {
 
         due = true;
 
-        noted.emplace(talcite::Time::later(std::chrono::seconds{1})
+        noted.emplace(talcite::later(std::chrono::seconds{1})
                           .here()
                           .then([this] {
                               due = false;
 
                               return kept();
                           })
-                          .fail([](const std::exception&) {}));
-
-        noted->start();
+                          .recover([](const std::exception&) {}));
     }
 };
 

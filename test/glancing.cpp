@@ -713,7 +713,7 @@ TRIAL("Preview: F1 opens help, tune applies the skin from the program") {
     ought(one.skin().style("talcite.normal").foreground.transparent);
 
     // The program gives the skin, the same one the panels wear; the preview does not read it.
-    one.tune(twa::skins::read("proba-podglad").await());
+    one.tune(twa::skins::read("proba-podglad").get());
 
     const talcite::Style got = one.skin().style("talcite.normal");
 

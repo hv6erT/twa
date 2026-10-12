@@ -95,7 +95,7 @@ public:
 
     // Finds nothing; these trials do not search.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // Counts the call and gives the card from construction, or refuses.
@@ -104,7 +104,7 @@ public:
 
         if (refusing_) return refused<Card>();
 
-        return talcite::Promise<Card>{[made = detail_](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(Card(detail_));
     }
 
     // Counts the call and gives `poster_bytes`, refusing when there are none.
@@ -113,7 +113,7 @@ public:
 
         if (poster_bytes.empty()) return refused<talcite::Bytes>();
 
-        return talcite::Promise<talcite::Bytes>{[made = talcite::bytes(poster_bytes)](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(talcite::Bytes(talcite::bytes(poster_bytes)));
     }
 
     // Whether the card carries the id this source fills in by.
@@ -132,7 +132,7 @@ public:
 
         if (refusing_) return refused<Description>();
 
-        return talcite::Promise<Description>{[made = adding_](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(Description(adding_));
     }
 
     // "https://<id>/<number>" when the card has this source's id, otherwise empty.
@@ -148,7 +148,7 @@ private:
     // A promise that rejects at once.
     template <typename T>
     static talcite::Promise<T> refused() {
-        return talcite::Promise<T>{[](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"The fake refuses."})); }};
+        return talcite::failed<T>(std::make_exception_ptr(std::runtime_error{"The fake refuses."}));
     }
 
     std::string id_;
@@ -209,7 +209,7 @@ TRIAL("Recombination: the leading source wins, absorbed and filling sources add 
     const auto two = std::make_shared<Scripted>("drugie", second);
     const auto three = std::make_shared<Scripted>("trzecie", Card{}, "imdb", third);
 
-    const Candidate made = detailed(ordered({one, two, three}), leading("pierwsze", "1", {"drugie:7"})).await();
+    const Candidate made = detailed(ordered({one, two, three}), leading("pierwsze", "1", {"drugie:7"})).get();
 
     same(made.card.identity.title, std::string{"Gorączka"});
     same(one->details.load(), 1);
@@ -223,7 +223,7 @@ TRIAL("Recombination: the leading source wins, absorbed and filling sources add 
     same(three->additions.load(), 1);
 
     // With the filling source before the absorbed one in the settings, the outline is its.
-    const Candidate back = detailed(ordered({one, three, two}), leading("pierwsze", "1", {"drugie:7"})).await();
+    const Candidate back = detailed(ordered({one, three, two}), leading("pierwsze", "1", {"drugie:7"})).get();
 
     same(*back.card.description.get<std::string>(Trait::outline), std::string{"zarys z trzeciego"});
 }
@@ -235,7 +235,7 @@ TRIAL("Recombination: a filling source knows the card from the leading details, 
     const auto one = std::make_shared<Scripted>("pierwsze", carded("Heat", 1995, {{"pierwsze", "1"}, {"imdb", "tt0113277"}}));
     const auto three = std::make_shared<Scripted>("trzecie", Card{}, "imdb", told(Trait::tagline, std::string{"z trzeciego"}));
 
-    const Candidate made = detailed(ordered({one, three}), leading("pierwsze", "1", {"drugie:7"})).await();
+    const Candidate made = detailed(ordered({one, three}), leading("pierwsze", "1", {"drugie:7"})).get();
 
     same(*made.card.description.get<std::string>(Trait::tagline), std::string{"z trzeciego"});
     same(made.filled, std::vector<std::string>{"trzecie"});
@@ -247,7 +247,7 @@ TRIAL("Recombination: the leading source does not fill in for itself") {
     const auto one = std::make_shared<Scripted>("pierwsze", carded("Heat", 1995, {{"pierwsze", "1"}}), "pierwsze",
                                                 told(Trait::tagline, std::string{"od siebie"}));
 
-    const Candidate made = detailed(ordered({one}), leading("pierwsze", "1")).await();
+    const Candidate made = detailed(ordered({one}), leading("pierwsze", "1")).get();
 
     same(one->additions.load(), 0);
     ought(made.filled.empty());
@@ -262,7 +262,7 @@ TRIAL("Recombination: a refusing filler does not spoil the card, an empty or rep
     const auto late = std::make_shared<Scripted>("spóźniony", Card{}, "imdb", told(Trait::ids, Ids{{"pierwsze", "1"}}));
     const auto absorbed = std::make_shared<Scripted>("drugie", Card{}, "", Description{}, true);
 
-    const Candidate made = detailed(ordered({one, refusing, empty, late, absorbed}), leading("pierwsze", "1", {"drugie:7"})).await();
+    const Candidate made = detailed(ordered({one, refusing, empty, late, absorbed}), leading("pierwsze", "1", {"drugie:7"})).get();
 
     same(made.card.identity.title, std::string{"Heat"});
     ought(made.filled.empty());
@@ -276,7 +276,7 @@ TRIAL("Recombination: a refusing leading source refuses the details, and the fil
     const auto one = std::make_shared<Scripted>("pierwsze", Card{}, "", Description{}, true);
     const auto three = std::make_shared<Scripted>("trzecie", Card{}, "pierwsze", told(Trait::tagline, std::string{"x"}));
 
-    threw(detailed(ordered({one, three}), leading("pierwsze", "1")).await());
+    threw(detailed(ordered({one, three}), leading("pierwsze", "1")).get());
 
     same(three->additions.load(), 0);
 }
@@ -354,20 +354,20 @@ TRIAL("Poster: from the source of its address, else from the first with a pictur
     lent.poster = "/plakat.jpg";
     lent.pictured = "drugie";
 
-    same(talcite::text(posted(ordered({one, two}), lent).await()), std::string{"z drugiego"});
+    same(talcite::text(posted(ordered({one, two}), lent).get()), std::string{"z drugiego"});
     same(one->posters.load(), 0);
 
     Candidate bare = leading("pierwsze", "1");
 
     bare.card.description.set(Trait::ids, Ids{{"imdb", "tt0113277"}});
 
-    same(talcite::text(posted(ordered({one, refusing, knowing}), bare).await()), std::string{"ze znającego"});
+    same(talcite::text(posted(ordered({one, refusing, knowing}), bare).get()), std::string{"ze znającego"});
     same(refusing->posters.load(), 1);
 
     // A source that does not know the card is not asked for a poster.
     same(one->posters.load(), 0);
 
-    threw(posted(ordered({one, refusing}), bare).await());
+    threw(posted(ordered({one, refusing}), bare).get());
 }
 
 // Order is precedence: tidying up stops at the first source that decides, so the local base of IMDb,
@@ -428,13 +428,13 @@ public:
             asked.push_back(std::chrono::steady_clock::now());
         }
 
-        return talcite::Promise<talcite::net::Response>{[](auto resolve, auto) {
+        return talcite::run(talcite::io(), []() -> talcite::net::Response {
             talcite::net::Response made;
 
             made.status = 200;
 
-            resolve(std::move(made));
-        }};
+            return made;
+        });
     }
 };
 
@@ -451,7 +451,7 @@ TRIAL("Queue: a gap between requests, also with several at once") {
 
     for (int at = 0; at < 3; ++at) asked.push_back(queue.pulled(talcite::net::Request{}));
 
-    for (talcite::Promise<talcite::net::Response>& one : asked) (void)one.await();
+    for (talcite::Promise<talcite::net::Response>& one : asked) (void)std::move(one).get();
 
     const std::lock_guard<std::mutex> held{clock->guard};
 
@@ -468,7 +468,7 @@ TRIAL("Queue: a gap between requests, also with several at once") {
 
     for (int at = 0; at < 3; ++at) quick.push_back(loose.pulled(talcite::net::Request{}));
 
-    for (talcite::Promise<talcite::net::Response>& one : quick) (void)one.await();
+    for (talcite::Promise<talcite::net::Response>& one : quick) (void)std::move(one).get();
 
     ought(free->asked.back() - free->asked.front() < std::chrono::milliseconds{50});
 }
@@ -554,7 +554,7 @@ TRIAL("Card: in a music library it searches with the music list, not the film li
 
     std::ofstream{where / "Album" / "01 - Jeden.mp3"} << "x";
 
-    founded(Library{where, Layout::plex, Realm::music}, twa::codecs::json()).await();
+    founded(Library{where, Layout::plex, Realm::music}, twa::codecs::json()).get();
 
     const auto film = std::make_shared<Scripted>("filmowe");
 

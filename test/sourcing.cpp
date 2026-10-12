@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -39,15 +38,13 @@ using namespace twa::shelf;
 
 namespace {
 
-// An answer driven to its end on the trial's loop. The settings vault works on the loop, so an
-// `await` on the loop's own thread would hang forever.
+// An answer driven to its end on the trial's loop. The settings vault works on the loop, so a `get`
+// on the loop's own thread would hang forever.
 template <typename T>
 T answered(talcite::Loop& loop, talcite::Promise<T> what) {
     const auto got = std::make_shared<std::optional<T>>();
 
-    talcite::Promise<void> kept = what.then([got](T one) { *got = std::move(one); });
-
-    kept.start();
+    talcite::Promise<void> kept = std::move(what).then([got](T one) { *got = std::move(one); });
 
     ought(awaited(loop, [got] { return got->has_value(); }));
 
@@ -132,52 +129,50 @@ public:
         }
 
         if (!holding) {
-            return talcite::Promise<talcite::net::Response>{[this, got](auto resolve, auto) {
+            return talcite::run(talcite::io(), [this, got]() -> talcite::net::Response {
                 {
                     const std::lock_guard<std::mutex> held{guard_};
 
                     --flying;
                 }
 
-                resolve(got);
-            }};
+                return got;
+            });
         }
 
-        return talcite::Promise<talcite::net::Response>{[this, got, target = keyless(request.url.target)](auto resolve, auto) {
+        auto [made, settle] = talcite::promised<talcite::net::Response>();
+
+        {
             const std::lock_guard<std::mutex> held{guard_};
 
-            parked.emplace_back(target, [this, got, resolve] {
-                {
-                    const std::lock_guard<std::mutex> again{guard_};
+            parked.push_back(Parked{keyless(request.url.target), std::move(got), std::move(settle)});
+        }
 
-                    --flying;
-                }
-
-                resolve(got);
-            });
-        }};
+        return std::move(made);
     }
 
     // Releases the held answers: all of them, or only those under the given target.
     std::size_t released(const std::string& target = {}) {
-        std::vector<std::function<void()>> now;
+        std::vector<Parked> now;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
 
             for (auto one = parked.begin(); one != parked.end();) {
-                if (!target.empty() && one->first != target) {
+                if (!target.empty() && one->target != target) {
                     ++one;
 
                     continue;
                 }
 
-                now.push_back(std::move(one->second));
+                now.push_back(std::move(*one));
                 one = parked.erase(one);
             }
+
+            flying -= now.size();
         }
 
-        for (auto& one : now) one();
+        for (Parked& one : now) (void)one.settle.value(std::move(one.got));
 
         return now.size();
     }
@@ -195,9 +190,16 @@ public:
     bool holding = false;
 
 private:
+    // An answer held back, with the request target it answers and the settle of its promise.
+    struct Parked {
+        std::string target;
+        talcite::net::Response got;
+        talcite::Settle<talcite::net::Response> settle;
+    };
+
     std::mutex guard_;
     std::map<std::string, std::vector<talcite::net::Response>> answers_;
-    std::vector<std::pair<std::string, std::function<void()>>> parked;
+    std::vector<Parked> parked;
 };
 
 class Kept : public Vault {
@@ -214,14 +216,14 @@ public:
 
         std::optional<std::string> made = name == "tmdb" ? key : std::nullopt;
 
-        return talcite::Promise<std::optional<std::string>>{[made](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(std::optional<std::string>(made));
     }
 
     // Keeps the new key in memory.
     [[nodiscard]] talcite::Promise<void> keep(std::string, std::string value) override {
         key = std::move(value);
 
-        return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+        return talcite::ready();
     }
 
     std::optional<std::string> key;
@@ -322,7 +324,7 @@ const std::string fallback_target = "/3/movie/603?language=en-US";
 // otherwise.
 std::optional<SourceTrouble::Why> why(auto promise) {
     try {
-        (void)promise.await();
+        (void)std::move(promise).get();
     } catch (const SourceTrouble& trouble) {
         return trouble.why();
     } catch (const std::exception&) {
@@ -345,7 +347,7 @@ TRIAL("TMDB: a search by title and year gives candidates") {
 
     stage.web->said(search_target, {answer(200, searched)});
 
-    const std::vector<Candidate> found = stage.source->seek(wanted("Matrix", 1999), polish).await();
+    const std::vector<Candidate> found = stage.source->seek(wanted("Matrix", 1999), polish).get();
 
     same(stage.web->requests.size(), std::size_t{1});
 
@@ -399,7 +401,7 @@ TRIAL("TMDB: with no result for the year it searches by the title alone") {
     stage.web->said(search_target, {answer(200, nothing)});
     stage.web->said(bare_target, {answer(200, searched)});
 
-    same(stage.source->seek(wanted("Matrix", 1999), polish).await().size(), std::size_t{6});
+    same(stage.source->seek(wanted("Matrix", 1999), polish).get().size(), std::size_t{6});
     same(stage.web->requests.size(), std::size_t{2});
     same(keyless(stage.web->requests[1].url.target), bare_target);
 
@@ -407,10 +409,10 @@ TRIAL("TMDB: with no result for the year it searches by the title alone") {
 
     other.web->said(bare_target, {answer(200, nothing)});
 
-    ought(other.source->seek(wanted("Matrix", std::nullopt), polish).await().empty());
+    ought(other.source->seek(wanted("Matrix", std::nullopt), polish).get().empty());
     same(other.web->requests.size(), std::size_t{1});
 
-    ought(other.source->seek(wanted("", 1999), polish).await().empty());
+    ought(other.source->seek(wanted("", 1999), polish).get().empty());
     same(other.web->requests.size(), std::size_t{1});
 }
 
@@ -424,7 +426,7 @@ TRIAL("TMDB: an IMDb id finds the film through find, a malformed one asks nothin
                     {answer(200, R"({"movie_results": [{"id": 31428, "title": "Dyrygent", "original_title": "Dyrygent",
                                      "release_date": "1980-03-04"}], "tv_results": [], "person_results": []})")});
 
-    const std::vector<Candidate> found = stage.source->identified({{"imdb", "tt0080681"}}, polish).await();
+    const std::vector<Candidate> found = stage.source->identified({{"imdb", "tt0080681"}}, polish).get();
 
     same(found.size(), std::size_t{1});
     same(found.front().id, std::string{"31428"});
@@ -439,8 +441,8 @@ TRIAL("TMDB: an IMDb id finds the film through find, a malformed one asks nothin
 
     const std::size_t asked = stage.web->requests.size();
 
-    ought(stage.source->identified({{"imdb", "tt08/../x"}}, polish).await().empty());
-    ought(stage.source->identified({{"tmdb", "31428"}}, polish).await().empty());
+    ought(stage.source->identified({{"imdb", "tt08/../x"}}, polish).get().empty());
+    ought(stage.source->identified({{"tmdb", "31428"}}, polish).get().empty());
     same(stage.web->requests.size(), asked);
 }
 
@@ -449,12 +451,12 @@ TRIAL("TMDB: an IMDb id finds the film through find, a malformed one asks nothin
 TRIAL("TMDB: the title is percent-encoded") {
     Stage stage;
 
-    (void)stage.source->seek(wanted("Szczęki & co?/1", std::nullopt), Tongue{}).await();
+    (void)stage.source->seek(wanted("Szczęki & co?/1", std::nullopt), Tongue{}).get();
 
     same(keyless(stage.web->requests.front().url.target),
          std::string{"/3/search/movie?query=Szcz%C4%99ki%20%26%20co%3F%2F1&include_adult=false"});
 
-    (void)stage.source->seek(wanted("A-z_0.9~", std::nullopt), Tongue{}).await();
+    (void)stage.source->seek(wanted("A-z_0.9~", std::nullopt), Tongue{}).get();
 
     same(keyless(stage.web->requests.back().url.target), std::string{"/3/search/movie?query=A-z_0.9~&include_adult=false"});
 }
@@ -465,7 +467,7 @@ TRIAL("TMDB: a token goes in a header, a v3 key in a parameter") {
 
     stage.web->said(bare_target, {answer(200, nothing)});
 
-    (void)stage.source->seek(wanted("Matrix", std::nullopt), polish).await();
+    (void)stage.source->seek(wanted("Matrix", std::nullopt), polish).get();
 
     const talcite::net::Request& asked = stage.web->requests.front();
 
@@ -485,7 +487,7 @@ TRIAL("TMDB: details give a full card") {
 
     stage.web->said(detail_target, {answer(200, detailed("Haker Neo.", "Witaj w prawdziwym świecie.", 25))});
 
-    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).await();
+    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
 
     same(stage.web->requests.size(), std::size_t{1});
     same(card.identity.title, std::string{"Matrix"});
@@ -530,7 +532,7 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
     stage.web->said(detail_target, {answer(200, detailed("", "", 1))});
     stage.web->said(fallback_target, {answer(200, detailed("A hacker learns the truth.", "Welcome to the real world.", 1))});
 
-    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).await();
+    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
 
     same(stage.web->requests.size(), std::size_t{2});
     same(keyless(stage.web->requests[1].url.target), fallback_target);
@@ -542,14 +544,14 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
 
     same_tongue.web->said("/3/movie/603?language=en-US&append_to_response=credits", {answer(200, detailed("", "", 1))});
 
-    ought(!same_tongue.source->detail(Candidate{{}, "tmdb", "603", {}}, Tongue{"en-US", "en-US"}).await().description.has(Trait::plot));
+    ought(!same_tongue.source->detail(Candidate{{}, "tmdb", "603", {}}, Tongue{"en-US", "en-US"}).get().description.has(Trait::plot));
     same(same_tongue.web->requests.size(), std::size_t{1});
 
     Stage bare;
 
     bare.web->said(detail_target, {answer(200, detailed("", "", 1))});
 
-    (void)bare.source->detail(Candidate{{}, "tmdb", "603", {}}, Tongue{"pl-PL", ""}).await();
+    (void)bare.source->detail(Candidate{{}, "tmdb", "603", {}}, Tongue{"pl-PL", ""}).get();
     same(bare.web->requests.size(), std::size_t{1});
 
     Stage half;
@@ -557,7 +559,7 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
     half.web->said(detail_target, {answer(200, detailed("", "Polskie hasło.", 1))});
     half.web->said(fallback_target, {answer(200, detailed("A hacker.", "Welcome.", 1))});
 
-    const Card mixed = half.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).await();
+    const Card mixed = half.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
 
     same(*mixed.description.get<std::string>(Trait::plot), std::string{"A hacker."});
     same(*mixed.description.get<std::string>(Trait::tagline), std::string{"Polskie hasło."});
@@ -567,7 +569,7 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
     kept.web->said(detail_target, {answer(200, detailed("Haker.", "", 1))});
     kept.web->said(fallback_target, {answer(200, detailed("A hacker.", "Welcome.", 1))});
 
-    const Card own = kept.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).await();
+    const Card own = kept.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
 
     same(kept.web->requests.size(), std::size_t{1});
     same(*own.description.get<std::string>(Trait::plot), std::string{"Haker."});
@@ -653,7 +655,7 @@ TRIAL("TMDB: a series is searched in search/tv with the first air year") {
 
     stage.web->said(tv_search, {answer(200, shows)});
 
-    const std::vector<Candidate> found = stage.source->seek(series("Breaking Bad", 2008), polish).await();
+    const std::vector<Candidate> found = stage.source->seek(series("Breaking Bad", 2008), polish).get();
 
     same(keyless(stage.web->requests.front().url.target), tv_search);
     same(found.size(), std::size_t{2});
@@ -676,7 +678,7 @@ TRIAL("TMDB: series details with a year range only for an ended series") {
 
     stage.web->said(tv_detail, {answer(200, show_detail("Ended", "Nauczyciel chemii."))});
 
-    const Card card = stage.source->detail(breaking(), polish).await();
+    const Card card = stage.source->detail(breaking(), polish).get();
 
     same(card.identity.kind, Kind::series);
     same(card.identity.years, (Years{2008, 2013}));
@@ -697,21 +699,21 @@ TRIAL("TMDB: series details with a year range only for an ended series") {
 
     canceled.web->said(tv_detail, {answer(200, show_detail("Canceled", "x"))});
 
-    same(canceled.source->detail(breaking(), polish).await().identity.years, (Years{2008, 2013}));
+    same(canceled.source->detail(breaking(), polish).get().identity.years, (Years{2008, 2013}));
 
     // An end before the start is crooked data, so there is no range.
     Stage crooked;
 
     crooked.web->said(tv_detail, {answer(200, show_detail("Ended", "x", "2007-01-01"))});
 
-    same(crooked.source->detail(breaking(), polish).await().identity.years, (Years{2008, std::nullopt}));
+    same(crooked.source->detail(breaking(), polish).get().identity.years, (Years{2008, std::nullopt}));
 
     Stage running;
 
     running.web->said(tv_detail, {answer(200, show_detail("Returning Series", ""))});
     running.web->said("/3/tv/1396?language=en-US", {answer(200, show_detail("Returning Series", "A chemistry teacher."))});
 
-    const Card open = running.source->detail(breaking(), polish).await();
+    const Card open = running.source->detail(breaking(), polish).get();
 
     same(open.identity.years, (Years{2008, std::nullopt}));
     same(*open.description.get<std::string>(Trait::plot), std::string{"A chemistry teacher."});
@@ -726,7 +728,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
 
     stage.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "original_language": "en", "overview": "Głównym bohaterem jest Walter White, nauczyciel chemii mieszkający w Nowym Meksyku wraz z żoną oraz nastoletnim synem ci", "tagline": "", "first_air_date": "2008-01-20", "last_air_date": "2013-09-29", "status": "Ended", "episode_run_time": [], "last_episode_to_air": {"air_date": "2013-09-29", "episode_number": 16, "season_number": 5, "runtime": 56}, "next_episode_to_air": null, "genres": [{"id": 18, "name": "Dramat"}, {"id": 80, "name": "Kryminał"}], "networks": [{"id": 174, "name": "AMC"}], "production_countries": [{"iso_3166_1": "US", "name": "United States of America"}], "external_ids": {"imdb_id": "tt0903747", "tvdb_id": 81189}, "credits": {"cast": [{"name": "Bryan Cranston", "character": "Walter White", "order": 0}, {"name": "Aaron Paul", "character": "Jesse Pinkman", "order": 1}]}})json")});
 
-    const Card card = stage.source->detail(breaking(), polish).await();
+    const Card card = stage.source->detail(breaking(), polish).get();
 
     same(card.identity.title, std::string{"Breaking Bad"});
     same(card.identity.years, (Years{2008, 2013}));
@@ -743,7 +745,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
         "status": "In Production", "episode_run_time": [], "last_episode_to_air": null,
         "next_episode_to_air": {"runtime": 42}})json")});
 
-    same(*upcoming.source->detail(breaking(), polish).await().description.get<std::chrono::minutes>(Trait::runtime),
+    same(*upcoming.source->detail(breaking(), polish).get().description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{42});
 
     // A runtime from episode_run_time, when present, wins over the last episode's runtime.
@@ -752,7 +754,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
     both.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Oba", "first_air_date": "2008-01-20",
         "episode_run_time": [47], "last_episode_to_air": {"runtime": 56}})json")});
 
-    same(*both.source->detail(breaking(), polish).await().description.get<std::chrono::minutes>(Trait::runtime),
+    same(*both.source->detail(breaking(), polish).get().description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{47});
 
     Stage bare;
@@ -760,7 +762,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
     bare.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Bez czasu", "first_air_date": "2008-01-20",
         "episode_run_time": [0], "last_episode_to_air": {"runtime": 0}, "next_episode_to_air": {"runtime": 0}})json")});
 
-    ought(bare.source->detail(breaking(), polish).await().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
+    ought(bare.source->detail(breaking(), polish).get().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
 }
 
 // A season's episodes: the title and overview in the language, the original title from a second
@@ -774,7 +776,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     stage.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot w worku"))});
     stage.web->said(season_en, {answer(200, season_answer("Pilot", "A teacher.", "Cat's in the Bag..."))});
 
-    const std::vector<Card> cards = stage.source->episodes(breaking(), 1, polish).await();
+    const std::vector<Card> cards = stage.source->episodes(breaking(), 1, polish).get();
 
     same(stage.web->requests.size(), std::size_t{2});
     same(cards.size(), std::size_t{2});
@@ -803,7 +805,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     native.web->said(season_pl, {answer(200, season_answer("Pilot", "Zarys.", "Drugi"))});
     native.web->said("/3/tv/1396/season/1?language=en-US", {answer(200, season_answer("Pilot", "Plot.", "Second"))});
 
-    const std::vector<Card> own = native.source->episodes(breaking("pl"), 1, polish).await();
+    const std::vector<Card> own = native.source->episodes(breaking("pl"), 1, polish).get();
 
     same(native.web->requests.size(), std::size_t{2});
     same(keyless(native.web->requests[1].url.target), std::string{"/3/tv/1396/season/1?language=en-US"});
@@ -817,7 +819,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     third.web->said(season_en, {answer(200, season_answer("Pilot", "A teacher.", "Cat"))});
     third.web->said("/3/tv/1396/season/1?language=de-DE", {answer(200, season_answer("Pilot", "Ein Lehrer.", "Katze"))});
 
-    const std::vector<Card> german = third.source->episodes(breaking(), 1, Tongue{"pl-PL", "de-DE"}).await();
+    const std::vector<Card> german = third.source->episodes(breaking(), 1, Tongue{"pl-PL", "de-DE"}).get();
 
     same(third.web->requests.size(), std::size_t{3});
     same(*german.front().description.get<std::string>(Trait::plot), std::string{"Ein Lehrer."});
@@ -828,7 +830,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
 
     bare.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot"))});
 
-    const std::vector<Card> plain = bare.source->episodes(breaking(""), 1, Tongue{"pl-PL", "pl-PL"}).await();
+    const std::vector<Card> plain = bare.source->episodes(breaking(""), 1, Tongue{"pl-PL", "pl-PL"}).get();
 
     same(bare.web->requests.size(), std::size_t{1});
     same(*plain.front().description.get<std::string>(Trait::original), std::string{"Pilot (PL)"});
@@ -839,7 +841,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     full.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "Zarys.", "Kot", "Zarys drugi."))});
     full.web->said(season_en, {answer(200, season_answer("Pilot", "A teacher.", "Cat"))});
 
-    (void)full.source->episodes(breaking(), 1, Tongue{"pl-PL", "de-DE"}).await();
+    (void)full.source->episodes(breaking(), 1, Tongue{"pl-PL", "de-DE"}).get();
 
     same(full.web->requests.size(), std::size_t{2});
 
@@ -848,7 +850,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     none.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot"))});
     none.web->said(season_en, {answer(200, season_answer("Pilot", "", "Cat"))});
 
-    (void)none.source->episodes(breaking(), 1, Tongue{"pl-PL", ""}).await();
+    (void)none.source->episodes(breaking(), 1, Tongue{"pl-PL", ""}).get();
 
     same(none.web->requests.size(), std::size_t{2});
 
@@ -860,7 +862,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     british.web->said("/3/tv/1396/season/1?language=en-GB", {answer(200, season_answer("Pilot", "", "Cat"))});
     british.web->said("/3/tv/1396/season/1?language=en-US", {answer(200, season_answer("Pilot", "A teacher.", "Cat"))});
 
-    const std::vector<Card> english = british.source->episodes(breaking(), 1, Tongue{"en-GB", "en-US"}).await();
+    const std::vector<Card> english = british.source->episodes(breaking(), 1, Tongue{"en-GB", "en-US"}).get();
 
     same(british.web->requests.size(), std::size_t{2});
     same(*english.front().description.get<std::string>(Trait::plot), std::string{"A teacher."});
@@ -887,8 +889,8 @@ TRIAL("TMDB: no key, a wrong key and a corrected key") {
 
     stage.web->said(bare_target, {answer(200, nothing)});
 
-    (void)stage.source->seek(wanted("Matrix", std::nullopt), polish).await();
-    (void)stage.source->seek(wanted("Matrix", std::nullopt), polish).await();
+    (void)stage.source->seek(wanted("Matrix", std::nullopt), polish).get();
+    (void)stage.source->seek(wanted("Matrix", std::nullopt), polish).get();
 
     same(stage.vault->asked.load(), 1);
 
@@ -899,7 +901,7 @@ TRIAL("TMDB: no key, a wrong key and a corrected key") {
 
     stage.vault->key = "fedcba9876543210fedcba9876543210";
 
-    ought(stage.source->seek(wanted("Matrix", std::nullopt), polish).await().empty());
+    ought(stage.source->seek(wanted("Matrix", std::nullopt), polish).get().empty());
     same(stage.vault->asked.load(), 2);
     ought(stage.web->requests.back().url.target.find("api_key=fedcba9876543210fedcba9876543210") != std::string::npos);
 }
@@ -912,7 +914,7 @@ TRIAL("TMDB: retrying after 429 and 5xx, refusing after the rest") {
 
     stage.web->said(bare_target, {answer(429, "{}", {{"Retry-After", "0"}}), answer(503, "{}"), answer(200, nothing)});
 
-    ought(stage.source->seek(wanted("Matrix", std::nullopt), polish).await().empty());
+    ought(stage.source->seek(wanted("Matrix", std::nullopt), polish).get().empty());
     same(stage.web->requests.size(), std::size_t{3});
 
     Stage tired;
@@ -950,7 +952,7 @@ TRIAL("TMDB: the pause after 429 lasts as long as needed") {
 
     const auto started = std::chrono::steady_clock::now();
 
-    ought(stage.source->seek(wanted("Matrix", std::nullopt), polish).await().empty());
+    ought(stage.source->seek(wanted("Matrix", std::nullopt), polish).get().empty());
 
     const auto took = std::chrono::steady_clock::now() - started;
 
@@ -962,7 +964,7 @@ TRIAL("TMDB: the pause after 429 lasts as long as needed") {
 
     const auto begun = std::chrono::steady_clock::now();
 
-    ought(told.source->seek(wanted("Matrix", std::nullopt), polish).await().empty());
+    ought(told.source->seek(wanted("Matrix", std::nullopt), polish).get().empty());
 
     const auto waited = std::chrono::steady_clock::now() - begun;
 
@@ -980,10 +982,7 @@ TRIAL("TMDB: at most as many requests in flight as the queue allows") {
 
     std::vector<talcite::Promise<std::vector<Candidate>>> all;
 
-    for (int one = 0; one < 5; ++one) {
-        all.push_back(stage.source->seek(wanted("Matrix", std::nullopt), polish));
-        all.back().start();
-    }
+    for (int one = 0; one < 5; ++one) all.push_back(stage.source->seek(wanted("Matrix", std::nullopt), polish));
 
     std::size_t freed = 0;
     std::size_t widest = 0;
@@ -1006,7 +1005,7 @@ TRIAL("TMDB: at most as many requests in flight as the queue allows") {
 
     same(widest, std::size_t{2});
 
-    for (auto& one : all) ought(one.await().empty());
+    for (auto& one : all) ought(std::move(one).get().empty());
 
     same(freed, std::size_t{5});
     same(stage.web->most, std::size_t{2});
@@ -1026,9 +1025,6 @@ TRIAL("TMDB: a later refusal does not shorten the pause") {
 
     auto one = stage.source->seek(wanted("A", std::nullopt), polish);
     auto two = stage.source->seek(wanted("B", std::nullopt), polish);
-
-    one.start();
-    two.start();
 
     const auto parked = [&stage](std::size_t much) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
@@ -1058,8 +1054,8 @@ TRIAL("TMDB: a later refusal does not shorten the pause") {
 
     (void)stage.web->released();
 
-    ought(one.await().empty());
-    ought(two.await().empty());
+    ought(std::move(one).get().empty());
+    ought(std::move(two).get().empty());
 }
 
 // --- Core seams ----------------------------------------------------------------------------------
@@ -1080,7 +1076,7 @@ TRIAL("TMDB: the poster comes from the image host, in w780 and without the key")
     one.id = "603";
     one.poster = "https://image.tmdb.org/t/p/original/p96d_mC-n4.jpg";
 
-    ought(stage.source->poster(one).await() == talcite::bytes("bajty obrazu"));
+    ought(stage.source->poster(one).get() == talcite::bytes("bajty obrazu"));
     same(stage.web->requests.size(), std::size_t{1});
 
     const talcite::net::Request& asked = stage.web->requests.front();
@@ -1095,11 +1091,11 @@ TRIAL("TMDB: the poster comes from the image host, in w780 and without the key")
     // An address from the search has the shape the source accepts.
     stage.web->said(search_target, {answer(200, searched)});
 
-    const std::vector<Candidate> found = stage.source->seek(wanted("Matrix", 1999), polish).await();
+    const std::vector<Candidate> found = stage.source->seek(wanted("Matrix", 1999), polish).get();
 
     stage.web->said("/t/p/w780/p96dm7sCMn4VYAStA6siNz30G1r.jpg", {answer(200, "matrix")});
 
-    ought(stage.source->poster(found.front()).await() == talcite::bytes("matrix"));
+    ought(stage.source->poster(found.front()).get() == talcite::bytes("matrix"));
 }
 
 // The address comes from the candidate, and a candidate may come from the cache on disk, so the
@@ -1145,9 +1141,8 @@ TRIAL("TMDB: a foreign poster address is refused without asking, 404 is a troubl
 
     stage.web->said("/t/p/w780/x.jpg", {answer(503, ""), answer(200, "obraz")});
 
-    ought(stage.source->poster(one).await() == talcite::bytes("obraz"));
+    ought(stage.source->poster(one).get() == talcite::bytes("obraz"));
 }
-
 
 // `fetcher` puts talcite's `HttpClient` behind the seam: the request really goes through it.
 TRIAL("Seams: fetcher asks the talcite HTTP client") {
@@ -1163,20 +1158,18 @@ TRIAL("Seams: fetcher asks the talcite HTTP client") {
 
     auto got = one->get(request);
 
-    got.start();
-
-    talcite::net::Stream desk = gate.accept(std::chrono::milliseconds{8000}).await();
+    talcite::net::Stream desk = gate.accept(std::chrono::milliseconds{8000}).get();
 
     std::string heard;
 
     while (heard.find("\r\n\r\n") == std::string::npos)
-        heard += talcite::text(desk.read(4096, std::chrono::milliseconds{8000}).await());
+        heard += talcite::text(desk.read(4096, std::chrono::milliseconds{8000}).get());
 
     ought(heard.rfind("GET /a HTTP/1.1\r\n", 0) == 0);
 
-    desk.write(talcite::bytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"), std::chrono::milliseconds{8000}).await();
+    desk.write(talcite::bytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"), std::chrono::milliseconds{8000}).get();
 
-    same(talcite::text(got.await().body), std::string{"ok"});
+    same(talcite::text(std::move(got).get().body), std::string{"ok"});
 }
 
 // User-Agent: Wikimedia requires it, so `fetcher` adds the given one to every request, unless the
@@ -1192,20 +1185,18 @@ TRIAL("Seams: fetcher adds a User-Agent and leaves the request's own alone") {
 
         auto got = one->get(request);
 
-        got.start();
-
-        talcite::net::Stream desk = gate.accept(std::chrono::milliseconds{8000}).await();
+        talcite::net::Stream desk = gate.accept(std::chrono::milliseconds{8000}).get();
 
         std::string told;
 
         while (told.find("\r\n\r\n") == std::string::npos)
-            told += talcite::text(desk.read(4096, std::chrono::milliseconds{8000}).await());
+            told += talcite::text(desk.read(4096, std::chrono::milliseconds{8000}).get());
 
         desk.write(talcite::bytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"),
                    std::chrono::milliseconds{8000})
-            .await();
+            .get();
 
-        (void)got.await();
+        (void)std::move(got).get();
 
         return told;
     };
@@ -1269,8 +1260,6 @@ TRIAL("Seams: the vault keeps keys in the settings and works on the loop") {
             *far = got.value_or("pusto");
             *there = std::this_thread::get_id();
         }));
-
-        asked->start();
     }};
 
     other.join();
@@ -1287,8 +1276,6 @@ TRIAL("Seams: the vault keeps keys in the settings and works on the loop") {
 
     std::thread writer{[&keeping, &one, wrote] {
         keeping.emplace(one->keep("tmdb", v3).then([wrote] { *wrote = true; }));
-
-        keeping->start();
     }};
 
     writer.join();

@@ -68,7 +68,7 @@ int main() {
     try {
         twa::paths::made(twa::paths::user());
 
-        runtime = talcite::fs::runtime().await() / "twa";
+        runtime = talcite::fs::runtime().get() / "twa";
     } catch (const std::exception&) {
         return 2;
     }
@@ -78,7 +78,7 @@ int main() {
     twa::Settings settings;
 
     try {
-        settings.read().await();
+        settings.read().get();
     } catch (const std::exception&) {
     }
 

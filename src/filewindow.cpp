@@ -11,7 +11,6 @@
 #include "twa/lang.hpp"
 #include "twa/rewrite.hpp"
 #include "dialogs.hpp"
-#include "promises.hpp"
 
 namespace twa::ui {
 
@@ -129,7 +128,7 @@ std::weak_ptr<FileWindow> FileWindow::weak() { return std::static_pointer_cast<F
 //
 // The chain holds the window weakly: the window holds the promise, so a strong pointer would close
 // a cycle and a closed window would never be freed. A link that runs surely has its window, since
-// a window that is gone takes the promise with it, and an abandoned promise cuts the chain. The
+// a window that is gone takes the promise with it, and a dropped promise is cancelled. The
 // message is different: it lives on the layers, not in the window, and the window may be gone by
 // the time it closes.
 //
@@ -155,9 +154,7 @@ void FileWindow::read(std::filesystem::path where) {
             })
             .here()
             .then([kept, where](talcite::Bytes got) { kept.lock()->draft_->show(where, std::move(got)); })
-            .fail([kept, where](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([kept, where](const std::exception&) {
                 const std::shared_ptr<FileWindow> self = kept.lock();
 
                 self->draft_->clear();
@@ -180,13 +177,11 @@ void FileWindow::read(std::filesystem::path where) {
                         return false;
                     });
             }));
-
-    reading_->start();
 }
 
 // Cuts the reading short when the screen leaves: a file that arrives after that must not come back
 // onto the page.
-void FileWindow::unread() { dropped(reading_); }
+void FileWindow::unread() { reading_.reset(); }
 
 // Saves the edited file, entirely through the pool: `Editor::save` hands over chunks by promise,
 // one after another, the drain writes them through `Rewrite`, and an empty chunk at the end, the
@@ -241,9 +236,7 @@ void FileWindow::write(Rewrite::Way way) {
 
                 (void)self->trigger(saved);
             })
-            .fail([kept, where, rewrite](const std::exception&) {
-                rewrite.drop();
-
+            .recover([kept, where](const std::exception&) {
                 const std::shared_ptr<FileWindow> self = kept.lock();
 
                 if (!self) return;
@@ -254,9 +247,10 @@ void FileWindow::write(Rewrite::Way way) {
                 UnsavedEvent unsaved;
 
                 (void)self->trigger(unsaved);
-            }));
-
-    saving_->start();
+            })
+            // A save that failed or was given up leaves nothing beside the file; a sealed one has
+            // nothing left to drop.
+            .finally([rewrite] { rewrite.drop(); }));
 }
 
 // Paints the window with its frame set from its present state, and on a standing window the

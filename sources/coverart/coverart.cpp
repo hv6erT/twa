@@ -65,12 +65,12 @@ public:
 
     // The archive is not searched: the result is always empty.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        return talcite::ready(std::vector<Candidate>{});
     }
 
     // The archive adds no description: the candidate's card comes back unchanged.
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[card = std::move(one.card)](auto resolve, auto) mutable { resolve(std::move(card)); }};
+        return talcite::ready(Card(std::move(one.card)));
     }
 
     // Fetches the front cover. A 404 means the archive has no cover, not a broken exchange, and the
@@ -79,9 +79,7 @@ public:
         const std::string path = path_of(one.card);
 
         if (path.empty())
-            return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
-                reject(std::make_exception_ptr(broken("The Cover Art Archive needs a MusicBrainz number.")));
-            }};
+            return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("The Cover Art Archive needs a MusicBrainz number.")));
 
         talcite::net::Request request = kit::requested(host, path + "/front-500");
 

@@ -32,7 +32,7 @@ talcite::Feed fed(std::string said) {
 
         if (at < said.size()) made = talcite::bytes(said.substr(at, most));
 
-        return talcite::Promise<Bytes>{[made](auto resolve, auto) { resolve(made); }};
+        return talcite::ready(Bytes(made));
     };
 }
 
@@ -271,7 +271,7 @@ TRIAL("Preview: clear releases the source and clears the status line") {
         [&asked](std::size_t, std::size_t) {
             ++asked;
 
-            return talcite::Promise<Bytes>{[](auto resolve, auto) { resolve(talcite::bytes("abc\n")); }};
+            return talcite::ready(Bytes(talcite::bytes("abc\n")));
         },
         twa::ui::Head{{}, 4});
 

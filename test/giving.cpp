@@ -85,7 +85,7 @@ Standing::Standing(Place place, std::optional<Serving> serving, std::optional<Ta
     const auto until = std::chrono::steady_clock::now() + patience;
 
     while (!link_ && std::chrono::steady_clock::now() < until) {
-        link_ = Link::reached(place.runtime, twa::codecs::json()).await();
+        link_ = Link::reached(place.runtime, twa::codecs::json()).get();
 
         if (!link_) std::this_thread::sleep_for(20ms);
     }
@@ -96,7 +96,7 @@ Standing::Standing(Place place, std::optional<Serving> serving, std::optional<Ta
 // Asks the daemon to quit and waits for it, so that a trial does not hang.
 Standing::~Standing() {
     try {
-        if (link_) static_cast<void>(link_->asked("quit").timeout(patience).await());
+        if (link_) static_cast<void>(link_->asked("quit").timeout(patience).get());
     } catch (const std::exception&) {
     }
 
@@ -105,7 +105,7 @@ Standing::~Standing() {
 
 // Asks the daemon one question and waits for the answer at most `patience`.
 Answer Standing::asked(std::string what, Object with) const {
-    return link_->asked(std::move(what), std::move(with)).timeout(patience).await();
+    return link_->asked(std::move(what), std::move(with)).timeout(patience).get();
 }
 
 namespace {

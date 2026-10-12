@@ -58,7 +58,6 @@
 #include "scales.hpp"
 #include "dialogs.hpp"
 #include "searches.hpp"
-#include "promises.hpp"
 #include "usermenu.hpp"
 #include "commandline.hpp"
 #include "libraries.hpp"
@@ -514,7 +513,7 @@ void Panels::visited(std::size_t side, std::uint64_t which) {
 
     again_[side] = false;
 
-    tend(talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}.here().then([this, side] {
+    tend(talcite::ready().here().then([this, side] {
         const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
 
         visit(one, one->where());
@@ -531,9 +530,9 @@ void Panels::restyle() {
 
 // Entering a folder: the reading runs in the background and the result comes back to the drawing
 // loop through `here()`, because the node tree may be touched only from there. The promise is
-// kept, because an abandoned one would never run; there is one per panel, and a new one replaces
+// kept, because dropping it cancels the reading; there is one per panel, and a new one replaces
 // the old: whoever entered twice wants the second. A folder that cannot be read leaves the panel
-// where it was and shows a message, from the loop, because `fail` goes the same way as `then`,
+// where it was and shows a message, from the loop, because `recover` goes the same way as `then`,
 // through `here()`.
 // A folder on the shelf gets the lens: the shelf scan goes along with the reading, on the same
 // pool thread, right after it: one promise, one return to the loop, one `hold` with both at once.
@@ -572,17 +571,19 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     const codecs::Json json = codecs::json();
 
-    // The previous visit of this panel is cancelled, not just abandoned: an abandoned one would not
-    // come back to the panel, but its listing and shelf scan would run on the pool to the end.
-    // The number is assigned before cancelling the previous ones: their `finally` runs at once on
-    // cancellation and must already see that they are not the newest.
+    // The previous visit of this panel is cancelled: dropping its promise stops its listing and
+    // shelf scan on the pool. The number is assigned before that: their `finally` comes once their
+    // work has stopped and must see that they are not the newest. A cancelled scan says nothing, so
+    // its mark goes here.
     const std::uint64_t which = ++begun_[side];
     again_[side] = false;
 
-    dropped(kept);
-    dropped(scans_[side]);
-    dropped(lenses_[side]);
-    dropped(proposals_[side]);
+    kept.reset();
+    scans_[side].reset();
+    lenses_[side].reset();
+    proposals_[side].reset();
+
+    one->shelving(false);
 
     scales_[side].reset();
 
@@ -638,9 +639,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 mailroom_->looked(where, arrived ? Mailroom::Why::arrival : Mailroom::Why::refresh);
             })
-            .fail([this, one, where](const std::exception& why) {
-                if (cancelled(why)) return;
-
+            .recover([this, one, where](const std::exception& why) {
                 // A lens broken off by this visit will not arrive, so the pending mark must not stay
                 // on the rows the panel still shows.
                 if (one->lens_due()) one->judged({});
@@ -648,9 +647,9 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 failed(*modals_, filled(Lang::instance().get("error", "visit"), {talcite::fs::to_string(where)}) +
                                     "\n" + why.what());
             })
-            .finally([this, side, which] { visited(side, which); }));
-
-    kept->start();
+            .finally([this, alive = std::weak_ptr<int>{life_}, side, which] {
+                if (!alive.expired()) visited(side, which);
+            }));
 }
 
 // The shelf scan of a library folder after its listing is shown: a pool job of its own, so that a
@@ -664,9 +663,9 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
     one->shelving(true);
 
     scans_[side].emplace(
-        talcite::Promise<std::vector<shelf::Item>>{[where, on, readers, listed = std::move(listed)](auto resolve, auto) {
-            resolve(shelf::scanned(where, listed, on, readers));
-        }}
+        talcite::run(talcite::io(), [where, on, readers, listed = std::move(listed)]() -> std::vector<shelf::Item> {
+            return shelf::scanned(where, listed, on, readers);
+        })
             .here()
             .then([this, one, side, which](std::vector<shelf::Item> items) {
                 if (begun_[side] != which) return;
@@ -681,9 +680,7 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
                 scales_[side] = std::make_shared<Scales>(one, std::move(folders));
                 scales_[side]->start();
             })
-            .fail([one](const std::exception&) { one->shelving(false); }));
-
-    scans_[side]->start();
+            .recover([one](const std::exception&) { one->shelving(false); }));
 }
 
 // The lens after entering the root of a film library: an offline plan on the pool (the cache
@@ -696,7 +693,7 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
 void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on) {
     const std::size_t side = one == right_ ? 1 : 0;
 
-    dropped(lenses_[side]);
+    lenses_[side].reset();
 
     if (!on || !shelf::tidies(on->realm) || on->root.lexically_normal() != one->where().lexically_normal()) return;
 
@@ -710,15 +707,11 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
                               .then([weak](std::vector<shelf::Judgment> made) {
                                   if (const std::shared_ptr<Panel> held = weak.lock()) held->judged(std::move(made));
                               })
-                              .fail([weak](const std::exception& why) {
-                                  if (cancelled(why)) return;
-
+                              .recover([weak](const std::exception&) {
                                   // A lens that failed says nothing: the panel stays without marks,
                                   // and Alt+U shows the plan with a sentence anyway.
                                   if (const std::shared_ptr<Panel> held = weak.lock()) held->judged({});
                               }));
-
-    lenses_[side]->start();
 }
 
 // The proposal: a folder outside any library that looks like films gets a sentence in the hint
@@ -732,7 +725,7 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
 void Panels::propose(const std::shared_ptr<Panel>& one) {
     const std::size_t side = one == right_ ? 1 : 0;
 
-    dropped(proposals_[side]);
+    proposals_[side].reset();
 
     const std::string how = settings_.get<std::string>("shelf", "recognize");
 
@@ -757,8 +750,8 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
     talcite::Promise<shelf::Inspection> looked =
         known != inspections_.end()
-            ? talcite::Promise<shelf::Inspection>{[got = known->second](auto resolve, auto) { resolve(got); }}
-            : talcite::Promise<shelf::Inspection>{[where, xml](auto resolve, auto) { resolve(shelf::inspected(where, xml)); }};
+            ? talcite::ready(shelf::Inspection(known->second))
+            : talcite::run(talcite::io(), [where, xml]() -> shelf::Inspection { return shelf::inspected(where, xml); });
 
     proposals_[side].emplace(std::move(looked).here().then(
         [this, weak, side, where, how, positions](shelf::Inspection guess) -> talcite::Promise<void> {
@@ -767,7 +760,7 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
             const std::shared_ptr<Panel> held = weak.lock();
 
             if (!held || held->where() != where || guess.realm != shelf::Realm::film)
-                return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+                return talcite::ready();
 
             if (how == "auto")
                 return established(where, guess).here().then([this, where](const shelf::Library&) { revisit(where); });
@@ -777,17 +770,11 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
             tell(side, filled(said.counted(positions, "panel", "proposal"),
                               {std::to_string(positions), shortcuts_.shown(Act::tidy)}));
 
-            return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+            return talcite::ready();
         })
         // A library that could not be created (a read-only medium) says so in the hint line, without
         // a window, because with auto it would try on every entry.
-        .fail([this, side](const std::exception& why) {
-            if (cancelled(why)) return;
-
-            tell(side, why.what());
-        }));
-
-    proposals_[side]->start();
+        .recover([this, side](const std::exception& why) { tell(side, why.what()); }));
 }
 
 // "This computer" in a panel. The list of places comes from the pool (`places`) the same way as a
@@ -803,9 +790,9 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
     const std::uint64_t which = ++begun_[side];
     again_[side] = false;
 
-    dropped(kept);
-    dropped(lenses_[side]);
-    dropped(proposals_[side]);
+    kept.reset();
+    lenses_[side].reset();
+    proposals_[side].reset();
 
     scales_[side].reset();
 
@@ -822,24 +809,24 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
 
                          placed();
 
+                         // A drive whose details do not come stays as it was listed.
                          std::vector<talcite::Promise<void>> details;
 
                          for (Place& each : got)
                              if (each.group != Place::Group::folder)
-                                 details.push_back(detailed(std::move(each)).here().then([weak](Place made) {
-                                     if (const std::shared_ptr<Panel> held = weak.lock()) held->detailed(made);
-                                 }));
+                                 details.push_back(detailed(std::move(each))
+                                                       .here()
+                                                       .then([weak](Place made) {
+                                                           if (const std::shared_ptr<Panel> held = weak.lock()) held->detailed(made);
+                                                       })
+                                                       .recover([](const std::exception&) {}));
 
-                         return talcite::Promise<void>::all_settled(std::move(details));
+                         return talcite::all(std::move(details));
                      })
-                     .fail([this](const std::exception& why) {
-                         if (cancelled(why)) return;
-
-                         failed(*modals_, why.what());
-                     })
-                     .finally([this, side, which] { visited(side, which); }));
-
-    kept->start();
+                     .recover([this](const std::exception& why) { failed(*modals_, why.what()); })
+                     .finally([this, alive = std::weak_ptr<int>{life_}, side, which] {
+                         if (!alive.expired()) visited(side, which);
+                     }));
 }
 
 // Entering a remembered place, at startup and from the "Go to..." window: a place that may have
@@ -852,7 +839,7 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
     const std::size_t side = one == right_ ? 1 : 0;
 
     if (where.empty()) {
-        dropped(arrivals_[side]);
+        arrivals_[side].reset();
         expected_[side] = false;
 
         open_computer(one, {});
@@ -864,7 +851,7 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
 
     const std::uint64_t which = begun_[side];
 
-    dropped(arrivals_[side]);
+    arrivals_[side].reset();
 
     expected_[side] = true;
 
@@ -883,17 +870,13 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
                                                           {talcite::fs::to_string(where)}));
                                     }
                                 })
-                                .fail([this, side, which](const std::exception& why) { stranded(side, which, why); }));
-
-    arrivals_[side]->start();
+                                .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 }
 
 // A way to a place that failed instead of answering: the panel stops waiting and the sentence about
 // waiting goes away, as with an answer. A message appears only when this is still the panel's
 // latest way.
 void Panels::stranded(std::size_t side, std::uint64_t which, const std::exception& why) {
-    if (cancelled(why)) return;
-
     expected_[side] = false;
 
     if (begun_[side] != which) return;
@@ -989,7 +972,7 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
     const std::size_t side = one == right_ ? 1 : 0;
     const std::uint64_t which = begun_[side];
 
-    dropped(approaches_[side]);
+    approaches_[side].reset();
 
     tell(side, filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(share)}));
     expected_[side] = true;
@@ -1015,7 +998,7 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
                 } else {
                     pick_share(one, share, std::move(got.names));
                 }
-            }).fail([this, side, which](const std::exception& why) { stranded(side, which, why); }));
+            }).recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
     } else {
         approaches_[side].emplace(talcite::fs::reach(share).here().then(
             [this, one, side, which, share, waited](talcite::fs::Reached got) {
@@ -1028,10 +1011,8 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
                 if (got.refused == talcite::fs::Refused::login) ask_login(one, share, {});
                 else if (got.refused != talcite::fs::Refused::none) failed(*modals_, refusal(got.refused, share, got.told));
                 else arrive(one, got.where);
-            }).fail([this, side, which](const std::exception& why) { stranded(side, which, why); }));
+            }).recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
     }
-
-    approaches_[side]->start();
 }
 
 // The server's list of shares, in the screen list window with another title; the chosen share goes
@@ -1090,7 +1071,7 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
 
         given.user = got->user;
 
-        dropped(approaches_[side]);
+        approaches_[side].reset();
 
         tell(side, filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(given)}));
         expected_[side] = true;
@@ -1110,18 +1091,16 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
                     } else if (made.refused != talcite::fs::Refused::none) {
                         failed(*modals_, refusal(made.refused, given, made.told));
                     } else if (given.name.empty()) {
-                        tend(talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}.here().then(
+                        tend(talcite::ready().here().then(
                                  [this, one, given] { approach(one, given); }),
                              {});
                     } else {
                         arrive(one, made.where);
                     }
                 })
-                .fail([this, side, which](const std::exception& why) { stranded(side, which, why); }));
+                .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 
         talcite::fs::wiped(got->password);
-
-        approaches_[side]->start();
 
         return false;
     });
@@ -1129,34 +1108,26 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
     modals_->open(asked);
 }
 
-// An operation in the screen's care: the promise is kept, because an abandoned one would never
-// run; after it, successful or not, the panels standing in the touched folder are read again,
+// An operation in the screen's care: the promise is kept, because dropping it would cancel the
+// work; after it, successful or not, the panels standing in the touched folder are read again,
 // because half a copied file is on the disk too. The error message is left to the caller: only it
 // knows what it tried to do. An empty `touched` is an operation outside the panels' folders (saving
 // the settings): there is nothing to read again, and a panel that has not been anywhere yet also
-// has an empty path.
-//
-// `Promise` does not say whether it has finished, and that is a decision of talcite: if it did,
-// one could write "check, then act". The promise pushes instead: it marks itself finished in its
-// `finally`, and the next `tend` trims the finished ones. Not `finally` alone: a continuation that
-// removed its own promise would destroy a link in the middle of its own run.
+// has an empty path. The next `tend` lets go of the chores that have ended.
 //
 // Cancelling the tail of a chain reaches its source, so one promise is enough for both the
 // operation and its follow-up.
 void Panels::tend(talcite::Promise<void> work, std::filesystem::path touched) {
-    std::erase_if(chores_, [](const Chore& one) { return *one.done; });
+    std::erase_if(chores_, [](const talcite::Promise<void>& one) { return one.ready(); });
 
-    const auto done = std::make_shared<bool>(false);
+    chores_.push_back(std::move(work).finally(Revisit{life_, this, std::move(touched)}));
+}
 
-    talcite::Promise<void> kept = work.finally([this, touched, done] {
-        *done = true;
-
-        revisit(touched);
-    });
-
-    kept.start();
-
-    chores_.push_back(Chore{std::move(kept), done});
+// Reads the touched folder again once a chore or a step has ended, unless the screen is gone by
+// then: after a cancellation the end comes later, on the loop, when the screen may already be
+// closed.
+void Panels::Revisit::operator()() const {
+    if (!alive.expired()) panels->revisit(touched);
 }
 
 // A library removed from the list on the Libraries page stops being a library on disk too: it gets
@@ -1173,21 +1144,20 @@ void Panels::unlisted(const std::vector<shelf::Library>& before) {
 
     for (const shelf::Library& one : before)
         if (std::none_of(now.begin(), now.end(), [&one](const shelf::Library& mine) { return same(mine.root, one.root); })) {
-            work = work.then([root = one.root, json] { return shelf::forgotten(root, json); });
+            work = std::move(work).then([root = one.root, json] { return shelf::forgotten(root, json); });
             any = true;
         }
 
     if (!any) return;
 
-    library_written(work);
+    const talcite::SharedPromise<void> written = std::move(work).share();
 
-    tend(work.here()
+    library_written(written);
+
+    tend(written.view()
+             .here()
              .then([this] { visit(active_, active_->where()); })
-             .fail([this](const std::exception& why) {
-                 if (cancelled(why)) return;
-
-                 failed(*modals_, why.what());
-             }),
+             .recover([this](const std::exception& why) { failed(*modals_, why.what()); }),
          {});
 }
 
@@ -1195,15 +1165,16 @@ void Panels::unlisted(const std::vector<shelf::Library>& before) {
 // Otherwise OK in the library window followed at once by Forget would give two writes of the
 // library file on the pool at the same time, and the one that reached the disk later would win
 // rather than the one the user made later, bringing a forgotten library back. So each next write
-// waits for the previous one, successful or not (`all_settled`).
+// waits for the previous one, successful or not. The screen holds the latest write, so a write goes
+// on to the end even when the chain that reports it is dropped.
 talcite::Promise<void> Panels::after_library_writes() const {
-    if (!library_writes_.has_value()) return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
+    if (!library_writes_) return talcite::ready();
 
-    return talcite::Promise<void>::all_settled(talcite::Promise<void>{*library_writes_});
+    return library_writes_.view().recover([](const std::exception&) {});
 }
 
 // Remembers the latest library write, so that the next one waits for it.
-void Panels::library_written(const talcite::Promise<void>& write) { library_writes_.emplace(write); }
+void Panels::library_written(talcite::SharedPromise<void> write) { library_writes_ = std::move(write); }
 
 // Help under F1 is a window, not a page, so it goes the way of the options window, not of the
 // viewer: a new modal on every opening, `modals_->open`, and that is all. The panels, the menu
@@ -1246,7 +1217,7 @@ void Panels::open_library(std::filesystem::path root) {
     // The promise must be kept: the links belong to the promise returned from `then`, and when it
     // dies they die with it, as with the visits in `visits_`. The previous recognition is cancelled,
     // as there.
-    dropped(inspection_);
+    inspection_.reset();
 
     const codecs::Json json = codecs::json();
 
@@ -1277,20 +1248,19 @@ void Panels::open_library(std::filesystem::path root) {
                 set_libraries(settings_, list);
                 Menus::stored(*this);
 
-                talcite::Promise<void> written =
-                    after_library_writes().then([forgot = kept->forgotten(), value = kept->value(), root, json] {
-                        return forgot ? shelf::forgotten(root, json) : shelf::founded(value, json);
-                    });
+                const talcite::SharedPromise<void> written =
+                    after_library_writes()
+                        .then([forgot = kept->forgotten(), value = kept->value(), root, json] {
+                            return forgot ? shelf::forgotten(root, json) : shelf::founded(value, json);
+                        })
+                        .share();
 
                 library_written(written);
 
-                tend(written.here()
+                tend(written.view()
+                         .here()
                          .then([this] { visit(active_, active_->where()); })
-                         .fail([this](const std::exception& why) {
-                             if (cancelled(why)) return;
-
-                             failed(*modals_, why.what());
-                         }),
+                         .recover([this](const std::exception& why) { failed(*modals_, why.what()); }),
                      {});
 
                 return false;
@@ -1298,14 +1268,10 @@ void Panels::open_library(std::filesystem::path root) {
 
             modals_->open(dialog);
         })
-        .fail([this, root](const std::exception& why) {
-            if (cancelled(why)) return;
-
+        .recover([this, root](const std::exception& why) {
             failed(*modals_, filled(Lang::instance().get("error", "visit"), {talcite::fs::to_string(root)}) +
                                 "\n" + why.what());
         }));
-
-    inspection_->start();
 }
 
 // The card window for the item under the active panel's cursor (Command → Card..., Alt+C).
@@ -1408,35 +1374,33 @@ void Panels::open_options(std::string section) {
         // The options also concern screens the panels do not know, such as an editor
         // in the screen list. We announce the confirmation when the skin and the
         // language are there (or it is known they will not be); whoever holds the
-        // screens tunes them. Each reading reports its own trouble, and the join waits
+        // screens tunes them. Each reading reports its own trouble, so the join waits
         // for both, however they end.
-        const auto noted = [this](const std::exception& why) {
-            if (!cancelled(why)) failed(*modals_, why.what());
-        };
+        const auto noted = [this](const std::exception& why) { failed(*modals_, why.what()); };
 
-        talcite::Promise<void> dressed = skins::read(now.get<std::string>("appearance", "skin"))
-                                             .here()
-                                             .then([this](talcite::ui::Skin worn) { skin(std::move(worn)); })
-                                             .fail(noted);
+        std::vector<talcite::Promise<void>> both;
+
+        both.push_back(skins::read(now.get<std::string>("appearance", "skin"))
+                           .here()
+                           .then([this](talcite::ui::Skin worn) { skin(std::move(worn)); })
+                           .recover(noted));
 
         const std::string language = now.get<std::string>("appearance", "language");
 
-        talcite::Promise<void> worded =
-            language == spoken ? talcite::Promise<void>{[](auto resolve, auto) { resolve(); }}
-                               : Lang::instance()
-                                     .read(language)
-                                     .here()
-                                     .then([this] {
-                                         shortcuts_ = Shortcuts::read(settings_);
+        if (language != spoken)
+            both.push_back(Lang::instance()
+                               .read(language)
+                               .here()
+                               .then([this] {
+                                   shortcuts_ = Shortcuts::read(settings_);
 
-                                         rebuilt();
+                                   rebuilt();
 
-                                         for (const std::shared_ptr<Panel>& one : {left_, right_})
-                                             one->reword();
-                                     })
-                                     .fail(noted);
+                                   for (const std::shared_ptr<Panel>& one : {left_, right_}) one->reword();
+                               })
+                               .recover(noted));
 
-        tend(talcite::Promise<void>::all_settled(std::move(dressed), std::move(worded))
+        tend(talcite::all(std::move(both))
                  .here()
                  .then([this] {
                      PreferencesEvent what;
@@ -1502,7 +1466,7 @@ void Panels::open_options(std::string section) {
 
                  if (const auto kept = weak.lock()) kept->skinned(std::move(got));
              })
-             .fail([](const std::exception&) {}),
+             .recover([](const std::exception&) {}),
          {});
 
     if (voiced_.empty())
@@ -1513,7 +1477,7 @@ void Panels::open_options(std::string section) {
 
                      if (const auto kept = weak.lock()) kept->voiced(std::move(got));
                  })
-                 .fail([](const std::exception&) {}),
+                 .recover([](const std::exception&) {}),
              {});
 
     for (const talcite::Seam<shelf::Source>& one : sources_) {
@@ -1527,7 +1491,7 @@ void Panels::open_options(std::string section) {
                  .then([weak, id](shelf::Stock got) {
                      if (const auto kept = weak.lock()) kept->restated(id, std::move(got));
                  })
-                 .fail([weak, id](const std::exception&) {
+                 .recover([weak, id](const std::exception&) {
                      if (const auto kept = weak.lock()) kept->restated(id, {});
                  }),
              {});
@@ -1536,11 +1500,18 @@ void Panels::open_options(std::string section) {
 
 // Download, Refresh or Stop beside a local base on the Metadata page. One build runs at a time,
 // in the background: the panels stay free, the progress stands in the hint line (`Restocking`), and
-// a sentence there says how it ended. Stop cancels the build; the source then leaves its old base
-// as it was. The language of the metadata says which region's titles the base keeps.
+// a sentence there says how it ended. Stop lets go of the build, which cancels it; the source then
+// leaves its old base as it was. The language of the metadata says which region's titles the base
+// keeps. The build's chain lets go of itself when it settles, and so the hint line goes quiet.
 void Panels::restock(const std::string& id) {
     if (restocks_->now.has_value()) {
-        if (restocks_->now->id == id) restocks_->now->running.cancel();
+        if (restocks_->now->id != id) return;
+
+        const std::string name = restocks_->now->name;
+
+        restocks_->now.reset();
+
+        announce(filled(Lang::instance().get("stock", "stopped"), {name}));
 
         return;
     }
@@ -1558,32 +1529,26 @@ void Panels::restock(const std::string& id) {
 
     const auto progress = std::make_shared<shelf::Stocking>();
 
-    talcite::Promise<shelf::Stock> work = source.restocked(tongue, progress);
+    restocks_->now.emplace(Restock{id, name, progress, {}});
 
-    restocks_->now.emplace(Restock{id, name, progress, work});
+    restocks_->now->running =
+        source.restocked(tongue, progress)
+            .here()
+            .then([this, name](const shelf::Stock& made) {
+                restocks_->now.reset();
 
-    tend(work.here()
-             .then([this, name](const shelf::Stock& made) {
-                 restocks_->now.reset();
+                announce(filled(Lang::instance().counted(made.entries, "stock", "ready"), {name, std::to_string(made.entries)}));
+            })
+            .recover([this, name](const std::exception& why) {
+                restocks_->now.reset();
 
-                 announce(filled(Lang::instance().counted(made.entries, "stock", "ready"), {name, std::to_string(made.entries)}));
-             })
-             .fail([this, name](const std::exception& why) {
-                 restocks_->now.reset();
-
-                 const Lang& words = Lang::instance();
-
-                 announce(cancelled(why) ? filled(words.get("stock", "stopped"), {name})
-                                         : filled(words.get("stock", "failed"), {name, why.what()}));
-             }),
-         {});
+                announce(filled(Lang::instance().get("stock", "failed"), {name, why.what()}));
+            });
 }
 
 // A build still under way is cancelled, so the pool, which the program waits for at the end, is not
 // held by it.
-Panels::~Panels() {
-    if (restocks_->now.has_value()) restocks_->now->running.cancel();
-}
+Panels::~Panels() { restocks_->now.reset(); }
 
 // F2: the user menu, in usermenu.cpp.
 void Panels::open_user_menu() {
@@ -1607,11 +1572,15 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
         const std::size_t side = active_ == right_ ? 1 : 0;
 
         if (expected_[side] || begun_[side] != ended_[side]) {
-            dropped(arrivals_[side]);
-            dropped(approaches_[side]);
-            dropped(visits_[side]);
+            arrivals_[side].reset();
+            approaches_[side].reset();
+            visits_[side].reset();
 
             expected_[side] = false;
+
+            // The abandoned reading ends here for the panel, not when its listing finally gives up on
+            // the pool: a refresh asked for meanwhile goes at once.
+            visited(side, begun_[side]);
 
             if (!active_->computer() && active_->where().empty()) open_computer(active_, {});
 

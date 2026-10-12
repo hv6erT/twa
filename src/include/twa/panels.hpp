@@ -261,7 +261,7 @@ private:
 
     [[nodiscard]] talcite::Promise<void> after_library_writes() const;
 
-    void library_written(const talcite::Promise<void>& write);
+    void library_written(talcite::SharedPromise<void> write);
 
     void visited(std::size_t side, std::uint64_t which);
 
@@ -309,7 +309,7 @@ private:
     std::optional<talcite::Promise<void>> dropping_;
     std::weak_ptr<talcite::ui::Message> drop_note_;
     std::optional<talcite::Promise<void>> carrying_;
-    std::optional<talcite::Promise<void>> library_writes_;
+    talcite::SharedPromise<void> library_writes_;
     std::array<std::optional<shelf::Library>, 2> shelves_;
     std::array<std::uint64_t, 2> begun_{};
     std::array<std::uint64_t, 2> ended_{};
@@ -318,12 +318,16 @@ private:
     std::array<std::string, 2> hints_;
     bool announcing_ = false;
 
-    struct Chore {
-        talcite::Promise<void> kept;
-        std::shared_ptr<bool> done;
+    struct Revisit {
+        std::weak_ptr<int> alive;
+        Panels* panels = nullptr;
+        std::filesystem::path touched;
+
+        void operator()() const;
     };
 
-    std::vector<Chore> chores_;
+    std::vector<talcite::Promise<void>> chores_;
+    std::shared_ptr<int> life_ = std::make_shared<int>(0);
 
     struct Guard {
         std::weak_ptr<talcite::ui::Modal> window;

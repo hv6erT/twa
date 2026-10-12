@@ -458,9 +458,9 @@ TRIAL("Invitation: to disk and back, with the words apart and for the owner only
 
     second.revoked = true;
 
-    kept(root / "share", twa::codecs::json(), {first, second}).await();
+    kept(root / "share", twa::codecs::json(), {first, second}).get();
 
-    const std::vector<Invitation> back = recalled(root / "share", twa::codecs::json()).await();
+    const std::vector<Invitation> back = recalled(root / "share", twa::codecs::json()).get();
 
     same(back.size(), std::size_t{2});
     ought(back.size() == 2 && back[0] == first && back[1] == second);
@@ -479,25 +479,25 @@ TRIAL("Invitation: to disk and back, with the words apart and for the owner only
 #endif
 
     // An empty list means empty files, not missing files.
-    kept(root / "share", twa::codecs::json(), {}).await();
+    kept(root / "share", twa::codecs::json(), {}).get();
 
-    ought(recalled(root / "share", twa::codecs::json()).await().empty());
+    ought(recalled(root / "share", twa::codecs::json()).get().empty());
 }
 
 TRIAL("Invitation: without its word it comes back revoked, and a damaged file means no invitations") {
     const stdfs::path root = nooked("twa-zaproszenia-zgubione");
     const stdfs::path folder = root / "share";
 
-    ought(recalled(folder, twa::codecs::json()).await().empty());
+    ought(recalled(folder, twa::codecs::json()).get().empty());
 
     Invitation one = plain();
 
-    kept(folder, twa::codecs::json(), {one}).await();
+    kept(folder, twa::codecs::json(), {one}).get();
 
     // A lost secrets file.
     stdfs::remove(folder / "secrets.json");
 
-    std::vector<Invitation> back = recalled(folder, twa::codecs::json()).await();
+    std::vector<Invitation> back = recalled(folder, twa::codecs::json()).get();
 
     same(back.size(), std::size_t{1});
     ought(!back.empty() && back.front().revoked && back.front().code.word.empty() &&
@@ -506,27 +506,27 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
     // A damaged secrets file.
     written(folder / "secrets.json", "{ zepsute");
 
-    back = recalled(folder, twa::codecs::json()).await();
+    back = recalled(folder, twa::codecs::json()).get();
 
     ought(back.size() == 1 && back.front().revoked && back.front().code.word.empty());
 
     // A word not in base64, and the word of another invitation.
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"" + one.id + "\": \"!!\"}}");
 
-    back = recalled(folder, twa::codecs::json()).await();
+    back = recalled(folder, twa::codecs::json()).get();
 
     ought(back.size() == 1 && back.front().revoked);
 
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"inny\": \"YWJj\"}}");
 
-    back = recalled(folder, twa::codecs::json()).await();
+    back = recalled(folder, twa::codecs::json()).get();
 
     ought(back.size() == 1 && back.front().revoked);
 
     // A good word comes back, and the invitation is active again.
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"" + one.id + "\": \"YWJj\"}}");
 
-    back = recalled(folder, twa::codecs::json()).await();
+    back = recalled(folder, twa::codecs::json()).get();
 
     ought(back.size() == 1 && !back.front().revoked && back.front().code.word == "abc");
 
@@ -537,7 +537,7 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
             " {\"id\": \"" +
                 one.id + "\", \"label\": \"dddd\", \"alphabet\": \"letters\", \"media\": \"video,klingon,book\"}]}");
 
-    back = recalled(folder, twa::codecs::json()).await();
+    back = recalled(folder, twa::codecs::json()).get();
 
     same(back.size(), std::size_t{1});
     ought(back.size() == 1 && back.front().code.label == "dddd" && back.front().alphabet == Alphabet::letters &&
@@ -547,11 +547,11 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
     written(folder / "invitations.json",
             "{\"version\": 2, \"invitations\": [{\"id\": \"" + one.id + "\", \"label\": \"dddd\", \"alphabet\": \"mixed\"}]}");
 
-    ought(recalled(folder, twa::codecs::json()).await().empty());
+    ought(recalled(folder, twa::codecs::json()).get().empty());
 
     written(folder / "invitations.json", "{ zepsute");
 
-    ought(recalled(folder, twa::codecs::json()).await().empty());
+    ought(recalled(folder, twa::codecs::json()).get().empty());
 }
 
 TRIAL("Invitation: saving where a file lies is refused") {
@@ -559,7 +559,7 @@ TRIAL("Invitation: saving where a file lies is refused") {
 
     written(root / "share", "plik, nie katalog");
 
-    threw(kept(root / "share", twa::codecs::json(), {plain()}).await());
+    threw(kept(root / "share", twa::codecs::json(), {plain()}).get());
 }
 
 TRIAL("Invitation: a request in the talk goes there and back, and without a scope it is no request") {
@@ -616,11 +616,11 @@ TRIAL("Invitation: the daemon's port comes back from the file, and a file of the
     const stdfs::path root = nooked("twa-zaproszenia-port");
     const twa::codecs::Json json = twa::codecs::json();
 
-    ought(!recalled_port(root, json).await().has_value());
+    ought(!recalled_port(root, json).get().has_value());
 
-    kept_port(root, json, 41234).await();
+    kept_port(root, json, 41234).get();
 
-    const std::optional<std::uint16_t> back = recalled_port(root, json).await();
+    const std::optional<std::uint16_t> back = recalled_port(root, json).get();
 
     ought(back.has_value());
 
@@ -632,14 +632,14 @@ TRIAL("Invitation: the daemon's port comes back from the file, and a file of the
                                        "nie json"}) {
         written(root / "port.json", std::string{bad});
 
-        ought(!recalled_port(root, json).await().has_value());
+        ought(!recalled_port(root, json).get().has_value());
     }
 
     written(root / "port.json", R"({"version":1,"port":65535})");
 
-    ought(recalled_port(root, json).await() == std::optional<std::uint16_t>{65535});
+    ought(recalled_port(root, json).get() == std::optional<std::uint16_t>{65535});
 
     written(root / "port.json", R"({"version":1,"port":1})");
 
-    ought(recalled_port(root, json).await() == std::optional<std::uint16_t>{1});
+    ought(recalled_port(root, json).get() == std::optional<std::uint16_t>{1});
 }

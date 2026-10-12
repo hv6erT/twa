@@ -3403,11 +3403,11 @@ TRIAL("Screen: Alt+period switches both panels and saves, Alt+arrow walks the tr
 
 #ifdef _WIN32
     // On Windows the attribute hides a file, not a leading dot, as in Explorer and on a Samba share.
-    talcite::fs::Attributes veiled = talcite::fs::attributes(where / ".skryty").await();
+    talcite::fs::Attributes veiled = talcite::fs::attributes(where / ".skryty").get();
 
     veiled.hidden = true;
 
-    talcite::fs::attributes(where / ".skryty", veiled).await();
+    talcite::fs::attributes(where / ".skryty", veiled).get();
 #endif
 
     one.visit(one.left(), where);

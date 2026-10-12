@@ -188,7 +188,7 @@ talcite::Promise<void> kept_boxes(stdfs::path folder, codecs::Json json, std::ve
 
         open = encoded(json, Value{Object{{"version", Value{version}}, {"boxes", Value{std::move(list)}}}});
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     return talcite::fs::make_folder(folder).then(

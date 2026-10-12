@@ -58,7 +58,7 @@ struct Shown : talcite::ui::Root {
 // The options window over the given settings, with the skins and languages found on the disk.
 std::shared_ptr<twa::ui::Preferences> options(const twa::Settings& settings) {
     return std::make_shared<twa::ui::Preferences>(settings,
-                                                  twa::ui::Offers{twa::skins::all().await(), twa::Lang::named().await()});
+                                                  twa::ui::Offers{twa::skins::all().get(), twa::Lang::named().get()});
 }
 
 // The card window for the item, with the built-in settings and the XML codec of pugixml.

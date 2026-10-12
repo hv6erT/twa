@@ -175,18 +175,13 @@ std::optional<Stamp> stamp_from(const Value* one) {
 // The ledger file of a mailbox, in the program's post folder.
 stdfs::path ledger_file(const Post& post, const Mailbox& box) { return post.folder / (box.name + ".json"); }
 
-// A promise that is already resolved, to start a chain with.
-talcite::Promise<void> done() {
-    return talcite::Promise<void>{[](auto resolve, auto) { resolve(); }};
-}
-
 // Runs the plans one after another, each on its own side and with its own history, and collects
 // their entries.
 talcite::Promise<std::vector<shelf::Entry>> one_by_one(std::shared_ptr<std::vector<shelf::Plan>> plans, std::size_t at,
                                                        Post post, std::shared_ptr<shelf::Tally> tally,
                                                        std::shared_ptr<std::vector<shelf::Entry>> made) {
     if (at >= plans->size())
-        return talcite::Promise<std::vector<shelf::Entry>>{[made](auto resolve, auto) { resolve(*made); }};
+        return talcite::ready(std::vector<shelf::Entry>(*made));
 
     shelf::Plan plan = (*plans)[at];
     shelf::History history{plan.library.root, post.json};
@@ -202,16 +197,17 @@ talcite::Promise<std::vector<shelf::Entry>> one_by_one(std::shared_ptr<std::vect
 // After moving from a one-way mailbox, the files leave empty directories behind. They are removed,
 // deepest first, but never the mailbox end itself and never a directory where something is left.
 talcite::Promise<void> emptied(std::shared_ptr<std::vector<stdfs::path>> folders, std::size_t at) {
-    if (at >= folders->size()) return done();
+    if (at >= folders->size()) return talcite::ready();
 
     const stdfs::path where = (*folders)[at];
 
-    // A directory that is missing or cannot be removed stays, and the next ones go on:
-    // `all_settled`, because `fail` only looks and would not let the chain continue.
-    return talcite::Promise<void>::all_settled(talcite::fs::list(where).then(
-                                                   [where](const std::vector<talcite::fs::Entry>& inside) {
-                                                       return inside.empty() ? talcite::fs::erase(where) : done();
-                                                   }))
+    // A directory that is missing or cannot be removed stays, and the next ones go on: `recover`
+    // lets the chain continue past a failure.
+    return talcite::fs::list(where)
+        .then([where](const std::vector<talcite::fs::Entry>& inside) {
+            return inside.empty() ? talcite::fs::erase(where) : talcite::ready();
+        })
+        .recover([](const std::exception&) {})
         .then([folders, at] { return emptied(folders, at + 1); });
 }
 
@@ -687,7 +683,7 @@ talcite::Promise<Ledger> recalled(Post post, Mailbox box) {
     return talcite::fs::exists(where)
         .then([where](bool there) {
             return there ? talcite::fs::read(where)
-                         : talcite::Promise<talcite::Bytes>{[](auto resolve, auto) { resolve(talcite::Bytes{}); }};
+                         : talcite::ready(talcite::Bytes{});
         })
         .then([post = std::move(post), box = std::move(box)](const talcite::Bytes& text) {
             Ledger made{box.here, box.there, {}};
@@ -749,7 +745,7 @@ talcite::Promise<void> kept(Post post, Mailbox box, Ledger ledger) {
                                               {"there", Value{talcite::fs::stored(box.there)}},
                                               {"records", Value{std::move(records)}}}});
     } catch (...) {
-        return talcite::Promise<void>{[why = std::current_exception()](auto, auto reject) { reject(why); }};
+        return talcite::failed<void>(std::current_exception());
     }
 
     made.push_back(std::byte{'\n'});
@@ -761,7 +757,7 @@ talcite::Promise<void> kept(Post post, Mailbox box, Ledger ledger) {
         .then([one] { return one.open(); })
         .then([one, made = std::move(made)] { return one.write(made); })
         .then([one] { return one.seal(); })
-        .fail([one](const std::exception&) { one.drop(); });
+        .finally([one] { one.drop(); });
 }
 
 // A closed mailbox: its ledger goes away. If it stayed, a mailbox set up some day on the same ends
@@ -769,7 +765,7 @@ talcite::Promise<void> kept(Post post, Mailbox box, Ledger ledger) {
 talcite::Promise<void> forgotten(Post post, Mailbox box) {
     const stdfs::path where = ledger_file(post, box);
 
-    return talcite::fs::exists(where).then([where](bool there) { return there ? talcite::fs::erase(where) : done(); });
+    return talcite::fs::exists(where).then([where](bool there) { return there ? talcite::fs::erase(where) : talcite::ready(); });
 }
 
 // What is waiting: the ledger, then both ends. Into a library a one-way mailbox carries through the
@@ -797,7 +793,7 @@ talcite::Promise<Survey> surveyed(Post post, Mailbox box) {
             *here = std::move(made);
 
             if (library && box.kind == Kind::sending)
-                return talcite::Promise<Listing>{[](auto resolve, auto) { resolve(Listing{}); }};
+                return talcite::ready(Listing{});
 
             return listed(box.there, box.media);
         })
@@ -822,9 +818,8 @@ talcite::Promise<Survey> surveyed(Post post, Mailbox box) {
 talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choice> choices,
                                      std::shared_ptr<shelf::Tally> tally, std::optional<Listing> remote) {
     if (survey.library)
-        return talcite::Promise<Delivery>{[](auto, auto reject) {
-            reject(std::make_exception_ptr(std::logic_error{"A mailbox into a library delivers through the drop plan."}));
-        }};
+        return talcite::failed<Delivery>(
+            std::make_exception_ptr(std::logic_error{"A mailbox into a library delivers through the drop plan."}));
 
     if (!tally) tally = std::make_shared<shelf::Tally>();
 
@@ -839,8 +834,9 @@ talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choic
     const auto made = std::make_shared<std::vector<shelf::Entry>>();
     const auto trouble = std::make_shared<std::string>();
 
-    return talcite::Promise<void>::all_settled(
-               one_by_one(plans, 0, post, tally, made).fail([trouble](const std::exception& why) { *trouble = why.what(); }))
+    return one_by_one(plans, 0, post, tally, made)
+        .then([](const std::vector<shelf::Entry>&) {})
+        .recover([trouble](const std::exception& why) { *trouble = why.what(); })
         .then([shared, picked, result, made] {
             result->entries = *made;
 
@@ -850,7 +846,7 @@ talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choic
 
             // `pruned` does not reject: a directory that cannot be removed simply stays
             // (`emptied`).
-            return (shared->box.moving && from ? pruned(root_of(shared->box, *from), *picked) : done())
+            return (shared->box.moving && from ? pruned(root_of(shared->box, *from), *picked) : talcite::ready())
                 .then([shared] { return listed(shared->box.here, shared->box.media); });
         })
         .then([shared, remote](Listing here) {
@@ -859,9 +855,7 @@ talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choic
             // A friend's mailbox: the far end is the friend's directory, not a waiting room, and
             // the ledger remembers its forest.
             if (remote)
-                return talcite::Promise<std::pair<Listing, Listing>>{[near, remote](auto resolve, auto) {
-                    resolve(std::pair<Listing, Listing>{std::move(*near), *remote});
-                }};
+                return talcite::ready(std::pair<Listing, Listing>{std::move(*near), *remote});
 
             return listed(shared->box.there, shared->box.media).then([near](Listing there) {
                 return std::pair<Listing, Listing>{std::move(*near), std::move(there)};

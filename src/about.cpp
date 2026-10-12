@@ -86,9 +86,7 @@ public:
                              .then([this, images](std::optional<talcite::Bytes> got) {
                                  if (got) shown(talcite::figured(std::move(*got), images));
                              })
-                             .fail([](const std::exception&) {}));
-
-        reading_->start();
+                             .recover([](const std::exception&) {}));
     }
 
 private:

@@ -92,16 +92,8 @@ talcite::Promise<talcite::net::Channel> joined(talcite::net::Address where, Valu
                     if (version == nullptr || version->integer() == nullptr || *version->integer() != wire_version)
                         throw Refused{"version"};
 
-                    talcite::Promise<talcite::net::Channel> opening =
-                        talcite::net::Channel::opened(stream, shaking, cipher, shaking_patience);
-
-                    return talcite::Promise<void>::all_settled(opening).then([opening]() mutable {
-                        try {
-                            return opening.await();
-                        } catch (const std::exception&) {
-                            throw Refused{"denied"};
-                        }
-                    });
+                    return talcite::net::Channel::opened(stream, shaking, cipher, shaking_patience)
+                        .recover([](const std::exception&) -> talcite::net::Channel { throw Refused{"denied"}; });
                 });
         });
 }
@@ -184,9 +176,7 @@ struct Visit::Held {
                 if (const Value* finished = talcite::json::member(letter.head, "done"); finished != nullptr) {
                     if (at != end) throw talcite::Trouble{"The piece ended too early."};
 
-                    return talcite::Promise<talcite::Bytes>{[made = std::move(made)](auto resolve, auto) mutable {
-                        resolve(std::move(made));
-                    }};
+                    return talcite::ready(std::move(made));
                 }
 
                 const Value* told_index = talcite::json::member(letter.head, "i");
@@ -216,7 +206,7 @@ struct Visit::Held {
 talcite::Promise<Visit> Visit::made(talcite::net::Address where, Code code, std::string person,
                                     std::shared_ptr<const Agreements> agreements,
                                     talcite::Seam<talcite::CipherProvider> cipher, codecs::Json json) {
-    if (!agreements) return talcite::Promise<Visit>{[](auto, auto reject) { reject("A visit needs a way to agree on a key."); }};
+    if (!agreements) return talcite::failed<Visit>(std::make_exception_ptr(talcite::Rejected{"A visit needs a way to agree on a key."}));
 
     Value hello{Object{{"versions", Value{Array{Value{wire_version}, Value{wire_version}}}},
                        {"label", Value{code.label}},
@@ -246,7 +236,7 @@ talcite::Promise<Visit> Visit::called(talcite::net::Address where, Kin kin, std:
 talcite::Promise<std::vector<Shared>> Visit::opened(std::optional<std::string> box) const {
     const std::shared_ptr<Held> self = held_;
 
-    if (!self) return talcite::Promise<std::vector<Shared>>{[](auto, auto reject) { reject("The visit is closed."); }};
+    if (!self) return talcite::failed<std::vector<Shared>>(std::make_exception_ptr(talcite::Rejected{"The visit is closed."}));
 
     Object head{{"ask", Value{"open"}}};
 
@@ -270,10 +260,10 @@ talcite::Promise<std::vector<Shared>> Visit::opened(std::optional<std::string> b
 talcite::Promise<talcite::Bytes> Visit::read(std::uint64_t index, std::uint64_t from, std::uint64_t much) const {
     const std::shared_ptr<Held> self = held_;
 
-    if (!self) return talcite::Promise<talcite::Bytes>{[](auto, auto reject) { reject("The visit is closed."); }};
+    if (!self) return talcite::failed<talcite::Bytes>(std::make_exception_ptr(talcite::Rejected{"The visit is closed."}));
 
     if (!self->forest || index >= self->forest->size() || from > (*self->forest)[index].size || much == 0)
-        return talcite::Promise<talcite::Bytes>{[](auto, auto reject) { reject("Nothing like that to read."); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(talcite::Rejected{"Nothing like that to read."}));
 
     const std::uint64_t end = std::min((*self->forest)[index].size, from + std::min<std::uint64_t>(much, widest_read));
     const std::int64_t number = ++self->numbered;
@@ -306,7 +296,7 @@ talcite::Promise<Value> Visit::Held::asked(std::shared_ptr<Held> self, Object he
 talcite::Promise<Befriended> Visit::befriend(std::string id, talcite::Bytes half, Bearings ours) const {
     const std::shared_ptr<Held> self = held_;
 
-    if (!self) return talcite::Promise<Befriended>{[](auto, auto reject) { reject("The visit is closed."); }};
+    if (!self) return talcite::failed<Befriended>(std::make_exception_ptr(talcite::Rejected{"The visit is closed."}));
 
     Object head{{"ask", Value{"befriend"}}, {"id", Value{std::move(id)}}, {"half", Value{talcite::base64(half)}}};
 
@@ -326,7 +316,7 @@ talcite::Promise<Befriended> Visit::befriend(std::string id, talcite::Bytes half
 talcite::Promise<std::vector<std::string>> Visit::pinged(Bearings ours) const {
     const std::shared_ptr<Held> self = held_;
 
-    if (!self) return talcite::Promise<std::vector<std::string>>{[](auto, auto reject) { reject("The visit is closed."); }};
+    if (!self) return talcite::failed<std::vector<std::string>>(std::make_exception_ptr(talcite::Rejected{"The visit is closed."}));
 
     Object head{{"ask", Value{"ping"}}};
 
@@ -341,7 +331,7 @@ talcite::Promise<std::vector<std::string>> Visit::pinged(Bearings ours) const {
 talcite::Promise<void> Visit::unfriend() const {
     const std::shared_ptr<Held> self = held_;
 
-    if (!self) return talcite::Promise<void>{[](auto, auto reject) { reject("The visit is closed."); }};
+    if (!self) return talcite::failed<void>(std::make_exception_ptr(talcite::Rejected{"The visit is closed."}));
 
     return Held::asked(self, Object{{"ask", Value{"unfriend"}}}).then([](const Value&) {});
 }
@@ -351,7 +341,7 @@ talcite::Promise<void> Visit::unfriend() const {
 talcite::Promise<Value> Visit::asked(Object head) const {
     const std::shared_ptr<Held> self = held_;
 
-    if (!self) return talcite::Promise<Value>{[](auto, auto reject) { reject("The visit is closed."); }};
+    if (!self) return talcite::failed<Value>(std::make_exception_ptr(talcite::Rejected{"The visit is closed."}));
 
     return Held::asked(self, std::move(head));
 }

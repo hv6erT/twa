@@ -235,7 +235,7 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     ought(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.mkv") && stdfs::exists(taken / "Heat (1995)" / "Heat.srt"); }));
     ought(awaited(loop, [&taking] { return taking.says("Brought in 2 files"); }));
 
-    same(talcite::fs::modified(taken / "Heat (1995)" / "Heat.mkv").await(), talcite::fs::modified(given / "Heat (1995)" / "Heat.mkv").await());
+    same(talcite::fs::modified(taken / "Heat (1995)" / "Heat.mkv").get(), talcite::fs::modified(given / "Heat (1995)" / "Heat.mkv").get());
 
     // The waiting room is empty and the download order forgotten.
     ought(awaited(loop, [&taker] {

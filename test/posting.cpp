@@ -374,9 +374,9 @@ TRIAL("Mailbox on screen: a conflict is one of two sides") {
 
     // A ledger from the moment both ends were the same.
     const Post post{office.settings.where().parent_path() / "mailboxes", {}, twa::codecs::json()};
-    const Survey first = surveyed(post, box).await();
+    const Survey first = surveyed(post, box).get();
 
-    kept(post, box, advanced(first, {}, first.here, first.there)).await();
+    kept(post, box, advanced(first, {}, first.here, first.there)).get();
 
     put(office.here, "spor.txt", "tu dłużej");
     put(office.there, "spor.txt", "tam");
@@ -488,7 +488,7 @@ TRIAL("Mailbox on screen: into a library through the drop-in plan") {
 
     const twa::shelf::Library on{office.there, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film, true};
 
-    twa::shelf::founded(on, twa::codecs::json()).await();
+    twa::shelf::founded(on, twa::codecs::json()).get();
 
     put(office.here, "Heat (1995).mkv", "wideo");
 
@@ -594,9 +594,9 @@ TRIAL("Mailbox on screen: a refresh only counts") {
 
     const Mailbox box = office.opened(Kind::sending, Mode::asking);
     const Post post{office.settings.where().parent_path() / "mailboxes", {}, twa::codecs::json()};
-    const Survey first = surveyed(post, box).await();
+    const Survey first = surveyed(post, box).get();
 
-    kept(post, box, advanced(first, {}, first.here, first.there)).await();
+    kept(post, box, advanced(first, {}, first.here, first.there)).get();
 
     twa::ui::Panels one{office.settings, coded()};
 
@@ -660,7 +660,7 @@ TRIAL("Mailbox on screen: an incoming one into a library at the here end") {
 
     const twa::shelf::Library on{office.here, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film, true};
 
-    twa::shelf::founded(on, twa::codecs::json()).await();
+    twa::shelf::founded(on, twa::codecs::json()).get();
 
     put(office.there, "Heat (1995).mkv", "wideo");
 
@@ -695,7 +695,7 @@ TRIAL("Mailbox on screen: a drop in into another library does not settle the mai
     for (const stdfs::path& root : {office.there, elsewhere})
         twa::shelf::founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film, true},
                             twa::codecs::json())
-            .await();
+            .get();
 
     put(office.here, "Heat (1995).mkv", "wideo");
 
@@ -746,7 +746,7 @@ TRIAL("Mailbox on screen: closing a mailbox") {
     const Mailbox box = office.opened(Kind::sending, Mode::manual);
     const Post post{office.settings.where().parent_path() / "mailboxes", {}, twa::codecs::json()};
 
-    kept(post, box, Ledger{box.here, box.there, {}}).await();
+    kept(post, box, Ledger{box.here, box.there, {}}).get();
 
     twa::ui::Panels one{office.settings, coded()};
 
@@ -783,9 +783,9 @@ TRIAL("Mailbox on screen: a conflict in an outgoing one has one side") {
 
     const Mailbox box = office.opened(Kind::sending, Mode::asking);
     const Post post{office.settings.where().parent_path() / "mailboxes", {}, twa::codecs::json()};
-    const Survey first = surveyed(post, box).await();
+    const Survey first = surveyed(post, box).get();
 
-    kept(post, box, advanced(first, {}, first.here, first.there)).await();
+    kept(post, box, advanced(first, {}, first.here, first.there)).get();
 
     put(office.here, "spor.txt", "tu dłużej");
     put(office.there, "spor.txt", "tam");

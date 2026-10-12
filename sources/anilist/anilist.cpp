@@ -291,7 +291,7 @@ public:
     // nothing.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue) override {
         if (!suits(wanted.kind) || wanted.title.empty())
-            return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+            return talcite::ready(std::vector<Candidate>{});
 
         const std::string query = "query ($search: String) { Page(perPage: " + std::to_string(found_most) +
                                   ") { media(search: $search, type: ANIME, sort: SEARCH_MATCH) { " + std::string{fields} + " } } }";
@@ -315,7 +315,7 @@ public:
                                                    : mal != ids.end()   ? whole(mal->second)
                                                                         : std::nullopt;
 
-        if (!number) return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+        if (!number) return talcite::ready(std::vector<Candidate>{});
 
         const std::string by = anilist != ids.end() ? "id" : "idMal";
         const std::string query = "query ($id: Int) { Media(" + by + ": $id, type: ANIME) { " + std::string{fields} + " } }";
@@ -334,7 +334,7 @@ public:
         const std::optional<std::int64_t> number = whole(one.id);
 
         if (!number)
-            return talcite::Promise<Card>{[](auto, auto reject) { reject(std::make_exception_ptr(broken("The AniList id is not a number."))); }};
+            return talcite::failed<Card>(std::make_exception_ptr(broken("The AniList id is not a number.")));
 
         const std::string query = "query ($id: Int) { Media(id: $id, type: ANIME) { " + std::string{fields} +
                                   " characters(sort: [ROLE, RELEVANCE], perPage: " + std::to_string(cast_most) +
@@ -359,9 +359,7 @@ public:
         const std::optional<std::string> path = filed(one.poster);
 
         if (!path)
-            return talcite::Promise<talcite::Bytes>{[](auto, auto reject) {
-                reject(std::make_exception_ptr(broken("The poster address does not belong to AniList.")));
-            }};
+            return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("The poster address does not belong to AniList.")));
 
         return queue_.pulled(kit::requested(image_host, *path)).then([](talcite::net::Response got) {
             if (got.status != 200) throw kit::answered("AniList", got.status);

@@ -372,7 +372,7 @@ public:
     // that finds nothing, then fetches the hits and keeps those of the wanted kind.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(shelf::Identity wanted, Tongue tongue) override {
         if ((wanted.kind != Kind::movie && wanted.kind != Kind::series) || wanted.title.empty())
-            return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+            return talcite::ready(std::vector<Candidate>{});
 
         const std::vector<std::string> spoken_in = languages(tongue);
         const std::string first = spoken_in.front();
@@ -383,7 +383,7 @@ public:
                 std::vector<std::string> ids = found_ids(got);
 
                 if (!ids.empty() || first == "en")
-                    return talcite::Promise<std::vector<std::string>>{[ids](auto resolve, auto) { resolve(ids); }};
+                    return talcite::ready(std::vector<std::string>(ids));
 
                 return self->asked(search_target(wanted.title, "en")).then([](const json::Value& again) {
                     return found_ids(again);
@@ -392,7 +392,7 @@ public:
             .then([self, wanted, spoken_in, source = std::string{id()}](
                       const std::vector<std::string>& ids) -> talcite::Promise<std::vector<Candidate>> {
                 if (ids.empty())
-                    return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{}); }};
+                    return talcite::ready(std::vector<Candidate>{});
 
                 return self->asked(entities_target(ids, "labels|claims", spoken_in))
                     .then([ids, wanted, spoken_in, source](const json::Value& got) {
@@ -448,7 +448,7 @@ public:
         const std::string* id = kit::known_as(known, "wikidata");
 
         if (id == nullptr)
-            return talcite::Promise<shelf::Description>{[](auto resolve, auto) { resolve(shelf::Description{}); }};
+            return talcite::ready(shelf::Description{});
 
         const std::vector<std::string> spoken_in = languages(tongue);
         const auto self = shared_from_this();
@@ -466,8 +466,7 @@ public:
 
     // Wikidata has no posters, so asking for one always rejects.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(broken("Wikidata has no posters."))); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(broken("Wikidata has no posters.")));
     }
 
 private:
@@ -488,7 +487,7 @@ private:
             wanted.emplace_back(trait, std::move(these));
         }
 
-        if (all.empty()) return talcite::Promise<shelf::Description>{[](auto resolve, auto) { resolve(shelf::Description{}); }};
+        if (all.empty()) return talcite::ready(shelf::Description{});
 
         return asked(entities_target(all, "labels", spoken_in)).then([wanted, spoken_in](const json::Value& named) {
             const json::Value& entities = entities_of(named);

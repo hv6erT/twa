@@ -91,7 +91,7 @@ struct Ground {
     explicit Ground(std::string_view name)
         : root(nooked(std::string{name} + "-lib")), down(nooked(std::string{name} + "-dl")),
           on{root, Layout::jellyfin, Realm::film, true} {
-        founded(on, twa::codecs::json()).await();
+        founded(on, twa::codecs::json()).get();
     }
 };
 
@@ -166,24 +166,23 @@ public:
 
     // Always finds Heat.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
-        return talcite::Promise<std::vector<Candidate>>{[](auto resolve, auto) { resolve(std::vector<Candidate>{heat()}); }};
+        return talcite::ready(std::vector<Candidate>{heat()});
     }
 
     // The details add an outline, which shows that they arrived before execution (`readied`).
     [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::Promise<Card>{[one](auto resolve, auto) {
+        return talcite::run(talcite::io(), [one]() -> Card {
             Card made = one.card;
 
             made.description.set(Trait::outline, Value{std::string{"Ze szczegółów."}});
 
-            resolve(made);
-        }};
+            return made;
+        });
     }
 
     // Has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
-        return talcite::Promise<talcite::Bytes>{
-            [](auto, auto reject) { reject(std::make_exception_ptr(std::runtime_error{"No posters here."})); }};
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
     }
 };
 
@@ -219,7 +218,7 @@ TRIAL("Drop in: a well-named film goes to its place in the layout, with subtitle
     const stdfs::path video = put(ground.down, "Heat (1995).mkv");
     const stdfs::path subs = put(ground.down, "Heat (1995).pl.srt");
 
-    const Plan plan = dropped(ground.on, {video}, ground.root, true, coded()).await();
+    const Plan plan = dropped(ground.on, {video}, ground.root, true, coded()).get();
 
     ought(plan.cause == Cause::drop);
     ought(plan.moving);
@@ -247,18 +246,18 @@ TRIAL("Drop in: the room counts copies, not a move within the volume, and the sp
 
     const stdfs::path video = put(ground.down, "Heat (1995).mkv", std::string(4096, 'x'));
 
-    const Plan copied = dropped(ground.on, {video}, ground.root, false, coded()).await();
+    const Plan copied = dropped(ground.on, {video}, ground.root, false, coded()).get();
 
-    ought(!roomed(copied, 0).await().has_value());
+    ought(!roomed(copied, 0).get().has_value());
 
-    const std::optional<Shortage> short_of = roomed(copied, std::uintmax_t{1} << 62).await();
+    const std::optional<Shortage> short_of = roomed(copied, std::uintmax_t{1} << 62).get();
 
     ought(short_of.has_value());
     same(short_of ? short_of->needed : 0, std::uintmax_t{4096});
 
-    const Plan moved = dropped(ground.on, {video}, ground.root, true, coded()).await();
+    const Plan moved = dropped(ground.on, {video}, ground.root, true, coded()).get();
 
-    ought(!roomed(moved, std::uintmax_t{1} << 62).await().has_value());
+    ought(!roomed(moved, std::uintmax_t{1} << 62).get().has_value());
 }
 
 // A folder with one film goes whole, but file by file: the video and its companions under the name
@@ -272,7 +271,7 @@ TRIAL("Drop in: a folder with one film comes file by file, a subfolder before it
     const stdfs::path inner = put(folder, "Subs/en.srt");
     const stdfs::path cover = put(folder, "cover.jpg");
 
-    const Plan plan = dropped(ground.on, {folder}, ground.root, false, coded()).await();
+    const Plan plan = dropped(ground.on, {folder}, ground.root, false, coded()).get();
 
     const Placement& one = from(plan, folder);
 
@@ -304,7 +303,7 @@ TRIAL("Drop in: discs CD1 and CD2 become parts of the film") {
     const stdfs::path sample = put(folder, "CD2/proba.txt");
     const stdfs::path cover = put(folder, "folder.jpg");
 
-    const Plan plan = dropped(ground.on, {folder}, ground.root, false, coded()).await();
+    const Plan plan = dropped(ground.on, {folder}, ground.root, false, coded()).get();
 
     const Placement& one = from(plan, folder);
 
@@ -344,7 +343,7 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
     put(ground.down, "notes.md");
     put(ground.down, "Dziwny.srt");
 
-    const Plan plan = dropped(ground.on, {video, subs, notes, odd}, ground.root / "Nowe", false, coded()).await();
+    const Plan plan = dropped(ground.on, {video, subs, notes, odd}, ground.root / "Nowe", false, coded()).get();
 
     same(plan.into, pathed("Nowe"));
     same(plan.placements.size(), std::size_t{3});
@@ -372,7 +371,7 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
     put(bag, "a.mkv");
     put(bag, "b.mkv");
 
-    const Plan bagged = dropped(ground.on, {bag}, ground.root, false, coded()).await();
+    const Plan bagged = dropped(ground.on, {bag}, ground.root, false, coded()).get();
 
     ought(bagged.placements.front().standing == Standing::unknown);
     ought(!bagged.placements.front().recognition.has_value());
@@ -382,13 +381,13 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
     const stdfs::path note = put(ground.down, "list.txt");
     const stdfs::path twin = put(ground.down, "list.md");
 
-    same(dropped(ground.on, {note, twin}, ground.root, false, coded()).await().placements.size(), std::size_t{2});
+    same(dropped(ground.on, {note, twin}, ground.root, false, coded()).get().placements.size(), std::size_t{2});
 
     // A series folder without a year that the library does not have is a series to confirm: it goes
     // as it is, but with recognition and its episodes.
     const stdfs::path episode = put(ground.down, "Serial/Serial.S01E01.mkv").parent_path();
 
-    const Plan series = dropped(ground.on, {episode}, ground.root, false, coded()).await();
+    const Plan series = dropped(ground.on, {episode}, ground.root, false, coded()).get();
 
     same(series.placements.front().standing, Standing::doubtful);
     same(series.placements.front().recognition->identity.kind, Kind::series);
@@ -409,7 +408,7 @@ TRIAL("Drop in: a taken target and two identical targets are clashes") {
     const stdfs::path one = put(ground.down, "a/x.txt");
     const stdfs::path two = put(ground.down, "b/x.txt");
 
-    const Plan plan = dropped(ground.on, {video, one, two}, ground.root, false, coded()).await();
+    const Plan plan = dropped(ground.on, {video, one, two}, ground.root, false, coded()).get();
 
     ought(from(plan, video).standing == Standing::clashing);
     ought(from(plan, one).standing == Standing::clashing);
@@ -421,12 +420,12 @@ TRIAL("Drop in: a taken target and two identical targets are clashes") {
 
     const stdfs::path old = put(ground.down, "Stary/a.txt").parent_path();
 
-    const Plan twice = dropped(ground.on, {old}, ground.root, false, coded()).await();
+    const Plan twice = dropped(ground.on, {old}, ground.root, false, coded()).get();
 
     ought(twice.placements.front().standing == Standing::clashing);
     same(twice.clashes.size(), std::size_t{1});
 
-    const Plan clear = dropped(ground.on, {one}, ground.root, false, coded()).await();
+    const Plan clear = dropped(ground.on, {one}, ground.root, false, coded()).get();
 
     ought(clear.placements.front().standing == Standing::unknown);
     ought(clear.clashes.empty());
@@ -439,11 +438,11 @@ TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is")
 
     const stdfs::path video = put(ground.down, "heat.1995.1080p.mkv");
 
-    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).await();
+    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).get();
 
     plan.placements.front().candidates = {Ranked{heat(), 1.0}};
 
-    const Plan picked = chosen(plan, 0, 0).await();
+    const Plan picked = chosen(plan, 0, 0).get();
 
     const Placement& one = picked.placements.front();
 
@@ -452,7 +451,7 @@ TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is")
     ought(has(one.steps, Brought{video, pathed("Heat (1995)/Heat (1995).mkv"), false}));
     ought(std::holds_alternative<Wrote>(one.steps.back()));
 
-    const Plan none = chosen(plan, 0, std::nullopt).await();
+    const Plan none = chosen(plan, 0, std::nullopt).get();
 
     ought(none.placements.front().standing == Standing::doubtful);
     same(none.placements.front().steps,
@@ -461,11 +460,11 @@ TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is")
     // A candidate for something that is not a film has nothing to arrange: it stays as it is.
     const stdfs::path notes = put(ground.down, "notes.txt");
 
-    Plan other = dropped(ground.on, {notes}, ground.root, false, coded()).await();
+    Plan other = dropped(ground.on, {notes}, ground.root, false, coded()).get();
 
     other.placements.front().candidates = {Ranked{heat(), 1.0}};
 
-    const Plan kept = chosen(other, 0, 0).await();
+    const Plan kept = chosen(other, 0, 0).get();
 
     ought(kept.placements.front().standing == Standing::unknown);
     same(kept.placements.front().steps, (std::vector<Step>{Brought{notes, pathed("notes.txt"), false}}));
@@ -481,12 +480,12 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
     put(ground.down, "Heat (1995).mkv", "wideo");
     put(ground.down, "Heat (1995).pl.srt", "napisy");
 
-    const Plan first = ticked(dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).await());
+    const Plan first = ticked(dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).get());
 
-    ought(carried(chronicle(ground.root), first, {}, coded()).await().has_value());
+    ought(carried(chronicle(ground.root), first, {}, coded()).get().has_value());
     ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
 
-    const Plan again = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, true, coded()).await();
+    const Plan again = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, true, coded()).get();
     const Placement& same_one = again.placements.front();
 
     ought(same_one.standing == Standing::tidy);
@@ -497,7 +496,7 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
     // A new subtitle beside it: only that one comes, and the folder is not made again.
     const stdfs::path english = put(ground.down, "Heat (1995).en.srt", "angielskie");
 
-    const Plan more = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).await();
+    const Plan more = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).get();
     const Placement& added = more.placements.front();
 
     ought(added.standing == Standing::certain);
@@ -505,7 +504,7 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
     same(added.steps, (std::vector<Step>{Brought{english, pathed("Heat (1995)/Heat (1995).en.srt"), false}}));
     ought(more.clashes.empty());
 
-    ought(carried(chronicle(ground.root), ticked(more), {}, coded()).await().has_value());
+    ought(carried(chronicle(ground.root), ticked(more), {}, coded()).get().has_value());
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).en.srt"), std::string{"angielskie"});
     same(inside(ground.down / "Heat (1995).mkv"), std::string{"wideo"});
 }
@@ -522,7 +521,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
     const stdfs::path heat = put(ground.down, "Heat (1995).mkv", std::string(1u << 20, 'h'));
     const stdfs::path alien = put(ground.down, "Alien (1979).mkv", std::string(1u << 20, 'a'));
 
-    const Plan plan = dropped(ground.on, {heat, alien}, ground.root, false, coded()).await();
+    const Plan plan = dropped(ground.on, {heat, alien}, ground.root, false, coded()).get();
 
     const Placement& twin = from(plan, heat);
 
@@ -560,7 +559,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
     modals->close();
     settled(loop);
 
-    ought(carried(chronicle(ground.root), ticked(plan), {}, coded()).await().has_value());
+    ought(carried(chronicle(ground.root), ticked(plan), {}, coded()).get().has_value());
     ought(!there(ground.root / "Heat (1995)"));
     ought(there(ground.root / "Alien (1979)" / "Alien (1979).mkv"));
 }
@@ -579,11 +578,11 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
     const stdfs::path video = put(ground.down, "heat.1995.1080p.mkv", "nowe");
     const stdfs::path subs = put(ground.down, "heat.1995.1080p.pl.srt", "nowe napisy");
 
-    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).await();
+    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).get();
 
     plan.placements.front().candidates = {Ranked{heat(), 1.0}};
 
-    const Plan beside = chosen(plan, 0, 0).await();
+    const Plan beside = chosen(plan, 0, 0).get();
     const Placement& one = beside.placements.front();
 
     ought(one.standing == Standing::doubtful);
@@ -594,7 +593,7 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
     ought(!has(one.steps, Made{pathed("Heat (1995)")}));
     ought(beside.clashes.empty());
 
-    const Plan instead = rivaled(beside, 0, Rivalry::replace).await();
+    const Plan instead = rivaled(beside, 0, Rivalry::replace).get();
     const Placement& other = instead.placements.front();
 
     ought(other.standing == Standing::doubtful);
@@ -606,9 +605,9 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
     ought(instead.clashes.empty());
 
     // Back to "beside", and carried out: both versions stand in the folder.
-    const Plan back = rivaled(instead, 0, Rivalry::version).await();
+    const Plan back = rivaled(instead, 0, Rivalry::version).get();
 
-    const std::optional<Entry> entry = carried(chronicle(ground.root), ticked(back), {}, coded()).await();
+    const std::optional<Entry> entry = carried(chronicle(ground.root), ticked(back), {}, coded()).get();
 
     ought(entry.has_value());
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
@@ -623,21 +622,21 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
 
     const stdfs::path newer = put(fresh.down, "heat.1995.2160p.mkv", "nowe");
 
-    Plan drop = dropped(fresh.on, {newer}, fresh.root, false, coded()).await();
+    Plan drop = dropped(fresh.on, {newer}, fresh.root, false, coded()).get();
 
     drop.placements.front().candidates = {Ranked{heat(), 1.0}};
 
-    const Plan replaced = rivaled(chosen(drop, 0, 0).await(), 0, Rivalry::replace).await();
+    const Plan replaced = rivaled(chosen(drop, 0, 0).get(), 0, Rivalry::replace).get();
 
-    const std::optional<Entry> done = carried(chronicle(fresh.root), ticked(replaced), {}, coded()).await();
+    const std::optional<Entry> done = carried(chronicle(fresh.root), ticked(replaced), {}, coded()).get();
 
     ought(done.has_value());
     ought(done->missed.empty());
     same(inside(fresh.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"nowe"});
 
-    const Plan undo = reversed(chronicle(fresh.root), *done).await();
+    const Plan undo = reversed(chronicle(fresh.root), *done).get();
 
-    ought(carried(chronicle(fresh.root), undo, {}, coded()).await().has_value());
+    ought(carried(chronicle(fresh.root), undo, {}, coded()).get().has_value());
     same(inside(fresh.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
 }
 
@@ -654,7 +653,7 @@ TRIAL("Drop in: another version waits in the list, and its choices place it or s
 
     const stdfs::path video = put(ground.down, "heat.1995.1080p.mkv", "nowe");
 
-    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).await();
+    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).get();
 
     plan.placements.front().candidates = {Ranked{heat(), 1.0}};
 
@@ -665,7 +664,7 @@ TRIAL("Drop in: another version waits in the list, and its choices place it or s
     top.children().add(modals);
     (void)top.render({{0, 0}, {120, 40}});
 
-    const auto window = std::make_shared<twa::ui::PlanDialog>(chosen(plan, 0, 0).await());
+    const auto window = std::make_shared<twa::ui::PlanDialog>(chosen(plan, 0, 0).get());
 
     modals->open(window);
 
@@ -722,9 +721,9 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
 
     put(folder, "Subs/en.srt", "napisy");
 
-    const Plan plan = ticked(dropped(ground.on, {folder}, ground.root, true, coded()).await());
+    const Plan plan = ticked(dropped(ground.on, {folder}, ground.root, true, coded()).get());
 
-    const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).await();
+    const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).get();
 
     ought(entry.has_value());
     ought(entry->cause == Cause::drop);
@@ -734,15 +733,15 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
     same(inside(ground.root / "Alien (1979)" / "Subs" / "en.srt"), std::string{"napisy"});
     ought(!there(folder));
 
-    const std::vector<Entry> read = chronicle(ground.root).entries().await();
+    const std::vector<Entry> read = chronicle(ground.root).entries().get();
 
     ought(has(read.back().steps, Brought{video, pathed("Alien (1979)/Alien (1979).mkv"), true}));
 
     const stdfs::path kept = put(ground.down, "Heat (1995).mkv", "kopia");
 
-    const Plan copy = ticked(dropped(ground.on, {kept}, ground.root, false, coded()).await());
+    const Plan copy = ticked(dropped(ground.on, {kept}, ground.root, false, coded()).get());
 
-    ought(carried(chronicle(ground.root), copy, {}, coded()).await().has_value());
+    ought(carried(chronicle(ground.root), copy, {}, coded()).get().has_value());
     same(inside(kept), std::string{"kopia"});
 
     // F5 of an empty folder: it is made in the library and the source stays; cleaning up follows F6 only.
@@ -750,9 +749,9 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
 
     stdfs::create_directories(ground.down / "Pusty", why);
 
-    const Plan empty = ticked(dropped(ground.on, {ground.down / "Pusty"}, ground.root, false, coded()).await());
+    const Plan empty = ticked(dropped(ground.on, {ground.down / "Pusty"}, ground.root, false, coded()).get());
 
-    ought(carried(chronicle(ground.root), empty, {}, coded()).await().has_value());
+    ought(carried(chronicle(ground.root), empty, {}, coded()).get().has_value());
     ought(there(ground.down / "Pusty"));
     ought(stdfs::is_directory(ground.root / "Pusty"));
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"kopia"});
@@ -765,11 +764,11 @@ TRIAL("Drop in: a target taken at execution time is skipped, the source stays") 
 
     const stdfs::path video = put(ground.down, "notes.txt", "moje");
 
-    const Plan plan = ticked(dropped(ground.on, {video}, ground.root, true, coded()).await());
+    const Plan plan = ticked(dropped(ground.on, {video}, ground.root, true, coded()).get());
 
     put(ground.root, "notes.txt", "cudze");
 
-    const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).await();
+    const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).get();
 
     ought(entry.has_value());
     ought(entry->steps.empty());
@@ -786,13 +785,13 @@ TRIAL("Drop in: undo puts what was brought into the trash, the source after F5 s
     const stdfs::path video = put(ground.down, "Heat (1995).mkv", "wideo");
     const stdfs::path subs = put(ground.down, "Heat (1995).srt", "napisy");
 
-    const Plan plan = ticked(dropped(ground.on, {video}, ground.root, false, coded()).await());
+    const Plan plan = ticked(dropped(ground.on, {video}, ground.root, false, coded()).get());
 
-    const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).await();
+    const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).get();
 
     ought(entry.has_value());
 
-    const Plan back = reversed(chronicle(ground.root), *entry).await();
+    const Plan back = reversed(chronicle(ground.root), *entry).get();
 
     same(back.placements.size(), std::size_t{1});
 
@@ -804,7 +803,7 @@ TRIAL("Drop in: undo puts what was brought into the trash, the source after F5 s
     ought(has(one.steps, Trashed{pathed("Heat (1995)/Heat (1995).srt")}));
     same(one.steps.back(), Step{Trashed{pathed("Heat (1995)")}});
 
-    const std::optional<Entry> undone = carried(chronicle(ground.root), back, {}, coded()).await();
+    const std::optional<Entry> undone = carried(chronicle(ground.root), back, {}, coded()).get();
 
     ought(undone.has_value());
     ought(undone->missed.empty());
@@ -829,8 +828,8 @@ TRIAL("Drop in: matching does not touch the library's memory of choices") {
     search.sources.push_back(talcite::Seam<Source>{std::make_shared<Answering>()});
     search.tongue = Tongue{"pl-PL", "en-US"};
 
-    const Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).await();
-    const Plan got = matched(plan, search, twa::codecs::json()).await();
+    const Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).get();
+    const Plan got = matched(plan, search, twa::codecs::json()).get();
 
     same(got.placements.front().candidates.size(), std::size_t{1});
     same(inside(ground.root / ".twa" / "matches.json"), memory);
@@ -1083,7 +1082,7 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
     {
         const stdfs::path books = nooked("twa-wrzut-ksiazki");
 
-        founded(Library{books, Layout::neutral, Realm::book, true}, twa::codecs::json()).await();
+        founded(Library{books, Layout::neutral, Realm::book, true}, twa::codecs::json()).get();
 
         twa::Settings settings;
 
@@ -1151,7 +1150,7 @@ TRIAL("Drop in: the window has its own groups, ticks all but clashes, and offers
     const stdfs::path notes = put(ground.down, "notes.txt");
     const stdfs::path taken = put(ground.down, "Zajety/a.txt").parent_path();
 
-    Plan plan = dropped(ground.on, {folder, doubtful, notes, taken}, ground.root, false, coded()).await();
+    Plan plan = dropped(ground.on, {folder, doubtful, notes, taken}, ground.root, false, coded()).get();
 
     for (Placement& one : plan.placements) {
         // A poster from `incoming` and a new NFO arrive, as rows with only a right side.
@@ -1294,7 +1293,7 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     const stdfs::path upper = put(ground.down, "Heat (1995).mkv");
     const stdfs::path lower = put(ground.down, "inne/heat (1995).mkv");
 
-    const Plan both = dropped(ground.on, {upper, lower}, ground.root, false, coded()).await();
+    const Plan both = dropped(ground.on, {upper, lower}, ground.root, false, coded()).get();
 
     ought(from(both, upper).standing == Standing::clashing);
     ought(from(both, lower).standing == Standing::clashing);
@@ -1303,7 +1302,7 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     const stdfs::path video = put(folder, "Alien.1979.mkv");
     const stdfs::path loose = put(ground.down, "Rocky (1976) {tmdb-1366}.mkv");
 
-    const Plan marked = dropped(ground.on, {folder, loose}, ground.root, false, coded()).await();
+    const Plan marked = dropped(ground.on, {folder, loose}, ground.root, false, coded()).get();
 
     same(from(marked, folder).to, pathed("Alien (1979) [imdbid=tt0078748]"));
     ought(has(from(marked, folder).steps,
@@ -1323,7 +1322,7 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
     const stdfs::path root = nooked("twa-wrzut-muzyka-lib");
     const stdfs::path down = nooked("twa-wrzut-muzyka-dl");
 
-    founded(Library{root, Layout::jellyfin, Realm::music, true}, twa::codecs::json()).await();
+    founded(Library{root, Layout::jellyfin, Realm::music, true}, twa::codecs::json()).get();
 
     put(down, "Album (1999)/1 - Song.flac", "dzwiek");
 

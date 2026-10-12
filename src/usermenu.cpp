@@ -26,7 +26,6 @@
 #include "dialogs.hpp"
 #include "shell.hpp"
 #include "bars.hpp"
-#include "promises.hpp"
 
 
 // F2: the user menu. The file is read every time: people edit it by hand and should see the change
@@ -72,7 +71,7 @@ struct Run {
 // and does not accept a stream. An empty chunk is the end of the stream.
 talcite::Promise<void> drained(std::shared_ptr<Run> run) {
     return run->child.read(1 << 16).then([run](talcite::Bytes got) -> talcite::Promise<void> {
-        if (got.empty()) return talcite::Promise<void>{[](auto done, talcite::Reject) { done(); }};
+        if (got.empty()) return talcite::ready();
 
         run->got.insert(run->got.end(), got.begin(), got.end());
 
@@ -117,9 +116,7 @@ void Panels::UserMenu::open(Panels& panels) {
                     })
                     .here()
                     .then([&panels, where](talcite::Bytes bytes) { offered(panels, where, bytes); })
-                    .fail([&panels, where](const std::exception& why) {
-                        if (cancelled(why)) return;
-
+                    .recover([&panels, where](const std::exception& why) {
                         failed(*panels.modals_,
                                filled(Lang::instance().get("error", "handbook"), {talcite::fs::to_string(where)}) + "\n" +
                                    why.what());
@@ -322,11 +319,7 @@ void Panels::UserMenu::ran(Panels& panels, const Handbook::Command& one, const A
 
                             panels.revisit(where);
                         })
-                        .fail([&panels](const std::exception& why) {
-                            if (cancelled(why)) return;
-
-                            failed(*panels.modals_, why.what());
-                        }),
+                        .recover([&panels](const std::exception& why) { failed(*panels.modals_, why.what()); }),
                     {});
 
         return;
@@ -352,31 +345,26 @@ void Panels::UserMenu::ran(Panels& panels, const Handbook::Command& one, const A
             .then([run] { return run->child.wait(); })
             .then([run](talcite::Exit exit) { run->exit = exit; });
 
-    panels.tend(what.here()
-            .then([&panels, run, title] {
-                cleared(run->script);
+    // The script goes away whatever the ending, also when the screen gives the run up.
+    panels.tend(std::move(what)
+                    .here()
+                    .then([&panels, run, title] {
+                        if (run->exit.code != 0) {
+                            const std::string tail =
+                                "\n" + filled(Lang::instance().get("handbook", "code"), {std::to_string(run->exit.code)}) + "\n";
 
-                if (run->exit.code != 0) {
-                    const std::string tail =
-                        "\n" + filled(Lang::instance().get("handbook", "code"), {std::to_string(run->exit.code)}) + "\n";
+                            const talcite::Bytes told = talcite::bytes(tail);
 
-                    const talcite::Bytes told = talcite::bytes(tail);
+                            run->got.insert(run->got.end(), told.begin(), told.end());
+                        }
 
-                    run->got.insert(run->got.end(), told.begin(), told.end());
-                }
+                        OutputEvent shown{title, std::move(run->got)};
 
-                OutputEvent shown{title, std::move(run->got)};
-
-                (void)panels.trigger(shown);
-            })
-            .fail([&panels, run](const std::exception& why) {
-                cleared(run->script);
-
-                if (cancelled(why)) return;
-
-                failed(*panels.modals_, why.what());
-            }),
-         where);
+                        (void)panels.trigger(shown);
+                    })
+                    .recover([&panels](const std::exception& why) { failed(*panels.modals_, why.what()); })
+                    .finally([run] { cleared(run->script); }),
+                where);
 }
 
 }
