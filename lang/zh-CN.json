@@ -318,6 +318,14 @@
     "extension": "扩展名",
     "size": "大小",
     "written": "修改时间",
+    "card": {
+      "title": "标题",
+      "year": "年份",
+      "genre": "类型",
+      "runtime": "片长",
+      "rated": "分级",
+      "state": "状态"
+    },
     "none": "不排序",
     "runnable": {
       "text": "可执行文件优先(F)",

@@ -1,10 +1,12 @@
 #include "twa/panel.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <iterator>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -29,6 +31,38 @@ namespace stdfs = std::filesystem;
 
 using talcite::fs::Entry;
 using talcite::fs::Kind;
+
+// How urgent a state of the lens is, the most urgent first: collision, to confirm, unknown, certain,
+// tidy. A row with several items takes the most urgent one, and the order by state follows it.
+int urgency(shelf::Standing one) {
+    switch (one) {
+        case shelf::Standing::clashing: return 0;
+        case shelf::Standing::doubtful: return 1;
+        case shelf::Standing::unknown: return 2;
+        case shelf::Standing::certain: return 3;
+        case shelf::Standing::tidy: return 4;
+    }
+
+    return 4;
+}
+
+// The values of the entries of one directory for an order by the card, by name, computed by the
+// panel before the sort (`Panel::ordered`), since only the panel knows the items and the lens.
+class Faces final : public Facets {
+public:
+    // The value of the entry with this name.
+    void put(std::string name, Facet one) { held_.insert_or_assign(std::move(name), std::move(one)); }
+
+    // The value of an entry; an entry the panel gave nothing for is no item.
+    [[nodiscard]] Facet faceted(const Entry& one, Order) const override {
+        const auto found = held_.find(talcite::fs::to_string(one.where.filename()));
+
+        return found == held_.end() ? Facet{} : found->second;
+    }
+
+private:
+    std::unordered_map<std::string, Facet> held_;
+};
 
 // The bottom edge of the frame, as in Midnight Commander (display_total_marked_size): "1,234 in 3
 // files" in the middle when something is marked, empty when nothing is. Directories count as
@@ -370,7 +404,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // from C:\ to D:\ other than the command line, which does not take drive letters.
     upward_ = !where_.empty();
 
-    sorted(given.begin(), given.end(), sort_);
+    ordered(given.begin(), given.end());
 
     if (upward_) {
         Entry up;
@@ -406,6 +440,9 @@ void Panel::shelve(std::vector<shelf::Item> items) {
     placed_.clear();
 
     for (std::size_t at = 0; at < items_.size(); ++at) placed_.emplace(items_[at].path, at);
+
+    // The cards have come: an order by the card can only now be kept.
+    if (carded(sort_.order) && !whole_.empty()) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
 
     sift();
 }
@@ -639,9 +676,69 @@ void Panel::sort(Sort given) {
 
     if (whole_.empty()) return;
 
-    sorted(whole_.begin() + (upward_ ? 1 : 0), whole_.end(), sort_);
+    ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
 
     sift();
+}
+
+// Sorts entries of the directory by the panel's order. An order by the card gets the value of every
+// entry from what the panel shows in that column: the title and the year of the candidate the lens
+// says the item will follow, otherwise those of its card; genre, running time and rating from the
+// card; the state from the lens. An entry without an item has no value and stands after the items.
+void Panel::ordered(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto) {
+    if (!carded(sort_.order)) {
+        sorted(from, upto, sort_);
+
+        return;
+    }
+
+    Faces faces;
+
+    for (auto at = from; at != upto; ++at) {
+        const shelf::Item* item = placed(at->where);
+        const shelf::Judgment* lens = judgment(at->where);
+
+        if (item == nullptr && lens == nullptr) continue;
+
+        const shelf::Identity* known = lens != nullptr && lens->identity ? &*lens->identity : nullptr;
+
+        if (known == nullptr && item != nullptr) known = &item->card.identity;
+
+        Facet made;
+
+        made.item = true;
+
+        switch (sort_.order) {
+            case Order::title:
+                if (known != nullptr && !known->title.empty()) made.text = known->title;
+                break;
+            case Order::year:
+                if (known != nullptr && known->years.from) made.number = *known->years.from;
+                break;
+            case Order::genre:
+                if (item != nullptr)
+                    if (const auto* genres = item->card.description.get<std::vector<std::string>>(shelf::Trait::genre))
+                        made.text = joined(*genres);
+                break;
+            case Order::runtime:
+                if (item != nullptr)
+                    if (const auto* minutes = item->card.description.get<std::chrono::minutes>(shelf::Trait::runtime))
+                        made.number = minutes->count();
+                break;
+            case Order::rated:
+                if (item != nullptr)
+                    if (const auto* rated = item->card.description.get<std::string>(shelf::Trait::rated)) made.text = *rated;
+                break;
+            case Order::state:
+                if (lens != nullptr) made.number = urgency(lens->standing);
+                break;
+            default: break;
+        }
+
+        faces.put(talcite::fs::to_string(at->where.filename()), std::move(made));
+    }
+
+    sorted(from, upto, sort_, &faces);
 }
 
 // A change of filter sifts the whole content without the disk; the cursor stays on the same entry
@@ -963,18 +1060,6 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
     lens_due_ = false;
     judgments_.clear();
 
-    const auto urgency = [](shelf::Standing one) {
-        switch (one) {
-            case shelf::Standing::clashing: return 0;
-            case shelf::Standing::doubtful: return 1;
-            case shelf::Standing::unknown: return 2;
-            case shelf::Standing::certain: return 3;
-            case shelf::Standing::tidy: return 4;
-        }
-
-        return 4;
-    };
-
     for (shelf::Judgment& one : given) {
         if (one.from.empty()) continue;
 
@@ -992,6 +1077,15 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
 
         if (found == judgments_.end()) judgments_.emplace(row, std::move(one));
         else if (urgency(one.standing) < urgency(found->second.standing)) found->second = std::move(one);
+    }
+
+    // The lens tells titles, years and states, so an order by the card sorts again. Not during a
+    // search: a sift would move the cursor under the search's feet; the next sort catches up.
+    if (carded(sort_.order) && !seeking_ && !whole_.empty()) {
+        ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
+        sift();
+
+        return;
     }
 
     table_->refresh();

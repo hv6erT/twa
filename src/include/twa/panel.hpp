@@ -167,6 +167,8 @@ private:
 
     void sift();
 
+    void ordered(std::vector<talcite::fs::Entry>::iterator from, std::vector<talcite::fs::Entry>::iterator upto);
+
     void entitle();
 
     void told();

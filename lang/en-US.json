@@ -320,6 +320,14 @@
     "extension": "Extension",
     "size": "Size",
     "written": "Modify time",
+    "card": {
+      "title": "Title",
+      "year": "Year",
+      "genre": "Genre",
+      "runtime": "Running time",
+      "rated": "Age rating",
+      "state": "State"
+    },
     "none": "Unsorted",
     "runnable": {
       "text": "Executable first",

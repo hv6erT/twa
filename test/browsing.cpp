@@ -10,6 +10,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -21,6 +22,7 @@
 #include <vector>
 
 #include "talcite/button.hpp"
+#include "talcite/choice.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/modal.hpp"
@@ -880,6 +882,102 @@ TRIAL("Panel: sorting by keys, reversed, by case, executables first") {
     same(names(*one), (std::vector<std::string>{"y", "z"}));
 }
 
+namespace {
+
+// A film item at /dom/<name> with the title, the year and the traits given; a missing one stays
+// empty.
+twa::shelf::Item filmed(const char* name, const char* title, std::optional<int> year, std::vector<std::string> genres,
+                        std::optional<int> minutes, const char* rated) {
+    twa::shelf::Item made;
+
+    made.card.identity.kind = twa::shelf::Kind::movie;
+    made.card.identity.title = title;
+    made.card.identity.years.from = year;
+    made.path = stdfs::path{"/dom"} / name;
+
+    if (!genres.empty()) made.card.description.set(twa::shelf::Trait::genre, std::move(genres));
+    if (minutes) made.card.description.set(twa::shelf::Trait::runtime, std::chrono::minutes{*minutes});
+    if (rated != nullptr) made.card.description.set(twa::shelf::Trait::rated, std::string{rated});
+
+    return made;
+}
+
+// The lens state of the row `name`, with the identity of the candidate when one is given.
+twa::shelf::Judgment lensed(const char* name, twa::shelf::Standing standing, const char* title = nullptr) {
+    twa::shelf::Judgment made;
+
+    made.from = name;
+    made.standing = standing;
+
+    if (title != nullptr) {
+        twa::shelf::Identity known;
+
+        known.title = title;
+        made.identity = known;
+    }
+
+    return made;
+}
+
+}
+
+// In a library every column sorts: the items go together, folders and files alike, by the value of
+// the column, those without a value after them in either direction, and an entry that is no item
+// last of all. The title and the year come from the lens when it knows the candidate, as the
+// column shows them, and the lens result sorts again by itself.
+TRIAL("Panel: in a library every column sorts, the items by their values") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    top.children().add(one);
+
+    one->hold(stdfs::path{"/dom"},
+              {made("notes.txt", Kind::file), made("Zz", Kind::folder), made("Solaris.mkv", Kind::file),
+               made("heat", Kind::folder), made("Alien (1979)", Kind::folder)},
+              std::vector<twa::shelf::Item>{filmed("Alien (1979)", "Alien", 1979, {"Horror", "Sci-Fi"}, 117, "R"),
+                                            filmed("heat", "Heat", 1995, {"Crime"}, 170, "PG-13"),
+                                            filmed("Solaris.mkv", "Solaris", 1972, {"Drama"}, 167, "PG"),
+                                            filmed("Zz", "Zabriskie Point", std::nullopt, {}, std::nullopt, nullptr)});
+
+    twa::ui::Sort how;
+
+    const auto by = [&one, &how](twa::ui::Order order, bool reverse = false) {
+        how.order = order;
+        how.reverse = reverse;
+        one->sort(how);
+
+        return names(*one);
+    };
+
+    using Names = std::vector<std::string>;
+
+    same(by(twa::ui::Order::title), (Names{"Alien (1979)", "heat", "Solaris.mkv", "Zz", "notes.txt"}));
+    same(by(twa::ui::Order::year), (Names{"Solaris.mkv", "Alien (1979)", "heat", "Zz", "notes.txt"}));
+    same(by(twa::ui::Order::year, true), (Names{"heat", "Alien (1979)", "Solaris.mkv", "Zz", "notes.txt"}));
+    same(by(twa::ui::Order::genre), (Names{"heat", "Solaris.mkv", "Alien (1979)", "Zz", "notes.txt"}));
+    same(by(twa::ui::Order::runtime), (Names{"Alien (1979)", "Solaris.mkv", "heat", "Zz", "notes.txt"}));
+    same(by(twa::ui::Order::rated), (Names{"Solaris.mkv", "heat", "Alien (1979)", "Zz", "notes.txt"}));
+
+    // Without the lens no item has a state; they go by name, before the entry that is no item.
+    same(by(twa::ui::Order::state), (Names{"Alien (1979)", "heat", "Solaris.mkv", "Zz", "notes.txt"}));
+
+    one->judged({lensed("Alien (1979)", twa::shelf::Standing::clashing), lensed("heat", twa::shelf::Standing::tidy),
+                 lensed("Solaris.mkv", twa::shelf::Standing::doubtful),
+                 lensed("Zz", twa::shelf::Standing::certain, "Antonioni")});
+
+    // The most urgent first: collision, to confirm, certain, tidy.
+    same(names(*one), (Names{"Alien (1979)", "Solaris.mkv", "Zz", "heat", "notes.txt"}));
+
+    // The lens names the candidate of Zz, and the title column with it.
+    same(by(twa::ui::Order::title), (Names{"Alien (1979)", "Zz", "heat", "Solaris.mkv", "notes.txt"}));
+
+    // Outside a library the card orders have nothing to go by and keep the order by name.
+    one->hold(stdfs::path{"/inne"}, {made("b", Kind::file), made("a", Kind::file), made("k", Kind::folder)});
+
+    same(names(*one), (Names{"k", "a", "b"}));
+}
+
 TRIAL("Panel: sorting with none keeps the order from the disk, .. stays first") {
     talcite::ui::Root top;
 
@@ -1283,6 +1381,56 @@ TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
 // The Sort order window: from the Left menu, OK sets the left panel alone and asks for the state to
 // be saved; the default in the settings stays. Esc touches nothing. The Right menu's window sorts
 // the right panel, whichever panel is active.
+// The sort window offers every column: the orders of the disk, then those by the card, each under
+// its name, all on a screen of 24 rows; OK with Year sorts the panel by year.
+TRIAL("Screen: Sort order offers the orders by the card, and Year sorts by year") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    auto* sort = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[7].get());
+
+    ought(sort != nullptr);
+
+    if (sort == nullptr) return;
+
+    sort->pick();
+
+    const View shown = one.render({{0, 0}, {80, 24}});
+
+    for (const char* said : {"Name", "Modify time", "Title", "Year", "Genre", "Running time", "Age rating", "State", "Unsorted",
+                             "[< OK >]"})
+        ought(anywhere(shown, said));
+
+    const std::function<talcite::ui::Choice*(talcite::ui::Node&)> chosen = [&chosen](talcite::ui::Node& under) -> talcite::ui::Choice* {
+        if (auto* mine = dynamic_cast<talcite::ui::Choice*>(&under)) return mine;
+
+        for (std::size_t at = 0; at < under.children().many(); ++at)
+            if (talcite::ui::Choice* found = chosen(*under.children()[at]); found != nullptr) return found;
+
+        return nullptr;
+    };
+
+    talcite::ui::Choice* choice = one.modals()->current() != nullptr ? chosen(*one.modals()->current()) : nullptr;
+
+    ought(choice != nullptr);
+
+    if (choice == nullptr) return;
+
+    choice->value("Year");
+
+    talcite::ui::KeyEvent ok{talcite::ui::Key{U'O'}};
+
+    ought(one.dispatch(ok));
+    ought(one.modals()->current() == nullptr);
+    ought(one.left()->sort().order == twa::ui::Order::year);
+    ought(one.right()->sort().order == twa::ui::Order::name);
+}
+
 TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone") {
     twa::Settings settings;
 

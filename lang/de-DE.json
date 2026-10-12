@@ -320,6 +320,14 @@
     "extension": "Erweiterung",
     "size": "Größe",
     "written": "Änderungszeit",
+    "card": {
+      "title": "Titel",
+      "year": "Jahr",
+      "genre": "Genre",
+      "runtime": "Laufzeit",
+      "rated": "Altersfreigabe",
+      "state": "Stand"
+    },
     "none": "Unsortiert",
     "runnable": {
       "text": "Ausführbare zuerst",

@@ -318,6 +318,14 @@
     "extension": "확장자",
     "size": "크기",
     "written": "수정 시간",
+    "card": {
+      "title": "제목",
+      "year": "연도",
+      "genre": "장르",
+      "runtime": "상영 시간",
+      "rated": "관람 등급",
+      "state": "상태"
+    },
     "none": "정렬 안 함",
     "runnable": {
       "text": "실행 파일 먼저(F)",

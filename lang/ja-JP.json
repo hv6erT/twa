@@ -318,6 +318,14 @@
     "extension": "拡張子",
     "size": "サイズ",
     "written": "更新日時",
+    "card": {
+      "title": "タイトル",
+      "year": "年",
+      "genre": "ジャンル",
+      "runtime": "上映時間",
+      "rated": "年齢区分",
+      "state": "状態"
+    },
     "none": "並べ替えなし",
     "runnable": {
       "text": "実行ファイルを先頭に(F)",

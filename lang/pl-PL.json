@@ -322,6 +322,14 @@
     "extension": "Rozszerzenie",
     "size": "Rozmiar",
     "written": "Modyfikacja",
+    "card": {
+      "title": "Tytuł",
+      "year": "Rok",
+      "genre": "Gatunek",
+      "runtime": "Czas trwania",
+      "rated": "Kategoria wiekowa",
+      "state": "Stan"
+    },
     "none": "Nieuporządkowane",
     "runnable": {
       "text": "Najpierw pliki wykonywalne",

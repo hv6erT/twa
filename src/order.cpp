@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -10,6 +11,7 @@
 #include <vector>
 
 #include "talcite/encoding.hpp"
+#include "twa/lang.hpp"
 #include "text.hpp"
 
 namespace twa::ui {
@@ -43,14 +45,44 @@ std::string keyed(const Entry& one, Order order, bool exact) {
 }
 
 // The key of an entry, computed once before sorting: the rank, the key text and, when sorting by
-// extension, the name for equal extensions. Building these strings in every comparison would be
-// costly: a hundred thousand entries take close to two million comparisons.
+// extension or by the card, the name for equal keys. Building these strings in every comparison
+// would be costly: a hundred thousand entries take close to two million comparisons. For an order
+// by the card the key is the facet: whether the entry is a shelf item, and its text or number when
+// the item has one.
 struct Keyed {
     int rank = 0;
     std::string key;
     std::string name;
     std::size_t at = 0;
+    bool item = false;
+    bool known = false;
+    std::int64_t number = 0;
 };
+
+// The order by the card: the shelf items first, all of them together whether folder or file, and
+// among them those with a value before those without one, which keep their place at the end in
+// either direction. The value orders them (`Sort::reverse` reverses it), equal values and items
+// without one go by name. The entries that are no items (a stray file in a library root) follow
+// in the order of Midnight Commander, by name.
+int faced(const Keyed& one, const Keyed& two, bool reverse, bool texted) {
+    if (one.item != two.item) return one.item ? -1 : 1;
+
+    if (!one.item) {
+        if (one.rank != two.rank) return one.rank > two.rank ? -1 : 1;
+
+        return one.name.compare(two.name);
+    }
+
+    if (one.known != two.known) return one.known ? -1 : 1;
+
+    if (one.known) {
+        const int told = texted ? one.key.compare(two.key) : (one.number < two.number ? -1 : (one.number > two.number ? 1 : 0));
+
+        if (told != 0) return reverse ? -told : told;
+    }
+
+    return one.name.compare(two.name);
+}
 
 // Compares the key alone: name and extension as text (the extension, and the name when those are
 // equal), size and time as numbers. `Order::none` compares nothing, so the order from disk stays.
@@ -75,12 +107,18 @@ int compared(const Keyed& one, const Keyed& two, const Entry& first, const Entry
 
 // The sort key stands in the settings and in the state as a word, not a number, since people read
 // and write those files. The words in the order of the sort window.
-const std::array<std::pair<Order, const char*>, 5>& order_words() {
-    static constexpr std::array<std::pair<Order, const char*>, 5> words{{{Order::name, "name"},
-                                                                         {Order::extension, "extension"},
-                                                                         {Order::size, "size"},
-                                                                         {Order::modified, "written"},
-                                                                         {Order::none, "none"}}};
+const std::array<std::pair<Order, const char*>, 11>& order_words() {
+    static constexpr std::array<std::pair<Order, const char*>, 11> words{{{Order::name, "name"},
+                                                                          {Order::extension, "extension"},
+                                                                          {Order::size, "size"},
+                                                                          {Order::modified, "written"},
+                                                                          {Order::title, "title"},
+                                                                          {Order::year, "year"},
+                                                                          {Order::genre, "genre"},
+                                                                          {Order::runtime, "runtime"},
+                                                                          {Order::rated, "rated"},
+                                                                          {Order::state, "state"},
+                                                                          {Order::none, "none"}}};
 
     return words;
 }
@@ -101,15 +139,40 @@ const char* order_word(Order order) {
     return "name";
 }
 
+// Whether the order reads the card of a shelf item or the lens rather than the entry on the disk.
+bool carded(Order order) {
+    switch (order) {
+        case Order::title:
+        case Order::year:
+        case Order::genre:
+        case Order::runtime:
+        case Order::rated:
+        case Order::state: return true;
+        default: return false;
+    }
+}
+
+// The name of an order for the sort window and the options, from `Lang`: sort.<word>, and for an
+// order by the card sort.card.<word>, short enough for a choice (sort.title is the window's title).
+const std::string& order_named(Order order) {
+    const Lang& said = Lang::instance();
+
+    return carded(order) ? said.get("sort", "card", order_word(order)) : said.get("sort", order_word(order));
+}
+
 // The order of MC: folders before files (and executables before the others, when so set), within a
 // rank by key, and `Sort::reverse` reverses the key alone. The ".." entry is not sorted: it always
 // stands first and is added separately. The sort is stable, so that `Order::none` really keeps the
 // order from disk and equal keys do not jump around on every re-sort.
 // It takes a range, not the whole vector: a re-sort in place must skip the ".." at the head, while
-// new content arrives still without it. Both are the same order, hence one function.
+// new content arrives still without it. Both are the same order, hence one function. An order by
+// the card asks `facets` for the value of every entry once (`faced`); without them no entry is an
+// item, and the order falls back to that of Midnight Commander by name.
 void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto,
-            const Sort& how) {
+            const Sort& how, const Facets* facets) {
     const bool spelled = how.order == Order::name || how.order == Order::extension;
+    const bool faceted = carded(how.order);
+    const bool texted = how.order == Order::title || how.order == Order::genre || how.order == Order::rated;
 
     std::vector<Keyed> keys;
     keys.reserve(static_cast<std::size_t>(upto - from));
@@ -120,12 +183,28 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
         one.at = keys.size();
 
         if (spelled) one.key = keyed(*at, how.order, how.exact);
-        if (how.order == Order::extension) one.name = keyed(*at, Order::name, how.exact);
+        if (how.order == Order::extension || faceted) one.name = keyed(*at, Order::name, how.exact);
+
+        if (faceted && facets != nullptr) {
+            const Facet got = facets->faceted(*at, how.order);
+
+            one.item = got.item;
+
+            if (texted && got.text.has_value() && !got.text->empty()) {
+                one.known = true;
+                one.key = how.exact ? *got.text : lowered(*got.text);
+            } else if (!texted && got.number.has_value()) {
+                one.known = true;
+                one.number = *got.number;
+            }
+        }
 
         keys.push_back(std::move(one));
     }
 
-    std::stable_sort(keys.begin(), keys.end(), [&how, from](const Keyed& one, const Keyed& two) {
+    std::stable_sort(keys.begin(), keys.end(), [&how, from, faceted, texted](const Keyed& one, const Keyed& two) {
+        if (faceted) return faced(one, two, how.reverse, texted) < 0;
+
         const int rank = one.rank - two.rank;
 
         if (rank != 0) return rank > 0;

@@ -322,6 +322,14 @@
     "extension": "Extension",
     "size": "Taille",
     "written": "Date de modif.",
+    "card": {
+      "title": "Titre",
+      "year": "Année",
+      "genre": "Genre",
+      "runtime": "Durée",
+      "rated": "Classification",
+      "state": "État"
+    },
     "none": "Non trié",
     "runnable": {
       "text": "Exécutables d'abord",

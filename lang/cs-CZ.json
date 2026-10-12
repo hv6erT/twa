@@ -322,6 +322,14 @@
     "extension": "Přípona",
     "size": "Velikost",
     "written": "Čas změny",
+    "card": {
+      "title": "Název",
+      "year": "Rok",
+      "genre": "Žánr",
+      "runtime": "Délka",
+      "rated": "Přístupnost",
+      "state": "Stav"
+    },
     "none": "Neřazeno",
     "runnable": {
       "text": "Spustitelné první",

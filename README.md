@@ -38,6 +38,9 @@ Libraries
   the cursor. It can also write NFO files, posters and covers.
 - Undo (Ctrl+Z), redo (Ctrl+Y) and a per-library history with a return to any earlier state.
 - The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover.
+- In a library the panel sorts by every column it shows: title, year, genre, running time, age
+  rating and the state of the item, as well as name, size and time (a click on the header or the
+  Sort order window).
 - Music is named from the tags inside the files: `Artist/Album (year)/NN - Title`.
 - Tidying up works for film and music libraries; books are not yet supported.
 

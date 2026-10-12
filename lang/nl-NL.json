@@ -320,6 +320,14 @@
     "extension": "Extensie",
     "size": "Grootte",
     "written": "Wijzigingstijd",
+    "card": {
+      "title": "Titel",
+      "year": "Jaar",
+      "genre": "Genre",
+      "runtime": "Speelduur",
+      "rated": "Leeftijd",
+      "state": "Staat"
+    },
     "none": "Ongesorteerd",
     "runnable": {
       "text": "Uitvoerbare eerst",

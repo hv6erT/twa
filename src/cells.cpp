@@ -339,15 +339,23 @@ Rows::Rows(std::vector<Column> these)
       subdir_(Lang::instance().get("panel", "subdir")),
       now_(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())) {}
 
-// The order a click on a column header gives: name, size and time, the ones Midnight Commander
-// sorts by too. The card columns have no order: the panel sorts entries on disk, not shelf items.
+// The order a click on a column header gives: every column has one. Name, size and time sort the
+// entries on the disk, as in Midnight Commander; the card columns and the state of the lens sort the
+// shelf items by what the column shows (`carded`).
 std::optional<Order> order_of(Column one) {
     switch (one) {
         case Column::name: return Order::name;
         case Column::size: return Order::size;
         case Column::modified: return Order::modified;
-        default: return std::nullopt;
+        case Column::title: return Order::title;
+        case Column::year: return Order::year;
+        case Column::genre: return Order::genre;
+        case Column::runtime: return Order::runtime;
+        case Column::rated: return Order::rated;
+        case Column::state: return Order::state;
     }
+
+    return std::nullopt;
 }
 
 // The headers from `Lang`, with the width and alignment from the table of columns.

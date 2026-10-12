@@ -125,11 +125,11 @@ void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel)
 
     std::vector<std::string> options;
 
-    for (const auto& [order, name] : order_words()) options.push_back(said.get("sort", name));
+    for (const auto& [order, name] : order_words()) options.push_back(order_named(order));
 
     const auto choice = std::make_shared<talcite::ui::Choice>(std::move(options));
 
-    choice->value(said.get("sort", order_word(now.order)));
+    choice->value(order_named(now.order));
 
     const auto runnable = ticked(said, "sort", "runnable", now.runnable);
     const auto exact = ticked(said, "sort", "exact", now.exact);
@@ -149,12 +149,10 @@ void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel)
 
     (void)made.ok->on<talcite::ui::PickEvent>(
         [weak, &panels, panel, choice, runnable, exact, reverse](talcite::ui::PickEvent&) {
-            const Lang& told = Lang::instance();
-
             Sort chosen;
 
             for (const auto& [order, name] : order_words())
-                if (choice->value() == told.get("sort", name)) chosen.order = order;
+                if (choice->value() == order_named(order)) chosen.order = order;
 
             chosen.runnable = runnable->ticked();
             chosen.exact = exact->ticked();

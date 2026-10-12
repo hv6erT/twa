@@ -322,6 +322,14 @@
     "extension": "Extensão",
     "size": "Tamanho",
     "written": "Modificado",
+    "card": {
+      "title": "Título",
+      "year": "Ano",
+      "genre": "Gênero",
+      "runtime": "Duração",
+      "rated": "Classificação",
+      "state": "Estado"
+    },
     "none": "Sem ordem",
     "runnable": {
       "text": "Executáveis primeiro",

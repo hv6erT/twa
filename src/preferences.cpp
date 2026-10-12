@@ -28,6 +28,7 @@
 #include "talcite/fs.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
+#include "twa/order.hpp"
 #include "twa/panel.hpp"
 #include "twa/setting.hpp"
 #include "twa/settings.hpp"
@@ -207,6 +208,19 @@ std::pair<std::vector<std::string>, std::vector<std::string>> tongues() {
     return {std::move(values), std::move(labels)};
 }
 
+// The orders of the panel under the names the sort window gives them (`order_named`).
+std::pair<std::vector<std::string>, std::vector<std::string>> orders() {
+    std::vector<std::string> values;
+    std::vector<std::string> labels;
+
+    for (const auto& [order, word] : order_words()) {
+        values.emplace_back(word);
+        labels.push_back(order_named(order));
+    }
+
+    return {std::move(values), std::move(labels)};
+}
+
 // The columns a panel knows, under their names from `Lang` (columns.<key>), so the page speaks the
 // language of the program rather than that of the settings file.
 std::pair<std::vector<std::string>, std::vector<std::string>> columned() {
@@ -250,12 +264,7 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
             return labeled("options",
                            {{"auto", "auto"}, {"mono", "mono"}, {"16", "ansi"}, {"256", "palette"}, {"rgb", "rgb"}});
         case Offered::glyphs: return labeled("options", {{"auto", "auto"}, {"ascii", "ascii"}, {"unicode", "unicode"}});
-        case Offered::orders:
-            return labeled("sort", {{"name", "name"},
-                                    {"extension", "extension"},
-                                    {"size", "size"},
-                                    {"written", "written"},
-                                    {"none", "none"}});
+        case Offered::orders: return orders();
         case Offered::columns: return columned();
         case Offered::saves: return labeled("save", {{"safe", "safe"}, {"auto", "auto"}, {"direct", "direct"}});
         case Offered::drops: return labeled("drop", {{"place", "place"}, {"copy", "copy"}});
