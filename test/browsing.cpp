@@ -1,6 +1,7 @@
 #include "twa/panel.hpp"
 #include "talcite/fs.hpp"
 #include "twa/event.hpp"
+#include "twa/lang.hpp"
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
@@ -978,6 +979,41 @@ TRIAL("Panel: in a library every column sorts, the items by their values") {
     same(names(*one), (Names{"k", "a", "b"}));
 }
 
+// Names sort in the alphabet of the program's language: in Polish ą after a, ł after l and ż at
+// the very end; in English ą is a with a mark and ł is l with a stroke. Case-sensitive sorting keeps
+// the bytes, as Midnight Commander does. A change of language sorts again what the panel holds.
+TRIAL("Panel: names sort in the alphabet of the program's language") {
+    talcite::Loop loop;
+
+    const Bundled polish{"pl-PL"};
+
+    same(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
+
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("Zorro", 1), sized("Żółw", 2), sized("Lublin", 3), sized("Łódź", 4), sized("ąb", 5),
+                                 sized("az", 6)});
+
+    using Names = std::vector<std::string>;
+
+    same(names(*one), (Names{"az", "ąb", "Lublin", "Łódź", "Zorro", "Żółw"}));
+
+    twa::ui::Sort how;
+
+    how.exact = true;
+    one->sort(how);
+
+    same(names(*one), (Names{"Lublin", "Zorro", "az", "ąb", "Łódź", "Żółw"}));
+
+    one->sort(twa::ui::Sort{});
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+
+    one->reword();
+
+    same(names(*one), (Names{"ąb", "az", "Łódź", "Lublin", "Żółw", "Zorro"}));
+}
+
 TRIAL("Panel: sorting with none keeps the order from the disk, .. stays first") {
     talcite::ui::Root top;
 
@@ -1541,8 +1577,9 @@ TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
     how.pattern = "*.txt";
     one->filter(how);
 
-    // The folder passes, because the filter applies to files only; case does not matter.
-    same(names(*one), (std::vector<std::string>{"kat", "a.txt", "Notes.TXT", "łódź.txt"}));
+    // The folder passes, because the filter applies to files only; case does not matter. The order is
+    // that of the language: ł is l with a stroke, so łódź stands before Notes.
+    same(names(*one), (std::vector<std::string>{"kat", "a.txt", "łódź.txt", "Notes.TXT"}));
     same(one->filter().pattern, std::string{"*.txt"});
 
     // The entry under the cursor was filtered out, so the cursor goes to the first one, which is
@@ -1570,7 +1607,7 @@ TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
 
     how.pattern = "[!ab]*";
     one->filter(how);
-    same(names(*one), (std::vector<std::string>{"kat", "Notes.TXT", "łódź.txt"}));
+    same(names(*one), (std::vector<std::string>{"kat", "łódź.txt", "Notes.TXT"}));
 
     how.pattern = "*o*e*";
     one->filter(how);

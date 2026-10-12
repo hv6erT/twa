@@ -40,7 +40,8 @@ Libraries
 - The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover.
 - In a library the panel sorts by every column it shows: title, year, genre, running time, age
   rating and the state of the item, as well as name, size and time (a click on the header or the
-  Sort order window).
+  Sort order window). Names and titles follow the alphabet of the program's language: in Polish
+  Łódź comes after Lublin and Żywiec after Zakopane.
 - Music is named from the tags inside the files: `Artist/Album (year)/NN - Title`.
 - Tidying up works for film and music libraries; books are not yet supported.
 

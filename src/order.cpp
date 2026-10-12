@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/collate.hpp"
 #include "talcite/encoding.hpp"
 #include "twa/lang.hpp"
 #include "text.hpp"
@@ -30,18 +31,18 @@ int ranked(const Entry& one, bool runnable) {
     return runnable && one.attributes.executable ? 1 : 0;
 }
 
-// The text an entry sorts by: the extension for `Order::extension`, otherwise the name; lowercased
-// unless the comparison is case-sensitive.
-std::string keyed(const Entry& one, Order order, bool exact) {
-    const std::string name = talcite::fs::to_string(one.where.filename());
+// The key of a text: its bytes when the comparison is case-sensitive, as in Midnight Commander;
+// otherwise the sort key of the program's language, so that "Łódź" stands after "Lublin" in Polish
+// and "Ärger" next to "Arger" in German (`talcite::Collation`).
+std::string spelled(const std::string& text, bool exact, const talcite::Collation& by) {
+    return exact ? text : by.key(text);
+}
 
-    if (order == Order::extension) {
-        const std::string ending = talcite::fs::to_string(one.where.extension());
+// The text an entry sorts by: the extension for `Order::extension`, otherwise the name.
+std::string keyed(const Entry& one, Order order, bool exact, const talcite::Collation& by) {
+    if (order == Order::extension) return spelled(talcite::fs::to_string(one.where.extension()), exact, by);
 
-        return exact ? ending : lowered(ending);
-    }
-
-    return exact ? name : lowered(name);
+    return spelled(talcite::fs::to_string(one.where.filename()), exact, by);
 }
 
 // The key of an entry, computed once before sorting: the rank, the key text and, when sorting by
@@ -167,11 +168,13 @@ const std::string& order_named(Order order) {
 // It takes a range, not the whole vector: a re-sort in place must skip the ".." at the head, while
 // new content arrives still without it. Both are the same order, hence one function. An order by
 // the card asks `facets` for the value of every entry once (`faced`); without them no entry is an
-// item, and the order falls back to that of Midnight Commander by name.
+// item, and the order falls back to that of Midnight Commander by name. Texts compare in the order
+// of the program's language unless the comparison is case-sensitive (`spelled`).
 void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto,
             const Sort& how, const Facets* facets) {
-    const bool spelled = how.order == Order::name || how.order == Order::extension;
+    const bool named = how.order == Order::name || how.order == Order::extension;
     const bool faceted = carded(how.order);
+    const talcite::Collation by{Lang::instance().code()};
     const bool texted = how.order == Order::title || how.order == Order::genre || how.order == Order::rated;
 
     std::vector<Keyed> keys;
@@ -182,8 +185,8 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
         one.rank = ranked(*at, how.runnable);
         one.at = keys.size();
 
-        if (spelled) one.key = keyed(*at, how.order, how.exact);
-        if (how.order == Order::extension || faceted) one.name = keyed(*at, Order::name, how.exact);
+        if (named) one.key = keyed(*at, how.order, how.exact, by);
+        if (how.order == Order::extension || faceted) one.name = keyed(*at, Order::name, how.exact, by);
 
         if (faceted && facets != nullptr) {
             const Facet got = facets->faceted(*at, how.order);
@@ -192,7 +195,7 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
 
             if (texted && got.text.has_value() && !got.text->empty()) {
                 one.known = true;
-                one.key = how.exact ? *got.text : lowered(*got.text);
+                one.key = spelled(*got.text, how.exact, by);
             } else if (!texted && got.number.has_value()) {
                 one.known = true;
                 one.number = *got.number;

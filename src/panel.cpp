@@ -807,8 +807,9 @@ void Panel::columns(std::vector<std::string> plain, std::vector<std::string> she
 }
 
 // After a change of language: the column headers, UP--DIR and SUB-DIR, the status line and the
-// marked total come from `Lang` during a sift, so the panel sifts what it holds, without the disk.
-// The panel does not know the language; the screen calls this once `Lang` speaks the new one.
+// marked total come from `Lang` during a sift, so the panel sifts what it holds, without the disk;
+// the alphabet is the language's too, so it sorts what it holds first. The panel does not know the
+// language; the screen calls this once `Lang` speaks the new one.
 void Panel::reword() {
     if (computer_) {
         const Place* held = place();
@@ -823,6 +824,8 @@ void Panel::reword() {
 
         return;
     }
+
+    ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
 
     sift();
 }
