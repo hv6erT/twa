@@ -936,6 +936,7 @@
       },
       "confirm_erase": "Verwijderen bevestigen",
       "least_room": "Vrij laten op de schijf (MB)",
+      "trash_days": "Bewaartermijn prullenbak (dagen)",
       "only": "Alleen herkende items tonen",
       "columns": "Kolommen",
       "incoming": {
@@ -999,6 +1000,8 @@
       "text": "Vergeten",
       "key": "V"
     },
+    "trash": "Termijn prullenbak (dagen)",
+    "trash_hint": "leeg: zoals in de opties",
     "described": "NFO schrijven uit de beschrijvingen van de bronnen",
     "tidy": "Opruimen",
     "ask": "Vragen voor het opruimen zonder plan"
@@ -1113,6 +1116,7 @@
     },
     "missed": "{} overgeslagen: doel bezet of bron verdwenen.",
     "films": "Opruimen werkt voorlopig alleen in film- en muziekbibliotheken.",
+    "expired": "Na de bewaartermijn uit de prullenbak verwijderd",
     "vanished": "Het staat niet meer op schijf",
     "matching": "Vergelijken: {} van {}...",
     "matched": "{} — van {}",
@@ -1181,6 +1185,7 @@
       "discord": " · de nummers zijn het niet eens over het album",
       "unlike": " · de tags spreken de mapnaam tegen",
       "yearless": " · geen jaartal in de naam",
+      "expired": " · na de bewaartermijn uit de prullenbak verwijderd",
       "altered": " · bestand sindsdien gewijzigd"
     },
     "decide": "Te beslissen: {} van {}",
@@ -1307,6 +1312,8 @@
     "drop": "Toevoegen, items: {}",
     "outside": "Wijzigingen buiten twa: {}",
     "sync": "Gesynchroniseerde map, items: {}",
+    "ended": " (onderbroken)",
+    "running": "Stap {} wordt nu uitgevoerd in een ander venster of op een andere computer.",
     "unfinished": " (onvoltooid)",
     "revert": {
       "text": "Stap ongedaan maken",

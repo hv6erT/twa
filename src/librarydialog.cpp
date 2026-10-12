@@ -1,7 +1,9 @@
 #include "twa/librarydialog.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -10,6 +12,7 @@
 #include "talcite/column.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
+#include "talcite/field.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
@@ -80,6 +83,7 @@ struct LibraryDialog::Held {
     std::shared_ptr<talcite::ui::Select> realm;
     std::shared_ptr<talcite::ui::Select> layout;
     std::shared_ptr<talcite::ui::Select> tidy;
+    std::shared_ptr<talcite::ui::Field> trash;
     std::shared_ptr<talcite::ui::Tick> described;
     std::shared_ptr<talcite::ui::Tick> ask;
 };
@@ -120,10 +124,16 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
 
     labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "realm")));
     labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "layout")));
+    // The trash period: a number of days, or nothing for "as in the options". Only digits go in.
+    kept_->trash = std::make_shared<talcite::ui::Field>(6, known && known->trash_days ? std::to_string(*known->trash_days) : std::string{});
+    kept_->trash->allows([](char32_t one) { return one >= U'0' && one <= U'9'; });
+
     labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "tidy")));
+    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "trash")));
     picks->children().add(kept_->realm);
     picks->children().add(kept_->layout);
     picks->children().add(kept_->tidy);
+    picks->children().add(kept_->trash);
 
     const auto realmed = std::make_shared<talcite::ui::Span>(
         kept_->known ? std::string{" "} : guess.realm ? said.get("library", "guessed") : std::string{" "});
@@ -132,12 +142,16 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
         : guess.layout ? filled(said.counted(guess.described, "library", "found"), {std::to_string(guess.described)})
                        : said.get("library", "none"));
 
+    const auto trashed = std::make_shared<talcite::ui::Span>(said.get("library", "trash_hint"));
+
     realmed->role("twa.hint");
     layouted->role("twa.hint");
+    trashed->role("twa.hint");
 
     notes->children().add(realmed);
     notes->children().add(layouted);
     notes->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    notes->children().add(trashed);
 
     rows->children().add(labels);
     rows->children().add(picks);
@@ -219,16 +233,23 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
 LibraryDialog::~LibraryDialog() = default;
 
 // The library as the fields describe it: the root, the chosen layout and realm, the NFO tick, the
-// tidying exception, and trust as the inverse of the ask tick.
+// tidying exception, trust as the inverse of the ask tick, and the trash period, none when the field
+// is empty and at most the longest period the program keeps.
 shelf::Library LibraryDialog::value() const {
     const Lang& said = Lang::instance();
+
+    std::optional<int> days;
+
+    if (const std::string& told = kept_->trash->text(); !told.empty())
+        days = told.size() > 5 ? shelf::max_trash_days : std::min(std::stoi(told), shelf::max_trash_days);
 
     return shelf::Library{kept_->root,
                           *shelf::layout(unpicked(said, "layout", kept_->layouts, *kept_->layout)),
                           *shelf::realm(unpicked(said, "realm", kept_->realms, *kept_->realm)),
                           kept_->described->ticked(),
                           shelf::tidy(unpicked(said, "tidy", kept_->tidies, *kept_->tidy)),
-                          !kept_->ask->ticked()};
+                          !kept_->ask->ticked(),
+                          days};
 }
 
 // Forget instead of OK: the screen removes the entry of this root and puts nothing in its place.

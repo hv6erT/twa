@@ -147,7 +147,7 @@ std::string froms(const Plan& from) {
 using Survey = std::map<std::string, std::tuple<bool, std::string>>;
 
 // Surveys the tree under the root, skipping the .twa directory.
-Survey surveyed(const stdfs::path& root) {
+Survey scanned(const stdfs::path& root) {
     Survey made;
 
     std::error_code why;
@@ -597,6 +597,40 @@ TRIAL("Series: a series directory, a pack and loose episodes make one item") {
     ought(made.clashes.empty());
 }
 
+// A plan lays itself out again after every choice in the window. A series works out its steps from
+// the disk once, for the series it follows, and the next layout takes them from memory: the disk
+// counts as standing still while the plan is open, as it does for the whole plan.
+TRIAL("Series: the steps of a series are worked out once while the plan stands") {
+    const stdfs::path root = nooked("twa-seriale-pamiec");
+
+    put(root, "Breaking Bad (2008)/Season 01/Breaking Bad S01E01 - Pilot.mkv");
+    put(root, "Breaking.Bad.S01E02.Cats.in.the.Bag.720p.mkv");
+
+    const Plan made = plan(film(root));
+
+    std::size_t index = made.placements.size();
+
+    for (std::size_t one = 0; one < made.placements.size(); ++one)
+        if (slashed(made.placements[one].from) == "Breaking Bad (2008)") index = one;
+
+    ought(index < made.placements.size());
+
+    if (index == made.placements.size()) return;
+
+    const Placement& show = made.placements[index];
+
+    ought(show.shelving != nullptr);
+
+    std::error_code why;
+
+    stdfs::remove(root / "Breaking.Bad.S01E02.Cats.in.the.Bag.720p.mkv", why);
+
+    const Plan again = chosen(made, index, std::nullopt).get();
+
+    ought(again.placements[index].shelving == show.shelving);
+    same(told(again.placements[index].steps), told(show.steps));
+}
+
 // The same series means the same title key (ignoring case and the characters between letters, so
 // "The.Office.US" and "The Office (US)" are one) and an agreeing year. Letters outside ASCII are
 // part of the key: "Żmija" and "Ćmija" are two series. Two different years are two series.
@@ -956,10 +990,10 @@ TRIAL("Series: execution and undo come back byte for byte") {
     put(root, "Show.S01.720p/Show.S01E02.mkv", "cztery");
     put(root, "Show.S04E01E02.mkv", "piec");
 
-    const Survey before = surveyed(root);
+    const Survey before = scanned(root);
     const Plan made = plan(film(root));
 
-    ought(surveyed(root) == before);
+    ought(scanned(root) == before);
 
     History history = chronicle(root);
 
@@ -976,7 +1010,7 @@ TRIAL("Series: execution and undo come back byte for byte") {
     ought(!there(root, "Show.S01.720p"));
     ought(!there(root, "Show.S03.1080p"));
 
-    const Survey after = surveyed(root);
+    const Survey after = scanned(root);
 
     same(plan(film(root)).placements.front().standing, Standing::tidy);
 
@@ -987,10 +1021,10 @@ TRIAL("Series: execution and undo come back byte for byte") {
     const Entry undone = carried(history, back).get().value();
 
     ought(undone.missed.empty());
-    ought(surveyed(root) == before);
+    ought(scanned(root) == before);
 
     ought(carried(history, reversed(history, undone).get()).get().value().missed.empty());
-    ought(surveyed(root) == after);
+    ought(scanned(root) == after);
 }
 
 // Matching does not ask sources that know no series about a series, and does not save an empty
@@ -1137,7 +1171,7 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
 
     const stdfs::path loose = put(ground.down, "Firefly.S01E02.mkv", "drugi");
 
-    const Survey before = surveyed(ground.root);
+    const Survey before = scanned(ground.root);
     const Plan made = dropped(ground.on, {home, loose}, ground.root, true, coded()).get();
 
     same(made.placements.size(), std::size_t{1});
@@ -1165,7 +1199,7 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
     ought(!stdfs::exists(loose));
 
     ought(carried(history, reversed(history, entry).get()).get().value().missed.empty());
-    ought(surveyed(ground.root) == before);
+    ought(scanned(ground.root) == before);
 }
 
 // Dropping in a series without a year that the library does not have needs confirming: each thing

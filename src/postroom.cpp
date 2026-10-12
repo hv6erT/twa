@@ -81,7 +81,8 @@ talcite::Promise<share::Answer> Panels::Postroom::asked(std::string ask, Object 
 
 // The mail setup: the mailboxes folder next to the settings file, the libraries and the JSON codec.
 mail::Post Panels::Postroom::post() const {
-    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json()};
+    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json(),
+                      trash_period(panels_.settings_)};
 }
 
 // The box as the delivery knows it, with the far end named after the friend.

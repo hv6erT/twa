@@ -32,6 +32,7 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
+#include "annals.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 #include "xml.hpp"
@@ -1311,15 +1312,14 @@ TRIAL("Undo and redo: a drop is an operation") {
     stdfs::create_directories(where / "Heat (1995)", why);
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "wideo";
 
-    (void)history.inventoried().get();
+    Entry dropped;
 
-    Entry dropped = history.begun(Cause::drop).get();
-
+    dropped.cause = Cause::drop;
     dropped.steps = {Moved{"heat.mkv", "Heat (1995)/Heat (1995).mkv"}};
     dropped.starts = {0};
     dropped.finished = true;
 
-    history.noted(dropped).get();
+    (void)recorded(where, dropped);
 
     twa::ui::Panels one{settings, xml()};
 
@@ -1338,6 +1338,37 @@ TRIAL("Undo and redo: a drop is an operation") {
     ought(showing<twa::ui::PlanDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 3: Drop in, items: 1"));
     ought(pressed(one, talcite::ui::Code::escape));
+}
+
+// An entry that another window or computer is still carrying out is nobody else's to undo: Ctrl+Z
+// says so, instead of computing a plan against a disk that is still changing.
+TRIAL("Undo: an entry still being carried out elsewhere is refused") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-cofnij-w-toku");
+
+    std::ofstream{where / "Alien (1979).mkv"} << "wideo";
+
+    History history = tidied_by_hand(where);
+
+    std::ofstream{where / "Heat (1995).mkv"} << "wideo";
+
+    History::Writing writing = history.opened(Cause::tidy, std::nullopt, {{Moved{"Heat (1995).mkv", "Heat.mkv"}}}).get();
+
+    writing.started(0).get();
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(undo_pressed(one));
+    ought(said_in(loop, one, "Entry 2 is being carried out right now"));
 }
 
 // An undo whose only item is a clash shows in the window, so the user learns why nothing will be
@@ -1687,7 +1718,7 @@ TRIAL("History: returning without asking, a refusal, and an entry that is alread
     stdfs::rename(where / "Heat (1995)" / "Heat (1995).mkv", where / "Heat (1995).mkv", why);
     stdfs::remove(where / "Heat (1995)", why);
 
-    ought(history.noticed().get().has_value());
+    ought(noticed(history).has_value());
 
     twa::ui::Panels one{settings, xml()};
 

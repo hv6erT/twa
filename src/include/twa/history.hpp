@@ -81,6 +81,8 @@ struct Missed {
     friend bool operator==(const Missed&, const Missed&) = default;
 };
 
+enum class Ended : std::uint8_t { done, aborted, cut };
+
 struct Entry {
     std::uint64_t number = 0;
     std::chrono::sys_seconds when{};
@@ -90,8 +92,16 @@ struct Entry {
     std::optional<std::uint64_t> reverts;
     bool finished = false;
     std::vector<std::size_t> starts;
+    Ended ended = Ended::done;
 
     friend bool operator==(const Entry&, const Entry&) = default;
+};
+
+struct Address {
+    std::size_t placement = 0;
+    std::size_t step = 0;
+
+    friend auto operator<=>(const Address&, const Address&) = default;
 };
 
 struct Piece {
@@ -105,32 +115,69 @@ struct Piece {
 
 using Inventory = std::vector<Piece>;
 
+enum class Often : std::uint8_t { always, daily };
+
+[[nodiscard]] talcite::Promise<Inventory> surveyed(std::filesystem::path root);
+
 class History {
 public:
+    class Writing;
+
     History(std::filesystem::path root, codecs::Json codec);
 
     [[nodiscard]] const std::filesystem::path& root() const;
 
+    [[nodiscard]] const codecs::Json& codec() const;
+
     [[nodiscard]] talcite::Promise<std::vector<Entry>> entries() const;
 
-    [[nodiscard]] talcite::Promise<Entry> begun(Cause cause);
+    [[nodiscard]] talcite::Promise<Writing> opened(Cause cause, std::optional<std::uint64_t> reverts,
+                                                   std::vector<std::vector<Step>> planned);
 
-    [[nodiscard]] talcite::Promise<void> noted(Entry entry);
+    [[nodiscard]] talcite::Promise<std::vector<Entry>> recovered();
 
-    [[nodiscard]] talcite::Promise<std::optional<Entry>> noticed();
+    [[nodiscard]] talcite::Promise<bool> running(std::uint64_t number) const;
 
-    [[nodiscard]] talcite::Promise<void> inventoried();
+    [[nodiscard]] talcite::Promise<std::optional<Entry>> noticed(Inventory now);
+
+    [[nodiscard]] talcite::Promise<void> inventoried(Entry own);
 
     [[nodiscard]] std::filesystem::path kept(const Entry& entry, const std::filesystem::path& at) const;
 
     [[nodiscard]] std::filesystem::path trash(const Entry& entry, const std::filesystem::path& at) const;
 
-    [[nodiscard]] talcite::Promise<std::size_t> swept(std::chrono::days keep);
+    [[nodiscard]] talcite::Promise<std::size_t> swept(std::chrono::days keep, Often how = Often::always);
 
 private:
     struct Held;
 
     std::shared_ptr<Held> kept_;
+};
+
+class History::Writing {
+public:
+    struct Held;
+
+    [[nodiscard]] const Entry& entry() const;
+
+    [[nodiscard]] talcite::Promise<void> started(std::size_t placement);
+
+    [[nodiscard]] talcite::Promise<void> done(Address step, Step made);
+
+    [[nodiscard]] talcite::Promise<void> idle(Address step);
+
+    [[nodiscard]] talcite::Promise<void> missed(Address step, Missed why);
+
+    [[nodiscard]] talcite::Promise<Address> added(std::size_t placement, Step intent);
+
+    [[nodiscard]] talcite::Promise<std::optional<Entry>> closed(Ended how);
+
+private:
+    friend class History;
+
+    explicit Writing(std::shared_ptr<Held> held) : held_(std::move(held)) {}
+
+    std::shared_ptr<Held> held_;
 };
 
 [[nodiscard]] talcite::Promise<std::optional<Library>> found(std::filesystem::path where, codecs::Json codec);

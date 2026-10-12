@@ -79,7 +79,8 @@ Panels::Mailroom::Mailroom(Panels& panels) : panels_(panels) {
 // The post office for the mailboxes: their state folder next to the settings file, the known
 // libraries and the JSON codec.
 mail::Post Panels::Mailroom::post() const {
-    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json()};
+    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json(),
+                      trash_period(panels_.settings_)};
 }
 
 // The post office for one mailbox, with the libraries its ends lie in: found on disk

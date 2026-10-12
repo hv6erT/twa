@@ -16,26 +16,35 @@
 #include "talcite/fs.hpp"
 #include "twa/codecs.hpp"
 
+#include "annals.hpp"
+#include "journal.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
 // The history of a library, and a library as a directory with `.twa`. Everything here runs on the
-// pool and never returns to the loop, so the trials wait for promises directly (`get`).
+// pool and never returns to the loop, so the trials wait for promises directly (`get`). Entries of
+// a given shape are laid down whole (`recorded`); entries of executions go through the journal.
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
+using twa::shelf::Address;
 using twa::shelf::Amiss;
+using twa::shelf::Brought;
 using twa::shelf::Cause;
+using twa::shelf::Ended;
 using twa::shelf::Entry;
 using twa::shelf::History;
+using twa::shelf::Inventory;
 using twa::shelf::Library;
 using twa::shelf::Made;
 using twa::shelf::Missed;
 using twa::shelf::Moved;
 using twa::shelf::Noticed;
+using twa::shelf::Often;
 using twa::shelf::Seen;
+using twa::shelf::Step;
 using twa::shelf::Trashed;
 using twa::shelf::Wrote;
 
@@ -57,6 +66,14 @@ void written(const stdfs::path& where, const std::string& what) {
 
 // A film library in the Jellyfin layout.
 Library film(const stdfs::path& root) { return Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}; }
+
+// Sets a file's change time eleven minutes back, past the silence after which an open entry counts
+// as abandoned.
+void aged(const stdfs::path& where) {
+    std::error_code why;
+
+    stdfs::last_write_time(where, stdfs::file_time_type::clock::now() - std::chrono::minutes{11}, why);
+}
 
 // The library that holds the path, waited for.
 std::optional<Library> found(const stdfs::path& where) { return twa::shelf::found(where, twa::codecs::json()).get(); }
@@ -229,17 +246,14 @@ TRIAL("History: a root that cannot be written does not stop the migration") {
 
 // --- Entries -------------------------------------------------------------------------------------
 
-TRIAL("History: an entry is created unfinished and comes back with every kind of step") {
+// Every kind of step comes back from the file, and so does the ending: an entry that ran to its end
+// has no `ended` in its file, the way entries were written before endings existed.
+TRIAL("History: an entry comes back with every kind of step and with its ending") {
     const stdfs::path root = nooked("twa-historia-wpisy");
 
     History one{root, twa::codecs::json()};
 
-    Entry made = one.begun(Cause::tidy).get();
-
-    same(made.number, std::uint64_t{1});
-    ought(!made.finished);
-    ought(stdfs::exists(root / ".twa" / "history" / "00000001.json"));
-
+    Entry made;
     made.steps = {Made{"Heat (1995)"},
                   Moved{"heat.mkv", stdfs::path{"Heat (1995)"} / "Heat (1995).mkv"},
                   Wrote{stdfs::path{"Heat (1995)"} / "Heat (1995).nfo", false},
@@ -248,76 +262,110 @@ TRIAL("History: an entry is created unfinished and comes back with every kind of
     made.starts = {0, 3, 5};
     made.finished = true;
 
-    one.noted(made).get();
+    made = recorded(root, made);
+
+    Entry stopped;
+    stopped.cause = Cause::redo;
+    stopped.steps = {Made{"A"}};
+    stopped.starts = {0};
+    stopped.finished = true;
+    stopped.ended = Ended::aborted;
+
+    stopped = recorded(root, stopped);
 
     const std::vector<Entry> all = one.entries().get();
 
-    same(all.size(), std::size_t{1});
-    ought(all.size() == 1 && all.front() == made);
-
-    same(one.begun(Cause::undo).get().number, std::uint64_t{2});
-
-    Entry again = one.begun(Cause::redo).get();
-
-    again.finished = true;
-
-    one.noted(again).get();
-
-    same(one.entries().get().back().cause, Cause::redo);
+    same(all.size(), std::size_t{2});
+    ought(all.size() == 2 && all.front() == made && all.back() == stopped);
+    ought(inside(root / ".twa" / "history" / "00000001.json").find("ended") == std::string::npos);
+    ought(inside(root / ".twa" / "history" / "00000002.json").find("\"aborted\"") != std::string::npos);
 }
 
 // Two twa windows, or two computers, on one library: each has its own history in memory, and the
-// numbers are counted from the disk. A number is claimed by creating its file exclusively, so
-// sixteen entries begun at once get sixteen different numbers and every file belongs to its own
-// entry; taking "highest + 1" alone would let the second entry replace the first.
-TRIAL("History: entries begun at once from many histories get different numbers") {
+// numbers are counted from the disk. A number is claimed by its lock and by creating its file
+// exclusively, so sixteen entries opened at once get sixteen different numbers and every file
+// belongs to its own entry. An entry closed before any placement started leaves nothing behind.
+TRIAL("History: entries opened at once from many histories get different numbers") {
     const stdfs::path root = nooked("twa-historia-naraz");
 
     std::vector<History> many;
 
     for (int at = 0; at < 16; ++at) many.emplace_back(root, twa::codecs::json());
 
-    std::vector<talcite::Promise<Entry>> going;
+    std::vector<talcite::Promise<History::Writing>> going;
 
-    for (History& one : many) going.push_back(one.begun(Cause::tidy));
+    for (History& one : many) going.push_back(one.opened(Cause::tidy, std::nullopt, {{Made{"A"}}}));
+
+    std::vector<History::Writing> writings;
+
+    for (talcite::Promise<History::Writing>& one : going) writings.push_back(std::move(one).get());
 
     std::vector<std::uint64_t> numbers;
 
-    for (talcite::Promise<Entry>& one : going) numbers.push_back(std::move(one).get().number);
+    for (const History::Writing& one : writings) numbers.push_back(one.entry().number);
 
     std::sort(numbers.begin(), numbers.end());
 
     same(static_cast<std::size_t>(std::unique(numbers.begin(), numbers.end()) - numbers.begin()), std::size_t{16});
     same(many.front().entries().get().size(), std::size_t{16});
+
+    for (History::Writing& one : writings) ought(!one.closed(Ended::done).get().has_value());
+
+    ought(many.front().entries().get().empty());
+    ought(stdfs::is_empty(root / ".twa" / "history"));
+    ought(stdfs::is_empty(root / ".twa" / "locks"));
 }
 
-// A path in a history file is relative and always uses a forward slash: the same history on every
-// system. An entry in progress keeps new steps in the journal, a closed one in the entry file;
-// both write the same way.
-TRIAL("History: paths in the file are relative and use a forward slash") {
+// The intents go to the journal before anything happens, with paths relative to the root and with
+// forward slashes: the same history on every system. Closing writes the whole entry and gives the
+// lock back; the journal stays beside it until a later recovery.
+TRIAL("History: an execution's entry is written ahead of the disk and closes whole") {
     const stdfs::path root = nooked("twa-historia-ukosnik");
+
+    written(root / "a.mkv", "x");
 
     History one{root, twa::codecs::json()};
 
-    Entry made = one.begun(Cause::tidy).get();
+    const stdfs::path to = stdfs::path{"Heat (1995)"} / "Heat (1995).mkv";
 
-    made.steps = {Moved{"a.mkv", stdfs::path{"Heat (1995)"} / "Heat (1995).mkv"}};
+    History::Writing writing = one.opened(Cause::tidy, std::nullopt, {{Made{"Heat (1995)"}, Moved{"a.mkv", to}}}).get();
 
-    one.noted(made).get();
+    const stdfs::path file = root / ".twa" / "history" / "00000001.json";
+    const stdfs::path journal = root / ".twa" / "history" / "00000001.steps";
 
-    const std::string journaled = inside(root / ".twa" / "history" / "00000001.steps");
+    const std::string intents = inside(journal);
 
-    ought(journaled.find("Heat (1995)/Heat (1995).mkv") != std::string::npos);
-    ought(journaled.find(talcite::fs::to_string(root)) == std::string::npos);
+    ought(intents.find("\"plan\"") != std::string::npos);
+    ought(intents.find("Heat (1995)/Heat (1995).mkv") != std::string::npos);
+    ought(intents.find(talcite::fs::to_string(root)) == std::string::npos);
+    ought(stdfs::exists(root / ".twa" / "locks" / "00000001"));
+    ought(!one.entries().get().front().finished);
 
-    made.finished = true;
+    writing.started(0).get();
 
-    one.noted(made).get();
+    std::error_code why;
 
-    const std::string told = inside(root / ".twa" / "history" / "00000001.json");
+    stdfs::create_directories(root / "Heat (1995)", why);
+    stdfs::rename(root / "a.mkv", root / to, why);
+
+    writing.done({0, 0}, Made{"Heat (1995)"}).get();
+    writing.done({0, 1}, twa::shelf::left(Moved{"a.mkv", to}, root / to)).get();
+
+    const std::optional<Entry> closed = writing.closed(Ended::done).get();
+
+    ought(closed.has_value());
+    ought(closed && closed->finished && closed->ended == Ended::done && closed->steps.size() == 2);
+    ought(closed && closed->starts == std::vector<std::size_t>{0});
+    ought(closed && one.entries().get().front() == *closed);
+
+    const std::string told = inside(file);
 
     ought(told.find("Heat (1995)/Heat (1995).mkv") != std::string::npos);
     ought(told.find(talcite::fs::to_string(root)) == std::string::npos);
+    ought(stdfs::exists(journal));
+    ought(!stdfs::exists(root / ".twa" / "locks" / "00000001"));
+
+    ought(writing.started(1).outcome().get().error() != nullptr);
 }
 
 // A name with JSON syntax characters is data: the entry comes back with it character for
@@ -329,8 +377,6 @@ TRIAL("History: names with JSON syntax and outside UTF-8 come back byte for byte
 
     History one{root, twa::codecs::json()};
 
-    Entry made = one.begun(Cause::tidy).get();
-
     const stdfs::path hostile = talcite::fs::from_string("a\"}, \"steps\": [], \"x\": \"\\\n.mkv");
 
 #ifdef _WIN32
@@ -339,10 +385,11 @@ TRIAL("History: names with JSON syntax and outside UTF-8 come back byte for byte
     const stdfs::path broken = stdfs::path{std::string{"Am\xE9lie.mkv"}};
 #endif
 
+    Entry made;
     made.steps = {Moved{hostile, stdfs::path{"Heat (1995)"} / "Heat (1995).mkv"}, Trashed{broken}};
     made.finished = true;
 
-    one.noted(made).get();
+    made = recorded(root, made);
 
     const std::vector<Entry> all = one.entries().get();
 
@@ -373,9 +420,9 @@ TRIAL("History: an inventory with a name outside UTF-8 is written and reports no
 
     History one{root, twa::codecs::json()};
 
-    ought(!one.noticed().get().has_value());
+    ought(!noticed(one).has_value());
     ought(stdfs::exists(root / ".twa" / "inventory.json"));
-    ought(!one.noticed().get().has_value());
+    ought(!noticed(one).has_value());
 }
 
 // A damaged entry is skipped, its file is left untouched, and its number still belongs to it.
@@ -384,13 +431,16 @@ TRIAL("History: a damaged entry takes neither the rest nor its own number") {
 
     History one{root, twa::codecs::json()};
 
-    (void)one.begun(Cause::tidy).get();
+    Entry first;
+    first.finished = true;
+
+    (void)recorded(root, first);
 
     written(root / ".twa" / "history" / "00000002.json", "{ zepsute");
 
-    Entry third = one.begun(Cause::tidy).get();
+    History::Writing third = one.opened(Cause::tidy, std::nullopt, {{Made{"A"}}}).get();
 
-    same(third.number, std::uint64_t{3});
+    same(third.entry().number, std::uint64_t{3});
 
     const std::vector<Entry> all = one.entries().get();
 
@@ -408,9 +458,9 @@ TRIAL("History: the first inventory reports nothing, and without changes there i
 
     History one{root, twa::codecs::json()};
 
-    ought(!one.noticed().get().has_value());
+    ought(!noticed(one).has_value());
     ought(stdfs::exists(root / ".twa" / "inventory.json"));
-    ought(!one.noticed().get().has_value());
+    ought(!noticed(one).has_value());
     ought(one.entries().get().empty());
 }
 
@@ -422,7 +472,7 @@ TRIAL("History: an appearance, a disappearance and a change from outside twa mak
 
     History one{root, twa::codecs::json()};
 
-    (void)one.noticed().get();
+    (void)noticed(one);
 
     std::error_code why;
 
@@ -431,7 +481,7 @@ TRIAL("History: an appearance, a disappearance and a change from outside twa mak
     written(root / "Nowy" / "nowy.mkv", "x");
     written(root / ".twa" / "trash" / "7" / "film.mkv", "x");
 
-    const std::optional<Entry> got = one.noticed().get();
+    const std::optional<Entry> got = noticed(one);
 
     ought(got.has_value());
 
@@ -447,25 +497,7 @@ TRIAL("History: an appearance, a disappearance and a change from outside twa mak
 
     ought(got->steps == wanted);
     same(one.entries().get().size(), std::size_t{1});
-    ought(!one.noticed().get().has_value());
-}
-
-// After a plan is executed the inventory takes in what twa did; otherwise it would come back as a
-// change from outside twa.
-TRIAL("History: the inventory after execution does not report twa's own changes") {
-    const stdfs::path root = nooked("twa-historia-spis-po");
-
-    written(root / "a.mkv", "x");
-
-    History one{root, twa::codecs::json()};
-
-    (void)one.noticed().get();
-
-    written(root / "Heat (1995)" / "Heat (1995).mkv", "x");
-
-    one.inventoried().get();
-
-    ought(!one.noticed().get().has_value());
+    ought(!noticed(one).has_value());
 }
 
 // --- Trash and previous versions -----------------------------------------------------------------
@@ -482,30 +514,81 @@ TRIAL("History: the trash and previous versions lie under the entry's number") {
     ought(one.kept(made, "a/b.nfo") == root / ".twa" / "kept" / "12" / "a/b.nfo");
 }
 
-TRIAL("History: sweeping the trash removes only what is older than the threshold") {
+// The trash and the kept versions of an entry go together once the entry is older than the
+// period. Younger ones stay, so does the trash of an open entry however old, and an orphan counts
+// from its own change time.
+TRIAL("History: sweeping removes the trash and kept versions older than the period") {
     const stdfs::path root = nooked("twa-historia-sprzatanie");
 
     History one{root, twa::codecs::json()};
 
-    Entry old = one.begun(Cause::tidy).get();
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
 
-    old.when -= std::chrono::days{40};
+    Entry old;
+    old.when = now - std::chrono::days{40};
     old.finished = true;
+    old = recorded(root, old);
 
-    one.noted(old).get();
+    Entry fresh;
+    fresh.when = now;
+    fresh.finished = true;
+    fresh = recorded(root, fresh);
 
-    Entry fresh = one.begun(Cause::tidy).get();
+    Entry open;
+    open.when = now - std::chrono::days{40};
+    open = recorded(root, open);
 
-    written(one.trash(old, "film.mkv"), "x");
-    written(one.trash(fresh, "film.mkv"), "x");
+    for (const Entry& each : {old, fresh, open}) {
+        written(one.trash(each, "film.mkv"), "x");
+        written(one.kept(each, "film.nfo"), "x");
+    }
+
     written(root / ".twa" / "trash" / "99" / "sierota.mkv", "x");
 
-    same(one.swept(std::chrono::days{30}).get(), std::size_t{1});
+    same(one.swept(std::chrono::days{30}).get(), std::size_t{2});
 
     ought(!stdfs::exists(root / ".twa" / "trash" / "1"));
+    ought(!stdfs::exists(root / ".twa" / "kept" / "1"));
     ought(stdfs::exists(one.trash(fresh, "film.mkv")));
+    ought(stdfs::exists(one.kept(fresh, "film.nfo")));
+    ought(stdfs::exists(one.trash(open, "film.mkv")));
+    ought(stdfs::exists(one.kept(open, "film.nfo")));
     ought(stdfs::exists(root / ".twa" / "trash" / "99" / "sierota.mkv"));
-    same(one.entries().get().size(), std::size_t{2});
+    same(one.entries().get().size(), std::size_t{3});
+}
+
+// Daily, a sweep runs only when the last one is a day old by the clock of the medium, so that
+// several windows and computers do not sweep one library over and over.
+TRIAL("History: a daily sweep runs once a day") {
+    const stdfs::path root = nooked("twa-historia-sprzatanie-dzien");
+
+    History one{root, twa::codecs::json()};
+
+    const auto old_one = [&root]() {
+        Entry made;
+        made.when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()) - std::chrono::days{40};
+        made.finished = true;
+
+        return recorded(root, made);
+    };
+
+    written(one.trash(old_one(), "a.mkv"), "x");
+
+    same(one.swept(std::chrono::days{30}, Often::daily).get(), std::size_t{1});
+
+    const Entry second = old_one();
+
+    written(one.trash(second, "b.mkv"), "x");
+
+    same(one.swept(std::chrono::days{30}, Often::daily).get(), std::size_t{0});
+    ought(stdfs::exists(one.trash(second, "b.mkv")));
+
+    std::error_code why;
+
+    stdfs::last_write_time(root / ".twa" / "swept", stdfs::file_time_type::clock::now() - std::chrono::hours{25}, why);
+
+    same(one.swept(std::chrono::days{30}, Often::daily).get(), std::size_t{1});
+    ought(!stdfs::exists(one.trash(second, "b.mkv")));
 }
 
 // A change is a different size or a different modification time; either alone is enough, because
@@ -520,7 +603,7 @@ TRIAL("History: the time alone or the size alone is a change, and a directory do
 
     History one{root, twa::codecs::json()};
 
-    (void)one.noticed().get();
+    (void)noticed(one);
 
     std::error_code why;
 
@@ -534,7 +617,7 @@ TRIAL("History: the time alone or the size alone is a change, and a directory do
     written(root / "Katalog" / "nowy.mkv", "x");
     stdfs::last_write_time(root / "Katalog", kept + std::chrono::hours{1}, why);
 
-    const std::optional<Entry> got = one.noticed().get();
+    const std::optional<Entry> got = noticed(one);
 
     ought(got.has_value());
 
@@ -557,7 +640,7 @@ TRIAL("History: the FAT granularity and a one-hour shift are not a change") {
 
     History one{root, twa::codecs::json()};
 
-    (void)one.noticed().get();
+    (void)noticed(one);
 
     std::error_code why;
 
@@ -573,7 +656,7 @@ TRIAL("History: the FAT granularity and a one-hour shift are not a change") {
     moved("trzy.mkv", std::chrono::seconds{3});
     moved("godzina-trzy.mkv", std::chrono::seconds{3600 + 3});
 
-    const std::optional<Entry> got = one.noticed().get();
+    const std::optional<Entry> got = noticed(one);
 
     ought(got.has_value());
 
@@ -592,9 +675,10 @@ TRIAL("History: an entry whose number disagrees with its file name is skipped") 
 
     History one{root, twa::codecs::json()};
 
-    Entry made = one.begun(Cause::tidy).get();
+    Entry made;
+    made.finished = true;
 
-    one.noted(made).get();
+    (void)recorded(root, made);
 
     std::error_code why;
 
@@ -621,225 +705,511 @@ TRIAL("History: an orphaned trash without an entry goes away in its own time") {
     ought(!stdfs::exists(root / ".twa" / "trash" / "99"));
 }
 
-// --- The entry journal ---------------------------------------------------------------------------
+// --- The journal -----------------------------------------------------------------------------------
 
-// An entry that only grows appends its new steps and misses to the journal next to it; the entry
-// file stays as `begun` laid it down. Reading joins the two. A truncated last record (an
-// interrupted write) and a repeated record do not spoil the entry. Closing writes the whole entry
-// and removes the journal.
-TRIAL("History: an entry in progress appends to the journal, and reading joins the entry file with the journal") {
+// A crash can come at any moment: between an intent and its step, between a step and its outcome,
+// in the middle of writing a record. Here an execution is driven step by step, and at every moment
+// the journal is cut at every length the medium may hold: from what had been synced (the plan, every
+// added intent) to all that was written. Settled by the disk as it stands at that moment, every cut
+// must give exactly the steps that came about, in their placements.
+TRIAL("History: wherever a crash cuts the journal, the entry holds just what came about on the disk") {
+    const stdfs::path root = nooked("twa-historia-awaria");
+    const stdfs::path outside = nooked("twa-historia-awaria-zewnatrz");
+
+    written(root / "a.mkv", "a");
+    written(root / "Z" / "z.mkv", "z");
+    written(root / "Z" / "Thumbs.db", "t");
+    written(root / "B" / "b.mkv", "b");
+    written(outside / "o.mkv", "o");
+
+    History one{root, twa::codecs::json()};
+
+    const std::vector<std::vector<Step>> plan{
+        {Made{"A"}, Moved{"a.mkv", stdfs::path{"A"} / "a.mkv"}, Moved{stdfs::path{"Z"} / "z.mkv", stdfs::path{"A"} / "z.mkv"}},
+        {Moved{"B", "C"}},
+        {Brought{outside / "o.mkv", stdfs::path{"A"} / "o.mkv", false}, Wrote{stdfs::path{"A"} / "a.nfo", true}},
+        {Moved{"x.mkv", stdfs::path{"X"} / "x.mkv"}, Made{"X"}},
+    };
+
+    History::Writing writing = one.opened(Cause::tidy, std::nullopt, plan).get();
+
+    const Entry head = writing.entry();
+    const stdfs::path journal = root / ".twa" / "history" / "00000001.steps";
+
+    std::vector<std::vector<Step>> truth(plan.size());
+    std::uintmax_t synced = stdfs::file_size(journal);
+    std::size_t moments = 0;
+
+    // Every cut of the journal now, settled by the disk now, against what came about.
+    const auto checked = [&]() {
+        const std::string bytes = inside(journal);
+
+        Entry wanted = head;
+
+        for (const std::vector<Step>& placement : truth) {
+            if (placement.empty()) continue;
+
+            wanted.starts.push_back(wanted.steps.size());
+            wanted.steps.insert(wanted.steps.end(), placement.begin(), placement.end());
+        }
+
+        for (std::size_t length = static_cast<std::size_t>(synced); length <= bytes.size(); ++length) {
+            twa::shelf::Journal read;
+            read.head = head;
+
+            talcite::Bytes cut;
+
+            for (std::size_t at = 0; at < length; ++at) cut.push_back(static_cast<std::byte>(bytes[at]));
+
+            twa::shelf::journaled(read, twa::codecs::json(), cut);
+
+            const Entry got = twa::shelf::settled(read, root, twa::shelf::Settling::all);
+
+            ought(got.steps == wanted.steps);
+            ought(got.starts == wanted.starts);
+        }
+
+        ++moments;
+    };
+
+    // A step: the disk first, then the outcome, with a look at both moments. The step as the entry
+    // keeps it is made after the disk changed, since it carries the trace of what the step left.
+    const auto stepped = [&](Address where, const auto& disk, const auto& made_by) {
+        disk();
+
+        const Step made = made_by();
+
+        truth[where.placement].push_back(made);
+        checked();
+
+        writing.done(where, made).get();
+        checked();
+    };
+
+    std::error_code why;
+
+    checked();
+
+    writing.started(0).get();
+    checked();
+
+    stepped({0, 0}, [&] { stdfs::create_directories(root / "A", why); }, [] { return Step{Made{"A"}}; });
+    stepped({0, 1}, [&] { stdfs::rename(root / "a.mkv", root / "A" / "a.mkv", why); },
+            [&] { return twa::shelf::left(Moved{"a.mkv", stdfs::path{"A"} / "a.mkv"}, root / "A" / "a.mkv"); });
+    stepped({0, 2}, [&] { stdfs::rename(root / "Z" / "z.mkv", root / "A" / "z.mkv", why); },
+            [&] { return twa::shelf::left(Moved{stdfs::path{"Z"} / "z.mkv", stdfs::path{"A"} / "z.mkv"}, root / "A" / "z.mkv"); });
+
+    for (const stdfs::path& clutter : {stdfs::path{"Z"} / "Thumbs.db", stdfs::path{"Z"}}) {
+        const Address where = writing.added(0, Trashed{clutter}).get();
+
+        synced = stdfs::file_size(journal);
+        checked();
+
+        // A folder whose place in the trash is taken by what came out of it is only removed.
+        stepped(where,
+                [&] {
+                    if (stdfs::exists(one.trash(head, clutter))) {
+                        stdfs::remove(root / clutter, why);
+
+                        return;
+                    }
+
+                    stdfs::create_directories(one.trash(head, clutter).parent_path(), why);
+                    stdfs::rename(root / clutter, one.trash(head, clutter), why);
+                },
+                [&] { return Step{Trashed{clutter}}; });
+    }
+
+    writing.started(1).get();
+    checked();
+
+    stepped({1, 0}, [&] { stdfs::rename(root / "B", root / "C", why); }, [] { return Step{Moved{"B", "C"}}; });
+
+    writing.started(2).get();
+    checked();
+
+    stepped({2, 0}, [&] { stdfs::copy_file(outside / "o.mkv", root / "A" / "o.mkv", why); },
+            [&] { return twa::shelf::left(Brought{outside / "o.mkv", stdfs::path{"A"} / "o.mkv", false}, root / "A" / "o.mkv"); });
+    stepped({2, 1}, [&] { written(root / "A" / "a.nfo", "<movie/>"); },
+            [&] { return twa::shelf::left(Wrote{stdfs::path{"A"} / "a.nfo", true}, root / "A" / "a.nfo"); });
+
+    writing.started(3).get();
+    checked();
+
+    writing.missed({3, 0}, Missed{"x.mkv", Amiss::gone}).get();
+    checked();
+
+    const std::optional<Entry> closed = writing.closed(Ended::done).get();
+
+    ought(closed.has_value());
+
+    if (!closed) return;
+
+    same(closed->steps.size(), std::size_t{8});
+    same(closed->starts, (std::vector<std::size_t>{0, 5, 6}));
+    same(closed->missed.size(), std::size_t{1});
+    ought(moments > 20);
+}
+
+// A record that does not follow (a gap in the numbers, a number repeated, an address the plan does
+// not know, a record of an unknown kind) ends the reading, and so does a record cut off; what came
+// before stays.
+TRIAL("History: the journal reads up to the first record that does not follow") {
     const stdfs::path root = nooked("twa-historia-dziennik");
 
     History one{root, twa::codecs::json()};
 
-    Entry made = one.begun(Cause::tidy).get();
+    History::Writing writing = one.opened(Cause::tidy, std::nullopt, {{Made{"A"}, Made{"B"}}}).get();
 
-    const stdfs::path file = root / ".twa" / "history" / "00000001.json";
+    writing.started(0).get();
+    writing.idle({0, 0}).get();
+
     const stdfs::path journal = root / ".twa" / "history" / "00000001.steps";
-    const std::uintmax_t begun = stdfs::file_size(file);
-
-    made.steps = {Made{"A"}};
-
-    one.noted(made).get();
-
-    made.steps.push_back(Moved{"a.mkv", "A/a.mkv"});
-    made.missed = {Missed{"b.mkv", Amiss::gone}};
-
-    one.noted(made).get();
-
-    same(stdfs::file_size(file), begun);
-    ought(stdfs::exists(journal));
-    ought(one.entries().get().front() == made);
-
     const std::string said = inside(journal);
+
+    const auto read_with = [&](const std::string& more) {
+        twa::shelf::Journal read;
+        read.head = writing.entry();
+
+        const std::string bytes = said + more;
+
+        talcite::Bytes all;
+
+        for (const char each : bytes) all.push_back(static_cast<std::byte>(each));
+
+        twa::shelf::journaled(read, twa::codecs::json(), all);
+
+        return read.outcomes.size();
+    };
+
+    same(read_with(""), std::size_t{1});
+    same(read_with("\x1e{\"at\": 3, \"idle\": {\"p\": 0, \"s\": 1}}\n"), std::size_t{2});
+    same(read_with("\x1e{\"at\": 4, \"idle\": {\"p\": 0, \"s\": 1}}\n"), std::size_t{1});
+    same(read_with("\x1e{\"at\": 2, \"idle\": {\"p\": 0, \"s\": 1}}\n"), std::size_t{1});
+    same(read_with("\x1e{\"at\": 3, \"idle\": {\"p\": 0, \"s\": 2}}\n"), std::size_t{1});
+    same(read_with("\x1e{\"at\": 3, \"idle\": {\"p\": 1, \"s\": 0}}\n"), std::size_t{1});
+    same(read_with("\x1e{\"at\": 3, \"odd\": true}\n\x1e{\"at\": 4, \"idle\": {\"p\": 0, \"s\": 1}}\n"), std::size_t{1});
+    same(read_with("\x1e{\"at\": 3, \"idle\": {\"p\": 0, \"s\""), std::size_t{1});
+}
+
+// A journal written before the intents existed holds steps, item boundaries and missed items, each
+// numbered within its own kind. It still reads, a repeated record is skipped, and recovery closes
+// its entry like any other abandoned one.
+TRIAL("History: an old journal still reads and its entry is recovered") {
+    const stdfs::path root = nooked("twa-historia-dziennik-stary");
+
+    History one{root, twa::codecs::json()};
+
+    Entry head;
+    head.steps = {Made{"A"}};
+
+    head = recorded(root, head);
+
+    const stdfs::path journal = root / ".twa" / "history" / "00000001.steps";
 
     {
-        std::ofstream more{journal, std::ios::binary | std::ios::app};
+        std::ofstream more{journal, std::ios::binary};
 
+        more << '\x1e' << "{\"at\": 1, \"step\": {\"kind\": \"moved\", \"from\": \"a.mkv\", \"to\": \"A/a.mkv\"}}\n";
         more << '\x1e' << "{\"at\": 0, \"step\": {\"kind\": \"made\", \"at\": \"Z\"}}\n";
+        more << '\x1e' << "{\"at\": 0, \"start\": 0}\n";
+        more << '\x1e' << "{\"at\": 0, \"missed\": {\"at\": \"b.mkv\", \"why\": \"gone\"}}\n";
         more << '\x1e' << "{\"at\": 5, \"step\": {\"kind\": \"made\", \"at\": \"Y\"}}\n";
-        more << '\x1e' << "{\"at\": 2, \"st";
     }
-
-    ought(one.entries().get().front() == made);
-
-    made.finished = true;
-
-    one.noted(made).get();
-
-    ought(!stdfs::exists(journal));
-    ought(one.entries().get().front() == made);
-    ought(said.find("A/a.mkv") != std::string::npos);
-
-    // A journal left next to a closed entry (an interrupted removal) does not count at all.
-    std::ofstream{journal, std::ios::binary} << '\x1e' << "{\"at\": 2, \"step\": {\"kind\": \"made\", \"at\": \"X\"}}\n";
-
-    ought(one.entries().get().front() == made);
-}
-
-// Item boundaries go into the journal like steps and come back from it. A repeated boundary is
-// skipped, while a boundary with a gap in the numbers, one going backward or one past the last step
-// ends the reading of the journal. A boundary equal to the number of steps is fine: an open item in
-// which nothing has happened yet. An entry that lost boundaries is written whole.
-TRIAL("History: item boundaries go through the journal, and malformed ones end its reading") {
-    const stdfs::path root = nooked("twa-historia-granice");
-
-    History one{root, twa::codecs::json()};
-
-    Entry made = one.begun(Cause::tidy).get();
-
-    const stdfs::path file = root / ".twa" / "history" / "00000001.json";
-    const stdfs::path journal = root / ".twa" / "history" / "00000001.steps";
-    const std::uintmax_t begun = stdfs::file_size(file);
-
-    made.steps = {Made{"A"}, Moved{"a.mkv", "A/a.mkv"}};
-    made.starts = {0};
-
-    one.noted(made).get();
-
-    made.steps.push_back(Moved{"b.mkv", "B/b.mkv"});
-    made.starts.push_back(2);
-
-    one.noted(made).get();
-
-    same(stdfs::file_size(file), begun);
-    ought(one.entries().get().front() == made);
-
-    const std::string said = inside(journal);
-
-    std::size_t records = 0;
-
-    for (std::size_t at = said.find("\"start\""); at != std::string::npos; at = said.find("\"start\"", at + 1)) ++records;
-
-    same(records, std::size_t{2});
-
-    const auto read_with = [&](const std::string& record) {
-        std::ofstream{journal, std::ios::binary} << said << '\x1e' << record << "\n";
-
-        return one.entries().get().front().starts;
-    };
-
-    same(read_with("{\"at\": 1, \"start\": 2}"), (std::vector<std::size_t>{0, 2}));
-    same(read_with("{\"at\": 1, \"start\": 2}\n\x1e{\"at\": 2, \"start\": 3}"), (std::vector<std::size_t>{0, 2, 3}));
-    same(read_with("{\"at\": 2, \"start\": 3}"), (std::vector<std::size_t>{0, 2, 3}));
-    same(read_with("{\"at\": 3, \"start\": 3}"), (std::vector<std::size_t>{0, 2}));
-    same(read_with("{\"at\": 2, \"start\": 2}"), (std::vector<std::size_t>{0, 2}));
-    same(read_with("{\"at\": 2, \"start\": 4}"), (std::vector<std::size_t>{0, 2}));
-    same(read_with("{\"at\": 2, \"start\": -1}"), (std::vector<std::size_t>{0, 2}));
-
-    std::ofstream{journal, std::ios::binary} << said;
-
-    made.starts = {0, 1};
-
-    one.noted(made).get();
-
-    ought(!stdfs::exists(journal));
-    ought(one.entries().get().front() == made);
-
-    made.starts = {0};
-
-    one.noted(made).get();
-
-    ought(one.entries().get().front() == made);
-
-    // The first boundary is always zero: an item starts at the first step.
-    Entry other = one.begun(Cause::tidy).get();
-
-    other.steps = {Made{"B"}};
-    other.starts = {1};
-
-    one.noted(other).get();
-
-    ought(one.entries().get().back().starts.empty());
-}
-
-// Boundaries in an entry file: increasing and no further than just past the last step, otherwise
-// the entry is damaged.
-TRIAL("History: malformed item boundaries in the file spoil the entry") {
-    const stdfs::path root = nooked("twa-historia-granice-plik");
-
-    History one{root, twa::codecs::json()};
-
-    const auto written = [&root](int number, const std::string& starts) {
-        std::string name = std::to_string(number);
-
-        name.insert(0, 8 - name.size(), '0');
-        name += ".json";
-
-        std::error_code why;
-
-        stdfs::create_directories(root / ".twa" / "history", why);
-
-        std::ofstream{root / ".twa" / "history" / name, std::ios::binary}
-            << "{\"version\":1,\"number\":" << number
-            << ",\"when\":0,\"cause\":\"tidy\",\"finished\":true,"
-               "\"steps\":[{\"kind\": \"made\", \"at\": \"Z\"}],\"starts\":"
-            << starts << "}";
-    };
-
-    written(1, "[0,1]");
-    written(7, "[1]");
-    written(2, "[0,0]");
-    written(3, "[2]");
-    written(4, "\"a\"");
-    written(5, "[-1]");
-    written(6, "[0,\"b\"]");
 
     const std::vector<Entry> all = one.entries().get();
 
     same(all.size(), std::size_t{1});
-    same(all.front().starts, (std::vector<std::size_t>{0, 1}));
+    ought(!all.empty() && all.front().steps == std::vector<Step>{Made{"A"}, Moved{"a.mkv", stdfs::path{"A"} / "a.mkv"}});
+    ought(!all.empty() && all.front().starts == std::vector<std::size_t>{0});
+    ought(!all.empty() && all.front().missed == std::vector<Missed>{Missed{"b.mkv", Amiss::gone}});
+
+    aged(journal);
+    aged(root / ".twa" / "history" / "00000001.json");
+
+    const std::vector<Entry> closed = one.recovered().get();
+
+    same(closed.size(), std::size_t{1});
+    ought(!closed.empty() && closed.front().finished && closed.front().ended == Ended::cut);
+    ought(!closed.empty() && closed.front().steps == all.front().steps);
+    ought(one.entries().get().front().finished);
 }
 
-// An entry changed otherwise than by appending (a step replaced) is written whole, and the journal
-// goes away, because it would speak of other steps. A history that did not begin the entry also
-// writes it whole.
-TRIAL("History: an entry changed otherwise than by appending is written whole") {
-    const stdfs::path root = nooked("twa-historia-dziennik-calosc");
+// --- Owners of open entries ----------------------------------------------------------------------
+
+// An entry whose execution died: its lock is free and its journal has stood still for ten minutes
+// by the server's clock. Recovery settles it by the disk, so a step that came about without its
+// outcome is in it, and closes it as cut.
+TRIAL("History: an abandoned entry is closed by recovery as cut, with what the disk shows") {
+    const stdfs::path root = nooked("twa-historia-porzucony");
+
+    written(root / "a.mkv", "a");
 
     History one{root, twa::codecs::json()};
 
-    Entry made = one.begun(Cause::tidy).get();
+    {
+        History::Writing writing =
+            one.opened(Cause::tidy, std::nullopt, {{Made{"A"}, Moved{"a.mkv", stdfs::path{"A"} / "a.mkv"}}, {Made{"B"}}}).get();
 
-    const stdfs::path journal = root / ".twa" / "history" / "00000001.steps";
+        writing.started(0).get();
 
-    made.steps = {Made{"A"}};
+        std::error_code why;
 
-    one.noted(made).get();
+        stdfs::create_directories(root / "A", why);
 
-    ought(stdfs::exists(journal));
+        writing.done({0, 0}, Made{"A"}).get();
 
-    made.steps = {Made{"B"}};
+        stdfs::rename(root / "a.mkv", root / "A" / "a.mkv", why);
+    }
 
-    one.noted(made).get();
+    ought(one.running(1).get());
+    ought(one.recovered().get().empty());
 
-    ought(!stdfs::exists(journal));
-    ought(one.entries().get().front() == made);
+    aged(root / ".twa" / "history" / "00000001.steps");
 
-    // Shorter, or with a different moment: also whole.
-    made.steps = {Made{"B"}, Made{"C"}};
+    ought(!one.running(1).get());
 
-    one.noted(made).get();
+    const std::vector<Entry> closed = one.recovered().get();
 
-    made.steps = {Made{"B"}};
+    same(closed.size(), std::size_t{1});
 
-    one.noted(made).get();
+    if (closed.empty()) return;
 
-    ought(one.entries().get().front() == made);
+    ought(closed.front().finished);
+    same(closed.front().ended, Ended::cut);
+    same(closed.front().steps.size(), std::size_t{2});
+    ought(one.entries().get().front() == closed.front());
+    ought(!stdfs::exists(root / ".twa" / "locks" / "00000001"));
+    ought(!one.running(1).get());
+    ought(one.recovered().get().empty());
+}
 
-    made.when += std::chrono::seconds{5};
-    made.steps.push_back(Made{"D"});
+// An entry with a living owner is nobody else's to close or undo: one whose lock is held, and one
+// whose lock is free but whose journal moved lately (its owner may sit on another computer).
+TRIAL("History: an entry whose lock is held stays open, and so does one with a fresh journal") {
+    const stdfs::path root = nooked("twa-historia-wlasciciel");
 
-    one.noted(made).get();
-
-    ought(one.entries().get().front() == made);
-
+    History one{root, twa::codecs::json()};
     History other{root, twa::codecs::json()};
 
-    made.steps.push_back(Made{"C"});
+    {
+        History::Writing writing = one.opened(Cause::tidy, std::nullopt, {{Made{"A"}}}).get();
 
-    other.noted(made).get();
+        writing.started(0).get();
 
-    ought(!stdfs::exists(journal));
-    ought(other.entries().get().front() == made);
+        aged(root / ".twa" / "history" / "00000001.steps");
+        aged(root / ".twa" / "history" / "00000001.json");
+
+        ought(other.running(1).get());
+        ought(other.recovered().get().empty());
+        ought(!other.entries().get().front().finished);
+    }
+
+    written(root / ".twa" / "history" / "00000001.steps", inside(root / ".twa" / "history" / "00000001.steps"));
+
+    ought(other.running(1).get());
+    ought(other.recovered().get().empty());
+    ought(!other.entries().get().front().finished);
+}
+
+// An open entry in which nothing happened, not even a start, is no entry: recovery takes it away
+// with its journal and its lock, as closing does for an execution that never started a placement.
+TRIAL("History: an abandoned entry in which nothing happened goes away whole") {
+    const stdfs::path root = nooked("twa-historia-porzucony-pusty");
+
+    History one{root, twa::codecs::json()};
+
+    (void)one.opened(Cause::tidy, std::nullopt, {{Made{"A"}}}).get();
+
+    aged(root / ".twa" / "history" / "00000001.steps");
+
+    ought(one.recovered().get().empty());
+    ought(one.entries().get().empty());
+    ought(!stdfs::exists(root / ".twa" / "history" / "00000001.json"));
+    ought(!stdfs::exists(root / ".twa" / "history" / "00000001.steps"));
+    ought(!stdfs::exists(root / ".twa" / "locks" / "00000001"));
+}
+
+// --- Own moves and moves from outside ------------------------------------------------------------
+
+// What twa did itself never comes back as a change from outside twa: neither the work of an entry
+// the inventory does not hold yet (an execution that crashed before saving it), nor that of an
+// entry still being written in another window. Everything else that changed still does.
+TRIAL("History: twa's own entries never come back as changes from outside") {
+    const stdfs::path root = nooked("twa-historia-wlasne");
+
+    written(root / "a.mkv", "a");
+    written(root / "b.mkv", "b");
+
+    History one{root, twa::codecs::json()};
+    History other{root, twa::codecs::json()};
+
+    ought(!noticed(one).has_value());
+
+    std::error_code why;
+
+    stdfs::create_directories(root / "A", why);
+    stdfs::rename(root / "a.mkv", root / "A" / "a.mkv", why);
+
+    Entry closed;
+    closed.steps = {Made{"A"}, Moved{"a.mkv", stdfs::path{"A"} / "a.mkv"}};
+    closed.starts = {0};
+    closed.finished = true;
+
+    (void)recorded(root, closed);
+
+    History::Writing writing = other.opened(Cause::tidy, std::nullopt, {{Moved{"b.mkv", stdfs::path{"B"} / "b.mkv"}}}).get();
+
+    writing.started(0).get();
+
+    stdfs::create_directories(root / "B", why);
+    stdfs::rename(root / "b.mkv", root / "B" / "b.mkv", why);
+
+    written(root / "obcy.txt", "ktoś");
+
+    const std::optional<Entry> got = noticed(one);
+
+    ought(got.has_value());
+    ought(got && got->steps == std::vector<Step>{Seen{Noticed::appeared, "obcy.txt"}});
+
+    ought(!noticed(one).has_value());
+
+    writing.done({0, 0}, Moved{"b.mkv", stdfs::path{"B"} / "b.mkv"}).get();
+
+    const std::optional<Entry> own = writing.closed(Ended::done).get();
+
+    ought(own.has_value());
+
+    if (!own) return;
+
+    other.inventoried(*own).get();
+
+    ought(!noticed(one).has_value());
+
+    written(root / "B" / "obcy.srt", "ktoś");
+
+    const std::optional<Entry> later = noticed(one);
+
+    ought(later && later->steps == std::vector<Step>{Seen{Noticed::appeared, stdfs::path{"B"} / "obcy.srt"}});
+}
+
+// The inventory after an execution reads again only the places its entry touched: what changed
+// elsewhere in the meantime is still a change from outside.
+TRIAL("History: the inventory after an execution takes in only what its entry touched") {
+    const stdfs::path root = nooked("twa-historia-spis-po");
+
+    written(root / "a.mkv", "a");
+
+    History one{root, twa::codecs::json()};
+
+    ought(!noticed(one).has_value());
+
+    std::error_code why;
+
+    stdfs::create_directories(root / "Heat (1995)", why);
+    stdfs::rename(root / "a.mkv", root / "Heat (1995)" / "Heat (1995).mkv", why);
+    written(root / "obcy.txt", "ktoś");
+
+    Entry own;
+    own.steps = {Made{"Heat (1995)"}, Moved{"a.mkv", stdfs::path{"Heat (1995)"} / "Heat (1995).mkv"}};
+    own.starts = {0};
+    own.finished = true;
+
+    own = recorded(root, own);
+
+    one.inventoried(own).get();
+
+    const std::optional<Entry> got = noticed(one);
+
+    ought(got && got->steps == std::vector<Step>{Seen{Noticed::appeared, "obcy.txt"}});
+}
+
+// Two windows or computers noticing a change at the same moment each claim their own number, by
+// creating the entry file exclusively; neither entry overwrites the other.
+TRIAL("History: changes from outside noticed at once by two histories take different numbers") {
+    const stdfs::path root = nooked("twa-historia-spoza-naraz");
+
+    written(root / "a.mkv", "a");
+
+    History one{root, twa::codecs::json()};
+    History other{root, twa::codecs::json()};
+
+    ought(!noticed(one).has_value());
+
+    written(root / "obcy.txt", "ktoś");
+
+    const Inventory now = twa::shelf::surveyed(root).get();
+
+    talcite::Promise<std::optional<Entry>> first = one.noticed(now);
+    talcite::Promise<std::optional<Entry>> second = other.noticed(now);
+
+    const std::optional<Entry> a = std::move(first).get();
+    const std::optional<Entry> b = std::move(second).get();
+
+    // Which of the two sees the change depends on which saves the inventory first; whichever do,
+    // each has its own number and its own readable entry.
+    ought(a.has_value() || b.has_value());
+    ought(!(a && b) || a->number != b->number);
+    same(one.entries().get().size(), static_cast<std::size_t>(a.has_value()) + static_cast<std::size_t>(b.has_value()));
+}
+
+// An inventory written before it kept its entries holds every entry closed before it was saved:
+// those do not come back, while one closed after it was saved stays out of the comparison too.
+TRIAL("History: an old inventory holds the entries closed before it was saved") {
+    const stdfs::path root = nooked("twa-historia-spis-stary");
+
+    written(root / "A" / "a.mkv", "a");
+
+    History one{root, twa::codecs::json()};
+
+    ought(!noticed(one).has_value());
+
+    const std::string saved = inside(root / ".twa" / "inventory.json");
+    const std::size_t cut = saved.find("\"applied\"");
+
+    ought(cut != std::string::npos);
+
+    std::string old = saved.substr(0, saved.rfind(',', cut));
+
+    old += "}\n";
+
+    written(root / ".twa" / "inventory.json", old);
+
+    std::error_code why;
+
+    Entry before;
+    before.steps = {Made{"Gone"}};
+    before.finished = true;
+    before = recorded(root, before);
+
+    stdfs::last_write_time(root / ".twa" / "history" / "00000001.json",
+                           stdfs::last_write_time(root / ".twa" / "inventory.json", why) - std::chrono::hours{1}, why);
+
+    ought(!noticed(one).has_value());
+    ought(inside(root / ".twa" / "inventory.json").find("\"applied\"") != std::string::npos);
+}
+
+// --- A library's trash period ---------------------------------------------------------------------
+
+// A library keeps its own trash period in its description only when it has one; one that is not a
+// count of days counts as none.
+TRIAL("History: a library's own trash period comes back from its description") {
+    const stdfs::path root = nooked("twa-historia-okres");
+
+    Library made = film(root);
+
+    twa::shelf::founded(made, twa::codecs::json()).get();
+
+    ought(inside(root / ".twa" / "library.json").find("trash_days") == std::string::npos);
+    ought(found(root).has_value() && !found(root)->trash_days.has_value());
+
+    made.trash_days = 7;
+
+    twa::shelf::founded(made, twa::codecs::json()).get();
+
+    ought(found(root).has_value() && found(root)->trash_days == 7);
+
+    written(root / ".twa" / "library.json", "{\"realm\": \"film\", \"layout\": \"kodi\", \"trash_days\": -3}");
+
+    ought(found(root).has_value() && !found(root)->trash_days.has_value());
 }

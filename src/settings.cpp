@@ -143,6 +143,7 @@ constexpr const char* plain_text = R"({
   "shelf": {
     "confirm_erase": true,
     "least_room": 512,
+    "trash_days": 30,
     "only": false,
     "columns": ["state", "name", "title", "year"],
     "drop": "place",

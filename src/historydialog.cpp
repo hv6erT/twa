@@ -73,7 +73,8 @@ std::vector<std::size_t> bounds(const shelf::Entry& one) {
 std::size_t counted(const shelf::Entry& one) { return bounds(one).size(); }
 
 // A sentence describing a history entry, used in the history window and in the title of the undo
-// window. An unfinished entry gets the "(unfinished)" suffix.
+// window. An unfinished entry gets the "(unfinished)" suffix, and one that ended by Abort or was cut
+// off by a crash or by closing the program gets "(interrupted)", the same for both.
 std::string told(const shelf::Entry& one) {
     const Lang& said = Lang::instance();
 
@@ -101,6 +102,7 @@ std::string told(const shelf::Entry& one) {
     }
 
     if (!one.finished) made += said.get("history", "unfinished");
+    else if (one.ended != shelf::Ended::done) made += said.get("history", "ended");
 
     return made;
 }

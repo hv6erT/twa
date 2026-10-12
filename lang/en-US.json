@@ -936,6 +936,7 @@
       },
       "confirm_erase": "Confirm erasing",
       "least_room": "Keep free on the disk (MB)",
+      "trash_days": "Trash period (days)",
       "only": "Show only recognized items",
       "columns": "Columns",
       "incoming": {
@@ -999,6 +1000,8 @@
       "text": "Forget",
       "key": "F"
     },
+    "trash": "Trash period (days)",
+    "trash_hint": "empty: as in the options",
     "described": "Write NFO from source descriptions",
     "tidy": "Tidying up",
     "ask": "Ask before tidying up without the plan"
@@ -1113,6 +1116,7 @@
     },
     "missed": "Skipped {}: target taken or source gone.",
     "films": "Tidying up works for film and music libraries only for now.",
+    "expired": "Removed from the trash after the trash period",
     "vanished": "It is no longer on disk",
     "matching": "Matching {} of {}...",
     "matched": "{} — from {}",
@@ -1181,6 +1185,7 @@
       "discord": " · the tracks disagree on the album",
       "unlike": " · the tags disagree with the folder name",
       "yearless": " · no year in the name",
+      "expired": " · removed from the trash after the trash period",
       "altered": " · file changed since then"
     },
     "decide": "To decide: {} of {}",
@@ -1307,6 +1312,8 @@
     "drop": "Drop in, items: {}",
     "outside": "Changes outside twa: {}",
     "sync": "Synced folder, items: {}",
+    "ended": " (interrupted)",
+    "running": "Entry {} is being carried out right now, in another window or on another computer.",
     "unfinished": " (unfinished)",
     "revert": {
       "text": "Undo entry",

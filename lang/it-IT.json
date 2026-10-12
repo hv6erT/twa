@@ -942,6 +942,7 @@
       },
       "confirm_erase": "Conferma l'eliminazione",
       "least_room": "Lascia libero sul disco (MB)",
+      "trash_days": "Tempo nel cestino (giorni)",
       "only": "Mostra solo voci riconosciute",
       "columns": "Colonne",
       "incoming": {
@@ -1006,6 +1007,8 @@
       "text": "Dimentica",
       "key": "D"
     },
+    "trash": "Tempo nel cestino (giorni)",
+    "trash_hint": "vuoto: come nelle opzioni",
     "described": "Scrivi i NFO dalle descrizioni delle fonti",
     "tidy": "Riordino",
     "ask": "Chiedi prima di riordinare senza il piano"
@@ -1122,6 +1125,7 @@
     },
     "missed": "Saltati: {} — destinazione occupata o origine sparita.",
     "films": "Per ora il riordino funziona solo nelle videoteche e nelle biblioteche musicali.",
+    "expired": "Rimosso dal cestino dopo il periodo di conservazione",
     "vanished": "Non è più sul disco",
     "matching": "Confronto {} di {}...",
     "matched": "{} — da {}",
@@ -1192,6 +1196,7 @@
       "discord": " · le tracce non concordano sull'album",
       "unlike": " · i tag non corrispondono al nome della cartella",
       "yearless": " · nel nome manca l’anno",
+      "expired": " · rimosso dal cestino dopo il periodo di conservazione",
       "altered": " · file modificato da allora"
     },
     "decide": "Da decidere: {} di {}",
@@ -1322,6 +1327,8 @@
     "drop": "Inserimento, elementi: {}",
     "outside": "Modifiche fuori da twa: {}",
     "sync": "Cartella sincronizzata, elementi: {}",
+    "ended": " (interrotto)",
+    "running": "La voce {} è in esecuzione proprio ora in un'altra finestra o su un altro computer.",
     "unfinished": " (incompiuto)",
     "revert": {
       "text": "Annulla la voce",

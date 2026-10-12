@@ -230,6 +230,7 @@ const char* doubt_key(shelf::Doubt one) {
         case shelf::Doubt::tags_mixed: return "discord";
         case shelf::Doubt::tags_unlike: return "unlike";
         case shelf::Doubt::altered: return "altered";
+        case shelf::Doubt::expired: return "expired";
     }
 
     return "many";
@@ -347,10 +348,14 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
     if (one.standing == shelf::Standing::clashing && !shelf::episodic(one))
         return filled(said.get("plan", "clash"), {spelled(one.to)});
 
-    // Undo and redo recognize nothing: they say where a thing goes back to, or that it is gone,
-    // and that a file changed since the entry when it did.
+    // Undo and redo recognize nothing: they say where a thing goes back to, or that it is gone (and
+    // whether the trash period took it away), and that a file changed since the entry when it did.
     if (cause != shelf::Cause::tidy && cause != shelf::Cause::drop) {
-        if (one.standing == shelf::Standing::unknown) return said.get("plan", "vanished");
+        if (one.standing == shelf::Standing::unknown) {
+            const bool expired = std::find(one.doubts.begin(), one.doubts.end(), shelf::Doubt::expired) != one.doubts.end();
+
+            return said.get("plan", expired ? "expired" : "vanished");
+        }
 
         std::string made = filled(said.get(branch(cause), "went"), {spelled(one.to)});
 

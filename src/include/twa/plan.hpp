@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -24,14 +25,18 @@ namespace twa::shelf {
 
 enum class Standing : std::uint8_t { tidy, certain, doubtful, unknown, clashing };
 
-enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike, altered };
+enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike, altered, expired };
 
 enum class Rivalry : std::uint8_t { version, replace };
+
+struct Shelving;
 
 struct Part {
     std::filesystem::path from;
     Identity identity;
     std::vector<Card> described{};
+
+    friend bool operator==(const Part&, const Part&) = default;
 };
 
 struct Placement {
@@ -53,6 +58,7 @@ struct Placement {
     bool present = false;
     std::filesystem::path content{};
     std::optional<std::filesystem::path> twin{};
+    std::shared_ptr<const Shelving> shelving{};
 };
 
 struct Clash {
@@ -95,10 +101,13 @@ struct Tally {
 
     [[nodiscard]] double share() const;
 
+    [[nodiscard]] talcite::Promise<void> quiet() const;
+
 private:
     mutable std::mutex guard_;
     talcite::SharedPromise<void> now_;
     std::optional<talcite::Settle<void>> stopping_;
+    talcite::SharedPromise<void> working_;
 };
 
 struct Search {
@@ -162,7 +171,8 @@ struct Origin {
                                              std::shared_ptr<Tally> tally = {});
 
 [[nodiscard]] talcite::Promise<std::optional<Entry>> carried(History history, Plan plan,
-                                                             std::shared_ptr<Tally> tally = {}, codecs::Xml codec = {});
+                                                             std::shared_ptr<Tally> tally = {}, codecs::Xml codec = {},
+                                                             std::chrono::days keep = std::chrono::days{0});
 
 [[nodiscard]] talcite::Promise<Plan> reversed(History history, Entry entry);
 

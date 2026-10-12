@@ -33,6 +33,18 @@ struct Laid {
 
 [[nodiscard]] Laid shelved(const Library& on, const Placement& one, const Identity& show);
 
+struct Shelving {
+    std::filesystem::path root;
+    Layout layout = Layout::jellyfin;
+    Realm realm = Realm::film;
+    Identity show;
+    std::filesystem::path from;
+    std::vector<Part> parts;
+    Laid laid;
+};
+
+[[nodiscard]] const Laid& remembered(const Library& on, Placement& one, const Identity& show);
+
 struct Caption {
     std::filesystem::path at;
     std::vector<Card> cards;

@@ -186,7 +186,7 @@ talcite::Promise<std::vector<shelf::Entry>> one_by_one(std::shared_ptr<std::vect
     shelf::Plan plan = (*plans)[at];
     shelf::History history{plan.library.root, post.json};
 
-    return shelf::carried(std::move(history), std::move(plan), tally)
+    return shelf::carried(std::move(history), std::move(plan), tally, {}, post.keep)
         .then([plans, at, post, tally, made](const std::optional<shelf::Entry>& entry) {
             if (entry) made->push_back(*entry);
 

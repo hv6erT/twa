@@ -21,6 +21,7 @@
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 
+#include "annals.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -120,7 +121,7 @@ std::string told(const std::vector<Missed>& missed) {
 using Survey = std::map<std::string, std::tuple<bool, std::uintmax_t, std::int64_t>>;
 
 // Surveys the tree under the root, skipping the .twa directory.
-Survey surveyed(const stdfs::path& root) {
+Survey scanned(const stdfs::path& root) {
     Survey made;
 
     std::error_code why;
@@ -216,7 +217,7 @@ TRIAL("Execution: certain items go to disk, the entry says the same, and the sur
 
     ought(!all.empty());
     ought(all.back() == entry);
-    ought(!history.noticed().get().has_value());
+    ought(!noticed(history).has_value());
 }
 
 // A failure stops its own item, and the next ones go on. The reason of a failure has a name: the
@@ -294,7 +295,7 @@ TRIAL("Execution: a change from outside twa enters the history before ours") {
 
     History history = chronicle(root);
 
-    ought(!history.noticed().get().has_value());
+    ought(!noticed(history).has_value());
 
     put(root, "obcy.txt", "ktoś");
 
@@ -318,7 +319,7 @@ TRIAL("Execution: a halt before the start does not walk the library for changes 
 
     History history = chronicle(root);
 
-    ought(!history.noticed().get().has_value());
+    ought(!noticed(history).has_value());
 
     put(root, "obcy.txt", "ktoś");
 
@@ -329,7 +330,7 @@ TRIAL("Execution: a halt before the start does not walk the library for changes 
     ought(!carried(history, by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")})}), stopped).get().has_value());
     ought(history.entries().get().empty());
 
-    same(history.noticed().get().value().cause, Cause::outside);
+    same(noticed(history).value().cause, Cause::outside);
 }
 
 // Abort cancels the operation running now (a film being copied in), not only the next item. The
@@ -453,26 +454,36 @@ TRIAL("Execution: the progress is read from another thread while it runs") {
     ought(seen <= 20);
 }
 
-// A long plan is not one chain of promises: the steps go through a pump, so neither time nor stack
-// grows faster than the number of steps. A talcite chain doubles the cost of copying with every link
-// and would stall at a few dozen steps.
-TRIAL("Execution: a long plan goes through a pump") {
+// A long plan is not one chain of promises: the steps go one after another in a coroutine, so
+// neither time nor stack grows faster than the number of steps. The journal grows by a few records
+// per placement, never by a copy of the entry: a thousand placements leave the plan, a start and the
+// outcomes, and nothing else.
+TRIAL("Execution: a long plan costs as many records as it has steps") {
     const stdfs::path root = nooked("twa-wykonanie-dlugie");
 
     std::vector<Placement> placements;
 
-    for (int at = 0; at < 300; ++at) {
+    for (int at = 0; at < 1000; ++at) {
         const std::string name = "f" + std::to_string(at);
 
         put(root, name + ".mkv");
         placements.push_back(certain(name, {Made{pathed(name)}, moved(name + ".mkv", name + "/" + name + ".mkv")}));
     }
 
+    const auto began = std::chrono::steady_clock::now();
+
     const Entry entry = carried(chronicle(root), by_hand(root, std::move(placements))).get().value();
 
-    same(entry.steps.size(), std::size_t{600});
+    ought(std::chrono::steady_clock::now() - began < std::chrono::seconds{60});
+    same(entry.steps.size(), std::size_t{2000});
+    same(entry.starts.size(), std::size_t{1000});
     ought(entry.missed.empty());
-    ought(there(root, "f299/f299.mkv"));
+    ought(there(root, "f999/f999.mkv"));
+
+    const std::string journal = inside(root / ".twa" / "history" / "00000001.steps");
+
+    same(static_cast<std::size_t>(std::count(journal.begin(), journal.end(), '\x1e')), std::size_t{1 + 1000 + 2000});
+    ought(journal.size() < std::size_t{3001} * 400);
 }
 
 // The history of one library with the plan of another is a programming error; nothing happens.
@@ -504,11 +515,11 @@ TRIAL("Undo: restores the state before execution, and undoing the undo restores 
 
     History history = chronicle(root);
 
-    const Survey before = surveyed(root);
+    const Survey before = scanned(root);
 
     const Entry entry = carried(history, planned(film(root), coded()).get()).get().value();
 
-    const Survey after = surveyed(root);
+    const Survey after = scanned(root);
 
     ought(after != before);
     ought(entry.missed.empty());
@@ -527,15 +538,15 @@ TRIAL("Undo: restores the state before execution, and undoing the undo restores 
     ought(undone.missed.empty());
     same(undone.cause, Cause::undo);
     same(undone.reverts, std::optional<std::uint64_t>{entry.number});
-    ought(surveyed(root) == before);
+    ought(scanned(root) == before);
     ought(stdfs::is_directory(history.trash(undone, pathed("Heat (1995)"))));
 
     const Entry again = carried(history, reversed(history, undone).get()).get().value();
 
     ought(again.missed.empty());
     same(again.reverts, std::optional<std::uint64_t>{undone.number});
-    ought(surveyed(root) == after);
-    ought(!history.noticed().get().has_value());
+    ought(scanned(root) == after);
+    ought(!noticed(history).has_value());
 }
 
 // A change of letter case alone is undone like any other. On a case-insensitive system the old name
@@ -548,7 +559,7 @@ TRIAL("Undo: a change of letter case alone comes back") {
 
     History history = chronicle(root);
 
-    const Survey before = surveyed(root);
+    const Survey before = scanned(root);
 
     const Entry entry = carried(history, planned(film(root), coded()).get()).get().value();
 
@@ -562,7 +573,7 @@ TRIAL("Undo: a change of letter case alone comes back") {
     const Entry undone = carried(history, back).get().value();
 
     ought(undone.missed.empty());
-    ought(surveyed(root) == before);
+    ought(scanned(root) == before);
 }
 
 // An interrupted program leaves an unfinished entry with what had happened so far; it is undone the
@@ -576,19 +587,24 @@ TRIAL("Undo: an interrupted execution is undone the same way") {
 
     History history = chronicle(root);
 
-    const Survey before = surveyed(root);
+    const Survey before = scanned(root);
 
-    Entry entry = history.begun(Cause::tidy).get();
+    {
+        History::Writing writing =
+            history.opened(Cause::tidy, std::nullopt, {{Made{pathed("A")}, moved("a.mkv", "A/a.mkv")}, {moved("b.mkv", "B/b.mkv")}})
+                .get();
 
-    std::error_code why;
+        writing.started(0).get();
 
-    stdfs::create_directories(root / "A", why);
-    stdfs::rename(root / "a.mkv", root / "A" / "a.mkv", why);
+        std::error_code why;
 
-    entry.steps = {Made{pathed("A")}, moved("a.mkv", "A/a.mkv")};
-    entry.starts = {0, 2};
+        stdfs::create_directories(root / "A", why);
+        stdfs::rename(root / "a.mkv", root / "A" / "a.mkv", why);
 
-    history.noted(entry).get();
+        writing.done({0, 0}, Made{pathed("A")}).get();
+        writing.done({0, 1}, moved("a.mkv", "A/a.mkv")).get();
+        writing.started(1).get();
+    }
 
     const std::vector<Entry> all = history.entries().get();
 
@@ -600,7 +616,7 @@ TRIAL("Undo: an interrupted execution is undone the same way") {
 
     carried(history, back).get();
 
-    ought(surveyed(root) == before);
+    ought(scanned(root) == before);
 }
 
 // Undoing forces nothing. A thing whose old place someone has taken is a clash; a thing already back
@@ -616,13 +632,13 @@ TRIAL("Undo: what changed afterwards is left alone") {
 
     History history = chronicle(root);
 
-    Entry entry = history.begun(Cause::tidy).get();
+    Entry entry;
 
     entry.steps = {moved("a1.mkv", "b1.mkv"), moved("a2.mkv", "b2.mkv"), moved("a3.mkv", "b3.mkv"), Made{pathed("D")},
                    Made{pathed("E")}};
     entry.finished = true;
 
-    history.noted(entry).get();
+    entry = recorded(root, entry);
 
     const Plan back = reversed(history, entry).get();
 
@@ -665,7 +681,7 @@ TRIAL("Undo: an item of the entry comes back as one item of the plan, placed by 
 
     History history = chronicle(root);
 
-    const Survey before = surveyed(root);
+    const Survey before = scanned(root);
 
     const Plan plan = by_hand(root, {
                                         certain("stary", {moved("stary", "Nowy"), moved("Nowy/a.mkv", "Nowy/Nowy.mkv"),
@@ -677,7 +693,7 @@ TRIAL("Undo: an item of the entry comes back as one item of the plan, placed by 
 
     same(entry.starts, (std::vector<std::size_t>{0, 3}));
 
-    const Survey after = surveyed(root);
+    const Survey after = scanned(root);
 
     const Plan back = reversed(history, entry).get();
 
@@ -693,7 +709,7 @@ TRIAL("Undo: an item of the entry comes back as one item of the plan, placed by 
     const Entry undone = carried(history, back).get().value();
 
     same(undone.starts, (std::vector<std::size_t>{0, 2}));
-    ought(surveyed(root) == before);
+    ought(scanned(root) == before);
 
     const Plan again = reversed(history, undone).get();
 
@@ -707,7 +723,7 @@ TRIAL("Undo: an item of the entry comes back as one item of the plan, placed by 
 
     carried(history, again).get();
 
-    ought(surveyed(root) == after);
+    ought(scanned(root) == after);
 }
 
 // The steps of an item name places as they were when the step ran: after renaming a directory, after
@@ -721,7 +737,7 @@ TRIAL("Undo: nested renames and a chain go back both ways") {
 
     History history = chronicle(root);
 
-    const Survey before = surveyed(root);
+    const Survey before = scanned(root);
 
     const Plan plan = by_hand(root, {
                                         certain("stary", {moved("stary", "Nowy"), moved("Nowy/a", "Nowy/b"),
@@ -733,7 +749,7 @@ TRIAL("Undo: nested renames and a chain go back both ways") {
 
     ought(entry.missed.empty());
 
-    const Survey after = surveyed(root);
+    const Survey after = scanned(root);
 
     const Plan back = reversed(history, entry).get();
 
@@ -742,7 +758,7 @@ TRIAL("Undo: nested renames and a chain go back both ways") {
     const Entry undone = carried(history, back).get().value();
 
     ought(undone.missed.empty());
-    ought(surveyed(root) == before);
+    ought(scanned(root) == before);
 
     const Plan again = reversed(history, undone).get();
 
@@ -751,7 +767,7 @@ TRIAL("Undo: nested renames and a chain go back both ways") {
     const Entry redone = carried(history, again).get().value();
 
     ought(redone.missed.empty());
-    ought(surveyed(root) == after);
+    ought(scanned(root) == after);
 }
 
 // An item in which one step clashes while another could be undone is a clash: all or nothing. An
@@ -765,13 +781,13 @@ TRIAL("Undo: a clash of one step is a clash of the whole item") {
 
     History history = chronicle(root);
 
-    Entry entry = history.begun(Cause::tidy).get();
+    Entry entry;
 
     entry.steps = {moved("a.mkv", "Nowy/Nowy.mkv"), moved("a.srt", "Nowy/Nowy.srt"), moved("c.mkv", "C/c.mkv")};
     entry.starts = {0, 2};
     entry.finished = true;
 
-    history.noted(entry).get();
+    entry = recorded(root, entry);
 
     const Plan back = reversed(history, entry).get();
 
@@ -851,15 +867,16 @@ TRIAL("Entry: the skipped places and the reverted number come back from the file
 
     History history = chronicle(root);
 
-    Entry entry = history.begun(Cause::undo).get();
+    Entry entry;
 
+    entry.cause = Cause::undo;
     entry.steps = {moved("a.mkv", "b.mkv")};
     entry.missed = {Missed{pathed("c.mkv"), Amiss::taken}, Missed{pathed("Gorączka/d.mkv"), Amiss::gone},
                     Missed{pathed("e.mkv"), Amiss::refused}};
     entry.reverts = 7;
     entry.finished = true;
 
-    history.noted(entry).get();
+    entry = recorded(root, entry);
 
     put(root, ".twa/history/00000100.json",
         "{\"version\":1,\"number\":100,\"when\":0,\"cause\":\"tidy\",\"finished\":true,\"steps\":[]}");
@@ -926,4 +943,218 @@ TRIAL("Execution: a directory that became empty goes to the trash with its litte
     same(inside(root / "Worek" / "._Alien.1979.1080p.mkv"), std::string{"cien"});
     ought(there(root, "Worek/@eaDir/Heat.1995.1080p.mkv@SynoEAStream"));
     ought(there(root, "Pelny/Rocky.1976.1080p.mkv"));
+}
+
+// --- Ends and leftovers ---------------------------------------------------------------------------
+
+// A step that fails in the middle never fails the execution: here the place in the trash cannot be
+// made, because a file stands where the entry's trash folder would be. The step is missed, its
+// placement stops, the next placement goes on, and the inventory takes in what the entry did.
+TRIAL("Execution: a trash that cannot be made misses the step, and the execution goes on") {
+    const stdfs::path root = nooked("twa-wykonanie-kosz-zablokowany");
+
+    put(root, "a.nfo", "<movie/>");
+    put(root, "b.mkv", "b");
+    put(root, ".twa/trash/1", "to nie katalog");
+
+    History history = chronicle(root);
+
+    const Entry entry =
+        carried(history, by_hand(root, {certain("a.nfo", {Trashed{pathed("a.nfo")}}), certain("b.mkv", {moved("b.mkv", "c.mkv")})}))
+            .get()
+            .value();
+
+    same(entry.number, std::uint64_t{1});
+    same(told(entry.missed), std::string{"a.nfo refused"});
+    same(told(entry.steps), std::string{"b.mkv -> c.mkv"});
+    ought(there(root, "a.nfo"));
+    ought(!noticed(history).has_value());
+}
+
+// Abort in the middle of a copy cuts the copy short, the item is missed, no further item starts, and
+// the entry closes as aborted.
+TRIAL("Execution: Abort in the middle of a copy closes the entry as aborted") {
+    const stdfs::path root = nooked("twa-wykonanie-przerwij");
+    const stdfs::path outside = nooked("twa-wykonanie-przerwij-zewnatrz");
+
+    put(outside, "big.mkv", std::string(std::size_t{64} << 20, 'x'));
+    put(outside, "small.mkv", "s");
+    put(root, "a.mkv", "a");
+
+    const auto tally = std::make_shared<Tally>();
+
+    talcite::Promise<std::optional<Entry>> running =
+        carried(chronicle(root),
+                by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")}),
+                               certain("big.mkv", {Brought{outside / "big.mkv", pathed("big.mkv"), false}}),
+                               certain("small.mkv", {Brought{outside / "small.mkv", pathed("small.mkv"), false}})}),
+                tally);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{30};
+
+    while (tally->share() <= 0.0 && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
+
+    tally->halt();
+
+    const std::optional<Entry> entry = std::move(running).get();
+
+    ought(entry.has_value());
+
+    if (!entry) return;
+
+    same(entry->ended, Ended::aborted);
+    same(told(entry->steps), std::string{"a.mkv -> A.mkv"});
+    same(told(entry->missed), std::string{"big.mkv refused"});
+    ought(!there(root, "big.mkv"));
+    ought(!there(root, "small.mkv"));
+}
+
+// Giving up the execution (a closed window, the end of the program) cancels it at once, in the
+// middle of the copy. When the copy has truly stopped, the entry closes by itself in the
+// background, as cut, with what the disk shows.
+TRIAL("Execution: giving up in the middle of a copy closes the entry in the background as cut") {
+    const stdfs::path root = nooked("twa-wykonanie-rezygnacja");
+    const stdfs::path outside = nooked("twa-wykonanie-rezygnacja-zewnatrz");
+
+    put(outside, "big.mkv", std::string(std::size_t{64} << 20, 'x'));
+    put(root, "a.mkv", "a");
+
+    History history = chronicle(root);
+
+    const auto tally = std::make_shared<Tally>();
+
+    {
+        talcite::Promise<std::optional<Entry>> running =
+            carried(history,
+                    by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")}),
+                                   certain("big.mkv", {Brought{outside / "big.mkv", pathed("big.mkv"), false}})}),
+                    tally);
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{30};
+
+        while (tally->share() <= 0.0 && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{30};
+
+    std::vector<Entry> all = history.entries().get();
+
+    while ((all.empty() || !all.front().finished) && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{10});
+
+        all = history.entries().get();
+    }
+
+    same(all.size(), std::size_t{1});
+
+    if (all.empty()) return;
+
+    ought(all.front().finished);
+    same(all.front().ended, Ended::cut);
+    same(told(all.front().steps), std::string{"a.mkv -> A.mkv"});
+    ought(!there(root, "big.mkv"));
+    ought(!there(root, ".twa/locks/00000001"));
+}
+
+// After F6 only the folders something moved out of go, deepest first and only while empty: an empty
+// folder that was there before stays, and so does everything of an item that did not run. A folder
+// whose every file moved goes.
+TRIAL("Execution: after F6 only the folders the move emptied go") {
+    const stdfs::path root = nooked("twa-wykonanie-f6");
+    const stdfs::path outside = nooked("twa-wykonanie-f6-zewnatrz");
+
+    put(outside, "S/a.mkv", "a");
+    put(outside, "S/b.mkv", "b");
+    put(outside, "U/Sub/u.mkv", "u");
+    put(outside, "T/t.mkv", "t");
+
+    std::error_code why;
+
+    stdfs::create_directories(outside / "S" / "Extras", why);
+    stdfs::create_directories(outside / "T" / "Pusty", why);
+
+    Placement first = certain("S", {Made{pathed("S")}, Brought{outside / "S" / "a.mkv", pathed("S/a.mkv"), true},
+                                    Brought{outside / "S" / "b.mkv", pathed("S/b.mkv"), true}});
+    Placement second = certain("U", {Made{pathed("U")}, Brought{outside / "U" / "Sub" / "u.mkv", pathed("U/u.mkv"), true}});
+    Placement third = certain("T", {Brought{outside / "T" / "t.mkv", pathed("T/t.mkv"), true}});
+
+    first.from = outside / "S";
+    second.from = outside / "U";
+    third.from = outside / "T";
+    third.standing = Standing::doubtful;
+
+    Plan plan = by_hand(root, {first, second, third});
+
+    plan.moving = true;
+    plan.cause = Cause::drop;
+
+    const Entry entry = carried(chronicle(root), plan).get().value();
+
+    same(entry.steps.size(), std::size_t{5});
+    ought(stdfs::is_directory(outside / "S" / "Extras"));
+    ought(!stdfs::exists(outside / "S" / "a.mkv"));
+    ought(!stdfs::exists(outside / "U"));
+    ought(stdfs::is_directory(outside / "T" / "Pusty"));
+    ought(stdfs::exists(outside / "T" / "t.mkv"));
+}
+
+// The trash of entries older than the trash period goes with the next execution, once a day. A
+// library's own period, from its description, wins over the program's, and zero keeps everything.
+TRIAL("Execution: the trash older than the period goes, by the library's own period first") {
+    const auto laid = [](const std::string& name, std::optional<int> days) {
+        const stdfs::path root = nooked(name);
+
+        Library made = film(root);
+
+        made.trash_days = days;
+
+        founded(made, twa::codecs::json()).get();
+
+        put(root, "a.mkv", "a");
+
+        Entry old;
+        old.when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()) - std::chrono::days{40};
+        old.finished = true;
+        old = recorded(root, old);
+
+        put(root, ".twa/trash/" + std::to_string(old.number) + "/stary.mkv", "s");
+
+        (void)carried(chronicle(root), by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")})}), {}, {},
+                      std::chrono::days{30})
+            .get();
+
+        return there(root, ".twa/trash/" + std::to_string(old.number));
+    };
+
+    ought(!laid("twa-wykonanie-kosz-okres", std::nullopt));
+    ought(laid("twa-wykonanie-kosz-okres-wlasny", 100));
+    ought(laid("twa-wykonanie-kosz-okres-zero", 0));
+}
+
+// Undoing a step whose trash went away with the trash period cannot bring it back, and the plan says
+// why, instead of a bare "no longer on disk"; a file missing from a trash that still stands is only
+// missing.
+TRIAL("Undo: what the trash period took away is told apart from what is merely missing") {
+    const stdfs::path root = nooked("twa-cofniecie-po-okresie");
+
+    History history = chronicle(root);
+
+    Entry swept;
+    swept.steps = {Trashed{pathed("a.nfo")}};
+    swept.starts = {0};
+    swept.finished = true;
+    swept = recorded(root, swept);
+
+    const Plan gone = reversed(history, swept).get();
+
+    same(gone.placements.size(), std::size_t{1});
+    same(gone.placements.front().standing, Standing::unknown);
+    ought(gone.placements.front().doubts == std::vector<Doubt>{Doubt::expired});
+
+    put(root, ".twa/trash/" + std::to_string(swept.number) + "/inny.nfo", "x");
+
+    const Plan missing = reversed(history, swept).get();
+
+    same(missing.placements.front().standing, Standing::unknown);
+    ought(missing.placements.front().doubts.empty());
 }

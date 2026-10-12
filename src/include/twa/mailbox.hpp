@@ -104,6 +104,7 @@ struct Post {
     std::filesystem::path folder;
     std::vector<shelf::Library> shelves;
     codecs::Json json;
+    std::chrono::days keep{0};
 };
 
 struct Delivery {

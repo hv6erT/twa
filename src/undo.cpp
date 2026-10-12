@@ -1,0 +1,328 @@
+#include "twa/plan.hpp"
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "clocks.hpp"
+#include "den.hpp"
+#include "future.hpp"
+#include "journal.hpp"
+#include "pathtree.hpp"
+
+// Undoing an entry: a plan computed against today's disk, as it will be at the moment of each step,
+// after the moves planned before it. The disk of tomorrow is kept as a map of the future: for every
+// place a planned move touched, whether something arrives there (and from where it lies today) or
+// leaves it.
+namespace twa::shelf {
+
+// Where the thing that will be at `tomorrow` lies today: under the deepest place something
+// arrives at, the same path under where that thing lies today; without one, the place itself.
+std::filesystem::path Future::today(const std::filesystem::path& tomorrow) const {
+    const std::filesystem::path at = tomorrow.lexically_normal();
+
+    const auto* found = tree::deepest(events_, at, [](const Event& one) { return one.arrived; });
+
+    if (found == nullptr) return at;
+
+    if (found->first == at) return found->second.from;
+
+    return found->second.from / at.lexically_relative(found->first);
+}
+
+// Whether what lies at `tomorrow` today will be gone before the step: the deepest planned event on
+// the place or above it takes it away.
+bool Future::vacated(const std::filesystem::path& tomorrow) const {
+    const auto* found = tree::deepest(events_, tomorrow.lexically_normal(), [](const Event&) { return true; });
+
+    return found != nullptr && !found->second.arrived;
+}
+
+// A planned move. What was planned under the source travels with it to the target, replacing what
+// was planned under the target; the source is left, and the target gets what lies today where the
+// source's thing does.
+void Future::moved(const std::filesystem::path& from, const std::filesystem::path& to) {
+    const std::filesystem::path source = from.lexically_normal();
+    const std::filesystem::path target = to.lexically_normal();
+
+    std::filesystem::path lies = today(source);
+
+    tree::move_below(events_, source, target);
+
+    events_.insert_or_assign(source, Event{false, {}});
+    events_.insert_or_assign(target, Event{true, std::move(lies)});
+}
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// The undoing of one step, against today's disk and the moves planned before it. `altered` marks
+// a step whose file is no longer what the step left there, `expired` one whose earlier version the
+// trash period took away.
+struct Undone {
+    Placement placement;
+    std::optional<Clash> clash;
+    bool altered = false;
+    bool expired = false;
+};
+
+// Whether the entry's folder in the trash or among the kept versions is gone as a whole: the sweep
+// after the trash period removes it in one piece.
+bool swept_away(const History& history, const Entry& entry, std::string_view kind) {
+    std::error_code why;
+
+    return !stdfs::exists(den_of(history.root()) / stdfs::path{kind} / std::to_string(entry.number), why);
+}
+
+// Undoes one step: the placement that reverses it and its standing, plus the clash if there is one;
+// nothing for a step that has no reverse (`Seen`). A step that would be undone, while its file has
+// another size or write time than the step left (rewritten by a media server, swapped by hand, or
+// a history copied from another library), is marked altered; a step without a trace never is.
+std::optional<Undone> undone(const History& history, const Entry& entry, const Step& step, const Future& future) {
+    std::error_code why;
+
+    const auto stands = [&history, &why, &future](const stdfs::path& relative) {
+        return !future.vacated(relative) && stdfs::exists(stdfs::symlink_status(history.root() / future.today(relative), why));
+    };
+
+    const auto checked = [&history, &future](Undone made, const stdfs::path& relative, const std::optional<Trace>& trace) {
+        if (!trace || made.placement.standing != Standing::certain) return made;
+
+        const std::optional<Trace> now = traced_at(history.root() / future.today(relative));
+
+        made.altered = now && (now->size != trace->size || !simultaneous(now->changed, trace->changed));
+
+        return made;
+    };
+
+    // The thing goes back from `now` to `then`.
+    const auto back = [&](const stdfs::path& now, const stdfs::path& then) {
+        Undone made;
+        made.placement.from = now;
+        made.placement.to = then;
+
+        if (!stands(now)) {
+            made.placement.standing = stands(then) ? Standing::tidy : Standing::unknown;
+
+            return made;
+        }
+
+        made.placement.steps.push_back(Moved{now, then});
+
+        if (!stands(then) ||
+            stdfs::equivalent(history.root() / future.today(now), history.root() / future.today(then), why)) {
+            made.placement.standing = Standing::certain;
+        } else {
+            made.placement.standing = Standing::clashing;
+            made.clash = Clash{then, {now}};
+        }
+
+        return made;
+    };
+
+    // A poster came from `incoming`; undoing does not put it back there but into the trash, like
+    // anything twa added.
+    const auto dropped = [&](const stdfs::path& at) {
+        Undone made;
+        made.placement.from = at;
+        made.placement.to = at;
+
+        if (stands(at)) {
+            made.placement.steps.push_back(Trashed{at});
+            made.placement.standing = Standing::certain;
+        } else {
+            made.placement.standing = Standing::tidy;
+        }
+
+        return made;
+    };
+
+    if (const auto* one = std::get_if<Moved>(&step); one != nullptr && inside_incoming(one->from))
+        return checked(dropped(one->to), one->to, one->trace);
+
+    if (const auto* one = std::get_if<Moved>(&step)) return checked(back(one->to, one->from), one->to, one->trace);
+
+    // Things brought in from outside the library go to the trash, also after F6: the history
+    // travels with the disk, so the place a thing came from means nothing on another computer. The
+    // trash keeps it for the library's trash period.
+    if (const auto* one = std::get_if<Brought>(&step)) return checked(dropped(one->at), one->at, one->trace);
+
+    // An NFO that twa created goes to the trash; a completed one goes to the trash too, and the
+    // version from that entry's `kept/` comes back in its place. Without that version there is
+    // nothing to go back to.
+    if (const auto* one = std::get_if<Wrote>(&step)) {
+        if (one->fresh) return checked(dropped(one->at), one->at, one->trace);
+
+        const stdfs::path was = history.kept(entry, one->at).lexically_relative(history.root());
+
+        if (!stands(was)) {
+            Undone made;
+            made.placement.from = one->at;
+            made.placement.to = one->at;
+            made.placement.standing = Standing::unknown;
+            made.expired = swept_away(history, entry, "kept");
+
+            return made;
+        }
+
+        Undone made = dropped(one->at);
+
+        made.placement.steps.push_back(Moved{was, one->at});
+        made.placement.standing = Standing::certain;
+
+        return checked(std::move(made), one->at, one->trace);
+    }
+
+    if (const auto* one = std::get_if<Trashed>(&step)) {
+        Undone made = back(history.trash(entry, one->from).lexically_relative(history.root()), one->from);
+
+        made.expired = made.placement.standing == Standing::unknown && swept_away(history, entry, "trash");
+
+        return made;
+    }
+
+    if (const auto* one = std::get_if<Made>(&step)) {
+        Undone made;
+        made.placement.from = one->at;
+
+        if (stands(one->at)) {
+            made.placement.steps.push_back(Trashed{one->at});
+            made.placement.standing = Standing::certain;
+        } else {
+            made.placement.standing = Standing::tidy;
+        }
+
+        return made;
+    }
+
+    return std::nullopt;
+}
+
+}
+
+// Undoing is a plan computed against today's disk, from the end of the entry, with one plan
+// placement per placement of the entry (`starts`): a film comes back whole, together with its
+// subtitles and poster, so the tick box in the window undoes or keeps all of it. The order of
+// placements and of the steps in them is the reverse of the execution, and the disk is judged as it
+// will be at the moment of the step, after the moves planned before it (the map of the future).
+// `Moved` goes back when the thing still lies where it went and its old place is free; otherwise it
+// is a clash. A thing that is missing has nothing to undo: when it already lies in its place, the
+// placement is tidy; when it is nowhere, it is unknown, and when the trash period took it away, it
+// says so. `Made` goes to the trash (execution takes it only when empty, and it comes after moving
+// out what was in it), and `Trashed` comes back from that entry's trash. `Wrote` drops the NFO twa
+// created, or brings back the version kept before completing it; `Seen` has no reverse at all. An
+// entry without placement boundaries, such as one from outside twa, gets one placement per step. An
+// unfinished entry is undone the same way.
+//
+// A placement of several steps: its "from" and "to" are the move of the placement itself (the
+// film's folder or the video alone; in an undo entry the last of the moves, in any other the
+// first), its steps are the reversals of all its steps from the end, and its standing is clashing
+// when any step clashes, certain when there is something to undo, doubtful (with the `altered`
+// doubt) when there is something to undo but a file changed since the entry, so that the user
+// decides and nothing is undone by default, unknown when something is nowhere, and tidy when
+// everything has already come back.
+talcite::Promise<Plan> reversed(History history, Entry entry) {
+    return talcite::run(talcite::io(), [history = std::move(history), entry = std::move(entry)]() -> Plan {
+        Plan made;
+        made.library.root = history.root();
+        made.cause = Cause::undo;
+        made.reverts = entry.number;
+
+        std::vector<std::size_t> starts = entry.starts;
+
+        if (starts.empty())
+            for (std::size_t at = 0; at < entry.steps.size(); ++at) starts.push_back(at);
+
+        Future future;
+
+        for (std::size_t group = starts.size(); group > 0; --group) {
+            const std::size_t from = starts[group - 1];
+            const std::size_t upto = group < starts.size() ? starts[group] : entry.steps.size();
+
+            Placement placement;
+            std::optional<Placement> main;
+            bool clashing = false;
+            bool certain = false;
+            bool unknown = false;
+            bool altered = false;
+            bool expired = false;
+            bool any = false;
+
+            for (std::size_t at = upto; at > from; --at) {
+                std::optional<Undone> one = undone(history, entry, entry.steps[at - 1], future);
+
+                if (!one) continue;
+
+                any = true;
+
+                // The placement's move: in a tidy-up or redo entry it is the first of its moves
+                // (the film's folder, or the video without one), in an undo entry the last, because
+                // undoing first moves out what is in the folder and the folder itself at the end.
+                // Taking out of the trash or putting into it is not the placement's move, only its
+                // folder's.
+                if (const auto* move = std::get_if<Moved>(&entry.steps[at - 1]);
+                    move != nullptr && !inside_den(move->from) && !inside_den(move->to) &&
+                    (entry.cause != Cause::undo || !main))
+                    main = one->placement;
+
+                // In a drop-in or sync entry the placement is its first step: the folder from the
+                // layout or the only file.
+                if ((entry.cause == Cause::drop || entry.cause == Cause::sync) && at - 1 == from) main = one->placement;
+
+                clashing = clashing || one->placement.standing == Standing::clashing;
+                certain = certain || one->placement.standing == Standing::certain;
+                unknown = unknown || one->placement.standing == Standing::unknown;
+                altered = altered || one->altered;
+                expired = expired || one->expired;
+
+                for (Step& step : one->placement.steps) {
+                    if (const auto* move = std::get_if<Moved>(&step)) future.moved(move->from, move->to);
+
+                    // The trash empties a place too: a mailbox drop-in puts the new version where
+                    // it moved the old one to the trash from, so undoing first moves the new one
+                    // out, and only then does the old one come back to the place, now free.
+                    // Otherwise the two would clash.
+                    if (const auto* thrown = std::get_if<Trashed>(&step))
+                        future.moved(thrown->from, stdfs::path{".twa"} / "trash" / thrown->from);
+
+                    placement.steps.push_back(std::move(step));
+                }
+
+                if (one->clash) made.clashes.push_back(std::move(*one->clash));
+
+                if (placement.from.empty()) {
+                    placement.from = one->placement.from;
+                    placement.to = one->placement.to;
+                }
+            }
+
+            if (!any) continue;
+
+            if (main) {
+                placement.from = main->from;
+                placement.to = main->to;
+            }
+
+            placement.standing = clashing  ? Standing::clashing
+                                 : certain ? (altered ? Standing::doubtful : Standing::certain)
+                                 : unknown ? Standing::unknown
+                                           : Standing::tidy;
+
+            if (placement.standing == Standing::doubtful) placement.doubts.push_back(Doubt::altered);
+
+            if (placement.standing == Standing::unknown && expired) placement.doubts.push_back(Doubt::expired);
+
+            made.placements.push_back(std::move(placement));
+        }
+
+        return made;
+    });
+}
+
+}

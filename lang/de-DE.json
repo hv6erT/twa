@@ -936,6 +936,7 @@
       },
       "confirm_erase": "Löschen bestätigen",
       "least_room": "Frei lassen auf Datenträger (MB)",
+      "trash_days": "Frist im Papierkorb (Tage)",
       "only": "Nur erkannte Einträge zeigen",
       "columns": "Spalten",
       "incoming": {
@@ -999,6 +1000,8 @@
       "text": "Vergessen",
       "key": "V"
     },
+    "trash": "Papierkorbfrist (Tage)",
+    "trash_hint": "leer: wie in den Optionen",
     "described": "NFO aus den Beschreibungen der Quellen schreiben",
     "tidy": "Aufräumen",
     "ask": "Vor dem Aufräumen ohne Plan fragen"
@@ -1113,6 +1116,7 @@
     },
     "missed": "Übersprungen: {} — Ziel belegt oder Quelle verschwunden.",
     "films": "Aufräumen geht vorerst nur in Film- und Musikbibliotheken.",
+    "expired": "Nach Ablauf der Aufbewahrungsdauer aus dem Papierkorb entfernt",
     "vanished": "Es ist nicht mehr auf der Festplatte",
     "matching": "Abgleich {} von {}...",
     "matched": "{} — von {}",
@@ -1181,6 +1185,7 @@
       "discord": " · die Titel sind sich beim Album uneinig",
       "unlike": " · die Tags widersprechen dem Ordnernamen",
       "yearless": " · im Namen fehlt das Jahr",
+      "expired": " · nach der Aufbewahrungsdauer aus dem Papierkorb entfernt",
       "altered": " · Datei seitdem geändert"
     },
     "decide": "Zu entscheiden: {} von {}",
@@ -1307,6 +1312,8 @@
     "drop": "Einwurf, Einträge: {}",
     "outside": "Änderungen außerhalb von twa: {}",
     "sync": "Synchronisierter Ordner, Einträge: {}",
+    "ended": " (abgebrochen)",
+    "running": "Eintrag {} wird gerade in einem anderen Fenster oder auf einem anderen Computer ausgeführt.",
     "unfinished": " (unvollendet)",
     "revert": {
       "text": "Eintrag rückgängig",

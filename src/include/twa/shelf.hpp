@@ -18,6 +18,8 @@
 
 namespace twa::shelf {
 
+constexpr int max_trash_days = 3650;
+
 struct Library {
     std::filesystem::path root;
     Layout layout = Layout::jellyfin;
@@ -25,6 +27,7 @@ struct Library {
     bool described = true;
     std::optional<Tidy> tidy{};
     bool trusted = false;
+    std::optional<int> trash_days{};
 };
 
 [[nodiscard]] std::vector<Library> libraries(

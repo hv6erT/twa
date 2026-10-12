@@ -1342,7 +1342,7 @@ void settle_dropped(Plan& plan) {
         else if (one.recognition) wanted[at] = standing_of(*one.recognition);
 
         // A certain series knows the clashes of its episodes; it already has its steps from `redrawn`.
-        if (wanted[at] == Standing::certain && serialized(one)) own[at] = shelved(plan.library, one, *followed(one)).clashes;
+        if (wanted[at] == Standing::certain && serialized(one)) own[at] = remembered(plan.library, one, *followed(one)).clashes;
 
         // A certain film goes to its place from the layout, where the library may already hold it
         // (`faced`): then it is there already, or it is another version, which the person settles.
@@ -1556,7 +1556,7 @@ void settle(const Library& on, Plan& plan) {
             continue;
         }
 
-        own[at] = shelved(on, plan.placements[at], *followed(plan.placements[at])).clashes;
+        own[at] = remembered(on, plan.placements[at], *followed(plan.placements[at])).clashes;
         serials[at] = true;
     }
 
@@ -1694,7 +1694,7 @@ Placement redrawn(const Library& on, Placement given) {
     // A series has the steps of its episodes, in the library and from outside it, and following a
     // candidate, at the end, the NFO steps of the series, seasons and episodes, like a film.
     if (identity->kind == Kind::series) {
-        Laid laid = shelved(on, given, *identity);
+        Laid laid = remembered(on, given, *identity);
 
         if (candidate && on.described)
             for (Wrote& one : described(on, given, *identity, laid)) laid.steps.push_back(std::move(one));

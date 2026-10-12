@@ -1,96 +1,208 @@
 #include "twa/history.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
 
+#include "talcite/claim.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
 #include "twa/rewrite.hpp"
 
 #include "clocks.hpp"
 #include "den.hpp"
+#include "inventory.hpp"
+#include "journal.hpp"
 #include "probes.hpp"
 
+// The history of a library: its entries, how they are opened, written and closed, how an entry
+// left behind by a crash gets closed by someone else, and what the history keeps beside them (the
+// inventory, the trash and the kept versions).
+//
+// An entry being written has an owner: the execution that opened it holds a lock on
+// .twa/locks/NNNNNNNN for as long as the entry is open. A process that dies gives its lock back by
+// itself. A lock taken over a share does not always reach other computers, so the owner also keeps
+// its journal growing (a sign of life every minute when nothing else was written), and an entry
+// counts as abandoned only when its lock is free and its journal has stood still for ten minutes,
+// measured by the clock of the file server: the moment comes from the change time of
+// .twa/clock, written just before, so the clocks of the computers do not matter.
 namespace twa::shelf {
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
-using talcite::json::Array;
-using talcite::json::Member;
-using talcite::json::Object;
-using talcite::json::Value;
-
-// The twa directory in the library root. The dot hides it from people and from Jellyfin, which
-// skips dot directories by itself; Plex, Emby and Kodi promise no such thing, so their exclusion
-// files lie inside it. This is not caution for its own sake: the trash holds real films, and a
-// scanner that looked in there would add the deleted items back to the library.
 constexpr std::string_view den = ".twa";
 
-struct Marker {
-    std::string_view name;
-    std::string_view text;
-};
+// How long a journal of an open entry may stand still before the entry counts as abandoned.
+constexpr std::chrono::minutes silence{10};
 
-// Plex and Emby 4.9 read patterns, where a star means everything at any depth; Jellyfin and Emby
-// 4.8 exclude a directory with an empty .ignore file, Kodi with an empty .nomedia file.
-constexpr std::array<Marker, 4> markers{{
-    {".plexignore", "*\n"},
-    {".embyignore", "*\n"},
-    {".ignore", ""},
-    {".nomedia", ""},
-}};
+// How often the owner of an open entry shows it is alive, when nothing else was written.
+constexpr std::chrono::seconds beat{60};
 
-constexpr int version = 1;
+// Outcomes go to the medium at the end of a placement, but not more often than this.
+constexpr std::chrono::seconds spacing{1};
 
-// The twa directory of a library with the given root.
-stdfs::path den_of(const stdfs::path& root) { return root / stdfs::path{den}; }
+// How long the trash may wait between two sweeps when sweeping daily.
+constexpr std::chrono::hours day{24};
 
-// A path in the history is relative to the root and always uses forward slashes, so a disk mounted
-// on another computer or under another drive letter has the same history. On Windows a backslash
-// cannot appear in a name, so the replacement is safe; on POSIX it can, so nothing is replaced
-// there.
-//
-// The text comes from `fs::stored`, not from `to_string`: a name that is not UTF-8 (Latin-1 from an
-// old archive) would break the writing of the whole entry and inventory, while the stored form is
-// always valid and comes back as exactly the same path, so an undo hits the very file that was
-// recorded.
-std::string spelled(const stdfs::path& relative) {
-    std::string made = talcite::fs::stored(relative);
+// The folder of the entries.
+stdfs::path history_of(const stdfs::path& root) { return den_of(root) / "history"; }
 
-#ifdef _WIN32
-    std::replace(made.begin(), made.end(), '\\', '/');
-#endif
+// The file of the entry with the given number.
+stdfs::path entry_file(const stdfs::path& root, std::uint64_t number) { return history_of(root) / stdfs::path{file_of(number)}; }
+
+// The journal of the entry with the given number, beside the entry file.
+stdfs::path journal_file(const stdfs::path& root, std::uint64_t number) {
+    return entry_file(root, number).replace_extension(".steps");
+}
+
+// The lock of the entry with the given number.
+stdfs::path lock_file(const stdfs::path& root, std::uint64_t number) {
+    return den_of(root) / "locks" / stdfs::path{file_of(number)}.replace_extension();
+}
+
+// The file of the library's inventory.
+stdfs::path inventory_file(const stdfs::path& root) { return den_of(root) / "inventory.json"; }
+
+// The numbers of the entries by file names, not by content, with the files' change times: a
+// damaged entry still holds its number, so a new one does not overwrite it.
+std::map<std::uint64_t, std::chrono::sys_seconds> numbered(const stdfs::path& root) {
+    std::map<std::uint64_t, std::chrono::sys_seconds> made;
+
+    std::error_code why;
+
+    for (const auto& one : stdfs::directory_iterator{history_of(root), why}) {
+        const std::optional<std::uint64_t> number = number_in(one.path());
+
+        if (!number) continue;
+
+        std::error_code bad;
+
+        const auto touched = stdfs::last_write_time(one.path(), bad);
+
+        made.emplace(*number, bad ? std::chrono::sys_seconds{} : clocked(touched));
+    }
 
     return made;
 }
 
-// The path back from its spelling in the history; the reverse of `spelled`.
-stdfs::path unspelled(const std::string& said) { return talcite::fs::restored(said); }
+// An entry file read as it lies, or nothing when it cannot be read or its number disagrees with its
+// name, since undoing by the wrong number would reach into the wrong trash.
+std::optional<Entry> header_at(const stdfs::path& root, const codecs::Json& codec, std::uint64_t number) {
+    try {
+        std::optional<Entry> got = read_entry(codec.decoded(slurped(entry_file(root, number))));
 
-// The path relative to the root, as long as it lies under the root; otherwise empty, since the
-// history records nothing outside the library.
-stdfs::path relative_to(const stdfs::path& root, const stdfs::path& where) {
-    const stdfs::path made = where.lexically_normal().lexically_relative(root.lexically_normal());
+        if (got && got->number == number) return got;
+    } catch (const std::exception&) {
+    }
 
-    if (made.empty() || *made.begin() == "..") return {};
+    return std::nullopt;
+}
+
+// An open entry as the journal beside its file tells it, so far.
+Journal journal_at(const stdfs::path& root, const codecs::Json& codec, Entry head) {
+    Journal made;
+    made.head = std::move(head);
+
+    std::error_code why;
+
+    const stdfs::path journal = journal_file(root, made.head.number);
+
+    if (stdfs::is_regular_file(journal, why)) {
+        try {
+            journaled(made, codec, slurped(journal));
+        } catch (const std::exception&) {
+        }
+    }
 
     return made;
 }
+
+// The change time of a file on its own medium; nothing when it cannot be read.
+std::optional<std::chrono::sys_seconds> changed_at(const stdfs::path& where) {
+    std::error_code why;
+
+    const auto touched = stdfs::last_write_time(where, why);
+
+    if (why) return std::nullopt;
+
+    return clocked(touched);
+}
+
+// The present moment by the clock of the medium the library lies on: .twa/clock is written and its
+// change time read back. Without it (a medium that cannot be written) the clock of this computer
+// stands in.
+talcite::Promise<std::chrono::sys_seconds> server_now(stdfs::path root) {
+    const stdfs::path clock = den_of(root) / "clock";
+
+    try {
+        co_await talcite::fs::write(clock, talcite::Bytes{std::byte{'\n'}});
+
+        co_return co_await talcite::fs::modified(clock);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    co_return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+}
+
+// Whether the open entry has stood still long enough to count as abandoned: neither its journal
+// nor, without a journal, its file has changed for `silence`.
+bool quiet(const stdfs::path& root, std::uint64_t number, std::chrono::sys_seconds now) {
+    std::optional<std::chrono::sys_seconds> last = changed_at(journal_file(root, number));
+
+    if (!last) last = changed_at(entry_file(root, number));
+
+    return !last || now - *last >= silence;
+}
+
+// Removes a file and lets go of any failure: what stays is only clutter, and the next recovery
+// tries again.
+talcite::Promise<void> shed(stdfs::path where) {
+    return talcite::fs::erase(std::move(where)).recover([](const std::exception&) {});
+}
+
+// Removes the lock file of an entry, but only while holding the lock: a file someone holds would
+// lose its meaning for them on POSIX, where a removed file stays locked for its holder alone.
+talcite::Promise<void> unlocked(stdfs::path root, std::uint64_t number) {
+    const stdfs::path where = lock_file(root, number);
+
+    std::optional<talcite::Claim> held;
+
+    try {
+        held = co_await talcite::Claim::taken(where);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+        co_return;
+    }
+
+    if (!held) co_return;
+
+    co_await shed(where);
+}
+
+}
+
+// The library's twa directory. The dot hides it from people and from Jellyfin, which skips dot
+// directories by itself; Plex, Emby and Kodi promise no such thing, so their exclusion files lie
+// inside it. This is not caution for its own sake: the trash holds real films, and a scanner that
+// looked in there would add the deleted items back to the library.
+std::filesystem::path den_of(const std::filesystem::path& root) { return root / std::filesystem::path{den}; }
 
 // Writes a file of twa: always to a file beside it and then a rename. These are our own files, so
 // there are no links and no foreign owner that `auto` would have to spare.
-talcite::Promise<void> put(stdfs::path where, talcite::Bytes what) {
+talcite::Promise<void> put(std::filesystem::path where, talcite::Bytes what) {
     const Rewrite one{where, Rewrite::Way::safe};
 
     return talcite::fs::make_folder(where.parent_path())
@@ -98,639 +210,6 @@ talcite::Promise<void> put(stdfs::path where, talcite::Bytes what) {
         .then([one, what = std::move(what)] { return one.write(what); })
         .then([one] { return one.seal(); })
         .finally([one] { one.drop(); });
-}
-
-// A JSON value encoded for a file, with a closing newline.
-talcite::Bytes coded(const codecs::Json& codec, const Value& value) {
-    talcite::Bytes made = codec.encoded(value);
-
-    made.push_back(std::byte{'\n'});
-
-    return made;
-}
-
-// The text of a member, or `nullptr` when it is missing or not a string.
-const std::string* text_of(const Value& one, std::string_view name) {
-    const Value* got = talcite::json::member(one, name);
-
-    if (got == nullptr) return nullptr;
-
-    const std::string* made = got->string();
-
-    return made;
-}
-
-// The integer value of a member, or nothing when it is missing or not an integer.
-std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
-    const Value* got = talcite::json::member(one, name);
-
-    if (got == nullptr || got->integer() == nullptr) return std::nullopt;
-
-    return *got->integer();
-}
-
-// The value of a boolean member; missing or of another type counts as false.
-bool flag_of(const Value& one, std::string_view name) {
-    const Value* got = talcite::json::member(one, name);
-
-    return got != nullptr && got->boolean() != nullptr && *got->boolean();
-}
-
-// --- Library -------------------------------------------------------------------------------------
-
-struct Claim {
-    Library library;
-    bool forgotten = false;
-};
-
-// The library description written to library.json. The exception to `shelf.tidy` appears only when
-// there is one; its absence means "as in the settings".
-Value described(const Library& one, bool forgotten) {
-    Object made{
-        {"version", Value{version}},
-        {"realm", Value{std::string{name_of(one.realm)}}},
-        {"layout", Value{std::string{convention(one.layout).name}}},
-        {"forgotten", Value{forgotten}},
-        {"described", Value{one.described}},
-        {"trusted", Value{one.trusted}},
-    };
-
-    if (one.tidy) made.push_back({"tidy", Value{std::string{name_of(*one.tidy)}}});
-
-    return Value{std::move(made)};
-}
-
-// Reads library.json, on the pool, directly. A file that cannot be read, or one with an unknown
-// word, means there is no library rather than an exception: a directory with a damaged description
-// behaves like an ordinary directory instead of stopping the panel.
-std::optional<Claim> claimed(const stdfs::path& root, const codecs::Json& codec) {
-    std::error_code why;
-
-    const stdfs::path where = den_of(root) / "library.json";
-
-    if (!stdfs::is_regular_file(where, why)) return std::nullopt;
-
-    try {
-        const Value told = codec.decoded(slurped(where));
-
-        const std::string* realmed = text_of(told, "realm");
-        const std::string* shaped = text_of(told, "layout");
-
-        if (realmed == nullptr || shaped == nullptr) return std::nullopt;
-
-        const std::optional<Realm> which = realm(*realmed);
-        const std::optional<Layout> how = layout(*shaped);
-
-        if (!which || !how) return std::nullopt;
-
-        // A description without `described` gets its NFO written, like every new library. Without
-        // `tidy` and `trusted` the library behaves as in the settings and asks first; an unknown
-        // `tidy` word counts as missing too.
-        const Value* described = talcite::json::member(told, "described");
-        const std::string* tidied = text_of(told, "tidy");
-
-        return Claim{Library{root, *how, *which, described == nullptr || described->boolean() == nullptr || *described->boolean(),
-                             tidied != nullptr ? tidy(*tidied) : std::nullopt, flag_of(told, "trusted")},
-                     flag_of(told, "forgotten")};
-    } catch (const std::exception&) {
-        return std::nullopt;
-    }
-}
-
-// Writes the library description to library.json in its twa directory.
-talcite::Promise<void> declared(const Library& one, bool forgotten, const codecs::Json& codec) {
-    return put(den_of(one.root) / "library.json", coded(codec, described(one, forgotten)));
-}
-
-// Writes the exclusion files of the media servers into the twa directory, one after another.
-talcite::Promise<void> marked(const stdfs::path& root) {
-    talcite::Promise<void> made = talcite::ready();
-
-    for (const Marker& one : markers) {
-        const stdfs::path where = den_of(root) / stdfs::path{one.name};
-
-        talcite::Bytes what;
-
-        for (const char letter : one.text) what.push_back(static_cast<std::byte>(letter));
-
-        made = std::move(made).then([where, what] { return put(where, what); });
-    }
-
-    return made;
-}
-
-// --- Entries -------------------------------------------------------------------------------------
-
-// The words that stand for causes, misses and notices in the history files.
-constexpr std::array<std::pair<Cause, std::string_view>, 6> causes{{
-    {Cause::tidy, "tidy"},
-    {Cause::undo, "undo"},
-    {Cause::redo, "redo"},
-    {Cause::drop, "drop"},
-    {Cause::outside, "outside"},
-    {Cause::sync, "sync"},
-}};
-
-constexpr std::array<std::pair<Amiss, std::string_view>, 3> amisses{{
-    {Amiss::taken, "taken"},
-    {Amiss::gone, "gone"},
-    {Amiss::refused, "refused"},
-}};
-
-constexpr std::array<std::pair<Noticed, std::string_view>, 3> notices{{
-    {Noticed::appeared, "appeared"},
-    {Noticed::vanished, "vanished"},
-    {Noticed::altered, "altered"},
-}};
-
-// The word for an enum value in one of the tables above, or empty when it is not there.
-template <typename Enum, std::size_t Many>
-std::string_view word(const std::array<std::pair<Enum, std::string_view>, Many>& table, Enum one) {
-    for (const auto& [value, name] : table)
-        if (value == one) return name;
-
-    return {};
-}
-
-// The enum value for a word in one of the tables above, or nothing when the word is unknown.
-template <typename Enum, std::size_t Many>
-std::optional<Enum> unword(const std::array<std::pair<Enum, std::string_view>, Many>& table, std::string_view said) {
-    for (const auto& [value, name] : table)
-        if (name == said) return value;
-
-    return std::nullopt;
-}
-
-// The trace of what a step left on the disk, added to the step's record as "left" when the step
-// has one: the size and the write time of the file, so that an undo can tell whether it changed.
-Value traced(Object made, const std::optional<Trace>& trace) {
-    if (trace)
-        made.push_back(Member{"left", Value{Object{{"size", Value{static_cast<std::int64_t>(trace->size)}},
-                                                   {"changed", Value{static_cast<std::int64_t>(trace->changed.time_since_epoch().count())}}}}});
-
-    return Value{std::move(made)};
-}
-
-// Turns each kind of step into its JSON record for the history file.
-struct Encoder {
-    // A created file or directory: where.
-    Value operator()(const Made& one) const {
-        return Value{Object{{"kind", Value{"made"}}, {"at", Value{spelled(one.at)}}}};
-    }
-
-    // A move or rename: from where and to where.
-    Value operator()(const Moved& one) const {
-        return traced(Object{{"kind", Value{"moved"}}, {"from", Value{spelled(one.from)}}, {"to", Value{spelled(one.to)}}},
-                       one.trace);
-    }
-
-    // A written file: where, and whether it was new rather than overwritten.
-    Value operator()(const Wrote& one) const {
-        return traced(Object{{"kind", Value{"wrote"}}, {"at", Value{spelled(one.at)}}, {"fresh", Value{one.fresh}}}, one.trace);
-    }
-
-    // A file sent to the trash: where it came from.
-    Value operator()(const Trashed& one) const {
-        return Value{Object{{"kind", Value{"trashed"}}, {"from", Value{spelled(one.from)}}}};
-    }
-
-    // A change noticed on the disk outside twa: what happened and where.
-    Value operator()(const Seen& one) const {
-        return Value{Object{{"kind", Value{"seen"}},
-                            {"how", Value{std::string{word(notices, one.how)}}},
-                            {"at", Value{spelled(one.at)}}}};
-    }
-
-    // Brought in from outside the library: from where (an absolute path, kept only as a record,
-    // since the history travels with the disk to other computers), to where, and whether the source
-    // went away (F6) or stayed (F5).
-    Value operator()(const Brought& one) const {
-        return traced(Object{{"kind", Value{"brought"}},
-                              {"origin", Value{spelled(one.origin)}},
-                              {"at", Value{spelled(one.at)}},
-                              {"moved", Value{one.moved}}},
-                       one.trace);
-    }
-};
-
-// The trace from a step's record. A record without one (an older history, a folder) or with a
-// broken one has none: the trace only warns, so it never makes a step unreadable.
-std::optional<Trace> trace_of(const Value& one) {
-    const Value* left = talcite::json::member(one, "left");
-
-    if (left == nullptr) return std::nullopt;
-
-    const std::optional<std::int64_t> size = number_of(*left, "size");
-    const std::optional<std::int64_t> changed = number_of(*left, "changed");
-
-    if (!size || !changed || *size < 0) return std::nullopt;
-
-    return Trace{static_cast<std::uintmax_t>(*size), std::chrono::sys_seconds{std::chrono::seconds{*changed}}};
-}
-
-// A step read back from its JSON record, or nothing when the record is incomplete or of an unknown
-// kind.
-std::optional<Step> stepped(const Value& one) {
-    const std::string* kind = text_of(one, "kind");
-
-    if (kind == nullptr) return std::nullopt;
-
-    const auto path_of = [&one](std::string_view name) -> std::optional<stdfs::path> {
-        const std::string* got = text_of(one, name);
-
-        if (got == nullptr || got->empty()) return std::nullopt;
-
-        return unspelled(*got);
-    };
-
-    if (*kind == "made") {
-        if (const auto at = path_of("at")) return Made{*at};
-    } else if (*kind == "moved") {
-        const auto from = path_of("from");
-        const auto to = path_of("to");
-
-        if (from && to) return Moved{*from, *to, trace_of(one)};
-    } else if (*kind == "wrote") {
-        if (const auto at = path_of("at")) return Wrote{*at, flag_of(one, "fresh"), trace_of(one)};
-    } else if (*kind == "trashed") {
-        if (const auto from = path_of("from")) return Trashed{*from};
-    } else if (*kind == "brought") {
-        const auto origin = path_of("origin");
-        const auto at = path_of("at");
-
-        if (origin && at) return Brought{*origin, *at, flag_of(one, "moved"), trace_of(one)};
-    } else if (*kind == "seen") {
-        const std::string* how = text_of(one, "how");
-        const auto at = path_of("at");
-
-        if (how != nullptr && at) {
-            if (const std::optional<Noticed> noticed = unword(notices, *how)) return Seen{*noticed, *at};
-        }
-    }
-
-    return std::nullopt;
-}
-
-// A missed item as a JSON record: where, and why it was missed.
-Value written(const Missed& one) {
-    return Value{Object{{"at", Value{spelled(one.at)}}, {"why", Value{std::string{word(amisses, one.why)}}}}};
-}
-
-// An entry as JSON. The missed items and the number of the reverted entry appear in the file only
-// when there are any, so an entry without them reads the same as before.
-Value written(const Entry& one) {
-    Array steps;
-
-    for (const Step& step : one.steps) steps.push_back(std::visit(Encoder{}, step));
-
-    Object made{
-        {"version", Value{version}},
-        {"number", Value{static_cast<std::int64_t>(one.number)}},
-        {"when", Value{static_cast<std::int64_t>(one.when.time_since_epoch().count())}},
-        {"cause", Value{std::string{word(causes, one.cause)}}},
-        {"finished", Value{one.finished}},
-        {"steps", Value{std::move(steps)}},
-    };
-
-    if (!one.missed.empty()) {
-        Array missed;
-
-        for (const Missed& miss : one.missed) missed.push_back(written(miss));
-
-        made.push_back(Member{"missed", Value{std::move(missed)}});
-    }
-
-    if (one.reverts) made.push_back(Member{"reverts", Value{static_cast<std::int64_t>(*one.reverts)}});
-
-    if (!one.starts.empty()) {
-        Array starts;
-
-        for (const std::size_t start : one.starts) starts.push_back(Value{static_cast<std::int64_t>(start)});
-
-        made.push_back(Member{"starts", Value{std::move(starts)}});
-    }
-
-    return Value{std::move(made)};
-}
-
-// A missed item read back from its JSON record, or nothing when the record is incomplete.
-std::optional<Missed> missed_of(const Value& one) {
-    const std::string* at = text_of(one, "at");
-    const std::string* why = text_of(one, "why");
-
-    if (at == nullptr || at->empty() || why == nullptr) return std::nullopt;
-
-    const std::optional<Amiss> told = unword(amisses, *why);
-
-    if (!told) return std::nullopt;
-
-    return Missed{unspelled(*at), *told};
-}
-
-// The start of an item: a step number, in ascending order. A start equal to the number of steps is
-// allowed in the journal (the item has started and its first step has not arrived yet), but nothing
-// beyond.
-std::optional<std::size_t> started(const Value& one, std::size_t steps) {
-    const std::int64_t* got = one.integer();
-
-    if (got == nullptr || *got < 0 || static_cast<std::size_t>(*got) > steps) return std::nullopt;
-
-    return static_cast<std::size_t>(*got);
-}
-
-// The boundaries of the items: the first one is zero, every next one lies past the previous one.
-bool follows(const std::vector<std::size_t>& starts, std::size_t next) {
-    return starts.empty() ? next == 0 : next > starts.back();
-}
-
-// The journal of an entry (00000001.steps beside 00000001.json): steps, missed items and item
-// boundaries appended during the run, instead of rewriting the whole entry after each item, which
-// for a thousand films would cost a square of bytes on the disk. A record is JSON text preceded by
-// the RS character (0x1E), as in RFC 7464: the encoder writes with indentation, so lines cannot be
-// used, and RS cannot appear in JSON other than escaped. A record carries its sequence number
-// (`at`), so a repeated or redundant one (one the entry already has) is dropped, and a gap ends the
-// reading. A cut-off last record, after an interrupted write, does not decode and also ends the
-// reading.
-constexpr std::byte separator{0x1E};
-
-// Appends one journal record to `into`: the separator, then the sequence number with the value of
-// the given kind ("step", "start" or "missed").
-void recorded(talcite::Bytes& into, const codecs::Json& codec, std::size_t at, std::string_view kind, Value what) {
-    into.push_back(separator);
-
-    const talcite::Bytes one = coded(codec, Value{Object{{"at", Value{static_cast<std::int64_t>(at)}}, {std::string{kind}, std::move(what)}}});
-
-    into.insert(into.end(), one.begin(), one.end());
-}
-
-// Applies the journal to an unfinished entry, stopping at the first gap or unreadable record.
-void journaled(Entry& entry, const codecs::Json& codec, const talcite::Bytes& bytes) {
-    std::size_t from = 0;
-
-    while (from < bytes.size()) {
-        if (bytes[from] != separator) {
-            ++from;
-
-            continue;
-        }
-
-        std::size_t upto = from + 1;
-
-        while (upto < bytes.size() && bytes[upto] != separator) ++upto;
-
-        const talcite::Bytes one(bytes.begin() + static_cast<std::ptrdiff_t>(from + 1),
-                                 bytes.begin() + static_cast<std::ptrdiff_t>(upto));
-
-        from = upto;
-
-        Value told;
-
-        try {
-            told = codec.decoded(one);
-        } catch (const std::exception&) {
-            return;
-        }
-
-        const std::optional<std::int64_t> at = number_of(told, "at");
-
-        if (!at || *at < 0) return;
-
-        const auto index = static_cast<std::size_t>(*at);
-
-        if (const Value* step = talcite::json::member(told, "step"); step != nullptr) {
-            if (index < entry.steps.size()) continue;
-            if (index > entry.steps.size()) return;
-
-            const std::optional<Step> got = stepped(*step);
-
-            if (!got) return;
-
-            entry.steps.push_back(*got);
-        } else if (const Value* start = talcite::json::member(told, "start"); start != nullptr) {
-            if (index < entry.starts.size()) continue;
-            if (index > entry.starts.size()) return;
-
-            const std::optional<std::size_t> got = started(*start, entry.steps.size());
-
-            if (!got || !follows(entry.starts, *got)) return;
-
-            entry.starts.push_back(*got);
-        } else if (const Value* miss = talcite::json::member(told, "missed"); miss != nullptr) {
-            if (index < entry.missed.size()) continue;
-            if (index > entry.missed.size()) return;
-
-            const std::optional<Missed> got = missed_of(*miss);
-
-            if (!got) return;
-
-            entry.missed.push_back(*got);
-        } else {
-            return;
-        }
-    }
-}
-
-// Reads an entry. An entry that cannot be read in full is not an entry: a step lost on reading
-// would change what an undo does to the disk.
-std::optional<Entry> read_entry(const Value& one) {
-    const std::optional<std::int64_t> number = number_of(one, "number");
-    const std::optional<std::int64_t> when = number_of(one, "when");
-    const std::string* cause = text_of(one, "cause");
-    const Value* steps = talcite::json::member(one, "steps");
-
-    if (!number || *number <= 0 || !when || cause == nullptr || steps == nullptr || steps->array() == nullptr)
-        return std::nullopt;
-
-    const std::optional<Cause> why = unword(causes, *cause);
-
-    if (!why) return std::nullopt;
-
-    Entry made;
-    made.number = static_cast<std::uint64_t>(*number);
-    made.when = std::chrono::sys_seconds{std::chrono::seconds{*when}};
-    made.cause = *why;
-    made.finished = flag_of(one, "finished");
-
-    for (const Value& step : *steps->array()) {
-        const std::optional<Step> got = stepped(step);
-
-        if (!got) return std::nullopt;
-
-        made.steps.push_back(*got);
-    }
-
-    if (const Value* missed = talcite::json::member(one, "missed"); missed != nullptr) {
-        if (missed->array() == nullptr) return std::nullopt;
-
-        for (const Value& miss : *missed->array()) {
-            const std::optional<Missed> got = missed_of(miss);
-
-            if (!got) return std::nullopt;
-
-            made.missed.push_back(*got);
-        }
-    }
-
-    if (const Value* starts = talcite::json::member(one, "starts"); starts != nullptr) {
-        if (starts->array() == nullptr) return std::nullopt;
-
-        for (const Value& start : *starts->array()) {
-            const std::optional<std::size_t> got = started(start, made.steps.size());
-
-            if (!got || !follows(made.starts, *got)) return std::nullopt;
-
-            made.starts.push_back(*got);
-        }
-    }
-
-    if (talcite::json::member(one, "reverts") != nullptr) {
-        const std::optional<std::int64_t> reverts = number_of(one, "reverts");
-
-        if (!reverts || *reverts <= 0) return std::nullopt;
-
-        made.reverts = static_cast<std::uint64_t>(*reverts);
-    }
-
-    return made;
-}
-
-// The file name of an entry is its number padded with zeros, so the order of the files is the order
-// of the entries.
-std::string file_of(std::uint64_t number) {
-    std::string made = std::to_string(number);
-
-    if (made.size() < 8) made.insert(0, 8 - made.size(), '0');
-
-    return made + ".json";
-}
-
-// The number of an entry from its file name, or nothing for a file that is not an entry.
-std::optional<std::uint64_t> number_in(const stdfs::path& file) {
-    if (file.extension() != ".json") return std::nullopt;
-
-    const std::string stem = talcite::fs::to_string(file.stem());
-
-    if (stem.empty() || !std::all_of(stem.begin(), stem.end(), [](char one) { return one >= '0' && one <= '9'; }))
-        return std::nullopt;
-
-    try {
-        return static_cast<std::uint64_t>(std::stoull(stem));
-    } catch (const std::exception&) {
-        return std::nullopt;
-    }
-}
-
-// The highest number by file names, not by content: a damaged entry still holds its number, so a
-// new one does not overwrite it.
-std::uint64_t highest(const stdfs::path& root) {
-    std::uint64_t most = 0;
-
-    std::error_code why;
-
-    for (const auto& one : stdfs::directory_iterator{den_of(root) / "history", why})
-        if (const std::optional<std::uint64_t> number = number_in(one.path())) most = std::max(most, *number);
-
-    return most;
-}
-
-// --- Inventory -----------------------------------------------------------------------------------
-
-// The inventory as JSON: every piece with its path, size, change time and whether it is a
-// directory.
-Value written(const Inventory& one) {
-    Array pieces;
-
-    for (const Piece& piece : one)
-        pieces.push_back(Value{Object{
-            {"at", Value{spelled(piece.at)}},
-            {"size", Value{static_cast<std::int64_t>(piece.size)}},
-            {"changed", Value{static_cast<std::int64_t>(piece.changed.time_since_epoch().count())}},
-            {"folder", Value{piece.folder}},
-        }});
-
-    return Value{Object{{"version", Value{version}}, {"pieces", Value{std::move(pieces)}}}};
-}
-
-// Reads an inventory back; any incomplete piece makes the whole inventory unreadable.
-std::optional<Inventory> read_inventory(const Value& one) {
-    const Value* pieces = talcite::json::member(one, "pieces");
-
-    if (pieces == nullptr || pieces->array() == nullptr) return std::nullopt;
-
-    Inventory made;
-
-    for (const Value& piece : *pieces->array()) {
-        const std::string* at = text_of(piece, "at");
-        const std::optional<std::int64_t> size = number_of(piece, "size");
-        const std::optional<std::int64_t> changed = number_of(piece, "changed");
-
-        if (at == nullptr || !size || !changed || *size < 0) return std::nullopt;
-
-        made.push_back(Piece{unspelled(*at), static_cast<std::uintmax_t>(*size),
-                             std::chrono::sys_seconds{std::chrono::seconds{*changed}}, flag_of(piece, "folder")});
-    }
-
-    return made;
-}
-
-// The inventory from a reading of the whole library: files and directories, without `.twa`, sorted
-// by path. Size and change time are enough: hashing ten gigabytes of video would take minutes and
-// detect the same things a person can do to a file outside twa.
-Inventory counted(const stdfs::path& root, const std::vector<talcite::fs::Entry>& found) {
-    Inventory made;
-
-    for (const talcite::fs::Entry& one : found) {
-        if (one.kind != talcite::fs::Kind::file && one.kind != talcite::fs::Kind::folder) continue;
-
-        const stdfs::path at = relative_to(root, one.where);
-
-        if (at.empty() || inside_den(at)) continue;
-
-        const bool folder = one.kind == talcite::fs::Kind::folder;
-
-        made.push_back(Piece{at, folder ? 0 : one.size, one.modified, folder});
-    }
-
-    std::sort(made.begin(), made.end(), [](const Piece& one, const Piece& two) { return one.at < two.at; });
-
-    return made;
-}
-
-// The difference between two inventories, both sorted by path. A directory only appears or
-// vanishes: its change time moves with every file inside, so a "changed directory" would only echo
-// changes already visible on the files.
-std::vector<Step> compared(const Inventory& was, const Inventory& now) {
-    std::vector<Step> made;
-
-    std::size_t one = 0;
-    std::size_t two = 0;
-
-    while (one < was.size() || two < now.size()) {
-        if (two == now.size() || (one < was.size() && was[one].at < now[two].at)) {
-            made.push_back(Seen{Noticed::vanished, was[one].at});
-            ++one;
-        } else if (one == was.size() || now[two].at < was[one].at) {
-            made.push_back(Seen{Noticed::appeared, now[two].at});
-            ++two;
-        } else {
-            const Piece& before = was[one];
-            const Piece& after = now[two];
-
-            if (before.folder != after.folder) {
-                made.push_back(Seen{Noticed::vanished, before.at});
-                made.push_back(Seen{Noticed::appeared, after.at});
-            } else if (!after.folder && (before.size != after.size || !simultaneous(before.changed, after.changed))) {
-                made.push_back(Seen{Noticed::altered, after.at});
-            }
-
-            ++one;
-            ++two;
-        }
-    }
-
-    return made;
-}
-
 }
 
 // Whether a path relative to the library root lies in the twa directory, in the trash or in the
@@ -750,20 +229,16 @@ bool inside_incoming(const std::filesystem::path& relative) {
     return !inner.empty() && inner != "." && *inner.begin() != "..";
 }
 
+// A walk of the whole library as an inventory, without `.twa`.
+talcite::Promise<Inventory> surveyed(std::filesystem::path root) {
+    return talcite::fs::walk(root).then([root](const std::vector<talcite::fs::Entry>& found) { return counted(root, found); });
+}
+
 // --- History -------------------------------------------------------------------------------------
 
 // The state shared by copies of a history: entry numbers are handed out under the lock, so that two
-// `begun` calls at once do not get the same one. The disk tells which number was last, and memory
-// keeps track of those being written right now.
-//
-// `Grown` says how much of each part an entry already has on the disk: the journal is appended from
-// that point on.
-struct Grown {
-    std::size_t steps = 0;
-    std::size_t missed = 0;
-    std::size_t starts = 0;
-};
-
+// openings at once in one program do not try the same one. The disk tells which number was last,
+// and memory keeps track of those being opened right now.
 struct History::Held {
     stdfs::path root;
     codecs::Json codec;
@@ -771,129 +246,129 @@ struct History::Held {
     std::mutex guard;
     std::uint64_t last = 0;
 
-    // Hands out the next entry number: one past the highest on the disk or in memory.
+    // Hands out the next entry number to try: one past the highest on the disk or in memory.
     std::uint64_t next() {
+        std::uint64_t most = 0;
+
+        for (const auto& [number, when] : numbered(root)) most = std::max(most, number);
+
         const std::lock_guard<std::mutex> held{guard};
 
-        last = std::max(last, highest(root)) + 1;
+        last = std::max(last, most) + 1;
 
         return last;
     }
-
-    // The file of the entry with the given number.
-    [[nodiscard]] stdfs::path entry_file(std::uint64_t number) const {
-        return den_of(root) / "history" / stdfs::path{file_of(number)};
-    }
-
-    // The file of the library's inventory.
-    [[nodiscard]] stdfs::path inventory_file() const { return den_of(root) / "inventory.json"; }
-
-    // The journal file of the entry with the given number, beside the entry file.
-    [[nodiscard]] stdfs::path journal_file(std::uint64_t number) const {
-        return stdfs::path{entry_file(number)}.replace_extension(".steps");
-    }
-
-    // Writes the whole entry to its file.
-    [[nodiscard]] talcite::Promise<void> stored(const Entry& one) const {
-        return put(entry_file(one.number), coded(codec, written(one)));
-    }
-
-    // An entry number is claimed on the disk, not in memory. The lock above guards only one
-    // program; two twa windows, or two computers on the same library in a network share, would
-    // count the same "highest + 1", and the second entry would silently replace the first, and with
-    // it the chance to undo those moves. So the entry file is created only as a new file
-    // (`Mode::exclusive`, atomic over SMB too), and a number taken in the meantime passes on to the
-    // next one, at most `left` times.
-    static talcite::Promise<Entry> claimed(const std::shared_ptr<Held>& held, Entry made, int left) {
-        const stdfs::path file = held->entry_file(made.number);
-        const talcite::Bytes bytes = coded(held->codec, written(made));
-
-        const auto taken = std::make_shared<bool>(false);
-        const auto why = std::make_shared<std::string>();
-
-        talcite::Promise<void> tried =
-            talcite::fs::make_folder(file.parent_path())
-                .then([file] { return talcite::fs::open(file, talcite::fs::Mode::exclusive); })
-                .then([bytes](talcite::fs::File one) {
-                    // Closed right after it is flushed: the write beside it from `stored` replaces
-                    // it at once, and Windows does not replace a file someone holds open.
-                    return one.write(0, bytes).then([one](std::size_t) { return one.sync(); }).then([one]() mutable {
-                        one.close();
-                    });
-                })
-                .then([taken] { *taken = true; })
-                .recover([why](const std::exception& trouble) { *why = trouble.what(); });
-
-        return std::move(tried).then([held, made, left, taken, why, file]() mutable -> talcite::Promise<Entry> {
-                if (*taken) return talcite::ready(Entry(made));
-
-                if (left == 0 || why->find("already exists") == std::string::npos)
-                    throw talcite::fs::Trouble{*why, file};
-
-                made.number = held->next();
-
-                return claimed(held, std::move(made), left - 1);
-            });
-    }
-
-    // Unfinished entries as they lie on the disk (the entry file and the journal together).
-    std::map<std::uint64_t, Entry> open;
-
-    // An entry can be appended to when it is the same entry as on the disk, only longer: the same
-    // moment, cause and reverted number, with the recorded steps, missed items and item starts
-    // unchanged at its beginning. Returns where the new parts begin.
-    [[nodiscard]] std::optional<Grown> appendable(const Entry& one) {
-        const std::lock_guard<std::mutex> held{guard};
-
-        const auto found = open.find(one.number);
-
-        if (found == open.end() || one.finished) return std::nullopt;
-
-        const Entry& was = found->second;
-
-        if (was.when != one.when || was.cause != one.cause || was.reverts != one.reverts) return std::nullopt;
-
-        if (one.steps.size() < was.steps.size() || one.missed.size() < was.missed.size() ||
-            one.starts.size() < was.starts.size())
-            return std::nullopt;
-
-        if (!std::equal(was.steps.begin(), was.steps.end(), one.steps.begin()) ||
-            !std::equal(was.missed.begin(), was.missed.end(), one.missed.begin()) ||
-            !std::equal(was.starts.begin(), was.starts.end(), one.starts.begin()))
-            return std::nullopt;
-
-        return Grown{was.steps.size(), was.missed.size(), was.starts.size()};
-    }
-
-    // Records what is now on the disk for an entry: a finished entry is forgotten, an unfinished
-    // one grows by its new parts, or is taken whole when it does not continue the known one.
-    void remembered(const Entry& one) {
-        const std::lock_guard<std::mutex> held{guard};
-
-        if (one.finished) {
-            open.erase(one.number);
-
-            return;
-        }
-
-        Entry& was = open[one.number];
-
-        if (was.number == one.number && was.steps.size() <= one.steps.size() && was.missed.size() <= one.missed.size() &&
-            was.starts.size() <= one.starts.size()) {
-            was.steps.insert(was.steps.end(), one.steps.begin() + static_cast<std::ptrdiff_t>(was.steps.size()),
-                             one.steps.end());
-            was.missed.insert(was.missed.end(), one.missed.begin() + static_cast<std::ptrdiff_t>(was.missed.size()),
-                              one.missed.end());
-            was.starts.insert(was.starts.end(), one.starts.begin() + static_cast<std::ptrdiff_t>(was.starts.size()),
-                              one.starts.end());
-            was.when = one.when;
-            was.cause = one.cause;
-            was.reverts = one.reverts;
-        } else {
-            was = one;
-        }
-    }
 };
+
+// The state of an entry being written: the journal as it stands in memory, the open journal file
+// and where the next record goes in it, the entry's lock, and the beat that shows the owner is
+// alive. Records are appended under the lock in the order of their numbers; the writes themselves
+// may finish in any order, since each goes to its own place in the file.
+struct History::Writing::Held {
+    stdfs::path root;
+    codecs::Json codec;
+    Journal journal;
+    talcite::fs::File file;
+    talcite::Claim lock;
+
+    std::mutex guard;
+    std::uintmax_t offset = 0;
+    std::size_t next = 0;
+    std::chrono::steady_clock::time_point written{};
+    std::chrono::steady_clock::time_point synced{};
+    bool closing = false;
+    talcite::Promise<void> beating;
+};
+
+namespace {
+
+using Writer = std::shared_ptr<History::Writing::Held>;
+
+// Appends one record, made by `record` from its sequence number together with the change it makes
+// to the journal in memory, under the lock, so that the numbers follow the order of the places in
+// the file. With `sync` the record goes to the medium before the promise ends. A closed entry takes
+// no more records.
+template <typename Record>
+talcite::Promise<void> appended(const Writer& held, Record record, bool sync) {
+    talcite::Bytes bytes;
+    std::uintmax_t at = 0;
+
+    {
+        const std::lock_guard<std::mutex> locked{held->guard};
+
+        if (held->closing) return talcite::failed<void>(std::make_exception_ptr(talcite::Rejected{"The entry is closed."}));
+
+        bytes = record(held->next, held->journal);
+        at = held->offset;
+
+        ++held->next;
+        held->offset += bytes.size();
+        held->written = std::chrono::steady_clock::now();
+
+        if (sync) held->synced = held->written;
+    }
+
+    const talcite::fs::File file = held->file;
+
+    talcite::Promise<void> made = file.write(at, std::move(bytes)).then([](std::size_t) {});
+
+    if (!sync) return made;
+
+    return std::move(made).then([file] { return file.sync(); });
+}
+
+// Whether the outcomes written so far are due to go to the medium.
+bool due(const Writer& held) {
+    const std::lock_guard<std::mutex> locked{held->guard};
+
+    if (std::chrono::steady_clock::now() - held->synced < spacing) return false;
+
+    held->synced = std::chrono::steady_clock::now();
+
+    return true;
+}
+
+// The sign of life of an open entry: every `beat`, when nothing else was written in the meantime, an
+// `alive` record goes to the journal and to the medium, so that its change time moves also on a
+// share where the lock does not reach other computers. The beat holds the entry only weakly and ends
+// with it.
+talcite::Promise<void> beaten(std::weak_ptr<History::Writing::Held> weak) {
+    for (;;) {
+        co_await talcite::later(beat);
+
+        talcite::Promise<void> alive;
+
+        {
+            const Writer held = weak.lock();
+
+            if (!held) co_return;
+
+            {
+                const std::lock_guard<std::mutex> locked{held->guard};
+
+                if (held->closing) co_return;
+
+                if (std::chrono::steady_clock::now() - held->written < beat) continue;
+            }
+
+            const codecs::Json codec = held->codec;
+
+            alive = appended(held, [codec](std::size_t at, Journal&) { return alive_record(codec, at); }, true);
+        }
+
+        try {
+            co_await std::move(alive);
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+        }
+    }
+}
+
+// A closed entry as JSON for its file.
+talcite::Bytes closed_bytes(const codecs::Json& codec, const Entry& one) { return coded(codec, written(one)); }
+
+}
 
 // A history of the library with the given root, reading and writing JSON with the given codec.
 History::History(stdfs::path root, codecs::Json codec) : kept_(std::make_shared<Held>()) {
@@ -904,158 +379,456 @@ History::History(stdfs::path root, codecs::Json codec) : kept_(std::make_shared<
 // The root of the library this history belongs to.
 const stdfs::path& History::root() const { return kept_->root; }
 
-// All entries, oldest first. A damaged entry is skipped and its file left untouched: one broken
-// file does not take the whole history with it, and the number still belongs to it. The history
-// window reports it; here there is nobody to tell.
+// The codec the history reads and writes its files with.
+const codecs::Json& History::codec() const { return kept_->codec; }
+
+// All entries, oldest first. An open entry comes back settled by the disk, as it would be if its
+// execution stopped now. A damaged entry is skipped and its file left untouched: one broken file
+// does not take the whole history with it, and the number still belongs to it. The history window
+// reports it; here there is nobody to tell. Nothing is written.
 talcite::Promise<std::vector<Entry>> History::entries() const {
     const std::shared_ptr<Held> held = kept_;
 
     return talcite::run(talcite::io(), [held]() -> std::vector<Entry> {
-        std::vector<std::pair<std::uint64_t, stdfs::path>> files;
-
-        std::error_code why;
-
-        for (const auto& one : stdfs::directory_iterator{den_of(held->root) / "history", why})
-            if (const std::optional<std::uint64_t> number = number_in(one.path()))
-                files.emplace_back(*number, one.path());
-
-        std::sort(files.begin(), files.end());
-
         std::vector<Entry> made;
 
-        for (const auto& [number, file] : files) {
-            try {
-                if (std::optional<Entry> got = read_entry(held->codec.decoded(slurped(file)));
-                    got && got->number == number) {
-                    const stdfs::path journal = held->journal_file(number);
+        for (const auto& [number, when] : numbered(held->root)) {
+            std::optional<Entry> got = header_at(held->root, held->codec, number);
 
-                    if (!got->finished && stdfs::is_regular_file(journal, why))
-                        journaled(*got, held->codec, slurped(journal));
+            if (!got) continue;
 
-                    made.push_back(std::move(*got));
-                }
-            } catch (const std::exception&) {
-            }
+            if (got->finished) made.push_back(std::move(*got));
+            else made.push_back(settled(journal_at(held->root, held->codec, std::move(*got)), held->root, Settling::all));
         }
 
         return made;
     });
 }
 
-// The entry is created before anything happens: unfinished, with no steps. The executor appends the
-// steps with `noted` after each one, so an interrupted program leaves a history that tells what
-// managed to happen.
-talcite::Promise<Entry> History::begun(Cause cause) {
+// Opens an entry for an execution. The number is claimed on the disk, not in memory: two twa
+// windows, or two computers on one library over a share, would count the same "highest + 1". So
+// the lock of the number is taken first, and then the entry file is created only as a new file
+// (`Mode::exclusive`, atomic over SMB too); a number taken in the meantime passes on to the next
+// one. The lock comes before the file, so whoever sees the file open also finds its lock held.
+// Then the intents of every planned step go to the journal, in one record, and to the medium,
+// before anything on the disk changes. The handle returned is the only writer of the entry.
+talcite::Promise<History::Writing> History::opened(Cause cause, std::optional<std::uint64_t> reverts,
+                                                    std::vector<std::vector<Step>> planned) {
     const std::shared_ptr<Held> held = kept_;
+    const stdfs::path root = held->root;
+    const codecs::Json codec = held->codec;
 
-    return talcite::run(talcite::io(), [held, cause]() -> Entry {
-               Entry made;
-               made.number = held->next();
-               made.when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-               made.cause = cause;
+    co_await talcite::fs::make_folder(history_of(root));
+    co_await talcite::fs::make_folder(den_of(root) / "locks");
 
-               return made;
-           })
-        .then([held](Entry made) { return Held::claimed(held, std::move(made), 1000); })
-        .then([held](Entry made) {
-            held->remembered(made);
+    Entry head;
+    head.when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    head.cause = cause;
+    head.reverts = reverts;
 
-            return made;
-        });
-}
+    std::optional<talcite::Claim> lock;
 
-// Writes an entry. An entry that has only grown appends just its new steps and missed items to the
-// journal; appending leaves what is already there untouched. Any other entry is written whole:
-// either finished (and its journal is removed, because the entry file now has everything; a journal
-// left behind would not count for a finished entry anyway), or changed in some way other than by
-// appending (the journal is removed before the write, because its records would describe other
-// steps).
-talcite::Promise<void> History::noted(Entry entry) {
-    const std::shared_ptr<Held> held = kept_;
-    const stdfs::path journal = held->journal_file(entry.number);
+    for (int left = 1000;; --left) {
+        head.number = held->next();
 
-    if (const auto from = held->appendable(entry)) {
-        talcite::Bytes bytes;
+        lock = co_await talcite::Claim::taken(lock_file(root, head.number));
 
-        for (std::size_t at = from->steps; at < entry.steps.size(); ++at)
-            recorded(bytes, held->codec, at, "step", std::visit(Encoder{}, entry.steps[at]));
+        if (!lock) {
+            if (left == 0) throw talcite::fs::Trouble{"The entry is locked.", lock_file(root, head.number)};
 
-        for (std::size_t at = from->missed; at < entry.missed.size(); ++at)
-            recorded(bytes, held->codec, at, "missed", written(entry.missed[at]));
+            continue;
+        }
 
-        for (std::size_t at = from->starts; at < entry.starts.size(); ++at)
-            recorded(bytes, held->codec, at, "start", talcite::json::Value{static_cast<std::int64_t>(entry.starts[at])});
+        talcite::fs::File file;
 
-        if (bytes.empty()) return talcite::ready();
+        try {
+            file = co_await talcite::fs::open(entry_file(root, head.number), talcite::fs::Mode::exclusive);
+        } catch (const talcite::fs::Trouble& why) {
+            if (left == 0 || std::string_view{why.what()}.find("already exists") == std::string_view::npos) throw;
 
-        return talcite::fs::open(journal, talcite::fs::Mode::write)
-            .then([bytes = std::move(bytes)](talcite::fs::File file) {
-                return file.size()
-                    .then([file, bytes](std::uintmax_t at) { return file.write(at, bytes); })
-                    .then([file](std::size_t) mutable { file.close(); });
-            })
-            .then([held, entry] { held->remembered(entry); });
+            lock.reset();
+
+            continue;
+        }
+
+        // Closed right after it is flushed: closing writes the whole entry beside it and replaces
+        // it, and Windows does not replace a file someone holds open.
+        co_await file.write(0, closed_bytes(codec, head));
+        co_await file.sync();
+
+        file.close();
+
+        break;
     }
 
-    if (entry.finished)
-        return held->stored(entry).then([journal] { return talcite::fs::erase(journal); }).then([held, entry] {
-            held->remembered(entry);
-        });
+    Journal journal;
+    journal.head = head;
+    journal.legacy = false;
 
-    return talcite::fs::erase(journal).then([held, entry] { return held->stored(entry); }).then([held, entry] {
-        held->remembered(entry);
+    journal.planned = co_await talcite::run(talcite::io(), [root, planned = std::move(planned)]() {
+        std::vector<std::vector<Intent>> made;
+
+        for (const std::vector<Step>& one : planned) {
+            std::vector<Intent>& mine = made.emplace_back();
+
+            for (const Step& step : one) mine.push_back(intended(root, step));
+        }
+
+        return made;
     });
+
+    const talcite::fs::File file = co_await talcite::fs::open(journal_file(root, head.number), talcite::fs::Mode::truncate);
+
+    talcite::Bytes first = planned_record(codec, 0, journal.planned);
+
+    const std::uintmax_t size = first.size();
+
+    co_await file.write(0, std::move(first));
+    co_await file.sync();
+
+    auto made = std::make_shared<Writing::Held>();
+
+    made->root = root;
+    made->codec = codec;
+    made->journal = std::move(journal);
+    made->journal.next = 1;
+    made->file = file;
+    made->lock = std::move(*lock);
+    made->offset = size;
+    made->next = 1;
+    made->written = std::chrono::steady_clock::now();
+    made->synced = made->written;
+    made->beating = beaten(made);
+
+    co_return Writing{made};
 }
 
-// Changes made outside twa. The current inventory is compared with the saved one; the difference
-// becomes an entry of its own, and the inventory becomes the new saved one. The first inventory
-// reports nothing, since there is nothing to compare with: it is the starting point. Without
-// changes there is no entry and nothing is written.
-talcite::Promise<std::optional<Entry>> History::noticed() {
+// Closes every abandoned entry and returns them. An open entry whose lock someone holds has an
+// owner and stays. So does one whose lock is free but whose journal moved in the last ten minutes
+// by the server's clock: its owner may sit on a computer the lock does not reach. The rest are
+// settled by the disk and closed as cut; one in which nothing happened at all goes away whole, as
+// an execution that did nothing leaves no entry. On the way the journals beside closed entries go,
+// once those entries have stood for ten minutes, and so do their locks, and the journals and locks
+// left without an entry once they are as old.
+//
+// Every entry opened by an execution has its lock file until it is closed, so only the entries with
+// a lock file or a journal can be open, and recovery reads just those. A history written before the
+// locks existed may hold open entries without either: until .twa/locks/all marks that recovery has
+// gone through the whole history once, every entry is read.
+talcite::Promise<std::vector<Entry>> History::recovered() {
     const std::shared_ptr<Held> held = kept_;
+    const stdfs::path root = held->root;
+    const codecs::Json codec = held->codec;
 
-    return talcite::fs::walk(held->root).then([held](std::vector<talcite::fs::Entry> found)
-                                                  -> talcite::Promise<std::optional<Entry>> {
-        const Inventory now = counted(held->root, found);
+    struct Listing {
+        std::map<std::uint64_t, std::chrono::sys_seconds> entries;
+        std::map<std::uint64_t, std::chrono::sys_seconds> journals;
+        std::map<std::uint64_t, std::chrono::sys_seconds> locks;
+        bool locked = false;
+    };
 
-        std::optional<Inventory> was;
+    const Listing listing = co_await talcite::run(talcite::io(), [root] {
+        Listing made;
+
+        made.entries = numbered(root);
 
         std::error_code why;
 
-        if (stdfs::is_regular_file(held->inventory_file(), why)) {
+        for (const auto& one : stdfs::directory_iterator{history_of(root), why})
+            if (one.path().extension() == ".steps")
+                if (const std::optional<std::uint64_t> number = number_in(stdfs::path{one.path()}.replace_extension(".json")))
+                    made.journals.emplace(*number, changed_at(one.path()).value_or(std::chrono::sys_seconds{}));
+
+        made.locked = stdfs::exists(den_of(root) / "locks" / "all", why);
+
+        for (const auto& one : stdfs::directory_iterator{den_of(root) / "locks", why})
+            if (const std::optional<std::uint64_t> number = number_in(stdfs::path{one.path()}.replace_extension(".json")))
+                made.locks.emplace(*number, changed_at(one.path()).value_or(std::chrono::sys_seconds{}));
+
+        return made;
+    });
+
+    std::set<std::uint64_t> candidates;
+
+    for (const auto& [number, when] : listing.journals) candidates.insert(number);
+    for (const auto& [number, when] : listing.locks) candidates.insert(number);
+
+    if (!listing.locked)
+        for (const auto& [number, when] : listing.entries) candidates.insert(number);
+
+    std::vector<Entry> made;
+
+    if (candidates.empty() && listing.locked) co_return made;
+
+    const std::chrono::sys_seconds now = co_await server_now(root);
+
+    co_await talcite::fs::make_folder(den_of(root) / "locks");
+
+    for (const std::uint64_t number : candidates) {
+        const auto entry = listing.entries.find(number);
+
+        if (entry == listing.entries.end()) {
+            if (const auto journal = listing.journals.find(number); journal != listing.journals.end() && now - journal->second >= silence)
+                co_await shed(journal_file(root, number));
+
+            if (const auto lock = listing.locks.find(number); lock != listing.locks.end() && now - lock->second >= silence)
+                co_await unlocked(root, number);
+
+            continue;
+        }
+
+        const std::optional<Entry> head =
+            co_await talcite::run(talcite::io(), [root, codec, number] { return header_at(root, codec, number); });
+
+        if (!head) continue;
+
+        if (head->finished) {
+            if (listing.journals.contains(number) && now - entry->second >= silence) co_await shed(journal_file(root, number));
+
+            if (listing.locks.contains(number)) co_await unlocked(root, number);
+
+            continue;
+        }
+
+        std::optional<talcite::Claim> lock;
+
+        try {
+            lock = co_await talcite::Claim::taken(lock_file(root, number));
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+            continue;
+        }
+
+        if (!lock) continue;
+
+        std::optional<Entry> closing = co_await talcite::run(talcite::io(), [root, codec, number, now]() -> std::optional<Entry> {
+            std::optional<Entry> again = header_at(root, codec, number);
+
+            if (!again || again->finished || !quiet(root, number, now)) return std::nullopt;
+
+            Entry one = settled(journal_at(root, codec, std::move(*again)), root, Settling::all);
+
+            one.finished = true;
+            one.ended = Ended::cut;
+
+            return one;
+        });
+
+        if (!closing) {
+            if (!listing.locks.contains(number)) co_await shed(lock_file(root, number));
+
+            continue;
+        }
+
+        if (closing->steps.empty() && closing->missed.empty()) {
+            co_await talcite::fs::erase(entry_file(root, number));
+            co_await shed(journal_file(root, number));
+        } else {
+            co_await put(entry_file(root, number), closed_bytes(codec, *closing));
+
+            made.push_back(std::move(*closing));
+        }
+
+        co_await shed(lock_file(root, number));
+    }
+
+    if (!listing.locked) co_await talcite::fs::write(den_of(root) / "locks" / "all", talcite::Bytes{std::byte{'\n'}});
+
+    co_return made;
+}
+
+// Whether the entry is being written by a living owner, by the same rule as recovery: open, and
+// either its lock is held or its journal moved in the last ten minutes. Undoing such an entry would
+// compute against a disk that its execution is still changing.
+talcite::Promise<bool> History::running(std::uint64_t number) const {
+    const std::shared_ptr<Held> held = kept_;
+    const stdfs::path root = held->root;
+    const codecs::Json codec = held->codec;
+
+    const std::optional<Entry> head = co_await talcite::run(talcite::io(), [root, codec, number] { return header_at(root, codec, number); });
+
+    if (!head || head->finished) co_return false;
+
+    // Without the lock folder no lock can be held, and only the journal can tell.
+    std::optional<talcite::Claim> lock;
+
+    try {
+        if (co_await talcite::fs::kind(den_of(root) / "locks") == talcite::fs::Kind::folder) {
+            lock = co_await talcite::Claim::taken(lock_file(root, number));
+
+            if (!lock) co_return true;
+        }
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    const std::chrono::sys_seconds now = co_await server_now(root);
+
+    co_return !quiet(root, number, now);
+}
+
+// Changes made outside twa. The walk of the library taken by the caller is compared with the saved
+// inventory; the difference becomes an entry of its own, and the walk becomes the new saved
+// inventory. Entries whose work the saved inventory does not hold yet (an execution that crashed
+// before saving it, one closed on another computer, one still running) are twa's own: the places
+// they touched stay out of the comparison. An inventory written before it kept a list of its
+// entries held every entry closed before it was saved. The first inventory reports nothing, since
+// there is nothing to compare with. Without changes there is no entry. The entry claims its number
+// exclusively, like an execution's.
+talcite::Promise<std::optional<Entry>> History::noticed(Inventory now) {
+    const std::shared_ptr<Held> held = kept_;
+    const stdfs::path root = held->root;
+    const codecs::Json codec = held->codec;
+
+    struct Reading {
+        std::optional<Image> image;
+        Applied applied;
+        std::vector<stdfs::path> touched;
+        std::optional<std::uint64_t> open;
+        std::uint64_t highest = 0;
+        std::vector<std::uint64_t> closed;
+    };
+
+    Reading read = co_await talcite::run(talcite::io(), [root, codec]() {
+        Reading made;
+
+        const std::optional<std::chrono::sys_seconds> saved = changed_at(inventory_file(root));
+
+        if (saved) {
             try {
-                was = read_inventory(held->codec.decoded(slurped(held->inventory_file())));
+                made.image = read_image(codec.decoded(slurped(inventory_file(root))));
             } catch (const std::exception&) {
             }
         }
 
-        const auto stored_inventory = [held, now] { return put(held->inventory_file(), coded(held->codec, written(now))); };
+        const bool legacy = made.image && !made.image->applied;
 
-        if (!was) return stored_inventory().then([] { return std::optional<Entry>{}; });
+        if (made.image && made.image->applied) made.applied = *made.image->applied;
 
-        std::vector<Step> steps = compared(*was, now);
+        for (const auto& [number, when] : numbered(root)) {
+            made.highest = std::max(made.highest, number);
 
-        if (steps.empty()) return talcite::ready(std::optional<Entry>{});
+            if (made.applied.contains(number) && !legacy) continue;
 
-        Entry made;
-        made.number = held->next();
-        made.when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        made.cause = Cause::outside;
-        made.steps = std::move(steps);
-        made.finished = true;
+            std::optional<Entry> got = header_at(root, codec, number);
 
-        return held->stored(made).then(stored_inventory).then([made] { return std::optional<Entry>{made}; });
+            if (!got) {
+                made.closed.push_back(number);
+
+                continue;
+            }
+
+            if (got->finished) made.closed.push_back(number);
+            else if (!made.open) made.open = number;
+
+            if (legacy && got->finished && saved && when <= *saved) {
+                made.applied.add(number);
+
+                continue;
+            }
+
+            const Entry entry = got->finished ? *got : settled(journal_at(root, codec, *got), root, Settling::all);
+
+            for (stdfs::path& one : touched_by(entry)) made.touched.push_back(std::move(one));
+        }
+
+        return made;
     });
+
+    std::optional<Entry> made;
+
+    if (read.image) {
+        std::vector<Step> steps = compared(read.image->pieces, now, Spared{read.touched});
+
+        if (!steps.empty()) {
+            Entry outside;
+            outside.when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+            outside.cause = Cause::outside;
+            outside.steps = std::move(steps);
+            outside.finished = true;
+
+            co_await talcite::fs::make_folder(history_of(root));
+
+            for (int left = 1000;; --left) {
+                outside.number = held->next();
+
+                talcite::fs::File file;
+
+                try {
+                    file = co_await talcite::fs::open(entry_file(root, outside.number), talcite::fs::Mode::exclusive);
+                } catch (const talcite::fs::Trouble& why) {
+                    if (left == 0 || std::string_view{why.what()}.find("already exists") == std::string_view::npos) throw;
+
+                    continue;
+                }
+
+                co_await file.write(0, closed_bytes(codec, outside));
+                co_await file.sync();
+
+                file.close();
+
+                break;
+            }
+
+            read.highest = std::max(read.highest, outside.number);
+            read.closed.push_back(outside.number);
+
+            made = std::move(outside);
+        }
+    }
+
+    Applied applied = read.applied;
+
+    const std::uint64_t floor = read.open ? *read.open - 1 : read.highest;
+
+    if (floor > applied.upto) {
+        std::set<std::uint64_t> also;
+
+        for (const std::uint64_t one : applied.also)
+            if (one > floor) also.insert(one);
+
+        applied.upto = floor;
+        applied.also = std::move(also);
+    }
+
+    for (const std::uint64_t one : read.closed) applied.add(one);
+
+    co_await put(inventory_file(root), coded(codec, written(Image{std::move(now), std::move(applied)})));
+
+    co_return made;
 }
 
-// The inventory after a plan has run: what twa did itself must not come back as "a change from
-// outside twa".
-talcite::Promise<void> History::inventoried() {
+// The inventory after an execution: the places its entry touched are read again from the disk, and
+// the entry joins those the picture holds, so that what twa did itself never comes back as a change
+// from outside twa. Without a saved inventory there is nothing to bring up to date.
+talcite::Promise<void> History::inventoried(Entry own) {
     const std::shared_ptr<Held> held = kept_;
+    const stdfs::path root = held->root;
+    const codecs::Json codec = held->codec;
 
-    return talcite::fs::walk(held->root).then([held](std::vector<talcite::fs::Entry> found) {
-        return put(held->inventory_file(), coded(held->codec, written(counted(held->root, found))));
+    std::optional<Image> image = co_await talcite::run(talcite::io(), [root, codec]() -> std::optional<Image> {
+        std::error_code why;
+
+        if (!stdfs::is_regular_file(inventory_file(root), why)) return std::nullopt;
+
+        try {
+            return read_image(codec.decoded(slurped(inventory_file(root))));
+        } catch (const std::exception&) {
+            return std::nullopt;
+        }
     });
+
+    if (!image) co_return;
+
+    Applied applied = image->applied.value_or(Applied{});
+
+    applied.add(own.number);
+
+    Inventory pieces = co_await refreshed(root, std::move(image->pieces), touched_by(own));
+
+    co_await put(inventory_file(root), coded(codec, written(Image{std::move(pieces), std::move(applied)})));
 }
 
 // Where a file kept aside by the entry lies: .twa/kept/<number>/ followed by its relative path.
@@ -1069,48 +842,61 @@ stdfs::path History::trash(const Entry& entry, const stdfs::path& at) const {
     return den_of(kept_->root) / "trash" / std::to_string(entry.number) / at;
 }
 
-// The trash of an entry older than `keep` goes for good; the entry itself stays, and its `Trashed`
-// steps can no longer be undone. The age counts from the moment of the entry; a trash directory
-// without a readable entry counts from its own change time, so that an abandoned trash also goes
-// away in time. Returns how many directories were removed.
-talcite::Promise<std::size_t> History::swept(std::chrono::days keep) {
+// The trash and the kept versions of an entry older than `keep` go for good; the entry itself
+// stays, and its steps that need them can no longer be undone. The age counts from the moment of
+// the entry; a directory without a readable entry counts from its own change time, so that an
+// abandoned trash also goes away in time. The trash of an open entry stays, since its execution or
+// its recovery may still need it. Daily, the sweep runs only when the last one is a day old by the
+// server's clock, marked by .twa/swept, so that several windows and computers do not sweep one
+// library at once without need. A directory that cannot be removed stops none of the others.
+// Returns how many directories were removed.
+talcite::Promise<std::size_t> History::swept(std::chrono::days keep, Often how) {
     const std::shared_ptr<Held> held = kept_;
+    const stdfs::path root = held->root;
+    const codecs::Json codec = held->codec;
 
-    return talcite::run(talcite::io(), [held, keep]() -> std::size_t {
+    if (how == Often::daily) {
+        const stdfs::path marker = den_of(root) / "swept";
+
+        const std::optional<std::chrono::sys_seconds> last = co_await talcite::run(talcite::io(), [marker] { return changed_at(marker); });
+        const std::chrono::sys_seconds now = co_await server_now(root);
+
+        if (last && now - *last < day) co_return 0;
+
+        co_await talcite::fs::write(marker, talcite::Bytes{std::byte{'\n'}});
+    }
+
+    co_return co_await talcite::run(talcite::io(), [root, codec, keep]() -> std::size_t {
         const auto now = std::chrono::system_clock::now();
-
-        std::size_t gone = 0;
-
-        std::error_code why;
 
         std::vector<stdfs::path> old;
 
-        for (const auto& one : stdfs::directory_iterator{den_of(held->root) / "trash", why}) {
-            const std::string name = talcite::fs::to_string(one.path().filename());
+        for (const std::string_view kind : {std::string_view{"trash"}, std::string_view{"kept"}}) {
+            std::error_code why;
 
-            std::optional<std::chrono::sys_seconds> when;
+            for (const auto& one : stdfs::directory_iterator{den_of(root) / stdfs::path{kind}, why}) {
+                const std::string name = talcite::fs::to_string(one.path().filename());
 
-            try {
-                const std::uint64_t number = std::stoull(name);
+                std::optional<std::chrono::sys_seconds> when;
 
-                if (std::optional<Entry> got =
-                        read_entry(held->codec.decoded(slurped(held->entry_file(number)))))
-                    when = got->when;
-            } catch (const std::exception&) {
+                if (!name.empty() && std::all_of(name.begin(), name.end(), [](char each) { return each >= '0' && each <= '9'; })) {
+                    try {
+                        if (const std::optional<Entry> got = header_at(root, codec, std::stoull(name))) {
+                            if (!got->finished) continue;
+
+                            when = got->when;
+                        }
+                    } catch (const std::exception&) {
+                    }
+                }
+
+                if (!when) when = changed_at(one.path());
+
+                if (when && now - *when > keep) old.push_back(one.path());
             }
-
-            if (!when) {
-                std::error_code bad;
-
-                const auto touched = stdfs::last_write_time(one.path(), bad);
-
-                if (bad) continue;
-
-                when = clocked(touched);
-            }
-
-            if (now - *when > keep) old.push_back(one.path());
         }
+
+        std::size_t gone = 0;
 
         for (const stdfs::path& one : old) {
             std::error_code bad;
@@ -1124,99 +910,161 @@ talcite::Promise<std::size_t> History::swept(std::chrono::days keep) {
     });
 }
 
-// --- Library on the disk -------------------------------------------------------------------------
+// --- Writing -------------------------------------------------------------------------------------
 
-// A library is a directory with `.twa`. The search goes up from the given directory, and the
-// deepest one wins. A forgotten library does not hide the one it lies in: the search goes on as if
-// it were not there.
-talcite::Promise<std::optional<Library>> found(stdfs::path where, codecs::Json codec) {
-    return talcite::run(talcite::io(), [where = std::move(where), codec]() -> std::optional<Library> {
-        stdfs::path at = where.lexically_normal();
+// The entry as it was opened: its number, moment, cause and the number of the entry it reverts.
+const Entry& History::Writing::entry() const { return held_->journal.head; }
 
-        for (;;) {
-            if (std::optional<Claim> got = claimed(at, codec); got && !got->forgotten) {
-                return std::optional<Library>{got->library};
-            }
+// A placement has started. The outcomes of the placements before it go to the medium, at most once
+// a second.
+talcite::Promise<void> History::Writing::started(std::size_t placement) {
+    const Writer held = held_;
+    const codecs::Json codec = held->codec;
 
-            const stdfs::path up = at.parent_path();
+    return appended(
+        held,
+        [codec, placement](std::size_t at, Journal& journal) {
+            journal.started.push_back(placement);
 
-            if (up.empty() || up == at) break;
+            return started_record(codec, at, placement);
+        },
+        due(held));
+}
 
-            at = up;
-        }
+// A step came about, in the form it takes in the entry.
+talcite::Promise<void> History::Writing::done(Address step, Step made) {
+    const Writer held = held_;
+    const codecs::Json codec = held->codec;
 
-        return std::optional<Library>{};
+    return appended(
+        held,
+        [codec, step, made = std::move(made)](std::size_t at, Journal& journal) {
+            journal.outcomes[step] = Outcome{Result::done, made, {}};
+
+            return done_record(codec, at, step, made);
+        },
+        false);
+}
+
+// A step turned out to need nothing.
+talcite::Promise<void> History::Writing::idle(Address step) {
+    const Writer held = held_;
+    const codecs::Json codec = held->codec;
+
+    return appended(
+        held,
+        [codec, step](std::size_t at, Journal& journal) {
+            journal.outcomes[step] = Outcome{Result::idle, {}, {}};
+
+            return idle_record(codec, at, step);
+        },
+        false);
+}
+
+// A step was missed, with its place and reason.
+talcite::Promise<void> History::Writing::missed(Address step, Missed why) {
+    const Writer held = held_;
+    const codecs::Json codec = held->codec;
+
+    return appended(
+        held,
+        [codec, step, why = std::move(why)](std::size_t at, Journal& journal) {
+            journal.outcomes[step] = Outcome{Result::missed, {}, why};
+
+            return missed_record(codec, at, step, why);
+        },
+        false);
+}
+
+// A step found during the run, after the planned ones and those added before it in its placement.
+// Its intent goes to the medium before the promise ends, so the step may change the disk at once.
+talcite::Promise<Address> History::Writing::added(std::size_t placement, Step intent) {
+    const Writer held = held_;
+    const codecs::Json codec = held->codec;
+
+    const Intent made = co_await talcite::run(talcite::io(), [root = held->root, intent = std::move(intent)] { return intended(root, intent); });
+
+    const auto where = std::make_shared<std::optional<Address>>();
+
+    co_await appended(
+        held,
+        [codec, placement, made, where](std::size_t at, Journal& journal) {
+            if (placement >= journal.planned.size()) throw talcite::Rejected{"There is no such placement."};
+
+            std::size_t many = 0;
+
+            for (auto one = journal.added.lower_bound(Address{placement, 0}); one != journal.added.end() && one->first.placement == placement; ++one)
+                ++many;
+
+            const Address mine{placement, journal.planned[placement].size() + many};
+
+            talcite::Bytes bytes = added_record(codec, at, mine, made);
+
+            journal.added.emplace(mine, made);
+
+            *where = mine;
+
+            return bytes;
+        },
+        true);
+
+    co_return where->value();
+}
+
+// Closes the entry: the journal goes to the medium, the whole entry is written beside its file and
+// replaces it, and the lock goes. The journal stays: a crash just after the replacement, before the
+// directory reaches the medium, leaves either the closed entry or the old file with a complete
+// journal, and recovery removes the journal later. Intents without an outcome are settled by how
+// the execution ended: one that ran to its end or was aborted knows what it did not reach, while one
+// cut off in the middle of a step asks the disk about the placements that started. An entry in which
+// no placement started goes away whole, with its journal and lock: an execution that did nothing
+// leaves no entry, and then there is nothing to return.
+talcite::Promise<std::optional<Entry>> History::Writing::closed(Ended how) {
+    const Writer held = held_;
+
+    {
+        const std::lock_guard<std::mutex> locked{held->guard};
+
+        if (held->closing) throw talcite::Rejected{"The entry is closed."};
+
+        held->closing = true;
+    }
+
+    held->beating = {};
+
+    co_await held->file.sync();
+
+    const Journal journal = held->journal;
+    const stdfs::path root = held->root;
+    const std::uint64_t number = journal.head.number;
+
+    held->file.close();
+
+    if (journal.started.empty()) {
+        co_await talcite::fs::erase(entry_file(root, number));
+        co_await shed(journal_file(root, number));
+
+        held->lock.release();
+
+        co_await shed(lock_file(root, number));
+
+        co_return std::nullopt;
+    }
+
+    Entry made = co_await talcite::run(talcite::io(), [journal, root, how] {
+        return settled(journal, root, how == Ended::cut ? Settling::started : Settling::known);
     });
-}
 
-// Creates or changes a library: `.twa`, its description and the exclusion files. Repeating it
-// breaks nothing: the existing history stays, and the description gets what was given, also after
-// the library was forgotten.
-//
-// On Windows `.twa` gets the hidden attribute, like `.git` in Git for Windows. The dot hides it
-// only on POSIX; without the attribute the directory would be in plain view in the panel, in
-// Explorer and in media servers.
-talcite::Promise<void> founded(Library made, codecs::Json codec) {
-    return declared(made, false, codec).then([root = made.root] { return marked(root); }).then([root = made.root] {
-#ifdef _WIN32
-        const stdfs::path den = den_of(root);
+    made.finished = true;
+    made.ended = how;
 
-        return talcite::fs::attributes(den).then([den](talcite::fs::Attributes told) {
-            told.hidden = true;
+    co_await put(entry_file(root, number), closed_bytes(held->codec, made));
 
-            return talcite::fs::attributes(den, told);
-        });
-#else
-        (void)root;
+    held->lock.release();
 
-        return talcite::ready();
-#endif
-    });
-}
+    co_await shed(lock_file(root, number));
 
-// Forgetting does not destroy the history: the description gets a flag, the lens goes dark, and
-// founding the library again brings back everything that was there. A root without `.twa` has
-// nothing to forget.
-talcite::Promise<void> forgotten(stdfs::path root, codecs::Json codec) {
-    return talcite::run(talcite::io(), [root, codec]() -> std::optional<Claim> { return claimed(root, codec); })
-        .then([codec](std::optional<Claim> got) -> talcite::Promise<void> {
-            if (!got) return talcite::ready();
-
-            return declared(got->library, true, codec);
-        });
-}
-
-// Moves the list from the settings. A library is a directory with `.twa`, and the list in the
-// settings is a list of known roots. A root from the list that exists but has no library.json yet
-// gets one now. A root that does not exist (an unplugged disk) waits for the next time; a root with
-// a description, even a forgotten one, stays as it is; a root where the description cannot be
-// written waits likewise. We ask about the description, not about `.twa` alone: founding puts the
-// directory in place before the description, so a second visit at the same moment would see `.twa`,
-// skip founding and look for a library whose description is still being written.
-talcite::Promise<void> migrated(std::vector<Library> known, codecs::Json codec) {
-    return talcite::run(talcite::io(), [known = std::move(known)]() -> std::vector<Library> {
-               std::vector<Library> wanted;
-
-               for (const Library& one : known) {
-                   std::error_code why;
-
-                   if (stdfs::is_directory(one.root, why) && !stdfs::exists(den_of(one.root) / "library.json", why))
-                       wanted.push_back(one);
-               }
-
-               return wanted;
-           })
-        .then([codec](std::vector<Library> wanted) {
-            talcite::Promise<void> made = talcite::ready();
-
-            // A root where `.twa` cannot be created (a disc, a read-only share) stops neither the
-            // rest nor the caller: the move runs in the background of a visit, and the visit must
-            // not fail because of it.
-            for (const Library& one : wanted)
-                made = std::move(made).then([one, codec] { return founded(one, codec).recover([](const std::exception&) {}); });
-
-            return made;
-        });
+    co_return made;
 }
 
 }

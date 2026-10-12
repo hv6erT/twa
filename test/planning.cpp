@@ -113,7 +113,7 @@ std::string froms(const Plan& from) {
 using Survey = std::map<std::string, std::tuple<bool, std::uintmax_t, std::int64_t>>;
 
 // Surveys the tree under `root`; entries that cannot be read get zeros.
-Survey surveyed(const stdfs::path& root) {
+Survey scanned(const stdfs::path& root) {
     Survey made;
 
     std::error_code why;
@@ -809,12 +809,12 @@ TRIAL("Plan: writes nothing") {
     put(root, "Kolekcja/Aliens.1986.mkv");
     put(root, "Notatki/lista.txt");
 
-    const auto before = surveyed(root);
+    const auto before = scanned(root);
 
     const Plan made = plan(film(root));
 
     ought(!made.placements.empty());
-    same(differed(before, surveyed(root)), std::string{});
+    same(differed(before, scanned(root)), std::string{});
     same(made.library.root, root);
 }
 

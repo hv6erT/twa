@@ -37,6 +37,10 @@ Libraries
   and its result with undo; on a screen of 30 rows or more, also the poster of the candidate under
   the cursor. It can also write NFO files, posters and covers.
 - Undo (Ctrl+Z), redo (Ctrl+Y) and a per-library history with a return to any earlier state.
+  Every step is written down before it happens, so after a crash or a power cut the history still
+  knows what the interrupted run did, and it can be undone like any other. What tidying up takes
+  away goes to the library's trash and stays there for the trash period: 30 days unless Options
+  or the library itself say otherwise.
 - The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover.
 - In a library the panel sorts by every column it shows: title, year, genre, running time, age
   rating and the state of the item, as well as name, size and time (a click on the header or the

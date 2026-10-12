@@ -76,34 +76,48 @@ bool worth(const shelf::Plan& plan) {
     });
 }
 
-// The result of looking for an entry to undo or redo.
+// The result of looking for an entry to undo or redo. `running` marks an entry that a living owner
+// is still carrying out (in another window or on another computer).
 struct Sought {
     bool library = false;
     std::optional<shelf::Plan> plan;
     shelf::Entry entry;
+    bool running = false;
 };
 
-// The plan for an entry: the reversal of an undo entry is a redo, of any other an undo.
-talcite::Promise<shelf::Plan> reversal(const shelf::History& history, const shelf::Entry& one) {
+// The plan for an entry: the reversal of an undo entry is a redo, of any other an undo. Nothing for
+// an open entry that a living owner is still carrying out: its execution is still changing the
+// disk the plan would be computed against.
+talcite::Promise<std::optional<shelf::Plan>> reversal(const shelf::History& history, const shelf::Entry& one) {
     const bool again = one.cause == shelf::Cause::undo;
 
-    return shelf::reversed(history, one).then([again](shelf::Plan made) {
-        if (again) made.cause = shelf::Cause::redo;
+    talcite::Promise<bool> busy = one.finished ? talcite::ready(false) : history.running(one.number);
 
-        return made;
+    return std::move(busy).then([history, one, again](bool running) -> talcite::Promise<std::optional<shelf::Plan>> {
+        if (running) return talcite::ready(std::optional<shelf::Plan>{});
+
+        return shelf::reversed(history, one).then([again](shelf::Plan made) {
+            if (again) made.cause = shelf::Cause::redo;
+
+            return std::optional<shelf::Plan>{std::move(made)};
+        });
     });
 }
 
 // Goes through the candidates in turn and takes the first whose plan has something to show. An
-// entry that is already fully undone gives an "all in order" plan, and the search goes on.
+// entry that is already fully undone gives an "all in order" plan, and the search goes on. An entry
+// still being carried out stops the search: it is the newest of what is left, and passing it over
+// would undo something older behind its back.
 talcite::Promise<Sought> hunted(shelf::History history, std::shared_ptr<const std::vector<shelf::Entry>> list,
                                 std::shared_ptr<const std::vector<std::size_t>> order, std::size_t at) {
     if (at >= order->size()) return talcite::ready(Sought{true, std::nullopt, {}});
 
     const shelf::Entry one = (*list)[(*order)[at]];
 
-    return reversal(history, one).then([history, list, order, at, one](shelf::Plan plan) -> talcite::Promise<Sought> {
-        if (worth(plan)) return talcite::ready(Sought{true, std::move(plan), one});
+    return reversal(history, one).then([history, list, order, at, one](std::optional<shelf::Plan> plan) -> talcite::Promise<Sought> {
+        if (!plan) return talcite::ready(Sought{true, std::nullopt, one, true});
+
+        if (worth(*plan)) return talcite::ready(Sought{true, std::move(*plan), one});
 
         return hunted(history, list, order, at + 1);
     });
@@ -151,16 +165,27 @@ struct Walk {
     std::weak_ptr<talcite::ui::Span> said;
     std::optional<std::pair<std::uint64_t, std::filesystem::path>> stopped;
     bool altered = false;
+    std::chrono::days keep{0};
+    std::optional<std::uint64_t> running{};
 };
 
 // Undoes the next later entry and goes on with the rest, until all are done, the run is halted, or
-// a clash or a file changed since the entry stops it (`stopped`, with `altered` for the latter).
+// a clash or a file changed since the entry stops it (`stopped`, with `altered` for the latter), or
+// an entry still being carried out (`running`).
 talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
     if (walk->at >= walk->later.size() || walk->tally->halted.load()) return talcite::ready();
 
     const shelf::Entry one = walk->later[walk->at];
 
-    return reversal(walk->history, one).here().then([walk, one](shelf::Plan plan) -> talcite::Promise<void> {
+    return reversal(walk->history, one).here().then([walk, one](std::optional<shelf::Plan> got) -> talcite::Promise<void> {
+        if (!got) {
+            walk->running = one.number;
+
+            return talcite::ready();
+        }
+
+        shelf::Plan plan = std::move(*got);
+
         if (const auto kept = walk->said.lock())
             kept->text(filled(Lang::instance().get("history", "returning"),
                               {std::to_string(walk->at + 1), std::to_string(walk->later.size())}));
@@ -183,7 +208,7 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
 
         // The next entry is computed on the loop: `here` in `walked` needs its thread. An entry
         // interrupted midway does not count as undone.
-        return shelf::carried(walk->history, std::move(plan), walk->tally)
+        return shelf::carried(walk->history, std::move(plan), walk->tally, {}, walk->keep)
             .here()
             .then([walk](const std::optional<shelf::Entry>&) {
                 if (!walk->tally->halted.load()) ++walk->at;
@@ -717,12 +742,12 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
 
     carrying_.emplace(
         std::move(prepared)
-            .then([over, ready, root, json, tally, xml = readers_.xml](shelf::Plan made) {
+            .then([over, ready, root, json, tally, xml = readers_.xml, keep = trash_period(settings_)](shelf::Plan made) {
                 over->store(true);
 
                 *ready = made;
 
-                return shelf::carried(shelf::History{root, json}, std::move(made), tally, xml);
+                return shelf::carried(shelf::History{root, json}, std::move(made), tally, xml, keep);
             })
             .here()
             .then([this, weak, host, tally, root, title, cause, ready, readying, covered, source,
@@ -1119,6 +1144,13 @@ void Panels::retraced(bool again) {
 
                 if (!got.library) return;
 
+                if (got.running) {
+                    (void)noted(*modals_, said.get("command", again ? "redo" : "undo", "text"),
+                                filled(said.get("history", "running"), {std::to_string(got.entry.number)}), nullptr);
+
+                    return;
+                }
+
                 if (!got.plan.has_value()) {
                     (void)noted(*modals_, said.get("command", again ? "redo" : "undo", "text"),
                                 said.get(again ? "redo" : "undo", "none"), nullptr);
@@ -1149,8 +1181,10 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
             .then([root, json, number](std::vector<shelf::Entry> list) -> talcite::Promise<Sought> {
                 for (const shelf::Entry& one : list)
                     if (one.number == number)
-                        return reversal(shelf::History{root, json}, one).then([one](shelf::Plan plan) {
-                            return Sought{true, worth(plan) ? std::optional{std::move(plan)} : std::nullopt, one};
+                        return reversal(shelf::History{root, json}, one).then([one](std::optional<shelf::Plan> plan) {
+                            if (!plan) return Sought{true, std::nullopt, one, true};
+
+                            return Sought{true, worth(*plan) ? std::move(plan) : std::nullopt, one};
                         });
 
                 return talcite::ready(Sought{true, std::nullopt, {}});
@@ -1163,7 +1197,9 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
                     const bool again = got.entry.cause == shelf::Cause::undo;
 
                     (void)noted(*modals_, said.get("command", again ? "redo" : "undo", "text"),
-                                said.get(again ? "redo" : "undo", "none"), nullptr);
+                                got.running ? filled(said.get("history", "running"), {std::to_string(got.entry.number)})
+                                            : said.get(again ? "redo" : "undo", "none"),
+                                nullptr);
 
                     return;
                 }
@@ -1279,7 +1315,8 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                     const Lang& words = Lang::instance();
 
                     const auto walk = std::make_shared<Walk>(Walk{shelf::History{root, json}, later, 0,
-                                                                  std::make_shared<shelf::Tally>(), {}, std::nullopt});
+                                                                  std::make_shared<shelf::Tally>(), {}, std::nullopt, false,
+                                                                  trash_period(settings_)});
 
                     const auto progress = std::make_shared<talcite::ui::Form>(title);
                     const auto line = std::make_shared<talcite::ui::Span>(
@@ -1315,7 +1352,8 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                                               if (const auto open = shown.lock()) open->close();
 
                                               const std::string text =
-                                                  walk->stopped ? filled(said.get("history", walk->altered ? "altered" : "stopped"),
+                                                  walk->running ? filled(said.get("history", "running"), {std::to_string(*walk->running)})
+                                                  : walk->stopped ? filled(said.get("history", walk->altered ? "altered" : "stopped"),
                                                                          {std::to_string(walk->stopped->first),
                                                                           talcite::fs::to_string(walk->stopped->second)})
                                                   : walk->tally->halted.load()

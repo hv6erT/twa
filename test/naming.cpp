@@ -1215,13 +1215,17 @@ TRIAL("Loop: the sources do not touch the disk directly, except the listed files
         {"inspection.cpp", "recognising a folder before the library window runs only on the pool"},
         {"probes.cpp", "reading NFO files for the scan and recognition, only on the pool"},
         {"paths.cpp", "the program's folders are settled at start, before the loop runs"},
-        {"history.cpp", "library history (index, entries, trash, finding `.twa`) runs only on the pool"},
+        {"history.cpp", "library history (entries, locks, the inventory, the trash) runs only on the pool"},
         {"plan.cpp", "the tidy-up plan runs only on the pool and writes nothing"},
         {"serials.cpp", "series in the plan: part of the plan, only on the pool, no writing"},
         {"albums.cpp", "albums in the plan: part of the plan, only on the pool, no writing"},
         {"aired.cpp", "the memory of aired episodes reads and writes only on the pool; writes go through Rewrite"},
         {"matches.cpp", "the match memory and file stamps read and write only on the pool; writes go through Rewrite"},
-        {"carry.cpp", "the refusal reason and the undo plan read the disk only on the pool; writes go through talcite::fs"},
+        {"carry.cpp", "the room check reads the disk only on the pool; writes go through talcite::fs"},
+        {"journal.cpp", "intents and the settling of open entries read the disk only on the pool and write nothing"},
+        {"library.cpp", "finding `.twa` and reading library.json run only on the pool; writes go through Rewrite"},
+        {"steps.cpp", "a step looks at its place and names a refusal only on the pool; writes go through talcite::fs"},
+        {"undo.cpp", "the undo plan reads the disk only on the pool and writes nothing"},
     };
 
     constexpr std::string_view touching[] = {

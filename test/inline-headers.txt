@@ -1,2 +1,3 @@
 src/guarded.hpp
+src/pathtree.hpp
 test/tagger.hpp

@@ -1,0 +1,425 @@
+#include "steps.hpp"
+
+#include <cstdint>
+#include <exception>
+#include <string>
+#include <system_error>
+#include <utility>
+#include <variant>
+
+#include "talcite/fs.hpp"
+#include "twa/nfo.hpp"
+#include "twa/rewrite.hpp"
+
+#include "serials.hpp"
+#include "text.hpp"
+
+// Each kind of step of a plan as the execution carries it out. A step never fails: whatever goes
+// wrong inside it becomes a missed step with a reason, in one place for every kind (`performed`).
+// Only cancellation goes through, since giving up the execution is not a failure of the step.
+// Execution goes through `talcite::fs` promises, because there a move never overwrites,
+// atomically; the disk is looked at directly only to tell what stands in a place, and after a
+// refusal, to name its reason.
+namespace twa::shelf {
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// A step that came about, in its final form.
+Outcome came(Step made) { return Outcome{Result::done, std::move(made), {}}; }
+
+// A step that needed nothing.
+Outcome needless() { return Outcome{Result::idle, {}, {}}; }
+
+// A step missed at a place, for a reason.
+Outcome amiss(stdfs::path at, Amiss why) { return Outcome{Result::missed, {}, Missed{std::move(at), why}}; }
+
+// Whether anything stands at the path, without following a link.
+bool stands(const stdfs::path& where) {
+    std::error_code why;
+
+    return stdfs::exists(stdfs::symlink_status(where, why));
+}
+
+// Names the reason for a refusal after the fact: the source is missing gives `gone`, the target
+// already stands gives `taken`, and otherwise the system refused for a reason of its own,
+// `refused`.
+Amiss why_not(const stdfs::path& from, const stdfs::path& to) {
+    if (!stands(from)) return Amiss::gone;
+
+    if (stands(to)) return Amiss::taken;
+
+    return Amiss::refused;
+}
+
+// Whether the path is a folder with something inside.
+bool crowded(const stdfs::path& where) {
+    std::error_code why;
+
+    return stdfs::is_directory(stdfs::symlink_status(where, why)) && !stdfs::is_empty(where, why);
+}
+
+// The missed item for a step that failed, with the reason read from the disk.
+Missed failed_at(const Context& on, const Step& step) {
+    const stdfs::path& root = on.history.root();
+
+    if (const auto* one = std::get_if<Moved>(&step)) return Missed{one->from, why_not(root / one->from, root / one->to)};
+
+    if (const auto* one = std::get_if<Trashed>(&step)) {
+        if (crowded(root / one->from)) return Missed{one->from, Amiss::taken};
+
+        return Missed{one->from, why_not(root / one->from, on.history.trash(on.entry, one->from))};
+    }
+
+    if (const auto* one = std::get_if<Brought>(&step)) return Missed{one->at, why_not(one->origin, root / one->at)};
+
+    if (const auto* one = std::get_if<Made>(&step)) return Missed{one->at, Amiss::refused};
+
+    if (const auto* one = std::get_if<Wrote>(&step)) return Missed{one->at, Amiss::refused};
+
+    return Missed{std::get<Seen>(step).at, Amiss::refused};
+}
+
+// Lets go of the tally's watch when a step that copies ends, also when it is cancelled.
+class Watching {
+public:
+    explicit Watching(std::shared_ptr<Tally> tally) : tally_(std::move(tally)) {}
+
+    // The step is over: nothing runs for the bar any more.
+    ~Watching() { tally_->unwatched(); }
+
+    Watching(const Watching&) = delete;
+    Watching& operator=(const Watching&) = delete;
+    Watching(Watching&&) = delete;
+    Watching& operator=(Watching&&) = delete;
+
+private:
+    std::shared_ptr<Tally> tally_;
+};
+
+// Drops what a rewrite left beside its file when the step that wrote ends, however it ends.
+class Dropping {
+public:
+    explicit Dropping(Rewrite rewrite) : rewrite_(std::move(rewrite)) {}
+
+    // The step is over: whatever the rewrite left beside the file goes.
+    ~Dropping() { rewrite_.drop(); }
+
+    Dropping(const Dropping&) = delete;
+    Dropping& operator=(const Dropping&) = delete;
+    Dropping(Dropping&&) = delete;
+    Dropping& operator=(Dropping&&) = delete;
+
+private:
+    Rewrite rewrite_;
+};
+
+// Creates a folder. A folder that already stands needs nothing and does not go into the entry,
+// since undoing would then throw away a folder that is not ours. Something standing in that place
+// that is not a folder occupies the target.
+talcite::Promise<Outcome> made(Context on, Made step) {
+    const stdfs::path where = on.history.root() / step.at;
+
+    const talcite::fs::Kind there = co_await talcite::fs::kind(where);
+
+    if (there == talcite::fs::Kind::folder) co_return needless();
+
+    if (there != talcite::fs::Kind::none) co_return amiss(step.at, Amiss::taken);
+
+    co_await talcite::fs::make_folder(where);
+
+    co_return came(std::move(step));
+}
+
+// A move or rename inside the library, never over something that stands.
+talcite::Promise<Outcome> shifted(Context on, Moved step) {
+    const stdfs::path to = on.history.root() / step.to;
+
+    co_await talcite::fs::rename(on.history.root() / step.from, to);
+
+    co_return came(left(std::move(step), to));
+}
+
+// Moves into the entry's trash, under the same relative path. A folder goes only when it is empty:
+// a `Trashed` folder in a plan comes only from undoing `Made` or from clutter, and a folder that has
+// gained something is no longer the one twa created or emptied. A file (an NFO, a poster) always
+// goes. An empty folder whose place in the trash is already taken, because the same entry put
+// something from inside it there earlier, is only removed: what was in it already lies in the
+// trash under its name. The removal takes the folder only while it is empty, so whatever lands in
+// it at the last moment stays, and the step is missed as taken.
+talcite::Promise<Outcome> trashed(Context on, Trashed step) {
+    const stdfs::path where = on.history.root() / step.from;
+    const stdfs::path to = on.history.trash(on.entry, step.from);
+
+    enum class Found : std::uint8_t { crowded, merged, plain };
+
+    const Found found = co_await talcite::run(talcite::io(), [where, to] {
+        std::error_code why;
+
+        if (crowded(where)) return Found::crowded;
+
+        if (stdfs::is_directory(stdfs::symlink_status(where, why)) && stdfs::is_directory(to, why)) return Found::merged;
+
+        return Found::plain;
+    });
+
+    if (found == Found::crowded) co_return amiss(step.from, Amiss::taken);
+
+    if (found == Found::merged) {
+        co_await talcite::fs::unmade(where);
+
+        co_return came(std::move(step));
+    }
+
+    co_await talcite::fs::make_folder(to.parent_path());
+    co_await talcite::fs::rename(where, to);
+
+    co_return came(std::move(step));
+}
+
+// What the card adds to the NFO; nothing when it adds nothing, and then the file stays untouched.
+std::optional<Card> filled(const Card& card, const Nfo& was) {
+    using Ids = std::map<std::string, std::string>;
+
+    Card made;
+
+    made.identity.kind = card.identity.kind;
+
+    bool adds = false;
+
+    if (was.title().empty()) {
+        made.identity = card.identity;
+        adds = true;
+    }
+
+    const Description there = was.description();
+
+    // A trait that this kind does not carry in an NFO (an episode's original title) is not
+    // "missing"; otherwise every tidy-up would write the file anew, although nothing would be added
+    // to it.
+    for (const auto& [trait, value] : card.description.all()) {
+        if (!has(rule(trait).kinds, card.identity.kind)) continue;
+
+        if (trait == Trait::ids) {
+            Ids merged = std::get<Ids>(value);
+            const Ids* old = there.get<Ids>(Trait::ids);
+
+            if (old != nullptr)
+                for (const auto& [kind, id] : *old) merged[kind] = id;
+
+            adds = adds || old == nullptr || merged != *old;
+
+            made.description.set(trait, std::move(merged));
+        } else if (!there.has(trait)) {
+            made.description.set(trait, value);
+            adds = true;
+        }
+    }
+
+    if (!adds) return std::nullopt;
+
+    return made;
+}
+
+// Writes the description from a source into the NFO. An NFO that already exists is only completed:
+// traits that stand in it stay, so do the title and the year, and the ids merge with ours. Only the
+// card window overwrites, and explicitly. The previous version goes to the entry's `kept/` before
+// the write, and undoing returns to it. The file is written through `Rewrite`, as from the card, so
+// an interrupted write never leaves half a file. An NFO that cannot be read stays untouched and the
+// step is missed; an NFO that would gain nothing needs nothing. Without the XML seam the document
+// cannot be turned into bytes, so the step is missed the same way as with a bad file.
+talcite::Promise<Outcome> wrote(Context on, Wrote step, std::vector<Card> cards) {
+    const stdfs::path where = on.history.root() / step.at;
+    const stdfs::path aside = on.history.kept(on.entry, step.at);
+    const Rewrite rewrite{where, Rewrite::Way::automatic};
+    const Dropping dropping{rewrite};
+
+    const bool fresh = !co_await talcite::fs::exists(where);
+
+    const talcite::Bytes was = fresh ? talcite::Bytes{} : co_await talcite::fs::read(where);
+
+    Nfo one{on.codec};
+
+    if (!was.empty()) one.bytes(was);
+
+    bool added = false;
+
+    for (const Card& each : cards) {
+        if (each.identity.kind == Kind::episode && each.identity.number) one.aim(*each.identity.number);
+
+        if (const std::optional<Card> adding = filled(each, one)) {
+            one.describe(*adding, on.layout);
+
+            added = true;
+        }
+    }
+
+    if (!added) co_return needless();
+
+    const talcite::Bytes bytes = one.bytes();
+
+    if (!fresh) {
+        co_await talcite::fs::make_folder(aside.parent_path());
+        co_await talcite::fs::write(aside, was);
+    }
+
+    co_await rewrite.open();
+    co_await rewrite.write(bytes);
+    co_await rewrite.seal();
+
+    co_return came(left(Wrote{step.at, fresh}, where));
+}
+
+// Brought in from outside the library: a copy (F5) or a move (F6) to the place from the plan,
+// without overwriting. In talcite a move between volumes is a copy followed by removing the source,
+// and a copy interrupted halfway leaves no target, so a failure loses nothing. The tally watches
+// the copy while it runs, so the bar of the window moves with its bytes, not only after the whole
+// placement: one film is one placement, and without this it would stand at zero until the end.
+talcite::Promise<Outcome> brought(Context on, Brought step) {
+    const stdfs::path to = on.history.root() / step.at;
+
+    std::exception_ptr failed;
+
+    {
+        const Watching watching{on.tally};
+
+        try {
+            co_await on.tally->watched(step.moved ? talcite::fs::move(step.origin, to, talcite::fs::Conflict::fail)
+                                                  : talcite::fs::copy(step.origin, to, talcite::fs::Conflict::fail));
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (...) {
+            failed = std::current_exception();
+        }
+    }
+
+    // A copy cut short by Abort ends the step at once, but removes what it wrote only a moment
+    // later; the reason for the miss is read from the disk after that.
+    if (failed) {
+        co_await on.tally->quiet();
+
+        std::rethrow_exception(failed);
+    }
+
+    co_return came(left(std::move(step), to));
+}
+
+// The kind-specific work of one step; a `Seen` step has nothing to carry out and is missed as
+// refused, as is an NFO without a card to write from.
+talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::optional<std::vector<Card>> cards) {
+    if (const auto* one = std::get_if<Made>(&step)) return made(on, *one);
+
+    if (const auto* one = std::get_if<Moved>(&step)) return shifted(on, *one);
+
+    if (const auto* one = std::get_if<Trashed>(&step)) return trashed(on, *one);
+
+    if (const auto* one = std::get_if<Wrote>(&step)) {
+        if (!cards) return talcite::ready(amiss(one->at, Amiss::refused));
+
+        return wrote(on, *one, std::move(*cards));
+    }
+
+    if (const auto* one = std::get_if<Brought>(&step)) return brought(on, *one);
+
+    return talcite::ready(amiss(std::get<Seen>(step).at, Amiss::refused));
+}
+
+}
+
+// The cards for the NFO files of one placement, worked out once. The card comes from `readied`
+// (the details), and without it, the candidate's card from the search. A series has many NFO files:
+// the series', the seasons' and the episodes'. The cards for a file are found by the same path from
+// which the plan set up the step, so a file holding several episodes gets a card for each.
+Cards::Cards(const Plan& plan, const Placement& placement) : card_(placement.described) {
+    const bool picked = placement.chosen && *placement.chosen < placement.candidates.size();
+
+    if (!card_ && picked) card_ = placement.candidates[*placement.chosen].candidate.card;
+
+    if (!card_ || !picked || !episodic(placement)) return;
+
+    const Identity show = adopted(placement.candidates[*placement.chosen].candidate);
+
+    captions_.emplace();
+
+    for (Caption& one : captions(plan.library, placement, show, *card_)) (*captions_)[one.at] = std::move(one.cards);
+}
+
+// The cards for the NFO at a path: nothing when the placement has no card at all, and none when a
+// series has no caption for that file.
+std::optional<std::vector<Card>> Cards::of(const stdfs::path& at) const {
+    if (!card_) return std::nullopt;
+
+    if (!captions_) return std::vector<Card>{*card_};
+
+    const auto found = captions_->find(at);
+
+    return found == captions_->end() ? std::vector<Card>{} : found->second;
+}
+
+// Carries out one step of any kind and always ends with its outcome: whatever fails inside the
+// step becomes a missed step, with the reason read from the disk afterwards.
+talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::vector<Card>> cards) {
+    try {
+        co_return co_await carried_out(on, step, std::move(cards));
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    co_return co_await talcite::run(talcite::io(), [on, step] { return Outcome{Result::missed, {}, failed_at(on, step)}; });
+}
+
+namespace {
+
+// System clutter that does not make a folder non-empty: Windows thumbnails and the view settings of
+// Explorer and Finder, the thumbnails of a Synology NAS (@eaDir), and what macOS leaves on a share
+// (.AppleDouble, "._" shadows of files that have moved away).
+bool litter(const std::string& low) {
+    return low == "thumbs.db" || low == "desktop.ini" || low == ".ds_store" || low == "@eadir" || low == ".appledouble" ||
+           low.starts_with("._");
+}
+
+// The contents of a clutter folder (@eaDir holds a folder of thumbnails per file), deepest first and
+// each folder after what it held, so that every trash step takes a file or an empty folder, which
+// undo can bring back one by one. `relative` is the folder's path relative to the library.
+void gathered(const stdfs::path& where, const stdfs::path& relative, std::vector<stdfs::path>& into) {
+    std::error_code why;
+
+    for (const stdfs::directory_entry& one : stdfs::directory_iterator{where, why}) {
+        const stdfs::path inner = relative / one.path().filename();
+
+        if (one.is_directory(why) && !one.is_symlink(why)) gathered(one.path(), inner, into);
+        else into.push_back(inner);
+    }
+
+    into.push_back(relative);
+}
+
+}
+
+// What has to go to the trash for a folder to go there too, when nothing but clutter is left in it:
+// the clutter, deepest first, and the folder itself at the end. Nothing when something else stands
+// in it, or when the folder no longer exists (it moved away, or went to the trash with the previous
+// one). Reads the disk directly, so it runs on the pool.
+std::optional<std::vector<stdfs::path>> clutter(const stdfs::path& root, const stdfs::path& folder) {
+    const stdfs::path where = root / folder;
+
+    std::error_code why;
+    std::vector<stdfs::path> made;
+
+    for (const stdfs::directory_entry& one : stdfs::directory_iterator{where, why}) {
+        if (!litter(lowered(talcite::fs::to_string(one.path().filename())))) return std::nullopt;
+
+        if (one.is_directory(why) && !one.is_symlink(why)) gathered(one.path(), folder / one.path().filename(), made);
+        else made.push_back(folder / one.path().filename());
+    }
+
+    if (why) return std::nullopt;
+
+    made.push_back(folder);
+
+    return made;
+}
+
+}

@@ -731,6 +731,23 @@ Laid shelved(const Library& on, const Placement& one, const Identity& show) {
     return one.from.is_absolute() ? fetched(on, one, show) : tidied(on, one, show);
 }
 
+// The steps of a series item as `shelved` gives them, worked out once for what they depend on: the
+// library and its layout, the series followed, the item's folder and its episodes with their
+// descriptions (an episode's title names its file). The plan lays itself out again after every
+// choice, and a series looks at the disk for each of its episodes. The memory travels with the item
+// for as long as the plan lives, and the disk counts as standing still meanwhile, as it does for the
+// whole plan. Anything else works the steps out anew.
+const Laid& remembered(const Library& on, Placement& one, const Identity& show) {
+    const Shelving* had = one.shelving.get();
+
+    if (had == nullptr || had->root != on.root || had->layout != on.layout || had->realm != on.realm || !(had->show == show) ||
+        had->from != one.from || had->parts != one.parts)
+        one.shelving =
+            std::make_shared<const Shelving>(Shelving{on.root, on.layout, on.realm, show, one.from, one.parts, shelved(on, one, show)});
+
+    return one.shelving->laid;
+}
+
 // The series descriptions for NFO: the files and the cards that go into them. tvshow.nfo in the
 // series folder with the series card; season.nfo in the folder of each season, only in layouts that
 // keep a season's things in its folder (Jellyfin, Emby, neutral; Kodi and Plex describe seasons in
