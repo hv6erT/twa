@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <variant>
@@ -11,6 +12,7 @@
 
 #include "talcite/fs.hpp"
 #include "twa/codecs.hpp"
+#include "twa/history.hpp"
 #include "twa/match.hpp"
 #include "twa/plan.hpp"
 
@@ -209,4 +211,167 @@ TRIAL("Plan: a choice settles as the whole plan settled anew would") {
 
     same(at(later, "Alien.1979")->standing, Standing::clashing);
     ought(at(resettled(later), "Alien.1979")->standing != Standing::clashing);
+}
+
+namespace {
+
+// What a choice does to its item before it settles the plan (`shelf::chosen`), then a settling of
+// everything from the disk.
+Plan chosen_slowly(Plan plan, std::size_t item, std::optional<std::size_t> candidate) {
+    Placement& one = plan.placements[item];
+
+    one.chosen = candidate;
+    one.confirmed = true;
+    one = redrawn(plan.library, std::move(one));
+    one.rival.reset();
+    one.present = false;
+
+    return resettled(std::move(plan));
+}
+
+// What an answer about a version does to its item (`shelf::rivaled`), then a settling of everything
+// from the disk.
+Plan rivaled_slowly(Plan plan, std::size_t item, Rivalry how) {
+    Placement& one = plan.placements[item];
+
+    one = redrawn(plan.library, std::move(one));
+    one.rival.reset();
+    one.present = false;
+    one.rivalry = how;
+
+    return resettled(std::move(plan));
+}
+
+// How many choices about the plan gave something else than the plan settled from the disk after
+// the same choice: every candidate and "none of them" for every item, both answers about a version,
+// and six chains of 25 mixed choices, each on the plan the last one left.
+std::size_t differing(const Plan& made, const std::vector<Ranked>& offered) {
+    std::size_t made_wrong = 0;
+
+    const auto compared = [&made_wrong](const Plan& fast, const Plan& slow) {
+        if (written(fast) != written(slow)) ++made_wrong;
+    };
+
+    for (std::size_t item = 0; item < made.placements.size(); ++item) {
+        compared(chosen(made, item, std::nullopt).get(), chosen_slowly(made, item, std::nullopt));
+
+        for (std::size_t candidate = 0; candidate < offered.size(); ++candidate)
+            compared(chosen(made, item, candidate).get(), chosen_slowly(made, item, candidate));
+
+        for (const Rivalry how : {Rivalry::version, Rivalry::replace})
+            compared(rivaled(made, item, how).get(), rivaled_slowly(made, item, how));
+    }
+
+    for (unsigned seed = 1; seed <= 6; ++seed) {
+        Plan chain = made;
+        unsigned state = seed * 2654435761U;
+
+        for (std::size_t step = 0; step < 25; ++step) {
+            state = state * 1664525U + 1013904223U;
+
+            const std::size_t item = (state >> 8) % chain.placements.size();
+            const std::size_t kind = (state >> 20) % (offered.size() + 3);
+
+            Plan next;
+            Plan slow;
+
+            if (kind < offered.size()) {
+                next = chosen(chain, item, kind).get();
+                slow = chosen_slowly(chain, item, kind);
+            } else if (kind == offered.size()) {
+                next = chosen(chain, item, std::nullopt).get();
+                slow = chosen_slowly(chain, item, std::nullopt);
+            } else {
+                const Rivalry how = kind == offered.size() + 1 ? Rivalry::version : Rivalry::replace;
+
+                next = rivaled(chain, item, how).get();
+                slow = rivaled_slowly(chain, item, how);
+            }
+
+            compared(next, slow);
+            chain = std::move(next);
+        }
+    }
+
+    return made_wrong;
+}
+
+}
+
+// The same, measured against the plan before the choice rather than after it: what the choice does
+// to its item, then everything settled from the disk. A library with another version of a film, a
+// copy byte for byte, a series with a taken episode, a target spelled otherwise and two items aiming
+// at one folder.
+TRIAL("Plan: choices and answers about versions settle as a settling from the disk would") {
+    const stdfs::path root = nooked("twa-plan-wybor-porownanie");
+    const std::string big(2U << 20, 'b');
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "old bytes");
+    put(root, "Heat.1995.1080p.mkv", "new bytes");
+    put(root, "Heat.1995.720p.mkv", "third bytes");
+    put(root, "Big (2001)/Big (2001).mkv", big);
+    put(root, "Big.2001.mkv", big);
+    put(root, "Solaris.mkv");
+    put(root, "Alien.mkv");
+    put(root, "zodiac (2007)/notes.txt");
+    put(root, "Zodiac.2007.mkv");
+    put(root, "Up.2009.mkv");
+    put(root, "Dune/Dune.mkv");
+    put(root, "Show.2005.S01E01.mkv");
+    put(root, "Show.2005.S01E02.mkv");
+    put(root, "Show (2005)/Season 01/Show S01E01.mkv", "other bytes");
+
+    Library on{root, Layout::jellyfin, Realm::film};
+
+    on.described = false;
+
+    Plan made = planned(on, coded()).get();
+
+    const std::vector<Ranked> offered{Ranked{filmed("Heat", 1995, "949"), 0.9}, Ranked{filmed("Zodiac", 2007, "1949"), 0.9},
+                                      Ranked{filmed("Alien", 1979, "348"), 0.9}, Ranked{filmed("Big", 2001, "1"), 0.9},
+                                      Ranked{filmed("Up", 2009, "14160"), 0.9}, Ranked{shown("Show", 2005, "77"), 0.9}};
+
+    for (Placement& one : made.placements) one.candidates = offered;
+
+    same(differing(made, offered), std::size_t{0});
+}
+
+// The same for a drop: another version of a film in the library, a film already there byte for
+// byte, things that are no films laid down as they are, a clash with a loose file, an episode and a
+// folder.
+TRIAL("Drop in: choices and answers about versions settle as a settling from the disk would") {
+    const stdfs::path root = nooked("twa-wrzut-wybor-porownanie-lib");
+    const stdfs::path down = nooked("twa-wrzut-wybor-porownanie-dl");
+    const std::string big(2U << 20, 'b');
+
+    Library on{root, Layout::jellyfin, Realm::film, true};
+
+    founded(on, twa::codecs::json()).get();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "old bytes");
+    put(root, "Zodiac (2007)/notes.txt");
+    put(root, "Big (2001)/Big (2001).mkv", big);
+    put(root, "Up (2009)/Up (2009).mkv", "same up");
+    put(root, "alien.mkv", "standing loose");
+
+    const std::vector<stdfs::path> things{put(down, "heat.1995.1080p.mkv", "new bytes"),
+                                          put(down, "heat.1995.720p.mkv", "third bytes"),
+                                          put(down, "zodiac.mkv"),
+                                          put(down, "alien.mkv"),
+                                          put(down, "notes.txt"),
+                                          put(down, "readme.txt"),
+                                          put(down, "Up.2009/Up.2009.mkv", "same up").parent_path(),
+                                          put(down, "big.mkv", big),
+                                          put(down, "Show.2005.S01E01.mkv"),
+                                          put(down, "Dune/Dune.mkv").parent_path()};
+
+    Plan made = dropped(on, things, root, false, coded()).get();
+
+    const std::vector<Ranked> offered{Ranked{filmed("Heat", 1995, "949"), 0.9}, Ranked{filmed("Zodiac", 2007, "1949"), 0.9},
+                                      Ranked{filmed("Alien", 1979, "348"), 0.9}, Ranked{filmed("Up", 2009, "14160"), 0.9},
+                                      Ranked{filmed("Big", 2001, "1"), 0.9}, Ranked{shown("Show", 2005, "77"), 0.9}};
+
+    for (Placement& one : made.placements) one.candidates = offered;
+
+    same(differing(made, offered), std::size_t{0});
 }
