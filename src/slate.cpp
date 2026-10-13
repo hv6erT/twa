@@ -203,10 +203,10 @@ talcite::ui::Size Slate::wants(talcite::ui::Size room) const { return room; }
 // The status line is composed on every frame, because only here is the assigned width known, and
 // the editor needs it to push the name and the position to opposite edges.
 //
-// There is one moment for it, and each subclass balances the cost: the editor composes the text on
-// the spot, because `line()` and `column()` only read a field, while the preview returns text
-// composed earlier, because `Viewer::at()` asks the spool for a byte, and in a window dozens of lines
-// high that is not just reading a field.
+// There is one moment for it, and composing on the spot is cheap for both subclasses: the editor's
+// `line()` and `column()` answer from what its spool and page remember about the cursor's line
+// instead of reading the line, and the viewer's position is the start of its top row, which the
+// page keeps.
 talcite::View Slate::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     if (!where_.empty()) status_->text(says(given.wide));
 
