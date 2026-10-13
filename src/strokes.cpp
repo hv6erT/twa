@@ -140,7 +140,7 @@ std::string spelled(Key key) {
 
     const Code code = key.code();
 
-    if (code >= Code::f1 && code <= Code::f12)
+    if (code >= Code::f1 && code <= Code::f20)
         return made + "F" + std::to_string(static_cast<int>(code) - static_cast<int>(Code::f1) + 1);
 
     if (code == Code::insert) return made + "Ins";
