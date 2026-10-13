@@ -727,6 +727,78 @@ TRIAL("Plan: a candidate taken in the list ticks the item and counts it decided"
     ought(one.confirmed);
 }
 
+// Walking down a long plan, each item's choices open under it and those of the one left behind
+// fold; walking back up, the list stays where it stands on the screen: the item above opens its
+// choices under itself, in its own place, and what is below moves down to make room.
+TRIAL("Plan: walking a long plan keeps the list in place and opens choices under the cursor") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-wybor-dlugi");
+
+    Plan made;
+
+    made.library = Library{root, Layout::jellyfin, Realm::film};
+
+    for (int at = 0; at < 40; ++at) {
+        const std::string name = std::string{"p"} + (at < 10 ? "0" : "") + std::to_string(at) + ".mkv";
+
+        made.placements.push_back(doubtful(name, "Solaris", 1972, solarises()));
+    }
+
+    Planning stage{std::move(made), searched({})};
+
+    // The screen row that shows the text.
+    const auto line_of = [](const talcite::View& seen, std::string_view text) -> std::optional<int> {
+        for (int y = 0; y < seen.size().high; ++y)
+            if (read(seen, y).find(text) != std::string::npos) return y;
+
+        return std::nullopt;
+    };
+
+    // Each item has two candidates and none of them under it: four rows a step.
+    for (int step = 0; step < 40; ++step) ought(pressed(stage, talcite::ui::Code::down));
+
+    const talcite::View down = stage.seen();
+    const std::optional<int> nine = line_of(down, "p09.mkv");
+    const std::optional<int> ten = line_of(down, "p10.mkv");
+
+    ought(nine.has_value() && ten.has_value());
+    same(*ten, *nine + 1);
+    same(line_of(down, "○ Solaris (1972)"), std::optional<int>{*ten + 1});
+
+    ought(pressed(stage, talcite::ui::Code::up));
+
+    const talcite::View up = stage.seen();
+
+    same(line_of(up, "p09.mkv"), nine);
+    same(line_of(up, "○ Solaris (1972)"), std::optional<int>{*nine + 1});
+    same(line_of(up, "p10.mkv"), std::optional<int>{*nine + 4});
+}
+
+// On the choices that are not candidates (none of them, another title) the pane still tells about
+// the candidate the item follows, fetching its details as on the candidate's own row.
+TRIAL("Plan: on its other choices the pane tells about the candidate the item follows") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-wybor-inne");
+
+    std::ofstream{root / "solaris.mkv"} << "x";
+
+    Plan made = drawn(root);
+
+    made.placements.front().chosen = 1;
+
+    const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
+
+    Planning stage{std::move(made), searched(source)};
+
+    // The two candidates, then none of them.
+    for (int step = 0; step < 3; ++step) ought(pressed(stage, talcite::ui::Code::down));
+
+    ought(row(stage.seen(), "○ none of them").size() > 0);
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Directed by Reżyser 2103"); }));
+}
+
 // Carry out while a choice is still being computed does nothing: the choice has not reached the
 // plan, and carrying out then would leave it out. Once the plan is in, Carry out takes it.
 TRIAL("Plan: Carry out waits for a choice being computed") {
