@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 #include "twa/shelf.hpp"
 #include "text.hpp"
@@ -157,14 +158,23 @@ std::string spelled(std::string_view given) {
     return made;
 }
 
-// Shortens the name so that it and `spare` more bytes fit in `name_most`, cutting at a UTF-8
-// character boundary: continuation bytes (10xxxxxx) must not be left orphaned.
+// Shortens the name so that it and `spare` more bytes fit in `name_most`, cutting between
+// characters as the screen shows them (clusters): neither a UTF-8 sequence nor a letter and its
+// accent may be cut in two, or the name would end in garbage or in an accent on nothing.
 std::string shortened(std::string made, std::size_t spare) {
     if (made.size() + spare <= name_most) return made;
 
-    std::size_t at = name_most > spare ? name_most - spare : 0;
+    const std::size_t most = name_most > spare ? name_most - spare : 0;
 
-    while (at > 0 && (static_cast<unsigned char>(made[at]) & 0xC0) == 0x80) --at;
+    std::size_t at = 0;
+
+    while (at < made.size()) {
+        const std::size_t next = talcite::cluster_after(made, at);
+
+        if (next > most) break;
+
+        at = next;
+    }
 
     made.resize(at);
 

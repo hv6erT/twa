@@ -38,7 +38,7 @@ std::string read(const talcite::View& one, int y) {
     std::string made;
 
     for (int x = 0; x < one.size().wide; ++x)
-        if (const char32_t letter = one.at({x, y}).letter; letter != 0) talcite::utf8::encode(letter, made);
+        if (const char32_t letter = one.at({x, y}).letter; letter != 0) made += talcite::spelled(letter);
 
     while (!made.empty() && made.back() == ' ') made.pop_back();
 

@@ -137,9 +137,8 @@ std::string CommandPrompt::said() const {
 
     std::size_t at = 0;
 
-    while (at < made.size() && talcite::measured(std::string_view{made}.substr(at)).wide + 1 > most) {
-        (void)talcite::utf8::decode(made, at);
-    }
+    while (at < made.size() && talcite::measured(std::string_view{made}.substr(at)).wide + 1 > most)
+        at = talcite::cluster_after(made, at);
 
     return "…" + made.substr(at);
 }

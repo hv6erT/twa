@@ -305,7 +305,7 @@ TRIAL("Card: on a small screen the window fits the room and Tab scrolls the page
     std::string last;
 
     for (int x = 0; x < 80; ++x)
-        if (const char32_t letter = shown.at({x, 13}).letter; letter != 0) talcite::utf8::encode(letter, last);
+        if (const char32_t letter = shown.at({x, 13}).letter; letter != 0) last += talcite::spelled(letter);
 
     ought(last.find_first_not_of(' ') == std::string::npos);
 

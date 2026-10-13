@@ -1647,6 +1647,23 @@ TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
 
 // The Filter window: from the menu, Enter in the field accepts, and the filter applies to the active
 // panel and does not go into the settings.
+
+// A name made on a Mac writes the accent after its letter; ? takes the letter with its accent, as
+// the screen shows one character.
+TRIAL("Panel: a pattern's ? takes a letter with its accent written after it") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("Zoe\xcc\x81.txt", 1), sized("Zoey.txt", 2)}, "/");
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    twa::ui::Filter how;
+
+    how.pattern = "Zo?.txt";
+    one->filter(how);
+
+    same(names(*one), (std::vector<std::string>{"Zoe\xcc\x81.txt"}));
+}
 TRIAL("Screen: Filter from the menu filters the active panel") {
     twa::Settings settings;
 

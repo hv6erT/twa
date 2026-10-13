@@ -1039,7 +1039,10 @@ TRIAL("Execution: giving up in the middle of a copy closes the entry in the back
 
     std::vector<Entry> all = history.entries().get();
 
-    while ((all.empty() || !all.front().finished) && std::chrono::steady_clock::now() < deadline) {
+    // The closing in the background writes the entry and only then gives the lock back and removes
+    // its file, so the trial waits for the last of these.
+    while ((all.empty() || !all.front().finished || there(root, ".twa/locks/00000001")) &&
+           std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds{10});
 
         all = history.entries().get();

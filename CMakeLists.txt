@@ -238,7 +238,8 @@ add_custom_command(TARGET twa POST_BUILD
 # `paths::installed` looks for them relative to the program's directory, so an installation can be
 # moved as a whole. The twa license (GPL 3.0 or later) and the licenses of the code that goes into
 # the executable go with the program to `share/doc/twa/`: talcite and talcite-adapters, pugixml,
-# nlohmann/json and miniz (all MIT), and stb_image (MIT or public domain). The skins taken from Midnight
+# nlohmann/json and miniz (all MIT), stb_image (MIT or public domain), and the Unicode license of the
+# character tables generated from the Unicode Character Database. The skins taken from Midnight
 # Commander carry their license in `skins/`.
 include(GNUInstallDirs)
 
@@ -249,6 +250,7 @@ install(DIRECTORY lang skins images DESTINATION "${CMAKE_INSTALL_DATADIR}/twa")
 install(FILES LICENSE NOTICES.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 
 install(FILES "${TALCITE_DIR}/LICENSE" DESTINATION "${CMAKE_INSTALL_DOCDIR}/talcite")
+install(FILES "${TALCITE_DIR}/LICENSE-UNICODE" DESTINATION "${CMAKE_INSTALL_DOCDIR}/unicode")
 
 install(FILES "${TALCITE_ADAPTERS_DIR}/LICENSE" DESTINATION "${CMAKE_INSTALL_DOCDIR}/talcite-adapters")
 

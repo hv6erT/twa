@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -240,23 +241,36 @@ bool passed(const Entry& one, const Filter& how) {
 
 
 // Matches a name against a shell pattern: * any run, ? any character, [abc] and [a-z] one of the
-// given, [!abc] one outside them. It works on characters, not bytes, so ? consumes a whole ł.
-// Case-insensitive matching, when so set, passes both sides through `lowered`, which knows only
-// ASCII, as MC does without help from the locale. Backtracking at * is done directly, without
-// recursion.
+// given, [!abc] one outside them. It works on characters as the screen shows them (clusters), not
+// bytes, so ? consumes a whole ł, and a whole "e" with its accent in a name from macOS. A range
+// in brackets compares single code points; a character of several (a letter with its accent)
+// matches only when it stands in the brackets itself. Case-insensitive matching, when so set,
+// passes both sides through `lowered`, which knows only ASCII, as MC does without help from the
+// locale. Backtracking at * is done directly, without recursion.
 bool matched(std::string_view name, std::string_view pattern) {
     std::size_t at = 0;
     std::size_t on = 0;
     std::size_t star = std::string_view::npos;
     std::size_t back = 0;
 
+    // The character at `where`, a whole cluster, and the place after it.
     const auto stepped = [](std::string_view said, std::size_t& where) {
         const std::size_t began = where;
-        const char32_t sign = talcite::utf8::decode(said, where);
 
-        if (where == began) ++where;
+        where = talcite::cluster_after(said, where);
 
-        return sign;
+        return said.substr(began, where - began);
+    };
+
+    // The only code point of a character, or none for a character of several.
+    const auto single = [](std::string_view one) -> std::optional<char32_t> {
+        std::size_t at = 0;
+
+        const char32_t made = talcite::utf8::decode(one, at);
+
+        if (at != one.size()) return std::nullopt;
+
+        return made;
     };
 
     while (at < name.size()) {
@@ -281,7 +295,8 @@ bool matched(std::string_view name, std::string_view pattern) {
                 if (close != std::string_view::npos) {
                     std::size_t here = at;
 
-                    const char32_t sign = stepped(name, here);
+                    const std::string_view sign = stepped(name, here);
+                    const std::optional<char32_t> code = single(sign);
 
                     std::size_t in = on + 1;
 
@@ -292,14 +307,16 @@ bool matched(std::string_view name, std::string_view pattern) {
                     bool hit = false;
 
                     while (in < close) {
-                        const char32_t low = stepped(pattern, in);
+                        const std::string_view low = stepped(pattern.substr(0, close), in);
 
                         if (in + 1 < close && pattern[in] == '-') {
                             ++in;
 
-                            const char32_t high = stepped(pattern, in);
+                            const std::string_view high = stepped(pattern.substr(0, close), in);
+                            const std::optional<char32_t> from = single(low);
+                            const std::optional<char32_t> upto = single(high);
 
-                            if (low <= sign && sign <= high) hit = true;
+                            if (code && from && upto && *from <= *code && *code <= *upto) hit = true;
                         } else if (low == sign) {
                             hit = true;
                         }

@@ -191,6 +191,13 @@ TRIAL("Scoring: letter case, diacritics and punctuation do not matter") {
     const std::vector<Ranked> dash = ranked(ours("Mission Impossible", 1996), {theirs("Mission — Impossible", 1996, "954")});
 
     ought(near(dash.front().score, 1.0));
+
+    // A name made on a Mac writes the accents after their letters (NFD); it compares like the
+    // composed title.
+    const std::vector<Ranked> apart = ranked(ours("Ame\xcc\x81lie", 2001), {theirs("Amélie", 2001, "194")});
+
+    ought(near(apart.front().score, 1.0));
+    same(twa::shelf::plained("Ame\xcc\x81lie"), twa::shelf::plained("Amélie"));
 }
 
 TRIAL("Scoring: the distance knows insertion, deletion and substitution") {

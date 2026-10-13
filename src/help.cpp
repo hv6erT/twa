@@ -296,7 +296,8 @@ void wrapped(std::string& into, std::string_view line, int indent, int wide) {
     while (at < line.size() && used < indent) {
         const std::size_t was = at;
 
-        used += talcite::width(talcite::utf8::decode(line, at));
+        at = talcite::cluster_after(line, at);
+        used += talcite::width(line.substr(was, at - was));
         into += line.substr(was, at - was);
     }
 

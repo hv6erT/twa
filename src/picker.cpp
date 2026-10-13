@@ -44,8 +44,10 @@ std::string cut(const std::string& text, int room, char32_t mark) {
 
     for (std::size_t at = 0; at < text.size();) {
         const std::size_t from = at;
-        const char32_t one = talcite::utf8::decode(text, at);
-        const int cells = talcite::width(one);
+
+        at = talcite::cluster_after(text, at);
+
+        const int cells = talcite::width(std::string_view{text}.substr(from, at - from));
 
         if (wide + cells > room - 1) break;
 

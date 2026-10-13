@@ -314,6 +314,17 @@ TRIAL("Shelf: spelling gets around Windows restrictions and does not cut a chara
     ought(made.size() <= 250);
     ought(made.ends_with(" (2000).mkv"));
     same(made.size() % 2, std::size_t{1});
+
+    // Nor a letter from its accent: a title with its accents written after the letters (as macOS
+    // writes them) is cut between letters, three bytes at a time.
+    std::string apart;
+
+    for (int at = 0; at < 200; ++at) apart += "a\xcc\x81";
+
+    const std::string cut = named(built(Kind::movie, apart, {2000, std::nullopt}), tree.shelf(), ".mkv");
+
+    ought(cut.size() <= 250);
+    same((cut.size() - std::string{" (2000).mkv"}.size()) % 3, std::size_t{0});
 }
 
 // A colon followed by a space is a subtitle and becomes a spaced dash, as with Plex and Jellyfin,

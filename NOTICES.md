@@ -17,6 +17,7 @@ under its own licence; the licence texts are installed next to this file.
 | nlohmann/json, (c) 2013-2025 Niels Lohmann | JSON settings, skins and metadata answers | MIT | `nlohmann/LICENSE.MIT` |
 | miniz 3.0.2, (c) 2013-2014 RAD Game Tools and Valve Software, (c) 2010-2014 Rich Geldreich and Tenacious Software LLC | unpacking the gzip of the IMDb data sets | MIT | `miniz/LICENSE` |
 | stb_image, (c) 2017 Sean Barrett | decoding posters and pictures in the viewer | MIT or public domain, at your choice | at the end of `stb_image.h` in the source |
+| Tables from the Unicode Character Database, (c) 1991-2023 Unicode, Inc. | character widths and clusters (talcite), name normalization and case folding | Unicode License v3 | `unicode/LICENSE-UNICODE` |
 
 On Linux and FreeBSD twa uses the OpenSSL library installed with the system
 (Apache License 2.0) for HTTPS; it is linked dynamically and not shipped with

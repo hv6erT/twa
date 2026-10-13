@@ -842,7 +842,7 @@ TRIAL("Options: a page longer than the window scrolls with the focus, the button
         std::string made;
 
         for (int x = 0; x < 80; ++x)
-            if (const char32_t letter = shown.at({x, 11}).letter; letter != 0) talcite::utf8::encode(letter, made);
+            if (const char32_t letter = shown.at({x, 11}).letter; letter != 0) made += talcite::spelled(letter);
 
         return made;
     }();

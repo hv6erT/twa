@@ -109,6 +109,13 @@ std::u32string arabic(const std::u32string& word) {
     return word;
 }
 
+// Whether the character is a combining diacritical mark, an accent written after its letter: the
+// blocks of combining marks for Latin, Greek and Cyrillic text, and their supplements.
+bool diacritic(char32_t one) {
+    return (one >= 0x300 && one <= 0x36F) || (one >= 0x1AB0 && one <= 0x1AFF) || (one >= 0x1DC0 && one <= 0x1DFF) ||
+           (one >= 0x20D0 && one <= 0x20FF) || (one >= 0xFE20 && one <= 0xFE2F);
+}
+
 // A title in the form used for comparison: lowercase, Latin letters without diacritics, Cyrillic in
 // lowercase, Roman numerals as digits, punctuation and symbols as spaces; runs of spaces collapsed,
 // none at the edges. Other scripts stay as they are and compare only with themselves.
@@ -138,6 +145,10 @@ std::u32string plain(std::string_view title) {
             else spelled(mark, made);
         } else if (one >= 0x100 && one < 0x180) {
             spelled(extended[one - 0x100], made);
+        } else if (diacritic(one)) {
+            // A name from macOS keeps its accents as separate marks after the letter ("e" and
+            // U+0301 for "é"); the letter alone stays, as with the composed form.
+            continue;
         } else if (one >= 0x410 && one <= 0x42F) {
             made += one + 0x20;
         } else if (one == 0x401) {
