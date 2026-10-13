@@ -35,6 +35,7 @@
 #include "libraries.hpp"
 #include "xml.hpp"
 
+#include "drafts.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -1348,4 +1349,85 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
 
     one.modals()->close();
     settled(loop);
+}
+
+namespace {
+
+// Whether two drop plans say the same: every item's target, standing, steps, rival and presence,
+// and every clash with its sources, in their order.
+bool alike(const Plan& one, const Plan& two) {
+    if (one.placements.size() != two.placements.size() || one.clashes.size() != two.clashes.size()) return false;
+
+    for (std::size_t at = 0; at < one.placements.size(); ++at) {
+        const Placement& left = one.placements[at];
+        const Placement& right = two.placements[at];
+
+        if (left.to != right.to || left.standing != right.standing || left.steps != right.steps || left.rival != right.rival ||
+            left.present != right.present)
+            return false;
+    }
+
+    for (std::size_t at = 0; at < one.clashes.size(); ++at)
+        if (one.clashes[at].at != two.clashes[at].at || one.clashes[at].from != two.clashes[at].from) return false;
+
+    return true;
+}
+
+// A film candidate from TMDB with a title and a year.
+Candidate filmed(const std::string& title, int year, const std::string& id) {
+    Candidate made;
+
+    made.source = "tmdb";
+    made.id = id;
+    made.card.identity.kind = Kind::movie;
+    made.card.identity.title = title;
+    made.card.identity.years.from = year;
+
+    return made;
+}
+
+}
+
+// A choice about one dropped item asks the disk only about that item, and the plan is the one a
+// settling of everything from the disk gives: onto a free place, onto a place another item aims
+// at, onto a folder that stands, onto another version of a film, and through a chain of choices.
+TRIAL("Drop in: a choice settles as the whole plan settled anew would") {
+    const Ground ground{"twa-wrzut-wybor-czesciowy"};
+
+    put(ground.root, "Heat (1995)/Heat (1995).mkv", "old bytes");
+    put(ground.root, "Zodiac (2007)/notes.txt");
+
+    const std::vector<stdfs::path> things{put(ground.down, "heat.1995.1080p.mkv", "new bytes"), put(ground.down, "zodiac.mkv"),
+                                          put(ground.down, "alien.mkv"), put(ground.down, "notes.txt"),
+                                          put(ground.down, "Up.2009/Up.2009.mkv").parent_path()};
+
+    Plan made = dropped(ground.on, things, ground.root, false, coded()).get();
+
+    const std::vector<Ranked> offered{Ranked{filmed("Heat", 1995, "949"), 0.9}, Ranked{filmed("Zodiac", 2007, "1949"), 0.9},
+                                      Ranked{filmed("Alien", 1979, "348"), 0.9}, Ranked{filmed("Up", 2009, "14160"), 0.9}};
+
+    for (Placement& one : made.placements) one.candidates = offered;
+
+    const auto anew = [](Plan one) {
+        for (Placement& each : one.placements) each.findings.reset();
+
+        settle(one.library, one);
+
+        return one;
+    };
+
+    for (std::size_t item = 0; item < made.placements.size(); ++item)
+        for (std::size_t candidate = 0; candidate < offered.size(); ++candidate) {
+            const Plan picked = chosen(made, item, candidate).get();
+
+            ought(alike(picked, anew(picked)));
+        }
+
+    Plan chain = made;
+
+    for (std::size_t step = 0; step < 10; ++step) {
+        chain = chosen(chain, (step * 3) % chain.placements.size(), (step * 7) % offered.size()).get();
+
+        ought(alike(chain, anew(chain)));
+    }
 }

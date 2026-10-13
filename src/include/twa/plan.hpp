@@ -31,6 +31,8 @@ enum class Rivalry : std::uint8_t { version, replace };
 
 struct Shelving;
 
+struct Findings;
+
 struct Part {
     std::filesystem::path from;
     Identity identity;
@@ -56,9 +58,11 @@ struct Placement {
     std::optional<std::filesystem::path> rival{};
     Rivalry rivalry = Rivalry::version;
     bool present = false;
+    bool as_is = false;
     std::filesystem::path content{};
     std::optional<std::filesystem::path> twin{};
     std::shared_ptr<const Shelving> shelving{};
+    std::shared_ptr<const Findings> findings{};
 };
 
 struct Clash {

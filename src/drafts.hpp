@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,7 +13,13 @@ namespace twa::shelf {
 
 [[nodiscard]] Placement redrawn(const Library& on, Placement given);
 
-void settle(const Library& on, Plan& plan);
+struct Findings {
+    std::vector<Clash> own;
+    bool blocked = false;
+    std::vector<bool> stands;
+};
+
+void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh = std::nullopt);
 
 [[nodiscard]] talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally = {});
 

@@ -56,20 +56,29 @@ Folder listed(const stdfs::path& folder) {
 
     std::error_code why;
 
+    // Each name is spelled once, beside its entry, not at every comparison of the sort.
+    std::vector<std::pair<std::string, Listed>> found;
+
     for (const stdfs::directory_entry& one : stdfs::directory_iterator{folder, why}) {
         if (one.is_symlink(why)) continue;
 
         Listed each;
         each.path = one.path();
-        each.low = unicode::caseless(text(each.path.filename()));
+
+        std::string name = text(each.path.filename());
+
+        each.low = unicode::caseless(name);
         each.folder = one.is_directory(why);
         each.file = one.is_regular_file(why);
 
-        made.all.push_back(std::move(each));
+        found.emplace_back(std::move(name), std::move(each));
     }
 
-    std::sort(made.all.begin(), made.all.end(),
-              [](const Listed& left, const Listed& right) { return text(left.path.filename()) < text(right.path.filename()); });
+    std::sort(found.begin(), found.end(), [](const auto& left, const auto& right) { return left.first < right.first; });
+
+    made.all.reserve(found.size());
+
+    for (auto& [name, each] : found) made.all.push_back(std::move(each));
 
     made.lows.resize(made.all.size());
 
@@ -856,8 +865,10 @@ Placement brought_discs(const stdfs::path& origin, const std::vector<Disc>& foun
 
 // As it is: under its own name in the folder the user pointed at. A loose film takes the companions
 // from its folder along, under their own names, next to it, because a companion pointed at as a
-// separate item travels with the film (`dropped`).
+// separate item travels with the film (`dropped`). The item says so (`Placement::as_is`), so that
+// its steps are not taken for an arrangement by a candidate when the plan settles again.
 void as_is(Placement& one, const stdfs::path& into) {
+    one.as_is = true;
     one.to = into / one.from.filename();
     one.steps.clear();
 
@@ -899,6 +910,7 @@ std::vector<stdfs::path> targets(const Placement& one) {
 struct Aimed {
     stdfs::path where;
     std::vector<std::size_t> which;
+    std::size_t index = 0;
 };
 
 // Whether two files hold the same bytes, as far as a plan can afford to read. The sizes come
@@ -1323,14 +1335,22 @@ void faced(const stdfs::path& root, Placement& one) {
 // goes to its place from the layout; items to confirm and unknown items go as they are into the
 // folder pointed at, until the user picks a candidate. A clash: any target already stands on disk,
 // or two items aim at the same one.
-void settle_dropped(Plan& plan) {
+//
+// What only the disk tells (a series' episode clashes, what stands where a film goes, the files an
+// item brings as it is, whether each target stands) is asked anew for every item, or, after a
+// choice about one item (`fresh`), for that one; the others take it from their findings, which
+// hold what the last settling learned.
+void settle_dropped(Plan& plan, std::optional<std::size_t> fresh) {
     const stdfs::path root = plan.library.root;
+
+    const auto asks = [&plan, fresh](std::size_t at) { return !fresh || *fresh == at || !plan.placements[at].findings; };
 
     std::vector<Standing> wanted(plan.placements.size(), Standing::unknown);
     std::vector<std::vector<Clash>> own(plan.placements.size());
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
+        const bool asked = asks(at);
 
         // A film the library already holds byte for byte (`twinned`) brings nothing.
         if (one.twin) {
@@ -1338,20 +1358,22 @@ void settle_dropped(Plan& plan) {
             one.steps.clear();
         }
 
-        if (one.chosen && !one.steps.empty()) wanted[at] = Standing::certain;
+        // Arranged by a candidate: steps from the layout, not those of an item laid down as it is.
+        if (one.chosen && !one.steps.empty() && !one.as_is) wanted[at] = Standing::certain;
         else if (one.recognition) wanted[at] = standing_of(*one.recognition);
 
         // A certain series knows the clashes of its episodes; it already has its steps from `redrawn`.
-        if (wanted[at] == Standing::certain && serialized(one)) own[at] = remembered(plan.library, one, *followed(one)).clashes;
+        if (wanted[at] == Standing::certain && serialized(one))
+            own[at] = asked ? remembered(plan.library, one, *followed(one)).clashes : one.findings->own;
 
         // A certain film goes to its place from the layout, where the library may already hold it
         // (`faced`): then it is there already, or it is another version, which the person settles.
-        if (wanted[at] == Standing::certain && !serialized(one) && !one.present && !one.rival) faced(root, one);
+        if (asked && wanted[at] == Standing::certain && !serialized(one) && !one.present && !one.rival) faced(root, one);
 
         if (one.present) wanted[at] = Standing::tidy;
         else if (one.rival) wanted[at] = Standing::doubtful;
 
-        if (wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !one.rival) as_is(one, plan.into);
+        if (asked && wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !one.rival) as_is(one, plan.into);
 
         for (Step& step : one.steps)
             if (auto* file = std::get_if<Brought>(&step)) file->moved = plan.moving;
@@ -1361,22 +1383,40 @@ void settle_dropped(Plan& plan) {
     // are one folder on Windows and macOS, and a library is often shared with them over the network,
     // so two such targets are a clash on Linux too.
     std::map<std::string, Aimed> aimed;
+    std::vector<std::vector<bool>> stands(plan.placements.size());
 
-    for (std::size_t at = 0; at < plan.placements.size(); ++at)
-        for (const stdfs::path& one : targets(plan.placements[at])) {
-            Aimed& slot = aimed[unicode::caseless(text(one))];
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        const std::vector<stdfs::path> all = targets(plan.placements[at]);
 
-            if (slot.which.empty()) slot.where = one;
+        // Whether each target stands on disk: asked, or as the item's findings remember it.
+        if (asks(at)) {
+            for (const stdfs::path& one : all) {
+                std::error_code why;
+
+                stands[at].push_back(stdfs::exists(stdfs::symlink_status(root / one, why)));
+            }
+        } else {
+            stands[at] = plan.placements[at].findings->stands;
+        }
+
+        for (std::size_t index = 0; index < all.size(); ++index) {
+            Aimed& slot = aimed[unicode::caseless(text(all[index]))];
+
+            if (slot.which.empty()) {
+                slot.where = all[index];
+                slot.index = index;
+            }
 
             slot.which.push_back(at);
         }
+    }
 
     std::vector<bool> clashing(plan.placements.size(), false);
 
     plan.clashes.clear();
 
     for (std::vector<Clash>& some : own)
-        for (Clash& one : some) plan.clashes.push_back(std::move(one));
+        for (const Clash& one : some) plan.clashes.push_back(one);
 
     // A place the item itself clears first (a version that replaces the old file) is not taken.
     const auto clears = [&plan](std::size_t at, const stdfs::path& where) {
@@ -1392,10 +1432,11 @@ void settle_dropped(Plan& plan) {
     for (const auto& [key, slot] : aimed) {
         const std::vector<std::size_t>& which = slot.which;
 
-        std::error_code why;
+        // The target as its first item spells it, which is the spelling the disk is asked about.
+        const std::vector<bool>& first = stands[which.front()];
+        const bool there = slot.index < first.size() && first[slot.index];
 
-        const bool stood = stdfs::exists(stdfs::symlink_status(root / slot.where, why)) &&
-                           !std::all_of(which.begin(), which.end(), [&](std::size_t at) { return clears(at, slot.where); });
+        const bool stood = there && !std::all_of(which.begin(), which.end(), [&](std::size_t at) { return clears(at, slot.where); });
 
         if (!stood && which.size() < 2) continue;
 
@@ -1408,9 +1449,13 @@ void settle_dropped(Plan& plan) {
     }
 
     // A series from which nothing will come, because every episode's place is taken, is a clash.
-    for (std::size_t at = 0; at < plan.placements.size(); ++at)
-        plan.placements[at].standing =
-            clashing[at] || (plan.placements[at].steps.empty() && !own[at].empty()) ? Standing::clashing : wanted[at];
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        Placement& one = plan.placements[at];
+
+        one.standing = clashing[at] || (one.steps.empty() && !own[at].empty()) ? Standing::clashing : wanted[at];
+
+        if (asks(at)) one.findings = std::make_shared<const Findings>(Findings{std::move(own[at]), false, std::move(stands[at])});
+    }
 }
 
 // A loose film whose folder from the layout already stands with another version of the same film in
@@ -1535,14 +1580,23 @@ bool crowding(const stdfs::path& root, const Placement& one) {
 // the same as its target only because the target was made from that name, so a name the parser
 // could not read would pass as tidy without a single question to a source. Such a film is to
 // confirm, so tidying asks the sources about it.
-void settle(const Library& on, Plan& plan) {
+//
+// What only the disk tells (another version standing where a film goes, a series' episode clashes,
+// whether what an item moves onto is taken) is learned anew for every item, or, after a choice
+// about one item (`fresh`), for that one alone: the disk has not changed in between, and the other
+// items take it from their findings (`Placement::findings`), which every settling leaves. So a
+// choice in the plan window costs the one item, not the whole library; the grouping by target stays
+// whole, since it is only memory.
+void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh) {
     if (plan.cause == Cause::drop) {
-        settle_dropped(plan);
+        settle_dropped(plan, fresh);
 
         return;
     }
 
     const stdfs::path root = on.root;
+
+    const auto asks = [&plan, fresh](std::size_t at) { return !fresh || *fresh == at || !plan.placements[at].findings; };
 
     // A series knows the clashes of its episodes and already has its steps from `redrawn`; a taken
     // series folder is not a clash, because the series adds to it.
@@ -1550,13 +1604,15 @@ void settle(const Library& on, Plan& plan) {
     std::vector<bool> serials(plan.placements.size(), false);
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
-        if (!serialized(plan.placements[at])) {
-            hosted(root, plan.placements[at]);
+        Placement& one = plan.placements[at];
+
+        if (!serialized(one)) {
+            if (asks(at)) hosted(root, one);
 
             continue;
         }
 
-        own[at] = remembered(on, plan.placements[at], *followed(plan.placements[at])).clashes;
+        own[at] = asks(at) ? remembered(on, one, *followed(one)).clashes : one.findings->own;
         serials[at] = true;
     }
 
@@ -1581,11 +1637,15 @@ void settle(const Library& on, Plan& plan) {
     // too: a case-sensitive disk keeps both side by side, but a share seen from Windows or macOS, and
     // the media server, take them for one name. Targets right under the root, which is where films
     // go, are checked against one listing of it; the item itself, renamed only in case, is no clash.
-    const Folder top = aimed.empty() ? Folder{} : listed(root);
+    // The root is listed only when an item that is asked about needs it.
+    std::optional<Folder> listing;
 
-    const auto spelled_otherwise = [&top, &root](const Placement& one) {
+    const auto spelled_otherwise = [&listing, &root](const Placement& one) {
         if (one.to.empty() || std::next(one.to.begin()) != one.to.end()) return false;
 
+        if (!listing) listing = listed(root);
+
+        const Folder& top = *listing;
         const std::string key = unicode::caseless(text(one.to));
 
         auto at = std::lower_bound(top.lows.begin(), top.lows.end(), key,
@@ -1604,6 +1664,9 @@ void settle(const Library& on, Plan& plan) {
         return false;
     };
 
+    // Whether what an item moves onto stands already: asked, or as its findings remember it.
+    std::vector<bool> blocked(plan.placements.size(), false);
+
     for (const auto& [key, slot] : aimed) {
         const stdfs::path& to = slot.where;
         const std::vector<std::size_t>& which = slot.which;
@@ -1617,8 +1680,11 @@ void settle(const Library& on, Plan& plan) {
 
             if (serials[at]) continue;
 
-            if (one.rival ? crowding(root, one) : (taken(root, one, stdfs::is_directory(root / one.from, why)) || spelled_otherwise(one)))
-                crowded = true;
+            if (!asks(at)) blocked[at] = one.findings->blocked;
+            else if (one.rival) blocked[at] = crowding(root, one);
+            else blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why)) || spelled_otherwise(one);
+
+            if (blocked[at]) crowded = true;
         }
 
         if (!crowded) continue;
@@ -1634,11 +1700,13 @@ void settle(const Library& on, Plan& plan) {
         plan.clashes.push_back(std::move(clash));
     }
 
-    for (std::vector<Clash>& some : own)
-        for (Clash& one : some) plan.clashes.push_back(std::move(one));
+    for (const std::vector<Clash>& some : own)
+        for (const Clash& one : some) plan.clashes.push_back(one);
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
+
+        if (asks(at)) one.findings = std::make_shared<const Findings>(Findings{own[at], blocked[at], {}});
 
         // A copy of another film waits for the person's tick before it goes to the trash.
         if (one.twin) {
@@ -1667,6 +1735,8 @@ Placement redrawn(const Library& on, Placement given) {
 
     const bool candidate = given.chosen && *given.chosen < given.candidates.size();
     const std::optional<Identity> identity = followed(given);
+
+    given.as_is = false;
 
     if (!identity) {
         given.to.clear();

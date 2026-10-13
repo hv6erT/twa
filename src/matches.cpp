@@ -923,7 +923,7 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
         one.rival.reset();
         one.present = false;
 
-        settle(plan.library, plan);
+        settle(plan.library, plan, placement);
 
         return std::move(plan);
     });
@@ -943,7 +943,7 @@ talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how) {
         one.present = false;
         one.rivalry = how;
 
-        settle(plan.library, plan);
+        settle(plan.library, plan, placement);
 
         return std::move(plan);
     });
