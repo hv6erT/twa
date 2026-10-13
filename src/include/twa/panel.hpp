@@ -159,6 +159,10 @@ private:
 
     void spread_marks(std::size_t from, std::size_t to, bool on);
 
+    void recounted();
+
+    void totaled();
+
     [[nodiscard]] std::optional<std::size_t> row_at(talcite::ui::Spot where) const;
 
     struct Hashed {
@@ -208,6 +212,8 @@ private:
     bool computer_ = false;
     bool lens_due_ = false;
     std::size_t waiting_ = 0;
+    std::uintmax_t marked_bytes_ = 0;
+    std::size_t marked_many_ = 0;
 };
 
 }

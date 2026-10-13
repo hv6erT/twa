@@ -67,22 +67,16 @@ private:
 // The bottom edge of the frame, as in Midnight Commander (display_total_marked_size): "1,234 in 3
 // files" in the middle when something is marked, empty when nothing is. Directories count as
 // entries with a size of zero.
-void totaled(Panel& one) {
-    const std::vector<const Entry*> these = one.marked();
-
-    if (these.empty()) {
+void footed(Panel& one, std::size_t many, std::uintmax_t much) {
+    if (many == 0) {
         one.footer({});
 
         return;
     }
 
-    std::uintmax_t much = 0;
+    std::string said = Lang::instance().counted(many, "panel", "marked");
 
-    for (const Entry* each : these) much += each->size;
-
-    std::string said = Lang::instance().counted(these.size(), "panel", "marked");
-
-    for (const std::string& with : {cells::grouped(much), std::to_string(these.size())}) {
+    for (const std::string& with : {cells::grouped(much), std::to_string(many)}) {
         const std::size_t at = said.find("{}");
 
         if (at != std::string::npos) said.replace(at, 2, with);
@@ -664,7 +658,7 @@ void Panel::sift() {
 
     told();
 
-    totaled(*this);
+    recounted();
 }
 
 
@@ -778,7 +772,7 @@ void Panel::mark(const Filter& how, bool on) {
 
     table_->refresh();
 
-    totaled(*this);
+    recounted();
 }
 
 // Showing or hiding hidden files sifts the whole content without the disk, like the filter and by
@@ -941,7 +935,7 @@ void Panel::invert() {
 
     table_->refresh();
 
-    totaled(*this);
+    recounted();
 }
 
 // The entry under the cursor, or null (also on This computer, which has no entries).
@@ -1166,14 +1160,25 @@ void Panel::pick() {
     (void)trigger(one);
 }
 
-// Toggles the mark of one row. `..` is never marked, and This computer has nothing to mark.
+// Toggles the mark of one row. `..` is never marked, and This computer has nothing to mark. The
+// total of the footer moves by this one entry, so holding Insert down a long directory costs a row
+// per row, not all the marks per row.
 void Panel::toggled(std::size_t at) {
-    if (computer_ || (upward_ && at == 0)) return;
+    if (computer_ || (upward_ && at == 0) || at >= entries_.size()) return;
 
-    if (table_->chosen().contains(at)) table_->chosen().remove(at);
-    else table_->chosen().add(at);
+    if (table_->chosen().contains(at)) {
+        table_->chosen().remove(at);
 
-    totaled(*this);
+        marked_bytes_ -= entries_[at].size;
+        --marked_many_;
+    } else {
+        table_->chosen().add(at);
+
+        marked_bytes_ += entries_[at].size;
+        ++marked_many_;
+    }
+
+    totaled();
 }
 
 // Sets the mark of every row from `from` to `to` (in either order) to `on`, `..` aside.
@@ -1183,14 +1188,52 @@ void Panel::spread_marks(std::size_t from, std::size_t to, bool on) {
     const std::size_t low = std::min(from, to);
     const std::size_t high = std::max(from, to);
 
-    for (std::size_t at = low; at <= high && at < table_->rows(); ++at) {
-        if (upward_ && at == 0) continue;
+    for (std::size_t at = low; at <= high && at < entries_.size(); ++at) {
+        if ((upward_ && at == 0) || table_->chosen().contains(at) == on) continue;
 
-        if (on) table_->chosen().add(at);
-        else table_->chosen().remove(at);
+        if (on) {
+            table_->chosen().add(at);
+
+            marked_bytes_ += entries_[at].size;
+            ++marked_many_;
+        } else {
+            table_->chosen().remove(at);
+
+            marked_bytes_ -= entries_[at].size;
+            --marked_many_;
+        }
     }
 
-    totaled(*this);
+    totaled();
+}
+
+// Counts the marks and their sizes anew, for the changes that touch many rows at once (a pattern,
+// an inversion, a sift), and puts them in the footer.
+void Panel::recounted() {
+    marked_bytes_ = 0;
+    marked_many_ = 0;
+
+    for (const Entry* each : marked()) {
+        marked_bytes_ += each->size;
+        ++marked_many_;
+    }
+
+    footed(*this, marked_many_, marked_bytes_);
+}
+
+// Puts the count and the total of the marks in the footer. They are kept by the changes of the
+// marks; a mark changed from outside the panel, directly in the table, makes the count disagree
+// with the table's, and then everything is counted anew.
+void Panel::totaled() {
+    const std::size_t many = table_->chosen().many() - (upward_ && table_->chosen().contains(0) ? 1 : 0);
+
+    if (many != marked_many_) {
+        recounted();
+
+        return;
+    }
+
+    footed(*this, marked_many_, marked_bytes_);
 }
 
 // The row of the table under a screen cell, or nothing on the heading and below the last row. The

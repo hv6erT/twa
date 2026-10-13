@@ -15,6 +15,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <random>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -3618,4 +3619,79 @@ TRIAL("Screen: a visit elsewhere during a reading does not come back for the pen
     settled(loop);
 
     same(one.left()->where(), where / "podkatalog");
+}
+
+// The footer's count and total are kept by each change of the marks instead of being added up
+// again over all of them, and they always agree with adding up: here after every step of a long
+// random run of toggles, ranges, patterns, inversions and marking everything.
+TRIAL("Panel: the footer agrees with the marks after every change") {
+    talcite::ui::Root top;
+
+    std::vector<Entry> given;
+
+    for (int at = 0; at < 60; ++at) {
+        const std::string name = (at % 3 == 0 ? "p" : "q") + std::to_string(at) + ".txt";
+
+        given.push_back(sized(name.c_str(), static_cast<std::uintmax_t>(at) * 977));
+    }
+
+    given.push_back(made("kat", Kind::folder));
+
+    const auto one = shown(top, given);
+
+    (void)top.render({{0, 0}, {40, 20}});
+
+    one->table()->focus();
+
+    const auto expected = [&one] {
+        const std::vector<const Entry*> these = one->marked();
+
+        if (these.empty()) return std::string{};
+
+        std::uintmax_t much = 0;
+
+        for (const Entry* each : these) much += each->size;
+
+        std::string digits = std::to_string(much);
+
+        for (std::size_t at = digits.size(); at > 3; at -= 3) digits.insert(at - 3, ",");
+
+        return digits + " in " + std::to_string(these.size()) + (these.size() == 1 ? " file" : " files");
+    };
+
+    std::mt19937 dice{77};
+
+    for (int step = 0; step < 600; ++step) {
+        switch (dice() % 6) {
+            case 0:
+            case 1:
+                one->table()->which(dice() % one->table()->rows());
+                one->flip();
+                break;
+
+            case 2: one->invert(); break;
+
+            case 3: {
+                twa::ui::Filter how;
+
+                how.pattern = "p*";
+
+                one->mark(how, dice() % 2 == 0);
+                break;
+            }
+
+            case 4: one->mark_all(); break;
+
+            default: {
+                one->table()->which(dice() % one->table()->rows());
+
+                talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down, talcite::ui::Mods{.shift = true}}};
+
+                (void)top.dispatch(down);
+                break;
+            }
+        }
+
+        same(one->footer(), expected());
+    }
 }
