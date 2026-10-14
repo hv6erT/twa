@@ -112,6 +112,33 @@ std::uint64_t start_of(std::ifstream& in, std::uint64_t at, std::uint64_t size) 
     return line_at(in, at - 1, size).second;
 }
 
+// The lines that begin with `prefix` in the open sorted file of `size` bytes, at most `most`.
+std::vector<std::string> sought_in(std::ifstream& in, std::uint64_t size, std::string_view prefix, std::size_t most) {
+    std::vector<std::string> made;
+
+    std::uint64_t low = 0;
+    std::uint64_t high = size;
+
+    while (low < high) {
+        const std::uint64_t middle = low + (high - low) / 2;
+        const std::uint64_t start = start_of(in, middle, size);
+
+        if (start < size && line_at(in, start, size).first < prefix) low = middle + 1;
+        else high = middle;
+    }
+
+    for (std::uint64_t at = start_of(in, low, size); at < size && made.size() < most;) {
+        auto [line, next] = line_at(in, at, size);
+
+        if (!line.starts_with(prefix)) break;
+
+        made.push_back(std::move(line));
+        at = next;
+    }
+
+    return made;
+}
+
 }
 
 // The id padded for the base (133093 as 0000133093).
@@ -323,11 +350,20 @@ std::optional<Episode> episoded(std::string_view line) {
 }
 
 // The lines of a sorted file that begin with `prefix`, at most `most` of them, in the file's order.
-// A binary search over byte offsets finds the first line not below the prefix: each probe moves to
-// the start of the next line and compares that line, so the file is never read whole. A missing
-// file has no lines.
+// A missing file has no lines.
 std::vector<std::string> sought(const std::filesystem::path& file, std::string_view prefix, std::size_t most) {
-    std::vector<std::string> made;
+    return sought(file, std::vector<std::string>{std::string{prefix}}, most).front();
+}
+
+// The lines of a sorted file that begin with each of the prefixes, at most `most` for each, the
+// file opened once for all of them: the titles of the works a search found lie in a few bucket
+// files, and opening one per work made a search for an unknown title open thousands. For each
+// prefix a binary search over byte offsets finds the first line not below it: each probe moves to
+// the start of the next line and compares that line, so the file is never read whole. A missing
+// file has no lines for any prefix.
+std::vector<std::vector<std::string>> sought(const std::filesystem::path& file, const std::vector<std::string>& prefixes,
+                                             std::size_t most) {
+    std::vector<std::vector<std::string>> made(prefixes.size());
 
     std::ifstream in{file, std::ios::binary};
 
@@ -337,25 +373,7 @@ std::vector<std::string> sought(const std::filesystem::path& file, std::string_v
 
     const auto size = static_cast<std::uint64_t>(in.tellg());
 
-    std::uint64_t low = 0;
-    std::uint64_t high = size;
-
-    while (low < high) {
-        const std::uint64_t middle = low + (high - low) / 2;
-        const std::uint64_t start = start_of(in, middle, size);
-
-        if (start < size && line_at(in, start, size).first < prefix) low = middle + 1;
-        else high = middle;
-    }
-
-    for (std::uint64_t at = start_of(in, low, size); at < size && made.size() < most;) {
-        auto [line, next] = line_at(in, at, size);
-
-        if (!line.starts_with(prefix)) break;
-
-        made.push_back(std::move(line));
-        at = next;
-    }
+    for (std::size_t which = 0; which < prefixes.size(); ++which) made[which] = sought_in(in, size, prefixes[which], most);
 
     return made;
 }

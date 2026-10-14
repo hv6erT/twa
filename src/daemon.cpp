@@ -68,6 +68,10 @@ namespace stdfs = std::filesystem;
 
 constexpr const char* entry_name = "twad";
 
+// How often progress alone is announced to the callers, and how often it is saved.
+constexpr std::chrono::milliseconds progress_telling{500};
+constexpr std::chrono::seconds progress_saving{5};
+
 using talcite::json::Array;
 using talcite::json::Member;
 using talcite::json::Object;
@@ -158,8 +162,16 @@ public:
         return found == invitations_.end() ? nullptr : &*found;
     }
 
-    // The server changed an invitation's use or log: save and announce, as after a request from twa.
-    void touched() override { changed(); }
+    // The server changed an invitation: a change of state (a file started, a refusal, a log line) is
+    // saved and announced at once, as after a request from twa; the bytes counted after each piece
+    // alone at most every few seconds, so that a fast network does not save every invitation, fetch,
+    // friend and box many times a second. The limits are checked on the state in memory, so they
+    // hold meanwhile; only a crash loses the last few seconds of counting.
+    void invitation_touched(bool lasting) override {
+        if (lasting) return changed();
+
+        used_ = true;
+    }
 
     // The fetch with the given id, or null.
     [[nodiscard]] Fetch* fetch(const std::string& id) override {
@@ -171,9 +183,10 @@ public:
     // This computer's random identity, kept with the fetches.
     [[nodiscard]] const std::string& person() const override { return fetches_.person; }
 
-    // The fetcher changed a job. A change of state is saved and announced at once; progress alone at
-    // most twice a second, so that 8 MiB chunks on a fast network do not flood the disk and the
-    // callers.
+    // The fetcher changed a job. A change of state is saved and announced at once; progress alone is
+    // announced at most twice a second and saved at most every few seconds, so that 8 MiB chunks on
+    // a fast network do not flood the disk and the callers. The chunks are synced to disk before they
+    // count, so a later save loses no data, only a few seconds of what a resume knows it has.
     void touched(bool lasting) override {
         if (lasting) return fetched();
 
@@ -246,16 +259,19 @@ public:
 
             if (!ending_ && idle()) ending_ = true;
 
-            // Fetch progress not yet saved goes to disk before exit, so resumption starts from this
-            // point rather than from the last save half a second earlier.
-            if (ending_ && progressed_) {
+            // Progress and use not yet saved go to disk before exit, so resumption starts from this
+            // point rather than from the last save a few seconds earlier.
+            if (ending_ && (progressed_ || unsaved_ || used_)) {
                 progressed_ = false;
+                unsaved_ = false;
+                used_ = false;
                 saved();
             }
 
             synced();
             present();
             taken();
+            counted();
 
             if (!ending_) friendships_.synced();
         }
@@ -735,6 +751,36 @@ private:
         return Value{std::move(made)};
     }
 
+    // Takes away what a forgotten fetch brought. A fetch has a folder of its own, erased whole, except
+    // one into a friend's mailbox: that goes to the mailbox's waiting folder, which other fetches into
+    // the same mailbox share, so then only its own files go, and not those another fetch lists too.
+    // Erasures already finished are let go of, so the list does not grow while the daemon runs.
+    void forgotten(const Fetch& gone) {
+        std::erase_if(erasing_, [](const talcite::Promise<void>& each) { return each.ready(); });
+
+        const stdfs::path folder = fetching_in(gone);
+
+        std::set<stdfs::path> others;
+        bool shared = false;
+
+        for (const Fetch& each : fetches_.all) {
+            if (gone.box.empty() || each.box != gone.box || each.library != gone.library) continue;
+
+            shared = true;
+
+            for (const Wanted& file : each.files) others.insert(file.shared.shown);
+        }
+
+        if (!shared) {
+            erasing_.push_back(talcite::fs::erase(folder));
+
+            return;
+        }
+
+        for (const Wanted& file : gone.files)
+            if (!others.contains(file.shared.shown)) erasing_.push_back(talcite::fs::erase(folder / file.shared.shown));
+    }
+
     // Fetches: a new job (the code to dictate, addresses as typed in the window, empty meaning the
     // beacon, and the library), the list, pause, resume (also after a refusal, as long as the word is
     // kept), cancel (the word is wiped) and forget (what already arrived goes too, from
@@ -795,12 +841,11 @@ private:
         if (one == nullptr) return {std::nullopt, "unknown"};
 
         if (ask == "forget-fetch") {
-            const std::string id = one->id;
-            const stdfs::path folder = fetching_in(*one);
+            const Fetch gone = *one;
 
-            std::erase_if(fetches_.all, [&id](const Fetch& each) { return each.id == id; });
+            std::erase_if(fetches_.all, [&gone](const Fetch& each) { return each.id == gone.id; });
 
-            erasing_.push_back(talcite::fs::erase(folder));
+            forgotten(gone);
 
             fetched();
 
@@ -835,21 +880,56 @@ private:
     // The fetches changed: save, and send an event to everyone.
     void fetched() {
         progressed_ = false;
+        unsaved_ = false;
         progress_told_ = std::chrono::steady_clock::now();
+        progress_saved_ = progress_told_;
 
         saved();
 
-        told(Value{Object{{"event", Value{"fetches"}}, {"fetches", fetch_listing()}}});
+        announced();
     }
 
-    // Fetching on every turn: the next job when nothing is running, and progress when enough time
-    // has passed.
+    // Sends the fetches to everyone.
+    void announced() { told(Value{Object{{"event", Value{"fetches"}}, {"fetches", fetch_listing()}}}); }
+
+    // Fetching on every turn: the next job when nothing is running, progress announced when enough
+    // time has passed and saved when more has.
     void taken() {
         if (!fetcher_ || ending_) return;
 
         fetcher_->synced(fetches_.all);
 
-        if (progressed_ && std::chrono::steady_clock::now() - progress_told_ >= std::chrono::milliseconds{500}) fetched();
+        const auto moment = std::chrono::steady_clock::now();
+
+        if (progressed_ && moment - progress_told_ >= progress_telling) {
+            progressed_ = false;
+            unsaved_ = true;
+            progress_told_ = moment;
+
+            announced();
+        }
+
+        if (unsaved_ && moment - progress_saved_ >= progress_saving) {
+            unsaved_ = false;
+            progress_saved_ = moment;
+
+            saved();
+        }
+    }
+
+    // The use the server counted after each piece, saved and announced every few seconds on every
+    // turn.
+    void counted() {
+        if (!used_ || ending_) return;
+
+        const auto moment = std::chrono::steady_clock::now();
+
+        if (moment - use_saved_ < progress_saving) return;
+
+        used_ = false;
+        use_saved_ = moment;
+
+        changed();
     }
 
     // The beacon, the router port and the addresses, following the labels of active invitations and
@@ -873,6 +953,10 @@ private:
 
         for (const std::string& why : presence_->troubles())
             told(Value{Object{{"event", Value{"trouble"}}, {"what", Value{why}}}});
+
+        if (server_)
+            for (const std::string& why : server_->troubles())
+                told(Value{Object{{"event", Value{"trouble"}}, {"what", Value{why}}}});
     }
 
     // Sends an event to every caller.
@@ -898,7 +982,11 @@ private:
     std::optional<Fetcher> fetcher_;
     Fetches fetches_;
     bool progressed_ = false;
+    bool unsaved_ = false;
+    bool used_ = false;
     std::chrono::steady_clock::time_point progress_told_{};
+    std::chrono::steady_clock::time_point progress_saved_{};
+    std::chrono::steady_clock::time_point use_saved_{};
     std::vector<talcite::Promise<void>> erasing_;
 
     talcite::Claim claim_;

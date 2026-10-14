@@ -81,6 +81,10 @@ struct Envelope {
 
 [[nodiscard]] Envelope unenveloped(const codecs::Json& json, const talcite::Bytes& message);
 
+enum class Naming : std::uint8_t { spelled, exact };
+
+[[nodiscard]] std::vector<std::size_t> sendable(std::vector<Shared>& forest, Naming naming);
+
 [[nodiscard]] talcite::json::Value described(const std::vector<Shared>& forest);
 
 [[nodiscard]] std::vector<Shared> checked(const talcite::json::Value& forest, bool gapless = true);

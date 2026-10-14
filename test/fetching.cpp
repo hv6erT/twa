@@ -142,7 +142,7 @@ TRIAL("Downloads: the stage from facts, strongest first, and lasting refusals") 
     for (const std::string_view each : {"paused", "stalled", "crowded", "changed", "nowhere", ""}) ought(!lasting(each));
 }
 
-TRIAL("Downloads: a new forest keeps what was verified only for the same file") {
+TRIAL("Downloads: a new forest keeps what was verified for the same file, whatever its number") {
     Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {}, nooked("twa-pobieranie-las"), std::chrono::sys_seconds{});
 
     relisted(one, {shared(0, "Heat (1995)/Heat.mkv", 100), shared(1, "Heat (1995)/Heat.srt", 10)});
@@ -158,6 +158,19 @@ TRIAL("Downloads: a new forest keeps what was verified only for the same file") 
 
     same(one.files[0].verified, std::uint64_t{60});
     same(one.files[1].verified, std::uint64_t{0});
+
+    // A file added in front at the sharer's shifts the numbers of the others, which keep their
+    // bytes: the number is only a place in the list.
+    one.files[1].verified = 12;
+
+    relisted(one, {shared(0, "Heat (1995)/extras.txt", 5), shared(1, "Heat (1995)/Heat.mkv", 100),
+                   shared(2, "Heat (1995)/Heat.srt", 12)});
+
+    same(one.files.size(), std::size_t{3});
+    same(one.files[0].verified, std::uint64_t{0});
+    same(one.files[1].verified, std::uint64_t{60});
+    same(one.files[1].shared.index, std::uint64_t{1});
+    same(one.files[2].verified, std::uint64_t{12});
 
     one.trouble = "paused";
 

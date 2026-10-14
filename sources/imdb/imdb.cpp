@@ -105,8 +105,9 @@ Card carded(const Title& one, const std::string& region, const Tongue& tongue) {
     return made;
 }
 
-// The keys to look a title up under: the whole of it first; then, for a title of several words,
-// each split of them into a beginning and an end.
+// The keys to look a title up under after the whole of it: for a title of several words, each split
+// of them into a beginning and an end, the longest first, since a longer key says more about the
+// title and a search stops once it has enough works.
 std::vector<std::string> splits(const std::string& key) {
     std::vector<std::string> made;
 
@@ -118,6 +119,9 @@ std::vector<std::string> splits(const std::string& key) {
     std::sort(made.begin(), made.end());
 
     made.erase(std::unique(made.begin(), made.end()), made.end());
+
+    std::stable_sort(made.begin(), made.end(),
+                     [](const std::string& left, const std::string& right) { return left.size() > right.size(); });
 
     return made;
 }
@@ -171,9 +175,15 @@ public:
 
             if (ids.empty())
                 for (const std::string& part : splits(key)) {
+                    if (ids.size() >= most_keyed) break;
+
                     const std::vector<std::uint32_t> more = keyed(base, part);
 
                     ids.insert(ids.end(), more.begin(), more.end());
+
+                    std::sort(ids.begin(), ids.end());
+
+                    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
                 }
 
             std::sort(ids.begin(), ids.end());
@@ -182,8 +192,8 @@ public:
 
             std::vector<Title> found;
 
-            for (const std::uint32_t one : ids)
-                if (std::optional<Title> title = read(base, one); title && suited(*title, wanted.kind)) found.push_back(std::move(*title));
+            for (Title& title : read(base, ids))
+                if (suited(title, wanted.kind)) found.push_back(std::move(title));
 
             const auto far = [&wanted](const Title& one) {
                 if (!wanted.years.from) return 0;
@@ -416,6 +426,35 @@ private:
         const std::vector<std::string> lines = sought(bucket(base, "titles", id % buckets), padded(id) + '\t', 1);
 
         return lines.empty() ? std::nullopt : titled(lines.front());
+    }
+
+    // The titles under the ids that have one, in the order of the ids: each bucket file opened once
+    // for all the ids it holds.
+    [[nodiscard]] static std::vector<Title> read(const std::filesystem::path& base, const std::vector<std::uint32_t>& ids) {
+        std::vector<std::optional<Title>> placed(ids.size());
+        std::vector<std::vector<std::size_t>> by(buckets);
+
+        for (std::size_t at = 0; at < ids.size(); ++at) by[ids[at] % buckets].push_back(at);
+
+        for (std::size_t which = 0; which < buckets; ++which) {
+            if (by[which].empty()) continue;
+
+            std::vector<std::string> prefixes;
+
+            for (const std::size_t at : by[which]) prefixes.push_back(padded(ids[at]) + '\t');
+
+            const std::vector<std::vector<std::string>> lines = sought(bucket(base, "titles", which), prefixes, 1);
+
+            for (std::size_t one = 0; one < by[which].size(); ++one)
+                if (!lines[one].empty()) placed[by[which][one]] = titled(lines[one].front());
+        }
+
+        std::vector<Title> made;
+
+        for (std::optional<Title>& one : placed)
+            if (one) made.push_back(std::move(*one));
+
+        return made;
     }
 
     talcite::Seam<shelf::Fetcher> fetcher_;

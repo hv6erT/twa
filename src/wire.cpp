@@ -14,6 +14,7 @@
 #include "twa/talk.hpp"
 
 #include "den.hpp"
+#include "names.hpp"
 
 // Sharing between computers: what both ends must know in the same way.
 //
@@ -26,8 +27,9 @@
 // In the channel every message is an envelope: the length of the head in four bytes, a JSON head and
 // a binary body (a piece of a file). The taker asks for the forest (open: the files with size, time
 // and kind, each under a number) and for pieces (read: number, starting byte, how many); a piece
-// travels in parcels of one mebibyte, each with its SHA-256 in the head, so that on resuming the
-// taker knows what it already has intact. Files are addressed by the server's number, never by name:
+// travels in parcels of one mebibyte, each with its SHA-256 in the head, which the taker checks as
+// the parcel arrives; what it has intact on resuming is what it wrote and synced to the disk before
+// recording it. Files are addressed by the server's number, never by name:
 // a name from a stranger is only for showing and arranging, and the taker checks the forest strictly
 // (`checked`) before it takes anything from it.
 namespace twa::share {
@@ -55,6 +57,19 @@ std::string lowered(std::string text) {
     return text;
 }
 
+// Path parts joined with forward slashes, as a forest spells a path.
+std::string joined(const std::vector<std::string>& parts) {
+    std::string made;
+
+    for (const std::string& part : parts) {
+        if (!made.empty()) made += '/';
+
+        made += part;
+    }
+
+    return made;
+}
+
 // A path for showing, always with forward slashes, since the taker may run on another system.
 std::string slashed(const stdfs::path& relative) {
     std::string made;
@@ -68,17 +83,14 @@ std::string slashed(const stdfs::path& relative) {
     return made;
 }
 
-// Whether a path part from a stranger is acceptable: not empty, not `.` or `..`, free of both kinds
-// of slash, of the colon and of control characters (none of them survives the way onto a Windows
-// disk), and not longer than `longest_name` bytes.
+// Whether a path part from a stranger is acceptable: not `.` or `..`, not longer than
+// `longest_name` bytes, and a name every system can keep as it is (`portable`): on a Windows taker
+// NUL.mkv writes into nothing, "a." and "a" become one file, and a question mark makes every
+// write fail.
 bool decent(const std::string& part) {
-    if (part.empty() || part == "." || part == ".." || part.size() > longest_name) return false;
+    if (part == "." || part == ".." || part.size() > longest_name) return false;
 
-    return std::none_of(part.begin(), part.end(), [](char one) {
-        const auto code = static_cast<unsigned char>(one);
-
-        return code < 0x20 || code == 0x7f || one == '/' || one == '\\' || one == ':';
-    });
+    return shelf::portable(part);
 }
 
 // A non-negative JSON integer, or nothing for a missing, non-integer or negative value.
@@ -188,6 +200,67 @@ Envelope unenveloped(const codecs::Json& json, const talcite::Bytes& message) {
     if (made.head.object() == nullptr) throw talcite::Trouble{"The message head is not an object."};
 
     return made;
+}
+
+// The forest as the sharer sends it, made into one `checked` accepts on the other side, since one
+// file it refuses would make the taker refuse the whole forest. For an invitation the shown path is
+// only for showing and arranging (files go by number), so every part of it is spelled the way the
+// library spells titles (`spelled`): a name a Windows taker could not keep, "Heat?.mkv" on a Linux
+// sharer, goes as "Heat_.mkv" instead of not at all, and paths that would then meet, also where
+// case is not told apart, get a number before the extension of their last part. A mailbox compares
+// the two sides by path, so its forest must show the disk as it is (`Naming::exact`): there such a
+// file is left out rather than renamed, since a renamed copy would come back as a new file. A path
+// deeper than the taker accepts, one with a part too long, and one whose kind the spelling changed
+// are left out either way. The numbers are given again in order, and the result tells for each file
+// sent which file of the given forest it is.
+std::vector<std::size_t> sendable(std::vector<Shared>& forest, Naming naming) {
+    std::vector<Shared> made;
+    std::vector<std::size_t> kept;
+    std::set<std::string> seen;
+
+    for (std::size_t at = 0; at < forest.size(); ++at) {
+        Shared one = forest[at];
+
+        std::vector<std::string> parts;
+
+        for (const stdfs::path& part : one.shown) {
+            const std::string stored = talcite::fs::stored(part);
+
+            parts.push_back(naming == Naming::spelled ? shelf::spelled(stored) : stored);
+        }
+
+        if (parts.empty() || parts.size() > deepest) continue;
+
+        if (naming == Naming::exact && seen.contains(lowered(joined(parts)))) continue;
+
+        const std::string last = parts.back();
+        const std::size_t dot = last.rfind('.');
+
+        for (int number = 2; seen.contains(lowered(joined(parts))); ++number)
+            parts.back() = dot == std::string::npos || dot == 0
+                               ? last + " (" + std::to_string(number) + ")"
+                               : last.substr(0, dot) + " (" + std::to_string(number) + ")" + last.substr(dot);
+
+        stdfs::path shown;
+
+        for (const std::string& part : parts) shown /= talcite::fs::restored(part);
+
+        const bool fitting = std::all_of(parts.begin(), parts.end(), [](const std::string& part) { return decent(part); });
+
+        if (!fitting || shelf::inside_den(shown) || shelf::media(shown) != one.media) continue;
+
+        seen.insert(lowered(joined(parts)));
+
+        one.shown = std::move(shown);
+        one.index = made.size();
+
+        made.push_back(std::move(one));
+        kept.push_back(at);
+    }
+
+    forest = std::move(made);
+
+    return kept;
 }
 
 // The forest as the sharer sends it: for each file its number, slash-separated path, size, change

@@ -317,19 +317,37 @@ stdfs::path fetching_in(const Fetch& one) {
     return one.library / ".twa" / "fetched" / talcite::fs::from_string(one.id);
 }
 
-// A new forest (a resume, a change at the source): a file that is the same in number, path, size,
-// time and kind keeps what has been verified; every other file starts from zero. A box download
-// keeps only the chosen files.
+// A new forest (a resume, a change at the source): a file that is the same in path, size, time and
+// kind keeps what has been verified; every other file starts from zero. The number does not count:
+// it is only the file's place in the sharer's list, which one file added in front shifts, while the
+// bytes on disk lie under the path. The old files are found by path through a map, so that a forest
+// of twenty thousand does not compare every file with every other. A box download keeps only the
+// chosen files.
 void relisted(Fetch& one, const std::vector<Shared>& forest) {
+    const std::set<stdfs::path> chosen(one.only.begin(), one.only.end());
+
+    std::map<stdfs::path, const Wanted*> known;
+
+    for (const Wanted& each : one.files) known.emplace(each.shared.shown, &each);
+
     std::vector<Wanted> made;
 
+    made.reserve(forest.size());
+
     for (const Shared& each : forest) {
-        if (!one.only.empty() && std::find(one.only.begin(), one.only.end(), each.shown) == one.only.end()) continue;
+        if (!chosen.empty() && !chosen.contains(each.shown)) continue;
 
-        const auto before = std::find_if(one.files.begin(), one.files.end(),
-                                         [&each](const Wanted& known) { return known.shared == each; });
+        std::uint64_t kept = 0;
 
-        made.push_back(Wanted{each, before != one.files.end() ? before->verified : 0});
+        if (const auto found = known.find(each.shown); found != known.end()) {
+            Shared renumbered = found->second->shared;
+
+            renumbered.index = each.index;
+
+            if (renumbered == each) kept = found->second->verified;
+        }
+
+        made.push_back(Wanted{each, kept});
     }
 
     one.files = std::move(made);

@@ -14,12 +14,16 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "kit/kit.hpp"
+#include "talcite/address.hpp"
+#include "talcite/http.hpp"
 #include "talcite/promise.hpp"
+#include "talcite/tls.hpp"
 #include "twa/match.hpp"
 
 // Building the local IMDb base from the data sets IMDb offers for personal, non-commercial use
@@ -58,6 +62,9 @@ constexpr std::size_t gulp = 1024 * 1024;
 // episodes, sorting them).
 constexpr std::size_t passes = 4;
 
+// How many times a data set is asked for before its download counts as failed.
+constexpr int download_attempts = 4;
+
 // The title IMDb gives an episode it knows no title for ("Episode #1.2"), which says nothing.
 constexpr std::string_view placeholder = "Episode #";
 
@@ -75,30 +82,73 @@ bool filmed(std::string_view kind) { return kind == "movie" || kind == "tvMovie"
 // Whether a kind of title is a series for the base: a series or a miniseries.
 bool serial(std::string_view kind) { return kind == "tvSeries" || kind == "tvMiniSeries"; }
 
-// Downloads one data set into the working folder, its progress watched for the screen; any answer
-// but 200 is a refusal with the status.
+// Whether a failed download is worth another try: a connection that broke, timed out or was cut in
+// the middle of the answer (which talcite tells as a malformed one). A cancellation, an answer
+// refused for its redirection, size or security, a certificate refused, and a file the disk cannot
+// keep would only fail again, after hundreds of megabytes.
+bool passing(const std::exception_ptr& why) {
+    try {
+        std::rethrow_exception(why);
+    } catch (const talcite::net::HttpTrouble& trouble) {
+        return trouble.why() == talcite::net::HttpTrouble::Why::malformed;
+    } catch (const talcite::net::TlsTrouble&) {
+        return false;
+    } catch (const talcite::net::Trouble&) {
+        return true;
+    } catch (const talcite::Overdue&) {
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+// Waits the given time on the pool, stopping at once when the build is given up.
+void rested(std::chrono::milliseconds much) {
+    const auto until = std::chrono::steady_clock::now() + much;
+
+    while (std::chrono::steady_clock::now() < until) {
+        heard();
+
+        std::this_thread::sleep_for(std::chrono::milliseconds{200});
+    }
+}
+
+// Downloads one data set into the working folder, its progress watched for the screen. The sets
+// are large (the titles alone some hundreds of megabytes), so a broken connection or a server busy
+// for a moment (429, 5xx) is tried again, after one, two and four seconds; any other answer but
+// 200 is a refusal with the status, and so is the last try. Other failures go at once (`passing`).
 void downloaded(shelf::Fetcher& fetcher, std::string_view name, const std::filesystem::path& into, Stocking& progress,
                 std::size_t part, std::size_t parts) {
-    progress.stepped(Stocking::Step::fetching, part, parts);
+    for (int attempt = 1;; ++attempt) {
+        progress.stepped(Stocking::Step::fetching, part, parts);
 
-    const talcite::SharedPromise<talcite::net::Response> download =
-        fetcher.save(kit::requested(host, "/" + std::string{name}), into).share();
+        const talcite::SharedPromise<talcite::net::Response> download =
+            fetcher.save(kit::requested(host, "/" + std::string{name}), into).share();
 
-    progress.watched(download);
+        progress.watched(download);
 
-    talcite::net::Response got;
+        std::optional<talcite::net::Response> got;
 
-    try {
-        got = download.get();
-    } catch (...) {
+        try {
+            got = download.get();
+        } catch (...) {
+            progress.watched({});
+
+            const std::exception_ptr why = std::current_exception();
+
+            if (attempt == download_attempts || !passing(why)) std::rethrow_exception(why);
+        }
+
         progress.watched({});
 
-        throw;
+        if (got && got->status == 200) return;
+
+        const bool passing = !got || got->status == 429 || got->status >= 500;
+
+        if (got && (!passing || attempt == download_attempts)) throw kit::answered("IMDb", got->status);
+
+        rested(std::chrono::milliseconds{1000 << (attempt - 1)});
     }
-
-    progress.watched({});
-
-    if (got.status != 200) throw kit::answered("IMDb", got.status);
 }
 
 // Unpacks a downloaded gzip file and hands every line but the first (the header) to `each`; the

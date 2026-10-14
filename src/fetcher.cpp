@@ -338,7 +338,10 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
     }
 
     // Reads and writes the next chunk of a file, at most `widest_read` bytes, and records it as
-    // verified. A `changed` refusal starts the file over in a new talk.
+    // verified only once it is on the disk: the record of what was verified is saved every few
+    // seconds, and without the file synced first a power cut could leave a record of bytes the file
+    // never got, which a resume would then take for downloaded. A `changed` refusal starts the
+    // file over in a new talk.
     void chunk(std::uint64_t which, std::size_t at) {
         Fetch* one = alive(which);
 
@@ -362,7 +365,9 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
                  .then([target, from](talcite::Bytes got) {
                      const std::uint64_t size = got.size();
 
-                     return target.write(from, std::move(got)).then([size](std::size_t) { return size; });
+                     return target.write(from, std::move(got))
+                         .then([target](std::size_t) { return target.sync(); })
+                         .then([size] { return size; });
                  })
                  .on(loop)
                  .then([weak, which, at, from](std::uint64_t written) {
@@ -401,7 +406,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         if (++changes > changes_allowed) return troubled(which, "changed");
 
         // The verified bytes of this file are dropped on their own: the new forest has another size
-        // or time, and `relisted` keeps only a file that is exactly the same.
+        // or time, and `relisted` keeps only a file that is the same but for its number.
         one->listed = false;
 
         const std::string id = one->id;

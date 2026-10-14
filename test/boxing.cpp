@@ -472,6 +472,28 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
     ought(!stdfs::exists(staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.mkv"));
     same(talcite::fs::modified(arrived).get(), talcite::fs::modified(given / "Heat (1995)" / "Heat.srt").get());
 
+    // A second fetch into the same mailbox shares its staging area: forgetting the first takes away
+    // only what the first brought.
+    const Answer pulled_two = pair.taker.asked(
+        "pull-box", Object{{"box", Value{theirs->id}}, {"files", Value{Array{Value{talcite::fs::stored(stdfs::path{"Heat (1995)"} / "Heat.mkv")}}}}});
+    const Value* second = pulled_two.ok ? talcite::json::member(*pulled_two.ok, "fetch") : nullptr;
+    const std::string other = second != nullptr ? text_of(talcite::json::member(*second, "id")) : std::string{};
+
+    ought(!other.empty());
+    ought(eventually([&pair, &other] {
+        for (const Value& each : listed(pair.taker, "fetches", "fetches"))
+            if (text_of(talcite::json::member(each, "id")) == other) return text_of(talcite::json::member(each, "stage")) == "done";
+
+        return false;
+    }));
+
+    const stdfs::path video = staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.mkv";
+
+    ought(stdfs::exists(video));
+    ought(pair.taker.asked("forget-fetch", Object{{"fetch", Value{id}}}).ok.has_value());
+    ought(eventually([&arrived] { return !stdfs::exists(arrived); }));
+    ought(stdfs::exists(video));
+
     // Closing at the taker's: the mailbox disappears at the sharer's too.
     ought(pair.taker.asked("close-box", Object{{"box", Value{theirs->id}}}).ok.has_value());
     ought(!only_box(pair.taker));

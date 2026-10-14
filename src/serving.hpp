@@ -40,7 +40,7 @@ public:
 
     [[nodiscard]] virtual Invitation* identified(const std::string& id) = 0;
 
-    virtual void touched() = 0;
+    virtual void invitation_touched(bool lasting) = 0;
 
     [[nodiscard]] virtual Friend* kin(const std::string& id) = 0;
 
@@ -73,6 +73,8 @@ public:
     [[nodiscard]] const talcite::net::Address& mine() const;
 
     [[nodiscard]] std::size_t visiting() const;
+
+    [[nodiscard]] std::vector<std::string> troubles();
 
     void close();
 

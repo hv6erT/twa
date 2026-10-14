@@ -8,6 +8,7 @@
 #include <future>
 #include <iostream>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -108,6 +109,15 @@ TRIAL("Sharing: a forest from a stranger is checked strictly") {
     threw(static_cast<void>(checked(one("C:b.mkv", "video"))));
     threw(static_cast<void>(checked(one("a/./b.mkv", "video"))));
     threw(static_cast<void>(checked(one("a/b\n.mkv", "video"))));
+
+    // Names a Windows taker could not keep as they are: a device, a dot or a space at the end, a
+    // character Windows forbids. A space at the start is kept everywhere.
+    for (const char* each : {"NUL.mkv", "con.mkv", "a/aux .mkv", "a./b.mkv", "a /b.mkv", "b?.mkv", "b*.mkv", "b<.mkv",
+                             "b>.mkv", "b|.mkv", "b\".mkv"})
+        threw(static_cast<void>(checked(one(each, "video"))));
+
+    ought(checked(one(" b.mkv", "video")).size() == 1);
+    ought(checked(one("nullish.mkv", "video")).size() == 1);
     threw(static_cast<void>(checked(one(".twa/b.mkv", "video"))));
     threw(static_cast<void>(checked(one("a/" + std::string(256, 'x') + ".mkv", "video"))));
     threw(static_cast<void>(checked(one("b.exe", "video"))));
@@ -222,6 +232,70 @@ TRIAL("Sharing: a wrong word is refused, and five tries stall the label") {
 
     same(refusal(giving.visit(Code{"zzzz", code.word})), std::string{"unknown"});
     same(refusal(giving.visit(code, "zły znak!")), std::string{"bad"});
+}
+
+#ifndef _WIN32
+// A file whose name a Windows taker could not keep (allowed here) goes under a name every system
+// keeps, the way the library spells titles, instead of making the taker refuse the whole forest;
+// names that differ only in case get a number.
+TRIAL("Sharing: a name no Windows could keep goes spelled") {
+    const Film film = filmed("twa-dzielenie-nazwy");
+
+    std::ofstream{film.folder / "Heat?.mkv"} << "x";
+    std::ofstream{film.folder / "heat.mkv"} << "x";
+
+    const Giving giving{film.root};
+
+    const auto [id, code] = giving.invited(proposed_for(film));
+
+    const Visit visit = giving.visit(code).timeout(patience).get();
+    const std::vector<Shared> forest = visit.opened().timeout(patience).get();
+
+    std::set<std::string> names;
+
+    for (const Shared& each : forest) names.insert(talcite::fs::to_string(each.shown.filename()));
+
+    same(forest.size(), std::size_t{4});
+    ought(names.contains("Heat_.mkv"));
+    ought((names.contains("Heat.mkv") && names.contains("heat (2).mkv")) ||
+          (names.contains("heat.mkv") && names.contains("Heat (2).mkv")));
+}
+#endif
+
+// A guest that greets and hangs up before the key agreement has guessed nothing: five of them do not
+// stall the label, and the right word still opens it.
+TRIAL("Sharing: a guest gone before the key agreement is not a wrong word") {
+    const Film film = filmed("twa-dzielenie-rozlaczony");
+    const Giving giving{film.root};
+
+    const auto [id, code] = giving.invited(proposed_for(film));
+
+    const twa::codecs::Json json = twa::codecs::json();
+
+    for (int each = 0; each < 5; ++each) {
+        talcite::net::Stream stream = talcite::net::Stream::connect(giving.address(), patience).get();
+
+        greet(stream, json,
+              Value{Object{{"versions", Value{Array{Value{wire_version}, Value{wire_version}}}},
+                           {"label", Value{code.label}},
+                           {"person", Value{"komputer-ani"}}}},
+              patience)
+            .get();
+
+        static_cast<void>(greeted(stream, json, patience).get());
+
+        stream.close();
+    }
+
+    std::this_thread::sleep_for(300ms);
+
+    const std::optional<Invitation> after = giving.invitation(id);
+
+    ought(after && after->use.failures == 0);
+
+    const Visit visit = giving.visit(code).timeout(patience).get();
+
+    ought(!visit.opened().timeout(patience).get().empty());
 }
 
 // The address given to the receiver must work after the computer restarts: the daemon comes up on
@@ -514,6 +588,43 @@ std::string taken(Script script) {
     return made;
 }
 
+}
+
+// A sharer that answers the greeting and then hangs up before the key agreement has refused
+// nothing: the receiver gets a trouble to try again, not the lasting `denied` of a wrong word.
+TRIAL("Sharing: a conversation cut before the key agreement is a trouble, not denied") {
+    const Code code{"abcd", "abcdefghjk"};
+    const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
+    const twa::codecs::Json json = twa::codecs::json();
+
+    auto hanging = std::async(std::launch::async, [&gate, json] {
+        try {
+            talcite::net::Stream stream = gate.accept(patience).get();
+
+            static_cast<void>(greeted(stream, json, patience).get());
+
+            greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, patience).get();
+
+            stream.close();
+        } catch (const std::exception&) {
+        }
+    });
+
+    bool refused = false;
+    bool troubled = false;
+
+    try {
+        static_cast<void>(Visit::made(gate.mine(), code, "komputer-ani", agreed(), ciphers(), json).timeout(patience).get());
+    } catch (const Refused&) {
+        refused = true;
+    } catch (const std::exception&) {
+        troubled = true;
+    }
+
+    hanging.wait();
+
+    ought(!refused);
+    ought(troubled);
 }
 
 // A file changed during a chunk: the packets have gone, but the end of the chunk reports the change,

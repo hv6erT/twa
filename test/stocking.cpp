@@ -154,6 +154,18 @@ public:
             if (const auto found = files_.find(request.url.target); found != files_.end()) body = found->second;
         }
 
+        if (busy.load() > 0) {
+            --busy;
+
+            return talcite::run(talcite::io(), []() -> talcite::net::Response {
+                talcite::net::Response made;
+
+                made.status = 503;
+
+                return made;
+            });
+        }
+
         if (stalled.load()) {
             auto [made, settle] = talcite::promised<talcite::net::Response>();
 
@@ -184,6 +196,7 @@ public:
     }
 
     std::vector<std::string> targets;
+    std::atomic<int> busy{0};
     std::atomic<bool> stalled{false};
     std::atomic<bool> asked{false};
 
@@ -451,6 +464,19 @@ TRIAL("IMDb: by id, details, episodes and the address") {
 
     same(stage.source->address(friends.card), std::string{"https://www.imdb.com/title/tt0108778/"});
     same(stage.source->address(Card{}), std::string{});
+}
+
+// A server busy for a moment (503) is asked again, and the build goes on.
+TRIAL("IMDb: a busy server is asked again") {
+    Stage stage{"zajety"};
+
+    stage.web->busy.store(2);
+
+    const Stock made = stage.source->restocked(polish, std::make_shared<Stocking>()).get();
+
+    ought(made.entries > 0);
+    same(stage.web->busy.load(), 0);
+    same(stage.web->targets.size(), std::size_t{5});
 }
 
 // A refresh replaces the base whole. One that fails, because a data set is missing (404) or arrives

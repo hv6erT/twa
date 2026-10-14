@@ -80,6 +80,9 @@ void state(const std::filesystem::path& base, const State& given);
 
 [[nodiscard]] std::vector<std::string> sought(const std::filesystem::path& file, std::string_view prefix, std::size_t most);
 
+[[nodiscard]] std::vector<std::vector<std::string>> sought(const std::filesystem::path& file,
+                                                           const std::vector<std::string>& prefixes, std::size_t most);
+
 class Spread {
 public:
     Spread(const std::filesystem::path& folder, std::string_view name);

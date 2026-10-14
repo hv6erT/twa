@@ -44,6 +44,10 @@ struct Numbered {
 
 [[nodiscard]] Named titled(std::string_view given);
 
+[[nodiscard]] std::string spelled(std::string_view given);
+
+[[nodiscard]] bool portable(std::string_view name);
+
 [[nodiscard]] std::optional<Named> scened(std::string_view given);
 
 [[nodiscard]] bool tagged(std::string_view token);

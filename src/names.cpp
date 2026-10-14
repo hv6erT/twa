@@ -115,49 +115,6 @@ constexpr std::array<std::string_view, 32> reserved{
     "com7", "com8", "com9", "com\xC2\xB9", "com\xC2\xB2", "com\xC2\xB3", "lpt0", "lpt1", "lpt2", "lpt3", "lpt4",
     "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", "lpt\xC2\xB9", "lpt\xC2\xB2", "lpt\xC2\xB3", "conin$", "conout$"};
 
-// A name all three file systems accept: no characters forbidden on Windows, no dot or space at the
-// end, no device names. A colon followed by a blank marks a subtitle ("Star Wars: A New Hope") and
-// becomes a dash with spaces, as Plex and Jellyfin write it: "Star Wars - A New Hope". Every other
-// forbidden character is replaced by an underscore, so the name does not merge into something
-// else.
-std::string spelled(std::string_view given) {
-    std::string made;
-
-    for (std::size_t at = 0; at < given.size(); ++at) {
-        const char sign = given[at];
-
-        if (sign == ':' && at + 1 < given.size() && blank(given[at + 1])) {
-            while (!made.empty() && blank(made.back())) made.pop_back();
-
-            made += " -";
-            continue;
-        }
-
-        const bool banned = sign == '\\' || sign == '/' || sign == ':' || sign == '*' ||
-                            sign == '?' || sign == '"' || sign == '<' || sign == '>' ||
-                            sign == '|' || static_cast<unsigned char>(sign) < 0x20;
-
-        made += banned ? '_' : sign;
-    }
-
-    made = trimmed(made);
-
-    while (!made.empty() && (made.back() == '.' || blank(made.back()))) made.pop_back();
-
-    if (made.empty()) return "_";
-
-    // Windows recognizes a device by the part before the first dot, without the spaces at its end,
-    // so con.txt and "nul .x" are devices too. The underscore goes right after the device name,
-    // before the dot; at the end it would leave con.txt_, which is still a device.
-    std::string low = lowered(made.substr(0, made.find('.')));
-
-    while (!low.empty() && blank(low.back())) low.pop_back();
-
-    if (std::find(reserved.begin(), reserved.end(), low) != reserved.end()) made.insert(low.size(), "_");
-
-    return made;
-}
-
 // Shortens the name so that it and `spare` more bytes fit in `name_most`, cutting between
 // characters as the screen shows them (clusters): neither a UTF-8 sequence nor a letter and its
 // accent may be cut in two, or the name would end in garbage or in an accent on nothing.
@@ -213,6 +170,72 @@ const Identity& parent(const Identity& one) {
     return *one.parent;
 }
 
+}
+
+// A name all three file systems accept: no characters forbidden on Windows, no dot or space at the
+// end, no device names. A colon followed by a blank marks a subtitle ("Star Wars: A New Hope") and
+// becomes a dash with spaces, as Plex and Jellyfin write it: "Star Wars - A New Hope". Every other
+// forbidden character is replaced by an underscore, so the name does not merge into something
+// else.
+std::string spelled(std::string_view given) {
+    std::string made;
+
+    for (std::size_t at = 0; at < given.size(); ++at) {
+        const char sign = given[at];
+
+        if (sign == ':' && at + 1 < given.size() && blank(given[at + 1])) {
+            while (!made.empty() && blank(made.back())) made.pop_back();
+
+            made += " -";
+            continue;
+        }
+
+        const auto code = static_cast<unsigned char>(sign);
+        const bool banned = sign == '\\' || sign == '/' || sign == ':' || sign == '*' || sign == '?' || sign == '"' ||
+                            sign == '<' || sign == '>' || sign == '|' || code < 0x20 || code == 0x7f;
+
+        made += banned ? '_' : sign;
+    }
+
+    made = trimmed(made);
+
+    while (!made.empty() && (made.back() == '.' || blank(made.back()))) made.pop_back();
+
+    if (made.empty()) return "_";
+
+    // Windows recognizes a device by the part before the first dot, without the spaces at its end,
+    // so con.txt and "nul .x" are devices too. The underscore goes right after the device name,
+    // before the dot; at the end it would leave con.txt_, which is still a device.
+    std::string low = lowered(made.substr(0, made.find('.')));
+
+    while (!low.empty() && blank(low.back())) low.pop_back();
+
+    if (std::find(reserved.begin(), reserved.end(), low) != reserved.end()) made.insert(low.size(), "_");
+
+    return made;
+}
+
+// Whether a name, as it stands, is one all three file systems accept, as everything `spelled` makes
+// is: no character Windows forbids or a control character, no dot or space at the end, no device
+// name, even with an extension. A space at the start is allowed: every system keeps it.
+bool portable(std::string_view name) {
+    if (name.empty()) return false;
+
+    for (const char sign : name) {
+        const auto code = static_cast<unsigned char>(sign);
+
+        if (code < 0x20 || code == 0x7f || sign == '\\' || sign == '/' || sign == ':' || sign == '*' || sign == '?' ||
+            sign == '"' || sign == '<' || sign == '>' || sign == '|')
+            return false;
+    }
+
+    if (name.back() == '.' || blank(name.back())) return false;
+
+    std::string low = lowered(std::string{name.substr(0, name.find('.'))});
+
+    while (!low.empty() && blank(low.back())) low.pop_back();
+
+    return std::find(reserved.begin(), reserved.end(), low) == reserved.end();
 }
 
 // Parses "Title (1995)", "Title (2001-2004)" and "Title (2001-)": the year comes from the last

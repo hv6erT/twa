@@ -14,6 +14,8 @@
 #include "talcite/trouble.hpp"
 #include "twa/friend.hpp"
 
+#include "witnessed.hpp"
+
 // The taking side: a conversation with the sharing side, as seen by the one who takes. The greeting
 // is in the clear (versions, label, the mark of this computer) and is answered either way or
 // refused with a reason (`Refused`); then a key is agreed on from the word, and a wrong word is the
@@ -30,6 +32,7 @@
 // the refusal, to be shown (unknown, expired, exhausted, paused, revoked, too many attempts, too
 // many people, wrong word, changed file). A broken conversation and a malformed answer are plain
 // `talcite::Trouble`.
+
 namespace twa::share {
 
 namespace {
@@ -75,11 +78,15 @@ std::vector<std::string> texts_of(const Value* list) {
     return made;
 }
 
-// The greeting, its answer and the key agreement, shared by invitations and friends. A failed
-// agreement after an accepted greeting means a wrong word or a wrong key: `denied`.
+// The greeting, its answer and the key agreement, shared by invitations and friends. An agreement
+// that refused the other side's message means a wrong word or a wrong key: `denied`, a lasting
+// refusal. One cut off before that (a broken stream, a timeout) is a trouble like any other, to be
+// tried again, so that a moment of a bad network does not end a download for good.
 talcite::Promise<talcite::net::Channel> joined(talcite::net::Address where, Value hello,
-                                               std::shared_ptr<talcite::net::Handshake> shaking,
+                                               std::shared_ptr<talcite::net::Handshake> given,
                                                talcite::Seam<talcite::CipherProvider> cipher, codecs::Json json) {
+    const auto shaking = std::make_shared<Witnessed>(std::move(given));
+
     return talcite::net::Stream::connect(std::move(where), joining_patience)
         .then([json, hello = std::move(hello), shaking, cipher](talcite::net::Stream stream) {
             return greet(stream, json, hello, greeting_patience)
@@ -93,7 +100,11 @@ talcite::Promise<talcite::net::Channel> joined(talcite::net::Address where, Valu
                         throw Refused{"version"};
 
                     return talcite::net::Channel::opened(stream, shaking, cipher, shaking_patience)
-                        .recover([](const std::exception&) -> talcite::net::Channel { throw Refused{"denied"}; });
+                        .recover([shaking](const std::exception& why) -> talcite::net::Channel {
+                            if (shaking->refused()) throw Refused{"denied"};
+
+                            throw talcite::Trouble{why.what()};
+                        });
                 });
         });
 }

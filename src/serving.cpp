@@ -20,6 +20,9 @@
 #include "talcite/trouble.hpp"
 #include "twa/mailbox.hpp"
 
+#include "text.hpp"
+#include "witnessed.hpp"
+
 // The sharing server in the daemon. It listens on a TCP port and serves takers: a plain-text
 // greeting (version, label, computer id), a check of the invitation and of the person, a key
 // agreement on the code word, and then requests over the encrypted channel: the forest (`open`)
@@ -54,6 +57,7 @@
 // side the mailbox flows to, the mailbox's forest (`open` with the mailbox id) and pieces (`read`)
 // without the invitation's limits. The forest comes only from a mailbox agreed with this friend and
 // only in the direction it flows: a receiving mailbox gives nothing.
+
 namespace twa::share {
 
 namespace {
@@ -71,6 +75,14 @@ constexpr talcite::net::Patience idle_patience{300'000};
 constexpr talcite::net::Patience sending_patience{60'000};
 
 constexpr std::size_t most_visitors = 16;
+
+// Connections still before their key agreement: at most this many in all and from one address, so
+// that strangers who connect and say nothing cannot take the places of guests.
+constexpr std::size_t most_strangers = 16;
+constexpr std::size_t most_strangers_from_one = 4;
+
+// The whole greeting must arrive within this, however slowly its bytes come.
+constexpr std::chrono::milliseconds greeting_deadline{20'000};
 
 constexpr std::size_t longest_person = 64;
 
@@ -120,15 +132,37 @@ talcite::Promise<bool> stop() {
     return talcite::ready(false);
 }
 
-// The name shown for one root of the scope: its own name, or, when that is already taken, the name
-// with a number.
-stdfs::path named_root(const stdfs::path& root, std::set<std::string>& taken) {
+// The name shown for one root of the scope: its own name, or, when that is already taken (also in
+// another case, which a Windows taker would not tell apart), the name with a number, for a file
+// before its extension, so that its kind stays.
+stdfs::path named_root(const stdfs::path& root, bool file, std::set<std::string>& taken) {
     const stdfs::path base = root.filename().empty() ? root.parent_path().filename() : root.filename();
+    const std::string stem = talcite::fs::stored(file ? base.stem() : base);
+    const std::string ending = file ? talcite::fs::stored(base.extension()) : std::string{};
 
     stdfs::path made = base;
 
-    for (int number = 2; !taken.insert(talcite::fs::stored(made)).second; ++number)
-        made = stdfs::path{talcite::fs::stored(base) + " (" + std::to_string(number) + ")"};
+    for (int number = 2; !taken.insert(lowered(talcite::fs::stored(made))).second; ++number)
+        made = talcite::fs::restored(stem + " (" + std::to_string(number) + ")" + ending);
+
+    return made;
+}
+
+// The files as they go out (`sendable`), each still paired with where it lies.
+std::vector<Placed> sent(std::vector<Placed> placed, Naming naming) {
+    std::vector<Shared> forest;
+
+    forest.reserve(placed.size());
+
+    for (const Placed& each : placed) forest.push_back(each.shared);
+
+    const std::vector<std::size_t> kept = sendable(forest, naming);
+
+    std::vector<Placed> made;
+
+    made.reserve(kept.size());
+
+    for (std::size_t at = 0; at < kept.size(); ++at) made.push_back(Placed{std::move(forest[at]), placed[kept[at]].where});
 
     return made;
 }
@@ -145,7 +179,7 @@ talcite::Promise<std::vector<Placed>> gathered(std::vector<stdfs::path> scope, s
     return talcite::fs::entry(root).then(
         [scope = std::move(scope), media, at, made = std::move(made), taken = std::move(taken), root](
             talcite::fs::Entry one) mutable -> talcite::Promise<std::vector<Placed>> {
-            const stdfs::path shown_root = named_root(root, taken);
+            const stdfs::path shown_root = named_root(root, one.kind == talcite::fs::Kind::file, taken);
 
             // A file named directly in the scope.
             if (one.kind == talcite::fs::Kind::file) {
@@ -229,7 +263,7 @@ talcite::Promise<std::vector<Placed>> boxed_forest(stdfs::path here, std::vector
             made.push_back(Placed{std::move(one), here / relative});
         }
 
-        return made;
+        return sent(std::move(made), Naming::exact);
     });
 }
 
@@ -251,7 +285,9 @@ struct Visitor {
 // Each `Placed` file pairs what the taker sees (`Shared`) with where the file really lies on the
 // sharer's side.
 talcite::Promise<std::vector<Placed>> forested(std::vector<stdfs::path> scope, std::vector<shelf::Media> media) {
-    return gathered(std::move(scope), std::move(media), 0, {}, {});
+    return gathered(std::move(scope), std::move(media), 0, {}, {}).then([](std::vector<Placed> made) {
+        return sent(std::move(made), Naming::spelled);
+    });
 }
 
 // The server's state. It reaches the daemon's invitations, friends and mailboxes through the
@@ -272,6 +308,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
     std::map<int, std::shared_ptr<Visitor>> visitors;
     int numbered = 0;
     std::optional<talcite::Promise<void>> accepting;
+    std::vector<std::string> troubles;
+    bool failing = false;
     bool closed = false;
 
     // Keeps the keeper, the serving settings, the JSON codec and the loop everything runs on.
@@ -285,7 +323,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         return found == visitors.end() ? nullptr : found->second;
     }
 
-    // Waits for the next connection; each accepted one is welcomed and the wait starts again.
+    // Waits for the next connection; each accepted one is welcomed and the wait starts again. A
+    // failed wait (too many open files, a network gone for a moment) is told as a trouble and tried
+    // again a second later, rather than leaving a server that answers the beacon and takes nobody.
     void accepted() {
         const std::weak_ptr<Held> weak = weak_from_this();
 
@@ -296,12 +336,35 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
                                               if (!self || self->closed) return;
 
+                                              self->failing = false;
                                               self->welcomed(std::move(one));
                                               self->accepted();
                                           })
-                                          .recover([](const std::exception&) {});
+                                          .recover([weak](const std::exception& why) {
+                                              const std::shared_ptr<Held> self = weak.lock();
+
+                                              if (!self || self->closed) return;
+
+                                              // A run of failures is told once, not every second.
+                                              if (!std::exchange(self->failing, true))
+                                                  self->troubles.push_back(std::string{"The server stopped taking connections: "} +
+                                                                           why.what());
+
+                                              self->accepted_later();
+                                          });
 
         accepting.emplace(std::move(next));
+    }
+
+    // Waits a second after a failed wait for connections, then waits again.
+    void accepted_later() {
+        const std::weak_ptr<Held> weak = weak_from_this();
+
+        accepting.emplace(talcite::later(std::chrono::seconds{1}).on(loop).then([weak] {
+            const std::shared_ptr<Held> self = weak.lock();
+
+            if (self && !self->closed) self->accepted();
+        }));
     }
 
     // Ends a session: closes its channel and stream and forgets it.
@@ -328,10 +391,23 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         }));
     }
 
-    // Takes in a new connection, unless `most_visitors` sessions are already open, and waits for its
-    // greeting.
+    // Takes in a new connection and waits for its greeting, unless too many connections are still
+    // before their key agreement, in all or from this address (`most_strangers`); the guests that
+    // have agreed on a key are counted when they do (`shaken`). The greeting has one deadline for the
+    // whole of it, so a stranger sending a byte now and then cannot hold the place for hours.
     void welcomed(talcite::net::Stream stream) {
-        if (visitors.size() >= most_visitors) {
+        std::size_t strangers = 0;
+        std::size_t alike = 0;
+
+        for (const auto& [number, one] : visitors) {
+            if (one->channel.held()) continue;
+
+            ++strangers;
+
+            if (one->stream.peer().bytes() == stream.peer().bytes()) ++alike;
+        }
+
+        if (strangers >= most_strangers || alike >= most_strangers_from_one) {
             stream.close();
 
             return;
@@ -343,9 +419,22 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        stepped(number, greeted(stream, json, greeting_patience).on(loop).then([weak, number](Value hello) {
-            if (const std::shared_ptr<Held> self = weak.lock()) self->introduced(number, hello);
-        }));
+        stepped(number, greeted(stream, json, greeting_patience)
+                            .timeout(greeting_deadline)
+                            .on(loop)
+                            .then([weak, number](Value hello) {
+                                if (const std::shared_ptr<Held> self = weak.lock()) self->introduced(number, hello);
+                            }));
+    }
+
+    // How many guests have agreed on a key, leaving out the one with this number.
+    [[nodiscard]] std::size_t guests(int besides) const {
+        std::size_t made = 0;
+
+        for (const auto& [number, one] : visitors)
+            if (number != besides && one->channel.held()) ++made;
+
+        return made;
     }
 
     // A refusal before the key agreement: a plain-text frame with the reason, then the end.
@@ -443,9 +532,10 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         shaken(number, talcite::net::keyed(talcite::net::Side::answering, known->key, context_of(friend_label(id)), how.cipher));
     }
 
-    // The version in plain text, then the key agreement and the channel. A failed agreement on an
-    // invitation counts as an attempt.
-    void shaken(int number, std::shared_ptr<talcite::net::Handshake> shaking) {
+    // The version in plain text, then the key agreement and the channel. A failed agreement counts
+    // as an attempt only when this side answered the other's first message, which is when a guess of
+    // the word was spent; a guest that hung up or went quiet before that has guessed nothing.
+    void shaken(int number, std::shared_ptr<talcite::net::Handshake> given) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
         if (!one) return;
@@ -453,6 +543,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         const std::weak_ptr<Held> weak = weak_from_this();
         const talcite::net::Stream stream = one->stream;
         const talcite::Seam<talcite::CipherProvider> cipher = how.cipher;
+        const auto shaking = std::make_shared<Witnessed>(std::move(given));
 
         talcite::Promise<void> next =
             greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, greeting_patience)
@@ -463,6 +554,13 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
                     if (!self) return;
 
+                    // A full house: the guest agreed on a key, but there is no place for one more.
+                    if (self->guests(number) >= most_visitors) {
+                        channel.close();
+
+                        return self->dropped(number);
+                    }
+
                     if (const std::shared_ptr<Visitor> visitor = self->visitor(number)) {
                         visitor->channel = std::move(channel);
 
@@ -471,14 +569,14 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
                     self->listened(number);
                 })
-                .recover([weak, number](const std::exception&) {
+                .recover([weak, number, shaking](const std::exception&) {
                     const std::shared_ptr<Held> self = weak.lock();
 
                     if (!self) return;
 
                     const std::shared_ptr<Visitor> visitor = self->visitor(number);
 
-                    if (visitor && !visitor->channel.held()) self->mistrusted(*visitor);
+                    if (visitor && !visitor->channel.held() && shaking->answered()) self->mistrusted(*visitor);
 
                     self->dropped(number);
                 });
@@ -506,7 +604,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
         failed(*invitation, now());
         noted(*invitation, now(), one.person, "failed handshake");
-        keeper.touched();
+        keeper.invitation_touched(true);
     }
 
     // Waits for the next request on the session's channel, answers it and waits again; a session
@@ -594,7 +692,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         made.reaches = remembered({}, told_by(one.stream.peer(), head));
 
         noted(invitation, now(), one.person, "befriended");
-        keeper.touched();
+        keeper.invitation_touched(true);
         keeper.befriended(std::move(made));
 
         return replied(one, Object{{"n", echo}, {"half", Value{talcite::base64(mine)}}, {"reaches", listed(keeper.bearings().reaches)}});
@@ -735,7 +833,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
         // The person counts towards the invitation's limit of persons from the first forest on.
         charged(*invitation, one->person, 0, 0);
-        keeper.touched();
+        keeper.invitation_touched(true);
 
         const auto answer = [weak = weak_from_this(), number, echo]() -> talcite::Promise<void> {
             const std::shared_ptr<Held> self = weak.lock();
@@ -822,7 +920,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
                     started(*invitation, visitor->person, placed.shared.shown);
                     noted(*invitation, share::now(), visitor->person, talcite::fs::to_string(placed.shared.shown));
-                    self->keeper.touched();
+                    self->keeper.invitation_touched(true);
                 }
 
                 return talcite::fs::open(placed.where)
@@ -849,7 +947,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         // partly of the new content, so then "changed" goes instead of "done", and the taker does not
         // count this piece.
         if (at >= end) {
-            keeper.touched();
+            keeper.invitation_touched(false);
 
             const std::weak_ptr<Held> weak = weak_from_this();
 
@@ -877,7 +975,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                 invitation != nullptr ? continued(*invitation, one->person, share::now(), &shared.shown) : Verdict::revoked;
 
             if (verdict != Verdict::granted) {
-                keeper.touched();
+                keeper.invitation_touched(true);
 
                 return replied(*one, Object{{"n", echo}, {"refused", Value{std::string{word_of(verdict)}}}});
             }
@@ -939,6 +1037,9 @@ const talcite::net::Address& Server::mine() const { return held_->mine; }
 
 // The number of open sessions.
 std::size_t Server::visiting() const { return held_->visitors.size(); }
+
+// The troubles gathered since the last call; the list is emptied.
+std::vector<std::string> Server::troubles() { return std::exchange(held_->troubles, {}); }
 
 // Stops listening and ends every session; calling it again does nothing.
 void Server::close() {
