@@ -1846,6 +1846,24 @@ TRIAL("Screen: F7 makes a folder and the panel sees it") {
     pressed(one, talcite::ui::Code::escape);
     ought(one.modals()->current() == nullptr);
     ought(!stdfs::exists(where / "drugi"));
+
+    // Spaces at the end of a name are cut off, in every part of it, since Windows Explorer cannot
+    // handle such a name; a name of spaces alone makes nothing.
+    pressed(one, talcite::ui::Code::f7);
+    typed(one, "trzeci  /czwarty ");
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&where] { return stdfs::is_directory(where / "trzeci" / "czwarty"); }));
+    ought(!stdfs::exists(where / "trzeci  "));
+    ought(!stdfs::exists(where / "trzeci" / "czwarty "));
+
+    pressed(one, talcite::ui::Code::f7);
+    typed(one, "   ");
+    pressed(one, talcite::ui::Code::enter);
+
+    settled(loop);
+
+    ought(one.modals()->current() == nullptr);
 }
 
 TRIAL("Screen: F8 asks and deletes, No and Esc keep, on .. nothing") {

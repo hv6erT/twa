@@ -491,8 +491,40 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
         });
 }
 
+namespace {
+
+// A typed folder name without the spaces at the end of each of its parts: a name ending in a space
+// is one that Windows Explorer cannot open, rename or delete, and the space is almost always a slip
+// of the keyboard. A part that is only spaces stays empty, and a name with nothing left is no name.
+std::string unspaced(std::string_view typed) {
+    std::string made;
+    std::string part;
+
+    const auto ended = [&made, &part] {
+        while (!part.empty() && part.back() == ' ') part.pop_back();
+
+        made += part;
+        part.clear();
+    };
+
+    for (const char one : typed) {
+        if (one == '/' || one == '\\') {
+            ended();
+            made += one;
+        } else {
+            part += one;
+        }
+    }
+
+    ended();
+
+    return made;
+}
+
+}
+
 // F7: asks for the name of a new folder, relative to the active panel (an absolute one works too,
-// since `/` knows what to do with it).
+// since `/` knows what to do with it). The spaces at the end of a name are cut off (`unspaced`).
 void Panels::Menus::making(Panels& panels) {
     if (panels.active()->computer()) return;
 
@@ -506,10 +538,14 @@ void Panels::Menus::making(Panels& panels) {
 
         if (!one || !one->changed()) return false;
 
+        const std::string named = unspaced(one->value());
+
+        if (named.empty()) return false;
+
         // The field gives UTF-8, while a path built from a std::string under MSVC reads the bytes as
         // ANSI; without `from_string` a folder typed with non-ASCII letters would get a different
         // name than the one typed.
-        const std::filesystem::path where = panels.active()->where() / talcite::fs::from_string(one->value());
+        const std::filesystem::path where = panels.active()->where() / talcite::fs::from_string(named);
 
         panels.tend(talcite::fs::make_folder(where).here().recover(blamed(panels, "make", where)), where.parent_path());
 
