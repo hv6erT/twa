@@ -35,7 +35,8 @@ Libraries
   then what is ready, and what stays put. Each item says in a word how sure the plan is of it.
   Nothing moves before you agree. The same window shows the sources' answers coming in, the run,
   and its result with undo; on a screen of 30 rows or more, also the poster of the candidate under
-  the cursor. It can also write NFO files, posters and covers.
+  the cursor. It can also write NFO files, posters and covers. When no source knows an item, `=`
+  lets you enter what it is yourself (kind, title, year), and the library remembers the entry.
 - Undo (Ctrl+Z), redo (Ctrl+Y) and a per-library history with a return to any earlier state.
   Every step is written down before it happens, so after a crash or a power cut the history still
   knows what the interrupted run did, and it can be undone like any other. What tidying up takes

@@ -43,4 +43,10 @@ void completed(Card& into, const Card& from);
 
 [[nodiscard]] std::string plained(std::string_view title);
 
+inline constexpr std::string_view handmade_source = "entered";
+
+[[nodiscard]] Candidate handmade(Identity identity);
+
+[[nodiscard]] bool handmade(const Candidate& one);
+
 }

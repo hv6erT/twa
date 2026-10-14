@@ -720,7 +720,7 @@
     "whole": "Spuntare o togliere la spunta a tutto il gruppo",
     "leap": "Gruppo successivo o precedente",
     "shut": "Chiudi senza modifiche",
-    "planned": "  La finestra si apre subito. Mentre le fonti rispondono, una barra sopra l'elenco conta le risposte e le voci da decidere indicano l'interrogazione delle fonti; Interrompi o Esc smette di attendere e tiene ciò che è arrivato. Esegui lavora nella stessa finestra: una barra mostra l'avanzamento, Interrompi o Esc si ferma dopo la voce corrente e alla fine la finestra dà il risultato e propone Annulla la voce.\n\n  La finestra del piano divide le voci in gruppi. Prima vengono le voci da decidere: la riga dice perché ciascuna attende, e sotto stanno le sue scelte — i candidati, nessuno e un altro titolo (/). Le voci pronte vanno al loro posto; quelle con la destinazione occupata e le sconosciute restano dove sono; quelle in ordine non richiedono nulla. Su uno schermo di almeno 30 righe il pannello sotto l'elenco mostra anche la locandina del candidato sotto il cursore. Una libreria appena creata dal programma sta nella prima riga; le sue scelte sono le strutture, e un'altra ricomincia il riordino.\n\n  La colonna Certezza dice quanto il piano è sicuro di cosa sia una voce: piena — scelta a mano, oppure la voce porta essa stessa identificativi di database; alta — una fonte ha deciso, oppure il nome ha titolo e anno; media — corrispondono diversi candidati, oppure un nome da scena ha un anno; bassa — il miglior candidato corrisponde poco, oppure il nome ha solo il titolo; minima — non corrisponde nulla.\n\n  Portare in una libreria aggiunge due casi. Già nella libreria: lo stesso file, uguale per dimensione e contenuto, è già lì, quindi non si copia nulla; spostando, l'origine resta dov'era. Altra versione: la libreria ha lo stesso film in un altro file; attende tra le voci da decidere, e le sue scelte aggiungono il nuovo file accanto al vecchio con un'etichetta nel nome, come Heat (1995) - 1080p.mkv, lo mettono al posto del vecchio (il vecchio va nel cestino) oppure lo saltano.",
+    "planned": "  La finestra si apre subito. Mentre le fonti rispondono, una barra sopra l'elenco conta le risposte e le voci da decidere indicano l'interrogazione delle fonti; Interrompi o Esc smette di attendere e tiene ciò che è arrivato. Esegui lavora nella stessa finestra: una barra mostra l'avanzamento, Interrompi o Esc si ferma dopo la voce corrente e alla fine la finestra dà il risultato e propone Annulla la voce.\n\n  La finestra del piano divide le voci in gruppi. Prima vengono le voci da decidere: la riga dice perché ciascuna attende, e sotto stanno le sue scelte — i candidati, nessuno e un altro titolo (/). Le voci pronte vanno al loro posto; quelle con la destinazione occupata e le sconosciute restano dove sono; quelle in ordine non richiedono nulla. Su uno schermo di almeno 30 righe il pannello sotto l'elenco mostra anche la locandina del candidato sotto il cursore. Una libreria appena creata dal programma sta nella prima riga; le sue scelte sono le strutture, e un'altra ricomincia il riordino.\n\n  Quando nessuna fonte conosce una voce, inserisci tu che cos’è: = o «inseriscilo tu…» tra le sue scelte apre i campi per tipo, titolo e anno (in una biblioteca musicale l’artista e il titolo dell’album). La voce segue l’inserimento come un candidato, con un NFO di ciò che è stato inserito, e la biblioteca lo ricorda.\n\n  La colonna Certezza dice quanto il piano è sicuro di cosa sia una voce: piena — scelta a mano, oppure la voce porta essa stessa identificativi di database; alta — una fonte ha deciso, oppure il nome ha titolo e anno; media — corrispondono diversi candidati, oppure un nome da scena ha un anno; bassa — il miglior candidato corrisponde poco, oppure il nome ha solo il titolo; minima — non corrisponde nulla.\n\n  Portare in una libreria aggiunge due casi. Già nella libreria: lo stesso file, uguale per dimensione e contenuto, è già lì, quindi non si copia nulla; spostando, l'origine resta dov'era. Altra versione: la libreria ha lo stesso film in un altro file; attende tra le voci da decidere, e le sue scelte aggiungono il nuovo file accanto al vecchio con un'etichetta nel nome, come Heat (1995) - 1080p.mkv, lo mettono al posto del vecchio (il vecchio va nel cestino) oppure lo saltano.",
     "take": "Scegli il candidato",
     "aside": "Campo o pulsante successivo",
     "back_aside": "Campo o pulsante precedente",
@@ -1239,7 +1239,8 @@
       "replace": "al posto del vecchio",
       "replace_note": "il vecchio va nel cestino",
       "skip": "salta",
-      "skip_note": "non succede nulla"
+      "skip_note": "non succede nulla",
+      "own": "inseriscilo tu…"
     },
     "file": {
       "new": "(nuovo)",
@@ -1268,6 +1269,12 @@
       "about": "Questa cartella è appena diventata una libreria, e la sua struttura è un'ipotesi del programma. Un'altra struttura qui sotto ricomincia il riordino con essa.",
       "kept": "La libreria mantiene la struttura {}.",
       "again": "Il riordino ricomincia con la struttura {}."
+    },
+    "entered": "{} — inserito a mano",
+    "entering": {
+      "title": "titolo:",
+      "artist": "artista:",
+      "untitled": "Il titolo non può essere vuoto."
     }
   },
   "undo": {
@@ -1410,7 +1417,8 @@
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipedia",
-    "imdb": "IMDb"
+    "imdb": "IMDb",
+    "entered": "a mano"
   },
   "columns": {
     "name": "Nome",

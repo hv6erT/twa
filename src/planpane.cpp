@@ -198,7 +198,8 @@ void PlanPane::outlined_now(const shelf::Candidate* one, bool choice, bool widen
     Kept& kept = *kept_;
     const Lang& said = Lang::instance();
 
-    if (one == nullptr || !kept.search) {
+    // What the person entered by hand has no source to tell more.
+    if (one == nullptr || !kept.search || shelf::handmade(*one)) {
         kept.story->text(widening ? said.get("candidates", "widening") : std::string{" "});
 
         return;
@@ -258,7 +259,7 @@ void PlanPane::outlined_now(const shelf::Candidate* one, bool choice, bool widen
 void PlanPane::pictured_now(const shelf::Candidate* one, bool choice) {
     Kept& kept = *kept_;
 
-    if (one == nullptr || !roomy()) {
+    if (one == nullptr || !roomy() || shelf::handmade(*one)) {
         kept.poster->clear();
 
         return;

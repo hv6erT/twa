@@ -28,6 +28,7 @@
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
 #include "talcite/row.hpp"
+#include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "talcite/tick.hpp"
@@ -85,6 +86,9 @@ constexpr int lettering = 40;
 
 // The width of the year field of the search under the list.
 constexpr int yearly = 6;
+
+// The width of the artist field of an album entered by hand.
+constexpr int artistic = 24;
 
 // What the window is doing: waiting for the sources' answers, letting the person choose, carrying
 // out the choice, or telling how it went.
@@ -174,6 +178,15 @@ struct PlanDialog::Held {
     std::shared_ptr<talcite::ui::Field> title;
     std::shared_ptr<talcite::ui::Field> year;
     std::optional<std::size_t> searching;
+
+    // What an item is, entered by hand: the same kind of row, with the kind (a film or a series;
+    // in a music library an album with its artist), the title and the year.
+    std::shared_ptr<talcite::ui::Row> enterer;
+    std::shared_ptr<talcite::ui::Select> kind;
+    std::shared_ptr<talcite::ui::Field> named;
+    std::shared_ptr<talcite::ui::Field> dated;
+    std::shared_ptr<talcite::ui::Field> artist;
+    std::optional<std::size_t> entering;
 
     // A search on the pool, for another title or every source at once, and the item it is for.
     std::optional<talcite::Promise<void>> seeking;
@@ -473,6 +486,7 @@ struct PlanDialog::Held {
 
         switch (choice.pick) {
             case Pick::search: opened_search(item); return;
+            case Pick::own: opened_entry(item); return;
             case Pick::keep:
             case Pick::skip:
                 decisions->tick(item, false);
@@ -493,17 +507,23 @@ struct PlanDialog::Held {
             case Pick::none: break;
         }
 
+        followed_up(item, choice.pick == Pick::candidate ? std::optional{choice.index} : std::nullopt, line);
+    }
+
+    // Has the item follow one of the candidates it offers, or none of them, and computes the plan
+    // anew on the pool (with the series' years and episode titles from the source), the cursor going
+    // to `aim` after it.
+    void followed_up(std::size_t item, std::optional<std::size_t> candidate, Line aim) {
         shelf::Plan given = decisions->plan();
 
         given.placements[item].candidates = decisions->offered(item);
 
-        const std::optional<std::size_t> candidate = choice.pick == Pick::candidate ? std::optional{choice.index} : std::nullopt;
         const shelf::Search kept = search.value_or(shelf::Search{});
 
         recomputed(shelf::chosen(std::move(given), item, candidate).then([kept](shelf::Plan made) {
             return shelf::aired(std::move(made), kept, codecs::json());
         }),
-                   item, candidate.has_value(), line);
+                   item, candidate.has_value(), aim);
     }
 
     // Waits for a plan computed anew on the pool after a choice about `item`, then ticks the item or
@@ -537,6 +557,8 @@ struct PlanDialog::Held {
 
         const shelf::Identity wanted = wanted_for(decisions->plan().placements[item]);
 
+        closed_entry();
+
         searching = item;
         title->text(wanted.title);
         year->text(wanted.years.from ? std::to_string(*wanted.years.from) : std::string{});
@@ -553,6 +575,100 @@ struct PlanDialog::Held {
         if (slot->children().contains(seeker.get())) (void)slot->children().remove(seeker.get());
 
         table->focus();
+    }
+
+    // Opens the fields for what the item is, entered by hand, filled with what it is known as, and
+    // puts the cursor in the title.
+    void opened_entry(std::size_t item) {
+        if (!choosing_kind() || phase != Phase::choosing) return;
+
+        closed_search();
+
+        const shelf::Identity wanted = wanted_for(decisions->plan().placements[item]);
+
+        entering = item;
+        named->text(wanted.title);
+        dated->text(wanted.years.from ? std::to_string(*wanted.years.from) : std::string{});
+
+        if (artist) artist->text(wanted.by);
+
+        if (kind) kind->which(wanted.kind == shelf::Kind::series ? 1 : 0);
+
+        if (!slot->children().contains(enterer.get())) slot->children().add(enterer);
+
+        named->focus();
+    }
+
+    // Closes the fields of an entry by hand and gives the list the cursor back.
+    void closed_entry() {
+        entering.reset();
+
+        if (slot->children().contains(enterer.get())) (void)slot->children().remove(enterer.get());
+
+        table->focus();
+    }
+
+    // Takes what the fields say the item is: a candidate made of it (`shelf::handmade`) joins the
+    // list the item offers, or stands where the same entry already does, and the item follows it at
+    // once, as it would a candidate from a source. A title is needed; a year that is not a number
+    // stops with a sentence, an empty one means no year.
+    void typed_in() {
+        if (!entering || choosing) return;
+
+        const Lang& said = Lang::instance();
+        const std::size_t item = *entering;
+
+        shelf::Identity made;
+
+        made.title = named->text();
+
+        if (made.title.empty()) {
+            pane->said(said.get("plan", "entering", "untitled"));
+
+            return;
+        }
+
+        if (const std::string& text = dated->text(); !text.empty()) {
+            int number = 0;
+
+            const auto [end, why] = std::from_chars(text.data(), text.data() + text.size(), number);
+
+            if (why != std::errc{} || end != text.data() + text.size()) {
+                pane->said(said.get("candidates", "badyear"));
+
+                return;
+            }
+
+            made.years.from = number;
+        }
+
+        if (decisions->plan().library.realm == shelf::Realm::music) {
+            made.kind = shelf::Kind::album;
+            made.by = artist ? artist->text() : std::string{};
+        } else {
+            made.kind = kind && kind->which() == std::optional<std::size_t>{1} ? shelf::Kind::series : shelf::Kind::movie;
+        }
+
+        const shelf::Candidate by_hand = shelf::handmade(std::move(made));
+
+        std::vector<shelf::Ranked> list = decisions->offered(item);
+
+        const auto same = std::find_if(list.begin(), list.end(), [&by_hand](const shelf::Ranked& one) {
+            return keyed(one.candidate) == keyed(by_hand);
+        });
+
+        const auto at = static_cast<std::size_t>(same - list.begin());
+
+        if (same == list.end()) list.push_back(shelf::Ranked{by_hand, 1.0});
+
+        decisions->found(item, std::move(list));
+        closed_entry();
+
+        const Line aim{Kind::choice, decisions->group(item), item, at};
+
+        opened(item, aim);
+        followed_up(item, at, aim);
+        refreshed();
     }
 
     // Searches for another title from the fields, the kind from what the item is known as. A year
@@ -678,8 +794,8 @@ struct PlanDialog::Held {
     }
 
     // The keys of the list. Space ticks an item or takes a choice, Enter takes a choice or goes to an
-    // item's choices, the arrows fold and unfold, `/` searches another title, `+` and `-` tick and
-    // untick a whole group, Ctrl with an arrow leaps between groups.
+    // item's choices, the arrows fold and unfold, `/` searches another title, `=` enters what the item
+    // is by hand, `+` and `-` tick and untick a whole group, Ctrl with an arrow leaps between groups.
     bool keyed_in(const talcite::ui::KeyEvent& what) {
         const std::optional<Line> line = current();
 
@@ -690,7 +806,8 @@ struct PlanDialog::Held {
         if (phase != Phase::choosing) {
             const char32_t letter = what.key().letter();
 
-            if (what.key().code() == talcite::ui::Code::enter || letter == U' ' || letter == U'/' || letter == U'+' || letter == U'-')
+            if (what.key().code() == talcite::ui::Code::enter || letter == U' ' || letter == U'/' || letter == U'=' || letter == U'+' ||
+                letter == U'-')
                 return true;
 
             if (what.key().code() != talcite::ui::Code::left && what.key().code() != talcite::ui::Code::right) return false;
@@ -708,7 +825,7 @@ struct PlanDialog::Held {
             }
 
             if (what.key().code() == talcite::ui::Code::left || what.key().code() == talcite::ui::Code::right || letter == U'/' ||
-                letter == U'+' || letter == U'-')
+                letter == U'=' || letter == U'+' || letter == U'-')
                 return true;
 
             return false;
@@ -763,6 +880,14 @@ struct PlanDialog::Held {
             const shelf::Placement* one = line->kind != Kind::group ? &decisions->plan().placements[line->item] : nullptr;
 
             if (one != nullptr && choosy(line->item) && !one->twin && !one->rival) opened_search(line->item);
+
+            return true;
+        }
+
+        if (letter == U'=') {
+            const shelf::Placement* one = line->kind != Kind::group ? &decisions->plan().placements[line->item] : nullptr;
+
+            if (one != nullptr && choosy(line->item) && !one->twin && !one->rival) opened_entry(line->item);
 
             return true;
         }
@@ -1064,6 +1189,25 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     kept.seeker->children().add(kept.year);
     kept.slot = std::make_shared<talcite::ui::Column>();
 
+    // In a film library the kind is a film or a series; in a music library an album, with its artist.
+    kept.named = std::make_shared<talcite::ui::Field>(lettering);
+    kept.dated = std::make_shared<talcite::ui::Field>(yearly);
+    kept.enterer = std::make_shared<talcite::ui::Row>(1);
+
+    if (plan.library.realm == shelf::Realm::music) {
+        kept.artist = std::make_shared<talcite::ui::Field>(artistic);
+        kept.enterer->children().add(std::make_shared<talcite::ui::Span>(said.get("plan", "entering", "artist")));
+        kept.enterer->children().add(kept.artist);
+    } else {
+        kept.kind = std::make_shared<talcite::ui::Select>(std::vector<std::string>{said.get("kind", "movie"), said.get("kind", "series")});
+        kept.enterer->children().add(kept.kind);
+    }
+
+    kept.enterer->children().add(std::make_shared<talcite::ui::Span>(said.get("plan", "entering", "title")));
+    kept.enterer->children().add(kept.named);
+    kept.enterer->children().add(std::make_shared<talcite::ui::Span>(said.get("candidates", "year")));
+    kept.enterer->children().add(kept.dated);
+
     kept.troubles = std::make_shared<talcite::ui::Column>();
     kept.banner = std::make_shared<talcite::ui::Column>();
     kept.pictures = std::make_shared<talcite::ui::Column>();
@@ -1077,7 +1221,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     const Held* mine = &kept;
 
     const auto box = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
-        const int below = 1 + mine->pane->rows() + (mine->posters ? 1 : 0) + (mine->searching ? 1 : 0);
+        const int below = 1 + mine->pane->rows() + (mine->posters ? 1 : 0) + (mine->searching || mine->entering ? 1 : 0);
         const auto rows = static_cast<int>(std::min<std::size_t>(1 + mine->lines->steady() + mine->reach(), INT32_MAX));
         const int most = std::max(room.high - below, 0);
 
@@ -1100,9 +1244,10 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
 
     pane->children().add(kept.pane);
 
-    // The fields for another title take their row only while they are in use.
+    // The fields for another title, or for an entry by hand, take their row only while they are in
+    // use.
     const auto seeking = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
-        return mine->searching ? talcite::ui::Size{room.wide, std::min(1, room.high)} : talcite::ui::Size{};
+        return mine->searching || mine->entering ? talcite::ui::Size{room.wide, std::min(1, room.high)} : talcite::ui::Size{};
     });
 
     seeking->children().add(kept.slot);
@@ -1156,6 +1301,27 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
             if (what.key().code() != talcite::ui::Code::escape) return false;
 
             kept_->closed_search();
+
+            return true;
+        });
+
+    // Enter in a field of an entry by hand takes it; Esc there closes the fields.
+    (void)kept.enterer->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+        kept_->typed_in();
+
+        return true;
+    });
+
+    std::vector<std::shared_ptr<talcite::ui::Node>> entries{kept.named, kept.dated};
+
+    if (kept.artist) entries.push_back(kept.artist);
+    if (kept.kind) entries.push_back(kept.kind);
+
+    for (const std::shared_ptr<talcite::ui::Node>& field : entries)
+        (void)field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+            if (what.key().code() != talcite::ui::Code::escape) return false;
+
+            kept_->closed_entry();
 
             return true;
         });
@@ -1246,6 +1412,7 @@ void PlanDialog::running(std::shared_ptr<shelf::Tally> tally, std::shared_ptr<co
     mine.phase = Phase::running;
     mine.tally = std::move(tally);
     mine.closed_search();
+    mine.closed_entry();
     mine.barred(covered ? "covering" : "readying", std::move(over), Lang::instance().get(branch(mine.cause), "carrying"));
     mine.aborting();
     mine.rebuilt(mine.current());

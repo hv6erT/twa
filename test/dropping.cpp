@@ -1204,9 +1204,10 @@ TRIAL("Drop in: the window has its own groups, ticks all but clashes, and offers
     ought(row(seen, "○ Gorączka (1995)").find("low") != std::string::npos);
     ought(anywhere(seen, "○ none of them"));
     ought(anywhere(seen, "· another title…"));
+    ought(anywhere(seen, "· enter it yourself…"));
 
     // Past the choices to the heading of what lands in place, open it, and down to the folder.
-    for (int step = 0; step < 4; ++step) ought(pressed(top, talcite::ui::Code::down));
+    for (int step = 0; step < 5; ++step) ought(pressed(top, talcite::ui::Code::down));
 
     ought(pressed(top, talcite::ui::Code::right));
     ought(pressed(top, talcite::ui::Code::down));

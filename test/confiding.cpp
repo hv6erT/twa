@@ -290,6 +290,11 @@ TRIAL("Plan: the window fits in 80 columns in every language") {
 
             const talcite::View shown = top.render({{0, 0}, {80, 24}});
 
+            // The list may be longer than the room: its end is looked at too.
+            (void)pressed(top, talcite::ui::Code::end);
+
+            const talcite::View ended = top.render({{0, 0}, {80, 24}});
+
             std::vector<std::string> wanted{
                 filled(said.get("plan", "decide"), {"1", "1"}),
                 filled(said.get("plan", "certain"), {"1"}),
@@ -306,7 +311,7 @@ TRIAL("Plan: the window fits in 80 columns in every language") {
             for (const std::string& one : labels(*window)) wanted.push_back(one);
 
             for (const std::string& each : wanted)
-                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+                if (!anywhere(shown, each) && !anywhere(ended, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
         }
     }
 

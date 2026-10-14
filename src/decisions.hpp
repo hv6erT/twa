@@ -17,7 +17,7 @@ enum class Group : std::uint8_t { decide, ready, clashing, unknown, present, tid
 inline constexpr std::array<Group, 6> groups{Group::decide, Group::ready, Group::clashing,
                                              Group::unknown, Group::present, Group::tidy};
 
-enum class Pick : std::uint8_t { candidate, none, search, keep, bin, version, replace, skip };
+enum class Pick : std::uint8_t { candidate, none, search, own, keep, bin, version, replace, skip };
 
 struct Choice {
     Pick pick = Pick::candidate;

@@ -347,9 +347,10 @@ TRIAL("Plan decisions: the counts follow ticks, a whole group and a plan compute
     same(decisions.undecided(), std::size_t{3});
     same(decisions.waiting(), std::size_t{3});
 
-    // Two candidates and "none of them"; without sources no other title.
-    same(decisions.reach(), std::size_t{3});
-    ought(decisions.choices(0) == std::vector<Choice>({Choice{Pick::candidate, 0}, Choice{Pick::candidate, 1}, Choice{Pick::none}}));
+    // Two candidates, "none of them" and the entry by hand; without sources no other title.
+    same(decisions.reach(), std::size_t{4});
+    ought(decisions.choices(0) == std::vector<Choice>({Choice{Pick::candidate, 0}, Choice{Pick::candidate, 1}, Choice{Pick::none},
+                                                       Choice{Pick::own}}));
 
     decisions.tick(0, true);
 
@@ -378,8 +379,8 @@ TRIAL("Plan decisions: the counts follow ticks, a whole group and a plan compute
     decisions.found(2, found);
 
     ought(decisions.found(2));
-    same(decisions.choices_many(2), std::size_t{6});
-    same(decisions.reach(), std::size_t{6});
+    same(decisions.choices_many(2), std::size_t{7});
+    same(decisions.reach(), std::size_t{7});
 
     // A plan computed anew after a choice: the item is ticked and decided, the found list goes.
     Plan again = decisions.plan();
@@ -392,7 +393,7 @@ TRIAL("Plan decisions: the counts follow ticks, a whole group and a plan compute
     ought(!decisions.found(2));
     ought(decisions.ticked(2));
     ought(decisions.settled(2));
-    same(decisions.reach(), std::size_t{3});
+    same(decisions.reach(), std::size_t{4});
     same(decisions.undecided(), std::size_t{0});
 }
 

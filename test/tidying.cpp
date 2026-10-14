@@ -195,8 +195,12 @@ TRIAL("Plan: the window groups items, decisions first, and the pane follows the 
     ought(row(seen, "[ ] zodiac.mkv").find("low") != std::string::npos);
     ought(row(seen, "gladiator.mkv").find("high") != std::string::npos);
 
-    // Down to the ready group's heading, whose meaning the pane tells, and open it: the two certain
-    // items, ticked.
+    // Without candidates and sources the waiting item has one choice: to be entered by hand.
+    ought(anywhere(seen, "· enter it yourself…"));
+
+    // Past that choice, down to the ready group's heading, whose meaning the pane tells, and open
+    // it: the two certain items, ticked.
+    ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::down));
     ought(anywhere(stage.seen(), "They go to their places when carried out."));
     ought(pressed(stage, talcite::ui::Code::right));
@@ -303,7 +307,8 @@ TRIAL("Plan: the boxes pick items, and chosen returns the ticked ones as certain
     ought(pressed(stage, U' '));
     ought(button(*stage.window, "Carry out 3") != nullptr);
 
-    // Open the ready group and untick Heat.
+    // Past the waiting item's only choice, open the ready group and untick Heat.
+    ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::right));
     ought(pressed(stage, talcite::ui::Code::down));
@@ -332,6 +337,8 @@ TRIAL("Plan: the boxes pick items, and chosen returns the ticked ones as certain
 TRIAL("Plan: nothing ticked disables the button, and Esc means no choice") {
     Stage stage{drawn()};
 
+    // Past the waiting item's only choice to the ready group.
+    ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, U'-'));
 

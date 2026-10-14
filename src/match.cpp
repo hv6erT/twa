@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -377,6 +378,7 @@ bool assured(const Ranked& best) { return best.score >= enough - slack && best.c
 // never reaches full, which only a person or the item's own database ids give (`confidence` of a
 // placement).
 Confidence confidence(const Ranked& one) {
+    if (handmade(one.candidate)) return Confidence::full;
     if (assured(one)) return Confidence::high;
     if (one.score >= likely - slack) return Confidence::medium;
     if (one.score >= faint - slack) return Confidence::low;
@@ -560,5 +562,38 @@ std::string plained(std::string_view title) {
 
     return made;
 }
+
+// A candidate the person entered by hand: what they typed (the kind, the title, the year, an album's
+// artist) and nothing else, from the source `handmade_source` ("entered"), which no search asks. Its
+// id comes from what was typed (FNV-1a over the kind, title, year and artist), so the same entry
+// gives the same key in the match memory the next time the library is tidied.
+Candidate handmade(Identity identity) {
+    std::string text = std::to_string(static_cast<int>(identity.kind)) + '\n' + identity.title + '\n' +
+                       (identity.years.from ? std::to_string(*identity.years.from) : std::string{}) + '\n' + identity.by;
+
+    std::uint64_t hash = 14695981039346656037ULL;
+
+    for (const char one : text) {
+        hash ^= static_cast<unsigned char>(one);
+        hash *= 1099511628211ULL;
+    }
+
+    constexpr const char* digits = "0123456789abcdef";
+
+    std::string id;
+
+    for (int shift = 60; shift >= 0; shift -= 4) id += digits[(hash >> shift) & 0xf];
+
+    Candidate made;
+
+    made.source = std::string{handmade_source};
+    made.id = std::move(id);
+    made.card.identity = std::move(identity);
+
+    return made;
+}
+
+// Whether the candidate was entered by hand.
+bool handmade(const Candidate& one) { return one.source == handmade_source; }
 
 }

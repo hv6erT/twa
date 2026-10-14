@@ -273,6 +273,10 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
 
     if (one.chosen.has_value() && *one.chosen < one.candidates.size()) {
         const shelf::Ranked& picked = one.candidates[*one.chosen];
+
+        // What the person entered by hand comes from no source.
+        if (shelf::handmade(picked.candidate)) return filled(said.get("plan", "entered"), {named(picked.candidate)});
+
         const std::string whence = whence_of(picked.candidate, said);
 
         return filled(said.get("plan", one.confirmed ? "picked" : "matched"), {named(picked.candidate), whence});
@@ -658,7 +662,9 @@ talcite::ui::TableRow chose_row(const Looks& looks, std::size_t item, Choice cho
     const Decisions& decisions = looks.decisions;
     const shelf::Placement& one = decisions.plan().placements[item];
 
-    const std::string mark = choice.pick == Pick::search ? "    · " : decisions.taken(item, choice) ? "    ● " : "    ○ ";
+    const std::string mark = choice.pick == Pick::search || choice.pick == Pick::own ? "    · "
+                             : decisions.taken(item, choice)                         ? "    ● "
+                                                                                     : "    ○ ";
 
     const auto chose = [&said](const char* key) { return said.get("plan", "choice", key); };
 
@@ -696,6 +702,8 @@ talcite::ui::TableRow chose_row(const Looks& looks, std::size_t item, Choice cho
             return {talcite::ui::TableCell{mark + chose("none"), {}}, talcite::ui::TableCell{chose("stays"), {}}, talcite::ui::TableCell{}};
         case Pick::search:
             return {talcite::ui::TableCell{mark + chose("search"), {}}, talcite::ui::TableCell{"/", {}}, talcite::ui::TableCell{}};
+        case Pick::own:
+            return {talcite::ui::TableCell{mark + chose("own"), {}}, talcite::ui::TableCell{"=", {}}, talcite::ui::TableCell{}};
         case Pick::keep:
             return {talcite::ui::TableCell{mark + chose("stays"), {}}, talcite::ui::TableCell{}, talcite::ui::TableCell{}};
         case Pick::bin:
@@ -874,6 +882,8 @@ std::string about_of(const Looks& looks, const Line& line) {
 
     if (line.kind == Kind::choice && line.index < looks.choices.size() && looks.choices[line.index].pick == Pick::candidate) {
         const shelf::Candidate& candidate = looks.decisions.offered(line.item)[looks.choices[line.index].index].candidate;
+
+        if (shelf::handmade(candidate)) return filled(said.get("plan", "entered"), {named(candidate)});
 
         return filled(said.get("plan", "matched"), {named(candidate), whence_of(candidate, said)});
     }

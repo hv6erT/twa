@@ -97,8 +97,8 @@ const std::vector<shelf::Ranked>& Decisions::offered(std::size_t item) const {
 }
 
 // Whether the item has choices: a copy when tidying (stay or go to the trash), another version
-// (beside, in its place, or skip), and any recognized or unknown thing with candidates or with
-// sources to search. A clash and a copy the library already holds have none. Whether the window
+// (beside, in its place, or skip), and any recognized or unknown thing, since what it is can always
+// be entered by hand. A clash and a copy the library already holds have none. Whether the window
 // lets the person choose just now is the window's to know.
 bool Decisions::choosy(std::size_t item) const {
     if (!choosing()) return false;
@@ -110,9 +110,7 @@ bool Decisions::choosy(std::size_t item) const {
 
     if (one.twin) return plan_.cause == shelf::Cause::tidy;
 
-    if (one.rival) return true;
-
-    return !offered(item).empty() || searchable();
+    return true;
 }
 
 // Hands the choices of an item to `take`, in the order they stand under it: the only place that
@@ -142,6 +140,8 @@ template <typename Take> void Decisions::each_choice(std::size_t item, Take take
     if (many > 0) take(Choice{Pick::none});
 
     if (searchable()) take(Choice{Pick::search});
+
+    take(Choice{Pick::own});
 }
 
 // The choices of an item, in the order they stand under it; none for an item without choices.
@@ -180,7 +180,8 @@ bool Decisions::taken(std::size_t item, Choice choice) const {
             return keyed(offer) == followed || std::find(offer.also.begin(), offer.also.end(), followed) != offer.also.end();
         }
         case Pick::none: return !verdicts_[item].found && one.confirmed && !follows && !one.candidates.empty();
-        case Pick::search: return false;
+        case Pick::search:
+        case Pick::own: return false;
         case Pick::keep: return !tick;
         case Pick::bin: return tick;
         case Pick::version: return tick && one.rivalry == shelf::Rivalry::version;

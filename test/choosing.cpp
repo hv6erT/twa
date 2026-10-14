@@ -755,8 +755,8 @@ TRIAL("Plan: walking a long plan keeps the list in place and opens choices under
         return std::nullopt;
     };
 
-    // Each item has two candidates and none of them under it: four rows a step.
-    for (int step = 0; step < 40; ++step) ought(pressed(stage, talcite::ui::Code::down));
+    // Each item has two candidates, none of them and the entry by hand under it: five rows a step.
+    for (int step = 0; step < 50; ++step) ought(pressed(stage, talcite::ui::Code::down));
 
     const talcite::View down = stage.seen();
     const std::optional<int> nine = line_of(down, "p09.mkv");
@@ -772,7 +772,7 @@ TRIAL("Plan: walking a long plan keeps the list in place and opens choices under
 
     same(line_of(up, "p09.mkv"), nine);
     same(line_of(up, "○ Solaris (1972)"), std::optional<int>{*nine + 1});
-    same(line_of(up, "p10.mkv"), std::optional<int>{*nine + 4});
+    same(line_of(up, "p10.mkv"), std::optional<int>{*nine + 5});
 }
 
 // On the choices that are not candidates (none of them, another title) the pane still tells about
@@ -1561,4 +1561,172 @@ TRIAL("Candidates: a handshake refusal for a poster names the server") {
 
     ought(shows(loop, stage, "does not belong to obrazy.test"));
     ought(!pictured(*window));
+}
+
+// When no source knows an item, the person says what it is: `=` opens the fields under the list,
+// filled with what the item is known as; Enter takes the entry as the item's candidate, which it
+// follows at once. Carried out, the film goes under the entered title and year with an NFO of them,
+// and the match memory keeps the entry under the source "entered", so the next tidying knows it.
+TRIAL("Tidy up: what no source knows is entered by hand, followed and remembered") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-wybor-recznie");
+
+    std::ofstream{where / "nagranie.mkv"} << "wideo";
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, {}};
+
+    one.visit(one.left(), where);
+
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "To decide: 1 of 1"); }));
+
+    // Without sources the only choice is the entry by hand.
+    const talcite::View before = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(before, "· enter it yourself…"));
+    ought(!anywhere(before, "another title"));
+
+    ought(pressed(one, U'='));
+
+    const talcite::View fields = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(fields, "title:"));
+    ought(anywhere(fields, "Movie"));
+
+    // The title as it is known goes, the entered one comes; the year is empty and gets one.
+    for (int at = 0; at < 20; ++at) (void)pressed(one, talcite::ui::Code::backspace);
+
+    typed(one, "Wesele");
+
+    ought(pressed(one, talcite::ui::Code::tab));
+
+    for (int at = 0; at < 6; ++at) (void)pressed(one, talcite::ui::Code::backspace);
+
+    typed(one, "2004");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "To decide: 0 of 1"); }));
+
+    const talcite::View chosen = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(chosen, "● Wesele (2004)"));
+    ought(row(chosen, "[x] nagranie.mkv").find(native("Wesele (2004)/")) != std::string::npos);
+    ought(row(chosen, "[x] nagranie.mkv").find("full") != std::string::npos);
+
+    ought(pressed(one, talcite::ui::Code::left));
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "Wesele (2004) — entered by hand"));
+
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).mkv"); }));
+    ought(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).nfo"); }));
+
+    const std::string written = remembered(where);
+
+    ought(written.find("\"chosen\": \"entered:") != std::string::npos);
+    ought(written.find("\"Wesele\"") != std::string::npos);
+
+    one.modals()->close();
+
+    ought(stored(loop, settings));
+}
+
+// The entry by hand takes its kind: in a film library a film or, chosen with the arrow, a series;
+// in a music library an album, with its artist in a field of its own. Esc in the fields closes them
+// and gives the list back.
+TRIAL("Plan: an entry by hand is a series in a film library, an album with its artist in a music one") {
+    talcite::Loop loop;
+
+    {
+        const stdfs::path root = nooked("twa-wybor-recznie-serial");
+
+        Planning stage{drawn(root), searched({})};
+
+        ought(pressed(stage, U'='));
+        ought(anywhere(stage.seen(), "Movie"));
+
+        // Esc closes the fields; = opens them again, Shift+Tab from the title goes to the kind, where
+        // the arrow right makes it a series, and Tab goes back to the title, where Enter takes it.
+        ought(pressed(stage, talcite::ui::Code::escape));
+        ought(!anywhere(stage.seen(), "title:"));
+        ought(stage.modals->current() == stage.window.get());
+
+        ought(pressed(stage, U'='));
+        ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+        ought(pressed(stage, talcite::ui::Code::right));
+        ought(anywhere(stage.seen(), "Series"));
+        ought(pressed(stage, talcite::ui::Code::tab));
+        ought(pressed(stage, talcite::ui::Code::enter));
+
+        ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To decide: 0 of 1"); }));
+
+        const Placement& one = stage.window->plan().placements.front();
+
+        ought(one.chosen.has_value() && *one.chosen < one.candidates.size());
+
+        if (one.chosen && *one.chosen < one.candidates.size()) {
+            const Candidate& taken = one.candidates[*one.chosen].candidate;
+
+            ought(handmade(taken));
+            ought(taken.card.identity.kind == Kind::series);
+            same(taken.card.identity.title, std::string{"Solaris"});
+        }
+    }
+
+    {
+        const stdfs::path root = nooked("twa-wybor-recznie-album");
+
+        Plan made;
+
+        made.library = Library{root, Layout::jellyfin, Realm::music};
+
+        Placement album;
+
+        album.from = "Nagrania";
+        album.recognition = Recognition{};
+        album.recognition->identity.kind = Kind::album;
+        album.recognition->identity.title = "Nagrania";
+        album.recognition->certainty = Certainty::low;
+        album.standing = Standing::doubtful;
+
+        made.placements = {album};
+
+        Planning stage{std::move(made), searched({})};
+
+        ought(pressed(stage, U'='));
+
+        const talcite::View fields = stage.seen();
+
+        ought(anywhere(fields, "artist:"));
+        ought(!anywhere(fields, "Movie"));
+
+        // From the title back to the artist, and in.
+        ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+
+        typed(stage, "Czesław Niemen");
+
+        ought(pressed(stage, talcite::ui::Code::enter));
+        ought(awaited(loop, [&stage] {
+            const Placement& one = stage.window->plan().placements.front();
+
+            return one.chosen.has_value();
+        }));
+
+        const Placement& one = stage.window->plan().placements.front();
+
+        if (one.chosen && *one.chosen < one.candidates.size()) {
+            const Candidate& taken = one.candidates[*one.chosen].candidate;
+
+            ought(taken.card.identity.kind == Kind::album);
+            same(taken.card.identity.by, std::string{"Czesław Niemen"});
+            same(taken.card.identity.title, std::string{"Nagrania"});
+        }
+    }
 }

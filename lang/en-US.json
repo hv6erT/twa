@@ -714,7 +714,7 @@
     "whole": "Tick or untick the whole group",
     "leap": "Next or previous group",
     "shut": "Close without changes",
-    "planned": "  The window opens at once. While the sources answer, a bar above the list counts the answers and the items to decide say they are asking the sources; Abort or Esc stops waiting and keeps what has come. Carry out works in the same window: a bar shows the run, Abort or Esc stops after the current item, and at the end the window tells the result and offers Undo entry.\n\n  The plan window sorts the items into groups. First come the items to decide: the row says why each waits, and its choices stand under it — the candidates, none of them, and another title (/). Ready items go to their places; items whose target is taken and unknown ones stay where they are; items in order need nothing. On a screen of at least 30 rows the pane under the list also shows the poster of the candidate under the cursor. A library the program has just founded stands as the first row; its choices are the layouts, and another one starts tidying up anew.\n\n  The Confidence column says how sure the plan is of what an item is: full — chosen by hand, or the item carries database ids itself; high — a source decided, or the name has a title and a year; medium — several candidates fit, or a scene name has a year; low — the best candidate fits poorly, or the name has only a title; minimal — nothing fits.\n\n  Dropping into a library brings two more cases. Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied; when moving, the source stays where it was. Another version: the library has the same film in a different file; it waits among the items to decide, and its choices add the new file beside the old one with a label in its name, such as Heat (1995) - 1080p.mkv, put it in the old one's place (the old one goes to the trash), or skip it.",
+    "planned": "  The window opens at once. While the sources answer, a bar above the list counts the answers and the items to decide say they are asking the sources; Abort or Esc stops waiting and keeps what has come. Carry out works in the same window: a bar shows the run, Abort or Esc stops after the current item, and at the end the window tells the result and offers Undo entry.\n\n  The plan window sorts the items into groups. First come the items to decide: the row says why each waits, and its choices stand under it — the candidates, none of them, and another title (/). Ready items go to their places; items whose target is taken and unknown ones stay where they are; items in order need nothing. On a screen of at least 30 rows the pane under the list also shows the poster of the candidate under the cursor. A library the program has just founded stands as the first row; its choices are the layouts, and another one starts tidying up anew.\n\n  When no source knows an item, enter what it is yourself: = or “enter it yourself…” among its choices opens fields for the kind, the title and the year (in a music library the artist and the title of the album). The item follows the entry like a candidate, with an NFO of what was entered, and the library remembers it.\n\n  The Confidence column says how sure the plan is of what an item is: full — chosen by hand, or the item carries database ids itself; high — a source decided, or the name has a title and a year; medium — several candidates fit, or a scene name has a year; low — the best candidate fits poorly, or the name has only a title; minimal — nothing fits.\n\n  Dropping into a library brings two more cases. Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied; when moving, the source stays where it was. Another version: the library has the same film in a different file; it waits among the items to decide, and its choices add the new file beside the old one with a label in its name, such as Heat (1995) - 1080p.mkv, put it in the old one's place (the old one goes to the trash), or skip it.",
     "take": "Pick the candidate",
     "aside": "Next field or button",
     "back_aside": "Previous field or button",
@@ -1227,7 +1227,8 @@
       "replace": "in place of the old one",
       "replace_note": "the old one goes to the trash",
       "skip": "skip",
-      "skip_note": "nothing happens"
+      "skip_note": "nothing happens",
+      "own": "enter it yourself…"
     },
     "file": {
       "new": "(new)",
@@ -1255,6 +1256,12 @@
       "about": "This folder became a library just now, and its layout is the program's guess. Another layout below starts tidying up anew with it.",
       "kept": "The library keeps the layout {}.",
       "again": "Tidying up starts anew with the layout {}."
+    },
+    "entered": "{} — entered by hand",
+    "entering": {
+      "title": "title:",
+      "artist": "artist:",
+      "untitled": "The title cannot be empty."
     }
   },
   "undo": {
@@ -1394,7 +1401,8 @@
     "coverart": "Cover Art Archive",
     "listenbrainz": "ListenBrainz",
     "wikipedia": "Wikipedia",
-    "imdb": "IMDb"
+    "imdb": "IMDb",
+    "entered": "by hand"
   },
   "columns": {
     "name": "Name",
