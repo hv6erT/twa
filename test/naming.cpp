@@ -1222,6 +1222,7 @@ TRIAL("Loop: the sources do not touch the disk directly, except the listed files
         {"aired.cpp", "the memory of aired episodes reads and writes only on the pool; writes go through Rewrite"},
         {"matches.cpp", "the match memory and file stamps read and write only on the pool; writes go through Rewrite"},
         {"carry.cpp", "the room check reads the disk only on the pool; writes go through talcite::fs"},
+        {"episodes.cpp", "the episodes of a series are read only on the pool and nothing is written"},
         {"journal.cpp", "intents and the settling of open entries read the disk only on the pool and write nothing"},
         {"library.cpp", "finding `.twa` and reading library.json run only on the pool; writes go through Rewrite"},
         {"steps.cpp", "a step looks at its place and names a refusal only on the pool; writes go through talcite::fs"},

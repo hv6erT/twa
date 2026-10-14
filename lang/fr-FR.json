@@ -1108,7 +1108,20 @@
       "description": "Description",
       "people": "Personnes",
       "ids": "Identifiants"
+    },
+    "episodes": {
+      "text": "Épisodes...",
+      "key": "i"
     }
+  },
+  "episodes": {
+    "title": "Épisodes : {}",
+    "hint": "Entrée modifie le titre de l'épisode ; dans le champ, Entrée le valide et passe au suivant, Échap le laisse tel quel.",
+    "reading": "Lecture des épisodes…",
+    "none": "Ce dossier de série ne contient aucun épisode.",
+    "writing": "Écriture des épisodes…",
+    "discard": "Abandonner les titres modifiés ?",
+    "missed": "{} n'a pas été écrit : {}"
   },
   "identity": {
     "window": "Reconnaître comme",

@@ -44,7 +44,8 @@ Libraries
   away goes to the library's trash and stays there for the trash period: 30 days unless Options
   or the library itself say otherwise.
 - The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover, or takes one from a
-  picture file on the disk.
+  picture file on the disk. The card of a series lists its episodes (Episodes...), where their
+  titles are corrected one after another and written to their NFO files at once.
 - In a library the panel sorts by every column it shows: title, year, genre, running time, age
   rating and the state of the item, as well as name, size and time (a click on the header or the
   Sort order window). Names and titles follow the alphabet of the program's language: in Polish

@@ -115,4 +115,12 @@ struct Inspection {
 
 [[nodiscard]] talcite::Promise<std::uintmax_t> weighed(const std::filesystem::path& folder);
 
+struct Episode {
+    std::filesystem::path video;
+    std::filesystem::path nfo;
+    Identity identity;
+};
+
+[[nodiscard]] talcite::Promise<std::vector<Episode>> episodes(Item series, Library on, codecs::Readers readers);
+
 }

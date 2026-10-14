@@ -1101,7 +1101,20 @@
       "description": "Beschrijving",
       "people": "Personen",
       "ids": "Identificatoren"
+    },
+    "episodes": {
+      "text": "Afleveringen...",
+      "key": "f"
     }
+  },
+  "episodes": {
+    "title": "Afleveringen: {}",
+    "hint": "Enter wijzigt de titel van de aflevering; in het veld neemt Enter hem over en gaat naar de volgende, Esc laat hem zoals hij was.",
+    "reading": "Afleveringen lezen…",
+    "none": "Deze seriemap bevat geen afleveringen.",
+    "writing": "Afleveringen schrijven…",
+    "discard": "Gewijzigde titels verwerpen?",
+    "missed": "{} is niet geschreven: {}"
   },
   "identity": {
     "window": "Herkennen als",

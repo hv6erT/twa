@@ -1108,7 +1108,20 @@
       "description": "Descrizione",
       "people": "Persone",
       "ids": "Identificatori"
+    },
+    "episodes": {
+      "text": "Episodi...",
+      "key": "E"
     }
+  },
+  "episodes": {
+    "title": "Episodi: {}",
+    "hint": "Invio cambia il titolo dell'episodio; nel campo Invio lo accetta e passa al successivo, Esc lo lascia com'era.",
+    "reading": "Lettura degli episodi…",
+    "none": "Questa cartella della serie non contiene episodi.",
+    "writing": "Scrittura degli episodi…",
+    "discard": "Scartare i titoli modificati?",
+    "missed": "{} non è stato scritto: {}"
   },
   "identity": {
     "window": "Identifica come",

@@ -1101,7 +1101,20 @@
       "description": "Beschreibung",
       "people": "Personen",
       "ids": "Kennungen"
+    },
+    "episodes": {
+      "text": "Episoden...",
+      "key": "E"
     }
+  },
+  "episodes": {
+    "title": "Episoden: {}",
+    "hint": "Enter ändert den Titel der Episode; im Feld übernimmt Enter ihn und geht zur nächsten, Esc lässt ihn unverändert.",
+    "reading": "Episoden werden gelesen…",
+    "none": "Dieser Serienordner enthält keine Episoden.",
+    "writing": "Episoden werden geschrieben…",
+    "discard": "Geänderte Titel verwerfen?",
+    "missed": "{} wurde nicht geschrieben: {}"
   },
   "identity": {
     "window": "Erkennen als",

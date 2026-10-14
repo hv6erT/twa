@@ -1108,7 +1108,20 @@
       "description": "Popis",
       "people": "Lidé",
       "ids": "Identifikátory"
+    },
+    "episodes": {
+      "text": "Epizody...",
+      "key": "i"
     }
+  },
+  "episodes": {
+    "title": "Epizody: {}",
+    "hint": "Enter změní název epizody; v poli jej Enter přijme a přejde na další, Esc jej ponechá beze změny.",
+    "reading": "Načítání epizod…",
+    "none": "Ve složce seriálu nejsou žádné epizody.",
+    "writing": "Zápis epizod…",
+    "discard": "Zahodit změněné názvy?",
+    "missed": "{} nebyl zapsán: {}"
   },
   "identity": {
     "window": "Rozpoznat jako",

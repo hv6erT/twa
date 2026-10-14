@@ -1108,7 +1108,20 @@
       "description": "Descrição",
       "people": "Pessoas",
       "ids": "Identificadores"
+    },
+    "episodes": {
+      "text": "Episódios...",
+      "key": "E"
     }
+  },
+  "episodes": {
+    "title": "Episódios: {}",
+    "hint": "Enter altera o título do episódio; no campo, Enter o aceita e passa para o próximo, Esc o deixa como estava.",
+    "reading": "Lendo os episódios…",
+    "none": "Esta pasta de série não contém episódios.",
+    "writing": "Gravando os episódios…",
+    "discard": "Descartar os títulos alterados?",
+    "missed": "{} não foi gravado: {}"
   },
   "identity": {
     "window": "Reconhecer como",

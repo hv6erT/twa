@@ -35,6 +35,7 @@
 #include "talcite/scroll.hpp"
 #include "twa/candidatesdialog.hpp"
 #include "twa/codecs.hpp"
+#include "twa/episodesdialog.hpp"
 #include "twa/lang.hpp"
 #include "twa/rewrite.hpp"
 #include "twa/nfo.hpp"
@@ -620,10 +621,17 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     if (picturing) filed = buttons().add(said.get("card", filing, "text"));
 
+    // A series has its episodes in a window of their own, where their titles are corrected all at
+    // once.
+    std::shared_ptr<talcite::ui::Button> listed;
+
+    if (who.kind == Kind::series) listed = buttons().add(said.get("card", "episodes", "text"));
+
     const auto cancel = buttons().add(said.get("dialog", "cancel", "text"));
 
-    for (const auto& [button, branch, key] : {std::tuple{kept_->write, "card", "write"}, std::tuple{online, "card", "online"},
-                                              std::tuple{filed, "card", filing}, std::tuple{cancel, "dialog", "cancel"}}) {
+    for (const auto& [button, branch, key] :
+         {std::tuple{kept_->write, "card", "write"}, std::tuple{online, "card", "online"}, std::tuple{filed, "card", filing},
+          std::tuple{listed, "card", "episodes"}, std::tuple{cancel, "dialog", "cancel"}}) {
         if (!button) continue;
 
         std::size_t at = 0;
@@ -747,6 +755,35 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                 const auto answered = held.lock();
 
                 if (answered && answered->changed()) kept_->drawn_from(base / talcite::fs::from_string(answered->value()));
+
+                return false;
+            });
+
+            modals->open(asked);
+
+            return true;
+        });
+
+    // The episodes window writes episode NFOs of its own, so the card stays as it is; it only learns
+    // that the disk changed, for the panel to look again.
+    if (listed)
+        (void)listed->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            Held& mine = *kept_;
+
+            // A description or a picture on its way would answer over the episodes window.
+            if (busy() || mine.seeking || mine.drawing) return true;
+
+            talcite::ui::Modals* modals = layered(*this);
+
+            if (modals == nullptr) return true;
+
+            const auto asked = std::make_shared<EpisodesDialog>(mine.item, mine.on, codecs::Readers{mine.codec});
+            const std::weak_ptr<EpisodesDialog> held = asked;
+
+            (void)asked->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
+                const auto answered = held.lock();
+
+                if (answered && answered->changed()) kept_->changed = true;
 
                 return false;
             });

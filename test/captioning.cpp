@@ -273,13 +273,13 @@ std::string notes(const Placement& one) {
 }
 
 // An episode from an NFO file: the title and plot of the root with that number.
-struct Episode {
+struct Told {
     std::string title;
     std::string plot;
 };
 
 // Reads the episode with the given number from an NFO file.
-Episode episode_in(const stdfs::path& where, int number) {
+Told episode_in(const stdfs::path& where, int number) {
     Nfo one{coded()};
 
     one.bytes(talcite::bytes(inside(where)));
@@ -288,7 +288,7 @@ Episode episode_in(const stdfs::path& where, int number) {
     const Description told = one.description();
     const std::string* plot = told.get<std::string>(Trait::plot);
 
-    return Episode{one.title(), plot != nullptr ? *plot : std::string{}};
+    return Told{one.title(), plot != nullptr ? *plot : std::string{}};
 }
 
 // How many episode roots an NFO file has.
@@ -435,7 +435,7 @@ TRIAL("Series: readying gives episode details, the run writes NFO, undo removes 
     same(season.title(), std::string{"Season 1"});
     ought(inside(show / "Season 01" / "season.nfo").find("<seasonnumber>1</seasonnumber>") != std::string::npos);
 
-    const Episode first = episode_in(show / "Season 01" / "Breaking Bad S01E01.nfo", 1);
+    const Told first = episode_in(show / "Season 01" / "Breaking Bad S01E01.nfo", 1);
 
     same(first.title, std::string{"Odcinek 1x1"});
     same(first.plot, std::string{"Zarys 1x1."});
@@ -572,9 +572,9 @@ TRIAL("Series: the series poster goes in its directory, and an existing one is e
 // --- NFO with several episodes ------------------------------------------------------------------
 
 // `aim` points at the root of the episode with that number: the title, the description and `drop`
-// speak of it. An episode the file does not describe is absent; `describe` appends it at the end,
-// and the signature appears once, before the first root. A single root without a number is the
-// episode asked for. Without `aim`, the first root.
+// speak of it, the number read as a number (01 is 1). An episode the file does not describe is
+// absent; `describe` appends it at the end, and the signature appears once, before the first root.
+// A single root without a number is the episode asked for. Without `aim`, the first root.
 TRIAL("NFO: aim points at the episode's root, and a missing one is appended at the end") {
     Nfo one{coded()};
 
@@ -629,6 +629,19 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
 
     same(bare.title(), std::string{"Bez numeru"});
 
+    // The number counts as a number: 02 is episode 2, written by hand or by another program.
+    Nfo padded{coded()};
+
+    padded.bytes(talcite::bytes("<episodedetails><title>A</title><episode>01</episode></episodedetails>"
+                                "<episodedetails><title>B</title><episode> 02 </episode></episodedetails>"));
+    padded.aim(2);
+
+    same(padded.title(), std::string{"B"});
+
+    padded.aim(1);
+
+    same(padded.title(), std::string{"A"});
+
     // A root of a kind other than an episode does not accept an appended episode.
     Nfo show{coded()};
 
@@ -651,7 +664,7 @@ TRIAL("Series: an empty title from the source keeps the title from the disk") {
 
     ought(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
 
-    const Episode one = episode_in(root / "Breaking Bad (2008-2013)" / "Season 02" / "Breaking Bad S02E01 - Grilled.nfo", 1);
+    const Told one = episode_in(root / "Breaking Bad (2008-2013)" / "Season 02" / "Breaking Bad S02E01 - Grilled.nfo", 1);
 
     same(one.title, std::string{"Grilled"});
     same(one.plot, std::string{"Zarys 2x1."});

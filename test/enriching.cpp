@@ -34,7 +34,10 @@
 #include "twa/shelf.hpp"
 #include "twa/source.hpp"
 
+#include "talcite/field.hpp"
+#include "talcite/table.hpp"
 #include "talcite/tick.hpp"
+#include "twa/episodesdialog.hpp"
 #include "image.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
@@ -1262,8 +1265,368 @@ TRIAL("Card: a picture from a file lands next to a loose film and in an album's 
     same(tree.slurped(album.path / "folder.png"), spelled(picture()));
 }
 
+namespace {
+
+// The series Dark (2017) under the tree, known from its card as Dunkel, with one season: the first
+// episode in a file of its own without an NFO, the second and third in one file whose NFO describes
+// both, each in a root of its own with a plot, and the fourth with an NFO that numbers it 04.
+Item seriesed(const Tree& tree) {
+    Item made;
+
+    made.card.identity.kind = Kind::series;
+    made.card.identity.title = "Dunkel";
+    made.card.identity.years = {2017, std::nullopt};
+    made.path = tree.root / "Dark (2017)";
+    made.nfo = made.path / "tvshow.nfo";
+
+    const stdfs::path season = made.path / "Season 01";
+
+    std::error_code why;
+
+    stdfs::create_directories(season, why);
+
+    std::ofstream{season / "Dark S01E01.mkv", std::ios::binary} << "e1";
+    std::ofstream{season / "Dark S01E02-E03.mkv", std::ios::binary} << "e2";
+    std::ofstream{season / "Dark S01E02-E03.nfo", std::ios::binary}
+        << "<episodedetails><title>Lügen</title><season>1</season><episode>2</episode><plot>Zweite.</plot></episodedetails>"
+           "<episodedetails><title>Vergangenheit</title><season>1</season><episode>3</episode><plot>Dritte.</plot>"
+           "</episodedetails>";
+    std::ofstream{season / "Dark S01E04.mkv", std::ios::binary} << "e4";
+    std::ofstream{season / "Dark S01E04.nfo", std::ios::binary}
+        << "<episodedetails><title>Doppelleben</title><season>1</season><episode>04</episode><plot>Vierte.</plot>"
+           "</episodedetails>";
+
+    return made;
+}
+
+// The episodes window opened from the card with "Episodes...", once its list is read; null if it
+// does not come.
+twa::ui::EpisodesDialog* listed(talcite::Loop& loop, Stage& stage) {
+    clicked(*stage.window, "Episodes...");
+
+    const auto open = [&stage] { return dynamic_cast<twa::ui::EpisodesDialog*>(stage.modals->current()); };
+
+    if (!awaited(loop, [&stage, &open] {
+            if (open() == nullptr) return false;
+
+            std::vector<talcite::ui::Table*> tables;
+
+            gathered(*open(), tables);
+
+            return anywhere(stage.seen(), "no episodes") || (!tables.empty() && tables.front()->rows() > 0);
+        }))
+        return nullptr;
+
+    return open();
+}
+
+// The fields in the episodes window: one while a title is being changed, none otherwise.
+std::size_t fielded(twa::ui::EpisodesDialog& window) {
+    std::vector<talcite::ui::Field*> fields;
+
+    gathered(window, fields);
+
+    return fields.size();
+}
+
+// Puts a title into the open field of the episodes window and presses a key in it.
+void retitled(Stage& stage, twa::ui::EpisodesDialog& window, const std::string& title, talcite::ui::Code key) {
+    std::vector<talcite::ui::Field*> fields;
+
+    gathered(window, fields);
+
+    ought(fields.size() == 1);
+
+    if (fields.empty()) return;
+
+    fields.front()->text(title);
+
+    ought(pressed(stage, key));
+}
+
+// How many times a piece of text occurs in another.
+std::size_t occurrences(const std::string& text, const std::string& piece) {
+    std::size_t made = 0;
+
+    for (std::size_t at = text.find(piece); at != std::string::npos; at = text.find(piece, at + 1)) ++made;
+
+    return made;
+}
+
+}
+
+// Only a series card has "Episodes...".
+TRIAL("Card: a series card has Episodes..., a film card does not") {
+    const Tree tree{"twa-karta-odcinki-przycisk"};
+
+    Stage film{filmed(tree), shelved(tree), std::nullopt};
+
+    ought(button(*film.window, "Episodes...") == nullptr);
+
+    Stage series{seriesed(tree), shelved(tree), std::nullopt};
+
+    ought(button(*series.window, "Episodes...") != nullptr);
+}
+
+// The window lists the episodes in the order of the season, the episodes of a file with two under
+// each number with its own title. Enter on an episode opens the field with its title; Enter in the
+// field takes the new title (without the spaces around it, and not an empty one) and goes on to
+// the next episode; Esc leaves that one as it was. Write writes only the changed episodes: a new NFO
+// for the first, in the file with two the root of the second, the third and the plots left as they
+// were, and for the fourth its one root, though it numbers the episode 04. The show's title is the
+// one from the series card, not from the folder name. The window closes, and the card knows that
+// the disk changed.
+TRIAL("Episodes: the titles changed in the window go to the NFO files of their episodes") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-odcinki-zapis"};
+    const Item series = seriesed(tree);
+
+    Stage stage{series, shelved(tree), std::nullopt};
+
+    twa::ui::EpisodesDialog* window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const talcite::View shown = stage.seen();
+
+    ought(anywhere(shown, "Lügen"));
+    ought(anywhere(shown, "Vergangenheit"));
+    ought(anywhere(shown, "Doppelleben"));
+    ought(row(shown, "Lügen").find('2') != std::string::npos);
+    ought(row(shown, "Vergangenheit").find('3') != std::string::npos);
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    retitled(stage, *window, "   ", talcite::ui::Code::enter);
+
+    ought(fielded(*window) == 1);
+    ought(anywhere(stage.seen(), "The title cannot be empty."));
+
+    retitled(stage, *window, "Origins", talcite::ui::Code::enter);
+    retitled(stage, *window, "  Lies  ", talcite::ui::Code::enter);
+    retitled(stage, *window, "Ignored", talcite::ui::Code::escape);
+
+    ought(fielded(*window) == 0);
+    ought(stage.modals->current() == window);
+    ought(anywhere(stage.seen(), "Origins"));
+    ought(!anywhere(stage.seen(), "Ignored"));
+    ought(row(stage.seen(), "Lies").find("•") != std::string::npos);
+    ought(row(stage.seen(), "Vergangenheit").find("•") == std::string::npos);
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    retitled(stage, *window, "Fourth", talcite::ui::Code::enter);
+
+    ought(fielded(*window) == 0);
+
+    clicked(*window, "Write");
+
+    ought(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
+    ought(stage.window->changed());
+
+    const stdfs::path season = series.path / "Season 01";
+    const std::string first = tree.slurped(season / "Dark S01E01.nfo");
+    const std::string both = tree.slurped(season / "Dark S01E02-E03.nfo");
+    const std::string fourth = tree.slurped(season / "Dark S01E04.nfo");
+
+    ought(first.find("<title>Origins</title>") != std::string::npos);
+    ought(first.find("<showtitle>Dunkel</showtitle>") != std::string::npos);
+    same(occurrences(both, "<episodedetails>"), std::size_t{2});
+    ought(both.find("<title>Lies</title>") != std::string::npos);
+    ought(both.find("Lügen") == std::string::npos);
+    ought(both.find("<title>Vergangenheit</title>") != std::string::npos);
+    ought(both.find("<episode>2</episode>") != std::string::npos);
+    ought(both.find("<episode>3</episode>") != std::string::npos);
+    ought(both.find("Zweite.") != std::string::npos);
+    ought(both.find("Dritte.") != std::string::npos);
+    ought(both.find("Lies") < both.find("Vergangenheit"));
+    same(occurrences(fourth, "<episodedetails>"), std::size_t{1});
+    ought(fourth.find("<title>Fourth</title>") != std::string::npos);
+    ought(fourth.find("Vierte.") != std::string::npos);
+}
+
+// A file that cannot be written does not hold back the others: the window stays and names it, the
+// title that reached the disk loses its mark and the other keeps it, and a second Write, once the
+// way is clear, writes only that one.
+TRIAL("Episodes: a file that cannot be written is named, and the rest is written") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-odcinki-blad"};
+    const Item series = seriesed(tree);
+    const stdfs::path season = series.path / "Season 01";
+
+    std::error_code why;
+
+    stdfs::remove(season / "Dark S01E02-E03.nfo", why);
+    stdfs::create_directories(season / "Dark S01E02-E03.nfo", why);
+
+    Stage stage{series, shelved(tree), std::nullopt};
+
+    twa::ui::EpisodesDialog* window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    retitled(stage, *window, "Origins", talcite::ui::Code::enter);
+    retitled(stage, *window, "Lies", talcite::ui::Code::enter);
+    retitled(stage, *window, "Past", talcite::ui::Code::escape);
+
+    clicked(*window, "Write");
+
+    ought(awaited(loop, [window] { return !window->busy(); }));
+    ought(stage.modals->current() == window);
+    ought(anywhere(stage.seen(), "Dark S01E02-E03.nfo was not written"));
+    ought(window->changed());
+    ought(row(stage.seen(), "Origins").find("•") == std::string::npos);
+    ought(row(stage.seen(), "Lies").find("•") != std::string::npos);
+    ought(tree.slurped(season / "Dark S01E01.nfo").find("<title>Origins</title>") != std::string::npos);
+
+    stdfs::remove(season / "Dark S01E02-E03.nfo", why);
+
+    std::ofstream{season / "Dark S01E01.nfo", std::ios::binary} << "<episodedetails><title>Origins</title></episodedetails>";
+
+    clicked(*window, "Write");
+
+    ought(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
+    ought(stage.window->changed());
+    ought(tree.slurped(season / "Dark S01E02-E03.nfo").find("<title>Lies</title>") != std::string::npos);
+    same(tree.slurped(season / "Dark S01E01.nfo"), std::string{"<episodedetails><title>Origins</title></episodedetails>"});
+}
+
+// Cancel with a changed title asks whether to let it go: No keeps the window, Yes closes it and
+// writes nothing; a title typed in the open field and not yet taken asks too. Without a change
+// Cancel closes at once, and so does Write.
+TRIAL("Episodes: Cancel with changed titles asks, and writes nothing") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-odcinki-anuluj"};
+    const Item series = seriesed(tree);
+
+    Stage stage{series, shelved(tree), std::nullopt};
+
+    twa::ui::EpisodesDialog* window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    retitled(stage, *window, "Origins", talcite::ui::Code::enter);
+
+    clicked(*window, "Cancel");
+
+    ought(stage.modals->current() != window);
+    ought(anywhere(stage.seen(), "Discard the changed titles?"));
+
+    if (stage.modals->current() == window) return;
+
+    clicked(*stage.modals->current(), "No");
+
+    ought(stage.modals->current() == window);
+
+    clicked(*window, "Cancel");
+
+    if (stage.modals->current() == window) return;
+
+    clicked(*stage.modals->current(), "Yes");
+
+    ought(stage.modals->current() == stage.window.get());
+    ought(!stage.window->changed());
+    ought(!stdfs::exists(series.path / "Season 01" / "Dark S01E01.nfo"));
+
+    window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    std::vector<talcite::ui::Field*> fields;
+
+    gathered(*window, fields);
+
+    ought(fields.size() == 1);
+
+    if (fields.empty()) return;
+
+    fields.front()->text("Typed");
+
+    clicked(*window, "Cancel");
+
+    ought(stage.modals->current() != window);
+
+    if (stage.modals->current() == window) return;
+
+    clicked(*stage.modals->current(), "Yes");
+
+    ought(stage.modals->current() == stage.window.get());
+
+    window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    clicked(*window, "Cancel");
+
+    ought(stage.modals->current() == stage.window.get());
+
+    window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    clicked(*window, "Write");
+
+    ought(stage.modals->current() == stage.window.get());
+    ought(!stage.window->changed());
+}
+
+// A series folder without episodes says so, and its window has nothing to change.
+TRIAL("Episodes: a series folder without episodes says so") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-odcinki-pusty"};
+
+    Item series;
+
+    series.card.identity.kind = Kind::series;
+    series.card.identity.title = "Pusty";
+    series.path = tree.root / "Pusty";
+    series.nfo = series.path / "tvshow.nfo";
+
+    std::error_code why;
+
+    stdfs::create_directories(series.path / "Season 01", why);
+
+    Stage stage{series, shelved(tree), std::nullopt};
+
+    twa::ui::EpisodesDialog* window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    ought(anywhere(stage.seen(), "This series folder holds no episodes."));
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(stage.modals->current() == window);
+    ought(fielded(*window) == 0);
+}
+
 // In every language the card keeps its buttons whole at 80 columns, with all of them there: Write,
-// Search the web, the picture from a file and Cancel, for a film and for an album.
+// Search the web, the picture from a file and Cancel, for a film and for an album; for a series,
+// Episodes in place of the picture.
 TRIAL("Card: the buttons fit in 80 columns in every language") {
     talcite::Loop loop;
 
@@ -1297,14 +1660,21 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
 
         const twa::Lang& said = twa::Lang::instance();
 
-        for (const bool film : {true, false}) {
-            Stage stage{film ? filmed(tree) : album, shelved(tree), searched(source), images()};
+        for (const Item& one : {filmed(tree), album, seriesed(tree)}) {
+            const Kind kind = one.card.identity.kind;
+
+            Stage stage{one, shelved(tree), searched(source), images()};
 
             const talcite::View shown = stage.render({{0, 0}, {80, 24}});
 
-            for (const std::string& each : {said.get("card", "write", "text"), said.get("card", "online", "text"),
-                                            said.get("card", film ? "posterfile" : "coverfile", "text"),
-                                            said.get("dialog", "cancel", "text")})
+            std::vector<std::string> wanted{said.get("card", "write", "text"), said.get("card", "online", "text"),
+                                            said.get("dialog", "cancel", "text")};
+
+            if (kind == Kind::movie) wanted.push_back(said.get("card", "posterfile", "text"));
+            if (kind == Kind::album) wanted.push_back(said.get("card", "coverfile", "text"));
+            if (kind == Kind::series) wanted.push_back(said.get("card", "episodes", "text"));
+
+            for (const std::string& each : wanted)
                 if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
         }
     }

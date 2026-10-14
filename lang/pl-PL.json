@@ -1108,7 +1108,20 @@
       "description": "Opis",
       "people": "Ludzie",
       "ids": "Identyfikatory"
+    },
+    "episodes": {
+      "text": "Odcinki...",
+      "key": "d"
     }
+  },
+  "episodes": {
+    "title": "Odcinki: {}",
+    "hint": "Enter zmienia tytuł odcinka; w polu Enter go przyjmuje i przechodzi do następnego, Esc zostawia go bez zmian.",
+    "reading": "Odczyt odcinków…",
+    "none": "W katalogu serialu nie ma odcinków.",
+    "writing": "Zapis odcinków…",
+    "discard": "Porzucić zmienione tytuły?",
+    "missed": "Nie zapisano {}: {}"
   },
   "identity": {
     "window": "Rozpoznaj jako",

@@ -1101,7 +1101,20 @@
       "description": "Description",
       "people": "People",
       "ids": "Identifiers"
+    },
+    "episodes": {
+      "text": "Episodes...",
+      "key": "E"
     }
+  },
+  "episodes": {
+    "title": "Episodes: {}",
+    "hint": "Enter changes the title of the episode; in the field Enter takes it and goes on to the next one, Esc leaves it as it was.",
+    "reading": "Reading the episodes…",
+    "none": "This series folder holds no episodes.",
+    "writing": "Writing the episodes…",
+    "discard": "Discard the changed titles?",
+    "missed": "{} was not written: {}"
   },
   "identity": {
     "window": "Recognize as",

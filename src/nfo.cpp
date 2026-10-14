@@ -395,9 +395,9 @@ Node* rooted(Document& document) { return talcite::xml::root(document); }
 
 // The root in question. Without an aim, the first one, as in any NFO. With an aim (`aim`), the
 // episode with that number, because a file with several episodes (Kodi) is several
-// <episodedetails> roots one after another. A single root without an episode number is that
-// episode too: a hand-written NFO need not have the number. No match gives null, and `describe`
-// then appends a root at the end.
+// <episodedetails> roots one after another; the number counts as a number, so that 01 is episode
+// 1. A single root without an episode number is that episode too: a hand-written NFO need not have
+// the number. No match gives null, and `describe` then appends a root at the end.
 Node* focused(Document& document, const std::optional<int>& aimed) {
     if (!aimed) return rooted(document);
 
@@ -407,9 +407,9 @@ Node* focused(Document& document, const std::optional<int>& aimed) {
         if (one.kind == talcite::xml::Kind::element) elements.push_back(&one);
 
     for (Node* one : elements)
-        if (texted(*one, "episode") == std::to_string(*aimed)) return one;
+        if (counted(trimmed(texted(*one, "episode"))) == aimed) return one;
 
-    if (elements.size() == 1 && texted(*elements.front(), "episode").empty()) return elements.front();
+    if (elements.size() == 1 && trimmed(texted(*elements.front(), "episode")).empty()) return elements.front();
 
     return nullptr;
 }

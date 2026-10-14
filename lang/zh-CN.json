@@ -1094,7 +1094,20 @@
       "description": "简介",
       "people": "人员",
       "ids": "标识符"
+    },
+    "episodes": {
+      "text": "剧集(E)...",
+      "key": "E"
     }
+  },
+  "episodes": {
+    "title": "剧集：{}",
+    "hint": "Enter 修改该集标题；在输入框中 Enter 确认并转到下一集，Esc 保持原样。",
+    "reading": "正在读取剧集…",
+    "none": "此剧集文件夹中没有剧集。",
+    "writing": "正在写入剧集…",
+    "discard": "放弃已修改的标题？",
+    "missed": "未写入 {}：{}"
   },
   "identity": {
     "window": "手动识别",
