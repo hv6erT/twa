@@ -41,6 +41,10 @@
       "key": "F",
       "shortcut": "Alt+F"
     },
+    "recognize": {
+      "text": "Reconnaître comme...",
+      "key": "n"
+    },
     "tidy": {
       "text": "Ranger...",
       "key": "R",
@@ -720,7 +724,7 @@
     "whole": "Cocher ou décocher tout le groupe",
     "leap": "Groupe suivant ou précédent",
     "shut": "Fermer sans modifications",
-    "planned": "  La fenêtre s'ouvre tout de suite. Pendant que les sources répondent, une barre au-dessus de la liste compte les réponses et les éléments à décider indiquent l'interrogation des sources ; Abandonner ou Échap cesse d'attendre et garde ce qui est arrivé. Exécuter travaille dans la même fenêtre : une barre montre l'avancement, Abandonner ou Échap s'arrête après l'élément en cours, et à la fin la fenêtre donne le résultat et propose Annuler l'entrée.\n\n  La fenêtre du plan range les éléments en groupes. D'abord les éléments à décider : la ligne dit pourquoi chacun attend, et ses choix se trouvent dessous — les candidats, aucun et un autre titre (/). Les éléments prêts vont à leur place ; ceux dont la cible est occupée et les inconnus restent où ils sont ; ceux en ordre n'ont besoin de rien. Sur un écran d'au moins 30 lignes, le panneau sous la liste montre aussi l'affiche du candidat sous le curseur. Une bibliothèque que le programme vient de créer figure sur la première ligne ; ses choix sont les dispositions, et une autre recommence le rangement.\n\n  Quand aucune source ne connaît un élément, saisissez vous-même ce qu’il est : = ou « le saisir soi-même… » parmi ses choix ouvre les champs du genre, du titre et de l’année (dans une bibliothèque musicale, l’artiste et le titre de l’album). L’élément suit la saisie comme un candidat, avec un NFO de ce qui a été saisi, et la bibliothèque s’en souvient.\n\n  La colonne Certitude dit à quel point le plan est sûr de ce qu'est un élément : totale — choisi à la main, ou l'élément porte lui-même des identifiants de base ; haute — une source a tranché, ou le nom a un titre et une année ; moyenne — plusieurs candidats correspondent, ou un nom de scène a une année ; faible — le meilleur candidat correspond mal, ou le nom n'a qu'un titre ; minime — rien ne correspond.\n\n  Déposer dans une bibliothèque ajoute deux cas. Déjà dans la bibliothèque : le même fichier, égal en taille et en contenu, s'y trouve déjà, donc rien n'est copié ; en déplaçant, la source reste où elle était. Autre version : la bibliothèque a le même film dans un autre fichier ; il attend parmi les éléments à décider, et ses choix ajoutent le nouveau fichier à côté de l'ancien avec une étiquette dans le nom, comme Heat (1995) - 1080p.mkv, le mettent à la place de l'ancien (l'ancien va à la corbeille) ou l'ignorent.",
+    "planned": "  La fenêtre s'ouvre tout de suite. Pendant que les sources répondent, une barre au-dessus de la liste compte les réponses et les éléments à décider indiquent l'interrogation des sources ; Abandonner ou Échap cesse d'attendre et garde ce qui est arrivé. Exécuter travaille dans la même fenêtre : une barre montre l'avancement, Abandonner ou Échap s'arrête après l'élément en cours, et à la fin la fenêtre donne le résultat et propose Annuler l'entrée.\n\n  La fenêtre du plan range les éléments en groupes. D'abord les éléments à décider : la ligne dit pourquoi chacun attend, et ses choix se trouvent dessous — les candidats, aucun et un autre titre (/). Les éléments prêts vont à leur place ; ceux dont la cible est occupée et les inconnus restent où ils sont ; ceux en ordre n'ont besoin de rien. Sur un écran d'au moins 30 lignes, le panneau sous la liste montre aussi l'affiche du candidat sous le curseur. Une bibliothèque que le programme vient de créer figure sur la première ligne ; ses choix sont les dispositions, et une autre recommence le rangement.\n\n  Quand aucune source ne connaît un élément, saisissez vous-même ce qu’il est : = ou « le saisir soi-même… » parmi ses choix ouvre les champs du genre, du titre et de l’année (dans une bibliothèque musicale, l’artiste et le titre de l’album). L’élément suit la saisie comme un candidat, avec un NFO de ce qui a été saisi, et la bibliothèque s’en souvient. Dans les panneaux, Commande → Reconnaître comme... fait de même pour l’élément sous le curseur : la fenêtre du plan montre alors ce seul élément et l’endroit où il va.\n\n  La colonne Certitude dit à quel point le plan est sûr de ce qu'est un élément : totale — choisi à la main, ou l'élément porte lui-même des identifiants de base ; haute — une source a tranché, ou le nom a un titre et une année ; moyenne — plusieurs candidats correspondent, ou un nom de scène a une année ; faible — le meilleur candidat correspond mal, ou le nom n'a qu'un titre ; minime — rien ne correspond.\n\n  Déposer dans une bibliothèque ajoute deux cas. Déjà dans la bibliothèque : le même fichier, égal en taille et en contenu, s'y trouve déjà, donc rien n'est copié ; en déplaçant, la source reste où elle était. Autre version : la bibliothèque a le même film dans un autre fichier ; il attend parmi les éléments à décider, et ses choix ajoutent le nouveau fichier à côté de l'ancien avec une étiquette dans le nom, comme Heat (1995) - 1080p.mkv, le mettent à la place de l'ancien (l'ancien va à la corbeille) ou l'ignorent.",
     "take": "Choisir le candidat",
     "aside": "Champ ou bouton suivant",
     "back_aside": "Champ ou bouton précédent",
@@ -1087,6 +1091,18 @@
       "people": "Personnes",
       "ids": "Identifiants"
     }
+  },
+  "identity": {
+    "window": "Reconnaître comme",
+    "title": "Titre :",
+    "artist": "Artiste :",
+    "kind": "Genre :",
+    "year": "Année :",
+    "unknown": "{} n'est pas reconnu. {} → {} permet d'indiquer ce que c'est.",
+    "nothing": "{} n'est ni un film, ni une série, ni un album à reconnaître.",
+    "several": "{} contient plusieurs éléments. Chacun se reconnaît séparément.",
+    "outside": "Reconnaître comme... fonctionne sur les éléments d'une bibliothèque de films ou de musique.",
+    "twin": "{} est une copie identique de {}. Le rangement propose de la mettre à la corbeille de la bibliothèque."
   },
   "plan": {
     "title": "Ranger : {}",

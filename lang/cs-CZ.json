@@ -41,6 +41,10 @@
       "key": "K",
       "shortcut": "Alt+A"
     },
+    "recognize": {
+      "text": "Rozpoznat jako...",
+      "key": "a"
+    },
     "tidy": {
       "text": "Uspořádat...",
       "key": "U",
@@ -720,7 +724,7 @@
     "whole": "Označení či odznačení celé skupiny",
     "leap": "Další či předchozí skupina",
     "shut": "Zavření beze změn",
-    "planned": "  Okno se otevře hned. Během odpovědí zdrojů ukazuje pruh nad seznamem jejich počet a položky k rozhodnutí hlásí dotaz na zdroje; Přerušit nebo Esc ukončí čekání a ponechá, co už přišlo. Provést běží ve stejném okně: pruh ukazuje průběh, Přerušit nebo Esc zastaví po aktuální položce a na konci okno sdělí výsledek a nabídne Vrátit záznam.\n\n  Okno plánu dělí položky do skupin. Nejprve jdou položky k rozhodnutí: řádek říká, proč každá čeká, a pod ním stojí její volby — kandidáti, „žádný z nich“ a jiný název (/). Připravené se přesunou na svá místa; ty s obsazeným cílem a neznámé zůstanou, kde jsou; položky v pořádku nepotřebují nic. Na obrazovce s nejméně 30 řádky ukazuje panel pod seznamem i plakát kandidáta pod kurzorem. Knihovna, kterou program právě založil, stojí v prvním řádku; její volby jsou rozvržení a jiné rozvržení spustí úklid znovu.\n\n  Když položku nezná žádný zdroj, zadejte sami, co to je: = nebo „zadat sám…“ mezi jejími volbami otevře pole pro druh, název a rok (v hudební knihovně interpreta a název alba). Položka se řídí zápisem jako kandidátem, s NFO z toho, co bylo zadáno, a knihovna si ho pamatuje.\n\n  Sloupec Jistota říká, jak jistý si je plán tím, co položka je: úplná — volba ručně, nebo položka sama nese identifikátory databáze; vysoká — zdroj rozhodl, nebo název má titul a rok; střední — sedí několik kandidátů, nebo scénový název má rok; nízká — nejlepší kandidát sedí slabě, nebo název má jen titul; mizivá — nic nesedí.\n\n  Vkládání do knihovny přidává dva případy. Už v knihovně: týž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje; při přesunu zdroj zůstane, kde byl. Jiná verze: knihovna má týž film v jiném souboru; čeká mezi položkami k rozhodnutí a její volby přidají nový soubor vedle starého se štítkem v názvu, např. Heat (1995) - 1080p.mkv, postaví ho na místo starého (starý jde do koše), nebo ho přeskočí.",
+    "planned": "  Okno se otevře hned. Během odpovědí zdrojů ukazuje pruh nad seznamem jejich počet a položky k rozhodnutí hlásí dotaz na zdroje; Přerušit nebo Esc ukončí čekání a ponechá, co už přišlo. Provést běží ve stejném okně: pruh ukazuje průběh, Přerušit nebo Esc zastaví po aktuální položce a na konci okno sdělí výsledek a nabídne Vrátit záznam.\n\n  Okno plánu dělí položky do skupin. Nejprve jdou položky k rozhodnutí: řádek říká, proč každá čeká, a pod ním stojí její volby — kandidáti, „žádný z nich“ a jiný název (/). Připravené se přesunou na svá místa; ty s obsazeným cílem a neznámé zůstanou, kde jsou; položky v pořádku nepotřebují nic. Na obrazovce s nejméně 30 řádky ukazuje panel pod seznamem i plakát kandidáta pod kurzorem. Knihovna, kterou program právě založil, stojí v prvním řádku; její volby jsou rozvržení a jiné rozvržení spustí úklid znovu.\n\n  Když položku nezná žádný zdroj, zadejte sami, co to je: = nebo „zadat sám…“ mezi jejími volbami otevře pole pro druh, název a rok (v hudební knihovně interpreta a název alba). Položka se řídí zápisem jako kandidátem, s NFO z toho, co bylo zadáno, a knihovna si ho pamatuje. V panelech totéž pro položku pod kurzorem dělá Příkaz → Rozpoznat jako...: okno plánu pak ukáže jen tuto položku a kam půjde.\n\n  Sloupec Jistota říká, jak jistý si je plán tím, co položka je: úplná — volba ručně, nebo položka sama nese identifikátory databáze; vysoká — zdroj rozhodl, nebo název má titul a rok; střední — sedí několik kandidátů, nebo scénový název má rok; nízká — nejlepší kandidát sedí slabě, nebo název má jen titul; mizivá — nic nesedí.\n\n  Vkládání do knihovny přidává dva případy. Už v knihovně: týž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje; při přesunu zdroj zůstane, kde byl. Jiná verze: knihovna má týž film v jiném souboru; čeká mezi položkami k rozhodnutí a její volby přidají nový soubor vedle starého se štítkem v názvu, např. Heat (1995) - 1080p.mkv, postaví ho na místo starého (starý jde do koše), nebo ho přeskočí.",
     "take": "Výběr kandidáta",
     "aside": "Další pole nebo tlačítko",
     "back_aside": "Předchozí pole nebo tlačítko",
@@ -1087,6 +1091,18 @@
       "people": "Lidé",
       "ids": "Identifikátory"
     }
+  },
+  "identity": {
+    "window": "Rozpoznat jako",
+    "title": "Název:",
+    "artist": "Interpret:",
+    "kind": "Druh:",
+    "year": "Rok:",
+    "unknown": "Položka {} není rozpoznaná. Popsat ji lze přes {} → {}.",
+    "nothing": "{} není film, seriál ani album k rozpoznání.",
+    "several": "{} obsahuje několik položek. Každá se rozpoznává zvlášť.",
+    "outside": "Rozpoznání funguje u položek knihovny filmů nebo hudby.",
+    "twin": "{} je shodná kopie souboru {}. Uspořádání nabízí přesunout ji do koše knihovny."
   },
   "plan": {
     "title": "Uspořádat: {}",

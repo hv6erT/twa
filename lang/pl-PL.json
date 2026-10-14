@@ -41,6 +41,10 @@
       "key": "K",
       "shortcut": "Alt+K"
     },
+    "recognize": {
+      "text": "Rozpoznaj jako...",
+      "key": "o"
+    },
     "tidy": {
       "text": "Uporządkuj...",
       "key": "U",
@@ -720,7 +724,7 @@
     "whole": "Zaznaczenie lub odznaczenie całej grupy",
     "leap": "Następna lub poprzednia grupa",
     "shut": "Zamknięcie bez zmian",
-    "planned": "  Okno otwiera się od razu. Gdy źródła odpowiadają, pasek nad listą liczy odpowiedzi, a pozycje do decyzji mówią, że trwa pytanie źródeł; Przerwij albo Esc kończy czekanie i zostawia to, co już przyszło. Wykonaj działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na końcu okno podaje wynik i proponuje Cofnij wpis.\n\n  Okno planu dzieli pozycje na grupy. Najpierw idą pozycje do decyzji: wiersz mówi, dlaczego każda czeka, a pod nim stoją jej wybory — kandydaci, „żaden z nich” i inny tytuł (/). Gotowe trafią na swoje miejsca; te z zajętym miejscem i nieznane zostają tam, gdzie są; pozycje w porządku nie wymagają niczego. Na ekranie o co najmniej 30 wierszach panel pod listą pokazuje też plakat kandydata pod kursorem. Biblioteka, którą program właśnie założył, stoi w pierwszym wierszu; jej wyborami są układy, a inny układ zaczyna porządkowanie od nowa.\n\n  Gdy żadne źródło nie zna pozycji, wpisz sam, czym jest: = albo „wpisz sam…” wśród jej wyborów otwiera pola rodzaju, tytułu i roku (w bibliotece muzyki wykonawcy i tytułu albumu). Pozycja idzie za wpisem jak za kandydatem, z NFO z tego, co wpisano, a biblioteka go zapamiętuje.\n\n  Kolumna Pewność mówi, jak pewny jest plan tego, czym jest pozycja: całkowita — wybór ręczny albo identyfikatory bazy w samej pozycji; wysoka — źródło rozstrzygnęło albo nazwa ma tytuł i rok; średnia — pasuje kilku kandydatów albo nazwa scenowa ma rok; niska — najlepszy kandydat pasuje słabo albo nazwa ma sam tytuł; znikoma — nic nie pasuje.\n\n  Wrzucanie do biblioteki dokłada dwa przypadki. Już w bibliotece: ten sam plik, równy rozmiarem i treścią, już tam stoi, więc nic się nie kopiuje; przy przenoszeniu źródło zostaje tam, gdzie było. Inna wersja: biblioteka ma ten sam film w innym pliku; czeka wśród pozycji do decyzji, a jej wybory dodają nowy plik obok starego, z etykietą w nazwie, np. Heat (1995) - 1080p.mkv, stawiają go w miejscu starego (stary idzie do kosza) albo go pomijają.",
+    "planned": "  Okno otwiera się od razu. Gdy źródła odpowiadają, pasek nad listą liczy odpowiedzi, a pozycje do decyzji mówią, że trwa pytanie źródeł; Przerwij albo Esc kończy czekanie i zostawia to, co już przyszło. Wykonaj działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na końcu okno podaje wynik i proponuje Cofnij wpis.\n\n  Okno planu dzieli pozycje na grupy. Najpierw idą pozycje do decyzji: wiersz mówi, dlaczego każda czeka, a pod nim stoją jej wybory — kandydaci, „żaden z nich” i inny tytuł (/). Gotowe trafią na swoje miejsca; te z zajętym miejscem i nieznane zostają tam, gdzie są; pozycje w porządku nie wymagają niczego. Na ekranie o co najmniej 30 wierszach panel pod listą pokazuje też plakat kandydata pod kursorem. Biblioteka, którą program właśnie założył, stoi w pierwszym wierszu; jej wyborami są układy, a inny układ zaczyna porządkowanie od nowa.\n\n  Gdy żadne źródło nie zna pozycji, wpisz sam, czym jest: = albo „wpisz sam…” wśród jej wyborów otwiera pola rodzaju, tytułu i roku (w bibliotece muzyki wykonawcy i tytułu albumu). Pozycja idzie za wpisem jak za kandydatem, z NFO z tego, co wpisano, a biblioteka go zapamiętuje. W panelach to samo dla pozycji pod wskazaniem robi Polecenie → Rozpoznaj jako...: okno planu pokazuje wtedy tę jedną pozycję i miejsce, do którego trafi.\n\n  Kolumna Pewność mówi, jak pewny jest plan tego, czym jest pozycja: całkowita — wybór ręczny albo identyfikatory bazy w samej pozycji; wysoka — źródło rozstrzygnęło albo nazwa ma tytuł i rok; średnia — pasuje kilku kandydatów albo nazwa scenowa ma rok; niska — najlepszy kandydat pasuje słabo albo nazwa ma sam tytuł; znikoma — nic nie pasuje.\n\n  Wrzucanie do biblioteki dokłada dwa przypadki. Już w bibliotece: ten sam plik, równy rozmiarem i treścią, już tam stoi, więc nic się nie kopiuje; przy przenoszeniu źródło zostaje tam, gdzie było. Inna wersja: biblioteka ma ten sam film w innym pliku; czeka wśród pozycji do decyzji, a jej wybory dodają nowy plik obok starego, z etykietą w nazwie, np. Heat (1995) - 1080p.mkv, stawiają go w miejscu starego (stary idzie do kosza) albo go pomijają.",
     "take": "Wybór kandydata",
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
@@ -1087,6 +1091,18 @@
       "people": "Ludzie",
       "ids": "Identyfikatory"
     }
+  },
+  "identity": {
+    "window": "Rozpoznaj jako",
+    "title": "Tytuł:",
+    "artist": "Wykonawca:",
+    "kind": "Rodzaj:",
+    "year": "Rok:",
+    "unknown": "Pozycja {} nie jest rozpoznana. Można ją opisać przez {} → {}.",
+    "nothing": "{} nie jest filmem, serialem ani albumem do rozpoznania.",
+    "several": "W {} jest kilka pozycji. Każdą rozpoznaje się osobno.",
+    "outside": "Rozpoznawanie działa na pozycjach biblioteki filmów lub muzyki.",
+    "twin": "{} to identyczna kopia pliku {}. Porządkowanie proponuje przeniesienie jej do kosza biblioteki."
   },
   "plan": {
     "title": "Uporządkuj: {}",

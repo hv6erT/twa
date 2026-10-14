@@ -1,11 +1,15 @@
 #include "dialogs.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -345,6 +349,24 @@ const char* confident(shelf::Confidence level) {
     }
 
     return "minimal";
+}
+
+// The years a year field gives: none for an empty field, the year for a number, and nothing at all
+// for text that is not a number, which the window refuses with a sentence.
+std::optional<shelf::Years> years_in(std::string_view text) {
+    shelf::Years made;
+
+    if (text.empty()) return made;
+
+    int number = 0;
+
+    const auto [end, why] = std::from_chars(text.data(), text.data() + text.size(), number);
+
+    if (why != std::errc{} || end != text.data() + text.size()) return std::nullopt;
+
+    made.from = number;
+
+    return made;
 }
 
 // A trouble with a source in one sentence, for the candidates window and the card. It names no

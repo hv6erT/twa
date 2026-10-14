@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -12,7 +11,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <system_error>
 #include <tuple>
 #include <utility>
 #include <version>
@@ -628,19 +626,15 @@ struct PlanDialog::Held {
             return;
         }
 
-        if (const std::string& text = dated->text(); !text.empty()) {
-            int number = 0;
+        const std::optional<shelf::Years> years = years_in(dated->text());
 
-            const auto [end, why] = std::from_chars(text.data(), text.data() + text.size(), number);
+        if (!years) {
+            pane->said(said.get("candidates", "badyear"));
 
-            if (why != std::errc{} || end != text.data() + text.size()) {
-                pane->said(said.get("candidates", "badyear"));
-
-                return;
-            }
-
-            made.years.from = number;
+            return;
         }
+
+        made.years = *years;
 
         if (decisions->plan().library.realm == shelf::Realm::music) {
             made.kind = shelf::Kind::album;
@@ -691,19 +685,15 @@ struct PlanDialog::Held {
         asked.kind = wanted_for(decisions->plan().placements[item]).kind;
         asked.title = title->text();
 
-        if (const std::string& text = year->text(); !text.empty()) {
-            int number = 0;
+        const std::optional<shelf::Years> years = years_in(year->text());
 
-            const auto [end, why] = std::from_chars(text.data(), text.data() + text.size(), number);
+        if (!years) {
+            pane->said(said.get("candidates", "badyear"));
 
-            if (why != std::errc{} || end != text.data() + text.size()) {
-                pane->said(said.get("candidates", "badyear"));
-
-                return;
-            }
-
-            asked.years.from = number;
+            return;
         }
+
+        asked.years = *years;
 
         pane->said(said.get("candidates", "searching"));
         sought = item;

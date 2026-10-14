@@ -22,11 +22,14 @@
 #include "talcite/fs.hpp"
 #include "talcite/image.hpp"
 #include "talcite/loop.hpp"
+#include "talcite/menu.hpp"
+#include "talcite/menuitem.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/tls.hpp"
 #include "twa/codecs.hpp"
+#include "twa/identitydialog.hpp"
 #include "twa/panels.hpp"
 #include "twa/plan.hpp"
 #include "twa/plandialog.hpp"
@@ -1728,5 +1731,329 @@ TRIAL("Plan: an entry by hand is a series in a film library, an album with its a
             same(taken.card.identity.by, std::string{"Czesław Niemen"});
             same(taken.card.identity.title, std::string{"Nagrania"});
         }
+    }
+}
+
+namespace {
+
+// Moves the cursor of the left panel to the entry at `where`, from the top down; false when it is
+// not there.
+bool pointed_at(twa::ui::Panels& one, const stdfs::path& where) {
+    (void)pressed(one, talcite::ui::Code::home);
+
+    for (int at = 0; at < 20; ++at) {
+        const talcite::fs::Entry* held = one.left()->current();
+
+        if (held != nullptr && held->where == where) return true;
+
+        (void)pressed(one, talcite::ui::Code::down);
+    }
+
+    return false;
+}
+
+// Picks Recognize as... in the Command menu, the item after Card....
+void recognize_picked(twa::ui::Panels& one) {
+    auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[3].get());
+
+    ought(wanted != nullptr);
+
+    if (wanted == nullptr) return;
+
+    same(wanted->text(), std::string{"Recognize as..."});
+
+    wanted->pick();
+}
+
+}
+
+// Command → Recognize as... in the panels says what the item under the cursor is: a small window
+// asks for the title, the kind and the year, refuses an empty title and a year that is not a
+// number, and the plan window then holds that one item following the entry, ticked, with the rest
+// of the library left alone. Carry out takes it to its place with an NFO of what was entered, and
+// the matching memory remembers the entry.
+TRIAL("Recognize as: the item under the cursor follows what was entered, alone in its plan") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-rozpoznaj-jako");
+
+    std::ofstream{where / "nagranie.mkv"} << "wideo";
+    std::ofstream{where / "Alien.1979.mkv"} << "wideo";
+
+    founded(Library{where, Layout::jellyfin, Realm::film}, twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, {}};
+
+    one.visit(one.left(), where);
+
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    ought(pointed_at(one, where / "nagranie.mkv"));
+
+    recognize_picked(one);
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
+
+    const talcite::View asked = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(asked, "Recognize as"));
+    ought(anywhere(asked, "nagranie.mkv"));
+    ought(anywhere(asked, "Title:"));
+    ought(anywhere(asked, "Movie"));
+    ought(!anywhere(asked, "Artist:"));
+
+    // The title as it is known goes; without one, OK says so and the window stays.
+    for (int at = 0; at < 20; ++at) (void)pressed(one, talcite::ui::Code::backspace);
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "The title cannot be empty."));
+
+    typed(one, "Wesele");
+
+    // Tab goes to the kind, which stays a film, and on to the year, which must be a number.
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(pressed(one, talcite::ui::Code::tab));
+
+    typed(one, "dwa");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "The year is a number, for example 1995."));
+
+    for (int at = 0; at < 6; ++at) (void)pressed(one, talcite::ui::Code::backspace);
+
+    typed(one, "2004");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+
+    const auto* plan = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+
+    ought(plan != nullptr);
+
+    if (plan == nullptr) return;
+
+    same(plan->plan().placements.size(), std::size_t{1});
+
+    const talcite::View shown = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(shown, "Carry out 1"));
+    ought(row(shown, "[x] nagranie.mkv").find(native("Wesele (2004)/")) != std::string::npos);
+    ought(row(shown, "[x] nagranie.mkv").find("full") != std::string::npos);
+
+    const Placement& placed = plan->plan().placements.front();
+
+    ought(placed.chosen.has_value() && *placed.chosen < placed.candidates.size());
+
+    if (placed.chosen && *placed.chosen < placed.candidates.size()) {
+        const Candidate& taken = placed.candidates[*placed.chosen].candidate;
+
+        ought(handmade(taken));
+        same(taken.card.identity.title, std::string{"Wesele"});
+        ought(taken.card.identity.years.from == std::optional<int>{2004});
+        ought(taken.card.identity.kind == Kind::movie);
+    }
+
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).mkv"); }));
+    ought(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).nfo"); }));
+    ought(stdfs::exists(where / "Alien.1979.mkv"));
+
+    ought(awaited(loop, [&where] { return remembered(where).find("\"chosen\": \"entered:") != std::string::npos; }));
+
+    one.modals()->close();
+}
+
+// Recognize as... in a music library asks for the artist instead of the kind, and an artist's
+// folder with one album in it stands for that album, which the window names. A folder with several
+// films names none of them, a file the plan does not place says there is nothing to recognize, an
+// identical copy says what it copies, a film's video stands for its film, and outside a library the
+// hint line says where the command works. The card of an entry at the root that is no item says how
+// to recognize it, by the names of the menu.
+TRIAL("Recognize as: an album with its artist, several or no items, outside a library, and the card's hint") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    {
+        const stdfs::path where = nooked("twa-rozpoznaj-album");
+
+        std::error_code why;
+
+        stdfs::create_directories(where / "Band" / "album", why);
+
+        std::ofstream{where / "Band" / "album" / "1 - Song.flac"} << "x";
+
+        founded(Library{where, Layout::jellyfin, Realm::music}, twa::codecs::json()).get();
+
+        twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, {}};
+
+        one.visit(one.left(), where);
+
+        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+
+        (void)one.render({{0, 0}, {120, 30}});
+
+        ought(pointed_at(one, where / "Band"));
+
+        recognize_picked(one);
+
+        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
+
+        const talcite::View asked = one.render({{0, 0}, {120, 30}});
+
+        ought(anywhere(asked, native("Band/album")));
+        ought(anywhere(asked, "Artist:"));
+        ought(!anywhere(asked, "Kind:"));
+
+        for (int at = 0; at < 20; ++at) (void)pressed(one, talcite::ui::Code::backspace);
+
+        typed(one, "Nagrania");
+
+        ought(pressed(one, talcite::ui::Code::tab));
+
+        for (int at = 0; at < 20; ++at) (void)pressed(one, talcite::ui::Code::backspace);
+
+        typed(one, "Czesław Niemen");
+
+        ought(pressed(one, talcite::ui::Code::enter));
+        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+
+        if (const auto* plan = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()); plan != nullptr) {
+            same(plan->plan().placements.size(), std::size_t{1});
+
+            const Placement& placed = plan->plan().placements.front();
+
+            same(placed.from, stdfs::path{"Band"} / "album");
+
+            if (placed.chosen && *placed.chosen < placed.candidates.size()) {
+                const Candidate& taken = placed.candidates[*placed.chosen].candidate;
+
+                ought(taken.card.identity.kind == Kind::album);
+                same(taken.card.identity.by, std::string{"Czesław Niemen"});
+                same(taken.card.identity.title, std::string{"Nagrania"});
+            } else {
+                ought(false);
+            }
+        }
+
+        one.modals()->close();
+    }
+
+    {
+        const stdfs::path where = nooked("twa-rozpoznaj-paczka");
+
+        std::error_code why;
+
+        stdfs::create_directories(where / "Paczka", why);
+        stdfs::create_directories(where / "Puste", why);
+
+        std::ofstream{where / "Paczka" / "Alien (1979).mkv"} << "wideo";
+        std::ofstream{where / "Paczka" / "Heat (1995).mkv"} << "wideo";
+        std::ofstream{where / "Puste" / "opis.txt"} << "tekst";
+        std::ofstream{where / "opis.txt"} << "tekst";
+
+        const std::string heat(1u << 20, 'h');
+
+        stdfs::create_directories(where / "Heat (1995)" / "Extras", why);
+        std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv", std::ios::binary} << heat;
+        std::ofstream{where / "heat.1995.mkv", std::ios::binary} << heat;
+
+        founded(Library{where, Layout::jellyfin, Realm::film}, twa::codecs::json()).get();
+
+        twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, {}};
+
+        one.visit(one.left(), where);
+
+        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+
+        (void)one.render({{0, 0}, {120, 30}});
+
+        ought(pointed_at(one, where / "Paczka"));
+
+        recognize_picked(one);
+
+        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "Paczka holds several items."); }));
+
+        one.modals()->close();
+
+        // A folder with no film in it is no item of the panel, though the plan takes it for a film:
+        // it has no card, and the hint line says how to tell what it is.
+        ought(pointed_at(one, where / "Puste"));
+        ought(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
+        ought(one.modals()->current() == nullptr);
+        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Puste is not recognized. Command → Recognize as... tells what it is."));
+
+        // A text file is nothing the plan places.
+        ought(pointed_at(one, where / "opis.txt"));
+
+        recognize_picked(one);
+
+        ought(awaited(loop, [&one] {
+            return anywhere(one.render({{0, 0}, {120, 30}}), "opis.txt is not a film, series or album to recognize.");
+        }));
+
+        one.modals()->close();
+
+        // An identical copy of another film has nothing to be recognized as.
+        ought(pointed_at(one, where / "heat.1995.mkv"));
+
+        recognize_picked(one);
+
+        ought(awaited(loop, [&one] {
+            return anywhere(one.render({{0, 0}, {120, 30}}), "heat.1995.mkv is an identical copy of " + native("Heat (1995)/Heat (1995).mkv"));
+        }));
+
+        one.modals()->close();
+
+        // Inside a film's folder its video stands for the film: the window is filled with what the
+        // film is known as, not with the file's name. A folder there without a card belongs to the film and gets no hint.
+        one.visit(one.left(), where / "Heat (1995)");
+
+        ought(awaited(loop, [&one, &where] {
+            return one.left()->where() == where / "Heat (1995)" && !one.left()->entries().empty() && !one.left()->shelving();
+        }));
+
+        ought(pointed_at(one, where / "Heat (1995)" / "Extras"));
+        ought(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
+        ought(one.modals()->current() == nullptr);
+        ought(!anywhere(one.render({{0, 0}, {120, 30}}), "Extras is not recognized."));
+
+        ought(pointed_at(one, where / "Heat (1995)" / "Heat (1995).mkv"));
+
+        recognize_picked(one);
+
+        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
+
+        if (const auto* asked = dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()); asked != nullptr) {
+            same(asked->value().title, std::string{"Heat"});
+            ought(asked->value().years.from == std::optional<int>{1995});
+        }
+
+        one.modals()->close();
+    }
+
+    {
+        const stdfs::path where = nooked("twa-rozpoznaj-poza");
+
+        std::ofstream{where / "Alien (1979).mkv"} << "wideo";
+
+        twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, {}};
+
+        one.visit(one.left(), where);
+
+        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+
+        ought(pointed_at(one, where / "Alien (1979).mkv"));
+
+        recognize_picked(one);
+
+        ought(one.modals()->current() == nullptr);
+        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Recognize as... works on items of a film or music library."));
     }
 }

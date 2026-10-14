@@ -449,12 +449,12 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         }
     }
 
-    // `Command` has thirteen items: User menu (a second way to F2), Library settings..., Card...
-    // (Alt+C), Tidy up... (Alt+T), Undo (Ctrl+Z), Redo (Ctrl+Y), Library history..., Mailboxes...,
+    // `Command` has fourteen items: User menu (a second way to F2), Library settings..., Card...
+    // (Alt+C), Recognize as..., Tidy up... (Alt+T), Undo (Ctrl+Z), Redo (Ctrl+Y), Library history..., Mailboxes...,
     // Share..., Invitations... and Received..., Friends... and Screen list (Alt and the backquote),
     // because only these have something to do: swapping panels, finding a file and comparing folders
     // do not exist yet.
-    same(menus[2]->children().many(), std::size_t{13});
+    same(menus[2]->children().many(), std::size_t{14});
 
     const auto* user = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[0].get());
     const auto* library = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[1].get());
@@ -467,16 +467,23 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     same(library->text(), std::string{"Library settings..."});
     ought(library->keys().contains(talcite::ui::Key{U'L'}));
 
-    const auto* tidy = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[3].get());
+    const auto* recognize = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[3].get());
+
+    ought(recognize != nullptr);
+    same(recognize->text(), std::string{"Recognize as..."});
+    same(recognize->hint(), std::string{});
+    ought(recognize->keys().contains(talcite::ui::Key{U'g'}));
+
+    const auto* tidy = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[4].get());
 
     ought(tidy != nullptr);
     same(tidy->text(), std::string{"Tidy up..."});
     same(tidy->hint(), std::string{"Alt+T"});
     ought(tidy->keys().contains(talcite::ui::Key{U'T'}));
 
-    const auto* undo = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[4].get());
-    const auto* redo = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[5].get());
-    const auto* history = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[6].get());
+    const auto* undo = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[5].get());
+    const auto* redo = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[6].get());
+    const auto* history = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[7].get());
 
     ought(undo != nullptr && redo != nullptr && history != nullptr);
     same(undo->text(), std::string{"Undo"});
@@ -489,14 +496,14 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     same(history->hint(), std::string{});
     ought(history->keys().contains(talcite::ui::Key{U'h'}));
 
-    const auto* mailed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[7].get());
+    const auto* mailed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[8].get());
 
     ought(mailed != nullptr);
     same(mailed->text(), std::string{"Mailboxes..."});
     ought(mailed->keys().contains(talcite::ui::Key{U'M'}));
 
-    for (const auto& [at, text, key] : {std::tuple{8, "Share...", U'a'}, std::tuple{9, "Invitations...", U'I'},
-                                         std::tuple{10, "Received...", U'e'}, std::tuple{11, "Friends...", U'F'}}) {
+    for (const auto& [at, text, key] : {std::tuple{9, "Share...", U'a'}, std::tuple{10, "Invitations...", U'I'},
+                                         std::tuple{11, "Received...", U'e'}, std::tuple{12, "Friends...", U'F'}}) {
         const auto* shared = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[static_cast<std::size_t>(at)].get());
 
         ought(shared != nullptr);
@@ -507,7 +514,7 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         ought(shared->keys().contains(talcite::ui::Key{key}));
     }
 
-    const auto* listed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[12].get());
+    const auto* listed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[13].get());
 
     ought(listed != nullptr);
     same(listed->text(), std::string{"Screen list"});

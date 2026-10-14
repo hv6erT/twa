@@ -27,10 +27,12 @@
 #include "twa/sizes.hpp"
 #include "twa/plan.hpp"
 #include "twa/historydialog.hpp"
+#include "twa/identitydialog.hpp"
 #include "twa/plandialog.hpp"
 
 #include "batch.hpp"
 #include "chronicle.hpp"
+#include "decisions.hpp"
 #include "den.hpp"
 #include "dialogs.hpp"
 #include "libraries.hpp"
@@ -218,6 +220,99 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
     });
 }
 
+// A window for the time a library is being looked through: with a few thousand items the plan
+// takes seconds, and Cancel stops it (`stop`) instead of waiting for a result nobody wants any more.
+// Esc stops it as Cancel does: a window that only hid would leave the plan running, and its next
+// window would come up later by itself.
+template <typename Stop>
+std::shared_ptr<talcite::ui::Message> waiting_on(const std::string& title, const std::string& text, Stop stop) {
+    const auto made = std::make_shared<talcite::ui::Message>(title, text, unboxed);
+    const std::weak_ptr<talcite::ui::Message> weak = made;
+
+    (void)buttoned(*made, "cancel")->on<talcite::ui::PickEvent>([stop, weak](talcite::ui::PickEvent&) {
+        stop();
+
+        if (const auto kept = weak.lock()) kept->close();
+
+        return true;
+    });
+
+    (void)made->on<talcite::ui::KeyEvent>([stop, weak](talcite::ui::KeyEvent& what) {
+        if (what.key().code() != talcite::ui::Code::escape) return false;
+
+        stop();
+
+        if (const auto kept = weak.lock()) kept->close();
+
+        return true;
+    });
+
+    return made;
+}
+
+// The item of a library's plan that an entry of a panel stands for (`relative` to the root): the
+// item one of whose places is the entry or holds it (a film folder holds its video; another version
+// of a loose film, a season pack and a loose episode are places of their film or series, as the lens
+// marks them), else the one item that has a place inside the entry (an artist's folder with a single
+// album). A folder holding several items (a bag of films, an artist with albums) names none of them,
+// and says so (`several`), since the entry does not tell which one is meant.
+struct Spotted {
+    std::optional<std::size_t> item;
+    bool several = false;
+};
+
+// The places of an item, as the lens gives them rows: where it is, its other versions and the parts
+// that lie elsewhere.
+std::vector<std::filesystem::path> places_of(const shelf::Placement& one) {
+    std::vector<std::filesystem::path> made{one.from};
+
+    made.insert(made.end(), one.along.begin(), one.along.end());
+
+    for (const shelf::Part& part : one.parts)
+        if (part.from != one.from) made.push_back(part.from);
+
+    return made;
+}
+
+// Finds the item of the plan for the entry, as `Spotted` says.
+Spotted spotted(const shelf::Plan& plan, const std::filesystem::path& relative) {
+    Spotted made;
+    std::size_t inside = 0;
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        bool holds = false;
+
+        for (const std::filesystem::path& place : places_of(plan.placements[at])) {
+            if (within(relative, place)) return Spotted{at};
+
+            holds = holds || within(place, relative);
+        }
+
+        if (holds && inside++ == 0) made.item = at;
+    }
+
+    if (inside > 1) return Spotted{std::nullopt, true};
+
+    return made;
+}
+
+// What an item is known as, for the fields of Recognize as...: the candidate it follows, else what
+// the disk says, else its name (a file's without the extension, a folder's whole, since a folder
+// name like "Mr. Robot" has no extension to drop).
+shelf::Identity known_as(const shelf::Placement& one) {
+    if (one.chosen && *one.chosen < one.candidates.size()) return one.candidates[*one.chosen].candidate.card.identity;
+
+    if (one.recognition) return one.recognition->identity;
+
+    shelf::Identity made;
+
+    const shelf::Media kind = shelf::media(one.from);
+
+    made.title = talcite::fs::to_string(kind == shelf::Media::video || kind == shelf::Media::audio ? one.from.stem() : one.from.filename());
+
+    return made;
+}
+
 // How a library tidies up: by itself for the certain items, or always through the plan window. The
 // library's own setting first, then the program's.
 shelf::Tidy way_of(const Settings& settings, const shelf::Library& on) {
@@ -344,30 +439,8 @@ void Panels::open_tidy(std::filesystem::path where) {
 
     tidying_.reset();
 
-    // A window for the time the library is being looked through: with a few thousand items the plan
-    // takes seconds, and Cancel stops it instead of waiting for a result nobody wants any more.
-    const auto waiting = std::make_shared<talcite::ui::Message>(title, said.get("plan", "planning"), unboxed);
+    const std::shared_ptr<talcite::ui::Message> waiting = waiting_on(title, said.get("plan", "planning"), [this] { tidying_.reset(); });
     const std::weak_ptr<talcite::ui::Message> weak = waiting;
-
-    (void)buttoned(*waiting, "cancel")->on<talcite::ui::PickEvent>([this, weak](talcite::ui::PickEvent&) {
-        tidying_.reset();
-
-        if (const auto kept = weak.lock()) kept->close();
-
-        return true;
-    });
-
-    // Esc stops the planning as Cancel does: a window that only hid would leave the plan running,
-    // and its next window would come up later by itself.
-    (void)waiting->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
-        if (what.key().code() != talcite::ui::Code::escape) return false;
-
-        tidying_.reset();
-
-        if (const auto kept = weak.lock()) kept->close();
-
-        return true;
-    });
 
     modals_->open(waiting);
 
@@ -418,6 +491,130 @@ void Panels::open_tidy(std::filesystem::path where) {
 
                 failed(*modals_, why.what());
             }));
+}
+
+// Recognize as... for the entry under the cursor of the active panel: the library is planned on
+// the pool behind a waiting window, from the matching memory and without the network, as the lens
+// plans it (`shelf::reckoned`), and the item the entry stands for (`spotted`) gets a small window
+// (`IdentityDialog`) that names the item and asks what it is, filled with what it is known as
+// (`known_as`); after OK the plan of that one item follows what was entered (`recognized`). It
+// works on an entry of a film or music library; `..` and This computer have no item to recognize.
+// A path where the plan has no item, or several, gets a message; so does an identical copy of
+// another film, which has nothing to be recognized as, only the trash that tidying up offers.
+void Panels::open_recognize() {
+    if (active_->computer()) return;
+
+    const std::size_t side = active_ == right_ ? 1 : 0;
+    const std::optional<shelf::Library>& on = shelves_[side];
+    const talcite::fs::Entry* held = active_->current();
+
+    if (!on.has_value() || !shelf::tidies(on->realm)) {
+        tell(side, Lang::instance().get("identity", "outside"));
+
+        return;
+    }
+
+    if (held == nullptr || held->where.parent_path() != active_->where() || !within(held->where, on->root)) return;
+
+    const Lang& said = Lang::instance();
+    const shelf::Library library = *on;
+
+    const std::string title = filled(said.get("plan", "title"), {talcite::fs::to_string(library.root.filename())});
+    const std::string name = talcite::fs::to_string(held->where.filename());
+    const std::filesystem::path relative = held->where.lexically_relative(library.root);
+
+    tidying_.reset();
+
+    const std::shared_ptr<talcite::ui::Message> waiting = waiting_on(title, said.get("plan", "planning"), [this] { tidying_.reset(); });
+    const std::weak_ptr<talcite::ui::Message> weak = waiting;
+
+    modals_->open(waiting);
+
+    const auto shut = [weak] {
+        if (const auto kept = weak.lock()) kept->close();
+    };
+
+    tidying_.emplace(
+        shelf::reckoned(library, readers_, searched(settings_, sources_, library.realm), codecs::json())
+            .here()
+            .then([this, shut, title, name, relative](shelf::Plan made) {
+                shut();
+
+                const Lang& said = Lang::instance();
+                const Spotted found = spotted(made, relative);
+
+                if (!found.item) {
+                    (void)noted(*modals_, title, filled(said.get("identity", found.several ? "several" : "nothing"), {name}), nullptr);
+
+                    return;
+                }
+
+                shelf::Placement one = std::move(made.placements[*found.item]);
+
+                if (one.twin) {
+                    (void)noted(*modals_, title,
+                                filled(said.get("identity", "twin"), {talcite::fs::to_string(one.from), talcite::fs::to_string(*one.twin)}),
+                                nullptr);
+
+                    return;
+                }
+
+                const shelf::Identity given = known_as(one);
+                const std::string item = talcite::fs::to_string(one.from);
+
+                made.placements = {std::move(one)};
+                made.clashes.clear();
+
+                const auto plan = std::make_shared<shelf::Plan>(std::move(made));
+                const auto asked = std::make_shared<IdentityDialog>(item, plan->library.realm, given);
+                const std::weak_ptr<IdentityDialog> dialog = asked;
+
+                (void)asked->on<talcite::ui::CloseEvent>([this, dialog, plan](talcite::ui::CloseEvent&) {
+                    if (const auto kept = dialog.lock(); kept && kept->changed()) recognized(std::move(*plan), kept->value());
+
+                    return false;
+                });
+
+                modals_->open(asked);
+            })
+            .recover([this, shut](const std::exception& why) {
+                shut();
+
+                failed(*modals_, why.what());
+            }));
+}
+
+// The plan of one item (`plan`, which holds only it), following what was entered for it: a
+// candidate by hand made of `identity` (`shelf::handmade`) joins the candidates the item has, or
+// stands where the same entry already does, and is chosen (`shelf::chosen`, on the pool), so the
+// item's place, its steps and its clashes with what stands on the disk are those of the entry. The
+// plan window then shows where the item goes, and Carry out takes it there and remembers the entry
+// in the matching memory, as after an entry in the plan window, together with the candidates the
+// item came with: for an item that waited for a decision those the memory held, for any other none,
+// since planning without the network reads the memory only for the items it asks about.
+// What the other items of the library would do is not in this plan, so it does not warn of an item
+// that a later tidying up would send to the same place; that one then finds the place taken.
+void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
+    if (plan.placements.size() != 1) return;
+
+    shelf::Placement& one = plan.placements.front();
+
+    const shelf::Candidate by_hand = shelf::handmade(std::move(identity));
+
+    const auto same = std::find_if(one.candidates.begin(), one.candidates.end(), [&by_hand](const shelf::Ranked& each) {
+        return keyed(each.candidate) == keyed(by_hand);
+    });
+
+    const auto at = static_cast<std::size_t>(same - one.candidates.begin());
+
+    if (same == one.candidates.end()) one.candidates.push_back(shelf::Ranked{by_hand, 1.0});
+
+    tidying_.reset();
+
+    tidying_.emplace(shelf::chosen(std::move(plan), 0, at)
+                         .here()
+                         .then([this](shelf::Plan chosen) { offered(std::move(chosen), {}); })
+                         .recover([this](const std::exception& why) { failed(*modals_, why.what()); }));
 }
 
 // Matching in the sources, then the plan window, shared by tidying up and drop-in. The items to
@@ -574,30 +771,10 @@ void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
 
     dropping_.reset();
 
-    const auto waiting = std::make_shared<talcite::ui::Message>(title, said.get("drop", "planning"), unboxed);
+    const std::shared_ptr<talcite::ui::Message> waiting = waiting_on(title, said.get("drop", "planning"), [this] { dropping_.reset(); });
     const std::weak_ptr<talcite::ui::Message> weak = waiting;
 
     drop_note_ = waiting;
-
-    (void)buttoned(*waiting, "cancel")->on<talcite::ui::PickEvent>([this, weak](talcite::ui::PickEvent&) {
-        dropping_.reset();
-
-        if (const auto kept = weak.lock()) kept->close();
-
-        return true;
-    });
-
-    // Esc stops the planning as Cancel does: a window that only hid would leave the plan running,
-    // and its next window would come up later by itself.
-    (void)waiting->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
-        if (what.key().code() != talcite::ui::Code::escape) return false;
-
-        dropping_.reset();
-
-        if (const auto kept = weak.lock()) kept->close();
-
-        return true;
-    });
 
     modals_->open(waiting);
 

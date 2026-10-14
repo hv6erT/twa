@@ -633,15 +633,20 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
 
         ought(turned(loop, *one.left(), where));
 
-        auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[3].get());
+        auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[4].get());
 
         ought(wanted != nullptr);
         same(wanted->text(), std::string{"Uporządkuj..."});
         same(wanted->hint(), std::string{"Alt+U"});
 
-        auto* undo = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[4].get());
-        auto* redo = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[5].get());
-        auto* history = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[6].get());
+        auto* recognized = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[3].get());
+
+        ought(recognized != nullptr);
+        same(recognized->text(), std::string{"Rozpoznaj jako..."});
+
+        auto* undo = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[5].get());
+        auto* redo = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[6].get());
+        auto* history = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[7].get());
 
         ought(undo != nullptr && redo != nullptr && history != nullptr);
         same(undo->text(), std::string{"Cofnij"});
@@ -847,14 +852,14 @@ bool undo_pressed(twa::ui::Panels& one) { return pressed(one, U'z', talcite::ui:
 // Presses Ctrl+Y.
 bool redo_pressed(twa::ui::Panels& one) { return pressed(one, U'y', talcite::ui::Mods{.ctrl = true}); }
 
-// The item of the Command menu at the given index: 4 is Undo, 5 Redo, 6 Library history....
+// The item of the Command menu at the given index: 5 is Undo, 6 Redo, 7 Library history....
 talcite::ui::MenuItem* commanded(twa::ui::Panels& one, std::size_t at) {
     return dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[at].get());
 }
 
 // Opens the history window from the menu, with the cursor on row `row` (counted from the newest).
 bool chronicle_at(talcite::Loop& loop, twa::ui::Panels& one, int row) {
-    talcite::ui::MenuItem* wanted = commanded(one, 6);
+    talcite::ui::MenuItem* wanted = commanded(one, 7);
 
     if (wanted == nullptr) return false;
 
@@ -1048,9 +1053,9 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
 
     one.modals()->close();
 
-    ought(commanded(one, 4) != nullptr);
+    ought(commanded(one, 5) != nullptr);
 
-    commanded(one, 4)->pick();
+    commanded(one, 5)->pick();
 
     ought(said_in(loop, one, "Nothing to undo."));
 
@@ -1286,9 +1291,9 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
 
     (void)carried(history, planned(film(where), xml()).get()).get();
 
-    ought(commanded(one, 5) != nullptr);
+    ought(commanded(one, 6) != nullptr);
 
-    commanded(one, 5)->pick();
+    commanded(one, 6)->pick();
 
     ought(said_in(loop, one, "Nothing to redo."));
 
@@ -1577,9 +1582,9 @@ TRIAL("History: without entries a message, outside a library nothing") {
     one.visit(one.left(), aside);
 
     ought(awaited(loop, [&one, &aside] { return one.left()->where() == aside; }));
-    ought(commanded(one, 6) != nullptr);
+    ought(commanded(one, 7) != nullptr);
 
-    commanded(one, 6)->pick();
+    commanded(one, 7)->pick();
     settled(loop, 40);
     ought(one.modals()->current() == nullptr);
 
@@ -1587,7 +1592,7 @@ TRIAL("History: without entries a message, outside a library nothing") {
 
     ought(awaited(loop, [&one, &where] { return one.left()->where() == where; }));
 
-    commanded(one, 6)->pick();
+    commanded(one, 7)->pick();
 
     ought(said_in(loop, one, "No history yet."));
 }

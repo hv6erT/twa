@@ -821,7 +821,7 @@ TRIAL("Program: Alt+` shows the screen list and a choice switches") {
     same(program.screens().many(), std::size_t{2});
 
     // The Screen list item in the Command menu sends the same key.
-    auto* listed = dynamic_cast<talcite::ui::MenuItem*>(panels.menubar()->menus()[2]->children()[12].get());
+    auto* listed = dynamic_cast<talcite::ui::MenuItem*>(panels.menubar()->menus()[2]->children()[13].get());
 
     ought(listed != nullptr);
 

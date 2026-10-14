@@ -207,6 +207,8 @@ private:
 
     void open_card();
 
+    void open_recognize();
+
     void open_tidy();
 
     void open_tidy(std::filesystem::path where);
@@ -240,6 +242,8 @@ private:
     void decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these);
 
     void remainder(std::filesystem::path root);
+
+    void recognized(shelf::Plan plan, shelf::Identity identity);
 
     void undo_library();
 

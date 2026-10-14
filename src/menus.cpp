@@ -210,8 +210,8 @@ void Panels::Menus::selecting(Panels& panels, bool on) {
 }
 
 // The Command menu as in Midnight Commander (create_command_menu): User menu, Library settings...,
-// Card..., Tidy up..., Undo, Redo and Library history..., then mailboxes, sharing and the screen
-// list. The rest will come together with its operations.
+// Card..., Recognize as..., Tidy up..., Undo, Redo and Library history..., then mailboxes, sharing
+// and the screen list. The rest will come together with its operations.
 void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 
@@ -245,6 +245,17 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     (void)carded->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_card();
+
+        return true;
+    });
+
+    const std::shared_ptr<talcite::ui::MenuItem> recognized =
+        itemed(said.get("command", "recognize", "text"), said.get("command", "recognize", "key"), "");
+
+    one.children().add(recognized);
+
+    (void)recognized->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        panels.open_recognize();
 
         return true;
     });

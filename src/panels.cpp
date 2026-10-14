@@ -1275,16 +1275,41 @@ void Panels::open_library(std::filesystem::path root) {
 }
 
 // The card window for the item under the active panel's cursor (Command → Card..., Alt+C).
-// Without an item (.., an unrecognized file, a folder off the shelf) nothing happens: there is
-// nothing to tell. The window gets the item, the shelf (the layout for writing) and the XML seam,
-// and does not read the disk on opening. After the NFO is written the folder is read again, so
-// that the panel shows the description from the file, not from the name.
+// Without an item (.., a file beside a film, a folder off the shelf) nothing happens: there is
+// nothing to tell. An entry of a library that could be an item but is not recognized has no card
+// either, and the hint line says how to tell what it is: Command → Recognize as..., by the names
+// the menu itself shows. Such an entry is one the lens marked as a place of an item, or, at the root
+// of the library, where items stand, a folder or a video or audio file; deeper down a folder
+// without a card belongs to its item (the extras of a film, the scans of an album). The window gets the
+// item, the shelf (the layout for writing) and the XML seam, and does not read the disk on opening.
+// After the NFO is written the folder is read again, so that the panel shows the description from
+// the file, not from the name.
 void Panels::open_card() {
     const shelf::Item* item = active_->item();
+    const std::size_t side = active_ == right_ ? 1 : 0;
 
-    if (item == nullptr) return;
+    if (item == nullptr) {
+        const talcite::fs::Entry* held = active_->current();
+        const std::optional<shelf::Library>& on = shelves_[side];
 
-    const std::optional<shelf::Library>& on = shelves_[active_ == right_ ? 1 : 0];
+        if (held == nullptr || !on.has_value() || !shelf::tidies(on->realm) || held->where.parent_path() != active_->where()) return;
+
+        const shelf::Media kind = shelf::media(held->where);
+        const bool rooted = active_->where().lexically_normal() == on->root.lexically_normal();
+        const bool placeable = held->kind == talcite::fs::Kind::folder || kind == shelf::Media::video || kind == shelf::Media::audio;
+
+        if (active_->judgment(held->where) == nullptr && !(rooted && placeable)) return;
+
+        const Lang& said = Lang::instance();
+
+        const std::string name = talcite::fs::to_string(held->where.filename());
+
+        tell(side, filled(said.get("identity", "unknown"), {name, said.get("menu", "command", "text"), said.get("command", "recognize", "text")}));
+
+        return;
+    }
+
+    const std::optional<shelf::Library>& on = shelves_[side];
 
     if (!on.has_value()) return;
 

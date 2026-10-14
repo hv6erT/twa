@@ -41,6 +41,10 @@
       "key": "K",
       "shortcut": "Alt+K"
     },
+    "recognize": {
+      "text": "Erkennen als...",
+      "key": "n"
+    },
     "tidy": {
       "text": "Aufräumen...",
       "key": "A",
@@ -714,7 +718,7 @@
     "whole": "Die ganze Gruppe an- oder abhaken",
     "leap": "Nächste oder vorige Gruppe",
     "shut": "Ohne Änderungen schließen",
-    "planned": "  Das Fenster öffnet sich sofort. Während die Quellen antworten, zählt ein Balken über der Liste die Antworten, und die zu entscheidenden Einträge melden, dass die Quellen gefragt werden; Abbruch oder Esc beendet das Warten und behält, was schon da ist. Ausführen läuft im selben Fenster: Ein Balken zeigt den Fortschritt, Abbruch oder Esc hält nach dem aktuellen Eintrag an, und am Ende nennt das Fenster das Ergebnis und bietet Eintrag rückgängig an.\n\n  Das Planfenster ordnet die Einträge in Gruppen. Zuerst kommen die zu entscheidenden: Die Zeile sagt, warum jeder wartet, und darunter stehen seine Wahlen — die Kandidaten, keiner davon und ein anderer Titel (/). Bereite Einträge kommen an ihre Plätze; solche mit belegtem Ziel und unbekannte bleiben, wo sie sind; Einträge in Ordnung brauchen nichts. Auf einem Bildschirm mit mindestens 30 Zeilen zeigt der Bereich unter der Liste auch das Poster des Kandidaten unter dem Cursor. Eine Bibliothek, die das Programm gerade angelegt hat, steht in der ersten Zeile; ihre Auswahl sind die Aufbauten, und ein anderer beginnt das Aufräumen neu.\n\n  Kennt keine Quelle einen Eintrag, geben Sie selbst ein, was er ist: = oder „selbst eingeben…“ unter seinen Auswahlen öffnet Felder für Art, Titel und Jahr (in einer Musikbibliothek Interpret und Albumtitel). Der Eintrag folgt der Eingabe wie einem Kandidaten, mit einer NFO aus dem Eingegebenen, und die Bibliothek merkt sie sich.\n\n  Die Spalte Sicherheit sagt, wie sicher der Plan ist, was ein Eintrag ist: voll — von Hand gewählt, oder der Eintrag trägt selbst Datenbank-IDs; hoch — eine Quelle hat entschieden, oder der Name hat Titel und Jahr; mittel — mehrere Kandidaten passen, oder ein Szene-Name hat ein Jahr; gering — der beste Kandidat passt schwach, oder der Name hat nur einen Titel; minimal — nichts passt.\n\n  Das Hereinbringen in eine Bibliothek bringt zwei weitere Fälle. Schon in der Bibliothek: dieselbe Datei, gleich in Größe und Inhalt, steht schon dort, also wird nichts kopiert; beim Verschieben bleibt die Quelle, wo sie war. Andere Version: Die Bibliothek hat denselben Film in einer anderen Datei; sie wartet unter den zu entscheidenden Einträgen, und ihre Wahlen stellen die neue Datei mit einer Bezeichnung im Namen neben die alte, etwa Heat (1995) - 1080p.mkv, setzen sie an die Stelle der alten (die alte kommt in den Papierkorb) oder überspringen sie.",
+    "planned": "  Das Fenster öffnet sich sofort. Während die Quellen antworten, zählt ein Balken über der Liste die Antworten, und die zu entscheidenden Einträge melden, dass die Quellen gefragt werden; Abbruch oder Esc beendet das Warten und behält, was schon da ist. Ausführen läuft im selben Fenster: Ein Balken zeigt den Fortschritt, Abbruch oder Esc hält nach dem aktuellen Eintrag an, und am Ende nennt das Fenster das Ergebnis und bietet Eintrag rückgängig an.\n\n  Das Planfenster ordnet die Einträge in Gruppen. Zuerst kommen die zu entscheidenden: Die Zeile sagt, warum jeder wartet, und darunter stehen seine Wahlen — die Kandidaten, keiner davon und ein anderer Titel (/). Bereite Einträge kommen an ihre Plätze; solche mit belegtem Ziel und unbekannte bleiben, wo sie sind; Einträge in Ordnung brauchen nichts. Auf einem Bildschirm mit mindestens 30 Zeilen zeigt der Bereich unter der Liste auch das Poster des Kandidaten unter dem Cursor. Eine Bibliothek, die das Programm gerade angelegt hat, steht in der ersten Zeile; ihre Auswahl sind die Aufbauten, und ein anderer beginnt das Aufräumen neu.\n\n  Kennt keine Quelle einen Eintrag, geben Sie selbst ein, was er ist: = oder „selbst eingeben…“ unter seinen Auswahlen öffnet Felder für Art, Titel und Jahr (in einer Musikbibliothek Interpret und Albumtitel). Der Eintrag folgt der Eingabe wie einem Kandidaten, mit einer NFO aus dem Eingegebenen, und die Bibliothek merkt sie sich. Im Panel tut Befehl → Erkennen als... dasselbe für den Eintrag unter dem Cursor: Das Planfenster zeigt dann nur diesen Eintrag und wohin er kommt.\n\n  Die Spalte Sicherheit sagt, wie sicher der Plan ist, was ein Eintrag ist: voll — von Hand gewählt, oder der Eintrag trägt selbst Datenbank-IDs; hoch — eine Quelle hat entschieden, oder der Name hat Titel und Jahr; mittel — mehrere Kandidaten passen, oder ein Szene-Name hat ein Jahr; gering — der beste Kandidat passt schwach, oder der Name hat nur einen Titel; minimal — nichts passt.\n\n  Das Hereinbringen in eine Bibliothek bringt zwei weitere Fälle. Schon in der Bibliothek: dieselbe Datei, gleich in Größe und Inhalt, steht schon dort, also wird nichts kopiert; beim Verschieben bleibt die Quelle, wo sie war. Andere Version: Die Bibliothek hat denselben Film in einer anderen Datei; sie wartet unter den zu entscheidenden Einträgen, und ihre Wahlen stellen die neue Datei mit einer Bezeichnung im Namen neben die alte, etwa Heat (1995) - 1080p.mkv, setzen sie an die Stelle der alten (die alte kommt in den Papierkorb) oder überspringen sie.",
     "take": "Den Kandidaten wählen",
     "aside": "Nächstes Feld oder nächste Schaltfläche",
     "back_aside": "Voriges Feld oder vorige Schaltfläche",
@@ -1080,6 +1084,18 @@
       "people": "Personen",
       "ids": "Kennungen"
     }
+  },
+  "identity": {
+    "window": "Erkennen als",
+    "title": "Titel:",
+    "artist": "Interpret:",
+    "kind": "Art:",
+    "year": "Jahr:",
+    "unknown": "{} ist nicht erkannt. Über {} → {} lässt sich angeben, was es ist.",
+    "nothing": "{} ist kein Film, keine Serie und kein Album zum Erkennen.",
+    "several": "{} enthält mehrere Einträge. Jeder wird einzeln erkannt.",
+    "outside": "Erkennen als... wirkt auf Einträge einer Film- oder Musikbibliothek.",
+    "twin": "{} ist eine identische Kopie von {}. Aufräumen bietet an, sie in den Papierkorb der Bibliothek zu legen."
   },
   "plan": {
     "title": "Aufräumen: {}",

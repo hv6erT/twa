@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "talcite/button.hpp"
@@ -45,6 +46,8 @@ void helpful(talcite::ui::Modal& one, std::string section);
 [[nodiscard]] std::string outlined(const shelf::Candidate& one, const shelf::Search& search, const Lang& said);
 
 [[nodiscard]] const char* confident(shelf::Confidence level);
+
+[[nodiscard]] std::optional<shelf::Years> years_in(std::string_view text);
 
 std::shared_ptr<talcite::ui::Message> noted(talcite::ui::Modals& modals, const std::string& title,
                                             const std::string& said, const char* role);
