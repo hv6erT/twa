@@ -1500,6 +1500,71 @@ TRIAL("Episodes: a file that cannot be written is named, and the rest is written
     same(tree.slurped(season / "Dark S01E01.nfo"), std::string{"<episodedetails><title>Origins</title></episodedetails>"});
 }
 
+// A file with two episodes whose hand-written NFO has a single root without a number: the root is
+// the first episode's, and the second has no title yet. A title for the second alone numbers that
+// root for the first, which keeps its title and plot, and gives the second a root of its own.
+TRIAL("Episodes: a single root without a number stays with the first episode of its file") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-odcinki-bez-numeru"};
+
+    Item series;
+
+    series.card.identity.kind = Kind::series;
+    series.card.identity.title = "Dunkel";
+    series.path = tree.root / "Dark (2017)";
+    series.nfo = series.path / "tvshow.nfo";
+
+    const stdfs::path season = series.path / "Season 01";
+
+    std::error_code why;
+
+    stdfs::create_directories(season, why);
+
+    std::ofstream{season / "Dark S01E05-E06.mkv", std::ios::binary} << "e5";
+    std::ofstream{season / "Dark S01E05-E06.nfo", std::ios::binary}
+        << "<episodedetails><title>Einsam</title><plot>Fünfte.</plot></episodedetails>";
+
+    Stage stage{series, shelved(tree), std::nullopt};
+
+    twa::ui::EpisodesDialog* window = listed(loop, stage);
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    const talcite::View shown = stage.seen();
+    std::size_t lines = 0;
+
+    for (int y = 0; y < 30; ++y)
+        if (read(shown, y).find("Einsam") != std::string::npos) ++lines;
+
+    same(lines, std::size_t{1});
+    ought(row(shown, "Einsam").find('5') != std::string::npos);
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    retitled(stage, *window, "Alone", talcite::ui::Code::enter);
+
+    ought(row(stage.seen(), "Alone").find('6') != std::string::npos);
+
+    clicked(*window, "Write");
+
+    ought(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
+
+    const std::string both = tree.slurped(season / "Dark S01E05-E06.nfo");
+
+    same(occurrences(both, "<episodedetails>"), std::size_t{2});
+    ought(both.find("<title>Einsam</title>") != std::string::npos);
+    ought(both.find("<episode>5</episode>") != std::string::npos);
+    ought(both.find("Fünfte.") != std::string::npos);
+    ought(both.find("<title>Alone</title>") != std::string::npos);
+    ought(both.find("<episode>6</episode>") != std::string::npos);
+    ought(both.find("Einsam") < both.find("Alone"));
+    same(occurrences(both, "<showtitle>"), std::size_t{1});
+}
+
 // Cancel with a changed title asks whether to let it go: No keeps the window, Yes closes it and
 // writes nothing; a title typed in the open field and not yet taken asks too. Without a change
 // Cancel closes at once, and so does Write.

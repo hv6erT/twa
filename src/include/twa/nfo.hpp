@@ -32,6 +32,8 @@ public:
 
     [[nodiscard]] std::string title() const;
 
+    [[nodiscard]] bool unnumbered() const;
+
     [[nodiscard]] Description description() const;
 
     void aim(int episode);

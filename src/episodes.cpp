@@ -36,6 +36,7 @@ int ordinal(const Identity& one) {
 // The episodes of one file: one for an ordinary file, one for every number of a file with several
 // (`S01E01E02`), each under its own number and with its own title from the NFO, which holds a root
 // for each of them; a number without its root has no title yet, rather than the title of another.
+// A single root without a number belongs to the first episode of the file.
 // The season of each episode belongs to the series as its card knows it, not as the scan names it
 // from the folder, since writing an episode writes the title of its show too. A file that is not an
 // episode gives none.
@@ -81,7 +82,7 @@ void taken(const Item& one, const Identity& series, const codecs::Xml& xml, std:
 
         if (described) {
             described->aim(number);
-            made.title = described->title();
+            made.title = number > first && described->unnumbered() ? std::string{} : described->title();
         }
 
         into.push_back(Episode{one.path, one.nfo, std::move(made)});

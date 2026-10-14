@@ -574,7 +574,8 @@ TRIAL("Series: the series poster goes in its directory, and an existing one is e
 // `aim` points at the root of the episode with that number: the title, the description and `drop`
 // speak of it, the number read as a number (01 is 1). An episode the file does not describe is
 // absent; `describe` appends it at the end, and the signature appears once, before the first root.
-// A single root without a number is the episode asked for. Without `aim`, the first root.
+// A single root without a number is the episode asked for, and says so (`unnumbered`). Without
+// `aim`, the first root.
 TRIAL("NFO: aim points at the episode's root, and a missing one is appended at the end") {
     Nfo one{coded()};
 
@@ -628,6 +629,7 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
     bare.aim(5);
 
     same(bare.title(), std::string{"Bez numeru"});
+    ought(bare.unnumbered());
 
     // The number counts as a number: 02 is episode 2, written by hand or by another program.
     Nfo padded{coded()};
@@ -641,6 +643,11 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
     padded.aim(1);
 
     same(padded.title(), std::string{"A"});
+    ought(!padded.unnumbered());
+
+    padded.aim(3);
+
+    ought(!padded.unnumbered());
 
     // A root of a kind other than an episode does not accept an appended episode.
     Nfo show{coded()};

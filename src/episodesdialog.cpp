@@ -57,13 +57,32 @@ namespace {
 constexpr int lettering = 48;
 
 // One NFO file to write, the episodes in it whose titles changed, their rows in the list, and
-// whether the file holds several episodes, each in a root of its own.
+// whether the file holds several episodes, each in a root of its own; for such a file, also its
+// first episode as the disk has it.
 struct Sheet {
     std::filesystem::path nfo;
     std::vector<shelf::Identity> episodes;
     std::vector<std::size_t> rows;
     bool several = false;
+    std::optional<shelf::Identity> first;
 };
+
+// The identity that numbers a root and changes nothing else in it: the episode's season and number,
+// without a title (an empty one is not written) and without the show (no parent above the season).
+shelf::Identity stamp(const shelf::Identity& episode) {
+    shelf::Identity made = episode;
+
+    made.title.clear();
+
+    if (made.parent) {
+        shelf::Identity season = *made.parent;
+
+        season.parent.reset();
+        made.parent = std::make_shared<const shelf::Identity>(std::move(season));
+    }
+
+    return made;
+}
 
 // What became of a writing: which sheets reached the disk, and what went wrong with the first one
 // that did not.
@@ -74,7 +93,9 @@ struct Outcome {
 
 // Writes one sheet: the NFO read when it is there, every changed episode described in it with its
 // new title (under its number in a file with several), and the file written through `Rewrite`; a
-// write that did not seal leaves nothing beside the file.
+// write that did not seal leaves nothing beside the file. In a file with several episodes a single
+// root without a number is the first episode's, so it gets that number before the others are
+// described; otherwise a later episode would take that root over and the first would lose its title.
 talcite::Promise<void> sheeted(const Sheet& one, codecs::Xml xml, shelf::Layout layout) {
     const Rewrite put{one.nfo, Rewrite::Way::automatic};
 
@@ -84,10 +105,16 @@ talcite::Promise<void> sheeted(const Sheet& one, codecs::Xml xml, shelf::Layout 
 
             return talcite::ready(talcite::Bytes{});
         })
-        .then([xml, layout, episodes = one.episodes, several = one.several](talcite::Bytes got) {
+        .then([xml, layout, episodes = one.episodes, several = one.several, first = one.first](talcite::Bytes got) {
             shelf::Nfo made{xml};
 
             if (!got.empty()) made.bytes(got);
+
+            if (several && first) {
+                made.aim(first->number.value_or(0));
+
+                if (made.unnumbered()) made.describe(shelf::Card{stamp(*first), shelf::Description{}}, layout);
+            }
 
             for (const shelf::Identity& each : episodes) {
                 if (several) made.aim(each.number.value_or(0));
@@ -241,20 +268,36 @@ struct EpisodesDialog::Held {
     }
 
     // The changed episodes grouped by their NFO file, in the order of the list. A file holds several
-    // episodes when the list has more than one from it, changed or not.
+    // episodes when the list has more than one from it, changed or not; its first is the one with
+    // the lowest number.
     [[nodiscard]] std::vector<Sheet> sheets() const {
         std::vector<Sheet> made;
         std::map<std::filesystem::path, std::size_t> by;
         std::map<std::filesystem::path, std::size_t> sharing;
+        std::map<std::filesystem::path, std::size_t> firsts;
 
-        for (const shelf::Episode& one : episodes) ++sharing[one.nfo];
+        for (std::size_t at = 0; at < episodes.size(); ++at) {
+            const shelf::Episode& one = episodes[at];
+
+            ++sharing[one.nfo];
+
+            const auto [found, fresh] = firsts.try_emplace(one.nfo, at);
+
+            if (!fresh && one.identity.number.value_or(0) < episodes[found->second].identity.number.value_or(0))
+                found->second = at;
+        }
 
         for (std::size_t at = 0; at < episodes.size(); ++at) {
             if (!altered(at) || episodes[at].nfo.empty()) continue;
 
             const auto [found, fresh] = by.try_emplace(episodes[at].nfo, made.size());
 
-            if (fresh) made.push_back(Sheet{episodes[at].nfo, {}, {}, sharing[episodes[at].nfo] > 1});
+            if (fresh) {
+                const bool several = sharing[episodes[at].nfo] > 1;
+
+                made.push_back(Sheet{episodes[at].nfo, {}, {}, several,
+                                     several ? std::optional{episodes[firsts[episodes[at].nfo]].identity} : std::nullopt});
+            }
 
             shelf::Identity one = episodes[at].identity;
 

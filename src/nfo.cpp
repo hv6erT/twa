@@ -479,6 +479,15 @@ std::string Nfo::title() const {
     return root != nullptr ? texted(*root, "title") : std::string{};
 }
 
+// Whether the root in question has no episode number: the single root of a hand-written NFO, which
+// stands for whichever episode is asked for. A file with several episodes then has it for its first
+// one only. Without a root in question, false: nothing stands in for the episode.
+bool Nfo::unnumbered() const {
+    const Node* root = focused(kept_->document, kept_->aimed);
+
+    return root != nullptr && trimmed(texted(*root, "episode")).empty();
+}
+
 // The description is read anew every time: the document is the source of truth, not a copy of it.
 Description Nfo::description() const {
     Description made;
