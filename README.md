@@ -43,7 +43,8 @@ Libraries
   knows what the interrupted run did, and it can be undone like any other. What tidying up takes
   away goes to the library's trash and stays there for the trash period: 30 days unless Options
   or the library itself say otherwise.
-- The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover.
+- The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover, or takes one from a
+  picture file on the disk.
 - In a library the panel sorts by every column it shows: title, year, genre, running time, age
   rating and the state of the item, as well as name, size and time (a click on the header or the
   Sort order window). Names and titles follow the alphabet of the program's language: in Polish

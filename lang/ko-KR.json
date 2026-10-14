@@ -1071,6 +1071,24 @@
     "covering": "NFO를 쓰고 커버를 가져오는 중…",
     "unpostered": "NFO는 썼지만 포스터는 쓰지 못했습니다: {}",
     "uncovered": "NFO는 썼지만 커버는 쓰지 못했습니다: {}",
+    "posterfile": {
+      "text": "파일에서 포스터(F)...",
+      "key": "F",
+      "title": "파일에서 포스터"
+    },
+    "coverfile": {
+      "text": "파일에서 커버(L)...",
+      "key": "L",
+      "title": "파일에서 커버"
+    },
+    "picture": "이미지 파일 (JPEG 또는 PNG):",
+    "posterready": "{}의 포스터가 준비되었습니다 — “쓰기”를 누르면 저장됩니다.",
+    "coverready": "{}의 커버가 준비되었습니다 — “쓰기”를 누르면 저장됩니다.",
+    "posterplacing": "NFO와 포스터를 쓰는 중…",
+    "coverplacing": "NFO와 커버를 쓰는 중…",
+    "posterfrom": "{}의 포스터",
+    "coverfrom": "{}의 커버",
+    "reading": "이미지를 읽는 중…",
     "section": {
       "identity": "식별 정보",
       "description": "설명",

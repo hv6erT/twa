@@ -1078,6 +1078,24 @@
     "covering": "Writing the NFO and fetching the cover…",
     "unpostered": "The NFO is written, the poster is not: {}",
     "uncovered": "The NFO is written, the cover is not: {}",
+    "posterfile": {
+      "text": "Poster from file...",
+      "key": "f",
+      "title": "Poster from file"
+    },
+    "coverfile": {
+      "text": "Cover from file...",
+      "key": "l",
+      "title": "Cover from file"
+    },
+    "picture": "Picture file (JPEG or PNG):",
+    "posterready": "The poster from {} is ready — “Write” saves it.",
+    "coverready": "The cover from {} is ready — “Write” saves it.",
+    "posterplacing": "Writing the NFO and the poster…",
+    "coverplacing": "Writing the NFO and the cover…",
+    "posterfrom": "Poster from {}",
+    "coverfrom": "Cover from {}",
+    "reading": "Reading the picture…",
     "section": {
       "identity": "Identity",
       "description": "Description",

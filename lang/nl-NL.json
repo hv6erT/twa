@@ -1078,6 +1078,24 @@
     "covering": "NFO schrijven en hoes ophalen…",
     "unpostered": "De NFO is geschreven, de poster niet: {}",
     "uncovered": "De NFO is geschreven, de hoes niet: {}",
+    "posterfile": {
+      "text": "Poster uit bestand...",
+      "key": "b",
+      "title": "Poster uit bestand"
+    },
+    "coverfile": {
+      "text": "Hoes uit bestand...",
+      "key": "u",
+      "title": "Hoes uit bestand"
+    },
+    "picture": "Afbeeldingsbestand (JPEG of PNG):",
+    "posterready": "Poster uit {} klaar — “Schrijven” slaat deze op.",
+    "coverready": "Hoes uit {} klaar — “Schrijven” slaat deze op.",
+    "posterplacing": "NFO en poster schrijven…",
+    "coverplacing": "NFO en hoes schrijven…",
+    "posterfrom": "Poster uit {}",
+    "coverfrom": "Hoes uit {}",
+    "reading": "Afbeelding lezen…",
     "section": {
       "identity": "Identiteit",
       "description": "Beschrijving",

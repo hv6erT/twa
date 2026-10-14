@@ -1025,3 +1025,289 @@ TRIAL("Card: a TLS handshake refusal names the server") {
     ought(stage.window->status().find("The certificate of image.tmdb.org has expired or is not valid yet") !=
           std::string::npos);
 }
+
+// A poster from a file on the disk: "Poster from file..." asks for the path, starting in the film's
+// folder, reads the picture and checks it as a poster, and the status line says it is ready; nothing
+// is written before "Write", which saves the NFO and puts the picture where a downloaded poster would
+// go. It needs no web search, only a decoder; without one there is no such button.
+TRIAL("Card: a poster from a file waits for Write and goes where a downloaded one would") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-karta-plakat-z-pliku"};
+
+    Stage stage{filmed(tree), shelved(tree), std::nullopt, images()};
+
+    {
+        std::ofstream made{tree.root / "Heat (1995)" / "skan.png", std::ios::binary};
+
+        made << spelled(picture());
+    }
+
+    ought(button(*stage.window, "Poster from file...") != nullptr);
+
+    clicked(*stage.window, "Poster from file...");
+
+    ought(stage.modals->current() != stage.window.get());
+    ought(anywhere(stage.seen(), "Picture file (JPEG or PNG):"));
+    ought(anywhere(stage.seen(), native("Heat (1995)/")));
+
+    // The field starts in the film's folder; the name goes after it.
+    typed(stage, "skan.png");
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(awaited(loop, [&stage] { return stage.window->status().find("The poster from skan.png is ready") != std::string::npos; }));
+    ought(stage.modals->current() == stage.window.get());
+
+    std::error_code why;
+
+    ought(!stdfs::exists(tree.root / "Heat (1995)" / "poster.png", why));
+
+    clicked(*stage.window, "Write");
+
+    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+    ought(stage.window->changed());
+    same(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
+    ought(tree.slurped(tree.root / "Heat (1995)" / "movie.nfo").find("Heat") != std::string::npos);
+
+    Stage blind{filmed(tree), shelved(tree), std::nullopt};
+
+    ought(button(*blind.window, "Poster from file...") == nullptr);
+}
+
+namespace {
+
+// Chooses a picture file in the card: "Poster from file..." (or the album's button), the field
+// cleared, the name typed and OK pressed; then waits until the card has read it, well or not.
+void filed(talcite::Loop& loop, Stage& stage, const std::string& button, const std::string& name) {
+    clicked(*stage.window, button);
+
+    for (int at = 0; at < 300; ++at) (void)pressed(stage, talcite::ui::Code::backspace);
+
+    typed(stage, name);
+
+    (void)pressed(stage, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&stage] {
+        return stage.modals->current() == stage.window.get() && stage.window->status().find("Reading") == std::string::npos;
+    }));
+}
+
+}
+
+// A file that is not a picture, or is not there, says why in the status line, and takes back an
+// earlier picture from a file too: "Write" then saves the NFO alone. A path typed without a folder
+// counts from the film's folder.
+TRIAL("Card: a poster from a file that is no picture is refused before Write") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-karta-plakat-z-pliku-zly"};
+
+    Stage stage{filmed(tree), shelved(tree), std::nullopt, images()};
+
+    {
+        std::ofstream made{tree.root / "Heat (1995)" / "skan.png", std::ios::binary};
+
+        made << spelled(picture());
+    }
+    {
+        std::ofstream made{tree.root / "Heat (1995)" / "opis.txt", std::ios::binary};
+
+        made << "to nie obraz";
+    }
+
+    filed(loop, stage, "Poster from file...", "skan.png");
+
+    ought(stage.window->status().find("The poster from skan.png is ready") != std::string::npos);
+    ought(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
+
+    filed(loop, stage, "Poster from file...", "opis.txt");
+
+    ought(stage.window->status().find("neither JPEG nor PNG") != std::string::npos);
+    ought(tick(*stage.window, "Poster from skan.png") == nullptr);
+
+    filed(loop, stage, "Poster from file...", "brak.png");
+
+    ought(stage.window->status().find("ready") == std::string::npos);
+    ought(stage.window->status().find("neither JPEG nor PNG") == std::string::npos);
+
+    clicked(*stage.window, "Write");
+
+    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+
+    std::error_code why;
+
+    ought(!stdfs::exists(tree.root / "Heat (1995)" / "poster.png", why));
+    ought(!stdfs::exists(tree.root / "Heat (1995)" / "poster.jpg", why));
+    ought(stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo", why));
+}
+
+// The picture is the one chosen last: a candidate's poster after a picture from a file takes its
+// place, and a picture from a file after a candidate takes the candidate's place; the field says
+// which it is, and only that one is written.
+TRIAL("Card: of a poster from a file and one from the web, the later goes") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-karta-plakat-kolejnosc"};
+
+    {
+        std::ofstream made{tree.root / "skan.png", std::ios::binary};
+
+        made << spelled(picture());
+    }
+
+    const std::string scan = talcite::fs::to_string(tree.root / "skan.png");
+
+    {
+        const auto source = std::make_shared<Detailing>();
+
+        source->posted = "https://obraz/heat.jpg";
+        source->picture = picture();
+
+        Stage stage{filmed(tree), shelved(tree), searched(source), images()};
+
+        filed(loop, stage, "Poster from file...", scan);
+
+        ought(tick(*stage.window, "Poster from skan.png") != nullptr);
+
+        picked(loop, stage);
+
+        ought(tick(*stage.window, "Poster from skan.png") == nullptr);
+        ought(tick(*stage.window, "Fetch the poster") != nullptr && tick(*stage.window, "Fetch the poster")->ticked());
+
+        clicked(*stage.window, "Write");
+
+        ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+        same(source->posters.load(), 1);
+    }
+
+    std::error_code why;
+
+    stdfs::remove(tree.root / "Heat (1995)" / "poster.png", why);
+
+    const auto source = std::make_shared<Detailing>();
+
+    source->posted = "https://obraz/heat.jpg";
+    source->picture = picture();
+
+    Stage stage{filmed(tree), shelved(tree), searched(source), images()};
+
+    picked(loop, stage);
+    filed(loop, stage, "Poster from file...", scan);
+
+    ought(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
+
+    clicked(*stage.window, "Write");
+
+    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+    same(source->posters.load(), 0);
+    same(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
+}
+
+// The picture from a file goes where a downloaded one would: for a loose film next to the video
+// under its name with the layout's suffix, for an album into its folder as its cover.
+TRIAL("Card: a picture from a file lands next to a loose film and in an album's folder") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-karta-plakat-z-pliku-miejsca"};
+
+    {
+        std::ofstream made{tree.root / "skan.png", std::ios::binary};
+
+        made << spelled(picture());
+    }
+
+    const std::string scan = talcite::fs::to_string(tree.root / "skan.png");
+
+    {
+        Item loose = filmed(tree);
+
+        loose.path = tree.root / "Heat.1995.mkv";
+        loose.content = loose.path;
+        loose.nfo = tree.root / "Heat.1995.nfo";
+
+        std::ofstream{loose.path} << "film";
+
+        Stage stage{loose, shelved(tree), std::nullopt, images()};
+
+        filed(loop, stage, "Poster from file...", scan);
+        clicked(*stage.window, "Write");
+
+        ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+        same(tree.slurped(tree.root / "Heat.1995-poster.png"), spelled(picture()));
+    }
+
+    Item album;
+
+    album.card.identity.kind = Kind::album;
+    album.card.identity.title = "Nagrania";
+    album.card.identity.by = "Czesław Niemen";
+    album.path = tree.root / "Czesław Niemen" / "Nagrania";
+    album.nfo = album.path / "album.nfo";
+
+    std::error_code why;
+
+    stdfs::create_directories(album.path, why);
+
+    Stage stage{album, Library{tree.root, Layout::jellyfin, Realm::music}, std::nullopt, images()};
+
+    ought(button(*stage.window, "Poster from file...") == nullptr);
+
+    filed(loop, stage, "Cover from file...", scan);
+
+    ought(stage.window->status().find("The cover from skan.png is ready") != std::string::npos);
+
+    clicked(*stage.window, "Write");
+
+    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+    same(tree.slurped(album.path / "folder.png"), spelled(picture()));
+}
+
+// In every language the card keeps its buttons whole at 80 columns, with all of them there: Write,
+// Search the web, the picture from a file and Cancel, for a film and for an album.
+TRIAL("Card: the buttons fit in 80 columns in every language") {
+    talcite::Loop loop;
+
+    std::vector<std::string> tongues;
+    std::error_code why;
+
+    for (const auto& file : stdfs::directory_iterator{stdfs::path{__FILE__}.parent_path().parent_path() / "lang", why})
+        if (file.path().extension() == ".json") tongues.push_back(talcite::fs::to_string(file.path().stem()));
+
+    ought(tongues.size() >= 14);
+
+    const Tree tree{"twa-karta-przyciski"};
+    const auto source = std::make_shared<Detailing>();
+
+    Item album;
+
+    album.card.identity.kind = Kind::album;
+    album.card.identity.title = "Nagrania";
+    album.card.identity.by = "Czesław Niemen";
+    album.path = tree.root / "Czesław Niemen" / "Nagrania";
+    album.nfo = album.path / "album.nfo";
+
+    stdfs::create_directories(album.path, why);
+
+    for (const std::string& code : tongues) {
+        std::optional<Bundled> tongue;
+
+        if (code != "en-US") tongue.emplace(code);
+
+        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+
+        const twa::Lang& said = twa::Lang::instance();
+
+        for (const bool film : {true, false}) {
+            Stage stage{film ? filmed(tree) : album, shelved(tree), searched(source), images()};
+
+            const talcite::View shown = stage.render({{0, 0}, {80, 24}});
+
+            for (const std::string& each : {said.get("card", "write", "text"), said.get("card", "online", "text"),
+                                            said.get("card", film ? "posterfile" : "coverfile", "text"),
+                                            said.get("dialog", "cancel", "text")})
+                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+        }
+    }
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+}

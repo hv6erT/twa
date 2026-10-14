@@ -1085,6 +1085,24 @@
     "covering": "Escribiendo el NFO y obteniendo la portada…",
     "unpostered": "El NFO está escrito; el póster no: {}",
     "uncovered": "El NFO está escrito; la portada no: {}",
+    "posterfile": {
+      "text": "Póster desde archivo...",
+      "key": "d",
+      "title": "Póster desde archivo"
+    },
+    "coverfile": {
+      "text": "Portada desde archivo...",
+      "key": "r",
+      "title": "Portada desde archivo"
+    },
+    "picture": "Archivo de imagen (JPEG o PNG):",
+    "posterready": "Póster de {} listo — «Escribir» lo guarda.",
+    "coverready": "Portada de {} lista — «Escribir» la guarda.",
+    "posterplacing": "Escribiendo el NFO y el póster…",
+    "coverplacing": "Escribiendo el NFO y la portada…",
+    "posterfrom": "Póster de {}",
+    "coverfrom": "Portada de {}",
+    "reading": "Leyendo la imagen…",
     "section": {
       "identity": "Identidad",
       "description": "Descripción",

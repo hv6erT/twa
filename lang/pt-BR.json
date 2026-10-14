@@ -1085,6 +1085,24 @@
     "covering": "Gravando o NFO e baixando a capa…",
     "unpostered": "O NFO foi gravado, o pôster não: {}",
     "uncovered": "O NFO foi gravado, a capa não: {}",
+    "posterfile": {
+      "text": "Pôster de arquivo...",
+      "key": "d",
+      "title": "Pôster de arquivo"
+    },
+    "coverfile": {
+      "text": "Capa de arquivo...",
+      "key": "q",
+      "title": "Capa de arquivo"
+    },
+    "picture": "Arquivo de imagem (JPEG ou PNG):",
+    "posterready": "Pôster de {} pronto — “Gravar” o salva.",
+    "coverready": "Capa de {} pronta — “Gravar” a salva.",
+    "posterplacing": "Gravando o NFO e o pôster…",
+    "coverplacing": "Gravando o NFO e a capa…",
+    "posterfrom": "Pôster de {}",
+    "coverfrom": "Capa de {}",
+    "reading": "Lendo a imagem…",
     "section": {
       "identity": "Identidade",
       "description": "Descrição",

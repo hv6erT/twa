@@ -1071,6 +1071,24 @@
     "covering": "NFO を書き込み、ジャケットを取得中…",
     "unpostered": "NFO は書き込みましたが、ポスターは取得できませんでした: {}",
     "uncovered": "NFO は書き込みましたが、ジャケットは取得できませんでした: {}",
+    "posterfile": {
+      "text": "ファイルからポスター(F)...",
+      "key": "F",
+      "title": "ファイルからポスター"
+    },
+    "coverfile": {
+      "text": "ファイルからジャケット(L)...",
+      "key": "L",
+      "title": "ファイルからジャケット"
+    },
+    "picture": "画像ファイル (JPEG または PNG):",
+    "posterready": "{} のポスターの準備ができました — 「書き込み」で保存します。",
+    "coverready": "{} のジャケットの準備ができました — 「書き込み」で保存します。",
+    "posterplacing": "NFO とポスターを書き込み中…",
+    "coverplacing": "NFO とジャケットを書き込み中…",
+    "posterfrom": "{} のポスター",
+    "coverfrom": "{} のジャケット",
+    "reading": "画像を読み込み中…",
     "section": {
       "identity": "基本情報",
       "description": "説明",

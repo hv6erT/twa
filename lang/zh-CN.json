@@ -1071,6 +1071,24 @@
     "covering": "正在写入 NFO 并获取封面…",
     "unpostered": "NFO 已写入，海报未获取：{}",
     "uncovered": "NFO 已写入，封面未获取：{}",
+    "posterfile": {
+      "text": "从文件取海报(F)...",
+      "key": "F",
+      "title": "从文件取海报"
+    },
+    "coverfile": {
+      "text": "从文件取封面(L)...",
+      "key": "L",
+      "title": "从文件取封面"
+    },
+    "picture": "图片文件（JPEG 或 PNG）：",
+    "posterready": "来自 {} 的海报已就绪 — 按“写入”保存。",
+    "coverready": "来自 {} 的封面已就绪 — 按“写入”保存。",
+    "posterplacing": "正在写入 NFO 和海报…",
+    "coverplacing": "正在写入 NFO 和封面…",
+    "posterfrom": "来自 {} 的海报",
+    "coverfrom": "来自 {} 的封面",
+    "reading": "正在读取图片…",
     "section": {
       "identity": "基本信息",
       "description": "简介",

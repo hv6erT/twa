@@ -1078,6 +1078,24 @@
     "covering": "NFO wird geschrieben, Cover wird geholt…",
     "unpostered": "Die NFO ist geschrieben, das Poster nicht: {}",
     "uncovered": "Die NFO ist geschrieben, das Cover nicht: {}",
+    "posterfile": {
+      "text": "Poster aus Datei...",
+      "key": "D",
+      "title": "Poster aus Datei"
+    },
+    "coverfile": {
+      "text": "Cover aus Datei...",
+      "key": "v",
+      "title": "Cover aus Datei"
+    },
+    "picture": "Bilddatei (JPEG oder PNG):",
+    "posterready": "Poster aus {} bereit — „Schreiben“ speichert es.",
+    "coverready": "Cover aus {} bereit — „Schreiben“ speichert es.",
+    "posterplacing": "NFO und Poster werden geschrieben…",
+    "coverplacing": "NFO und Cover werden geschrieben…",
+    "posterfrom": "Poster aus {}",
+    "coverfrom": "Cover aus {}",
+    "reading": "Bild wird gelesen…",
     "section": {
       "identity": "Identität",
       "description": "Beschreibung",

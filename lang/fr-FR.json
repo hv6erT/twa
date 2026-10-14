@@ -1085,6 +1085,24 @@
     "covering": "Écriture du NFO et récupération de la pochette…",
     "unpostered": "Le NFO est écrit, l'affiche non : {}",
     "uncovered": "Le NFO est écrit, la pochette non : {}",
+    "posterfile": {
+      "text": "Affiche depuis un fichier...",
+      "key": "f",
+      "title": "Affiche depuis un fichier"
+    },
+    "coverfile": {
+      "text": "Pochette depuis un fichier...",
+      "key": "h",
+      "title": "Pochette depuis un fichier"
+    },
+    "picture": "Fichier image (JPEG ou PNG) :",
+    "posterready": "Affiche de {} prête — « Écrire » l'enregistre.",
+    "coverready": "Pochette de {} prête — « Écrire » l'enregistre.",
+    "posterplacing": "Écriture du NFO et de l'affiche…",
+    "coverplacing": "Écriture du NFO et de la pochette…",
+    "posterfrom": "Affiche de {}",
+    "coverfrom": "Pochette de {}",
+    "reading": "Lecture de l'image…",
     "section": {
       "identity": "Identité",
       "description": "Description",

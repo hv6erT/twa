@@ -1085,6 +1085,24 @@
     "covering": "Scrittura del NFO e recupero della copertina…",
     "unpostered": "Il NFO è scritto, la locandina no: {}",
     "uncovered": "Il NFO è scritto, la copertina no: {}",
+    "posterfile": {
+      "text": "Locandina da file...",
+      "key": "f",
+      "title": "Locandina da file"
+    },
+    "coverfile": {
+      "text": "Copertina da file...",
+      "key": "l",
+      "title": "Copertina da file"
+    },
+    "picture": "File immagine (JPEG o PNG):",
+    "posterready": "Locandina da {} pronta — «Scrivi» la salva.",
+    "coverready": "Copertina da {} pronta — «Scrivi» la salva.",
+    "posterplacing": "Scrittura del NFO e della locandina…",
+    "coverplacing": "Scrittura del NFO e della copertina…",
+    "posterfrom": "Locandina da {}",
+    "coverfrom": "Copertina da {}",
+    "reading": "Lettura dell'immagine…",
     "section": {
       "identity": "Identità",
       "description": "Descrizione",

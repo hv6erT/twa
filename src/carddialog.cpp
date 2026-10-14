@@ -240,19 +240,25 @@ std::filesystem::path postered(const shelf::Item& item, shelf::Layout layout, co
                                                               std::string{shelf::convention(layout).poster} + ending);
 }
 
-// The words of the picture field, for a film's poster or an album's cover: the field, the writing,
-// and a picture that did not arrive.
+// The words of the picture, for a film's poster or an album's cover: the field, the writing, a
+// picture that did not arrive, the button and window for a picture from a file, the sentence when it
+// is ready, the writing with it, and the field when it holds it.
 struct Worded {
     const char* tick;
     const char* busy;
     const char* missed;
+    const char* file;
+    const char* ready;
+    const char* placing;
+    const char* from;
 };
 
 // The picture words for the kind: cover words for an album, poster words for everything else.
 Worded worded(shelf::Kind kind) {
-    if (kind == shelf::Kind::album) return {"cover", "covering", "uncovered"};
+    if (kind == shelf::Kind::album)
+        return {"cover", "covering", "uncovered", "coverfile", "coverready", "coverplacing", "coverfrom"};
 
-    return {"poster", "posting", "unpostered"};
+    return {"poster", "posting", "unpostered", "posterfile", "posterready", "posterplacing", "posterfrom"};
 }
 
 }
@@ -268,12 +274,25 @@ struct CardDialog::Held {
     std::shared_ptr<talcite::ui::Span> whence;
     std::shared_ptr<talcite::ui::Button> write;
 
-    // The poster: its field appears in the dialog when the chosen candidate has a poster and the
-    // dialog has a decoder to check it with. `picked` is the candidate whose description stands in
-    // the fields; `body` is the dialog's body, which the field joins at the first such choice.
+    // The picture that goes with Write, in one field (`poster`): the poster of the candidate whose
+    // description stands in the fields (`picked`), or a picture from a file on the disk (`drawn`),
+    // whichever was chosen last. The field joins the dialog's body (`body`) the first time there is
+    // a picture to offer; before that it would be a meaningless disabled bar. Its text says where
+    // the picture comes from, unticking it sends none, and it is disabled when there is none. A
+    // picture from a file is read and checked when it is chosen (`drawing`), and nothing goes to
+    // disk before Write.
     std::shared_ptr<talcite::ui::Tick> poster;
     std::optional<shelf::Candidate> picked;
     std::shared_ptr<talcite::ui::Column> body;
+
+    struct Drawn {
+        talcite::Bytes bytes;
+        std::string ending;
+        std::string name;
+    };
+
+    std::optional<Drawn> drawn;
+    std::optional<talcite::Promise<void>> drawing;
 
     std::shared_ptr<talcite::ui::Field> named;
     std::shared_ptr<talcite::ui::Field> yeared;
@@ -307,13 +326,75 @@ struct CardDialog::Held {
 
         picked = from;
 
-        // The poster field joins the dialog only with a candidate that has a poster; before that it
-        // would be a meaningless disabled bar. A candidate chosen later without a poster disables it.
-        const bool pictured = search && shelf::picturable(*search, from);
+        // A candidate with a poster comes after the picture from a file, so it takes its place; one
+        // without leaves the picture as it is.
+        const bool fetching = fetchable();
 
-        if (poster && pictured && poster->parent() == nullptr) body->children().add(poster);
+        if (fetching) drawn.reset();
 
-        if (poster) poster->enabled(pictured);
+        pictured(fetching);
+    }
+
+    // Whether the candidate in the fields has a poster to fetch.
+    [[nodiscard]] bool fetchable() const { return search && picked && shelf::picturable(*search, *picked); }
+
+    // Brings the picture field in line with what there is to send: the picture from a file when one
+    // is drawn, else the candidate's poster, else nothing, and then the field is disabled. A picture
+    // just chosen (`fresh`) ticks the field.
+    void pictured(bool fresh) {
+        if (!poster) return;
+
+        const Lang& said = Lang::instance();
+        const Worded words = worded(item.card.identity.kind);
+        const bool any = drawn || fetchable();
+
+        if (any && poster->parent() == nullptr) body->children().add(poster);
+
+        poster->text(drawn ? filled(said.get("card", words.from), {drawn->name}) : said.get("card", words.tick, "text"));
+        poster->enabled(any);
+
+        if (fresh && any) poster->ticked(true);
+    }
+
+    // Reads the picture file and checks it as a poster, on the pool, without writing anything: a
+    // file larger than a poster may be is refused before it is read, one that is not a picture
+    // after. A good one stands ready for Write (`drawn`) in place of the candidate's poster, in the
+    // ticked picture field; a bad one takes back an earlier picture from a file too, since another
+    // was asked for. The status line tells either way.
+    void drawn_from(const std::filesystem::path& where) {
+        const Worded words = worded(item.card.identity.kind);
+        const std::string name = talcite::fs::to_string(where.filename());
+
+        status->text(Lang::instance().get("card", "reading"));
+
+        drawing.emplace(talcite::fs::size(where)
+                            .then([where](std::uintmax_t much) {
+                                if (much > shelf::poster_most) throw std::runtime_error{"The poster is too large."};
+
+                                return talcite::fs::read(where);
+                            })
+                            .then([pictures = images, name](talcite::Bytes got) {
+                                std::string ending = shelf::proven(got, pictures);
+
+                                return Drawn{std::move(got), std::move(ending), name};
+                            })
+                            .here()
+                            .then([this, words, name](Drawn got) {
+                                drawn = std::move(got);
+                                drawing.reset();
+
+                                pictured(true);
+
+                                status->text(filled(Lang::instance().get("card", words.ready), {name}));
+                            })
+                            .recover([this](const std::exception& why) {
+                                drawn.reset();
+                                drawing.reset();
+
+                                pictured(false);
+
+                                status->text(explained(why, Lang::instance()));
+                            }));
     }
 };
 
@@ -469,11 +550,10 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     // The width is up to eighty columns with a gap from the edges: the scroller wants the full
     // width, so without a limit the card would stretch across the whole screen of a wide terminal.
-    const bool postering =
-        kept_->search && kept_->images.bound() && (who.kind == shelf::Kind::movie || who.kind == shelf::Kind::album);
+    const bool picturing = kept_->images.bound() && (who.kind == shelf::Kind::movie || who.kind == shelf::Kind::album);
     const std::string made_of = composition(kept_->item);
     // Below the status, for a card that searches the web, two rows for "Sources:" with addresses.
-    const int below = (postering ? 3 : 2) + (kept_->search ? 2 : 0);
+    const int below = (picturing ? 3 : 2) + (kept_->search ? 2 : 0);
 
     const auto bounded = std::make_shared<talcite::ui::Box>([midst, below](talcite::ui::Size room) {
         const auto kept = midst.lock();
@@ -510,11 +590,11 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     if (kept_->search) body()->children().add(kept_->whence);
 
-    // The poster field is made when the card can search the web, the kind has a poster and the
-    // dialog has a decoder; it joins the dialog when a candidate with a poster is chosen. The page
-    // box keeps a row for it from the start (`below`), so that the choice does not rearrange the
-    // dialog.
-    if (postering) {
+    // The picture field is made when the kind has a poster or a cover and the dialog has a decoder
+    // to check one with; it joins the dialog when there is a picture to offer (`pictured`), from the
+    // web or from a file. The page box keeps a row for it from the start (`below`), so that the
+    // choice does not rearrange the dialog.
+    if (picturing) {
         const char* tick = worded(who.kind).tick;
 
         kept_->poster = std::make_shared<talcite::ui::Tick>(said.get("card", tick, "text"), true);
@@ -533,10 +613,17 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     if (kept_->search) online = buttons().add(said.get("card", "online", "text"));
 
+    // A picture from a file needs only a decoder to check it with, not the web.
+    const char* filing = worded(who.kind).file;
+
+    std::shared_ptr<talcite::ui::Button> filed;
+
+    if (picturing) filed = buttons().add(said.get("card", filing, "text"));
+
     const auto cancel = buttons().add(said.get("dialog", "cancel", "text"));
 
-    for (const auto& [button, branch, key] :
-         {std::tuple{kept_->write, "card", "write"}, std::tuple{online, "card", "online"}, std::tuple{cancel, "dialog", "cancel"}}) {
+    for (const auto& [button, branch, key] : {std::tuple{kept_->write, "card", "write"}, std::tuple{online, "card", "online"},
+                                              std::tuple{filed, "card", filing}, std::tuple{cancel, "dialog", "cancel"}}) {
         if (!button) continue;
 
         std::size_t at = 0;
@@ -554,7 +641,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
         (void)online->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             Held& mine = *kept_;
 
-            if (busy() || mine.seeking) return true;
+            if (busy() || mine.seeking || mine.drawing) return true;
 
             shelf::Identity wanted = mine.item.card.identity;
 
@@ -632,10 +719,48 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
             return true;
         });
 
+    // Poster from file...: a window for the path of the picture, starting in the item's folder,
+    // where a picture usually lies; a relative path counts from there. The picture is read and
+    // checked at once (`drawn_from`), and only Write puts it in place.
+    if (filed)
+        (void)filed->on<talcite::ui::PickEvent>([this, filing](talcite::ui::PickEvent&) {
+            Held& mine = *kept_;
+
+            // While a description is on its way, its answer would come after the picture and take
+            // its place; one choice at a time.
+            if (busy() || mine.drawing || mine.seeking) return true;
+
+            talcite::ui::Modals* modals = layered(*this);
+
+            if (modals == nullptr) return true;
+
+            const Lang& said = Lang::instance();
+
+            const std::filesystem::path base =
+                shelf::media(mine.item.path) == shelf::Media::video ? mine.item.path.parent_path() : mine.item.path;
+
+            const auto asked = std::make_shared<Destination>(said.get("card", filing, "title"), said.get("card", "picture"),
+                                                             talcite::fs::to_string(base / ""), std::vector<std::filesystem::path>{});
+            const std::weak_ptr<Destination> held = asked;
+
+            (void)asked->on<talcite::ui::CloseEvent>([this, held, base](talcite::ui::CloseEvent&) {
+                const auto answered = held.lock();
+
+                if (answered && answered->changed()) kept_->drawn_from(base / talcite::fs::from_string(answered->value()));
+
+                return false;
+            });
+
+            modals->open(asked);
+
+            return true;
+        });
+
     kept_->write->primary(true);
 
     // Without a place for the NFO (a kind without NFO) or without an XML provider there is no
-    // writing: the button is disabled, and the status line says why, so the user does not guess.
+    // writing: the button is disabled, and the status line says why, so the user does not guess. A
+    // picture from a file would wait for a Write that cannot come, so its button goes dim too.
     if (kept_->item.nfo.empty()) {
         kept_->write->enabled(false);
         kept_->status->text(said.get("card", "nowhere"));
@@ -643,6 +768,8 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
         kept_->write->enabled(false);
         kept_->status->text(said.get("card", "unbound"));
     }
+
+    if (filed && !kept_->write->enabled()) filed->enabled(false);
 
     (void)kept_->write->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         write();
@@ -706,7 +833,7 @@ shelf::Card CardDialog::value() const {
 void CardDialog::write() {
     const Lang& said = Lang::instance();
 
-    if (busy() || kept_->item.nfo.empty() || !kept_->codec.bound()) return;
+    if (busy() || kept_->drawing || kept_->item.nfo.empty() || !kept_->codec.bound()) return;
 
     shelf::Card card;
 
@@ -734,17 +861,17 @@ void CardDialog::write() {
     const shelf::Layout layout = kept_->on.layout;
     const std::weak_ptr<CardDialog> weak = std::static_pointer_cast<CardDialog>(shared_from_this());
 
-    // The poster goes with the writing when its field stands in the dialog, is ticked and is
-    // enabled, that is, when the chosen candidate has one.
-    const std::optional<shelf::Candidate> wanted =
-        kept_->poster && kept_->poster->parent() != nullptr && kept_->poster->enabled() && kept_->poster->ticked()
-            ? kept_->picked
-            : std::nullopt;
+    // The picture goes with the writing when its field stands in the dialog, is ticked and is
+    // enabled: the one from a file when there is one (`drawn`), otherwise the candidate's poster.
+    const bool sending =
+        kept_->poster && kept_->poster->parent() != nullptr && kept_->poster->enabled() && kept_->poster->ticked();
+    const std::optional<Held::Drawn> filed = sending ? kept_->drawn : std::nullopt;
+    const std::optional<shelf::Candidate> wanted = sending && !filed ? kept_->picked : std::nullopt;
     const auto noted = std::make_shared<bool>(false);
 
     const Worded words = worded(kept_->item.card.identity.kind);
 
-    kept_->status->text(said.get("card", wanted ? words.busy : "writing"));
+    kept_->status->text(said.get("card", filed ? words.placing : wanted ? words.busy : "writing"));
 
     kept_->writing.emplace(
         talcite::fs::exists(where)
@@ -768,9 +895,19 @@ void CardDialog::write() {
                 return rewrite.open().then([rewrite, made] { return rewrite.write(made); });
             })
             .then([rewrite] { return rewrite.seal(); })
-            .then([noted, wanted, search = kept_->search, images = kept_->images, item = kept_->item,
+            .then([noted, filed, wanted, search = kept_->search, images = kept_->images, item = kept_->item,
                    layout]() -> talcite::Promise<void> {
                 *noted = true;
+
+                // The picture from a file, checked when it was chosen, is written like the NFO.
+                if (filed) {
+                    const Rewrite put{postered(item, layout, filed->ending), Rewrite::Way::automatic};
+
+                    return put.open()
+                        .then([put, bytes = filed->bytes] { return put.write(bytes); })
+                        .then([put] { return put.seal(); })
+                        .finally([put] { put.drop(); });
+                }
 
                 if (!wanted) return talcite::ready();
 
@@ -807,12 +944,16 @@ void CardDialog::write() {
 
                 if (!self) return;
 
-                // The NFO stands but the poster did not arrive: the dialog stays with the reason, and
-                // a second writing does not retry it, since the poster field is unticked.
+                // The NFO stands but the picture did not arrive: the dialog stays with the reason, and
+                // a second writing does not retry it, since the picture field is unticked and a picture
+                // from a file is let go.
                 if (*noted) {
                     self->kept_->changed = true;
+                    self->kept_->drawn.reset();
 
                     if (self->kept_->poster) self->kept_->poster->ticked(false);
+
+                    self->kept_->pictured(false);
                 }
 
                 const std::string told = explained(why, Lang::instance());

@@ -1085,6 +1085,24 @@
     "covering": "Zápis NFO a stahování obalu…",
     "unpostered": "NFO je zapsáno, plakát ne: {}",
     "uncovered": "NFO je zapsáno, obal ne: {}",
+    "posterfile": {
+      "text": "Plakát ze souboru...",
+      "key": "l",
+      "title": "Plakát ze souboru"
+    },
+    "coverfile": {
+      "text": "Obal ze souboru...",
+      "key": "e",
+      "title": "Obal ze souboru"
+    },
+    "picture": "Soubor obrázku (JPEG nebo PNG):",
+    "posterready": "Plakát z {} je připraven — uloží ho „Zapsat“.",
+    "coverready": "Obal z {} je připraven — uloží ho „Zapsat“.",
+    "posterplacing": "Zápis NFO a plakátu…",
+    "coverplacing": "Zápis NFO a obalu…",
+    "posterfrom": "Plakát z {}",
+    "coverfrom": "Obal z {}",
+    "reading": "Čtení obrázku…",
     "section": {
       "identity": "Identita",
       "description": "Popis",

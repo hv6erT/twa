@@ -1085,6 +1085,24 @@
     "covering": "Zapis NFO i pobieranie okładki…",
     "unpostered": "NFO zapisane, plakat nie: {}",
     "uncovered": "NFO zapisane, okładka nie: {}",
+    "posterfile": {
+      "text": "Plakat z pliku...",
+      "key": "l",
+      "title": "Plakat z pliku"
+    },
+    "coverfile": {
+      "text": "Okładka z pliku...",
+      "key": "k",
+      "title": "Okładka z pliku"
+    },
+    "picture": "Plik obrazu (JPEG lub PNG):",
+    "posterready": "Plakat z {} gotowy — zapisze go „Zapisz”.",
+    "coverready": "Okładka z {} gotowa — zapisze ją „Zapisz”.",
+    "posterplacing": "Zapis NFO i plakatu…",
+    "coverplacing": "Zapis NFO i okładki…",
+    "posterfrom": "Plakat z {}",
+    "coverfrom": "Okładka z {}",
+    "reading": "Odczyt obrazu…",
     "section": {
       "identity": "Tożsamość",
       "description": "Opis",
