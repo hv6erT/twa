@@ -86,7 +86,7 @@ struct Meter {
     std::optional<talcite::Promise<void>> now;
     std::size_t at = 0;
     std::size_t many = 0;
-    std::vector<Weight> weights;
+    std::vector<Weight> sums;
     std::size_t waiting = 0;
 };
 

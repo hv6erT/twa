@@ -92,7 +92,20 @@ constexpr int barred = 16;
         });
 }
 
-// What one weight counts for the share: bytes and steps for carrying, steps alone for deleting.
+// The running sums of the weights: before every entry, and of all of them at the end, one more
+// than the entries. The bar asks for the share on every frame, and the sums answer it in two looks
+// however many entries the job has; they are made once, when the pool has weighed the entries.
+[[nodiscard]] Weights summed(const Weights& each) {
+    Weights made(each.size() + 1, Weight{0, 0});
+
+    for (std::size_t at = 0; at < each.size(); ++at)
+        made[at + 1] = Weight{made[at].bytes + each[at].bytes, made[at].steps + each[at].steps};
+
+    return made;
+}
+
+// What a weight counts for the share: bytes and steps for carrying, steps alone for deleting. A sum
+// of weights counts as the sum of what they count.
 [[nodiscard]] double counted(const Weight& one, Operation doing) {
     if (doing == Operation::erase) return static_cast<double>(one.steps);
 
@@ -108,20 +121,15 @@ constexpr int barred = 16;
 
     const double now = meter.now ? meter.now->progress().fraction() : 0.0;
 
-    if (meter.weights.size() != meter.many)
+    if (meter.sums.size() != meter.many + 1)
         return std::min(1.0, (static_cast<double>(meter.at) + now) / static_cast<double>(meter.many));
 
-    double whole = 0.0;
-    double done = 0.0;
+    const std::size_t at = std::min(meter.at, meter.many);
+    const double whole = counted(meter.sums.back(), *meter.doing);
 
-    for (std::size_t at = 0; at < meter.weights.size(); ++at) {
-        const double one = counted(meter.weights[at], *meter.doing);
+    double done = counted(meter.sums[at], *meter.doing);
 
-        whole += one;
-
-        if (at < meter.at) done += one;
-        else if (at == meter.at) done += one * now;
-    }
+    if (at < meter.many) done += (counted(meter.sums[at + 1], *meter.doing) - counted(meter.sums[at], *meter.doing)) * now;
 
     return whole <= 0.0 ? 0.0 : std::min(1.0, done / whole);
 }
@@ -129,21 +137,16 @@ constexpr int barred = 16;
 // The bytes behind the running job and the bytes of the whole job, once the pool has weighed it;
 // the current entry adds its share of its own bytes.
 [[nodiscard]] std::optional<std::pair<std::uintmax_t, std::uintmax_t>> borne(const Meter& meter) {
-    if (meter.weights.size() != meter.many || meter.many == 0) return std::nullopt;
+    if (meter.sums.size() != meter.many + 1 || meter.many == 0) return std::nullopt;
 
     const double now = meter.now ? meter.now->progress().fraction() : 0.0;
 
-    std::uintmax_t whole = 0;
-    std::uintmax_t done = 0;
+    const std::size_t at = std::min(meter.at, meter.many);
+    const std::uintmax_t whole = meter.sums.back().bytes;
 
-    for (std::size_t at = 0; at < meter.weights.size(); ++at) {
-        const std::uintmax_t bytes = meter.weights[at].bytes;
+    std::uintmax_t done = meter.sums[at].bytes;
 
-        whole += bytes;
-
-        if (at < meter.at) done += bytes;
-        else if (at == meter.at) done += static_cast<std::uintmax_t>(static_cast<double>(bytes) * now);
-    }
+    if (at < meter.many) done += static_cast<std::uintmax_t>(static_cast<double>(meter.sums[at + 1].bytes - meter.sums[at].bytes) * now);
 
     return std::pair{std::min(done, whole), whole};
 }
@@ -208,7 +211,7 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
     meter_->now.reset();
     meter_->at = 0;
     meter_->many = these_.size();
-    meter_->weights.clear();
+    meter_->sums.clear();
 
     weigh();
 
@@ -254,13 +257,14 @@ void Panels::Batch::weigh() {
 
     // Weakly, because the job holds this promise: a strong hold would tie the two together.
     weighing_ = weighed(std::make_shared<const Paths>(these_), 0, {})
+                    .then([](Weights got) { return summed(got); })
                     .here()
                     .then([weak](Weights got) {
                         const std::shared_ptr<Batch> self = weak.lock();
 
-                        if (!self || self->over_ || got.size() != self->these_.size()) return;
+                        if (!self || self->over_ || got.size() != self->these_.size() + 1) return;
 
-                        self->meter_->weights = std::move(got);
+                        self->meter_->sums = std::move(got);
                     })
                     .recover([](const std::exception&) {});
 }
@@ -557,7 +561,7 @@ void Panels::Queue::next() {
 
         meter_->doing.reset();
         meter_->now.reset();
-        meter_->weights.clear();
+        meter_->sums.clear();
         meter_->waiting = 0;
 
         return;

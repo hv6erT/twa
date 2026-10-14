@@ -5,6 +5,7 @@
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
+#include "twa/sizes.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -37,6 +38,7 @@
 #include "talcite/root.hpp"
 #include "talcite/skin.hpp"
 
+#include "batch.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -3694,4 +3696,43 @@ TRIAL("Panel: the footer agrees with the marks after every change") {
 
         same(one->footer(), expected());
     }
+}
+
+// The bar of a running job reads its share from the running sums of the weights, so a frame costs
+// the same however many entries the job carries: when copying every entry counts with its bytes and
+// steps, the current one with the share its operation reports, and the text tells the bytes behind
+// and the whole; when deleting only the steps count. Until the weights come, every entry counts as
+// one and there are no bytes.
+TRIAL("Queue: the bar and the bytes come from the running sums of the weights") {
+    const auto meter = std::make_shared<twa::ui::Meter>();
+
+    meter->doing = twa::ui::Operation::copy;
+    meter->many = 3;
+    meter->at = 1;
+
+    twa::ui::Underway shown{meter};
+
+    const auto line = [&shown] { return read(shown.render({{0, 0}, {80, 1}}), 0); };
+
+    ought(line().find("Copying 2/3") != std::string::npos);
+    ought(line().find(" of ") == std::string::npos);
+    ought(line().find(" 33%") != std::string::npos);
+
+    // 100, 300 and 600 bytes with one step each: behind the second entry 101 of 1003.
+    meter->sums = {twa::ui::Weight{0, 0}, twa::ui::Weight{100, 1}, twa::ui::Weight{400, 2}, twa::ui::Weight{1000, 3}};
+
+    ought(line().find(" 10%") != std::string::npos);
+    ought(line().find(twa::ui::spoken(100) + " of " + twa::ui::spoken(1000)) != std::string::npos);
+
+    meter->at = 3;
+
+    ought(line().find("100%") != std::string::npos);
+    ought(line().find(twa::ui::spoken(1000) + " of " + twa::ui::spoken(1000)) != std::string::npos);
+
+    meter->doing = twa::ui::Operation::erase;
+    meter->at = 1;
+
+    ought(line().find("Deleting 2/3") != std::string::npos);
+    ought(line().find(" 33%") != std::string::npos);
+    ought(line().find(" of ") == std::string::npos);
 }
