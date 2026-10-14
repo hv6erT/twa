@@ -1714,6 +1714,25 @@
     "free": "空き容量",
     "space": "{} 空き / {}（{}%）"
   },
+  "quick": {
+    "reading": "読み込み中…",
+    "files": {
+      "other": "ファイル {} 個"
+    },
+    "folders": {
+      "other": "フォルダー {} 個"
+    }
+  },
+  "sound": {
+    "album": "アルバム",
+    "track": "トラック",
+    "disc": "ディスク",
+    "length": "長さ",
+    "quality": "音質",
+    "channels": {
+      "other": "{} チャンネル"
+    }
+  },
   "invite": {
     "title": "共有",
     "what": "対象: {}",

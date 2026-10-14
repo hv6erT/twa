@@ -17,6 +17,7 @@
 #include "talcite/seam.hpp"
 #include "talcite/view.hpp"
 #include "image.hpp"
+#include "tagger.hpp"
 #include "twa/infoview.hpp"
 #include "twa/panel.hpp"
 #include "twa/panels.hpp"
@@ -153,7 +154,7 @@ TRIAL("Ctrl+X: with a window open there is no prefix") {
 // --- Quick view -----------------------------------------------------------------------------------
 
 // The view follows the pointing: a file shows its contents, another file other contents, and a
-// folder only its name in the frame.
+// folder what it holds, under its name in the frame.
 TRIAL("Quick view: follows what the active panel points at") {
     talcite::Loop loop;
 
@@ -181,7 +182,7 @@ TRIAL("Quick view: follows what the active panel points at") {
 
     pointed_at(*one.left(), "kat");
 
-    ought(one.quick()->blank());
+    ought(seen(loop, one, "0 files · 0 folders"));
     same(one.quick()->title(), std::string{"kat"});
 
     // `..` shows nothing, not even a name.
@@ -189,6 +190,113 @@ TRIAL("Quick view: follows what the active panel points at") {
 
     ought(one.quick()->blank());
     same(one.quick()->title(), std::string{});
+}
+
+// A folder shows how many files and folders it holds, then its size once weighed; one outside any
+// library that looks like films also says so, with the key of tidying up.
+TRIAL("Quick view: a folder shows what it holds, its size, and whether it looks like films") {
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-szybki-katalog");
+
+    std::ofstream{base / "kat" / "x.txt", std::ios::binary} << "12345";
+    stdfs::create_directories(base / "kat" / "pod");
+    std::ofstream{base / "kat" / "pod" / "y.txt", std::ios::binary} << "1234567";
+
+    for (const char* film : {"Heat (1995)", "Alien (1979)", "Solaris (1972)"}) {
+        stdfs::create_directories(base / "Filmy" / film);
+        std::ofstream{base / "Filmy" / film / (std::string{film} + ".mkv"), std::ios::binary} << "x";
+    }
+
+    twa::Settings settings;
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    pointed_at(*one.left(), "kat");
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'q'));
+
+    ought(seen(loop, one, "1 file · 1 folder"));
+    ought(seen(loop, one, "Size: 12"));
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Looks like films"));
+
+    pointed_at(*one.left(), "Filmy");
+
+    ought(seen(loop, one, "0 files · 3 folders"));
+    ought(seen(loop, one, "Looks like films: 3 items."));
+}
+
+// With tidying up offered only from the menu (`shelf.recognize` set to menu), the panels propose
+// nothing, and neither does the quick view.
+TRIAL("Quick view: no sentence about films when tidying up is only in the menu") {
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-szybki-bez-propozycji");
+
+    for (const char* film : {"Heat (1995)", "Alien (1979)", "Solaris (1972)"}) {
+        stdfs::create_directories(base / "Filmy" / film);
+        std::ofstream{base / "Filmy" / film / (std::string{film} + ".mkv"), std::ios::binary} << "x";
+    }
+
+    twa::Settings settings;
+
+    settings.set("shelf", "recognize", std::string{"menu"});
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    pointed_at(*one.left(), "Filmy");
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'q'));
+
+    ought(seen(loop, one, "0 files · 3 folders"));
+
+    settled(loop);
+
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Looks like films"));
+}
+
+// A piece of music outside the shelf shows its tags rather than its bytes.
+TRIAL("Quick view: a piece of music shows its tags") {
+    talcite::Loop loop;
+    talcite::ui::Root top;
+
+    const auto view = std::make_shared<twa::ui::QuickView>(talcite::Seam<talcite::ImageProvider>{}, faked());
+
+    top.children().add(view);
+
+    const stdfs::path file = nooked("twa-szybki-utwor") / "01 - Jeden.mp3";
+
+    std::ofstream{file, std::ios::binary} << id3("Nagrania", "Czesław Niemen", "3/12", "Jednego serca");
+
+    twa::ui::Pointed what;
+
+    talcite::fs::Entry one;
+
+    one.where = file;
+    one.kind = talcite::fs::Kind::file;
+    one.reach = talcite::fs::Kind::file;
+
+    what.entry = one;
+
+    view->look(what);
+
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {80, 24}}), "Track: 3/12"); }));
+
+    const talcite::View shown = top.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, "Jednego serca"));
+    ought(anywhere(shown, "Czesław Niemen"));
+    ought(anywhere(shown, "Album: Nagrania"));
+    ought(!view->blank());
 }
 
 // Switched off, the view lets go of what it showed: the file and its contents do not stay in memory

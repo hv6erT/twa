@@ -1734,6 +1734,28 @@
     "free": "Vrije ruimte",
     "space": "{} vrij van {} ({}%)"
   },
+  "quick": {
+    "reading": "Lezen…",
+    "files": {
+      "one": "{} bestand",
+      "other": "{} bestanden"
+    },
+    "folders": {
+      "one": "{} map",
+      "other": "{} mappen"
+    }
+  },
+  "sound": {
+    "album": "Album",
+    "track": "Nummer",
+    "disc": "Schijf",
+    "length": "Duur",
+    "quality": "Geluid",
+    "channels": {
+      "one": "{} kanaal",
+      "other": "{} kanalen"
+    }
+  },
   "invite": {
     "title": "Delen",
     "what": "Wat: {}",

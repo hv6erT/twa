@@ -278,6 +278,8 @@ private:
 
     void rested(std::size_t side);
 
+    void proposing();
+
     void relist(const std::shared_ptr<Panel>& one);
 
     void refresh_owed(std::size_t side);

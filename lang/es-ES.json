@@ -1754,6 +1754,31 @@
     "free": "Espacio libre",
     "space": "{} libres de {} ({} %)"
   },
+  "quick": {
+    "reading": "Leyendo…",
+    "files": {
+      "one": "{} archivo",
+      "many": "{} de archivos",
+      "other": "{} archivos"
+    },
+    "folders": {
+      "one": "{} carpeta",
+      "many": "{} de carpetas",
+      "other": "{} carpetas"
+    }
+  },
+  "sound": {
+    "album": "Álbum",
+    "track": "Pista",
+    "disc": "Disco",
+    "length": "Duración",
+    "quality": "Sonido",
+    "channels": {
+      "one": "{} canal",
+      "many": "{} de canales",
+      "other": "{} canales"
+    }
+  },
   "invite": {
     "title": "Compartir",
     "what": "Qué: {}",

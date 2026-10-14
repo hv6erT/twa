@@ -1734,6 +1734,28 @@
     "free": "Freier Speicher",
     "space": "{} frei von {} ({} %)"
   },
+  "quick": {
+    "reading": "Wird gelesen…",
+    "files": {
+      "one": "{} Datei",
+      "other": "{} Dateien"
+    },
+    "folders": {
+      "one": "{} Ordner",
+      "other": "{} Ordner"
+    }
+  },
+  "sound": {
+    "album": "Album",
+    "track": "Titel",
+    "disc": "Disc",
+    "length": "Dauer",
+    "quality": "Klang",
+    "channels": {
+      "one": "{} Kanal",
+      "other": "{} Kanäle"
+    }
+  },
   "invite": {
     "title": "Freigeben",
     "what": "Was: {}",

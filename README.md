@@ -14,7 +14,8 @@ File manager
 - Two panels with the familiar keys: F3 view, F4 edit, F5 copy, F6 rename or move, F7 make a
   directory, F8 delete, F9 menu, F10 quit, Tab to the other panel, Insert to mark.
 - Quick view and info panels, sorting, filters, "This computer" (Alt+F1, Alt+F2) with known
-  folders, drives and network shares, and Ctrl+G to go to any path, including SMB shares.
+  folders, drives and network shares, and Ctrl+G to go to any path, including SMB shares. Quick
+  view shows a piece of music by its tags and cover, and a folder by what it holds and its size.
 - A viewer for text, hex and images; pictures are drawn in real pixels with sixel where the
   terminal supports it, and with block characters elsewhere.
 - An editor with several windows, search and replace (also with regular expressions), undo and a

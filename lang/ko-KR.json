@@ -1714,6 +1714,25 @@
     "free": "사용 가능한 공간",
     "space": "{} 사용 가능 / {} ({}%)"
   },
+  "quick": {
+    "reading": "읽는 중…",
+    "files": {
+      "other": "파일 {}개"
+    },
+    "folders": {
+      "other": "폴더 {}개"
+    }
+  },
+  "sound": {
+    "album": "앨범",
+    "track": "트랙",
+    "disc": "디스크",
+    "length": "길이",
+    "quality": "음질",
+    "channels": {
+      "other": "{}채널"
+    }
+  },
   "invite": {
     "title": "공유",
     "what": "대상: {}",

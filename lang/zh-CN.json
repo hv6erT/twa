@@ -1714,6 +1714,25 @@
     "free": "可用空间",
     "space": "{} 可用，共 {}（{}%）"
   },
+  "quick": {
+    "reading": "正在读取…",
+    "files": {
+      "other": "{} 个文件"
+    },
+    "folders": {
+      "other": "{} 个文件夹"
+    }
+  },
+  "sound": {
+    "album": "专辑",
+    "track": "曲目",
+    "disc": "光盘",
+    "length": "时长",
+    "quality": "音质",
+    "channels": {
+      "other": "{} 声道"
+    }
+  },
   "invite": {
     "title": "共享",
     "what": "内容：{}",

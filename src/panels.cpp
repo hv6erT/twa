@@ -138,7 +138,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
     sides_[0] = std::make_shared<talcite::ui::Box>([](Size room) { return Size{room.wide / 2, room.high}; });
     sides_[1] = std::make_shared<talcite::ui::Box>();
-    quick_ = std::make_shared<QuickView>(images_);
+    quick_ = std::make_shared<QuickView>(images_, readers_);
     info_ = std::make_shared<InfoView>();
 
     sides_[0]->children().add(left_);
@@ -1539,6 +1539,7 @@ void Panels::open_options(std::string section) {
         // The keys may have changed; with a new language, "auto" keys change again
         // once it is read.
         rekeyed();
+        proposing();
 
         const Settings& now = settings_;
 
@@ -1568,6 +1569,8 @@ void Panels::open_options(std::string section) {
                                    rebuilt();
 
                                    for (const std::shared_ptr<Panel>& one : {left_, right_}) one->reword();
+
+                                   quick_->reword();
                                })
                                .recover(noted));
 
@@ -1840,6 +1843,16 @@ void Panels::rebuilt() {
     Menus::governed(*this);
 
     for (const std::shared_ptr<Panel>& one : {left_, right_}) one->tidied_by(shortcuts_.shown(Act::tidy));
+
+    proposing();
+}
+
+// Gives the quick view the key of tidying up for its sentence about a folder that looks like films,
+// or none when the panels do not propose it (`shelf.recognize` set to menu), as `propose` does not.
+void Panels::proposing() {
+    const bool menu = settings_.get<std::string>("shelf", "recognize") == "menu";
+
+    quick_->tidied_by(menu ? std::string{} : shortcuts_.shown(Act::tidy));
 }
 
 // Where the sharing daemon lives, for trials; the program finds it by itself.

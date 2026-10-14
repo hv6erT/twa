@@ -1754,6 +1754,31 @@
     "free": "Wolne miejsce",
     "space": "{} wolne z {} ({}%)"
   },
+  "quick": {
+    "reading": "Odczyt…",
+    "files": {
+      "one": "{} plik",
+      "few": "{} pliki",
+      "many": "{} plików"
+    },
+    "folders": {
+      "one": "{} katalog",
+      "few": "{} katalogi",
+      "many": "{} katalogów"
+    }
+  },
+  "sound": {
+    "album": "Album",
+    "track": "Utwór",
+    "disc": "Płyta",
+    "length": "Czas",
+    "quality": "Dźwięk",
+    "channels": {
+      "one": "{} kanał",
+      "few": "{} kanały",
+      "many": "{} kanałów"
+    }
+  },
   "invite": {
     "title": "Udostępnij",
     "what": "Co: {}",

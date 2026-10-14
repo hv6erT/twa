@@ -1754,6 +1754,31 @@
     "free": "Volné místo",
     "space": "{} volných z {} ({} %)"
   },
+  "quick": {
+    "reading": "Načítání…",
+    "files": {
+      "one": "{} soubor",
+      "few": "{} soubory",
+      "other": "{} souborů"
+    },
+    "folders": {
+      "one": "{} složka",
+      "few": "{} složky",
+      "other": "{} složek"
+    }
+  },
+  "sound": {
+    "album": "Album",
+    "track": "Skladba",
+    "disc": "Disk",
+    "length": "Délka",
+    "quality": "Zvuk",
+    "channels": {
+      "one": "{} kanál",
+      "few": "{} kanály",
+      "other": "{} kanálů"
+    }
+  },
   "invite": {
     "title": "Sdílet",
     "what": "Co: {}",

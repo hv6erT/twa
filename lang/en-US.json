@@ -1734,6 +1734,28 @@
     "free": "Free space",
     "space": "{} free of {} ({}%)"
   },
+  "quick": {
+    "reading": "Reading…",
+    "files": {
+      "one": "{} file",
+      "other": "{} files"
+    },
+    "folders": {
+      "one": "{} folder",
+      "other": "{} folders"
+    }
+  },
+  "sound": {
+    "album": "Album",
+    "track": "Track",
+    "disc": "Disc",
+    "length": "Length",
+    "quality": "Sound",
+    "channels": {
+      "one": "{} channel",
+      "other": "{} channels"
+    }
+  },
   "invite": {
     "title": "Share",
     "what": "What: {}",
