@@ -9,6 +9,13 @@ namespace twa::ui {
 
 namespace stdfs = std::filesystem;
 
+namespace {
+
+// How many places a trail keeps while the program runs (`went`).
+constexpr std::size_t remembered = 100;
+
+}
+
 // The trail of wandering: a collection with the vocabulary of `Children` and `Options` from talcite,
 // except that its number is not "the selected item" but a cursor moving through the past, which is
 // why it stands beside that family rather than in it.
@@ -88,12 +95,18 @@ void Trail::went(stdfs::path where) {
 
     inside_.push_back(std::move(where));
 
+    // The oldest places go once the trail is long: the session keeps far fewer anyway, and
+    // walking between two folders all day would otherwise grow it without end.
+    if (inside_.size() > remembered) inside_.erase(inside_.begin(), inside_.end() - static_cast<std::ptrdiff_t>(remembered));
+
     at_ = inside_.size() - 1;
 }
 
 // A trail read back from the previous run (`Session`): the cursor on the last place, because that is
 // where the panel stands. Empty places stand for This computer, which is also a place to wander to.
 void Trail::laid(std::vector<stdfs::path> given) {
+    if (given.size() > remembered) given.erase(given.begin(), given.end() - static_cast<std::ptrdiff_t>(remembered));
+
     inside_ = std::move(given);
     at_ = inside_.empty() ? 0 : inside_.size() - 1;
 }

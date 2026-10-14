@@ -485,7 +485,7 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
     (void)put("rescan", panels.shortcuts().shown(Act::rescan))->on<talcite::ui::PickEvent>(
         [&panels, panel](talcite::ui::PickEvent&) {
-            panels.visit(panel, panel->where());
+            panels.rescan(panel);
 
             return true;
         });
@@ -778,7 +778,7 @@ void Panels::Menus::did(Panels& one, Act act) {
         case Act::paste: (void)one.pasted(true); return;
         case Act::halt: one.halt(); return;
         // Rescan, like the item in the menu, because it is the same action.
-        case Act::rescan: one.visit(one.active(), one.active()->where()); return;
+        case Act::rescan: one.rescan(one.active()); return;
         // Hidden files as MC has it (ShowHidden = alt-dot); Ctrl+H cannot be the default: on a
         // terminal it is the same byte as Backspace and arrives as Backspace. In MC this is one
         // setting for both panels, not a property of a panel, so we switch both and save.

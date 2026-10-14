@@ -367,12 +367,30 @@ Panel::Panel(stdfs::path where)
 void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items) {
     const bool elsewhere = where != where_;
 
+    // Where the cursor goes: in the same directory it stays on its entry; going up it stands on the
+    // directory we came out of, as in Midnight Commander, so that `..` and Enter lead back; anywhere
+    // else it starts on the first row, since an entry of the same name there is another entry.
+    std::string onto = elsewhere ? std::string{} : pointed_name();
+
+    if (elsewhere && within(where_, where)) {
+        const stdfs::path below = where_.lexically_relative(where);
+
+        if (!below.empty() && *below.begin() != "..") onto = talcite::fs::to_string(*below.begin());
+    }
+
     // The lens speaks about the directory it was computed in: another directory starts without it,
-    // while the same one (a refresh) keeps the old marks until new ones arrive.
+    // while the same one (a refresh) keeps the old marks until new ones arrive. A search speaks about
+    // the directory it was typed in too, as in Midnight Commander; a refresh leaves it going.
     if (elsewhere) {
         judgments_.clear();
         lens_due_ = false;
         waiting_ = 0;
+
+        if (seeking_) {
+            search_.clear();
+            seeking_ = false;
+            status_->role("twa.panel.status");
+        }
     }
 
     where_ = std::move(where);
@@ -419,7 +437,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // (every film folder has its poster.jpg), and F8 would delete what nobody marked.
     if (elsewhere) table_->chosen().clear();
 
-    sift();
+    sift_to(onto);
 }
 
 // The shelf items of the folder, after its listing: the panel shows the entries at once and fills in
@@ -593,7 +611,21 @@ std::vector<std::string> Panel::spoken() const {
 // marks, the cursor, the status line and the footer. This is the only way content reaches the
 // table, which is why `..` is handled once here and not in every setter, and why the order, the
 // filter and hiding need not go through `hold` with a copy of everything.
-void Panel::sift() {
+void Panel::sift() { sift_to(pointed_name()); }
+
+// The name of the entry under the cursor, by which the cursor survives a sift; empty on `..`, whose
+// path is the directory above, so its name would put the cursor on an entry that only shares it.
+std::string Panel::pointed_name() const {
+    const Entry* held = current();
+
+    if (held == nullptr || (upward_ && table_->which() == std::optional<std::size_t>{0})) return {};
+
+    return talcite::fs::to_string(held->where.filename());
+}
+
+// The sift with the cursor put on the entry of this name, or on the first row when there is none
+// (an empty name included).
+void Panel::sift_to(const std::string& name) {
     // The marks and the cursor survive the sift by name, as they survive a refresh in Midnight
     // Commander (panel_set_current_by_name): after the replacement row numbers mean something else,
     // names mean the same. They are collected before the table forgets them, since `Table::source`
@@ -603,8 +635,6 @@ void Panel::sift() {
 
     for (const Entry* each : marked()) kept.insert(talcite::fs::to_string(each->where.filename()));
 
-    const Entry* held = current();
-    const std::string current_name = held != nullptr ? talcite::fs::to_string(held->where.filename()) : std::string{};
 
     entries_.clear();
     lows_.clear();
@@ -647,11 +677,15 @@ void Panel::sift() {
 
     // An entry that disappeared leaves the cursor on the first row. Midnight Commander moves to the
     // neighbor instead, but that requires remembering which entry was the neighbor, not just the
-    // name.
-    if (!current_name.empty())
-        for (std::size_t at = 0; at < entries_.size(); ++at)
-            if (talcite::fs::to_string(entries_[at].where.filename()) == current_name) {
+    // name. The move is the sift's own, not the user's, so a search in progress goes on: a scan or
+    // a refresh arriving meanwhile must not end it.
+    if (!name.empty())
+        for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
+            if (talcite::fs::to_string(entries_[at].where.filename()) == name) {
+                const bool searching = std::exchange(seeking_, false);
+
                 table_->which(at);
+                seeking_ = searching;
 
                 break;
             }
@@ -1128,6 +1162,10 @@ void Panel::weighed(const stdfs::path& item, std::uintmax_t size) {
     items_[found->second].size = size;
 
     table_->refresh();
+
+    // The size of the entry under the cursor is news for the preview next to the panel (Info shows
+    // it).
+    if (this->item() == &items_[found->second]) told();
 }
 
 // Enter on a directory is announced as an event, not through a callback, just as `Button::pick` and

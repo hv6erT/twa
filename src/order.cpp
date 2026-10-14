@@ -241,12 +241,13 @@ bool passed(const Entry& one, const Filter& how) {
 
 
 // Matches a name against a shell pattern: * any run, ? any character, [abc] and [a-z] one of the
-// given, [!abc] one outside them. It works on characters as the screen shows them (clusters), not
-// bytes, so ? consumes a whole ł, and a whole "e" with its accent in a name from macOS. A range
-// in brackets compares single code points; a character of several (a letter with its accent)
-// matches only when it stands in the brackets itself. Case-insensitive matching, when so set,
-// passes both sides through `lowered`, which knows only ASCII, as MC does without help from the
-// locale. Backtracking at * is done directly, without recursion.
+// given, [!abc] one outside them; a [ that is never closed stands for itself. It works on
+// characters as the screen shows them (clusters), not bytes, so ? consumes a whole ł, and a whole
+// "e" with its accent in a name from macOS. A range in brackets compares single code points; a
+// character of several (a letter with its accent) matches only when it stands in the brackets
+// itself. Case-insensitive matching, when so set, passes both sides through `lowered`, which knows
+// only ASCII, as MC does without help from the locale. Backtracking at * is done directly, without
+// recursion.
 bool matched(std::string_view name, std::string_view pattern) {
     std::size_t at = 0;
     std::size_t on = 0;
@@ -289,45 +290,44 @@ bool matched(std::string_view name, std::string_view pattern) {
                 continue;
             }
 
-            if (pattern[on] == '[') {
-                const std::size_t close = pattern.find(']', on + 1);
+            // A bracket without its closing one is an ordinary character, as in the shell.
+            const std::size_t close = pattern[on] == '[' ? pattern.find(']', on + 1) : std::string_view::npos;
 
-                if (close != std::string_view::npos) {
-                    std::size_t here = at;
+            if (close != std::string_view::npos) {
+                std::size_t here = at;
 
-                    const std::string_view sign = stepped(name, here);
-                    const std::optional<char32_t> code = single(sign);
+                const std::string_view sign = stepped(name, here);
+                const std::optional<char32_t> code = single(sign);
 
-                    std::size_t in = on + 1;
+                std::size_t in = on + 1;
 
-                    const bool negated = in < close && pattern[in] == '!';
+                const bool negated = in < close && pattern[in] == '!';
 
-                    if (negated) ++in;
+                if (negated) ++in;
 
-                    bool hit = false;
+                bool hit = false;
 
-                    while (in < close) {
-                        const std::string_view low = stepped(pattern.substr(0, close), in);
+                while (in < close) {
+                    const std::string_view low = stepped(pattern.substr(0, close), in);
 
-                        if (in + 1 < close && pattern[in] == '-') {
-                            ++in;
+                    if (in + 1 < close && pattern[in] == '-') {
+                        ++in;
 
-                            const std::string_view high = stepped(pattern.substr(0, close), in);
-                            const std::optional<char32_t> from = single(low);
-                            const std::optional<char32_t> upto = single(high);
+                        const std::string_view high = stepped(pattern.substr(0, close), in);
+                        const std::optional<char32_t> from = single(low);
+                        const std::optional<char32_t> upto = single(high);
 
-                            if (code && from && upto && *from <= *code && *code <= *upto) hit = true;
-                        } else if (low == sign) {
-                            hit = true;
-                        }
+                        if (code && from && upto && *from <= *code && *code <= *upto) hit = true;
+                    } else if (low == sign) {
+                        hit = true;
                     }
+                }
 
-                    if (hit != negated) {
-                        on = close + 1;
-                        at = here;
+                if (hit != negated) {
+                    on = close + 1;
+                    at = here;
 
-                        continue;
-                    }
+                    continue;
                 }
             } else {
                 std::size_t here = at;

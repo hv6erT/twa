@@ -2191,6 +2191,160 @@ TRIAL("Screen: a library folder shows its entries before the shelf scan ends") {
     same(one.left()->items().size(), std::size_t{1});
 }
 
+namespace {
+
+// A reader of tags that counts the files it is asked about and holds them until the trial lets
+// them go, unless the scan asking is stopped meanwhile, which it notes.
+class Counted final : public talcite::MetaProvider {
+public:
+    // The name the seam reports.
+    [[nodiscard]] std::string_view name() const override { return "counted"; }
+
+    // Counts the question, then waits until released or stopped, and describes nothing.
+    [[nodiscard]] std::string describe(talcite::meta::Reader&, talcite::meta::Description&) override {
+        ++asked;
+
+        while (!released.load()) {
+            if (const talcite::Stop* stop = talcite::Stop::current(); stop != nullptr && stop->stopped()) {
+                stopped.store(true);
+
+                return "Stopped.";
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+        }
+
+        return {};
+    }
+
+    // No pictures.
+    [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "No pictures here."; }
+
+    std::atomic<int> asked{0};
+    std::atomic<bool> released{false};
+    std::atomic<bool> stopped{false};
+};
+
+// A music library under `root` with one artist and one album of one track.
+void artisted(const stdfs::path& root) {
+    std::error_code why;
+
+    stdfs::create_directories(root / "Artysta" / "Album (1999)", why);
+
+    std::ofstream{root / "Artysta" / "Album (1999)" / "01 - Jeden.mp3"} << "x";
+
+    founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::music}, twa::codecs::json()).get();
+}
+
+}
+
+// A folder that cannot be entered leaves the panel where it was, and the folder there keeps its
+// shelf scan: the items still arrive, and `only` does not hide everything behind `..`.
+TRIAL("Screen: a failed entry leaves the library's scan running") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-ekran-skan-zostaje");
+
+    artisted(root);
+
+    const auto held = std::make_shared<Counted>();
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{{}, twa::codecs::Meta{held}}};
+
+    one.visit(one.left(), root / "Artysta");
+
+    ought(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
+
+    one.visit(one.left(), root / "Artysta" / "brak");
+
+    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    same(one.left()->where(), root / "Artysta");
+    ought(one.left()->shelving());
+
+    held->released.store(true);
+
+    ought(awaited(loop, [&one] { return !one.left()->shelving(); }));
+    same(one.left()->items().size(), std::size_t{1});
+    ought(!held->stopped.load());
+}
+
+// Refreshes asked for while the shelf scan of a library folder runs read only the listing, so a new
+// entry shows at once, and the scan goes on; one full reading goes after it: copying many films into
+// a library would otherwise restart the scan after every film, and no scan would finish.
+TRIAL("Screen: refreshes during a shelf scan read the listing and leave the scan going") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-ekran-skan-odswiezenia");
+
+    artisted(root);
+
+    const auto held = std::make_shared<Counted>();
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{{}, twa::codecs::Meta{held}}};
+
+    one.visit(one.left(), root / "Artysta");
+
+    ought(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
+
+    std::ofstream{root / "Artysta" / "folder.jpg"} << "x";
+
+    for (int step = 0; step < 5; ++step) {
+        one.revisit(root / "Artysta");
+
+        settled(loop);
+    }
+
+    ought(awaited(loop, [&one, &root] {
+        for (const talcite::fs::Entry& each : one.left()->entries())
+            if (each.where == root / "Artysta" / "folder.jpg") return true;
+
+        return false;
+    }));
+    ought(one.left()->shelving());
+    same(held->asked.load(), 1);
+    ought(!held->stopped.load());
+
+    held->released.store(true);
+
+    ought(awaited(loop, [&held] { return held->asked.load() == 2; }));
+    ought(awaited(loop, [&one] { return !one.left()->shelving(); }));
+
+    settled(loop);
+
+    same(held->asked.load(), 2);
+    same(one.left()->items().size(), std::size_t{1});
+}
+
+// Leaving a library folder for "This computer" stops its shelf scan, as entering another folder
+// does.
+TRIAL("Screen: This computer stops the shelf scan of the folder left") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-ekran-skan-komputer");
+
+    artisted(root);
+
+    const auto held = std::make_shared<Counted>();
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{{}, twa::codecs::Meta{held}}};
+
+    one.visit(one.left(), root / "Artysta");
+
+    ought(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
+
+    one.visit(one.left(), {});
+
+    ought(awaited(loop, [&one] { return one.left()->computer(); }));
+    ought(awaited(loop, [&held] { return held->stopped.load(); }));
+    ought(!one.left()->shelving());
+}
+
 // In a library F8 can go without the question (shelf.confirm_erase off); outside a library, and in a
 // library with the option on, it asks as always.
 TRIAL("Screen: F8 in a library asks only with confirm_erase on") {

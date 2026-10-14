@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -78,6 +79,8 @@ public:
     [[nodiscard]] const std::shared_ptr<talcite::ui::Modals>& modals() const { return modals_; }
 
     void visit(const std::shared_ptr<Panel>& one, std::filesystem::path where);
+
+    void rescan(const std::shared_ptr<Panel>& one);
 
     void revisit(const std::filesystem::path& folder);
 
@@ -269,6 +272,16 @@ private:
 
     void visited(std::size_t side, std::uint64_t which);
 
+    [[nodiscard]] bool shelf_busy(std::size_t side) const;
+
+    void remember(const std::filesystem::path& where, const shelf::Inspection& guess);
+
+    void rested(std::size_t side);
+
+    void relist(const std::shared_ptr<Panel>& one);
+
+    void refresh_owed(std::size_t side);
+
     void unlisted(const std::vector<shelf::Library>& before);
 
     Settings& settings_;
@@ -297,6 +310,7 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> scans_;
     std::array<std::optional<talcite::Promise<void>>, 2> proposals_;
     std::map<std::filesystem::path, shelf::Inspection> inspections_;
+    std::deque<std::filesystem::path> inspected_;
     std::set<std::filesystem::path> fresh_;
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
     std::array<std::optional<talcite::Promise<void>>, 2> approaches_;
@@ -317,7 +331,10 @@ private:
     std::array<std::optional<shelf::Library>, 2> shelves_;
     std::array<std::uint64_t, 2> begun_{};
     std::array<std::uint64_t, 2> ended_{};
+    std::array<std::uint64_t, 2> held_{};
     std::array<bool, 2> again_{};
+    std::array<bool, 2> owed_{};
+    std::array<std::filesystem::path, 2> reading_;
     std::array<bool, 2> expected_{};
     std::array<std::string, 2> hints_;
     bool announcing_ = false;

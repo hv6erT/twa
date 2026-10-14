@@ -191,6 +191,42 @@ TRIAL("Quick view: follows what the active panel points at") {
     same(one.quick()->title(), std::string{});
 }
 
+// Switched off, the view lets go of what it showed: the file and its contents do not stay in memory
+// behind a panel that no longer shows them.
+TRIAL("Quick view: switched off, it lets go of the file") {
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-szybki-puszcza");
+
+    twa::Settings settings;
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    pointed_at(*one.left(), "a.txt");
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'q'));
+
+    ought(seen(loop, one, "pierwsza"));
+    same(one.quick()->where(), base / "a.txt");
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'q'));
+
+    ought(one.quick()->where().empty());
+    ought(one.quick()->blank());
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
+
+    // Switched on again, it reads the file anew.
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'q'));
+
+    ought(seen(loop, one, "pierwsza"));
+}
+
 // Fast scrolling: each pointing cancels reading the previous one, and the last one stays.
 TRIAL("Quick view: the last pointing wins") {
     talcite::Loop loop;

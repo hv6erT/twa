@@ -1582,6 +1582,25 @@ TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone"
     ought(!settings.changed("panel", "reverse"));
 }
 
+// A bracket that is never closed stands for itself, as in the shell, rather than matching nothing.
+TRIAL("Panel: an unclosed bracket in a pattern is an ordinary character") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("a[b.txt", 1), sized("ab.txt", 2), sized("a[c.txt", 3)}, "/");
+
+    twa::ui::Filter how;
+
+    how.pattern = "a[b*";
+    one->filter(how);
+
+    same(names(*one), (std::vector<std::string>{"a[b.txt"}));
+
+    how.pattern = "a[[]b*";
+    one->filter(how);
+
+    same(names(*one), (std::vector<std::string>{"a[b.txt"}));
+}
+
 TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
     talcite::ui::Root top;
 
@@ -3354,6 +3373,135 @@ TRIAL("Panel: search does not swallow + - and *, because they select") {
         ought(!top.dispatch(what));
         ought(one->search().empty());
     }
+}
+
+namespace {
+
+// A folder entry at the path.
+Entry foldered(const char* where) {
+    Entry one;
+
+    one.where = talcite::fs::from_string(where);
+    one.kind = Kind::folder;
+    one.reach = Kind::folder;
+
+    return one;
+}
+
+}
+
+// Going up puts the cursor on the folder we came out of, as in Midnight Commander, and not on an
+// entry that only shares a name with the folder above; entering a folder starts on the first row,
+// even when the folder holds an entry named like the one we entered.
+TRIAL("Panel: going up stands on the folder we came from, entering starts at the top") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom/kat/glebiej"});
+
+    top.children().add(one);
+
+    one->hold("/dom/kat/glebiej", {foldered("/dom/kat/glebiej/glebiej"), foldered("/dom/kat/glebiej/kat")});
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    one->hold("/dom/kat", {foldered("/dom/kat/a"), foldered("/dom/kat/glebiej"), foldered("/dom/kat/kat"),
+                           foldered("/dom/kat/z")});
+
+    ought(one->current() != nullptr);
+    same(one->current()->where, stdfs::path{"/dom/kat/glebiej"});
+
+    one->hold("/dom/kat/glebiej", {foldered("/dom/kat/glebiej/glebiej"), foldered("/dom/kat/glebiej/kat")});
+
+    same(one->table()->which(), std::optional<std::size_t>{0});
+
+    // Up two levels at once (the trail, Go to...): the cursor stands on the first folder on the way.
+    one->hold("/dom", {foldered("/dom/kat"), foldered("/dom/zeszyt")});
+
+    same(one->current()->where, stdfs::path{"/dom/kat"});
+
+    // A refresh with the cursor on `..` keeps it there.
+    one->table()->which(0);
+    one->hold("/dom", {foldered("/dom/kat"), foldered("/dom/zeszyt")});
+
+    same(one->table()->which(), std::optional<std::size_t>{0});
+}
+
+// A search goes on when the folder is read again under it (a scan, watching, the end of a copy):
+// only the user's own moves end it.
+TRIAL("Panel: a refresh does not end the search") {
+    talcite::ui::Root top;
+
+    const std::vector<Entry> entries{sized("Abecadło.txt", 1), sized("brzask.md", 2), sized("cis.txt", 4)};
+
+    const auto one = shown(top, entries, "/dom");
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    one->table()->focus();
+    one->seek();
+
+    talcite::ui::KeyEvent letter{talcite::ui::Key{U'b'}};
+
+    ought(top.dispatch(letter));
+    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
+
+    one->hold("/dom", entries);
+
+    ought(one->seeking());
+    same(one->search(), std::string{"b"});
+    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
+}
+
+// A size weighed for the folder under the cursor is announced, so that Info next to the panel shows
+// it; a size for another folder is not.
+TRIAL("Panel: a weighed size under the cursor is announced") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    top.children().add(one);
+
+    std::vector<twa::shelf::Item> items(2);
+
+    items[0].path = "/dom/kat";
+    items[1].path = "/dom/zeszyt";
+
+    one->hold("/dom", {foldered("/dom/kat"), foldered("/dom/zeszyt")}, items);
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    one->table()->which(1);
+
+    int announced = 0;
+
+    (void)one->on<twa::ui::PointedEvent>([&announced](twa::ui::PointedEvent&) {
+        ++announced;
+
+        return false;
+    });
+
+    one->weighed("/dom/zeszyt", 1234);
+
+    same(announced, 0);
+
+    one->weighed("/dom/kat", 4321);
+
+    same(announced, 1);
+    ought(one->item() != nullptr && one->item()->size == std::optional<std::uintmax_t>{4321});
+}
+
+// Walking between two folders all day keeps the trail bounded.
+TRIAL("Panel: the trail stays bounded") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    top.children().add(one);
+
+    for (int step = 0; step < 1000; ++step) one->hold(step % 2 == 0 ? "/dom" : "/dom/kat", {});
+
+    ought(one->trail().many() <= 100);
+    same(talcite::fs::to_string(one->trail().back()), std::string{"/dom/kat"});
 }
 
 TRIAL("Panel: the trail adds new places, and a refresh is not a journey") {

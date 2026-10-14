@@ -70,6 +70,9 @@ namespace twa::ui {
 
 namespace {
 
+// How many deeper looks at folders the session remembers (`remember`).
+constexpr std::size_t inspected_most = 256;
+
 // Every button inside a window, at any depth, in tree order.
 [[nodiscard]] std::vector<std::shared_ptr<talcite::ui::Button>> buttons_of(const talcite::ui::Node& one) {
     std::vector<std::shared_ptr<talcite::ui::Button>> made;
@@ -482,7 +485,12 @@ void Panels::edit(std::filesystem::path where) {
 // Refreshes are merged. F5 on a thousand files finishes a thousand operations, and each would ask
 // for a reading of the target folder, together with the shelf scan and the weighing, interrupting
 // the previous one. So while a reading of this panel is running, a request is only recorded
-// (`again_`), and after it ends one reading goes for all that came in the meantime.
+// (`again_`), and after it ends one reading goes for all that came in the meantime
+// (`refresh_owed`). In a library the shelf scan and the lens of the folder are not interrupted
+// either: copying two hundred films into a library root takes longer per film than its scan, and
+// restarting the scan after every film would never let one finish. While they run, a refresh reads
+// only the listing (`relist`), so that a deleted or new entry shows at once, and the shelf work is
+// owed (`owed_`): one full reading goes when it ends (`rested`).
 void Panels::revisit(const std::filesystem::path& folder) {
     if (folder.empty()) return;
 
@@ -497,26 +505,97 @@ void Panels::revisit(const std::filesystem::path& folder) {
             continue;
         }
 
-        visit(one, folder);
+        again_[side] = true;
+
+        refresh_owed(side);
     }
 }
 
 // The end of a reading: successful, failed or interrupted by a newer one. Only the newest counts;
-// when refresh requests came during it, one more goes. The new reading starts in a separate
-// promise, not from here: this is the continuation of the promise that `visit` would replace.
+// whatever the panel is owed then goes (`refresh_owed`), from a separate promise, not from here:
+// this is the continuation of the promise that `visit` would replace.
 void Panels::visited(std::size_t side, std::uint64_t which) {
     if (begun_[side] != which) return;
 
     ended_[side] = which;
 
-    if (!again_[side]) return;
-
-    again_[side] = false;
+    if (!again_[side] && !owed_[side]) return;
 
     tend(talcite::ready().here().then([this, side] {
-        const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+        if (begun_[side] == ended_[side]) refresh_owed(side);
+    }),
+         {});
+}
 
-        visit(one, one->where());
+// What a panel with no reading running is owed: with refresh requests and the shelf work of its
+// folder still running, a reading of the listing alone, which leaves the full one owed; otherwise,
+// with requests or with the full reading owed once the shelf work is over, the full reading.
+void Panels::refresh_owed(std::size_t side) {
+    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+
+    if (again_[side] && shelf_busy(side)) {
+        again_[side] = false;
+        owed_[side] = true;
+
+        relist(one);
+
+        return;
+    }
+
+    if (again_[side] || (owed_[side] && !shelf_busy(side))) visit(one, one->where());
+}
+
+// A refresh during the shelf work of a library folder: the listing is read again and shown with the
+// items the panel holds, while the scan and the lens go on over the listing they started with.
+// Their result arrives as usual; the full reading they are owed comes after them (`rested`).
+void Panels::relist(const std::shared_ptr<Panel>& one) {
+    const std::size_t side = one == right_ ? 1 : 0;
+    const std::filesystem::path where = one->where();
+
+    tell(side, {});
+
+    const std::uint64_t which = ++begun_[side];
+
+    reading_[side] = where;
+
+    visits_[side].reset();
+    visits_[side].emplace(talcite::fs::list(where)
+                              .here()
+                              .then([this, one, where, side](std::vector<talcite::fs::Entry> made) {
+                                  std::optional<std::vector<shelf::Item>> interim;
+
+                                  if (one->shelved()) interim = one->items();
+
+                                  one->hold(where, std::move(made), std::move(interim));
+                                  one->shelving(scans_[side] && !scans_[side]->ready());
+
+                                  Menus::governed(*this);
+
+                                  placed();
+
+                                  mailroom_->looked(where, Mailroom::Why::refresh);
+                              })
+                              // A folder that cannot be listed says nothing here: the full reading it
+                              // is owed comes after the shelf work and tells it once.
+                              .recover([](const std::exception&) {})
+                              .finally([this, alive = std::weak_ptr<int>{life_}, side, which] {
+                                  if (!alive.expired()) visited(side, which);
+                              }));
+}
+
+// Whether the shelf scan or the lens of the folder the panel shows is still running.
+bool Panels::shelf_busy(std::size_t side) const {
+    return (scans_[side] && !scans_[side]->ready()) || (lenses_[side] && !lenses_[side]->ready());
+}
+
+// The end of a shelf scan or a lens: a full reading owed meanwhile goes once neither runs and no
+// reading does (a reading still running sends it at its end). The check goes on the next turn of the
+// loop, since this is called from the end of the very promise whose being over it asks about.
+void Panels::rested(std::size_t side) {
+    if (!owed_[side] && !again_[side]) return;
+
+    tend(talcite::ready().here().then([this, side] {
+        if (begun_[side] == ended_[side] && !shelf_busy(side)) refresh_owed(side);
     }),
          {});
 }
@@ -544,8 +623,10 @@ void Panels::restyle() {
 // from there, without the disk. In a library the listing is shown at once and the shelf scan comes
 // after it as a promise of its own (`scans_`): on a network share the scan of a library root takes
 // many times longer than its listing, and the panel would stay on the old folder all that time.
-// Shelf containers are weighed only after the items are shown (`Scales`), and a new visit drops the
-// previous scan and scales together with their reading.
+// Shelf containers are weighed only after the items are shown (`Scales`). A new visit drops the
+// previous reading at once, but the scan, the lens and the scales of the folder still on the panel
+// only once the new folder has been read: a folder that cannot be read, or Esc, leaves the panel
+// where it was, and that folder keeps its work.
 void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
     // An empty path is "This computer": .. from a root, a refresh and a step along the trail arrive
     // here the same way as any entry. The cursor stays on the place we came from.
@@ -571,21 +652,27 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     const codecs::Json json = codecs::json();
 
-    // The previous visit of this panel is cancelled: dropping its promise stops its listing and
-    // shelf scan on the pool. The number is assigned before that: their `finally` comes once their
-    // work has stopped and must see that they are not the newest. A cancelled scan says nothing, so
-    // its mark goes here.
+    // The previous reading of this panel is cancelled: dropping its promise stops its listing on the
+    // pool. The number is assigned before that: its `finally` comes once its work has stopped and
+    // must see that it is not the newest. A reading of the folder shown is everything a refresh asks
+    // for; an entry elsewhere settles what this folder is owed only once it succeeds, since after a
+    // failure or Esc the panel stays here.
+    // A refresh of the folder shown that this entry cancels is still owed to that folder, should the
+    // entry fail.
+    if (begun_[side] != ended_[side] && reading_[side] == one->where() && !one->computer() && where != one->where())
+        again_[side] = true;
+
     const std::uint64_t which = ++begun_[side];
-    again_[side] = false;
+
+    reading_[side] = where;
+
+    if (one->where() == where && !one->computer()) {
+        again_[side] = false;
+        owed_[side] = false;
+    }
 
     kept.reset();
-    scans_[side].reset();
-    lenses_[side].reset();
     proposals_[side].reset();
-
-    one->shelving(false);
-
-    scales_[side].reset();
 
     // Only the libraries this folder lies in are moved from the settings list: asking every known
     // root would make each visit, also to a local folder, wait for an unplugged disk or a sleeping
@@ -606,6 +693,21 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 // Entering another folder, not refreshing the same one: only then does a mailbox
                 // ask.
                 const bool arrived = one->computer() || one->where() != where;
+
+                // The work of the folder the panel showed until now ends here, now that the new one
+                // takes its place, and after an entry elsewhere so does what that folder was owed. A
+                // refresh keeps the requests made while it ran: it may have read the folder before
+                // the change they announce.
+                held_[side] = which;
+
+                scans_[side].reset();
+                lenses_[side].reset();
+                scales_[side].reset();
+
+                if (arrived) {
+                    again_[side] = false;
+                    owed_[side] = false;
+                }
 
                 shelves_[side] = made.on;
 
@@ -639,11 +741,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 mailroom_->looked(where, arrived ? Mailroom::Why::arrival : Mailroom::Why::refresh);
             })
-            .recover([this, one, where](const std::exception& why) {
-                // A lens broken off by this visit will not arrive, so the pending mark must not stay
-                // on the rows the panel still shows.
-                if (one->lens_due()) one->judged({});
-
+            .recover([this, where](const std::exception& why) {
                 failed(*modals_, filled(Lang::instance().get("error", "visit"), {talcite::fs::to_string(where)}) +
                                     "\n" + why.what());
             })
@@ -653,8 +751,9 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 }
 
 // The shelf scan of a library folder after its listing is shown: a pool job of its own, so that a
-// new visit, which cancels it, reaches it while it runs. The items go to the panel only when this
-// is still the panel's latest visit, and only then are the containers weighed.
+// new visit, which cancels it, reaches it while it runs. The items go to the panel only when the
+// panel still shows this visit's listing (a newer reading still on its way does not count, since it
+// may fail), and only then are the containers weighed.
 void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
                   std::vector<talcite::fs::Entry> listed, std::uint64_t which) {
     const std::size_t side = one == right_ ? 1 : 0;
@@ -668,7 +767,7 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
         })
             .here()
             .then([this, one, side, which](std::vector<shelf::Item> items) {
-                if (begun_[side] != which) return;
+                if (held_[side] != which) return;
 
                 std::vector<std::filesystem::path> folders;
 
@@ -680,7 +779,10 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
                 scales_[side] = std::make_shared<Scales>(one, std::move(folders));
                 scales_[side]->start();
             })
-            .recover([one](const std::exception&) { one->shelving(false); }));
+            .recover([one](const std::exception&) { one->shelving(false); })
+            .finally([this, alive = std::weak_ptr<int>{life_}, side] {
+                if (!alive.expired()) rested(side);
+            }));
 }
 
 // The lens after entering the root of a film library: an offline plan on the pool (the cache
@@ -711,6 +813,9 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
                                   // A lens that failed says nothing: the panel stays without marks,
                                   // and Alt+U shows the plan with a sentence anyway.
                                   if (const std::shared_ptr<Panel> held = weak.lock()) held->judged({});
+                              })
+                              .finally([this, alive = std::weak_ptr<int>{life_}, side] {
+                                  if (!alive.expired()) rested(side);
                               }));
 }
 
@@ -755,7 +860,7 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
     proposals_[side].emplace(std::move(looked).here().then(
         [this, weak, side, where, how, positions](shelf::Inspection guess) -> talcite::Promise<void> {
-            inspections_[where] = guess;
+            remember(where, guess);
 
             const std::shared_ptr<Panel> held = weak.lock();
 
@@ -777,6 +882,27 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
         .recover([this, side](const std::exception& why) { tell(side, why.what()); }));
 }
 
+// Remembers the deeper look at a folder for the rest of the session, a bounded number of them: the
+// oldest is forgotten first, so that wandering through thousands of folders does not keep them all.
+void Panels::remember(const std::filesystem::path& where, const shelf::Inspection& guess) {
+    if (inspections_.insert_or_assign(where, guess).second) inspected_.push_back(where);
+
+    while (inspected_.size() > inspected_most) {
+        inspections_.erase(inspected_.front());
+        inspected_.pop_front();
+    }
+}
+
+// Ctrl+R: the folder is read again from scratch, its remembered look included, since whoever
+// refreshes wants what the disk says now.
+void Panels::rescan(const std::shared_ptr<Panel>& one) {
+    const std::filesystem::path where = one->where();
+
+    if (inspections_.erase(where) > 0) std::erase(inspected_, where);
+
+    visit(one, where);
+}
+
 // "This computer" in a panel. The list of places comes from the pool (`places`) the same way as a
 // folder reading (a promise in `visits_`, a reading number, cancelling the previous one), and the
 // details of the drives arrive one by one (`detailed`), each straight into the panel. Joining the
@@ -787,20 +913,40 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
 
     std::optional<talcite::Promise<void>>& kept = visits_[side];
 
+    // As in `visit`: a refresh of the folder shown that this cancels stays owed to it.
+    if (begun_[side] != ended_[side] && reading_[side] == one->where() && !one->computer()) again_[side] = true;
+
     const std::uint64_t which = ++begun_[side];
-    again_[side] = false;
+
+    reading_[side].clear();
+
+    if (one->computer()) {
+        again_[side] = false;
+        owed_[side] = false;
+    }
 
     kept.reset();
-    lenses_[side].reset();
     proposals_[side].reset();
-
-    scales_[side].reset();
 
     const std::weak_ptr<Panel> weak = one;
 
     kept.emplace(places(libraries(settings_), shares_)
                      .here()
-                     .then([this, one, side, weak, focus](std::vector<Place> got) {
+                     .then([this, one, side, weak, focus, which](std::vector<Place> got) {
+                         // As in `visit`: the work of the folder left behind ends once the places
+                         // are there, the shelf scan of a library included, and so does what that
+                         // folder was owed; a refresh of This computer keeps its requests.
+                         held_[side] = which;
+
+                         scans_[side].reset();
+                         lenses_[side].reset();
+                         scales_[side].reset();
+
+                         if (!one->computer()) {
+                             again_[side] = false;
+                             owed_[side] = false;
+                         }
+
                          shelves_[side].reset();
 
                          one->hold(got, focus);
@@ -1722,6 +1868,11 @@ void Panels::look(std::size_t side, Look how) {
 
     if (how == Look::quick) put = quick_;
     else if (how == Look::info) put = info_;
+
+    // A view taken away lets go of what it holds: the quick view of its picture and file, Info of
+    // its questions about the drive and the owner.
+    if (looks_[side] == Look::quick) quick_->look(Pointed{});
+    else if (looks_[side] == Look::info) info_->look(Pointed{});
 
     sides_[side]->children().clear();
     sides_[side]->children().add(put);

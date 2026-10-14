@@ -171,6 +171,10 @@ private:
 
     void sift();
 
+    void sift_to(const std::string& name);
+
+    [[nodiscard]] std::string pointed_name() const;
+
     void ordered(std::vector<talcite::fs::Entry>::iterator from, std::vector<talcite::fs::Entry>::iterator upto);
 
     void entitle();

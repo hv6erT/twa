@@ -95,13 +95,18 @@ void QuickView::look(const Pointed& what) {
     emptied(talcite::fs::to_string(one.where.filename()));
 }
 
-// Cancels any reading and shows the empty space titled `title` with the caption `said`.
+// Cancels any reading and shows the empty space titled `title` with the caption `said`. What the
+// view held goes with it, the poster and the card included, since a picture may take tens of
+// megabytes and an open preview holds its file.
 void QuickView::emptied(std::string title, std::string said) {
     loading_.reset();
 
     where_.clear();
     sheet_text_.clear();
     preview_->clear();
+    poster_->clear();
+    card_->hold(talcite::Bytes{});
+    postered_ = false;
 
     this->title(std::move(title));
     empty_->text(std::move(said));
