@@ -410,3 +410,29 @@ TRIAL("Plan decisions: a drop ticks what waits, and holds nothing back") {
     same(decisions.undecided(), std::size_t{1});
     same(decisions.waiting(), std::size_t{0});
 }
+
+// A list without headings, as the history window lays the items of an entry: only items, the
+// first on the top row, no heading to leap to, and the files of an item under it.
+TRIAL("Plan lines: a list without headings has only its items") {
+    Lines::Shape shape;
+
+    shape.headed = false;
+    shape.open[static_cast<std::size_t>(Group::decide)] = true;
+    shape.items[static_cast<std::size_t>(Group::decide)] = {0, 1, 2};
+
+    Lines lines{shape};
+
+    same(lines.rows(), std::size_t{3});
+    same(lines.first(), std::size_t{0});
+    ought(lines.at(2) == Line{LineKind::item, Group::decide, 2});
+    ought(!lines.heading_after(0).has_value());
+    ought(!lines.heading_before(2).has_value());
+    ought(!lines.row(Line{LineKind::group, Group::decide}).has_value());
+
+    const Lines::Change change = lines.unfolding(1, 2);
+
+    same(change.at, std::size_t{2});
+    same(change.came, std::size_t{2});
+    ought(lines.at(3) == Line{LineKind::file, Group::decide, 1, 1});
+    same(lines.row(Line{LineKind::item, Group::decide, 2}), std::optional<std::size_t>{4});
+}

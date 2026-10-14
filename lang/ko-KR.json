@@ -1324,7 +1324,12 @@
     "before": "이전",
     "after": "이후",
     "when": "시각",
-    "what": "내용"
+    "what": "내용",
+    "seen": {
+      "appeared": "나타남",
+      "vanished": "사라짐",
+      "altered": "바뀜"
+    }
   },
   "recognize": {
     "ask": "정리 제안",

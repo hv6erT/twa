@@ -1356,7 +1356,12 @@
     "before": "Prima",
     "after": "Dopo",
     "when": "Quando",
-    "what": "Cosa"
+    "what": "Cosa",
+    "seen": {
+      "appeared": "comparso",
+      "vanished": "scomparso",
+      "altered": "modificato"
+    }
   },
   "recognize": {
     "ask": "Proponi il riordino",

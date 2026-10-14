@@ -1,14 +1,16 @@
 #include "planlines.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <stdexcept>
 
-// The shape of the plan window's list: which line stands in which row. The list is never held as a
-// vector of lines. It is a fixed sequence of blocks, laid when the plan comes: the new library (when
-// there is one), then for every group that has items its heading and its items. Each block has a
-// height: the library one row and its layouts while they are open; a heading one row; an item in an
-// open group one row, its choices while they are open and its files while they are unfolded, and in
-// a folded group none. The heights stand in a Fenwick tree of prefix sums, so the row of a line,
+// The shape of a list of plan items, in the plan window and in the history window: which line
+// stands in which row. The list is never held as a vector of lines. It is a fixed sequence of
+// blocks, laid when the list is made: the new library (when there is one), then for every group
+// that has items its heading (in a headed list) and its items. Each block has a height: the library
+// one row and its layouts while they are open; a heading one row; an item in an open group one row,
+// its choices while they are open and its files while they are unfolded, and in a folded group none;
+// the in-order group never opens, so it is only its heading. The heights stand in a Fenwick tree of prefix sums, so the row of a line,
 // the line of a row, and every change of shape cost O(log n) in the number of items, however long
 // the plan; folding a group changes each of its items once.
 //
@@ -23,37 +25,61 @@ std::size_t slot(Group group) { return static_cast<std::size_t>(group); }
 
 }
 
-// The blocks of the plan's list, all in their resting shape: no choices open, no files unfolded.
-// What waits for a decision is open; what is ready is open only when nothing waits, since then it
-// is all there is to look at. What is unknown opens only when dropping, where it lands as it is;
-// the clashes and the copies the library already holds stand open, since they are few and say why
-// something does not happen. The in-order group is only a heading with a count.
-Lines::Lines(const Decisions& decisions, bool library) : block_of_(decisions.size(), SIZE_MAX), library_(library) {
-    if (library) blocks_.push_back(Block{Kind::library});
+// The resting shape of a plan's list: no choices open, no files unfolded. What waits for a
+// decision is open; what is ready is open only when nothing waits, since then it is all there is to
+// look at. What is unknown opens only when dropping, where it lands as it is; the clashes and the
+// copies the library already holds stand open, since they are few and say why something does not
+// happen. The in-order group is only a heading with a count.
+Lines::Shape Lines::resting(const Decisions& decisions, bool library) {
+    Shape made;
+
+    for (const Group group : groups) made.items[slot(group)] = decisions.items(group);
+
+    made.open[slot(Group::decide)] = true;
+    made.open[slot(Group::ready)] = decisions.items(Group::decide).empty();
+    made.open[slot(Group::clashing)] = true;
+    made.open[slot(Group::unknown)] = decisions.plan().cause == shelf::Cause::drop;
+    made.open[slot(Group::present)] = true;
+    made.open[slot(Group::tidy)] = false;
+    made.library = library;
+
+    return made;
+}
+
+// The list of a plan in its resting shape.
+Lines::Lines(const Decisions& decisions, bool library) : Lines(resting(decisions, library)) {}
+
+// The blocks of a list of the given shape, every item in its rest: no choices open, no files
+// unfolded.
+Lines::Lines(Shape shape) : open_(shape.open), library_(shape.library) {
+    std::size_t many = 0;
+
+    for (const std::vector<std::size_t>& items : shape.items)
+        for (const std::size_t item : items) many = std::max(many, item + 1);
+
+    block_of_.assign(many, SIZE_MAX);
+
+    if (shape.library) blocks_.push_back(Block{Kind::library});
 
     for (const Group group : groups) {
-        const std::vector<std::size_t>& items = decisions.items(group);
+        const std::vector<std::size_t>& items = shape.items[slot(group)];
 
         if (items.empty()) continue;
 
-        heading_of_[slot(group)] = blocks_.size();
-        blocks_.push_back(Block{Kind::group, group});
+        if (shape.headed) {
+            heading_of_[slot(group)] = blocks_.size();
+            blocks_.push_back(Block{Kind::group, group});
+        }
 
-        if (group != Group::tidy)
-            for (const std::size_t item : items) {
-                block_of_[item] = blocks_.size();
-                blocks_.push_back(Block{Kind::item, group, item});
-            }
+        begin_of_[slot(group)] = blocks_.size();
+
+        for (const std::size_t item : items) {
+            block_of_[item] = blocks_.size();
+            blocks_.push_back(Block{Kind::item, group, item});
+        }
 
         end_of_[slot(group)] = blocks_.size();
     }
-
-    open_[slot(Group::decide)] = true;
-    open_[slot(Group::ready)] = decisions.items(Group::decide).empty();
-    open_[slot(Group::clashing)] = true;
-    open_[slot(Group::unknown)] = decisions.plan().cause == shelf::Cause::drop;
-    open_[slot(Group::present)] = true;
-    open_[slot(Group::tidy)] = false;
 
     // The tree is laid in one pass: every node takes its own height and hands its sum to its parent.
     heights_.resize(blocks_.size());
@@ -139,9 +165,9 @@ std::size_t Lines::nearest(const Line& aim) const {
 // one, the top.
 std::size_t Lines::first() const {
     for (const Group group : groups) {
-        const std::optional<std::size_t> heading = heading_of_[slot(group)];
+        const std::size_t begin = begin_of_[slot(group)];
 
-        if (heading && *heading + 1 < end_of_[slot(group)] && heights_[*heading + 1] > 0) return before(*heading + 1);
+        if (begin < end_of_[slot(group)] && heights_[begin] > 0) return before(begin);
     }
 
     return 0;
@@ -260,7 +286,7 @@ Lines::Change Lines::folding(Group group, bool open) {
 
     if (group == Group::tidy || !heading || open_[slot(group)] == open) return {};
 
-    const std::size_t at = before(*heading) + 1;
+    const std::size_t at = before(begin_of_[slot(group)]);
     const std::size_t end = end_of_[slot(group)];
     const std::size_t was = before(end) - at;
 
@@ -271,7 +297,7 @@ Lines::Change Lines::folding(Group group, bool open) {
 
     open_[slot(group)] = open;
 
-    for (std::size_t block = *heading + 1; block < end; ++block) grown(block);
+    for (std::size_t block = begin_of_[slot(group)]; block < end; ++block) grown(block);
 
     return Change{at, was, before(end) - at};
 }

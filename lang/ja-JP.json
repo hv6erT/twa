@@ -1324,7 +1324,12 @@
     "before": "変更前",
     "after": "変更後",
     "when": "日時",
-    "what": "内容"
+    "what": "内容",
+    "seen": {
+      "appeared": "現れた",
+      "vanished": "消えた",
+      "altered": "変わった"
+    }
   },
   "recognize": {
     "ask": "整理を提案",

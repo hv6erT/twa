@@ -1324,7 +1324,12 @@
     "before": "之前",
     "after": "之后",
     "when": "时间",
-    "what": "内容"
+    "what": "内容",
+    "seen": {
+      "appeared": "出现",
+      "vanished": "消失",
+      "altered": "已更改"
+    }
   },
   "recognize": {
     "ask": "建议整理",

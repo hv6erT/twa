@@ -1356,7 +1356,12 @@
     "before": "Przed",
     "after": "Po",
     "when": "Kiedy",
-    "what": "Co"
+    "what": "Co",
+    "seen": {
+      "appeared": "pojawiło się",
+      "vanished": "zniknęło",
+      "altered": "zmieniło się"
+    }
   },
   "recognize": {
     "ask": "Proponuj porządkowanie",

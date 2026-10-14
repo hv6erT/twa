@@ -1461,12 +1461,14 @@ TRIAL("Undo and redo: nothing happens outside a library") {
     ought(!stdfs::exists(where / ".twa"));
 }
 
-// The history window: entries from the newest, each in one sentence; below them the steps of the
-// entry under the cursor in a diff view, one hunk per item, and the first row of an item is its
-// move (in an undo the last one; a take-out from the bin does not count); an item with only a
-// created folder is a row with just the right side. An entry from outside twa cannot be undone, and
-// there is no point returning to the state after the newest one, so those buttons go dim. The
-// window only picks the number of an entry, and the main button is Undo entry.
+// The history window: entries from the newest, each in one sentence; below them the items of the
+// entry under the cursor, one row each: the name before and where it went, a film in its own folder
+// as that folder, with what it carried in words; the arrow right unfolds the item's files (its move
+// first: in an undo the last one; a take-out from the bin does not count), the arrow left folds
+// them. An item with only a created folder shows that folder; a change outside twa says what
+// happened to each thing. An entry from outside twa cannot be undone, and there is no point
+// returning to the state after the newest one, so those buttons go dim. The window only picks the
+// number of an entry, and the main button is Undo entry.
 TRIAL("History: the window shows entries and steps, and the buttons return the chosen entry") {
     {
         Chronicle stage{chronicled()};
@@ -1490,27 +1492,39 @@ TRIAL("History: the window shows entries and steps, and the buttons return the c
               !button(*stage.window, "Return to this state")->enabled());
 
         ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), native("Alien (1979)/Alien (1979).mkv")));
+        ought(row(stage.seen(), "Alien (1979).mkv").find(native("Alien (1979)/")) != std::string::npos);
         ought(!anywhere(stage.seen(), ".twa"));
         ought(button(*stage.window, "Return to this state")->enabled());
 
         ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), "a.mkv"));
-        ought(anywhere(stage.seen(), "B.mkv"));
+        ought(row(stage.seen(), "a.mkv").find("A.mkv") != std::string::npos);
+        ought(row(stage.seen(), "b.mkv").find("B.mkv") != std::string::npos);
 
         ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), "x.mkv"));
-        ought(anywhere(stage.seen(), "y.mkv"));
+        ought(row(stage.seen(), "x.mkv").find("appeared") != std::string::npos);
+        ought(row(stage.seen(), "y.mkv").find("vanished") != std::string::npos);
         ought(!button(*stage.window, "Undo entry")->enabled());
 
         ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), native("Heat (1995)/")));
-        ought(anywhere(stage.seen(), native("heat/")));
+        ought(row(stage.seen(), native("Heat (1995)/")).find(native("heat/")) != std::string::npos);
         ought(button(*stage.window, "Undo entry")->enabled());
 
+        // The first tidying: a film into its folder with its subtitles, and a folder renamed. The
+        // arrow right in the list of items unfolds the film's files, with the paths in full.
         ought(pressed(stage, talcite::ui::Code::down));
+        ought(row(stage.seen(), "Alien (1979).mkv").find(native("Alien (1979)/  + subtitles")) != std::string::npos);
+        ought(row(stage.seen(), "heat").find(native("Heat (1995)/")) != std::string::npos);
+        ought(!anywhere(stage.seen(), native("Alien (1979)/Alien (1979).srt")));
+
+        ought(pressed(stage, talcite::ui::Code::tab));
+        ought(pressed(stage, talcite::ui::Code::right));
         ought(anywhere(stage.seen(), native("Alien (1979)/Alien (1979).mkv")));
-        ought(anywhere(stage.seen(), native("Heat (1995)/")));
+        ought(anywhere(stage.seen(), native("Alien (1979)/Alien (1979).srt")));
+
+        ought(pressed(stage, talcite::ui::Code::left));
+        ought(!anywhere(stage.seen(), native("Alien (1979)/Alien (1979).srt")));
+
+        ought(pressed(stage, talcite::ui::Code::tab));
 
         ought(pressed(stage, U'U'));
         same(stage.window->reverting(), std::optional<std::uint64_t>{1});

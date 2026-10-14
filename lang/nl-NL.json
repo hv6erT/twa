@@ -1340,7 +1340,12 @@
     "before": "Voor",
     "after": "Na",
     "when": "Wanneer",
-    "what": "Wat"
+    "what": "Wat",
+    "seen": {
+      "appeared": "verschenen",
+      "vanished": "verdwenen",
+      "altered": "gewijzigd"
+    }
   },
   "recognize": {
     "ask": "Opruimen voorstellen",

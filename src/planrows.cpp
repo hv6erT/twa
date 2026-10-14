@@ -17,6 +17,7 @@
 
 #include "den.hpp"
 #include "dialogs.hpp"
+#include "recorded.hpp"
 #include "serials.hpp"
 
 // The words of the plan window: the row of every kind of line, the first and the last line of the
@@ -638,6 +639,19 @@ std::string fated(const Decisions& decisions, std::size_t item) {
     return made.empty() ? std::string{" "} : made;
 }
 
+// The row of one of an item's files under it, in a table of `cells` columns: where it lies now and
+// where it goes, "(new)" for what arrives and "(to the trash)" for what goes.
+talcite::ui::TableRow filed(const talcite::ui::DiffRow& row, std::size_t cells) {
+    const Lang& said = Lang::instance();
+
+    talcite::ui::TableRow made{talcite::ui::TableCell{"      " + (row.left ? row.left->text : said.get("plan", "file", "new")), {}},
+                               talcite::ui::TableCell{row.right ? row.right->text : said.get("plan", "file", "binned"), {}}};
+
+    made.resize(cells);
+
+    return made;
+}
+
 // The row of a choice under the opened item.
 talcite::ui::TableRow chose_row(const Looks& looks, std::size_t item, Choice choice) {
     const Lang& said = Lang::instance();
@@ -839,10 +853,7 @@ talcite::ui::TableRow row_of(const Looks& looks, const Line& line) {
 
         if (line.index >= all.size()) return {};
 
-        const talcite::ui::DiffRow& row = all[line.index];
-
-        return {talcite::ui::TableCell{"      " + (row.left ? row.left->text : said.get("plan", "file", "new")), {}},
-                talcite::ui::TableCell{row.right ? row.right->text : said.get("plan", "file", "binned"), {}}, talcite::ui::TableCell{}};
+        return filed(all[line.index], 3);
     }
 
     if (line.index >= looks.choices.size()) return {};
@@ -886,6 +897,36 @@ std::string outcome_of(const Looks& looks, const Line& line) {
     }
 
     return fated(looks.decisions, line.item);
+}
+
+// The row of a line of a history entry: an item as its name before and what became of it, in words
+// as for a ready item of the plan window (where it went, what it carried along); a thing changed
+// outside twa as its path and what happened to it; a file of an unfolded item as in the plan
+// window. `files` are the file rows of the unfolded items.
+talcite::ui::TableRow row_of(const Recorded& entry, const std::map<std::size_t, std::vector<talcite::ui::DiffRow>>& files,
+                             const Line& line) {
+    const Lang& said = Lang::instance();
+
+    if (line.kind == Kind::file) {
+        const auto kept = files.find(line.item);
+        const std::vector<talcite::ui::DiffRow> all = kept != files.end() ? kept->second : entry.files(line.item);
+
+        return line.index < all.size() ? filed(all[line.index], 2) : talcite::ui::TableRow{};
+    }
+
+    if (const shelf::Seen* what = entry.seen(line.item)) {
+        const char* key = what->how == shelf::Noticed::appeared ? "appeared" : what->how == shelf::Noticed::vanished ? "vanished" : "altered";
+
+        return {talcite::ui::TableCell{spelled(what->at), {}}, talcite::ui::TableCell{said.get("history", "seen", key), {}}};
+    }
+
+    const shelf::Placement one = entry.placement(line.item);
+    const std::vector<talcite::ui::DiffRow> all = entry.files(line.item);
+    const std::string name = !all.empty() && all.front().left ? all.front().left->text : std::string{};
+    const std::string more = extras(one, said);
+    const std::string where = landing(one, all);
+
+    return {talcite::ui::TableCell{name, {}}, talcite::ui::TableCell{more.empty() ? where : where + "  " + more, {}}};
 }
 
 // The problems with the sources, one sentence each, in the order they came.

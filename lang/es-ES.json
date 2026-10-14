@@ -1356,7 +1356,12 @@
     "before": "Antes",
     "after": "Después",
     "when": "Cuándo",
-    "what": "Qué"
+    "what": "Qué",
+    "seen": {
+      "appeared": "apareció",
+      "vanished": "desapareció",
+      "altered": "cambió"
+    }
   },
   "recognize": {
     "ask": "Proponer ordenar",

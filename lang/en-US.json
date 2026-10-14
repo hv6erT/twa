@@ -1340,7 +1340,12 @@
     "before": "Before",
     "after": "After",
     "when": "When",
-    "what": "What"
+    "what": "What",
+    "seen": {
+      "appeared": "appeared",
+      "vanished": "vanished",
+      "altered": "changed"
+    }
   },
   "recognize": {
     "ask": "Suggest tidying up",

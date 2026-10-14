@@ -33,6 +33,17 @@ public:
         std::size_t came = 0;
     };
 
+    struct Shape {
+        std::array<std::vector<std::size_t>, groups.size()> items;
+        std::array<bool, groups.size()> open{};
+        bool headed = true;
+        bool library = false;
+    };
+
+    [[nodiscard]] static Shape resting(const Decisions& decisions, bool library);
+
+    explicit Lines(Shape shape);
+
     Lines(const Decisions& decisions, bool library);
 
     [[nodiscard]] std::size_t rows() const;
@@ -95,6 +106,7 @@ private:
     std::vector<std::size_t> sums_;
     std::vector<std::size_t> block_of_;
     std::array<std::optional<std::size_t>, groups.size()> heading_of_{};
+    std::array<std::size_t, groups.size()> begin_of_{};
     std::array<std::size_t, groups.size()> end_of_{};
     std::array<bool, groups.size()> open_{};
     std::map<std::size_t, std::size_t> unfolded_;

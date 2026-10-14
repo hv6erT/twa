@@ -5,12 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <tuple>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "talcite/box.hpp"
@@ -27,15 +26,19 @@
 
 #include "cells.hpp"
 #include "chronicle.hpp"
-#include "den.hpp"
 #include "dialogs.hpp"
+#include "planlines.hpp"
 #include "planrows.hpp"
+#include "recorded.hpp"
 
-// The library history window: entries at the top, newest first; below them, the steps of the entry
-// under the cursor, in a diff view of the same rows as the files of an item in the plan window (one
-// hunk per item, a film together with its subtitles). The window only chooses: "Undo entry" and "Return to this state" hand back
-// the entry number (`reverting`, `returning`), and the screen does the undoing, through the plan
-// window and execution.
+// The library history window: entries at the top, newest first; below them, the items of the entry
+// under the cursor, as the plan window lists them: one row per item, its name before and what became
+// of it in words (where it went, what it carried along), and the arrow right unfolds its files, the
+// arrow left folds them. A change outside twa lists what appeared, vanished or changed. The rows are
+// made only when the list shows them, so walking over entries costs the number of their items, not
+// their steps. The window only chooses: "Undo entry" and "Return to this state" hand back the entry
+// number (`reverting`, `returning`), and the screen does the undoing, through the plan window and
+// execution.
 namespace twa::ui {
 
 namespace {
@@ -48,23 +51,6 @@ std::string spelled(const std::filesystem::path& one) {
     made.make_preferred();
 
     return talcite::fs::to_string(made);
-}
-
-// One side of a diff row that shows just the path, spelled the system's way.
-talcite::ui::DiffSide side(const std::filesystem::path& one) { return talcite::ui::DiffSide{spelled(one), {}, {}}; }
-
-// The indices of the steps where each item of the entry starts; an entry written without item
-// bounds counts every step as its own item. A bound equal to the number of steps is an item that an
-// interrupted program opened but did nothing in, so it is dropped.
-std::vector<std::size_t> bounds(const shelf::Entry& one) {
-    std::vector<std::size_t> made = one.starts;
-
-    if (made.empty())
-        for (std::size_t at = 0; at < one.steps.size(); ++at) made.push_back(at);
-
-    while (!made.empty() && made.back() >= one.steps.size()) made.pop_back();
-
-    return made;
 }
 
 }
@@ -107,90 +93,23 @@ std::string told(const shelf::Entry& one) {
     return made;
 }
 
-// The steps of an entry as diff hunks, one per item. Changes made outside twa give one hunk per
-// thing: something that appeared has only a right side, something that vanished only a left side,
-// something that changed both. Everything else goes by item, and an item is shown as in the plan
-// window: its place is the move of the item itself (in an undo entry the last of its moves, in
-// other entries the first; moves into or out of twa's own folder, where the trash lives, do not
-// count).
-std::vector<talcite::ui::DiffHunk> hunked(const shelf::Entry& one) {
-    std::vector<talcite::ui::DiffHunk> made;
-
-    if (one.cause == shelf::Cause::outside) {
-        for (const shelf::Step& step : one.steps) {
-            const auto* seen = std::get_if<shelf::Seen>(&step);
-
-            if (seen == nullptr) continue;
-
-            talcite::ui::DiffRow row;
-
-            if (seen->how != shelf::Noticed::appeared) row.left = side(seen->at);
-            if (seen->how != shelf::Noticed::vanished) row.right = side(seen->at);
-
-            made.push_back(talcite::ui::DiffHunk{{}, {std::move(row)}, false, {}});
-        }
-
-        return made;
-    }
-
-    const std::vector<std::size_t> starts = bounds(one);
-
-    for (std::size_t group = 0; group < starts.size(); ++group) {
-        const std::size_t from = starts[group];
-        const std::size_t upto = group + 1 < starts.size() ? starts[group + 1] : one.steps.size();
-
-        shelf::Placement placement;
-
-        for (std::size_t at = from; at < upto; ++at) {
-            placement.steps.push_back(one.steps[at]);
-
-            if (const auto* moved = std::get_if<shelf::Moved>(&one.steps[at]);
-                moved != nullptr && !shelf::inside_den(moved->from) && !shelf::inside_den(moved->to) &&
-                (placement.from.empty() || one.cause == shelf::Cause::undo)) {
-                placement.from = moved->from;
-                placement.to = moved->to;
-            }
-        }
-
-        // A drop in shows the brought files as rows, as in the plan window, but without the folder
-        // they came from: history does not know it, so the left side is just the name. A mailbox
-        // sync is shown the same way: the brought files and what went to the trash.
-        if (one.cause == shelf::Cause::drop || one.cause == shelf::Cause::sync) {
-            if (const auto* built = std::get_if<shelf::Made>(&one.steps[from])) placement.to = built->at;
-
-            made.push_back(talcite::ui::DiffHunk{{}, rowed(placement, shelf::Cause::drop), false, {}});
-
-            continue;
-        }
-
-        // An item without moves (only created folders, or only the trash): its first step says where.
-        if (placement.from.empty()) {
-            if (const auto* built = std::get_if<shelf::Made>(&one.steps[from])) {
-                made.push_back(
-                    talcite::ui::DiffHunk{{}, {talcite::ui::DiffRow{std::nullopt, side(built->at / "")}}, false, {}});
-
-                continue;
-            }
-        }
-
-        // Here the item's place is already a move, so the rows are worked out as in the undo
-        // window: a folder is recognized by the steps under it, not by the cause of the entry.
-        made.push_back(talcite::ui::DiffHunk{{}, rowed(placement, shelf::Cause::undo), false, {}});
-    }
-
-    return made;
-}
-
 struct HistoryDialog::Held {
     std::vector<shelf::Entry> entries;
 
     std::shared_ptr<talcite::ui::Table> table;
-    std::shared_ptr<talcite::ui::DiffViewer> viewer;
+    std::shared_ptr<talcite::ui::Table> steps;
     std::shared_ptr<talcite::ui::Button> revert;
     std::shared_ptr<talcite::ui::Button> back;
 
     std::optional<std::uint64_t> reverting;
     std::optional<std::uint64_t> returning;
+
+    // The entry whose items the lower list shows, read as items, the shape of that list, and the
+    // file rows of its unfolded items.
+    const shelf::Entry* shown = nullptr;
+    std::optional<Recorded> recorded;
+    std::optional<Lines> lines;
+    std::map<std::size_t, std::vector<talcite::ui::DiffRow>> files;
 
     // The entry under the cursor, or null when there is none; the rows run from the newest.
     [[nodiscard]] const shelf::Entry* current() const {
@@ -201,31 +120,112 @@ struct HistoryDialog::Held {
         return &entries[entries.size() - 1 - *at];
     }
 
-    // Makes the preview and the buttons follow the cursor. An entry from outside twa cannot be
-    // undone (it has no inverse), and there is no point returning to the state after the newest.
+    // The line under the cursor of the lower list, if there is one.
+    [[nodiscard]] std::optional<Line> line() const {
+        const std::optional<std::size_t> at = steps->which();
+
+        if (!lines || !at || *at >= lines->rows()) return std::nullopt;
+
+        return lines->at(*at);
+    }
+
+    // Makes the lower list and the buttons follow the cursor. The list is laid anew only for another
+    // entry: its items, all in one open group without a heading, none unfolded. An entry from
+    // outside twa cannot be undone (it has no inverse), and there is no point returning to the state
+    // after the newest.
     void followed() {
         const shelf::Entry* one = current();
 
-        const auto hunks = std::make_shared<const std::vector<talcite::ui::DiffHunk>>(
-            one != nullptr ? hunked(*one) : std::vector<talcite::ui::DiffHunk>{});
+        if (one != shown) {
+            shown = one;
+            files.clear();
 
-        viewer->source(
-            [hunks](std::size_t from, std::size_t most) {
-                std::vector<talcite::ui::DiffHunk> made;
+            Lines::Shape shape;
 
-                for (std::size_t at = from; at < hunks->size() && made.size() < most; ++at) made.push_back((*hunks)[at]);
+            shape.headed = false;
+            shape.open[static_cast<std::size_t>(Group::decide)] = true;
 
-                return std::optional{made};
-            },
-            hunks->size());
+            if (one != nullptr) {
+                recorded.emplace(*one);
+
+                for (std::size_t at = 0; at < recorded->size(); ++at) shape.items[static_cast<std::size_t>(Group::decide)].push_back(at);
+            } else {
+                recorded.reset();
+            }
+
+            lines.emplace(std::move(shape));
+
+            steps->source(
+                [this](std::size_t from, std::size_t most) {
+                    std::vector<talcite::ui::TableRow> made;
+
+                    for (std::size_t at = from; recorded && at < lines->rows() && made.size() < most; ++at)
+                        made.push_back(row_of(*recorded, files, lines->at(at)));
+
+                    return made;
+                },
+                lines->rows());
+        }
 
         revert->enabled(one != nullptr && one->cause != shelf::Cause::outside);
         back->enabled(one != nullptr && table->which().value_or(0) > 0);
     }
+
+    // Unfolds the files of an item under it, or folds them; the cursor goes to the item first, above
+    // the rows that go or come.
+    void unfolded(std::size_t item, bool open) {
+        if (!recorded || open == (lines->unfolded(item) > 0)) return;
+
+        std::vector<talcite::ui::DiffRow> rows;
+
+        if (open) {
+            if (recorded->seen(item) != nullptr) return;
+
+            rows = recorded->files(item);
+
+            if (rows.empty()) return;
+        }
+
+        if (const std::optional<std::size_t> at = lines->row(Line{Kind::item, Group::decide, item})) steps->which(*at);
+
+        const std::size_t many = rows.size();
+
+        if (open) files[item] = std::move(rows);
+
+        const Lines::Change change = lines->unfolding(item, many);
+
+        if (!open) files.erase(item);
+
+        if (change.gone > 0 || change.came > 0) steps->changed(change.at, change.gone, change.came);
+    }
+
+    // The arrows of the lower list: right unfolds an item's files, left folds them, and on a file
+    // goes to its item.
+    bool keyed_in(const talcite::ui::KeyEvent& what) {
+        const std::optional<Line> at = line();
+
+        if (!at || what.mods().ctrl || what.mods().alt) return false;
+
+        if (what.key().code() == talcite::ui::Code::right) {
+            unfolded(at->item, true);
+
+            return true;
+        }
+
+        if (what.key().code() == talcite::ui::Code::left) {
+            if (lines->unfolded(at->item) > 0) unfolded(at->item, false);
+            else if (at->kind != Kind::item)
+                if (const std::optional<std::size_t> row = lines->row(Line{Kind::item, Group::decide, at->item})) steps->which(*row);
+
+            return true;
+        }
+
+        return false;
+    }
 };
 
-// Builds the history window for the library at `root`: the table of entries, the diff view of the
-// selected entry and the "Undo entry", "Return to this state" and "Close" buttons.
+// Builds the history window for the library at `root`: the table of entries, the list of the
+// selected entry's items and the "Undo entry", "Return to this state" and "Close" buttons.
 HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem::path root)
     : talcite::ui::Form(filled(Lang::instance().get("history", "title"), {spelled(root.filename())})),
       kept_(std::make_unique<Held>()) {
@@ -259,9 +259,10 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
         },
         all->size());
 
-    kept.viewer = std::make_shared<talcite::ui::DiffViewer>();
-    kept.viewer->role("twa.plan");
-    kept.viewer->titles(said.get("history", "before"), said.get("history", "after"));
+    kept.steps = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
+    kept.steps->role("twa.table");
+    kept.steps->columns({talcite::ui::TableColumn{said.get("history", "before"), 0, talcite::ui::Justify::left},
+                         talcite::ui::TableColumn{said.get("history", "after"), 0, talcite::ui::Justify::left}});
 
     // The entries take the top third of the window, the steps the rest. Both requests are computed
     // from the room of the whole column, so asking again while painting gives the same answers.
@@ -274,7 +275,7 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
     const auto lower = std::make_shared<talcite::ui::Box>(
         [](talcite::ui::Size room) { return talcite::ui::Size{room.wide, room.high}; });
 
-    lower->children().add(kept.viewer);
+    lower->children().add(kept.steps);
 
     const auto both = std::make_shared<talcite::ui::Box>(
         [](talcite::ui::Size room) { return talcite::ui::Size{room.wide, room.high}; });
@@ -313,6 +314,8 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
 
         return false;
     });
+
+    (void)kept.steps->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) { return kept_->keyed_in(what); });
 
     (void)kept.revert->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();

@@ -34,6 +34,11 @@ struct Looks {
 
 [[nodiscard]] std::string outcome_of(const Looks& looks, const Line& line);
 
+class Recorded;
+
+[[nodiscard]] talcite::ui::TableRow row_of(const Recorded& entry, const std::map<std::size_t, std::vector<talcite::ui::DiffRow>>& files,
+                                          const Line& line);
+
 [[nodiscard]] std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said);
 
 }

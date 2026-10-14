@@ -1356,7 +1356,12 @@
     "before": "Před",
     "after": "Po",
     "when": "Kdy",
-    "what": "Co"
+    "what": "Co",
+    "seen": {
+      "appeared": "objevilo se",
+      "vanished": "zmizelo",
+      "altered": "změnilo se"
+    }
   },
   "recognize": {
     "ask": "Navrhnout uspořádání",
