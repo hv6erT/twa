@@ -88,6 +88,10 @@ constexpr int plan_least = 8;
 // The rows of the pane under the list.
 constexpr int pane_rows = 4;
 
+// The layouts a library founded just now may take, in the order of their list under the plan.
+constexpr std::array<shelf::Layout, 5> layouts{shelf::Layout::plex, shelf::Layout::jellyfin, shelf::Layout::emby, shelf::Layout::kodi,
+                                               shelf::Layout::neutral};
+
 // What the window is doing: letting the person choose, carrying out the choice, or telling how it
 // went.
 enum class Phase : std::uint8_t { choosing, running, finished };
@@ -169,6 +173,7 @@ struct ReviewDialog::Held {
     std::shared_ptr<talcite::ui::Column> troubles;
     std::shared_ptr<talcite::ui::Column> banner;
     std::shared_ptr<talcite::ui::Column> controls;
+    std::shared_ptr<talcite::ui::Column> pictures;
     std::shared_ptr<talcite::ui::Tick> posters;
     std::shared_ptr<talcite::ui::Tick> tidies;
     std::shared_ptr<talcite::ui::Button> carry;
@@ -441,9 +446,15 @@ struct ReviewDialog::Held {
         troubled_by();
         counted();
         told();
+    }
 
-        // Answers may bring the first candidate with a picture: then the posters tick appears.
-        if (!posters && phase == Phase::choosing && pictures_offered()) controlled();
+    // The first candidate with a picture, in an answer or in a plan computed anew, brings the posters
+    // tick, in its own place: the other controls stay as they are, the focus with them.
+    void pictured(const std::vector<shelf::Ranked>& offered) {
+        if (posters || phase != Phase::choosing || !searching()) return;
+
+        if (std::any_of(offered.begin(), offered.end(), [this](const shelf::Ranked& one) { return shelf::picturable(*search, one.candidate); }))
+            postered(false);
     }
 
     // Has the pool compute what changed, one computation at a time; the result is taken only when it
@@ -468,6 +479,10 @@ struct ReviewDialog::Held {
 
                                 (void)review.drawn(token, std::move(made));
                                 drawing.reset();
+
+                                for (std::size_t at = 0; !posters && at < review.plan().placements.size(); ++at)
+                                    pictured(review.offered(at));
+
                                 refreshed();
                                 redrawn();
                             })
@@ -516,7 +531,8 @@ struct ReviewDialog::Held {
 
                                   memory = std::move(got.memory);
 
-                                  for (const shelf::Answer& one : got.answers) (void)review.answered(one, now);
+                                  for (const shelf::Answer& one : got.answers)
+                                      if (review.answered(one, now)) pictured(one.candidates);
 
                                   for (shelf::Question& one : got.questions) {
                                       const std::optional<std::size_t> item = review.item_of(one.from);
@@ -580,7 +596,11 @@ struct ReviewDialog::Held {
                                          for (const std::string& one : got.closed)
                                              if (std::find(closed.begin(), closed.end(), one) == closed.end()) closed.push_back(one);
 
-                                         if (review.answered(got, now) && got.fresh) heard.push_back(std::move(got));
+                                         if (review.answered(got, now)) {
+                                             pictured(got.candidates);
+
+                                             if (got.fresh) heard.push_back(std::move(got));
+                                         }
 
                                          pumped();
                                          refreshed();
@@ -1038,6 +1058,20 @@ struct ReviewDialog::Held {
         toggled(item);
     }
 
+    // The tick for posters or covers of the ticked items (`ticked` its state), in its place at the top
+    // of the controls: a music library gets covers.
+    void postered(bool ticked) {
+        const Lang& said = Lang::instance();
+        const char* words = review.plan().library.realm == shelf::Realm::music ? "covers" : "posters";
+
+        posters = std::make_shared<talcite::ui::Tick>(said.get("plan", words, "text"), ticked);
+
+        if (std::size_t at = 0; !said.get("plan", words, "key").empty())
+            posters->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("plan", words, "key"), at)});
+
+        pictures->children().add(posters);
+    }
+
     // The controls under the pane: posters or covers for the ticked items, when some candidate has a
     // picture and the window chooses; the tidy section shown or not; and the layout of a library
     // founded just now.
@@ -1048,22 +1082,14 @@ struct ReviewDialog::Held {
         controls->children().clear();
         control_hooks.clear();
 
-        const bool postered = pictures_offered();
-
         const bool was = posters && posters->ticked();
 
         posters.reset();
+        pictures->children().clear();
 
-        if (postered) {
-            const char* words = plan.library.realm == shelf::Realm::music ? "covers" : "posters";
+        if (pictures_offered()) postered(was);
 
-            posters = std::make_shared<talcite::ui::Tick>(said.get("plan", words, "text"), was);
-
-            if (std::size_t at = 0; !said.get("plan", words, "key").empty())
-                posters->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("plan", words, "key"), at)});
-
-            controls->children().add(posters);
-        }
+        controls->children().add(pictures);
 
         tidies.reset();
 
@@ -1324,6 +1350,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     kept.troubles = std::make_shared<talcite::ui::Column>();
     kept.banner = std::make_shared<talcite::ui::Column>();
     kept.controls = std::make_shared<talcite::ui::Column>();
+    kept.pictures = std::make_shared<talcite::ui::Column>();
 
     const auto lower = std::make_shared<talcite::ui::Column>();
 

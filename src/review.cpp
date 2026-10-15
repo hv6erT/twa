@@ -68,7 +68,8 @@ bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
 }
 
 // Takes a plan: the sections of its items, which stay as they are, and the ticks they start with.
-// What is approved and moves is ticked, unless its place is taken, and so is what is tidy
+// What is approved and moves is ticked, unless its place is taken or another version at its place
+// waits for the person's answer, and so is what is tidy
 // (unticking it takes the approval back); when dropping, everything that can land, but not another
 // version of a film the library has nor a copy of one; when undoing, what is certain.
 Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placements.size()) {
@@ -82,7 +83,7 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
         mine.before = one.approval;
 
         switch (mine.section) {
-            case Section::move: mine.ticked = one.standing != shelf::Standing::clashing; break;
+            case Section::move: mine.ticked = one.standing != shelf::Standing::clashing && !one.rival; break;
             case Section::tidy: mine.ticked = true; break;
             case Section::ready: mine.ticked = one.standing == shelf::Standing::certain; break;
             case Section::approve:
@@ -366,7 +367,8 @@ std::optional<Redraw> Review::redraw() {
 
 // Takes the plan computed for a `redraw`: only the one on its way, by its token. The items it was
 // computed for now show it; those changed meanwhile stay pending. A clash, which the new plan may
-// bring to any item, is never ticked. Whether it was taken.
+// bring to any item, is never ticked, and neither is another version found at an item's new place
+// until the person answers about it. Whether it was taken.
 bool Review::drawn(std::uint64_t token, shelf::Plan made) {
     if (flying_ != token) return false;
 
@@ -381,8 +383,11 @@ bool Review::drawn(std::uint64_t token, shelf::Plan made) {
             one.flying = 0;
         }
 
-        // A clash cannot be carried out: an item whose place another one now takes loses its tick.
-        if (one.section != Section::tidy && plan_.placements[at].standing == shelf::Standing::clashing) one.ticked = false;
+        // A clash cannot be carried out: an item whose place another one now takes loses its tick. Nor
+        // can another version without an answer, which would otherwise go beside the old one unasked.
+        const shelf::Placement& now = plan_.placements[at];
+
+        if (one.section != Section::tidy && (now.standing == shelf::Standing::clashing || (now.rival && !one.rivalry))) one.ticked = false;
     }
 
     flying_.reset();

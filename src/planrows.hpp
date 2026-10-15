@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -10,34 +11,23 @@
 #include "twa/lang.hpp"
 #include "twa/plan.hpp"
 
-#include "decisions.hpp"
-#include "planlines.hpp"
-
 namespace twa::ui {
 
-struct Looks {
-    const Decisions& decisions;
-    const Lines& lines;
-    const std::vector<Choice>& choices;
-    const std::map<std::size_t, std::vector<talcite::ui::DiffRow>>& files;
-    const std::map<std::string, shelf::Candidate>& details;
-    bool matching = false;
+struct EntryLine {
+    std::size_t item = 0;
+    std::optional<std::size_t> file{};
+
+    friend bool operator==(const EntryLine&, const EntryLine&) = default;
 };
 
 [[nodiscard]] const char* branch(shelf::Cause cause);
 
 [[nodiscard]] std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause);
 
-[[nodiscard]] talcite::ui::TableRow row_of(const Looks& looks, const Line& line);
-
-[[nodiscard]] std::string about_of(const Looks& looks, const Line& line);
-
-[[nodiscard]] std::string outcome_of(const Looks& looks, const Line& line);
-
 class Recorded;
 
 [[nodiscard]] talcite::ui::TableRow row_of(const Recorded& entry, const std::map<std::size_t, std::vector<talcite::ui::DiffRow>>& files,
-                                          const Line& line);
+                                          const EntryLine& line);
 
 [[nodiscard]] std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said);
 

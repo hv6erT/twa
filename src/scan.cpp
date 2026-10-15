@@ -1113,7 +1113,8 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     // Music from tags: an album when the tracks' vote named it, a track when it had its own tags.
     // Certainty from the vote: the same MusicBrainz id in all of them is high, all in agreement is
     // fair, disagreement is low; the directory name then no longer counts. That shared id is a
-    // database id the person's tagger wrote, so like the ids of an NFO it approves the album.
+    // database id the person's tagger wrote, so like the ids of an NFO it approves the album; a
+    // track it does not identify, so a track gets no ids from it.
     if (found->kind == Kind::album || found->kind == Kind::track) {
         const Voted* vote = found->kind == Kind::album ? &up.voted(one) : up.album();
         const bool told = found->kind == Kind::album ? vote->album.has_value() : up.tags(path) != nullptr;
@@ -1125,7 +1126,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
                              : vote->agreed                ? Certainty::fair
                                                            : Certainty::low;
 
-            if (vote != nullptr && vote->album && vote->identified) {
+            if (found->kind == Kind::album && vote->album && vote->identified) {
                 const auto id = vote->sample.ids.find("musicbrainzalbum");
 
                 if (id != vote->sample.ids.end()) {

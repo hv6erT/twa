@@ -4,14 +4,12 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "talcite/fs.hpp"
-#include "twa/convention.hpp"
 #include "twa/match.hpp"
 
 #include "den.hpp"
@@ -19,10 +17,10 @@
 #include "recorded.hpp"
 #include "serials.hpp"
 
-// The words of the plan window: the row of every kind of line, the first and the last line of the
-// pane under the list, the rows of an item's files (shared with the history window), and the plan
-// report. Pure functions of the plan, the person's decisions and the shape of the list; a row is
-// made only when the table fetches it.
+// The words about plan items shared by the plan window (reviewrows.cpp) and the history window: the
+// rows of an item's files, what an item carries along and where it lands, how a candidate and its
+// sources are named, the keys of doubts and evidence, and the sentences about the sources' troubles.
+// Pure functions; a row is made only when the table fetches it.
 namespace twa::ui {
 
 // The `Lang` branch of texts for the plan's cause: "plan", "undo", "redo" or "drop". Tidying speaks
@@ -89,45 +87,6 @@ bool beneath(const std::filesystem::path& one, const std::filesystem::path& fold
     return !relative.empty() && relative != "." && *relative.begin() != "..";
 }
 
-// The heading of a group with its count. The decisions count what still waits out of all of them;
-// the ready, unknown and in-order groups speak with the cause's branch (undo says "To undo"), the
-// clashes with the drop's own words when dropping.
-std::string headed(const shelf::Plan& plan, Group group, std::size_t many, std::size_t waiting) {
-    const Lang& said = Lang::instance();
-    const char* own = branch(plan.cause);
-
-    switch (group) {
-        case Group::decide: return filled(said.get("plan", "decide"), {std::to_string(waiting), std::to_string(many)});
-        case Group::ready: return filled(said.get(own, "certain"), {std::to_string(many)});
-        case Group::clashing:
-            return filled(said.get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "clashing"), {std::to_string(many)});
-        case Group::unknown: return filled(said.get(own, "unknown"), {std::to_string(many)});
-        case Group::present: return filled(said.get("drop", "twin"), {std::to_string(many)});
-        case Group::tidy: return filled(said.get(own, "tidy"), {std::to_string(many)});
-    }
-
-    return {};
-}
-
-// What a group means, one sentence for the pane when the cursor stands on its heading, and in the
-// report under the heading. Undo and redo speak of their own ready, unknown and in-order groups;
-// a drop of its own clashes and of the copies the library has.
-std::string meant(const shelf::Plan& plan, Group group) {
-    const Lang& said = Lang::instance();
-    const char* own = branch(plan.cause);
-
-    switch (group) {
-        case Group::decide: return said.get("plan", "about", "decide");
-        case Group::ready: return said.get(own, "about", "ready");
-        case Group::clashing: return said.get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "about", "clashing");
-        case Group::unknown: return said.get(own, "about", "unknown");
-        case Group::present: return said.get("drop", "about", "present");
-        case Group::tidy: return said.get(own, "about", "tidy");
-    }
-
-    return {};
-}
-
 }
 
 // The `Lang` key for a doubt.
@@ -181,29 +140,6 @@ std::string entitled(const shelf::Candidate& one) {
     return inside.empty() ? title : title + " (" + inside + ")";
 }
 
-namespace {
-
-// The sources of an item's candidates by their names from `Lang`, each once, in order of first
-// appearance.
-std::string sourced(const std::vector<shelf::Ranked>& all, const Lang& said) {
-    std::vector<std::string> seen;
-    std::string made;
-
-    for (const shelf::Ranked& one : all) {
-        if (std::find(seen.begin(), seen.end(), one.candidate.source) != seen.end()) continue;
-
-        seen.push_back(one.candidate.source);
-
-        if (!made.empty()) made += ", ";
-
-        made += said.get("sources", one.candidate.source);
-    }
-
-    return made;
-}
-
-}
-
 // Where a candidate comes from: the leading source and those merged into it, by their names from
 // `Lang`, each once.
 std::string whence_of(const shelf::Candidate& one, const Lang& said) {
@@ -221,161 +157,6 @@ std::string whence_of(const shelf::Candidate& one, const Lang& said) {
 }
 
 namespace {
-
-// The candidates that fit the item about equally, told apart in a few words: by their years when
-// each has its own, otherwise by their names in full. Those are the ones too close to the best for
-// it to decide (`contested`); a weaker one is not among them.
-std::string told_apart(const std::vector<shelf::Ranked>& all) {
-    std::vector<const shelf::Candidate*> rivals;
-
-    for (std::size_t at = 0; at < shelf::contested(all); ++at) rivals.push_back(&all[at].candidate);
-
-    std::set<int> years;
-
-    for (const shelf::Candidate* one : rivals)
-        if (one->card.identity.years.from) years.insert(*one->card.identity.years.from);
-
-    const bool yearly_apart = years.size() == rivals.size();
-
-    std::string made;
-
-    for (const shelf::Candidate* one : rivals) {
-        if (!made.empty()) made += ", ";
-
-        made += yearly_apart ? std::to_string(*one->card.identity.years.from) : entitled(*one);
-    }
-
-    return made;
-}
-
-// The first line of the details for an item: what it is and how that is known, where it cannot be
-// moved, or that it is not known what it is. An item following a candidate from a source says which
-// one, from where, and whether the person chose it; an item with candidates none of which decides
-// says so after the recognition from disk. How sure all that is the badge in the list says.
-std::string described(const shelf::Placement& one, const shelf::Plan& plan, const Lang& said) {
-    const shelf::Cause cause = plan.cause;
-
-    // A film the library already holds byte for byte: where.
-    if (one.twin) return filled(said.get(cause == shelf::Cause::drop ? "drop" : "plan", "twinned"), {spelled(*one.twin)});
-
-    // A clash is always at the item's destination: the plan gathers clashes by `to`. A series has
-    // episode clashes, told below as a count.
-    if (one.standing == shelf::Standing::clashing && !shelf::episodic(one))
-        return filled(said.get("plan", "clash"), {spelled(one.to)});
-
-    // Undo and redo recognize nothing: they say where a thing goes back to, or that it is gone (and
-    // whether the trash period took it away), and that a file changed since the entry when it did.
-    if (cause != shelf::Cause::tidy && cause != shelf::Cause::drop) {
-        if (one.standing == shelf::Standing::unknown) {
-            const bool expired = std::find(one.doubts.begin(), one.doubts.end(), shelf::Doubt::expired) != one.doubts.end();
-
-            return said.get("plan", expired ? "expired" : "vanished");
-        }
-
-        std::string made = filled(said.get(branch(cause), "went"), {spelled(one.to)});
-
-        for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
-
-        return made;
-    }
-
-    if (one.chosen.has_value() && *one.chosen < one.candidates.size()) {
-        const shelf::Ranked& picked = one.candidates[*one.chosen];
-
-        // What the person entered by hand comes from no source.
-        if (shelf::handmade(picked.candidate)) return filled(said.get("plan", "entered"), {entitled(picked.candidate)});
-
-        const std::string whence = whence_of(picked.candidate, said);
-
-        return filled(said.get("plan", one.confirmed ? "picked" : "matched"), {entitled(picked.candidate), whence});
-    }
-
-    if (!one.recognition.has_value()) return said.get("plan", "stranger");
-
-    const shelf::Recognition& known = *one.recognition;
-
-    // An album also gives its artist, "Pink Floyd — The Wall (1979)", because the title alone does
-    // not tell albums apart.
-    std::string title = known.identity.by.empty() ? known.identity.title : known.identity.by + " — " + known.identity.title;
-
-    if (known.identity.years.from.has_value()) title += " (" + std::to_string(*known.identity.years.from) + ")";
-
-    std::string whence;
-
-    for (const shelf::Evidence evidence : known.evidence) {
-        if (!whence.empty()) whence += ", ";
-
-        whence += said.get("plan", "evidence", evidence_key(evidence));
-    }
-
-    // A sentence for people: what it is and how that is known ("recognized from the file name").
-    std::string made = filled(said.get("plan", "described"), {title, whence});
-
-    // An album: how many tracks it carries.
-    if (!one.parts.empty() && !shelf::episodic(one)) made += filled(said.counted(one.parts.size(), "plan", "tracks"), {std::to_string(one.parts.size())});
-
-    // A series: how many episodes it carries, and how many of them stay because their place is taken.
-    if (shelf::episodic(one)) {
-        made += filled(said.counted(one.parts.size(), "plan", "episodes"), {std::to_string(one.parts.size())});
-
-        const auto collided = std::count_if(plan.clashes.begin(), plan.clashes.end(), [&one](const shelf::Clash& clash) {
-            return std::any_of(one.parts.begin(), one.parts.end(), [&clash](const shelf::Part& part) {
-                return std::find(clash.from.begin(), clash.from.end(), part.from) != clash.from.end();
-            });
-        });
-
-        if (collided > 0) made += filled(said.get("plan", "collided"), {std::to_string(collided)});
-    }
-
-    // Plex stumbling blocks: too many parts, or parts in different formats; for an album, tags that
-    // disagree between tracks or differ from the folder name.
-    for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
-
-    // A film known by a bare title waits for a confirmation because its name has no year.
-    if (one.standing == shelf::Standing::doubtful && known.identity.kind == shelf::Kind::movie && !known.identity.years.from)
-        made += said.get("plan", "doubt", "yearless");
-
-    if (one.confirmed && !one.candidates.empty())
-        return filled(said.get("plan", "rejected"), {made, sourced(one.candidates, said)});
-
-    if (!one.candidates.empty())
-        made = filled(said.get("plan", "undecided"),
-                      {made, sourced(one.candidates, said), std::to_string(one.candidates.size())});
-
-    return made;
-}
-
-// Why an item waits for a decision, in a few words for its own row: nothing found, nothing fits
-// well, several fit (told apart by year), one fits well yet waits for a person's word, or every
-// candidate turned down by hand. A doubt about the
-// files (Plex parts, album tags) speaks for an item that is known well and has nothing to choose.
-// Nothing for an item that follows a candidate: its row shows where it goes.
-std::optional<std::string> reasoned(const shelf::Placement& one, const Lang& said) {
-    if (one.standing != shelf::Standing::doubtful || one.twin || one.rival) return std::nullopt;
-
-    if (one.chosen.has_value() && *one.chosen < one.candidates.size()) return std::nullopt;
-
-    const bool known = one.recognition.has_value() && one.recognition->certainty == shelf::Certainty::high;
-
-    if (one.confirmed && !one.candidates.empty()) return said.get("plan", "reason", "rejected");
-
-    if (one.candidates.empty() && known && !one.doubts.empty()) {
-        // The doubt sentences start with their separator, made to follow another sentence.
-        std::string made = said.get("plan", "doubt", doubt_key(one.doubts.front()));
-
-        if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
-
-        return made;
-    }
-
-    if (one.candidates.empty()) return said.get("plan", "reason", "none");
-
-    if (!shelf::assured(one.candidates.front())) return said.get("plan", "reason", "feeble");
-
-    // One candidate fits well and still waits: its title alone, or a year in the name, needs a
-    // person's word.
-    return filled(said.get("plan", "reason", shelf::contested(one.candidates) > 1 ? "close" : "fits"), {told_apart(one.candidates)});
-}
 
 // The language of a subtitle file from the part of its name before the extension, as players read
 // it: "Alien (1979).pl.srt" is Polish. Two or three letters count; anything else gives nothing.
@@ -453,15 +234,6 @@ std::string extras(const shelf::Placement& one, const Lang& said) {
     for (const std::string& part : parts) made += (made.empty() ? "+ " : ", ") + part;
 
     return made;
-}
-
-namespace {
-
-// The badge of a confidence for the list: its word, and the skin role of its colors.
-talcite::ui::TableCell badged(shelf::Confidence level, const Lang& said) {
-    return talcite::ui::TableCell{said.get("plan", "confidence", confident(level)), std::string{"twa.confidence."} + confident(level)};
-}
-
 }
 
 // The file name a video gets: brought in from outside, or moved within the library.
@@ -551,118 +323,6 @@ std::string landing(const shelf::Placement& one, const std::vector<talcite::ui::
 
 namespace {
 
-// What becomes of an item, in words for its row: where it goes with what it carries, why it waits,
-// or why it stays. `files` are the item's rows (`rowed`), counted once for the whole row.
-std::string fate(const Decisions& decisions, std::size_t item, const std::vector<talcite::ui::DiffRow>& files, bool matching) {
-    const Lang& said = Lang::instance();
-    const shelf::Plan& plan = decisions.plan();
-    const shelf::Placement& one = plan.placements[item];
-    const Group group = grouped(one);
-
-    if (one.twin && group == Group::present) return filled(said.get("plan", "row", "there"), {spelled(*one.twin)});
-
-    if (one.twin) return filled(said.get("plan", "row", "twin"), {spelled(one.twin->filename())});
-
-    if (!decisions.choosing()) {
-        if (one.standing == shelf::Standing::unknown) return said.get("plan", "row", "gone");
-
-        for (const talcite::ui::DiffRow& row : files)
-            if (row.right.has_value() && !row.right->text.empty()) return row.right->text;
-
-        return said.get("plan", "row", "gone");
-    }
-
-    if (group == Group::clashing && !shelf::episodic(one)) return filled(said.get("plan", "row", "clash"), {spelled(one.to)});
-
-    if (one.rival) {
-        if (!decisions.ticked(item)) return said.get("plan", "row", "rival");
-
-        if (one.rivalry == shelf::Rivalry::replace) return filled(said.get("plan", "row", "instead"), {spelled(*one.rival)});
-
-        return filled(said.get("plan", "row", "beside"), {video_of(one)});
-    }
-
-    if (group == Group::unknown && plan.cause == shelf::Cause::tidy) return said.get("plan", "row", "stays");
-
-    // While the sources answer, what waits for them says so.
-    if (matching && group == Group::decide) return said.get("plan", "row", "seeking");
-
-    if (!decisions.ticked(item))
-        if (const std::optional<std::string> why = reasoned(one, said)) return *why;
-
-    const std::string more = extras(one, said);
-
-    // Tidying leaves an item with no move at all where it is: it only gets an NFO, say. An album
-    // whose folder stays while its tracks get their names shows the folder.
-    const bool moves = std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
-        return std::holds_alternative<shelf::Moved>(step);
-    });
-    const bool stays = plan.cause == shelf::Cause::tidy && (one.to.empty() || one.to == one.from) && !moves;
-    const std::string where = stays ? said.get("plan", "row", "stays") : landing(one, files);
-
-    return more.empty() ? where : where + "  " + more;
-}
-
-// What happens to an item, for the last line of the pane: another version beside the old file or
-// in its place, a copy to the trash, the destination in full (the row may have cut it), and the
-// item's NFO.
-std::string fated(const Decisions& decisions, std::size_t item) {
-    const Lang& said = Lang::instance();
-    const shelf::Plan& plan = decisions.plan();
-    const shelf::Placement& one = plan.placements[item];
-    const bool ticked = decisions.ticked(item);
-
-    // Nothing happens to an unticked item: it stays where it is, or outside when dropped.
-    if (decisions.choosing() && decisions.tickable(item) && !ticked)
-        return said.get("plan", "row", plan.cause == shelf::Cause::drop ? "outside" : "stays");
-
-    std::string made;
-
-    if (one.rival && ticked)
-        made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", "replace"), {spelled(*one.rival)})
-                                                      : filled(said.get("plan", "rival", "version"), {spelled(*one.rival), video_of(one)});
-
-    if (one.twin && plan.cause == shelf::Cause::tidy && ticked) made = said.get("plan", "choice", "bin");
-
-    // The destination is that of the item's first move, in full: for a loose film the file in its
-    // new folder.
-    if (decisions.choosing() && one.standing != shelf::Standing::clashing && !one.rival && !one.twin)
-        for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
-            if (row.right.has_value() && !row.right->text.empty()) {
-                // A drop brings the thing from outside, so the same name on both sides is still a
-                // journey; when tidying it means the item stays.
-                if (plan.cause == shelf::Cause::drop || !row.left.has_value() || row.left->text != row.right->text)
-                    made = filled(said.get("plan", "target"), {row.right->text});
-
-                break;
-            }
-
-    // An NFO from the source's description, new or filled in. A series has as many as it has
-    // episodes, so it gives counts.
-    if (decisions.choosing()) {
-        std::size_t fresh = 0;
-        std::size_t refilled = 0;
-
-        for (const shelf::Step& step : one.steps)
-            if (const auto* wrote = std::get_if<shelf::Wrote>(&step)) {
-                if (wrote->fresh) ++fresh;
-                else ++refilled;
-
-                if (!shelf::episodic(one))
-                    made += filled(said.get("plan", "nfo", wrote->fresh ? "fresh" : "filled"), {spelled(wrote->at.filename())});
-            }
-
-        if (shelf::episodic(one) && fresh + refilled > 0)
-            made += filled(said.get("plan", "nfo", "counted"), {std::to_string(fresh), std::to_string(refilled)});
-    }
-
-    // The NFO sentences start with their separator, made to follow the destination; without one
-    // the line starts with them.
-    if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
-
-    return made.empty() ? std::string{" "} : made;
-}
-
 // The row of one of an item's files under it, in a table of `cells` columns: where it lies now and
 // where it goes, "(new)" for what arrives and "(to the trash)" for what goes.
 talcite::ui::TableRow filed(const talcite::ui::DiffRow& row, std::size_t cells) {
@@ -674,73 +334,6 @@ talcite::ui::TableRow filed(const talcite::ui::DiffRow& row, std::size_t cells) 
     made.resize(cells);
 
     return made;
-}
-
-// The row of a choice under the opened item.
-talcite::ui::TableRow chose_row(const Looks& looks, std::size_t item, Choice choice) {
-    const Lang& said = Lang::instance();
-    const Decisions& decisions = looks.decisions;
-    const shelf::Placement& one = decisions.plan().placements[item];
-
-    const std::string mark = choice.pick == Pick::search || choice.pick == Pick::own ? "    · "
-                             : decisions.taken(item, choice)                         ? "    ● "
-                                                                                     : "    ○ ";
-
-    const auto chose = [&said](const char* key) { return said.get("plan", "choice", key); };
-
-    switch (choice.pick) {
-        case Pick::candidate: {
-            const shelf::Ranked& ranked = decisions.offered(item)[choice.index];
-            const shelf::Candidate& candidate = ranked.candidate;
-
-            std::string label = candidate.card.identity.by.empty() ? candidate.card.identity.title
-                                                                   : candidate.card.identity.by + " — " + candidate.card.identity.title;
-
-            if (candidate.card.identity.years.from) label += " (" + std::to_string(*candidate.card.identity.years.from) + ")";
-
-            // Beside the title what tells the candidate apart: its original title and, once the
-            // details came, its direction.
-            std::string note;
-
-            if (const std::string* original = candidate.card.description.get<std::string>(shelf::Trait::original);
-                original != nullptr && *original != candidate.card.identity.title)
-                note = *original;
-
-            if (const auto at = looks.details.find(keyed(candidate)); at != looks.details.end())
-                if (const auto* directors = at->second.card.description.get<std::vector<std::string>>(shelf::Trait::director);
-                    directors != nullptr && !directors->empty()) {
-                    std::string names;
-
-                    for (const std::string& each : *directors) names += (names.empty() ? "" : ", ") + each;
-
-                    note += (note.empty() ? "" : " · ") + names;
-                }
-
-            return {talcite::ui::TableCell{mark + label, {}}, talcite::ui::TableCell{note, {}}, badged(shelf::confidence(ranked), said)};
-        }
-        case Pick::none:
-            return {talcite::ui::TableCell{mark + chose("none"), {}}, talcite::ui::TableCell{chose("stays"), {}}, talcite::ui::TableCell{}};
-        case Pick::search:
-            return {talcite::ui::TableCell{mark + chose("search"), {}}, talcite::ui::TableCell{"/", {}}, talcite::ui::TableCell{}};
-        case Pick::own:
-            return {talcite::ui::TableCell{mark + chose("own"), {}}, talcite::ui::TableCell{"=", {}}, talcite::ui::TableCell{}};
-        case Pick::keep:
-            return {talcite::ui::TableCell{mark + chose("stays"), {}}, talcite::ui::TableCell{}, talcite::ui::TableCell{}};
-        case Pick::bin:
-            return {talcite::ui::TableCell{mark + chose("bin"), {}}, talcite::ui::TableCell{one.twin ? spelled(*one.twin) : std::string{}, {}},
-                    talcite::ui::TableCell{}};
-        case Pick::version:
-            return {talcite::ui::TableCell{mark + chose("version"), {}}, talcite::ui::TableCell{chose("version_note"), {}},
-                    talcite::ui::TableCell{}};
-        case Pick::replace:
-            return {talcite::ui::TableCell{mark + chose("replace"), {}}, talcite::ui::TableCell{chose("replace_note"), {}},
-                    talcite::ui::TableCell{}};
-        case Pick::skip:
-            return {talcite::ui::TableCell{mark + chose("skip"), {}}, talcite::ui::TableCell{chose("skip_note"), {}},
-                    talcite::ui::TableCell{}};
-    }
-
-    return {};
 }
 
 }
@@ -826,121 +419,19 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
     return made;
 }
 
-// The table row of a line, made only when the table fetches it: a frame asks for the rows in view,
-// whatever the length of the plan.
-talcite::ui::TableRow row_of(const Looks& looks, const Line& line) {
-    const Lang& said = Lang::instance();
-    const Decisions& decisions = looks.decisions;
-    const shelf::Plan& plan = decisions.plan();
-
-    if (line.kind == Kind::library) {
-        const std::string realm = said.get("realm", std::string{shelf::name_of(plan.library.realm)});
-        const std::string laid = said.get("layout", std::string{shelf::convention(plan.library.layout).name});
-
-        return {talcite::ui::TableCell{(looks.lines.laying() ? "▾ " : "▸ ") + filled(said.get("plan", "library", "row"), {realm}), "twa.plan.group"},
-                talcite::ui::TableCell{filled(said.get("plan", "library", "laid"), {laid}), {}}, talcite::ui::TableCell{}};
-    }
-
-    if (line.kind == Kind::layout) {
-        const shelf::Layout one = layouts[line.index];
-        const std::string mark = one == plan.library.layout ? "    ● " : "    ○ ";
-
-        return {talcite::ui::TableCell{mark + said.get("layout", std::string{shelf::convention(one).name}), {}}, talcite::ui::TableCell{},
-                talcite::ui::TableCell{}};
-    }
-
-    if (line.kind == Kind::group) {
-        const std::size_t many = decisions.items(line.group).size();
-        const std::string arrow = line.group == Group::tidy ? "  " : looks.lines.open(line.group) ? "▾ " : "▸ ";
-
-        return {talcite::ui::TableCell{arrow + headed(plan, line.group, many, decisions.undecided()), "twa.plan.group"},
-                talcite::ui::TableCell{}, talcite::ui::TableCell{}};
-    }
-
-    const shelf::Placement& one = plan.placements[line.item];
-
-    if (line.kind == Kind::item) {
-        const std::string box = decisions.tickable(line.item) ? (decisions.ticked(line.item) ? "[x] " : "[ ] ") : "    ";
-        const std::vector<talcite::ui::DiffRow> files = rowed(one, plan.cause);
-
-        std::string name = spelled(one.from);
-
-        if (one.twin) name = spelled(one.from.filename());
-        else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
-
-        const std::optional<shelf::Confidence> level = decisions.choosing() ? shelf::confidence(one) : std::nullopt;
-
-        return {talcite::ui::TableCell{box + name, {}}, talcite::ui::TableCell{fate(decisions, line.item, files, looks.matching), {}},
-                level ? badged(*level, said) : talcite::ui::TableCell{}};
-    }
-
-    if (line.kind == Kind::file) {
-        const auto kept = looks.files.find(line.item);
-        const std::vector<talcite::ui::DiffRow> all = kept != looks.files.end() ? kept->second : rowed(one, plan.cause);
-
-        if (line.index >= all.size()) return {};
-
-        return filed(all[line.index], 3);
-    }
-
-    if (line.index >= looks.choices.size()) return {};
-
-    return chose_row(looks, line.item, looks.choices[line.index]);
-}
-
-// The first line of the pane for a line: what a group means; on the new library that its layout is
-// the program's guess; on a candidate which one and from where; on an item what it is and how that
-// is known.
-std::string about_of(const Looks& looks, const Line& line) {
-    const Lang& said = Lang::instance();
-    const shelf::Plan& plan = looks.decisions.plan();
-
-    if (line.kind == Kind::group) return meant(plan, line.group);
-
-    if (line.kind == Kind::library || line.kind == Kind::layout) return said.get("plan", "library", "about");
-
-    if (line.kind == Kind::choice && line.index < looks.choices.size() && looks.choices[line.index].pick == Pick::candidate) {
-        const shelf::Candidate& candidate = looks.decisions.offered(line.item)[looks.choices[line.index].index].candidate;
-
-        if (shelf::handmade(candidate)) return filled(said.get("plan", "entered"), {entitled(candidate)});
-
-        return filled(said.get("plan", "matched"), {entitled(candidate), whence_of(candidate, said)});
-    }
-
-    return described(plan.placements[line.item], plan, said);
-}
-
-// The last line of the pane for a line: nothing on a heading and on the library itself, what a
-// layout among the library's choices does, and what happens to an item.
-std::string outcome_of(const Looks& looks, const Line& line) {
-    const Lang& said = Lang::instance();
-    const shelf::Plan& plan = looks.decisions.plan();
-
-    if (line.kind == Kind::group || line.kind == Kind::library) return " ";
-
-    if (line.kind == Kind::layout) {
-        const shelf::Layout one = layouts[line.index];
-        const std::string laid = said.get("layout", std::string{shelf::convention(one).name});
-
-        return filled(said.get("plan", "library", one == plan.library.layout ? "kept" : "again"), {laid});
-    }
-
-    return fated(looks.decisions, line.item);
-}
-
 // The row of a line of a history entry: an item as its name before and what became of it, in words
 // as for a ready item of the plan window (where it went, what it carried along); a thing changed
 // outside twa as its path and what happened to it; a file of an unfolded item as in the plan
 // window. `files` are the file rows of the unfolded items.
 talcite::ui::TableRow row_of(const Recorded& entry, const std::map<std::size_t, std::vector<talcite::ui::DiffRow>>& files,
-                             const Line& line) {
+                             const EntryLine& line) {
     const Lang& said = Lang::instance();
 
-    if (line.kind == Kind::file) {
+    if (line.file) {
         const auto kept = files.find(line.item);
         const std::vector<talcite::ui::DiffRow> all = kept != files.end() ? kept->second : entry.files(line.item);
 
-        return line.index < all.size() ? filed(all[line.index], 2) : talcite::ui::TableRow{};
+        return *line.file < all.size() ? filed(all[*line.file], 2) : talcite::ui::TableRow{};
     }
 
     if (const shelf::Seen* what = entry.seen(line.item)) {

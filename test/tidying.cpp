@@ -996,7 +996,9 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     ought(pressed(one, talcite::ui::Code::enter));
     ought(said_in(loop, one, "is an identical copy of"));
 
-    talcite::ui::Button* trash = button(*one.modals()->current(), "To the trash");
+    // The question is held while its button closes it, as the key path holds it in the program.
+    const auto asked = one.modals()->current()->shared_from_this();
+    talcite::ui::Button* trash = button(*asked, "To the trash");
 
     ought(trash != nullptr);
 
@@ -1054,7 +1056,9 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     ought(pressed(one, talcite::ui::Code::enter));
     ought(said_in(loop, one, "Another version of this film is already in the library"));
 
-    talcite::ui::Button* beside = button(*one.modals()->current(), "Add beside");
+    // The question is held while its button closes it, as the key path holds it in the program.
+    const auto asked = one.modals()->current()->shared_from_this();
+    talcite::ui::Button* beside = button(*asked, "Add beside");
 
     ought(beside != nullptr);
 

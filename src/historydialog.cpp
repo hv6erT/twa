@@ -27,7 +27,6 @@
 #include "cells.hpp"
 #include "chronicle.hpp"
 #include "dialogs.hpp"
-#include "planlines.hpp"
 #include "planrows.hpp"
 #include "recorded.hpp"
 
@@ -104,12 +103,34 @@ struct HistoryDialog::Held {
     std::optional<std::uint64_t> reverting;
     std::optional<std::uint64_t> returning;
 
-    // The entry whose items the lower list shows, read as items, the shape of that list, and the
-    // file rows of its unfolded items.
+    // The entry whose items the lower list shows, read as items, the file rows of its unfolded items,
+    // and the rows of that list: each item, and under an unfolded one its files.
     const shelf::Entry* shown = nullptr;
     std::optional<Recorded> recorded;
-    std::optional<Lines> lines;
     std::map<std::size_t, std::vector<talcite::ui::DiffRow>> files;
+    std::vector<EntryLine> lines;
+
+    // The rows of the lower list from the items and their unfolded files.
+    void laid() {
+        lines.clear();
+
+        if (!recorded) return;
+
+        for (std::size_t item = 0; item < recorded->size(); ++item) {
+            lines.push_back(EntryLine{item, std::nullopt});
+
+            if (const auto open = files.find(item); open != files.end())
+                for (std::size_t file = 0; file < open->second.size(); ++file) lines.push_back(EntryLine{item, file});
+        }
+    }
+
+    // The row of an item in the lower list, if it has one.
+    [[nodiscard]] std::optional<std::size_t> row_of_item(std::size_t item) const {
+        for (std::size_t at = 0; at < lines.size(); ++at)
+            if (lines[at].item == item && !lines[at].file) return at;
+
+        return std::nullopt;
+    }
 
     // The entry under the cursor, or null when there is none; the rows run from the newest.
     [[nodiscard]] const shelf::Entry* current() const {
@@ -121,18 +142,17 @@ struct HistoryDialog::Held {
     }
 
     // The line under the cursor of the lower list, if there is one.
-    [[nodiscard]] std::optional<Line> line() const {
+    [[nodiscard]] std::optional<EntryLine> line() const {
         const std::optional<std::size_t> at = steps->which();
 
-        if (!lines || !at || *at >= lines->rows()) return std::nullopt;
+        if (!at || *at >= lines.size()) return std::nullopt;
 
-        return lines->at(*at);
+        return lines[*at];
     }
 
     // Makes the lower list and the buttons follow the cursor. The list is laid anew only for another
-    // entry: its items, all in one open group without a heading, none unfolded. An entry from
-    // outside twa cannot be undone (it has no inverse), and there is no point returning to the state
-    // after the newest.
+    // entry: its items, none unfolded. An entry from outside twa cannot be undone (it has no
+    // inverse), and there is no point returning to the state after the newest.
     void followed() {
         const shelf::Entry* one = current();
 
@@ -140,31 +160,21 @@ struct HistoryDialog::Held {
             shown = one;
             files.clear();
 
-            Lines::Shape shape;
+            if (one != nullptr) recorded.emplace(*one);
+            else recorded.reset();
 
-            shape.headed = false;
-            shape.open[static_cast<std::size_t>(Group::decide)] = true;
-
-            if (one != nullptr) {
-                recorded.emplace(*one);
-
-                for (std::size_t at = 0; at < recorded->size(); ++at) shape.items[static_cast<std::size_t>(Group::decide)].push_back(at);
-            } else {
-                recorded.reset();
-            }
-
-            lines.emplace(std::move(shape));
+            laid();
 
             steps->source(
                 [this](std::size_t from, std::size_t most) {
                     std::vector<talcite::ui::TableRow> made;
 
-                    for (std::size_t at = from; recorded && at < lines->rows() && made.size() < most; ++at)
-                        made.push_back(row_of(*recorded, files, lines->at(at)));
+                    for (std::size_t at = from; recorded && at < lines.size() && made.size() < most; ++at)
+                        made.push_back(row_of(*recorded, files, lines[at]));
 
                     return made;
                 },
-                lines->rows());
+                lines.size());
         }
 
         revert->enabled(one != nullptr && one->cause != shelf::Cause::outside);
@@ -174,7 +184,7 @@ struct HistoryDialog::Held {
     // Unfolds the files of an item under it, or folds them; the cursor goes to the item first, above
     // the rows that go or come.
     void unfolded(std::size_t item, bool open) {
-        if (!recorded || open == (lines->unfolded(item) > 0)) return;
+        if (!recorded || open == files.contains(item)) return;
 
         std::vector<talcite::ui::DiffRow> rows;
 
@@ -186,23 +196,27 @@ struct HistoryDialog::Held {
             if (rows.empty()) return;
         }
 
-        if (const std::optional<std::size_t> at = lines->row(Line{Kind::item, Group::decide, item})) steps->which(*at);
+        const std::optional<std::size_t> at = row_of_item(item);
 
-        const std::size_t many = rows.size();
+        if (!at) return;
+
+        steps->which(*at);
+
+        const std::size_t gone = open ? 0 : files[item].size();
+        const std::size_t came = rows.size();
 
         if (open) files[item] = std::move(rows);
+        else files.erase(item);
 
-        const Lines::Change change = lines->unfolding(item, many);
+        laid();
 
-        if (!open) files.erase(item);
-
-        if (change.gone > 0 || change.came > 0) steps->changed(change.at, change.gone, change.came);
+        steps->changed(*at + 1, gone, came);
     }
 
-    // The arrows of the lower list: right unfolds an item's files, left folds them, and on a file
-    // goes to its item.
+    // The arrows of the lower list: right unfolds an item's files, left folds them, from the item or
+    // from any of its files, the cursor going to the item.
     bool keyed_in(const talcite::ui::KeyEvent& what) {
-        const std::optional<Line> at = line();
+        const std::optional<EntryLine> at = line();
 
         if (!at || what.mods().ctrl || what.mods().alt) return false;
 
@@ -213,9 +227,7 @@ struct HistoryDialog::Held {
         }
 
         if (what.key().code() == talcite::ui::Code::left) {
-            if (lines->unfolded(at->item) > 0) unfolded(at->item, false);
-            else if (at->kind != Kind::item)
-                if (const std::optional<std::size_t> row = lines->row(Line{Kind::item, Group::decide, at->item})) steps->which(*row);
+            unfolded(at->item, false);
 
             return true;
         }

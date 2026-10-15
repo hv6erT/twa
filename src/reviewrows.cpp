@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -211,6 +212,15 @@ std::string parts_of(const shelf::Plan& plan, const shelf::Placement& one, const
     return made;
 }
 
+// Where an item of an undo or redo goes back: the right side of its first row that has one, or
+// nothing for a thing that only goes to the trash.
+std::optional<std::string> gone_back(const shelf::Plan& plan, const shelf::Placement& one) {
+    for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
+        if (row.right.has_value() && !row.right->text.empty()) return row.right->text;
+
+    return std::nullopt;
+}
+
 // The state of an item of an undo or redo: where it goes back, or why it does not.
 std::string returned(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
@@ -225,16 +235,7 @@ std::string returned(const Review& review, std::size_t item) {
 
     if (one.standing == shelf::Standing::clashing) return filled(said.get("plan", "row", "clash"), {spelled(one.to)});
 
-    std::string made;
-
-    for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
-        if (row.right.has_value() && !row.right->text.empty()) {
-            made = row.right->text;
-
-            break;
-        }
-
-    if (made.empty()) made = said.get("plan", "row", "gone");
+    std::string made = gone_back(plan, one).value_or(said.get("plan", "row", "gone"));
 
     for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
 
@@ -365,8 +366,8 @@ std::string about_of(const Review& review, std::size_t item) {
     const shelf::Placement& one = plan.placements[item];
 
     if (!review.choosing())
-        return review.section(item) == Section::ready ? filled(said.get(branch(plan.cause), "went"), {returned(review, item)})
-                                                      : returned(review, item);
+        return review.section(item) == Section::ready && gone_back(plan, one) ? filled(said.get(branch(plan.cause), "went"), {returned(review, item)})
+                                                                               : returned(review, item);
 
     if (one.twin) return filled(said.get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "twinned"), {spelled(*one.twin)});
 

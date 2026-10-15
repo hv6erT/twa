@@ -692,7 +692,9 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
         ought(top.dispatch(enter));
         ought(anywhere(top.render({{0, 0}, {120, 40}}), "Another version of this film is already in the library"));
 
-        talcite::ui::Button* one = button(*modals->current(), with);
+        // The question is held while its button closes it, as the key path holds it in the program.
+        const auto asked = modals->current()->shared_from_this();
+        talcite::ui::Button* one = button(*asked, with);
 
         ought(one != nullptr);
 
