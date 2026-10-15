@@ -348,7 +348,7 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
 }
 
 // The build's row in the hint line moves without keys. Drawn while a base is built, it makes an
-// appointment with the screen's clock every 100 ms; once no build runs, the next beat ends the
+// appointment with the screen's schedule every 100 ms; once no build runs, the next beat ends the
 // appointments, since the row then takes no room and is not drawn.
 TRIAL("Hint line: the build's row beats every 100 ms while a base is built, and the beat ends with it") {
     talcite::ManualClock time;
@@ -364,13 +364,13 @@ TRIAL("Hint line: the build's row beats every 100 ms while a base is built, and 
 
     (void)top.render({{0, 0}, {80, 1}});
 
-    ought(top.clock().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+    ought(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
 
     restocks->now.reset();
     time.advance(std::chrono::milliseconds{100});
 
     ought(top.elapse());
-    ought(!top.clock().next().has_value());
+    ought(!top.schedule().next().has_value());
 }
 
 // The screen builds a base in the background when the page asks: the progress stands at the right

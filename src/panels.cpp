@@ -397,7 +397,7 @@ bool Panels::withholding() const {
 
 // Before drawing: guards whose moment has passed are lifted, and the window on top starts its moment
 // with the first frame that shows it. The tree is settled before the drawing begins. A started guard
-// makes an appointment with the screen's clock for the end of its moment (`lifting`), so the next
+// makes an appointment with the screen's schedule for the end of its moment (`lifting`), so the next
 // frame comes then and the dimmed buttons light up without waiting for a key. The screen stands on
 // the real clock, the one `steady_clock` measures the moment with, so the appointment never comes
 // before the moment ends.
@@ -410,7 +410,7 @@ talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
         for (Guard& one : guards_)
             if (one.window.lock().get() == top && !one.since.has_value()) {
                 one.since = now;
-                one.lifting = clock().after(one.lasting, {});
+                one.lifting = schedule().after(one.lasting, {});
             }
 
     return Root::paint(given, seen);

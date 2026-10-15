@@ -12,7 +12,8 @@ namespace twa::ui {
 
 // A progress bar that refreshes itself every tenth of a second by reading a `Tally` written by the
 // pool. The pool gives the loop no word of its progress, so the bar makes an appointment with the
-// screen's clock (`talcite::ui::Clock::every`), as the animation in the preview does with its frames.
+// screen's schedule (`talcite::ui::Schedule::every`), as the animation in the preview does with its
+// frames.
 Tallied::Tallied(int wide, std::shared_ptr<shelf::Tally> tally) : talcite::ui::Gauge(wide), tally_(std::move(tally)) {}
 
 // Reads the tally on every frame and sets the fraction done, counting the share of the placement
@@ -20,7 +21,7 @@ Tallied::Tallied(int wide, std::shared_ptr<shelf::Tally> tally) : talcite::ui::G
 // 100 ms, which lasts as long as the bar.
 talcite::View Tallied::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     if (!beat_.active())
-        if (talcite::ui::Root* const top = root()) beat_ = top->clock().every(std::chrono::milliseconds{100}, {});
+        if (talcite::ui::Root* const top = root()) beat_ = top->schedule().every(std::chrono::milliseconds{100}, {});
 
     const std::size_t whole = tally_->whole.load();
     const double done = static_cast<double>(tally_->done.load()) + tally_->share();

@@ -603,7 +603,7 @@ talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
     return {std::min(room.wide, talcite::measured(said()).wide + 1 + barred), 1};
 }
 
-// A beat of the screen's clock every 100 ms while something runs, so the bar moves while the pool
+// A beat of the screen's schedule every 100 ms while something runs, so the bar moves while the pool
 // copies. An idle row takes no room and is not drawn, so the beat ends itself once the queue is idle.
 void Underway::beating() {
     if (!meter_->doing.has_value()) {
@@ -615,7 +615,7 @@ void Underway::beating() {
     if (beat_.active()) return;
 
     if (talcite::ui::Root* const top = root())
-        beat_ = top->clock().every(std::chrono::milliseconds{100}, [this] {
+        beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this] {
             if (!meter_->doing.has_value()) beat_.stop();
         });
 }

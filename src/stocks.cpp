@@ -139,7 +139,7 @@ void Stocks::stated(const std::string& id, shelf::Stock stock) {
     refreshed();
 }
 
-// A beat of the screen's clock every 100 ms while a build runs, so its progress moves on the page.
+// A beat of the screen's schedule every 100 ms while a build runs, so its progress moves on the page.
 // The beat ends itself once no build runs, also when the page is not drawn meanwhile.
 void Stocks::beating() {
     if (!restocks_->now.has_value()) {
@@ -151,7 +151,7 @@ void Stocks::beating() {
     if (beat_.active()) return;
 
     if (talcite::ui::Root* const top = root())
-        beat_ = top->clock().every(std::chrono::milliseconds{100}, [this] {
+        beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this] {
             if (!restocks_->now.has_value()) beat_.stop();
         });
 }
@@ -236,8 +236,8 @@ talcite::ui::Size Restocking::wants(talcite::ui::Size room) const {
     return {std::min(room.wide, talcite::measured(underway(*restocks_->now)).wide + 1 + barred), 1};
 }
 
-// A beat of the screen's clock every 100 ms while a build runs. A row without a build takes no room
-// and is not drawn, so the beat ends itself once no build runs.
+// A beat of the screen's schedule every 100 ms while a build runs. A row without a build takes no
+// room and is not drawn, so the beat ends itself once no build runs.
 void Restocking::beating() {
     if (!restocks_->now.has_value()) {
         beat_.stop();
@@ -248,7 +248,7 @@ void Restocking::beating() {
     if (beat_.active()) return;
 
     if (talcite::ui::Root* const top = root())
-        beat_ = top->clock().every(std::chrono::milliseconds{100}, [this] {
+        beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this] {
             if (!restocks_->now.has_value()) beat_.stop();
         });
 }
