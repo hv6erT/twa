@@ -6,6 +6,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -56,10 +57,55 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
         one.rival.reset();
         one.present = false;
 
-        settle(plan.library, plan, placement);
+        settle(plan.library, plan, std::set<std::size_t>{placement});
 
         return std::move(plan);
     });
+}
+
+// The plan computed anew after changes the plan window asks for: each changed item takes its
+// candidates, what it follows, whether the person decided, its approval and the person's answer
+// about another version, and gets its place and steps anew (`redrawn`); one approved to stay where
+// it lies has none. A new identity has a new place, so what stood at the old one says nothing any
+// more. Then the clashes and standings of the plan, asking the disk only about the changed items,
+// and a series that follows a candidate takes the years and episode titles from the source.
+talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec) {
+    Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), changes = std::move(changes)]() mutable -> Plan {
+        std::set<std::size_t> fresh;
+
+        for (Change& change : changes) {
+            if (change.item >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
+
+            if (change.chosen && *change.chosen >= change.candidates.size())
+                throw std::out_of_range{"There is no such candidate for the placement."};
+
+            Placement& one = plan.placements[change.item];
+
+            one.candidates = std::move(change.candidates);
+            one.chosen = change.chosen;
+            one.confirmed = change.confirmed;
+            one.approval = std::move(change.approval);
+
+            if (change.rivalry) one.rivalry = *change.rivalry;
+
+            one = redrawn(plan.library, std::move(one));
+            one.rival.reset();
+            one.present = false;
+
+            if (one.approval && one.approval->way == Approval::Way::stays) {
+                one.steps.clear();
+                one.to = one.from;
+            }
+
+            fresh.insert(change.item);
+        }
+
+        settle(plan.library, plan, fresh);
+
+        return std::move(plan);
+    });
+
+    co_return co_await aired(std::move(made), std::move(search), std::move(codec));
 }
 
 // The person's answer about a version (`Placement::rival`): beside the old file, or in its place.
@@ -76,7 +122,7 @@ talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how) {
         one.present = false;
         one.rivalry = how;
 
-        settle(plan.library, plan, placement);
+        settle(plan.library, plan, std::set<std::size_t>{placement});
 
         return std::move(plan);
     });

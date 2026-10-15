@@ -1,0 +1,506 @@
+#include "review.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "twa/match.hpp"
+
+#include "approvals.hpp"
+#include "pictures.hpp"
+
+// What the plan window shows and what the person decides in it, without the screen and without the
+// disk: the review of a plan. It holds the plan as last computed, the section of every item (fixed
+// when the plan comes, so that no row moves under the cursor), the ticks, the person's decisions,
+// what the sources answered about each item, and what of all that the plan does not show yet.
+//
+// A tick means "do what the row shows". When tidying, an item not approved shows what it is
+// proposed to be (the candidate that decides, or the guess from its name), so ticking it is the
+// approval of that proposal, and unticking takes such an approval back; a decision in the window
+// (`decide`) ticks it too. An approved item in its place stands in the hidden section, ticked; its
+// untick takes the approval back when carried out. When dropping, a tick brings the item in as the
+// row says (as it is, until it is approved), and when undoing, a tick undoes.
+//
+// The plan is computed again on the pool after every change of what an item follows: the window asks
+// `redraw` for what changed, has the pool compute it, and gives the result back to `Review::drawn`.
+// One computation is on its way at a time, and only its own result is taken; what changed meanwhile
+// goes in the next one. An item changed since the plan in hand is `pending` and cannot be ticked
+// until its row says what a tick would do.
+//
+// The sources' answers come by the item's path, with the turn they were asked in (`answered`): an
+// answer of a turn given up (`aborted`) or meant for an item asked again since is refused.
+namespace twa::ui {
+
+namespace {
+
+// The section of an item when the plan comes. Tidying and dropping: what is approved and in place
+// is tidy, what is approved and has something to do moves, everything else waits for approval.
+// Undoing and redoing approve nothing: the plan's standing sorts them.
+Section sectioned(const shelf::Plan& plan, const shelf::Placement& one) {
+    if (plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) {
+        if (!shelf::approved(one)) return Section::approve;
+
+        return one.steps.empty() && one.standing != shelf::Standing::clashing ? Section::tidy : Section::move;
+    }
+
+    switch (one.standing) {
+        case shelf::Standing::certain:
+        case shelf::Standing::doubtful: return Section::ready;
+        case shelf::Standing::clashing: return Section::clashing;
+        case shelf::Standing::unknown: return Section::unknown;
+        case shelf::Standing::tidy: return Section::tidy;
+    }
+
+    return Section::unknown;
+}
+
+// The key of a candidate across sources: "source:id".
+std::string keyed(const shelf::Candidate& one) { return one.source + ":" + one.id; }
+
+// Whether a listed candidate is the given one, by its key or by a key merged into it.
+bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
+    const std::string key = keyed(wanted);
+
+    return keyed(listed) == key || std::find(listed.also.begin(), listed.also.end(), key) != listed.also.end();
+}
+
+}
+
+// Takes a plan: the sections of its items, which stay as they are, and the ticks they start with.
+// What is approved and moves is ticked, and so is what is tidy (unticking it takes the approval
+// back); when dropping, everything that can land, but not another version of a film the library has
+// nor a copy of one; when undoing, what is certain.
+Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placements.size()) {
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        const shelf::Placement& one = plan_.placements[at];
+        Item& mine = items_[at];
+
+        mine.section = sectioned(plan_, one);
+        mine.had = one.candidates;
+        mine.followed = one.chosen;
+        mine.before = one.approval;
+
+        switch (mine.section) {
+            case Section::move:
+            case Section::tidy: mine.ticked = true; break;
+            case Section::ready: mine.ticked = one.standing == shelf::Standing::certain; break;
+            case Section::approve:
+                mine.ticked = plan_.cause == shelf::Cause::drop && !one.twin && !one.rival && one.standing != shelf::Standing::clashing;
+                break;
+            case Section::clashing:
+            case Section::unknown: break;
+        }
+
+        // A decision made before the window (Recognize as...) stands as one made in it.
+        if (one.confirmed && one.approval && mine.section == Section::approve) {
+            Decision made;
+
+            if (one.approval->way == shelf::Approval::Way::stays) made.stays = true;
+            else if (one.chosen && *one.chosen < one.candidates.size()) made.follows = one.candidates[*one.chosen].candidate;
+
+            mine.decision = std::move(made);
+            mine.ticked = true;
+        }
+
+        sections_[static_cast<std::size_t>(mine.section)].push_back(at);
+        places_.emplace(one.from, at);
+    }
+
+    hitches_ = plan_.hitches;
+}
+
+// Whether the window chooses at all: tidying and dropping recognize things, undo and redo only go
+// back.
+bool Review::choosing() const { return plan_.cause == shelf::Cause::tidy || plan_.cause == shelf::Cause::drop; }
+
+// The item at a path of the plan, if there is one.
+std::optional<std::size_t> Review::item_of(const std::filesystem::path& from) const {
+    const auto found = places_.find(from);
+
+    return found == places_.end() ? std::nullopt : std::optional{found->second};
+}
+
+// How many things the carry-out button carries out: the ticked items, and the tidy ones unticked,
+// whose approvals go.
+std::size_t Review::ticked_many() const {
+    std::size_t made = 0;
+
+    for (const Item& one : items_)
+        if (one.section == Section::tidy ? !one.ticked : one.ticked) ++made;
+
+    return made;
+}
+
+// How many items still wait for approval: those of the approval section without a tick.
+std::size_t Review::waiting() const {
+    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) {
+        return one.section == Section::approve && !one.ticked;
+    }));
+}
+
+// Why a tick cannot go on the item just now, or `Refusal::none`. An item whose row is being
+// computed anew is busy. Undoing ticks only what is ready. A tidy item can always be ticked again.
+// Otherwise an item needs something to show (a proposal, or as it is when dropping), a free place
+// (not a clash), and, with another version of the film at its place, the person's answer about
+// that version.
+Refusal Review::refusal(std::size_t item) const {
+    const shelf::Placement& one = plan_.placements[item];
+    const Item& mine = items_[item];
+
+    if (pending(item)) return Refusal::busy;
+
+    if (!choosing()) return mine.section == Section::ready ? Refusal::none : Refusal::nothing;
+
+    if (mine.section == Section::tidy) return Refusal::none;
+
+    if (one.twin) return plan_.cause == shelf::Cause::tidy ? Refusal::none : Refusal::nothing;
+
+    if (plan_.cause == shelf::Cause::tidy && !proposal(item)) return Refusal::nothing;
+
+    if (one.standing == shelf::Standing::clashing) return Refusal::taken;
+
+    if (one.rival && !mine.rivalry) return Refusal::version;
+
+    if (plan_.cause == shelf::Cause::drop && one.steps.empty()) return Refusal::nothing;
+
+    return Refusal::none;
+}
+
+// Space on an item: ticks or unticks it. Taking a tick off always works; putting one on works only
+// without a refusal, which it returns. When tidying, a tick on an item waiting for approval approves
+// what its row shows, so it becomes the item's decision, and taking the tick off takes such a
+// decision back; one made in the window stays until another takes its place.
+Refusal Review::tick(std::size_t item) {
+    Item& mine = items_[item];
+
+    if (!mine.ticked) {
+        if (const Refusal why = refusal(item); why != Refusal::none) return why;
+    }
+
+    const bool approving = plan_.cause == shelf::Cause::tidy && mine.section == Section::approve && !plan_.placements[item].twin;
+
+    if (!approving) {
+        mine.ticked = !mine.ticked;
+
+        return Refusal::none;
+    }
+
+    if (mine.ticked) {
+        mine.ticked = false;
+
+        if (mine.decision && mine.decision->spaced) {
+            mine.decision.reset();
+            touched(item);
+        }
+
+        return Refusal::none;
+    }
+
+    if (!mine.decision) {
+        mine.decision = proposed(item);
+        mine.decision->spaced = true;
+
+        touched(item);
+    }
+
+    mine.ticked = true;
+
+    return Refusal::none;
+}
+
+// `+` and `-`: ticks or unticks every item of a section that can be; how many changed.
+std::size_t Review::tick_all(Section one, bool on) {
+    std::size_t made = 0;
+
+    for (const std::size_t item : items(one))
+        if (items_[item].ticked != on && tick(item) == Refusal::none && items_[item].ticked == on) ++made;
+
+    return made;
+}
+
+// What the row of an item shows it as: the person's decision, else what the plan follows (the
+// candidate that decides, or the recognition); nothing for an item nothing is known about, and for
+// one that stays as it lies.
+std::optional<shelf::Identity> Review::proposal(std::size_t item) const {
+    const shelf::Placement& one = plan_.placements[item];
+    const Item& mine = items_[item];
+
+    if (mine.decision) {
+        if (mine.decision->stays || !mine.decision->follows) return std::nullopt;
+
+        return mine.decision->follows->card.identity;
+    }
+
+    if (one.chosen && *one.chosen < one.candidates.size()) return one.candidates[*one.chosen].candidate.card.identity;
+
+    if (one.recognition) return one.recognition->identity;
+
+    return std::nullopt;
+}
+
+// Takes the person's decision about an item, made in the decision window: it ticks the item and
+// computes its row anew.
+void Review::decide(std::size_t item, Decision made) {
+    Item& mine = items_[item];
+
+    made.spaced = false;
+
+    mine.decision = std::move(made);
+    mine.ticked = true;
+
+    touched(item);
+}
+
+// Takes the person's answer about another version of the film at an item's place: beside it or in
+// its place. The item is ticked and computed anew; when tidying an item waiting for approval, the
+// answer approves what its row shows, as a decision of the window.
+void Review::versioned(std::size_t item, shelf::Rivalry how) {
+    Item& mine = items_[item];
+
+    if (plan_.cause == shelf::Cause::tidy && mine.section == Section::approve && !mine.decision)
+        mine.decision = proposed(item);
+
+    mine.rivalry = how;
+    mine.ticked = true;
+
+    touched(item);
+}
+
+// The candidates the decision window offers for an item: the list a decision was chosen from, else
+// what the sources answered in the window, else what the plan came with.
+const std::vector<shelf::Ranked>& Review::offered(std::size_t item) const {
+    const Item& mine = items_[item];
+
+    if (mine.decision && !mine.decision->offered.empty()) return mine.decision->offered;
+
+    if (mine.heard) return *mine.heard;
+
+    return mine.had;
+}
+
+// The item is being asked about, in a turn, as what.
+void Review::asked(std::size_t item, std::uint64_t turn, shelf::Identity as) {
+    Item& mine = items_[item];
+
+    mine.asking = Asking::waiting;
+    mine.turn = turn;
+    mine.asked = std::move(as);
+}
+
+// Takes an answer of the sources: only for an item of the plan, asked in that very turn and still
+// waiting for it. The answer's troubles join those of the review, once per source and reason; its
+// candidates become what the item offers, and an item the person has not decided about follows the
+// one that decides, so its row is computed anew. Whether the answer was taken.
+bool Review::answered(const shelf::Answer& one, std::uint64_t turn) {
+    const std::optional<std::size_t> item = item_of(one.from);
+
+    if (!item) return false;
+
+    Item& mine = items_[*item];
+
+    if (mine.asking != Asking::waiting || mine.turn != turn) return false;
+
+    mine.asking = Asking::answered;
+    mine.asked = one.known.identity;
+    mine.heard = one.candidates;
+
+    for (const shelf::Hitch& each : one.hitches)
+        if (std::none_of(hitches_.begin(), hitches_.end(), [&each](const shelf::Hitch& had) {
+                return had.source == each.source && had.why == each.why && had.secure == each.secure;
+            }))
+            hitches_.push_back(each);
+
+    if (!mine.decision) touched(*item);
+
+    return true;
+}
+
+// Abort: every item still waiting for an answer of the turn is left unasked; which ones.
+std::vector<std::size_t> Review::aborted(std::uint64_t turn) {
+    std::vector<std::size_t> made;
+
+    for (std::size_t at = 0; at < items_.size(); ++at)
+        if (items_[at].asking == Asking::waiting && items_[at].turn == turn) {
+            items_[at].asking = Asking::aborted;
+            made.push_back(at);
+        }
+
+    return made;
+}
+
+// What the pool should compute: the plan in hand and every item changed since, as what it follows
+// now. Nothing while a computation is on its way, or when nothing changed.
+std::optional<Redraw> Review::redraw() {
+    if (flying_) return std::nullopt;
+
+    Redraw made;
+
+    for (std::size_t at = 0; at < items_.size(); ++at)
+        if (pending(at)) {
+            made.changes.push_back(change_of(at));
+            items_[at].flying = items_[at].wanted;
+        }
+
+    if (made.changes.empty()) return std::nullopt;
+
+    made.token = ++token_;
+    made.plan = plan_;
+    flying_ = made.token;
+
+    return made;
+}
+
+// Takes the plan computed for a `redraw`: only the one on its way, by its token. The items it was
+// computed for now show it; those changed meanwhile stay pending. Whether it was taken.
+bool Review::drawn(std::uint64_t token, shelf::Plan made) {
+    if (flying_ != token) return false;
+
+    made.hitches = hitches_;
+    plan_ = std::move(made);
+
+    for (Item& one : items_)
+        if (one.flying != 0) {
+            one.drawn = one.flying;
+            one.flying = 0;
+        }
+
+    flying_.reset();
+
+    return true;
+}
+
+// The computation for a `redraw` failed: its items stop waiting for it, with the plan as it was, so
+// that the window does not ask the pool the same thing over and over; the next change asks again.
+void Review::undrawn(std::uint64_t token) {
+    if (flying_ != token) return;
+
+    for (Item& one : items_)
+        if (one.flying != 0) {
+            one.drawn = one.flying;
+            one.flying = 0;
+        }
+
+    flying_.reset();
+}
+
+// Whether the plan in hand shows everything decided: nothing pending.
+bool Review::settled() const {
+    return std::none_of(items_.begin(), items_.end(), [](const Item& one) { return one.wanted != one.drawn; });
+}
+
+// The plan to carry out: the ticked items, all as certain, since execution carries out only certain
+// items, with posters or covers for those that follow a candidate with a picture when `pictured`.
+// An item the person decided about in the window ends with its approval (`Approved`), at the place
+// it goes to; a tidy item unticked carries out only the approval taken back. An item without a print
+// cannot have its approval kept, so it is carried out without one.
+shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& search) const {
+    shelf::Plan made = plan_;
+
+    made.placements.clear();
+    made.clashes.clear();
+
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        const Item& mine = items_[at];
+        const shelf::Placement& one = plan_.placements[at];
+
+        if (mine.section == Section::tidy) {
+            if (mine.ticked || !one.print) continue;
+
+            shelf::Placement taken = one;
+
+            taken.steps = {shelf::Approved{*one.print, one.from, std::nullopt, shelf::Approval{shelf::Approval::Way::revoked}}};
+            taken.standing = shelf::Standing::certain;
+
+            made.placements.push_back(std::move(taken));
+
+            continue;
+        }
+
+        if (!mine.ticked) continue;
+
+        shelf::Placement carried = one;
+
+        carried.standing = shelf::Standing::certain;
+        carried.pictured = pictured && search && carried.chosen && *carried.chosen < carried.candidates.size() &&
+                           shelf::picturable(*search, carried.candidates[*carried.chosen].candidate);
+
+        if (mine.decision && carried.print && carried.approval)
+            carried.steps.push_back(
+                shelf::Approved{*carried.print, carried.to.empty() ? carried.from : carried.to, std::nullopt, *carried.approval});
+
+        made.placements.push_back(std::move(carried));
+    }
+
+    return made;
+}
+
+// What an item follows now, for the pool to compute it: the person's decision (a candidate, kept
+// in its list or joined to it, or staying as it lies, approved either way), else what the sources
+// answered with the candidate that decides as the proposal, else what the plan came with, with the
+// approval it came with; and the person's answer about another version.
+shelf::Change Review::change_of(std::size_t item) const {
+    const Item& mine = items_[item];
+    const shelf::Placement& one = plan_.placements[item];
+
+    shelf::Change made;
+    made.item = item;
+    made.rivalry = mine.rivalry;
+
+    if (mine.decision) {
+        made.candidates = !mine.decision->offered.empty() ? mine.decision->offered : mine.heard ? *mine.heard : mine.had;
+        made.confirmed = true;
+
+        if (mine.decision->stays) {
+            made.chosen = one.chosen;
+            made.approval = shelf::Approval{shelf::Approval::Way::stays};
+
+            return made;
+        }
+
+        const shelf::Candidate& wanted = *mine.decision->follows;
+
+        const auto at = static_cast<std::size_t>(
+            std::find_if(made.candidates.begin(), made.candidates.end(),
+                         [&wanted](const shelf::Ranked& each) { return same_work(each.candidate, wanted); }) -
+            made.candidates.begin());
+
+        if (at == made.candidates.size()) made.candidates.push_back(shelf::Ranked{wanted, 1.0, 1.0});
+
+        made.chosen = at;
+        made.approval = shelf::approval_of(made.candidates[at].candidate);
+
+        return made;
+    }
+
+    made.approval = mine.before;
+
+    if (mine.heard) {
+        made.candidates = *mine.heard;
+        made.chosen = shelf::decisive(made.candidates) ? std::optional<std::size_t>{0} : std::nullopt;
+
+        return made;
+    }
+
+    made.candidates = mine.had;
+    made.chosen = mine.followed;
+
+    return made;
+}
+
+// The decision to follow what an item's row proposes: the candidate the plan follows because it
+// decides, or, without one, the guess from the name, as a candidate made by hand. The item must have
+// a proposal (`refusal` says so).
+Decision Review::proposed(std::size_t item) const {
+    const shelf::Placement& one = plan_.placements[item];
+
+    Decision made;
+
+    if (one.chosen && *one.chosen < one.candidates.size()) made.follows = one.candidates[*one.chosen].candidate;
+    else made.follows = shelf::handmade(one.recognition->identity);
+
+    return made;
+}
+
+// Marks an item changed: its row waits for the next computation of the plan.
+void Review::touched(std::size_t item) { ++items_[item].wanted; }
+
+}

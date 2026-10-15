@@ -1408,13 +1408,13 @@ void faced(const stdfs::path& root, Placement& one) {
 // or two items aim at the same one.
 //
 // What only the disk tells (a series' episode clashes, what stands where a film goes, the files an
-// item brings as it is, whether each target stands) is asked anew for every item, or, after a
-// choice about one item (`fresh`), for that one; the others take it from their findings, which
-// hold what the last settling learned.
-void settle_dropped(Plan& plan, std::optional<std::size_t> fresh) {
+// item brings as it is, whether each target stands) is asked anew for every item, or, after choices
+// about some items (`fresh`), for those; the others take it from their findings, which hold what
+// the last settling learned.
+void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fresh) {
     const stdfs::path root = plan.library.root;
 
-    const auto asks = [&plan, fresh](std::size_t at) { return !fresh || *fresh == at || !plan.placements[at].findings; };
+    const auto asks = [&plan, &fresh](std::size_t at) { return !fresh || fresh->contains(at) || !plan.placements[at].findings; };
 
     std::vector<Standing> wanted(plan.placements.size(), Standing::unknown);
     std::vector<std::vector<Clash>> own(plan.placements.size());
@@ -1641,9 +1641,9 @@ bool crowding(const stdfs::path& root, const Placement& one) {
 // both aim at the same place, or when its target is taken by something else. The disk tells a whole
 // folder from a loose film: an item from a folder has the folder as its source.
 //
-// Standing: without a recognition and without a chosen candidate, unknown; without steps, in order;
-// in a clash, clashing; with a candidate the plan follows, certain; otherwise the recognition's
-// certainty says whether certain or to confirm. An item with doubts is at best to confirm. A copy
+// Standing: without a recognition, a chosen candidate or an approval, unknown; without steps, in
+// order; in a clash, clashing; with a candidate the plan follows or an approval, certain; otherwise
+// the recognition's certainty says whether certain or to confirm. An item with doubts is at best to confirm. A copy
 // of another film (`twin`) is to confirm and takes no part in clashes. Another version of a film
 // whose folder stands (`hosted`) is to confirm too: it waits for the person's answer.
 //
@@ -1653,12 +1653,12 @@ bool crowding(const stdfs::path& root, const Placement& one) {
 // confirm, so tidying asks the sources about it.
 //
 // What only the disk tells (another version standing where a film goes, a series' episode clashes,
-// whether what an item moves onto is taken) is learned anew for every item, or, after a choice
-// about one item (`fresh`), for that one alone: the disk has not changed in between, and the other
-// items take it from their findings (`Placement::findings`), which every settling leaves. So a
-// choice in the plan window costs the one item, not the whole library; the grouping by target stays
-// whole, since it is only memory.
-void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh) {
+// whether what an item moves onto is taken) is learned anew for every item, or, after choices about
+// some items (`fresh`), for those alone: the disk has not changed in between, and the other items
+// take it from their findings (`Placement::findings`), which every settling leaves. So a choice in
+// the plan window costs its items, not the whole library; the grouping by target stays whole, since
+// it is only memory.
+void settle(const Library& on, Plan& plan, const std::optional<std::set<std::size_t>>& fresh) {
     if (plan.cause == Cause::drop) {
         settle_dropped(plan, fresh);
 
@@ -1667,7 +1667,7 @@ void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh) {
 
     const stdfs::path root = on.root;
 
-    const auto asks = [&plan, fresh](std::size_t at) { return !fresh || *fresh == at || !plan.placements[at].findings; };
+    const auto asks = [&plan, &fresh](std::size_t at) { return !fresh || fresh->contains(at) || !plan.placements[at].findings; };
 
     // A series knows the clashes of its episodes and already has its steps from `redrawn`; a taken
     // series folder is not a clash, because the series adds to it.
@@ -1798,11 +1798,16 @@ void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh) {
             continue;
         }
 
-        if (!one.recognition && !one.chosen) one.standing = Standing::unknown;
-        else if (one.steps.empty()) one.standing = !own[at].empty() ? Standing::clashing : unread(one) ? Standing::doubtful : Standing::tidy;
+        // What the person approved settles the item: in its place it is in order, with something to
+        // do it is certain.
+        const bool assented = one.approval && one.approval->way != Approval::Way::revoked;
+
+        if (!one.recognition && !one.chosen && !assented) one.standing = Standing::unknown;
+        else if (one.steps.empty())
+            one.standing = !own[at].empty() ? Standing::clashing : assented ? Standing::tidy : unread(one) ? Standing::doubtful : Standing::tidy;
         else if (clashing[at]) one.standing = Standing::clashing;
         else if (one.rival) one.standing = Standing::doubtful;
-        else if (one.chosen) one.standing = Standing::certain;
+        else if (one.chosen || assented) one.standing = Standing::certain;
         else one.standing = standing_of(*one.recognition);
 
         if (!one.doubts.empty() && (one.standing == Standing::tidy || one.standing == Standing::certain))
@@ -2564,6 +2569,15 @@ std::optional<Confidence> confidence(const Placement& one) {
     }
 
     return made;
+}
+
+// Whether what an item is has been approved: by the person, in the plan window or kept by the
+// ledger, or by an NFO that carries a database id, unless the person took that back.
+bool approved(const Placement& one) {
+    if (one.approval) return one.approval->way != Approval::Way::revoked;
+
+    return one.recognition &&
+           std::find(one.recognition->evidence.begin(), one.recognition->evidence.end(), Evidence::ids) != one.recognition->evidence.end();
 }
 
 // A problem with a source: the source's refusal with the HTTP status of its answer, when there was

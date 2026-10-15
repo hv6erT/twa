@@ -63,6 +63,8 @@ struct Placement {
     std::optional<std::filesystem::path> twin{};
     std::shared_ptr<const Shelving> shelving{};
     std::shared_ptr<const Findings> findings{};
+    std::optional<std::string> print{};
+    std::optional<Approval> approval{};
 };
 
 struct Clash {
@@ -169,6 +171,19 @@ void hindered(Plan& plan, std::string source, const std::exception& why);
 [[nodiscard]] talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<std::size_t> candidate);
 
 [[nodiscard]] talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how);
+
+struct Change {
+    std::size_t item = 0;
+    std::vector<Ranked> candidates;
+    std::optional<std::size_t> chosen;
+    bool confirmed = false;
+    std::optional<Approval> approval;
+    std::optional<Rivalry> rivalry;
+};
+
+[[nodiscard]] talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec);
+
+[[nodiscard]] bool approved(const Placement& one);
 
 [[nodiscard]] talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec);
 

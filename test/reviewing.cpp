@@ -1,0 +1,493 @@
+#include "twa/plan.hpp"
+
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <variant>
+#include <vector>
+
+#include "talcite/fs.hpp"
+#include "twa/codecs.hpp"
+#include "twa/inquiry.hpp"
+#include "twa/match.hpp"
+
+#include "approvals.hpp"
+#include "review.hpp"
+#include "xml.hpp"
+
+#include "proving.hpp"
+#include "stage.hpp"
+
+// The review of a plan (review.hpp): what the plan window shows and what the person decides in it,
+// without the screen and without the disk. The plans are put together by hand, so that every case
+// stands as it is meant; the computation on the pool (`drawn`) is the real one where it matters.
+
+using namespace twa::shelf;
+using twa::ui::Decision;
+using twa::ui::Refusal;
+using twa::ui::Review;
+using twa::ui::Section;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// A path from a UTF-8 string.
+stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
+
+// A film candidate of a fake source.
+Candidate film(const std::string& title, int year, const std::string& id) {
+    Candidate made;
+    made.source = "atrapa";
+    made.id = id;
+    made.card.identity.kind = Kind::movie;
+    made.card.identity.title = title;
+    made.card.identity.years.from = year;
+
+    return made;
+}
+
+// A candidate as a source's answer ranks it.
+Ranked ranked_as(Candidate one, double score) { return Ranked{std::move(one), score, 1.0}; }
+
+// An item at `from` recognized from its name as `title` and `year`, moving to `to` (no move when
+// empty), with its standing and its print.
+Placement item(const std::string& from, const std::string& title, std::optional<int> year, const std::string& to, Standing standing) {
+    Placement made;
+    made.from = pathed(from);
+    made.to = to.empty() ? made.from : pathed(to);
+
+    Recognition known;
+    known.identity.title = title;
+    known.identity.years.from = year;
+    known.evidence.push_back(Evidence::name);
+    made.recognition = known;
+
+    if (!to.empty()) made.steps.push_back(Moved{made.from, made.to});
+
+    made.standing = standing;
+    made.print = "4-" + from;
+
+    return made;
+}
+
+// A tidy-up plan of the given items in a film library.
+Plan tidying(std::vector<Placement> items) {
+    Plan made;
+    made.library = Library{pathed("biblioteka"), Layout::jellyfin, Realm::film};
+    made.placements = std::move(items);
+
+    return made;
+}
+
+// An approval to follow a candidate.
+Approval following(const Candidate& one) { return approval_of(one); }
+
+// The review with the plan of its last `redraw` given back as it was, and the items it was for
+// marked as following what the review asked: a stand-in for the computation on the pool, enough
+// for what the review itself decides.
+void echoed(Review& review) {
+    std::optional<twa::ui::Redraw> wanted = review.redraw();
+
+    if (!wanted) return;
+
+    Plan made = wanted->plan;
+
+    for (const Change& one : wanted->changes) {
+        Placement& at = made.placements[one.item];
+
+        at.candidates = one.candidates;
+        at.chosen = one.chosen;
+        at.confirmed = one.confirmed;
+        at.approval = one.approval;
+
+        if (one.rivalry) at.rivalry = *one.rivalry;
+    }
+
+    ought(review.drawn(wanted->token, std::move(made)));
+}
+
+}
+
+// Tidying sorts the items by approval: what waits for it, what is approved and moves, and what is
+// approved and in place, which the window hides. An approval taken back counts as none, and an NFO
+// with a database id counts as one. Undoing sorts by the plan's standings. The sections stay with
+// the plan the review came with, whatever happens to the items later.
+TRIAL("Review: sections by approval when tidying, by standing when undoing") {
+    Placement guessed = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
+    Placement moving = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
+    Placement lying = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+    Placement sourced = item("Psy (1992)", "Psy", 1992, "", Standing::tidy);
+    Placement revoked = item("Kiler (1997)", "Kiler", 1997, "", Standing::doubtful);
+
+    moving.approval = following(film("Alien", 1979, "348"));
+    lying.approval = Approval{Approval::Way::stays};
+    sourced.recognition->evidence.push_back(Evidence::ids);
+    revoked.recognition->evidence.push_back(Evidence::ids);
+    revoked.approval = Approval{Approval::Way::revoked};
+
+    const Review review{tidying({guessed, moving, lying, sourced, revoked})};
+
+    same(review.section(0), Section::approve);
+    same(review.section(1), Section::move);
+    same(review.section(2), Section::tidy);
+    same(review.section(3), Section::tidy);
+    same(review.section(4), Section::approve);
+    same(review.items(Section::approve), (std::vector<std::size_t>{0, 4}));
+    ought(!review.ticked(0));
+    ought(review.ticked(1));
+    ought(review.ticked(2));
+    same(review.ticked_many(), std::size_t{1});
+    same(review.waiting(), std::size_t{2});
+
+    Plan back = tidying({item("a", "", std::nullopt, "b", Standing::certain), item("c", "", std::nullopt, "d", Standing::clashing),
+                         item("e", "", std::nullopt, "f", Standing::doubtful), item("g", "", std::nullopt, "", Standing::unknown)});
+
+    back.cause = Cause::undo;
+
+    const Review undoing{back};
+
+    same(undoing.section(0), Section::ready);
+    same(undoing.section(1), Section::clashing);
+    same(undoing.section(2), Section::ready);
+    same(undoing.section(3), Section::unknown);
+    ought(undoing.ticked(0));
+    ought(!undoing.ticked(2));
+    ought(!undoing.choosing());
+}
+
+// Space on an item waiting for approval approves what its row shows: the candidate the plan follows
+// because it decides, or, without one, the guess from the name, as a candidate made by hand. The row
+// is computed anew, and until then the item is busy. Space again takes such an approval back. A
+// decision taken in the decision window stays when the tick goes, and ticks again with Space.
+TRIAL("Review: Space approves what the row shows, and takes back only what it gave") {
+    Placement decided = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
+
+    decided.candidates = {ranked_as(film("Heat", 1995, "949"), 0.97), ranked_as(film("Heat", 1986, "11134"), 0.6)};
+    decided.chosen = 0;
+
+    const Placement guessed = item("Rejs.avi", "Rejs", std::nullopt, "Rejs/Rejs.avi", Standing::doubtful);
+
+    Review review{tidying({decided, guessed})};
+
+    same(review.tick(0), Refusal::none);
+    ought(review.ticked(0));
+    ought(review.decision(0).has_value());
+    same(review.decision(0)->follows->id, std::string{"949"});
+    ought(review.decision(0)->spaced);
+    ought(review.pending(0));
+    same(review.refusal(0), Refusal::busy);
+    ought(!review.settled());
+
+    echoed(review);
+
+    ought(!review.pending(0));
+    same(review.plan().placements[0].approval, std::optional{following(film("Heat", 1995, "949"))});
+    ought(review.plan().placements[0].confirmed);
+
+    same(review.tick(1), Refusal::none);
+    same(review.decision(1)->follows->source, std::string{handmade_source});
+    same(review.decision(1)->follows->card.identity.title, std::string{"Rejs"});
+
+    echoed(review);
+
+    same(review.tick(0), Refusal::none);
+    ought(!review.ticked(0));
+    ought(!review.decision(0).has_value());
+    ought(review.pending(0));
+
+    echoed(review);
+
+    ought(!review.plan().placements[0].approval.has_value());
+    ought(!review.plan().placements[0].confirmed);
+    same(review.plan().placements[0].chosen, std::optional<std::size_t>{0});
+
+    Decision chosen;
+    chosen.follows = film("Heat", 1986, "11134");
+
+    review.decide(0, chosen);
+
+    ought(review.ticked(0));
+
+    echoed(review);
+
+    same(review.plan().placements[0].chosen, std::optional<std::size_t>{1});
+
+    same(review.tick(0), Refusal::none);
+    ought(!review.ticked(0));
+    ought(review.decision(0).has_value());
+    same(review.tick(0), Refusal::none);
+    ought(review.ticked(0));
+    same(review.decision(0)->follows->id, std::string{"11134"});
+}
+
+// A tick goes on only where it can mean something: an item with nothing known about it has nothing
+// to approve, a taken place is a clash, another version of the film at its place waits for the
+// person's answer first, and that answer approves what the row shows, as a decision of the window.
+// A tick comes off always. `+` and `-` go over a section and leave out what cannot be ticked.
+TRIAL("Review: Space refuses what cannot be done, + and - leave it out") {
+    Placement unknown;
+    unknown.from = pathed("VID_0042.mp4");
+    unknown.standing = Standing::unknown;
+    unknown.print = "4-x";
+
+    Placement clashing = item("Heat.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::clashing);
+    Placement rival = item("Dzien.swira.mkv", "Dzień świra", 2002, "Dzień świra (2002)/Dzień świra (2002) - 1080p.mkv", Standing::doubtful);
+    const Placement plain = item("Rejs.avi", "Rejs", 1970, "Rejs (1970)/Rejs (1970).avi", Standing::doubtful);
+
+    rival.rival = pathed("Dzień świra (2002)/Dzień świra (2002).avi");
+
+    Review review{tidying({unknown, clashing, rival, plain})};
+
+    same(review.tick(0), Refusal::nothing);
+    same(review.tick(1), Refusal::taken);
+    same(review.tick(2), Refusal::version);
+    ought(!review.ticked(0));
+    ought(!review.ticked(1));
+    ought(!review.ticked(2));
+
+    same(review.tick_all(Section::approve, true), std::size_t{1});
+    ought(review.ticked(3));
+
+    review.versioned(2, Rivalry::version);
+
+    ought(review.ticked(2));
+    same(review.rivalry(2), std::optional{Rivalry::version});
+    ought(review.decision(2).has_value());
+    ought(!review.decision(2)->spaced);
+
+    echoed(review);
+
+    same(review.tick_all(Section::approve, false), std::size_t{2});
+    ought(!review.ticked(2));
+    ought(!review.ticked(3));
+    ought(review.decision(2).has_value());
+    ought(!review.decision(3).has_value());
+}
+
+// An answer of the sources reaches only the item it was asked for, in the turn it was asked in,
+// while the item still waits: after Abort an answer of that turn finds nobody, and neither does an
+// answer for a path the plan does not have. An answer taken gives the item its candidates, and an
+// item without the person's decision follows the one that decides; the answer's troubles join the
+// review's, once per source and reason.
+TRIAL("Review: an answer reaches only its item, its turn, and only while the item waits") {
+    Review review{tidying({item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful),
+                           item("Rejs.avi", "Rejs", std::nullopt, "Rejs/Rejs.avi", Standing::doubtful)})};
+
+    review.asked(0, 1, Identity{});
+    review.asked(1, 1, Identity{});
+
+    Answer heat;
+    heat.from = pathed("Heat.1995.mkv");
+    heat.candidates = {ranked_as(film("Heat", 1995, "949"), 0.97)};
+    heat.hitches = {Hitch{"atrapa", SourceTrouble::Why::broken, "boom"}, Hitch{"atrapa", SourceTrouble::Why::broken, "again"}};
+
+    ought(!review.answered(heat, 2));
+    ought(review.answered(heat, 1));
+    ought(!review.answered(heat, 1));
+    same(review.asking(0), twa::ui::Asking::answered);
+    same(review.offered(0).size(), std::size_t{1});
+    same(review.hitches().size(), std::size_t{1});
+    ought(review.pending(0));
+
+    same(review.aborted(1), (std::vector<std::size_t>{1}));
+    same(review.asking(1), twa::ui::Asking::aborted);
+
+    Answer late;
+    late.from = pathed("Rejs.avi");
+    late.candidates = {ranked_as(film("Rejs", 1970, "1"), 0.98)};
+
+    ought(!review.answered(late, 1));
+    ought(review.offered(1).empty());
+
+    Answer stranger;
+    stranger.from = pathed("Seksmisja.avi");
+
+    ought(!review.answered(stranger, 1));
+
+    review.asked(1, 2, Identity{});
+
+    ought(review.answered(late, 2));
+
+    echoed(review);
+
+    same(review.plan().placements[0].chosen, std::optional<std::size_t>{0});
+    ought(!review.plan().placements[0].confirmed);
+    same(review.plan().hitches.size(), std::size_t{1});
+}
+
+// One computation at a time: while one is on its way the review asks for no other, it takes only
+// that one's result, and what changed meanwhile stays pending for the next. A failed computation
+// lets its items go, so the window does not ask the same thing over and over.
+TRIAL("Review: one computation at a time, only its own result, changes meanwhile wait") {
+    Review review{tidying({item("a.mkv", "A", 2001, "A (2001)/A (2001).mkv", Standing::doubtful),
+                           item("b.mkv", "B", 2002, "B (2002)/B (2002).mkv", Standing::doubtful)})};
+
+    ought(!review.redraw().has_value());
+
+    (void)review.tick(0);
+
+    std::optional<twa::ui::Redraw> first = review.redraw();
+
+    ought(first.has_value());
+    same(first->changes.size(), std::size_t{1});
+    ought(!review.redraw().has_value());
+
+    (void)review.tick(1);
+
+    ought(!review.drawn(first->token + 1, first->plan));
+    ought(review.drawn(first->token, first->plan));
+    ought(!review.pending(0));
+    ought(review.pending(1));
+
+    std::optional<twa::ui::Redraw> second = review.redraw();
+
+    ought(second.has_value());
+    same(second->changes.size(), std::size_t{1});
+    same(second->changes.front().item, std::size_t{1});
+
+    review.undrawn(second->token);
+
+    ought(review.settled());
+    ought(!review.redraw().has_value());
+}
+
+// The plan to carry out: every ticked item, as certain; an item the person decided about ends with
+// its approval at the place it goes to; an approved item that only moves carries no new approval; a
+// tidy item unticked carries only its approval taken back; an item without a print is carried out
+// without an approval, since there is nothing to keep it under.
+TRIAL("Review: the plan to carry out, with approvals where the person decided") {
+    Placement decided = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
+
+    decided.candidates = {ranked_as(film("Heat", 1995, "949"), 0.97)};
+    decided.chosen = 0;
+
+    Placement moving = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
+
+    moving.approval = following(film("Alien", 1979, "348"));
+
+    Placement lying = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+
+    lying.approval = Approval{Approval::Way::stays};
+
+    Placement printless = item("Rejs.avi", "Rejs", 1970, "Rejs (1970)/Rejs (1970).avi", Standing::doubtful);
+
+    printless.print.reset();
+
+    Review review{tidying({decided, moving, lying, printless})};
+
+    (void)review.tick(0);
+    (void)review.tick(2);
+    (void)review.tick(3);
+
+    echoed(review);
+
+    const Plan carried = review.chosen(false, std::nullopt);
+
+    same(carried.placements.size(), std::size_t{4});
+
+    for (const Placement& one : carried.placements) same(one.standing, Standing::certain);
+
+    const auto* approved = std::get_if<Approved>(&carried.placements[0].steps.back());
+
+    ought(approved != nullptr);
+    same(approved->print, std::string{"4-Heat.1995.mkv"});
+    same(approved->at, pathed("Heat (1995)/Heat (1995).mkv"));
+    same(approved->after, std::optional{following(film("Heat", 1995, "949"))});
+
+    ought(std::holds_alternative<Moved>(carried.placements[1].steps.back()));
+
+    const auto* taken = std::get_if<Approved>(&carried.placements[2].steps.back());
+
+    ought(taken != nullptr);
+    same(taken->after, std::optional{Approval{Approval::Way::revoked}});
+
+    ought(std::none_of(carried.placements[3].steps.begin(), carried.placements[3].steps.end(),
+                       [](const Step& one) { return std::holds_alternative<Approved>(one); }));
+}
+
+// Dropping in, a tick brings the item in as its row says: as it is until it is approved. So what
+// can land starts ticked, but not another version of a film the library has, nor a copy of one, nor
+// a clash; and Space there only ticks, it approves nothing.
+TRIAL("Review: dropping in ticks what can land, and a tick approves nothing") {
+    Placement lands = item("/pobrane/Heat.1995.mkv", "Heat", 1995, "Filmy/Heat.1995.mkv", Standing::doubtful);
+    Placement rival = item("/pobrane/Alien.mkv", "Alien", 1979, "Filmy/Alien.mkv", Standing::doubtful);
+    Placement twin = item("/pobrane/Ran.mkv", "Ran", 1985, "", Standing::tidy);
+
+    rival.rival = pathed("Alien (1979)/Alien (1979).mkv");
+    twin.twin = pathed("Ran (1985)/Ran (1985).mkv");
+    twin.steps.clear();
+
+    Plan dropping = tidying({lands, rival, twin});
+
+    dropping.cause = Cause::drop;
+
+    Review review{dropping};
+
+    ought(review.ticked(0));
+    ought(!review.ticked(1));
+    ought(!review.ticked(2));
+    same(review.tick(2), Refusal::nothing);
+
+    same(review.tick(0), Refusal::none);
+    ought(!review.ticked(0));
+    ought(!review.decision(0).has_value());
+    ought(!review.pending(0));
+}
+
+// The computation on the pool (`drawn`): an item that follows an approved candidate goes to that
+// candidate's place, approved, and the clashes of the whole plan are settled anew; one that stays
+// keeps its place, with no step at all.
+TRIAL("Review: computed on the pool, a decision moves the item and settles the plan") {
+    const stdfs::path root = nooked("twa-przeglad-liczenie");
+
+    std::error_code why;
+
+    stdfs::create_directories(root, why);
+
+    std::ofstream{root / "solaris.mkv"} << "film";
+    std::ofstream{root / "Lalka.mkv"} << "lalka";
+
+    Plan made = planned(Library{root, Layout::jellyfin, Realm::film}, twa::codecs::Xml{talcite::adapters::pugixml::codec()}).get();
+
+    Review review{made};
+
+    const std::optional<std::size_t> solaris = review.item_of(pathed("solaris.mkv"));
+    const std::optional<std::size_t> lalka = review.item_of(pathed("Lalka.mkv"));
+
+    ought(solaris.has_value());
+    ought(lalka.has_value());
+
+    Decision chosen;
+    chosen.follows = film("Solaris", 1972, "593");
+
+    review.decide(*solaris, chosen);
+
+    Decision stays;
+    stays.stays = true;
+
+    review.decide(*lalka, stays);
+
+    std::optional<twa::ui::Redraw> wanted = review.redraw();
+
+    ought(wanted.has_value());
+
+    Plan computed = drawn(wanted->plan, wanted->changes, Search{}, twa::codecs::json()).get();
+
+    ought(review.drawn(wanted->token, std::move(computed)));
+
+    const Placement& one = review.plan().placements[*solaris];
+
+    same(one.to, pathed("Solaris (1972)"));
+    same(one.standing, Standing::certain);
+    ought(approved(one));
+
+    const Placement& two = review.plan().placements[*lalka];
+
+    ought(two.steps.empty());
+    same(two.standing, Standing::tidy);
+    ought(approved(two));
+}

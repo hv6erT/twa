@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -19,7 +20,7 @@ struct Findings {
     std::vector<bool> stands;
 };
 
-void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh = std::nullopt);
+void settle(const Library& on, Plan& plan, const std::optional<std::set<std::size_t>>& fresh = std::nullopt);
 
 [[nodiscard]] talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::shared_ptr<Reckoning> kept);
 
