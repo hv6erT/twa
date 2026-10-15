@@ -1,5 +1,6 @@
 #include "twa/plan.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -490,4 +491,108 @@ TRIAL("Review: computed on the pool, a decision moves the item and settles the p
     ought(two.steps.empty());
     same(two.standing, Standing::tidy);
     ought(approved(two));
+}
+
+// An item approved and in place, decided anew in the window, is carried out as decided, with its new
+// approval; unticked, it carries only its approval taken back, whatever was decided about it.
+TRIAL("Review: a tidy item decided anew is carried out as decided, unticked it is taken back") {
+    Placement lying = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+
+    lying.approval = following(film("Ran", 1985, "11645"));
+
+    Review review{tidying({lying})};
+
+    ought(review.ticked(0));
+    same(review.ticked_many(), std::size_t{0});
+
+    Decision other;
+    other.follows = film("Ran", 1985, "999");
+
+    review.decide(0, other);
+
+    same(review.ticked_many(), std::size_t{1});
+
+    echoed(review);
+
+    Plan carried = review.chosen(false, std::nullopt);
+
+    same(carried.placements.size(), std::size_t{1});
+
+    const auto* anew = std::get_if<Approved>(&carried.placements.front().steps.back());
+
+    ought(anew != nullptr);
+    ought(anew != nullptr && anew->after == std::optional{following(film("Ran", 1985, "999"))});
+
+    same(review.tick(0), Refusal::none);
+    ought(!review.ticked(0));
+    same(review.ticked_many(), std::size_t{1});
+
+    carried = review.chosen(false, std::nullopt);
+
+    same(carried.placements.size(), std::size_t{1});
+
+    const auto* taken = std::get_if<Approved>(&carried.placements.front().steps.back());
+
+    ought(taken != nullptr);
+    ought(taken != nullptr && taken->after == std::optional{Approval{Approval::Way::revoked}});
+}
+
+// A description by hand is an entry by hand with the whole card: it takes the place of the same
+// entry without a description in the item's list, and it is the description of the NFO, since no
+// source has one to give. A poster comes only for what is approved or decided: a drop brings an
+// item it does not know as it is, without one.
+TRIAL("Review: a description by hand describes the NFO, a poster only for what is approved") {
+    Placement guessed = item("Rejs.avi", "Rejs", 1970, "Rejs (1970)/Rejs (1970).avi", Standing::doubtful);
+
+    const Candidate plain = handmade(guessed.recognition->identity);
+
+    guessed.candidates = {ranked_as(plain, 1.0)};
+
+    Review review{tidying({guessed})};
+
+    Candidate full = plain;
+
+    full.card.description.set(Trait::plot, Value{std::string{"Rejs statkiem po Wiśle."}});
+
+    Decision described;
+    described.follows = full;
+
+    review.decide(0, described);
+
+    echoed(review);
+
+    same(review.plan().placements.front().candidates.size(), std::size_t{1});
+
+    const Plan carried = review.chosen(false, std::nullopt);
+
+    same(carried.placements.size(), std::size_t{1});
+    ought(carried.placements.front().described.has_value());
+    same(carried.placements.front().described, std::optional{full.card});
+
+    Candidate pictured = film("Heat", 1995, "949");
+
+    pictured.poster = "https://obrazy.test/heat.jpg";
+
+    Placement lands = item("/pobrane/Heat.1995.mkv", "Heat", 1995, "Filmy/Heat.1995.mkv", Standing::doubtful);
+
+    lands.candidates = {ranked_as(pictured, 0.97)};
+    lands.chosen = 0;
+
+    Plan dropping = tidying({lands});
+
+    dropping.cause = Cause::drop;
+
+    Review dropped{dropping};
+
+    ought(dropped.ticked(0));
+    ought(!dropped.chosen(true, Search{}).placements.front().pictured);
+
+    Decision approving;
+    approving.follows = pictured;
+
+    dropped.decide(0, approving);
+
+    echoed(dropped);
+
+    ought(dropped.chosen(true, Search{}).placements.front().pictured);
 }

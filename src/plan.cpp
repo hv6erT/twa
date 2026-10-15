@@ -1824,6 +1824,12 @@ Placement redrawn(const Library& on, Placement given) {
     const bool candidate = given.chosen && *given.chosen < given.candidates.size();
     const std::optional<Identity> identity = followed(given);
 
+    // Following a candidate writes its description into the NFO, but not when the item only keeps
+    // an approval from the ledger: its NFO was written when the person approved it. A decision taken
+    // anew is `confirmed`, and writes.
+    const bool kept = given.approval && given.approval->way == Approval::Way::follows && !given.confirmed;
+    const bool noting = candidate && on.described && !kept;
+
     given.as_is = false;
 
     if (!identity) {
@@ -1838,7 +1844,7 @@ Placement redrawn(const Library& on, Placement given) {
     if (identity->kind == Kind::album) {
         Placement made = arranged(on, std::move(given), *identity);
 
-        if (candidate && on.described) {
+        if (noting) {
             const Folder around = listed(root / made.from);
             const bool there = std::any_of(around.all.begin(), around.all.end(),
                                            [](const Listed& one) { return one.low == "album.nfo"; });
@@ -1854,7 +1860,7 @@ Placement redrawn(const Library& on, Placement given) {
     if (identity->kind == Kind::series) {
         Laid laid = remembered(on, given, *identity);
 
-        if (candidate && on.described)
+        if (noting)
             for (Wrote& one : described(on, given, *identity, laid)) laid.steps.push_back(std::move(one));
 
         given.to = std::move(laid.to);
@@ -1883,7 +1889,7 @@ Placement redrawn(const Library& on, Placement given) {
                 given.steps = std::move(fresh.steps);
                 given.doubts = std::move(fresh.doubts);
 
-                if (candidate && on.described)
+                if (noting)
                     given.steps.push_back(noted(given, found.front().video, around, true, *identity, on));
 
                 return given;
@@ -1903,7 +1909,7 @@ Placement redrawn(const Library& on, Placement given) {
         given.steps = std::move(fresh.steps);
         given.doubts = std::move(fresh.doubts);
 
-        if (candidate && on.described && identity->kind == Kind::movie)
+        if (noting && identity->kind == Kind::movie)
             given.steps.push_back(noted(given, members.front().video, around, folder, *identity, on));
 
         return given;
@@ -1948,7 +1954,7 @@ Placement redrawn(const Library& on, Placement given) {
                                              : !found.empty() ? std::optional{found.front().video}
                                                               : std::nullopt;
 
-    if (candidate && video && on.described && identity->kind == Kind::movie)
+    if (noting && video && identity->kind == Kind::movie)
         given.steps.push_back(noted(given, *video, around, folder, *identity, on));
 
     return given;
@@ -2535,8 +2541,9 @@ std::size_t undecided(const Plan& plan) {
     }));
 }
 
-// How sure the plan is of what an item is, in five steps, from the strongest evidence it has. A
-// candidate the person chose, or database ids the item carries itself, leave no doubt; a candidate
+// How sure the plan is of what an item is, in five steps, from the strongest evidence it has. An
+// approval (`approved`), a candidate the person chose, or database ids the item carries itself,
+// leave no doubt; a candidate
 // the program chose decides by itself, so it stands high. Without a choice the name on disk speaks
 // (high with a title and a year, medium for a scene name with a year, low for a bare title), and
 // the sources can raise that: two candidates that both fit make it medium, since the item is one of
@@ -2544,6 +2551,8 @@ std::size_t undecided(const Plan& plan) {
 // sure of, and an item with neither a name nor a candidate is minimal.
 std::optional<Confidence> confidence(const Placement& one) {
     if (one.twin) return std::nullopt;
+
+    if (approved(one)) return Confidence::full;
 
     const bool chosen = one.chosen && *one.chosen < one.candidates.size();
 

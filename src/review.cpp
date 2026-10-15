@@ -119,13 +119,13 @@ std::optional<std::size_t> Review::item_of(const std::filesystem::path& from) co
     return found == places_.end() ? std::nullopt : std::optional{found->second};
 }
 
-// How many things the carry-out button carries out: the ticked items, and the tidy ones unticked,
-// whose approvals go.
+// How many things the carry-out button carries out: the ticked items, the tidy ones unticked, whose
+// approvals go, and the tidy ones decided anew.
 std::size_t Review::ticked_many() const {
     std::size_t made = 0;
 
     for (const Item& one : items_)
-        if (one.section == Section::tidy ? !one.ticked : one.ticked) ++made;
+        if (one.section == Section::tidy ? !one.ticked || one.decision : one.ticked) ++made;
 
     return made;
 }
@@ -388,10 +388,13 @@ bool Review::settled() const {
 }
 
 // The plan to carry out: the ticked items, all as certain, since execution carries out only certain
-// items, with posters or covers for those that follow a candidate with a picture when `pictured`.
-// An item the person decided about in the window ends with its approval (`Approved`), at the place
-// it goes to; a tidy item unticked carries out only the approval taken back. An item without a print
-// cannot have its approval kept, so it is carried out without one.
+// items, with posters or covers for those that follow a candidate with a picture when `pictured`
+// (only an approved item, or one decided about: what a drop brings as it is gets no picture). An
+// item the person decided about in the window ends with its approval (`Approved`), at the place it
+// goes to; a tidy item unticked carries out only the approval taken back, and one decided anew is
+// carried out as decided. An item without a print cannot have its approval kept, so it is carried out
+// without one. What an item follows by hand has no source to fetch details from: its card is all
+// there is, and it is the description of its NFO (`Placement::described`).
 shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& search) const {
     shelf::Plan made = plan_;
 
@@ -402,7 +405,7 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
         const Item& mine = items_[at];
         const shelf::Placement& one = plan_.placements[at];
 
-        if (mine.section == Section::tidy) {
+        if (mine.section == Section::tidy && (!mine.ticked || !mine.decision)) {
             if (mine.ticked || !one.print) continue;
 
             shelf::Placement taken = one;
@@ -419,9 +422,14 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
 
         shelf::Placement carried = one;
 
+        const bool follows = carried.chosen && *carried.chosen < carried.candidates.size();
+
         carried.standing = shelf::Standing::certain;
-        carried.pictured = pictured && search && carried.chosen && *carried.chosen < carried.candidates.size() &&
+        carried.pictured = pictured && search && follows && (mine.decision || shelf::approved(one)) &&
                            shelf::picturable(*search, carried.candidates[*carried.chosen].candidate);
+
+        if (follows && shelf::handmade(carried.candidates[*carried.chosen].candidate))
+            carried.described = carried.candidates[*carried.chosen].candidate.card;
 
         if (mine.decision && carried.print && carried.approval)
             carried.steps.push_back(
@@ -463,7 +471,10 @@ shelf::Change Review::change_of(std::size_t item) const {
                          [&wanted](const shelf::Ranked& each) { return same_work(each.candidate, wanted); }) -
             made.candidates.begin());
 
+        // What was entered by hand is known by its kind, title, year and artist: an entry described
+        // in full has the key of the same entry without a description, and the description is new.
         if (at == made.candidates.size()) made.candidates.push_back(shelf::Ranked{wanted, 1.0, 1.0});
+        else if (shelf::handmade(wanted)) made.candidates[at].candidate = wanted;
 
         made.chosen = at;
         made.approval = shelf::approval_of(made.candidates[at].candidate);

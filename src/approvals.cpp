@@ -7,6 +7,7 @@
 #include <exception>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
@@ -21,6 +22,7 @@
 
 #include "clocks.hpp"
 #include "den.hpp"
+#include "drafts.hpp"
 #include "journal.hpp"
 #include "probes.hpp"
 
@@ -728,6 +730,104 @@ talcite::Promise<void> ledger_kept(const stdfs::path& root, const Ledger& ledger
                                          {"through", JsonValue{static_cast<std::int64_t>(ledger.through)}},
                                          {"approvals", JsonValue{std::move(approvals)}}}},
                             codec);
+}
+
+
+// The approvals in force applied to a plan, on the pool: every item (but a copy of another film,
+// whose print is that film's) gets the print of its principal file, and an item the ledger knows by
+// that print takes its approval. An approval to follow something has the item follow it as a
+// candidate, with its place and steps anew (`redrawn`), and without an NFO step, since the NFO was
+// written when the person approved; one to stay keeps the item where it lies, with nothing to do; one
+// taken back leaves the item as the plan drew it, not approved. The plan then settles the items that
+// changed. A person's later decision in the plan window is `confirmed`, a kept approval is not, and
+// that is how the two are told apart.
+//
+// Tidying (`keeping`) reads the prints of files not known yet, takes over the choices of the match
+// memory when the ledger has no cache, and keeps the caches of both; a look that must not write (the
+// lens) knows only the prints already kept and writes nothing. A drop brings things from outside the
+// library, where the cache of prints does not reach, so their prints are read directly; a drop has
+// no "stays", since it brings a thing or leaves it outside.
+talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keeping) {
+    struct Applied {
+        Plan plan;
+        Prints prints;
+        std::optional<Ledger> settled;
+    };
+
+    Applied made = co_await talcite::run(talcite::io(), [plan = std::move(plan), codec, keeping]() mutable -> Applied {
+        const stdfs::path root = plan.library.root;
+        const bool dropping = plan.cause == Cause::drop;
+
+        Prints prints = dropping ? Prints{} : Prints::recalled(root, codec);
+        Ledgered ledger = keeping && !dropping ? ledgered(root, codec, prints) : ledgered(root, codec);
+
+        std::set<std::size_t> changed;
+
+        for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+            Placement& one = plan.placements[at];
+
+            if (one.twin) continue;
+
+            std::optional<std::string> print;
+
+            if (dropping) {
+                if (const std::optional<stdfs::path> file = principal(root, one.from)) print = printed(*file);
+            } else {
+                print = keeping ? prints.of(root, one.from) : prints.known(root, one.from);
+            }
+
+            if (!print) continue;
+
+            one.print = print;
+
+            const Approval* kept = ledger.whole.find(*print);
+
+            if (kept == nullptr || (dropping && kept->way == Approval::Way::stays)) continue;
+
+            one.approval = *kept;
+            one.confirmed = false;
+
+            if (kept->way == Approval::Way::revoked) continue;
+
+            if (kept->way == Approval::Way::stays) {
+                one.steps.clear();
+                one.to = one.from;
+            } else {
+                const Candidate wanted = candidate_of(*kept);
+                const std::string key = wanted.source + ":" + wanted.id;
+
+                const auto there = std::find_if(one.candidates.begin(), one.candidates.end(), [&key](const Ranked& each) {
+                    return each.candidate.source + ":" + each.candidate.id == key ||
+                           std::find(each.candidate.also.begin(), each.candidate.also.end(), key) != each.candidate.also.end();
+                });
+
+                const auto index = static_cast<std::size_t>(there - one.candidates.begin());
+
+                if (there == one.candidates.end()) one.candidates.push_back(Ranked{wanted, 1.0, 1.0});
+
+                one.chosen = index;
+                one = redrawn(plan.library, std::move(one));
+                one.rival.reset();
+                one.present = false;
+            }
+
+            changed.insert(at);
+        }
+
+        if (!changed.empty()) settle(plan.library, plan, changed);
+
+        return Applied{std::move(plan), std::move(prints), keeping ? std::move(ledger.settled) : std::optional<Ledger>{}};
+    });
+
+    if (keeping && made.plan.cause != Cause::drop) {
+        const stdfs::path root = made.plan.library.root;
+
+        if (made.prints.changed()) co_await made.prints.kept(root, codec).recover([](const std::exception&) {});
+
+        if (made.settled) co_await ledger_kept(root, *made.settled, codec).recover([](const std::exception&) {});
+    }
+
+    co_return std::move(made.plan);
 }
 
 }

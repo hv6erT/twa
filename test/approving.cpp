@@ -1,5 +1,6 @@
 #include "twa/plan.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -17,6 +18,7 @@
 
 #include "approvals.hpp"
 #include "clocks.hpp"
+#include "drafts.hpp"
 #include "recorded.hpp"
 
 #include "proving.hpp"
@@ -105,6 +107,32 @@ std::int64_t epoch(const stdfs::path& where) {
     std::error_code why;
 
     return twa::clocked(stdfs::last_write_time(where, why)).time_since_epoch().count();
+}
+
+// Approves the item at `at` in the library at `root`, as an execution of the plan window would: an
+// entry of the history with its `Approved` step, under the print of the item's principal file read
+// from `file`.
+void approved_as(const stdfs::path& root, const stdfs::path& file, const std::string& at, const Approval& one) {
+    const std::optional<std::string> print = printed(file);
+
+    ought(print.has_value());
+
+    if (!print) return;
+
+    (void)carried(chronicle(root), approving(root, pathed(at), Approved{*print, pathed(at), std::nullopt, one})).get();
+}
+
+// The item of a plan at `from`, or null.
+const Placement* placed(const Plan& plan, const std::string& from) {
+    for (const Placement& one : plan.placements)
+        if (one.from == pathed(from)) return &one;
+
+    return nullptr;
+}
+
+// Whether an item writes an NFO.
+bool noting(const Placement& one) {
+    return std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return std::holds_alternative<Wrote>(step); });
 }
 
 }
@@ -480,4 +508,127 @@ TRIAL("Approval: the history window places an approved item where it stood") {
     same(made.from, pathed("Heat (1995)"));
     same(made.to, pathed("Heat (1995)"));
     same(read.files(0).size(), std::size_t{1});
+}
+
+// A plan takes the approvals of the ledger by the prints of its items (`with_approvals`): one that
+// follows a candidate has the item follow it, to its place, without an NFO step, since the NFO was
+// written when the person approved; one that stays leaves the item as it lies with nothing to do; one
+// taken back leaves the item as the plan drew it, not approved. Every item gets its print, approved or
+// not, so that a decision in the window can be kept under it. A decision taken anew (`confirmed`)
+// writes the NFO again. Tidying keeps the caches of prints and of the ledger.
+TRIAL("Approval: a plan takes the ledger's approvals by print, a kept approval writes no NFO") {
+    const stdfs::path root = nooked("twa-plan-zatwierdzony");
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    const stdfs::path heat = put(root, "Heat.1995.mkv", "film");
+    const stdfs::path alien = put(root, "Alien (1979)/Alien (1979).mkv", "obcy");
+    const stdfs::path ran = put(root, "Ran.1985.mkv", "ran");
+
+    put(root, "Lalka.1968.mkv", "lalka");
+
+    Approval stays;
+    stays.way = Approval::Way::stays;
+
+    approved_as(root, heat, "Heat.1995.mkv", following("Gorączka", 1995, "949"));
+    approved_as(root, alien, "Alien (1979)", stays);
+    approved_as(root, ran, "Ran.1985.mkv", following("Ran", 1985, "11645"));
+    approved_as(root, ran, "Ran.1985.mkv", Approval{Approval::Way::revoked});
+
+    const Plan made = with_approvals(planned(Library{root, Layout::jellyfin, Realm::film}, twa::codecs::Readers{}).get(), codec, true).get();
+
+    const Placement* one = placed(made, "Heat.1995.mkv");
+
+    ought(one != nullptr);
+
+    if (one == nullptr) return;
+
+    same(one->print, printed(heat));
+    same(one->approval, std::optional{following("Gorączka", 1995, "949")});
+    ought(!one->confirmed);
+    ought(one->chosen.has_value());
+    same(one->candidates[*one->chosen].candidate.id, std::string{"949"});
+    same(one->to, pathed("Gorączka (1995)"));
+    ought(!one->steps.empty());
+    ought(!noting(*one));
+    same(one->standing, Standing::certain);
+    ought(approved(*one));
+
+    const Placement* two = placed(made, "Alien (1979)");
+
+    ought(two != nullptr);
+    ought(two != nullptr && two->steps.empty() && two->to == two->from);
+    ought(two != nullptr && two->standing == Standing::tidy && approved(*two));
+
+    const Placement* three = placed(made, "Ran.1985.mkv");
+
+    ought(three != nullptr);
+    ought(three != nullptr && three->approval == std::optional{Approval{Approval::Way::revoked}});
+    ought(three != nullptr && !approved(*three) && !three->chosen);
+
+    const Placement* four = placed(made, "Lalka.1968.mkv");
+
+    ought(four != nullptr && four->print.has_value() && !four->approval);
+
+    ought(stdfs::exists(root / ".twa" / "prints.json"));
+    ought(stdfs::exists(root / ".twa" / "approvals.json"));
+
+    Placement again = *one;
+
+    again.confirmed = true;
+
+    ought(noting(redrawn(made.library, std::move(again))));
+}
+
+// The lens only looks: it knows the prints kept already and writes nothing, so an item whose print
+// was never kept is not approved yet, until tidying reads it.
+TRIAL("Approval: the lens knows only the kept prints and writes nothing") {
+    const stdfs::path root = nooked("twa-plan-soczewka-zatwierdzen");
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    const stdfs::path heat = put(root, "Heat.1995.mkv", "film");
+
+    approved_as(root, heat, "Heat.1995.mkv", following("Gorączka", 1995, "949"));
+
+    const Plan seen = with_approvals(planned(Library{root, Layout::jellyfin, Realm::film}, twa::codecs::Readers{}).get(), codec, false).get();
+
+    ought(placed(seen, "Heat.1995.mkv") != nullptr && !placed(seen, "Heat.1995.mkv")->print);
+    ought(!stdfs::exists(root / ".twa" / "prints.json"));
+    ought(!stdfs::exists(root / ".twa" / "approvals.json"));
+
+    (void)with_approvals(planned(Library{root, Layout::jellyfin, Realm::film}, twa::codecs::Readers{}).get(), codec, true).get();
+
+    const Plan later = with_approvals(planned(Library{root, Layout::jellyfin, Realm::film}, twa::codecs::Readers{}).get(), codec, false).get();
+
+    ought(placed(later, "Heat.1995.mkv") != nullptr && placed(later, "Heat.1995.mkv")->approval.has_value());
+}
+
+// A drop: what comes from outside is printed directly, the cache of prints does not reach there, and
+// a file the library approved before goes to its approved place, approved, without an NFO step.
+TRIAL("Approval: a dropped file approved before goes to its approved place") {
+    const stdfs::path root = nooked("twa-zrzut-zatwierdzony");
+    const stdfs::path outside = nooked("twa-zrzut-zatwierdzony-z");
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    const stdfs::path heat = put(outside, "Heat.1995.mkv", "film");
+
+    approved_as(root, heat, "Heat (1995)", following("Gorączka", 1995, "949"));
+
+    const Plan dropping = dropped(Library{root, Layout::jellyfin, Realm::film}, {heat}, root, false, twa::codecs::Readers{}).get();
+    const Plan made = with_approvals(dropping, codec, true).get();
+
+    same(made.placements.size(), std::size_t{1});
+
+    const Placement& one = made.placements.front();
+
+    same(one.print, printed(heat));
+    same(one.approval, std::optional{following("Gorączka", 1995, "949")});
+    ought(!one.as_is);
+    ought(!noting(one));
+    same(one.standing, Standing::certain);
+    ought(std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) {
+        const auto* brought = std::get_if<Brought>(&step);
+
+        return brought != nullptr && brought->at == pathed("Gorączka (1995)/Gorączka (1995).mkv");
+    }));
+    ought(!stdfs::exists(root / ".twa" / "prints.json"));
 }

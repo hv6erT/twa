@@ -185,6 +185,8 @@ struct Change {
 
 [[nodiscard]] bool approved(const Placement& one);
 
+[[nodiscard]] talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keeping);
+
 [[nodiscard]] talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec);
 
 [[nodiscard]] talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted);
