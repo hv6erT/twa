@@ -2566,11 +2566,10 @@ std::optional<Confidence> confidence(const Placement& one) {
     return made;
 }
 
-// Records a problem with a source in the plan, once per source and reason. The reason is the
-// source's refusal with the HTTP status of its answer, when there was one, and for a TLS handshake
-// for which the adapter gave a reason, that reason too, together with the server's name, because the
-// dialog mentions them.
-void hindered(Plan& plan, std::string source, const std::exception& why) {
+// A problem with a source: the source's refusal with the HTTP status of its answer, when there was
+// one, and for a TLS handshake for which the adapter gave a reason, that reason too, together with
+// the server's name, because the dialog mentions them.
+Hitch hitch_of(std::string source, const std::exception& why) {
     const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
 
     Hitch made{.source = std::move(source), .why = trouble != nullptr ? trouble->why() : SourceTrouble::Why::broken, .said = why.what()};
@@ -2581,6 +2580,13 @@ void hindered(Plan& plan, std::string source, const std::exception& why) {
         made.secure = tls->why();
         made.host = tls->host();
     }
+
+    return made;
+}
+
+// Records a problem with a source in the plan (`hitch_of`), once per source and reason.
+void hindered(Plan& plan, std::string source, const std::exception& why) {
+    Hitch made = hitch_of(std::move(source), why);
 
     for (const Hitch& one : plan.hitches)
         if (one.source == made.source && one.why == made.why && one.secure == made.secure) return;

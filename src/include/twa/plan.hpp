@@ -156,6 +156,8 @@ void forget(Reckoning& kept, const std::filesystem::path& item);
 
 [[nodiscard]] std::optional<Confidence> confidence(const Placement& one);
 
+[[nodiscard]] Hitch hitch_of(std::string source, const std::exception& why);
+
 void hindered(Plan& plan, std::string source, const std::exception& why);
 
 [[nodiscard]] talcite::Promise<Plan> dropped(Library on, std::vector<std::filesystem::path> these,
