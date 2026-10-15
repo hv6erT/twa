@@ -590,8 +590,9 @@ void Panels::open_recognize() {
 // item's place, its steps and its clashes with what stands on the disk are those of the entry. The
 // plan window then shows where the item goes, and Carry out takes it there and remembers the entry
 // in the matching memory, as after an entry in the plan window, together with the candidates the
-// item came with: for an item that waited for a decision those the memory held, for any other none,
-// since planning without the network reads the memory only for the items it asks about.
+// memory held for the item. Planning without the network reads the memory only for the items that
+// wait for a decision, so an item in any other state is first matched alone, from the memory and
+// without the network: being recognized anew, it waits for a decision now.
 // What the other items of the library would do is not in this plan, so it does not warn of an item
 // that a later tidying up would send to the same place; that one then finds the place taken.
 void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
@@ -599,19 +600,36 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
 
     shelf::Placement& one = plan.placements.front();
 
-    const shelf::Candidate by_hand = shelf::handmade(std::move(identity));
+    const bool asks = one.standing != shelf::Standing::doubtful && one.recognition && !one.twin && !one.rival;
 
-    const auto same = std::find_if(one.candidates.begin(), one.candidates.end(), [&by_hand](const shelf::Ranked& each) {
-        return keyed(each.candidate) == keyed(by_hand);
-    });
+    if (asks) one.standing = shelf::Standing::doubtful;
 
-    const auto at = static_cast<std::size_t>(same - one.candidates.begin());
+    shelf::Search search = searched(settings_, sources_, plan.library.realm);
 
-    if (same == one.candidates.end()) one.candidates.push_back(shelf::Ranked{by_hand, 1.0});
+    search.offline = true;
+
+    talcite::Promise<shelf::Plan> recalled =
+        asks ? shelf::matched(std::move(plan), std::move(search), codecs::json()) : talcite::ready(std::move(plan));
+
+    // The entry joins the candidates the item has, or stands where the same entry already does,
+    // and is chosen.
+    const auto entered = [by_hand = shelf::handmade(std::move(identity))](shelf::Plan known) {
+        shelf::Placement& item = known.placements.front();
+
+        const auto same = std::find_if(item.candidates.begin(), item.candidates.end(),
+                                       [&by_hand](const shelf::Ranked& each) { return keyed(each.candidate) == keyed(by_hand); });
+
+        const auto at = static_cast<std::size_t>(same - item.candidates.begin());
+
+        if (same == item.candidates.end()) item.candidates.push_back(shelf::Ranked{by_hand, 1.0});
+
+        return shelf::chosen(std::move(known), 0, at);
+    };
 
     tidying_.reset();
 
-    tidying_.emplace(shelf::chosen(std::move(plan), 0, at)
+    tidying_.emplace(std::move(recalled)
+                         .then(entered)
                          .here()
                          .then([this](shelf::Plan chosen) { offered(std::move(chosen), {}); })
                          .recover([this](const std::exception& why) { failed(*modals_, why.what()); }));

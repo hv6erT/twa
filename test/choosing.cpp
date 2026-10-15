@@ -1869,6 +1869,80 @@ TRIAL("Recognize as: the item under the cursor follows what was entered, alone i
     one.modals()->close();
 }
 
+// An item in order that the memory knows (a tidying run once matched it) keeps what the memory
+// holds: Recognize as... matches it alone from the memory first, so the entry joins the remembered
+// candidates instead of standing alone, and Carry out remembers them together.
+TRIAL("Recognize as: an item in order keeps the candidates the memory holds for it") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-rozpoznaj-pamiec");
+    const Library library{where, Layout::jellyfin, Realm::film};
+
+    stdfs::create_directories(where / "Alien (1979)");
+    std::ofstream{where / "Alien (1979)" / "Alien (1979).mkv"} << "wideo";
+
+    founded(library, twa::codecs::json()).get();
+
+    Placement known;
+
+    known.from = "Alien (1979)";
+    known.candidates = {Ranked{movie("Obcy - ósmy pasażer Nostromo", 1979, "348", "Alien"), 1.0}};
+    known.chosen = 0;
+    known.confirmed = true;
+
+    Plan once;
+
+    once.library = library;
+    once.placements = {known};
+
+    memorized(once, twa::codecs::json()).get();
+
+    ought(remembered(where).find("348") != std::string::npos);
+
+    const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}, {talcite::Seam<Source>{source}}};
+
+    one.visit(one.left(), where);
+
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    ought(pointed_at(one, where / "Alien (1979)"));
+
+    recognize_picked(one);
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
+
+    for (int at = 0; at < 40; ++at) (void)pressed(one, talcite::ui::Code::backspace);
+
+    typed(one, "Obcy");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+
+    const auto* plan = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+
+    ought(plan != nullptr);
+
+    if (plan == nullptr) return;
+
+    const Placement& placed = plan->plan().placements.front();
+
+    ought(std::any_of(placed.candidates.begin(), placed.candidates.end(), [](const Ranked& each) { return each.candidate.id == "348"; }));
+    ought(placed.chosen.has_value() && *placed.chosen < placed.candidates.size() &&
+          handmade(placed.candidates[*placed.chosen].candidate));
+
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&where] { return remembered(where).find("\"chosen\": \"entered:") != std::string::npos; }));
+    ought(remembered(where).find("348") != std::string::npos);
+
+    one.modals()->close();
+}
+
 // Recognize as... in a music library asks for the artist instead of the kind, and an artist's
 // folder with one album in it stands for that album, which the window names. A folder with several
 // films names none of them, a file the plan does not place says there is nothing to recognize, an
