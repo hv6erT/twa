@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -281,7 +282,8 @@ bool plainly(const Sliced& one) {
 
 // Versions and parts of one film. The videos in a folder are divided by their base (`sliced`): one
 // base is one film, however many videos there are. A part is a part only among siblings: within one
-// label the numbers must run 1 to n without gaps or repeats, n >= 2. Otherwise the marker goes back
+// label the numbers must run 1 to n without gaps or repeats, n >= 2, and a tag that names the count
+// ("1 z 2") must name n. Otherwise the marker goes back
 // into the name: with an explicit base as a label ("cd2"), with a guessed one as part of the base,
 // because a lone "Part 2" is a piece of the title. A lone part with a guessed base whose word is
 // never a piece of a title ("Potop.1974.CZĘŚĆ.1", `plainly`) stays a part: the guessed base is
@@ -311,6 +313,7 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
     for (const auto& [key, which] : sets()) {
         std::vector<int> numbers;
         bool mixed = false;
+        bool miscounted = false;
 
         for (const std::size_t at : which) {
             if (all[at].sliced.part) numbers.push_back(*all[at].sliced.part);
@@ -319,9 +322,13 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
 
         if (numbers.empty()) continue;
 
+        // A tag that names the count of the parts ("1 z 2") must name the count there is.
+        for (const std::size_t at : which)
+            if (const std::optional<int> total = all[at].sliced.parts; total && *total != static_cast<int>(numbers.size())) miscounted = true;
+
         std::sort(numbers.begin(), numbers.end());
 
-        bool row = !mixed && numbers.size() >= 2;
+        bool row = !mixed && !miscounted && numbers.size() >= 2;
 
         for (std::size_t at = 0; row && at < numbers.size(); ++at) row = numbers[at] == static_cast<int>(at) + 1;
 

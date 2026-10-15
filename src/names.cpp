@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -770,12 +771,153 @@ constexpr std::array<std::string_view, 16> pieces{"part", "disc", "disk", "dvd",
 // Whether the character separates a part tag from what precedes it.
 bool parted(char sign) { return blank(sign) || sign == '.' || sign == '-' || sign == '_'; }
 
-// A part tag at the end of the text: a word from `pieces`, a separator or nothing, then a number or
-// a letter a–d. Before the word there must be something that is not a letter or digit, or nothing:
-// Concept1 is not a part, but CD1.avi alone is (with an empty base, the file speaks only by its part
-// number). Returns the number and the position where the tag starts, including the separators
-// before it. A part number zero never makes a sequence 1…n, so it needs no separate guard.
-std::optional<std::pair<int, std::size_t>> part_at(std::string_view given) {
+// A part tag found at the end of a name: the part's number, the count of all parts when the tag
+// names it ("1 z 2"), where the tag starts (with the separators before it), and whether a word from
+// `pieces` stands in it.
+struct Tag {
+    int number = 0;
+    std::optional<int> total;
+    std::size_t from = 0;
+    bool worded = false;
+};
+
+// Whether the byte may stand in a word: a letter, a digit, or a byte of a character beyond ASCII.
+bool wordlike(char sign) {
+    const auto one = static_cast<unsigned char>(sign);
+
+    return one >= 0x80 || std::isalnum(one) != 0;
+}
+
+// The number of a Roman numeral from I to XXXIX, in either case and only in its canonical form
+// (IV, not IIII), or nothing.
+std::optional<int> roman(std::string_view given) {
+    static constexpr std::array<std::string_view, 10> ones{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"};
+    static constexpr std::array<std::string_view, 4> tens{"", "x", "xx", "xxx"};
+
+    const std::string low = lowered(std::string{given});
+
+    for (std::size_t ten = 0; ten < tens.size(); ++ten)
+        for (std::size_t one = 0; one < ones.size(); ++one)
+            if (ten + one > 0 && low == std::string{tens[ten]} + std::string{ones[one]}) return static_cast<int>(ten * 10 + one);
+
+    return std::nullopt;
+}
+
+// The word from `pieces` that ends at `at`, with the separators before it, when the byte before the
+// word is not one of a word; the position where it starts, or nothing.
+std::optional<std::size_t> word_before(std::string_view given, std::size_t at) {
+    // Case is folded on the word's own length of bytes: a Polish capital takes as many bytes as its
+    // small letter, so "CZĘŚĆ" is "część" too.
+    for (const std::string_view word : pieces) {
+        if (at < word.size() || unicode::caseless(given.substr(at - word.size(), word.size())) != unicode::caseless(word))
+            continue;
+
+        std::size_t from = at - word.size();
+
+        if (from > 0 && wordlike(given[from - 1])) return std::nullopt;
+
+        while (from > 0 && parted(given[from - 1])) --from;
+
+        return from;
+    }
+
+    return std::nullopt;
+}
+
+// A count of parts at the end of the text: "1 z 2", "1z2", "1.z.2", "1 of 2", or in brackets also
+// "[1-2]" and "(1-2)", the number not past the count and the count from 2 to 99, so that years and
+// ranges of years are never read as parts. A word from `pieces` may stand before it ("cz. 1 z 2"); without
+// one, the count alone says it is a part. The text before the tag must end in a separator or be
+// empty.
+std::optional<Tag> counted_at(std::string_view given) {
+    std::size_t end = given.size();
+
+    const char closing = end > 0 ? given[end - 1] : '\0';
+    const bool bracketed = closing == ']' || closing == ')';
+
+    if (bracketed) --end;
+
+    const auto number_before = [&given](std::size_t& at) -> std::optional<int> {
+        const std::size_t stop = at;
+
+        while (at > 0 && std::isdigit(static_cast<unsigned char>(given[at - 1])) != 0 && stop - at < 2) --at;
+
+        if (at == stop || (at > 0 && std::isdigit(static_cast<unsigned char>(given[at - 1])) != 0)) return std::nullopt;
+
+        return std::stoi(std::string{given.substr(at, stop - at)});
+    };
+
+    std::size_t at = end;
+
+    const std::optional<int> total = number_before(at);
+
+    if (!total) return std::nullopt;
+
+    // Between the numbers and the word that joins them: spaces, or the dots and underscores that
+    // stand for spaces in the names of rips.
+    const auto spaced = [&given](std::size_t& on) {
+        while (on > 0 && (blank(given[on - 1]) || given[on - 1] == '.' || given[on - 1] == '_')) --on;
+    };
+
+    spaced(at);
+
+    bool linked = false;
+
+    for (const std::string_view link : {std::string_view{"z"}, std::string_view{"of"}, std::string_view{"-"}}) {
+        if (link == "-" && !bracketed) continue;
+
+        if (at >= link.size() && unicode::caseless(given.substr(at - link.size(), link.size())) == link) {
+            at -= link.size();
+            linked = true;
+
+            break;
+        }
+    }
+
+    if (!linked) return std::nullopt;
+
+    spaced(at);
+
+    const std::optional<int> number = number_before(at);
+
+    if (!number || *number < 1 || *number > *total || *total < 2) return std::nullopt;
+
+    if (bracketed) {
+        const char opening = closing == ']' ? '[' : '(';
+
+        if (at == 0 || given[at - 1] != opening) return std::nullopt;
+
+        --at;
+    }
+
+    if (at > 0 && wordlike(given[at - 1])) {
+        return std::nullopt;
+    }
+
+    std::size_t from = at;
+
+    while (from > 0 && parted(given[from - 1])) --from;
+
+    Tag made{*number, *total, from, false};
+
+    if (!bracketed)
+        if (const std::optional<std::size_t> word = word_before(given, from)) {
+            made.from = *word;
+            made.worded = true;
+        }
+
+    return made;
+}
+
+// A part tag at the end of the text: a count of parts (`counted_at`), or a word from `pieces`, a
+// separator or nothing, then a number or a letter a–d, or, after a separator, a Roman numeral
+// ("Część II", "cz. III", "Part IV"). Before the word there must be something that is not a letter
+// or digit, or nothing: Concept1 is not a part, but CD1.avi alone is (with an empty base, the file
+// speaks only by its part number). A Roman numeral needs the word, so "Rocky II" stays a title. A
+// part number zero never makes a sequence 1…n, so it needs no separate guard.
+std::optional<Tag> part_at(std::string_view given) {
+    if (const std::optional<Tag> found = counted_at(given)) return found;
+
     std::size_t end = given.size();
     std::size_t at = end;
 
@@ -785,39 +927,34 @@ std::optional<std::pair<int, std::size_t>> part_at(std::string_view given) {
 
     if (at < end) {
         number = std::stoi(std::string{given.substr(at)});
-    } else if (at > 0) {
-        const char letter = static_cast<char>(std::tolower(static_cast<unsigned char>(given[at - 1])));
-
-        if (letter < 'a' || letter > 'd') return std::nullopt;
-
-        number = letter - 'a' + 1;
-        --at;
     } else {
-        return std::nullopt;
+        while (at > 0 && std::isalpha(static_cast<unsigned char>(given[at - 1])) != 0 && end - at < 7) --at;
+
+        const std::optional<int> numeral = at < end && at > 0 && parted(given[at - 1]) ? roman(given.substr(at)) : std::nullopt;
+
+        if (numeral) {
+            number = *numeral;
+        } else {
+            at = end;
+
+            if (at == 0) return std::nullopt;
+
+            const char letter = static_cast<char>(std::tolower(static_cast<unsigned char>(given[at - 1])));
+
+            if (letter < 'a' || letter > 'd') return std::nullopt;
+
+            number = letter - 'a' + 1;
+            --at;
+        }
     }
 
     while (at > 0 && parted(given[at - 1])) --at;
 
-    // Case is folded on the word's own length of bytes: a Polish capital takes as many bytes as its
-    // small letter, so "CZĘŚĆ" is "część" too.
-    for (const std::string_view word : pieces) {
-        if (at < word.size() || unicode::caseless(given.substr(at - word.size(), word.size())) != unicode::caseless(word))
-            continue;
+    const std::optional<std::size_t> from = word_before(given, at);
 
-        std::size_t from = at - word.size();
+    if (!from) return std::nullopt;
 
-        if (from > 0) {
-            const auto before = static_cast<unsigned char>(given[from - 1]);
-
-            if (before >= 0x80 || std::isalnum(before) != 0) return std::nullopt;
-        }
-
-        while (from > 0 && parted(given[from - 1])) --from;
-
-        return std::pair{number, from};
-    }
-
-    return std::nullopt;
+    return Tag{number, std::nullopt, *from, true};
 }
 
 // The label from what follows the base. It must start with a separator: a dash, a dot, an
@@ -865,10 +1002,11 @@ Sliced sliced(std::string_view stem, std::string_view folder) {
 
     made.whole = rest;
 
-    if (const auto found = part_at(rest)) {
-        made.part = found->first;
-        made.piece = after(std::string_view{rest}.substr(found->second));
-        rest = trimmed(std::string_view{rest}.substr(0, found->second));
+    if (const std::optional<Tag> found = part_at(rest)) {
+        made.part = found->number;
+        made.parts = found->total;
+        made.piece = after(std::string_view{rest}.substr(found->from));
+        rest = trimmed(std::string_view{rest}.substr(0, found->from));
     }
 
     const auto split = [&](std::size_t at) {
@@ -974,13 +1112,13 @@ std::string named(const Identity& one, const Library& on, std::string_view exten
 
 // The disc number from a whole directory name: CD1, "cd 2", "Disc 1", "Part 2", DVD-A, a part tag
 // from the first character to the last. "Heat CD1" is not a disc (it is a name with a note), and
-// neither is a bare 1, which without the word is just a number.
+// neither is a bare 1, nor a bare "1 z 2", which without the word are just numbers.
 std::optional<int> disc_of(std::string_view name) {
-    const auto found = part_at(name);
+    const std::optional<Tag> found = part_at(name);
 
-    if (!found || found->second != 0) return std::nullopt;
+    if (!found || found->from != 0 || !found->worded) return std::nullopt;
 
-    return found->first;
+    return found->number;
 }
 
 }

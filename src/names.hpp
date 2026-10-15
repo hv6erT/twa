@@ -32,6 +32,7 @@ struct Sliced {
     std::string base;
     std::string label;
     std::optional<int> part;
+    std::optional<int> parts;
     std::string piece;
     std::string whole;
     bool told = false;

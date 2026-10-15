@@ -1190,6 +1190,85 @@ TRIAL("Plan: Polish part words make parts, written the servers' way") {
                      " | Potop (1974)/Potop (1974) cz.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
 }
 
+// A Roman numeral after a part word makes a part, in either case ("Część II", "cz. III", "Part IV"),
+// written the servers' way; without the word it stays a title ("Rocky II"), and a numeral that is
+// not canonical is no number at all.
+TRIAL("Plan: Roman numerals after a part word make parts, alone they stay a title") {
+    const auto steps_of = [](const std::string& name, const std::vector<std::string>& files) {
+        const stdfs::path root = nooked(name);
+
+        for (const std::string& one : files) put(root, one);
+
+        std::string all;
+
+        for (const Placement& one : plan(film(root)).placements) all += (all.empty() ? "" : " || ") + told(one.steps);
+
+        return all;
+    };
+
+    same(steps_of("twa-plan-rzymskie", {"Potop (1974) - Część I.avi", "Potop (1974) - Część II.avi"}),
+         std::string{"made Potop (1974)"
+                     " | Potop (1974) - Część I.avi -> Potop (1974)/Potop (1974) - part1.avi"
+                     " | Potop (1974) - Część II.avi -> Potop (1974)/Potop (1974) - part2.avi"});
+    same(steps_of("twa-plan-rzymskie-skrot", {"Potop (1974) cz. i.avi", "Potop (1974) cz. ii.avi", "Potop (1974) cz. iii.avi"}),
+         std::string{"made Potop (1974)"
+                     " | Potop (1974) cz. i.avi -> Potop (1974)/Potop (1974) - part1.avi"
+                     " | Potop (1974) cz. ii.avi -> Potop (1974)/Potop (1974) - part2.avi"
+                     " | Potop (1974) cz. iii.avi -> Potop (1974)/Potop (1974) - part3.avi"});
+    same(steps_of("twa-plan-rzymskie-part", {"Kill Bill (2003) Part IV.mkv", "Kill Bill (2003) Part III.mkv",
+                                             "Kill Bill (2003) Part II.mkv", "Kill Bill (2003) Part I.mkv"}),
+         std::string{"made Kill Bill (2003)"
+                     " | Kill Bill (2003) Part I.mkv -> Kill Bill (2003)/Kill Bill (2003) - part1.mkv"
+                     " | Kill Bill (2003) Part II.mkv -> Kill Bill (2003)/Kill Bill (2003) - part2.mkv"
+                     " | Kill Bill (2003) Part III.mkv -> Kill Bill (2003)/Kill Bill (2003) - part3.mkv"
+                     " | Kill Bill (2003) Part IV.mkv -> Kill Bill (2003)/Kill Bill (2003) - part4.mkv"});
+    same(steps_of("twa-plan-rzymskie-tytul", {"Rocky.II.1979.mkv"}),
+         std::string{"made Rocky II (1979) | Rocky.II.1979.mkv -> Rocky II (1979)/Rocky II (1979).mkv"});
+    same(steps_of("twa-plan-rzymskie-zle", {"Potop (1974) - Część IIII.avi", "Potop (1974) - Część IIIII.avi"}),
+         std::string{"made Potop (1974)"
+                     " | Potop (1974) - Część IIII.avi -> Potop (1974)/Potop (1974) - Część IIII.avi"
+                     " | Potop (1974) - Część IIIII.avi -> Potop (1974)/Potop (1974) - Część IIIII.avi"});
+}
+
+// A count of parts makes parts without a part word: "1 z 2", "1z2", "1 of 2", and in brackets
+// "[1-2]" or "(1-2)". The count must be the number of parts there are, so a count that does not fit
+// leaves the names alone; a range of years in brackets is never a count.
+TRIAL("Plan: a count of parts makes parts, and it must fit") {
+    const auto steps_of = [](const std::string& name, const std::vector<std::string>& files) {
+        const stdfs::path root = nooked(name);
+
+        for (const std::string& one : files) put(root, one);
+
+        std::string all;
+
+        for (const Placement& one : plan(film(root)).placements) all += (all.empty() ? "" : " || ") + told(one.steps);
+
+        return all;
+    };
+
+    same(steps_of("twa-plan-z-sklejone", {"Potop (1974) 1z2.avi", "Potop (1974) 2z2.avi"}),
+         std::string{"made Potop (1974)"
+                     " | Potop (1974) 1z2.avi -> Potop (1974)/Potop (1974) - part1.avi"
+                     " | Potop (1974) 2z2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
+    same(steps_of("twa-plan-z-spacje", {"Potop.1974.cz.1.z.2.avi", "Potop.1974.cz.2.z.2.avi"}),
+         std::string{"made Potop (1974)"
+                     " | Potop.1974.cz.1.z.2.avi -> Potop (1974)/Potop (1974) - part1.avi"
+                     " | Potop.1974.cz.2.z.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
+    same(steps_of("twa-plan-of", {"Heat (1995) 1 of 2.mkv", "Heat (1995) 2 of 2.mkv"}),
+         std::string{"made Heat (1995)"
+                     " | Heat (1995) 1 of 2.mkv -> Heat (1995)/Heat (1995) - part1.mkv"
+                     " | Heat (1995) 2 of 2.mkv -> Heat (1995)/Heat (1995) - part2.mkv"});
+    same(steps_of("twa-plan-nawias", {"Heat (1995) [1-2].mkv", "Heat (1995) [2-2].mkv"}),
+         std::string{"made Heat (1995)"
+                     " | Heat (1995) [1-2].mkv -> Heat (1995)/Heat (1995) - part1.mkv"
+                     " | Heat (1995) [2-2].mkv -> Heat (1995)/Heat (1995) - part2.mkv"});
+    same(steps_of("twa-plan-z-zla-liczba", {"Heat (1995)/Heat (1995) 1z3.mkv", "Heat (1995)/Heat (1995) 2z3.mkv"}),
+         std::string{"Heat (1995)/Heat (1995) 1z3.mkv -> Heat (1995)/Heat (1995) - 1z3.mkv"
+                     " | Heat (1995)/Heat (1995) 2z3.mkv -> Heat (1995)/Heat (1995) - 2z3.mkv"});
+    same(steps_of("twa-plan-lata", {"Heat (1995)/Heat (1995) [1995-2001].mkv"}),
+         std::string{"Heat (1995)/Heat (1995) [1995-2001].mkv -> Heat (1995)/Heat (1995) - 1995-2001.mkv"});
+}
+
 // A lone part read from a messy name keeps its number when its word is never a piece of a title:
 // the film's name replaces the guessed base, and without the number the part would pass for the
 // whole film. A lone "Part 2" still stays a piece of the title. Part words of the other languages
