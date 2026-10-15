@@ -14,6 +14,7 @@
 
 #include "talcite/fs.hpp"
 
+#include "approvals.hpp"
 #include "clocks.hpp"
 #include "den.hpp"
 
@@ -159,6 +160,18 @@ struct Encoder {
                              {"moved", Value{one.moved}}},
                       one.trace);
     }
+
+    // An approval: the print of the item's principal file, where the item stood, and the approval in
+    // force before and after the step (absent when there was none).
+    Value operator()(const Approved& one) const {
+        Object made{{"kind", Value{"approved"}}, {"print", Value{one.print}}, {"at", Value{spelled(one.at)}}};
+
+        if (one.before) made.push_back(Member{"before", approval_value(*one.before)});
+
+        if (one.after) made.push_back(Member{"after", approval_value(*one.after)});
+
+        return Value{std::move(made)};
+    }
 };
 
 // The trace from a step's record. A record without one (an older history, a folder) or with a
@@ -202,6 +215,29 @@ std::optional<Step> stepped(const Value& one) {
         const auto at = path_of("at");
 
         if (origin && at) return Brought{*origin, *at, flag_of(one, "moved"), trace_of(one)};
+    } else if (*kind == "approved") {
+        const std::string* print = text_of(one, "print");
+        const auto at = path_of("at");
+
+        if (print == nullptr || print->empty() || !at) return std::nullopt;
+
+        Approved made{*print, *at, std::nullopt, std::nullopt};
+
+        // An approval that is there but cannot be read makes the step unreadable: taking it for
+        // "none" would undo into a wrong state.
+        if (const Value* before = talcite::json::member(one, "before")) {
+            made.before = approval_from(*before);
+
+            if (!made.before) return std::nullopt;
+        }
+
+        if (const Value* after = talcite::json::member(one, "after")) {
+            made.after = approval_from(*after);
+
+            if (!made.after) return std::nullopt;
+        }
+
+        return made;
     } else if (*kind == "seen") {
         const std::string* how = text_of(one, "how");
         const auto at = path_of("at");
@@ -851,7 +887,8 @@ Intent intended(const stdfs::path& root, Step step) {
 // target stands. A new NFO: it stands; a completed one: the earlier version lies in `kept/` and the
 // file is no longer the one from before. Something brought in: it stands, because talcite never
 // leaves half a copy under the target's name. A target that was taken when the intent was written
-// cannot tell the step's work from what stood there, so such an intent never counts as done.
+// cannot tell the step's work from what stood there, so such an intent never counts as done; nor
+// does an approval, which leaves nothing on the disk, so the person approves that item again.
 bool resolved(const stdfs::path& root, std::uint64_t number, const Intent& intent) {
     const stdfs::path den = den_of(root);
     const stdfs::path entry = stdfs::path{std::to_string(number)};

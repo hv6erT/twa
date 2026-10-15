@@ -94,4 +94,6 @@ void journaled(Journal& into, const codecs::Json& codec, const talcite::Bytes& b
 
 [[nodiscard]] std::vector<std::filesystem::path> touched_by(const Entry& entry);
 
+[[nodiscard]] std::vector<Entry> entries_after(const std::filesystem::path& root, const codecs::Json& codec, std::uint64_t after);
+
 }

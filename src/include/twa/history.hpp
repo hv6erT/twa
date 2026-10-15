@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -68,7 +69,27 @@ struct Brought {
     friend bool operator==(const Brought&, const Brought&) = default;
 };
 
-using Step = std::variant<Made, Moved, Wrote, Trashed, Seen, Brought>;
+struct Approval {
+    enum class Way : std::uint8_t { follows, stays, revoked };
+
+    Way way = Way::follows;
+    std::string source{};
+    std::string id{};
+    Card card{};
+
+    friend bool operator==(const Approval&, const Approval&) = default;
+};
+
+struct Approved {
+    std::string print;
+    std::filesystem::path at;
+    std::optional<Approval> before{};
+    std::optional<Approval> after{};
+
+    friend bool operator==(const Approved&, const Approved&) = default;
+};
+
+using Step = std::variant<Made, Moved, Wrote, Trashed, Seen, Brought, Approved>;
 
 enum class Cause : std::uint8_t { tidy, undo, redo, drop, outside, sync };
 

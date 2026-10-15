@@ -234,6 +234,26 @@ talcite::Promise<Inventory> surveyed(std::filesystem::path root) {
     return talcite::fs::walk(root).then([root](const std::vector<talcite::fs::Entry>& found) { return counted(root, found); });
 }
 
+// The entries numbered above `after`, oldest first, read on the calling thread, which must be one of
+// the pool. An open entry comes back settled by the disk, as it would be if its execution stopped
+// now; a damaged one is skipped and its file left untouched. Nothing is written.
+std::vector<Entry> entries_after(const std::filesystem::path& root, const codecs::Json& codec, std::uint64_t after) {
+    std::vector<Entry> made;
+
+    for (const auto& [number, when] : numbered(root)) {
+        if (number <= after) continue;
+
+        std::optional<Entry> got = header_at(root, codec, number);
+
+        if (!got) continue;
+
+        if (got->finished) made.push_back(std::move(*got));
+        else made.push_back(settled(journal_at(root, codec, std::move(*got)), root, Settling::all));
+    }
+
+    return made;
+}
+
 // --- History -------------------------------------------------------------------------------------
 
 // The state shared by copies of a history: entry numbers are handed out under the lock, so that two
@@ -389,20 +409,7 @@ const codecs::Json& History::codec() const { return kept_->codec; }
 talcite::Promise<std::vector<Entry>> History::entries() const {
     const std::shared_ptr<Held> held = kept_;
 
-    return talcite::run(talcite::io(), [held]() -> std::vector<Entry> {
-        std::vector<Entry> made;
-
-        for (const auto& [number, when] : numbered(held->root)) {
-            std::optional<Entry> got = header_at(held->root, held->codec, number);
-
-            if (!got) continue;
-
-            if (got->finished) made.push_back(std::move(*got));
-            else made.push_back(settled(journal_at(held->root, held->codec, std::move(*got)), held->root, Settling::all));
-        }
-
-        return made;
-    });
+    return talcite::run(talcite::io(), [held] { return entries_after(held->root, held->codec, 0); });
 }
 
 // Opens an entry for an execution. The number is claimed on the disk, not in memory: two twa

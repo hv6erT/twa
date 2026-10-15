@@ -306,7 +306,8 @@ talcite::Promise<Outcome> brought(Context on, Brought step) {
 }
 
 // The kind-specific work of one step; a `Seen` step has nothing to carry out and is missed as
-// refused, as is an NFO without a card to write from.
+// refused, as is an NFO without a card to write from. An approval changes nothing on the disk: the
+// step in the entry is the approval, so it comes about as it is.
 talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::optional<std::vector<Card>> cards) {
     if (const auto* one = std::get_if<Made>(&step)) return made(on, *one);
 
@@ -321,6 +322,8 @@ talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::
     }
 
     if (const auto* one = std::get_if<Brought>(&step)) return brought(on, *one);
+
+    if (const auto* one = std::get_if<Approved>(&step)) return talcite::ready(came(*one));
 
     return talcite::ready(amiss(std::get<Seen>(step).at, Amiss::refused));
 }

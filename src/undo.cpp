@@ -9,6 +9,7 @@
 #include <variant>
 #include <vector>
 
+#include "approvals.hpp"
 #include "clocks.hpp"
 #include "den.hpp"
 #include "future.hpp"
@@ -83,8 +84,10 @@ bool swept_away(const History& history, const Entry& entry, std::string_view kin
 // Undoes one step: the placement that reverses it and its standing, plus the clash if there is one;
 // nothing for a step that has no reverse (`Seen`). A step that would be undone, while its file has
 // another size or write time than the step left (rewritten by a media server, swapped by hand, or
-// a history copied from another library), is marked altered; a step without a trace never is.
-std::optional<Undone> undone(const History& history, const Entry& entry, const Step& step, const Future& future) {
+// a history copied from another library), is marked altered; a step without a trace never is. The
+// approvals in force today (`ledger`) say what an approval goes back from.
+std::optional<Undone> undone(const History& history, const Entry& entry, const Step& step, const Future& future,
+                             const Ledger& ledger) {
     std::error_code why;
 
     const auto stands = [&history, &why, &future](const stdfs::path& relative) {
@@ -187,6 +190,32 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
         return made;
     }
 
+    // An approval goes back to the one in force before it. When the ledger already holds that one,
+    // there is nothing to undo; when it holds neither (a later entry approved the item anew), the
+    // person decides, as for a file changed since the entry.
+    if (const auto* one = std::get_if<Approved>(&step)) {
+        Undone made;
+        made.placement.from = one->at;
+        made.placement.to = one->at;
+
+        const Approval* now = ledger.find(one->print);
+
+        const auto holds = [now](const std::optional<Approval>& wanted) { return now != nullptr ? wanted && *now == *wanted : !wanted; };
+
+        if (holds(one->before)) {
+            made.placement.standing = Standing::tidy;
+
+            return made;
+        }
+
+        made.placement.steps.push_back(
+            Approved{one->print, one->at, now != nullptr ? std::optional{*now} : std::nullopt, one->before});
+        made.placement.standing = Standing::certain;
+        made.altered = !holds(one->after);
+
+        return made;
+    }
+
     if (const auto* one = std::get_if<Made>(&step)) {
         Undone made;
         made.placement.from = one->at;
@@ -216,9 +245,10 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
 // placement is tidy; when it is nowhere, it is unknown, and when the trash period took it away, it
 // says so. `Made` goes to the trash (execution takes it only when empty, and it comes after moving
 // out what was in it), and `Trashed` comes back from that entry's trash. `Wrote` drops the NFO twa
-// created, or brings back the version kept before completing it; `Seen` has no reverse at all. An
-// entry without placement boundaries, such as one from outside twa, gets one placement per step. An
-// unfinished entry is undone the same way.
+// created, or brings back the version kept before completing it; `Approved` brings back the
+// approval in force before it; `Seen` has no reverse at all. An entry without placement boundaries,
+// such as one from outside twa, gets one placement per step. An unfinished entry is undone the same
+// way.
 //
 // A placement of several steps: its "from" and "to" are the move of the placement itself (the
 // film's folder or the video alone; in an undo entry the last of the moves, in any other the
@@ -229,6 +259,8 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
 // everything has already come back.
 talcite::Promise<Plan> reversed(History history, Entry entry) {
     return talcite::run(talcite::io(), [history = std::move(history), entry = std::move(entry)]() -> Plan {
+        const Ledger ledger = ledgered(history.root(), history.codec()).whole;
+
         Plan made;
         made.library.root = history.root();
         made.cause = Cause::undo;
@@ -255,7 +287,7 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
             bool any = false;
 
             for (std::size_t at = upto; at > from; --at) {
-                std::optional<Undone> one = undone(history, entry, entry.steps[at - 1], future);
+                std::optional<Undone> one = undone(history, entry, entry.steps[at - 1], future, ledger);
 
                 if (!one) continue;
 

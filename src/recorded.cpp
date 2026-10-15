@@ -71,7 +71,8 @@ const shelf::Seen* Recorded::seen(std::size_t item) const {
 // An item put together from its steps, as the plan window would show it: its place is the move of
 // the item itself (in an undo entry the last of its moves, in other entries the first; moves into
 // or out of twa's own folder, where the trash lives, do not count). A drop in and a mailbox sync
-// take the folder they made as the item's place.
+// take the folder they made as the item's place; an item that was only approved, the place where it
+// was approved.
 shelf::Placement Recorded::placement(std::size_t item) const {
     const shelf::Entry& one = *entry_;
     const std::size_t from = starts_[item];
@@ -92,6 +93,13 @@ shelf::Placement Recorded::placement(std::size_t item) const {
 
     if (one.cause == shelf::Cause::drop || one.cause == shelf::Cause::sync)
         if (const auto* built = std::get_if<shelf::Made>(&one.steps[from])) made.to = built->at;
+
+    // An item that was only approved stays where it was approved.
+    for (std::size_t at = from; at < upto && made.from.empty() && made.to.empty(); ++at)
+        if (const auto* approved = std::get_if<shelf::Approved>(&one.steps[at])) {
+            made.from = approved->at;
+            made.to = approved->at;
+        }
 
     return made;
 }

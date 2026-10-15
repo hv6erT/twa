@@ -1,0 +1,483 @@
+#include "twa/plan.hpp"
+
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <variant>
+#include <vector>
+
+#include "talcite/fs.hpp"
+#include "twa/codecs.hpp"
+#include "twa/history.hpp"
+
+#include "approvals.hpp"
+#include "clocks.hpp"
+#include "recorded.hpp"
+
+#include "proving.hpp"
+#include "stage.hpp"
+
+// What the person approved, and the prints by which twa knows a file again (approvals.cpp). An
+// approval is a step of the library history, so undo and redo take it back and bring it again with
+// the moves of its entry; the ledger is the history folded, kept in .twa/approvals.json. Everything
+// runs on the pool, so the trials wait on the promises directly (`get`).
+
+using namespace twa::shelf;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// A path from a UTF-8 string.
+stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
+
+// Writes a file under the root, creating its folders, and returns its path.
+stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
+    const stdfs::path where = root / pathed(relative);
+
+    std::error_code why;
+
+    stdfs::create_directories(where.parent_path(), why);
+
+    std::ofstream{where, std::ios::binary} << content;
+
+    return where;
+}
+
+// A film library in the Jellyfin layout at the root.
+Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
+
+// The history of the library at the root.
+History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
+
+// An approval to follow a film from TMDB.
+Approval following(const std::string& title, int year, const std::string& id) {
+    Approval made;
+    made.source = "tmdb";
+    made.id = id;
+    made.card.identity.kind = Kind::movie;
+    made.card.identity.title = title;
+    made.card.identity.years.from = year;
+
+    return made;
+}
+
+// A plan of one certain item at `at` whose only step is an approval.
+Plan approving(const stdfs::path& root, const stdfs::path& at, Approved step) {
+    Plan made;
+    made.library = film(root);
+
+    Placement one;
+    one.from = at;
+    one.to = at;
+    one.standing = Standing::certain;
+    one.steps.push_back(std::move(step));
+
+    made.placements.push_back(std::move(one));
+
+    return made;
+}
+
+// The approval in force for a print, as the ledger of the library tells it now.
+std::optional<Approval> held(const stdfs::path& root, const std::string& print) {
+    const Ledger ledger = ledgered(root, twa::codecs::json()).whole;
+
+    const Approval* found = ledger.find(print);
+
+    return found != nullptr ? std::optional{*found} : std::nullopt;
+}
+
+// Sets a file's change time a given number of seconds after the epoch, so that two writes within
+// one second still differ.
+void touched(const stdfs::path& where, std::int64_t at) {
+    std::error_code why;
+
+    stdfs::last_write_time(where, stdfs::file_time_type{std::chrono::seconds{at}}, why);
+}
+
+// A file's change time in seconds since the epoch, as twa's files keep it.
+std::int64_t epoch(const stdfs::path& where) {
+    std::error_code why;
+
+    return twa::clocked(stdfs::last_write_time(where, why)).time_since_epoch().count();
+}
+
+}
+
+// A print belongs to the bytes, not to the name: a file moved and renamed keeps it, another content
+// of the same size changes it. A large file is printed by its ends, so a change in its middle keeps
+// the print; that is the price of not reading whole films.
+TRIAL("Approval: a print follows the bytes of a file, by its ends when it is large") {
+    const stdfs::path root = nooked("twa-odcisk");
+
+    const stdfs::path small = put(root, "a/Heat.1995.mkv", "film");
+    const std::optional<std::string> first = printed(small);
+
+    ought(first.has_value());
+    ought(first->starts_with("4-"));
+
+    std::error_code why;
+
+    stdfs::create_directories(root / "b", why);
+    stdfs::rename(small, root / "b" / "Heat (1995).mkv", why);
+
+    same(printed(root / "b" / "Heat (1995).mkv"), first);
+
+    put(root, "b/Heat (1995).mkv", "flim");
+
+    ought(printed(root / "b" / "Heat (1995).mkv") != first);
+
+    std::string big(300 * 1024, 'a');
+
+    put(root, "big.mkv", big);
+
+    const std::optional<std::string> whole = printed(root / "big.mkv");
+
+    big[150 * 1024] = 'b';
+    put(root, "big.mkv", big);
+
+    same(printed(root / "big.mkv"), whole);
+
+    big[10] = 'b';
+    put(root, "big.mkv", big);
+
+    ought(printed(root / "big.mkv") != whole);
+
+    big[big.size() - 10] = 'b';
+    put(root, "big.mkv", big);
+
+    ought(printed(root / "big.mkv") != whole);
+
+    ought(!printed(root / "missing.mkv").has_value());
+}
+
+// The file that stands for an item: the file itself; in a folder its first film in byte order,
+// never a hidden file or bonus material; the film of the first disc; a disc image; the first track
+// of an album; and in a series the first episode of its first season. The folder itself never.
+TRIAL("Approval: the principal file of an item") {
+    const stdfs::path root = nooked("twa-glowny");
+
+    put(root, "Heat.1995.mkv");
+    same(principal(root, pathed("Heat.1995.mkv")), std::optional{root / "Heat.1995.mkv"});
+
+    put(root, "Alien (1979)/._Alien.mkv");
+    put(root, "Alien (1979)/Alien-trailer.mkv");
+    put(root, "Alien (1979)/b.mkv");
+    put(root, "Alien (1979)/a.mkv");
+    same(principal(root, pathed("Alien (1979)")), std::optional{root / "Alien (1979)" / "a.mkv"});
+
+    put(root, "Ran (1985)/CD2/ran.avi");
+    put(root, "Ran (1985)/CD1/ran.avi");
+    same(principal(root, pathed("Ran (1985)")), std::optional{root / "Ran (1985)" / "CD1" / "ran.avi"});
+
+    put(root, "Lalka (1968)/VIDEO_TS/VTS_01_1.VOB");
+    same(principal(root, pathed("Lalka (1968)")), std::optional{root / "Lalka (1968)" / "VIDEO_TS"});
+
+    put(root, "Pink Floyd - The Wall/02 Thin Ice.flac");
+    put(root, "Pink Floyd - The Wall/01 In the Flesh.flac");
+    put(root, "Pink Floyd - The Wall/folder.jpg");
+    same(principal(root, pathed("Pink Floyd - The Wall")), std::optional{root / "Pink Floyd - The Wall" / "01 In the Flesh.flac"});
+
+    put(root, "Dark (2017)/Season 2/Dark S02E01.mkv");
+    put(root, "Dark (2017)/Season 1/Dark S01E02.mkv");
+    put(root, "Dark (2017)/Season 1/Dark S01E01.mkv");
+    put(root, "Dark (2017)/Extras/Dark - making of.mkv");
+    same(principal(root, pathed("Dark (2017)")), std::optional{root / "Dark (2017)" / "Season 1" / "Dark S01E01.mkv"});
+
+    put(root, "Empty/poster.jpg");
+    ought(!principal(root, pathed("Empty")).has_value());
+    ought(!principal(root, pathed("Nowhere")).has_value());
+}
+
+// The prints of the items are kept under the path of the principal file with its size and change
+// time, and a file that changed neither is not read again: here its bytes changed behind twa's back
+// while its size and time stayed, and the kept print still answers. A changed time reads it anew.
+// What nobody asked about drops out when the prints are written; a look that must not write (the
+// lens) takes only what is kept.
+TRIAL("Approval: prints are kept by size and change time, and only the asked ones are written") {
+    const stdfs::path root = nooked("twa-odciski");
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    const stdfs::path heat = put(root, "Heat (1995)/Heat (1995).mkv", "film");
+    const stdfs::path alien = put(root, "Alien.1979.mkv", "obcy");
+
+    touched(heat, 1'000'000);
+    touched(alien, 1'000'000);
+
+    Prints prints = Prints::recalled(root, codec);
+
+    ought(!prints.known(root, pathed("Heat (1995)")).has_value());
+
+    const std::optional<std::string> first = prints.of(root, pathed("Heat (1995)"));
+
+    ought(first.has_value());
+    ought(prints.of(root, pathed("Alien.1979.mkv")).has_value());
+    ought(prints.changed());
+
+    prints.kept(root, codec).get();
+
+    Prints again = Prints::recalled(root, codec);
+
+    same(again.known(root, pathed("Heat (1995)")), first);
+    ought(!again.changed());
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "flim");
+    touched(heat, 1'000'000);
+
+    same(again.of(root, pathed("Heat (1995)")), first);
+    ought(!again.changed());
+
+    touched(heat, 1'000'005);
+
+    const std::optional<std::string> second = again.of(root, pathed("Heat (1995)"));
+
+    ought(second.has_value());
+    ought(second != first);
+    ought(again.changed());
+
+    again.kept(root, codec).get();
+
+    const Prints last = Prints::recalled(root, codec);
+
+    same(last.known(root, pathed("Heat (1995)")), second);
+    ought(!last.known(root, pathed("Alien.1979.mkv")).has_value());
+}
+
+// An approval reads back from its JSON form as it was written, in each of its ways; one that follows
+// something without a title, a source or a known kind, or one of an unknown way, is none.
+TRIAL("Approval: an approval reads back from its JSON form, a broken one is none") {
+    Approval film = following("Heat", 1995, "949");
+
+    film.card.identity.years.to = 1996;
+    film.card.description.set(Trait::original, std::string{"Heat"});
+    film.card.description.set(Trait::ids, std::map<std::string, std::string>{{"imdb", "tt0113277"}, {"tmdb", "949"}});
+
+    same(approval_from(approval_value(film)), std::optional{film});
+
+    Approval album;
+    album.source = "musicbrainz";
+    album.id = "f5093c06";
+    album.card.identity.kind = Kind::album;
+    album.card.identity.title = "The Wall";
+    album.card.identity.by = "Pink Floyd";
+
+    same(approval_from(approval_value(album)), std::optional{album});
+
+    for (const Approval::Way way : {Approval::Way::stays, Approval::Way::revoked}) {
+        Approval one;
+        one.way = way;
+
+        same(approval_from(approval_value(one)), std::optional{one});
+    }
+
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    const auto decoded = [&codec](const std::string& text) { return codec.decoded(talcite::bytes(text)); };
+
+    ought(!approval_from(decoded(R"({"way":"follows","source":"tmdb","id":"949","kind":"movie"})")).has_value());
+    ought(!approval_from(decoded(R"({"way":"follows","id":"949","kind":"movie","title":"Heat"})")).has_value());
+    ought(!approval_from(decoded(R"({"way":"follows","source":"tmdb","id":"949","kind":"film","title":"Heat"})")).has_value());
+    ought(!approval_from(decoded(R"({"way":"maybe"})")).has_value());
+    ought(!approval_from(decoded(R"({"title":"Heat"})")).has_value());
+
+    same(candidate_of(film).card, film.card);
+    same(approval_of(candidate_of(film)), film);
+}
+
+// An approval carried out is a step of the entry; the ledger folds the history and keeps the fold
+// of the finished entries in its cache, with the number of the last one. An entry still open (here:
+// one whose execution stopped in the middle) counts for the ledger, but stays out of the cache,
+// since it may still be adding approvals. Its approval without an outcome did not happen: an
+// approval leaves nothing on the disk to tell otherwise.
+TRIAL("Approval: the history folds into the ledger, and the cache holds only finished entries") {
+    const stdfs::path root = nooked("twa-ksiega");
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "film");
+
+    History history = chronicle(root);
+
+    ought(!held(root, "4-heat").has_value());
+
+    const Approval heat = following("Heat", 1995, "949");
+
+    const Entry entry = carried(history, approving(root, pathed("Heat (1995)"), Approved{"4-heat", pathed("Heat (1995)"), std::nullopt, heat}))
+                            .get()
+                            .value();
+
+    same(entry.steps.size(), std::size_t{1});
+    ought(std::holds_alternative<Approved>(entry.steps.front()));
+    same(history.entries().get().back().steps, entry.steps);
+
+    same(held(root, "4-heat"), std::optional{heat});
+
+    Ledgered first = ledgered(root, codec);
+
+    ought(first.settled.has_value());
+    same(first.settled->through, entry.number);
+
+    ledger_kept(root, *first.settled, codec).get();
+
+    const Ledgered cached = ledgered(root, codec);
+
+    ought(!cached.settled.has_value());
+    same(cached.whole.find("4-heat") != nullptr, true);
+
+    Approval stays;
+    stays.way = Approval::Way::stays;
+
+    {
+        History::Writing writing = history
+                                       .opened(Cause::tidy, std::nullopt,
+                                               {{Approved{"5-alien", pathed("Alien"), std::nullopt, stays}},
+                                                {Approved{"6-ran", pathed("Ran"), std::nullopt, stays}}})
+                                       .get();
+
+        writing.started(0).get();
+        writing.done({0, 0}, Approved{"5-alien", pathed("Alien"), std::nullopt, stays}).get();
+        writing.started(1).get();
+    }
+
+    const Ledgered open = ledgered(root, codec);
+
+    ought(open.whole.find("5-alien") != nullptr);
+    ought(open.whole.find("6-ran") == nullptr);
+    ought(open.whole.find("4-heat") != nullptr);
+    ought(!open.settled.has_value());
+}
+
+// Undoing an entry takes its approvals back to what was in force before, and undoing the undo
+// brings them again; an approval already back is in order. An execution learns what an approval
+// replaces from the ledger when its entry opens, whatever the plan said. When a later entry
+// approved the item anew, undoing the older approval is the person's decision (doubtful, as a file
+// changed since the entry), and done anyway it goes back from what is in force now.
+TRIAL("Approval: undo takes an approval back, redo brings it again, a later approval makes it doubtful") {
+    const stdfs::path root = nooked("twa-cofniecie-zatwierdzenia");
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "film");
+
+    History history = chronicle(root);
+
+    const Approval heat = following("Heat", 1995, "949");
+    const Approval other = following("Heat", 1986, "11134");
+
+    const Entry entry = carried(history, approving(root, pathed("Heat (1995)"), Approved{"4-heat", pathed("Heat (1995)"), std::nullopt, heat}))
+                            .get()
+                            .value();
+
+    const Plan back = reversed(history, entry).get();
+
+    same(back.placements.size(), std::size_t{1});
+    same(back.placements.front().standing, Standing::certain);
+    same(back.placements.front().from, pathed("Heat (1995)"));
+
+    const Entry undone = carried(history, back).get().value();
+
+    ought(!held(root, "4-heat").has_value());
+    same(reversed(history, entry).get().placements.front().standing, Standing::tidy);
+
+    carried(history, reversed(history, undone).get()).get();
+
+    same(held(root, "4-heat"), std::optional{heat});
+
+    const Entry later = carried(history, approving(root, pathed("Heat (1995)"), Approved{"4-heat", pathed("Heat (1995)"), std::nullopt, other}))
+                            .get()
+                            .value();
+
+    ought(later.missed.empty());
+    same(std::get<Approved>(later.steps.front()).before, std::optional{heat});
+
+    Plan stale = reversed(history, entry).get();
+
+    same(stale.placements.front().standing, Standing::doubtful);
+    same(stale.placements.front().doubts, std::vector<Doubt>{Doubt::altered});
+
+    stale.placements.front().standing = Standing::certain;
+
+    const Entry forced = carried(history, stale).get().value();
+
+    const auto* step = std::get_if<Approved>(&forced.steps.front());
+
+    ought(step != nullptr);
+    same(step->before, std::optional{other});
+    ought(!step->after.has_value());
+    ought(!held(root, "4-heat").has_value());
+}
+
+// The choices made in the plan window before approvals existed, kept in the match memory, become
+// approvals when the library has no ledger yet: the chosen candidate of a file that is still the
+// same. "None of them" names nothing to approve, a file changed since the choice is another file,
+// and a candidate the memory no longer holds cannot be followed: those wait for the person again.
+TRIAL("Approval: the choices of the match memory become approvals once") {
+    const stdfs::path root = nooked("twa-przejecie");
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    const std::string at = std::to_string(epoch(put(root, "Heat.1995.mkv", "film")));
+    const std::string alien = std::to_string(epoch(put(root, "Alien (1979)/alien.mkv", "obcy")));
+    const std::string before = std::to_string(epoch(put(root, "Ran.mkv", "ran")) - 1);
+    const std::string lalka = std::to_string(epoch(put(root, "Lalka.mkv", "lalka")));
+
+    put(root, ".twa/matches.json", R"j({"version": 1, "entries": {
+        "Heat.1995.mkv": {"size": 4, "written": )j" + at + R"j(, "asked": 1, "chosen": "tmdb:949",
+                          "candidates": [{"source": "tmdb", "id": "11134", "kind": "movie", "title": "Heat", "year": 1986},
+                                         {"source": "tmdb", "id": "949", "kind": "movie", "title": "Gorączka", "year": 1995,
+                                          "original": "Heat"}]},
+        "Alien (1979)": {"size": 4, "written": )j" + alien + R"j(, "asked": 1, "chosen": "",
+                         "candidates": [{"source": "tmdb", "id": "348", "kind": "movie", "title": "Alien", "year": 1979}]},
+        "Ran.mkv": {"size": 3, "written": )j" + before + R"j(, "asked": 1, "chosen": "tmdb:11645",
+                    "candidates": [{"source": "tmdb", "id": "11645", "kind": "movie", "title": "Ran", "year": 1985}]},
+        "Lalka.mkv": {"size": 5, "written": )j" + lalka + R"j(, "asked": 1, "chosen": "tmdb:1",
+                      "candidates": [{"source": "tmdb", "id": "2", "kind": "movie", "title": "Lalka", "year": 1968}]}
+    }})j");
+
+    Prints prints = Prints::recalled(root, codec);
+
+    const Ledgered got = ledgered(root, codec, prints);
+
+    ought(got.settled.has_value());
+    same(got.whole.approvals.size(), std::size_t{1});
+
+    const std::optional<std::string> print = prints.of(root, pathed("Heat.1995.mkv"));
+
+    ought(print.has_value());
+
+    const Approval* heat = got.whole.find(*print);
+
+    ought(heat != nullptr);
+    same(heat->id, std::string{"949"});
+    same(heat->card.identity.title, std::string{"Gorączka"});
+    same(heat->card.identity.years.from, std::optional{1995});
+    same(*heat->card.description.get<std::string>(Trait::original), std::string{"Heat"});
+
+    ledger_kept(root, *got.settled, codec).get();
+
+    put(root, ".twa/matches.json", R"({"version": 1, "entries": {}})");
+
+    Prints later = Prints::recalled(root, codec);
+
+    same(ledgered(root, codec, later).whole.approvals.size(), std::size_t{1});
+}
+
+// The history window shows an item that was only approved where it stood, as the plan window shows
+// an item that stays.
+TRIAL("Approval: the history window places an approved item where it stood") {
+    Entry entry;
+    entry.cause = Cause::tidy;
+    entry.steps.push_back(Approved{"4-heat", pathed("Heat (1995)"), std::nullopt, following("Heat", 1995, "949")});
+    entry.starts.push_back(0);
+
+    const twa::ui::Recorded read{entry};
+
+    same(read.size(), std::size_t{1});
+
+    const Placement made = read.placement(0);
+
+    same(made.from, pathed("Heat (1995)"));
+    same(made.to, pathed("Heat (1995)"));
+    same(read.files(0).size(), std::size_t{1});
+}

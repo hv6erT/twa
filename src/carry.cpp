@@ -18,6 +18,7 @@
 
 #include "talcite/fs.hpp"
 
+#include "approvals.hpp"
 #include "den.hpp"
 #include "pathtree.hpp"
 #include "steps.hpp"
@@ -96,15 +97,15 @@ talcite::Promise<void> pruned(std::vector<std::pair<stdfs::path, stdfs::path>> m
     }
 }
 
-// The execution itself. First abandoned entries are closed, so that nothing counted below stands
-// on an entry nobody will finish; then the library is walked once, for the changes made outside
-// twa, and the trash is swept when its day has come. Then the certain placements, one by one, in
-// an entry opened with the intents of all their steps. The first missed step ends its placement,
-// because the steps inside a folder already refer to its new place; what came about stays in the
-// entry and can be undone. After a tidy-up placement the folders it emptied go to the trash, each
-// clutter file and folder as a step added to the placement. Abort stops before the next placement.
-// At the end the entry is closed, as aborted after an Abort, and the inventory takes in what it
-// touched. When no placement started, there is no entry.
+// The execution itself. First abandoned entries are closed, so that nothing counted below stands on
+// an entry nobody will finish; then the library is walked once, for the changes made outside twa,
+// and the trash is swept when its day has come. Approvals learn what they replace. Then the certain
+// placements, one by one, in an entry opened with the intents of all their steps. The first missed
+// step ends its placement, because the steps inside a folder already refer to its new place; what
+// came about stays in the entry and can be undone. After a tidy-up placement the folders it emptied
+// go to the trash, each clutter file and folder as a step added to the placement. Abort stops
+// before the next placement. At the end the entry is closed, as aborted after an Abort, and the
+// inventory takes in what it touched. When no placement started, there is no entry.
 talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
     try {
         if (run->tally->halted.load()) co_return std::nullopt;
@@ -140,7 +141,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
             }
         }
 
-        const std::vector<Placement>& places = run->plan.placements;
+        std::vector<Placement>& places = run->plan.placements;
 
         std::vector<std::size_t> chosen;
 
@@ -148,6 +149,27 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
             if (places[at].standing == Standing::certain) chosen.push_back(at);
 
         if (chosen.empty() || run->tally->halted.load()) co_return std::nullopt;
+
+        // An approval replaces the one in force when the entry opens, read from the ledger now, so
+        // that undoing brings back exactly what this execution replaced, whatever the plan saw.
+        const bool approving = std::any_of(chosen.begin(), chosen.end(), [&places](std::size_t at) {
+            return std::any_of(places[at].steps.begin(), places[at].steps.end(),
+                               [](const Step& step) { return std::holds_alternative<Approved>(step); });
+        });
+
+        if (approving) {
+            const Ledger now = co_await talcite::run(talcite::io(), [root = run->history.root(), codec = run->history.codec()] {
+                return ledgered(root, codec).whole;
+            });
+
+            for (const std::size_t at : chosen)
+                for (Step& step : places[at].steps)
+                    if (auto* one = std::get_if<Approved>(&step)) {
+                        const Approval* found = now.find(one->print);
+
+                        one->before = found != nullptr ? std::optional{*found} : std::nullopt;
+                    }
+        }
 
         std::vector<std::vector<Step>> planned;
 
