@@ -619,7 +619,7 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
 
 // Matching in the sources, then the plan window, shared by tidying up and drop-in. The items to
 // confirm go to the sources; the plan window comes up at once with the plan as it stands and a bar
-// telling how many answers have come. Abort finishes after the questions in flight and the window
+// telling how many answers have come. Abort lets go of the questions in flight and the window
 // shows the plan with what has arrived. Tidying up whose certain items go by themselves does not
 // know before the answers whether a window is wanted at all, so it waits in a window with a bar of
 // its own. Without sources there are no questions, only the memory of choices from

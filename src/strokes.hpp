@@ -42,9 +42,10 @@ void penned(EditScreen& one);
 
 void legended(EditScreen& one);
 
-[[nodiscard]] bool struck(EditScreen& one, const talcite::ui::KeyEvent& what);
+[[nodiscard]] bool struck(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what);
 
-[[nodiscard]] bool chorded(EditScreen& one, const talcite::ui::KeyEvent& what, std::optional<talcite::ui::Key>& waiting);
+[[nodiscard]] bool chorded(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what,
+                           std::optional<talcite::ui::Key>& waiting);
 
 void clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys);
 

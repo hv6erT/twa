@@ -103,6 +103,8 @@ struct Tally {
 
     void halt();
 
+    [[nodiscard]] talcite::Promise<void> abortable(talcite::Promise<void> work);
+
     [[nodiscard]] double share() const;
 
     [[nodiscard]] talcite::Promise<void> quiet() const;
@@ -112,6 +114,9 @@ private:
     talcite::SharedPromise<void> now_;
     std::optional<talcite::Settle<void>> stopping_;
     talcite::SharedPromise<void> working_;
+    struct Halting;
+
+    std::shared_ptr<Halting> halting_;
 };
 
 struct Search {

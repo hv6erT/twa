@@ -295,6 +295,10 @@ constexpr std::array<std::string_view, 8> editions{
     {"directors", "director's", "theatrical", "ultimate", "special", "collectors", "collector's", "anniversary"}};
 constexpr std::array<std::string_view, 3> editioned{{"cut", "edition", "version"}};
 
+// The release tags that name a cut of the film, not its picture, sound or source: these make an
+// edition in Plex's sense.
+constexpr std::array<std::string_view, 6> cuts{{"extended", "unrated", "remastered", "uncut", "uncensored", "film-edited"}};
+
 // Whether the token is a release tag from `released`, alone or with a group after a dash.
 bool tailing(std::string_view token) {
     const std::string low = lowered(std::string{token});
@@ -346,6 +350,40 @@ bool dotted(std::string_view name) {
 // name starts. It is exported because a suffix after a dash (-short) following such a tag is the
 // release group.
 bool tagged(std::string_view token) { return tailing(token); }
+
+// A piece of a file name taken from elsewhere (a version label from an old name), spelled so that
+// every system keeps it (`spelled`) and shortened so that, with `spare` bytes of the rest of the
+// name, the whole stays within the limit of a name.
+std::string fitted(std::string_view given, std::size_t spare) { return shortened(spelled(given), spare); }
+
+// Whether the token names a picture resolution (1080p, 2160p, 4K), the usual mark of a version.
+bool resolution(std::string_view token) {
+    static constexpr std::array<std::string_view, 8> resolutions{"480p",  "576p",  "720p", "1080p",
+                                                                 "1080i", "2160p", "4k",   "uhd"};
+
+    const std::string low = lowered(std::string{token});
+
+    return std::find(resolutions.begin(), resolutions.end(), low) != resolutions.end();
+}
+
+// Whether a version label is an edition in Plex's sense ({edition-Director's Cut}): a cut of its
+// own, which Plex shows apart. A resolution (1080p, also "1080p HDR"), another release tag (BluRay,
+// WEB-DL; `cuts` are editions) or a bare number ("2", as twa numbers a second copy) is not: Plex
+// takes such a file, "Heat (1995) - 1080p.mkv", as another version of the same film.
+bool edition(std::string_view label) {
+    const std::string_view first = label.substr(0, label.find(' '));
+
+    if (first.empty()) return false;
+
+    if (std::all_of(first.begin(), first.end(), [](char sign) { return sign >= '0' && sign <= '9'; }) && first == label)
+        return false;
+
+    if (resolution(first)) return false;
+
+    const std::string low = lowered(std::string{first});
+
+    return !tailing(first) || std::find(cuts.begin(), cuts.end(), low) != cuts.end();
+}
 
 // Parses a scene-style name: "The.Matrix.1999.1080p.BluRay.x264-GRP", "Heat_1995_DVDRip",
 // "Alien 1979 Directors Cut 720p", "Dyrygent. 1979. Film-edited". Dots are spaces when they are

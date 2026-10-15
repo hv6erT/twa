@@ -309,6 +309,21 @@ TRIAL("Music plan: an artist folder in a different letter case keeps its own spe
          std::string{"pink floyd/Animals (1977)"});
 }
 
+// Inside the artist folder the album folder may stand under another spelling too: on a share seen
+// from Windows "the wall (1979)" and "The Wall (1979)" are one folder, so moving another album there
+// would make a second folder beside it on a case-sensitive disk. It is a clash instead.
+TRIAL("Music plan: an album folder that stands inside the artist under another spelling is taken") {
+    const stdfs::path root = nooked("twa-l12d-pisownia-albumu");
+
+    put(root, "Pink Floyd/the wall (1979)/notes.txt", "notatki");
+    put(root, "Nowy folder/a.mp3", tagged("The Wall", "Pink Floyd", "1/1", "A"));
+
+    const Plan plan = drawn(music(root));
+
+    same(slashed(at(plan, "Nowy folder").to), std::string{"Pink Floyd/The Wall (1979)"});
+    same(static_cast<int>(at(plan, "Nowy folder").standing), static_cast<int>(Standing::clashing));
+}
+
 TRIAL("Music plan: a file named after the artist is not the artist's folder") {
     const stdfs::path root = nooked("twa-l12d-plik-wykonawcy");
 

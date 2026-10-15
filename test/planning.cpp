@@ -1084,6 +1084,37 @@ TRIAL("Plan: the version label follows the layout, companions follow their versi
     ought(plan(film(back, Layout::plex)).placements.front().steps.empty());
 }
 
+// A resolution is not a Plex edition: Plex takes "Heat (1995) - 1080p.mkv" as another version of
+// the same film, so the label stays after a hyphen in Plex too, and an earlier {edition-1080p} goes
+// back to it; an edition proper still becomes {edition-...}.
+TRIAL("Plan: in Plex a resolution stays a version, not an edition") {
+    const stdfs::path root = nooked("twa-plan-plex-rozdzielczosc");
+
+    put(root, "Heat (1995)/Heat (1995).mkv");
+    put(root, "Heat (1995)/Heat (1995) - 1080p.mkv");
+    put(root, "Heat (1995)/Heat (1995) - 2.mkv");
+
+    ought(plan(film(root, Layout::plex)).placements.front().steps.empty());
+
+    const stdfs::path back = nooked("twa-plan-plex-rozdzielczosc-wstecz");
+
+    put(back, "Heat (1995)/Heat (1995).mkv");
+    put(back, "Heat (1995)/Heat (1995) {edition-2160p}.mkv");
+
+    same(told(at(plan(film(back, Layout::plex)), "Heat (1995)")->steps),
+         std::string{"Heat (1995)/Heat (1995) {edition-2160p}.mkv -> Heat (1995)/Heat (1995) - 2160p.mkv"});
+
+    // A source tag is a version too; a cut named by a tag (Extended) is an edition.
+    const stdfs::path tags = nooked("twa-plan-plex-znaczniki");
+
+    put(tags, "Heat (1995)/Heat (1995).mkv");
+    put(tags, "Heat (1995)/Heat (1995) - BluRay.mkv");
+    put(tags, "Heat (1995)/Heat (1995) - Extended.mkv");
+
+    same(told(at(plan(film(tags, Layout::plex)), "Heat (1995)")->steps),
+         std::string{"Heat (1995)/Heat (1995) - Extended.mkv -> Heat (1995)/Heat (1995) {edition-Extended}.mkv"});
+}
+
 // A messy folder with versions: the base is the folder's name (every version starts with it, as
 // Jellyfin requires), so the folder and both versions get names from the layout, and the label stays.
 TRIAL("Plan: versions in a badly named folder go together under the layout name") {
@@ -1999,4 +2030,20 @@ TRIAL("Planning: the renames inside a folder that moves are checked against its 
     const Plan made = plan(film(root));
 
     same(at(made, "Heat.1995.1080p")->standing, Standing::clashing);
+}
+
+// A hard link, as Radarr makes them, under the exact name a rename aims at is the same file but an
+// entry of its own: the rename would meet it, so it is a clash, not the item renamed onto itself.
+TRIAL("Planning: a hard link under the target's name is a clash") {
+    const stdfs::path root = nooked("twa-plan-twarde-dowiazanie");
+
+    put(root, "Heat.1995.1080p/Heat.1995.1080p.mkv");
+    put(root, "Heat.1995.1080p/Heat.1995.1080p.srt");
+
+    std::error_code why;
+
+    stdfs::create_hard_link(root / "Heat.1995.1080p/Heat.1995.1080p.srt", root / "Heat.1995.1080p/Heat (1995).srt", why);
+
+    ought(!why);
+    same(at(plan(film(root)), "Heat.1995.1080p")->standing, Standing::clashing);
 }

@@ -1,5 +1,6 @@
 #include "twa/plandialog.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <filesystem>
@@ -262,15 +263,22 @@ public:
     // Suits every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
-    // Counts the call and holds the answer until `released`.
+    // Counts the call and holds the answer until `released`. A question let go of hears it, as the
+    // questions of a real source do, and ends without an answer.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         calls.fetch_add(1);
 
         auto [made, settle] = talcite::promised<std::vector<Candidate>>();
 
+        auto kept = std::make_shared<talcite::Settle<std::vector<Candidate>>>(std::move(settle));
+
+        talcite::Hook heard = kept->stop().when([weak = std::weak_ptr{kept}] {
+            if (const auto one = weak.lock()) (void)one->fail("The question was let go of.");
+        });
+
         const std::lock_guard<std::mutex> held{guard_};
 
-        waiting_.push_back(std::move(settle));
+        waiting_.push_back(Asked{std::move(kept), std::move(heard)});
 
         return std::move(made);
     }
@@ -284,12 +292,13 @@ public:
     [[nodiscard]] std::size_t parked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
-        return waiting_.size();
+        return static_cast<std::size_t>(
+            std::count_if(waiting_.begin(), waiting_.end(), [](const Asked& one) { return !one.settle->settled(); }));
     }
 
     // Answers every held query with an empty list.
     void released() {
-        std::vector<talcite::Settle<std::vector<Candidate>>> going;
+        std::vector<Asked> going;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -297,14 +306,19 @@ public:
             going.swap(waiting_);
         }
 
-        for (auto& one : going) (void)one.value(std::vector<Candidate>{});
+        for (Asked& one : going) (void)one.settle->value(std::vector<Candidate>{});
     }
 
     std::atomic<int> calls{0};
 
 private:
+    struct Asked {
+        std::shared_ptr<talcite::Settle<std::vector<Candidate>>> settle;
+        talcite::Hook heard;
+    };
+
     mutable std::mutex guard_;
-    std::vector<talcite::Settle<std::vector<Candidate>>> waiting_;
+    std::vector<Asked> waiting_;
 };
 
 // A fake that throws at once instead of returning a promise; that is what a programmer's error in
@@ -636,8 +650,8 @@ TRIAL("Plan: undo says where the thing goes back to, even with a candidate in th
 
 // Matching in the plan window: it comes up at once with the plan as it stands, the items waiting
 // for a decision say they wait for the sources, and a bar above the list says how many have come.
-// Abort ends after the queries in flight (four at a time; the fifth item never goes to the
-// source), and the window shows the plan with what has arrived, to choose from.
+// Abort ends at once, without waiting for the queries in flight (four at a time; the fifth item
+// never goes to the source), and the window shows the plan with what has arrived, to choose from.
 TRIAL("Tidy up: matching shows in the plan window with a bar, and Abort gives the plan with what has come") {
     twa::Settings settings;
 
@@ -667,13 +681,7 @@ TRIAL("Tidy up: matching shows in the plan window with a bar, and Abort gives th
 
     ought(pressed(one, U'A'));
 
-    // A query in flight runs to the end; aborting does not leave it without an answer.
-    settled(loop, 10);
-
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Matching"));
-
-    source->released();
-
+    // The queries still parked at the source do not hold the plan back.
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 5 of 5"); }));
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
@@ -682,7 +690,16 @@ TRIAL("Tidy up: matching shows in the plan window with a bar, and Abort gives th
     ought(!anywhere(plan, "asking the sources"));
     ought(button(*one.modals()->current(), "Abort") == nullptr);
     same(source->calls.load(), 4);
+
+    // The questions were let go of before the plan came: none is left waiting for an answer, and
+    // answering them now changes nothing.
     same(source->parked(), std::size_t{0});
+
+    source->released();
+    settled(loop, 10);
+
+    same(source->calls.load(), 4);
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 5 of 5"));
 
     one.modals()->close();
 

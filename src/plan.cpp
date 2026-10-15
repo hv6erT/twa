@@ -168,7 +168,9 @@ stdfs::path renamed(const stdfs::path& companion, const stdfs::path& video, cons
 
 // Whether the target is taken by something other than the source itself. "The same" is decided by
 // the file system (equivalent), not by the text: on Windows "heat (1995)" and "Heat (1995)" are one
-// folder, and a change of case alone is not a clash.
+// folder, and a change of case alone is not a clash. Equivalent is not enough, though: a hard link
+// (as Radarr makes them) under the target's exact name is the same file but an entry of its own,
+// which the move would meet, so it is a clash, as the move itself decides.
 bool occupied(const stdfs::path& root, const stdfs::path& from, const stdfs::path& to) {
     std::error_code why;
 
@@ -176,7 +178,14 @@ bool occupied(const stdfs::path& root, const stdfs::path& from, const stdfs::pat
 
     if (!stdfs::exists(there, why)) return false;
 
-    return !stdfs::equivalent(root / from, there, why);
+    if (!stdfs::equivalent(root / from, there, why)) return true;
+
+    if ((root / from).lexically_normal() == there.lexically_normal()) return false;
+
+    for (const stdfs::directory_entry& one : stdfs::directory_iterator{there.parent_path(), why})
+        if (one.path().filename() == there.filename()) return true;
+
+    return false;
 }
 
 namespace {
@@ -204,10 +213,12 @@ std::string marked_file(const std::string& wanted, const stdfs::path& video) {
 
 // The name of an item's video according to the layout. A film without a label or part gets the
 // layout's name with the source's marks. A version carries its label the way the layout's server
-// reads it: {edition-...} in Plex, after a hyphen everywhere else (Jellyfin, Emby, Kodi, no system),
-// with the identifiers before it, as in Jellyfin's examples. A part is " - partN" in every layout,
-// because all four servers read that form. A version with parts keeps its name (nothing): neither
-// Plex nor Jellyfin says how to write the two together.
+// reads it: an edition as {edition-...} in Plex, and every other label (a resolution, a release tag,
+// a number; `edition`) and every label in the other layouts (Jellyfin, Emby, Kodi, no system) after
+// a hyphen, with the identifiers before it, as in Jellyfin's examples. A part is " - partN" in every
+// layout, because all four servers read that form. A version with parts keeps its name (nothing):
+// neither Plex nor Jellyfin says how to write the two together; so does a version whose label has
+// no room left in the name, since without it the name would be the film's own.
 std::optional<std::string> member_name(const Member& one, const Identity& identity, const Library& on) {
     const std::string ending = text(one.video.extension());
 
@@ -220,7 +231,16 @@ std::optional<std::string> member_name(const Member& one, const Identity& identi
 
     if (one.part) return stem + " - part" + std::to_string(*one.part) + ending;
 
-    return on.layout == Layout::plex ? stem + " {edition-" + one.label + "}" + ending : stem + " - " + one.label + ending;
+    // The label comes from the old name, as it was written there: spelled for every system and cut
+    // to what the name has room for.
+    const bool plex = on.layout == Layout::plex && edition(one.label);
+    const std::string before = plex ? " {edition-" : " - ";
+    const std::string after = plex ? "}" : "";
+    const std::string label = fitted(one.label, stem.size() + before.size() + after.size() + ending.size());
+
+    if (label.empty()) return std::nullopt;
+
+    return stem + before + label + after + ending;
 }
 
 // --- Extras by layout ----------------------------------------------------------------------------
@@ -1178,10 +1198,8 @@ std::string labelled(const stdfs::path& video) {
         if (at > from) tokens.push_back(name.substr(from, at - from));
     }
 
-    static constexpr std::array<std::string_view, 8> resolutions{"480p", "576p", "720p", "1080p", "1080i", "2160p", "4k", "uhd"};
-
     for (const std::string& one : tokens)
-        if (std::find(resolutions.begin(), resolutions.end(), lowered(one)) != resolutions.end()) return one;
+        if (resolution(one)) return one;
 
     // A tag with its release group after a dash (x264-GRP) gives the tag alone.
     for (std::size_t at = 1; at < tokens.size(); ++at)
@@ -1635,30 +1653,42 @@ void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh) {
 
     // A target that stands on disk under another spelling ("heat (1995)" for "Heat (1995)") is taken
     // too: a case-sensitive disk keeps both side by side, but a share seen from Windows or macOS, and
-    // the media server, take them for one name. Targets right under the root, which is where films
-    // go, are checked against one listing of it; the item itself, renamed only in case, is no clash.
-    // The root is listed only when an item that is asked about needs it.
-    std::optional<Folder> listing;
+    // the media server, take them for one name. So is a target whose folder stands under another
+    // spelling ("the beatles" for "The Beatles/Abbey Road"), since the move would make a second
+    // folder beside it. Each level of the target is checked against one listing of the folder it lies
+    // in, read once for all the items aimed there; the item itself, renamed only in case, is no clash.
+    // A folder is listed only when an item that is asked about needs it.
+    std::map<stdfs::path, Folder> listings;
 
-    const auto spelled_otherwise = [&listing, &root](const Placement& one) {
-        if (one.to.empty() || std::next(one.to.begin()) != one.to.end()) return false;
+    const auto spelled_otherwise = [&listings, &root](const Placement& one) {
+        stdfs::path parent;
 
-        if (!listing) listing = listed(root);
+        for (const stdfs::path& part : one.to) {
+            auto found = listings.find(parent);
 
-        const Folder& top = *listing;
-        const std::string key = unicode::caseless(text(one.to));
+            if (found == listings.end()) found = listings.emplace(parent, listed(root / parent)).first;
 
-        auto at = std::lower_bound(top.lows.begin(), top.lows.end(), key,
-                                   [&top](std::size_t which, const std::string& wanted) { return top.all[which].low < wanted; });
+            const Folder& around = found->second;
+            const std::string key = unicode::caseless(text(part));
 
-        for (; at != top.lows.end() && top.all[*at].low == key; ++at) {
-            const Listed& there = top.all[*at];
+            auto at = std::lower_bound(around.lows.begin(), around.lows.end(), key,
+                                       [&around](std::size_t which, const std::string& wanted) { return around.all[which].low < wanted; });
 
-            std::error_code why;
+            bool exact = false;
 
-            if (there.path.filename() == one.to || stdfs::equivalent(there.path, root / one.from, why)) continue;
+            for (; at != around.lows.end() && around.all[*at].low == key; ++at) {
+                const Listed& there = around.all[*at];
 
-            return true;
+                std::error_code why;
+
+                if (there.path.filename() == part) exact = true;
+                else if (!stdfs::equivalent(there.path, root / one.from, why)) return true;
+            }
+
+            // Nothing deeper stands where this level does not.
+            if (!exact) return false;
+
+            parent /= part;
         }
 
         return false;

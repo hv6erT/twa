@@ -1153,7 +1153,9 @@ const shelf::Item* Panel::placed(const stdfs::path& where) const {
 
 // The size of a container that arrived after the scan (`Panels::Scales`), matched by path as in
 // `item()`. The table caches the rows it showed, so it rereads them and the size column shows the
-// new size.
+// new size, but only when the row is in view: two thousand film folders weighed one after another
+// would otherwise reread the whole page two thousand times, mostly for rows nobody sees. A row
+// scrolled into view later is read anew anyway.
 void Panel::weighed(const stdfs::path& item, std::uintmax_t size) {
     const auto found = placed_.find(item);
 
@@ -1161,7 +1163,15 @@ void Panel::weighed(const stdfs::path& item, std::uintmax_t size) {
 
     items_[found->second].size = size;
 
-    table_->refresh();
+    const std::size_t top = table_->first();
+    const std::size_t end = std::min(entries_.size(), top + table_->shown());
+
+    for (std::size_t at = top; at < end; ++at)
+        if (entries_[at].where == item) {
+            table_->refresh();
+
+            break;
+        }
 
     // The size of the entry under the cursor is news for the preview next to the panel (Info shows
     // it).

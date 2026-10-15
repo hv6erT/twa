@@ -217,13 +217,20 @@ public:
     // This fake serves every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
-    // Parks the answer until `released`.
+    // Parks the answer until `released`. A question let go of hears it, as the questions of a real
+    // source do, and ends without an answer.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
         auto [made, settle] = talcite::promised<std::vector<Candidate>>();
 
+        auto kept = std::make_shared<talcite::Settle<std::vector<Candidate>>>(std::move(settle));
+
+        talcite::Hook heard = kept->stop().when([weak = std::weak_ptr{kept}] {
+            if (const auto one = weak.lock()) (void)one->fail("The question was let go of.");
+        });
+
         const std::lock_guard<std::mutex> held{guard_};
 
-        waiting_.push_back(std::move(settle));
+        waiting_.push_back(Asked{std::move(kept), std::move(heard)});
 
         return std::move(made);
     }
@@ -237,12 +244,13 @@ public:
     [[nodiscard]] std::size_t parked() const {
         const std::lock_guard<std::mutex> held{guard_};
 
-        return waiting_.size();
+        return static_cast<std::size_t>(
+            std::count_if(waiting_.begin(), waiting_.end(), [](const Asked& one) { return !one.settle->settled(); }));
     }
 
     // Answers every parked question with an empty list.
     void released() {
-        std::vector<talcite::Settle<std::vector<Candidate>>> going;
+        std::vector<Asked> going;
 
         {
             const std::lock_guard<std::mutex> held{guard_};
@@ -250,12 +258,17 @@ public:
             going.swap(waiting_);
         }
 
-        for (auto& one : going) (void)one.value(std::vector<Candidate>{});
+        for (Asked& one : going) (void)one.settle->value(std::vector<Candidate>{});
     }
 
 private:
+    struct Asked {
+        std::shared_ptr<talcite::Settle<std::vector<Candidate>>> settle;
+        talcite::Hook heard;
+    };
+
     mutable std::mutex guard_;
-    std::vector<talcite::Settle<std::vector<Candidate>>> waiting_;
+    std::vector<Asked> waiting_;
 };
 
 // The fake source whose details carry a running time by candidate id; it counts the details asked.
@@ -1086,6 +1099,43 @@ TRIAL("Matching: at most four items in flight at once") {
     ought(over->load());
 }
 
+// Abort while the sources are being asked does not wait for their answers: the questions in flight
+// are let go of, and the run ends with what it has, though no answer ever comes.
+TRIAL("Matching: Abort ends the run without waiting for the questions in flight") {
+    const stdfs::path root = nooked("twa-dopasowanie-przerwa-w-locie");
+
+    for (const std::string name : {"a", "b", "c", "d", "e", "f"}) put(root, "film" + name + ".mkv");
+
+    const auto source = std::make_shared<Parked>();
+
+    Search search;
+
+    search.sources.push_back(talcite::Seam<Source>{source});
+
+    const auto tally = std::make_shared<Tally>();
+    const auto over = std::make_shared<std::atomic<bool>>(false);
+
+    talcite::Promise<void> going =
+        matched(plan(film(root)), search, twa::codecs::json(), tally).then([over](const Plan&) { over->store(true); });
+
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+
+    while (source->parked() < 4 && std::chrono::steady_clock::now() < until)
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+
+    same(source->parked(), std::size_t{4});
+
+    tally->halt();
+
+    while (!over->load() && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds{5});
+
+    ought(over->load());
+    ought(tally->done.load() < std::size_t{6});
+
+    // The run ended only once the questions it let go of had truly stopped.
+    same(source->parked(), std::size_t{0});
+}
+
 TRIAL("Matching: a folder with a film follows the candidate whole, and the cache knows the film inside") {
     const stdfs::path root = nooked("twa-dopasowanie-katalog");
 
@@ -1111,6 +1161,34 @@ TRIAL("Matching: a folder with a film follows the candidate whole, and the cache
     (void)hunted(film(root), again);
 
     same(again->calls.load(), 1);
+}
+
+// A film on discs is marked by the first disc's film, not by its folder, whose time changes when a
+// poster or an NFO is written into it: writing one keeps the remembered answer.
+TRIAL("Cache: a film on discs keeps its memory when its folder gets a poster") {
+    const stdfs::path root = nooked("twa-pamiec-plyty");
+
+    put(root, "solaris.2002/CD1/solaris-a.avi");
+    put(root, "solaris.2002/CD2/solaris-b.avi");
+
+    const auto first = std::make_shared<Scripted>(table());
+
+    (void)hunted(film(root), first);
+
+    ought(first->calls.load() > 0);
+
+    std::error_code why;
+
+    const stdfs::path folder = root / "solaris.2002";
+
+    put(root, "solaris.2002/poster.jpg");
+    stdfs::last_write_time(folder, stdfs::last_write_time(folder, why) + std::chrono::hours{48}, why);
+
+    const auto again = std::make_shared<Scripted>(table());
+
+    (void)hunted(film(root), again);
+
+    same(again->calls.load(), 0);
 }
 
 TRIAL("Cache: a changed time with the same size asks too") {

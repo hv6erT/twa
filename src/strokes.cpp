@@ -281,9 +281,7 @@ void legended(EditScreen& one) {
 // A key outside the bar: an action from the settings, unless the key belongs to the bar. The bar
 // takes its own keys (a plain F1 to F10 that holds a field); taking them here as well would do the
 // action twice. An open window lets no key through to here: its curtain swallows what it leaves.
-bool struck(EditScreen& one, const talcite::ui::KeyEvent& what) {
-    const Keys<Deed> keys = Keys<Deed>::read(one.settings());
-
+bool struck(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what) {
     const std::optional<Deed> deed = keys.struck(what.key());
 
     if (!deed.has_value()) return false;
@@ -302,9 +300,8 @@ bool struck(EditScreen& one, const talcite::ui::KeyEvent& what) {
 // the next key belongs to the chord, not to the text, which would take a letter. The chord lasts one
 // key: its second key does the action, any other key just abandons it. With a window open there is
 // no chord: the window has its own keys. True when the key was the chord's.
-bool chorded(EditScreen& one, const talcite::ui::KeyEvent& what, std::optional<talcite::ui::Key>& waiting) {
-    const Keys<Deed> keys = Keys<Deed>::read(one.settings());
-
+bool chorded(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what,
+             std::optional<talcite::ui::Key>& waiting) {
     if (waiting.has_value()) {
         const talcite::ui::Key prefix = *waiting;
 

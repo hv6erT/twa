@@ -304,26 +304,121 @@ talcite::Promise<void> Tally::quiet() const {
     return working_ ? working_.view() : talcite::ready();
 }
 
+// The works that Abort cuts short (`abortable`), each waiting for it under a number of its own. A
+// work that ends by itself takes its wait out again; Abort settles all that remain, and a work that
+// comes after it is cut short at once. The works hold it only weakly, so one that ends after its
+// tally has gone takes nothing out of a tally that is not there.
+struct Tally::Halting {
+    std::mutex guard;
+    bool halted = false;
+    std::uint64_t next = 0;
+    std::map<std::uint64_t, talcite::Settle<void>> waiting;
+};
+
 // Abort: no further item starts, and the operation running now (a film being copied in) is
 // cancelled, so the window does not wait for the rest of a copy of several gigabytes. talcite leaves
-// no half-written target; the step counts as missed. The operation is let go of outside the lock:
-// it was the last to want it, and dropping it cancels it.
+// no half-written target; the step counts as missed. The works asked about now (`abortable`) are cut
+// short. What the tally held is let go of and settled outside the locks: the operation was the last
+// to want it, and dropping it cancels it.
 void Tally::halt() {
     halted.store(true);
 
     talcite::SharedPromise<void> running;
     std::optional<talcite::Settle<void>> stopping;
+    std::shared_ptr<Halting> halting;
 
     {
         const std::lock_guard<std::mutex> held{guard_};
 
         running = std::move(now_);
         stopping = std::move(stopping_);
+        halting = halting_;
 
         stopping_.reset();
     }
 
+    std::map<std::uint64_t, talcite::Settle<void>> waiting;
+
+    if (halting) {
+        const std::lock_guard<std::mutex> held{halting->guard};
+
+        halting->halted = true;
+        waiting.swap(halting->waiting);
+    }
+
     if (stopping) (void)stopping->fail(aborted());
+
+    for (auto& [which, one] : waiting) (void)one.value();
+}
+
+// The work, cut short when Abort comes: it ends as the work does, or on Abort, when the work is let
+// go of, which cancels it, the questions to the sources in flight and their waits for a retry
+// included. Without it, Abort would wait for the item being asked about, which may still ask a
+// source several times, each with retries after one, two, four seconds and more. Either way the
+// promise ends only when the work has truly stopped (`finally`): a callback of the work already
+// running, or an answer being delivered just then, still writes into what the caller reads next.
+// Abort that has already come cuts the work short at once.
+talcite::Promise<void> Tally::abortable(talcite::Promise<void> work) {
+    std::shared_ptr<Halting> halting;
+
+    {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        // Abort may have come before there was anything to cut short; `halt` sets `halted` before it
+        // takes the lock, so a tally made after it knows.
+        if (!halting_) {
+            halting_ = std::make_shared<Halting>();
+            halting_->halted = halted.load();
+        }
+
+        halting = halting_;
+    }
+
+    auto [ended, ending] = talcite::promised<void>();
+    auto [halted_now, halts] = talcite::promised<void>();
+
+    talcite::Promise<void> watched = std::move(work).finally([ending = std::move(ending)]() mutable { (void)ending.value(); });
+
+    std::optional<std::uint64_t> which;
+
+    {
+        const std::lock_guard<std::mutex> held{halting->guard};
+
+        if (!halting->halted) {
+            which = halting->next++;
+            halting->waiting.emplace(*which, std::move(halts));
+        }
+    }
+
+    if (!which) (void)halts.value();
+
+    std::vector<talcite::Promise<void>> either;
+
+    either.push_back(std::move(watched));
+    either.push_back(std::move(halted_now));
+
+    // The wait for Abort is taken out once the race is over, whoever won it, and settled outside the
+    // lock, as Abort does.
+    return talcite::race(std::move(either))
+        .outcome()
+        .then([ended = std::move(ended), weak = std::weak_ptr<Halting>{halting}, which](talcite::Outcome<void> how) mutable {
+            if (const std::shared_ptr<Halting> halting = weak.lock(); halting && which) {
+                std::optional<talcite::Settle<void>> gone;
+
+                {
+                    const std::lock_guard<std::mutex> held{halting->guard};
+
+                    if (const auto found = halting->waiting.find(*which); found != halting->waiting.end()) {
+                        gone.emplace(std::move(found->second));
+                        halting->waiting.erase(found);
+                    }
+                }
+
+                if (gone) (void)gone->value();
+            }
+
+            return std::move(ended).then([how = std::move(how)]() { how.value(); });
+        });
 }
 
 // The done share of the placement being carried out now, between 0 and 1, or 0 when none runs.

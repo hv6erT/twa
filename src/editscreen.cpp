@@ -87,9 +87,13 @@ struct EditScreen::Held {
     // The first key of a chord of two steps while the screen waits for the second (`chorded`).
     std::optional<talcite::ui::Key> waiting;
 
-    // Keeps the owning screen, the settings and the shared clipboard.
+    // The editor's keys from the settings, read once and again when the options change (`tune`),
+    // not at every key: reading parses every chord and checks them against each other.
+    Keys<Deed> keys;
+
+    // Keeps the owning screen, the settings and the shared clipboard, and reads the keys.
     Held(EditScreen& given, const Settings& read, talcite::Seam<talcite::Clipboard> kept)
-        : owner(given), settings(read), clipboard(std::move(kept)) {}
+        : owner(given), settings(read), clipboard(std::move(kept)), keys(Keys<Deed>::read(read)) {}
 
     // The way of saving from `editor.save`; the file window does not know the settings, so it is
     // given the way.
@@ -364,7 +368,8 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
 
     // Keys outside the bar come from the table of actions, with one handler on top of the screen
     // instead of a separate one on the sheet of every window.
-    (void)held.top->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) { return struck(*this, what); });
+    (void)held.top->on<talcite::ui::KeyEvent>(
+        [this](talcite::ui::KeyEvent& what) { return struck(*this, kept_->keys, what); });
 
     (void)held.opened();
 
@@ -401,7 +406,7 @@ const std::shared_ptr<talcite::ui::Modals>& EditScreen::modals() const { return 
 const Settings& EditScreen::settings() const { return kept_->settings; }
 
 // The keys the screen takes before the focus: a chord of two steps from the settings (`chorded`).
-bool EditScreen::foresee(talcite::ui::KeyEvent& what) { return chorded(*this, what, kept_->waiting); }
+bool EditScreen::foresee(talcite::ui::KeyEvent& what) { return chorded(*this, kept_->keys, what, kept_->waiting); }
 
 // After the options are confirmed: the skin from the program (the same one the panels wear, so the
 // editor does not read it) and what the screen takes from the settings: menus dropping down on F9,
@@ -411,6 +416,8 @@ bool EditScreen::foresee(talcite::ui::KeyEvent& what) { return chorded(*this, wh
 // nothing and asking would mean remembering the language code.
 void EditScreen::tune(const talcite::ui::Skin& worn) {
     skin(worn);
+
+    kept_->keys = Keys<Deed>::read(kept_->settings);
 
     kept_->menubar->clear();
     penned(*this);

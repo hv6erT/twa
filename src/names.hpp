@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -51,6 +52,12 @@ struct Numbered {
 [[nodiscard]] std::optional<Named> scened(std::string_view given);
 
 [[nodiscard]] bool tagged(std::string_view token);
+
+[[nodiscard]] bool resolution(std::string_view token);
+
+[[nodiscard]] bool edition(std::string_view label);
+
+[[nodiscard]] std::string fitted(std::string_view given, std::size_t spare);
 
 [[nodiscard]] std::optional<int> seasoned(std::string_view given, const Convention& how);
 

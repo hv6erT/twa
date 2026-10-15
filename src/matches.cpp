@@ -72,8 +72,8 @@ std::int64_t seconds(std::chrono::system_clock::time_point when) {
 }
 
 // The identifying mark of a file: the size and change time of the video. A folder speaks through
-// the film inside it (the only one, since a folder with several films is not an item), and a folder
-// without a film through itself.
+// the film inside it (the only one, since a folder with several films is not an item), a film on
+// discs through its first disc, and a folder with none of these through itself.
 struct Stamp {
     std::int64_t size = 0;
     std::int64_t written = 0;
@@ -83,19 +83,41 @@ struct Stamp {
 
 // The mark of the item at `from` under `root`; nothing when the file cannot be inspected. A folder
 // is marked by its first film in byte order of the names, not in the order the system lists them,
-// which may change, and never by a hidden file ("._Heat.mkv" from macOS).
+// which may change, and never by a hidden file ("._Heat.mkv" from macOS). A folder with no film of
+// its own (a film on discs in CD1 and CD2, a disc image as VIDEO_TS, BDMV or an .iso) is marked by
+// the first disc's film or by the image, never by the folder itself: its time changes whenever a
+// poster or an NFO is written into it, and the remembered choice would be lost each time.
 std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
     std::error_code why;
 
     stdfs::path at = root / from;
 
     if (stdfs::is_directory(at, why)) {
-        std::optional<stdfs::path> first;
+        // The first film and the first disc image in byte order, both from one reading of the folder.
+        const auto before = [](const stdfs::path& one, const std::optional<stdfs::path>& best) {
+            return !best || talcite::fs::to_string(one.filename()) < talcite::fs::to_string(best->filename());
+        };
 
-        for (const stdfs::directory_entry& one : stdfs::directory_iterator{at, why})
-            if (one.is_regular_file(why) && !unseen(one.path()) && media(one.path()) == Media::video && !extra(one.path()) &&
-                (!first || talcite::fs::to_string(one.path().filename()) < talcite::fs::to_string(first->filename())))
+        std::optional<stdfs::path> first;
+        std::optional<stdfs::path> image;
+
+        for (const stdfs::directory_entry& one : stdfs::directory_iterator{at, why}) {
+            if (unseen(one.path())) continue;
+
+            const bool folder = one.is_directory(why);
+
+            if (!folder && one.is_regular_file(why) && media(one.path()) == Media::video && !extra(one.path()) &&
+                before(one.path(), first))
                 first = one.path();
+
+            if (disc_image(talcite::fs::to_string(one.path().filename()), folder) && before(one.path(), image)) image = one.path();
+        }
+
+        if (!first) {
+            if (const std::vector<Disc> found = discs(at); !found.empty()) first = found.front().video;
+        }
+
+        if (!first) first = image;
 
         if (first) at = *first;
     }
@@ -722,9 +744,9 @@ std::optional<talcite::Promise<void>> next(const Held& hunt) {
 }
 
 // One pump: takes the next item and, when its questions are done, takes the next one again, until
-// the queue runs dry or Abort comes.
+// the queue runs dry or Abort comes; Abort cuts the item being asked about short (`abortable`).
 talcite::Promise<void> pumped(Held hunt) {
-    while (std::optional<talcite::Promise<void>> unit = next(hunt)) co_await std::move(*unit);
+    while (std::optional<talcite::Promise<void>> unit = next(hunt)) co_await hunt->tally->abortable(std::move(*unit));
 }
 
 // The end of the run, on the pool: scoring, choice, new places, collisions of the whole plan, and

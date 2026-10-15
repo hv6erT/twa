@@ -287,9 +287,10 @@ std::optional<talcite::Promise<void>> next(const Held& ready) {
         .then([tally] { tally->done.fetch_add(1); });
 }
 
-// Runs items one after another in one lane, until halted or until all items are taken.
+// Runs items one after another in one lane, until halted or until all items are taken; Abort cuts
+// the item in flight short (`abortable`).
 talcite::Promise<void> pumped(Held ready) {
-    while (std::optional<talcite::Promise<void>> unit = next(ready)) co_await std::move(*unit);
+    while (std::optional<talcite::Promise<void>> unit = next(ready)) co_await ready->tally->abortable(std::move(*unit));
 }
 
 // Sweeps away the leftovers of an execution that did not finish. What cannot be removed stays until

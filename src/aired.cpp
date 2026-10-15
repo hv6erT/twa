@@ -327,11 +327,13 @@ talcite::Promise<void> asked(const Held& run, const Work& work) {
 }
 
 // Asks the questions from `at` onwards, one at a time, counting progress in the tally, until the
-// end or until the tally is halted.
+// end or until the tally is halted; Abort cuts the question in flight short (`abortable`).
 talcite::Promise<void> worked(const Held& run, std::size_t at) {
     if (at >= run->works.size() || run->tally->halted.load()) return talcite::ready();
 
-    return asked(run, run->works[at]).then([run, at] {
+    return run->tally->abortable(asked(run, run->works[at])).then([run, at] {
+        if (run->tally->halted.load()) return talcite::ready();
+
         run->tally->done.fetch_add(1);
 
         return worked(run, at + 1);
