@@ -21,6 +21,8 @@ struct Findings {
 
 void settle(const Library& on, Plan& plan, std::optional<std::size_t> fresh = std::nullopt);
 
+[[nodiscard]] talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::shared_ptr<Reckoning> kept);
+
 [[nodiscard]] talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally = {});
 
 struct Listed {

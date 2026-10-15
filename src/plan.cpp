@@ -2,14 +2,18 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <system_error>
 #include <tuple>
@@ -41,6 +45,55 @@ namespace stdfs = std::filesystem;
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
 }
+
+// What the plan of a film library remembers between two plannings of it, for the lens
+// (`reckoned`): the drawing of every entry of the root (`Drawing`) with the print of the disk it was
+// drawn from (`Print`), and the drawing of the loose files of the root with theirs. An entry whose
+// print is the same is not drawn again; the rest of the plan (the places of loose films, series,
+// copies, standings) is put together anew every time, from the drawings. Another library, or
+// another layout, starts empty.
+struct Reckoning {
+    struct Stamp {
+        stdfs::path at;
+        stdfs::file_time_type changed{};
+        std::optional<std::uintmax_t> size;
+
+        friend bool operator==(const Stamp&, const Stamp&) = default;
+    };
+
+    struct Print {
+        std::vector<Stamp> stamps;
+        bool settled = false;
+
+        friend bool operator==(const Print&, const Print&) = default;
+    };
+
+    struct Pending {
+        std::vector<Member> members;
+        Recognition known;
+    };
+
+    struct Drawing {
+        std::vector<Placement> placements;
+        std::vector<Pending> pending;
+        std::optional<Folder> around;
+        std::vector<Serial> serials;
+        std::map<stdfs::path, std::vector<stdfs::path>> filmed;
+    };
+
+    struct Kept {
+        Print print;
+        Drawing drawing;
+    };
+
+    std::mutex guard;
+    std::vector<std::map<std::string, std::string>> library;
+    std::map<stdfs::path, Kept> folders;
+    std::optional<Kept> loose;
+
+    std::mutex asked;
+    std::vector<stdfs::path> forgotten;
+};
 
 // A film is a video that is not an extra: a trailer and a sample travel with the film but are not
 // films. Nor is a hidden or system file: "._Heat.mkv", which macOS leaves next to every file on an
@@ -1898,132 +1951,132 @@ Placement redrawn(const Library& on, Placement given) {
 
 namespace {
 
-// Draws the tidying plan of the library from the disk: every film or album found, recognized,
-// placed and settled.
-Plan drawn(const Library& on, const codecs::Readers& readers) {
+// What one entry of the root of a film library gives the plan, drawn on its own (`Reckoning::Drawing`):
+// its items, the series things it holds, which `gathered` assembles with those of the other entries,
+// and the videos of each item by its source, for `duplicated`. A film placed as loose films are, one
+// of a bag or loose in the root, is only recognized here (`Reckoning::Pending`), with the listing it
+// lies in for a bag (`around`): its place depends on what stands at its target, another entry of
+// the root, so `loose` places it at every planning (`assembled`). The rest of what an entry gives
+// depends on that entry alone, so it can be drawn apart and remembered apart. The loose files of the
+// root are drawn together, as one entry, since versions and parts of a loose film lie side by side.
+using Drawing = Reckoning::Drawing;
+
+// The videos of a film, as the members give them; a loose file without members is its own video.
+std::vector<stdfs::path> videos_of(const stdfs::path& video, const std::vector<Member>& members) {
+    std::vector<stdfs::path> made;
+
+    for (const Member& member : members) made.push_back(member.video);
+
+    std::error_code why;
+
+    if (made.empty() && stdfs::is_regular_file(video, why)) made.push_back(video);
+
+    return made;
+}
+
+// One film into the drawing: recognized, and placed when it is a film folder, or an unknown item
+// when nothing recognizes it. A film placed as a loose one waits in `pending`. The plan knows a bag
+// (a folder with several films) for what it is, so the recognition does not work it out anew for
+// each film inside.
+void considered(const Library& on, const codecs::Readers& readers, const stdfs::path& video, bool folder,
+                const std::vector<Member>& members, const Folder& around, bool bagged, Drawing& into) {
+    const stdfs::path root = on.root;
+    const std::optional<Recognition> known = recognition(video, on, readers, bagged);
+
+    if (!known) {
+        Placement one;
+        one.from = video.lexically_relative(root);
+
+        into.filmed[one.from] = videos_of(video, members);
+        into.placements.push_back(std::move(one));
+
+        return;
+    }
+
+    if (known->identity.kind != Kind::movie) return;
+
+    if (!folder) {
+        into.filmed[members.front().video.lexically_relative(root)] = videos_of(video, members);
+        into.pending.push_back(Reckoning::Pending{members, *known});
+
+        return;
+    }
+
+    Placement one = boxed(root, video, members, around, known->identity, on);
+
+    one.recognition = known;
+
+    // The one video file of a film is where matching reads its running time; a film of several
+    // versions or parts has no single running time to compare.
+    if (members.size() == 1) one.content = members.front().video;
+
+    into.filmed[one.from] = videos_of(video, members);
+    into.placements.push_back(std::move(one));
+}
+
+// A folder in the root, with its listing `inner`: a series thing, a bag of films, a film on discs in
+// subfolders, or a film.
+Drawing drawn_folder(const Library& on, const codecs::Readers& readers, const Listed& one, const Folder& inner) {
     const stdfs::path root = on.root;
 
-    Plan made;
-    made.library = on;
+    Drawing made;
 
-    // Music has its own items, albums, and shares nothing with films except the standings. They come
-    // in the order of the folder listings, level by level, so they need no sorting.
-    if (on.realm == Realm::music) {
-        made.placements = albums(on, readers);
+    if (serialish(inner, on))
+        if (std::optional<Serial> found = serial(one.path, on)) {
+            made.serials.push_back(std::move(*found));
 
-        settle(on, made);
+            return made;
+        }
+
+    // Versions and parts of one film are one film; a bag is several films.
+    const std::vector<Group> groups = grouped(films_in(inner), text(one.path.filename()));
+
+    if (groups.size() >= 2) {
+        for (const Group& group : groups) considered(on, readers, group.members.front().video, false, group.members, inner, true, made);
+
+        made.around = inner;
 
         return made;
     }
 
-    // The videos of each film item by its source, for `duplicated`.
-    std::map<stdfs::path, std::vector<stdfs::path>> filmed;
+    // No film in the folder itself: perhaps discs in subfolders.
+    if (groups.empty())
+        if (const std::vector<Disc> found = discs(one.path); !found.empty()) {
+            const std::optional<Recognition> known = recognition(one.path, on, readers, false);
 
-    // The videos of a film, as the members give them; a loose file without members is its own video.
-    const auto videos = [](const stdfs::path& video, const std::vector<Member>& members) {
-        std::vector<stdfs::path> made;
+            if (!known) {
+                Placement unknown;
+                unknown.from = one.path.lexically_relative(root);
 
-        for (const Member& member : members) made.push_back(member.video);
+                made.placements.push_back(std::move(unknown));
+            } else if (known->identity.kind == Kind::movie) {
+                Placement placement = disced(root, one.path, found, known->identity, on);
 
-        std::error_code why;
+                placement.recognition = known;
 
-        if (made.empty() && stdfs::is_regular_file(video, why)) made.push_back(video);
-
-        return made;
-    };
-
-    // The plan knows a bag (a folder with several films) for what it is, so the recognition does not
-    // work it out anew for each film inside.
-    const auto consider = [&](const stdfs::path& video, bool folder, const std::vector<Member>& members,
-                              const Folder& around, bool bagged) {
-        const std::optional<Recognition> known = recognition(video, on, readers, bagged);
-
-        if (!known) {
-            Placement one;
-            one.from = video.lexically_relative(root);
-
-            filmed[one.from] = videos(video, members);
-            made.placements.push_back(std::move(one));
-
-            return;
-        }
-
-        if (known->identity.kind != Kind::movie) return;
-
-        Placement one = folder ? boxed(root, video, members, around, known->identity, on)
-                               : loose(root, members, around, known->identity, on);
-
-        one.recognition = known;
-
-        // The one video file of a film is where matching reads its running time; a film of several
-        // versions or parts has no single running time to compare.
-        if (members.size() == 1) one.content = members.front().video;
-
-        filmed[one.from] = videos(video, members);
-        made.placements.push_back(std::move(one));
-    };
-
-    const Folder top = listed(root);
-
-    std::vector<Serial> serials;
-    std::vector<stdfs::path> loose_films;
-
-    // A cancelled plan stops at the next entry: the promise is already refused, and what was drawn
-    // so far goes nowhere.
-    for (const Listed& one : top.all) {
-        if (unwanted()) return made;
-
-        if (unseen(one.path)) continue;
-
-        if (one.folder) {
-            const Folder inner = listed(one.path);
-
-            if (serialish(inner, on))
-                if (std::optional<Serial> found = serial(one.path, on)) {
-                    serials.push_back(std::move(*found));
-
-                    continue;
-                }
-
-            // Versions and parts of one film are one film; a bag is several films.
-            const std::vector<Group> groups = grouped(films_in(inner), text(one.path.filename()));
-
-            if (groups.size() >= 2) {
-                for (const Group& group : groups) consider(group.members.front().video, false, group.members, inner, true);
-
-                continue;
+                made.placements.push_back(std::move(placement));
             }
 
-            // No film in the folder itself: perhaps discs in subfolders.
-            if (groups.empty())
-                if (const std::vector<Disc> found = discs(one.path); !found.empty()) {
-                    const std::optional<Recognition> known = recognition(one.path, on, readers, false);
-
-                    if (!known) {
-                        Placement unknown;
-                        unknown.from = one.path.lexically_relative(root);
-
-                        made.placements.push_back(std::move(unknown));
-                    } else if (known->identity.kind == Kind::movie) {
-                        Placement placement = disced(root, one.path, found, known->identity, on);
-
-                        placement.recognition = known;
-
-                        made.placements.push_back(std::move(placement));
-                    }
-
-                    continue;
-                }
-
-            consider(one.path, true, groups.empty() ? std::vector<Member>{} : groups.front().members, inner, false);
-
-            continue;
+            return made;
         }
 
-        if (!one.file || !film(one.path)) continue;
+    considered(on, readers, one.path, true, groups.empty() ? std::vector<Member>{} : groups.front().members, inner, false, made);
+
+    return made;
+}
+
+// The loose files of the root, all together: each series thing among them (an episode) on its own,
+// the films with their versions and parts, since the root is a bag without a name.
+Drawing drawn_loose(const Library& on, const codecs::Readers& readers, const Folder& top) {
+    Drawing made;
+
+    std::vector<stdfs::path> loose_films;
+
+    for (const Listed& one : top.all) {
+        if (unseen(one.path) || one.folder || !one.file || !film(one.path)) continue;
 
         if (std::optional<Serial> found = serial(one.path, on)) {
-            serials.push_back(std::move(*found));
+            made.serials.push_back(std::move(*found));
 
             continue;
         }
@@ -2031,8 +2084,44 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
         loose_films.push_back(one.path);
     }
 
-    // Loose films in the root, with versions and parts together: the root is a bag without a name.
-    for (const Group& group : grouped(loose_films, {})) consider(group.members.front().video, false, group.members, top, false);
+    for (const Group& group : grouped(loose_films, {})) considered(on, readers, group.members.front().video, false, group.members, top, false, made);
+
+    return made;
+}
+
+// The plan of a film library from the drawings of its entries, with `top` the listing of its root:
+// the films that wait for their place placed (`loose`, in the listing they lie in), the series things
+// of all entries gathered into series, the items in the order of their sources, copies found, and
+// every item settled. The series things go to `gathered` in the order of the root listing, as one
+// walk over it would find them.
+Plan assembled(const Library& on, std::vector<Drawing> drawings, const Folder& top) {
+    Plan made;
+    made.library = on;
+
+    std::map<stdfs::path, std::vector<stdfs::path>> filmed;
+    std::vector<Serial> serials;
+
+    for (Drawing& one : drawings) {
+        for (Placement& each : one.placements) made.placements.push_back(std::move(each));
+
+        for (const Reckoning::Pending& each : one.pending) {
+            Placement placement = loose(on.root, each.members, one.around ? *one.around : top, each.known.identity, on);
+
+            placement.recognition = each.known;
+
+            // As in `considered`: one video file, one running time to compare.
+            if (each.members.size() == 1) placement.content = each.members.front().video;
+
+            made.placements.push_back(std::move(placement));
+        }
+
+        for (Serial& each : one.serials) serials.push_back(std::move(each));
+
+        filmed.merge(one.filmed);
+    }
+
+    std::stable_sort(serials.begin(), serials.end(),
+                     [](const Serial& one, const Serial& two) { return text(one.path.filename()) < text(two.path.filename()); });
 
     for (Placement& one : gathered(std::move(serials), on, false)) made.placements.push_back(redrawn(on, std::move(one)));
 
@@ -2046,6 +2135,217 @@ Plan drawn(const Library& on, const codecs::Readers& readers) {
     settle(on, made);
 
     return made;
+}
+
+// How long after a change the time of a folder or file is not trusted yet: a change in the same
+// tick of the file system's clock (two seconds on FAT) would leave the time as it is, so a print
+// taken that soon after a change is not remembered as settled, and the entry is drawn again.
+constexpr std::chrono::seconds unsettled{3};
+
+// The stamp of one folder or file (with its size for a file, `sized`), with whether its time is old
+// enough to be trusted; nothing when it cannot be read.
+std::optional<Reckoning::Stamp> stamp_of(const stdfs::path& at, bool sized, bool& settled) {
+    std::error_code why;
+
+    Reckoning::Stamp made;
+
+    made.at = at;
+    made.changed = stdfs::last_write_time(at, why);
+
+    if (why) return std::nullopt;
+
+    if (sized) {
+        made.size = stdfs::file_size(at, why);
+
+        if (why) return std::nullopt;
+    }
+
+    if (stdfs::file_time_type::clock::now() - made.changed < unsettled) settled = false;
+
+    return made;
+}
+
+// The print of a folder in the root: its own time, the times of its subfolders as its listing
+// `inner` names them (seasons, discs, extras), and the time and size of its NFO files. A change of
+// the folder's entries changes its time, a change inside a subfolder that subfolder's time, and an
+// NFO rewritten in place its own stamp; a change two levels down, or of another file's content in
+// place, does not show, which is why Ctrl+R plans from scratch. The folder's time is taken before its
+// listing, and the rest before the folder is drawn, so a change made while it is read shows next
+// time.
+Reckoning::Print folder_print(const stdfs::path& folder, const Folder& inner, const stdfs::file_time_type& before,
+                              bool settled) {
+    Reckoning::Print made;
+
+    made.settled = settled;
+    made.stamps.push_back(Reckoning::Stamp{folder, before, std::nullopt});
+
+    for (const Listed& one : inner.all) {
+        const bool nfo = one.file && media(one.path) == Media::nfo;
+
+        if (!one.folder && !nfo) continue;
+
+        const std::optional<Reckoning::Stamp> each = stamp_of(one.path, nfo, made.settled);
+
+        if (!each) {
+            made.settled = false;
+
+            continue;
+        }
+
+        made.stamps.push_back(*each);
+    }
+
+    return made;
+}
+
+// Whether a remembered print still holds: settled when it was taken, and every folder and file in it
+// with the same time (and a file with the same size) now. The subfolders and files of a folder whose
+// own time is the same are the same ones, since adding, removing or renaming one changes the
+// folder's time.
+bool holds(const Reckoning::Print& print) {
+    if (!print.settled) return false;
+
+    for (const Reckoning::Stamp& one : print.stamps) {
+        std::error_code why;
+
+        if (stdfs::last_write_time(one.at, why) != one.changed || why) return false;
+
+        if (one.size && (stdfs::file_size(one.at, why) != *one.size || why)) return false;
+    }
+
+    return true;
+}
+
+// The print of the loose files of the root: the time and size of every file in it, in the order of
+// the listing. A file added, removed or renamed changes the list, and a file rewritten its stamp.
+Reckoning::Print loose_print(const Folder& top) {
+    Reckoning::Print made;
+
+    made.settled = true;
+
+    for (const Listed& one : top.all) {
+        if (one.folder) continue;
+
+        const std::optional<Reckoning::Stamp> each = stamp_of(one.path, one.file, made.settled);
+
+        if (!each) {
+            made.settled = false;
+
+            continue;
+        }
+
+        made.stamps.push_back(*each);
+    }
+
+    return made;
+}
+
+// Draws the tidying plan of the library from the disk: every film or album found, recognized,
+// placed and settled. With a reckoning (`kept`) the entries of a film library whose print still
+// holds come from it instead of from the disk, and what was drawn anew goes into it; the entries
+// gone from the root leave it. The reckoning is held for the whole drawing, so the two panels on one
+// library do not draw it twice at once. A cancelled drawing stops at the next entry and leaves the
+// reckoning as it was, except for the entries forgotten (`forget`), which stay forgotten.
+Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
+    // Music has its own items, albums, and shares nothing with films except the standings. They come
+    // in the order of the folder listings, level by level, so they need no sorting. An album's place
+    // depends on the artist folders standing in the root, so music is not drawn entry by entry.
+    if (on.realm == Realm::music) {
+        Plan made;
+        made.library = on;
+        made.placements = albums(on, readers);
+
+        settle(on, made);
+
+        return made;
+    }
+
+    std::unique_lock<std::mutex> held;
+
+    if (kept != nullptr) {
+        held = std::unique_lock<std::mutex>{kept->guard};
+
+        if (const auto library = listed(std::span<const Library>{&on, 1}); kept->library != library) {
+            kept->library = library;
+            kept->folders.clear();
+            kept->loose.reset();
+        }
+
+        std::vector<stdfs::path> forgotten;
+
+        {
+            const std::lock_guard<std::mutex> told{kept->asked};
+
+            forgotten.swap(kept->forgotten);
+        }
+
+        for (const stdfs::path& item : forgotten) {
+            const stdfs::path relative = item.lexically_normal().lexically_relative(on.root.lexically_normal());
+
+            if (relative.empty() || *relative.begin() == "..") continue;
+
+            if (kept->folders.erase(on.root / *relative.begin()) == 0) kept->loose.reset();
+        }
+    }
+
+    const Folder top = listed(on.root);
+
+    std::vector<Drawing> drawings;
+    std::map<stdfs::path, Reckoning::Kept> remembered;
+
+    for (const Listed& one : top.all) {
+        // What was drawn so far goes nowhere: the promise is already refused.
+        if (unwanted()) {
+            Plan cancelled;
+            cancelled.library = on;
+
+            return cancelled;
+        }
+
+        if (unseen(one.path) || !one.folder) continue;
+
+        if (kept != nullptr)
+            if (const auto found = kept->folders.find(one.path); found != kept->folders.end() && holds(found->second.print)) {
+                drawings.push_back(found->second.drawing);
+                remembered.insert(*found);
+
+                continue;
+            }
+
+        bool settled = true;
+
+        std::error_code why;
+
+        const stdfs::file_time_type before = stdfs::last_write_time(one.path, why);
+
+        if (why || stdfs::file_time_type::clock::now() - before < unsettled) settled = false;
+
+        const Folder inner = listed(one.path);
+
+        // The print before the drawing, so that whatever changes while the entry is drawn shows next time.
+        Reckoning::Print print = kept != nullptr ? folder_print(one.path, inner, before, settled) : Reckoning::Print{};
+
+        drawings.push_back(drawn_folder(on, readers, one, inner));
+
+        if (kept != nullptr) remembered.emplace(one.path, Reckoning::Kept{std::move(print), drawings.back()});
+    }
+
+    if (kept != nullptr) {
+        Reckoning::Print print = loose_print(top);
+
+        if (kept->loose && kept->loose->print == print && print.settled) {
+            drawings.push_back(kept->loose->drawing);
+        } else {
+            drawings.push_back(drawn_loose(on, readers, top));
+            kept->loose = Reckoning::Kept{std::move(print), drawings.back()};
+        }
+
+        kept->folders = std::move(remembered);
+    } else {
+        drawings.push_back(drawn_loose(on, readers, top));
+    }
+
+    return assembled(on, std::move(drawings), top);
 }
 
 }
@@ -2190,8 +2490,29 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 // listing before and after.
 talcite::Promise<Plan> planned(Library on, codecs::Readers readers) {
     return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers)]() -> Plan {
-        return drawn(on, readers);
+        return drawn(on, readers, nullptr);
     });
+}
+
+// The plan of the whole library, on the pool, with the entries whose print holds taken from the
+// reckoning, which keeps what is drawn anew (`drawn`).
+talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::shared_ptr<Reckoning> kept) {
+    return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers), kept = std::move(kept)]() -> Plan {
+        return drawn(on, readers, kept.get());
+    });
+}
+
+// An empty reckoning, for the plannings of one library during a session.
+std::shared_ptr<Reckoning> reckoning() { return std::make_shared<Reckoning>(); }
+
+// Forgets the drawing of the entry of the root that holds `item` (a folder in the root, or the loose
+// files of the root for a file there), so the next planning draws it from the disk: for a change the
+// prints may not show, such as an NFO rewritten in place. The next drawing does the forgetting, so
+// this never waits for a drawing under way.
+void forget(Reckoning& kept, const stdfs::path& item) {
+    const std::lock_guard<std::mutex> told{kept.asked};
+
+    kept.forgotten.push_back(item);
 }
 
 // Certain by themselves: how many items would be carried out without the plan dialog. Items in

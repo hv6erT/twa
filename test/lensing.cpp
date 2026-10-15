@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <variant>
 #include <vector>
 
 #include "talcite/encoding.hpp"
@@ -728,4 +729,211 @@ TRIAL("Proposal: auto without write access says so and does not break visits") {
     ought(turned(loop, *one.right(), stubborn));
     settled(loop, 50);
     ought(one.modals()->current() == nullptr);
+}
+
+namespace {
+
+// The plan as text: every item with its standing, target, copy and steps, and the clashes, so two
+// plans of one library can be compared whole.
+std::string shown(const Plan& plan) {
+    std::string made;
+
+    for (const Placement& one : plan.placements) {
+        made += talcite::fs::to_string(one.from) + " | " + std::to_string(static_cast<int>(one.standing)) + " | " +
+                talcite::fs::to_string(one.to) + " | " + (one.twin ? talcite::fs::to_string(*one.twin) : std::string{"-"}) + " |";
+
+        if (one.recognition) made += " " + one.recognition->identity.title;
+
+        for (const Step& step : one.steps)
+            made += std::visit(
+                [](const auto& each) -> std::string {
+                    using T = std::decay_t<decltype(each)>;
+
+                    if constexpr (std::is_same_v<T, Moved>) return " m:" + talcite::fs::to_string(each.from) + ">" + talcite::fs::to_string(each.to);
+                    if constexpr (std::is_same_v<T, Made>) return " d:" + talcite::fs::to_string(each.at);
+                    if constexpr (std::is_same_v<T, Trashed>) return " t:" + talcite::fs::to_string(each.from);
+                    if constexpr (std::is_same_v<T, Wrote>) return " w:" + talcite::fs::to_string(each.at);
+
+                    return " ?";
+                },
+                step);
+
+        made += "\n";
+    }
+
+    for (const Clash& one : plan.clashes) made += "clash " + talcite::fs::to_string(one.at) + "\n";
+
+    return made;
+}
+
+// Sets the times of the folders and files under `root` that changed in the last minute to `back`
+// minutes before an hour ago, as if the changes were old: the reckoning trusts only times older
+// than a moment, and each round of a trial gives the changed ones a time of their own.
+void aged(const stdfs::path& root, int back) {
+    const auto now = stdfs::file_time_type::clock::now();
+    const auto old = now - std::chrono::hours{1} + std::chrono::minutes{back};
+
+    std::error_code why;
+
+    std::vector<stdfs::path> all{root};
+
+    for (const stdfs::directory_entry& one : stdfs::recursive_directory_iterator{root, why}) all.push_back(one.path());
+
+    // The deepest first, since setting a time inside a folder does not touch the folder's own.
+    for (auto at = all.rbegin(); at != all.rend(); ++at)
+        if (now - stdfs::last_write_time(*at, why) < std::chrono::minutes{1}) stdfs::last_write_time(*at, old, why);
+}
+
+// The plan of the library with the reckoning and from scratch are the same.
+void agreeing(const stdfs::path& root, const std::shared_ptr<Reckoning>& kept, const std::shared_ptr<Counted>& source) {
+    const Plan cached = reckoned(film(root), xml(), search(source), twa::codecs::json(), kept).get();
+    const Plan fresh = reckoned(film(root), xml(), search(source), twa::codecs::json()).get();
+
+    same(shown(cached), shown(fresh));
+}
+
+}
+
+// The lens remembers the drawing of each entry of the root between two visits (`Reckoning`) and
+// draws again only what changed. Whatever changes, the plan with the reckoning is the plan from
+// scratch: a folder added, renamed and removed, a folder standing where a loose film or a film in a
+// bag goes, a file in a film folder, an episode in a season folder, a film in a bag taken away, loose
+// films and their companions, a copy of a film elsewhere.
+TRIAL("Lens: the reckoning gives the plan the disk gives, whatever changes") {
+    const stdfs::path root = nooked("twa-soczewka-rachunek");
+
+    put(root, "Heat (1995)/Heat (1995).mkv");
+    put(root, "alien.1979.mkv");
+    put(root, "Solaris.2002.1080p/Solaris.2002.1080p.mkv");
+    put(root, "The Office (2005)/Season 01/The.Office.S01E01.mkv");
+    put(root, "Bag/Ronin.1998.mkv");
+    put(root, "Bag/Tron.1982.mkv");
+
+    const auto source = std::make_shared<Counted>(std::map<std::string, std::vector<Candidate>>{});
+    const auto kept = reckoning();
+
+    int round = 0;
+
+    const auto changed = [&] {
+        aged(root, ++round);
+        agreeing(root, kept, source);
+        agreeing(root, kept, source);
+    };
+
+    changed();
+
+    // The target of a loose film and of a film in a bag comes to stand, then goes: their places
+    // depend on it, though their own entries do not change.
+    put(root, "Alien (1979)/poster.jpg", "jpg");
+    put(root, "Ronin (1998)/poster.jpg", "jpg");
+    changed();
+
+    std::error_code why;
+
+    stdfs::remove_all(root / "Alien (1979)", why);
+    changed();
+
+    put(root, "Ronin.1998/Ronin.1998.mkv");
+    changed();
+
+    stdfs::rename(root / "Solaris.2002.1080p", root / "Solaris (2002)", why);
+    ought(!why);
+    changed();
+
+    put(root, "The Office (2005)/Season 01/The.Office.S01E02.mkv");
+    changed();
+
+    put(root, "Heat (1995)/Heat (1995).pl.srt", "napisy");
+    put(root, "Heat (1995)/Extras/Making of.mkv");
+    changed();
+
+    stdfs::remove(root / "Bag" / "Tron.1982.mkv", why);
+    changed();
+
+    put(root, "tron.1982.mkv");
+    put(root, "tron.1982.srt", "napisy");
+    changed();
+
+    const std::string bytes(std::size_t{1} << 21, 'x');
+
+    put(root, "Gattaca (1997)/Gattaca (1997).mkv", bytes);
+    put(root, "Copy/Gattaca.1997.mkv", bytes);
+    changed();
+
+    ought(shown(reckoned(film(root), xml(), search(source), twa::codecs::json(), kept).get()).find("Gattaca (1997)/Gattaca (1997).mkv") !=
+          std::string::npos);
+
+    stdfs::remove_all(root / "Copy", why);
+    stdfs::remove_all(root / "Ronin.1998", why);
+    stdfs::remove_all(root / "Ronin (1998)", why);
+    changed();
+
+    same(source->calls.load(), 0);
+}
+
+// An entry whose disk did not change keeps its drawing: an NFO rewritten in place to the same size,
+// with its time and the folder's put back, is not seen until the entry is forgotten, as the card
+// does after it writes. An NFO rewritten in place with a time of its own is seen. Another layout of
+// the library starts the reckoning anew.
+TRIAL("Lens: the reckoning keeps an entry until it changes or is forgotten") {
+    const stdfs::path root = nooked("twa-soczewka-zapomnij");
+
+    put(root, "Heat (1995)/Heat (1995).mkv");
+    put(root, "Heat (1995)/Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year></movie>");
+
+    aged(root, 1);
+
+    const auto source = std::make_shared<Counted>(std::map<std::string, std::vector<Candidate>>{});
+    const auto kept = reckoning();
+
+    const auto title = [&](const Library& on) {
+        return reckoned(on, xml(), search(source), twa::codecs::json(), kept).get().placements.front().recognition->identity.title;
+    };
+
+    same(title(film(root)), std::string{"Heat"});
+
+    const stdfs::path folder = root / "Heat (1995)";
+    const stdfs::path nfo = folder / "Heat (1995).nfo";
+
+    std::error_code why;
+
+    const auto folder_time = stdfs::last_write_time(folder, why);
+
+    // "Żar" takes as many bytes as "Heat". A hidden rewrite puts the file's time back as it was.
+    const auto rewritten = [&](const std::string& named, bool hidden) {
+        const auto nfo_time = stdfs::last_write_time(nfo, why);
+
+        {
+            std::ofstream text{nfo, std::ios::binary | std::ios::trunc};
+
+            text << "<movie><title>" << named << "</title><year>1995</year></movie>";
+        }
+
+        if (hidden) stdfs::last_write_time(nfo, nfo_time, why);
+        else aged(root, 2);
+
+        stdfs::last_write_time(folder, folder_time, why);
+    };
+
+    rewritten("Żar", true);
+
+    same(title(film(root)), std::string{"Heat"});
+
+    forget(*kept, nfo);
+
+    same(title(film(root)), std::string{"Żar"});
+
+    rewritten("Heat", false);
+
+    same(title(film(root)), std::string{"Heat"});
+
+    rewritten("Żar", true);
+
+    same(title(film(root)), std::string{"Heat"});
+
+    Library plex = film(root);
+
+    plex.layout = Layout::plex;
+
+    same(title(plex), std::string{"Żar"});
 }

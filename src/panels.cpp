@@ -791,7 +791,8 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
 // that may be asked. The next entry of this panel breaks off the computation, like a folder
 // reading; a refresh (Ctrl+R, watching, the end of tidying up) computes again, and until then the
 // old marks stay. Inside a library there is no lens: the plan speaks of the items of the root, and
-// a row of a subfolder is not an item.
+// a row of a subfolder is not an item. The library's reckoning (`reckoning_of`) spares drawing again
+// the entries of the root that have not changed since the last lens; Ctrl+R forgets it (`rescan`).
 void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -803,7 +804,7 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
 
     const std::weak_ptr<Panel> weak = one;
 
-    lenses_[side].emplace(shelf::reckoned(*on, readers_, searched(settings_, sources_, on->realm), codecs::json())
+    lenses_[side].emplace(shelf::reckoned(*on, readers_, searched(settings_, sources_, on->realm), codecs::json(), reckoning_of(on->root))
                               .then([](const shelf::Plan& made) { return shelf::judged(made); })
                               .here()
                               .then([weak](std::vector<shelf::Judgment> made) {
@@ -893,14 +894,28 @@ void Panels::remember(const std::filesystem::path& where, const shelf::Inspectio
     }
 }
 
-// Ctrl+R: the folder is read again from scratch, its remembered look included, since whoever
-// refreshes wants what the disk says now.
+// Ctrl+R: the folder is read again from scratch, its remembered look and the reckoning of the
+// library it lies in included, since whoever refreshes wants what the disk says now.
 void Panels::rescan(const std::shared_ptr<Panel>& one) {
     const std::filesystem::path where = one->where();
 
     if (inspections_.erase(where) > 0) std::erase(inspected_, where);
 
+    const std::optional<shelf::Library>& on = shelves_[one == right_ ? 1 : 0];
+
+    if (on.has_value() && !one->computer() && within(where, on->root)) reckonings_.erase(on->root.lexically_normal());
+
     visit(one, where);
+}
+
+// The reckoning of the library with this root, made at its first lens in the session; both panels
+// share it.
+std::shared_ptr<shelf::Reckoning> Panels::reckoning_of(const std::filesystem::path& root) {
+    std::shared_ptr<shelf::Reckoning>& kept = reckonings_[root.lexically_normal()];
+
+    if (!kept) kept = shelf::reckoning();
+
+    return kept;
 }
 
 // "This computer" in a panel. The list of places comes from the pool (`places`) the same way as a
@@ -1464,7 +1479,12 @@ void Panels::open_card() {
     const auto made = std::make_shared<CardDialog>(settings_, *item, *on, readers_.xml, searched(settings_, sources_, on->realm), images_);
     const std::weak_ptr<CardDialog> weak = made;
 
-    (void)made->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    // The card may have rewritten the item's NFO in place, which the lens's reckoning would not
+    // notice, and so may the window of episodes it opens, whose saving the card does not count as its
+    // change; so the item is forgotten either way.
+    (void)made->on<talcite::ui::CloseEvent>([this, weak, root = on->root, path = item->path](talcite::ui::CloseEvent&) {
+        shelf::forget(*reckoning_of(root), path);
+
         if (const auto kept = weak.lock(); kept && kept->changed()) visit(active_, active_->where());
 
         return false;

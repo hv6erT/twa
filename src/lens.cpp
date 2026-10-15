@@ -1,7 +1,10 @@
 #include "twa/plan.hpp"
 
+#include <memory>
 #include <utility>
 #include <vector>
+
+#include "drafts.hpp"
 
 // The lens: what Tidy up would do with every item of a library, worked out as soon as the library
 // is entered, without touching anything. It is a plan without the network: the same path that
@@ -19,6 +22,18 @@ talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search sear
     search.offline = true;
 
     return planned(std::move(on), std::move(readers))
+        .then([search = std::move(search), json = std::move(json)](Plan made) mutable {
+            return matched(std::move(made), std::move(search), std::move(json));
+        });
+}
+
+// The same with a reckoning of the library (`kept`): the entries of the root that have not changed
+// since the last planning are not drawn again. Matching always runs anew, since the cache in
+// .twa/matches.json may have changed in between.
+talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json, std::shared_ptr<Reckoning> kept) {
+    search.offline = true;
+
+    return planned(std::move(on), std::move(readers), std::move(kept))
         .then([search = std::move(search), json = std::move(json)](Plan made) mutable {
             return matched(std::move(made), std::move(search), std::move(json));
         });

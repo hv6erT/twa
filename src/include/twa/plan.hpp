@@ -139,6 +139,15 @@ struct Judgment {
 
 [[nodiscard]] talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json);
 
+struct Reckoning;
+
+[[nodiscard]] std::shared_ptr<Reckoning> reckoning();
+
+[[nodiscard]] talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json,
+                                              std::shared_ptr<Reckoning> kept);
+
+void forget(Reckoning& kept, const std::filesystem::path& item);
+
 [[nodiscard]] std::vector<Judgment> judged(const Plan& plan);
 
 [[nodiscard]] std::size_t certain(const Plan& plan);

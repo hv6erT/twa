@@ -276,6 +276,8 @@ private:
 
     void remember(const std::filesystem::path& where, const shelf::Inspection& guess);
 
+    [[nodiscard]] std::shared_ptr<shelf::Reckoning> reckoning_of(const std::filesystem::path& root);
+
     void rested(std::size_t side);
 
     void proposing();
@@ -312,6 +314,7 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> scans_;
     std::array<std::optional<talcite::Promise<void>>, 2> proposals_;
     std::map<std::filesystem::path, shelf::Inspection> inspections_;
+    std::map<std::filesystem::path, std::shared_ptr<shelf::Reckoning>> reckonings_;
     std::deque<std::filesystem::path> inspected_;
     std::set<std::filesystem::path> fresh_;
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
