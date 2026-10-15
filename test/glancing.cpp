@@ -95,14 +95,15 @@ bool abled(const ViewScreen& one, std::size_t which) {
 // How many times the screen said it is leaving, listened to the way `Program` listens.
 struct Heard {
     int done = 0;
+    twa::ui::Hooks hooks;
 
     // Starts counting the `DoneEvent`s of the screen.
     explicit Heard(ViewScreen& one) {
-        (void)one.on<twa::ui::DoneEvent>([this](twa::ui::DoneEvent&) {
+        hooks.push_back(one.on<twa::ui::DoneEvent>([this](twa::ui::DoneEvent&) {
             ++done;
 
             return true;
-        });
+        }));
     }
 };
 

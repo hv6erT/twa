@@ -146,7 +146,7 @@ struct InviteDialog::Held {
 // Builds the window for sharing `scope`; validity is counted from `now`. The defaults are a week of
 // validity, one computer and the mixed alphabet.
 InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono::sys_seconds now)
-    : talcite::ui::Form(Lang::instance().get("invite", "title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("invite", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -214,13 +214,15 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("invite", "empty_is_none")));
     body()->children().add(kept.status);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
 
-    escapable(*this);
+    keep(std::move(buttons.heard));
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(escapable(*this));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         auto [proposal, why] = kept_->read();
@@ -235,7 +237,7 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
         close();
 
         return true;
-    });
+    }));
 }
 
 InviteDialog::~InviteDialog() = default;

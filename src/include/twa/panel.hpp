@@ -16,6 +16,7 @@
 #include "talcite/line.hpp"
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
+#include "twa/hooked.hpp"
 #include "twa/order.hpp"
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
@@ -32,7 +33,7 @@ struct Pointed {
     bool upward = false;
 };
 
-class Panel : public talcite::ui::Frame {
+class Panel : public Hooked<talcite::ui::Frame> {
 public:
     explicit Panel(std::filesystem::path where = {});
 

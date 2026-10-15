@@ -8,11 +8,12 @@
 #include <vector>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/invitation.hpp"
 
 namespace twa::ui {
 
-class InvitationsDialog : public talcite::ui::Form {
+class InvitationsDialog : public Hooked<talcite::ui::Form> {
 public:
     struct Answer {
         enum class Act : std::uint8_t { pause, resume, extend, revoke, code, forget };

@@ -108,26 +108,27 @@ struct Heard {
     int done = 0;
     int stay = 0;
     std::vector<stdfs::path> saved;
+    twa::ui::Hooks hooks;
 
     // Starts listening to the screen's done, stay and saved events.
     explicit Heard(EditScreen& one) {
-        (void)one.on<twa::ui::DoneEvent>([this](twa::ui::DoneEvent&) {
+        hooks.push_back(one.on<twa::ui::DoneEvent>([this](twa::ui::DoneEvent&) {
             ++done;
 
             return true;
-        });
+        }));
 
-        (void)one.on<twa::ui::StayEvent>([this](twa::ui::StayEvent&) {
+        hooks.push_back(one.on<twa::ui::StayEvent>([this](twa::ui::StayEvent&) {
             ++stay;
 
             return true;
-        });
+        }));
 
-        (void)one.on<twa::ui::SavedEvent>([this](twa::ui::SavedEvent& what) {
+        hooks.push_back(one.on<twa::ui::SavedEvent>([this](twa::ui::SavedEvent& what) {
             saved.push_back(what.where());
 
             return true;
-        });
+        }));
     }
 };
 
@@ -1913,7 +1914,7 @@ TRIAL("Editor: an editor outside the screen takes the clipboard keys of the sett
     editor->focus();
     (void)top.render({{0, 0}, {20, 3}});
 
-    twa::ui::clipping(editor, twa::ui::Keys<twa::ui::Deed>::read(settings));
+    const talcite::ui::Hook heard_key = twa::ui::clipping(editor, twa::ui::Keys<twa::ui::Deed>::read(settings));
 
     editor->selection().set(1, 3);
 
@@ -2380,7 +2381,7 @@ TRIAL("Editor: tune builds the menus and the key bar from the current language")
     // Menu items still work after the rebuild: F10 from the bar ends the screen as before.
     int done = 0;
 
-    (void)one.on<twa::ui::DoneEvent>([&done](twa::ui::DoneEvent&) {
+    const talcite::ui::Hook heard_done = one.on<twa::ui::DoneEvent>([&done](twa::ui::DoneEvent&) {
         ++done;
 
         return true;

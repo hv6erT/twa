@@ -153,7 +153,7 @@ struct FriendsDialog::Held {
 
 // Builds the window with the cursor on the friend whose id is `cursor`, when there is one.
 FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_seconds now, std::optional<std::string> cursor)
-    : talcite::ui::Form(Lang::instance().get("friends", "title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("friends", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -191,7 +191,7 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
     body()->children().add(kept.print);
     body()->children().add(kept.way);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
     for (const auto& [key, act] : {std::pair{"invite", Answer::Act::invite}, std::pair{"add", Answer::Act::add},
                                    std::pair{"rename", Answer::Act::rename}, std::pair{"mine", Answer::Act::mine},
@@ -203,14 +203,14 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
 
     kept.followed();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
-    });
+    }));
 
     for (const auto& [button, act] : kept.acts) {
-        (void)button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
+        keep(button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
             const std::optional<std::size_t> at = kept_->current();
 
@@ -218,18 +218,18 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
             close();
 
             return true;
-        });
+        }));
     }
 
-    (void)shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 FriendsDialog::~FriendsDialog() = default;

@@ -6,6 +6,7 @@
 
 #include "talcite/comb.hpp"
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
@@ -17,7 +18,7 @@ struct Sought {
     bool all = false;
 };
 
-class SearchDialog : public talcite::ui::Form {
+class SearchDialog : public Hooked<talcite::ui::Form> {
 public:
     enum class Mode : std::uint8_t { find, replace };
 

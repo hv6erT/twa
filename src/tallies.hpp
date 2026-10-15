@@ -1,13 +1,12 @@
 #pragma once
 
 #include <atomic>
-#include <chrono>
 #include <memory>
-#include <optional>
 #include <string>
 
 #include "talcite/gauge.hpp"
 #include "talcite/span.hpp"
+#include "talcite/timer.hpp"
 #include "twa/plan.hpp"
 
 namespace twa::ui {
@@ -16,13 +15,12 @@ class Tallied : public talcite::ui::Gauge {
 public:
     Tallied(int wide, std::shared_ptr<shelf::Tally> tally);
 
-    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override;
-
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
 private:
     std::shared_ptr<shelf::Tally> tally_;
+    talcite::ui::Timer beat_;
 };
 
 class Counted : public talcite::ui::Span {

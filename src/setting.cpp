@@ -338,13 +338,13 @@ void Setting<T>::Held::picking(Setting<T>& owner) {
         const std::weak_ptr<talcite::ui::Node> weak = owner.shared_from_this();
         const Picker* self = window.get();
 
-        (void)window->on<talcite::ui::CloseEvent>([weak, self](talcite::ui::CloseEvent&) {
+        window->keep(window->on<talcite::ui::CloseEvent>([weak, self](talcite::ui::CloseEvent&) {
             const auto kept = std::static_pointer_cast<Setting<T>>(weak.lock());
 
             if (kept && self->chosen().has_value()) kept->value(*self->chosen());
 
             return false;
-        });
+        }));
     } else {
         (void)owner;
     }
@@ -372,7 +372,7 @@ Setting<T>::Setting(const Settings& from, std::string label, std::vector<std::st
 
     // Ctrl+D restores the built-in value; anything else that comes up from the control may be a
     // change (see above for why the field has to be checked after every key).
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.mods().ctrl && !what.mods().alt && what.key().letter() == U'd') {
             restore();
 
@@ -382,16 +382,16 @@ Setting<T>::Setting(const Settings& from, std::string label, std::vector<std::st
         noted();
 
         return false;
-    });
+    }));
 
-    (void)on<talcite::ui::PasteEvent>([this](talcite::ui::PasteEvent&) {
+    keep(on<talcite::ui::PasteEvent>([this](talcite::ui::PasteEvent&) {
         noted();
 
         return false;
-    });
+    }));
 
     // The chooser of a list with labels asks for its window; any other pick may be a change.
-    (void)on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent& what) {
+    keep(on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent& what) {
         if (kept_->chooser && what.target() == kept_->chooser.get()) {
             kept_->picking(*this);
 
@@ -401,7 +401,7 @@ Setting<T>::Setting(const Settings& from, std::string label, std::vector<std::st
         noted();
 
         return false;
-    });
+    }));
 }
 
 template <typename T>

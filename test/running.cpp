@@ -1375,11 +1375,12 @@ namespace {
 
 // Presses every enabled field of the key bar directly and returns how many `PickEvent`s reached the
 // screen's root, that is, how many fields nobody took. `enabled` counts the fields pressed, so the
-// trial cannot pass on an empty bar.
+// trial cannot pass on an empty bar. The root listens only while the fields are pressed: the hook
+// goes at the end of the call.
 std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::Legend& legend, std::size_t& enabled) {
     std::size_t reached = 0;
 
-    talcite::ui::Hook hook = top.on<talcite::ui::PickEvent>([&reached](talcite::ui::PickEvent&) {
+    const talcite::ui::Hook hook = top.on<talcite::ui::PickEvent>([&reached](talcite::ui::PickEvent&) {
         ++reached;
 
         return true;
@@ -1394,8 +1395,6 @@ std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::Legend& legend,
 
         item->pick();
     }
-
-    top.off(hook);
 
     return reached;
 }

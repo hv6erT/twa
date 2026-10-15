@@ -152,9 +152,11 @@ bool Chooser::handle(talcite::ui::ClickEvent&) {
 
 // The window with the names in the given order, a hint under them, and OK and Cancel. OK keeps the
 // names that are on, in the order of the list.
-Picker::Picker(std::string title, std::vector<Pick> picks) : talcite::ui::Form(std::move(title)), picks_(std::move(picks)) {
+Picker::Picker(std::string title, std::vector<Pick> picks) : Hooked<talcite::ui::Form>(std::move(title)), picks_(std::move(picks)) {
     const Lang& said = Lang::instance();
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
+
+    keep(std::move(buttons.heard));
 
     int wide = 0;
 
@@ -176,7 +178,7 @@ Picker::Picker(std::string title, std::vector<Pick> picks) : talcite::ui::Form(s
     body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
     body()->children().add(hint);
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         std::vector<std::string> made;
@@ -189,7 +191,7 @@ Picker::Picker(std::string title, std::vector<Pick> picks) : talcite::ui::Form(s
         close();
 
         return true;
-    });
+    }));
 }
 
 // Turns the name at `at` on or off.

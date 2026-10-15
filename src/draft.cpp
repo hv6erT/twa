@@ -28,7 +28,7 @@ Draft::Draft(std::shared_ptr<talcite::ui::Editor> editor) : Slate(editor), edito
     // mcedit, Ctrl+Ins copies, Shift+Del cuts and Shift+Ins pastes; talcite has these actions but
     // binds no key to them, because that is the application's choice) are bound by the editor
     // screen from one table (`strokes.cpp`).
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() == talcite::ui::Code::escape && !editor_->block().empty()) {
             editor_->block().clear();
 
@@ -36,7 +36,7 @@ Draft::Draft(std::shared_ptr<talcite::ui::Editor> editor) : Slate(editor), edito
         }
 
         return false;
-    });
+    }));
 }
 
 // The fulfillment after an announcement: the whole document, because the editor holds it all in

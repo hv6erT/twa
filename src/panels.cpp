@@ -159,11 +159,11 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     line->children().add(std::make_shared<CommandPrompt>(*this));
     line->children().add(rest);
 
-    (void)command_->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+    keep(command_->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
         Commands::submitted(*this);
 
         return true;
-    });
+    }));
 
     // The hint line: the panel's sentence on the left, and at the right end, while they run, the
     // progress of file operations and of the build of a local base.
@@ -212,7 +212,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // nobody higher up waits for it. The handler holds the panel weakly: the handler lives in the
     // panel itself, and a strong pointer would keep the panel alive forever.
     for (const std::shared_ptr<Panel>& one : {left_, right_})
-        (void)one->on<talcite::ui::PickEvent>([this, weak = std::weak_ptr<Panel>{one}](talcite::ui::PickEvent&) {
+        keep(one->on<talcite::ui::PickEvent>([this, weak = std::weak_ptr<Panel>{one}](talcite::ui::PickEvent&) {
             const std::shared_ptr<Panel> kept = weak.lock();
 
             if (!kept) return false;
@@ -231,7 +231,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
             } else if (const talcite::fs::Entry* held = kept->current()) visit(kept, held->where);
 
             return true;
-        });
+        }));
 
     // The active panel is the one whose table took the focus last, like current_panel in MC. It is
     // remembered here, because a panel without the focus returns to the `twa.panel` role and there
@@ -239,7 +239,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // must know where to give it back. The panel is held weakly: the table is inside the panel, so
     // a strong pointer in its handler would be a cycle.
     for (const std::shared_ptr<Panel>& one : {left_, right_})
-        (void)one->table()->on<talcite::ui::FocusEvent>([this, weak = std::weak_ptr<Panel>{one}](talcite::ui::FocusEvent&) {
+        keep(one->table()->on<talcite::ui::FocusEvent>([this, weak = std::weak_ptr<Panel>{one}](talcite::ui::FocusEvent&) {
             if (const std::shared_ptr<Panel> kept = weak.lock(); kept && kept != active_) {
                 active_ = kept;
 
@@ -249,27 +249,27 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
             Menus::governed(*this);
 
             return false;
-        });
+        }));
 
     // The cursor of the other panel may have moved, so the view in this panel's place looks again.
     // We listen on ourselves: the event travels up from the panel, and a panel outside the tree
     // says nothing anyway.
-    (void)on<PointedEvent>([this](PointedEvent&) {
+    keep(on<PointedEvent>([this](PointedEvent&) {
         looked();
 
         return false;
-    });
+    }));
 
     // A click on a column header sets the sort order of the panel clicked, like OK in the sort
     // window of its side, and the state keeps it.
-    (void)on<SortEvent>([this](SortEvent& what) {
+    keep(on<SortEvent>([this](SortEvent& what) {
         for (const std::shared_ptr<Panel>& one : {left_, right_})
             if (what.target() == one.get()) one->sort(what.sort());
 
         placed();
 
         return true;
-    });
+    }));
 
     // The focus starts on the left panel; this also sets `active_`, through the same handler.
     left_->table()->focus();
@@ -302,7 +302,7 @@ void Panels::quit() {
                                                   std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (!one || !one->changed() || one->value() != "yes") return false;
@@ -314,7 +314,7 @@ void Panels::quit() {
         (void)trigger(what);
 
         return false;
-    });
+    }));
 
     modals_->open(asked);
 }
@@ -395,26 +395,12 @@ bool Panels::withholding() const {
     return false;
 }
 
-// A frame when the nearest guard ends, so the dimmed buttons light up without waiting for a key.
-std::optional<std::chrono::milliseconds> Panels::due() const {
-    std::optional<std::chrono::milliseconds> made = Root::due();
-
-    const auto now = std::chrono::steady_clock::now();
-
-    for (const Guard& one : guards_) {
-        if (!one.since.has_value()) continue;
-
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(one.lasting - (now - *one.since));
-        const std::chrono::milliseconds wait = std::max(left, std::chrono::milliseconds{1});
-
-        if (!made.has_value() || wait < *made) made = wait;
-    }
-
-    return made;
-}
-
 // Before drawing: guards whose moment has passed are lifted, and the window on top starts its moment
-// with the first frame that shows it. The tree is settled before the drawing begins.
+// with the first frame that shows it. The tree is settled before the drawing begins. A started guard
+// makes an appointment with the screen's clock for the end of its moment (`lifting`), so the next
+// frame comes then and the dimmed buttons light up without waiting for a key. The screen stands on
+// the real clock, the one `steady_clock` measures the moment with, so the appointment never comes
+// before the moment ends.
 talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const auto now = std::chrono::steady_clock::now();
 
@@ -422,7 +408,10 @@ talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 
     if (const talcite::ui::Modal* top = modals_->current(); top != nullptr)
         for (Guard& one : guards_)
-            if (one.window.lock().get() == top && !one.since.has_value()) one.since = now;
+            if (one.window.lock().get() == top && !one.since.has_value()) {
+                one.since = now;
+                one.lifting = clock().after(one.lasting, {});
+            }
 
     return Root::paint(given, seen);
 }
@@ -442,13 +431,13 @@ void Panels::halt() {
                                                   std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (one && one->changed() && one->value() == "yes") queue_->halt();
 
         return false;
-    });
+    }));
 
     modals_->open(asked);
 }
@@ -1076,13 +1065,13 @@ void Panels::open_destination() {
                                                      here.empty() ? std::string{} : talcite::fs::to_string(here), went_);
     const std::weak_ptr<Destination> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (one && one->changed()) steer_to(one->value());
 
         return false;
-    });
+    }));
 
     modals_->open(asked);
 }
@@ -1183,7 +1172,7 @@ void Panels::pick_share(const std::shared_ptr<Panel>& one, talcite::fs::Share se
         filled(Lang::instance().get("share", "list", "title"), {talcite::fs::written(server)}), names, 0);
     const std::weak_ptr<Roster> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>(
+    asked->keep(asked->on<talcite::ui::CloseEvent>(
         [this, weak, one, server, names = std::move(names)](talcite::ui::CloseEvent&) {
             const auto held = weak.lock();
 
@@ -1197,7 +1186,7 @@ void Panels::pick_share(const std::shared_ptr<Panel>& one, talcite::fs::Share se
             approach(one, chosen);
 
             return false;
-        });
+        }));
 
     modals_->open(asked);
 }
@@ -1216,7 +1205,7 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
                                                     talcite::fs::keeps_logins(), trouble);
     const std::weak_ptr<ShareLogin> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([this, weak, one, share](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, one, share](talcite::ui::CloseEvent&) {
         const auto held = weak.lock();
 
         if (!held) return false;
@@ -1264,7 +1253,7 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
         talcite::fs::wiped(got->password);
 
         return false;
-    });
+    }));
 
     modals_->open(asked);
 }
@@ -1395,7 +1384,7 @@ void Panels::open_library(std::filesystem::path root) {
             const auto dialog = std::make_shared<LibraryDialog>(root, made.first, made.second);
             const std::weak_ptr<LibraryDialog> weak = dialog;
 
-            (void)dialog->on<talcite::ui::CloseEvent>([this, weak, root, json](talcite::ui::CloseEvent&) {
+            dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, root, json](talcite::ui::CloseEvent&) {
                 const auto kept = weak.lock();
 
                 if (!kept || !kept->changed()) return false;
@@ -1425,7 +1414,7 @@ void Panels::open_library(std::filesystem::path root) {
                      {});
 
                 return false;
-            });
+            }));
 
             modals_->open(dialog);
         })
@@ -1482,13 +1471,13 @@ void Panels::open_card() {
     // The card may have rewritten the item's NFO in place, which the lens's reckoning would not
     // notice, and so may the window of episodes it opens, whose saving the card does not count as its
     // change; so the item is forgotten either way.
-    (void)made->on<talcite::ui::CloseEvent>([this, weak, root = on->root, path = item->path](talcite::ui::CloseEvent&) {
+    made->keep(made->on<talcite::ui::CloseEvent>([this, weak, root = on->root, path = item->path](talcite::ui::CloseEvent&) {
         shelf::forget(*reckoning_of(root), path);
 
         if (const auto kept = weak.lock(); kept && kept->changed()) visit(active_, active_->where());
 
         return false;
-    });
+    }));
 
     modals_->open(made);
 }
@@ -1542,7 +1531,7 @@ void Panels::open_options(std::string section) {
 
     if (!section.empty()) made->show(section);
 
-    (void)made->on<talcite::ui::CloseEvent>([this, weak, colored, lettered, pictured, spoken,
+    made->keep(made->on<talcite::ui::CloseEvent>([this, weak, colored, lettered, pictured, spoken,
                                              ordered](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
@@ -1647,7 +1636,7 @@ void Panels::open_options(std::string section) {
         if (const std::optional<std::string>& id = kept->stocked(); id.has_value()) restock(*id);
 
         return false;
-    });
+    }));
 
     modals_->open(made);
 
@@ -1857,6 +1846,7 @@ void Panels::rebuilt() {
     menubar_->keys().add(shortcuts_.keys(Act::pull));
 
     menubar_->clear();
+    menu_hooks_.clear();
 
     Menus::penned(*this);
     Menus::legended(*this);

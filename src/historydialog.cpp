@@ -227,7 +227,7 @@ struct HistoryDialog::Held {
 // Builds the history window for the library at `root`: the table of entries, the list of the
 // selected entry's items and the "Undo entry", "Return to this state" and "Close" buttons.
 HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem::path root)
-    : talcite::ui::Form(filled(Lang::instance().get("history", "title"), {spelled(root.filename())})),
+    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("history", "title"), {spelled(root.filename())})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
@@ -309,15 +309,15 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
 
     kept.followed();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
-    });
+    }));
 
-    (void)kept.steps->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) { return kept_->keyed_in(what); });
+    keep(kept.steps->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) { return kept_->keyed_in(what); }));
 
-    (void)kept.revert->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(kept.revert->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         if (const shelf::Entry* one = kept_->current()) kept_->reverting = one->number;
@@ -325,9 +325,9 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
         close();
 
         return true;
-    });
+    }));
 
-    (void)kept.back->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(kept.back->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         if (const shelf::Entry* one = kept_->current()) kept_->returning = one->number;
@@ -335,17 +335,17 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
         close();
 
         return true;
-    });
+    }));
 
-    (void)close_button->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(close_button->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         const auto held = shared_from_this();
@@ -353,7 +353,7 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
         close();
 
         return true;
-    });
+    }));
 }
 
 HistoryDialog::~HistoryDialog() = default;

@@ -126,7 +126,7 @@ private:
 // sentence on the program stand the copyright and the license with its disclaimer of warranty: GPL
 // 3 (section 5d) requires them in every interactive interface. The window does nothing else: OK and
 // Esc close it.
-About::About(talcite::Seam<talcite::ImageProvider> images) : talcite::ui::Form(Lang::instance().get("about", "title")) {
+About::About(talcite::Seam<talcite::ImageProvider> images) : Hooked<talcite::ui::Form>(Lang::instance().get("about", "title")) {
     const Lang& said = Lang::instance();
 
     // Everything is centered: the name and the sentence on the program, a divider with the sources
@@ -162,15 +162,15 @@ About::About(talcite::Seam<talcite::ImageProvider> images) : talcite::ui::Form(L
 
     ok->primary(true);
 
-    (void)ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         const auto held = shared_from_this();
@@ -178,7 +178,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images) : talcite::ui::Form(L
         close();
 
         return true;
-    });
+    }));
 }
 
 }

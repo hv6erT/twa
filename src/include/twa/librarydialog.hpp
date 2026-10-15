@@ -5,11 +5,12 @@
 #include <optional>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/shelf.hpp"
 
 namespace twa::ui {
 
-class LibraryDialog : public talcite::ui::Form {
+class LibraryDialog : public Hooked<talcite::ui::Form> {
 public:
     LibraryDialog(std::filesystem::path root, shelf::Inspection guess, std::optional<shelf::Library> known);
 

@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "talcite/root.hpp"
 #include "talcite/row.hpp"
 #include "twa/lang.hpp"
 #include "text.hpp"
@@ -104,13 +105,13 @@ Stocks::Stocks(std::vector<Stocked> stocked, std::shared_ptr<const Restocks> res
         rows_->children().add(line.note);
         rows_->children().add(row);
 
-        (void)line.button->on<talcite::ui::PickEvent>([this, id = line.stocked.id](talcite::ui::PickEvent&) {
+        keep(line.button->on<talcite::ui::PickEvent>([this, id = line.stocked.id](talcite::ui::PickEvent&) {
             StockEvent asked{id};
 
             (void)trigger(asked);
 
             return true;
-        });
+        }));
 
         lines_.push_back(std::move(line));
     }
@@ -138,15 +139,26 @@ void Stocks::stated(const std::string& id, shelf::Stock stock) {
     refreshed();
 }
 
-// A frame every 100 ms while a build runs, so its progress moves on the page.
-std::optional<std::chrono::milliseconds> Stocks::due() const {
-    if (!restocks_->now.has_value()) return std::nullopt;
+// A beat of the screen's clock every 100 ms while a build runs, so its progress moves on the page.
+// The beat ends itself once no build runs, also when the page is not drawn meanwhile.
+void Stocks::beating() {
+    if (!restocks_->now.has_value()) {
+        beat_.stop();
 
-    return std::chrono::milliseconds{100};
+        return;
+    }
+
+    if (beat_.active()) return;
+
+    if (talcite::ui::Root* const top = root())
+        beat_ = top->clock().every(std::chrono::milliseconds{100}, [this] {
+            if (!restocks_->now.has_value()) beat_.stop();
+        });
 }
 
 // Reads the build under way before every frame.
 talcite::View Stocks::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    beating();
     refreshed();
 
     return Knob::paint(given, seen);
@@ -224,16 +236,28 @@ talcite::ui::Size Restocking::wants(talcite::ui::Size room) const {
     return {std::min(room.wide, talcite::measured(underway(*restocks_->now)).wide + 1 + barred), 1};
 }
 
-// A frame every 100 ms while a build runs.
-std::optional<std::chrono::milliseconds> Restocking::due() const {
-    if (!restocks_->now.has_value()) return std::nullopt;
+// A beat of the screen's clock every 100 ms while a build runs. A row without a build takes no room
+// and is not drawn, so the beat ends itself once no build runs.
+void Restocking::beating() {
+    if (!restocks_->now.has_value()) {
+        beat_.stop();
 
-    return std::chrono::milliseconds{100};
+        return;
+    }
+
+    if (beat_.active()) return;
+
+    if (talcite::ui::Root* const top = root())
+        beat_ = top->clock().every(std::chrono::milliseconds{100}, [this] {
+            if (!restocks_->now.has_value()) beat_.stop();
+        });
 }
 
 // Reads the build on every frame. When the row is too narrow for both, the bar keeps its place at
 // the right and the text gives way on the left.
 talcite::View Restocking::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    beating();
+
     talcite::View made{seen.size};
 
     made.clear({{0, 0}, seen.size});

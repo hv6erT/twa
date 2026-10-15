@@ -91,7 +91,7 @@ struct LibraryDialog::Held {
 // Builds the dialog for one root, from the inspection `guess` and the existing entry `known`, if
 // there is one.
 LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess, std::optional<shelf::Library> known)
-    : talcite::ui::Form(std::string{}), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(std::string{}), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
 
     kept_->root = std::move(root);
@@ -187,7 +187,7 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
 
         keyed.emplace_back(forgetting, said.get("library", "forget", "key"));
 
-        (void)forgetting->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        keep(forgetting->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             const auto kept = shared_from_this();
 
             kept_->forgotten = true;
@@ -195,7 +195,7 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
             close();
 
             return true;
-        });
+        }));
     }
 
     const auto cancel = buttons().add(said.get("dialog", "cancel", "text"));
@@ -210,24 +210,24 @@ LibraryDialog::LibraryDialog(std::filesystem::path root, shelf::Inspection guess
         if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
     }
 
-    escapable(*this);
+    keep(escapable(*this));
 
-    (void)ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         kept_->changed = true;
         close();
 
         return true;
-    });
+    }));
 
-    (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 }
 
 LibraryDialog::~LibraryDialog() = default;

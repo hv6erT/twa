@@ -5,11 +5,12 @@
 #include <vector>
 
 #include "talcite/node.hpp"
+#include "twa/hooked.hpp"
 #include "twa/settings.hpp"
 
 namespace twa::ui {
 
-class Knob : public talcite::ui::Node {
+class Knob : public Hooked<talcite::ui::Node> {
 public:
     virtual void apply(Settings& into) const = 0;
 

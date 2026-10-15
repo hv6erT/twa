@@ -197,13 +197,13 @@ void Panels::Postroom::open_list(std::optional<std::string> cursor) {
                          const auto dialog = std::make_shared<BoxesDialog>(shown(), cursor);
                          const std::weak_ptr<BoxesDialog> weak = dialog;
 
-                         (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
                              const auto kept = weak.lock();
 
                              if (kept && kept->answer()) done(*kept->answer());
 
                              return false;
-                         });
+                         }));
 
                          open_ = dialog;
                          panels_.modals_->open(dialog);
@@ -250,7 +250,7 @@ void Panels::Postroom::offer() {
                          const auto dialog = std::make_shared<OfferDialog>(here, std::move(agreed));
                          const std::weak_ptr<OfferDialog> weak = dialog;
 
-                         (void)dialog->on<talcite::ui::CloseEvent>([this, weak, here](talcite::ui::CloseEvent&) {
+                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, here](talcite::ui::CloseEvent&) {
                              const auto kept = weak.lock();
 
                              if (!kept || !kept->offered()) return false;
@@ -278,7 +278,7 @@ void Panels::Postroom::offer() {
                                           {});
 
                              return false;
-                         });
+                         }));
 
                          panels_.modals_->open(dialog);
                      })
@@ -320,7 +320,7 @@ void Panels::Postroom::close(const std::string& id) {
                                                      true, std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = question;
 
-    (void)question->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
+    question->keep(question->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept || kept->value() != "yes") return false;
@@ -338,7 +338,7 @@ void Panels::Postroom::close(const std::string& id) {
                      {});
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(question);
 }
@@ -454,7 +454,7 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
                          const auto dialog = std::make_shared<SyncDialog>(std::move(survey));
                          const std::weak_ptr<SyncDialog> weak = dialog;
 
-                         (void)dialog->on<talcite::ui::CloseEvent>([this, weak, sent](talcite::ui::CloseEvent&) {
+                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, sent](talcite::ui::CloseEvent&) {
                              const auto kept = weak.lock();
                              std::optional<std::vector<mail::Choice>> picked = kept ? kept->chosen() : std::nullopt;
 
@@ -467,7 +467,7 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
                              chosen(sent, kept->survey(), std::move(*picked));
 
                              return false;
-                         });
+                         }));
 
                          panels_.unbidden(dialog);
                      })
@@ -557,14 +557,14 @@ void Panels::Postroom::deliver(Pending pending) {
                                                      std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = question;
 
-    (void)question->on<talcite::ui::CloseEvent>([this, weak, pending, files](talcite::ui::CloseEvent&) {
+    question->keep(question->on<talcite::ui::CloseEvent>([this, weak, pending, files](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (kept && kept->changed() && kept->value() == "yes") swept_deliver(pending, files);
         else delivering(pending);
 
         return false;
-    });
+    }));
 
     panels_.unbidden(question);
 }

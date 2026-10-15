@@ -6,10 +6,11 @@
 #include "talcite/form.hpp"
 #include "twa/card.hpp"
 #include "twa/convention.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
-class IdentityDialog : public talcite::ui::Form {
+class IdentityDialog : public Hooked<talcite::ui::Form> {
 public:
     IdentityDialog(const std::string& name, shelf::Realm realm, const shelf::Identity& given);
 

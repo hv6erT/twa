@@ -254,7 +254,7 @@ struct SyncDialog::Held {
 
 // Builds the dialog over what a survey of the mailbox found waiting.
 SyncDialog::SyncDialog(mail::Survey survey)
-    : talcite::ui::Form(filled(Lang::instance().get("mail", "title"), {addressed(survey.box)})),
+    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("mail", "title"), {addressed(survey.box)})),
       kept_(std::make_unique<Held>()) {
     Held& kept = *kept_;
 
@@ -288,7 +288,7 @@ SyncDialog::SyncDialog(mail::Survey survey)
     body()->children().add(kept.status);
 
     spare(*this);
-    helpful(*this, "mail");
+    keep(helpful(*this, "mail"));
 
     kept.carry = buttoned_as(*this, "mailsync", "carry");
 
@@ -300,20 +300,20 @@ SyncDialog::SyncDialog(mail::Survey survey)
     kept.counted();
     kept.told();
 
-    (void)kept.viewer->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(kept.viewer->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         kept_->paired();
         kept_->counted();
 
         return true;
-    });
+    }));
 
-    (void)kept.viewer->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.viewer->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->told();
 
         return true;
-    });
+    }));
 
-    (void)kept.carry->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(kept.carry->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
         Held& mine = *kept_;
 
@@ -327,17 +327,17 @@ SyncDialog::SyncDialog(mail::Survey survey)
         close();
 
         return true;
-    });
+    }));
 
-    (void)later->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(later->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 SyncDialog::~SyncDialog() = default;

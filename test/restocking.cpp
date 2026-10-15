@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "talcite/button.hpp"
+#include "talcite/clock.hpp"
 #include "talcite/event.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/menu.hpp"
@@ -226,6 +227,7 @@ struct Window : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::Preferences> window;
     std::optional<std::string> stocked;
+    twa::ui::Hooks hooks;
 
     // Opens the window on the settings with the offered bases, on the Metadata page.
     Window(const twa::Settings& settings, std::vector<twa::ui::Stocked> bases, std::shared_ptr<const twa::ui::Restocks> restocks)
@@ -237,11 +239,11 @@ struct Window : talcite::ui::Root {
 
         (void)render({{0, 0}, {80, 40}});
 
-        (void)window->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
+        hooks.push_back(window->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
             if (window->changed()) stocked = window->stocked();
 
             return false;
-        });
+        }));
     }
 };
 
@@ -343,6 +345,32 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
     Window none{settings, {}, restocks};
 
     ought(spoken(*none.window, "Local bases").empty());
+}
+
+// The build's row in the hint line moves without keys. Drawn while a base is built, it makes an
+// appointment with the screen's clock every 100 ms; once no build runs, the next beat ends the
+// appointments, since the row then takes no room and is not drawn.
+TRIAL("Hint line: the build's row beats every 100 ms while a base is built, and the beat ends with it") {
+    talcite::ManualClock time;
+    talcite::ui::Root top{time};
+
+    const auto restocks = std::make_shared<twa::ui::Restocks>();
+
+    auto [running, unfinished] = talcite::promised<void>();
+
+    restocks->now.emplace(twa::ui::Restock{"imdb", "IMDb", std::make_shared<Stocking>(), std::move(running)});
+
+    top.children().add(std::make_shared<twa::ui::Restocking>(restocks));
+
+    (void)top.render({{0, 0}, {80, 1}});
+
+    ought(top.clock().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+
+    restocks->now.reset();
+    time.advance(std::chrono::milliseconds{100});
+
+    ought(top.elapse());
+    ought(!top.clock().next().has_value());
 }
 
 // The screen builds a base in the background when the page asks: the progress stands at the right

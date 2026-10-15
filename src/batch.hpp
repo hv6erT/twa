@@ -15,6 +15,7 @@
 #include "talcite/node.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/span.hpp"
+#include "talcite/timer.hpp"
 #include "twa/panels.hpp"
 
 namespace twa::ui {
@@ -123,17 +124,18 @@ public:
 
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
-    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override;
-
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
 private:
     [[nodiscard]] std::string said() const;
 
+    void beating();
+
     std::shared_ptr<const Meter> meter_;
     std::shared_ptr<talcite::ui::Span> text_;
     std::shared_ptr<talcite::ui::Gauge> bar_;
+    talcite::ui::Timer beat_;
 };
 
 }

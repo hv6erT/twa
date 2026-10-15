@@ -731,25 +731,25 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     // OK waits while some keys cannot be read: the window shows the field and says why
     // (`readable`).
-    (void)ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         if (!readable()) return true;
 
         kept_->changed = true;
         close();
 
         return true;
-    });
+    }));
 
-    (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         revert();
         close();
 
         return true;
-    });
+    }));
 
-    helpful(*this, "options");
+    keep(helpful(*this, "options"));
 
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         // Esc in a Find field with text first clears the filter; a second Esc closes.
@@ -764,11 +764,11 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         close();
 
         return true;
-    });
+    }));
 
     // Add and Edit on the libraries page: the window remembers the root and closes as after OK; the
     // screen applies the draft and then opens the library window.
-    (void)on<ShelfEvent>([this](ShelfEvent& what) {
+    keep(on<ShelfEvent>([this](ShelfEvent& what) {
         const auto kept = shared_from_this();
 
         kept_->shelved = what.root();
@@ -777,12 +777,12 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         close();
 
         return true;
-    });
+    }));
 
     // Download, Refresh or Stop beside a local base: as with the libraries, the window remembers the
     // source and closes as after OK; the screen applies the draft and then starts or stops the
     // build.
-    (void)on<StockEvent>([this](StockEvent& what) {
+    keep(on<StockEvent>([this](StockEvent& what) {
         const auto kept = shared_from_this();
 
         kept_->stocked = what.id();
@@ -791,21 +791,21 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         close();
 
         return true;
-    });
+    }));
 
     // An arrow on the list switches the page; typing in Find switches to the list of matches.
-    (void)kept_->list->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept_->list->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         if (const std::optional<std::size_t> at = kept_->list->which(); at.has_value() && *at < kept_->listed.size())
             if (const std::optional<std::size_t> page = kept_->listed[*at]; page && kept_->sections[*page] != kept_->shown)
                 show(kept_->sections[*page]);
 
         return false;
-    });
+    }));
 
     // The focus is on a control, and the setting above it is the one the hint line speaks of
     // (`hinted`), so we go up. A change of value (Ctrl+D too) checks the keys again and updates the
     // text, always for the focused setting, whichever one changed.
-    (void)on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent& what) {
+    keep(on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent& what) {
         const talcite::ui::Node* one = dynamic_cast<const talcite::ui::Node*>(what.target());
 
         while (one != nullptr && one != this && dynamic_cast<const Knob*>(one) == nullptr) one = one->parent();
@@ -814,39 +814,39 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         hinted();
 
         return false;
-    });
+    }));
 
-    (void)on<SettingEvent>([this](SettingEvent&) {
+    keep(on<SettingEvent>([this](SettingEvent&) {
         checked();
         hinted();
 
         return false;
-    });
+    }));
 
     // On opening the focus lands on Find, the first taker, and that is intended: letters go
     // straight into the search, as in any settings window with a search field. The up and down
     // arrows in Find turn the pages (`handle`), and Enter means OK (below).
-    (void)kept_->find->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent&) {
+    keep(kept_->find->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent&) {
         if (kept_->find->text() != kept_->found) find(kept_->find->text());
 
         return false;
-    });
+    }));
 
     // Talcite announces Enter in Find as a `SubmitEvent`, and the handler presses OK, so the action
     // lives in one place, the button's handler. Only Find does this: Enter in the fields of the
     // pages confirms nothing.
-    (void)kept_->find->on<talcite::ui::SubmitEvent>([&pressed = *ok](talcite::ui::SubmitEvent&) {
+    keep(kept_->find->on<talcite::ui::SubmitEvent>([&pressed = *ok](talcite::ui::SubmitEvent&) {
         pressed.pick();
 
         return true;
-    });
+    }));
 
     // A paste into Find updates the matches like typing does.
-    (void)kept_->find->on<talcite::ui::PasteEvent>([this](talcite::ui::PasteEvent&) {
+    keep(kept_->find->on<talcite::ui::PasteEvent>([this](talcite::ui::PasteEvent&) {
         if (kept_->find->text() != kept_->found) find(kept_->find->text());
 
         return false;
-    });
+    }));
 
     checked();
 

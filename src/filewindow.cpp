@@ -163,19 +163,19 @@ void FileWindow::read(std::filesystem::path where) {
 
                 if (!modals) return;
 
-                (void)failed(*modals,
-                             filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}))
-                    ->on<talcite::ui::CloseEvent>([kept](talcite::ui::CloseEvent&) {
-                        const std::shared_ptr<FileWindow> gone = kept.lock();
+                const auto told = failed(*modals, filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}));
 
-                        if (!gone) return false;
+                told->keep(told->on<talcite::ui::CloseEvent>([kept](talcite::ui::CloseEvent&) {
+                    const std::shared_ptr<FileWindow> gone = kept.lock();
 
-                        LostEvent lost;
+                    if (!gone) return false;
 
-                        (void)gone->trigger(lost);
+                    LostEvent lost;
 
-                        return false;
-                    });
+                    (void)gone->trigger(lost);
+
+                    return false;
+                }));
             }));
 }
 

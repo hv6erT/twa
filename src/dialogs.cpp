@@ -29,7 +29,8 @@
 // The small dialogs hand over their result like every window of twa: through `value()` and
 // `changed()`, while the caller registers for the window's `CloseEvent`, as with `SearchDialog`,
 // `LibraryDialog` and `CardDialog`. The dialogs take no callback, so anyone can learn how a dialog
-// ended, and a listener can stop listening.
+// ended. The window keeps the hooks of all its listeners (`Hooked::keep`), the caller's listener of
+// its closing among them, so each of them goes together with the window.
 //
 // The close is announced on the window before it leaves the tree (`Layer::closing`), so the
 // caller's handler already sees the answer set. Esc closes without an answer and leaves
@@ -46,7 +47,7 @@ namespace twa::ui {
 // The first button is the answer Enter gives, since the focus starts on it, and it carries the
 // same mark as OK in a form ([< Yes >]), so a question shows what Enter does just like a form.
 Question::Question(std::string title, std::string said, bool alarming, const std::vector<const char*>& keys)
-    : talcite::ui::Message(std::move(title), std::move(said), unboxed) {
+    : Hooked<talcite::ui::Message>(std::move(title), std::move(said), unboxed) {
     if (alarming) role("twa.error");
 
     for (const char* key : keys) {
@@ -54,7 +55,7 @@ Question::Question(std::string title, std::string said, bool alarming, const std
 
         made->primary(buttons().many() == 1);
 
-        (void)made->on<talcite::ui::PickEvent>([this, key](talcite::ui::PickEvent&) {
+        keep(made->on<talcite::ui::PickEvent>([this, key](talcite::ui::PickEvent&) {
             const auto kept = shared_from_this();
 
             value_ = key;
@@ -63,23 +64,25 @@ Question::Question(std::string title, std::string said, bool alarming, const std
             close();
 
             return true;
-        });
+        }));
     }
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 // A window with a single field: F7 (directory name), F5 and F6 (destination), go to line, open a
 // file, questions of the user menu. Enter in the field means OK. As in Midnight Commander, an empty
 // text is no answer: the window closes and `changed()` stays false.
 Prompt::Prompt(std::string title, const std::string& prompt, const std::string& given)
-    : talcite::ui::Form(std::move(title)), field_(std::make_shared<talcite::ui::Field>(50, given)) {
-    const Okayed buttons = okayed(*this, Lang::instance());
+    : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::Field>(50, given)) {
+    Okayed buttons = okayed(*this, Lang::instance());
+
+    keep(std::move(buttons.heard));
 
     body()->children().add(std::make_shared<talcite::ui::Span>(prompt));
     body()->children().add(field_);
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         value_ = field_->text();
@@ -88,7 +91,7 @@ Prompt::Prompt(std::string title, const std::string& prompt, const std::string& 
         close();
 
         return true;
-    });
+    }));
 }
 
 // A sentence under the field, in the hint color and wrapped to the window: what the answer will
@@ -107,15 +110,17 @@ void Prompt::hinted(const std::string& text) {
 // turns it into a path, because only the screen knows what a relative path is relative to.
 Destination::Destination(std::string title, const std::string& prompt, const std::string& given,
                          const std::vector<std::filesystem::path>& history)
-    : talcite::ui::Form(std::move(title)), field_(std::make_shared<talcite::ui::HistoryField>(50, given)) {
+    : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::HistoryField>(50, given)) {
     for (const std::filesystem::path& one : history) field_->options().add(talcite::fs::to_string(one));
 
-    const Okayed buttons = okayed(*this, Lang::instance());
+    Okayed buttons = okayed(*this, Lang::instance());
+
+    keep(std::move(buttons.heard));
 
     body()->children().add(std::make_shared<talcite::ui::Span>(prompt));
     body()->children().add(field_);
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         value_ = field_->text();
@@ -124,16 +129,18 @@ Destination::Destination(std::string title, const std::string& prompt, const std
         close();
 
         return true;
-    });
+    }));
 }
 
 // The pattern window. Filter, Select and Unselect in Midnight Commander are this same window: a
 // field for the pattern (`*`, `?`, `[…]`) under its label, as in F5 and F7, the switches Files only
 // and Case sensitive, OK and Cancel. Enter in the field means OK.
 Pattern::Pattern(std::string title, const Filter& given)
-    : talcite::ui::Form(std::move(title)), field_(std::make_shared<talcite::ui::Field>(40, given.pattern)) {
+    : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::Field>(40, given.pattern)) {
     const Lang& said = Lang::instance();
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
+
+    keep(std::move(buttons.heard));
 
     only_ = ticked(said, "filter", "only", given.only);
     exact_ = ticked(said, "filter", "exact", given.exact);
@@ -143,7 +150,7 @@ Pattern::Pattern(std::string title, const Filter& given)
     body()->children().add(only_);
     body()->children().add(exact_);
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         value_.pattern = field_->text();
@@ -154,14 +161,14 @@ Pattern::Pattern(std::string title, const Filter& given)
         close();
 
         return true;
-    });
+    }));
 }
 
 // The question asked before tidying up without the plan window: how many certain items will be
 // carried out, the Don't ask again for this library switch, and three answers: Carry out (`true`),
 // Show the plan (`false`), Cancel and Esc (empty). The window only asks; storing the consent in
 // library.json and carrying the plan out belong to the screen.
-Unshown::Unshown(std::string title, std::size_t many) : talcite::ui::Form(std::move(title)) {
+Unshown::Unshown(std::string title, std::size_t many) : Hooked<talcite::ui::Form>(std::move(title)) {
     const Lang& said = Lang::instance();
 
     never_ = ticked(said, "alone", "never", false);
@@ -191,7 +198,7 @@ Unshown::Unshown(std::string title, std::size_t many) : talcite::ui::Form(std::m
 
     for (const auto& [one, given] : {std::pair{run, std::optional<bool>{true}}, std::pair{show, std::optional<bool>{false}},
                                      std::pair{cancel, std::optional<bool>{}}}) {
-        (void)one->on<talcite::ui::PickEvent>([this, given](talcite::ui::PickEvent&) {
+        keep(one->on<talcite::ui::PickEvent>([this, given](talcite::ui::PickEvent&) {
             const auto kept = shared_from_this();
 
             answer_ = given;
@@ -199,10 +206,10 @@ Unshown::Unshown(std::string title, std::size_t many) : talcite::ui::Form(std::m
             close();
 
             return true;
-        });
+        }));
     }
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 // Whether the user ticked Don't ask again for this library.
@@ -214,11 +221,13 @@ bool Unshown::never() const { return never_->ticked(); }
 // window.
 ShareLogin::ShareLogin(const std::string& address, const std::string& user, bool rememberable,
                        const std::string& trouble)
-    : talcite::ui::Form(Lang::instance().get("share", "login", "title")),
+    : Hooked<talcite::ui::Form>(Lang::instance().get("share", "login", "title")),
       user_(std::make_shared<talcite::ui::Field>(40, user)),
       password_(std::make_shared<talcite::ui::Field>(40)) {
     const Lang& said = Lang::instance();
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
+
+    keep(std::move(buttons.heard));
 
     password_->concealed(true);
 
@@ -245,7 +254,7 @@ ShareLogin::ShareLogin(const std::string& address, const std::string& user, bool
         body()->children().add(remember_);
     }
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         login_ = Login{user_->text(), password_->text(), remember_ != nullptr && remember_->ticked()};
@@ -255,7 +264,7 @@ ShareLogin::ShareLogin(const std::string& address, const std::string& user, bool
         close();
 
         return true;
-    });
+    }));
 }
 
 // Wipes a password that was never taken, so it does not linger in freed memory.
@@ -423,9 +432,10 @@ talcite::ui::Modals* layered(talcite::ui::Node& one) {
 }
 
 // F1 in the window opens the help at the window's own chapter, above the window; closing the help
-// returns to the window. The panel keys in it come from the panel screen the window stands on.
-void helpful(talcite::ui::Modal& one, std::string section) {
-    (void)one.on<talcite::ui::KeyEvent>([&one, section](talcite::ui::KeyEvent& what) {
+// returns to the window. The panel keys in it come from the panel screen the window stands on. The
+// window keeps the hook.
+talcite::ui::Hook helpful(talcite::ui::Modal& one, std::string section) {
+    return one.on<talcite::ui::KeyEvent>([&one, section](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::f1) return false;
 
         const auto* panels = dynamic_cast<const Panels*>(one.root());
@@ -440,9 +450,10 @@ void helpful(talcite::ui::Modal& one, std::string section) {
 // Esc closes every window of ours. This is a rule of twa, not of talcite: the library leaves Escape
 // to the caller, together with the default button, so that a window with something to lose can ask
 // first. None of ours has, so one handler serves them all. The handler hangs on the window itself
-// and cannot outlive it, so a reference is enough; while closing, the window holds itself.
-void escapable(talcite::ui::Modal& one) {
-    (void)one.on<talcite::ui::KeyEvent>([&one](talcite::ui::KeyEvent& what) {
+// and cannot outlive it, so a reference is enough; while closing, the window holds itself. The
+// window keeps the hook.
+talcite::ui::Hook escapable(talcite::ui::Modal& one) {
+    return one.on<talcite::ui::KeyEvent>([&one](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         const auto kept = one.shared_from_this();
@@ -462,24 +473,23 @@ void escapable(talcite::ui::Modal& one) {
 // and the button holds the handler. The part of an error that says what happened does not go
 // through `Lang`: it is the exception's `what()`, in English, so that whoever the user shows it to
 // can read it.
-std::shared_ptr<talcite::ui::Message> noted(talcite::ui::Modals& modals, const std::string& title, const std::string& said,
-           const char* role) {
+std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals, const std::string& title,
+                                                    const std::string& said, const char* role) {
     const Lang& told = Lang::instance();
 
-    const auto one = std::make_shared<talcite::ui::Message>(title, said, unboxed);
+    const auto one = std::make_shared<Hooked<talcite::ui::Message>>(title, said, unboxed);
 
     if (role != nullptr) one->role(role);
 
     const std::weak_ptr<talcite::ui::Message> weak = one;
 
-    (void)one->buttons().add(told.get("error", "ok"))
-        ->on<talcite::ui::PickEvent>([weak](talcite::ui::PickEvent&) {
-            if (const auto kept = weak.lock()) kept->close();
+    one->keep(one->buttons().add(told.get("error", "ok"))->on<talcite::ui::PickEvent>([weak](talcite::ui::PickEvent&) {
+        if (const auto kept = weak.lock()) kept->close();
 
-            return true;
-        });
+        return true;
+    }));
 
-    escapable(*one);
+    one->keep(escapable(*one));
 
     modals.open(one);
 
@@ -532,7 +542,7 @@ talcite::View Centered::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 }
 
 // An error message with the Error title and the error colors.
-std::shared_ptr<talcite::ui::Message> failed(talcite::ui::Modals& modals, const std::string& said) {
+std::shared_ptr<Hooked<talcite::ui::Message>> failed(talcite::ui::Modals& modals, const std::string& said) {
     return noted(modals, Lang::instance().get("error", "title"), said, "twa.error");
 }
 
@@ -559,7 +569,8 @@ std::shared_ptr<talcite::ui::Button> buttoned(talcite::ui::Message& one, const c
 // and hangs the action on `ok`; closing after OK is also the caller's job, because only the caller
 // knows whether the action succeeded. `okayed` adds the buttons to a form that already exists, also
 // to a window that is itself a form (`Prompt`, `Pattern`). The handlers hang on the form or on its
-// button, so they cannot outlive the form and a reference is enough.
+// button, so they cannot outlive the form and a reference is enough. Their hooks come back in
+// `heard`, for the form to keep.
 //
 // talcite announces Enter in a field as a `SubmitEvent`, and the event bubbles up, so one handler
 // on the form covers every field the window has. A field does not know the button, but the form
@@ -580,32 +591,35 @@ Okayed okayed(talcite::ui::Form& form, const Lang& said) {
 
     made.ok->primary(true);
 
-    (void)form.on<talcite::ui::SubmitEvent>([&ok = *made.ok](talcite::ui::SubmitEvent&) {
+    made.heard.push_back(form.on<talcite::ui::SubmitEvent>([&ok = *made.ok](talcite::ui::SubmitEvent&) {
         ok.pick();
 
         return true;
-    });
+    }));
 
-    (void)made.cancel->on<talcite::ui::PickEvent>([&form](talcite::ui::PickEvent&) {
+    made.heard.push_back(made.cancel->on<talcite::ui::PickEvent>([&form](talcite::ui::PickEvent&) {
         const auto kept = form.shared_from_this();
 
         form.close();
 
         return true;
-    });
+    }));
 
-    escapable(form);
+    made.heard.push_back(escapable(form));
 
     return made;
 }
 
-// A new, empty form with the given title and OK and Cancel already in place.
+// A new, empty form with the given title and OK and Cancel already in place. The form keeps the
+// hooks of its buttons, and the caller's too.
 Boxed boxed(const Lang& said, const std::string& title) {
     Boxed made;
 
-    made.form = std::make_shared<talcite::ui::Form>(title);
+    made.form = std::make_shared<Hooked<talcite::ui::Form>>(title);
 
-    const Okayed buttons = okayed(*made.form, said);
+    Okayed buttons = okayed(*made.form, said);
+
+    made.form->keep(std::move(buttons.heard));
 
     made.ok = buttons.ok;
     made.cancel = buttons.cancel;

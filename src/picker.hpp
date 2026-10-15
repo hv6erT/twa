@@ -12,6 +12,7 @@
 #include "talcite/list.hpp"
 #include "talcite/node.hpp"
 #include "talcite/view.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
@@ -44,7 +45,7 @@ struct Pick {
     bool on = false;
 };
 
-class Picker : public talcite::ui::Form {
+class Picker : public Hooked<talcite::ui::Form> {
 public:
     Picker(std::string title, std::vector<Pick> picks);
 

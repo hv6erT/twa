@@ -14,6 +14,7 @@
 #include "talcite/event.hpp"
 #include "talcite/gauge.hpp"
 #include "talcite/promise.hpp"
+#include "talcite/root.hpp"
 #include "talcite/span.hpp"
 #include "talcite/view.hpp"
 #include "twa/lang.hpp"
@@ -420,7 +421,7 @@ void Panels::Batch::clashed(const Looked& looked) {
                                                   std::vector<const char*>{"skip", "overwrite", "skipall", "overwriteall", "abort"});
     const std::weak_ptr<Question> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         // Esc closes the question without an answer, and that is Abort, as in Midnight Commander;
@@ -442,7 +443,7 @@ void Panels::Batch::clashed(const Looked& looked) {
         else self->step();
 
         return false;
-    });
+    }));
 
     panels_.unbidden(asked);
 }
@@ -467,7 +468,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
                                                   std::vector<const char*>{"ignore", "ignoreall", "retry", "abort"});
     const std::weak_ptr<Question> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         // Esc closes the question without an answer, and that is Abort, as in Midnight Commander;
@@ -487,7 +488,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
         else self->step();
 
         return false;
-    });
+    }));
 
     panels_.unbidden(asked);
 }
@@ -602,16 +603,28 @@ talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
     return {std::min(room.wide, talcite::measured(said()).wide + 1 + barred), 1};
 }
 
-// A frame every 100 ms while something runs, so the bar moves while the pool copies.
-std::optional<std::chrono::milliseconds> Underway::due() const {
-    if (!meter_->doing.has_value()) return std::nullopt;
+// A beat of the screen's clock every 100 ms while something runs, so the bar moves while the pool
+// copies. An idle row takes no room and is not drawn, so the beat ends itself once the queue is idle.
+void Underway::beating() {
+    if (!meter_->doing.has_value()) {
+        beat_.stop();
 
-    return std::chrono::milliseconds{100};
+        return;
+    }
+
+    if (beat_.active()) return;
+
+    if (talcite::ui::Root* const top = root())
+        beat_ = top->clock().every(std::chrono::milliseconds{100}, [this] {
+            if (!meter_->doing.has_value()) beat_.stop();
+        });
 }
 
 // Reads the meter on every frame. When the row is too narrow for both, the bar keeps its place at the
 // right and the text gives way on the left.
 talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    beating();
+
     talcite::View made{seen.size};
 
     made.clear({{0, 0}, seen.size});

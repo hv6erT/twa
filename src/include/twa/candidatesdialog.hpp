@@ -10,12 +10,13 @@
 #include "talcite/picture.hpp"
 #include "talcite/seam.hpp"
 #include "twa/card.hpp"
+#include "twa/hooked.hpp"
 #include "twa/match.hpp"
 #include "twa/plan.hpp"
 
 namespace twa::ui {
 
-class CandidatesDialog : public talcite::ui::Form {
+class CandidatesDialog : public Hooked<talcite::ui::Form> {
 public:
     struct Answer {
         enum class Kind : std::uint8_t { picked, none };

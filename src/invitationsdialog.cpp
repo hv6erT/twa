@@ -115,7 +115,7 @@ struct InvitationsDialog::Held {
 // if it is still there.
 InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations, std::chrono::sys_seconds now,
                                      std::optional<std::string> cursor)
-    : talcite::ui::Form(Lang::instance().get("invitations", "title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("invitations", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -154,7 +154,7 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
     body()->children().add(kept.scope);
     body()->children().add(kept.logged);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
     for (const auto& [key, act] : {std::pair{"pause", Answer::Act::pause}, std::pair{"resume", Answer::Act::resume},
                                    std::pair{"extend", Answer::Act::extend}, std::pair{"revoke", Answer::Act::revoke},
@@ -165,14 +165,14 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
 
     kept.followed();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
-    });
+    }));
 
     for (const auto& [button, act] : kept.acts) {
-        (void)button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
+        keep(button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
             const std::optional<std::size_t> at = kept_->current();
 
@@ -182,18 +182,18 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
             close();
 
             return true;
-        });
+        }));
     }
 
-    (void)shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 InvitationsDialog::~InvitationsDialog() = default;

@@ -18,6 +18,7 @@
 #include "talcite/modal.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/tick.hpp"
+#include "twa/hooked.hpp"
 #include "twa/lang.hpp"
 #include "twa/order.hpp"
 #include "twa/plan.hpp"
@@ -29,9 +30,9 @@ void spare(talcite::ui::Modal& one);
 
 inline constexpr talcite::ui::MessageShape unboxed{talcite::ui::Border::twin, false, true};
 
-void escapable(talcite::ui::Modal& one);
+[[nodiscard]] talcite::ui::Hook escapable(talcite::ui::Modal& one);
 
-void helpful(talcite::ui::Modal& one, std::string section);
+[[nodiscard]] talcite::ui::Hook helpful(talcite::ui::Modal& one, std::string section);
 
 [[nodiscard]] talcite::ui::Modals* layered(talcite::ui::Node& one);
 
@@ -49,10 +50,10 @@ void helpful(talcite::ui::Modal& one, std::string section);
 
 [[nodiscard]] std::optional<shelf::Years> years_in(std::string_view text);
 
-std::shared_ptr<talcite::ui::Message> noted(talcite::ui::Modals& modals, const std::string& title,
-                                            const std::string& said, const char* role);
+std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals, const std::string& title,
+                                                    const std::string& said, const char* role);
 
-std::shared_ptr<talcite::ui::Message> failed(talcite::ui::Modals& modals, const std::string& said);
+std::shared_ptr<Hooked<talcite::ui::Message>> failed(talcite::ui::Modals& modals, const std::string& said);
 
 [[nodiscard]] std::shared_ptr<talcite::ui::Button> buttoned(talcite::ui::Message& one, const char* key);
 
@@ -72,7 +73,7 @@ std::shared_ptr<talcite::ui::Button> buttoned_as(Window& one, const char* sectio
 }
 
 struct Boxed {
-    std::shared_ptr<talcite::ui::Form> form;
+    std::shared_ptr<Hooked<talcite::ui::Form>> form;
     std::shared_ptr<talcite::ui::Button> ok;
     std::shared_ptr<talcite::ui::Button> cancel;
 };
@@ -80,9 +81,10 @@ struct Boxed {
 struct Okayed {
     std::shared_ptr<talcite::ui::Button> ok;
     std::shared_ptr<talcite::ui::Button> cancel;
+    Hooks heard;
 };
 
-Okayed okayed(talcite::ui::Form& form, const Lang& said);
+[[nodiscard]] Okayed okayed(talcite::ui::Form& form, const Lang& said);
 
 [[nodiscard]] Boxed boxed(const Lang& said, const std::string& title);
 
@@ -94,7 +96,7 @@ protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 };
 
-class Question : public talcite::ui::Message {
+class Question : public Hooked<talcite::ui::Message> {
 public:
     Question(std::string title, std::string said, bool alarming, const std::vector<const char*>& keys);
 
@@ -107,7 +109,7 @@ private:
     bool changed_ = false;
 };
 
-class Prompt : public talcite::ui::Form {
+class Prompt : public Hooked<talcite::ui::Form> {
 public:
     Prompt(std::string title, const std::string& prompt, const std::string& given);
 
@@ -123,7 +125,7 @@ private:
     bool changed_ = false;
 };
 
-class Destination : public talcite::ui::Form {
+class Destination : public Hooked<talcite::ui::Form> {
 public:
     Destination(std::string title, const std::string& prompt, const std::string& given,
                 const std::vector<std::filesystem::path>& history);
@@ -138,7 +140,7 @@ private:
     bool changed_ = false;
 };
 
-class Pattern : public talcite::ui::Form {
+class Pattern : public Hooked<talcite::ui::Form> {
 public:
     Pattern(std::string title, const Filter& given);
 
@@ -154,7 +156,7 @@ private:
     bool changed_ = false;
 };
 
-class Unshown : public talcite::ui::Form {
+class Unshown : public Hooked<talcite::ui::Form> {
 public:
     Unshown(std::string title, std::size_t many);
 

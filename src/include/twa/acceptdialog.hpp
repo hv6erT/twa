@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/invitation.hpp"
 
 namespace twa::ui {
@@ -18,7 +19,7 @@ struct Accepted {
     bool befriend = false;
 };
 
-class AcceptDialog : public talcite::ui::Form {
+class AcceptDialog : public Hooked<talcite::ui::Form> {
 public:
     explicit AcceptDialog(std::vector<std::filesystem::path> libraries);
 

@@ -225,19 +225,19 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
 // Esc stops it as Cancel does: a window that only hid would leave the plan running, and its next
 // window would come up later by itself.
 template <typename Stop>
-std::shared_ptr<talcite::ui::Message> waiting_on(const std::string& title, const std::string& text, Stop stop) {
-    const auto made = std::make_shared<talcite::ui::Message>(title, text, unboxed);
+std::shared_ptr<Hooked<talcite::ui::Message>> waiting_on(const std::string& title, const std::string& text, Stop stop) {
+    const auto made = std::make_shared<Hooked<talcite::ui::Message>>(title, text, unboxed);
     const std::weak_ptr<talcite::ui::Message> weak = made;
 
-    (void)buttoned(*made, "cancel")->on<talcite::ui::PickEvent>([stop, weak](talcite::ui::PickEvent&) {
+    made->keep(buttoned(*made, "cancel")->on<talcite::ui::PickEvent>([stop, weak](talcite::ui::PickEvent&) {
         stop();
 
         if (const auto kept = weak.lock()) kept->close();
 
         return true;
-    });
+    }));
 
-    (void)made->on<talcite::ui::KeyEvent>([stop, weak](talcite::ui::KeyEvent& what) {
+    made->keep(made->on<talcite::ui::KeyEvent>([stop, weak](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         stop();
@@ -245,7 +245,7 @@ std::shared_ptr<talcite::ui::Message> waiting_on(const std::string& title, const
         if (const auto kept = weak.lock()) kept->close();
 
         return true;
-    });
+    }));
 
     return made;
 }
@@ -569,11 +569,11 @@ void Panels::open_recognize() {
                 const auto asked = std::make_shared<IdentityDialog>(item, plan->library.realm, given);
                 const std::weak_ptr<IdentityDialog> dialog = asked;
 
-                (void)asked->on<talcite::ui::CloseEvent>([this, dialog, plan](talcite::ui::CloseEvent&) {
+                asked->keep(asked->on<talcite::ui::CloseEvent>([this, dialog, plan](talcite::ui::CloseEvent&) {
                     if (const auto kept = dialog.lock(); kept && kept->changed()) recognized(std::move(*plan), kept->value());
 
                     return false;
-                });
+                }));
 
                 modals_->open(asked);
             })
@@ -690,7 +690,7 @@ talcite::Promise<void> Panels::assessed(shelf::Plan plan, std::string title,
     }
 
     if (!search.sources.empty()) {
-        const auto progress = std::make_shared<talcite::ui::Form>(title);
+        const auto progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
 
         progress->body()->children().add(std::make_shared<Counted>(tally, "matching"));
         progress->body()->children().add(std::make_shared<Tallied>(50, tally));
@@ -700,20 +700,20 @@ talcite::Promise<void> Panels::assessed(shelf::Plan plan, std::string title,
         if (std::size_t at = 0; !said.get("dialog", "abort", "key").empty())
             halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
 
-        (void)halt->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
+        progress->keep(halt->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
             tally->halt();
 
             return true;
-        });
+        }));
 
         // Esc is Abort here too: the items matched so far stay, the rest keep their names.
-        (void)progress->on<talcite::ui::KeyEvent>([tally](talcite::ui::KeyEvent& what) {
+        progress->keep(progress->on<talcite::ui::KeyEvent>([tally](talcite::ui::KeyEvent& what) {
             if (what.key().code() != talcite::ui::Code::escape) return false;
 
             tally->halt();
 
             return true;
-        });
+        }));
 
         modals_->open(progress);
 
@@ -890,12 +890,12 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
     const bool covered = plan.library.realm == shelf::Realm::music;
 
     // The plan window that chose shows the progress itself; without one a window with a bar does.
-    std::shared_ptr<talcite::ui::Form> progress;
+    std::shared_ptr<Hooked<talcite::ui::Form>> progress;
 
     if (const auto shown = host.lock()) {
         shown->running(tally, over);
     } else {
-        progress = std::make_shared<talcite::ui::Form>(title);
+        progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
 
         progress->body()->children().add(
             std::make_shared<Counted>(tally, covered ? "covering" : "readying", over, said.get(branch(cause), "carrying")));
@@ -906,20 +906,20 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
         if (std::size_t at = 0; !said.get("dialog", "abort", "key").empty())
             halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
 
-        (void)halt->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
+        progress->keep(halt->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
             tally->halt();
 
             return true;
-        });
+        }));
 
         // Esc is Abort here too: the window stays until the item being carried out stops.
-        (void)progress->on<talcite::ui::KeyEvent>([tally](talcite::ui::KeyEvent& what) {
+        progress->keep(progress->on<talcite::ui::KeyEvent>([tally](talcite::ui::KeyEvent& what) {
             if (what.key().code() != talcite::ui::Code::escape) return false;
 
             tally->halt();
 
             return true;
-        });
+        }));
 
         modals_->open(progress);
     }
@@ -1003,36 +1003,43 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
                 const auto followed = [this, rest, undoable, root, number](auto& window) {
                     const std::weak_ptr<talcite::ui::Node> held = window.shared_from_this();
 
+                    Hooks heard;
+
                     if (rest) {
                         const auto more = buttoned_as(window, "rest", "show");
 
-                        (void)more->template on<talcite::ui::PickEvent>([this, held, root](talcite::ui::PickEvent&) {
+                        heard.push_back(more->template on<talcite::ui::PickEvent>([this, held, root](talcite::ui::PickEvent&) {
                             if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
 
                             remainder(root);
 
                             return true;
-                        });
+                        }));
                     }
 
                     if (undoable) {
                         const auto undo = buttoned_as(window, "history", "revert");
 
-                        (void)undo->template on<talcite::ui::PickEvent>([this, held, root, number](talcite::ui::PickEvent&) {
+                        heard.push_back(undo->template on<talcite::ui::PickEvent>([this, held, root, number](talcite::ui::PickEvent&) {
                             if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
 
                             undo_entry(root, number);
 
                             return true;
-                        });
+                        }));
                     }
+
+                    return heard;
                 };
 
                 if (const auto shown = host.lock()) {
                     shown->finished(text);
-                    followed(*shown);
+
+                    for (talcite::ui::Hook& one : followed(*shown)) shown->keep_in_phase(std::move(one));
                 } else {
-                    followed(*noted(*modals_, title, text, nullptr));
+                    const auto told = noted(*modals_, title, text, nullptr);
+
+                    told->keep(followed(*told));
                 }
 
                 refreshed(*this, root);
@@ -1101,7 +1108,7 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
     if (tidying && fresh_.contains(dialog->plan().library.root)) {
         dialog->founded();
 
-        (void)dialog->on<LaidEvent>([this, held](LaidEvent& what) {
+        dialog->keep(dialog->on<LaidEvent>([this, held](LaidEvent& what) {
             const auto kept = held.lock();
 
             if (!kept) return false;
@@ -1124,10 +1131,10 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
                  {});
 
             return true;
-        });
+        }));
     }
 
-    (void)dialog->on<ChosenEvent>([this, held, tidying](ChosenEvent&) {
+    dialog->keep(dialog->on<ChosenEvent>([this, held, tidying](ChosenEvent&) {
         const auto kept = held.lock();
 
         if (!kept) return false;
@@ -1149,7 +1156,7 @@ std::shared_ptr<PlanDialog> Panels::windowed(shelf::Plan plan, std::string title
              {});
 
         return true;
-    });
+    }));
 
     return dialog;
 }
@@ -1170,13 +1177,13 @@ void Panels::furnished(PlanDialog& dialog, std::vector<std::filesystem::path> th
     if (keyless) {
         const std::shared_ptr<talcite::ui::Button> keyed = buttoned_as(dialog, "plan", "keyed");
 
-        (void)keyed->on<talcite::ui::PickEvent>([this, held](talcite::ui::PickEvent&) {
+        dialog.keep_in_phase(keyed->on<talcite::ui::PickEvent>([this, held](talcite::ui::PickEvent&) {
             if (const auto kept = held.lock()) kept->close();
 
             open_options("keys");
 
             return true;
-        });
+        }));
     }
 
     if (plan.cause == shelf::Cause::drop) {
@@ -1184,13 +1191,13 @@ void Panels::furnished(PlanDialog& dialog, std::vector<std::filesystem::path> th
         const bool moving = plan.moving;
         const std::shared_ptr<talcite::ui::Button> plain = buttoned_as(dialog, "drop", "plain");
 
-        (void)plain->on<talcite::ui::PickEvent>([this, held, these, into, moving](talcite::ui::PickEvent&) {
+        dialog.keep_in_phase(plain->on<talcite::ui::PickEvent>([this, held, these, into, moving](talcite::ui::PickEvent&) {
             if (const auto kept = held.lock()) kept->close();
 
             Batch::start(*this, moving ? Batch::Action::move : Batch::Action::copy, these, into);
 
             return true;
-        });
+        }));
     }
 }
 
@@ -1237,7 +1244,7 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
     const std::weak_ptr<Unshown> weak = asked;
     const auto held = std::make_shared<shelf::Plan>(std::move(plan));
 
-    (void)asked->on<talcite::ui::CloseEvent>([this, weak, held, rest](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, held, rest](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept || !kept->answer()) return false;
@@ -1266,7 +1273,7 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
         tend(written.view().recover([](const std::exception&) {}).here().then([this, held, rest] { carry(*held, rest); }), {});
 
         return false;
-    });
+    }));
 
     modals_->open(asked);
 }
@@ -1448,7 +1455,7 @@ void Panels::open_history() {
                 const auto dialog = std::make_shared<HistoryDialog>(std::move(got.second), root);
                 const std::weak_ptr<HistoryDialog> held = dialog;
 
-                (void)dialog->on<talcite::ui::CloseEvent>([this, held, root](talcite::ui::CloseEvent&) {
+                dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, held, root](talcite::ui::CloseEvent&) {
                     const auto kept = held.lock();
 
                     if (!kept) return false;
@@ -1457,7 +1464,7 @@ void Panels::open_history() {
                     if (const std::optional<std::uint64_t> one = kept->returning()) return_to(root, *one);
 
                     return false;
-                });
+                }));
 
                 modals_->open(dialog);
             })
@@ -1501,7 +1508,7 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                     std::vector<const char*>{"yes", "no"});
                 const std::weak_ptr<Question> held = asked;
 
-                (void)asked->on<talcite::ui::CloseEvent>([this, held, root, number, json, title,
+                asked->keep(asked->on<talcite::ui::CloseEvent>([this, held, root, number, json, title,
                                                           later = std::move(later)](talcite::ui::CloseEvent&) {
                     const auto kept = held.lock();
 
@@ -1513,7 +1520,7 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                                                                   std::make_shared<shelf::Tally>(), {}, std::nullopt, false,
                                                                   trash_period(settings_)});
 
-                    const auto progress = std::make_shared<talcite::ui::Form>(title);
+                    const auto progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
                     const auto line = std::make_shared<talcite::ui::Span>(
                         filled(words.get("history", "returning"), {"1", std::to_string(later.size())}));
 
@@ -1527,11 +1534,11 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                     if (std::size_t at = 0; !words.get("dialog", "abort", "key").empty())
                         halt->keys().add(talcite::ui::Key{talcite::utf8::decode(words.get("dialog", "abort", "key"), at)});
 
-                    (void)halt->on<talcite::ui::PickEvent>([walk](talcite::ui::PickEvent&) {
+                    progress->keep(halt->on<talcite::ui::PickEvent>([walk](talcite::ui::PickEvent&) {
                         walk->tally->halt();
 
                         return true;
-                    });
+                    }));
 
                     modals_->open(progress);
 
@@ -1567,7 +1574,7 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                                           }));
 
                     return false;
-                });
+                }));
 
                 modals_->open(asked);
             })

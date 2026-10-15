@@ -243,7 +243,7 @@ void Panels::Shareroom::open_share() {
     const auto dialog = std::make_shared<InviteDialog>(std::move(scope), now());
     const std::weak_ptr<InviteDialog> weak = dialog;
 
-    (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept || !kept->proposal()) return false;
@@ -261,7 +261,7 @@ void Panels::Shareroom::open_share() {
                      {});
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(dialog);
 }
@@ -292,13 +292,13 @@ void Panels::Shareroom::open_invitations(std::optional<std::string> cursor) {
                              invitations_of(talcite::json::member(*got.ok, "invitations")), now(), cursor);
                          const std::weak_ptr<InvitationsDialog> weak = dialog;
 
-                         (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
                              const auto kept = weak.lock();
 
                              if (kept && kept->answer()) invitations_done(*kept->answer());
 
                              return false;
-                         });
+                         }));
 
                          invitations_ = dialog;
                          panels_.modals_->open(dialog);
@@ -369,13 +369,13 @@ void Panels::Shareroom::open_received(std::optional<std::string> cursor) {
                              std::make_shared<ReceivedDialog>(received_of(talcite::json::member(*got.ok, "fetches")), cursor);
                          const std::weak_ptr<ReceivedDialog> weak = dialog;
 
-                         (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
                              const auto kept = weak.lock();
 
                              if (kept && kept->answer()) received_done(*kept->answer());
 
                              return false;
-                         });
+                         }));
 
                          received_ = dialog;
                          panels_.modals_->open(dialog);
@@ -428,7 +428,7 @@ void Panels::Shareroom::accept() {
     const auto dialog = std::make_shared<AcceptDialog>(std::move(roots));
     const std::weak_ptr<AcceptDialog> weak = dialog;
 
-    (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept || !kept->accepted()) return false;
@@ -475,7 +475,7 @@ void Panels::Shareroom::accept() {
                      {});
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(dialog);
 }
@@ -540,7 +540,7 @@ void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path>
                                                      std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = question;
 
-    (void)question->on<talcite::ui::CloseEvent>([this, weak, library, these](talcite::ui::CloseEvent&) {
+    question->keep(question->on<talcite::ui::CloseEvent>([this, weak, library, these](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept || !kept->changed()) return false;
@@ -549,7 +549,7 @@ void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path>
         else panels_.open_drop(library, these, library.root, true);
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(question);
 }
@@ -612,13 +612,13 @@ void Panels::Shareroom::open_friends(std::optional<std::string> cursor) {
                          const auto dialog = std::make_shared<FriendsDialog>(known_, now(), cursor);
                          const std::weak_ptr<FriendsDialog> weak = dialog;
 
-                         (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
                              const auto kept = weak.lock();
 
                              if (kept && kept->answer()) friends_done(*kept->answer());
 
                              return false;
-                         });
+                         }));
 
                          friends_ = dialog;
                          panels_.modals_->open(dialog);
@@ -695,7 +695,7 @@ void Panels::Shareroom::befriend() {
     const auto dialog = std::make_shared<BefriendDialog>();
     const std::weak_ptr<BefriendDialog> weak = dialog;
 
-    (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept) return false;
@@ -714,7 +714,7 @@ void Panels::Shareroom::befriend() {
                std::nullopt);
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(dialog);
 }
@@ -727,7 +727,7 @@ void Panels::Shareroom::renamed(const std::string& id) {
                                                  found != known_.end() ? found->known.name : std::string{});
     const std::weak_ptr<Prompt> weak = dialog;
 
-    (void)dialog->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
+    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept) return false;
@@ -742,7 +742,7 @@ void Panels::Shareroom::renamed(const std::string& id) {
         tended(asked("friend", Object{{"friend", Value{id}}, {"name", Value{kept->value()}}}), id);
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(dialog);
 }
@@ -758,7 +758,7 @@ void Panels::Shareroom::removed(const std::string& id) {
                                    std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = question;
 
-    (void)question->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
+    question->keep(question->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept) return false;
@@ -772,7 +772,7 @@ void Panels::Shareroom::removed(const std::string& id) {
         tended(asked("unfriend", Object{{"friend", Value{id}}}), std::nullopt);
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(question);
 }

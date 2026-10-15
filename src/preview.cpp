@@ -103,7 +103,7 @@ Preview::Preview(std::shared_ptr<talcite::ui::Viewer> viewer)
     viewer_->role("twa.viewer");
     image_->role("twa.image");
 
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (content() != image_.get() || image_->frames() < 2) return false;
 
         const talcite::ui::Code code = what.key().code();
@@ -133,7 +133,7 @@ Preview::Preview(std::shared_ptr<talcite::ui::Viewer> viewer)
         }
 
         return false;
-    });
+    }));
 }
 
 // Text given as bytes, for the path the slate is waiting for.

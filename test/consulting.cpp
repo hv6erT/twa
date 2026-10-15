@@ -74,18 +74,25 @@ struct Shown {
     std::string text;
 };
 
-// Collects every output the panels raise.
-std::shared_ptr<std::vector<Shown>> listened(twa::ui::Panels& one) {
-    auto made = std::make_shared<std::vector<Shown>>();
+// Every output the panels raise, collected for as long as the listener lives.
+struct Listened {
+    std::vector<Shown> shown;
+    talcite::ui::Hook hook;
 
-    (void)one.on<twa::ui::OutputEvent>([made](twa::ui::OutputEvent& what) {
-        made->push_back(Shown{what.title(), talcite::text(what.what())});
+    // Starts collecting the outputs of the panels.
+    explicit Listened(twa::ui::Panels& one) {
+        hook = one.on<twa::ui::OutputEvent>([this](twa::ui::OutputEvent& what) {
+            shown.push_back(Shown{what.title(), talcite::text(what.what())});
 
-        return true;
-    });
+            return true;
+        });
+    }
 
-    return made;
-}
+    Listened(const Listened&) = delete;
+    Listened& operator=(const Listened&) = delete;
+    Listened(Listened&&) = delete;
+    Listened& operator=(Listened&&) = delete;
+};
 
 // The command runs in the background and its output comes back through the loop, so we turn it
 // until the output arrives.
@@ -449,7 +456,7 @@ TRIAL("Screen: F2 without a handbook shows a message with the path") {
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -474,7 +481,7 @@ TRIAL("Screen: a broken handbook says what is wrong with it") {
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -501,7 +508,7 @@ TRIAL("Screen: F2 opens the list of commands that fit the scene and stands on th
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     const stdfs::path where = nook();
 
@@ -542,9 +549,9 @@ TRIAL("Screen: F2 opens the list of commands that fit the scene and stands on th
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
     ought(one.dispatch(enter));
-    ought(outputted(loop, *heard));
-    ought(heard->front().text.find("show") != std::string::npos);
-    ought(heard->front().text.find("always") == std::string::npos);
+    ought(outputted(loop, heard.shown));
+    ought(heard.shown.front().text.find("show") != std::string::npos);
+    ought(heard.shown.front().text.find("always") == std::string::npos);
 
     unbooked();
 }
@@ -557,7 +564,7 @@ TRIAL("Screen: when nothing fits, F2 says so in a window") {
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -581,7 +588,7 @@ TRIAL("Screen: a letter runs the command, and the output with the exit code goes
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     const stdfs::path where = nook();
 
@@ -602,11 +609,11 @@ TRIAL("Screen: a letter runs the command, and the output with the exit code goes
     ought(one.dispatch(letter));
     ought(one.modals()->current() == nullptr);
 
-    ought(outputted(loop, *heard));
+    ought(outputted(loop, heard.shown));
 
-    const std::string& made = heard->front().text;
+    const std::string& made = heard.shown.front().text;
 
-    same(heard->front().title, std::string{"Echo file"});
+    same(heard.shown.front().title, std::string{"Echo file"});
     ought(made.find("hello") != std::string::npos);
     ought(made.find("plik.txt") != std::string::npos);
 
@@ -633,7 +640,7 @@ TRIAL("Screen: Enter runs the current command, and ask asks in a window before t
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     const stdfs::path where = nook();
 
@@ -667,9 +674,9 @@ TRIAL("Screen: Enter runs the current command, and ask asks in a window before t
     ought(one.dispatch(enter));
     ought(one.modals()->current() == nullptr);
 
-    ought(outputted(loop, *heard));
+    ought(outputted(loop, heard.shown));
 
-    const std::string& got = heard->front().text;
+    const std::string& got = heard.shown.front().text;
 
     ought(got.find("got") != std::string::npos);
     ought(got.find("again") != std::string::npos);
@@ -688,7 +695,7 @@ TRIAL("Screen: Esc in a question cancels the command") {
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -706,7 +713,7 @@ TRIAL("Screen: Esc in a question cancels the command") {
 
     settled(loop);
 
-    ought(heard->empty());
+    ought(heard.shown.empty());
     ought(one.left()->table()->focused());
 
     unbooked();
@@ -720,7 +727,7 @@ TRIAL("Screen: User menu from the Command menu opens the same window as F2") {
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -747,7 +754,7 @@ TRIAL("Screen: HandEvent without a listener says in a window there is no termina
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -760,7 +767,7 @@ TRIAL("Screen: HandEvent without a listener says in a window there is no termina
     ought(one.dispatch(letter));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "no terminal"); }));
     ought(awaited(loop, [before] { return scripted() == before; }));
-    ought(heard->empty());
+    ought(heard.shown.empty());
 
     unbooked();
 }
@@ -776,7 +783,7 @@ TRIAL("Screen: a terminal command hands over a script with a pause in the panel'
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     const stdfs::path where = nook();
 
@@ -795,7 +802,7 @@ TRIAL("Screen: a terminal command hands over a script with a pause in the panel'
 
     // The fake reads the script while it still exists and leaves a new file in the folder, like a
     // program that did something: the panel must see it without a manual refresh.
-    (void)one.on<twa::ui::HandEvent>([&handed, &script, &existed, &owned, where](twa::ui::HandEvent& hand) {
+    const talcite::ui::Hook heard_hand = one.on<twa::ui::HandEvent>([&handed, &script, &existed, &owned, where](twa::ui::HandEvent& hand) {
         const talcite::Command& what = hand.command();
 
         handed.push_back(what);
@@ -845,7 +852,7 @@ TRIAL("Screen: a terminal command hands over a script with a pause in the panel'
     ought(script.find("Press Enter to return") != std::string::npos);
 
     // The viewer did not start, there is no window, and the script disappeared after the run.
-    ought(heard->empty());
+    ought(heard.shown.empty());
     ought(one.modals()->current() == nullptr);
     ought(awaited(loop, [before] { return scripted() == before; }));
 
@@ -870,11 +877,11 @@ TRIAL("Screen: a failed terminal handover says so in a window and cleans up the 
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    (void)one.on<twa::ui::HandEvent>([](twa::ui::HandEvent&) -> bool { throw std::runtime_error{"No shell today."}; });
+    const talcite::ui::Hook heard_hand = one.on<twa::ui::HandEvent>([](twa::ui::HandEvent&) -> bool { throw std::runtime_error{"No shell today."}; });
 
     const std::size_t before = scripted();
 
@@ -903,7 +910,7 @@ TRIAL("Screen: ask before a terminal run") {
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     const stdfs::path where = nook();
 
@@ -915,7 +922,7 @@ TRIAL("Screen: ask before a terminal run") {
 
     std::string script;
 
-    (void)one.on<twa::ui::HandEvent>([&script](twa::ui::HandEvent& hand) {
+    const talcite::ui::Hook heard_hand = one.on<twa::ui::HandEvent>([&script](twa::ui::HandEvent& hand) {
         std::ifstream input{stdfs::path{hand.command().arguments.back()}, std::ios::binary};
 
         script.assign(std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{});
@@ -958,7 +965,7 @@ TRIAL("Screen: two questions in turn, Esc on the second cancels the command") {
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     const stdfs::path where = nook();
 
@@ -970,7 +977,7 @@ TRIAL("Screen: two questions in turn, Esc on the second cancels the command") {
 
     std::size_t handed = 0;
 
-    (void)one.on<twa::ui::HandEvent>([&handed](twa::ui::HandEvent&) {
+    const talcite::ui::Hook heard_hand = one.on<twa::ui::HandEvent>([&handed](twa::ui::HandEvent&) {
         ++handed;
 
         return true;
@@ -1033,7 +1040,7 @@ TRIAL("Screen: a broken macro beside a question tells at once, without asking") 
     talcite::Loop loop;
 
     twa::ui::Panels one{settings};
-    const auto heard = listened(one);
+    Listened heard{one};
 
     (void)one.render({{0, 0}, {80, 24}});
 

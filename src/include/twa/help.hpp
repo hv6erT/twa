@@ -6,6 +6,7 @@
 
 #include "talcite/dialog.hpp"
 #include "talcite/viewer.hpp"
+#include "twa/hooked.hpp"
 #include "twa/shortcuts.hpp"
 
 namespace twa::ui {
@@ -14,7 +15,7 @@ namespace twa::ui {
 
 void wrapped(std::string& into, std::string_view line, int indent, int wide);
 
-class Help : public talcite::ui::Dialog {
+class Help : public Hooked<talcite::ui::Dialog> {
 public:
     explicit Help(std::string_view section = {}, Shortcuts shortcuts = Shortcuts::built());
 

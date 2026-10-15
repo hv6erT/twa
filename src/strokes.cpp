@@ -194,11 +194,14 @@ void did(EditScreen& one, Deed deed) {
 // (searching, replacing, jumping), Window (windows). The window items have no keys, as in Midnight
 // Commander, whose key map lists WindowMove and the rest commented out; they are reached from the
 // menu. The titles come from `Lang` under `editmenu.file` and its siblings, the items under
-// the editfile, editedit, editsearch and editwindow sections.
-void penned(EditScreen& one) {
+// the editfile, editedit, editsearch and editwindow sections. The hooks of the items come back for
+// the screen to keep as long as the bar stands.
+Hooks penned(EditScreen& one) {
     const Lang& said = Lang::instance();
     const Keys<Deed> keys = Keys<Deed>::read(one.settings());
     talcite::ui::Menubar& bar = *one.menubar();
+
+    Hooks heard;
 
     std::shared_ptr<talcite::ui::Menu> menu;
     std::string_view titled;
@@ -233,14 +236,16 @@ void penned(EditScreen& one) {
 
         const Deed deed = stroke.deed;
 
-        (void)made->on<talcite::ui::PickEvent>([&one, deed](talcite::ui::PickEvent&) {
+        heard.push_back(made->on<talcite::ui::PickEvent>([&one, deed](talcite::ui::PickEvent&) {
             did(one, deed);
 
             return true;
-        });
+        }));
 
         menu->children().add(made);
     }
+
+    return heard;
 }
 
 // The editor's key bar: Midnight Commander's labels from `Lang`. Field N holds the action whose keys
@@ -248,12 +253,15 @@ void penned(EditScreen& one) {
 // place. By default the block works as in mcedit: F3 starts and ends it (`Editor::block`), F5
 // inserts the block at the cursor, F6 moves it, F8 deletes it; an action without a block does
 // nothing, as in mcedit. F7 and F4 open the search and replace window, F1 is help, F9 the menu bar,
-// F10 ends the screen. The menu bar answers its own key the same way.
-void legended(EditScreen& one) {
+// F10 ends the screen. The menu bar answers its own key the same way. The hooks of the fields come
+// back for the screen to keep as long as the bar stands.
+Hooks legended(EditScreen& one) {
     const Keys<Deed> keys = Keys<Deed>::read(one.settings());
     talcite::ui::Legend& legend = *one.legend();
 
     legend.clear();
+
+    Hooks heard;
 
     for (int number = 1; number <= 10; ++number) {
         const auto code = static_cast<Code>(static_cast<int>(Code::f1) + number - 1);
@@ -267,15 +275,17 @@ void legended(EditScreen& one) {
 
         const std::string label{Keys<Deed>::label(*deed)};
 
-        (void)lively(legend, "edit", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *deed](talcite::ui::PickEvent&) {
+        heard.push_back(lively(legend, "edit", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *deed](talcite::ui::PickEvent&) {
             did(one, done);
 
             return true;
-        });
+        }));
     }
 
     one.menubar()->keys().clear();
     one.menubar()->keys().add(keys.keys(Deed::pull));
+
+    return heard;
 }
 
 // A key outside the bar: an action from the settings, unless the key belongs to the bar. The bar
@@ -323,11 +333,12 @@ bool chorded(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEven
 // The clipboard keys from the settings (shortcuts.editor) on an editor outside the editor screen,
 // such as the plot and the cast in the card: the same keys as on the screen, so a key changed in the
 // options works the same way there. A two-step chord has no place here: the card waits for no second
-// key. The key is taken even when there is nothing to copy or paste, as on the screen.
-void clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys) {
+// key. The key is taken even when there is nothing to copy or paste, as on the screen. Whoever holds
+// the editor keeps the hook.
+talcite::ui::Hook clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys) {
     const std::weak_ptr<talcite::ui::Editor> weak = editor;
 
-    (void)editor->on<talcite::ui::KeyEvent>([weak, keys](talcite::ui::KeyEvent& what) {
+    return editor->on<talcite::ui::KeyEvent>([weak, keys](talcite::ui::KeyEvent& what) {
         const std::optional<Deed> deed = keys.struck(what.key());
         const std::shared_ptr<talcite::ui::Editor> mine = weak.lock();
 

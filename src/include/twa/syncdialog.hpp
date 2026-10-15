@@ -6,13 +6,14 @@
 #include <vector>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/mailbox.hpp"
 
 namespace twa::ui {
 
 [[nodiscard]] std::string addressed(const mail::Mailbox& box);
 
-class SyncDialog : public talcite::ui::Form {
+class SyncDialog : public Hooked<talcite::ui::Form> {
 public:
     explicit SyncDialog(mail::Survey survey);
 

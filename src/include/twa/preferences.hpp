@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "talcite/dialog.hpp"
+#include "twa/hooked.hpp"
 #include "twa/lang.hpp"
 #include "twa/settings.hpp"
 #include "twa/stocks.hpp"
@@ -23,7 +24,7 @@ struct Offers {
     std::shared_ptr<const Restocks> restocks{};
 };
 
-class Preferences : public talcite::ui::Dialog {
+class Preferences : public Hooked<talcite::ui::Dialog> {
 public:
     Preferences(const Settings& settings, Offers offers);
 

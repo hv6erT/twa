@@ -187,7 +187,7 @@ struct CandidatesDialog::Held {
 // decoder.
 CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
                                    talcite::Seam<talcite::ImageProvider> images)
-    : talcite::ui::Form(filled(Lang::instance().get("candidates", "title"), {wanted.title})),
+    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("candidates", "title"), {wanted.title})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
@@ -374,11 +374,11 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
     followed();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([followed](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([followed](talcite::ui::ScrollEvent&) {
         followed();
 
         return false;
-    });
+    }));
 
     const auto picked = [this] {
         Held& mine = *kept_;
@@ -403,21 +403,21 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         close();
     };
 
-    (void)kept.table->on<talcite::ui::KeyEvent>([picked](talcite::ui::KeyEvent& what) {
+    keep(kept.table->on<talcite::ui::KeyEvent>([picked](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::enter) return false;
 
         picked();
 
         return true;
-    });
+    }));
 
-    (void)kept.pick->on<talcite::ui::PickEvent>([picked](talcite::ui::PickEvent&) {
+    keep(kept.pick->on<talcite::ui::PickEvent>([picked](talcite::ui::PickEvent&) {
         picked();
 
         return true;
-    });
+    }));
 
-    (void)none->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(none->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         Answer made;
 
         made.kind = Answer::Kind::none;
@@ -430,7 +430,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         close();
 
         return true;
-    });
+    }));
 
     // A manual search: title and year from the fields, the kind from what was searched for at the
     // start. A year that is not a number stops the search with a sentence; an empty one means no
@@ -482,18 +482,18 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     };
 
     if (seek)
-        (void)seek->on<talcite::ui::PickEvent>([sought](talcite::ui::PickEvent&) {
+        keep(seek->on<talcite::ui::PickEvent>([sought](talcite::ui::PickEvent&) {
             sought();
 
             return true;
-        });
+        }));
 
     // Enter in a search field searches; the fields are in the window only when there are sources.
-    (void)on<talcite::ui::SubmitEvent>([sought](talcite::ui::SubmitEvent&) {
+    keep(on<talcite::ui::SubmitEvent>([sought](talcite::ui::SubmitEvent&) {
         sought();
 
         return true;
-    });
+    }));
 
     // The poster of the candidate under the cursor (or an album's cover): from the window's cache
     // at once, otherwise from its source or from a source that has a picture for its card. The pool
@@ -555,23 +555,23 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     };
 
     if (pictured) {
-        (void)pictured->on<talcite::ui::PickEvent>([fetched](talcite::ui::PickEvent&) {
+        keep(pictured->on<talcite::ui::PickEvent>([fetched](talcite::ui::PickEvent&) {
             fetched();
 
             return true;
-        });
+        }));
     }
 
-    (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    escapable(*this);
-    helpful(*this, "candidates");
+    keep(escapable(*this));
+    keep(helpful(*this, "candidates"));
 }
 
 CandidatesDialog::~CandidatesDialog() = default;

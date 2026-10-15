@@ -142,7 +142,7 @@ void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel)
 
     const std::weak_ptr<talcite::ui::Form> weak = made.form;
 
-    (void)made.ok->on<talcite::ui::PickEvent>(
+    made.form->keep(made.ok->on<talcite::ui::PickEvent>(
         [weak, &panels, panel, choice, runnable, exact, reverse](talcite::ui::PickEvent&) {
             Sort chosen;
 
@@ -159,7 +159,7 @@ void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel)
             if (const auto kept = weak.lock()) kept->close();
 
             return true;
-        });
+        }));
 
     panels.modals()->open(made.form);
 }
@@ -174,14 +174,14 @@ void Panels::Menus::filtering(Panels& panels) {
     const auto asked = std::make_shared<Pattern>(Lang::instance().get("filter", "title"), panel->filter());
     const std::weak_ptr<Pattern> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([&panels, panel, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, panel, weak](talcite::ui::CloseEvent&) {
         if (const auto one = weak.lock(); one && one->changed()) {
             panel->filter(one->value());
             panels.placed();
         }
 
         return false;
-    });
+    }));
 
     panels.modals()->open(asked);
 }
@@ -198,13 +198,13 @@ void Panels::Menus::selecting(Panels& panels, bool on) {
     const auto asked = std::make_shared<Pattern>(Lang::instance().get("select", on ? "on" : "off"), start);
     const std::weak_ptr<Pattern> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([panel, on, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([panel, on, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (one && one->changed() && !one->value().pattern.empty()) panel->mark(one->value(), on);
 
         return false;
-    });
+    }));
 
     panels.modals()->open(asked);
 }
@@ -220,22 +220,22 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(made);
 
-    (void)made->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_user_menu();
 
         return true;
-    });
+    }));
 
     const std::shared_ptr<talcite::ui::MenuItem> initialized =
         itemed(said.get("command", "initialize", "text"), said.get("command", "initialize", "key"), "");
 
     one.children().add(initialized);
 
-    (void)initialized->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(initialized->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_library();
 
         return true;
-    });
+    }));
 
     const std::shared_ptr<talcite::ui::MenuItem> carded =
         itemed(said.get("command", "card", "text"), said.get("command", "card", "key"),
@@ -243,22 +243,22 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(carded);
 
-    (void)carded->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(carded->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_card();
 
         return true;
-    });
+    }));
 
     const std::shared_ptr<talcite::ui::MenuItem> recognized =
         itemed(said.get("command", "recognize", "text"), said.get("command", "recognize", "key"), "");
 
     one.children().add(recognized);
 
-    (void)recognized->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(recognized->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_recognize();
 
         return true;
-    });
+    }));
 
     const std::shared_ptr<talcite::ui::MenuItem> tidied =
         itemed(said.get("command", "tidy", "text"), said.get("command", "tidy", "key"),
@@ -266,11 +266,11 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(tidied);
 
-    (void)tidied->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(tidied->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_tidy();
 
         return true;
-    });
+    }));
 
     const std::shared_ptr<talcite::ui::MenuItem> undone =
         itemed(said.get("command", "undo", "text"), said.get("command", "undo", "key"),
@@ -278,11 +278,11 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(undone);
 
-    (void)undone->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(undone->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.undo_library();
 
         return true;
-    });
+    }));
 
     const std::shared_ptr<talcite::ui::MenuItem> redone =
         itemed(said.get("command", "redo", "text"), said.get("command", "redo", "key"),
@@ -290,22 +290,22 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(redone);
 
-    (void)redone->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(redone->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.redo_library();
 
         return true;
-    });
+    }));
 
     const std::shared_ptr<talcite::ui::MenuItem> chronicled =
         itemed(said.get("command", "history", "text"), said.get("command", "history", "key"), "");
 
     one.children().add(chronicled);
 
-    (void)chronicled->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(chronicled->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_history();
 
         return true;
-    });
+    }));
 
     // Mailboxes: the list, a new mailbox and Sync now.
     const std::shared_ptr<talcite::ui::MenuItem> mailed =
@@ -313,11 +313,11 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(mailed);
 
-    (void)mailed->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(mailed->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.mailroom_->open_list();
 
         return true;
-    });
+    }));
 
     // Sharing: an invitation from what the panel points at, the list of invitations, what was
     // received from others, and friends.
@@ -330,29 +330,29 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
         return item;
     };
 
-    (void)shared("share")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(shared("share")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.shareroom_->open_share();
 
         return true;
-    });
+    }));
 
-    (void)shared("invitations")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(shared("invitations")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.shareroom_->open_invitations();
 
         return true;
-    });
+    }));
 
-    (void)shared("received")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(shared("received")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.shareroom_->open_received();
 
         return true;
-    });
+    }));
 
-    (void)shared("friends")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(shared("friends")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.shareroom_->open_friends();
 
         return true;
-    });
+    }));
 
     // Screen list as in Midnight Commander. The screen list does not belong to the panels: the
     // panels send themselves the same key that `Program` listens for, just as the fields of the
@@ -362,13 +362,13 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(listed);
 
-    (void)listed->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(listed->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         talcite::ui::KeyEvent what{talcite::ui::Key{U'`', talcite::ui::Mods{.alt = true}}};
 
         (void)panels.dispatch(what);
 
         return true;
-    });
+    }));
 }
 
 // The Options menu as in Midnight Commander (create_options_menu), but with a single options
@@ -380,11 +380,11 @@ void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
     const std::shared_ptr<talcite::ui::MenuItem> made =
         itemed(said.get("options", "open", "text"), said.get("options", "open", "key"));
 
-    (void)made->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_options();
 
         return true;
-    });
+    }));
 
     one.children().add(made);
 
@@ -393,11 +393,11 @@ void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
     const std::shared_ptr<talcite::ui::MenuItem> about =
         itemed(said.get("options", "about", "text"), said.get("options", "about", "key"));
 
-    (void)about->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(about->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_about();
 
         return true;
-    });
+    }));
 
     one.children().add(about);
 }
@@ -424,36 +424,36 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
     // Ctrl+X Q and Ctrl+X I, only with the active panel on the other side rather than this one.
     const std::size_t at = panel == panels.left() ? 0 : 1;
 
-    (void)put("listing")->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("listing")->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
         panels.look(at, Look::listing);
 
         return true;
-    });
-    (void)put("quick", panels.shortcuts().shown(Act::quick))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("quick", panels.shortcuts().shown(Act::quick))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
         panels.look(at, Look::quick);
 
         return true;
-    });
-    (void)put("info", panels.shortcuts().shown(Act::info))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("info", panels.shortcuts().shown(Act::info))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
         panels.look(at, Look::info);
 
         return true;
-    });
+    }));
     put("tree")->enabled(false);
     put("panelize")->enabled(false);
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
     put("format")->enabled(false);
 
-    (void)put("sort")->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("sort")->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
         sorting(panels, panel);
 
         return true;
-    });
-    (void)put("filter")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("filter")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         filtering(panels);
 
         return true;
-    });
+    }));
     put("encoding")->enabled(false);
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
     put("ftp")->enabled(false);
@@ -463,32 +463,32 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
     // This computer under the key of the side, and Go to... under its own: the hint says what works
     // without the menu.
-    (void)put("computer", panels.shortcuts().shown(panel == panels.left() ? Act::left : Act::right))
+    panels.menu_hooks_.push_back(put("computer", panels.shortcuts().shown(panel == panels.left() ? Act::left : Act::right))
         ->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
             panels.shown(panel);
             panel->table()->focus();
             panels.visit(panel, {});
 
             return true;
-        });
+        }));
 
-    (void)put("destination", panels.shortcuts().shown(Act::destination))
+    panels.menu_hooks_.push_back(put("destination", panels.shortcuts().shown(Act::destination))
         ->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
             panels.shown(panel);
             panel->table()->focus();
             panels.open_destination();
 
             return true;
-        });
+        }));
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    (void)put("rescan", panels.shortcuts().shown(Act::rescan))->on<talcite::ui::PickEvent>(
+    panels.menu_hooks_.push_back(put("rescan", panels.shortcuts().shown(Act::rescan))->on<talcite::ui::PickEvent>(
         [&panels, panel](talcite::ui::PickEvent&) {
             panels.rescan(panel);
 
             return true;
-        });
+        }));
 }
 
 namespace {
@@ -533,7 +533,7 @@ void Panels::Menus::making(Panels& panels) {
     const auto asked = std::make_shared<Prompt>(said.get("make", "title"), said.get("make", "prompt"), "");
     const std::weak_ptr<Prompt> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([&panels, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (!one || !one->changed()) return false;
@@ -550,7 +550,7 @@ void Panels::Menus::making(Panels& panels) {
         panels.tend(talcite::fs::make_folder(where).here().recover(blamed(panels, "make", where)), where.parent_path());
 
         return false;
-    });
+    }));
 
     panels.modals()->open(asked);
 }
@@ -578,13 +578,13 @@ void Panels::Menus::erasing(Panels& panels) {
                                                   std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([&panels, these, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (one && one->changed() && one->value() == "yes") Batch::start(panels, Batch::Action::erase, these, {});
 
         return false;
-    });
+    }));
 
     panels.modals()->open(asked);
 }
@@ -631,14 +631,14 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
 
     const std::filesystem::path here = panels.active()->where();
 
-    (void)asked->on<talcite::ui::CloseEvent>([&panels, these, action, here, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, action, here, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (one && one->changed())
             panels.delivered(these, here / talcite::fs::from_string(one->value()), action == Batch::Action::move);
 
         return false;
-    });
+    }));
 
     panels.modals()->open(asked);
 }
@@ -661,7 +661,8 @@ void Panels::Menus::editing(Panels& panels) {
     if (held != nullptr && held->kind == talcite::fs::Kind::file) panels.edit(held->where);
 }
 
-// The menu bar as in Midnight Commander: Left, File, Command, Options, Right.
+// The menu bar as in Midnight Commander: Left, File, Command, Options, Right. The screen keeps the
+// hooks of its items until the bar is built again (`rebuilt`).
 void Panels::Menus::penned(Panels& panels) {
     const Lang& said = Lang::instance();
 
@@ -697,11 +698,12 @@ void Panels::Menus::penned(Panels& panels) {
 // moved to F2 stands at 2, and a field whose key has no action stays empty in its place, since a
 // key's number must stand where people look for it. It is built when the screen is born and after
 // OK in the options (`rekeyed`); the viewer and the editor are separate screens with bars of their
-// own.
+// own. The screen keeps the hooks of the fields until the next build.
 void Panels::Menus::legended(Panels& one) {
     talcite::ui::Legend& legend = *one.legend();
 
     legend.clear();
+    one.legend_hooks_.clear();
 
     for (int number = 1; number <= 10; ++number) {
         const auto code = static_cast<talcite::ui::Code>(static_cast<int>(talcite::ui::Code::f1) + number - 1);
@@ -715,11 +717,11 @@ void Panels::Menus::legended(Panels& one) {
 
         const std::string label{Shortcuts::name(*act)};
 
-        (void)lively(legend, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
+        one.legend_hooks_.push_back(lively(legend, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
             did(one, done);
 
             return true;
-        });
+        }));
     }
 }
 
@@ -868,52 +870,52 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
         return made;
     };
 
-    (void)put("view", panels.shortcuts().shown(Act::view))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("view", panels.shortcuts().shown(Act::view))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         viewing(panels);
 
         return true;
-    });
-    (void)put("edit", panels.shortcuts().shown(Act::edit))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("edit", panels.shortcuts().shown(Act::edit))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         editing(panels);
 
         return true;
-    });
-    (void)put("copy", panels.shortcuts().shown(Act::copy))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("copy", panels.shortcuts().shown(Act::copy))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         carrying(panels, Batch::Action::copy);
 
         return true;
-    });
-    (void)put("move", panels.shortcuts().shown(Act::move))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("move", panels.shortcuts().shown(Act::move))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         carrying(panels, Batch::Action::move);
 
         return true;
-    });
-    (void)put("paste", panels.shortcuts().shown(Act::paste))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("paste", panels.shortcuts().shown(Act::paste))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         (void)panels.pasted(true);
 
         return true;
-    });
-    (void)put("mkdir", panels.shortcuts().shown(Act::mkdir))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("mkdir", panels.shortcuts().shown(Act::mkdir))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         making(panels);
 
         return true;
-    });
-    (void)put("delete", panels.shortcuts().shown(Act::erase))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("delete", panels.shortcuts().shown(Act::erase))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         erasing(panels);
 
         return true;
-    });
+    }));
 
     // Stopping the file operations is live only while one runs (`Panels::hauled`).
     const std::shared_ptr<talcite::ui::MenuItem> stopping = put("halt", panels.shortcuts().shown(Act::halt));
 
     panels.filed_.pop_back();
 
-    (void)stopping->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(stopping->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.halt();
 
         return true;
-    });
+    }));
 
     panels.halting_ = stopping;
 
@@ -921,32 +923,32 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    (void)put("select", panels.shortcuts().shown(Act::select))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("select", panels.shortcuts().shown(Act::select))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         selecting(panels, true);
 
         return true;
-    });
-    (void)put("unselect", panels.shortcuts().shown(Act::unselect))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("unselect", panels.shortcuts().shown(Act::unselect))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         selecting(panels, false);
 
         return true;
-    });
-    (void)put("invert", panels.shortcuts().shown(Act::invert))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    }));
+    panels.menu_hooks_.push_back(put("invert", panels.shortcuts().shown(Act::invert))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.active()->invert();
 
         return true;
-    });
+    }));
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
     const auto leaving =
         std::make_shared<talcite::ui::MenuItem>(said.get("menu", "quit"), panels.shortcuts().shown(Act::quit));
 
-    (void)leaving->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(leaving->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.quit();
 
         return true;
-    });
+    }));
 
     one.children().add(leaving);
 }

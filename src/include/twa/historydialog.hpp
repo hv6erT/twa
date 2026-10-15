@@ -8,10 +8,11 @@
 
 #include "talcite/form.hpp"
 #include "twa/history.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
-class HistoryDialog : public talcite::ui::Form {
+class HistoryDialog : public Hooked<talcite::ui::Form> {
 public:
     HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem::path root);
 

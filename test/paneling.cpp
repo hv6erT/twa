@@ -215,7 +215,7 @@ TRIAL("Screen: F10 quits with the focus in a panel and in the command line") {
 
     twa::ui::Panels one{settings};
 
-    (void)one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
         ++ended;
 
         return true;
@@ -633,13 +633,13 @@ TRIAL("Screen: View and Edit from the File menu open the viewer and the editor")
     std::vector<stdfs::path> viewed;
     std::vector<stdfs::path> asked;
 
-    (void)one.on<twa::ui::ViewEvent>([&viewed](twa::ui::ViewEvent& what) {
+    const talcite::ui::Hook heard_view = one.on<twa::ui::ViewEvent>([&viewed](twa::ui::ViewEvent& what) {
         viewed.push_back(what.where());
 
         return true;
     });
 
-    (void)one.on<twa::ui::EditEvent>([&asked](twa::ui::EditEvent& what) {
+    const talcite::ui::Hook heard_edit = one.on<twa::ui::EditEvent>([&asked](twa::ui::EditEvent& what) {
         asked.push_back(what.where());
 
         return true;
@@ -667,7 +667,7 @@ TRIAL("Screen: Quit from the File menu announces the end of the program") {
 
     int ended = 0;
 
-    (void)one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
         ++ended;
 
         return true;
@@ -732,7 +732,7 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
 
     int heard = 0;
 
-    (void)one.on<twa::ui::SetupEvent>([&heard](twa::ui::SetupEvent&) {
+    const talcite::ui::Hook heard_setup = one.on<twa::ui::SetupEvent>([&heard](twa::ui::SetupEvent&) {
         ++heard;
 
         return true;
@@ -1496,7 +1496,7 @@ TRIAL("Screen: F4 on a file announces EditEvent with the path, on a folder nothi
 
     std::vector<stdfs::path> asked;
 
-    (void)one.on<twa::ui::EditEvent>([&asked](twa::ui::EditEvent& what) {
+    const talcite::ui::Hook heard_edit = one.on<twa::ui::EditEvent>([&asked](twa::ui::EditEvent& what) {
         asked.push_back(what.where());
 
         return true;
@@ -1535,7 +1535,7 @@ TRIAL("Screen: OK in Options announces PreferencesEvent, Cancel nothing") {
 
     int told = 0;
 
-    (void)one.on<twa::ui::PreferencesEvent>([&told](twa::ui::PreferencesEvent&) {
+    const talcite::ui::Hook heard_preferences = one.on<twa::ui::PreferencesEvent>([&told](twa::ui::PreferencesEvent&) {
         ++told;
 
         return true;
@@ -1614,7 +1614,7 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
 
     int told = 0;
 
-    (void)one.on<twa::ui::PreferencesEvent>([&told](twa::ui::PreferencesEvent&) {
+    const talcite::ui::Hook heard_preferences = one.on<twa::ui::PreferencesEvent>([&told](twa::ui::PreferencesEvent&) {
         ++told;
 
         return true;

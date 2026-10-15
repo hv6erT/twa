@@ -92,7 +92,7 @@ std::string texted(const shelf::Description& what, Trait trait) {
 // text field, a yes/no choice, or an editor in a box of fixed height), and there is only one, so it
 // is held in a variant. The field remembers whether it had a value at opening (only then does
 // emptiness at writing mean `drop`) and the text from opening, by which it knows nobody touched it.
-class Slot : public talcite::ui::Node {
+class Slot : public Hooked<talcite::ui::Node> {
 public:
     // Builds the control that fits the rule's type, filled from the description.
     Slot(const Rule& rule, const shelf::Description& given, const Lang& said, const Keys<Deed>& keys)
@@ -115,7 +115,7 @@ public:
                 talcite::ui::Size{talcite::ui::plenty, rule.trait == Trait::plot ? 8 : 6});
 
             editor->hold(talcite::bytes(text));
-            clipping(editor, keys);
+            keep(clipping(editor, keys));
             box->children().add(editor);
             children().add(box);
 
@@ -500,7 +500,7 @@ std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector
 // in the editor; the dialog reads them once and keeps no hold on the settings.
 CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
                        std::optional<shelf::Search> search, talcite::Seam<talcite::ImageProvider> images)
-    : talcite::ui::Form(Lang::instance().get("card", "title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("card", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     const Keys<Deed> keys = Keys<Deed>::read(settings);
 
@@ -606,7 +606,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
     }
 
     spare(*this);
-    helpful(*this, "card");
+    keep(helpful(*this, "card"));
 
     kept_->write = buttons().add(said.get("card", "write", "text"));
 
@@ -646,7 +646,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
     // it) and puts it into the fields. Nothing goes to disk: only Write writes, so Cancel leaves the
     // file as it was. A problem with the source is told in the status line.
     if (online)
-        (void)online->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        keep(online->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             Held& mine = *kept_;
 
             if (busy() || mine.seeking || mine.drawing) return true;
@@ -682,7 +682,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                             std::make_shared<CandidatesDialog>(wanted, std::move(found), *self.search, self.images);
                         const std::weak_ptr<CandidatesDialog> held = dialog;
 
-                        (void)dialog->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
+                        dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
                             const auto answered = held.lock();
 
                             if (!answered) return false;
@@ -713,7 +713,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                                                        }));
 
                             return false;
-                        });
+                        }));
 
                         modals->open(dialog);
 
@@ -725,13 +725,13 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                     }));
 
             return true;
-        });
+        }));
 
     // Poster from file...: a window for the path of the picture, starting in the item's folder,
     // where a picture usually lies; a relative path counts from there. The picture is read and
     // checked at once (`drawn_from`), and only Write puts it in place.
     if (filed)
-        (void)filed->on<talcite::ui::PickEvent>([this, filing](talcite::ui::PickEvent&) {
+        keep(filed->on<talcite::ui::PickEvent>([this, filing](talcite::ui::PickEvent&) {
             Held& mine = *kept_;
 
             // While a description is on its way, its answer would come after the picture and take
@@ -751,23 +751,23 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                                                              talcite::fs::to_string(base / ""), std::vector<std::filesystem::path>{});
             const std::weak_ptr<Destination> held = asked;
 
-            (void)asked->on<talcite::ui::CloseEvent>([this, held, base](talcite::ui::CloseEvent&) {
+            asked->keep(asked->on<talcite::ui::CloseEvent>([this, held, base](talcite::ui::CloseEvent&) {
                 const auto answered = held.lock();
 
                 if (answered && answered->changed()) kept_->drawn_from(base / talcite::fs::from_string(answered->value()));
 
                 return false;
-            });
+            }));
 
             modals->open(asked);
 
             return true;
-        });
+        }));
 
     // The episodes window writes episode NFOs of its own, so the card stays as it is; it only learns
     // that the disk changed, for the panel to look again.
     if (listed)
-        (void)listed->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        keep(listed->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             Held& mine = *kept_;
 
             // A description or a picture on its way would answer over the episodes window.
@@ -780,18 +780,18 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
             const auto asked = std::make_shared<EpisodesDialog>(mine.item, mine.on, codecs::Readers{mine.codec});
             const std::weak_ptr<EpisodesDialog> held = asked;
 
-            (void)asked->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
+            asked->keep(asked->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
                 const auto answered = held.lock();
 
                 if (answered && answered->changed()) kept_->changed = true;
 
                 return false;
-            });
+            }));
 
             modals->open(asked);
 
             return true;
-        });
+        }));
 
     kept_->write->primary(true);
 
@@ -808,25 +808,25 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     if (filed && !kept_->write->enabled()) filed->enabled(false);
 
-    (void)kept_->write->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(kept_->write->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         write();
 
         return true;
-    });
+    }));
 
-    (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         if (!busy()) close();
 
         return true;
-    });
+    }));
 
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         if (!busy()) close();
 
         return true;
-    });
+    }));
 }
 
 CardDialog::~CardDialog() = default;

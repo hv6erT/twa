@@ -140,13 +140,16 @@ void relabeled(ViewScreen& one) {
 // Lays out the key bar for the state of the slate, chosen when the content arrives. Field N holds
 // the action whose keys in the settings include FN, when it means something in this state;
 // otherwise the text bar keeps MC's label of an action that does not exist yet, dead; otherwise the
-// field stays empty in its place, as F6 in MC.
-void laid(ViewScreen& one) {
+// field stays empty in its place, as F6 in MC. The hooks of the fields come back for the screen to
+// keep until the bar is laid out again.
+Hooks laid(ViewScreen& one) {
     const Keys<Sight> keys = sights(one);
     const Shown state = shown(one);
     talcite::ui::Legend& legend = *one.legend();
 
     legend.clear();
+
+    Hooks heard;
 
     for (int number = 1; number <= 10; ++number) {
         const auto code = static_cast<Code>(static_cast<int>(Code::f1) + number - 1);
@@ -154,12 +157,11 @@ void laid(ViewScreen& one) {
         if (const std::optional<Sight> act = keys.barred(number); act.has_value() && fits(*act, state)) {
             const std::string label{Keys<Sight>::label(*act)};
 
-            (void)lively(legend, "preview", code, label.c_str())
-                ->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
-                    did(one, done);
+            heard.push_back(lively(legend, "preview", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
+                did(one, done);
 
-                    return true;
-                });
+                return true;
+            }));
 
             continue;
         }
@@ -171,6 +173,8 @@ void laid(ViewScreen& one) {
     }
 
     relabeled(one);
+
+    return heard;
 }
 
 }
@@ -187,7 +191,7 @@ ViewScreen::ViewScreen(talcite::Seam<talcite::ImageProvider> images)
 
     children().add(modals_);
 
-    laid(*this);
+    legend_hooks_ = laid(*this);
 }
 
 // The skin from the program, the same one the panels wear, at the start and whenever the panels
@@ -197,7 +201,7 @@ ViewScreen::ViewScreen(talcite::Seam<talcite::ImageProvider> images)
 void ViewScreen::tune(const talcite::ui::Skin& worn) {
     skin(worn);
 
-    laid(*this);
+    legend_hooks_ = laid(*this);
 }
 
 // F3 on a file, as in MC: the whole screen under the key bar. Only one thing happens synchronously:
@@ -231,7 +235,7 @@ void ViewScreen::view(std::filesystem::path where) {
     viewing_.reset();
 
     preview_->await(where);
-    laid(*this);
+    legend_hooks_ = laid(*this);
     preview_->focus();
 
     const talcite::Seam<talcite::ImageProvider> images = images_;
@@ -252,22 +256,23 @@ void ViewScreen::view(std::filesystem::path where) {
                 if (made.figure.has_value()) preview_->show(where, std::move(*made.figure));
                 else preview_->show(where, std::move(made.feed), std::move(made.head));
 
-                laid(*this);
+                legend_hooks_ = laid(*this);
             })
             .recover([this, where](const std::exception&) {
                 preview_->clear();
-                laid(*this);
+                legend_hooks_ = laid(*this);
 
-                (void)failed(*modals_, filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}))
-                    ->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
-                        if (!preview_->where().empty()) return false;
+                const auto told = failed(*modals_, filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}));
 
-                        DoneEvent what;
+                told->keep(told->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
+                    if (!preview_->where().empty()) return false;
 
-                        (void)trigger(what);
+                    DoneEvent what;
 
-                        return false;
-                    });
+                    (void)trigger(what);
+
+                    return false;
+                }));
             }));
 }
 
@@ -282,7 +287,7 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
     preview_->announce(title);
     preview_->show(talcite::fs::from_string(title), std::move(what));
 
-    laid(*this);
+    legend_hooks_ = laid(*this);
     preview_->focus();
 }
 
@@ -292,7 +297,7 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
 void ViewScreen::leave() {
     viewing_.reset();
     preview_->clear();
-    laid(*this);
+    legend_hooks_ = laid(*this);
 
     DoneEvent what;
 

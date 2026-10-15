@@ -11,6 +11,7 @@
 #include "talcite/node.hpp"
 #include "talcite/span.hpp"
 #include "talcite/view.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
@@ -19,7 +20,7 @@ struct Head {
     std::size_t whole = 0;
 };
 
-class Slate : public talcite::ui::Node {
+class Slate : public Hooked<talcite::ui::Node> {
 public:
     [[nodiscard]] const std::filesystem::path& where() const { return where_; }
 

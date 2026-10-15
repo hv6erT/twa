@@ -293,7 +293,7 @@ TRIAL("Screen: reading the keys again changes the bar and the keys at once") {
 
     int ended = 0;
 
-    (void)one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
         ++ended;
 
         return true;
@@ -365,7 +365,7 @@ TRIAL("Viewer: the keys and the key bar follow the settings") {
 
     int done = 0;
 
-    (void)one.on<twa::ui::DoneEvent>([&done](twa::ui::DoneEvent&) {
+    const talcite::ui::Hook heard_done = one.on<twa::ui::DoneEvent>([&done](twa::ui::DoneEvent&) {
         ++done;
 
         return true;

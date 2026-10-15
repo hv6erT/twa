@@ -7,11 +7,12 @@
 #include <vector>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/invitation.hpp"
 
 namespace twa::ui {
 
-class InviteDialog : public talcite::ui::Form {
+class InviteDialog : public Hooked<talcite::ui::Form> {
 public:
     InviteDialog(std::vector<std::filesystem::path> scope, std::chrono::sys_seconds now);
 

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/invitation.hpp"
 
 namespace twa::ui {
@@ -15,7 +16,7 @@ struct Asked {
     std::string name;
 };
 
-class BefriendDialog : public talcite::ui::Form {
+class BefriendDialog : public Hooked<talcite::ui::Form> {
 public:
     BefriendDialog();
 

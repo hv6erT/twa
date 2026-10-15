@@ -57,7 +57,7 @@ void Finder::search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode
     const std::weak_ptr<SearchDialog> weak = made;
     const std::weak_ptr<Draft> aimed = draft;
 
-    (void)made->on<talcite::ui::CloseEvent>([this, weak, aimed](talcite::ui::CloseEvent&) {
+    made->keep(made->on<talcite::ui::CloseEvent>([this, weak, aimed](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
         const auto target = aimed.lock();
 
@@ -98,7 +98,7 @@ void Finder::search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode
         (void)page.replace(comb, sought_.with);
 
         return false;
-    });
+    }));
 
     modals_->open(made);
 }
@@ -130,7 +130,7 @@ void Finder::jump(const std::shared_ptr<Draft>& draft) {
                                                 std::to_string(draft->editor()->line() + 1));
     const std::weak_ptr<Prompt> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([aimed, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([aimed, weak](talcite::ui::CloseEvent&) {
         const std::shared_ptr<Prompt> one = weak.lock();
         const std::shared_ptr<Draft> target = aimed.lock();
 
@@ -147,7 +147,7 @@ void Finder::jump(const std::shared_ptr<Draft>& draft) {
         if (which != 0) target->editor()->line(which - 1);
 
         return false;
-    });
+    }));
 
     modals_->open(asked);
 }

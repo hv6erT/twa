@@ -125,7 +125,7 @@ struct MailboxDialog::Held {
 // Builds the window for `box`; `known` says whether the mailbox already exists, which adds
 // Close mailbox and changes the title.
 MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
-    : talcite::ui::Form(std::string{}), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(std::string{}), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -191,14 +191,14 @@ MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
 
     title(said.get("mail", known ? "existing" : "fresh_title"));
 
-    helpful(*this, "mail");
+    keep(helpful(*this, "mail"));
 
     const auto ok = buttoned_as(*this, "dialog", "ok");
 
     if (known) {
         const auto closing = buttoned_as(*this, "mailbox", "close");
 
-        (void)closing->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        keep(closing->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
 
             kept_->closed = true;
@@ -206,16 +206,16 @@ MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
             close();
 
             return true;
-        });
+        }));
     }
 
     const auto cancel = buttoned_as(*this, "dialog", "cancel");
 
     ok->primary(true);
 
-    escapable(*this);
+    keep(escapable(*this));
 
-    (void)ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         if (const std::string why = kept_->wrong(); !why.empty()) {
@@ -228,15 +228,15 @@ MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
         close();
 
         return true;
-    });
+    }));
 
-    (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 }
 
 MailboxDialog::~MailboxDialog() = default;

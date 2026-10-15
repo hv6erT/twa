@@ -43,7 +43,7 @@ struct BefriendDialog::Held {
 
 // Builds the window. OK closes it only when `read` accepts the input; otherwise the reason is
 // shown in the status line.
-BefriendDialog::BefriendDialog() : talcite::ui::Form(Lang::instance().get("befriend", "title")), kept_(std::make_unique<Held>()) {
+BefriendDialog::BefriendDialog() : Hooked<talcite::ui::Form>(Lang::instance().get("befriend", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -61,13 +61,15 @@ BefriendDialog::BefriendDialog() : talcite::ui::Form(Lang::instance().get("befri
     body()->children().add(kept.name);
     body()->children().add(kept.status);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
 
-    escapable(*this);
+    keep(std::move(buttons.heard));
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(escapable(*this));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         auto [asked, why] = kept_->read();
@@ -82,7 +84,7 @@ BefriendDialog::BefriendDialog() : talcite::ui::Form(Lang::instance().get("befri
         close();
 
         return true;
-    });
+    }));
 }
 
 BefriendDialog::~BefriendDialog() = default;

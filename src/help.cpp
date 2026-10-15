@@ -571,20 +571,20 @@ Help::Help(std::string_view section, Shortcuts shortcuts)
     // Esc closes, like every dialog in the program. The curtain does not do it itself: `Modal::handle`
     // swallows the key, but closing belongs to the caller, because only it knows whether there is
     // something to abandon.
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         close();
 
         return true;
-    });
+    }));
 
     // [✕] on the frame closes just like Esc.
-    (void)on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         close();
 
         return true;
-    });
+    }));
 }
 
 // Lays the help text out for the width `wide`. A window opened with F1 from another dialog stands

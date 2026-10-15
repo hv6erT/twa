@@ -8,13 +8,14 @@
 #include "talcite/picture.hpp"
 #include "talcite/seam.hpp"
 #include "twa/codecs.hpp"
+#include "twa/hooked.hpp"
 #include "twa/plan.hpp"
 #include "twa/shelf.hpp"
 #include "twa/store.hpp"
 
 namespace twa::ui {
 
-class CardDialog : public talcite::ui::Form {
+class CardDialog : public Hooked<talcite::ui::Form> {
 public:
     CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
                std::optional<shelf::Search> search = {}, talcite::Seam<talcite::ImageProvider> images = {});

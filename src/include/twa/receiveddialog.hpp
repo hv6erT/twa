@@ -8,6 +8,7 @@
 
 #include "talcite/form.hpp"
 #include "twa/fetch.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
@@ -16,7 +17,7 @@ struct Received {
     bool running = false;
 };
 
-class ReceivedDialog : public talcite::ui::Form {
+class ReceivedDialog : public Hooked<talcite::ui::Form> {
 public:
     struct Answer {
         enum class Act : std::uint8_t { accept, pause, resume, cancel, forget, place };

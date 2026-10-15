@@ -33,20 +33,20 @@ Roster::Roster(std::vector<std::string> titles, std::size_t shown)
 
 // The same window with another title, used for the list of shares on a server.
 Roster::Roster(std::string title, std::vector<std::string> titles, std::size_t shown)
-    : talcite::ui::Form(std::move(title)), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(std::move(title)), kept_(std::make_unique<Held>()) {
     const auto list = std::make_shared<talcite::ui::List>(
         talcite::ui::plenty, static_cast<int>(std::clamp(titles.size(), std::size_t{1}, std::size_t{16})));
 
     for (std::size_t at = 0; at < titles.size(); ++at) {
         const auto item = std::make_shared<talcite::ui::ListItem>(std::move(titles[at]));
 
-        (void)item->on<talcite::ui::PickEvent>([this, at](talcite::ui::PickEvent&) {
+        keep(item->on<talcite::ui::PickEvent>([this, at](talcite::ui::PickEvent&) {
             kept_->chosen = at;
 
             close();
 
             return true;
-        });
+        }));
 
         list->children().add(item);
 
@@ -58,13 +58,13 @@ Roster::Roster(std::string title, std::vector<std::string> titles, std::size_t s
     // Esc closes, as in every window of ours. The handler is set on the window itself rather than
     // through `escapable`, because this runs in the constructor, where there is no pointer to the
     // window yet to hand over.
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         close();
 
         return true;
-    });
+    }));
 }
 
 Roster::~Roster() = default;

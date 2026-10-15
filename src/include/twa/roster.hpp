@@ -7,10 +7,11 @@
 #include <vector>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
-class Roster : public talcite::ui::Form {
+class Roster : public Hooked<talcite::ui::Form> {
 public:
     Roster(std::vector<std::string> titles, std::size_t shown);
 

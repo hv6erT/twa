@@ -477,7 +477,7 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
     // Enter on a place asks to enter it, like Enter on a folder.
     int asked = 0;
 
-    (void)one->on<talcite::ui::PickEvent>([&asked](talcite::ui::PickEvent&) {
+    const talcite::ui::Hook heard_pick = one->on<talcite::ui::PickEvent>([&asked](talcite::ui::PickEvent&) {
         ++asked;
 
         return true;
@@ -608,7 +608,7 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
 
     int placed = 0;
 
-    (void)one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
+    const talcite::ui::Hook heard_placed = one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
         ++placed;
 
         return true;

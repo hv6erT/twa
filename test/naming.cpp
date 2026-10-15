@@ -1283,8 +1283,8 @@ TRIAL("Loop: the sources do not touch the disk directly, except the listed files
 }
 
 // twa does not pass functions around: whoever wants to know that something happened subscribes to
-// an event (`on<>`) and may stop listening at any time (`off`); nobody hands another a function to
-// call. The rule is kept by the word: `std::function` appears nowhere in `src/`, `sources/` and
+// an event (`on<>`) and stops listening when the hook it got goes; nobody hands another a function
+// to call. The rule is kept by the word: `std::function` appears nowhere in `src/`, `sources/` and
 // `app/` outside comments. talcite types built on functions (`Box::Wish`, `Feed`, a table's source,
 // promise continuations) are the library's own mechanism: twa writes lambdas for them and does not
 // name their type.
@@ -1322,7 +1322,7 @@ TRIAL("Events: the sources of twa do not pass functions") {
 
         for (const std::string& one : bad) said += "\n  " + one;
 
-        said += "\n\n  Use an event (on<>/off), or a window with value() and CloseEvent, like Search and Question.";
+        said += "\n\n  Use an event (on<> and its hook), or a window with value() and CloseEvent, like Search and Question.";
 
         ::proving::fell(__FILE__, __LINE__, said);
     }

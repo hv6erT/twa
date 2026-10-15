@@ -8,6 +8,7 @@
 
 #include "talcite/form.hpp"
 #include "twa/box.hpp"
+#include "twa/hooked.hpp"
 
 namespace twa::ui {
 
@@ -16,7 +17,7 @@ struct FriendBox {
     std::string friend_name;
 };
 
-class BoxesDialog : public talcite::ui::Form {
+class BoxesDialog : public Hooked<talcite::ui::Form> {
 public:
     struct Answer {
         enum class Act : std::uint8_t { offer, accept, sync, close };

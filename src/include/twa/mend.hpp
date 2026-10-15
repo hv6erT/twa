@@ -4,11 +4,12 @@
 
 #include "talcite/root.hpp"
 #include "talcite/skin.hpp"
+#include "twa/hooked.hpp"
 #include "twa/settings.hpp"
 
 namespace twa::ui {
 
-class Mend : public talcite::ui::Root {
+class Mend : public Hooked<talcite::ui::Root> {
 public:
     Mend(Settings& settings, const talcite::ui::Skin& worn);
 

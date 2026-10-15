@@ -91,6 +91,11 @@ struct EditScreen::Held {
     // not at every key: reading parses every chord and checks them against each other.
     Keys<Deed> keys;
 
+    // The hooks of the items of the menu bar and of the fields of the key bar, until they are built
+    // again (`tune`).
+    Hooks menu_hooks;
+    Hooks legend_hooks;
+
     // Keeps the owning screen, the settings and the shared clipboard, and reads the keys.
     Held(EditScreen& given, const Settings& read, talcite::Seam<talcite::Clipboard> kept)
         : owner(given), settings(read), clipboard(std::move(kept)), keys(Keys<Deed>::read(read)) {}
@@ -142,11 +147,11 @@ struct EditScreen::Held {
         const auto grip = std::make_shared<Grip>(kept, how);
         const std::weak_ptr<FileWindow> watched = kept;
 
-        (void)grip->on<talcite::ui::CloseEvent>([watched](talcite::ui::CloseEvent&) {
+        grip->keep(grip->on<talcite::ui::CloseEvent>([watched](talcite::ui::CloseEvent&) {
             if (const std::shared_ptr<FileWindow> window = watched.lock()) window->gripped(false);
 
             return false;
-        });
+        }));
 
         kept->gripped(true);
         modals->open(grip);
@@ -159,11 +164,11 @@ struct EditScreen::Held {
 
         const std::weak_ptr<FileWindow> clicked = one;
 
-        (void)one->draft()->on<talcite::ui::ClickEvent>([clicked](talcite::ui::ClickEvent&) {
+        one->keep(one->draft()->on<talcite::ui::ClickEvent>([clicked](talcite::ui::ClickEvent&) {
             if (const std::shared_ptr<FileWindow> window = clicked.lock()) window->raise();
 
             return false;
-        });
+        }));
 
         files.push_back(one);
         windows->open(one);
@@ -231,13 +236,13 @@ struct EditScreen::Held {
                                                     std::vector<const char*>{"yes", "no", "cancel"});
         const std::weak_ptr<Question> weak = one;
 
-        (void)one->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+        one->keep(one->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
             const auto kept = weak.lock();
 
             answered(kept && kept->changed() ? kept->value() : std::string{});
 
             return false;
-        });
+        }));
 
         modals->open(one);
     }
@@ -323,21 +328,21 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
     // The screen subscribes to what its parts announce. Icons and double-clicks act on the window they
     // have just raised, that is on the current one; the same goes for the frame and the menu bar
     // (`WindowIcons`).
-    (void)on<FlipEvent>([this](FlipEvent&) {
+    keep(on<FlipEvent>([this](FlipEvent&) {
         fullscreen();
 
         return true;
-    });
+    }));
 
-    (void)on<ShutEvent>([this](ShutEvent&) {
+    keep(on<ShutEvent>([this](ShutEvent&) {
         close();
 
         return true;
-    });
+    }));
 
     // A file that cannot be opened: the window goes away, and when it was the only one the screen
     // leaves, because an empty editor has nothing to show.
-    (void)on<LostEvent>([this](LostEvent& what) {
+    keep(on<LostEvent>([this](LostEvent& what) {
         const std::shared_ptr<FileWindow> gone = kept_->from(what);
 
         if (!gone) return true;
@@ -346,35 +351,35 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
         else kept_->dropped(*gone);
 
         return true;
-    });
+    }));
 
     // The result of saving the window an aim was waiting for. `SavedEvent` goes on, since `Program`
     // listens to it too so that the panels read the folder again, so this handler does not take it.
-    (void)on<SavedEvent>([this](SavedEvent& what) {
+    keep(on<SavedEvent>([this](SavedEvent& what) {
         const std::shared_ptr<FileWindow> window = kept_->from(what);
 
         if (window && window == kept_->aimed.lock() && kept_->aim != Held::Aim::none) kept_->proceeded(*window, kept_->aim);
 
         return false;
-    });
+    }));
 
-    (void)on<UnsavedEvent>([this](UnsavedEvent& what) {
+    keep(on<UnsavedEvent>([this](UnsavedEvent& what) {
         const std::shared_ptr<FileWindow> window = kept_->from(what);
 
         if (window && window == kept_->aimed.lock() && kept_->aim != Held::Aim::none) kept_->stayed();
 
         return true;
-    });
+    }));
 
     // Keys outside the bar come from the table of actions, with one handler on top of the screen
     // instead of a separate one on the sheet of every window.
-    (void)held.top->on<talcite::ui::KeyEvent>(
-        [this](talcite::ui::KeyEvent& what) { return struck(*this, kept_->keys, what); });
+    keep(held.top->on<talcite::ui::KeyEvent>(
+        [this](talcite::ui::KeyEvent& what) { return struck(*this, kept_->keys, what); }));
 
     (void)held.opened();
 
-    penned(*this);
-    legended(*this);
+    held.menu_hooks = penned(*this);
+    held.legend_hooks = legended(*this);
 
     held.menubar->dropdown(settings.get<bool>("appearance", "dropdown"));
 }
@@ -420,8 +425,8 @@ void EditScreen::tune(const talcite::ui::Skin& worn) {
     kept_->keys = Keys<Deed>::read(kept_->settings);
 
     kept_->menubar->clear();
-    penned(*this);
-    legended(*this);
+    kept_->menu_hooks = penned(*this);
+    kept_->legend_hooks = legended(*this);
 
     kept_->menubar->dropdown(kept_->settings.get<bool>("appearance", "dropdown"));
 
@@ -473,11 +478,11 @@ void EditScreen::open() {
     const auto asked = std::make_shared<Prompt>(said.get("openfile", "title"), said.get("openfile", "prompt"), "");
     const std::weak_ptr<Prompt> weak = asked;
 
-    (void)asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         if (const auto one = weak.lock(); one && one->changed()) edit(talcite::fs::from_string(one->value()));
 
         return false;
-    });
+    }));
 
     kept_->modals->open(asked);
 }
@@ -535,7 +540,7 @@ void EditScreen::list() {
     const auto made = std::make_shared<Roster>(std::move(these), shown);
     const std::weak_ptr<Roster> weak = made;
 
-    (void)made->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    made->keep(made->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept) return false;
@@ -545,7 +550,7 @@ void EditScreen::list() {
             kept_->files[*which]->raise();
 
         return false;
-    });
+    }));
 
     kept_->modals->open(made);
 }

@@ -14,6 +14,7 @@
 #include "talcite/window.hpp"
 #include "talcite/windows.hpp"
 #include "twa/draft.hpp"
+#include "twa/hooked.hpp"
 #include "twa/rewrite.hpp"
 
 namespace twa::ui {
@@ -28,7 +29,7 @@ class UnsavedEvent : public talcite::ui::Event {};
 
 [[nodiscard]] bool held(const Draft& editor);
 
-class Grip : public talcite::ui::Modal {
+class Grip : public Hooked<talcite::ui::Modal> {
 public:
     enum class How : std::uint8_t { move, resize };
 
@@ -44,7 +45,7 @@ private:
     How how_;
 };
 
-class FileWindow : public talcite::ui::Window {
+class FileWindow : public Hooked<talcite::ui::Window> {
 public:
     FileWindow(std::shared_ptr<talcite::ui::Modals> modals, talcite::Seam<talcite::Clipboard> clipboard);
 

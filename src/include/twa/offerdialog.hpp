@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/mailbox.hpp"
 #include "twa/shelf.hpp"
 
@@ -20,7 +21,7 @@ struct Offered {
     std::vector<shelf::Media> media;
 };
 
-class OfferDialog : public talcite::ui::Form {
+class OfferDialog : public Hooked<talcite::ui::Form> {
 public:
     OfferDialog(std::filesystem::path here, std::vector<std::pair<std::string, std::string>> friends);
 

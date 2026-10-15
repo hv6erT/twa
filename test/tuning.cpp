@@ -25,14 +25,15 @@ namespace {
 // catches it without knowing the node, just as the options form does.
 struct Sheet : talcite::ui::Root {
     std::vector<const talcite::ui::Handler*> heard;
+    twa::ui::Hooks hooks;
 
     // Records the sender of every `SettingEvent` that reaches the root.
     Sheet() {
-        (void)on<SettingEvent>([this](SettingEvent& what) {
+        hooks.push_back(on<SettingEvent>([this](SettingEvent& what) {
             heard.push_back(what.target());
 
             return true;
-        });
+        }));
     }
 };
 

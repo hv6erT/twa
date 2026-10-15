@@ -158,6 +158,10 @@ struct PlanDialog::Held {
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<talcite::ui::Tick> posters;
 
+    // The hooks of the buttons of the current phase; the buttons and their hooks go together when
+    // the phase changes (`aborting`, `armed`, `PlanDialog::finished`).
+    Hooks button_hooks;
+
     // What the window does now; whether it stays open to carry out the choice and tell the result
     // (`stays`), and the tally of the sources' answers or of the run it shows meanwhile.
     Phase phase = Phase::choosing;
@@ -1013,6 +1017,7 @@ struct PlanDialog::Held {
         const Lang& said = Lang::instance();
 
         owner->buttons().clear();
+        button_hooks.clear();
         carry.reset();
 
         const auto halt = owner->buttons().add(said.get("dialog", "abort", "text"));
@@ -1020,11 +1025,11 @@ struct PlanDialog::Held {
         if (std::size_t at = 0; !said.get("dialog", "abort", "key").empty())
             halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
 
-        (void)halt->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        button_hooks.push_back(halt->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             if (tally) tally->halt();
 
             return true;
-        });
+        }));
 
         // The focus may have stood on a button that is gone; in the window it goes to the list.
         if (owner->root() != nullptr) table->focus();
@@ -1038,6 +1043,7 @@ struct PlanDialog::Held {
         PlanDialog& self = *owner;
 
         self.buttons().clear();
+        button_hooks.clear();
 
         carry = self.buttons().add(std::string{});
 
@@ -1059,7 +1065,7 @@ struct PlanDialog::Held {
         // the history twa keeps there anyway, without asking for a place. It is written on the
         // pool; the first line of the pane says where it lies. The promise is released in the last
         // link, not in `finally`, because that link itself belongs to the promise being released.
-        (void)report->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        button_hooks.push_back(report->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             if (reporting) return true;
 
             const shelf::Plan& plan = decisions->plan();
@@ -1086,9 +1092,9 @@ struct PlanDialog::Held {
                                   }));
 
             return true;
-        });
+        }));
 
-        (void)carry->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        button_hooks.push_back(carry->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             PlanDialog& window = *owner;
             const auto held = window.shared_from_this();
 
@@ -1114,16 +1120,16 @@ struct PlanDialog::Held {
             (void)window.trigger(what);
 
             return true;
-        });
+        }));
 
-        (void)cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        button_hooks.push_back(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             PlanDialog& window = *owner;
             const auto held = window.shared_from_this();
 
             window.close();
 
             return true;
-        });
+        }));
     }
 };
 
@@ -1132,7 +1138,7 @@ struct PlanDialog::Held {
 // keys below it, the poster box, and the buttons of the phase.
 PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
                        talcite::Seam<talcite::ImageProvider> images)
-    : talcite::ui::Form(filled(Lang::instance().get("plan", "title"), {spelled(plan.library.root.filename())})),
+    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("plan", "title"), {spelled(plan.library.root.filename())})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
@@ -1251,56 +1257,56 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     body()->children().add(kept.pictures);
 
     spare(*this);
-    helpful(*this, "plan");
+    keep(helpful(*this, "plan"));
 
     kept.planted(std::move(plan));
     kept.armed();
     kept.opening_view();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return true;
-    });
+    }));
 
-    (void)kept.table->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) { return kept_->keyed_in(what); });
+    keep(kept.table->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) { return kept_->keyed_in(what); }));
 
     // A double click takes what Enter takes.
-    (void)kept.table->on<talcite::ui::DoubleClickEvent>([this](talcite::ui::DoubleClickEvent&) {
+    keep(kept.table->on<talcite::ui::DoubleClickEvent>([this](talcite::ui::DoubleClickEvent&) {
         if (const std::optional<Line> line = kept_->current()) kept_->entered(*line);
 
         return true;
-    });
+    }));
 
     // A candidate's details came: its row shows its direction too.
-    (void)kept.pane->on<DetailedEvent>([this](DetailedEvent&) {
+    keep(kept.pane->on<DetailedEvent>([this](DetailedEvent&) {
         kept_->table->refresh();
 
         return true;
-    });
+    }));
 
     // Enter in a field of the search searches; Esc there closes the search, not the window.
-    (void)kept.seeker->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+    keep(kept.seeker->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
         kept_->searched();
 
         return true;
-    });
+    }));
 
     for (const std::shared_ptr<talcite::ui::Field>& field : {kept.title, kept.year})
-        (void)field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+        keep(field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
             if (what.key().code() != talcite::ui::Code::escape) return false;
 
             kept_->closed_search();
 
             return true;
-        });
+        }));
 
     // Enter in a field of an entry by hand takes it; Esc there closes the fields.
-    (void)kept.enterer->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+    keep(kept.enterer->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
         kept_->typed_in();
 
         return true;
-    });
+    }));
 
     std::vector<std::shared_ptr<talcite::ui::Node>> entries{kept.named, kept.dated};
 
@@ -1308,17 +1314,17 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
     if (kept.kind) entries.push_back(kept.kind);
 
     for (const std::shared_ptr<talcite::ui::Node>& field : entries)
-        (void)field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+        keep(field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
             if (what.key().code() != talcite::ui::Code::escape) return false;
 
             kept_->closed_entry();
 
             return true;
-        });
+        }));
 
     // Esc closes the window while choosing and after the result; while the sources answer or the
     // plan is carried out it is Abort, as in the windows with a bar.
-    (void)on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         Held& mine = *kept_;
@@ -1334,7 +1340,7 @@ PlanDialog::PlanDialog(shelf::Plan plan, std::optional<shelf::Search> search,
         close();
 
         return true;
-    });
+    }));
 }
 
 PlanDialog::~PlanDialog() = default;
@@ -1424,6 +1430,7 @@ void PlanDialog::finished(std::string said) {
     mine.banner->children().add(told);
 
     buttons().clear();
+    mine.button_hooks.clear();
 
     const auto closing = buttons().add(Lang::instance().get("history", "close", "text"));
 
@@ -1432,13 +1439,13 @@ void PlanDialog::finished(std::string said) {
 
     closing->primary(true);
 
-    (void)closing->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    mine.button_hooks.push_back(closing->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
     // The focus, which may have stood on Abort, goes to Close, so that Enter closes the window.
     if (root() != nullptr) closing->focus();
@@ -1446,5 +1453,9 @@ void PlanDialog::finished(std::string said) {
     mine.rebuilt(mine.current());
     mine.told();
 }
+
+// Keeps the hook of a button someone else added to the buttons of the current phase. The hook goes
+// together with those buttons when the phase changes, as the hooks of the window's own buttons do.
+void PlanDialog::keep_in_phase(talcite::ui::Hook one) { kept_->button_hooks.push_back(std::move(one)); }
 
 }

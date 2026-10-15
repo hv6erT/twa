@@ -51,6 +51,7 @@ struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<Preferences> window;
     std::vector<std::filesystem::path> asked;
+    twa::ui::Hooks hooks;
 
     // Opens the Options window on the given settings and renders it once at 80×24.
     explicit Stage(twa::Settings& given)
@@ -65,7 +66,7 @@ struct Stage : talcite::ui::Root {
         modals->open(window);
         (void)render({{0, 0}, {80, 24}});
 
-        (void)window->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
+        hooks.push_back(window->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
             if (!window->changed()) return false;
 
             window->apply(settings);
@@ -73,7 +74,7 @@ struct Stage : talcite::ui::Root {
             if (window->shelved().has_value()) asked.push_back(*window->shelved());
 
             return false;
-        });
+        }));
     }
 };
 

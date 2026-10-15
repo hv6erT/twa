@@ -11,6 +11,7 @@
 #include "talcite/promise.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/modals.hpp"
+#include "twa/hooked.hpp"
 #include "twa/preview.hpp"
 #include "twa/screen.hpp"
 #include "twa/settings.hpp"
@@ -53,6 +54,7 @@ private:
     std::shared_ptr<talcite::ui::Modals> modals_;
     std::shared_ptr<talcite::ui::Legend> legend_;
     std::shared_ptr<Preview> preview_;
+    Hooks legend_hooks_;
     std::optional<talcite::Promise<void>> viewing_;
 };
 

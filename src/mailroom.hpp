@@ -12,6 +12,7 @@
 
 #include "talcite/promise.hpp"
 #include "twa/event.hpp"
+#include "twa/hooked.hpp"
 #include "twa/mailbox.hpp"
 #include "twa/panels.hpp"
 
@@ -60,6 +61,7 @@ private:
     std::map<std::string, std::size_t> waiting_;
     std::map<std::string, std::vector<mail::Difference>> declined_;
     std::optional<mail::Survey> dropping_;
+    Hooks heard_;
 };
 
 }

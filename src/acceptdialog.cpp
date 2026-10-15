@@ -53,7 +53,7 @@ struct AcceptDialog::Held {
 // Builds the window over the known film libraries. OK closes it only when `read` accepts the
 // input; otherwise the reason is shown in the status line.
 AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
-    : talcite::ui::Form(Lang::instance().get("accept", "title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("accept", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -84,13 +84,15 @@ AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
     body()->children().add(kept.befriend);
     body()->children().add(kept.status);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
 
-    escapable(*this);
+    keep(std::move(buttons.heard));
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(escapable(*this));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         auto [accepted, why] = kept_->read();
@@ -105,7 +107,7 @@ AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
         close();
 
         return true;
-    });
+    }));
 }
 
 AcceptDialog::~AcceptDialog() = default;

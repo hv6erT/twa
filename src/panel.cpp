@@ -239,7 +239,7 @@ std::vector<std::string> Panel::columns() { return cells::names(); }
 // table has the focus, not the panel, so the panel learns about it from the table's events; the
 // handlers do not consume the event, so others can listen to it too.
 Panel::Panel(stdfs::path where)
-    : Frame(talcite::fs::to_string(where)), where_(std::move(where)),
+    : Hooked<talcite::ui::Frame>(talcite::fs::to_string(where)), where_(std::move(where)),
       table_(std::make_shared<talcite::ui::Table>()),
       line_(std::make_shared<talcite::ui::Line>()),
       status_(std::make_shared<talcite::ui::Span>("")) {
@@ -260,26 +260,26 @@ Panel::Panel(stdfs::path where)
 
     children().add(column);
 
-    (void)table_->on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent&) {
+    keep(table_->on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent&) {
         role("twa.panel.focus");
         line_->role("twa.panel.focus");
 
         return false;
-    });
+    }));
 
-    (void)table_->on<talcite::ui::UnfocusEvent>([this](talcite::ui::UnfocusEvent&) {
+    keep(table_->on<talcite::ui::UnfocusEvent>([this](talcite::ui::UnfocusEvent&) {
         role("twa.panel");
         line_->role("twa.panel");
 
         return false;
-    });
+    }));
 
     // A click on a column header sorts, as in Midnight Commander: by that column, and a second click
     // on the same one reverses the order. The panel does not store its state, so it announces a
     // `SortEvent`, and the screen sorts this panel and has the state keep it, the same way as the
     // sort window of its side does. The card's columns have no order and a click on
     // them does nothing; the table takes the click anyway (for the focus).
-    (void)table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
+    keep(table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
         if (computer_) return false;
 
         const std::optional<std::size_t> at = table_->column_under(what.where());
@@ -301,13 +301,13 @@ Panel::Panel(stdfs::path where)
         (void)trigger(told);
 
         return true;
-    });
+    }));
 
     // Marking with the mouse, as in Midnight Commander: the right button toggles the entry under it,
     // and dragging with the right button paints every row passed over with the state the first row
     // got. Ctrl with the left button toggles too, the habit from Explorer. The right button is
     // taken at the press, so the click that follows the release does not toggle a second time.
-    (void)table_->on<talcite::ui::MouseEvent>([this](talcite::ui::MouseEvent& what) {
+    keep(table_->on<talcite::ui::MouseEvent>([this](talcite::ui::MouseEvent& what) {
         if (computer_) return false;
 
         if (what.button() == talcite::ui::Mouse::right && what.press() == talcite::ui::Press::down) {
@@ -332,25 +332,25 @@ Panel::Panel(stdfs::path where)
         if (what.press() == talcite::ui::Press::up) painted_.reset();
 
         return false;
-    });
+    }));
 
-    (void)table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
+    keep(table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
         if (what.button() != talcite::ui::Mouse::left || !what.mods().ctrl) return false;
 
         if (const std::optional<std::size_t> at = row_at(what.where())) toggled(*at);
 
         return true;
-    });
+    }));
 
     // A move in the table ends the search: the arrows reach the table before the panel, so this is
     // how the panel learns about them. A cursor move made by the search itself lands here too, but
     // then the search is off for the moment (see `search`), so only a move from elsewhere ends it.
-    (void)table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         if (!seeking_) told();
         else search({});
 
         return false;
-    });
+    }));
 }
 
 

@@ -69,11 +69,11 @@ bool within(const std::filesystem::path& where, const std::filesystem::path& roo
 // Subscribes to `CarriedEvent`, so that a drop-in plan started from a mailbox is recorded when it
 // finishes.
 Panels::Mailroom::Mailroom(Panels& panels) : panels_(panels) {
-    (void)panels_.on<CarriedEvent>([this](CarriedEvent& what) {
+    heard_.push_back(panels_.on<CarriedEvent>([this](CarriedEvent& what) {
         carried(what);
 
         return false;
-    });
+    }));
 }
 
 // The post office for the mailboxes: their state folder next to the settings file, the known
@@ -243,7 +243,7 @@ void Panels::Mailroom::ask(mail::Post post, mail::Survey survey) {
     const auto dialog = std::make_shared<SyncDialog>(std::move(survey));
     const std::weak_ptr<SyncDialog> weak = dialog;
 
-    (void)dialog->on<talcite::ui::CloseEvent>([this, weak, post](talcite::ui::CloseEvent&) {
+    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, post](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept) return false;
@@ -261,7 +261,7 @@ void Panels::Mailroom::ask(mail::Post post, mail::Survey survey) {
         deliver(post, kept->survey(), std::move(*chosen), false);
 
         return false;
-    });
+    }));
 
     panels_.unbidden(dialog);
 }
@@ -275,7 +275,7 @@ void Panels::Mailroom::ask_drop(mail::Survey survey) {
     const std::string text = filled(said.get("mail", "library"),
                                     {std::to_string(these.size()), talcite::fs::to_string(survey.library->root)});
 
-    const auto asked = std::make_shared<talcite::ui::Message>(title, text, unboxed);
+    const auto asked = std::make_shared<Hooked<talcite::ui::Message>>(title, text, unboxed);
     const auto shared = std::make_shared<mail::Survey>(std::move(survey));
     const auto agreed = std::make_shared<bool>(false);
     const std::weak_ptr<talcite::ui::Message> weak = asked;
@@ -285,23 +285,23 @@ void Panels::Mailroom::ask_drop(mail::Survey survey) {
 
     drop->primary(true);
 
-    (void)drop->on<talcite::ui::PickEvent>([weak, agreed](talcite::ui::PickEvent&) {
+    asked->keep(drop->on<talcite::ui::PickEvent>([weak, agreed](talcite::ui::PickEvent&) {
         *agreed = true;
 
         if (const auto kept = weak.lock()) kept->close();
 
         return true;
-    });
+    }));
 
-    (void)later->on<talcite::ui::PickEvent>([weak](talcite::ui::PickEvent&) {
+    asked->keep(later->on<talcite::ui::PickEvent>([weak](talcite::ui::PickEvent&) {
         if (const auto kept = weak.lock()) kept->close();
 
         return true;
-    });
+    }));
 
-    escapable(*asked);
+    asked->keep(escapable(*asked));
 
-    (void)asked->on<talcite::ui::CloseEvent>([this, shared, agreed, these](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, shared, agreed, these](talcite::ui::CloseEvent&) {
         const mail::Survey& one = *shared;
 
         if (!*agreed) {
@@ -322,7 +322,7 @@ void Panels::Mailroom::ask_drop(mail::Survey survey) {
         finished();
 
         return false;
-    });
+    }));
 
     panels_.unbidden(asked);
 }
@@ -340,16 +340,16 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
     std::weak_ptr<talcite::ui::Form> weak;
 
     if (!quiet) {
-        const auto progress = std::make_shared<talcite::ui::Form>(title);
+        const auto progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
 
         progress->body()->children().add(std::make_shared<Counted>(tally, "carrying", nullptr, std::string{}, "mail"));
         progress->body()->children().add(std::make_shared<Tallied>(50, tally));
 
-        (void)buttoned_as(*progress, "dialog", "abort")->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
+        progress->keep(buttoned_as(*progress, "dialog", "abort")->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
             tally->halt();
 
             return true;
-        });
+        }));
 
         panels_.modals_->open(progress);
 
@@ -455,7 +455,7 @@ void Panels::Mailroom::open_list() {
     const auto dialog = std::make_shared<MailboxesDialog>(boxes, waiting_, cursor);
     const std::weak_ptr<MailboxesDialog> weak = dialog;
 
-    (void)dialog->on<talcite::ui::CloseEvent>([this, weak, boxes](talcite::ui::CloseEvent&) {
+    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, boxes](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept || !kept->answer()) return false;
@@ -490,7 +490,7 @@ void Panels::Mailroom::open_list() {
         next();
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(dialog);
 }
@@ -502,7 +502,7 @@ void Panels::Mailroom::edit(mail::Mailbox box, bool known) {
     const auto dialog = std::make_shared<MailboxDialog>(std::move(box), known);
     const std::weak_ptr<MailboxDialog> weak = dialog;
 
-    (void)dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
         if (!kept || !kept->changed()) return false;
@@ -533,7 +533,7 @@ void Panels::Mailroom::edit(mail::Mailbox box, bool known) {
         next();
 
         return false;
-    });
+    }));
 
     panels_.modals_->open(dialog);
 }

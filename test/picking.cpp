@@ -34,6 +34,7 @@ struct Sheet : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Form> page = std::make_shared<talcite::ui::Form>("Page");
     std::shared_ptr<twa::ui::Setting<Words>> columns;
     int heard = 0;
+    twa::ui::Hooks hooks;
 
     // The columns of the panel with English names, the window open and drawn once at 80×24.
     Sheet() {
@@ -48,11 +49,11 @@ struct Sheet : talcite::ui::Root {
         modals->open(page);
         (void)render({{0, 0}, {80, 24}});
 
-        (void)on<twa::ui::SettingEvent>([this](twa::ui::SettingEvent&) {
+        hooks.push_back(on<twa::ui::SettingEvent>([this](twa::ui::SettingEvent&) {
             ++heard;
 
             return true;
-        });
+        }));
     }
 
     // The window of the list, when it is the top of the stack.

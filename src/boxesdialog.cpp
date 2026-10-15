@@ -117,7 +117,7 @@ struct BoxesDialog::Held {
 
 // Builds the dialog with the cursor on the box with the given id, when it is listed.
 BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string> cursor)
-    : talcite::ui::Form(Lang::instance().get("boxes", "title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("boxes", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -154,7 +154,7 @@ BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string
     body()->children().add(kept.where);
     body()->children().add(kept.note);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
     for (const auto& [key, act] : {std::pair{"offer", Answer::Act::offer}, std::pair{"accept", Answer::Act::accept},
                                    std::pair{"sync", Answer::Act::sync}, std::pair{"close", Answer::Act::close}})
@@ -164,14 +164,14 @@ BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string
 
     kept.followed();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
-    });
+    }));
 
     for (const auto& [button, act] : kept.acts) {
-        (void)button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
+        keep(button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
             const std::optional<std::size_t> at = kept_->current();
 
@@ -179,18 +179,18 @@ BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string
             close();
 
             return true;
-        });
+        }));
     }
 
-    (void)shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 BoxesDialog::~BoxesDialog() = default;

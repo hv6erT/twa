@@ -24,6 +24,7 @@
 #include "talcite/time.hpp"
 #include "twa/codecs.hpp"
 #include "twa/event.hpp"
+#include "twa/hooked.hpp"
 #include "twa/lang.hpp"
 #include "twa/order.hpp"
 #include "twa/viewscreen.hpp"
@@ -116,6 +117,9 @@ struct Program::Held {
     std::shared_ptr<Panels> panels;
     std::optional<Screens> screens;
 
+    // The hooks of the program's listeners on the panels, which live as long as the program.
+    Hooks heard;
+
     std::shared_ptr<Mend> mend;
 
     // Until the start is over the terminal shows an empty root: `Term::run` throws without a root,
@@ -197,14 +201,14 @@ struct Program::Held {
     void mended(talcite::ui::Skin skin) {
         mend = std::make_shared<Mend>(settings, skin);
 
-        (void)mend->on<DoneEvent>([this](DoneEvent&) {
+        mend->keep(mend->on<DoneEvent>([this](DoneEvent&) {
             starting.emplace(dressed()
                                  .here()
                                  .then([this](talcite::ui::Skin again) { started(std::move(again)); })
                                  .recover([this](const std::exception& why) { fatal(why.what()); }));
 
             return true;
-        });
+        }));
 
         term.show(*mend);
     }
@@ -219,23 +223,23 @@ struct Program::Held {
         fallen = std::make_shared<talcite::ui::Root>();
 
         const auto modals = std::make_shared<talcite::ui::Modals>();
-        const auto one = std::make_shared<talcite::ui::Message>("Error", said);
+        const auto one = std::make_shared<Hooked<talcite::ui::Message>>("Error", said);
 
         one->role("talcite.error");
 
-        (void)one->buttons().add("OK")->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        one->keep(one->buttons().add("OK")->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             term.stop();
 
             return true;
-        });
+        }));
 
-        (void)one->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+        one->keep(one->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
             if (what.key().code() != talcite::ui::Code::escape) return false;
 
             term.stop();
 
             return true;
-        });
+        }));
 
         fallen->children().add(modals);
         fallen->skin(skins::plain());
@@ -274,7 +278,7 @@ struct Program::Held {
         const auto made = std::make_shared<Roster>(std::move(these), shown);
         const std::weak_ptr<Roster> weak = made;
 
-        (void)made->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
+        made->keep(made->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
             const auto kept = weak.lock();
 
             if (!kept) return false;
@@ -283,15 +287,16 @@ struct Program::Held {
                 term.show((*screens)[*which]);
 
             return false;
-        });
+        }));
 
         modals.open(made);
     }
 
     // Alt+}, Alt+{ and Alt+` on every screen that joins the list. A key reaches the root only when
-    // nobody below has taken it, just like Tab in the panels.
-    void switching(talcite::ui::Root& one, talcite::ui::Modals& modals) {
-        (void)one.on<talcite::ui::KeyEvent>([this, &one, &modals](talcite::ui::KeyEvent& what) {
+    // nobody below has taken it, just like Tab in the panels. The caller keeps the hook: a screen
+    // that comes and goes keeps it itself, the program keeps the one on the panels.
+    [[nodiscard]] talcite::ui::Hook switching(talcite::ui::Root& one, talcite::ui::Modals& modals) {
+        return one.on<talcite::ui::KeyEvent>([this, &one, &modals](talcite::ui::KeyEvent& what) {
             if (!what.mods().alt || what.mods().ctrl) return false;
 
             switch (what.key().letter()) {
@@ -357,21 +362,21 @@ struct Program::Held {
     // comes off the list, and a removed screen dies after a turn of the loop (`Screens::remove`).
     template <typename Shown>
     void adopted(std::shared_ptr<Shown>& held) {
-        (void)held->template on<DoneEvent>([this, &held](DoneEvent&) {
+        held->keep(held->template on<DoneEvent>([this, &held](DoneEvent&) {
             const std::shared_ptr<Shown> kept = std::move(held);
 
             gone(*kept);
 
             return true;
-        });
+        }));
 
-        (void)held->template on<StayEvent>([this](StayEvent&) {
+        held->keep(held->template on<StayEvent>([this](StayEvent&) {
             quitting = false;
 
             return true;
-        });
+        }));
 
-        switching(*held, *held->modals());
+        held->keep(switching(*held, *held->modals()));
     }
 
     // The editor on demand: made on first use with its handlers, then added to the list and shown.
@@ -386,11 +391,11 @@ struct Program::Held {
 
             // A save changes the file's size and time, and the panels live in another root and do
             // not know about it.
-            (void)edit_screen->on<SavedEvent>([this](SavedEvent& saved) {
+            edit_screen->keep(edit_screen->on<SavedEvent>([this](SavedEvent& saved) {
                 panels->revisit(saved.where().parent_path());
 
                 return true;
-            });
+            }));
         }
 
         term.show(screens->add(edit_screen));
@@ -432,69 +437,69 @@ struct Program::Held {
 
         // A screen says what happened, not who should act on it. Events travel up the tree, so
         // listening at the root is enough.
-        (void)one.on<QuitEvent>([this](QuitEvent&) {
+        heard.push_back(one.on<QuitEvent>([this](QuitEvent&) {
             leaving();
 
             return true;
-        });
+        }));
 
         // `Setup` is put together again; with `auto`, `Term` detects the terminal by itself once
         // more. The root's skin stays, because `Term` only lays facts about the terminal over it.
-        (void)one.on<SetupEvent>([this](SetupEvent&) {
+        heard.push_back(one.on<SetupEvent>([this](SetupEvent&) {
             term.reconfigure(told(settings));
 
             return true;
-        });
+        }));
 
         // F4 on a file. The same file only returns to the editor screen; `EditScreen::edit` decides.
-        (void)one.on<EditEvent>([this](EditEvent& what) {
+        heard.push_back(one.on<EditEvent>([this](EditEvent& what) {
             opened_edit_screen().edit(what.where());
 
             return true;
-        });
+        }));
 
         // F3 on a file and the output of a handbook command both go to the viewer.
-        (void)one.on<ViewEvent>([this](ViewEvent& what) {
+        heard.push_back(one.on<ViewEvent>([this](ViewEvent& what) {
             opened_view_screen().view(what.where());
 
             return true;
-        });
+        }));
 
-        (void)one.on<OutputEvent>([this](OutputEvent& what) {
+        heard.push_back(one.on<OutputEvent>([this](OutputEvent& what) {
             opened_view_screen().show(what.title(), what.what());
 
             return true;
-        });
+        }));
 
         // Options confirmed at the panels also concern the screens on the list.
-        (void)one.on<PreferencesEvent>([this](PreferencesEvent&) {
+        heard.push_back(one.on<PreferencesEvent>([this](PreferencesEvent&) {
             if (edit_screen) edit_screen->tune(panels->skin());
             if (view_screen) view_screen->tune(panels->skin());
 
             return true;
-        });
+        }));
 
         // The screen list keys: on the panels from birth, on the other screens when they are born.
-        switching(one, *one.modals());
+        heard.push_back(switching(one, *one.modals()));
 
         // A handbook command gets the terminal the same way: the screen says "hand it over"
         // (`HandEvent`), and whoever holds `Term` hands it over. The call lasts until the command
         // ends; the loop stands still, as in Midnight Commander.
-        (void)one.on<HandEvent>([this](HandEvent& what) {
+        heard.push_back(one.on<HandEvent>([this](HandEvent& what) {
             (void)term.execute(what.command());
 
             return true;
-        });
+        }));
 
         // The skin with its variants; its root sets the level from the facts `Term` lays down in
         // `show`.
         one.skin(std::move(skin));
 
-        (void)one.on<PlacedEvent>([this](PlacedEvent&) {
+        heard.push_back(one.on<PlacedEvent>([this](PlacedEvent&) {
             remembered();
 
             return true;
-        });
+        }));
 
         opened(one);
 

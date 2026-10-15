@@ -31,8 +31,10 @@
 #include "talcite/picture.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/share.hpp"
+#include "talcite/timer.hpp"
 #include "twa/codecs.hpp"
 #include "twa/event.hpp"
+#include "twa/hooked.hpp"
 #include "twa/infoview.hpp"
 #include "twa/lang.hpp"
 #include "twa/panel.hpp"
@@ -50,7 +52,7 @@ class PlanDialog;
 
 enum class Look : std::uint8_t { listing, quick, info };
 
-class Panels : public talcite::ui::Root {
+class Panels : public Hooked<talcite::ui::Root> {
 public:
     explicit Panels(Settings& settings, codecs::Readers readers = {}, std::vector<talcite::Seam<shelf::Source>> sources = {},
                     talcite::Seam<talcite::ImageProvider> images = {}, talcite::Seam<talcite::Clipboard> clipboard = {});
@@ -117,8 +119,6 @@ public:
     [[nodiscard]] bool hauling() const;
 
     [[nodiscard]] bool withholding() const;
-
-    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override;
 
     [[nodiscard]] const Shortcuts& shortcuts() const { return shortcuts_; }
 
@@ -361,6 +361,7 @@ private:
         std::weak_ptr<talcite::ui::Node> focus;
         std::chrono::milliseconds lasting{0};
         std::optional<std::chrono::steady_clock::time_point> since;
+        talcite::ui::Timer lifting;
     };
 
     void lifted(std::chrono::steady_clock::time_point now);
@@ -370,6 +371,8 @@ private:
     std::shared_ptr<Queue> queue_;
     std::weak_ptr<talcite::ui::MenuItem> halting_;
     std::vector<std::weak_ptr<talcite::ui::MenuItem>> filed_;
+    Hooks menu_hooks_;
+    Hooks legend_hooks_;
 
     std::shared_ptr<Mailroom> mailroom_;
     std::shared_ptr<Shareroom> shareroom_;

@@ -9,6 +9,7 @@
 #include "talcite/editor.hpp"
 #include "talcite/event.hpp"
 #include "twa/editscreen.hpp"
+#include "twa/hooked.hpp"
 #include "twa/shortcuts.hpp"
 
 namespace twa::ui {
@@ -38,15 +39,15 @@ struct Stroke {
 
 void did(EditScreen& one, Deed deed);
 
-void penned(EditScreen& one);
+[[nodiscard]] Hooks penned(EditScreen& one);
 
-void legended(EditScreen& one);
+[[nodiscard]] Hooks legended(EditScreen& one);
 
 [[nodiscard]] bool struck(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what);
 
 [[nodiscard]] bool chorded(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what,
                            std::optional<talcite::ui::Key>& waiting);
 
-void clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys);
+[[nodiscard]] talcite::ui::Hook clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys);
 
 }

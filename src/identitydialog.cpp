@@ -47,7 +47,7 @@ constexpr int yearly = 6;
 
 // Builds the window for the item named `name`, filled with what the item is known as.
 IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, const shelf::Identity& given)
-    : talcite::ui::Form(Lang::instance().get("identity", "window")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("identity", "window")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
 
     kept_->realm = realm;
@@ -85,9 +85,11 @@ IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, cons
     kept_->warning->role("twa.hint");
     kept_->warning->wrapped(true);
 
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(std::move(buttons.heard));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
         const Lang& said = Lang::instance();
 
@@ -108,7 +110,7 @@ IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, cons
         close();
 
         return true;
-    });
+    }));
 
     // Focus lands in the title field by itself: the window gives it to the first child that takes
     // it, and the name above is only text.

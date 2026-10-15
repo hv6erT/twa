@@ -39,11 +39,12 @@ void Shelves::revert(const Settings& from) {
     listed();
 }
 
-// Rebuilds the rows from the draft.
+// Rebuilds the rows from the draft. The page keeps the hooks of their buttons until the next build.
 void Shelves::listed() {
     const Lang& said = Lang::instance();
 
     rows_->children().clear();
+    row_hooks_.clear();
 
     for (const shelf::Library& one : draft_) {
         const auto row = std::make_shared<talcite::ui::Row>(2);
@@ -59,34 +60,34 @@ void Shelves::listed() {
         rows_->children().add(std::make_shared<talcite::ui::Span>(talcite::fs::to_string(one.root)));
         rows_->children().add(row);
 
-        (void)edit->on<talcite::ui::PickEvent>([this, root = one.root](talcite::ui::PickEvent&) {
+        row_hooks_.push_back(edit->on<talcite::ui::PickEvent>([this, root = one.root](talcite::ui::PickEvent&) {
             ShelfEvent asked{root};
 
             (void)trigger(asked);
 
             return true;
-        });
+        }));
 
-        (void)forget->on<talcite::ui::PickEvent>([this, root = one.root](talcite::ui::PickEvent&) {
+        row_hooks_.push_back(forget->on<talcite::ui::PickEvent>([this, root = one.root](talcite::ui::PickEvent&) {
             std::erase_if(draft_, [&root](const shelf::Library& mine) { return mine.root == root; });
 
             listed();
 
             return true;
-        });
+        }));
     }
 
     if (draft_.empty()) rows_->children().add(std::make_shared<talcite::ui::Span>(said.get("settings", "none")));
 
     const auto add = std::make_shared<talcite::ui::Button>(said.get("settings", "libraries", "add"));
 
-    (void)add->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    row_hooks_.push_back(add->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         ShelfEvent asked{{}};
 
         (void)trigger(asked);
 
         return true;
-    });
+    }));
 
     // The button sits in a row, like the buttons of the entries: a column would give it the full
     // width of the page, while a button should be as wide as its label.

@@ -77,7 +77,7 @@ struct OfferDialog::Held {
 // Builds the window for the folder `here` and the friends as (id, name) pairs. OK closes it only
 // when the offer is complete; otherwise the status line says what is missing.
 OfferDialog::OfferDialog(std::filesystem::path here, std::vector<std::pair<std::string, std::string>> friends)
-    : talcite::ui::Form(Lang::instance().get("boxes", "offer_title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("boxes", "offer_title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -127,13 +127,15 @@ OfferDialog::OfferDialog(std::filesystem::path here, std::vector<std::pair<std::
     body()->children().add(kinded);
     body()->children().add(kept.status);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
 
-    escapable(*this);
+    keep(std::move(buttons.heard));
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(escapable(*this));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         auto [offered, why] = kept_->read();
@@ -148,7 +150,7 @@ OfferDialog::OfferDialog(std::filesystem::path here, std::vector<std::pair<std::
         close();
 
         return true;
-    });
+    }));
 }
 
 OfferDialog::~OfferDialog() = default;

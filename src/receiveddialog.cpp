@@ -142,7 +142,7 @@ struct ReceivedDialog::Held {
 // Builds the dialog over the given fetches, with the cursor on the fetch whose id is `cursor`, if
 // there is one.
 ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std::string> cursor)
-    : talcite::ui::Form(Lang::instance().get("received", "title")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("received", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -180,7 +180,7 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
     body()->children().add(kept.where);
     body()->children().add(kept.note);
 
-    helpful(*this, "sharing");
+    keep(helpful(*this, "sharing"));
 
     for (const auto& [key, act] : {std::pair{"accept", Answer::Act::accept}, std::pair{"pause", Answer::Act::pause},
                                    std::pair{"resume", Answer::Act::resume}, std::pair{"cancel", Answer::Act::cancel},
@@ -191,14 +191,14 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
 
     kept.followed();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
-    });
+    }));
 
     for (const auto& [button, act] : kept.acts) {
-        (void)button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
+        keep(button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
             const std::optional<std::size_t> at = kept_->current();
 
@@ -206,18 +206,18 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
             close();
 
             return true;
-        });
+        }));
     }
 
-    (void)shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 ReceivedDialog::~ReceivedDialog() = default;

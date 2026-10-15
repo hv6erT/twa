@@ -26,6 +26,7 @@
 
 #include "talcite/button.hpp"
 #include "talcite/choice.hpp"
+#include "talcite/clock.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/modal.hpp"
@@ -41,6 +42,7 @@
 #include "batch.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
+#include "tallies.hpp"
 
 namespace {
 
@@ -309,7 +311,7 @@ TRIAL("Panel: entry() is the current entry, Enter on a folder asks to enter, on 
 
     twa::ui::Panel* const at = one.get();
 
-    (void)one->on<talcite::ui::PickEvent>([&asked, at](talcite::ui::PickEvent&) {
+    const talcite::ui::Hook heard_pick = one->on<talcite::ui::PickEvent>([&asked, at](talcite::ui::PickEvent&) {
         asked.push_back(at->current()->where);
 
         return true;
@@ -1275,7 +1277,7 @@ TRIAL("Screen: F3 on a file sends ViewEvent with the path, the panels stay, F10 
 
     twa::ui::Panels one{settings};
 
-    (void)one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
         ++ended;
 
         return true;
@@ -1283,7 +1285,7 @@ TRIAL("Screen: F3 on a file sends ViewEvent with the path, the panels stay, F10 
 
     std::vector<stdfs::path> asked;
 
-    (void)one.on<twa::ui::ViewEvent>([&asked](twa::ui::ViewEvent& what) {
+    const talcite::ui::Hook heard_view = one.on<twa::ui::ViewEvent>([&asked](twa::ui::ViewEvent& what) {
         asked.push_back(what.where());
 
         return true;
@@ -1329,7 +1331,7 @@ TRIAL("Screen: F3 on a folder and on .. does nothing") {
 
     int asked = 0;
 
-    (void)one.on<twa::ui::ViewEvent>([&asked](twa::ui::ViewEvent&) {
+    const talcite::ui::Hook heard_view = one.on<twa::ui::ViewEvent>([&asked](twa::ui::ViewEvent&) {
         ++asked;
 
         return true;
@@ -1498,7 +1500,7 @@ TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone"
 
     int placed = 0;
 
-    (void)one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
+    const talcite::ui::Hook heard_placed = one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
         ++placed;
 
         return true;
@@ -1712,7 +1714,7 @@ TRIAL("Screen: Filter from the menu filters the active panel") {
     // a folder.
     int placed = 0;
 
-    (void)one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
+    const talcite::ui::Hook heard_placed = one.on<twa::ui::PlacedEvent>([&placed](twa::ui::PlacedEvent&) {
         ++placed;
 
         return false;
@@ -2277,7 +2279,7 @@ TRIAL("Screen: F10 while a job runs asks, No goes on, Yes stops and quits") {
 
     int ended = 0;
 
-    (void)one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
         ++ended;
 
         return true;
@@ -3474,7 +3476,7 @@ TRIAL("Panel: a weighed size under the cursor is announced") {
 
     int announced = 0;
 
-    (void)one->on<twa::ui::PointedEvent>([&announced](twa::ui::PointedEvent&) {
+    const talcite::ui::Hook heard_pointed = one->on<twa::ui::PointedEvent>([&announced](twa::ui::PointedEvent&) {
         ++announced;
 
         return false;
@@ -3901,4 +3903,60 @@ TRIAL("Queue: the bar and the bytes come from the running sums of the weights") 
     ought(line().find("Deleting 2/3") != std::string::npos);
     ought(line().find(" 33%") != std::string::npos);
     ought(line().find(" of ") == std::string::npos);
+}
+
+// The bar of a running job moves without keys. Drawn while the job runs, it makes an appointment
+// with the screen's clock every 100 ms; once the queue is idle, the next beat ends the appointments,
+// since an idle row takes no room and is not drawn. Time is a manual clock, so nothing waits.
+TRIAL("Queue: the bar beats every 100 ms while a job runs, and the beat ends with the job") {
+    talcite::ManualClock time;
+    talcite::ui::Root top{time};
+
+    const auto meter = std::make_shared<twa::ui::Meter>();
+
+    meter->doing = twa::ui::Operation::copy;
+    meter->many = 1;
+
+    top.children().add(std::make_shared<twa::ui::Underway>(meter));
+
+    ought(!top.clock().next().has_value());
+
+    (void)top.render({{0, 0}, {80, 1}});
+
+    ought(top.clock().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+
+    time.advance(std::chrono::milliseconds{100});
+
+    ought(top.elapse());
+    ought(top.clock().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+
+    meter->doing.reset();
+    time.advance(std::chrono::milliseconds{100});
+
+    ought(top.elapse());
+    ought(!top.clock().next().has_value());
+}
+
+// A progress bar of a window looks at its tally again by itself: from its first frame it beats every
+// 100 ms, since the pool gives the loop no word of the tally, and the beat goes together with the bar.
+TRIAL("Tally: the bar beats every 100 ms from its first frame until it goes") {
+    talcite::ManualClock time;
+    talcite::ui::Root top{time};
+
+    top.children().add(std::make_shared<twa::ui::Tallied>(50, std::make_shared<twa::shelf::Tally>()));
+
+    ought(!top.clock().next().has_value());
+
+    (void)top.render({{0, 0}, {80, 1}});
+
+    ought(top.clock().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+
+    time.advance(std::chrono::milliseconds{250});
+
+    ought(top.elapse());
+    ought(top.clock().next() == std::optional{time.now() + std::chrono::milliseconds{50}});
+
+    top.children().clear();
+
+    ought(!top.clock().next().has_value());
 }

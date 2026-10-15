@@ -136,7 +136,7 @@ TRIAL("Command line: the arrows walk the panel, and Enter runs the line in the p
     std::optional<talcite::Command> handed;
     std::string script;
 
-    (void)one.on<twa::ui::HandEvent>([&handed, &script](twa::ui::HandEvent& hand) {
+    const talcite::ui::Hook heard_hand = one.on<twa::ui::HandEvent>([&handed, &script](twa::ui::HandEvent& hand) {
         handed = hand.command();
 
         std::ifstream input{stdfs::path{hand.command().arguments.back()}, std::ios::binary};
@@ -197,7 +197,7 @@ TRIAL("Command line: cd moves the panel, and This computer takes only cd") {
 
     std::optional<talcite::Command> handed;
 
-    (void)one.on<twa::ui::HandEvent>([&handed](twa::ui::HandEvent& hand) {
+    const talcite::ui::Hook heard_hand = one.on<twa::ui::HandEvent>([&handed](twa::ui::HandEvent& hand) {
         handed = hand.command();
 
         return true;

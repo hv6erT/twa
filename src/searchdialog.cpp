@@ -45,7 +45,7 @@ constexpr int lettering = 40;
 
 // Builds the window for finding or for replacing, filled with the last search.
 SearchDialog::SearchDialog(Mode mode, Sought given)
-    : talcite::ui::Form(Lang::instance().get("search", mode == Mode::replace ? "replace" : "title")),
+    : Hooked<talcite::ui::Form>(Lang::instance().get("search", mode == Mode::replace ? "replace" : "title")),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     const bool replacing = mode == Mode::replace;
@@ -81,16 +81,18 @@ SearchDialog::SearchDialog(Mode mode, Sought given)
     body()->children().add(kept_->whole);
     body()->children().add(replacing ? kept_->all : kept_->backwards);
 
-    const Okayed buttons = okayed(*this, said);
+    Okayed buttons = okayed(*this, said);
 
-    (void)buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(std::move(buttons.heard));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
 
         kept_->changed = true;
         close();
 
         return true;
-    });
+    }));
 
     // Focus lands in the pattern field by itself: the overlay gives it to the window, the window to
     // the first child that takes it, and the field comes first. The user opened the window to type,

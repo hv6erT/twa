@@ -7,6 +7,7 @@
 
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
+#include "twa/hooked.hpp"
 #include "twa/setting.hpp"
 #include "twa/shelf.hpp"
 
@@ -35,6 +36,7 @@ private:
 
     std::vector<shelf::Library> draft_;
     std::shared_ptr<talcite::ui::Column> rows_;
+    Hooks row_hooks_;
 };
 
 }

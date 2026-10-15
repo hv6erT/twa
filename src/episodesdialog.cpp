@@ -330,7 +330,7 @@ struct EpisodesDialog::Held {
 // a title is being changed), the line of keys and the status, then Write and Cancel; and sends the
 // pool to read the episodes.
 EpisodesDialog::EpisodesDialog(shelf::Item series, shelf::Library library, codecs::Readers readers)
-    : talcite::ui::Form(filled(Lang::instance().get("episodes", "title"), {series.card.identity.title})),
+    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("episodes", "title"), {series.card.identity.title})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
@@ -389,7 +389,7 @@ EpisodesDialog::EpisodesDialog(shelf::Item series, shelf::Library library, codec
     body()->children().add(kept.status);
 
     spare(*this);
-    helpful(*this, "card");
+    keep(helpful(*this, "card"));
 
     kept.write = buttons().add(said.get("card", "write", "text"));
 
@@ -496,21 +496,21 @@ EpisodesDialog::EpisodesDialog(shelf::Item series, shelf::Library library, codec
         const std::weak_ptr<Question> weak = asked;
         const std::weak_ptr<EpisodesDialog> self = std::static_pointer_cast<EpisodesDialog>(shared_from_this());
 
-        (void)asked->on<talcite::ui::CloseEvent>([weak, self](talcite::ui::CloseEvent&) {
+        asked->keep(asked->on<talcite::ui::CloseEvent>([weak, self](talcite::ui::CloseEvent&) {
             const auto one = weak.lock();
             const auto window = self.lock();
 
             if (one && window && one->changed() && one->value() == "yes") window->close();
 
             return false;
-        });
+        }));
 
         modals->open(asked);
     };
 
     // Enter on an episode opens the field with its title; a title still in the field from another
     // episode is taken first, so that it is not lost (an empty one stops here).
-    (void)kept.table->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(kept.table->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         Held& mine = *kept_;
 
         if (what.key().code() != talcite::ui::Code::enter) return false;
@@ -522,43 +522,43 @@ EpisodesDialog::EpisodesDialog(shelf::Item series, shelf::Library library, codec
         if (const std::optional<std::size_t> at = mine.table->which()) mine.edit(*at);
 
         return true;
-    });
+    }));
 
     // Enter in the field takes the title and goes on; Esc there leaves the title as it was.
-    (void)kept.editor->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+    keep(kept.editor->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
         kept_->took();
 
         return true;
-    });
+    }));
 
-    (void)kept.field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
+    keep(kept.field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         kept_->left();
         kept_->status->text(kept_->resting);
 
         return true;
-    });
+    }));
 
-    (void)kept.write->on<talcite::ui::PickEvent>([writes](talcite::ui::PickEvent&) {
+    keep(kept.write->on<talcite::ui::PickEvent>([writes](talcite::ui::PickEvent&) {
         writes();
 
         return true;
-    });
+    }));
 
-    (void)cancel->on<talcite::ui::PickEvent>([cancels](talcite::ui::PickEvent&) {
+    keep(cancel->on<talcite::ui::PickEvent>([cancels](talcite::ui::PickEvent&) {
         cancels();
 
         return true;
-    });
+    }));
 
-    (void)on<talcite::ui::KeyEvent>([cancels](talcite::ui::KeyEvent& what) {
+    keep(on<talcite::ui::KeyEvent>([cancels](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         cancels();
 
         return true;
-    });
+    }));
 
     // The promise lives in the window, so its links never outlive it; it is released in the last
     // link, so that a problem before it still reaches `recover`.

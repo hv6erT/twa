@@ -47,7 +47,7 @@ struct Mend::Held {
 
         if (!note.empty()) text += "\n\n" + note;
 
-        const auto one = std::make_shared<talcite::ui::Message>(said.get("settings", "damaged", "title"), text, unboxed);
+        const auto one = std::make_shared<Hooked<talcite::ui::Message>>(said.get("settings", "damaged", "title"), text, unboxed);
         const std::weak_ptr<talcite::ui::Message> weak = one;
 
         one->role("twa.error");
@@ -61,16 +61,16 @@ struct Mend::Held {
 
             if (!letter.empty()) made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
 
-            (void)made->on<talcite::ui::PickEvent>([this, weak, key](talcite::ui::PickEvent&) {
+            one->keep(made->on<talcite::ui::PickEvent>([this, weak, key](talcite::ui::PickEvent&) {
                 if (const auto kept = weak.lock()) kept->close();
 
                 acted(key);
 
                 return true;
-            });
+            }));
         }
 
-        (void)one->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
+        one->keep(one->on<talcite::ui::KeyEvent>([this, weak](talcite::ui::KeyEvent& what) {
             if (what.key().code() != talcite::ui::Code::escape) return false;
 
             if (const auto kept = weak.lock()) kept->close();
@@ -78,7 +78,7 @@ struct Mend::Held {
             acted("skip");
 
             return true;
-        });
+        }));
 
         modals->open(one);
     }

@@ -13,6 +13,7 @@
 #include "talcite/gauge.hpp"
 #include "talcite/node.hpp"
 #include "talcite/span.hpp"
+#include "talcite/timer.hpp"
 #include "talcite/view.hpp"
 #include "twa/setting.hpp"
 #include "twa/stocks.hpp"
@@ -37,8 +38,6 @@ public:
 
     void revert(const Settings& from) override;
 
-    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override;
-
     void stated(const std::string& id, shelf::Stock stock);
 
 protected:
@@ -54,9 +53,12 @@ private:
 
     void refreshed();
 
+    void beating();
+
     std::vector<Line> lines_;
     std::shared_ptr<const Restocks> restocks_;
     std::shared_ptr<talcite::ui::Column> rows_;
+    talcite::ui::Timer beat_;
 };
 
 class Restocking : public talcite::ui::Node {
@@ -67,15 +69,16 @@ public:
 
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
-    [[nodiscard]] std::optional<std::chrono::milliseconds> due() const override;
-
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
 private:
+    void beating();
+
     std::shared_ptr<const Restocks> restocks_;
     std::shared_ptr<talcite::ui::Span> text_;
     std::shared_ptr<talcite::ui::Gauge> bar_;
+    talcite::ui::Timer beat_;
 };
 
 [[nodiscard]] std::string underway(const Restock& one);

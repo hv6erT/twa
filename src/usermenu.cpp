@@ -154,7 +154,7 @@ void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& wher
 
     // A form without buttons: the list itself is the answer. Enter chooses, Esc closes, a letter
     // chooses at once.
-    const auto made = std::make_shared<talcite::ui::Form>(said.get("handbook", "title"));
+    const auto made = std::make_shared<Hooked<talcite::ui::Form>>(said.get("handbook", "title"));
     const auto list = std::make_shared<talcite::ui::List>(
         talcite::ui::plenty, static_cast<int>(std::min(these.size(), std::size_t{16})));
 
@@ -170,11 +170,11 @@ void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& wher
         const std::string head = one->key.empty() ? std::string{" "} : one->key;
         const auto item = std::make_shared<talcite::ui::ListItem>(head + "  " + one->text);
 
-        (void)item->on<talcite::ui::PickEvent>([running, one](talcite::ui::PickEvent&) {
+        made->keep(item->on<talcite::ui::PickEvent>([running, one](talcite::ui::PickEvent&) {
             running(one);
 
             return true;
-        });
+        }));
 
         list->children().add(item);
 
@@ -183,9 +183,9 @@ void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& wher
 
     made->body()->children().add(list);
 
-    escapable(*made);
+    made->keep(escapable(*made));
 
-    (void)made->on<talcite::ui::KeyEvent>([running, these](talcite::ui::KeyEvent& what) {
+    made->keep(made->on<talcite::ui::KeyEvent>([running, these](talcite::ui::KeyEvent& what) {
         if (what.mods().ctrl || what.mods().alt) return false;
 
         const char32_t letter = what.key().letter();
@@ -203,7 +203,7 @@ void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& wher
         }
 
         return false;
-    });
+    }));
 
     panels.modals_->open(made);
 
@@ -243,7 +243,7 @@ void Panels::UserMenu::asked(Panels& panels, std::shared_ptr<const Handbook> boo
     const auto window = std::make_shared<Prompt>(Lang::instance().get("handbook", "ask"), left.front(), "");
     const std::weak_ptr<Prompt> weak = window;
 
-    (void)window->on<talcite::ui::CloseEvent>(
+    window->keep(window->on<talcite::ui::CloseEvent>(
         [&panels, book, &one, left, answers, weak](talcite::ui::CloseEvent&) mutable {
             const auto told = weak.lock();
 
@@ -255,7 +255,7 @@ void Panels::UserMenu::asked(Panels& panels, std::shared_ptr<const Handbook> boo
             asked(panels, book, one, std::move(left), std::move(answers));
 
             return false;
-        });
+        }));
 
     panels.modals_->open(window);
 }

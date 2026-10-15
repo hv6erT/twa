@@ -1044,7 +1044,7 @@ TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
 
     int chosen = 0;
 
-    (void)window->on<twa::ui::ChosenEvent>([&chosen](twa::ui::ChosenEvent&) {
+    const talcite::ui::Hook heard_chosen = window->on<twa::ui::ChosenEvent>([&chosen](twa::ui::ChosenEvent&) {
         ++chosen;
 
         return false;

@@ -64,7 +64,7 @@ struct MailboxesDialog::Held {
 // shows as "?") and the row to put the cursor on.
 MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std::string, std::size_t> waiting,
                                  std::optional<std::size_t> cursor)
-    : talcite::ui::Form(Lang::instance().get("mail", "list")), kept_(std::make_unique<Held>()) {
+    : Hooked<talcite::ui::Form>(Lang::instance().get("mail", "list")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
@@ -117,7 +117,7 @@ MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std:
     body()->children().add(kept.here);
     body()->children().add(kept.there);
 
-    helpful(*this, "mail");
+    keep(helpful(*this, "mail"));
 
     const auto fresh = buttoned_as(*this, "mailboxes", "new");
 
@@ -130,33 +130,33 @@ MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std:
 
     kept.followed();
 
-    (void)kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
-    });
+    }));
 
     for (const auto& [button, act] : {std::pair{fresh, Answer::Act::fresh}, std::pair{kept.edit, Answer::Act::edit},
                                       std::pair{kept.sync, Answer::Act::sync}}) {
-        (void)button->on<talcite::ui::PickEvent>([this, act](talcite::ui::PickEvent&) {
+        keep(button->on<talcite::ui::PickEvent>([this, act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
 
             kept_->answer = Answer{act, kept_->current().value_or(0)};
             close();
 
             return true;
-        });
+        }));
     }
 
-    (void)shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         close();
 
         return true;
-    });
+    }));
 
-    escapable(*this);
+    keep(escapable(*this));
 }
 
 MailboxesDialog::~MailboxesDialog() = default;

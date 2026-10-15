@@ -9,11 +9,12 @@
 #include <vector>
 
 #include "talcite/form.hpp"
+#include "twa/hooked.hpp"
 #include "twa/mailbox.hpp"
 
 namespace twa::ui {
 
-class MailboxesDialog : public talcite::ui::Form {
+class MailboxesDialog : public Hooked<talcite::ui::Form> {
 public:
     struct Answer {
         enum class Act : std::uint8_t { fresh, edit, sync };
