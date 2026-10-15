@@ -82,6 +82,8 @@ public:
 
     std::vector<std::size_t> aborted(std::uint64_t turn);
 
+    bool abandoned(std::size_t item, std::uint64_t turn);
+
     [[nodiscard]] const std::vector<shelf::Hitch>& hitches() const { return hitches_; }
 
     [[nodiscard]] std::optional<Redraw> redraw();

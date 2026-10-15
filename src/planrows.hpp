@@ -41,4 +41,18 @@ class Recorded;
 
 [[nodiscard]] std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said);
 
+[[nodiscard]] const char* doubt_key(shelf::Doubt one);
+
+[[nodiscard]] const char* evidence_key(shelf::Evidence one);
+
+[[nodiscard]] std::string entitled(const shelf::Candidate& one);
+
+[[nodiscard]] std::string whence_of(const shelf::Candidate& one, const Lang& said);
+
+[[nodiscard]] std::string extras(const shelf::Placement& one, const Lang& said);
+
+[[nodiscard]] std::string video_of(const shelf::Placement& one);
+
+[[nodiscard]] std::string landing(const shelf::Placement& one, const std::vector<talcite::ui::DiffRow>& files);
+
 }

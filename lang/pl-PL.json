@@ -412,6 +412,18 @@
     "replace": {
       "text": "Zamień",
       "key": "e"
+    },
+    "trash": {
+      "text": "Do kosza",
+      "key": "k"
+    },
+    "kept": {
+      "text": "Zostaw",
+      "key": "Z"
+    },
+    "identity": {
+      "text": "Co to jest...",
+      "key": "C"
     }
   },
   "filter": {
@@ -1376,6 +1388,113 @@
       "unknown": "Brak na dysku.",
       "tidy": "Już są tam, gdzie zabrał je wpis; nic do zrobienia."
     }
+  },
+  "review": {
+    "column": "Co to jest",
+    "decide": "Decyzja",
+    "hidden": "Uporządkowane i zatwierdzone: {} (ukryte)",
+    "section": {
+      "approve": "Do zatwierdzenia ({}) · zaznaczone {}",
+      "bring": "Do wniesienia ({}) · zaznaczone {}",
+      "move": "Do przeniesienia ({}) · zaznaczone {}",
+      "tidy": "Uporządkowane i zatwierdzone ({}) · zaznaczone {}"
+    },
+    "about": {
+      "approve": "Nic tu się nie dzieje bez zatwierdzenia: Spacja zatwierdza to, co pokazuje wiersz, Enter rozstrzyga inaczej.",
+      "bring": "Spacja wnosi pozycję tak, jak mówi wiersz: taką, jaka jest, dopóki Enter nie powie, czym jest.",
+      "move": "Zatwierdzone wcześniej; trafią na swoje miejsca.",
+      "tidy": "Zatwierdzone i na miejscu. Odznaczone tracą zatwierdzenie i wracają do decyzji."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "zostaje na miejscu",
+      "twin": "kopia „{}”"
+    },
+    "state": {
+      "computing": "liczenie…",
+      "asking": "pytanie źródeł…",
+      "aborted": "nie zapytano, przerwane",
+      "taken": "miejsce zajęte",
+      "rival": "inna wersja jest w bibliotece",
+      "beside": "obok starego",
+      "instead": "w miejsce starego",
+      "twin": "identyczna kopia: {}",
+      "decided": "rozstrzygnięte",
+      "kept": "zostaje na miejscu, na stałe",
+      "approved": "zatwierdzone",
+      "moves": "zatwierdzone · trafi na swoje miejsce",
+      "arranged": "trafi na swoje miejsce",
+      "revoked": "zatwierdzenie cofnięte",
+      "inplace": "na miejscu",
+      "lands": "wejdzie bez zmian",
+      "unchecked": "z {}, niesprawdzone",
+      "nameless": "nazwa nic nie mówi",
+      "found": "{}: {}",
+      "none": "brak w źródłach",
+      "feeble": "nic nie pasuje dobrze",
+      "close": "pasuje kilka",
+      "query": "zapytano {}"
+    },
+    "quoted": {
+      "plain": "„{}”",
+      "dated": "„{}” {}"
+    },
+    "pane": {
+      "stays": "Zostaje na miejscu i nie wraca do planu.",
+      "unknown": "Nie rozpoznano: nazwa nic nie mówi.",
+      "approved": "{} — zatwierdzone",
+      "decided": "Rozstrzygnięte: {}",
+      "asking": "Pytanie źródeł o {}…",
+      "aborted": "Nie zapytano: pytanie przerwano. Enter pozwala zapytać ponownie.",
+      "nothing": "Zapytano o {}: nic nie znaleziono.",
+      "asked": {
+        "one": "Zapytano o {}: {} kandydat.",
+        "few": "Zapytano o {}: {} kandydaci.",
+        "many": "Zapytano o {}: {} kandydatów."
+      },
+      "space": "Spacja zatwierdza: {}",
+      "revoking": "Po wykonaniu zatwierdzenie zostanie cofnięte.",
+      "refused": {
+        "nothing": "Nie ma tu czego zatwierdzić: Enter mówi, czym to jest.",
+        "taken": "Miejsce docelowe jest zajęte: Enter rozstrzyga inaczej.",
+        "version": "Tam jest inna wersja: Enter mówi, co z nią zrobić.",
+        "busy": "Trwa liczenie — chwila."
+      },
+      "waiting": "Czekanie na przeliczenie planu…"
+    },
+    "offer": {
+      "describe": "Opisz ręcznie…",
+      "describe_about": "Formularz całego opisu; NFO zostanie zapisane przy wykonaniu planu.",
+      "guessed": "Zostaw zgadnięte: {}",
+      "guessed_about": "Pozycja idzie za tym, co mówi jej nazwa; NFO dostaje tytuł i rok.",
+      "leave": "Nie ruszaj tego pliku",
+      "leave_about": "Zostaje na miejscu i nie wraca do planu.",
+      "again": "Zapytaj źródła ponownie",
+      "again_about": "Pytanie idzie do źródeł jeszcze raz.",
+      "revoke": "Cofnij zatwierdzenie",
+      "revoke_about": "Po wykonaniu pozycja wróci do decyzji przy następnym porządkowaniu."
+    },
+    "ask": {
+      "text": "Zapytaj ponownie ({})",
+      "key": "y"
+    },
+    "halt": {
+      "text": "Przerwij",
+      "key": "z"
+    },
+    "shown": {
+      "text": "Pokaż uporządkowane",
+      "key": "u"
+    },
+    "layout": "Układ nowej biblioteki:",
+    "keys": {
+      "tidy": "Spacja zatwierdź · Enter rozstrzygnij · +/- sekcja · Ctrl+↑↓ sekcje · F1 pomoc",
+      "drop": "Spacja wnieś · Enter rozstrzygnij · +/- sekcja · Ctrl+↑↓ sekcje · F1 pomoc",
+      "plain": "Spacja zaznacz · Ctrl+↑↓ sekcje · F1 pomoc"
+    },
+    "twin": "„{}” jest identyczną kopią pliku {}.",
+    "rival": "Inna wersja tego filmu już jest w bibliotece: {}.",
+    "close": "Zamknąć plan bez wykonania? To, co w nim rozstrzygnięto, przepadnie."
   },
   "history": {
     "title": "Historia: {}",

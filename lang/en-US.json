@@ -410,6 +410,18 @@
     "replace": {
       "text": "Replace",
       "key": "e"
+    },
+    "trash": {
+      "text": "To the trash",
+      "key": "T"
+    },
+    "kept": {
+      "text": "Keep it",
+      "key": "K"
+    },
+    "identity": {
+      "text": "What is it...",
+      "key": "W"
     }
   },
   "filter": {
@@ -1361,6 +1373,112 @@
       "unknown": "No longer on disk.",
       "tidy": "Already where the entry took them; nothing to do."
     }
+  },
+  "review": {
+    "column": "What it is",
+    "decide": "Decision",
+    "hidden": "Tidy and approved: {} (hidden)",
+    "section": {
+      "approve": "To approve ({}) · ticked {}",
+      "bring": "To bring in ({}) · ticked {}",
+      "move": "To move ({}) · ticked {}",
+      "tidy": "Tidy and approved ({}) · ticked {}"
+    },
+    "about": {
+      "approve": "Nothing here happens without approval: Space approves what the row shows, Enter decides otherwise.",
+      "bring": "Space brings an item in as its row says: as it is, until Enter says what it is.",
+      "move": "Approved earlier; they go to their places.",
+      "tidy": "Approved and in place. Unticked, they lose their approval and come back for a decision."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "stays where it is",
+      "twin": "copy of {}"
+    },
+    "state": {
+      "computing": "computing…",
+      "asking": "asking the sources…",
+      "aborted": "not asked, aborted",
+      "taken": "target taken",
+      "rival": "another version is in the library",
+      "beside": "beside the old one",
+      "instead": "in place of the old one",
+      "twin": "identical copy: {}",
+      "decided": "decided",
+      "kept": "stays put, for good",
+      "approved": "approved",
+      "moves": "approved · goes to its place",
+      "arranged": "goes to its place",
+      "revoked": "approval taken back",
+      "inplace": "in place",
+      "lands": "lands as it is",
+      "unchecked": "from {}, unchecked",
+      "nameless": "the name tells nothing",
+      "found": "{}: {}",
+      "none": "not in the sources",
+      "feeble": "nothing fits well",
+      "close": "several fit",
+      "query": "asked {}"
+    },
+    "quoted": {
+      "plain": "“{}”",
+      "dated": "“{}” {}"
+    },
+    "pane": {
+      "stays": "Stays where it is and does not come back to the plan.",
+      "unknown": "Not recognized: the name tells nothing.",
+      "approved": "{} — approved",
+      "decided": "Decided: {}",
+      "asking": "Asking the sources about {}…",
+      "aborted": "Not asked: the asking was aborted. Enter offers to ask again.",
+      "nothing": "Asked about {}: nothing found.",
+      "asked": {
+        "one": "Asked about {}: {} candidate.",
+        "other": "Asked about {}: {} candidates."
+      },
+      "space": "Space approves: {}",
+      "revoking": "Carried out, its approval is taken back.",
+      "refused": {
+        "nothing": "Nothing to approve here: Enter says what it is.",
+        "taken": "Its target is taken: Enter decides otherwise.",
+        "version": "Another version is there: Enter says what to do with it.",
+        "busy": "Being computed — a moment."
+      },
+      "waiting": "Waiting for the plan to be computed…"
+    },
+    "offer": {
+      "describe": "Describe it by hand…",
+      "describe_about": "A form for the whole description; the NFO is written when the plan is carried out.",
+      "guessed": "Keep the guess: {}",
+      "guessed_about": "It follows what its name says; the NFO gets the title and the year.",
+      "leave": "Leave this file alone",
+      "leave_about": "It stays where it is and does not come back to the plan.",
+      "again": "Ask the sources again",
+      "again_about": "The question goes to the sources once more.",
+      "revoke": "Take the approval back",
+      "revoke_about": "Carried out, it comes back for a decision the next time."
+    },
+    "ask": {
+      "text": "Ask again ({})",
+      "key": "g"
+    },
+    "halt": {
+      "text": "Abort",
+      "key": "A"
+    },
+    "shown": {
+      "text": "Show the tidy ones",
+      "key": "h"
+    },
+    "layout": "Layout of the new library:",
+    "keys": {
+      "tidy": "Space approve · Enter decide · +/- section · Ctrl+↑↓ sections · F1 help",
+      "drop": "Space bring in · Enter decide · +/- section · Ctrl+↑↓ sections · F1 help",
+      "plain": "Space tick · Ctrl+↑↓ sections · F1 help"
+    },
+    "twin": "{} is an identical copy of {}.",
+    "rival": "Another version of this film is already in the library: {}.",
+    "close": "Close the plan without carrying anything out? What was decided in it will be lost."
   },
   "history": {
     "title": "History: {}",

@@ -1,0 +1,766 @@
+#include "twa/reviewdialog.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <system_error>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "talcite/button.hpp"
+#include "talcite/encoding.hpp"
+#include "talcite/event.hpp"
+#include "talcite/field.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/loop.hpp"
+#include "talcite/modals.hpp"
+#include "talcite/root.hpp"
+#include "talcite/select.hpp"
+#include "talcite/tick.hpp"
+#include "twa/candidatesdialog.hpp"
+#include "twa/carddialog.hpp"
+#include "twa/codecs.hpp"
+#include "twa/event.hpp"
+#include "twa/lang.hpp"
+#include "twa/plan.hpp"
+#include "twa/settings.hpp"
+#include "twa/source.hpp"
+
+#include "approvals.hpp"
+#include "dialogs.hpp"
+
+#include "proving.hpp"
+#include "stage.hpp"
+
+// The plan window over a review (reviewdialog.cpp): the sections and the cursor that passes over
+// their headings, Space that approves what a row shows, the asking of the sources in the background
+// with Abort and Ask again, the decision window with its offers, the questions about a copy and
+// another version, Esc that asks before losing a decision, undo, the layout of a new library, and
+// the buttons in every language. Plans are drawn from a library on the disk where the pool computes
+// them; otherwise they are put together by hand.
+
+using namespace twa::shelf;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// A path from a UTF-8 string.
+stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
+
+// Writes a file under the root, creating its folders.
+void put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
+    const stdfs::path where = root / pathed(relative);
+
+    std::error_code why;
+
+    stdfs::create_directories(where.parent_path(), why);
+
+    std::ofstream{where, std::ios::binary} << content;
+}
+
+// A film library in the Jellyfin layout at the root.
+Library shelved(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
+
+// The plan of the library at the root, as tidying draws it, with the approvals and prints applied.
+Plan drawn_from(const stdfs::path& root) {
+    return with_approvals(planned(shelved(root), twa::codecs::Readers{}).get(), twa::codecs::json(), true).get();
+}
+
+// A TMDB film candidate.
+Candidate movie(const std::string& title, int year, const std::string& id) {
+    Candidate made;
+    made.source = "tmdb";
+    made.id = id;
+    made.card.identity.kind = Kind::movie;
+    made.card.identity.title = title;
+    made.card.identity.years.from = year;
+
+    return made;
+}
+
+// A title in ASCII lowercase, for a fake that does not care how the name on disk was spelled.
+std::string lowered(std::string one) {
+    for (char& each : one)
+        if (each >= 'A' && each <= 'Z') each = static_cast<char>(each - 'A' + 'a');
+
+    return one;
+}
+
+// A fake source whose searches wait, parked by title, until the trial lets them go: so a trial
+// sees the window while the sources are being asked, and decides which answer comes first. Titles
+// are compared without case.
+class Parking : public Source {
+public:
+    explicit Parking(std::map<std::string, std::vector<Candidate>> answers) : answers_(std::move(answers)) {}
+
+    // The name the program shows for this source.
+    [[nodiscard]] std::string_view name() const override { return "TMDB"; }
+
+    // The id stored with candidates.
+    [[nodiscard]] std::string_view id() const override { return "tmdb"; }
+
+    // This fake serves every kind.
+    [[nodiscard]] bool suits(Kind) const override { return true; }
+
+    // Parks the search for the title until `released`.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
+        auto [later, settle] = talcite::promised<std::vector<Candidate>>();
+
+        const std::lock_guard<std::mutex> held{guard_};
+
+        parked_.emplace_back(lowered(wanted.title), std::move(settle));
+
+        return std::move(later);
+    }
+
+    // The candidate's card as it is.
+    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return talcite::ready(one.card); }
+
+    // This fake has no posters.
+    [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
+    }
+
+    // The titles waiting for an answer.
+    [[nodiscard]] std::vector<std::string> waiting() const {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        std::vector<std::string> made;
+
+        for (const auto& [title, settle] : parked_) made.push_back(title);
+
+        return made;
+    }
+
+    // Answers the parked searches for the title from the table; whether there was one.
+    bool released(const std::string& title) {
+        std::vector<talcite::Settle<std::vector<Candidate>>> going;
+
+        {
+            const std::lock_guard<std::mutex> held{guard_};
+
+            for (auto at = parked_.begin(); at != parked_.end();) {
+                if (at->first == lowered(title)) {
+                    going.push_back(std::move(at->second));
+                    at = parked_.erase(at);
+                } else {
+                    ++at;
+                }
+            }
+        }
+
+        const auto found = answers_.find(lowered(title));
+
+        for (talcite::Settle<std::vector<Candidate>>& one : going)
+            (void)one.value(found == answers_.end() ? std::vector<Candidate>{} : found->second);
+
+        return !going.empty();
+    }
+
+private:
+    std::map<std::string, std::vector<Candidate>> answers_;
+
+    mutable std::mutex guard_;
+    std::vector<std::pair<std::string, talcite::Settle<std::vector<Candidate>>>> parked_;
+};
+
+// A search over the one source in pl-PL with en-US as a fallback.
+Search searched(const std::shared_ptr<Source>& one) {
+    Search made;
+
+    made.sources.push_back(talcite::Seam<Source>{one});
+    made.tongue = Tongue{"pl-PL", "en-US"};
+
+    return made;
+}
+
+// A root with a modal layer at 100 by 30, as the program has, with the window opened on it.
+struct Stage : talcite::ui::Root {
+    std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
+    twa::Settings settings;
+    std::shared_ptr<twa::ui::ReviewDialog> window;
+
+    // Opens the plan window for the plan, with the search when given.
+    explicit Stage(Plan plan, std::optional<Search> search = std::nullopt) {
+        children().add(modals);
+        (void)render({{0, 0}, {100, 30}});
+
+        window = std::make_shared<twa::ui::ReviewDialog>(settings, std::move(plan), std::move(search));
+
+        modals->open(window);
+        (void)render({{0, 0}, {100, 30}});
+    }
+
+    // Renders the whole screen.
+    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+};
+
+// Collects the nodes of type `T` under `under`, the node itself included, in tree order.
+template <typename T>
+void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
+    if (auto* mine = dynamic_cast<T*>(&under); mine != nullptr) into.push_back(mine);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
+}
+
+// The first node of type `T` under `under` whose text starts with `text`, or null.
+template <typename T>
+T* found(talcite::ui::Node& under, const std::string& text) {
+    std::vector<T*> all;
+
+    gathered(under, all);
+
+    for (T* one : all)
+        if (one->text().starts_with(text)) return one;
+
+    return nullptr;
+}
+
+// Presses a window's button that may close it: the window is held for the press, as the root's key
+// dispatch holds it in the program.
+void clicked(talcite::ui::Node& window, const std::string& text) {
+    const auto kept = window.shared_from_this();
+
+    talcite::ui::Button* one = found<talcite::ui::Button>(window, text);
+
+    ought(one != nullptr);
+
+    if (one != nullptr) one->pick();
+}
+
+// The screen line holding the text, or -1.
+int line_of(const talcite::View& seen, const std::string& text) {
+    for (int y = 0; y < seen.size().high; ++y)
+        if (read(seen, y).find(text) != std::string::npos) return y;
+
+    return -1;
+}
+
+// The screen column where the text starts on a line: the code points before it, each one cell wide
+// in these trials.
+int column_of(const std::string& line, const std::string& text) {
+    const std::size_t at = line.find(text);
+
+    if (at == std::string::npos) return -1;
+
+    int made = 0;
+
+    for (std::size_t one = 0; one < at;) {
+        (void)talcite::utf8::decode(line, one);
+        ++made;
+    }
+
+    return made;
+}
+
+// A left click on a screen cell, down and up, through the root.
+void tapped(talcite::ui::Root& top, int x, int y) {
+    for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
+        talcite::ui::MouseEvent what{{x, y}, press, talcite::ui::Mouse::left};
+
+        (void)top.dispatch(what);
+    }
+}
+
+// An item recognized from its name, its file moving to `to`, into that file's folder (no move when
+// empty), with a print.
+Placement item(const std::string& from, const std::string& title, int year, const std::string& to, Standing standing) {
+    Placement made;
+    made.from = pathed(from);
+    made.to = to.empty() ? made.from : pathed(to).parent_path();
+
+    Recognition known;
+    known.identity.title = title;
+    known.identity.years.from = year;
+    known.certainty = Certainty::high;
+    known.evidence.push_back(Evidence::name);
+    made.recognition = known;
+
+    if (!to.empty()) made.steps.push_back(Moved{made.from, pathed(to)});
+
+    made.standing = standing;
+    made.print = "4-" + from;
+
+    return made;
+}
+
+// A plan of the items by hand, for a library that is not on the disk.
+Plan by_hand(std::vector<Placement> items, Cause cause = Cause::tidy) {
+    Plan made;
+    made.library = Library{pathed("biblioteka"), Layout::jellyfin, Realm::film};
+    made.placements = std::move(items);
+    made.cause = cause;
+
+    return made;
+}
+
+}
+
+// The sections of the window with their headings and counts; the tidy ones are only a count until
+// shown. The cursor starts on the first item and walks the items, passing over the headings, both
+// down and up; the pane follows it, and on an item says what it is and how that is known.
+TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy ones shown on request") {
+    talcite::Loop loop;
+
+    Placement heat = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
+    Placement alien = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
+    Placement ran = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+
+    alien.approval = approval_of(movie("Alien", 1979, "348"));
+    ran.approval = Approval{Approval::Way::stays};
+
+    Stage stage{by_hand({heat, alien, ran})};
+
+    talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "To approve (1) · ticked 0"));
+    ought(anywhere(seen, "To move (1) · ticked 1"));
+    ought(anywhere(seen, "Tidy and approved: 1 (hidden)"));
+    ought(!anywhere(seen, "Ran (1985)"));
+    ought(anywhere(seen, "Heat (1995) · recognized from the file name"));
+    ought(anywhere(seen, "Space approves: Heat (1995)"));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "Alien (1979) — approved"));
+
+    // At the last item the cursor stays: below it is only the heading of the hidden ones.
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "Alien (1979) — approved"));
+
+    ought(pressed(stage, talcite::ui::Code::up));
+    ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
+
+    ought(pressed(stage, talcite::ui::Code::end));
+    ought(anywhere(stage.seen(), "Alien (1979) — approved"));
+
+    ought(pressed(stage, talcite::ui::Code::home));
+    ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
+
+    talcite::ui::Tick* tidies = found<talcite::ui::Tick>(*stage.window, "Show the tidy ones");
+
+    ought(tidies != nullptr);
+
+    if (tidies != nullptr) tidies->pick();
+
+    seen = stage.seen();
+
+    ought(anywhere(seen, "Tidy and approved (1) · ticked 1"));
+    ought(anywhere(seen, "Ran (1985)"));
+
+    ought(pressed(stage, talcite::ui::Code::end));
+    ought(anywhere(stage.seen(), "Stays where it is and does not come back to the plan."));
+
+    // Ctrl with an arrow leaps from section to section.
+    ought(pressed(stage, talcite::ui::Code::up, talcite::ui::Mods{.ctrl = true}));
+    ought(anywhere(stage.seen(), "Alien (1979) — approved"));
+    ought(pressed(stage, talcite::ui::Code::up, talcite::ui::Mods{.ctrl = true}));
+    ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
+    ought(pressed(stage, talcite::ui::Code::down, talcite::ui::Mods{.ctrl = true}));
+    ought(anywhere(stage.seen(), "Alien (1979) — approved"));
+}
+
+// Space approves what the row shows: the row says so once the pool has computed it, the button
+// counts it, and Carry out hands over the plan with the approval kept under the item's print. A
+// click on the tick does what Space does; a click on the name only moves the cursor.
+TRIAL("Plan window: Space and a click on the tick approve, Carry out hands the plan with the approval") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-spacja");
+
+    put(root, "Heat.1995.mkv", "film");
+    put(root, "Alien.1979.mkv", "obcy");
+
+    Stage stage{drawn_from(root)};
+
+    ought(anywhere(stage.seen(), "To approve (2) · ticked 0"));
+    ought(anywhere(stage.seen(), "Carry out 0"));
+
+    ought(pressed(stage, U' '));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "· approved"); }));
+    ought(anywhere(stage.seen(), "Carry out 1"));
+    ought(anywhere(stage.seen(), "To approve (2) · ticked 1"));
+
+    // The second item: a click on its name moves the cursor there and ticks nothing; a click on
+    // its tick ticks it.
+    talcite::View seen = stage.seen();
+
+    const int y = line_of(seen, "Heat.1995.mkv");
+
+    ought(y > 0);
+
+    tapped(stage, column_of(read(seen, y), "Heat.1995.mkv") + 1, y);
+
+    ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
+    ought(anywhere(stage.seen(), "To approve (2) · ticked 1"));
+
+    seen = stage.seen();
+
+    tapped(stage, column_of(read(seen, y), "[ ]") + 1, y);
+
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To approve (2) · ticked 2"); }));
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "computing"); }));
+
+    clicked(*stage.window, "Carry out 2");
+
+    ought(stage.modals->current() == nullptr);
+
+    const std::optional<Plan> chosen = stage.window->chosen();
+
+    ought(chosen.has_value());
+
+    if (!chosen) return;
+
+    same(chosen->placements.size(), std::size_t{2});
+
+    for (const Placement& one : chosen->placements) {
+        same(one.standing, Standing::certain);
+        ought(std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return std::holds_alternative<Approved>(step); }));
+        ought(std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return std::holds_alternative<Wrote>(step); }));
+    }
+}
+
+// The window opens at once and asks the sources in the background: what waits says so, an answer
+// reaches its own row, Abort leaves the rest unasked and says so, and Ask again asks only that. When
+// the asking is over, the answers go to the match memory.
+TRIAL("Plan window: asked in the background, Abort leaves the rest unasked, Ask again asks it") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-pytanie");
+
+    put(root, "solaris.mkv", "solaris");
+    put(root, "stalker.mkv", "stalker");
+
+    const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{
+        {"solaris", {movie("Solaris", 1972, "593")}}, {"stalker", {movie("Stalker", 1979, "1398")}}});
+
+    Stage stage{drawn_from(root), searched(source)};
+
+    ought(stage.window->asking());
+    ought(awaited(loop, [&source] { return source->waiting().size() == 2; }));
+    ought(anywhere(stage.seen(), "asking the sources…"));
+    ought(anywhere(stage.seen(), "Abort"));
+
+    ought(source->released("solaris"));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "asked “"); }));
+
+    clicked(*stage.window, "Abort");
+
+    ought(!stage.window->asking());
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "not asked, aborted"); }));
+    ought(anywhere(stage.seen(), "Ask again (1)"));
+
+    // A late answer of the given-up turn reaches nobody.
+    (void)source->released("stalker");
+    settled(loop);
+    ought(anywhere(stage.seen(), "not asked, aborted"));
+
+    clicked(*stage.window, "Ask again (1)");
+
+    ought(stage.window->asking());
+    ought(awaited(loop, [&source] { return source->waiting().size() == 1; }));
+    ought(source->released("stalker"));
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "not asked, aborted") && !anywhere(stage.seen(), "asking the sources"); }));
+    ought(awaited(loop, [&root] { return stdfs::exists(root / ".twa" / "matches.json"); }));
+}
+
+// Enter opens the decision: the candidates and the window's own offers under them. Keep the guess
+// approves what the name says, and the row says it is decided; Leave this file alone keeps the item
+// where it lies, for good, with the approval to stay carried out.
+TRIAL("Plan window: Enter offers the candidates and the window's offers, which decide") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-decyzja");
+
+    put(root, "Heat.1995.mkv", "film");
+    put(root, "Ran.1985.mkv", "ran");
+
+    Stage stage{drawn_from(root)};
+
+    // Alphabetically Heat comes first.
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    auto* window = dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current());
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "Describe it by hand…"));
+    ought(anywhere(seen, "Keep the guess: Heat (1995)"));
+    ought(anywhere(seen, "Leave this file alone"));
+    ought(!anywhere(seen, "Ask the sources again"));
+    ought(!anywhere(seen, "None of them"));
+
+    // The list has no candidates: the first row is the first offer.
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "It follows what its name says"));
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) != nullptr);
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Heat (1995) · decided"); }));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr);
+
+    for (int at = 0; at < 3; ++at) ought(pressed(stage, talcite::ui::Code::down));
+
+    ought(anywhere(stage.seen(), "It stays where it is and does not come back"));
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "stays put, for good"); }));
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "computing"); }));
+
+    clicked(*stage.window, "Carry out 2");
+
+    const std::optional<Plan> chosen = stage.window->chosen();
+
+    ought(chosen.has_value() && chosen->placements.size() == 2);
+
+    if (!chosen || chosen->placements.size() != 2) return;
+
+    const Placement& ran = chosen->placements[1];
+
+    ought(std::none_of(ran.steps.begin(), ran.steps.end(), [](const Step& step) { return std::holds_alternative<Moved>(step); }));
+
+    const auto* approved = std::get_if<Approved>(&ran.steps.back());
+
+    ought(approved != nullptr);
+    ought(approved != nullptr && approved->after && approved->after->way == Approval::Way::stays);
+}
+
+// Describe it by hand opens the card form for what the item is; its description is the item's
+// decision, an entry by hand, and the row shows the new title once computed.
+TRIAL("Plan window: a description by hand is the item's decision") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-opis");
+
+    put(root, "Heat.1995.mkv", "film");
+
+    Stage stage{drawn_from(root)};
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    auto* card = dynamic_cast<twa::ui::CardDialog*>(stage.modals->current());
+
+    ought(card != nullptr);
+
+    if (card == nullptr) return;
+
+    std::vector<talcite::ui::Field*> fields;
+
+    gathered(*card, fields);
+
+    ought(!fields.empty());
+
+    if (fields.empty()) return;
+
+    fields.front()->text("Gorączka");
+
+    clicked(*card, "Use this description");
+
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) != nullptr);
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Gorączka (1995) · decided"); }));
+    ought(anywhere(stage.seen(), "Gorączka (1995) — entered by hand"));
+}
+
+// A copy of another film asks whether it goes to the trash, and the answer ticks it or not; another
+// version asks what to do with it, and an answer computes the item anew.
+TRIAL("Plan window: a copy asks about the trash, another version asks beside or in its place") {
+    talcite::Loop loop;
+
+    Placement copy = item("Heat.kopia.mkv", "Heat", 1995, "", Standing::doubtful);
+
+    copy.twin = pathed("Heat (1995)/Heat (1995).mkv");
+
+    Placement other = item("Alien.1979.mkv", "Alien", 1979, "Alien (1979)/Alien (1979) - 1080p.mkv", Standing::doubtful);
+
+    other.rival = pathed("Alien (1979)/Alien (1979).mkv");
+
+    Stage stage{by_hand({copy, other})};
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    ought(dynamic_cast<twa::ui::Question*>(stage.modals->current()) != nullptr);
+    ought(anywhere(stage.seen(), "is an identical copy of"));
+
+    clicked(*stage.modals->current(), "To the trash");
+
+    ought(anywhere(stage.seen(), "To approve (2) · ticked 1"));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    ought(dynamic_cast<twa::ui::Question*>(stage.modals->current()) != nullptr);
+    ought(anywhere(stage.seen(), "Another version of this film is already in the library"));
+    ought(anywhere(stage.seen(), "What is it..."));
+
+    clicked(*stage.modals->current(), "Replace");
+
+    ought(anywhere(stage.seen(), "computing…"));
+    ought(anywhere(stage.seen(), "To approve (2) · ticked 2"));
+}
+
+// Esc closes a window where nothing was done at once; after a tick it asks, and No keeps the window
+// with what was decided.
+TRIAL("Plan window: Esc asks before losing what was decided") {
+    talcite::Loop loop;
+
+    {
+        Stage stage{by_hand({item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain)})};
+
+        ought(pressed(stage, talcite::ui::Code::escape));
+        ought(stage.modals->current() == nullptr);
+    }
+
+    Placement copy = item("Heat.kopia.mkv", "Heat", 1995, "", Standing::doubtful);
+
+    copy.twin = pathed("Heat (1995)/Heat (1995).mkv");
+
+    Stage stage{by_hand({copy})};
+
+    ought(pressed(stage, U' '));
+    ought(anywhere(stage.seen(), "ticked 1"));
+    ought(pressed(stage, talcite::ui::Code::escape));
+
+    ought(dynamic_cast<twa::ui::Question*>(stage.modals->current()) != nullptr);
+    ought(anywhere(stage.seen(), "Close the plan without carrying anything out?"));
+
+    clicked(*stage.modals->current(), "No");
+
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) != nullptr);
+    ought(anywhere(stage.seen(), "ticked 1"));
+
+    ought(pressed(stage, talcite::ui::Code::escape));
+
+    clicked(*stage.modals->current(), "Yes");
+
+    ought(stage.modals->current() == nullptr);
+    ought(!stage.window->chosen().has_value());
+}
+
+// Undoing decides nothing: the rows say where things go back, Space ticks only what is ready, and
+// Enter opens nothing.
+TRIAL("Plan window: undo shows where things go back and ticks only what is ready") {
+    talcite::Loop loop;
+
+    Placement back = item("Heat (1995)/Heat (1995).mkv", "Heat", 1995, "Heat.1995.mkv", Standing::certain);
+    Placement gone = item("Ran.mkv", "Ran", 1985, "", Standing::unknown);
+
+    back.to = pathed("Heat.1995.mkv");
+    back.recognition.reset();
+    gone.recognition.reset();
+    gone.steps.clear();
+
+    Stage stage{by_hand({back, gone}, Cause::undo)};
+
+    const talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "To undo (1)"));
+    ought(anywhere(seen, "Gone (1)"));
+    ought(anywhere(seen, "Heat.1995.mkv"));
+    ought(anywhere(seen, "Undo 1"));
+
+    ought(pressed(stage, U' '));
+    ought(anywhere(stage.seen(), "Undo 0"));
+    ought(pressed(stage, U' '));
+    ought(anywhere(stage.seen(), "Undo 1"));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, U' '));
+    ought(anywhere(stage.seen(), "Undo 1"));
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) != nullptr);
+}
+
+// A library founded just now by twa shows its layout under the list, and another layout taken is
+// announced for the caller to found the library anew.
+TRIAL("Plan window: a new library offers its layout under the list") {
+    talcite::Loop loop;
+
+    Stage stage{by_hand({item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain)})};
+
+    ought(!anywhere(stage.seen(), "Layout of the new library:"));
+
+    stage.window->founded();
+
+    ought(anywhere(stage.seen(), "Layout of the new library:"));
+
+    std::optional<Layout> announced;
+
+    stage.window->keep(stage.window->on<twa::ui::LaidEvent>([&announced](twa::ui::LaidEvent& what) {
+        announced = what.layout();
+
+        return true;
+    }));
+
+    std::vector<talcite::ui::Select*> selects;
+
+    gathered(*stage.window, selects);
+
+    ought(selects.size() == 1);
+
+    if (selects.size() != 1) return;
+
+    // The layouts stand in the window's order: Plex, Jellyfin, Emby; the arrow right takes Emby.
+    selects.front()->focus();
+
+    ought(pressed(stage, talcite::ui::Code::right));
+
+    same(announced, std::optional{Layout::emby});
+}
+
+// The buttons and the controls of the window fit in 80 columns in every language.
+TRIAL("Plan window: the buttons fit in 80 columns in every language") {
+    talcite::Loop loop;
+
+    std::vector<std::string> tongues;
+    std::error_code why;
+
+    for (const auto& file : stdfs::directory_iterator{stdfs::path{__FILE__}.parent_path().parent_path() / "lang", why})
+        if (file.path().extension() == ".json") tongues.push_back(talcite::fs::to_string(file.path().stem()));
+
+    ought(tongues.size() >= 14);
+
+    const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{});
+
+    Placement heat = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
+    Placement ran = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+
+    ran.approval = Approval{Approval::Way::stays};
+
+    for (const std::string& code : tongues) {
+        std::optional<Bundled> tongue;
+
+        if (code != "en-US") tongue.emplace(code);
+
+        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+
+        const twa::Lang& said = twa::Lang::instance();
+
+        Stage stage{by_hand({heat, ran}), searched(source)};
+
+        const talcite::View shown = stage.render({{0, 0}, {80, 24}});
+
+        const std::string carry = twa::filled(said.get("plan", "carry", "text"), {"0"});
+
+        for (const std::string& each : {carry, twa::filled(said.get("review", "ask", "text"), {"0"}), said.get("plan", "report", "text"),
+                                        said.get("dialog", "cancel", "text"), said.get("review", "shown", "text")})
+            if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+    }
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+}

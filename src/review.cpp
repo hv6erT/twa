@@ -66,9 +66,9 @@ bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
 }
 
 // Takes a plan: the sections of its items, which stay as they are, and the ticks they start with.
-// What is approved and moves is ticked, and so is what is tidy (unticking it takes the approval
-// back); when dropping, everything that can land, but not another version of a film the library has
-// nor a copy of one; when undoing, what is certain.
+// What is approved and moves is ticked, unless its place is taken, and so is what is tidy
+// (unticking it takes the approval back); when dropping, everything that can land, but not another
+// version of a film the library has nor a copy of one; when undoing, what is certain.
 Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placements.size()) {
     for (std::size_t at = 0; at < items_.size(); ++at) {
         const shelf::Placement& one = plan_.placements[at];
@@ -80,7 +80,7 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
         mine.before = one.approval;
 
         switch (mine.section) {
-            case Section::move:
+            case Section::move: mine.ticked = one.standing != shelf::Standing::clashing; break;
             case Section::tidy: mine.ticked = true; break;
             case Section::ready: mine.ticked = one.standing == shelf::Standing::certain; break;
             case Section::approve:
@@ -314,6 +314,18 @@ bool Review::answered(const shelf::Answer& one, std::uint64_t turn) {
     return true;
 }
 
+// One question given up: the item, if it still waits for an answer of that turn, is left unasked,
+// as after Abort. Whether it was.
+bool Review::abandoned(std::size_t item, std::uint64_t turn) {
+    Item& mine = items_[item];
+
+    if (mine.asking != Asking::waiting || mine.turn != turn) return false;
+
+    mine.asking = Asking::aborted;
+
+    return true;
+}
+
 // Abort: every item still waiting for an answer of the turn is left unasked; which ones.
 std::vector<std::size_t> Review::aborted(std::uint64_t turn) {
     std::vector<std::size_t> made;
@@ -350,18 +362,25 @@ std::optional<Redraw> Review::redraw() {
 }
 
 // Takes the plan computed for a `redraw`: only the one on its way, by its token. The items it was
-// computed for now show it; those changed meanwhile stay pending. Whether it was taken.
+// computed for now show it; those changed meanwhile stay pending. A clash, which the new plan may
+// bring to any item, is never ticked. Whether it was taken.
 bool Review::drawn(std::uint64_t token, shelf::Plan made) {
     if (flying_ != token) return false;
 
     made.hitches = hitches_;
     plan_ = std::move(made);
 
-    for (Item& one : items_)
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        Item& one = items_[at];
+
         if (one.flying != 0) {
             one.drawn = one.flying;
             one.flying = 0;
         }
+
+        // A clash cannot be carried out: an item whose place another one now takes loses its tick.
+        if (one.section != Section::tidy && plan_.placements[at].standing == shelf::Standing::clashing) one.ticked = false;
+    }
 
     flying_.reset();
 

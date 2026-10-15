@@ -408,6 +408,18 @@
     "replace": {
       "text": "替换(Z)",
       "key": "Z"
+    },
+    "trash": {
+      "text": "移到回收站(T)",
+      "key": "T"
+    },
+    "kept": {
+      "text": "保留(H)",
+      "key": "H"
+    },
+    "identity": {
+      "text": "这是什么...(Q)",
+      "key": "Q"
     }
   },
   "filter": {
@@ -1346,6 +1358,111 @@
       "unknown": "磁盘上已不存在。",
       "tidy": "已在记录所指的位置；无需操作。"
     }
+  },
+  "review": {
+    "column": "是什么",
+    "decide": "决定",
+    "hidden": "已整理并确认：{}（已隐藏）",
+    "section": {
+      "approve": "待确认（{}）· 已勾选 {}",
+      "bring": "待放入（{}）· 已勾选 {}",
+      "move": "待移动（{}）· 已勾选 {}",
+      "tidy": "已整理并确认（{}）· 已勾选 {}"
+    },
+    "about": {
+      "approve": "未经确认，这里什么都不会发生：空格确认该行显示的内容，Enter 另作决定。",
+      "bring": "空格按该行所示放入：在 Enter 说明它是什么之前，按原样放入。",
+      "move": "此前已确认；将移到各自的位置。",
+      "tidy": "已确认且在原位。取消勾选后将撤销确认，重新等待决定。"
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "留在原处",
+      "twin": "{} 的副本"
+    },
+    "state": {
+      "computing": "计算中…",
+      "asking": "正在询问来源…",
+      "aborted": "未询问，已中止",
+      "taken": "目标已被占用",
+      "rival": "库中已有另一个版本",
+      "beside": "放在旧版本旁边",
+      "instead": "替换旧版本",
+      "twin": "完全相同的副本：{}",
+      "decided": "已决定",
+      "kept": "永久留在原处",
+      "approved": "已确认",
+      "moves": "已确认 · 移到其位置",
+      "arranged": "移到其位置",
+      "revoked": "已撤销确认",
+      "inplace": "在原位",
+      "lands": "按原样放入",
+      "unchecked": "依据{}，未核实",
+      "nameless": "名称无法说明",
+      "found": "{}：{}",
+      "none": "来源中没有",
+      "feeble": "没有很合适的",
+      "close": "有多个符合",
+      "query": "已询问 {}"
+    },
+    "quoted": {
+      "plain": "“{}”",
+      "dated": "“{}” {}"
+    },
+    "pane": {
+      "stays": "留在原处，不再回到计划中。",
+      "unknown": "未识别：名称无法说明。",
+      "approved": "{} — 已确认",
+      "decided": "已决定：{}",
+      "asking": "正在向来源询问 {}…",
+      "aborted": "未询问：询问已中止。按 Enter 可再次询问。",
+      "nothing": "询问 {}：未找到。",
+      "asked": {
+        "other": "询问 {}：{} 个候选。"
+      },
+      "space": "空格确认：{}",
+      "revoking": "执行后将撤销其确认。",
+      "refused": {
+        "nothing": "这里没有可确认的内容：按 Enter 说明它是什么。",
+        "taken": "目标已被占用：按 Enter 另作决定。",
+        "version": "那里有另一个版本：按 Enter 决定如何处理。",
+        "busy": "计算中，请稍候。"
+      },
+      "waiting": "正在等待计划计算完成…"
+    },
+    "offer": {
+      "describe": "手动描述…",
+      "describe_about": "填写完整描述的表单；执行计划时写入 NFO。",
+      "guessed": "保留推测：{}",
+      "guessed_about": "按名称所示处理；NFO 写入标题和年份。",
+      "leave": "不动此文件",
+      "leave_about": "留在原处，不再回到计划中。",
+      "again": "再次询问来源",
+      "again_about": "问题将再发给来源一次。",
+      "revoke": "撤销确认",
+      "revoke_about": "执行后，下次将重新等待决定。"
+    },
+    "ask": {
+      "text": "重新询问 {}(G)",
+      "key": "G"
+    },
+    "halt": {
+      "text": "中止(A)",
+      "key": "A"
+    },
+    "shown": {
+      "text": "显示已整理项(H)",
+      "key": "H"
+    },
+    "layout": "新库的布局：",
+    "keys": {
+      "tidy": "空格 确认 · Enter 决定 · +/- 分组 · Ctrl+↑↓ 切换分组 · F1 帮助",
+      "drop": "空格 放入 · Enter 决定 · +/- 分组 · Ctrl+↑↓ 切换分组 · F1 帮助",
+      "plain": "空格 勾选 · Ctrl+↑↓ 切换分组 · F1 帮助"
+    },
+    "twin": "{} 是 {} 的完全相同副本。",
+    "rival": "库中已有这部影片的另一个版本：{}。",
+    "close": "不执行任何操作就关闭计划吗？在此做出的决定将会丢失。"
   },
   "history": {
     "title": "历史：{}",

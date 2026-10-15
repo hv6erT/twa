@@ -410,6 +410,18 @@
     "replace": {
       "text": "Ersetzen",
       "key": "t"
+    },
+    "trash": {
+      "text": "In den Papierkorb",
+      "key": "P"
+    },
+    "kept": {
+      "text": "Behalten",
+      "key": "B"
+    },
+    "identity": {
+      "text": "Was ist es...",
+      "key": "a"
     }
   },
   "filter": {
@@ -1361,6 +1373,112 @@
       "unknown": "Nicht mehr auf der Platte.",
       "tidy": "Schon dort, wohin der Eintrag sie brachte; nichts zu tun."
     }
+  },
+  "review": {
+    "column": "Was es ist",
+    "decide": "Entscheidung",
+    "hidden": "Aufgeräumt und bestätigt: {} (ausgeblendet)",
+    "section": {
+      "approve": "Zu bestätigen ({}) · angehakt {}",
+      "bring": "Hereinzubringen ({}) · angehakt {}",
+      "move": "Zu verschieben ({}) · angehakt {}",
+      "tidy": "Aufgeräumt und bestätigt ({}) · angehakt {}"
+    },
+    "about": {
+      "approve": "Ohne Bestätigung geschieht hier nichts: Leertaste bestätigt, was die Zeile zeigt, Enter entscheidet anders.",
+      "bring": "Leertaste bringt einen Eintrag so herein, wie die Zeile sagt: so, wie er ist, bis Enter sagt, was er ist.",
+      "move": "Früher bestätigt; sie kommen an ihre Plätze.",
+      "tidy": "Bestätigt und am Platz. Nicht angehakt verlieren sie die Bestätigung und kommen zur Entscheidung zurück."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "bleibt, wo es ist",
+      "twin": "Kopie von {}"
+    },
+    "state": {
+      "computing": "wird berechnet…",
+      "asking": "Quellen werden gefragt…",
+      "aborted": "nicht gefragt, abgebrochen",
+      "taken": "Ziel belegt",
+      "rival": "andere Version in der Bibliothek",
+      "beside": "neben der alten",
+      "instead": "anstelle der alten",
+      "twin": "identische Kopie: {}",
+      "decided": "entschieden",
+      "kept": "bleibt, wo es ist, dauerhaft",
+      "approved": "bestätigt",
+      "moves": "bestätigt · kommt an seinen Platz",
+      "arranged": "kommt an seinen Platz",
+      "revoked": "Bestätigung zurückgenommen",
+      "inplace": "am Platz",
+      "lands": "kommt unverändert herein",
+      "unchecked": "aus {}, ungeprüft",
+      "nameless": "der Name sagt nichts",
+      "found": "{}: {}",
+      "none": "in den Quellen nicht gefunden",
+      "feeble": "nichts passt gut",
+      "close": "mehrere passen",
+      "query": "gefragt: {}"
+    },
+    "quoted": {
+      "plain": "„{}“",
+      "dated": "„{}“ {}"
+    },
+    "pane": {
+      "stays": "Bleibt, wo es ist, und kommt nicht in den Plan zurück.",
+      "unknown": "Nicht erkannt: der Name sagt nichts.",
+      "approved": "{} — bestätigt",
+      "decided": "Entschieden: {}",
+      "asking": "Quellen werden zu {} gefragt…",
+      "aborted": "Nicht gefragt: das Fragen wurde abgebrochen. Enter bietet erneutes Fragen an.",
+      "nothing": "Gefragt nach {}: nichts gefunden.",
+      "asked": {
+        "one": "Gefragt nach {}: {} Kandidat.",
+        "other": "Gefragt nach {}: {} Kandidaten."
+      },
+      "space": "Leertaste bestätigt: {}",
+      "revoking": "Beim Ausführen wird die Bestätigung zurückgenommen.",
+      "refused": {
+        "nothing": "Hier gibt es nichts zu bestätigen: Enter sagt, was es ist.",
+        "taken": "Das Ziel ist belegt: Enter entscheidet anders.",
+        "version": "Dort ist eine andere Version: Enter sagt, was damit geschieht.",
+        "busy": "Wird berechnet — einen Moment."
+      },
+      "waiting": "Warten auf die Berechnung des Plans…"
+    },
+    "offer": {
+      "describe": "Von Hand beschreiben…",
+      "describe_about": "Ein Formular für die ganze Beschreibung; die NFO wird beim Ausführen des Plans geschrieben.",
+      "guessed": "Vermutung behalten: {}",
+      "guessed_about": "Der Eintrag folgt dem, was sein Name sagt; die NFO bekommt Titel und Jahr.",
+      "leave": "Diese Datei in Ruhe lassen",
+      "leave_about": "Sie bleibt, wo sie ist, und kommt nicht in den Plan zurück.",
+      "again": "Die Quellen erneut fragen",
+      "again_about": "Die Frage geht noch einmal an die Quellen.",
+      "revoke": "Bestätigung zurücknehmen",
+      "revoke_about": "Nach dem Ausführen kommt der Eintrag beim nächsten Mal zur Entscheidung zurück."
+    },
+    "ask": {
+      "text": "Erneut fragen ({})",
+      "key": "n"
+    },
+    "halt": {
+      "text": "Abbruch",
+      "key": "h"
+    },
+    "shown": {
+      "text": "Aufgeräumte zeigen",
+      "key": "z"
+    },
+    "layout": "Aufbau der neuen Bibliothek:",
+    "keys": {
+      "tidy": "Leertaste bestätigen · Enter entscheiden · +/- Abschnitt · Strg+↑↓ Abschnitte · F1 Hilfe",
+      "drop": "Leertaste hereinbringen · Enter entscheiden · +/- Abschnitt · Strg+↑↓ Abschnitte · F1 Hilfe",
+      "plain": "Leertaste anhaken · Strg+↑↓ Abschnitte · F1 Hilfe"
+    },
+    "twin": "{} ist eine identische Kopie von {}.",
+    "rival": "Eine andere Version dieses Films ist schon in der Bibliothek: {}.",
+    "close": "Den Plan schließen, ohne etwas auszuführen? Was darin entschieden wurde, geht verloren."
   },
   "history": {
     "title": "Verlauf: {}",

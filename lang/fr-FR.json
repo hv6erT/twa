@@ -412,6 +412,18 @@
     "replace": {
       "text": "Remplacer",
       "key": "e"
+    },
+    "trash": {
+      "text": "À la corbeille",
+      "key": "r"
+    },
+    "kept": {
+      "text": "Garder",
+      "key": "G"
+    },
+    "identity": {
+      "text": "Qu'est-ce que c'est...",
+      "key": "Q"
     }
   },
   "filter": {
@@ -1376,6 +1388,113 @@
       "unknown": "Plus sur le disque.",
       "tidy": "Déjà là où l'entrée les avait mis ; rien à faire."
     }
+  },
+  "review": {
+    "column": "Ce que c'est",
+    "decide": "Décision",
+    "hidden": "Rangés et approuvés : {} (masqués)",
+    "section": {
+      "approve": "À approuver ({}) · cochés {}",
+      "bring": "À faire entrer ({}) · cochés {}",
+      "move": "À déplacer ({}) · cochés {}",
+      "tidy": "Rangés et approuvés ({}) · cochés {}"
+    },
+    "about": {
+      "approve": "Rien ne se fait ici sans approbation : Espace approuve ce que montre la ligne, Entrée décide autrement.",
+      "bring": "Espace fait entrer l'élément comme le dit sa ligne : tel quel, jusqu'à ce qu'Entrée dise ce que c'est.",
+      "move": "Approuvés plus tôt ; ils vont à leur place.",
+      "tidy": "Approuvés et en place. Décochés, ils perdent leur approbation et reviennent à la décision."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "reste où il est",
+      "twin": "copie de {}"
+    },
+    "state": {
+      "computing": "calcul en cours…",
+      "asking": "interrogation des sources…",
+      "aborted": "pas interrogé, abandonné",
+      "taken": "destination occupée",
+      "rival": "une autre version est dans la bibliothèque",
+      "beside": "à côté de l'ancienne",
+      "instead": "à la place de l'ancienne",
+      "twin": "copie identique : {}",
+      "decided": "décidé",
+      "kept": "reste où il est, définitivement",
+      "approved": "approuvé",
+      "moves": "approuvé · va à sa place",
+      "arranged": "va à sa place",
+      "revoked": "approbation retirée",
+      "inplace": "en place",
+      "lands": "entre tel quel",
+      "unchecked": "d'après {}, non vérifié",
+      "nameless": "le nom ne dit rien",
+      "found": "{} : {}",
+      "none": "absent des sources",
+      "feeble": "rien ne correspond bien",
+      "close": "plusieurs correspondent",
+      "query": "interrogé {}"
+    },
+    "quoted": {
+      "plain": "« {} »",
+      "dated": "« {} » {}"
+    },
+    "pane": {
+      "stays": "Reste où il est et ne revient pas au plan.",
+      "unknown": "Non reconnu : le nom ne dit rien.",
+      "approved": "{} — approuvé",
+      "decided": "Décidé : {}",
+      "asking": "Interrogation des sources sur {}…",
+      "aborted": "Pas interrogé : l'interrogation a été abandonnée. Entrée propose de redemander.",
+      "nothing": "Interrogé sur {} : rien trouvé.",
+      "asked": {
+        "one": "Interrogé sur {} : {} candidat.",
+        "many": "Interrogé sur {} : {} candidats.",
+        "other": "Interrogé sur {} : {} candidats."
+      },
+      "space": "Espace approuve : {}",
+      "revoking": "À l'exécution, son approbation est retirée.",
+      "refused": {
+        "nothing": "Rien à approuver ici : Entrée dit ce que c'est.",
+        "taken": "La destination est occupée : Entrée décide autrement.",
+        "version": "Une autre version s'y trouve : Entrée dit quoi en faire.",
+        "busy": "Calcul en cours — un instant."
+      },
+      "waiting": "En attente du calcul du plan…"
+    },
+    "offer": {
+      "describe": "Décrire à la main…",
+      "describe_about": "Un formulaire pour toute la description ; le NFO est écrit à l'exécution du plan.",
+      "guessed": "Garder la supposition : {}",
+      "guessed_about": "Il suit ce que dit son nom ; le NFO reçoit le titre et l'année.",
+      "leave": "Laisser ce fichier tranquille",
+      "leave_about": "Il reste où il est et ne revient pas au plan.",
+      "again": "Interroger à nouveau les sources",
+      "again_about": "La question repart vers les sources.",
+      "revoke": "Retirer l'approbation",
+      "revoke_about": "Après l'exécution, il revient à la décision la prochaine fois."
+    },
+    "ask": {
+      "text": "Redemander ({})",
+      "key": "m"
+    },
+    "halt": {
+      "text": "Abandonner",
+      "key": "b"
+    },
+    "shown": {
+      "text": "Montrer les éléments rangés",
+      "key": "g"
+    },
+    "layout": "Disposition de la nouvelle bibliothèque :",
+    "keys": {
+      "tidy": "Espace approuver · Entrée décider · +/- section · Ctrl+↑↓ sections · F1 aide",
+      "drop": "Espace faire entrer · Entrée décider · +/- section · Ctrl+↑↓ sections · F1 aide",
+      "plain": "Espace cocher · Ctrl+↑↓ sections · F1 aide"
+    },
+    "twin": "{} est une copie identique de {}.",
+    "rival": "Une autre version de ce film est déjà dans la bibliothèque : {}.",
+    "close": "Fermer le plan sans rien exécuter ? Ce qui y a été décidé sera perdu."
   },
   "history": {
     "title": "Historique : {}",

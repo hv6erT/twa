@@ -596,3 +596,42 @@ TRIAL("Review: a description by hand describes the NFO, a poster only for what i
 
     ought(dropped.chosen(true, Search{}).placements.front().pictured);
 }
+
+// A clash cannot be carried out, so it is never ticked: not an approved item whose place is taken
+// when the plan comes, nor one that the plan computed anew turns into a clash. A single question
+// given up leaves its item unasked, but only in the turn it was asked in.
+TRIAL("Review: a clash is never ticked, and a question given up leaves its item unasked") {
+    Placement moving = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::clashing);
+
+    moving.approval = following(film("Alien", 1979, "348"));
+
+    Placement guessed = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
+
+    Review review{tidying({moving, guessed})};
+
+    same(review.section(0), Section::move);
+    ought(!review.ticked(0));
+
+    same(review.tick(1), Refusal::none);
+    ought(review.ticked(1));
+
+    std::optional<twa::ui::Redraw> wanted = review.redraw();
+
+    ought(wanted.has_value());
+
+    if (!wanted) return;
+
+    Plan made = wanted->plan;
+
+    made.placements[1].standing = Standing::clashing;
+
+    ought(review.drawn(wanted->token, std::move(made)));
+    ought(!review.ticked(1));
+
+    review.asked(1, 7, guessed.recognition->identity);
+
+    ought(!review.abandoned(1, 6));
+    ought(review.abandoned(1, 7));
+    same(review.asking(1), twa::ui::Asking::aborted);
+    ought(!review.abandoned(1, 7));
+}

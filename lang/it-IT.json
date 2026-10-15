@@ -412,6 +412,18 @@
     "replace": {
       "text": "Rimpiazza",
       "key": "z"
+    },
+    "trash": {
+      "text": "Nel cestino",
+      "key": "n"
+    },
+    "kept": {
+      "text": "Tieni",
+      "key": "T"
+    },
+    "identity": {
+      "text": "Che cos'è...",
+      "key": "h"
     }
   },
   "filter": {
@@ -1376,6 +1388,113 @@
       "unknown": "Non più sul disco.",
       "tidy": "Già dove li aveva portati la voce; niente da fare."
     }
+  },
+  "review": {
+    "column": "Che cos'è",
+    "decide": "Decisione",
+    "hidden": "Riordinati e approvati: {} (nascosti)",
+    "section": {
+      "approve": "Da approvare ({}) · spuntati {}",
+      "bring": "Da portare dentro ({}) · spuntati {}",
+      "move": "Da spostare ({}) · spuntati {}",
+      "tidy": "Riordinati e approvati ({}) · spuntati {}"
+    },
+    "about": {
+      "approve": "Qui non accade nulla senza approvazione: Spazio approva ciò che mostra la riga, Invio decide altrimenti.",
+      "bring": "Spazio porta dentro la voce come dice la riga: così com'è, finché Invio non dice che cos'è.",
+      "move": "Approvati in precedenza; vanno al loro posto.",
+      "tidy": "Approvati e al loro posto. Senza spunta perdono l'approvazione e tornano alla decisione."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "resta dov'è",
+      "twin": "copia di {}"
+    },
+    "state": {
+      "computing": "calcolo in corso…",
+      "asking": "interrogazione delle fonti…",
+      "aborted": "non interrogato, interrotto",
+      "taken": "destinazione occupata",
+      "rival": "un'altra versione è nella libreria",
+      "beside": "accanto alla vecchia",
+      "instead": "al posto della vecchia",
+      "twin": "copia identica: {}",
+      "decided": "deciso",
+      "kept": "resta dov'è, per sempre",
+      "approved": "approvato",
+      "moves": "approvato · va al suo posto",
+      "arranged": "va al suo posto",
+      "revoked": "approvazione ritirata",
+      "inplace": "al suo posto",
+      "lands": "entra così com'è",
+      "unchecked": "da {}, non verificato",
+      "nameless": "il nome non dice nulla",
+      "found": "{}: {}",
+      "none": "non presente nelle fonti",
+      "feeble": "niente corrisponde bene",
+      "close": "ne corrispondono diversi",
+      "query": "chiesto {}"
+    },
+    "quoted": {
+      "plain": "«{}»",
+      "dated": "«{}» {}"
+    },
+    "pane": {
+      "stays": "Resta dov'è e non torna nel piano.",
+      "unknown": "Non riconosciuto: il nome non dice nulla.",
+      "approved": "{} — approvato",
+      "decided": "Deciso: {}",
+      "asking": "Interrogazione delle fonti su {}…",
+      "aborted": "Non interrogato: l'interrogazione è stata interrotta. Invio propone di chiedere di nuovo.",
+      "nothing": "Chiesto di {}: non trovato nulla.",
+      "asked": {
+        "one": "Chiesto di {}: {} candidato.",
+        "many": "Chiesto di {}: {} candidati.",
+        "other": "Chiesto di {}: {} candidati."
+      },
+      "space": "Spazio approva: {}",
+      "revoking": "All'esecuzione, la sua approvazione viene ritirata.",
+      "refused": {
+        "nothing": "Qui non c'è nulla da approvare: Invio dice che cos'è.",
+        "taken": "La destinazione è occupata: Invio decide altrimenti.",
+        "version": "Lì c'è un'altra versione: Invio dice che cosa farne.",
+        "busy": "Calcolo in corso — un momento."
+      },
+      "waiting": "In attesa del calcolo del piano…"
+    },
+    "offer": {
+      "describe": "Descrivere a mano…",
+      "describe_about": "Un modulo per l'intera descrizione; l'NFO viene scritto all'esecuzione del piano.",
+      "guessed": "Tenere l'ipotesi: {}",
+      "guessed_about": "Segue ciò che dice il suo nome; l'NFO riceve titolo e anno.",
+      "leave": "Lasciare stare questo file",
+      "leave_about": "Resta dov'è e non torna nel piano.",
+      "again": "Interrogare di nuovo le fonti",
+      "again_about": "La domanda torna alle fonti ancora una volta.",
+      "revoke": "Ritirare l'approvazione",
+      "revoke_about": "Dopo l'esecuzione, la prossima volta torna alla decisione."
+    },
+    "ask": {
+      "text": "Chiedi di nuovo ({})",
+      "key": "h"
+    },
+    "halt": {
+      "text": "Interrompi",
+      "key": "n"
+    },
+    "shown": {
+      "text": "Mostra i riordinati",
+      "key": "M"
+    },
+    "layout": "Struttura della nuova libreria:",
+    "keys": {
+      "tidy": "Spazio approva · Invio decidi · +/- sezione · Ctrl+↑↓ sezioni · F1 aiuto",
+      "drop": "Spazio porta dentro · Invio decidi · +/- sezione · Ctrl+↑↓ sezioni · F1 aiuto",
+      "plain": "Spazio spunta · Ctrl+↑↓ sezioni · F1 aiuto"
+    },
+    "twin": "{} è una copia identica di {}.",
+    "rival": "Un'altra versione di questo film è già nella libreria: {}.",
+    "close": "Chiudere il piano senza eseguire nulla? Ciò che vi è stato deciso andrà perso."
   },
   "history": {
     "title": "Cronologia: {}",

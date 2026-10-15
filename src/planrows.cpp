@@ -129,6 +129,8 @@ std::string meant(const shelf::Plan& plan, Group group) {
     return {};
 }
 
+}
+
 // The `Lang` key for a doubt.
 const char* doubt_key(shelf::Doubt one) {
     switch (one) {
@@ -160,7 +162,7 @@ const char* evidence_key(shelf::Evidence one) {
 // and the year: "The Lives of Others (Das Leben der Anderen, 2006)"; an album has the artist before
 // the title: "Pink Floyd — The Wall (1979)". An empty original adds nothing to the parentheses, so
 // it needs no separate filtering.
-std::string named(const shelf::Candidate& one) {
+std::string entitled(const shelf::Candidate& one) {
     std::string inside;
 
     if (const std::string* original = one.card.description.get<std::string>(shelf::Trait::original);
@@ -178,6 +180,8 @@ std::string named(const shelf::Candidate& one) {
 
     return inside.empty() ? title : title + " (" + inside + ")";
 }
+
+namespace {
 
 // The sources of an item's candidates by their names from `Lang`, each once, in order of first
 // appearance.
@@ -198,6 +202,8 @@ std::string sourced(const std::vector<shelf::Ranked>& all, const Lang& said) {
     return made;
 }
 
+}
+
 // Where a candidate comes from: the leading source and those merged into it, by their names from
 // `Lang`, each once.
 std::string whence_of(const shelf::Candidate& one, const Lang& said) {
@@ -213,6 +219,8 @@ std::string whence_of(const shelf::Candidate& one, const Lang& said) {
 
     return made;
 }
+
+namespace {
 
 // The candidates that fit the item about equally, told apart in a few words: by their years when
 // each has its own, otherwise by their names in full. Those are the ones too close to the best for
@@ -234,7 +242,7 @@ std::string told_apart(const std::vector<shelf::Ranked>& all) {
     for (const shelf::Candidate* one : rivals) {
         if (!made.empty()) made += ", ";
 
-        made += yearly_apart ? std::to_string(*one->card.identity.years.from) : named(*one);
+        made += yearly_apart ? std::to_string(*one->card.identity.years.from) : entitled(*one);
     }
 
     return made;
@@ -275,11 +283,11 @@ std::string described(const shelf::Placement& one, const shelf::Plan& plan, cons
         const shelf::Ranked& picked = one.candidates[*one.chosen];
 
         // What the person entered by hand comes from no source.
-        if (shelf::handmade(picked.candidate)) return filled(said.get("plan", "entered"), {named(picked.candidate)});
+        if (shelf::handmade(picked.candidate)) return filled(said.get("plan", "entered"), {entitled(picked.candidate)});
 
         const std::string whence = whence_of(picked.candidate, said);
 
-        return filled(said.get("plan", one.confirmed ? "picked" : "matched"), {named(picked.candidate), whence});
+        return filled(said.get("plan", one.confirmed ? "picked" : "matched"), {entitled(picked.candidate), whence});
     }
 
     if (!one.recognition.has_value()) return said.get("plan", "stranger");
@@ -383,6 +391,8 @@ std::string subtitled(const std::filesystem::path& one) {
                : std::string{};
 }
 
+}
+
 // What an item carries besides itself, in words for its row: "+ subtitles pl, en, NFO, 2 files".
 // The subtitles name their languages, a description file is an NFO, and the rest are counted. A
 // series lists its episodes in the details instead.
@@ -445,9 +455,13 @@ std::string extras(const shelf::Placement& one, const Lang& said) {
     return made;
 }
 
+namespace {
+
 // The badge of a confidence for the list: its word, and the skin role of its colors.
 talcite::ui::TableCell badged(shelf::Confidence level, const Lang& said) {
     return talcite::ui::TableCell{said.get("plan", "confidence", confident(level)), std::string{"twa.confidence."} + confident(level)};
+}
+
 }
 
 // The file name a video gets: brought in from outside, or moved within the library.
@@ -464,6 +478,8 @@ std::string video_of(const shelf::Placement& one) {
 
     return made;
 }
+
+namespace {
 
 // The rows of a drop: an item is its brought files, each as a row "from -> to". The left side gives
 // the path from the folder the thing lay in (Heat.1995/heat.mkv), and when we do not know the
@@ -514,6 +530,8 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
     return made;
 }
 
+}
+
 // Where an item goes, shortly, for its row: the right side of its first file row, the way the
 // files show it (a folder ends with a separator), and a film that gets a folder of its own name
 // only that folder ("Alien (1979)/"), since the file in it bears the same name.
@@ -530,6 +548,8 @@ std::string landing(const shelf::Placement& one, const std::vector<talcite::ui::
 
     return spelled(one.to);
 }
+
+namespace {
 
 // What becomes of an item, in words for its row: where it goes with what it carries, why it waits,
 // or why it stays. `files` are the item's rows (`rowed`), counted once for the whole row.
@@ -723,7 +743,6 @@ talcite::ui::TableRow chose_row(const Looks& looks, std::size_t item, Choice cho
     return {};
 }
 
-
 }
 
 // The diff rows of one plan item, built from its steps; used in the plan dialog and in the preview
@@ -883,9 +902,9 @@ std::string about_of(const Looks& looks, const Line& line) {
     if (line.kind == Kind::choice && line.index < looks.choices.size() && looks.choices[line.index].pick == Pick::candidate) {
         const shelf::Candidate& candidate = looks.decisions.offered(line.item)[looks.choices[line.index].index].candidate;
 
-        if (shelf::handmade(candidate)) return filled(said.get("plan", "entered"), {named(candidate)});
+        if (shelf::handmade(candidate)) return filled(said.get("plan", "entered"), {entitled(candidate)});
 
-        return filled(said.get("plan", "matched"), {named(candidate), whence_of(candidate, said)});
+        return filled(said.get("plan", "matched"), {entitled(candidate), whence_of(candidate, said)});
     }
 
     return described(plan.placements[line.item], plan, said);

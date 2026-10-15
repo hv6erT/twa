@@ -412,6 +412,18 @@
     "replace": {
       "text": "Nahradit",
       "key": "h"
+    },
+    "trash": {
+      "text": "Do koše",
+      "key": "D"
+    },
+    "kept": {
+      "text": "Ponechat",
+      "key": "n"
+    },
+    "identity": {
+      "text": "Co to je...",
+      "key": "C"
     }
   },
   "filter": {
@@ -1376,6 +1388,113 @@
       "unknown": "Na disku už nejsou.",
       "tidy": "Už jsou tam, kam je vzal záznam; není co dělat."
     }
+  },
+  "review": {
+    "column": "Co to je",
+    "decide": "Rozhodnutí",
+    "hidden": "Uspořádané a schválené: {} (skryté)",
+    "section": {
+      "approve": "Ke schválení ({}) · označeno {}",
+      "bring": "K vnesení ({}) · označeno {}",
+      "move": "K přesunu ({}) · označeno {}",
+      "tidy": "Uspořádané a schválené ({}) · označeno {}"
+    },
+    "about": {
+      "approve": "Bez schválení se tu nic nestane: mezerník schválí to, co ukazuje řádek, Enter rozhodne jinak.",
+      "bring": "Mezerník vnese položku tak, jak říká řádek: takovou, jaká je, dokud Enter neřekne, co to je.",
+      "move": "Schválené dříve; přijdou na svá místa.",
+      "tidy": "Schválené a na místě. Odznačené ztratí schválení a vrátí se k rozhodnutí."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "zůstává na místě",
+      "twin": "kopie {}"
+    },
+    "state": {
+      "computing": "počítá se…",
+      "asking": "dotaz na zdroje…",
+      "aborted": "nedotázáno, přerušeno",
+      "taken": "cíl obsazen",
+      "rival": "jiná verze je v knihovně",
+      "beside": "vedle staré",
+      "instead": "místo staré",
+      "twin": "shodná kopie: {}",
+      "decided": "rozhodnuto",
+      "kept": "zůstává na místě, natrvalo",
+      "approved": "schváleno",
+      "moves": "schváleno · přijde na své místo",
+      "arranged": "přijde na své místo",
+      "revoked": "schválení zrušeno",
+      "inplace": "na místě",
+      "lands": "vejde beze změny",
+      "unchecked": "z {}, neověřeno",
+      "nameless": "název nic neříká",
+      "found": "{}: {}",
+      "none": "ve zdrojích není",
+      "feeble": "nic dobře nesedí",
+      "close": "sedí několik",
+      "query": "dotaz {}"
+    },
+    "quoted": {
+      "plain": "„{}“",
+      "dated": "„{}“ {}"
+    },
+    "pane": {
+      "stays": "Zůstává na místě a do plánu se nevrátí.",
+      "unknown": "Nerozpoznáno: název nic neříká.",
+      "approved": "{} — schváleno",
+      "decided": "Rozhodnuto: {}",
+      "asking": "Dotaz na zdroje: {}…",
+      "aborted": "Nedotázáno: dotazování bylo přerušeno. Enter nabídne nový dotaz.",
+      "nothing": "Dotaz {}: nic nenalezeno.",
+      "asked": {
+        "one": "Dotaz {}: {} kandidát.",
+        "few": "Dotaz {}: {} kandidáti.",
+        "other": "Dotaz {}: {} kandidátů."
+      },
+      "space": "Mezerník schválí: {}",
+      "revoking": "Po provedení se schválení zruší.",
+      "refused": {
+        "nothing": "Není tu co schválit: Enter řekne, co to je.",
+        "taken": "Cíl je obsazen: Enter rozhodne jinak.",
+        "version": "Je tam jiná verze: Enter řekne, co s ní.",
+        "busy": "Počítá se — okamžik."
+      },
+      "waiting": "Čeká se na přepočet plánu…"
+    },
+    "offer": {
+      "describe": "Popsat ručně…",
+      "describe_about": "Formulář celého popisu; NFO se zapíše při provedení plánu.",
+      "guessed": "Ponechat odhad: {}",
+      "guessed_about": "Položka se řídí tím, co říká její název; NFO dostane název a rok.",
+      "leave": "Tento soubor nechat být",
+      "leave_about": "Zůstane na místě a do plánu se nevrátí.",
+      "again": "Zeptat se zdrojů znovu",
+      "again_about": "Dotaz půjde ke zdrojům ještě jednou.",
+      "revoke": "Zrušit schválení",
+      "revoke_about": "Po provedení se položka příště vrátí k rozhodnutí."
+    },
+    "ask": {
+      "text": "Zeptat se znovu ({})",
+      "key": "n"
+    },
+    "halt": {
+      "text": "Přerušit",
+      "key": "u"
+    },
+    "shown": {
+      "text": "Zobrazit uspořádané",
+      "key": "d"
+    },
+    "layout": "Rozvržení nové knihovny:",
+    "keys": {
+      "tidy": "Mezerník schválit · Enter rozhodnout · +/- oddíl · Ctrl+↑↓ oddíly · F1 nápověda",
+      "drop": "Mezerník vnést · Enter rozhodnout · +/- oddíl · Ctrl+↑↓ oddíly · F1 nápověda",
+      "plain": "Mezerník označit · Ctrl+↑↓ oddíly · F1 nápověda"
+    },
+    "twin": "{} je shodná kopie souboru {}.",
+    "rival": "Jiná verze tohoto filmu už je v knihovně: {}.",
+    "close": "Zavřít plán bez provedení? Co se v něm rozhodlo, bude ztraceno."
   },
   "history": {
     "title": "Historie: {}",

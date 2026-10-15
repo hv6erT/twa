@@ -412,6 +412,18 @@
     "replace": {
       "text": "Reemplazar",
       "key": "z"
+    },
+    "trash": {
+      "text": "A la papelera",
+      "key": "a"
+    },
+    "kept": {
+      "text": "Conservar",
+      "key": "n"
+    },
+    "identity": {
+      "text": "¿Qué es...?",
+      "key": "Q"
     }
   },
   "filter": {
@@ -1376,6 +1388,113 @@
       "unknown": "Ya no están en el disco.",
       "tidy": "Ya están donde los llevó la entrada; nada que hacer."
     }
+  },
+  "review": {
+    "column": "Qué es",
+    "decide": "Decisión",
+    "hidden": "Ordenados y aprobados: {} (ocultos)",
+    "section": {
+      "approve": "Por aprobar ({}) · marcados {}",
+      "bring": "Por traer ({}) · marcados {}",
+      "move": "Por mover ({}) · marcados {}",
+      "tidy": "Ordenados y aprobados ({}) · marcados {}"
+    },
+    "about": {
+      "approve": "Aquí no pasa nada sin aprobación: Espacio aprueba lo que muestra la fila, Intro decide otra cosa.",
+      "bring": "Espacio trae el elemento como dice su fila: tal cual, hasta que Intro diga qué es.",
+      "move": "Aprobados antes; van a sus sitios.",
+      "tidy": "Aprobados y en su sitio. Sin marcar, pierden la aprobación y vuelven a la decisión."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "se queda donde está",
+      "twin": "copia de {}"
+    },
+    "state": {
+      "computing": "calculando…",
+      "asking": "consultando las fuentes…",
+      "aborted": "sin consultar, abortado",
+      "taken": "destino ocupado",
+      "rival": "otra versión está en la biblioteca",
+      "beside": "junto a la antigua",
+      "instead": "en lugar de la antigua",
+      "twin": "copia idéntica: {}",
+      "decided": "decidido",
+      "kept": "se queda donde está, para siempre",
+      "approved": "aprobado",
+      "moves": "aprobado · va a su sitio",
+      "arranged": "va a su sitio",
+      "revoked": "aprobación retirada",
+      "inplace": "en su sitio",
+      "lands": "entra tal cual",
+      "unchecked": "por {}, sin comprobar",
+      "nameless": "el nombre no dice nada",
+      "found": "{}: {}",
+      "none": "no está en las fuentes",
+      "feeble": "nada encaja bien",
+      "close": "encajan varios",
+      "query": "consultado {}"
+    },
+    "quoted": {
+      "plain": "«{}»",
+      "dated": "«{}» {}"
+    },
+    "pane": {
+      "stays": "Se queda donde está y no vuelve al plan.",
+      "unknown": "No reconocido: el nombre no dice nada.",
+      "approved": "{} — aprobado",
+      "decided": "Decidido: {}",
+      "asking": "Consultando las fuentes sobre {}…",
+      "aborted": "Sin consultar: la consulta se abortó. Intro ofrece consultar de nuevo.",
+      "nothing": "Consultado {}: no se encontró nada.",
+      "asked": {
+        "one": "Consultado {}: {} candidato.",
+        "many": "Consultado {}: {} candidatos.",
+        "other": "Consultado {}: {} candidatos."
+      },
+      "space": "Espacio aprueba: {}",
+      "revoking": "Al ejecutar, se retira su aprobación.",
+      "refused": {
+        "nothing": "Aquí no hay nada que aprobar: Intro dice qué es.",
+        "taken": "El destino está ocupado: Intro decide otra cosa.",
+        "version": "Allí hay otra versión: Intro dice qué hacer con ella.",
+        "busy": "Calculando — un momento."
+      },
+      "waiting": "Esperando a que se calcule el plan…"
+    },
+    "offer": {
+      "describe": "Describir a mano…",
+      "describe_about": "Un formulario para toda la descripción; el NFO se escribe al ejecutar el plan.",
+      "guessed": "Mantener la suposición: {}",
+      "guessed_about": "Sigue lo que dice su nombre; el NFO recibe el título y el año.",
+      "leave": "Dejar este archivo en paz",
+      "leave_about": "Se queda donde está y no vuelve al plan.",
+      "again": "Consultar de nuevo las fuentes",
+      "again_about": "La pregunta vuelve a las fuentes una vez más.",
+      "revoke": "Retirar la aprobación",
+      "revoke_about": "Tras ejecutar, vuelve a la decisión la próxima vez."
+    },
+    "ask": {
+      "text": "Volver a consultar ({})",
+      "key": "V"
+    },
+    "halt": {
+      "text": "Abortar",
+      "key": "b"
+    },
+    "shown": {
+      "text": "Mostrar los ordenados",
+      "key": "M"
+    },
+    "layout": "Estructura de la nueva biblioteca:",
+    "keys": {
+      "tidy": "Espacio aprobar · Intro decidir · +/- sección · Ctrl+↑↓ secciones · F1 ayuda",
+      "drop": "Espacio traer · Intro decidir · +/- sección · Ctrl+↑↓ secciones · F1 ayuda",
+      "plain": "Espacio marcar · Ctrl+↑↓ secciones · F1 ayuda"
+    },
+    "twin": "{} es una copia idéntica de {}.",
+    "rival": "Otra versión de esta película ya está en la biblioteca: {}.",
+    "close": "¿Cerrar el plan sin ejecutar nada? Lo decidido en él se perderá."
   },
   "history": {
     "title": "Historial: {}",

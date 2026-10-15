@@ -410,6 +410,18 @@
     "replace": {
       "text": "Vervangen",
       "key": "g"
+    },
+    "trash": {
+      "text": "Naar de prullenbak",
+      "key": "u"
+    },
+    "kept": {
+      "text": "Bewaren",
+      "key": "B"
+    },
+    "identity": {
+      "text": "Wat is het...",
+      "key": "W"
     }
   },
   "filter": {
@@ -1361,6 +1373,112 @@
       "unknown": "Niet meer op schijf.",
       "tidy": "Al waar de vermelding ze bracht; niets te doen."
     }
+  },
+  "review": {
+    "column": "Wat het is",
+    "decide": "Beslissing",
+    "hidden": "Opgeruimd en goedgekeurd: {} (verborgen)",
+    "section": {
+      "approve": "Goed te keuren ({}) · aangevinkt {}",
+      "bring": "Binnen te halen ({}) · aangevinkt {}",
+      "move": "Te verplaatsen ({}) · aangevinkt {}",
+      "tidy": "Opgeruimd en goedgekeurd ({}) · aangevinkt {}"
+    },
+    "about": {
+      "approve": "Hier gebeurt niets zonder goedkeuring: Spatie keurt goed wat de regel toont, Enter beslist anders.",
+      "bring": "Spatie haalt het item binnen zoals de regel zegt: zoals het is, tot Enter zegt wat het is.",
+      "move": "Eerder goedgekeurd; ze gaan naar hun plek.",
+      "tidy": "Goedgekeurd en op hun plek. Niet aangevinkt verliezen ze de goedkeuring en komen terug voor een beslissing."
+    },
+    "row": {
+      "unknown": "?",
+      "stays": "blijft waar het is",
+      "twin": "kopie van {}"
+    },
+    "state": {
+      "computing": "wordt berekend…",
+      "asking": "bronnen worden gevraagd…",
+      "aborted": "niet gevraagd, afgebroken",
+      "taken": "doel bezet",
+      "rival": "een andere versie staat in de bibliotheek",
+      "beside": "naast de oude",
+      "instead": "in plaats van de oude",
+      "twin": "identieke kopie: {}",
+      "decided": "beslist",
+      "kept": "blijft waar het is, voorgoed",
+      "approved": "goedgekeurd",
+      "moves": "goedgekeurd · gaat naar zijn plek",
+      "arranged": "gaat naar zijn plek",
+      "revoked": "goedkeuring ingetrokken",
+      "inplace": "op zijn plek",
+      "lands": "komt binnen zoals het is",
+      "unchecked": "aan {}, ongecontroleerd",
+      "nameless": "de naam zegt niets",
+      "found": "{}: {}",
+      "none": "niet in de bronnen",
+      "feeble": "niets past goed",
+      "close": "meerdere passen",
+      "query": "gevraagd {}"
+    },
+    "quoted": {
+      "plain": "‘{}’",
+      "dated": "‘{}’ {}"
+    },
+    "pane": {
+      "stays": "Blijft waar het is en komt niet terug in het plan.",
+      "unknown": "Niet herkend: de naam zegt niets.",
+      "approved": "{} — goedgekeurd",
+      "decided": "Beslist: {}",
+      "asking": "Bronnen worden gevraagd naar {}…",
+      "aborted": "Niet gevraagd: het vragen werd afgebroken. Enter biedt aan opnieuw te vragen.",
+      "nothing": "Gevraagd naar {}: niets gevonden.",
+      "asked": {
+        "one": "Gevraagd naar {}: {} kandidaat.",
+        "other": "Gevraagd naar {}: {} kandidaten."
+      },
+      "space": "Spatie keurt goed: {}",
+      "revoking": "Bij het uitvoeren wordt de goedkeuring ingetrokken.",
+      "refused": {
+        "nothing": "Hier valt niets goed te keuren: Enter zegt wat het is.",
+        "taken": "Het doel is bezet: Enter beslist anders.",
+        "version": "Daar staat een andere versie: Enter zegt wat ermee moet.",
+        "busy": "Wordt berekend — een moment."
+      },
+      "waiting": "Wachten tot het plan berekend is…"
+    },
+    "offer": {
+      "describe": "Met de hand beschrijven…",
+      "describe_about": "Een formulier voor de hele beschrijving; de NFO wordt geschreven bij het uitvoeren van het plan.",
+      "guessed": "De gok houden: {}",
+      "guessed_about": "Het volgt wat zijn naam zegt; de NFO krijgt titel en jaar.",
+      "leave": "Dit bestand met rust laten",
+      "leave_about": "Het blijft waar het is en komt niet terug in het plan.",
+      "again": "De bronnen opnieuw vragen",
+      "again_about": "De vraag gaat nog een keer naar de bronnen.",
+      "revoke": "Goedkeuring intrekken",
+      "revoke_about": "Na het uitvoeren komt het de volgende keer terug voor een beslissing."
+    },
+    "ask": {
+      "text": "Opnieuw vragen ({})",
+      "key": "w"
+    },
+    "halt": {
+      "text": "Afbreken",
+      "key": "f"
+    },
+    "shown": {
+      "text": "Opgeruimde tonen",
+      "key": "t"
+    },
+    "layout": "Indeling van de nieuwe bibliotheek:",
+    "keys": {
+      "tidy": "Spatie goedkeuren · Enter beslissen · +/- sectie · Ctrl+↑↓ secties · F1 hulp",
+      "drop": "Spatie binnenhalen · Enter beslissen · +/- sectie · Ctrl+↑↓ secties · F1 hulp",
+      "plain": "Spatie aanvinken · Ctrl+↑↓ secties · F1 hulp"
+    },
+    "twin": "{} is een identieke kopie van {}.",
+    "rival": "Een andere versie van deze film staat al in de bibliotheek: {}.",
+    "close": "Het plan sluiten zonder iets uit te voeren? Wat erin beslist is, gaat verloren."
   },
   "history": {
     "title": "Geschiedenis: {}",
