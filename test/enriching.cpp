@@ -283,11 +283,13 @@ struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<twa::ui::CardDialog> window;
 
-    // Opens the card dialog for the item over a modal layer and renders it once at 100 by 30.
-    Stage(Item item, Library on, std::optional<Search> search, talcite::Seam<talcite::ImageProvider> images = {})
+    // Opens the card dialog for the item, for the purpose, over a modal layer and renders it once at
+    // 100 by 30.
+    Stage(Item item, Library on, std::optional<Search> search, talcite::Seam<talcite::ImageProvider> images = {},
+          twa::ui::CardDialog::Purpose purpose = twa::ui::CardDialog::Purpose::writing)
         : window(std::make_shared<twa::ui::CardDialog>(twa::Settings{}, std::move(item), std::move(on),
                                                        twa::codecs::Xml{talcite::adapters::pugixml::codec()},
-                                                       std::move(search), std::move(images))) {
+                                                       std::move(search), std::move(images), purpose)) {
         children().add(modals);
         (void)render({{0, 0}, {100, 30}});
         modals->open(window);
@@ -799,6 +801,88 @@ TRIAL("Card: no poster box without a candidate poster, without a decoder or with
     Stage offline{filmed(tree), shelved(tree), std::nullopt, images()};
 
     ought(tick(*offline.window, "Fetch the poster") == nullptr);
+}
+
+// A card that only describes (the plan window's "Describe by hand") writes nothing. The web search
+// fills its fields as in a card that writes, and the status line names the button that takes the
+// description. A year that is not a number keeps the window open and says so; "Use this
+// description" then gives the card from the fields as the answer and closes. Such a card has
+// neither a poster nor episodes: those belong to the NFO it does not write.
+TRIAL("Card: describing by hand writes nothing, Use this description answers with the card") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-karta-opis"};
+    const auto source = std::make_shared<Detailing>();
+
+    source->picture = picture();
+
+    constexpr auto describing = twa::ui::CardDialog::Purpose::describing;
+
+    Stage stage{filmed(tree), shelved(tree), searched(source), images(), describing};
+
+    ought(button(*stage.window, "Write") == nullptr);
+    ought(button(*stage.window, "Use this description") != nullptr);
+    ought(button(*stage.window, "Poster from file...") == nullptr);
+    ought(!stage.window->described().has_value());
+
+    twa::ui::CandidatesDialog* window = candidates(loop, stage);
+
+    ought(window != nullptr);
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    same(stage.window->status(), std::string{"Description ready — “Use this description” takes it."});
+    ought(tick(*stage.window, "Fetch the poster") == nullptr);
+
+    std::vector<talcite::ui::Field*> fields;
+
+    gathered(*stage.window, fields);
+
+    ought(fields.size() > 1);
+
+    if (fields.size() < 2) return;
+
+    fields[1]->text("19x5");
+
+    clicked(*stage.window, "Use this description");
+
+    ought(stage.modals->current() != nullptr);
+    ought(!stage.window->described().has_value());
+    ought(!stage.window->status().empty());
+    ought(stage.window->status() != "Description ready — “Use this description” takes it.");
+
+    fields[1]->text("1995");
+
+    const Card wanted = stage.window->value();
+
+    clicked(*stage.window, "Use this description");
+
+    ought(stage.modals->current() == nullptr);
+    ought(stage.window->described().has_value());
+    ought(*stage.window->described() == wanted);
+    same(stage.window->described()->identity.title, std::string{"Gorączka"});
+    same(*stage.window->described()->description.get<std::vector<std::string>>(Trait::director),
+         std::vector<std::string>{"Michael Mann"});
+    ought(!stage.window->changed());
+    ought(!stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo"));
+    same(source->posters.load(), 0);
+
+    // Without a place for an NFO a card that describes still takes the description: it writes
+    // nothing to need one for.
+    Item placeless = filmed(tree);
+
+    placeless.nfo.clear();
+
+    Stage bare{placeless, shelved(tree), std::nullopt, {}, describing};
+
+    ought(button(*bare.window, "Use this description")->enabled());
+    same(bare.window->status(), std::string{" "});
+
+    clicked(*bare.window, "Use this description");
+
+    ought(bare.modals->current() == nullptr);
+    ought(bare.window->described().has_value());
+    same(bare.window->described()->identity.title, std::string{"Heat"});
 }
 
 // Where the poster goes: for a loose film, next to the video, under its name with the layout's
@@ -1355,8 +1439,9 @@ std::size_t occurrences(const std::string& text, const std::string& piece) {
 
 }
 
-// Only a series card has "Episodes...".
-TRIAL("Card: a series card has Episodes..., a film card does not") {
+// Only a series card that writes has "Episodes...": the episodes are written to their own NFO files,
+// and a card that only describes writes none.
+TRIAL("Card: a series card has Episodes..., a film card and a describing one do not") {
     const Tree tree{"twa-karta-odcinki-przycisk"};
 
     Stage film{filmed(tree), shelved(tree), std::nullopt};
@@ -1366,6 +1451,10 @@ TRIAL("Card: a series card has Episodes..., a film card does not") {
     Stage series{seriesed(tree), shelved(tree), std::nullopt};
 
     ought(button(*series.window, "Episodes...") != nullptr);
+
+    Stage described{seriesed(tree), shelved(tree), std::nullopt, {}, twa::ui::CardDialog::Purpose::describing};
+
+    ought(button(*described.window, "Episodes...") == nullptr);
 }
 
 // The window lists the episodes in the order of the season, the episodes of a file with two under
@@ -1741,6 +1830,15 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
 
             for (const std::string& each : wanted)
                 if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+
+            Stage describing{one, shelved(tree), searched(source), images(), twa::ui::CardDialog::Purpose::describing};
+
+            const talcite::View described = describing.render({{0, 0}, {80, 24}});
+
+            for (const std::string& each : {said.get("card", "use", "text"), said.get("card", "online", "text"),
+                                            said.get("dialog", "cancel", "text")})
+                if (!anywhere(described, each))
+                    ::proving::fell(__FILE__, __LINE__, code + ": does not fit when describing: " + each);
         }
     }
 

@@ -1039,6 +1039,10 @@
       "text": "Écrire",
       "key": "r"
     },
+    "use": {
+      "text": "Utiliser cette description",
+      "key": "U"
+    },
     "trait": {
       "original": "Titre original",
       "tagline": "Accroche",
@@ -1072,6 +1076,7 @@
     "seeking": "Recherche sur le web…",
     "fetching": "Récupération de la description…",
     "sourced": "Description prête — « Écrire » l'enregistre.",
+    "adopted": "Description prête — « Utiliser cette description » la prend.",
     "whence": "Sources : {}",
     "poster": {
       "text": "Récupérer l'affiche",

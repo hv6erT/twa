@@ -405,7 +405,8 @@ int framed(const talcite::View& seen) {
 
 
 // The list is as tall as its candidates with the heading: one candidate gets the least of three
-// rows and eight get nine, so a lone answer does not stand among empty rows.
+// rows and eight get nine, so a lone answer does not stand among empty rows. Without sources the
+// window has less under the list, and the list is not cut for a search row that is not there.
 TRIAL("Candidates: the list is as tall as its candidates") {
     talcite::Loop loop;
 
@@ -429,6 +430,13 @@ TRIAL("Candidates: the list is as tall as its candidates") {
 
     ought(short_one > 0);
     same(tall_one - short_one, 6);
+
+    // Without sources there is no search under the list, and the list still shows all eight.
+    Stage bare;
+
+    bare.modals->open(std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris"), scored(many), searched({})));
+
+    for (int at = 0; at < 8; ++at) ought(anywhere(bare.seen(), std::to_string(1960 + at)));
 }
 
 // Details that arrive when the cursor already stands on another candidate go to the window's
@@ -557,6 +565,71 @@ TRIAL("Candidates: without sources only the list, an empty list cannot be picked
 
     ought(pressed(empty, talcite::ui::Code::enter));
     ought(!nothing->answer().has_value());
+}
+
+// Offers stand under the candidates, and the one under the cursor tells in place of the details
+// what it does; Enter on it answers with the offer's index. With offers there is no "None of them"
+// button, and Pick works even without candidates, since an offer can be picked.
+TRIAL("Candidates: offers under the candidates, their words in place of the details, Enter takes one") {
+    talcite::Loop loop;
+
+    {
+        Stage stage;
+
+        const std::vector<twa::ui::CandidatesDialog::Offer> offers{{"Keep the guess", "The item stays as recognized."},
+                                                                  {"Describe by hand", "A form for the whole description."}};
+
+        const auto window = std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris"), scored(solarises()), searched({}),
+                                                                         talcite::Seam<talcite::ImageProvider>{}, offers);
+
+        stage.modals->open(window);
+
+        const talcite::View seen = stage.seen();
+
+        ought(anywhere(seen, "Солярис"));
+        ought(anywhere(seen, "Keep the guess"));
+        ought(anywhere(seen, "Describe by hand"));
+        ought(button(*window, "None of them") == nullptr);
+        ought(!anywhere(seen, "The item stays as recognized."));
+
+        ought(pressed(stage, talcite::ui::Code::down));
+        ought(pressed(stage, talcite::ui::Code::down));
+        ought(anywhere(stage.seen(), "The item stays as recognized."));
+
+        ought(pressed(stage, talcite::ui::Code::down));
+        ought(anywhere(stage.seen(), "A form for the whole description."));
+        ought(!anywhere(stage.seen(), "The item stays as recognized."));
+
+        ought(pressed(stage, talcite::ui::Code::enter));
+        ought(stage.modals->current() == nullptr);
+
+        const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
+
+        ought(answer.has_value());
+        ought(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::offered);
+        same(answer->chosen, std::size_t{1});
+        same(answer->candidates.size(), std::size_t{2});
+    }
+
+    Stage stage;
+
+    const auto window = std::make_shared<twa::ui::CandidatesDialog>(
+        identity("Nic"), std::vector<Ranked>{}, searched({}), talcite::Seam<talcite::ImageProvider>{},
+        std::vector<twa::ui::CandidatesDialog::Offer>{{"Describe by hand", "A form for the whole description."}});
+
+    stage.modals->open(window);
+
+    ought(anywhere(stage.seen(), "A form for the whole description."));
+    ought(button(*window, "Pick")->enabled());
+
+    clicked(*window, "Pick");
+
+    const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
+
+    ought(answer.has_value());
+    ought(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::offered);
+    same(answer->chosen, std::size_t{0});
+    ought(answer->candidates.empty());
 }
 
 // A manual search: title and year from the fields, Enter in a field searches, and the list is

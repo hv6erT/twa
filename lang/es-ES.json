@@ -1039,6 +1039,10 @@
       "text": "Escribir",
       "key": "E"
     },
+    "use": {
+      "text": "Usar esta descripción",
+      "key": "U"
+    },
     "trait": {
       "original": "Título original",
       "tagline": "Eslogan",
@@ -1072,6 +1076,7 @@
     "seeking": "Buscando en la web…",
     "fetching": "Obteniendo la descripción…",
     "sourced": "Descripción lista — «Escribir» la guarda.",
+    "adopted": "Descripción lista — «Usar esta descripción» la toma.",
     "whence": "Fuentes: {}",
     "poster": {
       "text": "Obtener el póster",

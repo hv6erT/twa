@@ -1032,6 +1032,10 @@
       "text": "Write",
       "key": "W"
     },
+    "use": {
+      "text": "Use this description",
+      "key": "U"
+    },
     "trait": {
       "original": "Original title",
       "tagline": "Tagline",
@@ -1065,6 +1069,7 @@
     "seeking": "Searching the web…",
     "fetching": "Fetching the description…",
     "sourced": "Description ready — “Write” saves it.",
+    "adopted": "Description ready — “Use this description” takes it.",
     "whence": "Sources: {}",
     "poster": {
       "text": "Fetch the poster",

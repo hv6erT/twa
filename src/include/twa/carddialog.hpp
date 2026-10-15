@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,8 +18,11 @@ namespace twa::ui {
 
 class CardDialog : public Hooked<talcite::ui::Form> {
 public:
+    enum class Purpose : std::uint8_t { writing, describing };
+
     CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
-               std::optional<shelf::Search> search = {}, talcite::Seam<talcite::ImageProvider> images = {});
+               std::optional<shelf::Search> search = {}, talcite::Seam<talcite::ImageProvider> images = {},
+               Purpose purpose = Purpose::writing);
 
     ~CardDialog() override;
 
@@ -33,6 +37,8 @@ public:
     [[nodiscard]] const std::string& status() const;
 
     [[nodiscard]] const std::string& whence() const;
+
+    [[nodiscard]] const std::optional<shelf::Card>& described() const;
 
 private:
     struct Held;

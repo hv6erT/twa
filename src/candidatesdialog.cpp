@@ -30,14 +30,19 @@
 #include "dialogs.hpp"
 #include "pictures.hpp"
 
-// The candidates window of the card. At the top the candidates with how well each fits, as many
-// rows as there are candidates, up to ten; below them the details of the candidate under the
-// cursor: direction, running time, the sources with their addresses and the start of the outline;
-// below those the fields of a manual search (title and year, when there are sources). Details are
-// fetched lazily, only when the cursor stops on a candidate, and kept until the window closes, so
-// the cursor coming back does not ask the source a second time. The window only chooses: `answer()`
-// hands back the chosen candidate with the list it was chosen from (a new list after a manual
-// search), or "None of them"; nothing means Cancel.
+// The candidates window of the card and of the plan. At the top the candidates with how well each
+// fits, as many rows as there are candidates, up to ten; below them the details of the candidate
+// under the cursor: direction, running time, the sources with their addresses and the start of the
+// outline; below those the fields of a manual search (title and year, when there are sources).
+// Details are fetched lazily, only when the cursor stops on a candidate, and kept until the window
+// closes, so the cursor coming back does not ask the source a second time. The window only chooses:
+// `answer()` hands back the chosen candidate with the list it was chosen from (a new list after a
+// manual search), or "None of them"; nothing means Cancel.
+//
+// The plan window offers more than candidates (`Offer`: describe by hand, keep the guess from the
+// name, leave the file alone, ask again): those stand as rows under the candidates, each with a
+// sentence of what it does in place of the details, and taking one hands back its number. With
+// offers the "None of them" button is not there, since the offers say better what happens.
 //
 // Poster on request: the Poster button fetches the poster of the candidate under the cursor, checks
 // it the same way as a poster for the library (`proven`) and puts a thumbnail beside the details.
@@ -91,6 +96,7 @@ std::shared_ptr<talcite::ui::Button> buttoned_as(talcite::ui::Form& form, const 
 struct CandidatesDialog::Held {
     shelf::Search search;
     std::vector<shelf::Ranked> candidates;
+    std::vector<Offer> offers;
 
     std::shared_ptr<talcite::ui::Field> title;
     std::shared_ptr<talcite::ui::Field> year;
@@ -116,6 +122,9 @@ struct CandidatesDialog::Held {
     // closed finds it expired and touches nothing.
     std::shared_ptr<int> life = std::make_shared<int>(0);
 
+    // What stands in the window under the list, for the list's height.
+    std::vector<std::weak_ptr<talcite::ui::Node>> below;
+
     // The keys of the candidates as listed, to keep the cursor on its candidate across a refill.
     std::vector<std::string> shown;
 
@@ -129,6 +138,8 @@ struct CandidatesDialog::Held {
 
         for (const shelf::Ranked& one : candidates) shown.push_back(keyed(one.candidate));
 
+        for (std::size_t at = 0; at < offers.size(); ++at) shown.push_back("offer:" + std::to_string(at));
+
         const auto rows = std::make_shared<std::vector<talcite::ui::TableRow>>();
 
         for (const shelf::Ranked& one : candidates)
@@ -137,6 +148,10 @@ struct CandidatesDialog::Held {
                                                   talcite::ui::TableCell{year_of(one.candidate), {}},
                                                   talcite::ui::TableCell{Lang::instance().get("plan", "confidence", confident(shelf::confidence(one))),
                                                                          std::string{"twa.confidence."} + confident(shelf::confidence(one))}});
+
+        for (const Offer& one : offers)
+            rows->push_back(talcite::ui::TableRow{talcite::ui::TableCell{one.text, "twa.hint"}, talcite::ui::TableCell{},
+                                                  talcite::ui::TableCell{}, talcite::ui::TableCell{}});
 
         const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows;
 
@@ -156,7 +171,7 @@ struct CandidatesDialog::Held {
             table->which(found == shown.end() ? 0 : static_cast<std::size_t>(found - shown.begin()));
         }
 
-        pick->enabled(!candidates.empty());
+        pick->enabled(!all->empty());
         status->text(candidates.empty() ? Lang::instance().get("candidates", "empty") : std::string{" "});
     }
 
@@ -180,13 +195,22 @@ struct CandidatesDialog::Held {
 
         return at;
     }
+
+    // The index of the offer under the cursor, or nothing.
+    [[nodiscard]] std::optional<std::size_t> offered() const {
+        const std::optional<std::size_t> at = table->which();
+
+        if (!at || *at < candidates.size() || *at - candidates.size() >= offers.size()) return std::nullopt;
+
+        return *at - candidates.size();
+    }
 };
 
-// Builds the window for choosing among `candidates` for `wanted`. The manual search and the
-// Search button are there only with sources, and the Poster button only with sources and an image
-// decoder.
+// Builds the window for choosing among `candidates` for `wanted`, with the `offers` under them. The
+// manual search and the Search button are there only with sources, the Poster button only with
+// sources and an image decoder, and the None button only without offers.
 CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
-                                   talcite::Seam<talcite::ImageProvider> images)
+                                   talcite::Seam<talcite::ImageProvider> images, std::vector<Offer> offers)
     : Hooked<talcite::ui::Form>(filled(Lang::instance().get("candidates", "title"), {wanted.title})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -194,6 +218,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
     kept.search = std::move(search);
     kept.candidates = std::move(candidates);
+    kept.offers = std::move(offers);
     kept.images = std::move(images);
 
     const bool searchable = !kept.search.sources.empty();
@@ -221,15 +246,21 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
                          talcite::ui::TableColumn{said.get("candidates", "released"), narrow("released"), talcite::ui::Justify::right},
                          talcite::ui::TableColumn{said.get("candidates", "match"), fitting, talcite::ui::Justify::right}});
 
-    // The list is as tall as its candidates with the heading, at least three rows and at most ten,
-    // and never more than the room leaves beside the details and the search: a single candidate
-    // does not stand in a window of empty rows.
+    // The list is as tall as its candidates (at most ten) and its offers with the heading, at least
+    // three rows, and never more than the room leaves for what stands under it (`below`): a single
+    // candidate does not stand in a window of empty rows. What stands under it is measured, not
+    // guessed: the window is sized by the list's wish, and then the list is drawn in that size, so
+    // a reserve larger than what is really below would cut the list at drawing.
     const Held* mine = &kept;
 
     const auto listing = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
-        const int rows = static_cast<int>(std::min<std::size_t>(mine->candidates.size(), 10)) + 1;
+        const int rows = static_cast<int>(std::min<std::size_t>(mine->candidates.size(), 10) + mine->offers.size()) + 1;
+        int under = 0;
 
-        return talcite::ui::Size{std::min(room.wide, 76), std::min(std::max(rows, 3), std::max(room.high - described - 4, 3))};
+        for (const std::weak_ptr<talcite::ui::Node>& one : mine->below)
+            if (const std::shared_ptr<talcite::ui::Node> node = one.lock()) under += node->wants(room).high;
+
+        return talcite::ui::Size{std::min(room.wide, 76), std::min(std::max(rows, 3), std::max(room.high - under, 3))};
     });
 
     listing->children().add(kept.table);
@@ -269,6 +300,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
 
     telling->children().add(beside);
     body()->children().add(telling);
+    kept.below.push_back(telling);
 
     // The manual search goes under the list; the list takes the focus on opening, because that is
     // what the window is opened for.
@@ -281,15 +313,19 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         row->children().add(kept.year);
 
         body()->children().add(row);
+        kept.below.push_back(row);
     }
 
     kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
     kept.status->role("twa.hint");
     body()->children().add(kept.status);
+    kept.below.push_back(kept.status);
 
     kept.pick = buttoned_as(*this, said, "pick");
 
-    const auto none = buttoned_as(*this, said, "none");
+    std::shared_ptr<talcite::ui::Button> none;
+
+    if (kept.offers.empty()) none = buttoned_as(*this, said, "none");
 
     std::shared_ptr<talcite::ui::Button> seek;
 
@@ -316,6 +352,12 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         const Lang& words = Lang::instance();
 
         mine.pictured();
+
+        if (const std::optional<std::size_t> offer = mine.offered()) {
+            mine.detail->text(mine.offers[*offer].about.empty() ? std::string{" "} : mine.offers[*offer].about);
+
+            return;
+        }
 
         const std::optional<std::size_t> at = mine.current();
 
@@ -383,6 +425,22 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     const auto picked = [this] {
         Held& mine = *kept_;
 
+        if (const std::optional<std::size_t> offer = mine.offered()) {
+            Answer made;
+
+            made.kind = Answer::Kind::offered;
+            made.candidates = mine.candidates;
+            made.chosen = *offer;
+
+            mine.answer = std::move(made);
+
+            const auto held = shared_from_this();
+
+            close();
+
+            return;
+        }
+
         const std::optional<std::size_t> at = mine.current();
 
         if (!at) return;
@@ -417,20 +475,21 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         return true;
     }));
 
-    keep(none->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        Answer made;
+    if (none)
+        keep(none->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            Answer made;
 
-        made.kind = Answer::Kind::none;
-        made.candidates = kept_->candidates;
+            made.kind = Answer::Kind::none;
+            made.candidates = kept_->candidates;
 
-        kept_->answer = std::move(made);
+            kept_->answer = std::move(made);
 
-        const auto held = shared_from_this();
+            const auto held = shared_from_this();
 
-        close();
+            close();
 
-        return true;
-    }));
+            return true;
+        }));
 
     // A manual search: title and year from the fields, the kind from what was searched for at the
     // start. A year that is not a number stops the search with a sentence; an empty one means no

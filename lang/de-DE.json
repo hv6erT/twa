@@ -1032,6 +1032,10 @@
       "text": "Schreiben",
       "key": "S"
     },
+    "use": {
+      "text": "Beschreibung übernehmen",
+      "key": "B"
+    },
     "trait": {
       "original": "Originaltitel",
       "tagline": "Slogan",
@@ -1065,6 +1069,7 @@
     "seeking": "Suche im Web…",
     "fetching": "Beschreibung wird geholt…",
     "sourced": "Beschreibung bereit — „Schreiben“ speichert sie.",
+    "adopted": "Beschreibung bereit — „Beschreibung übernehmen“ übernimmt sie.",
     "whence": "Quellen: {}",
     "poster": {
       "text": "Poster holen",

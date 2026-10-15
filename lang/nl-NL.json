@@ -1032,6 +1032,10 @@
       "text": "Schrijven",
       "key": "S"
     },
+    "use": {
+      "text": "Deze beschrijving gebruiken",
+      "key": "D"
+    },
     "trait": {
       "original": "Originele titel",
       "tagline": "Slogan",
@@ -1065,6 +1069,7 @@
     "seeking": "Zoeken op het web…",
     "fetching": "Beschrijving ophalen…",
     "sourced": "Beschrijving klaar — “Schrijven” slaat deze op.",
+    "adopted": "Beschrijving klaar — “Deze beschrijving gebruiken” neemt deze over.",
     "whence": "Bronnen: {}",
     "poster": {
       "text": "Poster ophalen",

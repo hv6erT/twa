@@ -1039,6 +1039,10 @@
       "text": "Zapisz",
       "key": "Z"
     },
+    "use": {
+      "text": "Użyj tego opisu",
+      "key": "U"
+    },
     "trait": {
       "original": "Tytuł oryginalny",
       "tagline": "Hasło",
@@ -1072,6 +1076,7 @@
     "seeking": "Szukanie w sieci…",
     "fetching": "Pobieranie opisu…",
     "sourced": "Opis gotowy — zapisze go „Zapisz”.",
+    "adopted": "Opis gotowy — przyjmie go „Użyj tego opisu”.",
     "whence": "Źródła: {}",
     "poster": {
       "text": "Pobierz plakat",

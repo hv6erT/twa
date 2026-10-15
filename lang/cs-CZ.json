@@ -1039,6 +1039,10 @@
       "text": "Zapsat",
       "key": "Z"
     },
+    "use": {
+      "text": "Použít tento popis",
+      "key": "P"
+    },
     "trait": {
       "original": "Původní název",
       "tagline": "Slogan",
@@ -1072,6 +1076,7 @@
     "seeking": "Hledání na webu…",
     "fetching": "Stahování popisu…",
     "sourced": "Popis je připraven — uloží ho „Zapsat“.",
+    "adopted": "Popis je připraven — převezme ho „Použít tento popis“.",
     "whence": "Zdroje: {}",
     "poster": {
       "text": "Stáhnout plakát",

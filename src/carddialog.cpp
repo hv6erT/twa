@@ -270,6 +270,10 @@ struct CardDialog::Held {
     codecs::Xml codec;
     std::optional<shelf::Search> search;
     talcite::Seam<talcite::ImageProvider> images;
+    Purpose purpose = Purpose::writing;
+
+    // The card the person described, when the dialog only describes (`Purpose::describing`).
+    std::optional<shelf::Card> described;
 
     std::shared_ptr<talcite::ui::Span> status;
     std::shared_ptr<talcite::ui::Span> whence;
@@ -307,8 +311,9 @@ struct CardDialog::Held {
 
     // The description from a candidate into the fields: the title and the year into the identity,
     // the traits the kind has into their fields. A trait the candidate does not have stays as it
-    // was, since a source does not know everything about it. Below the status line stand the
-    // sources the description was made from, with the addresses of their entries.
+    // was, since a source does not know everything about it. The status line names the button that
+    // takes the description, and below it stand the sources the description was made from, with the
+    // addresses of their entries.
     void adopted(const shelf::Candidate& from) {
         const Lang& said = Lang::instance();
         const shelf::Card& card = from.card;
@@ -321,7 +326,7 @@ struct CardDialog::Held {
             for (const auto& [trait, value] : card.description.all())
                 if (trait == slot->trait()) slot->adopt(value);
 
-        status->text(said.get("card", "sourced"));
+        status->text(said.get("card", purpose == Purpose::describing ? "adopted" : "sourced"));
 
         if (search) whence->text(credited(shelf::origins(*search, from), said));
 
@@ -498,8 +503,13 @@ std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector
 // status and sources lines, the poster field when it can be used, and Write, Search the web and
 // Cancel. The settings give the clipboard keys of the editors (the plot and the cast), the same as
 // in the editor; the dialog reads them once and keeps no hold on the settings.
+//
+// A dialog that only describes (`Purpose::describing`, the plan window's "Describe by hand") writes
+// nothing: its first button takes the card from the fields as the answer (`described`) and closes,
+// and the NFO is written when the plan is carried out. It has no picture field and no episodes,
+// since those go to the disk at once.
 CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
-                       std::optional<shelf::Search> search, talcite::Seam<talcite::ImageProvider> images)
+                       std::optional<shelf::Search> search, talcite::Seam<talcite::ImageProvider> images, Purpose purpose)
     : Hooked<talcite::ui::Form>(Lang::instance().get("card", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     const Keys<Deed> keys = Keys<Deed>::read(settings);
@@ -508,6 +518,9 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
     kept_->on = std::move(library);
     kept_->codec = std::move(codec);
     kept_->images = std::move(images);
+    kept_->purpose = purpose;
+
+    const bool describing = purpose == Purpose::describing;
 
     if (search && !search->sources.empty()) kept_->search = std::move(search);
 
@@ -551,7 +564,8 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     // The width is up to eighty columns with a gap from the edges: the scroller wants the full
     // width, so without a limit the card would stretch across the whole screen of a wide terminal.
-    const bool picturing = kept_->images.bound() && (who.kind == shelf::Kind::movie || who.kind == shelf::Kind::album);
+    const bool picturing =
+        !describing && kept_->images.bound() && (who.kind == shelf::Kind::movie || who.kind == shelf::Kind::album);
     const std::string made_of = composition(kept_->item);
     // Below the status, for a card that searches the web, two rows for "Sources:" with addresses.
     const int below = (picturing ? 3 : 2) + (kept_->search ? 2 : 0);
@@ -608,7 +622,9 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
     spare(*this);
     keep(helpful(*this, "card"));
 
-    kept_->write = buttons().add(said.get("card", "write", "text"));
+    const char* first = describing ? "use" : "write";
+
+    kept_->write = buttons().add(said.get("card", first, "text"));
 
     std::shared_ptr<talcite::ui::Button> online;
 
@@ -625,12 +641,12 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
     // once.
     std::shared_ptr<talcite::ui::Button> listed;
 
-    if (who.kind == Kind::series) listed = buttons().add(said.get("card", "episodes", "text"));
+    if (!describing && who.kind == Kind::series) listed = buttons().add(said.get("card", "episodes", "text"));
 
     const auto cancel = buttons().add(said.get("dialog", "cancel", "text"));
 
     for (const auto& [button, branch, key] :
-         {std::tuple{kept_->write, "card", "write"}, std::tuple{online, "card", "online"}, std::tuple{filed, "card", filing},
+         {std::tuple{kept_->write, "card", first}, std::tuple{online, "card", "online"}, std::tuple{filed, "card", filing},
           std::tuple{listed, "card", "episodes"}, std::tuple{cancel, "dialog", "cancel"}}) {
         if (!button) continue;
 
@@ -797,11 +813,12 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     // Without a place for the NFO (a kind without NFO) or without an XML provider there is no
     // writing: the button is disabled, and the status line says why, so the user does not guess. A
-    // picture from a file would wait for a Write that cannot come, so its button goes dim too.
-    if (kept_->item.nfo.empty()) {
+    // picture from a file would wait for a Write that cannot come, so its button goes dim too. A
+    // dialog that only describes needs neither.
+    if (!describing && kept_->item.nfo.empty()) {
         kept_->write->enabled(false);
         kept_->status->text(said.get("card", "nowhere"));
-    } else if (!kept_->codec.bound()) {
+    } else if (!describing && !kept_->codec.bound()) {
         kept_->write->enabled(false);
         kept_->status->text(said.get("card", "unbound"));
     }
@@ -867,8 +884,27 @@ shelf::Card CardDialog::value() const {
 // Writing: the card is checked at once, on the main thread, so that an error in a field costs not a
 // single read; then the promise. Reading the existing file is inside it, not at the dialog's
 // opening: the dialog opens without the disk, and the file may have changed since the scan saw it.
+// A dialog that only describes takes the checked card as its answer and closes.
 void CardDialog::write() {
     const Lang& said = Lang::instance();
+
+    if (kept_->purpose == Purpose::describing) {
+        if (kept_->seeking) return;
+
+        try {
+            kept_->described = value();
+        } catch (const std::exception& why) {
+            kept_->status->text(why.what());
+
+            return;
+        }
+
+        const auto held = shared_from_this();
+
+        close();
+
+        return;
+    }
 
     if (busy() || kept_->drawing || kept_->item.nfo.empty() || !kept_->codec.bound()) return;
 
@@ -1014,5 +1050,9 @@ const std::string& CardDialog::status() const { return kept_->status->text(); }
 
 // The text of the sources line below the status.
 const std::string& CardDialog::whence() const { return kept_->whence->text(); }
+
+// The card the person described, when the dialog only describes; nothing before that, after Cancel,
+// and in a dialog that writes.
+const std::optional<shelf::Card>& CardDialog::described() const { return kept_->described; }
 
 }

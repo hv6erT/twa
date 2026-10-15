@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "talcite/form.hpp"
@@ -18,8 +19,13 @@ namespace twa::ui {
 
 class CandidatesDialog : public Hooked<talcite::ui::Form> {
 public:
+    struct Offer {
+        std::string text;
+        std::string about;
+    };
+
     struct Answer {
-        enum class Kind : std::uint8_t { picked, none };
+        enum class Kind : std::uint8_t { picked, none, offered };
 
         Kind kind = Kind::none;
         std::vector<shelf::Ranked> candidates;
@@ -28,7 +34,7 @@ public:
     };
 
     CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,
-                     talcite::Seam<talcite::ImageProvider> images = {});
+                     talcite::Seam<talcite::ImageProvider> images = {}, std::vector<Offer> offers = {});
 
     ~CandidatesDialog() override;
 

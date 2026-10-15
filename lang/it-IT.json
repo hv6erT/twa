@@ -1039,6 +1039,10 @@
       "text": "Scrivi",
       "key": "S"
     },
+    "use": {
+      "text": "Usa questa descrizione",
+      "key": "U"
+    },
     "trait": {
       "original": "Titolo originale",
       "tagline": "Slogan",
@@ -1072,6 +1076,7 @@
     "seeking": "Ricerca sul web…",
     "fetching": "Recupero della descrizione…",
     "sourced": "Descrizione pronta — «Scrivi» la salva.",
+    "adopted": "Descrizione pronta — «Usa questa descrizione» la prende.",
     "whence": "Fonti: {}",
     "poster": {
       "text": "Recupera la locandina",

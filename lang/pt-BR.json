@@ -1039,6 +1039,10 @@
       "text": "Gravar",
       "key": "G"
     },
+    "use": {
+      "text": "Usar esta descrição",
+      "key": "U"
+    },
     "trait": {
       "original": "Título original",
       "tagline": "Slogan",
@@ -1072,6 +1076,7 @@
     "seeking": "Buscando na web…",
     "fetching": "Obtendo a descrição…",
     "sourced": "Descrição pronta — “Gravar” a salva.",
+    "adopted": "Descrição pronta — “Usar esta descrição” a adota.",
     "whence": "Fontes: {}",
     "poster": {
       "text": "Baixar o pôster",
