@@ -17,6 +17,7 @@
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
 #include "talcite/view.hpp"
+#include "twa/store.hpp"
 
 [[nodiscard]] std::string read(const talcite::View& one, int y);
 
@@ -106,3 +107,5 @@ public:
 [[nodiscard]] talcite::Seam<talcite::Console> muted();
 
 [[nodiscard]] talcite::Seam<talcite::Clipboard> pocketed();
+
+[[nodiscard]] const twa::Store& defaults();

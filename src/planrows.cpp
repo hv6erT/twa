@@ -13,7 +13,6 @@
 #include "talcite/fs.hpp"
 #include "twa/convention.hpp"
 #include "twa/match.hpp"
-#include "twa/plandialog.hpp"
 
 #include "den.hpp"
 #include "dialogs.hpp"
@@ -152,6 +151,7 @@ const char* evidence_key(shelf::Evidence one) {
         case shelf::Evidence::folder: return "folder";
         case shelf::Evidence::nfo: return "nfo";
         case shelf::Evidence::ids: return "ids";
+        case shelf::Evidence::release: return "release";
         case shelf::Evidence::tags: return "tags";
     }
 
@@ -745,7 +745,7 @@ talcite::ui::TableRow chose_row(const Looks& looks, std::size_t item, Choice cho
 
 }
 
-// The diff rows of one plan item, built from its steps; used in the plan dialog and in the preview
+// The diff rows of one plan item, built from its steps; used in the plan window and in the preview
 // of the history dialog. The first row is the move of the item itself, the move that gives the
 // item's "from" and "to"; then the companion files, in the order of the steps. When the item is a
 // folder, the steps inside it refer to one of its two places, depending on whether they come before
@@ -986,70 +986,6 @@ std::string hitched(const std::vector<shelf::Hitch>& all, const Lang& said) {
                                                                            : "broken";
 
         made += filled(said.get("plan", "hitch", key), {one.source});
-    }
-
-    return made;
-}
-
-// The plan report as text for a file: with a thousand items the plan window is not enough to review
-// calmly what will happen. The report says the same as the window, in the same order of groups and
-// with the same sentences from `Lang`, but all at once: the item, from and to, how sure the plan is
-// and why, and every step. Steps are signs, not words (+ folder, → move, × to the trash, ✎ NFO), so
-// that the report is the same in every language and can be searched. Items in order are only
-// counted, as in the window.
-std::string reported(const shelf::Plan& plan) {
-    const Lang& said = Lang::instance();
-
-    std::string made = filled(said.get("plan", "title"), {spelled(plan.library.root.filename())}) + "\n" +
-                       talcite::fs::to_string(plan.library.root) + "\n";
-
-    const auto stepped = [](const shelf::Step& one) -> std::string {
-        if (const auto* step = std::get_if<shelf::Made>(&one)) return "+ " + spelled(step->at);
-        if (const auto* step = std::get_if<shelf::Moved>(&one)) return spelled(step->from) + " → " + spelled(step->to);
-        if (const auto* step = std::get_if<shelf::Brought>(&one)) return spelled(step->origin) + " → " + spelled(step->at);
-        if (const auto* step = std::get_if<shelf::Trashed>(&one)) return "× " + spelled(step->from);
-        if (const auto* step = std::get_if<shelf::Wrote>(&one)) return "✎ " + spelled(step->at);
-
-        return {};
-    };
-
-    const bool choosing = plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop;
-
-    for (const Group group : groups) {
-        std::vector<const shelf::Placement*> these;
-
-        for (const shelf::Placement& one : plan.placements)
-            if (grouped(one) == group) these.push_back(&one);
-
-        if (these.empty()) continue;
-
-        made += "\n" + headed(plan, group, these.size(), these.size()) + "\n" + meant(plan, group) + "\n";
-
-        if (group == Group::tidy) continue;
-
-        for (const shelf::Placement* one : these) {
-            made += "\n  " + spelled(one->from);
-
-            if (!one->to.empty() && one->to != one->from) made += " → " + spelled(one->to);
-
-            made += "\n    ";
-
-            if (const std::optional<shelf::Confidence> level = choosing ? shelf::confidence(*one) : std::nullopt)
-                made += said.get("plan", "confidence", confident(*level)) + " · ";
-
-            made += described(*one, plan, said) + "\n";
-
-            for (const shelf::Step& step : one->steps)
-                if (const std::string line = stepped(step); !line.empty()) made += "      " + line + "\n";
-        }
-    }
-
-    // The sources' problems, as the window says them, and each with the source's own words, which
-    // the window leaves out: the report is where the reason can be looked up.
-    if (!plan.hitches.empty()) {
-        made += "\n" + hitched(plan.hitches, said) + "\n";
-
-        for (const shelf::Hitch& one : plan.hitches) made += "  " + one.source + ": " + one.said + "\n";
     }
 
     return made;

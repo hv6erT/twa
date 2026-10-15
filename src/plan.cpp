@@ -724,13 +724,6 @@ Standing standing_of(const Recognition& known) {
     return Standing::doubtful;
 }
 
-// Whether the item is a film the plan cannot vouch for: recognized from a bare title, without a
-// candidate chosen.
-bool unread(const Placement& one) {
-    return !one.chosen && one.recognition && one.recognition->identity.kind == Kind::movie &&
-           one.recognition->certainty == Certainty::low;
-}
-
 // Whether the item clashes on disk. A folder moved as a whole checks its target, and the renames
 // inside it where they stand now, in the old folder: they run after the move, and an old, unrelated
 // "Heat (1995).srt" in the folder would stop the item halfway, with the video renamed and the rest
@@ -1402,10 +1395,10 @@ void faced(const stdfs::path& root, Placement& one) {
     one.steps = std::move(made);
 }
 
-// The standings of a drop. A certain item (following a candidate, or from a certain recognition)
-// goes to its place from the layout; items to confirm and unknown items go as they are into the
-// folder pointed at, until the user picks a candidate. A clash: any target already stands on disk,
-// or two items aim at the same one.
+// The standings of a drop. An approved item (`approved`) goes to its place from the layout, and is
+// certain; anything else, to confirm or unknown, goes as it is into the folder pointed at, until
+// the person says what it is. A clash: any target already stands on disk, or two items aim at the
+// same one.
 //
 // What only the disk tells (a series' episode clashes, what stands where a film goes, the files an
 // item brings as it is, whether each target stands) is asked anew for every item, or, after choices
@@ -1429,9 +1422,13 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
             one.steps.clear();
         }
 
-        // Arranged by a candidate: steps from the layout, not those of an item laid down as it is.
-        if (one.chosen && !one.steps.empty() && !one.as_is) wanted[at] = Standing::certain;
-        else if (one.recognition) wanted[at] = standing_of(*one.recognition);
+        // Approved and arranged: steps from the layout, not those of an item laid down as it is; a
+        // series may have none, when the places of all its episodes are taken, and its clashes say
+        // so below. Anything else with a recognition waits as doubtful; without one, a thing that
+        // cannot be arranged stays unknown, whatever candidate it follows.
+        if (approved(one) && (one.chosen || one.recognition) && (!one.steps.empty() || serialized(one)) && !one.as_is)
+            wanted[at] = Standing::certain;
+        else if (one.recognition) wanted[at] = Standing::doubtful;
 
         // A certain series knows the clashes of its episodes; it already has its steps from `redrawn`.
         if (wanted[at] == Standing::certain && serialized(one))
@@ -1641,16 +1638,14 @@ bool crowding(const stdfs::path& root, const Placement& one) {
 // both aim at the same place, or when its target is taken by something else. The disk tells a whole
 // folder from a loose film: an item from a folder has the folder as its source.
 //
-// Standing: without a recognition, a chosen candidate or an approval, unknown; without steps, in
-// order; in a clash, clashing; with a candidate the plan follows or an approval, certain; otherwise
-// the recognition's certainty says whether certain or to confirm. An item with doubts is at best to confirm. A copy
-// of another film (`twin`) is to confirm and takes no part in clashes. Another version of a film
-// whose folder stands (`hosted`) is to confirm too: it waits for the person's answer.
-//
-// A film recognized only weakly (a bare title, no year) is never in order by itself: its name is
-// the same as its target only because the target was made from that name, so a name the parser
-// could not read would pass as tidy without a single question to a source. Such a film is to
-// confirm, so tidying asks the sources about it.
+// Standing: nothing becomes certain or in order without approval (`approved`: by the person, kept
+// by the ledger, or an NFO with a database id). Without a recognition, a chosen candidate or an
+// approval, unknown; in a clash, clashing; approved, in order without steps and certain with them;
+// anything else is to confirm, also an item that already lies where its name would put it: the
+// name only proposes, and a name the parser misread would otherwise pass as tidy without a single
+// question. An item with doubts is at best to confirm. A copy of another film (`twin`) is to
+// confirm and takes no part in clashes. Another version of a film whose folder stands (`hosted`) is
+// to confirm too: it waits for the person's answer.
 //
 // What only the disk tells (another version standing where a film goes, a series' episode clashes,
 // whether what an item moves onto is taken) is learned anew for every item, or, after choices about
@@ -1798,17 +1793,15 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
             continue;
         }
 
-        // What the person approved settles the item: in its place it is in order, with something to
-        // do it is certain.
-        const bool assented = one.approval && one.approval->way != Approval::Way::revoked;
+        // Only what is approved settles: in its place it is in order, with something to do it is
+        // certain.
+        const bool assented = approved(one);
 
         if (!one.recognition && !one.chosen && !assented) one.standing = Standing::unknown;
-        else if (one.steps.empty())
-            one.standing = !own[at].empty() ? Standing::clashing : assented ? Standing::tidy : unread(one) ? Standing::doubtful : Standing::tidy;
+        else if (one.steps.empty()) one.standing = !own[at].empty() ? Standing::clashing : assented ? Standing::tidy : Standing::doubtful;
         else if (clashing[at]) one.standing = Standing::clashing;
         else if (one.rival) one.standing = Standing::doubtful;
-        else if (one.chosen || assented) one.standing = Standing::certain;
-        else one.standing = standing_of(*one.recognition);
+        else one.standing = assented ? Standing::certain : Standing::doubtful;
 
         if (!one.doubts.empty() && (one.standing == Standing::tidy || one.standing == Standing::certain))
             one.standing = Standing::doubtful;
@@ -2526,7 +2519,7 @@ void forget(Reckoning& kept, const stdfs::path& item) {
     kept.forgotten.push_back(item);
 }
 
-// Certain by themselves: how many items would be carried out without the plan dialog. Items in
+// Certain by themselves: how many items would be carried out without the plan window. Items in
 // order count nowhere: there is nothing to do with them.
 std::size_t certain(const Plan& plan) {
     return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(),
@@ -2534,7 +2527,7 @@ std::size_t certain(const Plan& plan) {
 }
 
 // How many items wait for the user: to confirm, clashes and unknown, since all three then go to the
-// plan dialog. Items in order do not count.
+// plan window. Items in order do not count.
 std::size_t undecided(const Plan& plan) {
     return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(), [](const Placement& one) {
         return one.standing != Standing::certain && one.standing != Standing::tidy;
@@ -2542,13 +2535,13 @@ std::size_t undecided(const Plan& plan) {
 }
 
 // How sure the plan is of what an item is, in five steps, from the strongest evidence it has. An
-// approval (`approved`), a candidate the person chose, or database ids the item carries itself,
-// leave no doubt; a candidate
-// the program chose decides by itself, so it stands high. Without a choice the name on disk speaks
-// (high with a title and a year, medium for a scene name with a year, low for a bare title), and
-// the sources can raise that: two candidates that both fit make it medium, since the item is one of
-// them. A rejection of every candidate leaves the name alone. An identical copy has nothing to be
-// sure of, and an item with neither a name nor a candidate is minimal.
+// approval (`approved`: the person's, or database ids in the item's own NFO) or a candidate the person
+// chose leaves no doubt; a candidate the program chose decides by itself, so it stands high, and so
+// does an id that a release's NFO names. Without a choice the name on disk speaks (high with a title
+// and a year, medium for a scene name with a year, low for a bare title), and the sources can raise
+// that: two candidates that both fit make it medium, since the item is one of them. A rejection of
+// every candidate leaves the name alone. An identical copy has nothing to be sure of, and an item
+// with neither a name nor a candidate is minimal.
 std::optional<Confidence> confidence(const Placement& one) {
     if (one.twin) return std::nullopt;
 
@@ -2558,17 +2551,16 @@ std::optional<Confidence> confidence(const Placement& one) {
 
     if (chosen && one.confirmed) return Confidence::full;
 
-    if (one.recognition && std::find(one.recognition->evidence.begin(), one.recognition->evidence.end(), Evidence::ids) !=
-                               one.recognition->evidence.end())
-        return Confidence::full;
-
     if (chosen) return Confidence::high;
 
     if (!one.recognition) return Confidence::minimal;
 
-    Confidence made = one.recognition->certainty == Certainty::high   ? Confidence::high
-                      : one.recognition->certainty == Certainty::fair ? Confidence::medium
-                                                                      : Confidence::low;
+    const std::vector<Evidence>& evidence = one.recognition->evidence;
+    const bool named = std::find(evidence.begin(), evidence.end(), Evidence::release) != evidence.end();
+
+    Confidence made = one.recognition->certainty == Certainty::high || named ? Confidence::high
+                      : one.recognition->certainty == Certainty::fair        ? Confidence::medium
+                                                                             : Confidence::low;
 
     if (!one.confirmed && !one.candidates.empty()) {
         const Ranked& best = one.candidates.front();

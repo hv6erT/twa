@@ -23,11 +23,12 @@
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/match.hpp"
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/shelf.hpp"
 
 #include "xml.hpp"
 
+#include "assent.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -170,7 +171,7 @@ Survey scanned(const stdfs::path& root) {
     return made;
 }
 
-// The plan as the dialog returns it: the ticked items as certain.
+// The plan as the window returns it: the ticked items as certain.
 Plan ticked(Plan plan) {
     for (Placement& one : plan.placements)
         if (one.standing != Standing::clashing && one.standing != Standing::tidy) one.standing = Standing::certain;
@@ -191,6 +192,15 @@ struct Ground {
         : root(nooked(std::string{name} + "-lib")), down(nooked(std::string{name} + "-dl")),
           on{root, Layout::jellyfin, Realm::film, true} {
         founded(on, twa::codecs::json()).get();
+    }
+
+    // The library writing no NFO, so an approval brings the files alone.
+    [[nodiscard]] Library quiet() const {
+        Library made = on;
+
+        made.described = false;
+
+        return made;
     }
 };
 
@@ -349,11 +359,11 @@ Search shown(const std::shared_ptr<Showing>& source) {
 
 struct Shown : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
-    std::shared_ptr<twa::ui::PlanDialog> window;
+    std::shared_ptr<twa::ui::ReviewDialog> window;
 
-    // Opens the plan dialog over a modal layer and renders it once at 120 by 30.
+    // Opens the plan window over a modal layer and renders it once at 120 by 30.
     explicit Shown(Plan plan, std::optional<Search> search = std::nullopt)
-        : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan), std::move(search))) {
+        : window(std::make_shared<twa::ui::ReviewDialog>(defaults(), std::move(plan), std::move(search))) {
         children().add(modals);
         (void)render({{0, 0}, {120, 30}});
         modals->open(window);
@@ -558,7 +568,8 @@ TRIAL("Series: a season pack is a season under the series from its name, and S02
 // (also without the dash a layout with a range of years wants) takes in the second season's pack
 // whole, a loose episode with subtitles into the existing season, and a special into a new season
 // zero directory. An episode already in its place does not move; a hidden file (._ from macOS) and
-// episode zero are no episodes. The year from the directory name makes the recognition certain.
+// episode zero are no episodes. The year from the directory name makes the recognition certain; the
+// series still waits for approval.
 TRIAL("Series: a series directory, a pack and loose episodes make one item") {
     const stdfs::path root = nooked("twa-seriale-plan");
 
@@ -580,7 +591,7 @@ TRIAL("Series: a series directory, a pack and loose episodes make one item") {
     const Placement* show = at(made, "Breaking Bad (2008)");
 
     same(slashed(show->to), std::string{"Breaking Bad (2008)"});
-    same(show->standing, Standing::certain);
+    same(show->standing, Standing::doubtful);
     same(show->parts.size(), std::size_t{5});
     same(show->recognition->identity.kind, Kind::series);
     same(show->recognition->identity.title, std::string{"Breaking Bad"});
@@ -710,7 +721,8 @@ TRIAL("Series: the series directory gives the title and years, without a directo
     const Plan opened = plan(film(old));
     const Placement* kept = at(opened, "Old (2008-)");
 
-    same(kept->standing, Standing::tidy);
+    same(kept->standing, Standing::doubtful);
+    ought(kept->steps.empty());
     same(slashed(kept->to), std::string{"Old (2008-)"});
 }
 
@@ -729,7 +741,7 @@ TRIAL("Series: the series directory is renamed, and the episodes go to season di
     const Placement* show = at(made, "The.Wire.2002.720p");
 
     same(slashed(show->to), std::string{"The Wire (2002)"});
-    same(show->standing, Standing::certain);
+    same(show->standing, Standing::doubtful);
     same(told(show->steps),
          std::string{"The.Wire.2002.720p -> The Wire (2002)"
                      " | The Wire (2002)/Season 2 -> The Wire (2002)/Season 02"
@@ -740,10 +752,11 @@ TRIAL("Series: the series directory is renamed, and the episodes go to season di
                      " | The Wire (2002)/Season 02/The.Wire.S02E01.mkv -> The Wire (2002)/Season 02/The Wire S02E01.mkv"});
 }
 
-// Without a year a series is certain only when it already has a directory under the layout's name,
-// since a person named it; loose episodes without a year and without a directory need confirming. The
-// year from a loose episode goes to the series, and a series directory without a year is renamed.
-TRIAL("Series: without a year only a series that already has a directory is certain") {
+// Without a year a series is recognized for sure only when it already has a directory under the
+// layout's name, since a person named it; loose episodes without a year and without a directory are
+// less sure. The year from a loose episode goes to the series, and a series directory without a year
+// is renamed. Sure or not, each waits for approval.
+TRIAL("Series: without a year only a series that already has a directory is recognized for sure") {
     const stdfs::path root = nooked("twa-seriale-pewnosc");
 
     put(root, "Lost/Lost.S01E01.mkv");
@@ -758,7 +771,8 @@ TRIAL("Series: without a year only a series that already has a directory is cert
 
     const Placement* lost = at(made, "Lost");
 
-    same(lost->standing, Standing::certain);
+    same(lost->recognition->certainty, Certainty::high);
+    same(lost->standing, Standing::doubtful);
     same(told(lost->steps), std::string{"made Lost/Season 01 | Lost/Lost.S01E01.mkv -> Lost/Season 01/Lost S01E01.mkv"
                                         " | Lost/Lost.S01E02.mkv -> Lost/Season 01/Lost S01E02.mkv"});
 
@@ -771,7 +785,8 @@ TRIAL("Series: without a year only a series that already has a directory is cert
 
     const Placement* dark = at(made, "Dark");
 
-    same(dark->standing, Standing::certain);
+    same(dark->recognition->certainty, Certainty::high);
+    same(dark->standing, Standing::doubtful);
     same(slashed(dark->to), std::string{"Dark (2017)"});
     same(told(dark->steps), std::string{"Dark -> Dark (2017)"
                                         " | made Dark (2017)/Season 01"
@@ -804,7 +819,7 @@ TRIAL("Series: a taken episode file is that episode's clash, and the rest of the
     // The same episode in two releases: the first in order goes, the second finds its place taken.
     // Subtitles whose place others hold stop the whole episode; a file in place of a season
     // directory stops its episodes.
-    same(show->standing, Standing::certain);
+    same(show->standing, Standing::doubtful);
     same(told(show->steps), std::string{"Show.2005.S01E02.1080p.mkv -> Show (2005)/Season 01/Show S01E02.mkv"
                                         " | Show.2005.S01E03.1080p.mkv -> Show (2005)/Season 01/Show S01E03.mkv"});
     same(made.clashes.size(), std::size_t{4});
@@ -911,7 +926,7 @@ TRIAL("Series: an existing directory with the layout's name takes in the series"
 
     const Placement* show = at(made, "Show.2005.720p");
 
-    same(show->standing, Standing::certain);
+    same(show->standing, Standing::doubtful);
     same(slashed(show->to), std::string{"Show (2005)"});
     same(told(show->steps), std::string{"Show.2005.720p/Season 2 -> Show (2005)/Season 02"
                                         " | made Show (2005)/Season 01"
@@ -927,7 +942,7 @@ TRIAL("Series: an existing directory with the layout's name takes in the series"
     const Plan alone = plan(film(loose, Layout::kodi));
     const Placement* episode = at(alone, "Show.2005.S01E01.mkv");
 
-    same(episode->standing, Standing::certain);
+    same(episode->standing, Standing::doubtful);
     same(told(episode->steps), std::string{"made Show (2005)/Season 01 | Show.2005.S01E01.mkv -> Show (2005)/Season 01/Show S01E01.mkv"});
 }
 
@@ -1012,7 +1027,7 @@ TRIAL("Series: execution and undo come back byte for byte") {
 
     const Survey after = scanned(root);
 
-    same(plan(film(root)).placements.front().standing, Standing::tidy);
+    ought(plan(film(root)).placements.front().steps.empty());
 
     const Plan back = reversed(history, entry).get();
 
@@ -1057,10 +1072,11 @@ TRIAL("Series: matching does not ask film sources about a series and does not ca
     ought(source->episodes(Candidate{}, 1, Tongue{}).get().empty());
 }
 
-// The plan dialog says of a series how many episodes it carries and how many stay put because their
-// place is taken. A series whose directory is already in place starts with that directory's row,
-// with the episodes below it.
-TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
+// The plan window says of a series, in the pane, how many episodes it carries and how many stay put
+// because their place is taken, before anyone approves it. A series without clashes does not mention
+// them, even when a film clashes in the plan, and a series from which nothing goes says the same
+// sentence, not "target taken".
+TRIAL("Series: the plan window tells of the series' episodes and clashes") {
     const stdfs::path root = nooked("twa-seriale-okno");
 
     put(root, "Show (2005)/Season 01/Show S01E01.mkv");
@@ -1071,15 +1087,10 @@ TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "Ready (1)"));
-    ought(anywhere(seen, native("[x] Show (2005)/")));
-    ought(pressed(stage, talcite::ui::Code::right));
-    ought(anywhere(stage.seen(), "Show.2005.S01E02.1080p.mkv"));
-    ought(anywhere(stage.seen(), native("Show (2005)/Season 01/Show S01E02.mkv")));
+    ought(anywhere(seen, "To approve (1) · ticked 0"));
+    ought(anywhere(seen, native("[ ] Show (2005)/")));
     ought(anywhere(seen, "Show (2005) · recognized from the folder name · 3 episodes · stay put, their target is taken: 1"));
 
-    // A series without clashes does not mention them, even when a film clashes in the plan. A series
-    // from which nothing goes says the same sentence, not "target taken".
     const stdfs::path other = nooked("twa-seriale-okno-czysto");
 
     put(other, "Show.2005.S01E01.mkv");
@@ -1089,7 +1100,8 @@ TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
 
     Shown clean{plan(film(other))};
 
-    ought(anywhere(clean.seen(), "Target taken (2)"));
+    ought(anywhere(clean.seen(), "target taken"));
+    ought(pressed(clean, talcite::ui::Code::end));
     ought(anywhere(clean.seen(), "Show (2005) · recognized from the file name · 2 episodes"));
     ought(!anywhere(clean.seen(), "stay put"));
 
@@ -1105,9 +1117,9 @@ TRIAL("Series: the plan dialog tells of the series' episodes and clashes") {
 
 // --- Drop in -------------------------------------------------------------------------------------
 
-// A season pack dropped onto a library that already has the series adds its episodes to the series'
-// season directory, though the pack does not know the year and the directory does. The pack's litter
-// stays among the downloads.
+// A season pack dropped onto a library that already has the series adds its episodes, approved, to
+// the series' season directory, though the pack does not know the year and the directory does. The
+// pack's litter stays among the downloads.
 TRIAL("Series: a dropped pack adds episodes to a series that already exists") {
     const Ground ground{"twa-seriale-wrzut-paczka"};
 
@@ -1119,7 +1131,7 @@ TRIAL("Series: a dropped pack adds episodes to a series that already exists") {
     put(pack, "Show.S01E02.720p.en.srt");
     put(pack, "RARBG.txt");
 
-    const Plan made = dropped(ground.on, {pack}, ground.root, false, coded()).get();
+    const Plan made = approving(dropped(ground.quiet(), {pack}, ground.root, false, coded()).get());
 
     same(made.placements.size(), std::size_t{1});
 
@@ -1157,9 +1169,9 @@ TRIAL("Series: dropping in after a candidate fills in the brought tvshow.nfo") {
     ought(steps.find("nfo Firefly (2002-2003)/Season 01/Firefly S01E01 - Serenity.nfo") != std::string::npos);
 }
 
-// A series directory and a loose episode dropped together are one item: the directories are
-// created, the episodes go to the seasons, and the series directory brings its own files and those
-// of its seasons. Execution with F6 moves them, and undo puts the brought files in the trash.
+// A series directory and a loose episode dropped together are one item: approved, the directories
+// are created, the episodes go to the seasons, and the series directory brings its own files and
+// those of its seasons. Execution with F6 moves them, and undo puts the brought files in the trash.
 TRIAL("Series: a dropped series directory with a loose episode is one item") {
     const Ground ground{"twa-seriale-wrzut-katalog"};
 
@@ -1172,7 +1184,7 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
     const stdfs::path loose = put(ground.down, "Firefly.S01E02.mkv", "drugi");
 
     const Survey before = scanned(ground.root);
-    const Plan made = dropped(ground.on, {home, loose}, ground.root, true, coded()).get();
+    const Plan made = approving(dropped(ground.quiet(), {home, loose}, ground.root, true, coded()).get());
 
     same(made.placements.size(), std::size_t{1});
 
@@ -1203,7 +1215,7 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
 }
 
 // Dropping in a series without a year that the library does not have needs confirming: each thing
-// goes as it is, separately. An episode whose place is taken in a certain series goes into the
+// goes as it is, separately. An episode whose place is taken in an approved series goes into the
 // clashes, and the rest goes.
 TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into the clashes") {
     const Ground ground{"twa-seriale-wrzut-niepewne"};
@@ -1226,7 +1238,7 @@ TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into th
     const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv");
     const stdfs::path free = put(ground.down, "Show.2005.S01E03.mkv");
 
-    const Plan clashing = dropped(ground.on, {taken, free}, ground.root, false, coded()).get();
+    const Plan clashing = approving(dropped(ground.quiet(), {taken, free}, ground.root, false, coded()).get());
 
     same(clashing.placements.size(), std::size_t{1});
     same(clashing.placements.front().standing, Standing::certain);
@@ -1236,7 +1248,7 @@ TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into th
     ought(clashing.clashes.front().from == std::vector<stdfs::path>{taken});
 }
 
-// Details of dropping in: two releases of the same episode, where the first goes and the second
+// Details of dropping in, approved: two releases of the same episode, where the first goes and the second
 // finds its place taken; subtitles with a taken place stop the episode; so does a file in place of
 // the season directory. A series directory brings its files, but not hidden ones, not those already
 // in the library, and not an episode from its own root a second time; of two first-season
@@ -1256,7 +1268,7 @@ TRIAL("Series: details of dropping in") {
 
     const stdfs::path third = put(ground.down, "Show.2005.S03E01.mkv");
 
-    const Plan made = dropped(ground.on, {first, second, subtitled, third}, ground.root, false, coded()).get();
+    const Plan made = approving(dropped(ground.quiet(), {first, second, subtitled, third}, ground.root, false, coded()).get());
 
     same(made.placements.size(), std::size_t{1});
     same(told(made.placements.front().steps, ground.down),
@@ -1274,24 +1286,25 @@ TRIAL("Series: details of dropping in") {
     put(home, "S01/folder.jpg", "pierwszy");
     put(home, "Season 1/folder.jpg", "drugi");
 
-    const Plan folder = dropped(ground.on, {home}, ground.root, false, coded()).get();
+    const Plan folder = approving(dropped(ground.quiet(), {home}, ground.root, false, coded()).get());
 
     same(told(folder.placements.front().steps, ground.down),
          std::string{"@/Show (2005)/Show.S01E06.mkv => Show (2005)/Season 01/Show S01E06.mkv"
                      " | @/Show (2005)/S01/folder.jpg => Show (2005)/Season 01/folder.jpg"});
 }
 
-// A drop from which nothing will arrive, because every episode's place is taken, is a clash. An
-// uncertain series goes as it is and collects no episode clashes. A series in the library is an
-// anchor only when it is a series under the layout's name: a film of the same title is not, and
-// neither is a messy series directory. A pack without coded episodes is no series.
+// An approved drop from which nothing will arrive, because every episode's place is taken, is a
+// clash. A series nobody approved goes as it is and collects no episode clashes. A series in the
+// library is an anchor only when it is a series under the layout's name: a film of the same title is
+// not, so its folder is a taken target, and neither is a messy series directory, which lends no
+// year. A pack without coded episodes is no series.
 TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes") {
     const Ground ground{"twa-seriale-wrzut-kotwice"};
 
     put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv");
 
     const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv");
-    const Plan blocked = dropped(ground.on, {taken}, ground.root, false, coded()).get();
+    const Plan blocked = approving(dropped(ground.quiet(), {taken}, ground.root, false, coded()).get());
 
     same(blocked.placements.front().standing, Standing::clashing);
 
@@ -1309,7 +1322,7 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     put(ground.root, "Breaking.Bad.2008.720p/Breaking.Bad.S01E01.mkv");
 
     const stdfs::path fargo = put(ground.down, "Fargo.2014.S01E01.mkv");
-    const Plan movie = dropped(ground.on, {fargo}, ground.root, false, coded()).get();
+    const Plan movie = approving(dropped(ground.quiet(), {fargo}, ground.root, false, coded()).get());
 
     same(movie.placements.front().recognition->identity.kind, Kind::series);
     same(movie.placements.front().standing, Standing::clashing);
@@ -1318,6 +1331,7 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     const Plan unkempt = dropped(ground.on, {bad}, ground.root, false, coded()).get();
 
     same(unkempt.placements.front().standing, Standing::doubtful);
+    ought(!unkempt.placements.front().recognition->identity.years.from.has_value());
 
     const stdfs::path extras = ground.down / "Quux.S01.Extras";
 
@@ -1368,7 +1382,8 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
                                " | nfo Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Episode 2x1.nfo"
                                " | nfo Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E03 - Own Title.nfo";
 
-    same(one.standing, Standing::certain);
+    same(one.chosen, std::optional<std::size_t>{0});
+    same(one.standing, Standing::doubtful);
     same(slashed(one.to), std::string{"Breaking Bad (2008-2013)"});
     same(told(one.steps), wanted);
     same(source->sought.load(), 1);
@@ -1460,9 +1475,9 @@ TRIAL("Series: a refusal of details is a hitch, and the episode titles come anyw
     same(source->detailed.load(), 2);
 }
 
-// Picking a candidate in the plan dialog also takes the years and episode titles from the source,
-// before the dialog shows the plan.
-TRIAL("Series: picking a candidate in the dialog gives the episode titles") {
+// Picking a candidate in the plan window also takes the years and episode titles from the source,
+// before the window shows the plan; the pane counts the series' NFO files instead of listing them.
+TRIAL("Series: picking a candidate in the window gives the episode titles") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-seriale-zrodlo-okno");
@@ -1478,10 +1493,13 @@ TRIAL("Series: picking a candidate in the dialog gives the episode titles") {
 
     Shown stage{made, shown(source)};
 
-    // The series waits with its candidates open under it; the first is taken.
-    ought(pressed(stage, talcite::ui::Code::down));
+    // The window asks the source again in the background; then Enter offers its candidates, and the
+    // first is taken.
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "asking the sources") && !anywhere(stage.seen(), "computing"); }));
     ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To decide: 0 of 1"); }));
+    ought(anywhere(stage.seen(), "Describe it by hand…"));
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "· decided") && !anywhere(stage.seen(), "computing"); }));
 
     same(told(stage.window->plan().placements.front().steps),
          std::string{"made Fargo (2008-2013) | made Fargo (2008-2013)/Season 01"
@@ -1489,7 +1507,6 @@ TRIAL("Series: picking a candidate in the dialog gives the episode titles") {
                      " | nfo Fargo (2008-2013)/tvshow.nfo | nfo Fargo (2008-2013)/Season 01/season.nfo"
                      " | nfo Fargo (2008-2013)/Season 01/Fargo S01E01 - Episode 1x1.nfo"});
 
-    // The pane reports a series' NFO files as counts instead of listing every file.
     ought(anywhere(stage.seen(), "NFO new: 3, filled in: 0"));
     ought(!anywhere(stage.seen(), "new NFO: tvshow.nfo"));
 }

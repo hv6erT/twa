@@ -234,14 +234,16 @@ TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
     ought(before.find("gone.mkv") != std::string::npos);
 
     same(made.placements.size(), std::size_t{1});
-    same(made.placements.front().standing, Standing::certain);
+    same(made.placements.front().chosen, std::optional<std::size_t>{0});
     same(made.placements.front().candidates.front().candidate.card.identity.title, std::string{"Gorączka"});
 }
 
 // The panel in a library root: "…" next to the items while the lens is working, then the marks (in
-// order, certain, to confirm), the title of the candidate from the cache in the configured language,
-// and a status line saying where a certain item will go and how many candidates are waiting; the
-// title column does not count them. The source hears no question.
+// order and certain for what an NFO with database ids approves, to confirm for the rest), the title
+// of the candidate from the cache in the configured language, and a status line saying where a
+// certain item will go and how many candidates are waiting; the title column does not count them.
+// A candidate from the cache only proposes, so its item waits for approval too. The source hears no
+// question.
 TRIAL("Lens: the panel in a library root shows marks, the candidate title and the status line") {
     talcite::Loop loop;
 
@@ -250,7 +252,9 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
     const stdfs::path root = nooked("twa-soczewka-panel");
 
     put(root, "Heat (1995)/Heat (1995).mkv");
+    put(root, "Heat (1995)/Heat (1995).nfo", "<movie><title>Heat</title><uniqueid type=\"tmdb\">949</uniqueid></movie>");
     put(root, "Alien (1979).mkv");
+    put(root, "Alien (1979).nfo", "<movie><title>Alien</title><uniqueid type=\"tmdb\">348</uniqueid></movie>");
     put(root, "solaris.mkv");
     put(root, "matrix.mkv");
 
@@ -279,7 +283,7 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
     same(left.judgment(root / "Heat (1995)")->standing, Standing::tidy);
     same(left.judgment(root / "Alien (1979).mkv")->standing, Standing::certain);
     same(left.judgment(root / "solaris.mkv")->standing, Standing::doubtful);
-    same(left.judgment(root / "matrix.mkv")->standing, Standing::certain);
+    same(left.judgment(root / "matrix.mkv")->standing, Standing::doubtful);
 
     ought(line_with(seen, "/Heat (1995)").find(sign(left, "tidy")) != std::string::npos);
     ought(line_with(seen, "Alien (1979).mkv").find(sign(left, "certain")) != std::string::npos);
@@ -298,7 +302,7 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
     stand(one, root / "matrix.mkv");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "→ The Matrix (1999)"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "doubtful") + " candidates: 1; Alt+T to choose"));
 
     // A refresh computes everything again, and the old marks stay until the new ones arrive.
     put(root, "Obcy.mkv");
@@ -447,8 +451,8 @@ TRIAL("Lens: only in a library root, and leaving cancels the work") {
 
 }
 
-// A music library has a lens too: the artist's row takes the state of its album, which goes under the
-// name the layout gives it.
+// A music library has a lens too: the artist's row takes the state of its album, which waits for
+// approval, since only its folder names it.
 TRIAL("Lens: a music library has marks, and an artist folder takes the state of its album") {
     talcite::Loop loop;
 
@@ -471,7 +475,7 @@ TRIAL("Lens: a music library has marks, and an artist folder takes the state of 
 
     ought(band != nullptr);
 
-    if (band != nullptr) same(band->standing, Standing::certain);
+    if (band != nullptr) same(band->standing, Standing::doubtful);
 }
 
 // The cheap test for a proposal: three things that look like a film, either a video or a folder with a
@@ -675,7 +679,7 @@ TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
     ought(turned(loop, *one.left(), made));
     ought(awaited(loop, [&made] { return stdfs::exists(made / ".twa" / "library.json"); }));
     ought(judged(loop, *one.left(), made / "Alien (1979).mkv"));
-    same(one.left()->judgment(made / "Alien (1979).mkv")->standing, Standing::certain);
+    same(one.left()->judgment(made / "Alien (1979).mkv")->standing, Standing::doubtful);
     ought(one.hint()->text().empty());
 
     ought(awaited(loop, [&settings] {

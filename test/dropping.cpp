@@ -26,7 +26,7 @@
 #include "twa/historydialog.hpp"
 #include "twa/order.hpp"
 #include "twa/panels.hpp"
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/source.hpp"
@@ -35,6 +35,7 @@
 #include "libraries.hpp"
 #include "xml.hpp"
 
+#include "assent.hpp"
 #include "drafts.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
@@ -93,6 +94,15 @@ struct Ground {
         : root(nooked(std::string{name} + "-lib")), down(nooked(std::string{name} + "-dl")),
           on{root, Layout::jellyfin, Realm::film, true} {
         founded(on, twa::codecs::json()).get();
+    }
+
+    // The library writing no NFO, so an approval brings the files alone.
+    [[nodiscard]] Library quiet() const {
+        Library made = on;
+
+        made.described = false;
+
+        return made;
     }
 };
 
@@ -210,16 +220,16 @@ bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& u
 
 }
 
-// A film with a proper name is certain and goes to its place in the layout: the folder is made, the
-// video and subtitles come under new names. The plan remembers where it was pointed and whether it is
-// F6.
+// A film with a proper name, approved, is certain and goes to its place in the layout: the folder is
+// made, the video and subtitles come under new names. The plan remembers where it was pointed and
+// whether it is F6.
 TRIAL("Drop in: a well-named film goes to its place in the layout, with subtitles") {
     const Ground ground{"twa-wrzut-uklad"};
 
     const stdfs::path video = put(ground.down, "Heat (1995).mkv");
     const stdfs::path subs = put(ground.down, "Heat (1995).pl.srt");
 
-    const Plan plan = dropped(ground.on, {video}, ground.root, true, coded()).get();
+    const Plan plan = approving(dropped(ground.quiet(), {video}, ground.root, true, coded()).get());
 
     ought(plan.cause == Cause::drop);
     ought(plan.moving);
@@ -240,14 +250,15 @@ TRIAL("Drop in: a well-named film goes to its place in the layout, with subtitle
     same(one.content, video);
 }
 
-// The room for a drop-in: what is copied counts, a move within one volume is a rename and takes no
-// room, and the free space must cover the files with `kept` bytes to spare.
+// The room for a drop-in, of the plan the window hands back: what is copied counts, a move within one
+// volume is a rename and takes no room, and the free space must cover the files with `kept` bytes to
+// spare.
 TRIAL("Drop in: the room counts copies, not a move within the volume, and the space to keep") {
     const Ground ground{"twa-wrzut-miejsce"};
 
     const stdfs::path video = put(ground.down, "Heat (1995).mkv", std::string(4096, 'x'));
 
-    const Plan copied = dropped(ground.on, {video}, ground.root, false, coded()).get();
+    const Plan copied = ticked(dropped(ground.on, {video}, ground.root, false, coded()).get());
 
     ought(!roomed(copied, 0).get().has_value());
 
@@ -256,13 +267,13 @@ TRIAL("Drop in: the room counts copies, not a move within the volume, and the sp
     ought(short_of.has_value());
     same(short_of ? short_of->needed : 0, std::uintmax_t{4096});
 
-    const Plan moved = dropped(ground.on, {video}, ground.root, true, coded()).get();
+    const Plan moved = ticked(dropped(ground.on, {video}, ground.root, true, coded()).get());
 
     ought(!roomed(moved, std::uintmax_t{1} << 62).get().has_value());
 }
 
-// A folder with one film goes whole, but file by file: the video and its companions under the name
-// from the layout, the rest under their own, and a subfolder is made before its files.
+// A folder with one film, approved, goes whole, but file by file: the video and its companions under
+// the name from the layout, the rest under their own, and a subfolder is made before its files.
 TRIAL("Drop in: a folder with one film comes file by file, a subfolder before its files") {
     const Ground ground{"twa-wrzut-katalog"};
 
@@ -272,7 +283,7 @@ TRIAL("Drop in: a folder with one film comes file by file, a subfolder before it
     const stdfs::path inner = put(folder, "Subs/en.srt");
     const stdfs::path cover = put(folder, "cover.jpg");
 
-    const Plan plan = dropped(ground.on, {folder}, ground.root, false, coded()).get();
+    const Plan plan = approving(dropped(ground.quiet(), {folder}, ground.root, false, coded()).get());
 
     const Placement& one = from(plan, folder);
 
@@ -291,7 +302,7 @@ TRIAL("Drop in: a folder with one film comes file by file, a subfolder before it
     same(one.content, video);
 }
 
-// A folder with discs in subfolders: parts named ` - partN` in the film folder from the layout, a
+// A folder with discs in subfolders, approved: parts named ` - partN` in the film folder from the layout, a
 // disc's subtitles with it, the cover on top in its place, a sample in its own subfolder, and a disc
 // whose files all moved out leaves no empty folder.
 TRIAL("Drop in: discs CD1 and CD2 become parts of the film") {
@@ -304,7 +315,7 @@ TRIAL("Drop in: discs CD1 and CD2 become parts of the film") {
     const stdfs::path sample = put(folder, "CD2/proba.txt");
     const stdfs::path cover = put(folder, "folder.jpg");
 
-    const Plan plan = dropped(ground.on, {folder}, ground.root, false, coded()).get();
+    const Plan plan = approving(dropped(ground.quiet(), {folder}, ground.root, false, coded()).get());
 
     const Placement& one = from(plan, folder);
 
@@ -396,8 +407,8 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
     same(series.placements.front().to, pathed("Serial"));
 }
 
-// A clash: the target from the layout already exists, or two things aim at the same place; both
-// items clash and each has its own record.
+// A clash: the target from the layout of an approved film already exists, or two things aim at the
+// same place; both items clash and each has its own record.
 TRIAL("Drop in: a taken target and two identical targets are clashes") {
     const Ground ground{"twa-wrzut-kolizja"};
 
@@ -409,7 +420,7 @@ TRIAL("Drop in: a taken target and two identical targets are clashes") {
     const stdfs::path one = put(ground.down, "a/x.txt");
     const stdfs::path two = put(ground.down, "b/x.txt");
 
-    const Plan plan = dropped(ground.on, {video, one, two}, ground.root, false, coded()).get();
+    const Plan plan = approving(dropped(ground.quiet(), {video, one, two}, ground.root, false, coded()).get());
 
     ought(from(plan, video).standing == Standing::clashing);
     ought(from(plan, one).standing == Standing::clashing);
@@ -471,7 +482,7 @@ TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is")
     same(kept.placements.front().steps, (std::vector<Step>{Brought{notes, pathed("notes.txt"), false}}));
 }
 
-// The same film dropped a second time, after it was put in place: the files hold the same bytes as
+// The same film dropped a second time, approved, after it was put in place: the files hold the same bytes as
 // those in the library, so the film is already there and nothing happens to it, not even when moving,
 // since the program deletes nothing on its own. A subtitle the library lacks still comes, alone,
 // into the folder that already stands.
@@ -481,12 +492,12 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
     put(ground.down, "Heat (1995).mkv", "wideo");
     put(ground.down, "Heat (1995).pl.srt", "napisy");
 
-    const Plan first = ticked(dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).get());
+    const Plan first = ticked(approving(dropped(ground.quiet(), {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).get()));
 
     ought(carried(chronicle(ground.root), first, {}, coded()).get().has_value());
     ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
 
-    const Plan again = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, true, coded()).get();
+    const Plan again = approving(dropped(ground.quiet(), {ground.down / "Heat (1995).mkv"}, ground.root, true, coded()).get());
     const Placement& same_one = again.placements.front();
 
     ought(same_one.standing == Standing::tidy);
@@ -497,7 +508,7 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
     // A new subtitle beside it: only that one comes, and the folder is not made again.
     const stdfs::path english = put(ground.down, "Heat (1995).en.srt", "angielskie");
 
-    const Plan more = dropped(ground.on, {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).get();
+    const Plan more = approving(dropped(ground.quiet(), {ground.down / "Heat (1995).mkv"}, ground.root, false, coded()).get());
     const Placement& added = more.placements.front();
 
     ought(added.standing == Standing::certain);
@@ -512,7 +523,7 @@ TRIAL("Drop in: the same film dropped again is already there, and only what is n
 
 // A film the library holds somewhere else byte for byte (not tidied yet, in another folder) does
 // not come in a second time: the item is in order, shows where the copy lies, and nothing of it is
-// carried out. A file of the same size with other bytes is no copy and comes as usual.
+// carried out. A file of the same size with other bytes is no copy and comes as usual, approved.
 TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, another of its size does") {
     const Ground ground{"twa-wrzut-blizniak"};
 
@@ -522,7 +533,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
     const stdfs::path heat = put(ground.down, "Heat (1995).mkv", std::string(1u << 20, 'h'));
     const stdfs::path alien = put(ground.down, "Alien (1979).mkv", std::string(1u << 20, 'a'));
 
-    const Plan plan = dropped(ground.on, {heat, alien}, ground.root, false, coded()).get();
+    const Plan plan = approving(dropped(ground.quiet(), {heat, alien}, ground.root, false, coded()).get());
 
     const Placement& twin = from(plan, heat);
 
@@ -537,7 +548,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
     same(other.standing, Standing::certain);
     ought(plan.clashes.empty());
 
-    // The window lists it in a group of its own, with where the copy stands, without a box.
+    // The window says in its row where the copy stands, and it cannot be ticked.
     talcite::Loop loop;
     talcite::ui::Root top;
 
@@ -547,14 +558,13 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
 
     (void)top.render({{0, 0}, {100, 40}});
 
-    modals->open(std::make_shared<twa::ui::PlanDialog>(plan));
+    modals->open(std::make_shared<twa::ui::ReviewDialog>(defaults(), plan));
 
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(seen, "Already in the library (1)"));
-    ought(anywhere(seen, native("Heat (1995).mkv")));
-    ought(anywhere(seen, native("already there: Nieposortowane/heat.mkv")));
-    ought(!anywhere(seen, "[ ] Heat (1995).mkv") && !anywhere(seen, "[x] Heat (1995).mkv"));
+    ought(anywhere(seen, "To bring in (2) · ticked 1"));
+    ought(anywhere(seen, "[ ] Heat (1995).mkv"));
+    ought(anywhere(seen, native("copy of Nieposortowane/heat.mkv")));
     ought(anywhere(seen, "Drop in 1"));
 
     modals->close();
@@ -641,11 +651,11 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
     same(inside(fresh.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
 }
 
-// In the window another version waits for a decision, unticked, so that nothing happens to the old
-// file unless the person says so; its choices stand in the list under it. "In place of the old one"
-// computes the plan anew with the old file to the trash and ticks it, "skip" unticks it, and
-// "beside the old one" places it under a label from its name.
-TRIAL("Drop in: another version waits in the list, and its choices place it or skip it") {
+// In the window another version waits for an answer, unticked, so that nothing happens to the old
+// file unless the person says so, even when what it is was decided before the window. Enter asks
+// what to do with it: "Replace" computes the plan anew with the old file to the trash and ticks it,
+// "Skip" unticks it, and "Add beside" places it under a label from its name.
+TRIAL("Drop in: another version waits for an answer, which places it or skips it") {
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-wersja-okno"};
@@ -665,55 +675,60 @@ TRIAL("Drop in: another version waits in the list, and its choices place it or s
     top.children().add(modals);
     (void)top.render({{0, 0}, {120, 40}});
 
-    const auto window = std::make_shared<twa::ui::PlanDialog>(chosen(plan, 0, 0).get());
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), chosen(plan, 0, 0).get());
 
     modals->open(window);
 
     const talcite::View seen = top.render({{0, 0}, {120, 40}});
 
-    ought(anywhere(seen, "To decide: 1 of 1"));
+    ought(anywhere(seen, "To bring in (1) · ticked 0"));
     ought(anywhere(seen, "[ ] heat.1995.1080p.mkv"));
     ought(anywhere(seen, "another version is in the library"));
-    ought(anywhere(seen, "○ beside the old one"));
-    ought(anywhere(seen, "○ in place of the old one"));
-    ought(anywhere(seen, "● skip"));
-    ought(anywhere(seen, "stays outside the library"));
-    ought(anywhere(seen, "Drop in 0 · 1 waiting"));
+    ought(anywhere(seen, "Drop in 0"));
 
-    talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
-    talcite::ui::KeyEvent up{talcite::ui::Key{talcite::ui::Code::up}};
-    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+    const auto answered = [&top, &modals](const std::string& with) {
+        talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+        ought(top.dispatch(enter));
+        ought(anywhere(top.render({{0, 0}, {120, 40}}), "Another version of this film is already in the library"));
+
+        talcite::ui::Button* one = button(*modals->current(), with);
+
+        ought(one != nullptr);
+
+        if (one != nullptr) one->pick();
+    };
 
     // In place of the old one: the plan comes back from the pool with the old file to the trash.
-    ought(top.dispatch(down));
-    ought(top.dispatch(down));
-    ought(top.dispatch(enter));
+    answered("Replace");
+
     ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::replace; }));
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
     ought(has(window->plan().placements.front().steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
 
     const talcite::View instead = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(instead, native("In place of Heat (1995)/Heat (1995).mkv, the old one to the trash")));
     ought(anywhere(instead, "[x] heat.1995.1080p.mkv"));
-    ought(anywhere(instead, "● in place of the old one"));
-    ought(anywhere(instead, "To decide: 0 of 1"));
+    ought(anywhere(instead, "in place of the old one"));
+    ought(anywhere(instead, "To bring in (1) · ticked 1"));
 
     // Skip: the item stays in the plan unticked, so nothing happens to it.
-    ought(top.dispatch(down));
-    ought(top.dispatch(enter));
+    answered("Skip");
+
     ought(anywhere(top.render({{0, 0}, {120, 40}}), "[ ] heat.1995.1080p.mkv"));
 
     // Beside the old one, under a label from its name.
-    ought(top.dispatch(up));
-    ought(top.dispatch(up));
-    ought(top.dispatch(enter));
+    answered("Add beside");
+
     ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::version; }));
-    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "beside the old one, as Heat (1995) - 1080p.mkv"); }));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "Beside Heat (1995)"); }));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "as Heat (1995) - 1080p.mkv"));
     ought(anywhere(top.render({{0, 0}, {120, 40}}), "[x] heat.1995.1080p.mkv"));
 }
 
-// F6: files move one by one, the record has them as `Brought` with `moved` (also when read back from
-// disk), and the empty source folder goes. F5 leaves the source.
+// F6: the approved files move one by one, the record has them as `Brought` with `moved` (also when
+// read back from disk), and the empty source folder goes. F5 leaves the source.
 TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the source") {
     const Ground ground{"twa-wrzut-f6"};
 
@@ -722,7 +737,7 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
 
     put(folder, "Subs/en.srt", "napisy");
 
-    const Plan plan = ticked(dropped(ground.on, {folder}, ground.root, true, coded()).get());
+    const Plan plan = ticked(approving(dropped(ground.quiet(), {folder}, ground.root, true, coded()).get()));
 
     const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).get();
 
@@ -740,7 +755,7 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
 
     const stdfs::path kept = put(ground.down, "Heat (1995).mkv", "kopia");
 
-    const Plan copy = ticked(dropped(ground.on, {kept}, ground.root, false, coded()).get());
+    const Plan copy = ticked(approving(dropped(ground.quiet(), {kept}, ground.root, false, coded()).get()));
 
     ought(carried(chronicle(ground.root), copy, {}, coded()).get().has_value());
     same(inside(kept), std::string{"kopia"});
@@ -786,7 +801,7 @@ TRIAL("Drop in: undo puts what was brought into the trash, the source after F5 s
     const stdfs::path video = put(ground.down, "Heat (1995).mkv", "wideo");
     const stdfs::path subs = put(ground.down, "Heat (1995).srt", "napisy");
 
-    const Plan plan = ticked(dropped(ground.on, {video}, ground.root, false, coded()).get());
+    const Plan plan = ticked(approving(dropped(ground.quiet(), {video}, ground.root, false, coded()).get()));
 
     const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).get();
 
@@ -877,9 +892,11 @@ TRIAL("Drop in: the history window shows the brought files") {
     ought(anywhere(seen, native("Heat (1995)/Heat (1995).mkv")));
 }
 
-// F5 into a library opens a drop in instead of a plain copy; "Drop in" copies to the place from the
-// layout, a message tells the result, and the source panel is read again without marks.
-TRIAL("Drop in: F5 into a library opens the plan, Drop in puts the film in place") {
+// F5 into a library opens a drop in instead of a plain copy. A film nobody has said anything about
+// is ticked to come in as it is; Enter and Keep the guess put it in its place from the layout with an
+// NFO. "Drop in" carries it out, the window tells the result, and the source panel is read again
+// without marks.
+TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in place") {
     twa::Settings settings;
 
     // Certain items going without a plan apply to Alt+U only; a drop in shows the plan even then.
@@ -906,22 +923,36 @@ TRIAL("Drop in: F5 into a library opens the plan, Drop in puts the film in place
     same(one.left()->marked().size(), std::size_t{1});
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Drop into:"));
-    ought(anywhere(plan, "In place (1)"));
+    ought(anywhere(plan, "To bring in (1) · ticked 1"));
     ought(anywhere(plan, "[x] Heat (1995).mkv"));
+    ought(anywhere(plan, "lands as it is"));
     ought(button(*one.modals()->current(), "Plain copy") != nullptr);
+
+    // Enter, then Keep the guess: the film goes to its place.
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Keep the guess: Heat (1995)"));
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "· decided") && !anywhere(seen, "computing");
+    }));
 
     // The plan window itself tells the result once the work is done.
     ought(pressed(one, U'd'));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "═ Drop into:"));
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+    ought(there(ground.root / "Heat (1995)" / "Heat (1995).nfo"));
     same(inside(video), std::string{"wideo"});
     ought(awaited(loop, [&one] { return one.left()->marked().empty(); }));
 
@@ -960,7 +991,7 @@ TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first")
     ought(pressed(one, talcite::ui::Code::f5));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), said));
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     one.modals()->close();
     settled(loop);
@@ -1018,7 +1049,7 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
         ought(pressed(one, talcite::ui::Code::f5));
         ought(pressed(one, talcite::ui::Code::enter));
         ought(awaited(loop, [&ground] { return there(ground.root / "Heat (1995).mkv"); }));
-        ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+        ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) == nullptr);
 
         settled(loop);
     }
@@ -1047,7 +1078,7 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
         typed(one, "/Inna nazwa.mkv");
         ought(pressed(one, talcite::ui::Code::enter));
         ought(awaited(loop, [&ground] { return there(ground.root / "Inna nazwa.mkv"); }));
-        ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+        ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) == nullptr);
 
         settled(loop);
     }
@@ -1075,7 +1106,7 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
         ought(pressed(one, talcite::ui::Code::f5));
         ought(pressed(one, talcite::ui::Code::enter));
         ought(awaited(loop, [&ground] { return there(ground.root / "Sub" / "Inna nazwa.mkv"); }));
-        ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+        ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) == nullptr);
 
         settled(loop);
     }
@@ -1101,7 +1132,7 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
         ought(pressed(one, talcite::ui::Code::f5));
         ought(pressed(one, talcite::ui::Code::enter));
         ought(awaited(loop, [&books] { return there(books / "Heat (1995).mkv"); }));
-        ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+        ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) == nullptr);
 
         settled(loop);
     }
@@ -1121,7 +1152,7 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(pressed(one, U'l'));
     ought(awaited(loop, [&ground] { return there(ground.root / "Heat (1995).mkv"); }));
     ought(!there(ground.root / "Heat (1995)"));
@@ -1129,13 +1160,10 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
     settled(loop);
 }
 
-// The drop-in window: its own headings, everything ticked except clashes (unknown items and those
-// waiting for a decision land too), the choices of the waiting item in the list, the files of a
-// folder with the source folder on the left, a pane with the recognition, and the posters field
-// when a candidate has a poster.
-TRIAL("Drop in: the window has its own groups, ticks all but clashes, and offers choices in the list") {
-    talcite::Loop loop;
-
+// The drop-in window: one section of what comes in, with its own heading, everything ticked to land
+// as it is except a clash (unknown items and those waiting for a decision land too), rows saying how
+// each lands, and a pane with what the item is and where it goes.
+TRIAL("Drop in: the window brings in all but clashes as they are, and says where they land") {
     const Ground ground{"twa-wrzut-okno"};
 
     std::error_code why;
@@ -1151,27 +1179,7 @@ TRIAL("Drop in: the window has its own groups, ticks all but clashes, and offers
     const stdfs::path notes = put(ground.down, "notes.txt");
     const stdfs::path taken = put(ground.down, "Zajety/a.txt").parent_path();
 
-    Plan plan = dropped(ground.on, {folder, doubtful, notes, taken}, ground.root, false, coded()).get();
-
-    for (Placement& one : plan.placements) {
-        // A poster from `incoming` and a new NFO arrive, as rows with only a right side.
-        if (one.from == folder) {
-            one.steps.push_back(Moved{pathed(".twa/incoming/abc.jpg"), pathed("Alien (1979)/poster.jpg")});
-            one.steps.push_back(Wrote{pathed("Alien (1979)/Alien (1979).nfo"), true});
-        }
-
-        if (one.from == doubtful) {
-            Candidate poster = heat();
-
-            poster.poster = "https://obrazy/heat.jpg";
-            one.candidates = {Ranked{poster, 0.5}};
-        }
-    }
-
-    Search search;
-
-    search.sources.push_back(talcite::Seam<Source>{std::make_shared<Answering>()});
-    search.tongue = Tongue{"pl-PL", "en-US"};
+    const Plan plan = dropped(ground.on, {folder, doubtful, notes, taken}, ground.root, false, coded()).get();
 
     talcite::ui::Root top;
 
@@ -1181,65 +1189,28 @@ TRIAL("Drop in: the window has its own groups, ticks all but clashes, and offers
 
     (void)top.render({{0, 0}, {100, 40}});
 
-    const auto window = std::make_shared<twa::ui::PlanDialog>(
-        plan, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()});
-
-    modals->open(window);
+    modals->open(std::make_shared<twa::ui::ReviewDialog>(defaults(), plan));
 
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(seen, "In the library"));
-    ought(anywhere(seen, "To decide: 1 of 1"));
-    ought(anywhere(seen, "▸ In place (1)"));
-    ought(anywhere(seen, "▾ Unknown (1)"));
-    ought(anywhere(seen, "▾ Target taken (1)"));
+    ought(anywhere(seen, "To bring in (4) · ticked 3"));
+    ought(anywhere(seen, native("[x] Alien (1979)/")));
     ought(anywhere(seen, "[x] heat.1995.1080p.mkv"));
     ought(anywhere(seen, "[x] notes.txt"));
-    ought(!anywhere(seen, native("[ ] Zajety/")) && !anywhere(seen, native("[x] Zajety/")));
+    ought(anywhere(seen, native("[ ] Zajety/")));
+    ought(row(seen, "[x] heat.1995.1080p.mkv").find("lands as it is") != std::string::npos);
+    ought(row(seen, native("[ ] Zajety/")).find("target taken") != std::string::npos);
     ought(anywhere(seen, "Drop in 3"));
-    ought(anywhere(seen, "Posters for the ticked"));
 
-    // The item waiting for a decision lands as it is, and its choices stand open under it.
-    ought(anywhere(seen, "heat (1995) · recognized from the file name"));
-    ought(row(seen, "○ Gorączka (1995)").find("low") != std::string::npos);
-    ought(anywhere(seen, "○ none of them"));
-    ought(anywhere(seen, "· another title…"));
-    ought(anywhere(seen, "· enter it yourself…"));
-
-    // Past the choices to the heading of what lands in place, open it, and down to the folder.
-    for (int step = 0; step < 5; ++step) ought(pressed(top, talcite::ui::Code::down));
-
-    ought(pressed(top, talcite::ui::Code::right));
-    ought(pressed(top, talcite::ui::Code::down));
-
-    const talcite::View folder_at = top.render({{0, 0}, {100, 40}});
-
-    ought(anywhere(folder_at, native("[x] Alien (1979)/")));
-    ought(anywhere(folder_at, "Alien (1979) · recognized from the file name"));
-    ought(anywhere(folder_at, native("Goes to: Alien (1979)/ · new NFO: Alien (1979).nfo")));
-
-    // Its files: the source folder on the left and the folder from the layout on the right, the
-    // files below; a subfolder has no row of its own, it follows from the files; the poster and the
-    // NFO arrive new.
-    ought(pressed(top, talcite::ui::Code::right));
-
-    const talcite::View open = top.render({{0, 0}, {100, 40}});
-
-    for (int y = 0; y < open.size().high; ++y) ought(read(open, y).find(native("Subs/ ")) == std::string::npos);
-
-    ought(anywhere(open, native("Alien (1979)/Subs/en.srt")));
-    ought(row(open, native("Alien (1979)/poster.jpg")).find("(new)") != std::string::npos);
-    ought(row(open, native("Alien (1979)/Alien (1979).nfo")).find("(new)") != std::string::npos);
-    ought(anywhere(open, native("Alien (1979)/Alien.1979.mkv")));
-    ought(anywhere(open, native("Alien (1979)/Alien (1979).mkv")));
-
-    settled(loop);
+    // The pane of the first item: what it is, and that it lands as it lies outside, under its name.
+    ought(anywhere(seen, "Alien (1979) · recognized from the file name"));
+    ought(anywhere(seen, native("Goes to: Alien (1979)/")));
 }
 
-// A drop in with sources: an uncertain item goes to matching, its candidates stand in the list, and
-// the chosen candidate arranges it with an NFO that already holds the details from the source,
-// before execution.
-TRIAL("Drop in: with a source a candidate taken in the list gives the NFO its details") {
+// A drop in with sources: the window asks about an item nobody decided, the source's candidate
+// stands first in the decision window, and taking it arranges the item with an NFO that holds the
+// details from the source.
+TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its details") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1261,20 +1232,20 @@ TRIAL("Drop in: with a source a candidate taken in the list gives the NFO its de
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    // The window opens while the source is still asked; the choices come with the drop button.
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 1"); }));
+    // The window opens while the source is still asked; the row names the source once it answered.
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "TMDB: "); }));
 
-    // The source's candidate settles the item; Enter goes to its choices, on the one it follows,
-    // and Enter there confirms it.
+    // Enter offers the source's candidate first, and Enter on it decides.
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "● Gorączka (1995)"));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Gorączka"));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] {
-        const auto* window = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+        const auto* window = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
 
-        return window != nullptr && window->plan().placements.front().confirmed;
+        return window != nullptr && approved(window->plan().placements.front()) &&
+               !anywhere(one.render({{0, 0}, {100, 30}}), "computing");
     }));
 
     ought(pressed(one, U'd'));
@@ -1286,9 +1257,9 @@ TRIAL("Drop in: with a source a candidate taken in the list gives the NFO its de
     settled(loop);
 }
 
-// Two dropped films whose targets differ only in case are one clash, as when tidying up. A folder
-// with a Jellyfin id marker comes under the layout name with the marker, and a loose film carries
-// its marker in the file name.
+// Two dropped films whose targets differ only in case are one clash, as when tidying up. Approved, a
+// folder with a Jellyfin id marker comes under the layout name with the marker, and a loose film
+// carries its marker in the file name.
 TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     const Ground ground{"twa-wrzut-unicode"};
 
@@ -1304,7 +1275,7 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     const stdfs::path video = put(folder, "Alien.1979.mkv");
     const stdfs::path loose = put(ground.down, "Rocky (1976) {tmdb-1366}.mkv");
 
-    const Plan marked = dropped(ground.on, {folder, loose}, ground.root, false, coded()).get();
+    const Plan marked = approving(dropped(ground.quiet(), {folder, loose}, ground.root, false, coded()).get());
 
     same(from(marked, folder).to, pathed("Alien (1979) [imdbid=tt0078748]"));
     ought(has(from(marked, folder).steps,
@@ -1313,9 +1284,9 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     ought(has(from(marked, loose).steps, Brought{loose, pathed("Rocky (1976)/Rocky (1976) {tmdb-1366}.mkv"), false}));
 }
 
-// F5 into a music library also opens a drop in: the album goes to its place in the layout with the
-// tracks under names from the layout. The panel has no tag seam, so the album and tracks speak by
-// their names.
+// F5 into a music library also opens a drop in: decided with Keep the guess, the album goes to its
+// place in the layout with the tracks under names from the layout. The panel has no tag seam, so the
+// album and tracks speak by their names.
 TRIAL("Drop in: F5 into a music library puts the album in place with track names") {
     twa::Settings settings;
 
@@ -1341,8 +1312,18 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "In place (1)"));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (1) · ticked 1"));
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "· decided") && !anywhere(seen, "computing");
+    }));
 
     ought(pressed(one, U'd'));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));

@@ -19,7 +19,7 @@
 #include "twa/help.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/lang.hpp"
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/preferences.hpp"
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
@@ -237,7 +237,7 @@ TRIAL("Large windows leave the menu row and the key row free") {
         plan.placements.push_back(placement);
     }
 
-    Shown many{std::make_shared<twa::ui::PlanDialog>(plan), {100, 30}};
+    Shown many{std::make_shared<twa::ui::ReviewDialog>(defaults(), plan), {100, 30}};
 
     const auto [top, bottom] = framed(many.seen());
 
@@ -251,7 +251,7 @@ TRIAL("Large windows leave the menu row and the key row free") {
 }
 
 // The plan window is as tall as the plan: a short plan gives a low window without a bar, a long one
-// a window up to the edge of the screen with a bar. Expanding a piece raises the window.
+// a window up to the edge of the screen with a bar.
 TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
     const stdfs::path root = nooked("twa-ksztalt-plan");
 
@@ -277,9 +277,9 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     plan.placements = {placed(1, 12), placed(2, 0)};
 
-    Shown stage{std::make_shared<twa::ui::PlanDialog>(plan), {100, 30}};
+    Shown stage{std::make_shared<twa::ui::ReviewDialog>(defaults(), plan), {100, 30}};
 
-    talcite::View seen = stage.seen();
+    const talcite::View seen = stage.seen();
 
     const auto [top, bottom] = framed(seen);
 
@@ -287,17 +287,9 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'▲').empty());
 
-    ought(pressed(stage, talcite::ui::Code::right));
-
-    seen = stage.seen();
-
-    const auto [higher, lower] = framed(seen);
-
-    ought(lower - higher > bottom - top);
-
     for (int one = 3; one < 40; ++one) plan.placements.push_back(placed(one, 0));
 
-    Shown long_plan{std::make_shared<twa::ui::PlanDialog>(plan), {100, 30}};
+    Shown long_plan{std::make_shared<twa::ui::ReviewDialog>(defaults(), plan), {100, 30}};
 
     const talcite::View full = long_plan.seen();
 
@@ -501,23 +493,23 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
 
     plan.library = twa::shelf::Library{nooked("twa-ksztalt-f1"), twa::shelf::Layout::jellyfin, twa::shelf::Realm::film};
 
-    Shown planned{std::make_shared<twa::ui::PlanDialog>(plan), {100, 30}};
+    Shown planned{std::make_shared<twa::ui::ReviewDialog>(defaults(), plan), {100, 30}};
 
     ought(pressed(planned, talcite::ui::Code::f1));
     ought(line_of(planned.seen(), "Plan window") > 0);
     ought(line_of(planned.seen(), "Function keys") < 0);
 
-    // The plan chapter says, below its keys, how the window goes from the answers to the result,
-    // then what its groups and confidence words mean, and the two cases of a drop.
+    // The plan chapter says, below its keys, how the window goes from the questions to the result,
+    // then what its sections mean.
     const talcite::View chapter = planned.seen();
 
-    ought(line_of(chapter, "The window opens at once.") > line_of(chapter, "Plan window"));
-    ought(line_of(chapter, "The plan window sorts the items into groups") > line_of(chapter, "The window opens at once."));
+    ought(line_of(chapter, "The window opens at once") > line_of(chapter, "Plan window"));
+    ought(line_of(chapter, "The list has sections.") > line_of(chapter, "The window opens at once"));
 
-    // The confidence words and the cases of a drop close the chapter, a page further.
+    // The offers of the decision and the cases of a drop close the chapter, a page further.
     ought(pressed(planned, talcite::ui::Code::pagedown));
-    ought(line_of(planned.seen(), "The Confidence column says how sure") > 0);
-    ought(line_of(planned.seen(), "Dropping into a library brings two more cases") > line_of(planned.seen(), "The Confidence column says how sure"));
+    ought(line_of(planned.seen(), "Enter opens the candidates of the sources") > 0);
+    ought(line_of(planned.seen(), "Dropping into a library:") > line_of(planned.seen(), "Enter opens the candidates of the sources"));
 
     const stdfs::path root = nooked("twa-ksztalt-f1-karta");
 

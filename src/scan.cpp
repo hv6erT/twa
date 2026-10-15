@@ -1112,7 +1112,8 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 
     // Music from tags: an album when the tracks' vote named it, a track when it had its own tags.
     // Certainty from the vote: the same MusicBrainz id in all of them is high, all in agreement is
-    // fair, disagreement is low; the directory name then no longer counts.
+    // fair, disagreement is low; the directory name then no longer counts. That shared id is a
+    // database id the person's tagger wrote, so like the ids of an NFO it approves the album.
     if (found->kind == Kind::album || found->kind == Kind::track) {
         const Voted* vote = found->kind == Kind::album ? &up.voted(one) : up.album();
         const bool told = found->kind == Kind::album ? vote->album.has_value() : up.tags(path) != nullptr;
@@ -1123,6 +1124,15 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
                              : vote->identified            ? Certainty::high
                              : vote->agreed                ? Certainty::fair
                                                            : Certainty::low;
+
+            if (vote != nullptr && vote->album && vote->identified) {
+                const auto id = vote->sample.ids.find("musicbrainzalbum");
+
+                if (id != vote->sample.ids.end()) {
+                    made.ids = {{id->first, id->second}};
+                    made.evidence.push_back(Evidence::ids);
+                }
+            }
         }
 
         return made;
@@ -1135,7 +1145,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     if (!codec.bound()) {
         made.ids = released(one, folder);
 
-        if (!made.ids.empty()) made.evidence.push_back(Evidence::ids);
+        if (!made.ids.empty()) made.evidence.push_back(Evidence::release);
 
         return made;
     }
@@ -1153,12 +1163,15 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 
     const stdfs::path where = noted(item, folder, on.layout);
 
-    // Without a Kodi NFO, a release's text NFO may still name the film's IMDb id.
+    // Without a Kodi NFO, a release's text NFO may still name the film's IMDb id. The release group
+    // wrote it, not the person nor their server, so it leads the sources to the film but approves
+    // nothing.
     const auto unread = [&] {
-        if (made.ids.empty()) made.ids = released(one, folder);
+        if (!made.ids.empty()) return;
 
-        if (!made.ids.empty() && std::find(made.evidence.begin(), made.evidence.end(), Evidence::ids) == made.evidence.end())
-            made.evidence.push_back(Evidence::ids);
+        made.ids = released(one, folder);
+
+        if (!made.ids.empty()) made.evidence.push_back(Evidence::release);
     };
 
     if (where.empty() || !stdfs::is_regular_file(where, why)) {

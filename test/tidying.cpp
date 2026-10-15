@@ -1,4 +1,4 @@
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -23,6 +23,7 @@
 #include "talcite/message.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
+#include "talcite/select.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/historydialog.hpp"
@@ -33,6 +34,10 @@
 #include "twa/shelf.hpp"
 
 #include "annals.hpp"
+#include "approvals.hpp"
+#include "assent.hpp"
+#include "review.hpp"
+#include "reviewrows.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 #include "xml.hpp"
@@ -109,10 +114,10 @@ Plan drawn() {
 
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
-    std::shared_ptr<twa::ui::PlanDialog> window;
+    std::shared_ptr<twa::ui::ReviewDialog> window;
 
     // Opens the plan window for the plan on a 100x30 screen.
-    explicit Stage(Plan plan) : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan))) {
+    explicit Stage(Plan plan) : window(std::make_shared<twa::ui::ReviewDialog>(defaults(), std::move(plan))) {
         children().add(modals);
         (void)render({{0, 0}, {100, 30}});
         modals->open(window);
@@ -122,6 +127,16 @@ struct Stage : talcite::ui::Root {
     // The screen as it looks now.
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
 };
+
+// The first list of choices in the tree, or null: under the plan, the layout of a new library.
+talcite::ui::Select* selected(talcite::ui::Node& under) {
+    if (auto* mine = dynamic_cast<talcite::ui::Select*>(&under); mine != nullptr) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Select* found = selected(*under.children()[at]); found != nullptr) return found;
+
+    return nullptr;
+}
 
 // The first button with the given label in the tree, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
@@ -150,6 +165,18 @@ bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& u
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
 
+// Approves with Space the item under the cursor, or with plus the whole section, and waits until
+// the window has computed it.
+bool approved_by(talcite::Loop& loop, twa::ui::Panels& one, char32_t key) {
+    if (!pressed(one, key)) return false;
+
+    return awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "[x]") && !anywhere(seen, "computing");
+    });
+}
+
 // The pool writes the list of libraries into the settings. The trial waits until the file has it;
 // otherwise a write late by a few turns would land in the settings file of the next trial.
 bool stored(talcite::Loop& loop, const twa::Settings& settings) {
@@ -164,157 +191,33 @@ bool stored(talcite::Loop& loop, const twa::Settings& settings) {
 
 }
 
-// The plan window is a list in groups, read from the top: what waits for a decision first and open,
-// what is ready folded under its heading (since something waits), the clashes open, the unknown
-// folded, and the items in order as just a heading with a count. Every item says in its row what
-// becomes of it and how sure the plan is, in a word. The pane below the list says what the item at
-// the cursor is and how that is known; the arrow right opens a group or the files of an item.
-TRIAL("Plan: the window groups items, decisions first, and the pane follows the cursor") {
-    Stage stage{drawn()};
-
-    const talcite::View seen = stage.seen();
-
-    ought(anywhere(seen, "Tidy up: filmy"));
-    ought(anywhere(seen, "Now"));
-    ought(anywhere(seen, "After"));
-    ought(anywhere(seen, "Confidence"));
-    ought(anywhere(seen, "To decide: 1 of 1"));
-    ought(anywhere(seen, "▸ Ready (2)"));
-    ought(anywhere(seen, "▾ Target taken (1)"));
-    ought(anywhere(seen, "▸ Unknown (1)"));
-    ought(anywhere(seen, "In order (1)"));
-    ought(anywhere(seen, "[ ] zodiac.mkv"));
-    ought(anywhere(seen, "not found in the sources"));
-    ought(!anywhere(seen, "[x] Alien (1979).mkv"));
-    ought(anywhere(seen, "Zodiac (2007) · recognized from the file name"));
-    ought(anywhere(seen, "stays where it is"));
-    ought(button(*stage.window, "Carry out 2 · 1 waiting") != nullptr);
-
-    // The confidence words in the rows: the zodiac's bare title is low, the clash's title and year
-    // high.
-    ought(row(seen, "[ ] zodiac.mkv").find("low") != std::string::npos);
-    ought(row(seen, "gladiator.mkv").find("high") != std::string::npos);
-
-    // Without candidates and sources the waiting item has one choice: to be entered by hand.
-    ought(anywhere(seen, "· enter it yourself…"));
-
-    // Past that choice, down to the ready group's heading, whose meaning the pane tells, and open
-    // it: the two certain items, ticked.
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "They go to their places when carried out."));
-    ought(pressed(stage, talcite::ui::Code::right));
-
-    const talcite::View open = stage.seen();
-
-    ought(anywhere(open, "▾ Ready (2)"));
-    ought(anywhere(open, "[x] Alien (1979).mkv"));
-    ought(anywhere(open, native("[x] Heat.1995/")));
-    ought(anywhere(open, native("Alien (1979)/  + subtitles")));
-
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "Alien (1979) · recognized from the file name"));
-    ought(anywhere(stage.seen(), native("Goes to: Alien (1979)/Alien (1979).mkv")));
-
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "Heat (1995) · recognized from the folder name, the NFO file"));
-    ought(row(stage.seen(), native("[x] Heat.1995/")).find("medium") != std::string::npos);
-
-    ought(pressed(stage, talcite::ui::Code::right));
-    ought(anywhere(stage.seen(), native("Heat.1995/Heat.1995.mkv")));
-    ought(anywhere(stage.seen(), native("Heat (1995)/Heat (1995).mkv")));
-
-    // Past the files of Heat and the clashes' heading to the clash.
-    for (int step = 0; step < 4; ++step) ought(pressed(stage, talcite::ui::Code::down));
-
-    ought(anywhere(stage.seen(), "Target taken: Gladiator (2000)"));
-}
-
-// An item waiting for a decision says in its row why it waits, not where the name on disk would
-// take it: that path would look like a decision. Its choices stand open under it, each candidate
-// with how well it fits, and the pane says the item stays where it is until something is ticked or
-// chosen. Ticking it carries out the moves by its name, and then the pane and its files say where.
-TRIAL("Plan: an item waiting says why, offers its candidates in the list, and stays until ticked") {
+// Minus unticks the whole section of the cursor and plus ticks it again; with nothing ticked Carry
+// out is disabled, and the button says what still waits for approval. Carry out returns a copy of
+// the plan with only the ticked items, all as certain, because only certain items are executed.
+TRIAL("Plan: minus and plus tick a section, nothing ticked disables Carry out, and the choice is the ticked") {
     Plan plan = drawn();
 
-    Candidate first;
+    for (Placement& one : plan.placements) {
+        if (one.from == "Alien (1979).mkv" || one.from == "Heat.1995") one.approval = approval_of(handmade(one.recognition->identity));
+        if (one.from == "Rocky (1976)") one.approval = Approval{Approval::Way::stays};
+    }
 
-    first.source = "tmdb";
-    first.id = "1949";
-    first.card.identity.title = "Zodiac";
-    first.card.identity.years.from = 2007;
+    Stage stage{plan};
 
-    Candidate second = first;
+    ought(anywhere(stage.seen(), "To approve (3) · ticked 0"));
+    ought(anywhere(stage.seen(), "To move (2) · ticked 2"));
+    ought(button(*stage.window, "Carry out 2 · 3 waiting") != nullptr);
 
-    second.id = "2";
-    second.card.identity.years.from = 1996;
+    // To the next section, and off with it.
+    ought(pressed(stage, talcite::ui::Code::down, talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(stage, U'-'));
 
-    for (Placement& one : plan.placements)
-        if (one.from == "zodiac.mkv") one.candidates = {Ranked{first, 0.7}, Ranked{second, 0.4}};
+    talcite::ui::Button* carry = button(*stage.window, "Carry out 0 · 3 waiting");
 
-    talcite::ui::Root top;
+    ought(carry != nullptr && !carry->enabled());
 
-    const auto modals = std::make_shared<talcite::ui::Modals>();
-    const auto window = std::make_shared<twa::ui::PlanDialog>(std::move(plan), twa::shelf::Search{});
-
-    top.children().add(modals);
-    (void)top.render({{0, 0}, {100, 30}});
-    modals->open(window);
-
-    const talcite::View seen = top.render({{0, 0}, {100, 30}});
-
-    ought(anywhere(seen, "To decide: 1 of 1"));
-    ought(anywhere(seen, "[ ] zodiac.mkv"));
-    ought(anywhere(seen, "nothing fits well"));
-    ought(!anywhere(seen, native("Zodiac/Zodiac.mkv")));
-    ought(!anywhere(seen, "%"));
-
-    // The choices under the item: the candidates with how well each fits, and none of them; there is
-    // no search for another title without sources.
-    ought(row(seen, "○ Zodiac (2007)").find("medium") != std::string::npos);
-    ought(row(seen, "○ Zodiac (1996)").find("low") != std::string::npos);
-    ought(anywhere(seen, "○ none of them"));
-    ought(!anywhere(seen, "another title"));
-
-    ought(anywhere(seen, "Zodiac (2007) · recognized from the file name · candidates from TMDB: 2, none decides"));
-    ought(anywhere(seen, "stays where it is"));
-
-    // Space on the item ticks it: the moves by its name are carried out, and the pane says where.
-    talcite::ui::KeyEvent space = keyed(U' ');
-
-    ought(top.dispatch(space));
-
-    const talcite::View ticked = top.render({{0, 0}, {100, 30}});
-
-    ought(anywhere(ticked, "[x] zodiac.mkv"));
-    ought(anywhere(ticked, native("Goes to: Zodiac/Zodiac.mkv")));
-
-    talcite::ui::KeyEvent right{talcite::ui::Key{talcite::ui::Code::right}};
-
-    ought(top.dispatch(right));
-
-    ought(anywhere(top.render({{0, 0}, {100, 30}}), native("Zodiac/Zodiac.mkv")));
-}
-
-// Space ticks the item waiting for a decision (its moves by name) and unticks a ready one, the
-// button counts as it goes and says what still waits, and Carry out returns a copy of the plan with
-// only the ticked items, all as certain, because only certain items are executed.
-TRIAL("Plan: the boxes pick items, and chosen returns the ticked ones as certain") {
-    Stage stage{drawn()};
-
-    ought(button(*stage.window, "Carry out 2 · 1 waiting") != nullptr);
-
-    ought(pressed(stage, U' '));
-    ought(button(*stage.window, "Carry out 3") != nullptr);
-
-    // Past the waiting item's only choice, open the ready group and untick Heat.
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::right));
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, U' '));
-    ought(button(*stage.window, "Carry out 2") != nullptr);
+    ought(pressed(stage, U'+'));
+    ought(button(*stage.window, "Carry out 2 · 3 waiting") != nullptr);
 
     ought(!stage.window->chosen().has_value());
 
@@ -323,41 +226,23 @@ TRIAL("Plan: the boxes pick items, and chosen returns the ticked ones as certain
     const std::optional<Plan> chosen = stage.window->chosen();
 
     ought(chosen.has_value());
+
+    if (!chosen) return;
+
     same(chosen->placements.size(), std::size_t{2});
     same(chosen->placements[0].from, stdfs::path{"Alien (1979).mkv"});
-    same(chosen->placements[1].from, stdfs::path{"zodiac.mkv"});
+    same(chosen->placements[1].from, stdfs::path{"Heat.1995"});
     ought(chosen->placements[1].standing == Standing::certain);
     ought(chosen->clashes.empty());
     same(chosen->library.root, stdfs::path{"/filmy"});
     ought(stage.modals->current() == nullptr);
 }
 
-// Minus unticks the whole group of the cursor, also folded; with nothing ticked the button is
-// disabled. Esc closes without a choice.
-TRIAL("Plan: nothing ticked disables the button, and Esc means no choice") {
-    Stage stage{drawn()};
-
-    // Past the waiting item's only choice to the ready group.
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, U'-'));
-
-    talcite::ui::Button* carry = button(*stage.window, "Carry out 0 · 1 waiting");
-
-    ought(carry != nullptr && !carry->enabled());
-
-    ought(pressed(stage, U'+'));
-    ought(button(*stage.window, "Carry out 2 · 1 waiting") != nullptr);
-
-    ought(pressed(stage, talcite::ui::Code::escape));
-    ought(!stage.window->chosen().has_value());
-    ought(stage.modals->current() == nullptr);
-}
-
 // Tidy up on a folder that is not a library but looks like films: Alt+T founds a library without a
-// window (.twa and an entry in the list), the plan shows a loose film with subtitles, Carry out
-// moves them in the pool, and a message says how much succeeded. A second time on the same folder
-// everything is in order, and there is nothing to execute.
+// window (.twa and an entry in the list), the plan shows a loose film with subtitles waiting for
+// approval, Space approves what its name says, Carry out moves them in the pool with an NFO, and the
+// window says how much succeeded. A second time on the same folder the film is approved and in its
+// place, only a count, and there is nothing to execute.
 TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message tells the result") {
     twa::Settings settings;
 
@@ -377,24 +262,27 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(stdfs::exists(where / ".twa" / "library.json"));
     same(twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries")).size(),
          std::size_t{1});
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(plan, "Ready (1)"));
-    ought(anywhere(plan, native("[x] Alien (1979).mkv")));
-    ought(anywhere(plan, "Carry out 1"));
+    ought(anywhere(plan, "To approve (1) · ticked 0"));
+    ought(anywhere(plan, native("[ ] Alien (1979).mkv")));
+    ought(anywhere(plan, "Carry out 0 · 1 waiting"));
 
+    ought(approved_by(loop, one, U' '));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Carry out 1"));
     ought(pressed(one, U'o'));
 
     // The result stands in the plan window itself, which stays open through the run.
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).srt"));
+    ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).nfo"));
     ought(!stdfs::exists(where / "Alien (1979).mkv"));
     ought(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
 
@@ -408,11 +296,12 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     }));
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const talcite::View again = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(again, "In order (1)"));
+    ought(anywhere(again, "Tidy and approved: 1 (hidden)"));
+    ought(!anywhere(again, "To approve ("));
 
     talcite::ui::Button* carry = button(*one.modals()->current(), "Carry out 0");
 
@@ -421,11 +310,10 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     ought(stored(loop, settings));
 }
 
-// A library that Alt+T founds by itself stands as the first row of its plan: the cursor on it opens
-// its layouts, the pane says what each does, and another layout founds the library anew and starts
-// tidying up again with it, with the row still there. The first plan carried out settles the
-// library, and the next tidying up has no such row.
-TRIAL("Tidy up: a library founded by Alt+T offers its layout in the first row") {
+// A library that Alt+T founds by itself offers its layout under the list of its plan; another layout
+// founds the library anew and starts tidying up again with it, the layout still offered. The first
+// plan carried out settles the library, and the next tidying up offers no layout.
+TRIAL("Tidy up: a library founded by Alt+T offers its layout under the list") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -443,56 +331,46 @@ TRIAL("Tidy up: a library founded by Alt+T offers its layout in the first row") 
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const auto* first = one.modals()->current();
     const auto screen = [&one] { return one.render({{0, 0}, {100, 30}}); };
 
-    ought(anywhere(screen(), "▸ New library: Films"));
-    ought(row(screen(), "New library: Films").find("layout: Neutral") != std::string::npos);
-    ought(anywhere(screen(), native("[x] Alien (1979).mkv")));
+    ought(anywhere(screen(), "Layout of the new library:"));
 
-    // Up past the group heading to the library: its layouts open under it.
-    ought(pressed(one, talcite::ui::Code::up));
-    ought(pressed(one, talcite::ui::Code::up));
-    ought(anywhere(screen(), "▾ New library: Films"));
-    ought(anywhere(screen(), "● Neutral"));
-    ought(anywhere(screen(), "○ Plex"));
-    ought(anywhere(screen(), "This folder became a library just now"));
+    // Another layout from the list under the plan, the one before Neutral: the library is founded
+    // anew with it.
+    talcite::ui::Select* layout = selected(*one.modals()->current());
 
-    // Enter goes to the present layout, which keeps everything as it is.
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(anywhere(screen(), "The library keeps the layout Neutral."));
-    ought(pressed(one, talcite::ui::Code::enter));
-    settled(loop);
-    ought(one.modals()->current() == first);
-    ought(anywhere(screen(), "The library keeps the layout Neutral."));
+    ought(layout != nullptr);
 
-    for (int step = 0; step < 4; ++step) ought(pressed(one, talcite::ui::Code::up));
+    if (layout == nullptr) return;
 
-    ought(anywhere(screen(), "Tidying up starts anew with the layout Plex."));
-    ought(pressed(one, talcite::ui::Code::enter));
+    layout->focus();
 
-    // A new plan window comes with the new layout in the row.
-    ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+    ought(pressed(one, talcite::ui::Code::left));
 
-        return dynamic_cast<const twa::ui::PlanDialog*>(one.modals()->current()) != nullptr &&
-               row(seen, "New library: Films").find("layout: Plex") != std::string::npos && anywhere(seen, "Carry out 1");
+    // The library is founded anew, and a new plan window comes with the layout still offered.
+    const auto described = [&where] {
+        std::stringstream written;
+
+        written << std::ifstream{where / ".twa" / "library.json"}.rdbuf();
+
+        return written.str();
+    };
+
+    ought(awaited(loop, [&one, &described] {
+        return described().find("\"kodi\"") != std::string::npos &&
+               dynamic_cast<const twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr &&
+               anywhere(one.render({{0, 0}, {100, 30}}), "Layout of the new library: Kodi");
     }));
-
-    std::stringstream written;
-
-    written << std::ifstream{where / ".twa" / "library.json"}.rdbuf();
-
-    ought(written.str().find("\"plex\"") != std::string::npos);
 
     const std::vector<twa::shelf::Library> listed =
         twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries"));
 
     same(listed.size(), std::size_t{1});
-    ought(listed.front().layout == twa::shelf::Layout::plex);
+    ought(!listed.empty() && listed.front().layout == twa::shelf::Layout::kodi);
 
+    ought(approved_by(loop, one, U' '));
     ought(pressed(one, U'o'));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
@@ -501,8 +379,8 @@ TRIAL("Tidy up: a library founded by Alt+T offers its layout in the first row") 
     settled(loop);
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
-    ought(!anywhere(screen(), "New library"));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(!anywhere(screen(), "Layout of the new library:"));
 
     one.modals()->close();
     ought(stored(loop, settings));
@@ -555,8 +433,8 @@ TRIAL("Tidy up: a folder of books gets a message, not a library") {
     ought(twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries")).empty());
 }
 
-// A folder of music becomes a music library, and the plan puts the tracks under names from the
-// layout. The panel has no tag seam, so the album and the tracks come from the names.
+// A folder of music becomes a music library, and the plan, approved, puts the tracks under names from
+// the layout. The panel has no tag seam, so the album and the tracks come from the names.
 TRIAL("Tidy up: a folder of music founds a music library, the plan names the tracks, and a message tells the result") {
     twa::Settings settings;
 
@@ -580,7 +458,7 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const std::vector<twa::shelf::Library> known =
         twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries"));
@@ -591,17 +469,17 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    // An album whose folder stays shows the folder, with its lyrics file as what it carries; the
-    // renames of its tracks stand among its files.
-    ought(anywhere(plan, "Ready (1)"));
-    ought(anywhere(plan, native("[x] Band/Album (1999)/")));
-    ought(anywhere(plan, "+ 1 file"));
+    // An album whose folder stays shows the folder, and the pane how many tracks it carries.
+    ought(anywhere(plan, "To approve (1) · ticked 0"));
+    ought(anywhere(plan, native("[ ] Band/Album (1999)/")));
+    ought(anywhere(plan, "· 1 track"));
 
+    ought(approved_by(loop, one, U' '));
     ought(pressed(one, U'o'));
 
     // The result stands in the plan window itself, which stays open through the run.
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
     ought(stdfs::exists(where / "Band" / "Album (1999)" / "01 - Song.flac"));
     ought(stdfs::exists(where / "Band" / "Album (1999)" / "01 - Song.lrc"));
     ought(!stdfs::exists(where / "Band" / "Album (1999)" / "1 - Song.flac"));
@@ -656,8 +534,8 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
         same(history->text(), std::string{"Historia biblioteki..."});
 
         ought(pressed(one, U'u', talcite::ui::Mods{.alt = true}));
-        ought(showing<twa::ui::PlanDialog>(loop, one));
-        ought(anywhere(one.render({{0, 0}, {100, 30}}), "Wykonaj 1"));
+        ought(showing<twa::ui::ReviewDialog>(loop, one));
+        ought(anywhere(one.render({{0, 0}, {100, 30}}), "Wykonaj 0"));
 
         one.modals()->close();
 
@@ -726,8 +604,10 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
     ought(turned(loop, *one.right(), aside));
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
+    // Plus approves the whole section.
+    ought(approved_by(loop, one, U'+'));
     ought(pressed(one, U'o'));
 
     // Execution starts after the choices are saved to the match cache, so the plan window shows
@@ -739,7 +619,7 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
     ought(pressed(one, U'A'));
 
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Stopped after"); }));
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
 
     one.modals()->close();
 
@@ -781,8 +661,8 @@ TRIAL("Tidy up: Esc while the library is looked through stops it") {
     ought(stored(loop, settings));
 }
 
-// A place taken after the plan was computed skips the item, the rest goes on, and the message says
-// so.
+// A place taken after the plan was approved and computed skips the item, the rest goes on, and the
+// message says so.
 TRIAL("Tidy up: a taken place skips the item, and the message says so") {
     twa::Settings settings;
 
@@ -800,7 +680,8 @@ TRIAL("Tidy up: a taken place skips the item, and the message says so") {
     ought(turned(loop, *one.left(), where));
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(approved_by(loop, one, U'+'));
 
     std::error_code why;
 
@@ -828,13 +709,23 @@ twa::codecs::Xml xml() { return twa::codecs::Xml{talcite::adapters::pugixml::cod
 // A Jellyfin film library at the path.
 Library film(const stdfs::path& where) { return Library{where, Layout::jellyfin, Realm::film}; }
 
+// The library at the path tidied up without the screen, everything approved as recognized, without
+// NFO files, so the moves alone change the disk.
+Plan approved_plan(const stdfs::path& where) {
+    Library quiet = film(where);
+
+    quiet.described = false;
+
+    return approving(planned(quiet, xml()).get());
+}
+
 // A film library with one tidying up done without the screen.
 History tidied_by_hand(const stdfs::path& where) {
     (void)founded(film(where), twa::codecs::json()).get();
 
     History history{where, twa::codecs::json()};
 
-    (void)carried(history, planned(film(where), xml()).get()).get();
+    (void)carried(history, approved_plan(where)).get();
 
     return history;
 }
@@ -991,10 +882,7 @@ TRIAL("Plan: undo speaks in its own groups, and the unknown ones are things that
     ought(anywhere(seen, "Goes back to: Alien (1979).mkv"));
     ought(button(*stage.window, "Undo 1") != nullptr);
 
-    // The heading of the gone ones says what they are; opened, the item says it too.
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "No longer on disk."));
-    ought(pressed(stage, talcite::ui::Code::right));
+    // Down, past the heading, the item that is gone says so.
     ought(pressed(stage, talcite::ui::Code::down));
     ought(anywhere(stage.seen(), "It is no longer on disk"));
 }
@@ -1023,14 +911,15 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(approved_by(loop, one, U' '));
     ought(pressed(one, U'o'));
     ought(said_in(loop, one, "Tidied up 1 of 1 item."));
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Skipped"));
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
 
     ought(pressed(one, U'U'));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
@@ -1045,7 +934,7 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(said_in(loop, one, "Undid 1 of 1 item."));
 
     // The result stands in the undo window itself, and an undo offers no undo of its own.
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
     ought(button(*one.modals()->current(), "Undo entry") == nullptr);
     ought(stdfs::exists(where / "Alien (1979).mkv"));
     ought(stdfs::exists(where / "Alien (1979).srt"));
@@ -1065,7 +954,8 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
 }
 
 // A copy of a film already in the library waits for a decision, unticked, the pane says where the
-// other copy lies, and its choice "to the library's trash" ticks it and sends it there.
+// other copy lies, and Enter asks whether it goes to the library's trash: "To the trash" ticks it and
+// sends it there.
 TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticked") {
     twa::Settings settings;
 
@@ -1087,29 +977,35 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    // Past the film in its folder to the copy.
+    (void)one.render({{0, 0}, {100, 30}});
+    ought(pressed(one, talcite::ui::Code::down));
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(plan, "To decide: 1 of 1"));
+    ought(anywhere(plan, "To approve (2) · ticked 0"));
     ought(anywhere(plan, "[ ] heat.1995.mkv"));
-    ought(anywhere(plan, "copy of Heat (1995).mkv"));
-    ought(anywhere(plan, "● stays where it is"));
-    ought(anywhere(plan, "○ to the library's trash"));
+    ought(anywhere(plan, "copy of " + native("Heat (1995)/Heat (1995).mkv")));
     ought(anywhere(plan, "Identical copy of: " + native("Heat (1995)/Heat (1995).mkv")));
     ought(!anywhere(plan, "Goes to:"));
-    ought(!anywhere(plan, "Target taken"));
+    ought(!anywhere(plan, "target taken"));
 
-    // The second choice sends the copy to the trash, which ticks it.
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::down));
+    // Enter asks; to the trash ticks it.
     ought(pressed(one, talcite::ui::Code::enter));
+    ought(said_in(loop, one, "is an identical copy of"));
+
+    talcite::ui::Button* trash = button(*one.modals()->current(), "To the trash");
+
+    ought(trash != nullptr);
+
+    if (trash != nullptr) trash->pick();
 
     const talcite::View chosen = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(chosen, "[x] heat.1995.mkv"));
-    ought(anywhere(chosen, "● to the library's trash"));
-    ought(anywhere(chosen, "To decide: 0 of 1"));
+    ought(anywhere(chosen, "To approve (2) · ticked 1"));
     ought(pressed(one, U'o'));
     ought(said_in(loop, one, "Tidied up 1 of 1 item."));
     ought(!stdfs::exists(where / "heat.1995.mkv"));
@@ -1119,9 +1015,9 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     one.modals()->close();
 }
 
-// Another version of a film whose folder already stands waits, unticked, for a choice in the list:
-// skipped until then; "beside" ticks it, and carried out it stands next to the old video under a
-// label.
+// Another version of a film whose folder already stands waits, unticked, for an answer: skipped
+// until then; Enter asks, "Add beside" ticks it, and carried out it stands next to the old video
+// under a label.
 TRIAL("Tidy up: another version of a film in its folder asks, and joins beside the old one") {
     twa::Settings settings;
 
@@ -1142,27 +1038,38 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    // Past the folder to the loose version.
+    (void)one.render({{0, 0}, {100, 30}});
+    ought(pressed(one, talcite::ui::Code::down));
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(plan, "To decide: 1 of 1"));
+    ought(anywhere(plan, "To approve (2) · ticked 0"));
     ought(anywhere(plan, "[ ] Heat (1995).mkv"));
-    ought(anywhere(plan, "another version is in the library"));
-    ought(anywhere(plan, "○ beside the old one"));
-    ought(anywhere(plan, "○ in place of the old one"));
-    ought(anywhere(plan, "● skip"));
-    ought(!anywhere(plan, "Target taken"));
+    ought(anywhere(plan, "Another version is there: Enter says what to do with it."));
+    ought(!anywhere(plan, "target taken"));
 
-    ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "[x] Heat (1995).mkv"); }));
+    ought(said_in(loop, one, "Another version of this film is already in the library"));
+
+    talcite::ui::Button* beside = button(*one.modals()->current(), "Add beside");
+
+    ought(beside != nullptr);
+
+    if (beside != nullptr) beside->pick();
+
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "[x] Heat (1995).mkv") && !anywhere(seen, "computing");
+    }));
 
     const talcite::View chosen = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(chosen, "beside the old one, as Heat (1995) - 2.mkv"));
+    ought(anywhere(chosen, "beside the old one"));
     ought(anywhere(chosen, native("Beside Heat (1995)/Heat (1995).mkv as Heat (1995) - 2.mkv")));
-    ought(anywhere(chosen, "● beside the old one"));
     ought(pressed(one, U'o'));
     ought(said_in(loop, one, "Tidied up 1 of 1 item."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995) - 2.mkv"));
@@ -1189,7 +1096,8 @@ TRIAL("Undo: tidying up with no effect does not offer undo") {
     ought(turned(loop, *one.left(), where));
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(approved_by(loop, one, U' '));
 
     std::error_code why;
 
@@ -1232,7 +1140,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(undo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 1: Tidy up, items: 1"));
     ought(pressed(one, U'U'));
     ought(said_in(loop, one, "Undid 1 of 1 item."));
@@ -1241,7 +1149,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     one.modals()->close();
 
     ought(redo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const talcite::View redo = one.render({{0, 0}, {100, 30}});
 
@@ -1251,8 +1159,6 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(anywhere(redo, native("Goes again to: Alien (1979)/Alien (1979).mkv")));
     ought(button(*one.modals()->current(), "Redo 1") != nullptr);
 
-    ought(pressed(one, talcite::ui::Code::right));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), native("Alien (1979)/")));
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), ".twa"));
 
     ought(pressed(one, U'R'));
@@ -1267,7 +1173,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     one.modals()->close();
 
     ought(undo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const talcite::View back = one.render({{0, 0}, {100, 30}});
 
@@ -1275,7 +1181,6 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(anywhere(back, native("[x] Alien (1979)/Alien (1979).mkv")));
     ought(anywhere(back, "Goes back to: Alien (1979).mkv"));
 
-    ought(pressed(one, talcite::ui::Code::right));
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), ".twa"));
 
     ought(pressed(one, U'U'));
@@ -1284,12 +1189,12 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     one.modals()->close();
 
     ought(redo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Redo entry 4: Undid entry 3"));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), native("Goes again to: Alien (1979)/Alien (1979).mkv")));
     ought(pressed(one, talcite::ui::Code::escape));
 
-    (void)carried(history, planned(film(where), xml()).get()).get();
+    (void)carried(history, approved_plan(where)).get();
 
     ought(commanded(one, 6) != nullptr);
 
@@ -1347,7 +1252,7 @@ TRIAL("Undo and redo: a drop is an operation") {
     one.modals()->close();
 
     ought(undo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 3: Drop in, items: 1"));
     ought(pressed(one, talcite::ui::Code::escape));
 }
@@ -1407,7 +1312,7 @@ TRIAL("Undo: a lone clash shows in the window") {
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(undo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Target taken (1)"));
     ought(pressed(one, talcite::ui::Code::escape));
 }
@@ -1436,12 +1341,12 @@ TRIAL("Undo: a file changed since the entry waits for a confirmation in the wind
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(undo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const talcite::View shown = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(shown, "To decide: 1 of 1"));
-    ought(!anywhere(shown, "To undo ("));
+    ought(anywhere(shown, "To undo (1)"));
+    ought(anywhere(shown, native("[ ] Alien (1979)/Alien (1979).mkv")));
     ought(anywhere(shown, "file changed since then"));
     ought(pressed(one, talcite::ui::Code::escape));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
@@ -1613,7 +1518,7 @@ TRIAL("Undo: a second Ctrl+Z reaches an earlier entry, and the history window un
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).get()).get();
+    (void)carried(history, approved_plan(where)).get();
 
     twa::ui::Panels one{settings, xml()};
 
@@ -1624,7 +1529,7 @@ TRIAL("Undo: a second Ctrl+Z reaches an earlier entry, and the history window un
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(undo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 3: Tidy up, items: 1"));
     ought(pressed(one, U'U'));
     ought(said_in(loop, one, "Undid 1 of 1 item."));
@@ -1639,13 +1544,13 @@ TRIAL("Undo: a second Ctrl+Z reaches an earlier entry, and the history window un
 
     ought(chronicle_at(loop, one, 3));
     ought(pressed(one, U'U'));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 1: Tidy up, items: 1"));
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
 
     ought(undo_pressed(one));
-    ought(showing<twa::ui::PlanDialog>(loop, one));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Undo entry 1: Tidy up, items: 1"));
     ought(pressed(one, talcite::ui::Code::escape));
 }
@@ -1667,7 +1572,7 @@ TRIAL("History: returning to a state undoes later entries one by one, undos incl
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    const Entry second = carried(history, planned(film(where), xml()).get()).get().value();
+    const Entry second = carried(history, approved_plan(where)).get().value();
 
     (void)carried(history, reversed(history, second).get()).get();
 
@@ -1737,7 +1642,7 @@ TRIAL("History: returning without asking, a refusal, and an entry that is alread
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).get()).get();
+    (void)carried(history, approved_plan(where)).get();
 
     std::error_code why;
 
@@ -1793,7 +1698,7 @@ TRIAL("History: aborting stops the return") {
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).get()).get();
+    (void)carried(history, approved_plan(where)).get();
 
     twa::ui::Panels one{settings, xml()};
 
@@ -1829,7 +1734,7 @@ TRIAL("History: a clash stops the return, and the message says where") {
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).get()).get();
+    (void)carried(history, approved_plan(where)).get();
 
     std::ofstream{where / "Heat (1995).mkv"} << "ktoś inny";
 
@@ -1867,7 +1772,7 @@ TRIAL("History: a file changed since the entry stops the return, and the message
 
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
 
-    (void)carried(history, planned(film(where), xml()).get()).get();
+    (void)carried(history, approved_plan(where)).get();
 
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "wideo, inna wersja";
 
@@ -1996,8 +1901,8 @@ public:
 
 }
 
-// An album in the plan window: the artist before the title, doubts from the tags, and with a
-// candidate that has a picture, a box for covers instead of posters.
+// An album in the plan window: the artist before the title, doubts from the tags, its tracks
+// counted, and approved with a candidate that has a picture, a box for covers instead of posters.
 TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pictures are covers") {
     // The window asks the source for the details of the candidate at the cursor, on the loop.
     talcite::Loop loop;
@@ -2026,7 +1931,7 @@ TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pic
         talcite::ui::Root root;
 
         const auto modals = std::make_shared<talcite::ui::Modals>();
-        const auto window = std::make_shared<twa::ui::PlanDialog>(plan, std::move(search));
+        const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), plan, std::move(search));
 
         root.children().add(modals);
         (void)root.render({{0, 0}, {160, 30}});
@@ -2046,7 +1951,7 @@ TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pic
 
         clashing.placements.front().standing = Standing::clashing;
 
-        ought(anywhere(seen_in(clashing, std::nullopt), "Target taken: " + native("Pink Floyd/The Wall (1979)")));
+        ought(anywhere(seen_in(clashing, std::nullopt), "target taken: " + native("Pink Floyd/The Wall (1979)")));
     }
 
     made.placements.front().doubts = {Doubt::tags_unlike};
@@ -2066,6 +1971,7 @@ TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pic
     made.placements.front().steps.push_back(Wrote{"Pink Floyd/The Wall (1979)/album.nfo", true});
     made.placements.front().candidates = {Ranked{lead, 0.95}};
     made.placements.front().chosen = 0;
+    made.placements.front().approval = approval_of(lead);
     made.placements.front().standing = Standing::certain;
 
     Search search;
@@ -2074,7 +1980,7 @@ TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pic
 
     const talcite::View seen = seen_in(made, search);
 
-    ought(anywhere(seen, "Pink Floyd — The Wall (1979) — from MusicBrainz"));
+    ought(anywhere(seen, "Pink Floyd — The Wall (1979) — approved"));
     ought(anywhere(seen, "Covers for the ticked"));
     ought(!anywhere(seen, "Posters for the ticked"));
 
@@ -2083,31 +1989,36 @@ TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pic
     ought(!anywhere(seen, "NFO new:"));
 }
 
-// The plan report (for a trial run on a NAS): groups in the window's order with what they mean, each
-// item from where and to where, how sure the plan is and the sentence about the recognition, and
-// each step with its sign; no percentages; items in order only as a count.
+// The plan report (for a trial run on a NAS): the sections in the window's order with what they
+// mean, each item from where and to where with the words of its row, and each step with its sign; no
+// percentages; the tidy items only as a count.
 TRIAL("Plan: the report says what the window says, all at once") {
-    const std::string text = twa::ui::reported(drawn());
+    Plan made = drawn();
+
+    made.placements[0].approval = approval_of(made.placements[0].candidates.empty() ? handmade(made.placements[0].recognition->identity)
+                                                                                      : made.placements[0].candidates.front().candidate);
+    made.placements[3].approval = Approval{Approval::Way::stays};
+
+    const std::string text = twa::ui::reported(twa::ui::Review{made});
 
     ought(text.find("Tidy up: filmy") != std::string::npos);
-    ought(text.find("To decide: 1 of 1") != std::string::npos);
-    ought(text.find("Ready (2)") != std::string::npos);
-    ought(text.find("They go to their places when carried out.") != std::string::npos);
-    ought(text.find("Target taken (1)") != std::string::npos);
-    ought(text.find("In order (1)") != std::string::npos);
-    ought(text.find(talcite::fs::to_string(drawn().library.root) + "\n") != std::string::npos);
-    ought(text.find("\n  Alien (1979).mkv → Alien (1979)\n") != std::string::npos);
-    ought(text.find("high · Alien (1979) · recognized from the file name") != std::string::npos);
-    ought(text.find("low · Zodiac (2007) · recognized from the file name") != std::string::npos);
+    ought(text.find("To approve (4) · ticked 0") != std::string::npos);
+    ought(text.find("To move (1) · ticked 1") != std::string::npos);
+    ought(text.find("Tidy and approved (1) · ticked 1") != std::string::npos);
+    ought(text.find("Approved earlier; they go to their places.") != std::string::npos);
+    ought(text.find(talcite::fs::to_string(made.library.root) + "\n") != std::string::npos);
+    ought(text.find("\n  [x] Alien (1979).mkv → Alien (1979)\n") != std::string::npos);
+    ought(text.find("Alien (1979) · approved · goes to its place") != std::string::npos);
+    ought(text.find("Zodiac (2007) · from the file name, unchecked") != std::string::npos);
     ought(text.find("+ Alien (1979)") != std::string::npos);
     ought(text.find(native("Alien (1979).srt → Alien (1979)/Alien (1979).srt")) != std::string::npos);
-    ought(text.find("Not recognized — stays where it is") != std::string::npos);
+    ought(text.find("? · the name tells nothing") != std::string::npos);
+    ought(text.find("Rocky (1976)\n") == std::string::npos);
     ought(text.find("%") == std::string::npos);
 
-    // Groups in the window's order: to decide, ready, clashes, unknown.
-    ought(text.find("To decide: 1 of 1") < text.find("Ready (2)"));
-    ought(text.find("Ready (2)") < text.find("Target taken (1)"));
-    ought(text.find("Target taken (1)") < text.find("Unknown (1)"));
+    // Sections in the window's order: to approve, to move, tidy.
+    ought(text.find("To approve (4)") < text.find("To move (1)"));
+    ought(text.find("To move (1)") < text.find("Tidy and approved (1)"));
 }
 
 // The button saves the report into .twa/reports in the library root and says where; when that is
@@ -2152,7 +2063,7 @@ TRIAL("Plan: the Report button saves the report in the library") {
 
         const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 
-        same(text, twa::ui::reported(made));
+        same(text, twa::ui::reported(twa::ui::Review{made}));
     }
 
     // A library that does not exist gets no report, and the window says why.

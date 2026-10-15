@@ -382,6 +382,8 @@ std::string remembered(const stdfs::path& root) {
 
 }
 
+// A candidate that settles the item leads the plan: the item follows it to its place, and still waits
+// for the person's approval, since a source only proposes.
 TRIAL("Matching: a doubtful item follows the candidate that settles it") {
     const stdfs::path root = nooked("twa-dopasowanie-pewne");
 
@@ -396,10 +398,11 @@ TRIAL("Matching: a doubtful item follows the candidate that settles it") {
     const Plan made = hunted(film(root), source);
     const Placement& one = at(made, "heat.mkv");
 
-    same(one.standing, Standing::certain);
+    same(one.standing, Standing::doubtful);
     same(one.candidates.size(), std::size_t{1});
     same(one.chosen, std::optional<std::size_t>{0});
     ought(!one.confirmed);
+    ought(!approved(one));
     same(slashed(one.to), std::string{"Heat (1995)"});
     same(one.steps.size(), std::size_t{4});
     ought(std::holds_alternative<Moved>(one.steps[1]));
@@ -517,7 +520,7 @@ TRIAL("Matching: the running time of the file decides between two films under on
     const Plan made = matched(plan(film(root)), search, twa::codecs::json()).get();
     const Placement& one = at(made, "solaris.mkv");
 
-    same(one.standing, Standing::certain);
+    same(one.standing, Standing::doubtful);
     same(one.chosen, std::optional<std::size_t>{0});
     same(one.candidates.front().candidate.id, std::string{"2103"});
     same(slashed(one.to), std::string{"Solaris (2002)"});
@@ -600,11 +603,15 @@ TRIAL("Matching: without the file's running time, or with one that fits nobody, 
     same(source->details.load(), 2);
 }
 
-TRIAL("Matching: certain and tidy items do not ask the source") {
+// What is approved is not asked about: an item in its place and a loose one, both approved by their
+// NFO with database ids, ask the source nothing and leave no memory.
+TRIAL("Matching: approved items do not ask the source") {
     const stdfs::path root = nooked("twa-dopasowanie-pewne-bez-pytan");
 
     put(root, "Heat (1995)/Heat (1995).mkv");
+    put(root, "Heat (1995)/Heat (1995).nfo", "<movie><title>Heat</title><uniqueid type=\"tmdb\">949</uniqueid></movie>");
     put(root, "Alien (1979).mkv");
+    put(root, "Alien (1979).nfo", "<movie><title>Alien</title><uniqueid type=\"tmdb\">348</uniqueid></movie>");
 
     const auto source = std::make_shared<Scripted>(table());
     const auto tally = std::make_shared<Tally>();
@@ -666,7 +673,7 @@ TRIAL("Matching: a broken exchange does not close the source") {
 
     same(made.hitches.size(), std::size_t{1});
     ought(made.hitches.front().why == SourceTrouble::Why::broken);
-    same(at(made, "heat.mkv").standing, Standing::certain);
+    same(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
     same(source->asked(), (std::vector<std::string>{"heat", "popsute"}));
 }
 
@@ -747,7 +754,7 @@ TRIAL("Matching: at most as many candidates as the search allows") {
     same(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
 
     // One candidate left after trimming settles the item: trimming comes after ranking, not before.
-    same(at(made, "solaris.mkv").standing, Standing::certain);
+    same(at(made, "solaris.mkv").chosen, std::optional<std::size_t>{0});
 }
 
 TRIAL("Matching: halted before the start, it asks nothing") {
@@ -793,7 +800,7 @@ TRIAL("Cache: a second run does not ask the network, a changed file does") {
     const Plan again = hunted(film(root), second);
 
     same(second->calls.load(), 0);
-    same(at(again, "heat.mkv").standing, Standing::certain);
+    same(at(again, "heat.mkv").chosen, std::optional<std::size_t>{0});
     same(slashed(at(again, "heat.mkv").to), std::string{"Heat (1995)"});
     same(at(again, "solaris.mkv").candidates.size(), std::size_t{2});
     same(at(again, "solaris.mkv").candidates[1].candidate.card.identity.years.from, std::optional<int>{2002});
@@ -837,7 +844,7 @@ TRIAL("Cache: a refused save does not stop the matching") {
 
     const Plan made = matched(plan(film(root)), searched(source), refusing, {}).get();
 
-    same(at(made, "heat.mkv").standing, Standing::certain);
+    same(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
     ought(!stdfs::exists(root / ".twa" / "matches.json"));
 }
 
@@ -935,133 +942,6 @@ TRIAL("Choice: a person's candidate and none of them") {
 
     threw(chosen(made, which, 2).get());
     threw(chosen(made, 9, std::nullopt).get());
-}
-
-TRIAL("Choice: a remembered pick returns in the next run, and so does none") {
-    const stdfs::path root = nooked("twa-wybor-pamiec");
-
-    put(root, "solaris.mkv");
-
-    const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
-    const std::size_t which = index_of(made, "solaris.mkv");
-    const Plan picked = chosen(made, which, 1).get();
-
-    memorized(picked, twa::codecs::json()).get();
-
-    ought(remembered(root).find("\"atrapa:2103\"") != std::string::npos);
-
-    const auto source = std::make_shared<Scripted>(table());
-    const Plan again = hunted(film(root), source);
-    const Placement& one = at(again, "solaris.mkv");
-
-    same(source->calls.load(), 0);
-    same(one.chosen, std::optional<std::size_t>{1});
-    ought(one.confirmed);
-    same(one.standing, Standing::certain);
-    same(slashed(one.to), std::string{"Solaris (2002)"});
-
-    const Plan undone = chosen(again, index_of(again, "solaris.mkv"), std::nullopt).get();
-
-    memorized(undone, twa::codecs::json()).get();
-
-    ought(remembered(root).find("\"atrapa:2103\"") == std::string::npos);
-    ought(remembered(root).find("\"chosen\": \"\"") != std::string::npos);
-
-    const Plan third = hunted(film(root), std::make_shared<Scripted>(table()));
-
-    ought(!at(third, "solaris.mkv").chosen.has_value());
-    ought(at(third, "solaris.mkv").confirmed);
-}
-
-// "None of them" wins over a candidate that settles the item: the next matching does not choose
-// for the person. An item without a person's decision removes the pick from the memory, and then
-// the program chooses by itself again.
-TRIAL("Choice: a remembered none keeps the program from picking the settling candidate") {
-    const stdfs::path root = nooked("twa-wybor-zaden");
-
-    put(root, "heat.mkv");
-
-    const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
-    const std::size_t which = index_of(made, "heat.mkv");
-
-    same(made.placements[which].chosen, std::optional<std::size_t>{0});
-    ought(!made.placements[which].confirmed);
-
-    memorized(chosen(made, which, std::nullopt).get(), twa::codecs::json()).get();
-
-    const Plan again = hunted(film(root), std::make_shared<Scripted>(table()));
-    const Placement& one = at(again, "heat.mkv");
-
-    ought(!one.chosen.has_value());
-    ought(one.confirmed);
-    same(one.standing, Standing::doubtful);
-
-    Plan plain = again;
-
-    plain.placements[index_of(plain, "heat.mkv")].confirmed = false;
-
-    memorized(plain, twa::codecs::json()).get();
-
-    ought(remembered(root).find("\"chosen\"") == std::string::npos);
-
-    const Plan third = hunted(film(root), std::make_shared<Scripted>(table()));
-
-    same(at(third, "heat.mkv").chosen, std::optional<std::size_t>{0});
-}
-
-// A pick from a list the memory does not know (a manual search) saves that list; otherwise the
-// next run would not find the picked candidate among the remembered ones.
-TRIAL("Choice: candidates from a manual search go to the cache with the pick") {
-    const stdfs::path root = nooked("twa-wybor-reczny");
-
-    put(root, "solaris.mkv");
-
-    Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
-    const std::size_t which = index_of(made, "solaris.mkv");
-
-    made.placements[which].candidates = ranked(Recognition{}, {movie("Solaris", 1968, "77777")});
-
-    memorized(chosen(made, which, 0).get(), twa::codecs::json()).get();
-
-    const std::string written = remembered(root);
-
-    ought(written.find("\"atrapa:77777\"") != std::string::npos);
-    ought(written.find("\"2103\"") == std::string::npos);
-
-    const Plan again = hunted(film(root), std::make_shared<Scripted>(table()));
-    const Placement& one = at(again, "solaris.mkv");
-
-    same(one.chosen, std::optional<std::size_t>{0});
-    same(one.candidates.front().candidate.id, std::string{"77777"});
-    same(slashed(one.to), std::string{"Solaris (1968)"});
-}
-
-TRIAL("Choice: remembered also without an earlier entry") {
-    const stdfs::path root = nooked("twa-wybor-bez-wpisu");
-
-    put(root, "solaris.mkv");
-
-    Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
-
-    std::error_code why;
-
-    stdfs::remove(root / ".twa" / "matches.json", why);
-
-    const Plan picked = chosen(made, index_of(made, "solaris.mkv"), 0).get();
-
-    memorized(picked, twa::codecs::json()).get();
-
-    const std::string written = remembered(root);
-
-    ought(written.find("\"atrapa:593\"") != std::string::npos);
-    ought(written.find("\"2103\"") != std::string::npos);
-
-    // Nothing to change, nothing to save.
-    stdfs::remove(root / ".twa" / "matches.json", why);
-
-    memorized(plan(film(root)), twa::codecs::json()).get();
-
-    ought(!stdfs::exists(root / ".twa" / "matches.json"));
 }
 
 TRIAL("Matching: at most four items in flight at once") {
@@ -1264,20 +1144,6 @@ TRIAL("Cache: a candidate of an unknown kind drops out, another file version voi
     (void)hunted(film(root), again);
 
     same(again->calls.load(), 1);
-}
-
-TRIAL("Cache: a pick made by the matching alone is not stored as a person's pick") {
-    const stdfs::path root = nooked("twa-pamiec-sam");
-
-    put(root, "heat.mkv");
-
-    const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
-
-    same(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
-
-    memorized(made, twa::codecs::json()).get();
-
-    ought(remembered(root).find("\"chosen\"") == std::string::npos);
 }
 
 TRIAL("Choice: an unknown item with a candidate someone gave follows it") {
@@ -1534,9 +1400,7 @@ TRIAL("A source throwing before its promise gives a rejection, not an exception 
 }
 
 // The memory keeps all candidates from the network, the item only those trimmed to `Search::most`.
-// An item without a person's decision does not touch the remembered list; otherwise every "Carry
-// out" would cut the memory down to `Search::most`.
-TRIAL("Choice: an item without a person's decision does not trim the remembered candidates") {
+TRIAL("Cache: the memory keeps every candidate from the network, the item those trimmed") {
     const stdfs::path root = nooked("twa-wybor-przyciecie");
 
     put(root, "solaris.mkv");
@@ -1544,11 +1408,6 @@ TRIAL("Choice: an item without a person's decision does not trim the remembered 
     const Plan made = matched(plan(film(root)), searched(std::make_shared<Scripted>(table()), 1), twa::codecs::json()).get();
 
     same(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
-    ought(remembered(root).find("\"2103\"") != std::string::npos);
-    ought(remembered(root).find("\"593\"") != std::string::npos);
-
-    memorized(made, twa::codecs::json()).get();
-
     ought(remembered(root).find("\"2103\"") != std::string::npos);
     ought(remembered(root).find("\"593\"") != std::string::npos);
 }

@@ -73,8 +73,8 @@ const Convention& convention(Layout one) {
     throw std::invalid_argument("twa::shelf::convention: unknown layout");
 }
 
-// The word for how Alt+U tidies up a library: "plan" always opens the plan dialog, "certain" runs
-// the certain moves by itself and leaves the rest waiting in the plan dialog. The words are the
+// The word for how Alt+U tidies up a library: "plan" always opens the plan window, "certain" runs
+// the certain moves by itself and leaves the rest waiting in the plan window. The words are the
 // same in the settings and in library.json.
 std::string_view name_of(Tidy one) { return one == Tidy::certain ? "certain" : "plan"; }
 

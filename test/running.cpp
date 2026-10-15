@@ -35,7 +35,7 @@
 #include "twa/viewscreen.hpp"
 #include "twa/about.hpp"
 #include "twa/codecs.hpp"
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/source.hpp"
 #include "twa/handbook.hpp"
 #include "twa/lang.hpp"
@@ -441,13 +441,11 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
 
     ought(pressed(panels, U't', talcite::ui::Mods{.alt = true}));
 
-    // The window opens while the source is asked; "Carry out" comes once it has answered.
-    ought(awaited(loop, [&panels] {
-        return dynamic_cast<twa::ui::PlanDialog*>(panels.modals()->current()) != nullptr &&
-               anywhere(panels.render({{0, 0}, {140, 30}}), "Carry out");
-    }));
+    // The window opens at once and asks the source in the background; the row then says what the
+    // source proposes.
+    ought(awaited(loop, [&panels] { return dynamic_cast<twa::ui::ReviewDialog*>(panels.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&panels] { return anywhere(panels.render({{0, 0}, {140, 30}}), "TMDB: "); }));
     same(source->calls.load(), 1);
-    ought(anywhere(panels.render({{0, 0}, {140, 30}}), "— from TMDB"));
 
     panels.modals()->close();
 

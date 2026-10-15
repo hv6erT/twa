@@ -202,11 +202,13 @@ TRIAL("Music plan: an album in the root gets an artist folder, and an existing f
     same(told(at(plan, "Nowy folder")), lines({"moved Nowy folder > Pink Floyd/Animals (1979)",
                                                                   "moved Pink Floyd/Animals (1979)/01.mp3 > Pink Floyd/Animals (1979)/01 - Dogs.mp3"}));
 
-    // An album known from its name alone, in order: no steps, in order, no doubts from the tags.
+    // An album known from its name alone, in its place: no steps and no doubts from the tags, and it
+    // waits for approval, since a name only proposes.
     const Placement& named = at(plan, "Pink Floyd/Meddle (1971)");
 
     ought(named.steps.empty());
-    same(static_cast<int>(named.standing), static_cast<int>(Standing::tidy));
+    ought(named.doubts.empty());
+    same(static_cast<int>(named.standing), static_cast<int>(Standing::doubtful));
 }
 
 TRIAL("Music plan: under Plex tracks from discs move out into the album with the disc number, an empty disc goes to the trash") {

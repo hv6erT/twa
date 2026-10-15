@@ -92,13 +92,11 @@ constexpr std::array<Said, 4> menus{{{"← →", "sides"}, {"↓", "drop"}, {"a-
 
 // Chapters for dialogs: F1 in the plan, candidates, card and options dialogs opens help right at
 // that dialog's chapter. The keys are the ones the dialog really takes, as above.
-constexpr std::array<Said, 9> planned{{{"↑ ↓", "walk"},
+constexpr std::array<Said, 7> planned{{{"↑ ↓", "walk"},
                                        {"PgUp PgDn", "leaf"},
                                        {"Ctrl+↑ ↓", "leap"},
-                                       {"→ ←", "unfold"},
                                        {"Space", "tick"},
                                        {"Enter", "choose"},
-                                       {"/", "seek"},
                                        {"+ -", "whole"},
                                        {"Esc", "shut"}}};
 
@@ -482,7 +480,7 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
 // There is no status line. The scroll bar at the right edge shows the position instead, one truth
 // about one thing rather than two, and only when the list does not fit (`needed`).
 //
-// Help has chapters for dialogs and opens at the given one (`section`): F1 in the plan dialog puts
+// Help has chapters for dialogs and opens at the given one (`section`): F1 in the plan window puts
 // it at "Plan window". There is one list; only its first line on screen changes.
 namespace {
 

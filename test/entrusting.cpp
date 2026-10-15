@@ -22,7 +22,7 @@
 #include "twa/history.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/plan.hpp"
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
@@ -32,10 +32,10 @@
 #include "stage.hpp"
 
 // Certain items alone: with `shelf.tidy` set to certain, tidying up carries out the certain items
-// without the plan window, and the rest waits for "Show" in the message. The first time on a
-// library there is a question; a lasting consent lives in library.json and the library window
-// takes it back. The library's exception wins over the general setting. The source is a fake that
-// counts questions: "Show" must not ask it.
+// (approved, with something to do) without the plan window, and the rest waits for "Show" in the
+// message. The first time on a library there is a question; a lasting consent lives in library.json
+// and the library window takes it back. The library's exception wins over the general setting. The
+// source is a fake that counts questions: the run without the window must not ask it.
 
 using namespace twa::shelf;
 
@@ -47,14 +47,21 @@ namespace stdfs = std::filesystem;
 twa::codecs::Xml xml() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
 
 // Creates a small file at a relative path under `root`, with its folders.
-void put(const stdfs::path& root, const std::string& relative) {
+void put(const stdfs::path& root, const std::string& relative, const std::string& content = "wideo") {
     const stdfs::path where = root / talcite::fs::from_string(relative);
 
     std::error_code why;
 
     stdfs::create_directories(where.parent_path(), why);
 
-    std::ofstream{where, std::ios::binary} << "wideo";
+    std::ofstream{where, std::ios::binary} << content;
+}
+
+// A loose film beside its NFO with a database id, which approves it (`approved`): with something to
+// do, it is certain.
+void approved_film(const stdfs::path& root, const std::string& stem, const std::string& title, const std::string& id) {
+    put(root, stem + ".mkv");
+    put(root, stem + ".nfo", "<movie><title>" + title + "</title><uniqueid type=\"tmdb\">" + id + "</uniqueid></movie>");
 }
 
 // The whole content of a file.
@@ -127,12 +134,13 @@ std::shared_ptr<Counted> solaris() {
 // The fake as the only source.
 std::vector<talcite::Seam<Source>> sourced(const std::shared_ptr<Counted>& one) { return {talcite::Seam<Source>{one}}; }
 
-// A library without NFO files: two items certain from their names alone and one to confirm.
+// A library that writes no NFO files: two loose items approved by their NFO, so certain, and one to
+// confirm.
 stdfs::path shelved(std::string_view name, std::optional<Tidy> tidy = std::nullopt, bool trusted = false) {
     const stdfs::path root = nooked(name);
 
-    put(root, "Alien (1979).mkv");
-    put(root, "Heat (1995).mkv");
+    approved_film(root, "Alien (1979)", "Alien", "348");
+    approved_film(root, "Heat (1995)", "Heat", "949");
     put(root, "solaris.mkv");
 
     founded(Library{root, Layout::jellyfin, Realm::film, false, tidy, trusted}, twa::codecs::json()).get();
@@ -206,7 +214,7 @@ Outcome tidied(talcite::Loop& loop, twa::ui::Panels& one) {
         const talcite::View seen = one.render({{0, 0}, {140, 30}});
 
         if (anywhere(seen, question)) made = Outcome::asked;
-        else if (dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr) made = Outcome::planned;
+        else if (dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr) made = Outcome::planned;
         else if (anywhere(seen, "Tidied up")) made = Outcome::done;
 
         return made != Outcome::none;
@@ -266,7 +274,10 @@ TRIAL("Certain items alone: library.json carries tidy and trusted, an older desc
     ought(!tidy("show").has_value());
 }
 
-TRIAL("Certain items alone: a question the first time, Carry out moves the certain ones, the rest stays, Show gives it without the network") {
+// The first time on a library a question; Carry out moves the certain items without asking the
+// sources, since they are approved, and the rest stays; Show gives it in the plan window, which asks
+// about it.
+TRIAL("Certain items alone: a question the first time, Carry out moves the certain ones, the rest stays, Show gives it") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -276,9 +287,10 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
     const stdfs::path root = shelved("twa-pewne-pytanie");
     const auto source = solaris();
 
-    // An item already in order waits for nothing: it counts neither towards execution nor towards
-    // decisions.
+    // An item already approved and in order waits for nothing: it counts neither towards execution
+    // nor towards decisions.
     put(root, "Gattaca (1997)/Gattaca (1997).mkv");
+    put(root, "Gattaca (1997)/Gattaca (1997).nfo", "<movie><title>Gattaca</title><uniqueid type=\"tmdb\">782</uniqueid></movie>");
 
     twa::ui::Panels one{settings, xml(), sourced(source)};
 
@@ -296,24 +308,26 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
     same(inside(root / "Alien (1979)" / "Alien (1979).mkv"), std::string{"wideo"});
     same(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
     same(inside(root / "solaris.mkv"), std::string{"wideo"});
-    same(source->calls.load(), 1);
+    same(source->calls.load(), 0);
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
     ought(described(root).find("\"trusted\": true") == std::string::npos);
 
     ought(clicked(*one.modals()->current(), "Show"));
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "To decide: 1 of 1"));
-    ought(!anywhere(plan, "Ready ("));
-    same(source->calls.load(), 1);
+    ought(anywhere(plan, "To approve (1) · ticked 0"));
+    ought(!anywhere(plan, "To move ("));
+
+    // The window asks the source about what waits, in the background, as any plan window does.
+    ought(awaited(loop, [&source] { return source->calls.load() == 1; }));
 
     one.modals()->close();
 
     // A new certain item: the question comes back, since there was no consent.
-    put(root, "Zodiac (2007).mkv");
+    approved_film(root, "Zodiac (2007)", "Zodiac", "1949");
 
     ought(turned(loop, *one.left(), root));
     ought(tidied(loop, one) == Outcome::asked);
@@ -334,7 +348,7 @@ TRIAL("Certain items alone: a library founded on the way is settled by the run w
 
     const stdfs::path root = nooked("twa-pewne-nowa");
 
-    put(root, "Alien (1979).mkv");
+    approved_film(root, "Alien (1979)", "Alien", "348");
     put(root, "solaris.mkv");
 
     const auto source = solaris();
@@ -348,7 +362,7 @@ TRIAL("Certain items alone: a library founded on the way is settled by the run w
     ought(clicked(*one.modals()->current(), "Carry out"));
     ought(told(loop, one, "Tidied up 1 of 1 item."));
     ought(clicked(*one.modals()->current(), "Show"));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
     ought(!anywhere(one.render({{0, 0}, {140, 30}}), "New library"));
 
     one.modals()->close();
@@ -386,7 +400,7 @@ TRIAL("Certain items alone: Don't ask again saves the consent, then no question,
         settled(loop);
     }
 
-    put(root, "Zodiac (2007).mkv");
+    approved_film(root, "Zodiac (2007)", "Zodiac", "1949");
 
     twa::ui::Panels again{settings, xml(), sourced(source)};
 
@@ -420,8 +434,8 @@ TRIAL("Certain items alone: Show the plan in the question gives the plan window,
 
     ought(clicked(*one.modals()->current(), "Show the plan"));
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Ready (2)"));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "To move (2) · ticked 2"));
     ought(stdfs::exists(root / "Alien (1979).mkv"));
 
     one.modals()->close();

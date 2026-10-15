@@ -18,7 +18,7 @@
 #include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
 #include "twa/porter.hpp"
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/receiveddialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
@@ -460,7 +460,7 @@ TRIAL("Sharing on screen: an empty download does not go into the library") {
     picked(one, "Into the library");
 
     ought(soon_says(loop, one, "nothing arrived"));
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) == nullptr);
 }
 
 // The router got an address that is not public itself (CGNAT): the code dialog says plainly that
@@ -626,9 +626,9 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
 
     picked(one, "Into the library");
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
-    if (const auto* plan = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current())) same(plan->plan().library.root, library);
+    if (const auto* plan = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current())) same(plan->plan().library.root, library);
 }
 
 TRIAL("Sharing on screen: a download with a file the antivirus flagged as dangerous does not go into the library") {
@@ -671,7 +671,7 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
         std::this_thread::sleep_for(std::chrono::milliseconds{20});
     }
 
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) == nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) == nullptr);
 
     // Scanning turned off: the same download goes straight to the plan, without a question and
     // without a scanner.
@@ -684,6 +684,6 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
 
     picked(one, "Into the library");
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 #endif
 }

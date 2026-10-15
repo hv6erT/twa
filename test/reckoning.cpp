@@ -16,6 +16,7 @@
 #include "twa/match.hpp"
 #include "twa/plan.hpp"
 
+#include "approvals.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -215,13 +216,17 @@ TRIAL("Plan: a choice settles as the whole plan settled anew would") {
 
 namespace {
 
-// What a choice does to its item before it settles the plan (`shelf::chosen`), then a settling of
-// everything from the disk.
+// What a choice does to its item before it settles the plan (`chosen`): the candidate it
+// follows, approved, or none and no approval; then a settling of everything from the disk.
 Plan chosen_slowly(Plan plan, std::size_t item, std::optional<std::size_t> candidate) {
     Placement& one = plan.placements[item];
 
     one.chosen = candidate;
     one.confirmed = true;
+
+    if (candidate) one.approval = approval_of(one.candidates[*candidate].candidate);
+    else one.approval.reset();
+
     one = redrawn(plan.library, std::move(one));
     one.rival.reset();
     one.present = false;
@@ -229,7 +234,7 @@ Plan chosen_slowly(Plan plan, std::size_t item, std::optional<std::size_t> candi
     return resettled(std::move(plan));
 }
 
-// What an answer about a version does to its item (`shelf::rivaled`), then a settling of everything
+// What an answer about a version does to its item (`rivaled`), then a settling of everything
 // from the disk.
 Plan rivaled_slowly(Plan plan, std::size_t item, Rivalry how) {
     Placement& one = plan.placements[item];

@@ -304,7 +304,7 @@ TRIAL("Sources: the same work from two sources is one candidate and decides") {
 
     const Plan both = hunted(root, search({polish, bridge}));
 
-    same(both.placements.front().standing, Standing::certain);
+    same(both.placements.front().chosen, std::optional<std::size_t>{0});
     same(both.placements.front().candidates.size(), std::size_t{1});
     same(both.placements.front().candidates.front().candidate.source, std::string{"tmdb"});
     same(polish->calls.load(), 1);
@@ -323,7 +323,7 @@ TRIAL("Sources: when an earlier one decides, the later ones are not asked, and t
 
     const Plan once = hunted(root, search({first, second}));
 
-    same(once.placements.front().standing, Standing::certain);
+    same(once.placements.front().chosen, std::optional<std::size_t>{0});
     same(first->calls.load(), 1);
     same(second->calls.load(), 0);
 
@@ -331,7 +331,7 @@ TRIAL("Sources: when an earlier one decides, the later ones are not asked, and t
     // nor the one that was not asked.
     const Plan again = hunted(root, search({first, second}));
 
-    same(again.placements.front().standing, Standing::certain);
+    same(again.placements.front().chosen, std::optional<std::size_t>{0});
     same(first->calls.load(), 1);
     same(second->calls.load(), 0);
 
@@ -408,43 +408,7 @@ TRIAL("Cache: an entry without the list of answers does not ask the sources agai
     same(again.placements.front().candidates.size(), std::size_t{2});
 }
 
-// A choice saved under the key of a source that was later absorbed by an earlier one still finds its
-// target: the absorbed key goes into `also`.
-TRIAL("Cache: the user's choice also finds a candidate absorbed by an earlier source") {
-    const stdfs::path root = nooked("twa-zrodla-wchloniety-wybor");
-
-    std::ofstream{root / "solaris.mkv"} << "wideo";
-
-    const auto wiki = std::make_shared<Named>(
-        "wikidata", std::map<std::string, std::vector<Candidate>>{
-                        {"solaris", {made("wikidata", "Q1", "Solaris", 1972), made("wikidata", "Q2", "Solaris", 2002)}}});
-    const auto tmdb = std::make_shared<Named>(
-        "tmdb", std::map<std::string, std::vector<Candidate>>{
-                    {"solaris", {made("tmdb", "593", "Solaris", 1972), made("tmdb", "2103", "Solaris", 2002)}}});
-
-    Plan first = hunted(root, search({wiki}));
-
-    const std::vector<Ranked>& offered = first.placements.front().candidates;
-    const auto old = std::find_if(offered.begin(), offered.end(), [](const Ranked& one) { return one.candidate.id == "Q1"; });
-
-    ought(old != offered.end());
-
-    first = chosen(std::move(first), 0, static_cast<std::size_t>(old - offered.begin())).get();
-
-    memorized(first, twa::codecs::json()).get();
-
-    // TMDB before Wikidata: TMDB leads, and the choice "wikidata:Q1" sits in its `also`.
-    const Plan led = hunted(root, search({tmdb, wiki}));
-    const Placement& one = led.placements.front();
-
-    same(tmdb->calls.load(), 1);
-    same(one.candidates.size(), std::size_t{2});
-    ought(one.chosen.has_value());
-    ought(one.confirmed);
-    same(one.candidates[*one.chosen].candidate.id, std::string{"593"});
-}
-
-TRIAL("Cache: candidates of a turned-off source do not return, the user's choice stays, and a source turned back on returns without the network") {
+TRIAL("Cache: candidates of a turned-off source do not return, and a source turned back on returns without the network") {
     const stdfs::path root = nooked("twa-zrodla-wylaczone");
 
     std::ofstream{root / "solaris.mkv"} << "wideo";
@@ -454,7 +418,7 @@ TRIAL("Cache: candidates of a turned-off source do not return, the user's choice
                     {"solaris", {made("tmdb", "593", "Solaris", 1972), made("tmdb", "2103", "Solaris", 2002)}}});
     const auto wiki = std::make_shared<Named>("wikidata", std::map<std::string, std::vector<Candidate>>{});
 
-    Plan first = hunted(root, search({tmdb}));
+    const Plan first = hunted(root, search({tmdb}));
 
     same(first.placements.front().candidates.size(), std::size_t{2});
 
@@ -471,53 +435,6 @@ TRIAL("Cache: candidates of a turned-off source do not return, the user's choice
     same(back.placements.front().candidates.size(), std::size_t{2});
     same(tmdb->calls.load(), 1);
     same(wiki->calls.load(), 1);
-
-    // The user's choice stays, even when its source is turned off.
-    first = chosen(std::move(first), 0, std::size_t{1}).get();
-
-    memorized(first, twa::codecs::json()).get();
-
-    const Plan kept = hunted(root, search({wiki}));
-
-    same(kept.placements.front().candidates.size(), std::size_t{1});
-    same(kept.placements.front().candidates.front().candidate.id, std::string{"2103"});
-    ought(kept.placements.front().chosen.has_value());
-}
-
-// The chosen candidate of a turned-off source is both in the run (the user's choice stays) and in the
-// old entry; the entry rewritten when a new source is asked holds it once.
-TRIAL("Cache: the chosen candidate of a turned-off source appears in the entry once") {
-    const stdfs::path root = nooked("twa-zrodla-wybor-wylaczonego");
-
-    std::ofstream{root / "solaris.mkv"} << "wideo";
-
-    const auto tmdb = std::make_shared<Named>(
-        "tmdb", std::map<std::string, std::vector<Candidate>>{
-                    {"solaris", {made("tmdb", "593", "Солярис", 1972), made("tmdb", "2103", "Solaris", 2002)}}});
-    const auto wiki = std::make_shared<Named>("wikidata", std::map<std::string, std::vector<Candidate>>{});
-
-    Plan first = hunted(root, search({tmdb}));
-
-    const std::vector<Ranked>& offered = first.placements.front().candidates;
-    const auto old = std::find_if(offered.begin(), offered.end(), [](const Ranked& one) { return one.candidate.id == "593"; });
-
-    ought(old != offered.end());
-
-    first = chosen(std::move(first), 0, static_cast<std::size_t>(old - offered.begin())).get();
-
-    memorized(first, twa::codecs::json()).get();
-
-    // The choice alone, with a title in Cyrillic, does not decide, so Wikidata, which has not answered
-    // yet, hears the question.
-    (void)hunted(root, search({wiki}));
-
-    same(wiki->calls.load(), 1);
-
-    const Plan all = hunted(root, search({tmdb, wiki}));
-
-    same(tmdb->calls.load(), 1);
-    same(all.placements.front().candidates.size(), std::size_t{2});
-    ought(all.placements.front().chosen.has_value());
 }
 
 // The cache keeps the candidates' identifiers, because merging goes by them: two different titles, one
@@ -574,15 +491,15 @@ TRIAL("Offline: the cache answers, and the sources hear no question") {
 
     same(tmdb->calls.load(), 2);
 
-    std::size_t certain = 0;
+    std::size_t settled = 0;
 
     for (const Placement& one : remembered_plan.placements) {
-        if (one.standing == Standing::certain) ++certain;
+        if (one.chosen) ++settled;
 
         ought(!one.candidates.empty());
     }
 
-    same(certain, std::size_t{1});
+    same(settled, std::size_t{1});
 
     // Without any source the cache answers too. Nobody turned TMDB off, but it is absent, so its
     // candidates are not shown (just as for a turned-off source).

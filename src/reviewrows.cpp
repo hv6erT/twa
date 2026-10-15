@@ -147,7 +147,8 @@ std::pair<std::string, const char*> state_of(const Review& review, std::size_t i
 
     if (review.asking(item) == Asking::answered && review.asked_as(item)) joined(filled(state("query"), {quoted(*review.asked_as(item), said)}));
 
-    if (dropping && one.as_is) joined(state("lands"));
+    // How a dropped item lands comes first, since that is what Space brings in.
+    if (dropping && one.as_is) made = made.empty() ? state("lands") : state("lands") + " · " + made;
     else if (!dropping && one.steps.empty() && (one.recognition || followed_by(one) != nullptr)) joined(state("inplace"));
 
     return {made, doubtful_tone};
@@ -185,6 +186,27 @@ std::string destined(const shelf::Plan& plan, const shelf::Placement& one) {
 
     if (shelf::episodic(one) && fresh + refilled > 0)
         made += filled(said.get("plan", "nfo", "counted"), {std::to_string(fresh), std::to_string(refilled)});
+
+    return made;
+}
+
+// What an item carries in parts, said after what it is: an album its tracks, a series its episodes
+// and how many of them stay put because their place is taken, which the person should know before
+// approving. Each piece starts with its separator.
+std::string parts_of(const shelf::Plan& plan, const shelf::Placement& one, const Lang& said) {
+    if (one.parts.empty()) return {};
+
+    if (!shelf::episodic(one)) return filled(said.counted(one.parts.size(), "plan", "tracks"), {std::to_string(one.parts.size())});
+
+    std::string made = filled(said.counted(one.parts.size(), "plan", "episodes"), {std::to_string(one.parts.size())});
+
+    const auto collided = std::count_if(plan.clashes.begin(), plan.clashes.end(), [&one](const shelf::Clash& clash) {
+        return std::any_of(one.parts.begin(), one.parts.end(), [&clash](const shelf::Part& part) {
+            return std::find(clash.from.begin(), clash.from.end(), part.from) != clash.from.end();
+        });
+    });
+
+    if (collided > 0) made += filled(said.get("plan", "collided"), {std::to_string(collided)});
 
     return made;
 }
@@ -290,9 +312,10 @@ std::string meant(const Review& review, Section one) {
     }
 }
 
-// The row of a section's heading: its words in the name column, in the role of a heading.
+// The row of a section's heading: its words from the name column across the rest of the row, so a
+// long heading is not cut at the column, in the role of a heading.
 talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown) {
-    return {talcite::ui::TableCell{}, talcite::ui::TableCell{headed(review, one, shown), "twa.plan.group"}, talcite::ui::TableCell{}};
+    return {talcite::ui::TableCell{}, talcite::ui::TableCell{headed(review, one, shown), "twa.plan.group", true}, talcite::ui::TableCell{}};
 }
 
 // The row of an item: its tick (none where nothing can be done with it), its name as it lies now,
@@ -333,16 +356,21 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item) {
             talcite::ui::TableCell{state.empty() ? is : is + " · " + state, tone}};
 }
 
-// The first line of the pane: what the item is and how that is known. A decision, an approval, a
-// candidate of a source and a recognition from disk each say so in their own words.
+// The first line of the pane: what the item is and how that is known, with the parts it carries
+// (`parts_of`). A decision, an approval, a candidate of a source and a recognition from disk each
+// say so in their own words. When undoing or redoing, where the item goes back, or why it does not.
 std::string about_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
 
-    if (!review.choosing()) return returned(review, item);
+    if (!review.choosing())
+        return review.section(item) == Section::ready ? filled(said.get(branch(plan.cause), "went"), {returned(review, item)})
+                                                      : returned(review, item);
 
     if (one.twin) return filled(said.get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "twinned"), {spelled(*one.twin)});
+
+    const std::string parts = parts_of(plan, one, said);
 
     if (const std::optional<Decision>& made = review.decision(item)) {
         if (made->stays) return said.get("review", "pane", "stays");
@@ -350,9 +378,10 @@ std::string about_of(const Review& review, std::size_t item) {
         if (made->follows) {
             const shelf::Candidate& by = *made->follows;
 
-            if (shelf::handmade(by)) return filled(said.get("plan", "entered"), {entitled(by)});
+            if (shelf::handmade(by)) return filled(said.get("plan", "entered"), {entitled(by)}) + parts;
 
-            return filled(said.get("review", "pane", "decided"), {filled(said.get("plan", "matched"), {entitled(by), whence_of(by, said)})});
+            return filled(said.get("review", "pane", "decided"), {filled(said.get("plan", "matched"), {entitled(by), whence_of(by, said)})}) +
+                   parts;
         }
     }
 
@@ -360,18 +389,18 @@ std::string about_of(const Review& review, std::size_t item) {
         if (one.approval && one.approval->way == shelf::Approval::Way::stays) return said.get("review", "pane", "stays");
 
         if (const std::optional<shelf::Identity> shown = review.proposal(item))
-            return filled(said.get("review", "pane", "approved"), {entitled(*shown)});
+            return filled(said.get("review", "pane", "approved"), {entitled(*shown)}) + parts;
     }
 
     if (const shelf::Candidate* by = followed_by(one); by != nullptr) {
-        if (shelf::handmade(*by)) return filled(said.get("plan", "entered"), {entitled(*by)});
+        if (shelf::handmade(*by)) return filled(said.get("plan", "entered"), {entitled(*by)}) + parts;
 
-        return filled(said.get("plan", "matched"), {entitled(*by), whence_of(*by, said)});
+        return filled(said.get("plan", "matched"), {entitled(*by), whence_of(*by, said)}) + parts;
     }
 
     if (!one.recognition) return said.get("review", "pane", "unknown");
 
-    std::string made = filled(said.get("plan", "described"), {entitled(one.recognition->identity), grounds(*one.recognition, said)});
+    std::string made = filled(said.get("plan", "described"), {entitled(one.recognition->identity), grounds(*one.recognition, said)}) + parts;
 
     for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
 
@@ -407,7 +436,7 @@ std::string asked_of(const Review& review, std::size_t item) {
 
 // The third line of the pane: what happens to the item when carried out: where it goes (the first
 // file in full), another version beside the old file or in its place, a copy to the trash, the NFO,
-// or that it stays where it is because it is not ticked.
+// or that it stays where it is because it is not ticked; a clash names the place that is taken.
 std::string fate_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
@@ -416,6 +445,8 @@ std::string fate_of(const Review& review, std::size_t item) {
     const bool dropping = plan.cause == shelf::Cause::drop;
 
     if (!review.choosing()) return " ";
+
+    if (one.standing == shelf::Standing::clashing) return filled(said.get("plan", "row", "clash"), {spelled(one.to)});
 
     if (review.section(item) == Section::tidy && !ticked)
         return one.print ? said.get("review", "pane", "revoking") : said.get("plan", "row", "stays");

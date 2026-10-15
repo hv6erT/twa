@@ -17,11 +17,11 @@
 namespace twa::ui {
 
 // What an item of a library is, entered by hand: the window behind Command → Recognize as... in
-// the panels. It asks what the field row under the plan's list asks (`PlanDialog`, "enter it
-// yourself..."): the title, the kind (a film or a series) in a film library or the artist in a
-// music one, where the item is an album, and the year. The window does not plan. It hands back what
-// was entered (`value`) and the screen makes of it a candidate by hand and plans the item with it,
-// as the plan window does with its own fields.
+// the panels. It asks only for the identity, which the whole card of Describe it by hand… in the
+// plan window (`CardDialog`) holds too: the title, the kind (a film or a series) in a film library
+// or the artist in a music one, where the item is an album, and the year. The window does not plan.
+// It hands back what was entered (`value`) and the screen makes of it a candidate by hand and plans
+// the item with it, as the plan window does with the card.
 //
 // OK takes the entry only with a title and with a year that is a number or nothing; otherwise a
 // sentence under the fields says what is wrong and the window stays. Enter in a field is OK, Esc is

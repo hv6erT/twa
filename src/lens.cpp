@@ -8,35 +8,34 @@
 
 // The lens: what Tidy up would do with every item of a library, worked out as soon as the library
 // is entered, without touching anything. It is a plan without the network: the same path that
-// tidying up takes (`planned`, then `matched`), except that matching runs `offline`. Only the
-// cache in .twa/matches.json answers, the sources are never asked, and the cache on disk does not
-// change. That way the lens and the plan window say the same thing: one truth, not two rules that
-// could drift apart.
+// tidying up takes (`planned`, then `with_approvals`), with the approvals of the files whose prints
+// are kept already, and the answers of the cache in .twa/matches.json in place of the sources
+// (`matched` `offline`). The sources are never asked, and nothing on disk changes. That way the lens
+// and the plan window say the same thing: one truth, not two rules that could drift apart.
 //
 // Turning the plan into rows (`judged`) is a separate pure function.
 namespace twa::shelf {
 
-// Plans the library and matches it from the cache alone (`Search::offline`), with no network. The
-// running times of the film files come from the cache too, where a tidying run left them.
+// Plans the library with the approvals it keeps and matches it from the cache alone
+// (`Search::offline`), with no network. The running times of the film files come from the cache
+// too, where a tidying run left them.
 talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json) {
     search.offline = true;
 
     return planned(std::move(on), std::move(readers))
-        .then([search = std::move(search), json = std::move(json)](Plan made) mutable {
-            return matched(std::move(made), std::move(search), std::move(json));
-        });
+        .then([json](Plan made) { return with_approvals(std::move(made), json, false); })
+        .then([search = std::move(search), json](Plan made) mutable { return matched(std::move(made), std::move(search), std::move(json)); });
 }
 
 // The same with a reckoning of the library (`kept`): the entries of the root that have not changed
-// since the last planning are not drawn again. Matching always runs anew, since the cache in
-// .twa/matches.json may have changed in between.
+// since the last planning are not drawn again. The approvals and the matching always run anew,
+// since the ledger and the cache in .twa/matches.json may have changed in between.
 talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json, std::shared_ptr<Reckoning> kept) {
     search.offline = true;
 
     return planned(std::move(on), std::move(readers), std::move(kept))
-        .then([search = std::move(search), json = std::move(json)](Plan made) mutable {
-            return matched(std::move(made), std::move(search), std::move(json));
-        });
+        .then([json](Plan made) { return with_approvals(std::move(made), json, false); })
+        .then([search = std::move(search), json](Plan made) mutable { return matched(std::move(made), std::move(search), std::move(json)); });
 }
 
 // One row per place of each item: its state, the identity it follows (the chosen or the deciding

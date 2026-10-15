@@ -266,7 +266,7 @@ SyncDialog::SyncDialog(mail::Survey survey)
 
     const Held* mine = &kept;
 
-    // The window is as tall as what waits, but no taller than the room, like the plan dialog.
+    // The window is as tall as what waits, but no taller than the room, like the plan window.
     const auto box = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
         int rows = 1;
 

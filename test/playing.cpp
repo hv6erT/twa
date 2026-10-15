@@ -136,6 +136,9 @@ TRIAL("Music: album and tracks from tags, although the directory and files have 
     }
 }
 
+// The same MusicBrainz album id in every track is a database id the person's tagger wrote: the
+// recognition carries it and says it knows the album by its ids, as an NFO with ids would. Mere
+// agreement and different ids carry none.
 TRIAL("Music: the same MusicBrainz id in all tracks gives high certainty, disagreement gives low") {
     const Tree tree;
     const std::string id = "id3v2|TXXX:MusicBrainz Album Id|album-id\n";
@@ -149,11 +152,14 @@ TRIAL("Music: the same MusicBrainz id in all tracks gives high certainty, disagr
     const std::optional<Recognition> agreed = recognition(tree.at("Zgodny"), tree.shelf(), faked());
 
     ought(agreed && agreed->certainty == Certainty::high);
+    ought(agreed && agreed->evidence == (std::vector<Evidence>{Evidence::tags, Evidence::ids}));
+    ought(agreed && agreed->ids == (std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}}));
 
     const std::optional<Recognition> torn = recognition(tree.at("Niezgodny"), tree.shelf(), faked());
 
     ought(torn && torn->identity.title == "Większość");
     ought(torn && torn->certainty == Certainty::low);
+    ought(torn && torn->ids.empty());
 
     // Matching names with different ids are two releases under one title: fair certainty.
     tree.file("Dwa wydania/1.mp3", id3("A", "B", "1", "Jeden", id));
@@ -162,6 +168,7 @@ TRIAL("Music: the same MusicBrainz id in all tracks gives high certainty, disagr
     const std::optional<Recognition> mixed = recognition(tree.at("Dwa wydania"), tree.shelf(), faked());
 
     ought(mixed && mixed->certainty == Certainty::fair);
+    ought(mixed && mixed->evidence == std::vector<Evidence>{Evidence::tags});
 }
 
 // A file without any tag does not vote and does not pretend it said something: the agreement of

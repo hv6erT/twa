@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "approvals.hpp"
 #include "drafts.hpp"
 #include "guarded.hpp"
 
@@ -36,10 +37,10 @@ std::vector<std::string> ordered(const Search& search) {
 
 }
 
-// The user's choice: the candidate the item follows, or "none of them", in which case the item
-// returns to the local recognition, and the flag says this too is the user's decision, which the
-// next matching will not change. The place, steps and collisions of the whole plan are computed
-// again; collisions ask the disk, so this runs on the pool.
+// The person's choice: the candidate the item follows, approved (`approval_of`), or "none of them",
+// in which case the item returns to the local recognition, unapproved; the flag says either is the
+// person's decision. The place, steps and collisions of the whole plan are computed again;
+// collisions ask the disk, so this runs on the pool.
 talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<std::size_t> candidate) {
     return talcite::run(talcite::io(), [plan = std::move(plan), placement, candidate]() mutable -> Plan {
         if (placement >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
@@ -51,6 +52,10 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 
         one.chosen = candidate;
         one.confirmed = true;
+
+        if (candidate) one.approval = approval_of(one.candidates[*candidate].candidate);
+        else one.approval.reset();
+
         one = redrawn(plan.library, std::move(one));
 
         // A new identity has a new place, so what stood at the old one says nothing any more.

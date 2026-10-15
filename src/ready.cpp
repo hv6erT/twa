@@ -22,7 +22,7 @@
 #include "serials.hpp"
 #include "text.hpp"
 
-// Before execution: descriptions and posters. The plan dialog has shown the user what will happen;
+// Before execution: descriptions and posters. The plan window has shown the user what will happen;
 // after "Carry out", items with an NFO step get the candidate's details (`detailed`), and items
 // marked for a poster get the poster, checked and put in .twa/incoming, from where a `Moved` step
 // will carry it into the library. Details that did not come stop nothing: the NFO is then made from

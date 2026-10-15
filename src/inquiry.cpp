@@ -370,19 +370,6 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
         .finally([one] { one.drop(); });
 }
 
-// The remembered candidate the user once followed, as long as a source still returns it.
-std::optional<std::size_t> confirmed_in(const std::vector<Ranked>& ranked, const std::optional<std::string>& chosen) {
-    if (!chosen) return std::nullopt;
-
-    for (std::size_t at = 0; at < ranked.size(); ++at) {
-        const Candidate& one = ranked[at].candidate;
-
-        if (keyed(one) == *chosen || std::find(one.also.begin(), one.also.end(), *chosen) != one.also.end()) return at;
-    }
-
-    return std::nullopt;
-}
-
 // The sources of the current search, in the order of the settings; this order leads when merging.
 std::vector<std::string> ordered(const Search& search) {
     std::vector<std::string> made;
@@ -406,7 +393,6 @@ std::vector<Candidate> allowed(const std::vector<Candidate>& remembered, const s
 
     return made;
 }
-
 
 // How many times a title that finds nothing is shortened by a word and asked again: films and
 // series only, whose names often join two titles ("A place in the Sun Miejsce pod słońcem").
@@ -573,7 +559,8 @@ struct Remembrance {
     bool offline = false;
 };
 
-// The items to ask about: those to confirm, with a recognition to ask by. A copy of another film
+// The items to ask about: those to confirm, with a recognition to ask by. What is approved already
+// says what it is, even when a doubt about its files keeps it to confirm. A copy of another film
 // (`Placement::twin`) waits only for a tick and another version of a known film (`Placement::rival`)
 // for the person's answer, so neither is asked about.
 std::vector<std::size_t> askable(const Plan& plan) {
@@ -582,7 +569,7 @@ std::vector<std::size_t> askable(const Plan& plan) {
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         const Placement& one = plan.placements[at];
 
-        if (one.standing == Standing::doubtful && one.recognition && !one.twin && !one.rival) made.push_back(at);
+        if (one.standing == Standing::doubtful && one.recognition && !one.twin && !one.rival && !approved(one)) made.push_back(at);
     }
 
     return made;
@@ -743,12 +730,11 @@ talcite::Promise<Answer> inquired(Search search, Question question, std::vector<
 namespace {
 
 // The answers applied to the plan: each item, found by its path, takes its candidates and follows
-// the one that decides, if any, with a new place and steps (`redrawn`); the local recognition stays,
-// so undoing the choice returns to it. A choice the person once made, kept by the memory, wins: the
-// remembered candidate when a source still returns it, and "none of them" over a candidate that
-// decides. The answers' troubles join the plan's, once per source and reason. Then the clashes and
-// standings of the whole plan.
-Plan applied(Plan plan, const std::vector<Answer>& answers, const Remembrance* memory) {
+// the one that decides, if any, as a proposal, with a new place and steps (`redrawn`); the local
+// recognition stays, so undoing the choice returns to it. What the person decided is kept by the
+// ledger, not here. The answers' troubles join the plan's, once per source and reason. Then the
+// clashes and standings of the whole plan.
+Plan applied(Plan plan, const std::vector<Answer>& answers) {
     std::map<stdfs::path, std::size_t> places;
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) places.emplace(plan.placements[at].from, at);
@@ -760,11 +746,6 @@ Plan applied(Plan plan, const std::vector<Answer>& answers, const Remembrance* m
 
         Placement& placement = plan.placements[at->second];
 
-        std::optional<std::string> remembered;
-
-        if (memory != nullptr)
-            if (const auto was = memory->memory.find(spelled(placement.from)); was != memory->memory.end()) remembered = was->second.chosen;
-
         // The running time read from the film file for the question stays with the item.
         if (placement.recognition && answer.known.runtime) placement.recognition->runtime = answer.known.runtime;
 
@@ -772,14 +753,7 @@ Plan applied(Plan plan, const std::vector<Answer>& answers, const Remembrance* m
         placement.chosen.reset();
         placement.confirmed = false;
 
-        if (const std::optional<std::size_t> kept = confirmed_in(placement.candidates, remembered)) {
-            placement.chosen = kept;
-            placement.confirmed = true;
-        } else if (remembered && remembered->empty()) {
-            placement.confirmed = true;
-        } else if (decisive(placement.candidates)) {
-            placement.chosen = 0;
-        }
+        if (decisive(placement.candidates)) placement.chosen = 0;
 
         if (placement.chosen) placement = redrawn(plan.library, std::move(placement));
 
@@ -801,7 +775,7 @@ Plan applied(Plan plan, const std::vector<Answer>& answers, const Remembrance* m
 // the years and episode titles from the source.
 talcite::Promise<Plan> answered(Plan plan, std::vector<Answer> answers, Search search, codecs::Json codec) {
     Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), answers = std::move(answers)]() mutable {
-        return applied(std::move(plan), answers, nullptr);
+        return applied(std::move(plan), answers);
     });
 
     co_return co_await aired(std::move(made), std::move(search), std::move(codec));
@@ -883,7 +857,7 @@ talcite::Promise<void> remembered(Plan plan, std::shared_ptr<const Remembrance> 
 // is a value its question returns, not something it writes into the run. A key trouble closes its
 // source for the questions asked after it. A source trouble does not interrupt the plan: it goes
 // into `hitches`, and the items stay on the local recognition. Then the answers are applied
-// (`applied`, which also honours the choices the memory keeps), remembered, and a series that
+// (`applied`), remembered, and a series that
 // follows a candidate takes the years and episode titles from the source.
 talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally) {
     if (!tally) tally = std::make_shared<Tally>();
@@ -961,7 +935,7 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
     for (std::size_t lane = 0; lane < lanes; ++lane) pumps.push_back(pumped(run, search, tally));
 
     // Trouble anywhere after the preparation rejects the matching with its text, rather than
-    // leaving a promise that never settles and a plan dialog that waits forever.
+    // leaving a promise that never settles and a plan window that waits forever.
     try {
         co_await talcite::all(std::move(pumps));
 
@@ -970,9 +944,7 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
         for (std::optional<Answer>& one : run->answers)
             if (one) answers.push_back(std::move(*one));
 
-        Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), &answers, memory = ready.memory]() mutable {
-            return applied(std::move(plan), answers, memory.get());
-        });
+        Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), &answers]() mutable { return applied(std::move(plan), answers); });
 
         co_await remembered(made, ready.memory, std::move(answers));
 
@@ -982,78 +954,6 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
     } catch (const std::exception& why) {
         throw talcite::Rejected{why.what()};
     }
-}
-
-// Stores the user's choices in the memory. An item whose candidate the user followed records it in
-// its entry as "source:id", and "none of them" as an empty choice. The entry also takes the item's
-// candidates, because after a manual search the list differs from the one from the network (and
-// when there was no entry, one is created). An item without a user's decision has its choice
-// removed. The rest of the memory stays.
-talcite::Promise<void> memorized(const Plan& plan, codecs::Json codec) {
-    const stdfs::path root = plan.library.root;
-
-    return talcite::run(talcite::io(), [plan, codec, root]() -> std::optional<Memory> {
-               Memory memory = recalled(root, codec);
-
-               bool changed = false;
-
-               for (const Placement& one : plan.placements) {
-                   const std::string name = spelled(one.from);
-
-                   std::optional<std::string> wanted;
-
-                   if (one.confirmed)
-                       wanted = one.chosen && *one.chosen < one.candidates.size()
-                                    ? keyed(one.candidates[*one.chosen].candidate)
-                                    : std::string{};
-
-                   auto at = memory.find(name);
-
-                   if (at == memory.end()) {
-                       if (!wanted) continue;
-
-                       const std::optional<Stamp> stamp = stamped(root, one.from);
-
-                       if (!stamp) continue;
-
-                       Remembered fresh;
-
-                       fresh.stamp = *stamp;
-                       fresh.asked = seconds(std::chrono::system_clock::now());
-
-                       for (const Ranked& each : one.candidates) fresh.candidates.push_back(each.candidate);
-
-                       at = memory.emplace(name, std::move(fresh)).first;
-                   }
-
-                   if (at->second.chosen != wanted) {
-                       at->second.chosen = wanted;
-                       changed = true;
-                   }
-
-                   if (!wanted) continue;
-
-                   std::vector<Candidate> listed;
-
-                   for (const Ranked& each : one.candidates) listed.push_back(each.candidate);
-
-                   if (at->second.candidates != listed) {
-                       at->second.candidates = std::move(listed);
-                       changed = true;
-                   }
-               }
-
-               return changed ? std::optional<Memory>{std::move(memory)} : std::nullopt;
-           })
-        .then([root, codec](const std::optional<Memory>& memory) {
-            if (!memory) return talcite::ready();
-
-            std::error_code why;
-
-            stdfs::create_directories(root / den, why);
-
-            return kept(root, *memory, codec);
-        });
 }
 
 }

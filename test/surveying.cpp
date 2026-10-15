@@ -723,8 +723,10 @@ TRIAL("Plan window: a new library offers its layout under the list") {
     same(announced, std::optional{Layout::emby});
 }
 
-// The buttons and the controls of the window fit in 80 columns in every language.
-TRIAL("Plan window: the buttons fit in 80 columns in every language") {
+// What the window says whole fits in 80 columns in every language: the headings of the sections
+// with their counts, the column, the pane's sentence while the sources are asked, the line of keys,
+// and the buttons and controls. A row may be cut at its column; the pane says it whole.
+TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns in every language") {
     talcite::Loop loop;
 
     std::vector<std::string> tongues;
@@ -737,9 +739,11 @@ TRIAL("Plan window: the buttons fit in 80 columns in every language") {
 
     const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{});
 
-    Placement heat = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
+    Placement heat = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
+    Placement alien = item("Alien.1979.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
     Placement ran = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
 
+    alien.approval = approval_of(movie("Alien", 1979, "348"));
     ran.approval = Approval{Approval::Way::stays};
 
     for (const std::string& code : tongues) {
@@ -751,15 +755,32 @@ TRIAL("Plan window: the buttons fit in 80 columns in every language") {
 
         const twa::Lang& said = twa::Lang::instance();
 
-        Stage stage{by_hand({heat, ran}), searched(source)};
+        Stage stage{by_hand({heat, alien, ran}), searched(source)};
+
+        ought(awaited(loop, [&source] { return !source->waiting().empty(); }));
 
         const talcite::View shown = stage.render({{0, 0}, {80, 24}});
 
-        const std::string carry = twa::filled(said.get("plan", "carry", "text"), {"0"});
+        // The list may be longer than the room: its end is looked at too.
+        (void)pressed(stage, talcite::ui::Code::end);
 
-        for (const std::string& each : {carry, twa::filled(said.get("review", "ask", "text"), {"0"}), said.get("plan", "report", "text"),
-                                        said.get("dialog", "cancel", "text"), said.get("review", "shown", "text")})
-            if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+        const talcite::View ended = stage.render({{0, 0}, {80, 24}});
+
+        const std::string carry = twa::filled(said.get("plan", "carry", "text"), {"1"});
+
+        for (const std::string& each :
+             {twa::filled(said.get("review", "section", "approve"), {"1", "0"}), twa::filled(said.get("review", "section", "move"), {"1", "1"}),
+              twa::filled(said.get("review", "hidden"), {"1"}), said.get("review", "column"),
+              twa::filled(said.get("review", "pane", "asking"), {twa::filled(said.get("review", "quoted", "dated"), {"Heat", "1995"})}),
+              said.get("review", "keys", "tidy"), carry, said.get("review", "halt", "text"), said.get("plan", "report", "text"),
+              said.get("dialog", "cancel", "text"), said.get("review", "shown", "text")})
+            if (!anywhere(shown, each) && !anywhere(ended, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+
+        (void)source->released("Heat");
+
+        ought(awaited(loop, [&stage, &said] {
+            return anywhere(stage.render({{0, 0}, {80, 24}}), twa::filled(said.get("review", "ask", "text"), {"0"}));
+        }));
     }
 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});

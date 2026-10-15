@@ -48,7 +48,7 @@
 
 namespace twa::ui {
 
-class PlanDialog;
+class ReviewDialog;
 
 enum class Look : std::uint8_t { listing, quick, info };
 
@@ -216,9 +216,9 @@ private:
 
     void open_tidy(std::filesystem::path where);
 
-    void carry(shelf::Plan plan, std::size_t undecided = 0, std::weak_ptr<PlanDialog> host = {});
+    void carry(shelf::Plan plan, std::size_t undecided = 0, std::weak_ptr<ReviewDialog> host = {});
 
-    void carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<PlanDialog> host = {});
+    void carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<ReviewDialog> host = {});
 
     void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
 
@@ -232,15 +232,12 @@ private:
 
     void open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into, bool moving);
 
-    [[nodiscard]] talcite::Promise<void> assessed(shelf::Plan plan, std::string title,
-                                                  std::shared_ptr<std::weak_ptr<talcite::ui::Form>> shown,
-                                                  std::vector<std::filesystem::path> these = {});
 
     void offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these = {});
 
-    [[nodiscard]] std::shared_ptr<PlanDialog> windowed(shelf::Plan plan, std::string title);
+    [[nodiscard]] std::shared_ptr<ReviewDialog> windowed(shelf::Plan plan, std::string title);
 
-    void furnished(PlanDialog& dialog, std::vector<std::filesystem::path> these);
+    void furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> these);
 
     void decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these);
 

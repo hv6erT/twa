@@ -1,4 +1,4 @@
-#include "twa/plandialog.hpp"
+#include "twa/reviewdialog.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -21,13 +21,11 @@
 #include "talcite/event.hpp"
 #include "talcite/form.hpp"
 #include "talcite/loop.hpp"
-#include "talcite/message.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/tls.hpp"
 #include "twa/codecs.hpp"
-#include "twa/lang.hpp"
 #include "twa/event.hpp"
 #include "twa/panels.hpp"
 #include "twa/plan.hpp"
@@ -41,8 +39,9 @@
 #include "stage.hpp"
 #include "xml.hpp"
 
-// Sources while tidying up: source troubles above the plan view, the origin line below it, and
-// matching with a progress bar in the panels window, all with fake sources.
+// Sources while tidying up: source troubles above the plan view, the origin line below it, what the
+// rows say after the window asked, and tidying up from the panels with the asking in the
+// background, all with fake sources.
 
 using namespace twa::shelf;
 
@@ -103,10 +102,12 @@ Plan drawn(std::vector<Placement> placements, std::vector<Hitch> hitches = {}) {
 
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
-    std::shared_ptr<twa::ui::PlanDialog> window;
+    std::shared_ptr<twa::ui::ReviewDialog> window;
 
-    // Opens the plan window over the modals, rendering before and after so it has its size.
-    explicit Stage(Plan plan) : window(std::make_shared<twa::ui::PlanDialog>(std::move(plan))) {
+    // Opens the plan window over the modals, with the search when given, rendering before and after
+    // so it has its size.
+    explicit Stage(Plan plan, std::optional<Search> search = std::nullopt)
+        : window(std::make_shared<twa::ui::ReviewDialog>(defaults(), std::move(plan), std::move(search))) {
         children().add(modals);
         (void)render({{0, 0}, {140, 30}});
         modals->open(window);
@@ -149,7 +150,6 @@ public:
 
     // The name shown in the plan.
     [[nodiscard]] std::string_view name() const override { return "TMDB"; }
-
 
     // The source id stored in candidates.
     [[nodiscard]] std::string_view id() const override { return "tmdb"; }
@@ -350,6 +350,50 @@ public:
     }
 };
 
+// A fake source under the name TMDB that answers at once from a table by the title asked, and
+// with nothing for a title it does not know.
+class Titled : public Source {
+public:
+    explicit Titled(std::map<std::string, std::vector<Candidate>> answers) : answers_(std::move(answers)) {}
+
+    // Has no posters.
+    [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
+    }
+
+    // The name shown in the plan.
+    [[nodiscard]] std::string_view name() const override { return "TMDB"; }
+
+    // The source id stored in candidates.
+    [[nodiscard]] std::string_view id() const override { return "tmdb"; }
+
+    // Suits every kind.
+    [[nodiscard]] bool suits(Kind) const override { return true; }
+
+    // The candidates the table has for the title.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
+        const auto found = answers_.find(wanted.title);
+
+        return talcite::ready(found == answers_.end() ? std::vector<Candidate>{} : found->second);
+    }
+
+    // The candidate's own card.
+    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return talcite::ready(Card(one.card)); }
+
+private:
+    std::map<std::string, std::vector<Candidate>> answers_;
+};
+
+// A search over the one source, in Polish with English as the fallback.
+Search searched(const std::shared_ptr<Source>& one) {
+    Search made;
+
+    made.sources.push_back(talcite::Seam<Source>{one});
+    made.tongue = Tongue{"pl-PL", "en-US"};
+
+    return made;
+}
+
 // A list with this one source behind a seam.
 std::vector<talcite::Seam<Source>> sourced(std::shared_ptr<Source> one) {
     return {talcite::Seam<Source>{std::move(one)}};
@@ -389,15 +433,16 @@ bool stored(talcite::Loop& loop, const twa::Settings& settings) {
     });
 }
 
-// What tidying up a folder with Alt+T showed: whether the plan window came, and whether a window
-// with the matching bar stood on the way.
+// What tidying up a folder with Alt+T showed: whether the plan window came and settled, and whether
+// it asked the sources on the way.
 struct Tidied {
     bool planned = false;
-    bool matching = false;
+    bool asked = false;
 };
 
-// Tidies up the folder with Alt+T until the plan window lets the person choose (its Carry out
-// button stands), checking on every turn whether the matching bar is showing.
+// Tidies up the folder with Alt+T until the plan window has asked what it asks and computed what it
+// computes (no row says it waits, and Carry out stands), checking on every turn whether a row says
+// the sources are being asked.
 Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     Tidied made;
 
@@ -408,12 +453,24 @@ Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     made.planned = awaited(loop, [&one, &made] {
         const talcite::View seen = one.render({{0, 0}, {140, 30}});
 
-        if (anywhere(seen, "Matching")) made.matching = true;
+        if (anywhere(seen, "asking the sources")) made.asked = true;
 
-        return dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr && anywhere(seen, "Carry out");
+        return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr && anywhere(seen, "Carry out") &&
+               !anywhere(seen, "asking the sources") && !anywhere(seen, "computing");
     });
 
     return made;
+}
+
+// Approves the item under the cursor with Space and waits until the window has computed it.
+bool approved_here(talcite::Loop& loop, twa::ui::Panels& one) {
+    if (!pressed(one, U' ')) return false;
+
+    return awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+
+        return anywhere(seen, "[x]") && !anywhere(seen, "computing");
+    });
 }
 
 }
@@ -437,13 +494,13 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
     ought(anywhere(seen, "Inna does not answer — the items stay as recognized from disk."));
     ought(anywhere(seen, "TVmaze answered with HTTP error 429 — the items stay as recognized from disk."));
     ought(anywhere(seen, "Wikidata: This system does not know the ciphers query.wikidata.org requires. The"));
-    ought(anywhere(seen, "To decide: 1 of 1"));
+    ought(anywhere(seen, "To approve (1) · ticked 0"));
     ought(anywhere(seen, "Zodiac (2007) · recognized from the file name"));
     ought(anywhere(seen, "Carry out 0"));
 
     // The sentences stand above the list, in the order they came.
     const std::string first = row(seen, "Without a TMDB key");
-    const std::string header = row(seen, "To decide: 1 of 1");
+    const std::string header = row(seen, "To approve (1) · ticked 0");
 
     ought(!first.empty() && !header.empty());
 
@@ -452,7 +509,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
 
     for (int y = 0; y < seen.size().high; ++y) {
         if (above < 0 && read(seen, y).find("Without a TMDB key") != std::string::npos) above = y;
-        if (view < 0 && read(seen, y).find("To decide: 1 of 1") != std::string::npos) view = y;
+        if (view < 0 && read(seen, y).find("To approve (1) · ticked 0") != std::string::npos) view = y;
     }
 
     ought(above >= 0 && view > above);
@@ -497,69 +554,54 @@ TRIAL("Plan: the HTTP status of a source's answer reaches the plan's trouble") {
     ought(!plan.hitches[1].status.has_value());
 }
 
-// The first line of the pane: an item following a candidate chosen by the program says which one
-// and from where; one following the user's choice says it was by hand; and one with candidates but
-// no decision says how many and from where, after the recognition from disk. How sure each is the
-// row says in a word.
+// The first line of the pane: an item following a candidate the program chose says which one and
+// from where; one without a candidate says what it is recognized as and from what. How sure the
+// program is, the row says in a word after the source.
 TRIAL("Plan: the pane says which candidate and source the item knows what it is from") {
     Placement heat = doubtful("heat.mkv", "Heat", 1995);
 
     heat.candidates = {Ranked{movie("Gorączka", 1995, "949", "Heat"), 0.966}};
     heat.chosen = 0;
 
-    Placement picked = doubtful("solaris.mkv", "Solaris", 2002);
-
-    picked.candidates = {Ranked{movie("Solaris", 1972, "593", "Солярис"), 0.9}, Ranked{movie("Solaris", 2002, "2103"), 0.9}};
-    picked.chosen = 1;
-    picked.confirmed = true;
-
     Placement open = doubtful("zodiac.mkv", "Zodiac", 2007);
 
-    open.candidates = {Ranked{movie("Zodiac", 2007, "1949"), 0.7}, Ranked{movie("Zodiac", 1996, "2"), 0.6},
-                       Ranked{movie("Zodiac", std::nullopt, "3"), 0.5}};
-
-    Stage stage{drawn({heat, picked, open})};
+    Stage stage{drawn({heat, open})};
 
     ought(anywhere(stage.seen(), "Gorączka (Heat, 1995) — from TMDB"));
+    ought(row(stage.seen(), "[ ] heat.mkv").find("TMDB: high") != std::string::npos);
 
-    ought(stage.walked("Solaris (2002) — from TMDB, chosen by hand"));
-    ought(stage.walked("Zodiac (2007) · recognized from the file name · candidates from TMDB: 3, none decides"));
-
-    // How sure each item is: the program's choice high, the person's full, an open one low.
-    ought(row(stage.seen(), "[ ] heat.mkv").find("high") != std::string::npos);
-    ought(row(stage.seen(), "[ ] solaris.mkv").find("full") != std::string::npos);
-    ought(row(stage.seen(), "[ ] zodiac.mkv").find("low") != std::string::npos);
+    ought(stage.walked("Zodiac (2007) · recognized from the file name"));
+    ought(row(stage.seen(), "[ ] zodiac.mkv").find("from the file name, unchecked") != std::string::npos);
 }
 
-// Why an item waits for a decision, in its row: nothing fits well, or several fit too closely to
-// choose between, told apart by year; a film known by a bare title says in the pane that its name
-// has no year.
+// Why an item waits for a decision after the window asked about it, in its row: nothing fits well,
+// several fit too closely to choose between, or the sources know nothing; with the question that was
+// asked. The pane says how many candidates came.
 TRIAL("Plan: the row says why nothing decides") {
+    talcite::Loop loop;
+
+    const auto source = std::make_shared<Titled>(std::map<std::string, std::vector<Candidate>>{
+        {"Zodiac", {movie("Zodiak Killer", 1990, "1")}},
+        {"Solaris", {movie("Solaris", 2002, "2103"), movie("Solaris", 1972, "593")}}});
+
     Placement feeble = doubtful("zodiac.mkv", "Zodiac", 2007);
-
-    feeble.candidates = {Ranked{movie("Zodiac", 2007, "1949"), 0.7}, Ranked{movie("Zodiac", 1996, "2"), 0.6}};
-
     Placement close = doubtful("solaris.mkv", "Solaris", 2002);
+    Placement none = doubtful("rocky.mkv", "Rocky", 1976);
 
-    close.candidates = {Ranked{movie("Solaris", 2002, "2103"), 0.93}, Ranked{movie("Solaris", 1972, "593"), 0.88}};
+    close.recognition->identity.years.from.reset();
 
-    Placement bare = doubtful("rocky.mkv", "Rocky", 1976);
+    Stage stage{drawn({feeble, close, none}), searched(source)};
 
-    bare.recognition->identity.years.from.reset();
-    bare.recognition->certainty = Certainty::low;
-    bare.candidates = {Ranked{movie("Rocky", 1976, "1366"), 0.7}};
-
-    Stage stage{drawn({feeble, close, bare})};
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "asking the sources") && !anywhere(stage.seen(), "computing"); }));
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "Zodiac (2007) · recognized from the file name · candidates from TMDB: 2, none decides"));
-    ought(row(seen, "[ ] zodiac.mkv").find("nothing fits well") != std::string::npos);
-    ought(row(seen, "[ ] solaris.mkv").find("several fit: 2002, 1972") != std::string::npos);
-    ought(row(seen, "[ ] rocky.mkv").find("nothing fits well") != std::string::npos);
+    ought(row(seen, "[ ] zodiac.mkv").find("nothing fits well · asked “Zodiac” 2007") != std::string::npos);
+    ought(row(seen, "[ ] solaris.mkv").find("several fit · asked “Solaris”") != std::string::npos);
+    ought(row(seen, "[ ] rocky.mkv").find("not in the sources") != std::string::npos);
     ought(!anywhere(seen, "%"));
 
-    ought(stage.walked("Rocky · recognized from the file name · no year in the name"));
+    ought(stage.walked("Asked about “Solaris”: 2 candidates."));
 }
 
 // The candidate's name: the original title in parentheses only when it exists and differs from the
@@ -600,34 +642,8 @@ TRIAL("Plan: the candidate in the pane has no needless parentheses, a choice out
 
     const talcite::View beyond = described(movie("Solaris", 1972, "1"), 3);
 
-    ought(anywhere(beyond, "Iks (2001) · recognized from the file name · candidates from TMDB: 1, none decides"));
-}
-
-// Candidates from several sources: each source once, separated by commas, in the order of its first
-// candidate.
-TRIAL("Plan: candidates from several sources name each one once") {
-    talcite::Loop loop;
-
-    std::error_code why;
-
-    stdfs::create_directories(twa::Lang::where(), why);
-    std::ofstream{twa::Lang::where() / "xx-SR.json", std::ios::binary} << R"({"sources":{"atrapa":"Atrapa"}})";
-
-    same(outcome(loop, twa::Lang::instance().read("xx-SR")), std::string{});
-
-    Candidate other = movie("Zodiak", 2007, "7");
-
-    other.source = "atrapa";
-
-    Placement open = doubtful("zodiac.mkv", "Zodiac", 2007);
-
-    open.candidates = {Ranked{movie("Zodiac", 2007, "1949"), 0.7}, Ranked{other, 0.6}, Ranked{movie("Zodiac", 1996, "2"), 0.5}};
-
-    const talcite::View seen = Stage{drawn({open})}.seen();
-
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
-
-    ought(anywhere(seen, "candidates from TMDB, Atrapa: 3, none decides"));
+    ought(anywhere(beyond, "Iks (2001) · recognized from the file name"));
+    ought(!anywhere(beyond, "Solaris"));
 }
 
 // Undo talks about where the thing goes back to; a candidate stored in the item does not matter
@@ -648,11 +664,11 @@ TRIAL("Plan: undo says where the thing goes back to, even with a candidate in th
     ought(!anywhere(stage.seen(), "from TMDB"));
 }
 
-// Matching in the plan window: it comes up at once with the plan as it stands, the items waiting
-// for a decision say they wait for the sources, and a bar above the list says how many have come.
-// Abort ends at once, without waiting for the queries in flight (four at a time; the fifth item
-// never goes to the source), and the window shows the plan with what has arrived, to choose from.
-TRIAL("Tidy up: matching shows in the plan window with a bar, and Abort gives the plan with what has come") {
+// Tidying up opens the plan window at once and asks the sources in the background, four items at a
+// time: the fifth item waits its turn, and the rows say the sources are being asked. Abort lets the
+// questions in flight go without waiting for them, leaves every item unasked with Ask again for
+// them, and nothing that comes later changes the plan.
+TRIAL("Tidy up: the window asks in the background, and Abort leaves the items unasked") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -673,33 +689,32 @@ TRIAL("Tidy up: matching shows in the plan window with a bar, and Abort gives th
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(awaited(loop, [&source] { return source->parked() == 4; }));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Matching 0 of 5..."); }));
-    ought(dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current()) != nullptr);
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "asking the sources…"); }));
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
     ought(button(*one.modals()->current(), "Abort") != nullptr);
-    ought(button(*one.modals()->current(), "Carry out 0") == nullptr);
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "asking the sources…"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "To approve (5) · ticked 0"));
 
     ought(pressed(one, U'A'));
 
-    // The queries still parked at the source do not hold the plan back.
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 5 of 5"); }));
+    // The queries still parked at the source do not hold the window back.
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Ask again (5)"); }));
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(!anywhere(plan, "Matching"));
+    ought(anywhere(plan, "not asked, aborted"));
     ought(!anywhere(plan, "asking the sources"));
     ought(button(*one.modals()->current(), "Abort") == nullptr);
     same(source->calls.load(), 4);
 
-    // The questions were let go of before the plan came: none is left waiting for an answer, and
-    // answering them now changes nothing.
+    // The questions were let go of: none is left waiting for an answer, and answering them now
+    // changes nothing.
     same(source->parked(), std::size_t{0});
 
     source->released();
     settled(loop, 10);
 
     same(source->calls.load(), 4);
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 5 of 5"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Ask again (5)"));
 
     one.modals()->close();
 
@@ -707,9 +722,9 @@ TRIAL("Tidy up: matching shows in the plan window with a bar, and Abort gives th
     ought(stored(loop, settings));
 }
 
-// A matching failure closes the window with the bar and reports with a message; nothing is left
-// under the message.
-TRIAL("Tidy up: a matching failure closes the window with the bar") {
+// A source that breaks down instead of answering leaves its item unasked: the window stays, says why
+// in the pane, and offers to ask again.
+TRIAL("Tidy up: a source that breaks down leaves its item unasked") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -729,7 +744,9 @@ TRIAL("Tidy up: a matching failure closes the window with the bar") {
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "The fake breaks down."); }));
-    ought(dynamic_cast<talcite::ui::Message*>(one.modals()->current()) != nullptr);
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "not asked, aborted"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Ask again (1)"));
 
     one.modals()->close();
 
@@ -737,9 +754,9 @@ TRIAL("Tidy up: a matching failure closes the window with the bar") {
     ought(stored(loop, settings));
 }
 
-// The bar counts the answers: once all have come, the bar goes away by itself, and the plan shows
-// the candidate the item followed.
-TRIAL("Tidy up: after the answer the bar goes away, and the plan names the candidate") {
+// After the answer the row names the source and how sure it is, and the pane the candidate the item
+// follows; the item still waits for approval.
+TRIAL("Tidy up: after the answer the plan names the candidate") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -763,11 +780,12 @@ TRIAL("Tidy up: after the answer the bar goes away, and the plan names the candi
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "Ready (1)"));
+    ought(anywhere(plan, "To approve (1) · ticked 0"));
     // Only the candidate knows the year, so the year is no evidence: the title and the kind carry
     // the score, and both match in full.
     ought(anywhere(plan, "Gorączka (Heat, 1995) — from TMDB"));
-    ought(!anywhere(plan, "Matching"));
+    ought(anywhere(plan, "TMDB: high"));
+    ought(anywhere(plan, "Carry out 0"));
 
     one.modals()->close();
 
@@ -805,7 +823,7 @@ TRIAL("Tidy up: the language, fallback and number of results come from the curre
         settings.set("metadata", "results", results);
 
         ought(tidied(loop, one).planned);
-        ought(counted("candidates from TMDB: " + std::to_string(expected) + ", none decides"));
+        ought(counted(": " + std::to_string(expected) + (expected == 1 ? " candidate." : " candidates.")));
 
         one.modals()->close();
 
@@ -881,9 +899,9 @@ TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
     }
 }
 
-// Without sources there is no one to ask, so there is no window with a bar; without items to
-// confirm, likewise, and the source hears not a single query.
-TRIAL("Tidy up: without sources or without doubtful items there is no window with a bar") {
+// Without sources there is no one to ask, so nothing is asked; an item already approved (here by its
+// NFO with database ids) is not asked about either, and the source hears not a single query.
+TRIAL("Tidy up: without sources or without unapproved items nothing is asked") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -902,8 +920,8 @@ TRIAL("Tidy up: without sources or without doubtful items there is no window wit
         const Tidied got = tidied(loop, one);
 
         ought(got.planned);
-        ought(!got.matching);
-        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 1 of 1"));
+        ought(!got.asked);
+        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To approve (1) · ticked 0"));
 
         one.modals()->close();
     }
@@ -911,6 +929,7 @@ TRIAL("Tidy up: without sources or without doubtful items there is no window wit
     const stdfs::path sure = nooked("twa-pytanie-pewne");
 
     std::ofstream{sure / "Alien (1979).mkv"} << "wideo";
+    std::ofstream{sure / "Alien (1979).nfo"} << "<movie><title>Alien</title><uniqueid type=\"tmdb\">348</uniqueid></movie>";
 
     const auto source = std::make_shared<Answering>(std::vector<Candidate>{movie("Obcy", 1979, "348", "Alien")});
 
@@ -923,7 +942,7 @@ TRIAL("Tidy up: without sources or without doubtful items there is no window wit
     const Tidied got = tidied(loop, one);
 
     ought(got.planned);
-    ought(!got.matching);
+    ought(!got.asked);
     same(source->calls.load(), 0);
     ought(!stdfs::exists(sure / ".twa" / "matches.json"));
 
@@ -933,8 +952,8 @@ TRIAL("Tidy up: without sources or without doubtful items there is no window wit
 }
 
 // Sources from the settings: only those named by the domain's list (`metadata.films`) are asked,
-// each once, and names the program does not know are ignored. An empty list means "nowhere": no
-// window with a bar and not a single query.
+// each once, and names the program does not know are ignored. An empty list means "nowhere": not a
+// single query.
 TRIAL("Tidy up: only the sources from the settings are asked, and an empty list asks nobody") {
     twa::Settings settings;
 
@@ -958,9 +977,9 @@ TRIAL("Tidy up: only the sources from the settings are asked, and an empty list 
         const Tidied got = tidied(loop, one);
 
         ought(got.planned);
-        ought(!got.matching);
+        ought(!got.asked);
         same(source->calls.load(), 0);
-        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To decide: 1 of 1"));
+        ought(anywhere(one.render({{0, 0}, {140, 30}}), "To approve (1) · ticked 0"));
 
         one.modals()->close();
     }
@@ -979,8 +998,8 @@ TRIAL("Tidy up: only the sources from the settings are asked, and an empty list 
     ought(stored(loop, settings));
 }
 
-// Abort with the focus on it while the sources answer: when the answers come the buttons are new,
-// and the focus goes to the list, so the window keeps its keys; Esc closes it.
+// Abort with the focus on it while the sources answer: when the answers come Abort gives way to Ask
+// again, and the focus goes to the list, so the window keeps its keys; Esc closes it.
 TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it had the focus on") {
     twa::Settings settings;
 
@@ -1011,7 +1030,7 @@ TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it 
 
     source->released();
 
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Carry out"); }));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Ask again (0)"); }));
 
     ought(pressed(one, talcite::ui::Code::escape));
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
@@ -1019,7 +1038,7 @@ TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it 
 }
 
 // Carry out pressed twice before the run shows its bar starts one run: the second press finds the
-// window already past the choosing.
+// window already past the choosing. The item is approved first, since nothing goes without it.
 TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
     twa::Settings settings;
 
@@ -1038,9 +1057,10 @@ TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
     ought(turned(loop, *one.left(), where));
     ought(tidied(loop, one).planned);
 
-    auto* const window = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+    auto* const window = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
 
     ought(window != nullptr);
+    ought(approved_here(loop, one));
 
     int chosen = 0;
 
@@ -1111,6 +1131,7 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
 
         ought(turned(loop, *one.left(), where));
         ought(tidied(loop, one).planned);
+        ought(approved_here(loop, one));
 
         if (posters) ought(pressed(one, U'P'));
 
@@ -1192,6 +1213,7 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
 
     ought(turned(loop, *one.left(), where));
     ought(tidied(loop, one).planned);
+    ought(approved_here(loop, one));
     ought(pressed(one, U'o'));
     ought(awaited(loop, [&one, &source] {
         return source->parked() == 1 && anywhere(one.render({{0, 0}, {140, 30}}), "Fetching descriptions and posters");
@@ -1244,9 +1266,10 @@ TRIAL("Tidy up: the run and its result stay in the plan window") {
     ought(turned(loop, *one.left(), where));
     ought(tidied(loop, one).planned);
 
-    const auto* window = dynamic_cast<twa::ui::PlanDialog*>(one.modals()->current());
+    const auto* window = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
 
     ought(window != nullptr);
+    ought(approved_here(loop, one));
     ought(pressed(one, U'o'));
     ought(awaited(loop, [&one, &source] {
         return source->parked() == 1 && anywhere(one.render({{0, 0}, {140, 30}}), "Fetching descriptions and posters");
@@ -1394,6 +1417,7 @@ TRIAL("Tidy up music: a cover for the ticked, and the message talks about covers
 
         ought(turned(loop, *one.left(), where));
         ought(tidied(loop, one).planned);
+        ought(approved_here(loop, one));
         ought(anywhere(one.render({{0, 0}, {140, 30}}), "Covers for the ticked"));
         ought(!anywhere(one.render({{0, 0}, {140, 30}}), "Posters for the ticked"));
         ought(pressed(one, U'C'));

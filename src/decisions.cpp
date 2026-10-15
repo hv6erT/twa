@@ -221,7 +221,7 @@ void Decisions::found(std::size_t item, std::vector<shelf::Ranked> list) {
 
 // Takes the plan computed anew after a choice about `item`: the item is ticked or not (never a
 // clash), counts as decided, and its list found in the window goes, since the plan has it now. The
-// items stay in their order and their groups (`shelf::chosen` and `shelf::rivaled` keep them), but
+// items stay in their order and their groups (`chosen` and `rivaled` keep them), but
 // `settle` may have turned others into clashes, so the counts are taken anew.
 void Decisions::replaced(shelf::Plan plan, std::size_t item, bool tick) {
     plan_ = std::move(plan);

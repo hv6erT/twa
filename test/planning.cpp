@@ -22,6 +22,7 @@
 
 #include "xml.hpp"
 
+#include "assent.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 #include "unwanted.hpp"
@@ -288,8 +289,9 @@ TRIAL("Recognition: a year in square brackets counts, other brackets go") {
 }
 
 // A release's text NFO names the film's IMDb id: the one beside a loose film with the same stem, or
-// any NFO in a film's folder. The id goes into the recognition, which says it knows the film by its
-// ids. An id glued to a letter or with too few digits is no id.
+// any NFO in a film's folder. The id goes into the recognition, which says the release named it: the
+// release group wrote it, so the item is not approved by it. An id glued to a letter or with too few
+// digits is no id.
 TRIAL("Recognition: an IMDb id from a release's text NFO") {
     const stdfs::path root = nooked("twa-rozpoznanie-nfo-imdb");
     const Library on = film(root);
@@ -300,7 +302,8 @@ TRIAL("Recognition: an IMDb id from a release's text NFO") {
     const Recognition boxed = known(root / "Dyrygent.1979.Film-edited", on);
 
     same(boxed.ids, (std::map<std::string, std::string>{{"imdb", "tt0080681"}}));
-    ought(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::ids) != boxed.evidence.end());
+    ought(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::release) != boxed.evidence.end());
+    ought(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::ids) == boxed.evidence.end());
     same(boxed.identity.title, std::string{"Dyrygent"});
 
     put(root, "Potop.1974.nfo", "imdb tt0072021 ");
@@ -455,7 +458,7 @@ TRIAL("Plan: a loose film in the root goes into its own folder with its companio
     const Placement& one = made.placements.front();
 
     same(slashed(one.to), std::string{"Heat (1995)"});
-    same(one.standing, Standing::certain);
+    same(one.standing, Standing::doubtful);
     ought(one.recognition.has_value());
     same(told(one.steps), std::string{"made Heat (1995)"
                                       " | Heat.1995.1080p.BluRay.x264-GRP.mkv -> Heat (1995)/Heat (1995).mkv"
@@ -502,7 +505,7 @@ TRIAL("Plan: a good folder stays, and the bad names inside change") {
 
     const Placement& one = made.placements.front();
 
-    same(one.standing, Standing::certain);
+    same(one.standing, Standing::doubtful);
     same(told(one.steps), std::string{"Heat (1995)/heat.mkv -> Heat (1995)/Heat (1995).mkv"
                                       " | Heat (1995)/heat.pl.srt -> Heat (1995)/Heat (1995).pl.srt"});
     ought(made.clashes.empty());
@@ -548,18 +551,20 @@ TRIAL("Plan: in a bag a film does not take another along, in its own folder it i
     const Plan made = plan(film(root));
 
     same(told(at(made, "Sylwester/Rocky.mkv")->steps), std::string{"made Rocky | Sylwester/Rocky.mkv -> Rocky/Rocky.mkv"});
-    same(at(made, "Rocky (1976)/Rocky (1976).mkv")->standing, Standing::tidy);
+    same(at(made, "Rocky (1976)/Rocky (1976).mkv")->standing, Standing::doubtful);
+    ought(at(made, "Rocky (1976)/Rocky (1976).mkv")->steps.empty());
     same(told(at(made, "Heat (1995)/Heat.1995.720p.mkv")->steps),
          std::string{"Heat (1995)/Heat.1995.720p.mkv -> Heat (1995)/Heat (1995).mkv"});
     same(at(made, "Heat (1995)/Heat.1995.720p.mkv")->standing, Standing::doubtful);
     ought(made.clashes.empty());
 }
 
-// A tidy film is in the plan, with empty steps and as tidy, so that it shows it was looked at; so is
-// a tidy series. A folder without a film and without an NFO is an unknown thing: it is in the plan,
+// A film in its place is in the plan with empty steps, so that it shows it was looked at; so is a
+// series in its place. Without approval neither is tidy: the name only proposes, so both wait for
+// the person. A folder without a film and without an NFO is an unknown thing: it is in the plan,
 // without recognition and without steps. Hidden files (`.twa`) and loose files that are not films do
 // not concern the plan.
-TRIAL("Plan: a tidy film and series without steps, a foreign folder unknown") {
+TRIAL("Plan: a film and a series in place without steps, a foreign folder unknown") {
     const stdfs::path root = nooked("twa-plan-porzadek");
 
     put(root, "Rocky (1976)/Rocky (1976).mkv");
@@ -575,7 +580,7 @@ TRIAL("Plan: a tidy film and series without steps, a foreign folder unknown") {
 
     const Placement* show = at(made, "Show (2001)");
 
-    same(show->standing, Standing::tidy);
+    same(show->standing, Standing::doubtful);
     ought(show->steps.empty());
     same(show->parts.size(), std::size_t{1});
 
@@ -587,7 +592,7 @@ TRIAL("Plan: a tidy film and series without steps, a foreign folder unknown") {
 
     const Placement* rocky = at(made, "Rocky (1976)");
 
-    same(rocky->standing, Standing::tidy);
+    same(rocky->standing, Standing::doubtful);
     ought(rocky->steps.empty());
     same(slashed(rocky->to), std::string{"Rocky (1976)"});
     ought(made.clashes.empty());
@@ -631,8 +636,8 @@ TRIAL("Plan: two sources for one target clash, a remake does not") {
 }
 
 // A target taken by something else: a loose film whose folder already exists, and a folder whose new
-// name is taken, each alone and both together. A tidy film standing there stays tidy, and only the
-// newcomers clash. A foreign folder is taken even though it has no file of that name, since two
+// name is taken, each alone and both together. A film standing there in its place keeps no steps, and only
+// the newcomers clash. A foreign folder is taken even though it has no file of that name, since two
 // films in one folder are a bag.
 TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
     const auto clashed = [](const Plan& made) {
@@ -651,7 +656,8 @@ TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
 
     const Plan one = plan(film(loose));
 
-    same(at(one, "Heat (1995)")->standing, Standing::tidy);
+    same(at(one, "Heat (1995)")->standing, Standing::doubtful);
+    ought(at(one, "Heat (1995)")->steps.empty());
     same(at(one, "Heat.1995.2160p.mkv")->standing, Standing::clashing);
     ought(clashed(one) == std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv"});
 
@@ -662,7 +668,8 @@ TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
 
     const Plan two = plan(film(boxed));
 
-    same(at(two, "Heat (1995)")->standing, Standing::tidy);
+    same(at(two, "Heat (1995)")->standing, Standing::doubtful);
+    ought(at(two, "Heat (1995)")->steps.empty());
     same(at(two, "Heat.1995.DVDRip")->standing, Standing::clashing);
     ought(clashed(two) == std::vector<std::string>{"Heat (1995) <- Heat.1995.DVDRip"});
 
@@ -707,7 +714,8 @@ TRIAL("Plan: a byte-for-byte copy of a film waits for a tick to go to the trash,
     ought(copy->twin == std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
     same(told(copy->steps), std::string{"trash heat.1995.mkv"});
     ought(!at(made, "Heat (1995)")->twin.has_value());
-    same(at(made, "Heat (1995)")->standing, Standing::tidy);
+    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    ought(at(made, "Heat (1995)")->steps.empty());
     ought(made.clashes.empty());
 
     for (const char* other : {"Alien (1979)", "Aliens (1986)", "Rocky (1976)", "Rocky II (1979)"})
@@ -760,7 +768,7 @@ TRIAL("Plan: a change of case alone is not a clash") {
     const Placement* one = at(made, "heat (1995)");
 
     ought(one != nullptr);
-    same(one->standing, Standing::certain);
+    same(one->standing, Standing::doubtful);
     same(told(one->steps), std::string{"heat (1995) -> Heat (1995)"
                                        " | Heat (1995)/heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
                                        " | Heat (1995)/heat (1995).nfo -> Heat (1995)/Heat (1995).nfo"});
@@ -1009,7 +1017,8 @@ TRIAL("Plan: Plex and Jellyfin id markers stay in the name") {
 
     const Placement* alien = at(made, "Alien (1979) {tmdb-348}");
 
-    same(alien->standing, Standing::tidy);
+    same(alien->standing, Standing::doubtful);
+    ought(alien->steps.empty());
     ought(alien->steps.empty());
 
     // A Plex edition is a version label: in the Jellyfin layout it goes after a hyphen, behind the id.
@@ -1052,7 +1061,8 @@ TRIAL("Plan: versions in a Jellyfin folder are one tidy film") {
     const Plan made = plan(film(root));
 
     same(froms(made), std::string{"Heat (1995)"});
-    same(at(made, "Heat (1995)")->standing, Standing::tidy);
+    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    ought(at(made, "Heat (1995)")->steps.empty());
     ought(made.clashes.empty());
 }
 
@@ -1311,8 +1321,10 @@ TRIAL("Plan: a part without siblings or with a gap stays in the name") {
 
     const Plan made = plan(film(root));
 
-    same(at(made, "Harry Potter and the Deathly Hallows Part 2 (2011)")->standing, Standing::tidy);
-    same(at(made, "Heat (1995)")->standing, Standing::tidy);
+    same(at(made, "Harry Potter and the Deathly Hallows Part 2 (2011)")->standing, Standing::doubtful);
+    ought(at(made, "Harry Potter and the Deathly Hallows Part 2 (2011)")->steps.empty());
+    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    ought(at(made, "Heat (1995)")->steps.empty());
     ought(made.clashes.empty());
 
     const Placement* bill = at(made, "Kill.Bill.Vol.2.2004.Part.2.mkv");
@@ -1377,7 +1389,8 @@ TRIAL("Plan: extras suffixes, the release group and indistinguishable videos") {
 
     const Plan made = plan(film(root));
 
-    same(at(made, "Alien (1979)")->standing, Standing::tidy);
+    same(at(made, "Alien (1979)")->standing, Standing::doubtful);
+    ought(at(made, "Alien (1979)")->steps.empty());
     ought(at(made, "Some.Movie.2010.1080p.x264-SHORT.mkv") != nullptr);
 
     // By name alone only a trailer and a sample are extras; Scene.mkv is a film, so the folder is a
@@ -1663,7 +1676,8 @@ TRIAL("Plan: Plex pitfalls with parts") {
 
     same(at(plex, "Heat (1995)")->standing, Standing::doubtful);
     ought(at(plex, "Heat (1995)")->doubts == std::vector<Doubt>{Doubt::parts_many});
-    same(at(plan(film(many)), "Heat (1995)")->standing, Standing::tidy);
+    same(at(plan(film(many)), "Heat (1995)")->standing, Standing::doubtful);
+    ought(at(plan(film(many)), "Heat (1995)")->steps.empty());
 
     const stdfs::path mixed = nooked("twa-plan-zatory-formaty");
 
@@ -1674,8 +1688,8 @@ TRIAL("Plan: Plex pitfalls with parts") {
     ought(at(plan(film(mixed)), "Heat (1995)")->doubts.empty());
 }
 
-// Dropping in with versions: a folder with versions comes in under the layout names, and versions
-// picked together go as one item into one folder.
+// Dropping in with versions: approved, a folder with versions comes in under the layout names, and
+// versions picked together go as one item into one folder.
 TRIAL("Plan: dropping in versions as a folder and loose") {
     const stdfs::path root = nooked("twa-wrzut-wersje-cel");
     const stdfs::path away = nooked("twa-wrzut-wersje-zrodlo");
@@ -1690,7 +1704,7 @@ TRIAL("Plan: dropping in versions as a folder and loose") {
 
     put(away, "Alien (1979) - Directors Cut.pl.srt");
 
-    const Plan made = dropped(film(root), {folder, main, cut}, root, false, coded()).get();
+    const Plan made = approving(dropped(film(root), {folder, main, cut}, root, false, coded()).get());
 
     same(made.placements.size(), std::size_t{2});
 
@@ -1707,8 +1721,8 @@ TRIAL("Plan: dropping in versions as a folder and loose") {
     ought(made.clashes.empty());
 }
 
-// A dropped folder with an extra the server would not see: the extras folder is made right after the
-// item's folder. Versions to confirm, picked together, land as they are, both of them.
+// A dropped and approved folder with an extra the server would not see: the extras folder is made
+// right after the item's folder. Versions to confirm, picked together, land as they are, both of them.
 TRIAL("Plan: dropping in with extras, and versions as they are") {
     const stdfs::path root = nooked("twa-wrzut-dodatki-cel");
     const stdfs::path away = nooked("twa-wrzut-dodatki-zrodlo");
@@ -1718,7 +1732,7 @@ TRIAL("Plan: dropping in with extras, and versions as they are") {
     put(away, "Heat (1995)/Heat (1995).mkv");
     put(away, "Heat (1995)/Making of-featurette.mkv");
 
-    const Plan made = dropped(film(root, Layout::emby), {folder}, root, false, coded()).get();
+    const Plan made = approving(dropped(film(root, Layout::emby), {folder}, root, false, coded()).get());
 
     same(made.placements.size(), std::size_t{1});
 
@@ -1767,7 +1781,8 @@ TRIAL("Plan: skips NAS system folders, not a film starting with #") {
     const Plan made = plan(film(root));
 
     same(froms(made), std::string{"#Alive (2020) | Heat (1995)"});
-    same(at(made, "Heat (1995)")->standing, Standing::tidy);
+    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    ought(at(made, "Heat (1995)")->steps.empty());
 
     const std::vector<Item> items = scanned(root, film(root), coded());
 
@@ -1805,7 +1820,7 @@ TRIAL("Plan: discs in subfolders go into the film folder, empty ones to the tras
                                             " | Heat (1995)/CD2/heat-b.avi -> Heat (1995)/Heat (1995) - part2.avi"
                                             " | Heat (1995)/CD2/heat-b.srt -> Heat (1995)/Heat (1995) - part2.srt"
                                             " | trash Heat (1995)/CD1"});
-        same(heat->standing, Standing::certain);
+        same(heat->standing, Standing::doubtful);
         ought(made.clashes.empty());
     }
 

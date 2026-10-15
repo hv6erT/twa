@@ -685,7 +685,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
                         talcite::ui::Modals* modals = layered(*this);
 
-                        // The promise is released in the last link, as in the plan dialog: released
+                        // The promise is released in the last link, as in the plan window: released
                         // at the start, it would take `recover` with it, and a problem with the
                         // candidates dialog would leave the status line at "searching".
                         if (modals == nullptr) {

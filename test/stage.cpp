@@ -17,6 +17,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 #include "twa/lang.hpp"
+#include "twa/settings.hpp"
 #include "twa/skins.hpp"
 
 namespace {
@@ -339,3 +340,11 @@ talcite::Seam<talcite::Console> muted() { return talcite::Seam<talcite::Console>
 
 // The memory clipboard behind a seam.
 talcite::Seam<talcite::Clipboard> pocketed() { return talcite::Seam<talcite::Clipboard>{std::make_shared<Pocket>()}; }
+
+// Settings with nothing in them, for the windows whose keys come from the settings: the defaults,
+// the same for every trial and alive for the whole run.
+const twa::Store& defaults() {
+    static const twa::Settings made;
+
+    return made;
+}

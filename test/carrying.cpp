@@ -22,6 +22,7 @@
 #include "twa/history.hpp"
 
 #include "annals.hpp"
+#include "assent.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -82,6 +83,15 @@ bool there(const stdfs::path& root, const std::string& relative) {
 
 // A film library in the Jellyfin layout at the root.
 Library film(const stdfs::path& root) { return Library{root, Layout::jellyfin, Realm::film}; }
+
+// A film library at the root that writes no NFO, so an approval brings only moves.
+Library undescribed(const stdfs::path& root) {
+    Library made = film(root);
+
+    made.described = false;
+
+    return made;
+}
 
 // The history of the library at the root.
 History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
@@ -174,8 +184,9 @@ constexpr const char* heated =
 
 // --- Execution ------------------------------------------------------------------------------------
 
-// Certain items go to disk, a doubtful one stays. The closed entry says exactly what happened, it is
-// in the history, and the new survey does not take twa's own changes for someone else's.
+// Approved items are certain and go to disk, a doubtful one stays. The closed entry says exactly
+// what happened, it is in the history, and the new survey does not take twa's own changes for
+// someone else's.
 TRIAL("Execution: certain items go to disk, the entry says the same, and the survey does not see its own changes") {
     const stdfs::path root = nooked("twa-wykonanie");
 
@@ -187,7 +198,7 @@ TRIAL("Execution: certain items go to disk, the entry says the same, and the sur
 
     History history = chronicle(root);
 
-    const Plan plan = planned(film(root), coded()).get();
+    const Plan plan = approving(planned(undescribed(root), coded()).get(), {pathed("Heat.1995.1080p.mkv"), pathed("Alien (1979)")});
     const auto tally = std::make_shared<Tally>();
 
     const Entry entry = carried(history, plan, tally).get().value();
@@ -517,7 +528,7 @@ TRIAL("Undo: restores the state before execution, and undoing the undo restores 
 
     const Survey before = scanned(root);
 
-    const Entry entry = carried(history, planned(film(root), coded()).get()).get().value();
+    const Entry entry = carried(history, approving(planned(undescribed(root), coded()).get())).get().value();
 
     const Survey after = scanned(root);
 
@@ -561,7 +572,7 @@ TRIAL("Undo: a change of letter case alone comes back") {
 
     const Survey before = scanned(root);
 
-    const Entry entry = carried(history, planned(film(root), coded()).get()).get().value();
+    const Entry entry = carried(history, approving(planned(undescribed(root), coded()).get())).get().value();
 
     ought(there(root, "Heat (1995)/Heat (1995).mkv"));
     ought(entry.missed.empty());

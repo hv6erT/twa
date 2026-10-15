@@ -173,6 +173,7 @@ struct ReviewDialog::Held {
     std::shared_ptr<talcite::ui::Tick> tidies;
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<talcite::ui::Button> asker;
+    std::shared_ptr<talcite::ui::Button> keyed;
 
     // A sentence for the last line of the pane in place of the item's own (a trouble, a saved
     // report), until the cursor moves.
@@ -211,8 +212,21 @@ struct ReviewDialog::Held {
     // closed finds it expired and touches nothing.
     std::shared_ptr<int> life = std::make_shared<int>(0);
 
-    // Whether the window may ask the sources: when it chooses and has a search.
-    [[nodiscard]] bool searching() const { return review.choosing() && search.has_value(); }
+    // Whether the window may ask the sources: when it chooses and has a search with some source in
+    // it. Without a source nobody can be asked, and the rows stay as the disk recognized them.
+    [[nodiscard]] bool searching() const { return review.choosing() && search.has_value() && !search->sources.empty(); }
+
+    // Whether some item offers a candidate whose picture can be fetched: among what it offers now
+    // (`offered`: what the sources answered in the window, or what the plan came with).
+    [[nodiscard]] bool pictures_offered() const {
+        if (!searching()) return false;
+
+        for (std::size_t at = 0; at < review.plan().placements.size(); ++at)
+            for (const shelf::Ranked& each : review.offered(at))
+                if (shelf::picturable(*search, each.candidate)) return true;
+
+        return false;
+    }
 
     // Whether the asking is under way.
     [[nodiscard]] bool busy_asking() const { return preparing.has_value() || !flights.empty() || !queue.empty(); }
@@ -345,7 +359,9 @@ struct ReviewDialog::Held {
         told();
     }
 
-    // The sources' problems above the list, wrapped, the column giving the list what is left.
+    // The sources' problems above the list, wrapped, the column giving the list what is left. When
+    // some source lacked a key, or did not accept it, a button asks for the key (`KeylessEvent`): the
+    // plan knows no more than the names on disk without it.
     void troubled_by() {
         troubles->children().clear();
 
@@ -357,6 +373,22 @@ struct ReviewDialog::Held {
         hitch->wrapped(true);
 
         troubles->children().add(hitch);
+
+        const bool keyless = std::any_of(review.hitches().begin(), review.hitches().end(), [](const shelf::Hitch& one) {
+            return one.why == shelf::SourceTrouble::Why::keyless || one.why == shelf::SourceTrouble::Why::refused;
+        });
+
+        if (!keyless || keyed || phase != Phase::choosing) return;
+
+        keyed = buttoned_as(owner, "plan", "keyed");
+
+        button_hooks.push_back(keyed->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            KeylessEvent what;
+
+            (void)owner.trigger(what);
+
+            return true;
+        }));
     }
 
     // The number of things to carry out on the button, with what still waits for approval, enabled
@@ -409,6 +441,9 @@ struct ReviewDialog::Held {
         troubled_by();
         counted();
         told();
+
+        // Answers may bring the first candidate with a picture: then the posters tick appears.
+        if (!posters && phase == Phase::choosing && pictures_offered()) controlled();
     }
 
     // Has the pool compute what changed, one computation at a time; the result is taken only when it
@@ -832,7 +867,7 @@ struct ReviewDialog::Held {
 
         if (plan.cause == shelf::Cause::tidy) offer(Offered::leave, "leave", said.get("review", "offer", "leave"));
 
-        if (searching() && !search->sources.empty() && one.recognition && review.asking(item) != Asking::waiting)
+        if (searching() && one.recognition && review.asking(item) != Asking::waiting)
             offer(Offered::again, "again", said.get("review", "offer", "again"));
 
         if (review.section(item) == Section::tidy && review.ticked(item)) offer(Offered::revoke, "revoke", said.get("review", "offer", "revoke"));
@@ -1013,12 +1048,7 @@ struct ReviewDialog::Held {
         controls->children().clear();
         control_hooks.clear();
 
-        const bool postered = searching() && !search->sources.empty() &&
-                              std::any_of(plan.placements.begin(), plan.placements.end(), [this](const shelf::Placement& one) {
-                                  return std::any_of(one.candidates.begin(), one.candidates.end(), [this](const shelf::Ranked& each) {
-                                      return shelf::picturable(*search, each.candidate);
-                                  });
-                              });
+        const bool postered = pictures_offered();
 
         const bool was = posters && posters->ticked();
 
@@ -1130,6 +1160,7 @@ struct ReviewDialog::Held {
         button_hooks.clear();
         carry.reset();
         asker.reset();
+        keyed.reset();
 
         const auto halt = owner.buttons().add(said.get("dialog", "abort", "text"));
 
@@ -1159,7 +1190,7 @@ struct ReviewDialog::Held {
 
         asker.reset();
 
-        if (searching() && !search->sources.empty()) asker = owner.buttons().add(std::string{});
+        if (searching()) asker = owner.buttons().add(std::string{});
 
         const auto report = owner.buttons().add(said.get("plan", "report", "text"));
         const auto cancel = owner.buttons().add(said.get("dialog", "cancel", "text"));
@@ -1446,6 +1477,7 @@ void ReviewDialog::finished(std::string said) {
     mine.button_hooks.clear();
     mine.carry.reset();
     mine.asker.reset();
+    mine.keyed.reset();
 
     const auto closing = buttons().add(Lang::instance().get("history", "close", "text"));
 

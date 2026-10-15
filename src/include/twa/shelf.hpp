@@ -80,7 +80,7 @@ struct Item {
 
 enum class Certainty : std::uint8_t { low, fair, high };
 
-enum class Evidence : std::uint8_t { name, folder, nfo, ids, tags };
+enum class Evidence : std::uint8_t { name, folder, nfo, ids, release, tags };
 
 struct Recognition {
     Identity identity;

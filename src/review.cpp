@@ -33,11 +33,13 @@ namespace twa::ui {
 namespace {
 
 // The section of an item when the plan comes. Tidying and dropping: what is approved and in place
-// is tidy, what is approved and has something to do moves, everything else waits for approval.
-// Undoing and redoing approve nothing: the plan's standing sorts them.
+// is tidy, what is approved and has something to do moves, everything else waits for approval. An
+// approval decided just before the window (Recognize as..., `confirmed`) is the window's decision,
+// so its item waits for approval like any other, decided already. Undoing and redoing approve
+// nothing: the plan's standing sorts them.
 Section sectioned(const shelf::Plan& plan, const shelf::Placement& one) {
     if (plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) {
-        if (!shelf::approved(one)) return Section::approve;
+        if (!shelf::approved(one) || (one.confirmed && one.approval)) return Section::approve;
 
         return one.steps.empty() && one.standing != shelf::Standing::clashing ? Section::tidy : Section::move;
     }
@@ -90,7 +92,8 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
             case Section::unknown: break;
         }
 
-        // A decision made before the window (Recognize as...) stands as one made in it.
+        // A decision made before the window (Recognize as...) stands as one made in it, ticked unless
+        // its place is taken or another version at its place waits for the person's answer.
         if (one.confirmed && one.approval && mine.section == Section::approve) {
             Decision made;
 
@@ -98,7 +101,7 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
             else if (one.chosen && *one.chosen < one.candidates.size()) made.follows = one.candidates[*one.chosen].candidate;
 
             mine.decision = std::move(made);
-            mine.ticked = true;
+            mine.ticked = one.standing != shelf::Standing::clashing && !one.rival;
         }
 
         sections_[static_cast<std::size_t>(mine.section)].push_back(at);

@@ -77,6 +77,8 @@ private:
 
 class ChosenEvent : public talcite::ui::Event {};
 
+class KeylessEvent : public talcite::ui::Event {};
+
 class LaidEvent : public talcite::ui::Event {
 public:
     explicit LaidEvent(shelf::Layout layout) : layout_(layout) {}
