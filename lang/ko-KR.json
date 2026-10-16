@@ -960,12 +960,13 @@
     "metadata": {
       "title": "메타데이터",
       "results": "표시할 결과 수",
+      "pictures": "포스터와 커버",
       "language": "언어",
       "fallback": "대체 언어",
       "films": "영화 소스(질의 순서)",
       "music": "음악 소스(질의 순서)",
       "stocks": "로컬 데이터베이스",
-      "about": "설명을 가져오는 곳과 언어."
+      "about": "설명을 가져오는 곳과 언어, 그리고 포스터와 커버를 가져올지 여부."
     },
     "keys": {
       "title": "키",
@@ -1200,14 +1201,6 @@
       "fresh": " · 새 NFO: {}",
       "filled": " · NFO 보충: {}",
       "counted": " · NFO 새로: {}, 보충: {}"
-    },
-    "posters": {
-      "text": "체크한 항목의 포스터(P)",
-      "key": "P"
-    },
-    "covers": {
-      "text": "체크한 항목의 커버(C)",
-      "key": "C"
     },
     "report": {
       "text": "보고서(R)",

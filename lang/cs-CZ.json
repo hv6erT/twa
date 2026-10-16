@@ -972,12 +972,13 @@
     "metadata": {
       "title": "Metadata",
       "results": "Zobrazených výsledků",
+      "pictures": "Plakáty a obaly",
       "language": "Jazyk",
       "fallback": "Náhradní jazyk",
       "films": "Zdroje filmů (pořadí)",
       "music": "Zdroje hudby (pořadí)",
       "stocks": "Místní databáze",
-      "about": "Odkud se berou popisy a v jakém jazyce."
+      "about": "Odkud se berou popisy a v jakém jazyce a zda stahovat plakáty a obaly."
     },
     "keys": {
       "title": "Klíče",
@@ -1218,14 +1219,6 @@
       "fresh": " · nové NFO: {}",
       "filled": " · NFO se doplní: {}",
       "counted": " · NFO nová: {}, doplněná: {}"
-    },
-    "posters": {
-      "text": "Plakáty pro označené",
-      "key": "l"
-    },
-    "covers": {
-      "text": "Obaly pro označené",
-      "key": "b"
     },
     "report": {
       "text": "Zpráva",

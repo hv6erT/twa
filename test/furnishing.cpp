@@ -29,6 +29,7 @@
 #include "twa/shelf.hpp"
 
 #include "image.hpp"
+#include "pictures.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -833,7 +834,8 @@ TRIAL("Before execution: a poster that exists is not fetched, and a bad poster d
 
 // What `readied` leaves alone: a doubtful item (execution would not take it anyway), an item that
 // already has details, and the poster of a candidate that has no poster; such items do not even
-// enter the tally. The poster comes from the source whose identifier the candidate carries.
+// enter the tally. The poster comes from the source whose identifier the candidate carries, and
+// only when that source is in the search.
 TRIAL("Before execution: only certain items without details and with a poster, and from the candidate's source") {
     const stdfs::path root = nooked("twa-l7-czego-nie");
 
@@ -892,6 +894,18 @@ TRIAL("Before execution: only certain items without details and with a poster, a
 
     ought(other->asked.empty());
     same(source->asked.size(), std::size_t{2});
+
+    // A poster address whose source is not in the search is nobody to ask: the item does not enter
+    // the tally, and no other source is asked for it.
+    const auto alone = std::make_shared<Tally>();
+
+    ought(!picturable(searched(other), heat()));
+    ought(picturable(searched(source), heat()));
+
+    (void)readied(described, searched(other), images(), alone).get();
+
+    same(alone->whole.load(), std::size_t{0});
+    ought(other->asked.empty());
 }
 
 // Neither a folder with a poster's name nor a file with the stem "poster" that is not an image is a

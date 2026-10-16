@@ -966,12 +966,13 @@
     "metadata": {
       "title": "Metadata",
       "results": "Results shown",
+      "pictures": "Posters and covers",
       "language": "Language",
       "fallback": "Fallback language",
       "films": "Film sources, in order",
       "music": "Music sources, in order",
       "stocks": "Local bases",
-      "about": "Where descriptions come from and in which language."
+      "about": "Where descriptions come from and in which language, and whether posters and covers are fetched."
     },
     "keys": {
       "title": "Keys",
@@ -1209,14 +1210,6 @@
       "fresh": " · new NFO: {}",
       "filled": " · NFO gets filled in: {}",
       "counted": " · NFO new: {}, filled in: {}"
-    },
-    "posters": {
-      "text": "Posters for the ticked",
-      "key": "P"
-    },
-    "covers": {
-      "text": "Covers for the ticked",
-      "key": "C"
     },
     "report": {
       "text": "Report",

@@ -972,12 +972,13 @@
     "metadata": {
       "title": "Metadados",
       "results": "Resultados exibidos",
+      "pictures": "Pôsteres e capas",
       "language": "Idioma",
       "fallback": "Idioma reserva",
       "films": "Fontes de filmes",
       "music": "Fontes de música",
       "stocks": "Bases locais",
-      "about": "De onde vêm as descrições e em que idioma."
+      "about": "De onde vêm as descrições e em que idioma, e se pôsteres e capas são baixados."
     },
     "keys": {
       "title": "Chaves",
@@ -1218,14 +1219,6 @@
       "fresh": " · NFO novos: {}",
       "filled": " · NFO completados: {}",
       "counted": " · NFO novos: {}, completados: {}"
-    },
-    "posters": {
-      "text": "Pôsteres dos marcados",
-      "key": "P"
-    },
-    "covers": {
-      "text": "Capas dos marcados",
-      "key": "C"
     },
     "report": {
       "text": "Relatório",

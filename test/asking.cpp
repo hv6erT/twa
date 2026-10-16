@@ -134,8 +134,10 @@ struct Stage : talcite::ui::Root {
 // a pool thread may finish them after the trial is over.
 class Answering : public Source {
 public:
-    // The poster from `picture`, or a refusal.
+    // Counts the call; the poster from `picture`, or a refusal.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
+        posters.fetch_add(1);
+
         return talcite::run(talcite::io(), [picture = picture]() -> talcite::Bytes {
             if (picture) {
                 return *picture;
@@ -211,6 +213,7 @@ public:
 
     std::atomic<int> calls{0};
     std::atomic<int> details{0};
+    std::atomic<int> posters{0};
     std::atomic<bool> silent{false};
     std::atomic<bool> holding{false};
     std::optional<talcite::Bytes> picture;
@@ -1088,9 +1091,10 @@ TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
 }
 
 // Carrying out with descriptions and posters: after "Carry out", items with an NFO get details,
-// and those ticked for a poster get a poster; then the moves and the NFO files. The message says
-// how many NFO files were made without details and how many posters did not come. Without NFO and
-// without posters this stage does not exist: nobody asks for details.
+// and, when the options fetch pictures (metadata.pictures), a poster as well, with no tick in the
+// window; then the moves and the NFO files. The message says how many NFO files were made without
+// details and how many posters did not come. With pictures off nobody is asked for a poster, and
+// the message has nothing to say about them.
 TRIAL("Tidy up: execution fetches descriptions and posters, and the message says what was missing") {
     twa::Settings settings;
 
@@ -1108,6 +1112,8 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
         const auto source = std::make_shared<Answering>(std::vector<Candidate>{heat});
 
         source->silent.store(silent);
+
+        settings.set("metadata", "pictures", posters);
 
         if (pictured) {
             constexpr unsigned char png[] = {
@@ -1132,9 +1138,6 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
         ought(turned(loop, *one.left(), where));
         ought(tidied(loop, one).planned);
         ought(approved_here(loop, one));
-
-        if (posters) ought(pressed(one, U'P'));
-
         ought(pressed(one, U'o'));
 
         std::string said;
@@ -1161,20 +1164,22 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
 
         const bool poster = std::filesystem::exists(where / "Heat (1995)" / "poster.png", why);
 
-        return std::tuple{said, nfo, source->details.load(), poster};
+        return std::tuple{said, nfo, source->details.load(), poster, source->posters.load()};
     };
 
     {
-        const auto [said, nfo, details, poster] = run("twa-l7-ekran-pelne", false, false);
+        const auto [said, nfo, details, poster, asked] = run("twa-l7-ekran-pelne", false, false);
 
         same(details, 1);
+        same(asked, 0);
+        ought(!poster);
         ought(nfo.find("Michael Mann") != std::string::npos);
         ought(said.find("NFO without source details") == std::string::npos);
         ought(said.find("Posters that did not come") == std::string::npos);
     }
 
     {
-        const auto [said, nfo, details, poster] = run("twa-l7-ekran-braki", true, true);
+        const auto [said, nfo, details, poster, asked] = run("twa-l7-ekran-braki", true, true);
 
         same(details, 1);
         ought(nfo.find("Gorączka") != std::string::npos);
@@ -1182,14 +1187,18 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
         ought(said.find("NFO without source details: 1") != std::string::npos);
         ought(said.find("Posters that did not come or are not images: 1.") != std::string::npos);
         ought(!poster);
+        same(asked, 1);
     }
 
     {
-        const auto [said, nfo, details, poster] = run("twa-l7-ekran-plakat", false, true, true);
+        const auto [said, nfo, details, poster, asked] = run("twa-l7-ekran-plakat", false, true, true);
 
         ought(poster);
+        same(asked, 1);
         ought(said.find("Posters that did not come") == std::string::npos);
     }
+
+    settings.reset("metadata", "pictures");
 }
 
 // Abort in the execution window before the descriptions have come: nothing moves, and the message
@@ -1375,9 +1384,9 @@ public:
 }
 
 // Covers when tidying up music: an album matched to a candidate without a poster address gets a
-// cover from the image source when "Covers for the ticked" is ticked; the message talks about
-// covers that did not come, not about posters.
-TRIAL("Tidy up music: a cover for the ticked, and the message talks about covers") {
+// cover from the image source, since the options fetch pictures (metadata.pictures, on by default);
+// the message talks about covers that did not come, not about posters.
+TRIAL("Tidy up music: a cover by default, and the message talks about covers") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1418,9 +1427,6 @@ TRIAL("Tidy up music: a cover for the ticked, and the message talks about covers
         ought(turned(loop, *one.left(), where));
         ought(tidied(loop, one).planned);
         ought(approved_here(loop, one));
-        ought(anywhere(one.render({{0, 0}, {140, 30}}), "Covers for the ticked"));
-        ought(!anywhere(one.render({{0, 0}, {140, 30}}), "Posters for the ticked"));
-        ought(pressed(one, U'C'));
         ought(pressed(one, U'o'));
 
         std::string said;

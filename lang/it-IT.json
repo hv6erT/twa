@@ -972,12 +972,13 @@
     "metadata": {
       "title": "Metadati",
       "results": "Risultati mostrati",
+      "pictures": "Locandine/copertine",
       "language": "Lingua",
       "fallback": "Lingua di riserva",
       "films": "Fonti dei film",
       "music": "Fonti della musica",
       "stocks": "Basi locali",
-      "about": "Da dove vengono le descrizioni e in quale lingua."
+      "about": "Da dove vengono le descrizioni e in quale lingua, e se scaricare locandine e copertine."
     },
     "keys": {
       "title": "Chiavi",
@@ -1218,14 +1219,6 @@
       "fresh": " · NFO nuovi: {}",
       "filled": " · NFO completati: {}",
       "counted": " · NFO nuovi: {}, completati: {}"
-    },
-    "posters": {
-      "text": "Locandine per le voci spuntate",
-      "key": "L"
-    },
-    "covers": {
-      "text": "Copertine per le voci spuntate",
-      "key": "C"
     },
     "report": {
       "text": "Rapporto",

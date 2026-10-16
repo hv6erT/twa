@@ -966,12 +966,13 @@
     "metadata": {
       "title": "Metadata",
       "results": "Getoonde resultaten",
+      "pictures": "Posters en hoezen",
       "language": "Taal",
       "fallback": "Reservetaal",
       "films": "Filmbronnen, volgorde",
       "music": "Muziekbronnen, volgorde",
       "stocks": "Lokale databases",
-      "about": "Waar de beschrijvingen vandaan komen en in welke taal."
+      "about": "Waar de beschrijvingen vandaan komen en in welke taal, en of posters en hoezen worden opgehaald."
     },
     "keys": {
       "title": "Sleutels",
@@ -1209,14 +1210,6 @@
       "fresh": " · nieuwe NFO: {}",
       "filled": " · NFO wordt aangevuld: {}",
       "counted": " · NFO nieuw: {}, aangevuld: {}"
-    },
-    "posters": {
-      "text": "Posters voor de aangevinkte",
-      "key": "P"
-    },
-    "covers": {
-      "text": "Hoezen voor de aangevinkte",
-      "key": "H"
     },
     "report": {
       "text": "Rapport",

@@ -972,12 +972,13 @@
     "metadata": {
       "title": "Metadatos",
       "results": "Resultados mostrados",
+      "pictures": "Pósteres y portadas",
       "language": "Idioma",
       "fallback": "Idioma de reserva",
       "films": "Fuentes de películas",
       "music": "Fuentes de música",
       "stocks": "Bases locales",
-      "about": "De dónde vienen las descripciones y en qué idioma."
+      "about": "De dónde vienen las descripciones y en qué idioma, y si se descargan pósteres y portadas."
     },
     "keys": {
       "title": "Claves",
@@ -1218,14 +1219,6 @@
       "fresh": " · NFO nuevos: {}",
       "filled": " · NFO completados: {}",
       "counted": " · NFO nuevos: {}, completados: {}"
-    },
-    "posters": {
-      "text": "Pósteres de los marcados",
-      "key": "P"
-    },
-    "covers": {
-      "text": "Portadas de los marcados",
-      "key": "d"
     },
     "report": {
       "text": "Informe",

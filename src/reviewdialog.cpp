@@ -42,7 +42,6 @@
 #include "cells.hpp"
 
 #include "dialogs.hpp"
-#include "pictures.hpp"
 #include "planrows.hpp"
 #include "review.hpp"
 #include "reviewrows.hpp"
@@ -141,7 +140,8 @@ struct ReviewDialog::Held {
     ReviewDialog& owner;
 
     // The settings outlive the window, as the program's do; the card for a description by hand reads
-    // its keys from them.
+    // its keys from them, and Carry out reads whether posters and covers are fetched
+    // (metadata.pictures).
     const Store& settings;
 
     std::optional<shelf::Search> search;
@@ -175,8 +175,6 @@ struct ReviewDialog::Held {
     std::shared_ptr<talcite::ui::Column> troubles;
     std::shared_ptr<talcite::ui::Column> banner;
     std::shared_ptr<talcite::ui::Column> controls;
-    std::shared_ptr<talcite::ui::Column> pictures;
-    std::shared_ptr<talcite::ui::Tick> posters;
     std::shared_ptr<talcite::ui::Tick> tidies;
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<talcite::ui::Button> asker;
@@ -222,18 +220,6 @@ struct ReviewDialog::Held {
     // Whether the window may ask the sources: when it chooses and has a search with some source in
     // it. Without a source nobody can be asked, and the rows stay as the disk recognized them.
     [[nodiscard]] bool searching() const { return review.choosing() && search.has_value() && !search->sources.empty(); }
-
-    // Whether some item offers a candidate whose picture can be fetched: among what it offers now
-    // (`offered`: what the sources answered in the window, or what the plan came with).
-    [[nodiscard]] bool pictures_offered() const {
-        if (!searching()) return false;
-
-        for (std::size_t at = 0; at < review.plan().placements.size(); ++at)
-            for (const shelf::Ranked& each : review.offered(at))
-                if (shelf::picturable(*search, each.candidate)) return true;
-
-        return false;
-    }
 
     // Whether the asking is under way.
     [[nodiscard]] bool busy_asking() const { return preparing.has_value() || !flights.empty() || !queue.empty(); }
@@ -604,15 +590,6 @@ struct ReviewDialog::Held {
         told();
     }
 
-    // The first candidate with a picture, in an answer or in a plan computed anew, brings the posters
-    // tick, in its own place: the other controls stay as they are, the focus with them.
-    void pictured(const std::vector<shelf::Ranked>& offered) {
-        if (posters || phase != Phase::choosing || !searching()) return;
-
-        if (std::any_of(offered.begin(), offered.end(), [this](const shelf::Ranked& one) { return shelf::picturable(*search, one.candidate); }))
-            postered(false);
-    }
-
     // Has the pool compute what changed, one computation at a time; the result is taken only when it
     // is the one awaited. A Carry out that waited goes on once the plan shows everything decided.
     void redrawn() {
@@ -635,10 +612,6 @@ struct ReviewDialog::Held {
 
                                 (void)review.drawn(token, std::move(made));
                                 drawing.reset();
-
-                                for (std::size_t at = 0; !posters && at < review.plan().placements.size(); ++at)
-                                    pictured(review.offered(at));
-
                                 refreshed();
                                 redrawn();
                             })
@@ -687,8 +660,7 @@ struct ReviewDialog::Held {
 
                                   memory = std::move(got.memory);
 
-                                  for (const shelf::Answer& one : got.answers)
-                                      if (review.answered(one, now)) pictured(one.candidates);
+                                  for (const shelf::Answer& one : got.answers) (void)review.answered(one, now);
 
                                   for (shelf::Question& one : got.questions) {
                                       const std::optional<std::size_t> item = review.item_of(one.from);
@@ -752,11 +724,7 @@ struct ReviewDialog::Held {
                                          for (const std::string& one : got.closed)
                                              if (std::find(closed.begin(), closed.end(), one) == closed.end()) closed.push_back(one);
 
-                                         if (review.answered(got, now)) {
-                                             pictured(got.candidates);
-
-                                             if (got.fresh) heard.push_back(std::move(got));
-                                         }
+                                         if (review.answered(got, now) && got.fresh) heard.push_back(std::move(got));
 
                                          pumped();
                                          refreshed();
@@ -1256,22 +1224,7 @@ struct ReviewDialog::Held {
         toggled(item);
     }
 
-    // The tick for posters or covers of the ticked items (`ticked` its state), in its place at the top
-    // of the controls: a music library gets covers.
-    void postered(bool ticked) {
-        const Lang& said = Lang::instance();
-        const char* words = review.plan().library.realm == shelf::Realm::music ? "covers" : "posters";
-
-        posters = std::make_shared<talcite::ui::Tick>(said.get("plan", words, "text"), ticked);
-
-        if (std::size_t at = 0; !said.get("plan", words, "key").empty())
-            posters->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("plan", words, "key"), at)});
-
-        pictures->children().add(posters);
-    }
-
-    // The controls under the pane: posters or covers for the ticked items, when some candidate has a
-    // picture and the window chooses; the tidy section shown or not; and the layout of a library
+    // The controls under the pane: the tidy section shown or not, and the layout of a library
     // founded just now.
     void controlled() {
         const Lang& said = Lang::instance();
@@ -1279,15 +1232,6 @@ struct ReviewDialog::Held {
 
         controls->children().clear();
         control_hooks.clear();
-
-        const bool was = posters && posters->ticked();
-
-        posters.reset();
-        pictures->children().clear();
-
-        if (pictures_offered()) postered(was);
-
-        controls->children().add(pictures);
 
         tidies.reset();
 
@@ -1350,7 +1294,7 @@ struct ReviewDialog::Held {
 
         if (busy_asking()) aborted();
 
-        chosen = review.chosen(posters && posters->ticked(), search);
+        chosen = review.chosen(settings.get<bool>("metadata", "pictures"), search);
 
         if (!staying) {
             const auto held = owner.shared_from_this();
@@ -1550,7 +1494,6 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     kept.troubles = std::make_shared<talcite::ui::Column>();
     kept.banner = std::make_shared<talcite::ui::Column>();
     kept.controls = std::make_shared<talcite::ui::Column>();
-    kept.pictures = std::make_shared<talcite::ui::Column>();
 
     const auto lower = std::make_shared<talcite::ui::Column>();
 

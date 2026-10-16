@@ -972,12 +972,13 @@
     "metadata": {
       "title": "Métadonnées",
       "results": "Résultats affichés",
+      "pictures": "Affiches/pochettes",
       "language": "Langue",
       "fallback": "Langue de secours",
       "films": "Sources des films",
       "music": "Sources de musique",
       "stocks": "Bases locales",
-      "about": "D'où viennent les descriptions, et en quelle langue."
+      "about": "D'où viennent les descriptions, en quelle langue, et si les affiches et les pochettes sont récupérées."
     },
     "keys": {
       "title": "Clés",
@@ -1218,14 +1219,6 @@
       "fresh": " · nouveaux NFO : {}",
       "filled": " · NFO complétés : {}",
       "counted": " · NFO nouveaux : {}, complétés : {}"
-    },
-    "posters": {
-      "text": "Affiches des éléments cochés",
-      "key": "A"
-    },
-    "covers": {
-      "text": "Pochettes des éléments cochés",
-      "key": "P"
     },
     "report": {
       "text": "Rapport",

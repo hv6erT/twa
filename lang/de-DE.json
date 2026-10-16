@@ -966,12 +966,13 @@
     "metadata": {
       "title": "Metadaten",
       "results": "Angezeigte Ergebnisse",
+      "pictures": "Poster und Cover",
       "language": "Sprache",
       "fallback": "Ersatzsprache",
       "films": "Filmquellen (Folge)",
       "music": "Musikquellen (Folge)",
       "stocks": "Lokale Datenbanken",
-      "about": "Woher die Beschreibungen kommen und in welcher Sprache."
+      "about": "Woher die Beschreibungen kommen und in welcher Sprache, und ob Poster und Cover geholt werden."
     },
     "keys": {
       "title": "Schlüssel",
@@ -1209,14 +1210,6 @@
       "fresh": " · neue NFO: {}",
       "filled": " · NFO wird ergänzt: {}",
       "counted": " · NFO neu: {}, ergänzt: {}"
-    },
-    "posters": {
-      "text": "Poster für die Angehakten",
-      "key": "P"
-    },
-    "covers": {
-      "text": "Cover für die Angehakten",
-      "key": "C"
     },
     "report": {
       "text": "Bericht",

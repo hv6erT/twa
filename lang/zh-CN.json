@@ -960,12 +960,13 @@
     "metadata": {
       "title": "元数据",
       "results": "显示结果数",
+      "pictures": "海报和封面",
       "language": "语言",
       "fallback": "备用语言",
       "films": "电影来源（按查询顺序）",
       "music": "音乐来源（按查询顺序）",
       "stocks": "本地数据库",
-      "about": "简介从哪里获取，使用哪种语言。"
+      "about": "简介从哪里获取、使用哪种语言，以及是否获取海报和封面。"
     },
     "keys": {
       "title": "密钥",
@@ -1200,14 +1201,6 @@
       "fresh": " · 新 NFO：{}",
       "filled": " · 补全 NFO：{}",
       "counted": " · 新 NFO：{}，补全：{}"
-    },
-    "posters": {
-      "text": "为勾选项获取海报(P)",
-      "key": "P"
-    },
-    "covers": {
-      "text": "为勾选项获取封面(C)",
-      "key": "C"
     },
     "report": {
       "text": "报告(R)",

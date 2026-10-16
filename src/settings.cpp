@@ -152,6 +152,7 @@ constexpr const char* plain_text = R"({
   },
   "metadata": {
     "results": 8,
+    "pictures": true,
     "language": "auto",
     "fallback": "en-US",
     "films": ["tmdb", "wikidata", "tvmaze", "anilist", "wikipedia", "imdb"],

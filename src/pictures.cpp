@@ -114,13 +114,16 @@ talcite::Promise<talcite::Bytes> posted(const Search& search, const Candidate& o
     return asked_for(std::move(picturing), 0, one);
 }
 
-// Whether `posted` has anyone to ask: the candidate has a poster address, or some source has a
-// picture for its card. Cover Art Archive gives the cover of a MusicBrainz album even though
-// MusicBrainz itself gives no address.
+// Whether `posted` has anyone to ask, among the sources of the search: the source that gave the
+// candidate's poster address (the leading one, or `pictured`), or one that has a picture for its
+// card. An address whose source is not among them is nobody to ask. Cover Art Archive gives the
+// cover of a MusicBrainz album even though MusicBrainz itself gives no address.
 bool picturable(const Search& search, const Candidate& one) {
-    return !one.poster.empty() ||
-           std::any_of(search.sources.begin(), search.sources.end(),
-                       [&one](const talcite::Seam<Source>& each) { return each.provider().pictures(one.card); });
+    const std::string& owner = one.pictured.empty() ? one.source : one.pictured;
+
+    return std::any_of(search.sources.begin(), search.sources.end(), [&one, &owner](const talcite::Seam<Source>& each) {
+        return (!one.poster.empty() && each.provider().id() == owner) || each.provider().pictures(one.card);
+    });
 }
 
 // The stem of an item's picture file in its directory: "poster" for a film or series, "folder" for

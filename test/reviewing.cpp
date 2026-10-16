@@ -4,13 +4,18 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <variant>
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "talcite/promise.hpp"
+#include "talcite/seam.hpp"
 #include "talcite/skin.hpp"
 #include "twa/codecs.hpp"
 #include "twa/inquiry.hpp"
@@ -41,6 +46,42 @@ namespace stdfs = std::filesystem;
 
 // A path from a UTF-8 string.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
+
+// The fake source of the candidates (`film`), by its identifier only: nothing here asks it, but a
+// search with it has someone to ask for a poster.
+class Atrapa : public Source {
+public:
+    // The name shown to people.
+    [[nodiscard]] std::string_view name() const override { return "Atrapa"; }
+
+    // The identifier the candidates carry.
+    [[nodiscard]] std::string_view id() const override { return "atrapa"; }
+
+    // Suits every kind.
+    [[nodiscard]] bool suits(Kind) const override { return true; }
+
+    // Finds nothing.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
+        return talcite::ready(std::vector<Candidate>{});
+    }
+
+    // The candidate's own card.
+    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return talcite::ready(Card(one.card)); }
+
+    // Has no poster to give.
+    [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
+        return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
+    }
+};
+
+// A search with the fake source of the candidates in it.
+Search atrapa() {
+    Search made;
+
+    made.sources = {talcite::Seam<Source>{std::make_shared<Atrapa>()}};
+
+    return made;
+}
 
 // A film candidate of a fake source.
 Candidate film(const std::string& title, int year, const std::string& id) {
@@ -847,7 +888,8 @@ TRIAL("Review: a tidy item decided anew is carried out as decided, unticked it i
 // A description by hand is an entry by hand with the whole card: it takes the place of the same
 // entry without a description in the item's list, and it is the description of the NFO, since no
 // source has one to give. A poster comes only for what is approved or decided: a drop brings an
-// item it does not know as it is, without one.
+// item it does not know as it is, without one. It comes when asked for (`pictured`, the options'
+// metadata.pictures) and when the search has the source of the poster address to ask.
 TRIAL("Review: a description by hand describes the NFO, a poster only for what is approved") {
     Placement guessed = item("Rejs.avi", "Rejs", 1970, "Rejs (1970)/Rejs (1970).avi", Standing::doubtful);
 
@@ -892,13 +934,13 @@ TRIAL("Review: a description by hand describes the NFO, a poster only for what i
     Review dropped{dropping};
 
     ought(!dropped.ticked(0));
-    ought(dropped.chosen(true, Search{}).placements.empty());
+    ought(dropped.chosen(true, atrapa()).placements.empty());
 
     same(dropped.brought(0), Refusal::none);
 
     echoed(dropped);
 
-    ought(!dropped.chosen(true, Search{}).placements.front().pictured);
+    ought(!dropped.chosen(true, atrapa()).placements.front().pictured);
 
     Decision approving;
     approving.follows = pictured;
@@ -907,7 +949,11 @@ TRIAL("Review: a description by hand describes the NFO, a poster only for what i
 
     echoed(dropped);
 
-    ought(dropped.chosen(true, Search{}).placements.front().pictured);
+    ought(dropped.chosen(true, atrapa()).placements.front().pictured);
+    ought(!dropped.chosen(false, atrapa()).placements.front().pictured);
+
+    // The poster address is the fake source's: a search without it has nobody to ask.
+    ought(!dropped.chosen(true, Search{}).placements.front().pictured);
 }
 
 // A clash cannot be carried out, so it is never ticked: not an approved item whose place is taken

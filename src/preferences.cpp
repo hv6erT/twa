@@ -339,6 +339,7 @@ std::vector<Page> tabled() {
         {"metadata",
          "metadata",
          {{"results", Kind::number, 1, 50},
+          {"pictures", Kind::flag},
           {"language", Kind::choice, 0, 0, Offered::tongues},
           {"fallback", Kind::choice, 0, 0, Offered::tongues},
           {"films", Kind::list, 0, 0, Offered::films},

@@ -454,6 +454,32 @@ TRIAL("Options: numbers from the page table have their range") {
 
 }
 
+// Posters and covers are fetched as the options say (metadata.pictures), on by default; the plan
+// window has no tick of its own for them. The flag stands on the metadata page, and a value taken
+// off in the store comes back off on confirmation.
+TRIAL("Options: posters and covers are a flag on the metadata page, on by default") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    ought(settings.get<bool>("metadata", "pictures"));
+
+    stage.window->show("metadata");
+
+    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Posters and covers"));
+
+    settings.set("metadata", "pictures", false);
+
+    stage.window->revert();
+    settings.reset();
+
+    ought(settings.get<bool>("metadata", "pictures"));
+
+    stage.window->apply(settings);
+
+    same(settings.get<bool>("metadata", "pictures"), false);
+}
+
 // Typed text turns the right side into a list of matches from all sections, by label and by key,
 // ignoring case, with the section as a prefix. Esc clears the filter, a second Esc closes.
 TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") {

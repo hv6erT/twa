@@ -972,12 +972,13 @@
     "metadata": {
       "title": "Metadane",
       "results": "Pokazywanych wyników",
+      "pictures": "Plakaty i okładki",
       "language": "Język",
       "fallback": "Język zapasowy",
       "films": "Źródła filmów",
       "music": "Źródła muzyki",
       "stocks": "Bazy lokalne",
-      "about": "Skąd biorą się opisy i w jakim języku."
+      "about": "Skąd biorą się opisy i w jakim języku oraz czy pobierać plakaty i okładki."
     },
     "keys": {
       "title": "Klucze",
@@ -1218,14 +1219,6 @@
       "fresh": " · nowe NFO: {}",
       "filled": " · NFO uzupełni się: {}",
       "counted": " · NFO nowe: {}, uzupełniane: {}"
-    },
-    "posters": {
-      "text": "Plakaty dla zaznaczonych",
-      "key": "P"
-    },
-    "covers": {
-      "text": "Okładki dla zaznaczonych",
-      "key": "O"
     },
     "report": {
       "text": "Raport",

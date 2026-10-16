@@ -1906,8 +1906,8 @@ public:
 }
 
 // An album in the plan window: the artist before the title, doubts from the tags, its tracks
-// counted, and approved with a candidate that has a picture, a box for covers instead of posters.
-TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pictures are covers") {
+// counted, and once approved its one NFO by name.
+TRIAL("Plan: an album shows its artist, the doubts from the tags and its one NFO") {
     // The window asks the source for the details of the candidate at the cursor, on the loop.
     talcite::Loop loop;
 
@@ -1985,8 +1985,6 @@ TRIAL("Plan: an album shows its artist and the doubts from the tags, and its pic
     const talcite::View seen = seen_in(made, search);
 
     ought(anywhere(seen, "Pink Floyd — The Wall (1979) — approved"));
-    ought(anywhere(seen, "Covers for the ticked"));
-    ought(!anywhere(seen, "Posters for the ticked"));
 
     // An album has one NFO, so the pane gives its name, not a count as for episodes.
     ought(anywhere(seen, "· new NFO: album.nfo"));
