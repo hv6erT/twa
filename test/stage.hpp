@@ -25,6 +25,8 @@
 
 [[nodiscard]] std::string row(const talcite::View& one, std::string_view said);
 
+[[nodiscard]] std::string listed(const talcite::View& one, std::string_view box, std::string_view name);
+
 [[nodiscard]] std::string native(std::string_view relative);
 
 [[nodiscard]] std::string peeked(const std::filesystem::path& where);

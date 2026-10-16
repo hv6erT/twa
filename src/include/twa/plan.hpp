@@ -29,6 +29,8 @@ enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unli
 
 enum class Rivalry : std::uint8_t { version, replace };
 
+enum class Verdict : std::uint8_t { tidy, certain, proposed, guessed, choosing, copy, version, doubted, unknown, clashing };
+
 struct Shelving;
 
 struct Findings;
@@ -131,10 +133,16 @@ struct Search {
 
 struct Judgment {
     std::filesystem::path from;
-    Standing standing = Standing::unknown;
+    Verdict verdict = Verdict::unknown;
     std::optional<Identity> identity;
     std::size_t candidates = 0;
     std::filesystem::path to;
+    bool moves = false;
+    std::string source{};
+    std::optional<Confidence> confidence{};
+    std::vector<Evidence> evidence{};
+    std::optional<Doubt> doubt{};
+    std::filesystem::path twin{};
 };
 
 [[nodiscard]] talcite::Promise<Plan> planned(Library on, codecs::Readers readers);
@@ -149,6 +157,8 @@ struct Reckoning;
                                               std::shared_ptr<Reckoning> kept);
 
 void forget(Reckoning& kept, const std::filesystem::path& item);
+
+[[nodiscard]] Verdict verdict(const Placement& one);
 
 [[nodiscard]] std::vector<Judgment> judged(const Plan& plan);
 

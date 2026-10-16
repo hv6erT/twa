@@ -8,7 +8,9 @@
 #include <vector>
 
 #include "talcite/diff.hpp"
+#include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/skin.hpp"
 #include "twa/match.hpp"
 
 #include "dialogs.hpp"
@@ -19,19 +21,15 @@
 // every item, the lines of the pane under the list, and the report. Pure functions of the review;
 // a row is made only when the table fetches it.
 //
-// A row is the item as it lies now, and what it is with how that stands: "Heat (1995) · TMDB:
-// high · asked “Heat” 1995". The second column takes the tone of the state (`twa.state.*`), so the
-// eye finds what waits for a decision, what is being computed, what is decided and what is blocked.
+// A row is its tick, the mark of its verdict (the same marks as the panel's lens: ✓ in order, ●
+// certain, ◇ proposed by a source, ? waiting for the person, ! clashing, · unknown, … computing),
+// the item as it lies now, and what it is with how that stands: "Heat (1995) · TMDB: high · asked
+// “Heat” 1995", in the tone of the mark. So the eye finds what waits for a decision, what is being
+// computed, what is decided and what is blocked, even where the words are cut at the column.
 // Whatever the row proposes is what Space approves; the pane says where the item goes.
 namespace twa::ui {
 
 namespace {
-
-// The tones of the state column.
-constexpr const char* doubtful_tone = "twa.state.doubtful";
-constexpr const char* clashing_tone = "twa.state.clashing";
-constexpr const char* pending_tone = "twa.state.pending";
-constexpr const char* certain_tone = "twa.state.certain";
 
 // A path as the system writes it.
 std::string spelled(const std::filesystem::path& one) {
@@ -47,23 +45,6 @@ const shelf::Candidate* followed_by(const shelf::Placement& one) {
     if (!one.chosen || *one.chosen >= one.candidates.size()) return nullptr;
 
     return &one.candidates[*one.chosen].candidate;
-}
-
-// The sources a recognition rests on, in words, each once.
-std::string grounds(const shelf::Recognition& known, const Lang& said) {
-    std::string made;
-
-    for (const shelf::Evidence evidence : known.evidence) {
-        const std::string& word = said.get("plan", "evidence", evidence_key(evidence));
-
-        if (made.find(word) != std::string::npos) continue;
-
-        if (!made.empty()) made += ", ";
-
-        made += word;
-    }
-
-    return made;
 }
 
 // The name of a source in words.
@@ -85,10 +66,10 @@ const char* section_key(const Review& review, Section one) {
     }
 }
 
-// The state of an item the window chooses about, in words with its tone: what blocks it, what is
-// decided, what the sources said or what they were not asked, and for an approved item what it
-// does. `steps` tells an item in place from one that moves.
-std::pair<std::string, const char*> state_of(const Review& review, std::size_t item) {
+// The state of an item the window chooses about, in words: what blocks it, what is decided, what
+// the sources said or what they were not asked, and for an approved item what it does. `steps`
+// tells an item in place from one that moves.
+std::string state_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
@@ -97,28 +78,28 @@ std::pair<std::string, const char*> state_of(const Review& review, std::size_t i
 
     const auto state = [&said](const char* key) { return said.get("review", "state", key); };
 
-    if (review.pending(item)) return {state("computing"), pending_tone};
+    if (review.pending(item)) return state("computing");
 
-    if (one.twin) return {filled(state("twin"), {spelled(one.twin->filename())}), doubtful_tone};
+    if (one.twin) return filled(state("twin"), {spelled(one.twin->filename())});
 
-    if (one.standing == shelf::Standing::clashing) return {state("taken"), clashing_tone};
+    if (one.standing == shelf::Standing::clashing) return state("taken");
 
     if (one.rival) {
-        if (!review.rivalry(item)) return {state("rival"), doubtful_tone};
+        if (!review.rivalry(item)) return state("rival");
 
-        return {state(*review.rivalry(item) == shelf::Rivalry::replace ? "instead" : "beside"), certain_tone};
+        return state(*review.rivalry(item) == shelf::Rivalry::replace ? "instead" : "beside");
     }
 
-    if (section == Section::tidy) return review.ticked(item) && !review.decision(item) ? std::pair{state("approved"), certain_tone}
-                                         : review.ticked(item)                         ? std::pair{state("decided"), certain_tone}
-                                                                                       : std::pair{state("revoked"), doubtful_tone};
+    if (section == Section::tidy) return review.ticked(item) && !review.decision(item) ? state("approved")
+                                         : review.ticked(item)                         ? state("decided")
+                                                                                       : state("revoked");
 
-    if (section == Section::move && !review.decision(item)) return {state(dropping ? "arranged" : "moves"), certain_tone};
+    if (section == Section::move && !review.decision(item)) return state(dropping ? "arranged" : "moves");
 
     if (const std::optional<Decision>& made = review.decision(item)) {
-        if (made->stays) return {state("kept"), certain_tone};
+        if (made->stays) return state("kept");
 
-        return {made->spaced ? state(dropping ? "arranged" : "approved") : state("decided"), certain_tone};
+        return made->spaced ? state(dropping ? "arranged" : "approved") : state("decided");
     }
 
     std::string made;
@@ -126,7 +107,7 @@ std::pair<std::string, const char*> state_of(const Review& review, std::size_t i
     const auto joined = [&made](const std::string& more) { made += (made.empty() ? "" : " · ") + more; };
 
     switch (review.asking(item)) {
-        case Asking::waiting: return {state("asking"), pending_tone};
+        case Asking::waiting: return state("asking");
         case Asking::aborted: joined(state("aborted")); break;
         case Asking::answered:
         case Asking::none: break;
@@ -141,7 +122,7 @@ std::pair<std::string, const char*> state_of(const Review& review, std::size_t i
 
         joined(heard.empty() ? state("none") : !shelf::assured(heard.front()) ? state("feeble") : state("close"));
     } else if (one.recognition) {
-        joined(filled(state("unchecked"), {grounds(*one.recognition, said)}));
+        joined(filled(state("unchecked"), {grounds(one.recognition->evidence, said)}));
     } else {
         joined(state("nameless"));
     }
@@ -152,7 +133,44 @@ std::pair<std::string, const char*> state_of(const Review& review, std::size_t i
     if (dropping && one.as_is) made = made.empty() ? state("lands") : state("lands") + " · " + made;
     else if (!dropping && one.steps.empty() && (one.recognition || followed_by(one) != nullptr)) joined(state("inplace"));
 
-    return {made, doubtful_tone};
+    return made;
+}
+
+// The mark of an item's row, as the name of its role in the skin: computing while the window
+// works on it or asks about it; a clash as blocked; what is ticked and settled (a copy for the trash,
+// another version with its answer, a decision, an approval kept or brought in, a drop brought in as
+// it is) as certain when it moves and in order when nothing happens to it, and the same unticked as
+// waiting, since it then stays as it lies; and otherwise the item's verdict (`shelf::verdict`), as
+// the panel's lens shows it. A decision makes the plan approve the item even while its tick is off,
+// so the tick, not the plan, tells whether it settles anything. A dropped copy of a film the library
+// holds is in order: nothing comes. Undoing and redoing mark by the verdict alone.
+const char* mark_of(const Review& review, std::size_t item) {
+    const shelf::Placement& one = review.plan().placements[item];
+    const Section section = review.section(item);
+    const bool ticked = review.ticked(item);
+    const char* settled = one.steps.empty() ? "tidy" : "certain";
+
+    if (!review.choosing()) return sign_of(shelf::verdict(one));
+
+    if (review.pending(item) || review.asking(item) == Asking::waiting) return "pending";
+
+    if (one.twin) return review.plan().cause == shelf::Cause::drop ? "tidy" : ticked ? "certain" : "doubtful";
+
+    if (one.standing == shelf::Standing::clashing) return "clashing";
+
+    if (one.rival) return review.rivalry(item) && ticked ? "certain" : "doubtful";
+
+    if (const std::optional<Decision>& made = review.decision(item)) {
+        if (!ticked) return "doubtful";
+
+        return made->stays ? "tidy" : settled;
+    }
+
+    if (section == Section::tidy || section == Section::move) return ticked ? settled : "doubtful";
+
+    if (review.plan().cause == shelf::Cause::drop && ticked) return settled;
+
+    return sign_of(shelf::verdict(one));
 }
 
 // Where an item goes and the NFO it gets, as the pane says it: the first file it moves, in full
@@ -242,6 +260,39 @@ std::string returned(const Review& review, std::size_t item) {
     return made;
 }
 
+// The tick of an item's row: none where nothing can be done with it.
+std::string box_of(const Review& review, std::size_t item) {
+    const bool boxed = review.choosing() || review.section(item) == Section::ready;
+
+    return boxed ? (review.ticked(item) ? "[x]" : "[ ]") : std::string{};
+}
+
+// What an item is with how that stands, as its row says it: the proposal of the row (a decision,
+// else the candidate the item follows, else the recognition), then the state (`state_of`); when
+// undoing, where it goes back.
+std::string worded(const Review& review, std::size_t item) {
+    const Lang& said = Lang::instance();
+    const shelf::Placement& one = review.plan().placements[item];
+
+    if (!review.choosing()) return returned(review, item);
+
+    std::string is;
+
+    if (one.twin) {
+        is = filled(said.get("review", "row", "twin"), {spelled(*one.twin)});
+    } else if (const std::optional<Decision>& made = review.decision(item); made && made->stays) {
+        is = said.get("review", "row", "stays");
+    } else if (const std::optional<shelf::Identity> shown = review.proposal(item)) {
+        is = entitled(*shown);
+    } else {
+        is = said.get("review", "row", "unknown");
+    }
+
+    const std::string state = state_of(review, item);
+
+    return state.empty() ? is : is + " · " + state;
+}
+
 }
 
 // An identity in words: the title with the years, an album with its artist before the title.
@@ -316,18 +367,15 @@ std::string meant(const Review& review, Section one) {
 // The row of a section's heading: its words from the name column across the rest of the row, so a
 // long heading is not cut at the column, in the role of a heading.
 talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown) {
-    return {talcite::ui::TableCell{}, talcite::ui::TableCell{headed(review, one, shown), "twa.plan.group", true}, talcite::ui::TableCell{}};
+    return {talcite::ui::TableCell{}, talcite::ui::TableCell{}, talcite::ui::TableCell{headed(review, one, shown), "twa.plan.group", true}};
 }
 
-// The row of an item: its tick (none where nothing can be done with it), its name as it lies now,
-// and what it is with how that stands in the tone of the state; when undoing, where it goes back.
-talcite::ui::TableRow item_row(const Review& review, std::size_t item) {
-    const Lang& said = Lang::instance();
+// The row of an item: its tick, the mark of how it stands (`mark_of`) with the glyph from the skin,
+// its name as it lies now, and its words (`worded`) in the tone of the mark; when undoing, where it
+// goes back.
+talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin) {
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
-
-    const bool boxed = review.choosing() || review.section(item) == Section::ready;
-    const std::string box = boxed ? (review.ticked(item) ? "[x]" : "[ ]") : std::string{};
 
     const std::vector<talcite::ui::DiffRow> files = rowed(one, plan.cause);
 
@@ -336,25 +384,14 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item) {
     if (one.twin) name = spelled(one.from.filename());
     else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
 
-    if (!review.choosing())
-        return {talcite::ui::TableCell{box, "twa.table.mark"}, talcite::ui::TableCell{name, {}}, talcite::ui::TableCell{returned(review, item), {}}};
+    const std::string role = std::string{"twa.state."} + mark_of(review, item);
 
-    std::string is;
+    std::string mark;
 
-    if (one.twin) {
-        is = filled(said.get("review", "row", "twin"), {spelled(*one.twin)});
-    } else if (const std::optional<Decision>& made = review.decision(item); made && made->stays) {
-        is = said.get("review", "row", "stays");
-    } else if (const std::optional<shelf::Identity> shown = review.proposal(item)) {
-        is = entitled(*shown);
-    } else {
-        is = said.get("review", "row", "unknown");
-    }
+    talcite::utf8::encode(skin.glyph(role), mark);
 
-    const auto [state, tone] = state_of(review, item);
-
-    return {talcite::ui::TableCell{box, "twa.table.mark"}, talcite::ui::TableCell{name, {}},
-            talcite::ui::TableCell{state.empty() ? is : is + " · " + state, tone}};
+    return {talcite::ui::TableCell{box_of(review, item), "twa.table.mark"}, talcite::ui::TableCell{mark, role},
+            talcite::ui::TableCell{name, {}}, talcite::ui::TableCell{worded(review, item), review.choosing() ? role : std::string{}}};
 }
 
 // The first line of the pane: what the item is and how that is known, with the parts it carries
@@ -401,7 +438,7 @@ std::string about_of(const Review& review, std::size_t item) {
 
     if (!one.recognition) return said.get("review", "pane", "unknown");
 
-    std::string made = filled(said.get("plan", "described"), {entitled(one.recognition->identity), grounds(*one.recognition, said)}) + parts;
+    std::string made = filled(said.get("plan", "described"), {entitled(one.recognition->identity), grounds(one.recognition->evidence, said)}) + parts;
 
     for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
 
@@ -524,13 +561,13 @@ std::string reported(const Review& review) {
 
         for (const std::size_t item : these) {
             const shelf::Placement& one = plan.placements[item];
-            const talcite::ui::TableRow row = item_row(review, item);
+            const std::string box = box_of(review, item);
 
-            made += "\n  " + row[0].text + (row[0].text.empty() ? "" : " ") + spelled(one.from);
+            made += "\n  " + box + (box.empty() ? "" : " ") + spelled(one.from);
 
             if (!one.to.empty() && one.to != one.from) made += " → " + spelled(one.to);
 
-            made += "\n    " + row[2].text + "\n";
+            made += "\n    " + worded(review, item) + "\n";
 
             for (const shelf::Step& step : one.steps)
                 if (const std::string line = stepped(step); !line.empty()) made += "      " + line + "\n";

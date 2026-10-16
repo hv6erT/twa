@@ -17,10 +17,11 @@
 #include "recorded.hpp"
 #include "serials.hpp"
 
-// The words about plan items shared by the plan window (reviewrows.cpp) and the history window: the
-// rows of an item's files, what an item carries along and where it lands, how a candidate and its
-// sources are named, the keys of doubts and evidence, and the sentences about the sources' troubles.
-// Pure functions; a row is made only when the table fetches it.
+// The words about plan items shared by the plan window (reviewrows.cpp), the history window and the
+// panel's lens: the rows of an item's files, what an item carries along and where it lands, how a
+// candidate and its sources are named, the keys of doubts and evidence, what a recognition rests
+// on, the marks of the verdicts, and the sentences about the sources' troubles. Pure functions; a
+// row is made only when the table fetches it.
 namespace twa::ui {
 
 // The `Lang` branch of texts for the plan's cause: "plan", "undo", "redo" or "drop". Tidying speaks
@@ -115,6 +116,43 @@ const char* evidence_key(shelf::Evidence one) {
     }
 
     return "name";
+}
+
+// What a recognition rests on, in words, each once: "the file name, the NFO file".
+std::string grounds(const std::vector<shelf::Evidence>& evidence, const Lang& said) {
+    std::string made;
+
+    for (const shelf::Evidence one : evidence) {
+        const std::string& word = said.get("plan", "evidence", evidence_key(one));
+
+        if (made.find(word) != std::string::npos) continue;
+
+        if (!made.empty()) made += ", ";
+
+        made += word;
+    }
+
+    return made;
+}
+
+// The mark of a verdict, as the name of its role in the skin (`twa.state.` and the name), the same
+// in the panel's lens and in the rows of the plan window: in order, certain, proposed by a source,
+// waiting for the person (a guess, a choice, a copy, another version, a doubt), unknown, clashing.
+const char* sign_of(shelf::Verdict one) {
+    switch (one) {
+        case shelf::Verdict::tidy: return "tidy";
+        case shelf::Verdict::certain: return "certain";
+        case shelf::Verdict::proposed: return "proposed";
+        case shelf::Verdict::guessed:
+        case shelf::Verdict::choosing:
+        case shelf::Verdict::copy:
+        case shelf::Verdict::version:
+        case shelf::Verdict::doubted: return "doubtful";
+        case shelf::Verdict::unknown: return "unknown";
+        case shelf::Verdict::clashing: return "clashing";
+    }
+
+    return "unknown";
 }
 
 // A candidate in the details: the title, and in parentheses the original title when it differs,

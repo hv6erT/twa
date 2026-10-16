@@ -101,6 +101,32 @@ std::string row(const talcite::View& one, std::string_view said) {
     return {};
 }
 
+// The row of the plan window that shows the tick `box`, then any mark, then `name` from its start,
+// or an empty string when there is none. The mark is one character between two spaces; which one it
+// is depends on the skin and the terminal, so it is skipped.
+std::string listed(const talcite::View& one, std::string_view box, std::string_view name) {
+    for (int y = 0; y < one.size().high; ++y) {
+        const std::string made = read(one, y);
+
+        for (std::size_t at = made.find(box); at != std::string::npos; at = made.find(box, at + 1)) {
+            std::size_t next = at + box.size();
+
+            if (next >= made.size() || made[next] != ' ') continue;
+
+            ++next;
+
+            // One character of UTF-8: its first byte and the bytes that continue it.
+            if (next < made.size()) ++next;
+
+            while (next < made.size() && (static_cast<unsigned char>(made[next]) & 0xC0U) == 0x80U) ++next;
+
+            if (made.compare(next, 1, " ") == 0 && made.compare(next + 1, name.size(), name) == 0) return made;
+        }
+    }
+
+    return {};
+}
+
 // A key event for a letter with modifiers.
 talcite::ui::KeyEvent keyed(char32_t letter, talcite::ui::Mods mods) {
     return talcite::ui::KeyEvent{talcite::ui::Key{letter, mods}};

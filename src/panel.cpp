@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
@@ -20,7 +21,9 @@
 #include "twa/lang.hpp"
 #include "twa/shortcuts.hpp"
 #include "cells.hpp"
+#include "dialogs.hpp"
 #include "names.hpp"
+#include "planrows.hpp"
 #include "text.hpp"
 
 namespace twa::ui {
@@ -32,18 +35,24 @@ namespace stdfs = std::filesystem;
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
-// How urgent a state of the lens is, the most urgent first: collision, to confirm, unknown, certain,
+// How urgent a verdict of the lens is, the most urgent first: collision, waiting for the person
+// (a guess, a choice, a copy, another version, a doubt), unknown, proposed by a source, certain,
 // tidy. A row with several items takes the most urgent one, and the order by state follows it.
-int urgency(shelf::Standing one) {
+int urgency(shelf::Verdict one) {
     switch (one) {
-        case shelf::Standing::clashing: return 0;
-        case shelf::Standing::doubtful: return 1;
-        case shelf::Standing::unknown: return 2;
-        case shelf::Standing::certain: return 3;
-        case shelf::Standing::tidy: return 4;
+        case shelf::Verdict::clashing: return 0;
+        case shelf::Verdict::guessed:
+        case shelf::Verdict::choosing:
+        case shelf::Verdict::copy:
+        case shelf::Verdict::version:
+        case shelf::Verdict::doubted: return 1;
+        case shelf::Verdict::unknown: return 2;
+        case shelf::Verdict::proposed: return 3;
+        case shelf::Verdict::certain: return 4;
+        case shelf::Verdict::tidy: return 5;
     }
 
-    return 4;
+    return 5;
 }
 
 // The values of the entries of one directory for an order by the card, by name, computed by the
@@ -114,21 +123,8 @@ std::string identified(const shelf::Item& one) {
     return filled(said.get("shelf", "dated"), {kind, years});
 }
 
-// The name of a lens state as used in the skin and in `Lang`: `twa.state.certain`, `lens.certain`.
-const char* state_name(shelf::Standing one) {
-    switch (one) {
-        case shelf::Standing::tidy: return "tidy";
-        case shelf::Standing::certain: return "certain";
-        case shelf::Standing::doubtful: return "doubtful";
-        case shelf::Standing::unknown: return "unknown";
-        case shelf::Standing::clashing: return "clashing";
-    }
-
-    return "unknown";
-}
-
-// The lens mark for a row: the item's state, or, while the lens is still computing, "…" for every
-// item whose state is not known yet. An entry that is not an item gets no mark.
+// The lens mark for a row: the item's verdict (`sign_of`), or, while the lens is still computing,
+// "…" for every item whose verdict is not known yet. An entry that is not an item gets no mark.
 cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) {
     cells::Seen made;
 
@@ -136,7 +132,7 @@ cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) 
 
     std::string name;
 
-    if (made.judgment != nullptr) name = state_name(made.judgment->standing);
+    if (made.judgment != nullptr) name = sign_of(made.judgment->verdict);
     else if (item != nullptr && one.lens_due()) name = "pending";
 
     if (name.empty()) return made;
@@ -147,31 +143,87 @@ cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) 
     return made;
 }
 
-// The status line with the lens: the state mark and a sentence on what Tidy up (its shortcut) would
-// do with the item: where it would go, how many candidates it has, or that it collides. Tidy and
-// unknown items say what they say without the lens.
+// The status line with the lens: the mark and what the verdict rests on, then what Tidy up (its
+// shortcut) would do about it, then where the item would go, each part after the language's
+// separator (`lens.then`). The place comes last, because a long path is what a narrow line may
+// cut. An item waiting for approval says what proposes it (the source and how sure the plan is) or
+// what it is guessed from, and whether it is in place already or where it would go; a choice says
+// how many candidates wait; an unknown item sends to the sources; a copy, another version, a doubt
+// and a collision send to the plan. An item inside the row's folder lends the row its verdict, but
+// neither its place nor its candidates are the row's, so the row says neither. A tidy item says
+// what it is, as without the lens.
 std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::string plain) {
     const Lang& said = Lang::instance();
+    const std::string key = one.tidied_by();
+    const bool inside = !judgment.from.empty() && std::next(judgment.from.begin()) != judgment.from.end();
+    const std::string to = talcite::fs::to_string(judgment.to);
 
-    std::string mark;
+    const auto state = [&said](const char* name) { return said.get("review", "state", name); };
+    const auto hinted = [&said, &key](const char* name) { return filled(said.get("lens", name), {key}); };
 
-    talcite::utf8::encode(one.sign(std::string{"twa.state."} + state_name(judgment.standing)), mark);
+    const auto where = [&]() -> std::string {
+        if (inside) return {};
 
-    switch (judgment.standing) {
-        case shelf::Standing::certain:
-            plain = filled(said.get("lens", "certain"), {talcite::fs::to_string(judgment.to)});
+        return judgment.moves ? filled(said.get("lens", "certain"), {to}) : state("inplace");
+    };
+
+    std::vector<std::string> parts;
+
+    switch (judgment.verdict) {
+        case shelf::Verdict::tidy: parts = {std::move(plain)}; break;
+        case shelf::Verdict::certain: parts = {inside ? state("approved") : filled(said.get("lens", "certain"), {to})}; break;
+        case shelf::Verdict::proposed:
+            parts = {filled(state("found"), {said.get("sources", judgment.source),
+                                             said.get("plan", "confidence", confident(judgment.confidence.value_or(shelf::Confidence::high)))}),
+                     hinted("approve"), where()};
             break;
-        case shelf::Standing::doubtful:
-            plain = judgment.candidates > 0
-                        ? filled(said.get("lens", "doubtful"), {std::to_string(judgment.candidates), one.tidied_by()})
-                        : filled(said.get("lens", "lonely"), {one.tidied_by()});
+        case shelf::Verdict::guessed: {
+            const std::string from = grounds(judgment.evidence, said);
+
+            parts = {from.empty() ? std::string{} : filled(state("unchecked"), {from}), hinted("approve"), where()};
+
             break;
-        case shelf::Standing::clashing: plain = filled(said.get("lens", "clashing"), {one.tidied_by()}); break;
-        case shelf::Standing::tidy:
-        case shelf::Standing::unknown: break;
+        }
+        case shelf::Verdict::choosing:
+            parts = {inside ? std::string{} : filled(said.get("lens", "candidates"), {std::to_string(judgment.candidates)}), hinted("choose")};
+            break;
+        case shelf::Verdict::copy:
+            parts = {filled(state("twin"), {talcite::fs::to_string(judgment.twin.filename())}), hinted("show")};
+            break;
+        case shelf::Verdict::version: parts = {state("rival"), hinted("show")}; break;
+        case shelf::Verdict::doubted: {
+            std::string doubt = judgment.doubt ? said.get("plan", "doubt", doubt_key(*judgment.doubt)) : std::string{};
+
+            if (const std::string separator = " · "; doubt.starts_with(separator)) doubt.erase(0, separator.size());
+
+            parts = {std::move(doubt), hinted("show")};
+
+            break;
+        }
+        case shelf::Verdict::unknown: parts = {state("nameless"), hinted("ask")}; break;
+        case shelf::Verdict::clashing:
+            parts = {inside || to.empty() ? state("taken") : filled(said.get("plan", "row", "clash"), {to}), hinted("show")};
+            break;
     }
 
-    return mark + " " + plain;
+    std::string made;
+
+    talcite::utf8::encode(one.sign(std::string{"twa.state."} + sign_of(judgment.verdict)), made);
+
+    const std::string& then = said.get("lens", "then");
+
+    bool first = true;
+
+    for (const std::string& part : parts) {
+        if (part.empty()) continue;
+
+        made += first ? " " : then;
+        made += part;
+
+        first = false;
+    }
+
+    return made;
 }
 
 // The status line, as in Midnight Commander (display_mini_info in the full layout, "half type
@@ -758,7 +810,7 @@ void Panel::ordered(std::vector<Entry>::iterator from, std::vector<Entry>::itera
                     if (const auto* rated = item->card.description.get<std::string>(shelf::Trait::rated)) made.text = *rated;
                 break;
             case Order::state:
-                if (lens != nullptr) made.number = urgency(lens->standing);
+                if (lens != nullptr) made.number = urgency(lens->verdict);
                 break;
             default: break;
         }
@@ -1085,8 +1137,7 @@ void Panel::lensed() {
 
 // The lens result for the directory the panel holds. The plan's paths are relative to the library
 // root, and the lens is computed at the root, so the row is the first part of the path. Several
-// items under one row (a folder with two films) give the most urgent state: collision, to confirm,
-// unknown, certain, tidy.
+// items under one row (a folder with two films) give the most urgent verdict (`urgency`).
 void Panel::judged(std::vector<shelf::Judgment> given) {
     lens_due_ = false;
     judgments_.clear();
@@ -1097,17 +1148,18 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
         const bool inside = std::next(one.from.begin()) != one.from.end();
         const std::string row = talcite::fs::to_string(*one.from.begin());
 
-        // An item inside the row's directory lends it its state, but not its identity or target.
+        // An item inside the row's directory lends it its verdict, but not its identity or target.
         if (inside) {
             one.identity.reset();
             one.candidates = 0;
-            one.to = one.from.parent_path();
+            one.to.clear();
+            one.moves = false;
         }
 
         const auto found = judgments_.find(row);
 
         if (found == judgments_.end()) judgments_.emplace(row, std::move(one));
-        else if (urgency(one.standing) < urgency(found->second.standing)) found->second = std::move(one);
+        else if (urgency(one.verdict) < urgency(found->second.verdict)) found->second = std::move(one);
     }
 
     // The lens tells titles, years and states, so an order by the card sorts again. Not during a

@@ -159,10 +159,10 @@ void stand(twa::ui::Panels& one, const stdfs::path& at) {
 
 }
 
-// From a plan to rows: the state, how many candidates, the destination and the identity, the last
-// only when a candidate is chosen, and in its language. An item made of several places gives a row to
-// each of them.
-TRIAL("Lens: judged gives the state, candidates, destination, identity of the chosen one and a row for each part") {
+// From a plan to rows: the verdict, how many candidates, the destination, whether the item moves,
+// and the identity and source of the chosen candidate, only when one is chosen, and in its language.
+// An item made of several places gives a row to each of them.
+TRIAL("Lens: judged gives the verdict, candidates, destination, identity of the chosen one and a row for each part") {
     Plan plan;
 
     Placement doubtful;
@@ -176,6 +176,7 @@ TRIAL("Lens: judged gives the state, candidates, destination, identity of the ch
 
     chosen.from = "heat.mkv";
     chosen.to = "Heat (1995)";
+    chosen.steps = {Made{"Heat (1995)"}};
     chosen.standing = Standing::certain;
     chosen.candidates = {Ranked{movie("Gorączka", 1995, "949", "Heat"), 1.0}};
     chosen.chosen = 0;
@@ -193,15 +194,70 @@ TRIAL("Lens: judged gives the state, candidates, destination, identity of the ch
 
     same(made.size(), std::size_t{4});
     same(made[0].from, stdfs::path{"solaris.mkv"});
-    same(made[0].standing, Standing::doubtful);
+    same(made[0].verdict, Verdict::choosing);
     same(made[0].candidates, std::size_t{2});
     ought(!made[0].identity);
+    ought(made[0].source.empty());
+    ought(!made[0].moves);
+    same(made[1].verdict, Verdict::certain);
     same(made[1].identity->title, std::string{"Gorączka"});
+    same(made[1].source, std::string{"tmdb"});
     same(made[1].to, stdfs::path{"Heat (1995)"});
+    ought(made[1].moves);
     same(made[2].from, stdfs::path{"Lost"});
     same(made[3].from, stdfs::path{"Lost.S01E01.mkv"});
     same(made[3].to, stdfs::path{"Lost (2004)"});
-    same(made[3].standing, Standing::certain);
+    same(made[3].verdict, Verdict::certain);
+}
+
+// The verdict says why an item waits: a copy, another version and a doubt before anything else,
+// since approving does not settle them; then a candidate the program chose, candidates without a
+// choice, and only the name. An item the plan knows nothing about, with candidates, waits for a
+// choice too. The settled states pass through.
+TRIAL("Lens: the verdict of an item says why it waits") {
+    Placement one;
+
+    one.recognition = Recognition{};
+    one.standing = Standing::doubtful;
+
+    same(verdict(one), Verdict::guessed);
+
+    one.candidates = {Ranked{movie("Solaris", 1972, "593", "Solaris"), 0.85}};
+
+    same(verdict(one), Verdict::choosing);
+
+    one.chosen = 0;
+
+    same(verdict(one), Verdict::proposed);
+
+    one.doubts = {Doubt::parts_many};
+
+    same(verdict(one), Verdict::doubted);
+
+    one.rival = stdfs::path{"Solaris (1972)/Solaris (1972).mkv"};
+
+    same(verdict(one), Verdict::version);
+
+    one.twin = stdfs::path{"Solaris (1972)/Solaris (1972).mkv"};
+
+    same(verdict(one), Verdict::copy);
+
+    Placement nothing;
+
+    same(verdict(nothing), Verdict::unknown);
+
+    nothing.candidates = {Ranked{movie("Solaris", 1972, "593", "Solaris"), 0.5}};
+
+    same(verdict(nothing), Verdict::choosing);
+
+    for (const auto& [standing, wanted] : {std::pair{Standing::tidy, Verdict::tidy}, std::pair{Standing::certain, Verdict::certain},
+                                           std::pair{Standing::clashing, Verdict::clashing}}) {
+        Placement settled;
+
+        settled.standing = standing;
+
+        same(verdict(settled), wanted);
+    }
 }
 
 // A plan without the network: the cache answers, the source hears no question, and the cache on disk
@@ -239,11 +295,12 @@ TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
 }
 
 // The panel in a library root: "…" next to the items while the lens is working, then the marks (in
-// order and certain for what an NFO with database ids approves, to confirm for the rest), the title
-// of the candidate from the cache in the configured language, and a status line saying where a
-// certain item will go and how many candidates are waiting; the title column does not count them.
-// A candidate from the cache only proposes, so its item waits for approval too. The source hears no
-// question.
+// order and certain for what an NFO with database ids approves, a choice for an item with candidates
+// and none chosen, proposed for one whose candidate the cache gives), the title of the candidate
+// from the cache in the configured language, and a status line saying where a certain item will go,
+// how many candidates are waiting, and what proposes the rest, what Alt+T does about it and where it
+// would go; the title column does not count the candidates. A candidate from the cache only
+// proposes, so its item waits for approval too. The source hears no question.
 TRIAL("Lens: the panel in a library root shows marks, the candidate title and the status line") {
     talcite::Loop loop;
 
@@ -280,14 +337,15 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
     const talcite::View seen = one.render({{0, 0}, {140, 30}});
     const twa::ui::Panel& left = *one.left();
 
-    same(left.judgment(root / "Heat (1995)")->standing, Standing::tidy);
-    same(left.judgment(root / "Alien (1979).mkv")->standing, Standing::certain);
-    same(left.judgment(root / "solaris.mkv")->standing, Standing::doubtful);
-    same(left.judgment(root / "matrix.mkv")->standing, Standing::doubtful);
+    same(left.judgment(root / "Heat (1995)")->verdict, Verdict::tidy);
+    same(left.judgment(root / "Alien (1979).mkv")->verdict, Verdict::certain);
+    same(left.judgment(root / "solaris.mkv")->verdict, Verdict::choosing);
+    same(left.judgment(root / "matrix.mkv")->verdict, Verdict::proposed);
 
     ought(line_with(seen, "/Heat (1995)").find(sign(left, "tidy")) != std::string::npos);
     ought(line_with(seen, "Alien (1979).mkv").find(sign(left, "certain")) != std::string::npos);
     ought(line_with(seen, "solaris.mkv").find(sign(left, "doubtful")) != std::string::npos);
+    ought(line_with(seen, "matrix.mkv").find(sign(left, "proposed")) != std::string::npos);
     // How many candidates wait is the status line's to say; the title cell stays clean.
     ought(line_with(seen, "solaris.mkv").find("(2)") == std::string::npos);
     ought(line_with(seen, "matrix.mkv").find("Matrix") != std::string::npos);
@@ -302,7 +360,7 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
     stand(one, root / "matrix.mkv");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "doubtful") + " candidates: 1; Alt+T to choose"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "proposed") + " TMDB: high; Alt+T to approve; → "));
 
     // A refresh computes everything again, and the old marks stay until the new ones arrive.
     put(root, "Obcy.mkv");
@@ -315,11 +373,11 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
 }
 
-// The lens result in the panel: several items under one row give the most urgent state, an item
+// The lens result in the panel: several items under one row give the most urgent verdict, an item
 // inside the row gives it neither an identity nor a destination, an entry with no shelf item also
 // gets a sentence in the status line, and work in progress marks with "…" the items the lens knows
 // nothing about yet.
-TRIAL("Lens: a folder of several items takes the most urgent state, and work in progress has a mark") {
+TRIAL("Lens: a folder of several items takes the most urgent verdict, and work in progress has a mark") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -342,11 +400,11 @@ TRIAL("Lens: a folder of several items takes the most urgent state, and work in 
 
     twa::ui::Panel& left = *one.left();
 
-    const auto judgment = [](const char* from, Standing standing) {
+    const auto judgment = [](const char* from, Verdict verdict) {
         Judgment made;
 
         made.from = talcite::fs::from_string(from);
-        made.standing = standing;
+        made.verdict = verdict;
         made.candidates = 3;
         made.to = "Heat (1995)";
 
@@ -358,16 +416,21 @@ TRIAL("Lens: a folder of several items takes the most urgent state, and work in 
         return made;
     };
 
-    left.judged({judgment("Worek/a.mkv", Standing::certain), judgment("Worek/b.mkv", Standing::clashing),
-                 judgment("Worek/c.mkv", Standing::tidy), judgment("notatki.txt", Standing::clashing)});
+    left.judged({judgment("Worek/a.mkv", Verdict::certain), judgment("Worek/b.mkv", Verdict::clashing),
+                 judgment("Worek/c.mkv", Verdict::tidy), judgment("notatki.txt", Verdict::clashing)});
 
     const Judgment* worek = left.judgment(root / "Worek");
 
     ought(worek != nullptr);
-    same(worek->standing, Standing::clashing);
+    same(worek->verdict, Verdict::clashing);
     ought(!worek->identity.has_value());
     same(worek->candidates, std::size_t{0});
-    same(talcite::fs::to_string(worek->to), std::string{"Worek"});
+    ought(worek->to.empty());
+
+    // The collision is inside the folder, so the row names no target of its own.
+    stand(one, root / "Worek");
+
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " target taken; Alt+T shows the plan"));
 
     // A path outside the panel's folder has no result, even when the name matches.
     ought(left.judgment(root.parent_path() / "notatki.txt") == nullptr);
@@ -375,7 +438,7 @@ TRIAL("Lens: a folder of several items takes the most urgent state, and work in 
     // An entry the shelf did not recognize, with a lens result: a sentence about the collision.
     stand(one, root / "notatki.txt");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " collides; Alt+T shows the plan"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " target taken: Heat (1995); Alt+T shows the plan"));
 
     // An item without a result has no mark until the lens is working, then "…".
     ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(sign(left, "pending")) == std::string::npos);
@@ -383,6 +446,103 @@ TRIAL("Lens: a folder of several items takes the most urgent state, and work in 
     left.lensed();
 
     ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(sign(left, "pending")) != std::string::npos);
+}
+
+// The status line says what each verdict rests on, what Alt+T does about it and where the item
+// goes: a guess names what it comes from and whether the item is in place already or where it would
+// go; a proposal names its source and how sure the plan is; an unknown item, a copy, another version
+// and a doubt send to the sources or the plan; an approved item inside a folder says only that, and
+// a choice inside one does not count the candidates.
+TRIAL("Lens: the status line says what a verdict rests on, what Alt+T does and where the item goes") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    const stdfs::path root = nooked("twa-soczewka-zdania");
+
+    for (const char* name : {"a.mkv", "b.mkv", "c.mkv", "d.mkv", "e.mkv", "f.mkv", "g.mkv", "Worek/x.mkv", "Kosz/y.mkv"}) put(root, name);
+
+    founded(film(root), twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.visit(one.left(), root);
+
+    ought(turned(loop, *one.left(), root));
+    ought(judged(loop, *one.left(), root / "a.mkv"));
+
+    twa::ui::Panel& left = *one.left();
+
+    const auto judgment = [](const char* from, Verdict verdict) {
+        Judgment made;
+
+        made.from = talcite::fs::from_string(from);
+        made.verdict = verdict;
+
+        return made;
+    };
+
+    Judgment moving = judgment("a.mkv", Verdict::guessed);
+
+    moving.evidence = {Evidence::name};
+    moving.moves = true;
+    moving.to = "A (2000)";
+
+    Judgment staying = judgment("b.mkv", Verdict::guessed);
+
+    staying.evidence = {Evidence::name, Evidence::nfo, Evidence::name};
+
+    Judgment proposed = judgment("c.mkv", Verdict::proposed);
+
+    proposed.source = "tmdb";
+    proposed.confidence = Confidence::medium;
+
+    Judgment copy = judgment("e.mkv", Verdict::copy);
+
+    copy.twin = stdfs::path{"Heat (1995)"} / "Heat (1995).mkv";
+
+    Judgment doubted = judgment("g.mkv", Verdict::doubted);
+
+    doubted.doubt = Doubt::parts_many;
+
+    Judgment inside = judgment("Worek/x.mkv", Verdict::certain);
+
+    inside.moves = true;
+    inside.to = "X (2001)";
+
+    Judgment choosing = judgment("Kosz/y.mkv", Verdict::choosing);
+
+    choosing.candidates = 3;
+
+    left.judged({moving, staying, proposed, judgment("d.mkv", Verdict::unknown), copy, judgment("f.mkv", Verdict::version), doubted, inside,
+                 choosing});
+
+    const auto told = [&one, &root](const char* name) {
+        stand(one, root / talcite::fs::from_string(name));
+
+        return one.render({{0, 0}, {160, 30}});
+    };
+
+    const std::string waits = sign(left, "doubtful");
+
+    ought(anywhere(told("a.mkv"), waits + " from the file name, unchecked; Alt+T to approve; → A (2000)"));
+    ought(anywhere(told("b.mkv"), waits + " from the file name, the NFO file, unchecked; Alt+T to approve; in place"));
+    ought(anywhere(told("c.mkv"), sign(left, "proposed") + " TMDB: medium; Alt+T to approve; in place"));
+    ought(anywhere(told("d.mkv"), sign(left, "unknown") + " the name tells nothing; Alt+T asks the sources"));
+    ought(anywhere(told("e.mkv"), waits + " identical copy: Heat (1995).mkv; Alt+T shows the plan"));
+    ought(anywhere(told("f.mkv"), waits + " another version is in the library; Alt+T shows the plan"));
+    ought(anywhere(told("g.mkv"), waits + " Plex plays at most 8 parts; Alt+T shows the plan"));
+
+    const talcite::View folder = told("Worek");
+
+    ought(anywhere(folder, sign(left, "certain") + " approved"));
+    ought(!anywhere(folder, "X (2001)"));
+
+    // The candidates of an item inside a folder are not the folder's, so the row does not count them.
+    const talcite::View bin = told("Kosz");
+
+    ought(anywhere(bin, waits + " Alt+T to choose"));
+    ought(!anywhere(bin, "candidates:"));
 }
 
 // The lens works only in the root of a film library: in its subfolders and outside the library there
@@ -451,8 +611,8 @@ TRIAL("Lens: only in a library root, and leaving cancels the work") {
 
 }
 
-// A music library has a lens too: the artist's row takes the state of its album, which waits for
-// approval, since only its folder names it.
+// A music library has a lens too: the artist's row takes the verdict of its album, a guess waiting
+// for approval, since only its folder names it.
 TRIAL("Lens: a music library has marks, and an artist folder takes the state of its album") {
     talcite::Loop loop;
 
@@ -475,7 +635,7 @@ TRIAL("Lens: a music library has marks, and an artist folder takes the state of 
 
     ought(band != nullptr);
 
-    if (band != nullptr) same(band->standing, Standing::doubtful);
+    if (band != nullptr) same(band->verdict, Verdict::guessed);
 }
 
 // The cheap test for a proposal: three things that look like a film, either a video or a folder with a
@@ -679,7 +839,7 @@ TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
     ought(turned(loop, *one.left(), made));
     ought(awaited(loop, [&made] { return stdfs::exists(made / ".twa" / "library.json"); }));
     ought(judged(loop, *one.left(), made / "Alien (1979).mkv"));
-    same(one.left()->judgment(made / "Alien (1979).mkv")->standing, Standing::doubtful);
+    same(one.left()->judgment(made / "Alien (1979).mkv")->verdict, Verdict::guessed);
     ought(one.hint()->text().empty());
 
     ought(awaited(loop, [&settings] {

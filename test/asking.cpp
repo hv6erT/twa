@@ -568,10 +568,10 @@ TRIAL("Plan: the pane says which candidate and source the item knows what it is 
     Stage stage{drawn({heat, open})};
 
     ought(anywhere(stage.seen(), "Gorączka (Heat, 1995) — from TMDB"));
-    ought(row(stage.seen(), "[ ] heat.mkv").find("TMDB: high") != std::string::npos);
+    ought(listed(stage.seen(), "[ ]", "heat.mkv").find("TMDB: high") != std::string::npos);
 
     ought(stage.walked("Zodiac (2007) · recognized from the file name"));
-    ought(row(stage.seen(), "[ ] zodiac.mkv").find("from the file name, unchecked") != std::string::npos);
+    ought(listed(stage.seen(), "[ ]", "zodiac.mkv").find("from the file name, unchecked") != std::string::npos);
 }
 
 // Why an item waits for a decision after the window asked about it, in its row: nothing fits well,
@@ -596,9 +596,9 @@ TRIAL("Plan: the row says why nothing decides") {
 
     const talcite::View seen = stage.seen();
 
-    ought(row(seen, "[ ] zodiac.mkv").find("nothing fits well · asked “Zodiac” 2007") != std::string::npos);
-    ought(row(seen, "[ ] solaris.mkv").find("several fit · asked “Solaris”") != std::string::npos);
-    ought(row(seen, "[ ] rocky.mkv").find("not in the sources") != std::string::npos);
+    ought(listed(seen, "[ ]", "zodiac.mkv").find("nothing fits well · asked “Zodiac” 2007") != std::string::npos);
+    ought(listed(seen, "[ ]", "solaris.mkv").find("several fit · asked “Solaris”") != std::string::npos);
+    ought(listed(seen, "[ ]", "rocky.mkv").find("not in the sources") != std::string::npos);
     ought(!anywhere(seen, "%"));
 
     ought(stage.walked("Asked about “Solaris”: 2 candidates."));

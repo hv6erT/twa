@@ -11,12 +11,15 @@
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "talcite/skin.hpp"
 #include "twa/codecs.hpp"
 #include "twa/inquiry.hpp"
 #include "twa/match.hpp"
+#include "twa/skins.hpp"
 
 #include "approvals.hpp"
 #include "review.hpp"
+#include "reviewrows.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -437,6 +440,66 @@ TRIAL("Review: dropping in ticks what can land, and a tick approves nothing") {
     ought(!review.ticked(0));
     ought(!review.decision(0).has_value());
     ought(!review.pending(0));
+}
+
+// The mark of a row follows its tick: what is ticked and settled is certain when it moves and in
+// order when it does not, the same unticked waits, since it then stays as it lies; while the pool
+// computes an item, its mark says so. A drop brought in as it is is certain, and a dropped copy of a
+// film the library holds is in order, since nothing comes.
+TRIAL("Review: the mark of a row follows its tick, and a dropped copy is in order") {
+    const talcite::ui::Skin skin = twa::skins::read("mono").get();
+
+    const auto marked = [&skin](const Review& review, std::size_t item) { return twa::ui::item_row(review, item, skin)[1].role; };
+
+    Placement guessed = item("Rejs.avi", "Rejs", 1970, "Rejs (1970)/Rejs (1970).avi", Standing::doubtful);
+    Placement moving = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
+    Placement lying = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+
+    moving.approval = following(film("Heat", 1995, "949"));
+    lying.approval = following(film("Ran", 1985, "11645"));
+
+    Review review{tidying({guessed, moving, lying})};
+
+    same(marked(review, 0), std::string{"twa.state.doubtful"});
+    same(marked(review, 1), std::string{"twa.state.certain"});
+    same(marked(review, 2), std::string{"twa.state.tidy"});
+
+    same(review.tick(0), Refusal::none);
+
+    same(marked(review, 0), std::string{"twa.state.pending"});
+
+    echoed(review);
+
+    same(marked(review, 0), std::string{"twa.state.certain"});
+
+    for (const std::size_t at : {std::size_t{0}, std::size_t{1}, std::size_t{2}}) {
+        if (review.pending(at)) echoed(review);
+
+        same(review.tick(at), Refusal::none);
+
+        echoed(review);
+
+        same(marked(review, at), std::string{"twa.state.doubtful"});
+    }
+
+    Placement lands = item("/pobrane/Heat.1995.mkv", "Heat", 1995, "Filmy/Heat.1995.mkv", Standing::doubtful);
+    Placement twin = item("/pobrane/Ran.mkv", "Ran", 1985, "", Standing::tidy);
+
+    twin.twin = pathed("Ran (1985)/Ran (1985).mkv");
+    twin.steps.clear();
+
+    Plan dropping = tidying({lands, twin});
+
+    dropping.cause = Cause::drop;
+
+    Review dropped{dropping};
+
+    same(marked(dropped, 0), std::string{"twa.state.certain"});
+    same(marked(dropped, 1), std::string{"twa.state.tidy"});
+
+    same(dropped.tick(0), Refusal::none);
+
+    same(marked(dropped, 0), std::string{"twa.state.doubtful"});
 }
 
 // The computation on the pool (`drawn`): an item that follows an approved candidate goes to that

@@ -296,7 +296,7 @@ struct ReviewDialog::Held {
                 std::vector<talcite::ui::TableRow> made;
 
                 for (std::size_t at = from; at < lines.size() && made.size() < most; ++at)
-                    made.push_back(lines[at].heading ? heading_row(review, *lines[at].heading, shown) : item_row(review, lines[at].item));
+                    made.push_back(lines[at].heading ? heading_row(review, *lines[at].heading, shown) : item_row(review, lines[at].item, owner.skin()));
 
                 return made;
             },
@@ -1334,10 +1334,14 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
 
     kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
     kept.table->role("twa.table");
+
+    // The tick and the mark have their own width; the name and what it is share the rest two to
+    // three, since the words say more than a name and the mark keeps the state when they are cut.
     kept.table->columns({talcite::ui::TableColumn{std::string{}, 3, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("plan", "before"), 0, talcite::ui::Justify::left},
+                         talcite::ui::TableColumn{std::string{}, 1, talcite::ui::Justify::left},
+                         talcite::ui::TableColumn{said.get("plan", "before"), 0, talcite::ui::Justify::left, 2},
                          talcite::ui::TableColumn{choosing ? said.get("review", "column") : said.get(branch(cause), "after"), 0,
-                                                  talcite::ui::Justify::left}});
+                                                  talcite::ui::Justify::left, 3}});
 
     for (int at = 0; at < pane_rows; ++at) kept.pane.push_back(std::make_shared<talcite::ui::Span>(std::string{" "}));
 

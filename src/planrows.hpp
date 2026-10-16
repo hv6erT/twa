@@ -35,6 +35,10 @@ class Recorded;
 
 [[nodiscard]] const char* evidence_key(shelf::Evidence one);
 
+[[nodiscard]] std::string grounds(const std::vector<shelf::Evidence>& evidence, const Lang& said);
+
+[[nodiscard]] const char* sign_of(shelf::Verdict one);
+
 [[nodiscard]] std::string entitled(const shelf::Candidate& one);
 
 [[nodiscard]] std::string whence_of(const shelf::Candidate& one, const Lang& said);

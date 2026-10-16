@@ -506,10 +506,17 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(line_of(chapter, "The window opens at once") > line_of(chapter, "Plan window"));
     ought(line_of(chapter, "The list has sections.") > line_of(chapter, "The window opens at once"));
 
-    // The offers of the decision and the cases of a drop close the chapter, a page further.
+    // The marks of the rows, the offers of the decision and the cases of a drop close the chapter,
+    // in that order, a page and two pages further.
     ought(pressed(planned, talcite::ui::Code::pagedown));
-    ought(line_of(planned.seen(), "Enter opens the candidates of the sources") > 0);
-    ought(line_of(planned.seen(), "Dropping into a library:") > line_of(planned.seen(), "Enter opens the candidates of the sources"));
+
+    const talcite::View further = planned.seen();
+
+    ought(line_of(further, "Every row has a mark before its name") > 0);
+    ought(line_of(further, "Enter opens the candidates of the sources") > line_of(further, "Every row has a mark before its name"));
+
+    ought(pressed(planned, talcite::ui::Code::pagedown));
+    ought(line_of(planned.seen(), "Dropping into a library:") > 0);
 
     const stdfs::path root = nooked("twa-ksztalt-f1-karta");
 

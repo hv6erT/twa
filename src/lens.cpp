@@ -13,7 +13,9 @@
 // (`matched` `offline`). The sources are never asked, and nothing on disk changes. That way the lens
 // and the plan window say the same thing: one truth, not two rules that could drift apart.
 //
-// Turning the plan into rows (`judged`) is a separate pure function.
+// Turning the plan into rows (`judged`) is a separate pure function, and so is the verdict of an
+// item (`verdict`): what the person should know about it at a glance. The plan window marks its
+// rows by the same verdict.
 namespace twa::shelf {
 
 // Plans the library with the approvals it keeps and matches it from the cache alone
@@ -38,10 +40,42 @@ talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search sear
         .then([search = std::move(search), json](Plan made) mutable { return matched(std::move(made), std::move(search), std::move(json)); });
 }
 
-// One row per place of each item: its state, the identity it follows (the chosen or the deciding
-// candidate, in the language from the settings), how many candidates it has and where it would go.
-// An item spread over several places (a series with a season pack and loose episodes) gives a row
-// to each of them.
+// What the lens says of an item, from its standing: in order and certain only with an approval, as
+// the plan settles them. An item that waits for the person says why: a candidate a source proposes
+// and the program chose (`proposed`), only what the name or an NFO tells (`guessed`), candidates
+// among which nothing was chosen (`choosing`), an identical copy of another film (`copy`), another
+// version where it would go (`version`), or a doubt about its parts or tags (`doubted`). A copy, a
+// version and a doubt come first, since approving does not settle them. An item the plan knows
+// nothing about, but for which the sources gave candidates, waits for a choice too.
+Verdict verdict(const Placement& one) {
+    const bool chosen = one.chosen && *one.chosen < one.candidates.size();
+
+    switch (one.standing) {
+        case Standing::tidy: return Verdict::tidy;
+        case Standing::certain: return Verdict::certain;
+        case Standing::clashing: return Verdict::clashing;
+        case Standing::unknown: return one.candidates.empty() ? Verdict::unknown : Verdict::choosing;
+        case Standing::doubtful: break;
+    }
+
+    if (one.twin) return Verdict::copy;
+
+    if (one.rival) return Verdict::version;
+
+    if (!one.doubts.empty()) return Verdict::doubted;
+
+    if (chosen) return Verdict::proposed;
+
+    if (!one.candidates.empty()) return Verdict::choosing;
+
+    return Verdict::guessed;
+}
+
+// One row per place of each item: its verdict, the identity it follows (the chosen or the deciding
+// candidate, in the language from the settings), how many candidates it has, where it would go and
+// whether it moves at all, and what the verdict rests on: the proposing source and how sure the plan
+// is, what a guess comes from, the first doubt, the film a copy repeats. An item spread over several
+// places (a series with a season pack and loose episodes) gives a row to each of them.
 std::vector<Judgment> judged(const Plan& plan) {
     std::vector<Judgment> made;
 
@@ -49,11 +83,22 @@ std::vector<Judgment> judged(const Plan& plan) {
         Judgment each;
 
         each.from = one.from;
-        each.standing = one.standing;
+        each.verdict = verdict(one);
         each.candidates = one.candidates.size();
         each.to = one.to;
+        each.moves = !one.steps.empty();
 
-        if (one.chosen && *one.chosen < one.candidates.size()) each.identity = one.candidates[*one.chosen].candidate.card.identity;
+        if (one.chosen && *one.chosen < one.candidates.size()) {
+            each.identity = one.candidates[*one.chosen].candidate.card.identity;
+            each.source = one.candidates[*one.chosen].candidate.source;
+            each.confidence = confidence(one);
+        }
+
+        if (one.recognition) each.evidence = one.recognition->evidence;
+
+        if (!one.doubts.empty()) each.doubt = one.doubts.front();
+
+        if (one.twin) each.twin = *one.twin;
 
         made.push_back(each);
 

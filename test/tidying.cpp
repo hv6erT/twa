@@ -270,7 +270,7 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "To approve (1) · ticked 0"));
-    ought(anywhere(plan, native("[ ] Alien (1979).mkv")));
+    ought(!listed(plan, "[ ]", native("Alien (1979).mkv")).empty());
     ought(anywhere(plan, "Carry out 0 · 1 waiting"));
 
     ought(approved_by(loop, one, U' '));
@@ -471,7 +471,7 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
 
     // An album whose folder stays shows the folder, and the pane how many tracks it carries.
     ought(anywhere(plan, "To approve (1) · ticked 0"));
-    ought(anywhere(plan, native("[ ] Band/Album (1999)/")));
+    ought(!listed(plan, "[ ]", native("Band/Album (1999)/")).empty());
     ought(anywhere(plan, "· 1 track"));
 
     ought(approved_by(loop, one, U' '));
@@ -926,7 +926,7 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(anywhere(plan, "Undo entry 1: Tidy up, items: 1"));
     ought(anywhere(plan, "To undo (1)"));
     ought(anywhere(plan, "After undo"));
-    ought(anywhere(plan, native("[x] Alien (1979)/Alien (1979).mkv")));
+    ought(!listed(plan, "[x]", native("Alien (1979)/Alien (1979).mkv")).empty());
     ought(anywhere(plan, "Goes back to: Alien (1979).mkv"));
     ought(button(*one.modals()->current(), "Undo 1") != nullptr);
 
@@ -986,7 +986,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "To approve (2) · ticked 0"));
-    ought(anywhere(plan, "[ ] heat.1995.mkv"));
+    ought(!listed(plan, "[ ]", "heat.1995.mkv").empty());
     ought(anywhere(plan, "copy of " + native("Heat (1995)/Heat (1995).mkv")));
     ought(anywhere(plan, "Identical copy of: " + native("Heat (1995)/Heat (1995).mkv")));
     ought(!anywhere(plan, "Goes to:"));
@@ -1006,7 +1006,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
 
     const talcite::View chosen = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(chosen, "[x] heat.1995.mkv"));
+    ought(!listed(chosen, "[x]", "heat.1995.mkv").empty());
     ought(anywhere(chosen, "To approve (2) · ticked 1"));
     ought(pressed(one, U'o'));
     ought(said_in(loop, one, "Tidied up 1 of 1 item."));
@@ -1049,7 +1049,7 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "To approve (2) · ticked 0"));
-    ought(anywhere(plan, "[ ] Heat (1995).mkv"));
+    ought(!listed(plan, "[ ]", "Heat (1995).mkv").empty());
     ought(anywhere(plan, "Another version is there: Enter says what to do with it."));
     ought(!anywhere(plan, "target taken"));
 
@@ -1067,7 +1067,7 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     ought(awaited(loop, [&one] {
         const talcite::View seen = one.render({{0, 0}, {100, 30}});
 
-        return anywhere(seen, "[x] Heat (1995).mkv") && !anywhere(seen, "computing");
+        return !listed(seen, "[x]", "Heat (1995).mkv").empty() && !anywhere(seen, "computing");
     }));
 
     const talcite::View chosen = one.render({{0, 0}, {100, 30}});
@@ -1182,7 +1182,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     const talcite::View back = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(back, "Undo entry 3: Redid: undid entry 2"));
-    ought(anywhere(back, native("[x] Alien (1979)/Alien (1979).mkv")));
+    ought(!listed(back, "[x]", native("Alien (1979)/Alien (1979).mkv")).empty());
     ought(anywhere(back, "Goes back to: Alien (1979).mkv"));
 
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), ".twa"));
@@ -1350,7 +1350,7 @@ TRIAL("Undo: a file changed since the entry waits for a confirmation in the wind
     const talcite::View shown = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(shown, "To undo (1)"));
-    ought(anywhere(shown, native("[ ] Alien (1979)/Alien (1979).mkv")));
+    ought(!listed(shown, "[ ]", native("Alien (1979)/Alien (1979).mkv")).empty());
     ought(anywhere(shown, "file changed since then"));
     ought(pressed(one, talcite::ui::Code::escape));
     ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));

@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 
+#include "talcite/skin.hpp"
 #include "talcite/table.hpp"
 #include "twa/lang.hpp"
 #include "twa/plan.hpp"
@@ -29,7 +30,7 @@ struct ListLine {
 
 [[nodiscard]] talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown);
 
-[[nodiscard]] talcite::ui::TableRow item_row(const Review& review, std::size_t item);
+[[nodiscard]] talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin);
 
 [[nodiscard]] std::string about_of(const Review& review, std::size_t item);
 

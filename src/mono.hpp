@@ -21,6 +21,9 @@ inline constexpr const char* mono = R"json({
     "twa.state.certain": {
       "bold": true
     },
+    "twa.state.proposed": {
+      "bold": true
+    },
     "twa.state.doubtful": {
       "bold": true
     },
@@ -351,6 +354,10 @@ inline constexpr const char* mono = R"json({
     "twa.state.certain": {
       "ascii": "+",
       "unicode": "●"
+    },
+    "twa.state.proposed": {
+      "ascii": "*",
+      "unicode": "◇"
     },
     "twa.state.doubtful": "?",
     "twa.state.clashing": "!",

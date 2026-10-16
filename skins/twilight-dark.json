@@ -1199,6 +1199,17 @@
         "foreground": "brightgreen"
       }
     },
+    "twa.state.proposed": {
+      "rgb": {
+        "foreground": "#7fb4e6"
+      },
+      "256": {
+        "foreground": "color110"
+      },
+      "16": {
+        "foreground": "cyan"
+      }
+    },
     "twa.state.doubtful": {
       "rgb": {
         "foreground": "#e5c07b"

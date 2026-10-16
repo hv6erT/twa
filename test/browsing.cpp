@@ -908,12 +908,12 @@ twa::shelf::Item filmed(const char* name, const char* title, std::optional<int> 
     return made;
 }
 
-// The lens state of the row `name`, with the identity of the candidate when one is given.
-twa::shelf::Judgment lensed(const char* name, twa::shelf::Standing standing, const char* title = nullptr) {
+// The lens verdict of the row `name`, with the identity of the candidate when one is given.
+twa::shelf::Judgment lensed(const char* name, twa::shelf::Verdict verdict, const char* title = nullptr) {
     twa::shelf::Judgment made;
 
     made.from = name;
-    made.standing = standing;
+    made.verdict = verdict;
 
     if (title != nullptr) {
         twa::shelf::Identity known;
@@ -968,11 +968,11 @@ TRIAL("Panel: in a library every column sorts, the items by their values") {
     // Without the lens no item has a state; they go by name, before the entry that is no item.
     same(by(twa::ui::Order::state), (Names{"Alien (1979)", "heat", "Solaris.mkv", "Zz", "notes.txt"}));
 
-    one->judged({lensed("Alien (1979)", twa::shelf::Standing::clashing), lensed("heat", twa::shelf::Standing::tidy),
-                 lensed("Solaris.mkv", twa::shelf::Standing::doubtful),
-                 lensed("Zz", twa::shelf::Standing::certain, "Antonioni")});
+    one->judged({lensed("Alien (1979)", twa::shelf::Verdict::clashing), lensed("heat", twa::shelf::Verdict::tidy),
+                 lensed("Solaris.mkv", twa::shelf::Verdict::guessed),
+                 lensed("Zz", twa::shelf::Verdict::proposed, "Antonioni")});
 
-    // The most urgent first: collision, to confirm, certain, tidy.
+    // The most urgent first: collision, waiting for the person, proposed by a source, tidy.
     same(names(*one), (Names{"Alien (1979)", "Solaris.mkv", "Zz", "heat", "notes.txt"}));
 
     // The lens names the candidate of Zz, and the title column with it.

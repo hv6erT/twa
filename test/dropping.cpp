@@ -563,7 +563,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
     ought(anywhere(seen, "To bring in (2) · ticked 1"));
-    ought(anywhere(seen, "[ ] Heat (1995).mkv"));
+    ought(!listed(seen, "[ ]", "Heat (1995).mkv").empty());
     ought(anywhere(seen, native("copy of Nieposortowane/heat.mkv")));
     ought(anywhere(seen, "Drop in 1"));
 
@@ -682,7 +682,7 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     const talcite::View seen = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(seen, "To bring in (1) · ticked 0"));
-    ought(anywhere(seen, "[ ] heat.1995.1080p.mkv"));
+    ought(!listed(seen, "[ ]", "heat.1995.1080p.mkv").empty());
     ought(anywhere(seen, "another version is in the library"));
     ought(anywhere(seen, "Drop in 0"));
 
@@ -711,14 +711,14 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     const talcite::View instead = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(instead, native("In place of Heat (1995)/Heat (1995).mkv, the old one to the trash")));
-    ought(anywhere(instead, "[x] heat.1995.1080p.mkv"));
+    ought(!listed(instead, "[x]", "heat.1995.1080p.mkv").empty());
     ought(anywhere(instead, "in place of the old one"));
     ought(anywhere(instead, "To bring in (1) · ticked 1"));
 
     // Skip: the item stays in the plan unticked, so nothing happens to it.
     answered("Skip");
 
-    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[ ] heat.1995.1080p.mkv"));
+    ought(!listed(top.render({{0, 0}, {120, 40}}), "[ ]", "heat.1995.1080p.mkv").empty());
 
     // Beside the old one, under a label from its name.
     answered("Add beside");
@@ -726,7 +726,7 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::version; }));
     ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "Beside Heat (1995)"); }));
     ought(anywhere(top.render({{0, 0}, {120, 40}}), "as Heat (1995) - 1080p.mkv"));
-    ought(anywhere(top.render({{0, 0}, {120, 40}}), "[x] heat.1995.1080p.mkv"));
+    ought(!listed(top.render({{0, 0}, {120, 40}}), "[x]", "heat.1995.1080p.mkv").empty());
 }
 
 // F6: the approved files move one by one, the record has them as `Brought` with `moved` (also when
@@ -931,7 +931,7 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
 
     ought(anywhere(plan, "Drop into:"));
     ought(anywhere(plan, "To bring in (1) · ticked 1"));
-    ought(anywhere(plan, "[x] Heat (1995).mkv"));
+    ought(!listed(plan, "[x]", "Heat (1995).mkv").empty());
     ought(anywhere(plan, "lands as it is"));
     ought(button(*one.modals()->current(), "Plain copy") != nullptr);
 
@@ -1196,12 +1196,12 @@ TRIAL("Drop in: the window brings in all but clashes as they are, and says where
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
     ought(anywhere(seen, "To bring in (4) · ticked 3"));
-    ought(anywhere(seen, native("[x] Alien (1979)/")));
-    ought(anywhere(seen, "[x] heat.1995.1080p.mkv"));
-    ought(anywhere(seen, "[x] notes.txt"));
-    ought(anywhere(seen, native("[ ] Zajety/")));
-    ought(row(seen, "[x] heat.1995.1080p.mkv").find("lands as it is") != std::string::npos);
-    ought(row(seen, native("[ ] Zajety/")).find("target taken") != std::string::npos);
+    ought(!listed(seen, "[x]", native("Alien (1979)/")).empty());
+    ought(!listed(seen, "[x]", "heat.1995.1080p.mkv").empty());
+    ought(!listed(seen, "[x]", "notes.txt").empty());
+    ought(!listed(seen, "[ ]", native("Zajety/")).empty());
+    ought(listed(seen, "[x]", "heat.1995.1080p.mkv").find("lands as it is") != std::string::npos);
+    ought(listed(seen, "[ ]", native("Zajety/")).find("target taken") != std::string::npos);
     ought(anywhere(seen, "Drop in 3"));
 
     // The pane of the first item: what it is, and that it lands as it lies outside, under its name.

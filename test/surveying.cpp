@@ -24,6 +24,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/select.hpp"
+#include "talcite/skin.hpp"
 #include "talcite/tick.hpp"
 #include "twa/candidatesdialog.hpp"
 #include "twa/carddialog.hpp"
@@ -32,6 +33,7 @@
 #include "twa/lang.hpp"
 #include "twa/plan.hpp"
 #include "twa/settings.hpp"
+#include "twa/skins.hpp"
 #include "twa/source.hpp"
 
 #include "approvals.hpp"
@@ -189,8 +191,11 @@ struct Stage : talcite::ui::Root {
     twa::Settings settings;
     std::shared_ptr<twa::ui::ReviewDialog> window;
 
-    // Opens the plan window for the plan, with the search when given.
-    explicit Stage(Plan plan, std::optional<Search> search = std::nullopt) {
+    // Opens the plan window for the plan, with the search when given, in the skin when given: the
+    // skin comes first, as in the program, since the rows take their marks from it when fetched.
+    explicit Stage(Plan plan, std::optional<Search> search = std::nullopt, std::optional<talcite::ui::Skin> look = std::nullopt) {
+        if (look) skin(std::move(*look));
+
         children().add(modals);
         (void)render({{0, 0}, {100, 30}});
 
@@ -721,6 +726,80 @@ TRIAL("Plan window: a new library offers its layout under the list") {
     ought(pressed(stage, talcite::ui::Code::right));
 
     same(announced, std::optional{Layout::emby});
+}
+
+// Every row carries the mark of how it stands, the same as the panel's lens shows: a guess waits (?),
+// a source proposes (*), an approved item moves (+), a clash is blocked (!). The headings start where
+// the names do. The name and the words share the room two to three, so long words keep more of
+// themselves than a long name.
+TRIAL("Plan window: each row has the mark of how it stands, and the name and the words share the row two to three") {
+    talcite::Loop loop;
+
+    const std::string title = "The Assassination of Jesse James by the Coward Robert Ford";
+    const std::string name = "The.Assassination.of.Jesse.James.by.the.Coward.Robert.Ford.2007.1080p.mkv";
+
+    Placement jesse = item(name, title, 2007, "Jesse (2007)/Jesse (2007).mkv", Standing::doubtful);
+    Placement alien = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
+    Placement matrix = item("matrix.mkv", "Matrix", 1999, "Matrix (1999)/Matrix (1999).mkv", Standing::doubtful);
+    Placement taken = item("heat.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::clashing);
+
+    alien.approval = approval_of(movie("Alien", 1979, "348"));
+    matrix.candidates = {Ranked{movie("Matrix", 1999, "603"), 1.0}};
+    matrix.chosen = 0;
+
+    Stage stage{by_hand({jesse, alien, matrix, taken}), std::nullopt, twa::skins::read("mono").get()};
+
+    const talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "[ ] ? " + name.substr(0, 20)));
+    ought(anywhere(seen, "[x] + Alien.mkv"));
+    ought(anywhere(seen, "[ ] * matrix.mkv"));
+    ought(anywhere(seen, "[ ] ! heat.mkv"));
+
+    const std::string line = listed(seen, "[ ]", name.substr(0, 20));
+    const int named = column_of(line, name.substr(0, 20));
+    const int worded = column_of(line, title.substr(0, 20));
+
+    ought(named > 0);
+    ought(worded > named);
+
+    // The name is cut at its column, one cell before the words; of the words, as much as their
+    // column holds stands on the line.
+    const int name_wide = worded - named - 1;
+
+    std::size_t kept = 0;
+
+    for (std::size_t much = 1; much <= title.size(); ++much)
+        if (line.find(title.substr(0, much)) != std::string::npos) kept = much;
+
+    const int words_wide = static_cast<int>(kept);
+
+    ought(words_wide < static_cast<int>(title.size()));
+    same(name_wide, (name_wide + words_wide) * 2 / 5);
+
+    same(column_of(read(seen, line_of(seen, "To approve")), "To approve"), named);
+}
+
+// The mark follows the tick: Space approves a guess, and once computed the item moves, so it is
+// certain; the tick taken back leaves it waiting again. The words that say "computing" are cut at
+// the column here, so the trial waits for the mark.
+TRIAL("Plan window: the mark follows the tick") {
+    talcite::Loop loop;
+
+    const std::string name = "The.Assassination.of.Jesse.James.by.the.Coward.Robert.Ford.2007.1080p.mkv";
+    const stdfs::path root = nooked("twa-przeglad-znak");
+
+    put(root, name, "film");
+
+    Stage stage{drawn_from(root), std::nullopt, twa::skins::read("mono").get()};
+
+    ought(anywhere(stage.seen(), "[ ] ? " + name.substr(0, 20)));
+
+    ought(pressed(stage, U' '));
+    ought(awaited(loop, [&stage, &name] { return anywhere(stage.seen(), "[x] + " + name.substr(0, 20)); }));
+
+    ought(pressed(stage, U' '));
+    ought(awaited(loop, [&stage, &name] { return anywhere(stage.seen(), "[ ] ? " + name.substr(0, 20)); }));
 }
 
 // What the window says whole fits in 80 columns in every language: the headings of the sections
