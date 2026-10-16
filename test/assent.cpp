@@ -4,12 +4,15 @@
 #include <cstddef>
 #include <optional>
 #include <utility>
+#include <vector>
 
+#include "twa/codecs.hpp"
 #include "twa/match.hpp"
 
 // Approvals as the person gives them in the plan window, for the trials that need approved items
 // without the window: Space approves what the row shows, the candidate an item follows or else its
-// recognition as a candidate by hand (`proposed`), and the choice approves it (`chosen`).
+// recognition as a candidate by hand (`proposed`), and the choice approves it (`chosen`). And the
+// other decision of a drop: an item brought in as it is (`brought_in`).
 
 namespace stdfs = std::filesystem;
 
@@ -54,4 +57,28 @@ twa::shelf::Plan approving(twa::shelf::Plan made, const std::vector<stdfs::path>
         if (std::find(only.begin(), only.end(), made.placements[at].from) != only.end()) made = approved_one(std::move(made), at);
 
     return made;
+}
+
+// The drop plan with the items that start at the given paths brought in as they are, as the
+// decision window's "Bring it in as it is" does, and computed anew as the window has it computed
+// (`drawn`); without paths, every item.
+twa::shelf::Plan brought_in(const twa::shelf::Plan& plan, const std::vector<stdfs::path>& only) {
+    std::vector<twa::shelf::Change> changes;
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        const twa::shelf::Placement& one = plan.placements[at];
+
+        if (!only.empty() && std::find(only.begin(), only.end(), one.from) == only.end()) continue;
+
+        twa::shelf::Change made;
+        made.item = at;
+        made.candidates = one.candidates;
+        made.chosen = one.chosen;
+        made.approval = one.approval;
+        made.brought = true;
+
+        changes.push_back(std::move(made));
+    }
+
+    return twa::shelf::drawn(plan, std::move(changes), twa::shelf::Search{}, twa::codecs::json()).get();
 }

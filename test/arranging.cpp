@@ -27,6 +27,7 @@
 #include "tagger.hpp"
 #include "xml.hpp"
 
+#include "assent.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -732,7 +733,10 @@ TRIAL("Music drop in: a certain album arrives at its place in the layout file by
     ought(there(outside, "whatever/CD1/x.mp3"));
 }
 
-TRIAL("Music drop in: an uncertain album lands as it is, and a candidate arranges it with track names") {
+// Music dropped in: waiting for approval, an album keeps the place its tags give it; brought in as it
+// is, it lands under its own name, and a loose track as it is; a candidate arranges the album with
+// track names.
+TRIAL("Music drop in: an uncertain album lands as it is when brought, and a candidate arranges it with track names") {
     const stdfs::path root = nooked("twa-l12d-wrzut-niepewny");
     const stdfs::path outside = nooked("twa-l12d-wrzut-niepewny-zrodlo");
 
@@ -754,8 +758,13 @@ TRIAL("Music drop in: an uncertain album lands as it is, and a candidate arrange
     const std::size_t which = 2;
 
     same(static_cast<int>(plan.placements[which].standing), static_cast<int>(Standing::doubtful));
-    same(told(plan.placements[which]), lines({"made whatever", "brought whatever/a.mp3 > whatever/a.mp3"}));
-    same(told(plan.placements[1]), lines({"brought " + slashed(outside.filename() / "song.mp3") + " > song.mp3"}));
+    same(told(plan.placements[which]),
+         lines({"made Artist", "made Artist/Album (1979)", "brought whatever/a.mp3 > Artist/Album (1979)/01 - A.mp3"}));
+
+    const Plan landing = brought_in(plan);
+
+    same(told(landing.placements[which]), lines({"made whatever", "brought whatever/a.mp3 > whatever/a.mp3"}));
+    same(told(landing.placements[1]), lines({"brought " + slashed(outside.filename() / "song.mp3") + " > song.mp3"}));
 
     plan.placements[which].candidates = {Ranked{group("The Wall", "Pink Floyd", 1979), 1.0}};
 

@@ -1215,9 +1215,10 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
 }
 
 // Dropping in a series without a year that the library does not have needs confirming: each thing
-// goes as it is, separately. An episode whose place is taken in an approved series goes into the
+// waits at the place the layout gives it, separately, the two never blocking each other's approval,
+// and brought in, goes as it is. An episode whose place is taken in an approved series goes into the
 // clashes, and the rest goes.
-TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into the clashes") {
+TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a taken episode goes into the clashes") {
     const Ground ground{"twa-seriale-wrzut-niepewne"};
 
     const stdfs::path first = put(ground.down, "Lost.S01E01.mkv");
@@ -1226,8 +1227,25 @@ TRIAL("Series: an uncertain drop goes as it is, and a taken episode goes into th
     const Plan doubtful = dropped(ground.on, {first, second}, ground.root, false, coded()).get();
 
     same(doubtful.placements.size(), std::size_t{2});
+    ought(doubtful.clashes.empty());
 
     for (const Placement& one : doubtful.placements) {
+        same(one.standing, Standing::doubtful);
+        ought(std::holds_alternative<Made>(one.steps.front()));
+    }
+
+    // Approving one makes the series folder, and the other, waiting, still finds no clash in it.
+    const Plan one_approved = approving(doubtful, {first});
+
+    ought(one_approved.clashes.empty());
+    ought(std::none_of(one_approved.placements.begin(), one_approved.placements.end(),
+                       [](const Placement& one) { return one.standing == Standing::clashing; }));
+
+    const Plan both_approved = approving(doubtful);
+
+    ought(both_approved.clashes.empty());
+
+    for (const Placement& one : brought_in(doubtful).placements) {
         same(one.standing, Standing::doubtful);
         same(one.steps.size(), std::size_t{1});
         ought(std::holds_alternative<Brought>(one.steps.front()));
@@ -1294,7 +1312,8 @@ TRIAL("Series: details of dropping in") {
 }
 
 // An approved drop from which nothing will arrive, because every episode's place is taken, is a
-// clash. A series nobody approved goes as it is and collects no episode clashes. A series in the
+// clash. A series nobody approved shows the clashes of its episodes, as approving it would meet
+// them, but waits, doubtful; brought in, it goes as it is and collects none. A series in the
 // library is an anchor only when it is a series under the layout's name: a film of the same title is
 // not, so its folder is a taken target, and neither is a messy series directory, which lends no
 // year. A pack without coded episodes is no series.
@@ -1316,7 +1335,12 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     const Plan doubtful = dropped(ground.on, {pack}, ground.root, false, coded()).get();
 
     same(doubtful.placements.front().standing, Standing::doubtful);
-    ought(doubtful.clashes.empty());
+    same(doubtful.clashes.size(), std::size_t{1});
+
+    const Plan brought = brought_in(doubtful);
+
+    same(brought.placements.front().standing, Standing::doubtful);
+    ought(brought.clashes.empty());
 
     put(ground.root, "Fargo (2014)/Fargo (2014).mkv");
     put(ground.root, "Breaking.Bad.2008.720p/Breaking.Bad.S01E01.mkv");

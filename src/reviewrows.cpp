@@ -26,7 +26,9 @@
 // the item as it lies now, and what it is with how that stands: "Heat (1995) · TMDB: high · asked
 // “Heat” 1995", in the tone of the mark. So the eye finds what waits for a decision, what is being
 // computed, what is decided and what is blocked, even where the words are cut at the column.
-// Whatever the row proposes is what Space approves; the pane says where the item goes.
+// Whatever the row proposes is what Space approves; the pane says where the item goes. The arrow
+// right unfolds an item's files under its row, the same rows the history window unfolds, with the
+// sign of each step in the mark's column; on a file row the pane gives both paths in full.
 namespace twa::ui {
 
 namespace {
@@ -80,6 +82,8 @@ std::string state_of(const Review& review, std::size_t item) {
 
     if (review.pending(item)) return state("computing");
 
+    if (review.unplanned(item)) return state("unplanned");
+
     if (one.twin) return filled(state("twin"), {spelled(one.twin->filename())});
 
     if (one.standing == shelf::Standing::clashing) return state("taken");
@@ -96,7 +100,7 @@ std::string state_of(const Review& review, std::size_t item) {
 
     if (section == Section::move && !review.decision(item)) return state(dropping ? "arranged" : "moves");
 
-    if (const std::optional<Decision>& made = review.decision(item)) {
+    if (const std::optional<Decision>& made = review.decision(item); made && !made->brought) {
         if (made->stays) return state("kept");
 
         return made->spaced ? state("approved") : state("decided");
@@ -129,6 +133,10 @@ std::string state_of(const Review& review, std::size_t item) {
 
     if (review.asking(item) == Asking::answered && review.asked_as(item)) joined(filled(state("query"), {quoted(*review.asked_as(item), said)}));
 
+    // A dropped item waiting for approval that the library already holds at its place says so,
+    // since approving it brings nothing.
+    if (dropping && one.present && !one.twin) joined(filled(said.get("plan", "row", "there"), {spelled(one.to)}));
+
     // A dropped item brought in as it is says so first, since that is what happens to it; unticked,
     // it stays outside, and its row tells only what it is.
     if (dropping && one.as_is && review.ticked(item)) made = made.empty() ? state("lands") : state("lands") + " · " + made;
@@ -138,7 +146,8 @@ std::string state_of(const Review& review, std::size_t item) {
 }
 
 // The mark of an item's row, as the name of its role in the skin: computing while the window
-// works on it or asks about it; a clash as blocked; what is ticked and settled (a copy for the trash,
+// works on it or asks about it; a clash as blocked, and so an item whose plan could not be
+// computed (`Review::unplanned`); what is ticked and settled (a copy for the trash,
 // another version with its answer, a decision, an approval kept or brought in, a drop brought in as
 // it is) as certain when it moves and in order when nothing happens to it, and the same unticked as
 // waiting, since it then stays as it lies; and otherwise the item's verdict (`shelf::verdict`), as
@@ -154,6 +163,8 @@ const char* mark_of(const Review& review, std::size_t item) {
     if (!review.choosing()) return sign_of(shelf::verdict(one));
 
     if (review.pending(item) || review.asking(item) == Asking::waiting) return "pending";
+
+    if (review.unplanned(item)) return "clashing";
 
     if (one.twin) return review.plan().cause == shelf::Cause::drop ? "tidy" : ticked ? "certain" : "doubtful";
 
@@ -382,8 +393,12 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
 
     std::string name = spelled(one.from);
 
+    // A dropped thing lies outside the library, its path in full: when its first row does not name
+    // where it lies (nothing is known about it and it is not brought, or the row makes a folder) it
+    // goes by its name.
     if (one.twin) name = spelled(one.from.filename());
     else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
+    else if (plan.cause == shelf::Cause::drop) name = spelled(one.from.filename());
 
     const std::string role = std::string{"twa.state."} + mark_of(review, item);
 
@@ -416,6 +431,11 @@ std::string about_of(const Review& review, std::size_t item) {
 
         if (made->follows) {
             const shelf::Candidate& by = *made->follows;
+
+            // Space on a guess from the disk, and Keep the guess, approve it as an entry by hand,
+            // but the person typed nothing: the line says where the guess came from.
+            if (shelf::handmade(by) && one.recognition && by.card == shelf::handmade(one.recognition->identity).card)
+                return filled(said.get("review", "pane", "guessed"), {entitled(by), grounds(one.recognition->evidence, said)}) + parts;
 
             if (shelf::handmade(by)) return filled(said.get("plan", "entered"), {entitled(by)}) + parts;
 
@@ -517,9 +537,104 @@ std::string hint_of(const Review& review, std::size_t item) {
 
     if (review.section(item) != Section::approve || review.plan().placements[item].twin) return " ";
 
+    if (const std::optional<Decision>& made = review.decision(item); made && made->brought) return said.get("review", "pane", "lands");
+
     if (const std::optional<shelf::Identity> shown = review.proposal(item)) return filled(said.get("review", "pane", "space"), {entitled(*shown)});
 
     return " ";
+}
+
+namespace {
+
+// Whether a side of a file row names a folder: it ends with a separator, as the rows spell folders.
+bool foldered(const std::optional<talcite::ui::DiffSide>& side) {
+    return side && !side->text.empty() && (side->text.back() == '/' || side->text.back() == static_cast<char>(std::filesystem::path::preferred_separator));
+}
+
+// A side of an item's file row as the unfolded list shows it under the item's row. When the item
+// is a folder going to a folder (its first row), the rows after it name their files beneath one of
+// the two, indented as in a tree, so that a deep name keeps what tells it apart; the first row, and
+// every row of a loose item, stand as they are. A missing side says what the step does instead:
+// new, or to the trash.
+std::string nested(const std::vector<talcite::ui::DiffRow>& rows, std::size_t at, const std::optional<talcite::ui::DiffSide>& side,
+                   const std::string& otherwise) {
+    if (!side) return otherwise;
+
+    if (at == 0 || !foldered(rows.front().left) || !foldered(rows.front().right)) return side->text;
+
+    for (const std::string& base : {rows.front().left->text, rows.front().right->text})
+        if (side->text.size() > base.size() && side->text.starts_with(base)) return "  " + side->text.substr(base.size());
+
+    return side->text;
+}
+
+}
+
+// The file rows of an item, as its row unfolds them: the rows of its steps (`rowed`), the same the
+// history window unfolds.
+std::vector<talcite::ui::DiffRow> files_of(const Review& review, std::size_t item) {
+    return rowed(review.plan().placements[item], review.plan().cause);
+}
+
+// The row of one of an item's files under the item's row: no tick, the sign of its step in the
+// mark's column (a move, something new, something to the trash) with the glyph from the skin, and
+// where the file lies now and where it goes, beneath the item's folders (`nested`), elided from the
+// start, so that a long name keeps its end: the extension and the language of a subtitle.
+talcite::ui::TableRow file_row(const Review& review, std::size_t item, std::size_t file, const talcite::ui::Skin& skin) {
+    const Lang& said = Lang::instance();
+    const std::vector<talcite::ui::DiffRow> rows = files_of(review, item);
+
+    if (file >= rows.size()) return {};
+
+    const talcite::ui::DiffRow& row = rows[file];
+    const char* role = !row.left ? "twa.step.new" : !row.right ? "twa.step.binned" : "twa.step.moved";
+
+    std::string sign;
+
+    talcite::utf8::encode(skin.glyph(role), sign);
+
+    return {talcite::ui::TableCell{},
+            talcite::ui::TableCell{sign, role},
+            talcite::ui::TableCell{nested(rows, file, row.left, said.get("plan", "file", "new")), "twa.plan.file", false, talcite::ui::Elide::left},
+            talcite::ui::TableCell{nested(rows, file, row.right, said.get("plan", "file", "binned")), row.right ? "twa.plan.file" : "twa.step.binned",
+                                   false, talcite::ui::Elide::left}};
+}
+
+// The single row that stands for an item's files while the item is being computed: its files are
+// those of a plan about to change.
+talcite::ui::TableRow computing_row(const talcite::ui::Skin& skin) {
+    std::string mark;
+
+    talcite::utf8::encode(skin.glyph("twa.state.pending"), mark);
+
+    return {talcite::ui::TableCell{}, talcite::ui::TableCell{mark, "twa.state.pending"},
+            talcite::ui::TableCell{"  " + Lang::instance().get("review", "state", "computing"), "twa.state.pending"}, talcite::ui::TableCell{}};
+}
+
+// How many files the arrow right unfolds under an item, for the pane: only when there is more than
+// the one the pane names, and not while the item is being computed.
+std::string unfolding_of(const Review& review, std::size_t item) {
+    const Lang& said = Lang::instance();
+
+    if (review.pending(item)) return {};
+
+    const std::size_t many = files_of(review, item).size();
+
+    return many > 1 ? filled(said.counted(many, "review", "pane", "files"), {std::to_string(many)}) : std::string{};
+}
+
+// The second and third lines of the pane on one of an item's file rows: where the file lies now
+// and where it goes, both in full, or that it is new, or that it goes to the trash.
+std::pair<std::string, std::string> paths_of(const Review& review, std::size_t item, std::size_t file) {
+    const Lang& said = Lang::instance();
+    const std::vector<talcite::ui::DiffRow> rows = files_of(review, item);
+
+    if (file >= rows.size()) return {" ", " "};
+
+    const talcite::ui::DiffRow& row = rows[file];
+
+    return {filled(said.get("review", "pane", "from"), {row.left ? row.left->text : said.get("plan", "file", "new")}),
+            filled(said.get("review", "pane", "to"), {row.right ? row.right->text : said.get("plan", "file", "binned")})};
 }
 
 // Why a tick cannot go on an item, in words; nothing without a refusal.
@@ -531,6 +646,7 @@ std::string refusal_said(Refusal why) {
         case Refusal::taken: return said.get("review", "pane", "refused", "taken");
         case Refusal::version: return said.get("review", "pane", "refused", "version");
         case Refusal::busy: return said.get("review", "pane", "refused", "busy");
+        case Refusal::unplanned: return said.get("review", "pane", "refused", "unplanned");
         case Refusal::none: break;
     }
 

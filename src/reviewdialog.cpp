@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -148,10 +149,11 @@ struct ReviewDialog::Held {
 
     Review review;
 
-    // The rows of the list: the headings and the items of the sections in view, and the row of each
-    // item that has one.
+    // The rows of the list: the headings and the items of the sections in view, under each unfolded
+    // item its files, and the row of each item that has one.
     std::vector<ListLine> lines;
     std::map<std::size_t, std::size_t> rows;
+    std::set<std::size_t> unfolded;
 
     // The row the cursor stood on, to tell which way it went onto a heading.
     std::optional<std::size_t> last;
@@ -236,13 +238,23 @@ struct ReviewDialog::Held {
     // Whether the asking is under way.
     [[nodiscard]] bool busy_asking() const { return preparing.has_value() || !flights.empty() || !queue.empty(); }
 
-    // The item under the cursor, if the cursor stands on one.
+    // The item under the cursor, if the cursor stands on one or on one of its files: what is done
+    // on a file is done on its item.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
         if (!at || *at >= lines.size() || lines[*at].heading) return std::nullopt;
 
         return lines[*at].item;
+    }
+
+    // The line under the cursor, if there is one.
+    [[nodiscard]] std::optional<ListLine> line_here() const {
+        const std::optional<std::size_t> at = table->which();
+
+        if (!at || *at >= lines.size()) return std::nullopt;
+
+        return lines[*at];
     }
 
     // The section the cursor stands in: its item's, or the heading's.
@@ -270,9 +282,10 @@ struct ReviewDialog::Held {
         return std::nullopt;
     }
 
-    // Lays the list anew: the sections in their order, each with its heading, the tidy ones as a
-    // count unless shown, undoing's tidy ones always; the cursor on `aim`, else the first item.
-    void laid(std::optional<std::size_t> aim) {
+    // The lines of the list: the sections in their order, each with its heading, the tidy ones as a
+    // count unless shown, undoing's tidy ones always; under an unfolded item its files, or one line
+    // for them while the item is being computed.
+    void lined() {
         lines.clear();
         rows.clear();
 
@@ -288,15 +301,43 @@ struct ReviewDialog::Held {
             for (const std::size_t item : these) {
                 rows.emplace(item, lines.size());
                 lines.push_back(ListLine{std::nullopt, item});
+
+                if (!unfolded.contains(item)) continue;
+
+                if (review.pending(item)) {
+                    lines.push_back(ListLine{std::nullopt, item, std::nullopt, true});
+
+                    continue;
+                }
+
+                const std::size_t many = files_of(review, item).size();
+
+                for (std::size_t file = 0; file < many; ++file) lines.push_back(ListLine{std::nullopt, item, file});
             }
         }
+    }
+
+    // The row of a line: a heading, an item, one of its files, or the line for its files while it is
+    // being computed.
+    [[nodiscard]] talcite::ui::TableRow row_of(const ListLine& one) const {
+        if (one.heading) return heading_row(review, *one.heading, shown);
+
+        if (one.computing) return computing_row(owner.skin());
+
+        if (one.file) return file_row(review, one.item, *one.file, owner.skin());
+
+        return item_row(review, one.item, owner.skin());
+    }
+
+    // Lays the list anew (`lined`), the cursor on `aim`, else the first item.
+    void laid(std::optional<std::size_t> aim) {
+        lined();
 
         table->source(
             [this](std::size_t from, std::size_t most) {
                 std::vector<talcite::ui::TableRow> made;
 
-                for (std::size_t at = from; at < lines.size() && made.size() < most; ++at)
-                    made.push_back(lines[at].heading ? heading_row(review, *lines[at].heading, shown) : item_row(review, lines[at].item, owner.skin()));
+                for (std::size_t at = from; at < lines.size() && made.size() < most; ++at) made.push_back(row_of(lines[at]));
 
                 return made;
             },
@@ -310,6 +351,93 @@ struct ReviewDialog::Held {
 
         if (found != rows.end()) table->which(found->second);
         else table->which(item_after(0).value_or(0));
+    }
+
+    // Follows the lines under the unfolded items when they change: an item being computed shows one
+    // line for its files, a computed one its files anew, and an item folded or unfolded loses or gets
+    // them. The table keeps the rows that stay (`changed`, from the bottom up, so that the rows above
+    // keep their numbers), and the cursor stays on its line, or goes to the line's item when the line
+    // is gone. Only the lines under items change, so the items stand in the same order before and
+    // after.
+    void relined() {
+        const std::vector<ListLine> before = lines;
+        const std::optional<ListLine> was = line_here();
+
+        lined();
+
+        // Each item's row and how many lines stand under it.
+        struct Run {
+            std::size_t item = 0;
+            std::size_t row = 0;
+            std::size_t under = 0;
+        };
+
+        const auto runs = [](const std::vector<ListLine>& all) {
+            std::vector<Run> made;
+
+            for (std::size_t at = 0; at < all.size(); ++at) {
+                if (all[at].heading) continue;
+
+                if (!all[at].file && !all[at].computing) made.push_back(Run{all[at].item, at, 0});
+                else if (!made.empty()) ++made.back().under;
+            }
+
+            return made;
+        };
+
+        const std::vector<Run> old = runs(before);
+        const std::vector<Run> now = runs(lines);
+
+        for (std::size_t at = old.size(); at-- > 0;)
+            if (at < now.size() && old[at].under != now[at].under) table->changed(old[at].row + 1, old[at].under, now[at].under);
+
+        if (was && (was->file || was->computing)) {
+            const auto same = std::find(lines.begin(), lines.end(), *was);
+
+            if (same != lines.end()) table->which(static_cast<std::size_t>(same - lines.begin()));
+            else if (const auto item = rows.find(was->item); item != rows.end()) table->which(item->second);
+        }
+
+        // The rows moved under the cursor: the way it last went is told from where it stands now.
+        last = table->which();
+    }
+
+    // The arrows right and left: an item's files unfolded under it, or folded, from the item or
+    // from any of its files, the cursor going to the item when they fold.
+    void folded(std::size_t item, bool open) {
+        if (open == unfolded.contains(item)) {
+            if (!open)
+                if (const auto found = rows.find(item); found != rows.end()) table->which(found->second);
+
+            return;
+        }
+
+        if (const auto found = rows.find(item); found != rows.end() && !open) table->which(found->second);
+
+        if (open) unfolded.insert(item);
+        else unfolded.erase(item);
+
+        relined();
+        told();
+    }
+
+    // Ctrl with the arrows right and left: every item of the section under the cursor unfolded, or
+    // folded.
+    void folded_all(bool open) {
+        const std::optional<Section> section = section_here();
+
+        if (!section) return;
+
+        if (const std::optional<std::size_t> item = current(); item && !open)
+            if (const auto found = rows.find(*item); found != rows.end()) table->which(found->second);
+
+        for (const std::size_t item : review.items(*section)) {
+            if (open) unfolded.insert(item);
+            else unfolded.erase(item);
+        }
+
+        relined();
+        told();
     }
 
     // The cursor moved: onto a heading it goes on to the nearest item in the direction it came from
@@ -341,20 +469,46 @@ struct ReviewDialog::Held {
         told();
     }
 
-    // Fills the pane: on an item what it is, what was asked, where it goes and what Space does; on a
-    // heading what its section means.
+    // Fills the pane: on an item what it is, what was asked, where it goes, after how many files it
+    // unfolds, and what Space does; on one of its files what the item is, then where the file lies
+    // and where it goes, in full and elided from the start, so the file name stays, and that Space
+    // and Enter work on the item; while its files are being computed, that they are; on a heading
+    // what its section means.
     void told() {
-        std::array<std::string, pane_rows> said{" ", " ", " ", " "};
+        const Lang& said = Lang::instance();
 
-        if (const std::optional<std::size_t> item = current()) {
-            said = {about_of(review, *item), asked_of(review, *item), fate_of(review, *item), hint_of(review, *item)};
+        std::array<std::string, pane_rows> lines_of{" ", " ", " ", " "};
+
+        const std::optional<ListLine> line = line_here();
+        const bool filed = line && !line->heading && line->file && !line->computing;
+
+        if (line && !line->heading) {
+            const std::size_t item = line->item;
+
+            if (line->computing) {
+                lines_of = {about_of(review, item), " ", said.get("review", "state", "computing"), " "};
+            } else if (filed) {
+                const auto [from, to] = paths_of(review, item, *line->file);
+
+                lines_of = {about_of(review, item), from, to, said.get("review", "pane", review.choosing() ? "file" : "file_plain")};
+            } else {
+                const std::string fate = fate_of(review, item);
+                const std::string many = unfolding_of(review, item);
+                const bool blank = fate.find_first_not_of(' ') == std::string::npos;
+
+                lines_of = {about_of(review, item), asked_of(review, item), many.empty() ? fate : blank ? many : many + " · " + fate,
+                            hint_of(review, item)};
+            }
         } else if (const std::optional<Section> section = section_here()) {
-            said[0] = meant(review, *section);
+            lines_of[0] = meant(review, *section);
         }
 
-        if (note) said[3] = *note;
+        if (note) lines_of[3] = *note;
 
-        for (std::size_t at = 0; at < pane.size(); ++at) pane[at]->text(said[at].empty() ? std::string{" "} : said[at]);
+        pane[1]->elide(filed ? talcite::ui::Elide::left : talcite::ui::Elide::none);
+        pane[2]->elide(filed ? talcite::ui::Elide::left : talcite::ui::Elide::none);
+
+        for (std::size_t at = 0; at < pane.size(); ++at) pane[at]->text(lines_of[at].empty() ? std::string{" "} : lines_of[at]);
     }
 
     // A sentence in the last line of the pane, until the cursor moves.
@@ -440,8 +594,10 @@ struct ReviewDialog::Held {
     }
 
     // The rows in view, the headings' counts, the buttons, the troubles and the pane, after
-    // anything that changes words but not the shape of the list.
+    // anything that changes words; of the shape of the list only the lines under unfolded items
+    // change (`relined`).
     void refreshed() {
+        relined();
         table->refresh();
         troubled_by();
         counted();
@@ -908,8 +1064,10 @@ struct ReviewDialog::Held {
 
         if (plan.cause == shelf::Cause::tidy) offer(Offered::leave, "leave", said.get("review", "offer", "leave"));
 
-        // A dropped item comes in as it is only from here, unless it already does.
-        if (plan.cause == shelf::Cause::drop && review.section(item) == Section::approve && !(review.ticked(item) && !review.decision(item)))
+        // A dropped item comes in as it is only from here, unless it already does with a plan that
+        // shows it.
+        if (plan.cause == shelf::Cause::drop && review.section(item) == Section::approve &&
+            (!(review.decision(item) && review.decision(item)->brought) || review.unplanned(item)))
             offer(Offered::bring, "bring", said.get("review", "offer", "bring"));
 
         if (searching() && one.recognition && review.asking(item) != Asking::waiting)
@@ -1025,8 +1183,8 @@ struct ReviewDialog::Held {
         if (talcite::ui::Modals* modals = layered(owner)) modals->open(card);
     }
 
-    // The keys of the list. Outside the choosing the list only shows: the arrows walk, nothing is
-    // ticked or decided; the letters of the buttons still reach them.
+    // The keys of the list. Outside the choosing the list only shows: the arrows walk, fold and
+    // unfold, nothing is ticked or decided; the letters of the buttons still reach them.
     bool keyed_in(const talcite::ui::KeyEvent& what) {
         const char32_t letter = what.key().letter();
         const talcite::ui::Code code = what.key().code();
@@ -1038,10 +1196,23 @@ struct ReviewDialog::Held {
                 return true;
             }
 
+            if (code == talcite::ui::Code::right || code == talcite::ui::Code::left) {
+                folded_all(code == talcite::ui::Code::right);
+
+                return true;
+            }
+
             return false;
         }
 
         if (what.mods().alt) return false;
+
+        // The arrows only show: they fold and unfold in every phase.
+        if (code == talcite::ui::Code::right || code == talcite::ui::Code::left) {
+            if (const std::optional<std::size_t> item = current()) folded(*item, code == talcite::ui::Code::right);
+
+            return true;
+        }
 
         const bool ours = code == talcite::ui::Code::enter || letter == U' ' || letter == U'+' || letter == U'-';
 
@@ -1065,8 +1236,8 @@ struct ReviewDialog::Held {
         return true;
     }
 
-    // A click: on the tick of an item's row it ticks as Space does; elsewhere the table has only
-    // moved the cursor.
+    // A click: on the tick of an item's row it ticks as Space does; elsewhere, a file's row
+    // included, the table has only moved the cursor.
     void clicked(const talcite::ui::ClickEvent& what) {
         if (phase != Phase::choosing || what.button() != talcite::ui::Mouse::left) return;
 
@@ -1076,7 +1247,7 @@ struct ReviewDialog::Held {
 
         const std::size_t row = table->first() + static_cast<std::size_t>(here.y - 1);
 
-        if (row >= lines.size() || lines[row].heading) return;
+        if (row >= lines.size() || lines[row].heading || lines[row].file || lines[row].computing) return;
 
         const std::size_t item = lines[row].item;
 

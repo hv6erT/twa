@@ -1776,7 +1776,8 @@ TRIAL("Plan: dropping in versions as a folder and loose") {
 }
 
 // A dropped and approved folder with an extra the server would not see: the extras folder is made
-// right after the item's folder. Versions to confirm, picked together, land as they are, both of them.
+// right after the item's folder. Versions to confirm, picked together and brought in as they are,
+// land as they are, both of them.
 TRIAL("Plan: dropping in with extras, and versions as they are") {
     const stdfs::path root = nooked("twa-wrzut-dodatki-cel");
     const stdfs::path away = nooked("twa-wrzut-dodatki-zrodlo");
@@ -1802,7 +1803,7 @@ TRIAL("Plan: dropping in with extras, and versions as they are") {
     const stdfs::path main = put(loose, "Heat 1995/Heat 1995.mkv");
     const stdfs::path cut = put(loose, "Heat 1995/Heat 1995 - DC.mkv");
 
-    const Plan asis = dropped(film(root), {main, cut}, root, false, coded()).get();
+    const Plan asis = brought_in(dropped(film(root), {main, cut}, root, false, coded()).get());
 
     same(asis.placements.size(), std::size_t{1});
 

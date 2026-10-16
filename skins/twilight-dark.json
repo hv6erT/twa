@@ -1254,6 +1254,50 @@
         "foreground": "gray"
       }
     },
+    "twa.step.moved": {
+      "rgb": {
+        "foreground": "#8a919c"
+      },
+      "256": {
+        "foreground": "color246"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.step.new": {
+      "rgb": {
+        "foreground": "#7fb4e6"
+      },
+      "256": {
+        "foreground": "color110"
+      },
+      "16": {
+        "foreground": "cyan"
+      }
+    },
+    "twa.step.binned": {
+      "rgb": {
+        "foreground": "#e06c75"
+      },
+      "256": {
+        "foreground": "color167"
+      },
+      "16": {
+        "foreground": "brightred"
+      }
+    },
+    "twa.plan.file": {
+      "rgb": {
+        "foreground": "#a5a8bd"
+      },
+      "256": {
+        "foreground": "color248"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
     "twa.file.device": {
       "rgb": {
         "foreground": "#d19af0"

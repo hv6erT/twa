@@ -32,6 +32,12 @@ inline constexpr const char* mono = R"json({
     },
     "twa.state.unknown": {},
     "twa.state.pending": {},
+    "twa.step.moved": {},
+    "twa.step.new": {},
+    "twa.step.binned": {
+      "bold": true
+    },
+    "twa.plan.file": {},
     "twa.confidence.full": {
       "mono": {},
       "16": {
@@ -368,6 +374,15 @@ inline constexpr const char* mono = R"json({
     "twa.state.pending": {
       "ascii": "~",
       "unicode": "…"
+    },
+    "twa.step.moved": {
+      "ascii": ">",
+      "unicode": "→"
+    },
+    "twa.step.new": "+",
+    "twa.step.binned": {
+      "ascii": "x",
+      "unicode": "×"
     }
   }
 })json";

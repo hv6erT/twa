@@ -61,6 +61,7 @@ struct Placement {
     Rivalry rivalry = Rivalry::version;
     bool present = false;
     bool as_is = false;
+    bool brought = false;
     std::filesystem::path content{};
     std::optional<std::filesystem::path> twin{};
     std::shared_ptr<const Shelving> shelving{};
@@ -189,6 +190,7 @@ struct Change {
     bool confirmed = false;
     std::optional<Approval> approval;
     std::optional<Rivalry> rivalry;
+    bool brought = false;
 };
 
 [[nodiscard]] talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec);

@@ -802,6 +802,173 @@ TRIAL("Plan window: the mark follows the tick") {
     ought(awaited(loop, [&stage, &name] { return anywhere(stage.seen(), "[ ] ? " + name.substr(0, 20)); }));
 }
 
+// The arrow right unfolds an item's files under its row, the same rows the history window unfolds:
+// the folder, each file beneath the item's folders, a folder emptied to the trash; before that the
+// pane says how many there are. The cursor walks them; on a file the pane gives where it lies and
+// where it goes, in full, and the arrow left, from the item or from a file, folds them with the
+// cursor back on the item. Ctrl with the arrows does it for the whole section.
+TRIAL("Plan window: the arrow right unfolds an item's files under it, the arrow left folds them") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-przeglad-pliki");
+
+    put(root, "Alien.1979.1080p.BluRay/Alien.1979.1080p.BluRay.mkv", "film");
+    put(root, "Alien.1979.1080p.BluRay/Alien.1979.1080p.BluRay.en.srt", "napisy");
+    put(root, "Ziemia.obiecana.1975/CD1/Ziemia.obiecana.1975.CD1.avi", "jeden");
+    put(root, "Ziemia.obiecana.1975/CD2/Ziemia.obiecana.1975.CD2.avi", "dwa");
+    put(root, "Heat.1995.mkv", "film");
+
+    Stage stage{drawn_from(root), std::nullopt, twa::skins::read("mono").get()};
+
+    talcite::View seen = stage.seen();
+
+    ought(!listed(seen, "[ ]", native("Alien.1979.1080p.BluRay/")).empty());
+    ought(anywhere(seen, "→ 3 files · stays where it is"));
+    ought(!anywhere(seen, "Alien (1979).en.srt"));
+
+    ought(pressed(stage, talcite::ui::Code::right));
+
+    seen = stage.seen();
+
+    ought(row(seen, "Alien.1979.1080p.BluRay.en.srt").find("Alien (1979).en.srt") != std::string::npos);
+    ought(anywhere(seen, "Alien (1979) · recognized from the file name"));
+    ought(!anywhere(seen, "(to the trash)"));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "From: " + native("Alien.1979.1080p.BluRay/")));
+    ought(anywhere(stage.seen(), "To: " + native("Alien (1979)/")));
+
+    ought(pressed(stage, talcite::ui::Code::down));
+
+    seen = stage.seen();
+
+    ought(anywhere(seen, "From: " + native("Alien.1979.1080p.BluRay/Alien.1979.1080p.BluRay.mkv")));
+    ought(anywhere(seen, "To: " + native("Alien (1979)/Alien (1979).mkv")));
+    ought(anywhere(seen, "← folds · Space and Enter act on the whole item"));
+
+    ought(pressed(stage, talcite::ui::Code::left));
+
+    seen = stage.seen();
+
+    ought(!anywhere(seen, "Alien (1979).en.srt"));
+    ought(anywhere(seen, "→ 3 files · stays where it is"));
+
+    ought(pressed(stage, talcite::ui::Code::right, talcite::ui::Mods{.ctrl = true}));
+
+    seen = stage.seen();
+
+    ought(anywhere(seen, "Alien (1979).en.srt"));
+    ought(anywhere(seen, native("Heat (1995)/Heat (1995).mkv")));
+    ought(row(seen, "(to the trash)").find("CD1") != std::string::npos);
+    ought(anywhere(seen, "Ziemia obiecana (1975) - part2.avi"));
+
+    ought(pressed(stage, talcite::ui::Code::left, talcite::ui::Mods{.ctrl = true}));
+
+    seen = stage.seen();
+
+    ought(!anywhere(seen, "(to the trash)"));
+    ought(!anywhere(seen, "Alien (1979).en.srt"));
+    ought(anywhere(seen, "→ 3 files · stays where it is"));
+}
+
+// Space and Enter on a file act on its item. Space approves it; while the item is computed its
+// files give way to one row, and the cursor, whose file is gone, goes to the item. Computed, the
+// files come back with what approving added, the new NFO. The pane says the guess from the name
+// was approved, not entered by hand.
+TRIAL("Plan window: Space on a file approves its item, whose files give way to one row while it is computed") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-przeglad-pliki-spacja");
+
+    put(root, "Alien.1979.1080p.BluRay/Alien.1979.1080p.BluRay.mkv", "film");
+    put(root, "Alien.1979.1080p.BluRay/Alien.1979.1080p.BluRay.en.srt", "napisy");
+
+    Stage stage{drawn_from(root), std::nullopt, twa::skins::read("mono").get()};
+
+    ought(pressed(stage, talcite::ui::Code::right));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "← folds · Space and Enter act on the whole item"));
+
+    ought(pressed(stage, U' '));
+
+    talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "To approve (1) · ticked 1"));
+    ought(!anywhere(seen, "Alien (1979).en.srt"));
+    ought(anywhere(seen, "Alien (1979) · recognized from the file name, approved"));
+    ought(!anywhere(seen, "← folds"));
+
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "computing"); }));
+
+    seen = stage.seen();
+
+    ought(anywhere(seen, "Alien (1979).en.srt"));
+    ought(row(seen, "(new)").find("Alien (1979).nfo") != std::string::npos);
+    ought(anywhere(seen, "→ 4 files · Goes to: " + native("Alien (1979)/")));
+    ought(anywhere(seen, "Alien (1979) · recognized from the file name, approved"));
+}
+
+// A file's row keeps the end of a long name, elided from the start: the extension and the language
+// of a subtitle stay in view, and the pane on that row says the whole path.
+TRIAL("Plan window: a file's row elides a long name from the start") {
+    talcite::Loop loop;
+
+    const std::string folder = "The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.EXTENDED.1080p.BluRay.x264";
+
+    Placement lord = item(folder, "The Lord of the Rings: The Fellowship of the Ring", 2001, "", Standing::doubtful);
+
+    lord.to = pathed("The Lord of the Rings (2001)");
+    lord.steps = {Moved{lord.from, lord.to},
+                  Moved{lord.to / pathed(folder + ".en.srt"), lord.to / pathed("The Lord of the Rings (2001).en.srt")}};
+
+    Stage stage{by_hand({lord}), std::nullopt, twa::skins::read("mono").get()};
+
+    ought(pressed(stage, talcite::ui::Code::right));
+
+    const std::string line = row(stage.seen(), "BluRay.x264.en.srt");
+
+    ought(!line.empty());
+    ought(line.find("The.Lord.of.the.Rings.The.Fellowship") == std::string::npos);
+    ought(line.find("The Lord of the Rings (2001).en.srt") != std::string::npos);
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "x264.en.srt"));
+    ought(anywhere(stage.seen(), "To: " + native("The Lord of the Rings (2001)/The Lord of the Rings (2001).en.srt")));
+}
+
+// Undoing unfolds as well, and Space on a file ticks its item there too.
+TRIAL("Plan window: undoing unfolds an item's files, and Space on a file ticks the item") {
+    talcite::Loop loop;
+
+    Placement back = item("Heat (1995)/Heat (1995).mkv", "Heat", 1995, "Heat.1995.mkv", Standing::certain);
+
+    back.to = pathed("Heat.1995.mkv");
+    back.recognition.reset();
+
+    Stage stage{by_hand({back}, Cause::undo)};
+
+    const auto counted = [](const talcite::View& seen, const std::string& text) {
+        int made = 0;
+
+        for (int y = 0; y < seen.size().high; ++y)
+            if (read(seen, y).find(text) != std::string::npos) ++made;
+
+        return made;
+    };
+
+    same(counted(stage.seen(), native("Heat (1995)/Heat (1995).mkv")), 1);
+    ought(anywhere(stage.seen(), "Undo 1"));
+
+    ought(pressed(stage, talcite::ui::Code::right));
+    same(counted(stage.seen(), native("Heat (1995)/Heat (1995).mkv")), 2);
+
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(pressed(stage, U' '));
+    ought(anywhere(stage.seen(), "Undo 0"));
+}
+
 // What the window says whole fits in 80 columns in every language: the headings of the sections
 // with their counts, the column, the pane's sentence while the sources are asked, the line of keys,
 // and the buttons and controls. A row may be cut at its column; the pane says it whole.

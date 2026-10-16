@@ -734,7 +734,7 @@
     "whole": "Zaznaczenie lub odznaczenie całej sekcji",
     "leap": "Następna lub poprzednia sekcja",
     "shut": "Zamknięcie bez zmian",
-    "planned": "  Okno otwiera się od razu i pyta źródła w tle, najwyżej o cztery pozycje naraz; co czeka, mówi o tym, Przerwij zostawia resztę niezapytaną, a Zapytaj ponownie pyta o nią później. Nic nie staje się pewne bez zatwierdzenia: źródło i nazwa pliku tylko proponują. Wykonanie działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na koniec okno mówi, jak poszło, i proponuje Cofnij wpis.\n\n  Lista ma sekcje. Do zatwierdzenia: wszystko, co nie jest jeszcze zatwierdzone, niezaznaczone; wiersz pokazuje, czym pozycja ma być, i jak to stoi — z nazwy pliku, niesprawdzone; kandydat źródła z pytaniem, które padło; nie zapytano, przerwane; miejsce zajęte. Spacja zatwierdza to, co pokazuje wiersz, klik w znacznik robi to samo; Enter rozstrzyga inaczej. Do przeniesienia: zatwierdzone wcześniej, ale nie tam, gdzie każe układ, zaznaczone. Uporządkowane i zatwierdzone: tylko liczba, chyba że zaznaczono Pokaż uporządkowane; odznaczona taka pozycja traci zatwierdzenie i wraca do decyzji. Zatwierdzenie idzie za plikiem, nie za nazwą: twa poznaje plik po rozmiarze i końcach zawartości, więc plik przeniesiony poza twa je zachowuje, a zmieniony wraca.\n\n  Każdy wiersz ma przed nazwą znak, ten sam, który pokazują panele w korzeniu biblioteki: ✓ uporządkowane i zatwierdzone, ● zatwierdzone i trafi na swoje miejsce, ◇ proponowane przez źródło, ? czeka na decyzję (zgadnięte z nazwy, wybór spośród kandydatów, kopia, inna wersja, wątpliwość), ! miejsce zajęte, · nieznane, … liczenie; terminal bez Unicode pokazuje = + * ? ! . ~. W korzeniu biblioteki wiersz stanu pod panelem mówi, na czym znak się opiera, co zrobi z tym Uporządkuj i dokąd pozycja by trafiła.\n\n  Enter otwiera kandydatów ze źródeł z wyszukiwaniem innego tytułu, a pod nimi oferty okna: Opisz ręcznie… (cała karta, zapisana do NFO przy wykonaniu planu), Zostaw zgadnięte (NFO dostaje tytuł i rok), Nie ruszaj tego pliku (zostaje na miejscu i nie wraca), Zapytaj źródła ponownie, a na pozycji uporządkowanej Cofnij zatwierdzenie. Kopia innego filmu pyta, czy trafi do kosza; inna wersja filmu, który biblioteka ma, pyta, czy stanie obok starej, w jej miejsce, czy ją pominąć. Esc zamyka okno; po decyzji najpierw pyta.\n\n  W panelach Polecenie → Rozpoznaj jako... rozstrzyga o pozycji pod kursorem: okno planu pokazuje wtedy tylko tę pozycję, rozstrzygniętą. Biblioteka, którą program właśnie założył, pokazuje pod listą swój układ; inny układ zaczyna porządkowanie od nowa.\n\n  Wrzucanie do biblioteki działa tak samo: to, co niezatwierdzone, czeka niezaznaczone i zostaje poza biblioteką; Spacja zatwierdza to, co pokazuje wiersz, i pozycja trafia na swoje miejsce według układu. Enter rozstrzyga inaczej, także wtedy, gdy pozycja ma wejść pod własną nazwą, bez zatwierdzenia, a porządkowanie ma zapytać o nią później (Wnieś tak, jak jest). Już w bibliotece: ten sam plik, równy rozmiarem i zawartością, już tam jest, więc nic nie jest kopiowane. Inna wersja: czeka na odpowiedź, jak przy porządkowaniu.",
+    "planned": "  Okno otwiera się od razu i pyta źródła w tle, najwyżej o cztery pozycje naraz; co czeka, mówi o tym, Przerwij zostawia resztę niezapytaną, a Zapytaj ponownie pyta o nią później. Nic nie staje się pewne bez zatwierdzenia: źródło i nazwa pliku tylko proponują. Wykonanie działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na koniec okno mówi, jak poszło, i proponuje Cofnij wpis.\n\n  Lista ma sekcje. Do zatwierdzenia: wszystko, co nie jest jeszcze zatwierdzone, niezaznaczone; wiersz pokazuje, czym pozycja ma być, i jak to stoi — z nazwy pliku, niesprawdzone; kandydat źródła z pytaniem, które padło; nie zapytano, przerwane; miejsce zajęte. Spacja zatwierdza to, co pokazuje wiersz, klik w znacznik robi to samo; Enter rozstrzyga inaczej. Do przeniesienia: zatwierdzone wcześniej, ale nie tam, gdzie każe układ, zaznaczone. Uporządkowane i zatwierdzone: tylko liczba, chyba że zaznaczono Pokaż uporządkowane; odznaczona taka pozycja traci zatwierdzenie i wraca do decyzji. Zatwierdzenie idzie za plikiem, nie za nazwą: twa poznaje plik po rozmiarze i końcach zawartości, więc plik przeniesiony poza twa je zachowuje, a zmieniony wraca.\n\n  Każdy wiersz ma przed nazwą znak, ten sam, który pokazują panele w korzeniu biblioteki: ✓ uporządkowane i zatwierdzone, ● zatwierdzone i trafi na swoje miejsce, ◇ proponowane przez źródło, ? czeka na decyzję (zgadnięte z nazwy, wybór spośród kandydatów, kopia, inna wersja, wątpliwość), ! miejsce zajęte, · nieznane, … liczenie; terminal bez Unicode pokazuje = + * ? ! . ~. W korzeniu biblioteki wiersz stanu pod panelem mówi, na czym znak się opiera, co zrobi z tym Uporządkuj i dokąd pozycja by trafiła.\n\n  → na pozycji rozwija pod nią jej pliki, jak w oknie historii: co dokąd idzie, (nowy) przy tym, co przybywa, (do kosza) przy tym, co znika; ← je zwija, a Ctrl+→ i Ctrl+← robią to dla całej sekcji. Na wierszu pliku panel podaje obie ścieżki w całości, a Spacja i Enter działają na całą pozycję. Gdy pozycja jest liczona, jej pliki ustępują jednemu wierszowi.\n\n  Enter otwiera kandydatów ze źródeł z wyszukiwaniem innego tytułu, a pod nimi oferty okna: Opisz ręcznie… (cała karta, zapisana do NFO przy wykonaniu planu), Zostaw zgadnięte (NFO dostaje tytuł i rok), Nie ruszaj tego pliku (zostaje na miejscu i nie wraca), Zapytaj źródła ponownie, a na pozycji uporządkowanej Cofnij zatwierdzenie. Kopia innego filmu pyta, czy trafi do kosza; inna wersja filmu, który biblioteka ma, pyta, czy stanie obok starej, w jej miejsce, czy ją pominąć. Esc zamyka okno; po decyzji najpierw pyta.\n\n  W panelach Polecenie → Rozpoznaj jako... rozstrzyga o pozycji pod kursorem: okno planu pokazuje wtedy tylko tę pozycję, rozstrzygniętą. Biblioteka, którą program właśnie założył, pokazuje pod listą swój układ; inny układ zaczyna porządkowanie od nowa.\n\n  Wrzucanie do biblioteki działa tak samo: to, co niezatwierdzone, czeka niezaznaczone i zostaje poza biblioteką; Spacja zatwierdza to, co pokazuje wiersz, i pozycja trafia na swoje miejsce według układu. Enter rozstrzyga inaczej, także wtedy, gdy pozycja ma wejść pod własną nazwą, bez zatwierdzenia, a porządkowanie ma zapytać o nią później (Wnieś tak, jak jest). Już w bibliotece: ten sam plik, równy rozmiarem i zawartością, już tam jest, więc nic nie jest kopiowane. Inna wersja: czeka na odpowiedź, jak przy porządkowaniu.",
     "take": "Wybór kandydata",
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
@@ -1432,7 +1432,8 @@
       "none": "brak w źródłach",
       "feeble": "nic nie pasuje dobrze",
       "close": "pasuje kilka",
-      "query": "zapytano {}"
+      "query": "zapytano {}",
+      "unplanned": "nie dało się policzyć"
     },
     "quoted": {
       "plain": "„{}”",
@@ -1457,9 +1458,21 @@
         "nothing": "Nie ma tu czego zatwierdzić: Enter mówi, czym to jest.",
         "taken": "Miejsce docelowe jest zajęte: Enter rozstrzyga inaczej.",
         "version": "Tam jest inna wersja: Enter mówi, co z nią zrobić.",
-        "busy": "Trwa liczenie — chwila."
+        "busy": "Trwa liczenie — chwila.",
+        "unplanned": "Nie dało się policzyć jej planu: Enter rozstrzyga ją znowu."
       },
-      "waiting": "Czekanie na przeliczenie planu…"
+      "waiting": "Czekanie na przeliczenie planu…",
+      "files": {
+        "one": "→ {} plik",
+        "few": "→ {} pliki",
+        "many": "→ {} plików"
+      },
+      "from": "Skąd: {}",
+      "to": "Dokąd: {}",
+      "file": "← zwija · Spacja i Enter działają na całą pozycję",
+      "file_plain": "← zwija · Spacja działa na całą pozycję",
+      "guessed": "{} · rozpoznane z {}, zatwierdzone",
+      "lands": "Spacja wnosi ją tak, jak jest"
     },
     "offer": {
       "describe": "Opisz ręcznie…",

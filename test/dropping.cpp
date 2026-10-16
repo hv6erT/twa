@@ -336,10 +336,10 @@ TRIAL("Drop in: discs CD1 and CD2 become parts of the film") {
     ought(one.content.empty());
 }
 
-// Items to confirm and unknown ones land as they are, in the folder pointed at; a film with its
-// subtitles from its own folder. A subtitle file picked next to the film is not an item of its own,
-// since it travels with the film.
-TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles travel with the film") {
+// Brought in as they are, items to confirm and unknown ones land in the folder pointed at; a film
+// with its subtitles from its own folder. A subtitle file picked next to the film is not an item of
+// its own, since it travels with the film. Unknown and not brought, a thing goes nowhere.
+TRIAL("Drop in: brought in as they are, items land in the folder pointed at, subtitles travel with the film") {
     const Ground ground{"twa-wrzut-jak-sa"};
 
     std::error_code why;
@@ -355,7 +355,12 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
     put(ground.down, "notes.md");
     put(ground.down, "Dziwny.srt");
 
-    const Plan plan = dropped(ground.on, {video, subs, notes, odd}, ground.root / "Nowe", false, coded()).get();
+    const Plan waiting = dropped(ground.on, {video, subs, notes, odd}, ground.root / "Nowe", false, coded()).get();
+
+    ought(from(waiting, notes).steps.empty());
+    ought(from(waiting, odd).steps.empty());
+
+    const Plan plan = brought_in(waiting);
 
     same(plan.into, pathed("Nowe"));
     same(plan.placements.size(), std::size_t{3});
@@ -383,7 +388,7 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
     put(bag, "a.mkv");
     put(bag, "b.mkv");
 
-    const Plan bagged = dropped(ground.on, {bag}, ground.root, false, coded()).get();
+    const Plan bagged = brought_in(dropped(ground.on, {bag}, ground.root, false, coded()).get());
 
     ought(bagged.placements.front().standing == Standing::unknown);
     ought(!bagged.placements.front().recognition.has_value());
@@ -395,11 +400,11 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
 
     same(dropped(ground.on, {note, twin}, ground.root, false, coded()).get().placements.size(), std::size_t{2});
 
-    // A series folder without a year that the library does not have is a series to confirm: it goes
-    // as it is, but with recognition and its episodes.
+    // A series folder without a year that the library does not have is a series to confirm: brought,
+    // it goes as it is, but with recognition and its episodes.
     const stdfs::path episode = put(ground.down, "Serial/Serial.S01E01.mkv").parent_path();
 
-    const Plan series = dropped(ground.on, {episode}, ground.root, false, coded()).get();
+    const Plan series = brought_in(dropped(ground.on, {episode}, ground.root, false, coded()).get());
 
     same(series.placements.front().standing, Standing::doubtful);
     same(series.placements.front().recognition->identity.kind, Kind::series);
@@ -407,8 +412,8 @@ TRIAL("Drop in: items to confirm and unknown ones land as they are, subtitles tr
     same(series.placements.front().to, pathed("Serial"));
 }
 
-// A clash: the target from the layout of an approved film already exists, or two things aim at the
-// same place; both items clash and each has its own record.
+// A clash: the target from the layout of an approved film already exists, or two things brought in
+// as they are aim at the same place; both items clash and each has its own record.
 TRIAL("Drop in: a taken target and two identical targets are clashes") {
     const Ground ground{"twa-wrzut-kolizja"};
 
@@ -420,7 +425,7 @@ TRIAL("Drop in: a taken target and two identical targets are clashes") {
     const stdfs::path one = put(ground.down, "a/x.txt");
     const stdfs::path two = put(ground.down, "b/x.txt");
 
-    const Plan plan = approving(dropped(ground.quiet(), {video, one, two}, ground.root, false, coded()).get());
+    const Plan plan = brought_in(approving(dropped(ground.quiet(), {video, one, two}, ground.root, false, coded()).get()), {one, two});
 
     ought(from(plan, video).standing == Standing::clashing);
     ought(from(plan, one).standing == Standing::clashing);
@@ -432,7 +437,7 @@ TRIAL("Drop in: a taken target and two identical targets are clashes") {
 
     const stdfs::path old = put(ground.down, "Stary/a.txt").parent_path();
 
-    const Plan twice = dropped(ground.on, {old}, ground.root, false, coded()).get();
+    const Plan twice = brought_in(dropped(ground.on, {old}, ground.root, false, coded()).get());
 
     ought(twice.placements.front().standing == Standing::clashing);
     same(twice.clashes.size(), std::size_t{1});
@@ -443,9 +448,24 @@ TRIAL("Drop in: a taken target and two identical targets are clashes") {
     ought(clear.clashes.empty());
 }
 
-// Choosing a candidate arranges the dropped item by it, with an NFO; "none of them" leaves it as it
-// is, to confirm.
-TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is") {
+// A folder that two arranged items make is made once, but one brought in as it is keeps to itself:
+// it clashes with the folder of the same name an approved film makes, rather than filling it.
+TRIAL("Drop in: a folder brought in as it is clashes with the folder an approved film makes") {
+    const Ground ground{"twa-wrzut-wspolny"};
+
+    const stdfs::path film = put(ground.down, "Heat.1995.mkv");
+    const stdfs::path folder = put(ground.down, "inne/Heat (1995)/notes.txt").parent_path();
+
+    const Plan plan = brought_in(approving(dropped(ground.quiet(), {film, folder}, ground.root, false, coded()).get(), {film}), {folder});
+
+    ought(from(plan, film).standing == Standing::clashing);
+    ought(from(plan, folder).standing == Standing::clashing);
+}
+
+// Choosing a candidate arranges the dropped item by it, with an NFO; "none of them" leaves it to
+// confirm, at the place its name gives. A candidate for something that is not a film arranges
+// nothing.
+TRIAL("Drop in: a candidate arranges the item, none of them leaves it to confirm") {
     const Ground ground{"twa-wrzut-wybor"};
 
     const stdfs::path video = put(ground.down, "heat.1995.1080p.mkv");
@@ -466,10 +486,9 @@ TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is")
     const Plan none = chosen(plan, 0, std::nullopt).get();
 
     ought(none.placements.front().standing == Standing::doubtful);
-    same(none.placements.front().steps,
-         (std::vector<Step>{Brought{video, pathed("heat.1995.1080p.mkv"), false}}));
+    ought(has(none.placements.front().steps, Brought{video, pathed("heat (1995)/heat (1995).mkv"), false}));
 
-    // A candidate for something that is not a film has nothing to arrange: it stays as it is.
+    // A candidate for something that is not a film has nothing to arrange: it comes in only as it is.
     const stdfs::path notes = put(ground.down, "notes.txt");
 
     Plan other = dropped(ground.on, {notes}, ground.root, false, coded()).get();
@@ -479,7 +498,8 @@ TRIAL("Drop in: a candidate arranges the item, none of them leaves it as it is")
     const Plan kept = chosen(other, 0, 0).get();
 
     ought(kept.placements.front().standing == Standing::unknown);
-    same(kept.placements.front().steps, (std::vector<Step>{Brought{notes, pathed("notes.txt"), false}}));
+    ought(kept.placements.front().steps.empty());
+    same(brought_in(kept).placements.front().steps, (std::vector<Step>{Brought{notes, pathed("notes.txt"), false}}));
 }
 
 // The same film dropped a second time, approved, after it was put in place: the files hold the same bytes as
@@ -771,7 +791,7 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
 
     stdfs::create_directories(ground.down / "Pusty", why);
 
-    const Plan empty = ticked(dropped(ground.on, {ground.down / "Pusty"}, ground.root, false, coded()).get());
+    const Plan empty = ticked(brought_in(dropped(ground.on, {ground.down / "Pusty"}, ground.root, false, coded()).get()));
 
     ought(carried(chronicle(ground.root), empty, {}, coded()).get().has_value());
     ought(there(ground.down / "Pusty"));
@@ -786,7 +806,7 @@ TRIAL("Drop in: a target taken at execution time is skipped, the source stays") 
 
     const stdfs::path video = put(ground.down, "notes.txt", "moje");
 
-    const Plan plan = ticked(dropped(ground.on, {video}, ground.root, true, coded()).get());
+    const Plan plan = ticked(brought_in(dropped(ground.on, {video}, ground.root, true, coded()).get()));
 
     put(ground.root, "notes.txt", "cudze");
 
@@ -1169,9 +1189,9 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
 }
 
 // The drop-in window: one section of what comes in, with its own heading, nothing ticked (what is
-// not approved stays outside), rows saying what each is, a clash saying so, and a pane with what the
-// item is, that it stays outside and what Space approves. Space approves the row and the pane then
-// says where it goes.
+// not approved stays outside), rows saying what each is, under their own names, also a thing nothing
+// is known about, and a pane with what the item is, that it stays outside and what Space approves.
+// Space approves the row and the pane then says where it goes.
 TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then goes to its place") {
     talcite::Loop loop;
 
@@ -1208,9 +1228,9 @@ TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then g
     ought(!listed(seen, "[ ]", native("Alien (1979)/")).empty());
     ought(!listed(seen, "[ ]", "heat.1995.1080p.mkv").empty());
     ought(!listed(seen, "[ ]", "notes.txt").empty());
-    ought(!listed(seen, "[ ]", native("Zajety/")).empty());
+    ought(!listed(seen, "[ ]", "Zajety").empty());
     ought(listed(seen, "[ ]", "heat.1995.1080p.mkv").find("lands as it is") == std::string::npos);
-    ought(listed(seen, "[ ]", native("Zajety/")).find("target taken") != std::string::npos);
+    ought(listed(seen, "[ ]", "Zajety").find("the name tells nothing") != std::string::npos);
     ought(anywhere(seen, "Drop in 0"));
 
     // The pane of the first item: what it is, that it stays outside, and what Space approves.
@@ -1285,7 +1305,43 @@ TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its 
     settled(loop);
 }
 
-// Two dropped films whose targets differ only in case are one clash, as when tidying up. Approved, a
+// What waits for approval in a drop keeps the place the layout gives what it is, so that its rows
+// show what approving does; only an item brought in as it is (`Change::brought`) goes, under its
+// own name, into the folder pointed at, and back to its place once it is no longer brought.
+TRIAL("Drop in: what waits for approval keeps its place from the layout, only a bring-in lays it down as it is") {
+    const Ground ground{"twa-wrzut-miejsce"};
+
+    const stdfs::path video = put(ground.down, "Heat.1995.1080p.mkv");
+
+    const Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).get();
+    const Placement& one = plan.placements.front();
+
+    same(one.standing, Standing::doubtful);
+    ought(!one.as_is);
+    same(one.to, pathed("Heat (1995)"));
+    ought(has(one.steps, Brought{video, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+
+    Change bringing;
+    bringing.candidates = one.candidates;
+    bringing.chosen = one.chosen;
+    bringing.brought = true;
+
+    const Plan brought = drawn(plan, {bringing}, Search{}, twa::codecs::json()).get();
+
+    ought(brought.placements.front().as_is);
+    ought(has(brought.placements.front().steps, Brought{video, pathed("Heat.1995.1080p.mkv"), false}));
+
+    Change back = bringing;
+    back.brought = false;
+
+    const Plan again = drawn(brought, {back}, Search{}, twa::codecs::json()).get();
+
+    ought(!again.placements.front().as_is);
+    same(again.placements.front().to, pathed("Heat (1995)"));
+}
+
+// Two dropped and approved films whose targets differ only in case are one clash, as when tidying
+// up; waiting for approval, they do not block each other. Approved, a
 // folder with a Jellyfin id marker comes under the layout name with the marker, and a loose film
 // carries its marker in the file name.
 TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
@@ -1294,7 +1350,11 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     const stdfs::path upper = put(ground.down, "Heat (1995).mkv");
     const stdfs::path lower = put(ground.down, "inne/heat (1995).mkv");
 
-    const Plan both = dropped(ground.on, {upper, lower}, ground.root, false, coded()).get();
+    const Plan waiting = dropped(ground.on, {upper, lower}, ground.root, false, coded()).get();
+
+    ought(waiting.clashes.empty());
+
+    const Plan both = approving(dropped(ground.quiet(), {upper, lower}, ground.root, false, coded()).get());
 
     ought(from(both, upper).standing == Standing::clashing);
     ought(from(both, lower).standing == Standing::clashing);

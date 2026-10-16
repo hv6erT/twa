@@ -359,6 +359,95 @@ TRIAL("Review: one computation at a time, only its own result, changes meanwhile
     ought(!review.redraw().has_value());
 }
 
+// A computation that failed leaves its item with a plan older than what its row decides: nothing of
+// it is carried out, nor counted, its tick cannot go on again, and its row and pane say why; the
+// next change of the item asks again, and once computed it is as any other.
+TRIAL("Review: an item whose computation failed is not carried out until it is computed anew") {
+    Review review{tidying({item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful)})};
+
+    Decision first;
+    first.follows = film("Heat", 1995, "949");
+
+    review.decide(0, first);
+
+    std::optional<twa::ui::Redraw> wanted = review.redraw();
+
+    ought(wanted.has_value());
+
+    if (!wanted) return;
+
+    review.undrawn(wanted->token);
+
+    ought(review.settled());
+    ought(review.unplanned(0));
+    ought(review.ticked(0));
+    same(review.ticked_many(), std::size_t{0});
+    ought(review.chosen(false, std::nullopt).placements.empty());
+    same(twa::ui::refusal_said(Refusal::unplanned), std::string{"Its plan could not be computed: Enter decides it again."});
+
+    same(review.tick(0), Refusal::none);
+    ought(!review.ticked(0));
+    same(review.tick(0), Refusal::unplanned);
+    ought(!review.ticked(0));
+
+    Decision made;
+    made.follows = film("Gorączka", 1995, "949");
+
+    review.decide(0, made);
+
+    ought(review.pending(0));
+    ought(!review.unplanned(0));
+
+    echoed(review);
+
+    ought(!review.unplanned(0));
+    same(review.ticked_many(), std::size_t{1});
+    same(review.chosen(false, std::nullopt).placements.size(), std::size_t{1});
+}
+
+// The first line of the pane says where a guess came from when the person approved it, by Space
+// or by Keep the guess, and "entered by hand" only for what the person typed. A dropped item the
+// library already holds at its place says so on its row, and Space can still approve it.
+TRIAL("Review: a guess approved says where it came from, and a dropped film already there says so") {
+    Placement heat = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
+
+    Review review{tidying({heat})};
+
+    Decision kept;
+    kept.follows = handmade(heat.recognition->identity);
+
+    review.decide(0, kept);
+
+    same(twa::ui::about_of(review, 0), std::string{"Heat (1995) · recognized from the file name, approved"});
+
+    Identity typed = heat.recognition->identity;
+
+    typed.title = "Gorączka";
+
+    Decision entered;
+    entered.follows = handmade(typed);
+
+    review.decide(0, entered);
+
+    same(twa::ui::about_of(review, 0), std::string{"Gorączka (1995) — entered by hand"});
+
+    Placement there = item("/pobrane/Heat.1995.mkv", "Heat", 1995, "", Standing::doubtful);
+
+    there.to = pathed("Heat (1995)");
+    there.present = true;
+
+    Plan dropping = tidying({there});
+
+    dropping.cause = Cause::drop;
+
+    Review dropped{dropping};
+
+    const talcite::ui::Skin skin = twa::skins::read("mono").get();
+
+    ought(twa::ui::item_row(dropped, 0, skin)[3].text.find("already there: Heat (1995)") != std::string::npos);
+    same(dropped.refusal(0), Refusal::none);
+}
+
 // The plan to carry out: every ticked item, as certain; an item the person decided about ends with
 // its approval at the place it goes to; an approved item that only moves carries no new approval; a
 // tidy item unticked carries only its approval taken back; an item without a print is carried out
@@ -416,9 +505,11 @@ TRIAL("Review: the plan to carry out, with approvals where the person decided") 
 // Dropping in works as tidying does: what waits for approval starts unticked and stays outside, and
 // a tick approves what its row shows, so the item goes to its place; taking the tick off takes that
 // approval back. Neither another version of a film the library has without an answer nor a copy of
-// one can be ticked. Only the decision window brings an item in as it is (`brought`): unapproved,
-// with a decision given up and the row computed anew, or at once without one, unless the item
-// cannot land; and only when dropping.
+// one can be ticked. Only the decision window brings an item in as it is (`brought`): a decision
+// of its own, which takes the place of the one before and asks the pool for the plan with the
+// item brought (`Change::brought`); like any decision of the window it stays when the tick goes,
+// and Space ticks it again. A clash it runs into takes the tick off, not the decision. Only when
+// dropping.
 TRIAL("Review: dropping in, Space approves what the row shows, and as it is comes only from a decision") {
     Placement lands = item("/pobrane/Heat.1995.mkv", "Heat", 1995, "Filmy/Heat.1995.mkv", Standing::doubtful);
     Placement rival = item("/pobrane/Alien.mkv", "Alien", 1979, "Filmy/Alien.mkv", Standing::doubtful);
@@ -429,9 +520,6 @@ TRIAL("Review: dropping in, Space approves what the row shows, and as it is come
     rival.rival = pathed("Alien (1979)/Alien (1979).mkv");
     twin.twin = pathed("Ran (1985)/Ran (1985).mkv");
     twin.steps.clear();
-
-    // What waits for approval in a drop is laid down as it is, as `settle_dropped` does.
-    for (Placement* each : {&lands, &taken, &plain}) each->as_is = true;
 
     Plan dropping = tidying({lands, rival, twin, taken, plain});
 
@@ -458,33 +546,71 @@ TRIAL("Review: dropping in, Space approves what the row shows, and as it is come
 
     echoed(review);
 
+    // Brought in as it is: the approval goes, and the plan is asked for the item brought.
     same(review.brought(0), Refusal::none);
     ought(review.ticked(0));
-    ought(!review.decision(0).has_value());
+    ought(review.decision(0).has_value() && review.decision(0)->brought && !review.decision(0)->follows);
     ought(review.pending(0));
+    same(review.proposal(0), std::optional{lands.recognition->identity});
 
-    echoed(review);
+    std::optional<twa::ui::Redraw> wanted = review.redraw();
 
+    ought(wanted.has_value() && wanted->changes.size() == 1 && wanted->changes.front().brought && !wanted->changes.front().approval);
+
+    if (wanted) ought(review.drawn(wanted->token, wanted->plan));
+
+    // Its tick goes and comes back as for any decision of the window.
     same(review.tick(0), Refusal::none);
     ought(!review.ticked(0));
-    ought(!review.decision(0).has_value());
+    ought(review.decision(0).has_value() && review.decision(0)->brought);
     ought(!review.pending(0));
 
-    same(review.brought(4), Refusal::none);
-    ought(review.ticked(4));
-    ought(!review.decision(4).has_value());
-    ought(!review.pending(4));
+    same(review.tick(0), Refusal::none);
+    ought(review.ticked(0));
+    ought(review.decision(0).has_value() && review.decision(0)->brought);
+
+    // A thing nothing is known about can only come in as it is, and Space ticks it again then.
+    plain.recognition.reset();
+
+    Plan unknown = tidying({plain});
+
+    unknown.cause = Cause::drop;
+
+    Review nameless{unknown};
+
+    same(nameless.tick(0), Refusal::nothing);
+    same(nameless.brought(0), Refusal::none);
+    ought(nameless.ticked(0));
+
+    echoed(nameless);
+
+    same(nameless.tick(0), Refusal::none);
+    ought(!nameless.ticked(0));
+    same(nameless.tick(0), Refusal::none);
+    ought(nameless.ticked(0));
+
+    // A clash the item runs into once brought takes the tick off, not the decision.
+    same(review.brought(3), Refusal::none);
+    ought(review.ticked(3));
+
+    wanted = review.redraw();
+
+    ought(wanted.has_value());
+
+    if (wanted) {
+        Plan made = wanted->plan;
+
+        made.placements[3].standing = Standing::clashing;
+
+        ought(review.drawn(wanted->token, std::move(made)));
+    }
+
+    ought(!review.ticked(3));
+    ought(review.decision(3).has_value() && review.decision(3)->brought);
+    same(review.tick(3), Refusal::taken);
 
     same(review.brought(2), Refusal::nothing);
-    same(review.brought(3), Refusal::taken);
     ought(!review.ticked(2));
-    ought(!review.ticked(3));
-
-    // A plan in hand that does not lay the item down as it is (one not computed anew after a
-    // change) is computed anew first.
-    same(review.brought(1), Refusal::none);
-    ought(review.ticked(1));
-    ought(review.pending(1));
 
     Review tidy{tidying({lands})};
 
@@ -538,7 +664,6 @@ TRIAL("Review: the mark of a row follows its tick, and a dropped copy is in orde
 
     twin.twin = pathed("Ran (1985)/Ran (1985).mkv");
     twin.steps.clear();
-    lands.as_is = true;
 
     Plan dropping = tidying({lands, twin});
 
@@ -550,6 +675,10 @@ TRIAL("Review: the mark of a row follows its tick, and a dropped copy is in orde
     same(marked(dropped, 1), std::string{"twa.state.tidy"});
 
     same(dropped.brought(0), Refusal::none);
+
+    same(marked(dropped, 0), std::string{"twa.state.pending"});
+
+    echoed(dropped);
 
     same(marked(dropped, 0), std::string{"twa.state.certain"});
 
@@ -755,7 +884,6 @@ TRIAL("Review: a description by hand describes the NFO, a poster only for what i
 
     lands.candidates = {ranked_as(pictured, 0.97)};
     lands.chosen = 0;
-    lands.as_is = true;
 
     Plan dropping = tidying({lands});
 
@@ -767,6 +895,8 @@ TRIAL("Review: a description by hand describes the NFO, a poster only for what i
     ought(dropped.chosen(true, Search{}).placements.empty());
 
     same(dropped.brought(0), Refusal::none);
+
+    echoed(dropped);
 
     ought(!dropped.chosen(true, Search{}).placements.front().pictured);
 

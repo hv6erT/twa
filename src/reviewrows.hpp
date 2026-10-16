@@ -3,7 +3,10 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "talcite/diff.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/table.hpp"
 #include "twa/lang.hpp"
@@ -16,6 +19,8 @@ namespace twa::ui {
 struct ListLine {
     std::optional<Section> heading;
     std::size_t item = 0;
+    std::optional<std::size_t> file{};
+    bool computing = false;
 
     friend bool operator==(const ListLine&, const ListLine&) = default;
 };
@@ -41,6 +46,16 @@ struct ListLine {
 [[nodiscard]] std::string hint_of(const Review& review, std::size_t item);
 
 [[nodiscard]] std::string refusal_said(Refusal why);
+
+[[nodiscard]] std::vector<talcite::ui::DiffRow> files_of(const Review& review, std::size_t item);
+
+[[nodiscard]] talcite::ui::TableRow file_row(const Review& review, std::size_t item, std::size_t file, const talcite::ui::Skin& skin);
+
+[[nodiscard]] talcite::ui::TableRow computing_row(const talcite::ui::Skin& skin);
+
+[[nodiscard]] std::string unfolding_of(const Review& review, std::size_t item);
+
+[[nodiscard]] std::pair<std::string, std::string> paths_of(const Review& review, std::size_t item, std::size_t file);
 
 [[nodiscard]] std::string reported(const Review& review);
 

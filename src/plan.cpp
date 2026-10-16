@@ -972,11 +972,12 @@ std::vector<stdfs::path> targets(const Placement& one) {
 }
 
 // A target of the plan and the items aiming at it, under a caseless key; `where` is the spelling of
-// the first of them.
+// the first of them, and `filed` whether any of them brings a file there, not only makes a folder.
 struct Aimed {
     stdfs::path where;
     std::vector<std::size_t> which;
     std::size_t index = 0;
+    bool filed = false;
 };
 
 // Whether two files hold the same bytes, as far as a plan can afford to read. The sizes come
@@ -1396,9 +1397,13 @@ void faced(const stdfs::path& root, Placement& one) {
 }
 
 // The standings of a drop. An approved item (`approved`) goes to its place from the layout, and is
-// certain; anything else, to confirm or unknown, goes as it is into the folder pointed at, until
-// the person says what it is. A clash: any target already stands on disk, or two items aim at the
-// same one.
+// certain. One waiting for approval keeps the place the layout gives what it is proposed to be, as
+// doubtful, so that its rows show what approving it does, clashes and other versions included;
+// only when the person brings it in as it is (`Placement::brought`) does it go, under its own name,
+// into the folder pointed at, which is also the only way in for a thing nothing is known about. A
+// clash: any target already stands on disk, or two things a carry-out would bring (the certain and
+// the brought) aim at the same one; one waiting for approval finds a place taken by those, but takes
+// it from nobody.
 //
 // What only the disk tells (a series' episode clashes, what stands where a film goes, the files an
 // item brings as it is, whether each target stands) is asked anew for every item, or, after choices
@@ -1430,18 +1435,30 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
             wanted[at] = Standing::certain;
         else if (one.recognition) wanted[at] = Standing::doubtful;
 
-        // A certain series knows the clashes of its episodes; it already has its steps from `redrawn`.
-        if (wanted[at] == Standing::certain && serialized(one))
-            own[at] = asked ? remembered(plan.library, one, *followed(one)).clashes : one.findings->own;
+        // What goes to its place from the layout: the certain, and what waits for approval unless it
+        // is brought in as it is.
+        const bool arranged = wanted[at] == Standing::certain || (wanted[at] == Standing::doubtful && !one.brought);
 
-        // A certain film goes to its place from the layout, where the library may already hold it
-        // (`faced`): then it is there already, or it is another version, which the person settles.
-        if (asked && wanted[at] == Standing::certain && !serialized(one) && !one.present && !one.rival) faced(root, one);
+        // A series knows the clashes of its episodes; it already has its steps from `redrawn`.
+        if (arranged && serialized(one)) own[at] = asked ? remembered(plan.library, one, *followed(one)).clashes : one.findings->own;
 
-        if (one.present) wanted[at] = Standing::tidy;
+        // A film goes to its place from the layout, where the library may already hold it (`faced`):
+        // then it is there already, or it is another version, which the person settles.
+        if (asked && arranged && !serialized(one) && !one.present && !one.rival) faced(root, one);
+
+        // A film the library already holds is in order once approved, and a copy at once; one waiting
+        // for approval stays doubtful, approving it brings nothing.
+        if (one.present) wanted[at] = one.twin || wanted[at] == Standing::certain ? Standing::tidy : Standing::doubtful;
         else if (one.rival) wanted[at] = Standing::doubtful;
 
-        if (asked && wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !one.rival) as_is(one, plan.into);
+        if (asked && one.brought && wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !one.rival) as_is(one, plan.into);
+
+        // A thing nothing is known about has no place from the layout, whatever candidate it
+        // follows: it comes in only as it is.
+        if (asked && wanted[at] == Standing::unknown && !one.brought) {
+            one.to.clear();
+            one.steps.clear();
+        }
 
         for (Step& step : one.steps)
             if (auto* file = std::get_if<Brought>(&step)) file->moved = plan.moving;
@@ -1467,6 +1484,14 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
             stands[at] = plan.placements[at].findings->stands;
         }
 
+        // Which of the targets are files the item brings, in the order of `targets`.
+        std::vector<bool> files;
+
+        for (const Step& step : plan.placements[at].steps) {
+            if (std::holds_alternative<Made>(step)) files.push_back(false);
+            else if (std::holds_alternative<Brought>(step)) files.push_back(true);
+        }
+
         for (std::size_t index = 0; index < all.size(); ++index) {
             Aimed& slot = aimed[unicode::caseless(text(all[index]))];
 
@@ -1476,6 +1501,7 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
             }
 
             slot.which.push_back(at);
+            slot.filed = slot.filed || (index < files.size() && files[index]);
         }
     }
 
@@ -1506,10 +1532,20 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
 
         const bool stood = there && !std::all_of(which.begin(), which.end(), [&](std::size_t at) { return clears(at, slot.where); });
 
-        if (!stood && which.size() < 2) continue;
+        // A folder that several arranged items make and none of them fills with a file of the same
+        // name is made once, by the first: two episodes of a new series, two albums of a new artist.
+        // A folder brought in as it is stays a folder of its own, so it still clashes with another.
+        if (!stood && !slot.filed && std::none_of(which.begin(), which.end(), [&plan](std::size_t at) { return plan.placements[at].brought; }))
+            continue;
+
+        // Of the items aiming here, those a carry-out would bring: the certain and those brought in
+        // as they are. One waiting for approval takes the place from nobody, it only finds it taken,
+        // on disk or by one of those; so two of them never block each other's approval.
+        const auto carried = [&](std::size_t at) { return wanted[at] == Standing::certain || plan.placements[at].brought; };
+        const auto bringing = static_cast<std::size_t>(std::count_if(which.begin(), which.end(), carried));
 
         for (const std::size_t at : which) {
-            if (clashing[at]) continue;
+            if (clashing[at] || !(stood || bringing >= (carried(at) ? 2U : 1U))) continue;
 
             clashing[at] = true;
             plan.clashes.push_back(Clash{plan.placements[at].to, {plan.placements[at].from}});
@@ -1863,7 +1899,8 @@ Placement redrawn(const Library& on, Placement given) {
     }
 
     // A dropped item has its source outside the library, so an absolute path. Without a video to
-    // arrange it by, it stays without steps, and `settle` will lay it down as it is.
+    // arrange it by, it stays without steps, and only `settle` lays it down as it is, when the person
+    // brings it in so.
     if (given.from.is_absolute()) {
         const std::vector<Member> members = members_of(given.from, given.along);
 
@@ -2355,8 +2392,9 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
 }
 
 // The drop plan, on the pool: every thing pointed at, with its recognition (a loose film or a folder
-// with one film) and its place from the layout, or as it is. A file that is a companion of another
-// film pointed at in the same folder travels with it and is not a separate item. Writes nothing.
+// with one film) and its place from the layout; as it is only what the person brings so
+// (`settle_dropped`). A file that is a companion of another film pointed at in the same folder
+// travels with it and is not a separate item. Writes nothing.
 talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs::path into, bool moving,
                                codecs::Readers readers) {
     return talcite::run(talcite::io(), [on = std::move(on), these = std::move(these), into = std::move(into), moving,
@@ -2371,7 +2409,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         made.into = relative == "." ? stdfs::path{} : relative;
 
         // Music: every folder pointed at that is an album goes to its place from the layout with its
-        // tracks; the rest (a loose track, an artist folder) goes as it is into the folder pointed at.
+        // tracks; the rest (a loose track, an artist folder) can only be brought in as it is, into the
+        // folder pointed at.
         if (on.realm == Realm::music) {
             for (const stdfs::path& one : these) {
                 std::optional<Placement> album = dropped_album(one, on, readers);

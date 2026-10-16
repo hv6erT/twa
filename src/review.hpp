@@ -19,13 +19,14 @@ inline constexpr std::array<Section, 6> sections{Section::approve, Section::move
 
 enum class Asking : std::uint8_t { none, waiting, answered, aborted };
 
-enum class Refusal : std::uint8_t { none, nothing, taken, version, busy };
+enum class Refusal : std::uint8_t { none, nothing, taken, version, busy, unplanned };
 
 struct Decision {
     std::optional<shelf::Candidate> follows{};
     bool stays = false;
     std::vector<shelf::Ranked> offered{};
     bool spaced = false;
+    bool brought = false;
 };
 
 struct Redraw {
@@ -98,6 +99,8 @@ public:
 
     [[nodiscard]] bool pending(std::size_t item) const { return items_[item].wanted != items_[item].drawn; }
 
+    [[nodiscard]] bool unplanned(std::size_t item) const;
+
     [[nodiscard]] bool settled() const;
 
     [[nodiscard]] shelf::Plan chosen(bool pictured, const std::optional<shelf::Search>& search) const;
@@ -118,9 +121,8 @@ private:
         std::uint64_t wanted = 0;
         std::uint64_t drawn = 0;
         std::uint64_t flying = 0;
+        std::uint64_t failed = 0;
     };
-
-    [[nodiscard]] Refusal refused(std::size_t item, bool proposing) const;
 
     [[nodiscard]] shelf::Change change_of(std::size_t item) const;
 
