@@ -77,6 +77,20 @@ std::vector<int> columns(const talcite::View& seen, int y, char32_t letter) {
     return made;
 }
 
+// The column where the text begins in the row, cell by cell, or -1.
+int column_of(const talcite::View& seen, int y, const std::u32string& text) {
+    for (int x = 0; x + static_cast<int>(text.size()) <= seen.size().wide; ++x) {
+        bool same = true;
+
+        for (std::size_t at = 0; at < text.size() && same; ++at)
+            same = seen.at({x + static_cast<int>(at), y}).letter == text[at];
+
+        if (same) return x;
+    }
+
+    return -1;
+}
+
 // The first and last rows where a character of the window's (double) frame stands.
 std::pair<int, int> framed(const talcite::View& seen) {
     int top = -1;
@@ -125,7 +139,8 @@ bool centered(const talcite::View& seen, int y, char32_t first, char32_t last) {
 }
 
 // A page that fits has no bar; the choices have one width, so their drop-down marks stand in one
-// column. The buttons are centered, with the Ctrl+D hint on its own row above them.
+// column. The buttons are centered, with the Ctrl+D hint on its own row above them and a line
+// across the window above the hint.
 TRIAL("Options: a short page without a bar, choices in one column, buttons centered") {
     twa::Settings settings;
 
@@ -150,7 +165,8 @@ TRIAL("Options: a short page without a bar, choices in one column, buttons cente
     const int hint = line_of(seen, "Ctrl+D restores the default");
 
     ought(buttons > 0);
-    same(hint, buttons - 2);
+    same(hint, buttons - 1);
+    ought(read(seen, hint - 1).find("────────────────────") != std::string::npos);
     ought(read(seen, buttons).find("Ctrl+D") == std::string::npos);
     ought(centered(seen, buttons, U'[', U']'));
 }
@@ -467,7 +483,47 @@ TRIAL("Options: a sentence about the section stands above the page") {
 
     window->show("keys");
 
-    ought(line_of(stage.seen(), "Keys to metadata services") > 0);
+    ought(line_of(stage.seen(), "Free keys to the description services") > 0);
+}
+
+// Every page lays its rows in one grid: the labels begin in one column and the controls in another,
+// whatever the labels of the page, so turning the pages moves nothing but the content. A label
+// longer than its column wraps ("Start at login to share"), and its tick stands by the first line.
+TRIAL("Options: labels and controls stand in the same columns on every page") {
+    twa::Settings settings;
+
+    const auto window = options(settings);
+
+    Shown stage{window, {100, 30}};
+
+    std::optional<int> labels;
+    std::optional<int> ticks;
+
+    for (const auto& [page, label] : {std::pair{"appearance", U"Drop down menus"}, std::pair{"panel", U"Show hidden files"},
+                                      std::pair{"editor", U"Wrap long lines"}, std::pair{"libraries", U"Recognized only"},
+                                      std::pair{"metadata", U"Posters and covers"}, std::pair{"share", U"Start at login"}}) {
+        window->show(page);
+
+        const talcite::View seen = stage.seen();
+
+        int row = -1;
+
+        for (int y = 0; y < seen.size().high && row < 0; ++y)
+            if (column_of(seen, y, label) >= 0) row = y;
+
+        ought(row > 0);
+
+        if (row < 0) continue;
+
+        const int x = column_of(seen, row, label);
+        const int tick = column_of(seen, row, U"[");
+
+        if (!labels) labels = x;
+        if (!ticks) ticks = tick;
+
+        same(x, *labels);
+        same(tick, *ticks);
+    }
 }
 
 // F1 in a window opens the help at that window's chapter, above it; an unknown chapter means the

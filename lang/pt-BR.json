@@ -743,7 +743,7 @@
     "turn": "Mudar o valor de uma escolha",
     "keyed": "  Na página Atalhos as alternativas vêm após uma vírgula, e as duas teclas de um atalho, após um espaço (Ctrl+X X); auto usa a tecla do idioma, e um campo vazio deixa a ação só no menu.",
     "restore": "Restaurar o padrão da configuração",
-    "picks": "Numa lista de nomes (colunas, fontes): abre a janela dela",
+    "picks": "Numa lista (colunas, fontes, arquivos bloqueados): abre a janela dela",
     "moves": "Nessa janela: move o item; Espaço o liga ou desliga",
     "unsift": "Limpar Procurar e depois fechar",
     "sharing": "Compartilhamento",
@@ -810,13 +810,37 @@
       "off": "não"
     },
     "title": "Opções",
-    "find": "Procurar:",
+    "find": "Procurar…",
     "hint": "Ctrl+D restaura o padrão",
     "secret": {
       "stored": "salva",
       "missing": "ausente"
     },
     "reverts": "Ctrl+D restaura o padrão: {}",
+    "range": "de {} a {}",
+    "unlimited": "sem limite",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "many": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "many": "MB",
+        "other": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "many": "GB",
+        "other": "GB"
+      },
+      "days": {
+        "one": "dia",
+        "many": "dias",
+        "other": "dias"
+      }
+    },
     "unread": "Estas teclas não podem ser lidas: {}",
     "kept": "{} também é desejada por “{}”; a tecla fica aqui",
     "lost": "{} fica com “{}”, que está acima na lista",
@@ -834,7 +858,7 @@
       "glyphs": "Caracteres",
       "pictures": "Imagens",
       "dropdown": "Abrir os menus na hora",
-      "about": "Como o programa aparece e fala: tema, idioma, cores e caracteres."
+      "about": "Como o programa aparece e fala."
     },
     "panel": {
       "title": "Painel",
@@ -850,15 +874,15 @@
       "popups": {
         "title": "Janelas que se abrem sozinhas"
       },
-      "guard": "Ignoram as teclas (ms)",
-      "about": "O que os painéis de arquivos mostram e em que ordem."
+      "guard": "Ignoram as teclas",
+      "about": "O que os painéis mostram e em que ordem."
     },
     "editor": {
       "title": "Editor",
       "wrap": "Quebrar linhas longas",
       "scrollbar": "Barra de rolagem",
       "save": "Salvar arquivos",
-      "about": "Como o editor embutido quebra linhas e salva arquivos."
+      "about": "Como o editor quebra linhas e salva arquivos."
     },
     "shortcuts": {
       "title": "Atalhos",
@@ -901,7 +925,7 @@
         "path": "Inserir o caminho",
         "older": "Comando anterior",
         "newer": "Comando seguinte",
-        "about": "Teclas dos painéis. F1 explica como escrevê-las."
+        "about": "Teclas dos painéis; como escrevê-las: F1."
       },
       "editor": {
         "title": "Editor",
@@ -930,7 +954,7 @@
         "close": "Fechar janela",
         "help": "Ajuda",
         "pull": "Barra de menus",
-        "about": "Teclas do editor. F1 explica como escrevê-las."
+        "about": "Teclas do editor; como escrevê-las: F1."
       },
       "viewer": {
         "title": "Visualizar",
@@ -940,7 +964,7 @@
         "previous": "Quadro anterior",
         "next": "Próximo quadro",
         "first": "Primeiro quadro",
-        "about": "Teclas do visualizador. F1 explica como escrevê-las."
+        "about": "Teclas do visualizador; como escrevê-las: F1."
       }
     },
     "libraries": {
@@ -948,16 +972,16 @@
       "add": "Adicionar...",
       "edit": "Editar...",
       "forget": "Esquecer",
-      "about": "As bibliotecas de filmes e de música que o programa conhece, cada uma com seu histórico no disco, e abaixo como o painel funciona dentro de uma."
+      "about": "Bibliotecas conhecidas e o painel dentro delas."
     },
     "shelf": {
       "view": {
         "title": "O que o painel mostra"
       },
       "confirm_erase": "Confirmar exclusão",
-      "least_room": "Deixar livre no disco (MB)",
-      "trash_days": "Retenção na lixeira (dias)",
-      "only": "Mostrar só itens reconhecidos",
+      "least_room": "Deixar livre no disco",
+      "trash_days": "Manter na lixeira",
+      "only": "Só reconhecidos",
       "columns": "Colunas",
       "incoming": {
         "title": "Cópia e organização"
@@ -973,21 +997,21 @@
       "title": "Metadados",
       "results": "Resultados exibidos",
       "pictures": "Pôsteres e capas",
-      "language": "Idioma",
+      "language": "Idioma das descrições",
       "fallback": "Idioma reserva",
       "films": "Fontes de filmes",
       "music": "Fontes de música",
       "stocks": "Bases locais",
-      "about": "De onde vêm as descrições e em que idioma, e se pôsteres e capas são baixados."
+      "about": "Descrições e imagens: fontes e idioma."
     },
     "keys": {
       "title": "Chaves",
       "tmdb": "TMDB",
-      "about": "Chaves dos serviços de metadados. Cada usuário obtém sua própria chave gratuita."
+      "about": "Chaves dos serviços de descrições, gratuitas."
     },
     "share": {
       "title": "Compartilhar",
-      "about": "Compartilhar arquivos com outros computadores: início ao entrar, o que nunca aceitar e o antivírus.",
+      "about": "Compartilhar arquivos com outros computadores.",
       "port": "Porta",
       "limit": "Limite de velocidade (KB/s)",
       "discovery": "Servidores de descoberta",
@@ -997,7 +1021,7 @@
       "incoming": {
         "title": "Arquivos que chegam"
       },
-      "largest": "Arquivo máx. (GB, 0 = sem limite)"
+      "largest": "Maior arquivo"
     },
     "log": {
       "title": "Registro",
@@ -1612,7 +1636,9 @@
     "state": "Estado na biblioteca"
   },
   "picker": {
-    "hint": "Espaço liga ou desliga um item; Ctrl+↑ e Ctrl+↓ o movem."
+    "hint": "Espaço liga ou desliga um item; Ctrl+↑ e Ctrl+↓ o movem.",
+    "open": "Espaço desliga ou liga um padrão, e os desligados somem com OK; Ctrl+↑ e Ctrl+↓ o movem. Digite um novo abaixo e pressione Enter.",
+    "add": "Adicionar:"
   },
   "stock": {
     "download": "Baixar",

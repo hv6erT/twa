@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -10,10 +11,12 @@
 #include <vector>
 
 #include "talcite/box.hpp"
+#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
+#include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "talcite/view.hpp"
@@ -27,25 +30,33 @@
 namespace twa::ui {
 
 // A setting as a node, with `Settings` left unchanged. The node knows its address in the store and
-// nothing more: it gets the type from `T`, the current value from its control and the built-in value
-// from `plain<T>`. The store's bottom layer is the only place where a default value is written, so
-// there is nothing to duplicate in a table. The node does not keep the store: it gets it for the
-// length of one call, for reading at construction and in `revert`, for writing in `apply`, and that
-// write is called by the screen, which holds `Settings&`. The options window builds its pages from
-// these nodes and knows nothing about the settings beyond what a node tells it through an event.
+// nothing more: it gets the type from `T`, the current value from its control and the built-in
+// value from `plain<T>`. The store's bottom layer is the only place where a default value is
+// written, so there is nothing to duplicate in a table. The node does not keep the store: it gets
+// it for the length of one call, for reading at construction and in `revert`, for writing in
+// `apply`, and that write is called by the screen, which holds `Settings&`. The options window
+// builds its pages from these nodes and knows nothing about the settings beyond what a node tells
+// it through an event.
 //
-// The control follows the type: `bool` is a `Tick`, `int` a field of digits (with a range when one
-// is given), `std::string` a `Field`, or a `Select` when there is a list of words; a list of words
-// (`std::vector<std::string>`) is a wider field with comma-separated words, as on the item card, and
-// its list of values is then a dictionary rather than a choice. A list of words with labels for its
-// dictionary is chosen in a window instead (`Chooser` in the row, `Picker` above the page), with the
-// labels in place of the words. The row holds the label, the control and an asterisk that appears
-// only when the value differs from the built-in one, so a single glance shows what the user changed;
-// a value the window warns about has an exclamation mark in place of the asterisk (`flagged`). What
-// they would get back (`fallback`) is shown in the window's hint line for the focused setting. The
-// row itself has no room for it: a label, a 24-column field and the built-in value do not fit in an
-// 80-column window. A text field may have a word beside it that says what its value stands for
-// (`aside`), such as the key behind "auto".
+// Every row stands in the same grid on every page of the window, whatever its label and its
+// control: a mark in the margin, the label in a column `labels_wide` cells wide, a gap, and the
+// control in a column `controls_wide` cells wide. A label longer than its column wraps inside it,
+// and the control stands by its first line; so a long label in one language does not narrow the
+// controls of the whole page. The mark says that the value differs from the built-in one (a dot, an
+// asterisk without Unicode), so a single glance down the margin shows what the user changed; a
+// value the window warns about has an exclamation mark in its place (`flagged`). What they would
+// get back (`fallback`) and the range of a number (`scope`) are shown in the window's hint line for
+// the focused setting, whose label is lit (`lit`).
+//
+// The control follows the type: `bool` is a `Tick`, `int` a field of digits `numbers_wide` cells
+// wide, its digits at the right edge as numbers stand, with its unit after it ("750 ms", `unit`)
+// and a word for what zero means where zero is no number but "no limit" (`zero`); `std::string` a
+// `Field`, or a `Select` when there is a list of words; a list of words
+// (`std::vector<std::string>`) is a `Chooser` that shows as many words as fit and a count of the
+// rest, and opens a window to choose them (`Picker` above the page). With a dictionary the window
+// offers its words under their labels; without one (the files sharing never takes) it is open, and
+// a word is typed into it. A text field may have a word beside it that says what its value stands
+// for (`aside`), such as the key behind "auto".
 //
 // The value lives in the control as a draft: `value()` reads it from there, and only `apply(into)`
 // writes it into `Settings`. `restore()` brings back the built-in value, and it is the only kind of
@@ -54,22 +65,60 @@ namespace twa::ui {
 //
 // Notification goes through the `Handler` mechanism: `SettingEvent` travels up the tree, and
 // `target()` gives the sender and its path, so a window could catch the events on the form without
-// knowing the nodes. Nothing in the program catches it today, only a test listens: the options window
-// reads the values on OK and the skin is applied after it closes. The event stays for changes that
-// are meant to take effect at once. A change from the control is noticed in two ways, because
-// controls report differently: `Tick` and `Select` send `PickEvent`, while `Field` sends nothing, so
-// its text is compared with the last known value after every key and paste. Setting the value from
-// the program (`value(T)`) also notifies: it is called by `restore()` and by the window, and those are
-// changes the page needs to know about. The initial filling takes another path and does not notify,
-// as with `Tick::ticked`.
+// knowing the nodes. The options window catches them to check the keys and to update its hint line;
+// it reads the values on OK, and the skin is applied after it closes. A change from the control is
+// noticed in two ways, because controls report differently: `Tick` and `Select` send `PickEvent`,
+// while `Field` sends nothing, so its text is compared with the last known value after every key
+// and paste. Setting the value from the program (`value(T)`) also notifies: it is called by
+// `restore()`, by the window of a list and by the options window, and those are changes the page
+// needs to know about. The initial filling takes another path and does not notify, as with
+// `Tick::ticked`.
 
 namespace {
 
-constexpr int digits = 8;
-constexpr int letters = 24;
-constexpr int wordy = 40;
-
 using Words = std::vector<std::string>;
+
+// What the margin of a row says.
+enum class Marked : std::uint8_t { none, changed, warned };
+
+// The margin of a row: a dot for a value that differs from the built-in one, an exclamation mark
+// for one the window warns about, or nothing. The dot is a glyph of the skin
+// (`twa.setting.changed`), so a terminal without Unicode gets its asterisk; the node asks for it
+// when painting, since only then is the skin known.
+class Margin final : public talcite::ui::Node {
+public:
+    // What the margin says from now on.
+    void marked(Marked given) { marked_ = given; }
+
+    // Nothing to hold.
+    [[nodiscard]] int capacity() const override { return 0; }
+
+    // One cell.
+    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override {
+        return {std::min(1, room.wide), std::min(1, room.high)};
+    }
+
+protected:
+    // The mark in its role, or an empty cell.
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+        talcite::View made{seen.size};
+
+        made.clear({{0, 0}, seen.size});
+
+        if (marked_ == Marked::none || given.wide <= 0 || given.high <= 0) return made;
+
+        const talcite::ui::Skin& how = skin();
+        const bool warned = marked_ == Marked::warned;
+
+        made.put({-seen.at.x, -seen.at.y}, warned ? U'!' : how.glyph("twa.setting.changed"),
+                 how.style(warned ? "twa.setting.flag" : "twa.setting.changed"));
+
+        return made;
+    }
+
+private:
+    Marked marked_ = Marked::none;
+};
 
 // A value as text for the user: on or off from Lang for `bool`, digits for `int`, comma-separated
 // words for a list, the text itself for a string.
@@ -86,6 +135,23 @@ template <typename T>
     }
 }
 
+// The unit of a number in the form its count takes ("day" for 1, "days" for 30), by its key under
+// settings.unit; nothing without a unit.
+[[nodiscard]] std::string unit_of(int many, const std::string& unit) {
+    if (unit.empty()) return {};
+
+    const auto count = static_cast<std::uint64_t>(many < 0 ? -static_cast<long long>(many) : many);
+
+    return Lang::instance().counted(count, "settings", "unit", unit);
+}
+
+// A number with its unit after it ("30 dni"); a number without a unit alone.
+[[nodiscard]] std::string amounted(int many, const std::string& unit) {
+    const std::string digits = std::to_string(many);
+
+    return unit.empty() ? digits : digits + " " + unit_of(many, unit);
+}
+
 }
 
 template <typename T>
@@ -94,24 +160,32 @@ struct Setting<T>::Held {
     std::vector<std::string> road;
 
     std::shared_ptr<talcite::ui::Row> row;
+    std::shared_ptr<Margin> margin;
+    std::shared_ptr<talcite::ui::Box> titled;
+    std::shared_ptr<talcite::ui::Row> control;
+    std::shared_ptr<talcite::ui::Span> title;
     std::shared_ptr<talcite::ui::Tick> tick;
     std::shared_ptr<talcite::ui::Field> field;
     std::shared_ptr<talcite::ui::Select> select;
     std::shared_ptr<Chooser> chooser;
-    std::shared_ptr<talcite::ui::Span> mark;
+    std::shared_ptr<talcite::ui::Span> measure;
+    std::shared_ptr<talcite::ui::Span> naught;
     std::shared_ptr<talcite::ui::Span> told;
     std::shared_ptr<talcite::ui::Span> beside;
     bool flagged = false;
     bool stored = false;
+    bool shining = false;
 
     std::vector<std::string> options;
     std::vector<std::string> labels;
     std::optional<std::pair<int, int>> range;
+    std::string unit;
+    std::string zero;
 
     T last{};
     T plain{};
 
-    // The words chosen in the window, for a list of words with labels; the control only shows them.
+    // The words chosen in the window, for a list of words; the control only shows them.
     Words picked;
 
     // The setting's path in the store, as the store takes it.
@@ -123,8 +197,8 @@ struct Setting<T>::Held {
 
     void picking(Setting<T>& owner);
 
-    // The words by their labels, joined with commas; a word without a label stands for itself.
-    [[nodiscard]] std::string named(const Words& these) const {
+    // The words by their labels; a word without a label stands for itself.
+    [[nodiscard]] Words named(const Words& these) const {
         Words made;
 
         for (const std::string& one : these) {
@@ -135,7 +209,7 @@ struct Setting<T>::Held {
                                : one);
         }
 
-        return joined(made);
+        return made;
     }
 
     // The value now in the control. A number field that is empty, holds only "-" or does not parse
@@ -159,7 +233,7 @@ struct Setting<T>::Held {
                 return last;
             }
         } else if constexpr (std::is_same_v<T, Words>) {
-            Words made = chooser ? picked : split(field->text(), ',');
+            Words made = picked;
 
             // A dictionary: known words stay and the rest are dropped, as a range clamps a number.
             if (!options.empty())
@@ -182,22 +256,27 @@ struct Setting<T>::Held {
         }
     }
 
-    // Puts `given` into the control without notifying anyone and remembers it as the last known value.
+    // The unit after a number and the word for its zero, for the value `given`.
+    void worded(const T& given) {
+        if constexpr (std::is_same_v<T, int>) {
+            if (measure) measure->text(unit_of(given, unit));
+
+            if (naught) naught->text(given == 0 ? zero : std::string{});
+        } else {
+            (void)given;
+        }
+    }
+
+    // Puts `given` into the control without notifying anyone and remembers it as the last known
+    // value.
     void shown(const T& given) {
         if constexpr (std::is_same_v<T, bool>) {
             tick->ticked(given);
         } else if constexpr (std::is_same_v<T, int>) {
             field->text(std::to_string(given));
         } else if constexpr (std::is_same_v<T, Words>) {
-            if (chooser) {
-                picked = given;
-                chooser->text(named(read()));
-            } else {
-                // The cursor goes to the start, so a field shorter than the list shows its beginning
-                // rather than its tail; next to a long label the field can be short.
-                field->text(joined(given));
-                field->cursor(0);
-            }
+            picked = given;
+            chooser->names(named(read()));
         } else {
             if (select) {
                 std::string which = given;
@@ -211,33 +290,58 @@ struct Setting<T>::Held {
             }
         }
 
+        worded(given);
+
         last = given;
     }
 };
 
-// The row is rebuilt from scratch at every change of shape (`options`, `range`, `concealed`), because
-// the control changes its class or its drawing, not just its state. The value survives the rebuild:
-// what was in the old control goes into the new one. A concealed setting is the one with the word
-// about the stored value (`told`), so its field draws dots and the word stands after the mark.
+// The row is rebuilt from scratch at every change of shape (`options`, `range`, `concealed`),
+// because the control changes its class or its drawing, not just its state. The value survives the
+// rebuild: what was in the old control goes into the new one. The words after the control that
+// outlive a rebuild (`told`, `beside`, the unit and the word for zero) give way to nothing: the
+// control column holds them and the control together, and a text field gives way to its words
+// instead.
 template <typename T>
 void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
-    // The words that outlive a rebuild (`told`, `beside`) leave the old row first: a node has one
-    // parent.
+    // The nodes that outlive a rebuild leave their old parents first, each its own: a node has one
+    // parent, and during an event the root keeps a removed parent alive, so a node one level deeper
+    // would still belong to it.
+    if (titled) titled->children().clear();
+    if (control) control->children().clear();
     if (row) row->children().clear();
 
-    row = std::make_shared<talcite::ui::Row>(2);
+    row = std::make_shared<talcite::ui::Row>();
     tick.reset();
     field.reset();
     select.reset();
     chooser.reset();
 
-    row->children().add(std::make_shared<talcite::ui::Span>(label));
+    if (!margin) margin = std::make_shared<Margin>();
+
+    if (!title) {
+        title = std::make_shared<talcite::ui::Span>(label);
+        title->wrapped(true);
+    }
+
+    title->role(shining ? "twa.setting.label.focus" : "talcite.normal");
+
+    // The label column wraps a long label rather than giving it more room, so it is as high as the
+    // lines the label takes.
+    titled = std::make_shared<talcite::ui::Box>([words = title](talcite::ui::Size room) {
+        return talcite::ui::Size{labels_wide, words->wants({labels_wide, room.high}).high};
+    });
+
+    titled->children().add(title);
+
+    control = std::make_shared<talcite::ui::Row>(1);
 
     if constexpr (std::is_same_v<T, bool>) {
         tick = std::make_shared<talcite::ui::Tick>(std::string{});
-        row->children().add(tick);
+        control->children().add(tick);
     } else if constexpr (std::is_same_v<T, int>) {
-        field = std::make_shared<talcite::ui::Field>(digits);
+        field = std::make_shared<talcite::ui::Field>(numbers_wide);
+        field->justify(talcite::ui::Justify::right);
 
         const bool negative = range.has_value() && range->first < 0;
 
@@ -245,66 +349,70 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
             return (one >= U'0' && one <= U'9') || (negative && one == U'-');
         });
 
-        row->children().add(field);
-    } else if constexpr (std::is_same_v<T, Words>) {
-        // A word list is wide, and next to a long label it would take the place of the mark after
-        // it: the row hands its children what is left in turn. The field gives way instead, keeping
-        // the gap and the mark their three cells, and shows the start of the list (`shown`). The
-        // chooser of a list with labels gives way the same, but is as wide as a selection at most,
-        // so its mark stands in the column of theirs.
-        const int most = labels.empty() ? wordy : letters;
-        const auto sized = std::make_shared<talcite::ui::Box>(
-            [most](talcite::ui::Size room) { return talcite::ui::Size{std::clamp(room.wide - 3, 1, most), 1}; });
+        if (!measure) measure = std::make_shared<talcite::ui::Span>(std::string{});
 
-        if (!labels.empty()) {
-            chooser = std::make_shared<Chooser>();
-            sized->children().add(chooser);
-        } else {
-            field = std::make_shared<talcite::ui::Field>(wordy);
-            sized->children().add(field);
+        if (!naught) {
+            naught = std::make_shared<talcite::ui::Span>(std::string{});
+            naught->role("twa.setting.plain");
         }
 
-        row->children().add(sized);
+        control->children().add(field);
+        control->children().add(measure);
+        control->children().add(naught);
+    } else if constexpr (std::is_same_v<T, Words>) {
+        chooser = std::make_shared<Chooser>();
+
+        const auto sized = std::make_shared<talcite::ui::Box>(talcite::ui::Size{controls_wide, 1});
+
+        sized->children().add(chooser);
+        control->children().add(sized);
     } else {
         if (options.empty()) {
-            field = std::make_shared<talcite::ui::Field>(letters);
+            field = std::make_shared<talcite::ui::Field>(controls_wide);
             field->concealed(told != nullptr);
 
-            // The field gives way to the word beside it (`aside`), keeping the gap and the mark their
-            // three cells; without the word (an empty span opens no gap) it is as wide as a field
-            // always was. The word changes without a rebuild, so typing keeps the focus.
             if (!beside) {
                 beside = std::make_shared<talcite::ui::Span>(std::string{});
                 beside->role("twa.setting.plain");
             }
 
-            const auto sized = std::make_shared<talcite::ui::Box>([word = beside](talcite::ui::Size room) {
-                const int taken = talcite::measured(word->text()).wide;
+            // The field gives way to the words after it (the stored state of a key, the key behind
+            // "auto"), keeping a cell between them; without words (an empty span opens no gap) it
+            // fills the column. The words change without a rebuild, so typing keeps the focus.
+            const auto sized = std::make_shared<talcite::ui::Box>([words = beside, state = told](talcite::ui::Size) {
+                int taken = talcite::measured(words->text()).wide;
 
-                return talcite::ui::Size{std::clamp(room.wide - 3 - taken - (taken > 0 ? 2 : 0), 1, letters), 1};
+                if (state) taken += talcite::measured(state->text()).wide + (taken > 0 ? 1 : 0);
+
+                return talcite::ui::Size{std::max(controls_wide - taken - (taken > 0 ? 1 : 0), 1), 1};
             });
 
             sized->children().add(field);
-            row->children().add(sized);
+            control->children().add(sized);
+
+            if (told) control->children().add(told);
+
+            control->children().add(beside);
         } else {
-            // The selection is as wide as a text field rather than its longest entry, so the
-            // controls of a page stand in one even column with the drop-down mark in one place.
+            // The selection is as wide as the column rather than its longest entry, so the controls
+            // of every page stand in one even column with the drop-down mark in one place.
             select = std::make_shared<talcite::ui::Select>(labels.empty() ? options : labels);
 
-            const auto sized = std::make_shared<talcite::ui::Box>(talcite::ui::Size{letters, 1});
+            const auto sized = std::make_shared<talcite::ui::Box>(talcite::ui::Size{controls_wide, 1});
 
             sized->children().add(select);
-            row->children().add(sized);
+            control->children().add(sized);
         }
     }
 
-    mark = std::make_shared<talcite::ui::Span>(std::string{});
-    mark->role("twa.setting.plain");
-    row->children().add(mark);
+    const auto controlled = std::make_shared<talcite::ui::Box>(talcite::ui::Size{controls_wide, 1});
 
-    if (told) row->children().add(told);
+    controlled->children().add(control);
 
-    if (beside) row->children().add(beside);
+    row->children().add(margin);
+    row->children().add(titled);
+    row->children().add(std::make_shared<talcite::ui::Box>(talcite::ui::Size{controls_gap, 1}));
+    row->children().add(controlled);
 
     owner.children().clear();
     owner.children().add(row);
@@ -312,10 +420,11 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
     shown(given);
 }
 
-// The window of a list with labels, above the page: every word of the dictionary, the chosen ones
-// first in their order, then the rest in the dictionary's order. OK puts the window's answer into
-// the setting, which notifies as any change from the program does; Cancel leaves it alone. The
-// window holds the setting weakly, since the page may be rebuilt while it is open.
+// The window of a list, above the page: the chosen words first in their order, then the rest of the
+// dictionary in its order; a list without a dictionary opens the window open, so a word can be
+// typed into it. OK puts the window's answer into the setting, which notifies as any change from
+// the program does; Cancel leaves it alone. The window holds the setting weakly, since the page may
+// be rebuilt while it is open.
 template <typename T>
 void Setting<T>::Held::picking(Setting<T>& owner) {
     if constexpr (std::is_same_v<T, Words>) {
@@ -323,15 +432,13 @@ void Setting<T>::Held::picking(Setting<T>& owner) {
 
         std::vector<Pick> picks;
 
-        for (const std::string& one : now) picks.push_back(Pick{one, named({one}), true});
+        for (const std::string& one : now) picks.push_back(Pick{one, named({one}).front(), true});
 
         for (std::size_t at = 0; at < options.size(); ++at)
             if (std::find(now.begin(), now.end(), options[at]) == now.end())
                 picks.push_back(Pick{options[at], at < labels.size() ? labels[at] : options[at], false});
 
-        // The label comes padded to the column of the page; the title of the window does not need
-        // the spaces.
-        const std::shared_ptr<Picker> window = picked_over(owner, trimmed(label), std::move(picks));
+        const std::shared_ptr<Picker> window = picked_over(owner, label, std::move(picks), options.empty());
 
         if (!window) return;
 
@@ -390,7 +497,7 @@ Setting<T>::Setting(const Settings& from, std::string label, std::vector<std::st
         return false;
     }));
 
-    // The chooser of a list with labels asks for its window; any other pick may be a change.
+    // The chooser of a list asks for its window; any other pick may be a change.
     keep(on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent& what) {
         if (kept_->chooser && what.target() == kept_->chooser.get()) {
             kept_->picking(*this);
@@ -418,10 +525,10 @@ void Setting<T>::options(std::vector<std::string> given) {
 // value ("16"). Without labels the list shows the values. A current value missing from the list is
 // added to it, so the user sees what is set, for example a skin whose file is gone.
 //
-// For a list of words the values form a dictionary, not a choice: `value()` drops words outside
-// it, so a typo in a column name does not reach the file. Without labels the field stays a field;
-// with them the list is chosen in a window, under the labels. The current value is not added to the
-// dictionary: the dictionary says what the panel knows.
+// For a list of words the values form a dictionary, not a choice: `value()` drops words outside it,
+// so a typo in a column name does not reach the file, and the window offers the words under their
+// labels. The current value is not added to the dictionary: the dictionary says what the panel
+// knows.
 template <typename T>
 void Setting<T>::options(std::vector<std::string> given, std::vector<std::string> labels) {
     if constexpr (std::is_same_v<T, Words>) {
@@ -458,8 +565,8 @@ void Setting<T>::options(std::vector<std::string> given, std::vector<std::string
     }
 }
 
-// Limits a number setting to `least`..`most` (swapped when given the other way round) and clamps the
-// current value into it. On any other type it is a programming error.
+// Limits a number setting to `least`..`most` (swapped when given the other way round) and clamps
+// the current value into it. On any other type it is a programming error.
 template <typename T>
 void Setting<T>::range(int least, int most) {
     if constexpr (!std::is_same_v<T, int>) {
@@ -479,8 +586,37 @@ void Setting<T>::range(int least, int most) {
     }
 }
 
-// A concealed setting, such as a service key: the field draws dots instead of characters. Only for a
-// text setting without a list of values, since a choice has nothing to hide: all its values are
+// The unit of a number setting, by its key under settings.unit in `Lang` ("ms", "days"): it stands
+// after the field in the form the value takes, and in the hint line after the range and the
+// built-in value. On any other type it is a programming error.
+template <typename T>
+void Setting<T>::unit(std::string key) {
+    if constexpr (!std::is_same_v<T, int>) {
+        (void)key;
+
+        throw std::logic_error{"Only a number setting takes a unit."};
+    } else {
+        kept_->unit = std::move(key);
+        kept_->worded(value());
+    }
+}
+
+// What zero means for a number setting where it is no amount, such as "no limit": the word stands
+// after the unit while the value is zero. On any other type it is a programming error.
+template <typename T>
+void Setting<T>::zero(std::string meaning) {
+    if constexpr (!std::is_same_v<T, int>) {
+        (void)meaning;
+
+        throw std::logic_error{"Only a number setting has a zero."};
+    } else {
+        kept_->zero = std::move(meaning);
+        kept_->worded(value());
+    }
+}
+
+// A concealed setting, such as a service key: the field draws dots instead of characters. Only for
+// a text setting without a list of values, since a choice has nothing to hide: all its values are
 // visible in the list.
 template <typename T>
 void Setting<T>::concealed(bool on) {
@@ -505,7 +641,7 @@ void Setting<T>::concealed(bool on) {
 }
 
 // The dots say nothing when the field is empty, and the eye cannot tell a key from a typo, so a
-// concealed setting says next to the field whether the settings hold a value. It speaks of what is
+// concealed setting says after the field whether the settings hold a value. It speaks of what is
 // stored, not of the draft: until OK the stored key is what the program uses.
 template <typename T>
 void Setting<T>::stated() {
@@ -515,9 +651,9 @@ void Setting<T>::stated() {
 }
 
 // Marks the row with an exclamation mark, for a value the window warns about (keys that cannot be
-// read or that another action takes); the window says why in its hint line. The mark takes the place
-// of the asterisk, since a warning matters more than a changed value, and survives a rebuild of the
-// row.
+// read or that another action takes); the window says why in its hint line. The mark takes the
+// place of the dot, since a warning matters more than a changed value, and survives a rebuild of
+// the row.
 template <typename T>
 void Setting<T>::flagged(bool on) {
     kept_->flagged = on;
@@ -525,7 +661,7 @@ void Setting<T>::flagged(bool on) {
     hinted();
 }
 
-// A word after the mark that tells what the value stands for, such as the key behind "auto" on the
+// A word after the field that tells what the value stands for, such as the key behind "auto" on the
 // keys page; an empty word takes it away. Only a text field has the place for it.
 template <typename T>
 void Setting<T>::aside(std::string text) {
@@ -550,8 +686,8 @@ T Setting<T>::value() const {
     return kept_->read();
 }
 
-// Sets the value from the program (clamped to the range for a number), updates the asterisk and
-// sends `SettingEvent`.
+// Sets the value from the program (clamped to the range for a number), updates the margin and sends
+// `SettingEvent`.
 template <typename T>
 void Setting<T>::value(T given) {
     if constexpr (std::is_same_v<T, int>) {
@@ -585,8 +721,8 @@ void Setting<T>::restore() {
 }
 
 // The file holds only departures from the defaults: a value equal to the built-in one removes the
-// entry instead of writing it. Otherwise every opening of the options window would freeze the default
-// values into the file, which is exactly what the store's two layers guard against.
+// entry instead of writing it. Otherwise every opening of the options window would freeze the
+// default values into the file, which is exactly what the store's two layers guard against.
 template <typename T>
 void Setting<T>::apply(Settings& into) const {
     if (differs()) into.set(Store::Road{kept_->roaded()}, value());
@@ -629,43 +765,59 @@ void Setting<T>::focus() {
     else if (kept_->field) kept_->field->focus();
 }
 
-// The built-in value to show, or empty when the value matches it. For a choice or a list with
-// labels it is given by its labels, as in the list ("16 colors", not "16"); a value without a label
-// stands for itself.
+// The built-in value to show, or empty when the value matches it. For a choice or a list it is
+// given by its labels, as in the list ("16 colors", not "16"); a value without a label stands for
+// itself. A number comes with its unit ("750 ms").
 template <typename T>
 std::string Setting<T>::fallback() const {
     if (!differs()) return {};
 
-    std::string said = spelled(plain());
+    if constexpr (std::is_same_v<T, int>) {
+        return amounted(plain(), kept_->unit);
+    } else if constexpr (std::is_same_v<T, Words>) {
+        return joined(kept_->named(plain()));
+    } else {
+        std::string said = spelled(plain());
 
-    if constexpr (std::is_same_v<T, Words>) {
-        if (!kept_->labels.empty()) said = kept_->named(plain());
+        if constexpr (std::is_same_v<T, std::string>) {
+            const auto found = std::find(kept_->options.begin(), kept_->options.end(), plain());
+
+            if (found != kept_->options.end() && kept_->labels.size() == kept_->options.size())
+                said = kept_->labels[static_cast<std::size_t>(found - kept_->options.begin())];
+        }
+
+        return said;
     }
-
-    if constexpr (std::is_same_v<T, std::string>) {
-        const auto found = std::find(kept_->options.begin(), kept_->options.end(), plain());
-
-        if (found != kept_->options.end() && kept_->labels.size() == kept_->options.size())
-            said = kept_->labels[static_cast<std::size_t>(found - kept_->options.begin())];
-    }
-
-    return said;
 }
 
-// Shows the asterisk after the control when the value differs from the built-in one, or the
-// exclamation mark of a warning in its place (`flagged`). The built-in value itself is shown in the
-// window's hint line for the focused setting, since the setting's row has no room for it.
+// The range of a number, with its unit, for the hint line: "from 0 to 5000 ms". Nothing for a
+// number without a range or a setting of another type.
+template <typename T>
+std::string Setting<T>::scope() const {
+    if constexpr (std::is_same_v<T, int>) {
+        if (!kept_->range.has_value()) return {};
+
+        return filled(Lang::instance().get("settings", "range"),
+                      {std::to_string(kept_->range->first), amounted(kept_->range->second, kept_->unit)});
+    } else {
+        return {};
+    }
+}
+
+// Lights the label while the control has the focus, so the eye finds the row the hint line speaks
+// of.
+template <typename T>
+void Setting<T>::lit(bool on) {
+    kept_->shining = on;
+    kept_->title->role(on ? "twa.setting.label.focus" : "talcite.normal");
+}
+
+// Puts the right mark in the margin: the exclamation mark of a warning (`flagged`), the dot of a
+// value other than the built-in one, or nothing. The built-in value itself is shown in the window's
+// hint line for the focused setting, since the setting's row has no room for it.
 template <typename T>
 void Setting<T>::hinted() {
-    if (kept_->flagged) {
-        kept_->mark->text("!");
-        kept_->mark->role("twa.state.clashing");
-
-        return;
-    }
-
-    kept_->mark->text(differs() ? std::string{"*"} : std::string{});
-    kept_->mark->role("twa.setting.plain");
+    kept_->margin->marked(kept_->flagged ? Marked::warned : differs() ? Marked::changed : Marked::none);
 }
 
 // A change from the control: a value other than the last known one is announced with
@@ -677,12 +829,52 @@ void Setting<T>::noted() {
     if (now == kept_->last) return;
 
     kept_->last = now;
+    kept_->worded(now);
 
     hinted();
 
     SettingEvent one;
 
     (void)trigger(one);
+}
+
+// A heading between groups of settings on a page: its text in the label column, in a color of its
+// own, and a thin line from it to the end of the control column.
+Heading::Heading(std::string text) : text_(std::move(text)) { role("twa.setting.heading"); }
+
+// A heading is no setting: nothing to write.
+void Heading::apply(Settings&) const {}
+
+// Nor anything to bring back.
+void Heading::revert(const Settings&) {}
+
+// One row as wide as the room.
+talcite::ui::Size Heading::wants(talcite::ui::Size room) const { return {room.wide, std::min(1, room.high)}; }
+
+// No children: the heading paints itself.
+int Heading::capacity() const { return 0; }
+
+// The text after the margin, then the line in the role of a rule, up to the end of the grid of the
+// settings or of the room, whichever is nearer.
+talcite::View Heading::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    talcite::View made{seen.size};
+
+    made.clear({{0, 0}, seen.size});
+
+    if (given.wide <= 0 || given.high <= 0) return made;
+
+    const talcite::ui::Skin& how = skin();
+    const int end = std::min(given.wide, settings_wide);
+    const int after = 1 + talcite::measured(text_).wide + 1;
+
+    made.put({1 - seen.at.x, -seen.at.y}, text_, how.style(role()));
+
+    const talcite::Style rule = how.style("twa.setting.rule");
+    const char32_t across = how.lines(talcite::ui::Border::thin).across;
+
+    for (int x = after; x < end; ++x) made.put({x - seen.at.x, -seen.at.y}, across, rule);
+
+    return made;
 }
 
 template class Setting<bool>;

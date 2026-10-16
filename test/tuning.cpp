@@ -11,6 +11,7 @@
 #include "talcite/view.hpp"
 #include "twa/event.hpp"
 #include "twa/settings.hpp"
+#include "twa/skins.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"
@@ -22,13 +23,16 @@ using twa::ui::SettingEvent;
 namespace {
 
 // A root that counts notifications: the event goes up the tree and the window (here the root)
-// catches it without knowing the node, just as the options form does.
+// catches it without knowing the node, just as the options form does. It wears the built-in skin of
+// twa, whose glyphs the row draws, on a terminal without Unicode.
 struct Sheet : talcite::ui::Root {
     std::vector<const talcite::ui::Handler*> heard;
     twa::ui::Hooks hooks;
 
     // Records the sender of every `SettingEvent` that reaches the root.
     Sheet() {
+        skin(twa::skins::plain());
+
         hooks.push_back(on<SettingEvent>([this](SettingEvent& what) {
             heard.push_back(what.target());
 
@@ -89,9 +93,9 @@ TRIAL("Setting: a path shorter than a section and a key is a programmer's mistak
 
 // --- Row -----------------------------------------------------------------------------------------
 
-// The label, the control, and an asterisk that appears only when the value differs from the
-// built-in one; `fallback` gives the built-in value (empty when the value is the built-in one), and
-// the window's hint line shows it.
+// The mark in the margin, the label and the control; the mark (a dot, an asterisk without Unicode)
+// appears only when the value differs from the built-in one; `fallback` gives the built-in value
+// (empty when the value is the built-in one), and the window's hint line shows it.
 TRIAL("Setting: the row shows an asterisk only when the value differs") {
     twa::Settings settings;
 
@@ -264,11 +268,11 @@ TRIAL("Setting: a number keeps to its range, and a letter does not enter the fie
 
 // --- Word list -----------------------------------------------------------------------------------
 
-// A word list is a field with comma-separated words, as on an item card: spaces mean nothing and
-// empty words drop out. The list of values is a vocabulary, not a choice: the field stays a field,
-// and a word outside the vocabulary does not come out of `value()`; without a vocabulary anything
-// passes. The built-in value in the built-in column (`fallback`) is comma-separated too.
-TRIAL("Setting: a word list is a comma-separated field, and the vocabulary rejects unknown words") {
+// A word list shows its words, as many as fit and the count of the rest, and is chosen in a window
+// (picking.cpp). The list of values is a vocabulary, not a choice: a word outside it does not come
+// out of `value()`; without a vocabulary anything passes. The built-in value (`fallback`) is
+// comma-separated.
+TRIAL("Setting: a word list shows the words that fit, and the vocabulary rejects unknown words") {
     twa::Settings settings;
 
     Sheet top;
@@ -286,40 +290,26 @@ TRIAL("Setting: a word list is a comma-separated field, and the vocabulary rejec
     same(columns->fallback(), std::string{});
     same(columns->value(), (Words{"name", "size", "written"}));
 
-    columns->value(Words{"name", "title"});
+    columns->value(Words{"name", "title", "year", "sise", "written", "size"});
 
     shown = read(top.render({{0, 0}, {80, 1}}), 0);
 
-    ought(shown.find("name, title ") != std::string::npos);
+    ought(shown.find("name, title, year +3") != std::string::npos);
     ought(shown.find('*') != std::string::npos);
     same(columns->fallback(), std::string{"name, size, written"});
     ought(columns->differs());
 
-    // From the keyboard: spaces and empty words do not count; without a vocabulary a foreign word
-    // passes.
-    columns->focus();
-    pressed(top, talcite::ui::Code::end);
-    typed(top, " ,  year,,");
+    // Without a vocabulary a foreign word passes; with one the typo drops out and the rest stays.
+    same(columns->value().size(), std::size_t{6});
 
-    same(columns->value(), (Words{"name", "title", "year"}));
-
-    typed(top, ", sise");
-
-    same(columns->value(), (Words{"name", "title", "year", "sise"}));
-
-    // With a vocabulary the typo drops out, the rest stays, and the field still shows what was typed.
     columns->options({"name", "size", "written", "title", "year"});
 
-    same(columns->value(), (Words{"name", "title", "year"}));
-
-    shown = read(top.render({{0, 0}, {80, 1}}), 0);
-
-    ought(shown.find("sise") == std::string::npos || shown.find("name, title, year") != std::string::npos);
+    same(columns->value(), (Words{"name", "title", "year", "written", "size"}));
 
     // Saving: the vector goes into the store; Ctrl+D goes back to the built-in value.
     columns->apply(settings);
 
-    same(settings.get<Words>("panel", "columns"), (Words{"name", "title", "year"}));
+    same(settings.get<Words>("panel", "columns"), (Words{"name", "title", "year", "written", "size"}));
 
     columns->focus();
     pressed(top, U'd', talcite::ui::Mods{.ctrl = true});
@@ -333,6 +323,149 @@ TRIAL("Setting: a word list is a comma-separated field, and the vocabulary rejec
 
     // A range on a list is a programmer's mistake.
     threw(columns->range(0, 1));
+}
+
+// --- Grid ----------------------------------------------------------------------------------------
+
+// Every row stands in the grid of the settings: the margin, the label in its column, the gap, and
+// the control in its column. A label longer than its column wraps inside it, and the control stands
+// by its first line, in the same place as beside a short label.
+TRIAL("Setting: a long label wraps in its column, and the control keeps its place") {
+    twa::Settings settings;
+
+    Sheet top;
+
+    const auto short_one = std::make_shared<Setting<bool>>(settings, "Hidden", std::vector<std::string>{"panel", "hidden"});
+    const auto long_one = std::make_shared<Setting<bool>>(settings, "Executables first in every panel of the program",
+                                                          std::vector<std::string>{"panel", "runnable"});
+
+    top.children().add(short_one);
+
+    const View first = top.render({{0, 0}, {60, 3}});
+
+    top.children().clear();
+    top.children().add(long_one);
+
+    const View second = top.render({{0, 0}, {60, 3}});
+
+    const int control = 1 + twa::ui::labels_wide + twa::ui::controls_gap;
+
+    same(read(first, 0).find("Hidden"), std::size_t{1});
+    same(read(first, 0).find("[ ]"), static_cast<std::size_t>(control));
+    same(read(second, 0).find("[ ]"), static_cast<std::size_t>(control));
+    ought(read(second, 0).find("Executables first") == 1);
+    ought(!read(second, 1).empty());
+    ought(read(second, 1).find("[ ]") == std::string::npos);
+}
+
+// A number stands at the right edge of its field, as numbers stand, with one cell for the cursor;
+// its unit follows the field in the form the value takes, and a zero that means no limit says so
+// after it. The hint line gets the range with the unit (`scope`) and the built-in value with it.
+TRIAL("Setting: a number stands at the right of its field, with its unit and what zero means") {
+    twa::Settings settings;
+
+    Sheet top;
+
+    const auto largest = std::make_shared<Setting<int>>(settings, "Largest file", std::vector<std::string>{"share", "largest"});
+
+    largest->range(0, 100000);
+    largest->unit("gb");
+    largest->zero("no limit");
+
+    top.children().add(largest);
+
+    const int control = 1 + twa::ui::labels_wide + twa::ui::controls_gap;
+
+    std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
+
+    same(shown.find("0  GB no limit"), static_cast<std::size_t>(control + twa::ui::numbers_wide - 2));
+    same(largest->scope(), std::string{"from 0 to 100000 GB"});
+    same(largest->fallback(), std::string{});
+
+    largest->value(30);
+
+    shown = read(top.render({{0, 0}, {60, 1}}), 0);
+
+    ought(shown.find("30  GB") != std::string::npos);
+    ought(shown.find("no limit") == std::string::npos);
+    same(largest->fallback(), std::string{"0 GB"});
+
+    // A unit with forms of its own takes the one its count wants.
+    const auto days = std::make_shared<Setting<int>>(settings, "Keep in the trash", std::vector<std::string>{"shelf", "trash_days"});
+
+    days->range(0, 3650);
+    days->unit("days");
+    days->value(1);
+
+    top.children().clear();
+    top.children().add(days);
+
+    ought(read(top.render({{0, 0}, {60, 1}}), 0).find("1  day") != std::string::npos);
+    same(days->scope(), std::string{"from 0 to 3650 days"});
+
+    // A unit or a zero on a setting that is no number is a programmer's mistake.
+    Setting<bool> flag{settings, "x", std::vector<std::string>{"panel", "hidden"}};
+
+    threw(flag.unit("ms"));
+    threw(flag.zero("never"));
+}
+
+// A row rebuilt while an event runs, as Cancel rebuilds a choice that gets its stored value back:
+// the root keeps the removed parts alive until the event ends, and the words that outlive the
+// rebuild leave them first, so they join the new row.
+TRIAL("Setting: a row rebuilt during an event keeps its unit and its label") {
+    twa::Settings settings;
+
+    Sheet top;
+
+    const auto guard = std::make_shared<Setting<int>>(settings, "Ignore keys for", std::vector<std::string>{"panel", "guard"});
+
+    guard->range(0, 5000);
+    guard->unit("ms");
+
+    top.children().add(guard);
+    (void)top.render({{0, 0}, {60, 1}});
+
+    int rebuilt = 0;
+
+    twa::ui::Hooks hooks;
+
+    hooks.push_back(top.on<talcite::ui::KeyEvent>([&guard, &rebuilt](talcite::ui::KeyEvent&) {
+        guard->range(0, 4000);
+        guard->range(0, 5000);
+        ++rebuilt;
+
+        return true;
+    }));
+
+    ought(pressed(top, U'x'));
+    same(rebuilt, 1);
+
+    const std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
+
+    ought(shown.find("Ignore keys for") != std::string::npos);
+    ought(shown.find("750  ms") != std::string::npos);
+}
+
+// The label of the focused setting is lit, so the eye finds the row the hint line speaks of.
+TRIAL("Setting: a lit label stands out, and goes back when the focus leaves") {
+    twa::Settings settings;
+
+    Sheet top;
+
+    const auto one = std::make_shared<Setting<bool>>(settings, "Hidden", std::vector<std::string>{"panel", "hidden"});
+
+    top.children().add(one);
+
+    ought(!top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
+
+    one->lit(true);
+
+    ought(top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
+
+    one->lit(false);
+
+    ought(!top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
 }
 
 // --- Restoring and saving ------------------------------------------------------------------------

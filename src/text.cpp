@@ -5,6 +5,9 @@
 #include <system_error>
 #include <utility>
 
+#include "talcite/encoding.hpp"
+#include "talcite/view.hpp"
+
 namespace twa {
 
 // Lowercases ASCII letters only. That is what MC knows without help from the locale, and all that
@@ -97,6 +100,55 @@ std::optional<std::chrono::year_month_day> undated(std::string_view given) {
     if (!made.ok()) return std::nullopt;
 
     return made;
+}
+
+// The text cut to `room` cells with the given ellipsis mark at the end, when it does not fit; the
+// cut falls between whole characters as the screen shows them, never inside one.
+std::string cut_to(const std::string& text, int room, char32_t mark) {
+    if (room <= 0) return {};
+
+    if (talcite::measured(text).wide <= room) return text;
+
+    std::string made;
+    int wide = 0;
+
+    for (std::size_t at = 0; at < text.size();) {
+        const std::size_t from = at;
+
+        at = talcite::cluster_after(text, at);
+
+        const int cells = talcite::width(std::string_view{text}.substr(from, at - from));
+
+        if (wide + cells > room - 1) break;
+
+        made.append(text, from, at - from);
+        wide += cells;
+    }
+
+    return made + talcite::utf8::encode(mark);
+}
+
+// The text cut from its start to `room` cells, the ellipsis mark first, when it does not fit: the
+// end stays, as for a path, whose last parts tell it apart. The cut falls between whole characters.
+std::string cut_before(const std::string& text, int room, char32_t mark) {
+    if (room <= 0) return {};
+
+    if (talcite::measured(text).wide <= room) return text;
+
+    std::size_t from = text.size();
+    int wide = 0;
+
+    while (from > 0) {
+        const std::size_t at = talcite::cluster_before(text, from);
+        const int cells = talcite::width(std::string_view{text}.substr(at, from - at));
+
+        if (wide + cells > room - 1) break;
+
+        from = at;
+        wide += cells;
+    }
+
+    return talcite::utf8::encode(mark) + text.substr(from);
 }
 
 }

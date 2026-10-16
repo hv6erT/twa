@@ -86,7 +86,8 @@ public:
         return talcite::ready(Stock(state_));
     }
 
-    // A build: reports the download of the first of three parts, half done, and waits for the trial.
+    // A build: reports the download of the first of three parts, half done, and waits for the
+    // trial.
     [[nodiscard]] talcite::Promise<Stock> restocked(Tongue, std::shared_ptr<Stocking> progress) override {
         progress->stepped(Stocking::Step::fetching, 1, 3);
         progress->shared(0.5);
@@ -206,6 +207,8 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
 std::string spoken(talcite::ui::Node& under, const std::string& start) {
     if (auto* mine = dynamic_cast<talcite::ui::Span*>(&under); mine != nullptr && mine->text().starts_with(start)) return mine->text();
 
+    if (auto* mine = dynamic_cast<twa::ui::Heading*>(&under); mine != nullptr && mine->text().starts_with(start)) return mine->text();
+
     for (std::size_t at = 0; at < under.children().many(); ++at)
         if (std::string found = spoken(*under.children()[at], start); !found.empty()) return found;
 
@@ -276,9 +279,9 @@ private:
 }
 
 // The Metadata page shows each local base with one button: Download while there is none, Refresh
-// once there is one (with its date, its size and its region, and the advice to refresh an old one),
-// and Stop with the progress while it is being built. The button closes the window as after OK and
-// names the source. Without a source that keeps a base, the part is not there at all.
+// once there is one (with its date, its size and its region, and under it the advice to refresh an
+// old one), and Stop with the progress while it is being built. The button closes the window as
+// after OK and names the source. Without a source that keeps a base, the part is not there at all.
 TRIAL("Options: the Metadata page shows the local bases and their buttons") {
     twa::Settings settings;
 
@@ -304,9 +307,8 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
     {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb", Stock{day(2026, 1, 2), 123, "PL"}}}, restocks};
 
-        same(spoken(*shown.window, "IMDb:"),
-             std::string{"IMDb: base of 2026-01-02 · 123 films and series · local titles: PL. The base is over 30 days old; a refresh is "
-                         "advised."});
+        same(spoken(*shown.window, "IMDb:"), std::string{"IMDb: base of 2026-01-02 · 123 films and series · local titles: PL"});
+        same(spoken(*shown.window, "The base"), std::string{"The base is over 30 days old; a refresh is advised."});
         ought(button(*shown.window, "Refresh") != nullptr);
     }
 
@@ -454,10 +456,11 @@ TRIAL("Screen: a local base is built in the background, with its progress in the
     same(source->asked, 3);
 }
 
-// The tray at the right end of the hint line: its parts stand side by side from the right, two cells
-// apart; a part with nothing to say takes no room, and on a narrow row the leftmost part gives way.
-// The options window opens at once, without waiting for the pool: the state of a base still being
-// read says so, and its button waits; once the state comes, the page shows it and the button works.
+// The tray at the right end of the hint line: its parts stand side by side from the right, two
+// cells apart; a part with nothing to say takes no room, and on a narrow row the leftmost part
+// gives way. The options window opens at once, without waiting for the pool: the state of a base
+// still being read says so, and its button waits; once the state comes, the page shows it and the
+// button works.
 TRIAL("Options: the window opens before the state of the base is read") {
     twa::Settings settings;
 

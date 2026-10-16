@@ -31,6 +31,52 @@
         "background": "black"
       }
     },
+    "twa.setting.label.focus": {
+      "rgb": {
+        "foreground": "#a9b1d6",
+        "background": "#1a1b26",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.setting.heading": {
+      "rgb": {
+        "foreground": "#7aa2f7",
+        "background": "#1a1b26",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.setting.rule": {
+      "rgb": {
+        "foreground": "#a9b1d6",
+        "background": "#1a1b26"
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black"
+      }
+    },
+    "twa.setting.changed": {
+      "rgb": {
+        "foreground": "#e0af68",
+        "background": "#1a1b26",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      }
+    },
     "twa.panel": {
       "rgb": {
         "foreground": "#a9b1d6",

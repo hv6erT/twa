@@ -743,7 +743,7 @@
     "turn": "Změna hodnoty výběru",
     "keyed": "  Na stránce Zkratky jsou alternativy za čárkou, dvě klávesy jedné zkratky za mezerou (Ctrl+X X); auto vezme klávesu jazyka a prázdné pole nechá akci jen v nabídce.",
     "restore": "Obnovení výchozí hodnoty nastavení",
-    "picks": "Na seznamu názvů (sloupce, zdroje): otevře jeho okno",
+    "picks": "Na seznamu (sloupce, zdroje, blokované soubory): otevře jeho okno",
     "moves": "V tom okně: posune položku; mezerník ji zapne nebo vypne",
     "unsift": "Vymazání pole Hledat, potom zavření",
     "sharing": "Sdílení",
@@ -810,13 +810,37 @@
       "off": "vyp"
     },
     "title": "Nastavení",
-    "find": "Hledat:",
+    "find": "Hledat…",
     "hint": "Ctrl+D obnoví výchozí",
     "secret": {
       "stored": "uložen",
       "missing": "chybí"
     },
     "reverts": "Ctrl+D obnoví výchozí: {}",
+    "range": "od {} do {}",
+    "unlimited": "bez omezení",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "few": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "few": "MB",
+        "other": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "few": "GB",
+        "other": "GB"
+      },
+      "days": {
+        "one": "den",
+        "few": "dny",
+        "other": "dní"
+      }
+    },
     "unread": "Tyto klávesy nelze přečíst: {}",
     "kept": "{} chce také „{}“; klávesa zůstává zde",
     "lost": "{} zůstává u „{}“, protože stojí v seznamu výš",
@@ -834,7 +858,7 @@
       "glyphs": "Znaky",
       "pictures": "Obrázky",
       "dropdown": "Rozbalovat nabídky",
-      "about": "Jak program vypadá a mluví: motiv, jazyk, barvy a znaky."
+      "about": "Jak program vypadá a mluví."
     },
     "panel": {
       "title": "Panel",
@@ -850,7 +874,7 @@
       "popups": {
         "title": "Okna, která se objeví sama"
       },
-      "guard": "Nereagují na klávesy (ms)",
+      "guard": "Nereagují na klávesy",
       "about": "Co ukazují panely souborů a v jakém pořadí."
     },
     "editor": {
@@ -858,7 +882,7 @@
       "wrap": "Zalamovat dlouhé řádky",
       "scrollbar": "Zobrazit posuvník",
       "save": "Ukládání souborů",
-      "about": "Jak vestavěný editor zalamuje řádky a ukládá soubory."
+      "about": "Jak editor zalamuje řádky a ukládá soubory."
     },
     "shortcuts": {
       "title": "Zkratky",
@@ -948,16 +972,16 @@
       "add": "Přidat...",
       "edit": "Upravit...",
       "forget": "Zapomenout",
-      "about": "Filmové a hudební knihovny známé programu, každá s vlastní historií na disku, a pod nimi to, jak v knihovně funguje panel."
+      "about": "Známé knihovny a jak v nich funguje panel."
     },
     "shelf": {
       "view": {
         "title": "Co panel ukazuje"
       },
       "confirm_erase": "Potvrzovat mazání",
-      "least_room": "Nechat volné na disku (MB)",
-      "trash_days": "Doba uchování v koši (dny)",
-      "only": "Ukazovat jen rozpoznané položky",
+      "least_room": "Nechat volné na disku",
+      "trash_days": "Ponechat v koši",
+      "only": "Jen rozpoznané",
       "columns": "Sloupce",
       "incoming": {
         "title": "Kopírování a uspořádání"
@@ -973,21 +997,21 @@
       "title": "Metadata",
       "results": "Zobrazených výsledků",
       "pictures": "Plakáty a obaly",
-      "language": "Jazyk",
+      "language": "Jazyk popisů",
       "fallback": "Náhradní jazyk",
       "films": "Zdroje filmů (pořadí)",
       "music": "Zdroje hudby (pořadí)",
       "stocks": "Místní databáze",
-      "about": "Odkud se berou popisy a v jakém jazyce a zda stahovat plakáty a obaly."
+      "about": "Popisy, plakáty a obaly: odkud a v jakém jazyce."
     },
     "keys": {
       "title": "Klíče",
       "tmdb": "TMDB",
-      "about": "Klíče ke službám metadat. Každý uživatel dostane vlastní bezplatný klíč."
+      "about": "Klíče ke službám s popisy; každý dostane vlastní."
     },
     "share": {
       "title": "Sdílení",
-      "about": "Sdílení souborů s jinými počítači: spuštění po přihlášení, co nepřijímat a antivirus.",
+      "about": "Sdílení souborů s jinými počítači.",
       "port": "Port",
       "limit": "Omezení rychlosti (KB/s)",
       "discovery": "Vyhledávací servery",
@@ -997,7 +1021,7 @@
       "incoming": {
         "title": "Příchozí soubory"
       },
-      "largest": "Max. soubor (GB, 0 = bez omezení)"
+      "largest": "Největší soubor"
     },
     "log": {
       "title": "Protokol",
@@ -1612,7 +1636,9 @@
     "state": "Stav v knihovně"
   },
   "picker": {
-    "hint": "Mezerník položku zapíná a vypíná; Ctrl+↑ a Ctrl+↓ ji posouvají."
+    "hint": "Mezerník položku zapíná a vypíná; Ctrl+↑ a Ctrl+↓ ji posouvají.",
+    "open": "Mezerník vzor vypíná a zapíná, vypnuté po OK zmizí; Ctrl+↑ a Ctrl+↓ ho posouvají. Nový napište níže a stiskněte Enter.",
+    "add": "Přidat:"
   },
   "stock": {
     "download": "Stáhnout",

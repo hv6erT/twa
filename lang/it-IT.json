@@ -743,7 +743,7 @@
     "turn": "Cambiare il valore di una scelta",
     "keyed": "  Nella pagina Scorciatoie le alternative vanno dopo una virgola, i due tasti di una scorciatoia dopo uno spazio (Ctrl+X X); auto prende il tasto della lingua, un campo vuoto lascia l'azione solo nel menu.",
     "restore": "Ripristina il valore predefinito dell'impostazione",
-    "picks": "Su un elenco di nomi (colonne, fonti): apre la sua finestra",
+    "picks": "Su un elenco (colonne, fonti, file bloccati): apre la sua finestra",
     "moves": "In quella finestra: sposta la voce; Spazio la attiva o disattiva",
     "unsift": "Svuota Trova, poi chiudi",
     "sharing": "Condivisione",
@@ -810,13 +810,37 @@
       "off": "no"
     },
     "title": "Opzioni",
-    "find": "Trova:",
+    "find": "Trova…",
     "hint": "Ctrl+D ripristina il predefinito",
     "secret": {
       "stored": "salvata",
       "missing": "assente"
     },
     "reverts": "Ctrl+D ripristina il predefinito: {}",
+    "range": "da {} a {}",
+    "unlimited": "illimitato",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "many": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "many": "MB",
+        "other": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "many": "GB",
+        "other": "GB"
+      },
+      "days": {
+        "one": "giorno",
+        "many": "giorni",
+        "other": "giorni"
+      }
+    },
     "unread": "Questi tasti non si possono leggere: {}",
     "kept": "{} è voluto anche da «{}»; il tasto resta qui",
     "lost": "{} resta a «{}», più in alto nell'elenco",
@@ -834,7 +858,7 @@
       "glyphs": "Caratteri",
       "pictures": "Immagini",
       "dropdown": "Apri i menu subito",
-      "about": "Come appare e parla il programma: tema, lingua, colori e caratteri."
+      "about": "Come appare e parla il programma."
     },
     "panel": {
       "title": "Pannello",
@@ -850,15 +874,15 @@
       "popups": {
         "title": "Finestre che si aprono da sole"
       },
-      "guard": "Ignorano i tasti per (ms)",
-      "about": "Cosa mostrano i pannelli dei file e in quale ordine."
+      "guard": "Ignorano i tasti per",
+      "about": "Cosa mostrano i pannelli e in quale ordine."
     },
     "editor": {
       "title": "Editor",
       "wrap": "A capo righe lunghe",
       "scrollbar": "Barra di scorrimento",
       "save": "Salvataggio dei file",
-      "about": "Come l'editor integrato manda a capo le righe e salva i file."
+      "about": "Come l'editor va a capo e salva i file."
     },
     "shortcuts": {
       "title": "Scorciatoie",
@@ -901,7 +925,7 @@
         "path": "Inserire il percorso",
         "older": "Comando precedente",
         "newer": "Comando successivo",
-        "about": "Tasti dei pannelli. F1 spiega come scriverli."
+        "about": "Tasti dei pannelli; come scriverli: F1."
       },
       "editor": {
         "title": "Editor",
@@ -930,7 +954,7 @@
         "close": "Chiudi finestra",
         "help": "Aiuto",
         "pull": "Barra dei menu",
-        "about": "Tasti dell'editor. F1 spiega come scriverli."
+        "about": "Tasti dell'editor; come scriverli: F1."
       },
       "viewer": {
         "title": "Visualizza",
@@ -940,7 +964,7 @@
         "previous": "Fotogramma precedente",
         "next": "Fotogramma successivo",
         "first": "Primo fotogramma",
-        "about": "Tasti del visualizzatore. F1 spiega come scriverli."
+        "about": "Tasti del visualizzatore; come scriverli: F1."
       }
     },
     "libraries": {
@@ -948,16 +972,16 @@
       "add": "Aggiungi...",
       "edit": "Modifica...",
       "forget": "Dimentica",
-      "about": "Le biblioteche di film e di musica note al programma, ognuna con la sua cronologia sul disco, e sotto come funziona il pannello dentro una biblioteca."
+      "about": "Biblioteche note e il pannello al loro interno."
     },
     "shelf": {
       "view": {
         "title": "Cosa mostra il pannello"
       },
       "confirm_erase": "Conferma l'eliminazione",
-      "least_room": "Lascia libero sul disco (MB)",
-      "trash_days": "Tempo nel cestino (giorni)",
-      "only": "Mostra solo voci riconosciute",
+      "least_room": "Lascia libero su disco",
+      "trash_days": "Tieni nel cestino",
+      "only": "Solo riconosciute",
       "columns": "Colonne",
       "incoming": {
         "title": "Copia e riordino"
@@ -973,21 +997,21 @@
       "title": "Metadati",
       "results": "Risultati mostrati",
       "pictures": "Locandine/copertine",
-      "language": "Lingua",
+      "language": "Lingua descrizioni",
       "fallback": "Lingua di riserva",
       "films": "Fonti dei film",
       "music": "Fonti della musica",
       "stocks": "Basi locali",
-      "about": "Da dove vengono le descrizioni e in quale lingua, e se scaricare locandine e copertine."
+      "about": "Descrizioni e immagini: fonti e lingua."
     },
     "keys": {
       "title": "Chiavi",
       "tmdb": "TMDB",
-      "about": "Chiavi dei servizi di metadati. Ogni utente ottiene la propria chiave gratuita."
+      "about": "Chiavi dei servizi di descrizioni, gratuite."
     },
     "share": {
       "title": "Condivisione",
-      "about": "Condividere file con altri computer: avvio all’accesso, cosa non accettare mai e l’antivirus.",
+      "about": "Condividere file con altri computer.",
       "port": "Porta",
       "limit": "Limite di velocità (KB/s)",
       "discovery": "Server di rilevamento",
@@ -997,7 +1021,7 @@
       "incoming": {
         "title": "File in arrivo"
       },
-      "largest": "File max (GB, 0 = nessun limite)"
+      "largest": "File più grande"
     },
     "log": {
       "title": "Registro",
@@ -1612,7 +1636,9 @@
     "state": "Stato nella libreria"
   },
   "picker": {
-    "hint": "Spazio attiva o disattiva una voce; Ctrl+↑ e Ctrl+↓ la spostano."
+    "hint": "Spazio attiva o disattiva una voce; Ctrl+↑ e Ctrl+↓ la spostano.",
+    "open": "Spazio disattiva o attiva un modello, e quelli disattivati spariscono con OK; Ctrl+↑ e Ctrl+↓ lo spostano. Scrivine uno nuovo sotto e premi Invio.",
+    "add": "Aggiungi:"
   },
   "stock": {
     "download": "Scarica",

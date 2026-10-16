@@ -743,7 +743,7 @@
     "turn": "Changer la valeur d’une liste",
     "keyed": "  Sur la page Raccourcis, les variantes suivent une virgule, les deux touches d'un raccourci un espace (Ctrl+X X) ; auto prend la touche de la langue, un champ vide laisse l'action dans le menu seulement.",
     "restore": "Rétablir la valeur par défaut du réglage",
-    "picks": "Sur une liste de noms (colonnes, sources) : ouvre sa fenêtre",
+    "picks": "Sur une liste (colonnes, sources, fichiers refusés) : ouvre sa fenêtre",
     "moves": "Dans cette fenêtre : déplace l’élément ; Espace l’active ou le désactive",
     "unsift": "Vider Chercher, puis fermer",
     "sharing": "Partage",
@@ -810,13 +810,37 @@
       "off": "non"
     },
     "title": "Options",
-    "find": "Chercher :",
+    "find": "Chercher…",
     "hint": "Ctrl+D rétablit la valeur par défaut",
     "secret": {
       "stored": "enregistrée",
       "missing": "absente"
     },
     "reverts": "Ctrl+D rétablit la valeur par défaut : {}",
+    "range": "de {} à {}",
+    "unlimited": "sans limite",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "many": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "Mo",
+        "many": "Mo",
+        "other": "Mo"
+      },
+      "gb": {
+        "one": "Go",
+        "many": "Go",
+        "other": "Go"
+      },
+      "days": {
+        "one": "jour",
+        "many": "jours",
+        "other": "jours"
+      }
+    },
     "unread": "Ces touches sont illisibles : {}",
     "kept": "{} est aussi voulue par « {} » ; la touche reste ici",
     "lost": "{} reste à « {} », plus haut dans la liste",
@@ -834,7 +858,7 @@
       "glyphs": "Caractères",
       "pictures": "Images",
       "dropdown": "Dérouler les menus",
-      "about": "L'aspect et la langue du programme : thème, langue, couleurs et caractères."
+      "about": "L'aspect et la langue du programme."
     },
     "panel": {
       "title": "Panneau",
@@ -850,15 +874,15 @@
       "popups": {
         "title": "Fenêtres qui s’ouvrent d’elles-mêmes"
       },
-      "guard": "Ignorent les touches (ms)",
-      "about": "Ce que montrent les panneaux de fichiers, et dans quel ordre."
+      "guard": "Ignorent les touches",
+      "about": "Ce que montrent les panneaux, et dans quel ordre."
     },
     "editor": {
       "title": "Éditeur",
       "wrap": "Lignes longues coupées",
       "scrollbar": "Barre de défilement",
       "save": "Enregistrement",
-      "about": "Comment l'éditeur intégré coupe les lignes et enregistre les fichiers."
+      "about": "Comment l'éditeur coupe les lignes et enregistre."
     },
     "shortcuts": {
       "title": "Raccourcis",
@@ -901,7 +925,7 @@
         "path": "Insérer le chemin",
         "older": "Commande précédente",
         "newer": "Commande suivante",
-        "about": "Touches des panneaux. F1 explique comment les écrire."
+        "about": "Touches des panneaux. Leur écriture : F1."
       },
       "editor": {
         "title": "Éditeur",
@@ -930,7 +954,7 @@
         "close": "Fermer la fenêtre",
         "help": "Aide",
         "pull": "Barre de menus",
-        "about": "Touches de l'éditeur. F1 explique comment les écrire."
+        "about": "Touches de l'éditeur. Leur écriture : F1."
       },
       "viewer": {
         "title": "Visionneuse",
@@ -940,7 +964,7 @@
         "previous": "Image précédente",
         "next": "Image suivante",
         "first": "Première image",
-        "about": "Touches de la visionneuse. F1 explique comment les écrire."
+        "about": "Touches de la visionneuse. Leur écriture : F1."
       }
     },
     "libraries": {
@@ -948,16 +972,16 @@
       "add": "Ajouter...",
       "edit": "Modifier...",
       "forget": "Oublier",
-      "about": "Les bibliothèques de films et de musique connues du programme, chacune avec son historique sur le disque, et dessous le fonctionnement du panneau dans une bibliothèque."
+      "about": "Les bibliothèques connues et le panneau dedans."
     },
     "shelf": {
       "view": {
         "title": "Ce que montre le panneau"
       },
       "confirm_erase": "Confirmer l'effacement",
-      "least_room": "Laisser libre sur le disque (Mo)",
-      "trash_days": "Durée en corbeille (jours)",
-      "only": "Montrer seulement les reconnus",
+      "least_room": "Espace libre à garder",
+      "trash_days": "Garder en corbeille",
+      "only": "Reconnus seulement",
       "columns": "Colonnes",
       "incoming": {
         "title": "Dépôt et rangement"
@@ -973,21 +997,21 @@
       "title": "Métadonnées",
       "results": "Résultats affichés",
       "pictures": "Affiches/pochettes",
-      "language": "Langue",
+      "language": "Langue de description",
       "fallback": "Langue de secours",
       "films": "Sources des films",
       "music": "Sources de musique",
       "stocks": "Bases locales",
-      "about": "D'où viennent les descriptions, en quelle langue, et si les affiches et les pochettes sont récupérées."
+      "about": "Descriptions et images : sources et langue."
     },
     "keys": {
       "title": "Clés",
       "tmdb": "TMDB",
-      "about": "Clés des services de métadonnées. Chaque utilisateur obtient sa propre clé, gratuite."
+      "about": "Clés des services de descriptions, gratuites."
     },
     "share": {
       "title": "Partage",
-      "about": "Partager des fichiers avec d’autres ordinateurs : démarrage à l’ouverture, ce qui n’entre jamais et l’antivirus.",
+      "about": "Partager des fichiers avec d’autres ordinateurs.",
       "port": "Port",
       "limit": "Limite de vitesse (Ko/s)",
       "discovery": "Serveurs de découverte",
@@ -997,7 +1021,7 @@
       "incoming": {
         "title": "Fichiers entrants"
       },
-      "largest": "Taille max. (Go, 0 = sans limite)"
+      "largest": "Plus gros fichier"
     },
     "log": {
       "title": "Journal",
@@ -1612,7 +1636,9 @@
     "state": "État dans la bibliothèque"
   },
   "picker": {
-    "hint": "Espace active ou désactive un élément ; Ctrl+↑ et Ctrl+↓ le déplacent."
+    "hint": "Espace active ou désactive un élément ; Ctrl+↑ et Ctrl+↓ le déplacent.",
+    "open": "Espace désactive ou active un motif, et les motifs désactivés disparaissent avec OK ; Ctrl+↑ et Ctrl+↓ le déplacent. Saisissez-en un nouveau ci-dessous, puis Entrée.",
+    "add": "Ajouter :"
   },
   "stock": {
     "download": "Télécharger",

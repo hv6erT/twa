@@ -31,6 +31,52 @@
         "background": "white"
       }
     },
+    "twa.setting.label.focus": {
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22",
+        "bold": true
+      },
+      "16": {
+        "foreground": "black",
+        "background": "white",
+        "bold": true
+      }
+    },
+    "twa.setting.heading": {
+      "256": {
+        "foreground": "rgb004",
+        "background": "gray22",
+        "bold": true
+      },
+      "16": {
+        "foreground": "brightblue",
+        "background": "white",
+        "bold": true
+      }
+    },
+    "twa.setting.rule": {
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      },
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      }
+    },
+    "twa.setting.changed": {
+      "256": {
+        "foreground": "rgb004",
+        "background": "gray22",
+        "bold": true
+      },
+      "16": {
+        "foreground": "brightblue",
+        "background": "white",
+        "bold": true
+      }
+    },
     "twa.panel": {
       "256": {
         "foreground": "rgb000",

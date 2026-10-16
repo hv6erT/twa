@@ -30,9 +30,11 @@
 #include "twa/settings.hpp"
 #include "twa/shortcuts.hpp"
 
+#include "dialogs.hpp"
 #include "picker.hpp"
 #include "sights.hpp"
 #include "strokes.hpp"
+#include "text.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"
@@ -43,9 +45,11 @@ using twa::ui::Preferences;
 namespace {
 
 // The window lives in curtains above the root, as in the program; otherwise it has no focus and no
-// keys. It is offered a local base, so the Metadata page shows its part in every trial. The root does what the screen does: after a close with OK it applies the changes to its
-// `Settings&`, and when the libraries page asked for the `Library settings` window (`shelved`), it
-// remembers the root.
+// keys. The root wears the built-in skin of twa, whose glyphs the window draws, on a terminal with
+// Unicode. It is offered a local base, so the Metadata page shows its part in every trial. The root
+// does what the screen does: after a close with OK it applies the changes to its `Settings&`, and
+// when the libraries page asked for the `Library settings` window (`shelved`), it remembers the
+// root.
 struct Stage : talcite::ui::Root {
     twa::Settings& settings;
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
@@ -61,6 +65,8 @@ struct Stage : talcite::ui::Root {
                                      .languages = twa::Lang::named().get(),
                                      .stocked = {twa::ui::Stocked{"imdb", "IMDb", {std::chrono::sys_days{std::chrono::year{2026} / 1 / 2}, 123, "PL"}}},
                                      .restocks = std::make_shared<twa::ui::Restocks>()})) {
+        skin(twa::skins::plain());
+        unicode(true);
         children().add(modals);
         (void)render({{0, 0}, {80, 24}});
         modals->open(window);
@@ -129,19 +135,19 @@ void pressed(Stage& stage, talcite::ui::Code code) {
     (void)stage.dispatch(one);
 }
 
-// The label of the first setting row whose mark (the asterisk or the exclamation mark) got no room,
-// or empty. A row hands its children what is left in turn, so the mark at its end is the one that
-// loses when a long label and the control take everything.
+// The label of the first setting row whose control got less than its column, or empty. Every row
+// lays its parts in the grid of the settings (the margin, the label, the gap, the control), so a
+// page whose rows come short of it shows the controls out of their column.
 std::string squeezed(const talcite::ui::Node& under) {
     if (dynamic_cast<const twa::ui::Knob*>(&under) != nullptr && under.children().many() == 1) {
         const talcite::ui::Node& row = *under.children()[0];
 
-        if (row.area().size.wide > 0 && row.area().size.high > 0 && row.children().many() >= 3) {
-            const auto* mark = dynamic_cast<const talcite::ui::Span*>(row.children()[2].get());
-            const auto* label = dynamic_cast<const talcite::ui::Span*>(row.children()[0].get());
+        if (row.area().size.wide > 0 && row.area().size.high > 0 && row.children().many() == 4 &&
+            row.children()[3]->area().size.wide < twa::ui::controls_wide) {
+            const talcite::ui::Node& titled = *row.children()[1];
+            const auto* label = titled.children().empty() ? nullptr : dynamic_cast<const talcite::ui::Span*>(titled.children()[0].get());
 
-            if (mark != nullptr && !mark->text().empty() && mark->area().size.wide < 1)
-                return label != nullptr ? label->text() : std::string{"?"};
+            return label != nullptr ? label->text() : std::string{"?"};
         }
     }
 
@@ -149,6 +155,30 @@ std::string squeezed(const talcite::ui::Node& under) {
         if (std::string found = squeezed(*under.children()[at]); !found.empty()) return found;
 
     return {};
+}
+
+// The first row of the screen that holds the text, or -1.
+int line_of(const View& shown, const std::string& text) {
+    for (int y = 0; y < shown.size().high; ++y)
+        if (read(shown, y).find(text) != std::string::npos) return y;
+
+    return -1;
+}
+
+// The first node of the given class under `under` that the test accepts, depth first, or null.
+template <typename T>
+T* found(talcite::ui::Node& under, const std::function<bool(const T&)>& accepted) {
+    if (auto* one = dynamic_cast<T*>(&under); one != nullptr && accepted(*one)) return one;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (T* deeper = found<T>(*under.children()[at], accepted); deeper != nullptr) return deeper;
+
+    return nullptr;
+}
+
+// Whether a heading with the text stands under the node.
+bool headed(talcite::ui::Node& under, const std::string& text) {
+    return found<twa::ui::Heading>(under, [&text](const twa::ui::Heading& one) { return one.text() == text; }) != nullptr;
 }
 
 // Puts the exclamation mark on every setting under the node, or takes it away, so that every row
@@ -184,9 +214,9 @@ int ellipses(const View& shown) {
     return made;
 }
 
-// The fields without the focus whose text is wider than the field, and the rows of lists with names
-// longer than their room: each of them ends with an ellipsis on purpose, and that is no label cut
-// short.
+// The fields without the focus whose text is wider than the field, the rows of lists whose first
+// name does not fit beside the count of the rest, and Find with its word ("Find…") while it is
+// empty: each of them shows an ellipsis on purpose, and that is no label cut short.
 int resting(const talcite::ui::Node& under) {
     int made = 0;
 
@@ -194,8 +224,12 @@ int resting(const talcite::ui::Node& under) {
         one != nullptr && !one->focused() && talcite::measured(one->text()).wide > one->area().size.wide)
         ++made;
 
+    if (const auto* one = dynamic_cast<const twa::ui::Prompted*>(&under);
+        one != nullptr && one->prompting() && one->word().find("\u2026") != std::string::npos)
+        ++made;
+
     if (const auto* one = dynamic_cast<const twa::ui::Chooser*>(&under);
-        one != nullptr && talcite::measured(one->text()).wide > one->area().size.wide - 2)
+        one != nullptr && one->shown(one->area().size.wide - 2).find("\u2026") != std::string::npos)
         ++made;
 
     for (std::size_t at = 0; at < under.children().many(); ++at) made += resting(*under.children()[at]);
@@ -276,10 +310,11 @@ TRIAL("Options: libraries and the panel in a library on one page, the keys pages
 
     ought(anywhere(shown, "Add..."));
     ought(anywhere(shown, "What the panel shows"));
-    ought(anywhere(shown, "Show only recognized items"));
+    ought(anywhere(shown, "Recognized only"));
     ought(anywhere(shown, "Copying in and tidying up"));
     ought(anywhere(shown, "Erasing and free room"));
-    ought(anywhere(shown, "Keep free on the disk (MB)"));
+    ought(anywhere(shown, "Keep free on the disk"));
+    ought(anywhere(shown, "512  MB"));
     ought(!anywhere(shown, "Shelf"));
 
     // The focus on the list of pages, at the editor; down goes to the keys of the panels.
@@ -321,7 +356,9 @@ TRIAL("Options: libraries and the panel in a library on one page, the keys pages
     // Find names the page of a hit by its title.
     stage.window->find("mark block");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "Editor ·"));
+    (void)stage.render({{0, 0}, {80, 40}});
+
+    ought(headed(*stage.window, "Editor"));
 }
 
 // On a page the up and down arrows move between the rows, as in the dialogs of Midnight Commander,
@@ -402,7 +439,7 @@ TRIAL("Options: arrows and show switch the page") {
 
 // Word lists on the pages: the columns of the panel and the shelf stand under their names, with the
 // value from the store; OK writes a vector. The columns have a vocabulary from the panel, so a
-// foreign word does not reach the file. A list without a vocabulary is a field with commas.
+// foreign word does not reach the file. A list without a vocabulary shows its words the same way.
 TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabulary guards the columns") {
     twa::Settings settings;
 
@@ -410,12 +447,11 @@ TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabula
 
     stage.window->show("panel");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Name, Size, Modify"));
+    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Name, Size +1"));
 
     stage.window->show("libraries");
 
-    // A long label beside it leaves the row a dozen or so cells; it shows the start of the list,
-    // not its tail.
+    // The list shows its first names and the count of the rest.
     ought(anywhere(stage.render({{0, 0}, {80, 24}}), "State in"));
 
     // Dropping into a library stands on the same page, as a choice.
@@ -481,7 +517,8 @@ TRIAL("Options: posters and covers are a flag on the metadata page, on by defaul
 }
 
 // Typed text turns the right side into a list of matches from all sections, by label and by key,
-// ignoring case, with the section as a prefix. Esc clears the filter, a second Esc closes.
+// ignoring case, under a heading for each page they stand on. Esc clears the filter, a second Esc
+// closes.
 TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") {
     twa::Settings settings;
 
@@ -494,8 +531,9 @@ TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") 
     View shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Matches"));
-    ought(anywhere(shown, "Appearance ·"));
-    ought(anywhere(shown, "Metadata ·"));
+    ought(headed(*stage.window, "Appearance"));
+    ought(headed(*stage.window, "Metadata"));
+    ought(!headed(*stage.window, "Panel"));
     ought(!anywhere(shown, "Skin"));
 
     // By key, not only by label: `metadata.results` matches "results", and so does the label.
@@ -503,7 +541,8 @@ TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") 
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Metadata ·"));
+    ought(headed(*stage.window, "Metadata"));
+    ought(!headed(*stage.window, "Appearance"));
     ought(anywhere(shown, "Results shown"));
 
     // The libraries page has no label, so it does not appear among the matches, not even by its
@@ -557,7 +596,7 @@ TRIAL("Options: a key on the keys page stands as dots, Find does not give it awa
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Keys ·"));
+    ought(headed(*stage.window, "Keys"));
     ought(!anywhere(shown, "sekretny"));
 }
 
@@ -707,13 +746,14 @@ TRIAL("Options: the libraries page shows the list, and says so when there are no
 
         ought(anywhere(shown, "No libraries yet"));
         ought(anywhere(shown, "Add..."));
-        ought(button(stage, "Edit...") == nullptr);
+        ought(button(stage, "Edit...") != nullptr && !button(stage, "Edit...")->enabled());
+        ought(button(stage, "Forget") != nullptr && !button(stage, "Forget")->enabled());
     }
 
     using Listed = std::vector<std::map<std::string, std::string>>;
 
-    settings.set(
-        "libraries", Listed{{{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}}});
+    settings.set("libraries", Listed{{{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}},
+                                     {{"root", "/media/a/very/long/path/to/the/music/of/the/house"}, {"layout", "neutral"}, {"realm", "music"}}});
 
     Stage stage{settings};
 
@@ -722,11 +762,31 @@ TRIAL("Options: the libraries page shows the list, and says so when there are no
 
     const View shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "/media/films"));
+    // One row a library, the kinds padded, so the roots stand in one column; a long root keeps its
+    // end.
+    const int films = line_of(shown, "/media/films");
+    const int music = line_of(shown, "of/the/house");
+
+    ought(films > 0 && music == films + 1);
     ought(anywhere(shown, "Jellyfin"));
-    ought(anywhere(shown, "Edit..."));
+    same(read(shown, films).find("/media/films"), read(shown, music).find("\u2026"));
+    ought(button(stage, "Edit...") != nullptr && button(stage, "Edit...")->enabled());
     ought(anywhere(shown, "Forget"));
 
+    // Enter on a row asks for the window of its library, as Edit... does.
+    auto* table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 2; });
+
+    ought(table != nullptr);
+
+    if (table == nullptr) return;
+
+    table->which(1);
+    table->current()->focus();
+    pressed(stage, talcite::ui::Code::enter);
+
+    same(stage.asked.size(), std::size_t{1});
+
+    if (!stage.asked.empty()) same(stage.asked.front(), std::filesystem::path{"/media/a/very/long/path/to/the/music/of/the/house"});
 }
 
 // `Forget` works on the draft like any setting: it shows at once, reaches the store with OK, and
@@ -763,6 +823,13 @@ TRIAL("Options: Forget removes a library from the draft, OK writes, revert resto
     ought(anywhere(shown, "/media/films"));
     same(settings.get<Listed>("libraries").size(), std::size_t{2});
 
+    // Forget works on the row at the cursor: the second one now.
+    auto* table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 2; });
+
+    ought(table != nullptr);
+
+    if (table != nullptr) table->which(1);
+
     forget = button(stage, "Forget");
 
     ought(forget != nullptr);
@@ -773,11 +840,11 @@ TRIAL("Options: Forget removes a library from the draft, OK writes, revert resto
     const Listed kept = settings.get<Listed>("libraries");
 
     same(kept.size(), std::size_t{1});
-    same(kept.front().at("root"), std::string{"/media/music"});
+    same(kept.front().at("root"), std::string{"/media/films"});
     ought(!stage.window->changed());
 
-    // The last one forgotten: the list returns to the default, and the entry leaves the store rather
-    // than becoming [] in the file.
+    // The last one forgotten: the list returns to the default, and the entry leaves the store
+    // rather than becoming [] in the file.
     forget = button(stage, "Forget");
 
     ought(forget != nullptr);
@@ -788,6 +855,45 @@ TRIAL("Options: Forget removes a library from the draft, OK writes, revert resto
     ought(settings.get<Listed>("libraries").empty());
     ought(!settings.changed("libraries"));
 
+}
+
+// Forget on the last row leaves the cursor on the row that is last now, not at the top.
+TRIAL("Options: Forget on the last library keeps the cursor at the end of the table") {
+    twa::Settings settings;
+
+    using Listed = std::vector<std::map<std::string, std::string>>;
+
+    settings.set("libraries", Listed{{{"root", "/media/a"}, {"layout", "jellyfin"}, {"realm", "film"}},
+                                     {{"root", "/media/b"}, {"layout", "jellyfin"}, {"realm", "film"}},
+                                     {{"root", "/media/c"}, {"layout", "jellyfin"}, {"realm", "film"}}});
+
+    Stage stage{settings};
+
+    stage.window->show("libraries");
+    (void)stage.render({{0, 0}, {80, 24}});
+
+    auto* table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 3; });
+
+    ought(table != nullptr);
+
+    if (table == nullptr) return;
+
+    table->which(2);
+
+    talcite::ui::Button* forget = button(stage, "Forget");
+
+    ought(forget != nullptr);
+
+    if (forget == nullptr) return;
+
+    pressed(stage, *forget);
+    (void)stage.render({{0, 0}, {80, 24}});
+
+    table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 2; });
+
+    ought(table != nullptr);
+
+    if (table != nullptr) same(table->which(), std::optional<std::size_t>{1});
 }
 
 // `Add` and `Edit` open nothing themselves: they write the draft, ask for the library window by an
@@ -905,11 +1011,12 @@ std::vector<std::string> shipped_tongues() {
 }
 
 // The texts fit in the window in every language, including the hint line with the default and every
-// single-line text that would be cut without an ellipsis. A choice field has a fixed width, and the
-// labels of a page stand in one column, so a long label narrows every field on the page, and a cut
-// text ends with an ellipsis. A field at rest whose value is longer than the field ends with one on
-// purpose (a long list of sources), so only ellipses beyond those count. Every page of the options,
-// every item of every choice, in every shipped language, at 80×24.
+// single-line text that would be cut without an ellipsis. A choice field has a fixed width in the
+// grid of the settings, a long label wraps in its column, and the list of pages must leave the page
+// room for the grid and a bar; a cut text ends with an ellipsis. A field at rest whose value is
+// longer than the field ends with one on purpose (a long list of sources), so only ellipses beyond
+// those count. Every page of the options, every item of every choice, in every shipped language, at
+// 80×24.
 TRIAL("Options: in every language the texts fit on every page") {
     talcite::Loop loop;
 
@@ -949,15 +1056,18 @@ TRIAL("Options: in every language the texts fit on every page") {
             if (const std::string cut = clipped(*stage.window); !cut.empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
 
+            // The list of pages leaves the page room for the grid and a bar beside it.
+            if (const std::string tight = squeezed(*stage.window); !tight.empty())
+                ::proving::fell(__FILE__, __LINE__, code + ": control out of its column on page " + section + ": " + tight);
+
             // Every row with its mark, on a screen tall enough to lay out the lower rows of a long
-            // page: a long label and the control must leave the mark its room, or a changed value
-            // and a warning would not show.
+            // page: every control keeps its column, whatever the label beside it.
             flagged(*stage.window, true);
 
             (void)stage.render({{0, 0}, {80, 100}});
 
             if (const std::string tight = squeezed(*stage.window); !tight.empty())
-                ::proving::fell(__FILE__, __LINE__, code + ": no room for the mark on page " + section + ": " + tight);
+                ::proving::fell(__FILE__, __LINE__, code + ": control out of its column on page " + section + ": " + tight);
 
             if (const std::string cut = clipped(*stage.window); !cut.empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
@@ -1060,8 +1170,8 @@ TRIAL("Options: languages of descriptions under their own names") {
     ought(!anywhere(shown, "(eo)"));
 }
 
-// The hint line tells the default of the focused setting; the setting's row has only an asterisk.
-// With focus outside a setting, or with the default value, the plain hint shows.
+// The hint line tells the default of the focused setting; the setting's row has only a mark in its
+// margin. With focus outside a setting, or with the default value, the plain hint shows.
 TRIAL("Options: the hint line tells the default of the focused setting") {
     twa::Settings settings;
 
@@ -1122,6 +1232,92 @@ TRIAL("Options: the hint line tells the default of the focused setting") {
     shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, plain));
+}
+
+// A number tells its range in the hint line, with its unit, after the default or the plain hint;
+// the label of the focused setting is lit and goes back when the focus leaves. A group opens with
+// an empty row before its heading.
+TRIAL("Options: a number tells its range in the hint, and the focused label is lit") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("panel");
+
+    View shown = stage.render({{0, 0}, {80, 24}});
+
+    const int heading = line_of(shown, "Windows that pop up by themselves");
+    const int guard = line_of(shown, "Ignore keys for");
+
+    ought(heading > 0 && guard == heading + 1);
+    // Right of the line between the list and the page, the row before the heading is empty.
+    const std::string before = read(shown, heading - 1);
+    const std::string bar = "\u2502";
+    const std::string right = before.substr(before.find(bar) + bar.size());
+
+    ought(twa::trimmed(right.substr(0, right.rfind("\u2551"))).empty());
+
+    auto* field = found<twa::ui::Setting<int>>(*stage.window, [](const twa::ui::Setting<int>& one) {
+        return one.road() == std::vector<std::string>{"panel", "guard"};
+    });
+
+    ought(field != nullptr);
+
+    if (field == nullptr) return;
+
+    const int at = static_cast<int>(talcite::measured(read(shown, guard).substr(0, read(shown, guard).find("Ignore keys for"))).wide);
+
+    ought(!shown.at({at, guard}).style.bold);
+
+    field->focus();
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, "Ctrl+D restores the default · from 0 to 5000 ms"));
+    ought(shown.at({at, guard}).style.bold);
+    ought(anywhere(shown, "750  ms"));
+
+    typed(stage, "0");
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, "Ctrl+D restores the default: 750 ms · from 0 to 5000 ms"));
+    ought(anywhere(shown, "7500  ms") || anywhere(shown, "5000  ms"));
+
+    stage.window->show("appearance");
+    (void)stage.render({{0, 0}, {80, 24}});
+    first_select(*stage.window)->focus();
+    stage.window->show("panel");
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(!shown.at({at, guard}).style.bold);
+}
+
+// The page shown has its mark on the list of pages, and only that one; the mark follows the page.
+// Find says what it is for while it is empty, and the word goes with the first letter.
+TRIAL("Options: the page shown is marked on the list, and Find says what it is for") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    View shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, "Find…"));
+
+    const int appearance = line_of(shown, "Appearance");
+    const int panel = line_of(shown, "Panel");
+
+    ought(read(shown, appearance).find("Appearance ›") != std::string::npos);
+    ought(read(shown, panel).find("›") == std::string::npos);
+
+    stage.window->show("panel");
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(read(shown, appearance).find("›") == std::string::npos);
+    ought(read(shown, panel).find("Panel      ›") != std::string::npos);
+
+    typed(stage, "l");
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(!anywhere(shown, "Find…"));
 }
 
 // The keys page: a field for every action of the panel screen in the written form of the settings,
@@ -1346,8 +1542,8 @@ TRIAL("Options: two actions with one key both get a mark, and the hint names the
 }
 
 // The page holds the keys of the panels, the editor and the viewer under three headings; a clash is
-// checked within one screen, so the editor's F2 does not clash with the panels' F2, and the hint names
-// the other action by the editor's own label.
+// checked within one screen, so the editor's F2 does not clash with the panels' F2, and the hint
+// names the other action by the editor's own label.
 TRIAL("Options: the keys page has the panels, the editor and the viewer, each checked on its own") {
     twa::Settings settings;
 

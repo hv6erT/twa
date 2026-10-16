@@ -13,6 +13,25 @@
       "foreground": "lightgray",
       "background": "blue"
     },
+    "twa.setting.label.focus": {
+      "foreground": "lightgray",
+      "background": "blue",
+      "bold": true
+    },
+    "twa.setting.heading": {
+      "foreground": "yellow",
+      "background": "blue",
+      "bold": true
+    },
+    "twa.setting.rule": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.setting.changed": {
+      "foreground": "yellow",
+      "background": "blue",
+      "bold": true
+    },
     "twa.panel": {
       "foreground": "lightgray",
       "background": "blue"

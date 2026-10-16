@@ -397,6 +397,52 @@
         "background": "color237"
       }
     },
+    "twa.setting.label.focus": {
+      "16": {
+        "foreground": "color7",
+        "background": "color0",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color252",
+        "background": "color237",
+        "bold": true
+      }
+    },
+    "twa.setting.heading": {
+      "16": {
+        "foreground": "color3",
+        "background": "color0",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color180",
+        "background": "color237",
+        "bold": true
+      }
+    },
+    "twa.setting.rule": {
+      "16": {
+        "foreground": "color7",
+        "background": "color0"
+      },
+      "256": {
+        "foreground": "color252",
+        "background": "color237"
+      }
+    },
+    "twa.setting.changed": {
+      "16": {
+        "foreground": "color11",
+        "background": "color0",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color228",
+        "background": "color237",
+        "bold": true
+      }
+    },
     "twa.gauge": {
       "16": {
         "foreground": "color7",

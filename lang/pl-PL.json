@@ -743,7 +743,7 @@
     "turn": "Zmiana wartości wyboru",
     "keyed": "  Na stronie Skróty zamienniki idą po przecinku, dwa klawisze jednego skrótu po spacji (Ctrl+X X); auto bierze klawisz języka, a puste pole zostawia czynność tylko w menu.",
     "restore": "Przywrócenie wartości domyślnej ustawienia",
-    "picks": "Na liście nazw (kolumny, źródła): otwiera jej okno",
+    "picks": "Na liście (kolumny, źródła, blokowane pliki): otwiera jej okno",
     "moves": "W tym oknie: przesuwa pozycję; Spacja ją włącza i wyłącza",
     "unsift": "Wyczyszczenie pola Szukaj, potem zamknięcie",
     "sharing": "Udostępnianie",
@@ -810,13 +810,37 @@
       "off": "nie"
     },
     "title": "Opcje",
-    "find": "Szukaj:",
+    "find": "Szukaj…",
     "hint": "Ctrl+D przywraca domyślne",
     "secret": {
       "stored": "zapisany",
       "missing": "brak"
     },
     "reverts": "Ctrl+D przywraca domyślne: {}",
+    "range": "od {} do {}",
+    "unlimited": "bez limitu",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "few": "ms",
+        "many": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "few": "MB",
+        "many": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "few": "GB",
+        "many": "GB"
+      },
+      "days": {
+        "one": "dzień",
+        "few": "dni",
+        "many": "dni"
+      }
+    },
     "unread": "Tych klawiszy nie da się odczytać: {}",
     "kept": "{} ma też „{}”; klawisz zostaje tutaj",
     "lost": "{} zostaje przy „{}”, bo stoi wyżej na liście",
@@ -834,7 +858,7 @@
       "glyphs": "Znaki",
       "pictures": "Obrazy",
       "dropdown": "Rozwijaj menu od razu",
-      "about": "Jak program wygląda i mówi: skórka, język, barwy i znaki."
+      "about": "Jak program wygląda i mówi."
     },
     "panel": {
       "title": "Panel",
@@ -850,7 +874,7 @@
       "popups": {
         "title": "Okna, które pojawiają się same"
       },
-      "guard": "Nie słuchają klawiszy (ms)",
+      "guard": "Nie słuchają klawiszy",
       "about": "Co pokazują panele plików i w jakim porządku."
     },
     "editor": {
@@ -858,7 +882,7 @@
       "wrap": "Zawijaj długie wiersze",
       "scrollbar": "Pasek przewijania",
       "save": "Zapis plików",
-      "about": "Jak wbudowany edytor zawija wiersze i zapisuje pliki."
+      "about": "Jak edytor zawija wiersze i zapisuje pliki."
     },
     "shortcuts": {
       "title": "Skróty",
@@ -948,16 +972,16 @@
       "add": "Dodaj...",
       "edit": "Zmień...",
       "forget": "Zapomnij",
-      "about": "Biblioteki filmów i muzyki znane programowi, każda z własną historią na dysku, a pod nimi to, jak panel działa w bibliotece."
+      "about": "Znane biblioteki i to, jak panel w nich działa."
     },
     "shelf": {
       "view": {
         "title": "Co pokazuje panel"
       },
       "confirm_erase": "Potwierdzaj kasowanie",
-      "least_room": "Zostaw wolne na dysku (MB)",
-      "trash_days": "Okres przechowywania w koszu (dni)",
-      "only": "Pokazuj tylko rozpoznane pozycje",
+      "least_room": "Zostaw wolne na dysku",
+      "trash_days": "Trzymaj w koszu",
+      "only": "Tylko rozpoznane",
       "columns": "Kolumny",
       "incoming": {
         "title": "Kopiowanie i porządkowanie"
@@ -971,23 +995,23 @@
     },
     "metadata": {
       "title": "Metadane",
-      "results": "Pokazywanych wyników",
+      "results": "Wyników na liście",
       "pictures": "Plakaty i okładki",
-      "language": "Język",
+      "language": "Język opisów",
       "fallback": "Język zapasowy",
       "films": "Źródła filmów",
       "music": "Źródła muzyki",
       "stocks": "Bazy lokalne",
-      "about": "Skąd biorą się opisy i w jakim języku oraz czy pobierać plakaty i okładki."
+      "about": "Opisy, plakaty i okładki: skąd i w jakim języku."
     },
     "keys": {
       "title": "Klucze",
       "tmdb": "TMDB",
-      "about": "Klucze do usług z opisami. Każdy użytkownik dostaje własny, darmowy klucz."
+      "about": "Klucze do usług z opisami; każdy dostaje własny."
     },
     "share": {
       "title": "Udostępnianie",
-      "about": "Udostępnianie plików innym komputerom: start przy logowaniu, czego nie przyjmować i program antywirusowy.",
+      "about": "Udostępnianie plików innym komputerom.",
       "port": "Port",
       "limit": "Ograniczenie prędkości (KB/s)",
       "discovery": "Serwery odkrywania",
@@ -997,7 +1021,7 @@
       "incoming": {
         "title": "Przychodzące pliki"
       },
-      "largest": "Maks. plik (GB, 0 = bez limitu)"
+      "largest": "Największy plik"
     },
     "log": {
       "title": "Dziennik",
@@ -1612,7 +1636,9 @@
     "state": "Stan w bibliotece"
   },
   "picker": {
-    "hint": "Spacja włącza i wyłącza pozycję; Ctrl+↑ i Ctrl+↓ ją przesuwają."
+    "hint": "Spacja włącza i wyłącza pozycję; Ctrl+↑ i Ctrl+↓ ją przesuwają.",
+    "open": "Spacja wyłącza i włącza wzór, a wyłączone znikają po OK; Ctrl+↑ i Ctrl+↓ go przesuwają. Nowy wpisz niżej i naciśnij Enter.",
+    "add": "Dodaj:"
   },
   "stock": {
     "download": "Pobierz",

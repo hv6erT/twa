@@ -83,8 +83,8 @@ stdfs::path nook() {
     return made;
 }
 
-// Whether the panel has reached the folder `until` and read its entries (in a library also its shelf
-// items), turning the loop meanwhile.
+// Whether the panel has reached the folder `until` and read its entries (in a library also its
+// shelf items), turning the loop meanwhile.
 bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& until) {
     return awaited(loop, [&one, &until] { return one.where() == until && !one.entries().empty() && !one.shelving(); });
 }
@@ -144,8 +144,8 @@ bool abled(const twa::ui::Panels& one, std::size_t which) {
     return which < items.size() && items[which]->enabled();
 }
 
-// The library window opens after recognition on the pool, and the message about a failed write after
-// the disk refuses, so the loop has to turn before the curtain shows anything.
+// The library window opens after recognition on the pool, and the message about a failed write
+// after the disk refuses, so the loop has to turn before the curtain shows anything.
 bool opened(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return one.modals()->current() != nullptr; });
 }
@@ -268,7 +268,8 @@ TRIAL("Screen: Tab moves to the other panel and back") {
     ought(one.dispatch(second));
     ought(one.left()->table()->focused());
 
-    // From the command line Tab also goes to a panel: to the one that is not the right one, the left.
+    // From the command line Tab also goes to a panel: to the one that is not the right one, the
+    // left.
     one.command()->focus();
 
     talcite::ui::KeyEvent third{talcite::ui::Key{talcite::ui::Code::tab}};
@@ -277,10 +278,10 @@ TRIAL("Screen: Tab moves to the other panel and back") {
     ought(one.right()->table()->focused());
 }
 
-// Entering the bar from the keyboard, fully and not halfway. F9 takes the bar folded, and the letter
-// of a title unfolds its menu with one press. If F9 unfolded the first menu at once, an open `Left`
-// would swallow L, F and R for its own items, so three title letters out of five would be out of
-// reach.
+// Entering the bar from the keyboard, fully and not halfway. F9 takes the bar folded, and the
+// letter of a title unfolds its menu with one press. If F9 unfolded the first menu at once, an open
+// `Left` would swallow L, F and R for its own items, so three title letters out of five would be
+// out of reach.
 //
 // The trial first asks about a letter with the bar idle, because that half of the mechanism is the
 // easiest one to lose while fixing the other: F over a panel must not unfold `File`; it goes to the
@@ -450,10 +451,10 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     }
 
     // `Command` has fourteen items: User menu (a second way to F2), Library settings..., Card...
-    // (Alt+C), Recognize as..., Tidy up... (Alt+T), Undo (Ctrl+Z), Redo (Ctrl+Y), Library history..., Mailboxes...,
-    // Share..., Invitations... and Received..., Friends... and Screen list (Alt and the backquote),
-    // because only these have something to do: swapping panels, finding a file and comparing folders
-    // do not exist yet.
+    // (Alt+C), Recognize as..., Tidy up... (Alt+T), Undo (Ctrl+Z), Redo (Ctrl+Y), Library
+    // history..., Mailboxes..., Share..., Invitations... and Received..., Friends... and Screen
+    // list (Alt and the backquote), because only these have something to do: swapping panels,
+    // finding a file and comparing folders do not exist yet.
     same(menus[2]->children().many(), std::size_t{14});
 
     const auto* user = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[0].get());
@@ -533,10 +534,10 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     ought(about->keys().contains(talcite::ui::Key{U'A'}));
 }
 
-// The `File` menu as in MC: six actions from the key bar with pasting files among them, stopping the
-// file operations, a separator, three selections, a separator, quit. Not one of them is new: each
-// works under its own key, and the menu is a second way into the same action, which is why the hint
-// column carries exactly that key. Stopping is live only while something runs.
+// The `File` menu as in MC: six actions from the key bar with pasting files among them, stopping
+// the file operations, a separator, three selections, a separator, quit. Not one of them is new:
+// each works under its own key, and the menu is a second way into the same action, which is why the
+// hint column carries exactly that key. Stopping is live only while something runs.
 TRIAL("Screen: File has the key bar's actions, and the hint carries their key") {
     twa::Settings settings;
 
@@ -579,8 +580,8 @@ TRIAL("Screen: File has the key bar's actions, and the hint carries their key") 
     same(mkdir->hint(), std::string{"F7"});
 }
 
-// A menu item has to lead to the action, not announce it, so we ask what happens after it is picked,
-// not about the text alone. Mkdir opens the same window as F7.
+// A menu item has to lead to the action, not announce it, so we ask what happens after it is
+// picked, not about the text alone. Mkdir opens the same window as F7.
 TRIAL("Screen: Mkdir from the File menu opens the folder name window") {
     twa::Settings settings;
 
@@ -658,8 +659,8 @@ TRIAL("Screen: View and Edit from the File menu open the viewer and the editor")
     same(asked[0], where / "plik.txt");
 }
 
-// The same from the other side: `Quit` in the menu announces the end just like F10, because it calls
-// the same `Panels::quit`.
+// The same from the other side: `Quit` in the menu announces the end just like F10, because it
+// calls the same `Panels::quit`.
 TRIAL("Screen: Quit from the File menu announces the end of the program") {
     twa::Settings settings;
 
@@ -722,7 +723,7 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
     ought(anywhere(shown, "Skin"));
     ought(anywhere(shown, "Colors"));
     ought(anywhere(shown, "Characters"));
-    ought(anywhere(shown, "Find:"));
+    ought(anywhere(shown, "Find…"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
@@ -742,8 +743,8 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
 
     ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
-    // Enter in the Find field is OK: the focus stands there on opening, so the letter O would go into
-    // the search.
+    // Enter in the Find field is OK: the focus stands there on opening, so the letter O would go
+    // into the search.
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
     ought(one.dispatch(ok));
@@ -753,8 +754,8 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
     ought(!settings.changed("appearance", "colors"));
     same(heard, 0);
 
-    // A change of color depth through the window: `SetupEvent` goes out once, and the value lands in
-    // the file.
+    // A change of color depth through the window: `SetupEvent` goes out once, and the value lands
+    // in the file.
     wanted->pick();
     ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
@@ -943,10 +944,11 @@ TRIAL("Screen: appearance.dropdown unfolds the menu on F9 and takes effect after
     ought(other.menubar()->dropdown());
 }
 
-// Saving a choice is not the same as putting it on, and the latter has to be asked about separately,
-// because that is what is visible. The skin goes onto the root after OK, even before the settings
-// file touches the disk. The value enters the window behind its back through `revert()`, because the
-// window takes its values from the store, just as a choice from the list would.
+// Saving a choice is not the same as putting it on, and the latter has to be asked about
+// separately, because that is what is visible. The skin goes onto the root after OK, even before
+// the settings file touches the disk. The value enters the window behind its back through
+// `revert()`, because the window takes its values from the store, just as a choice from the list
+// would.
 TRIAL("Screen: OK in Options puts the chosen skin on the root, not only saves it") {
     twa::Settings settings;
 
@@ -1072,10 +1074,10 @@ TRIAL("Screen: visit on a shelf gives the panel items, outside a shelf it does n
 }
 
 // The `Library settings...` window from the `Command` menu: recognition on the pool, then a window
-// with the realm and the layout. OK makes `.twa` in the active panel's folder, adds it to the list in
-// the settings and after the write visits the folder again, so the lens shows at once; Esc changes
-// nothing. Without NFO the layout is `neutral`, and the line under the fields says that no NFO was
-// found.
+// with the realm and the layout. OK makes `.twa` in the active panel's folder, adds it to the list
+// in the settings and after the write visits the folder again, so the lens shows at once; Esc
+// changes nothing. Without NFO the layout is `neutral`, and the line under the fields says that no
+// NFO was found.
 TRIAL("Screen: Library settings from the Command menu recognizes the folder and makes a library") {
     twa::Settings settings;
 
@@ -1173,8 +1175,8 @@ TRIAL("Screen: Library settings from the Command menu recognizes the folder and 
     ought(settings.get<std::vector<std::map<std::string, std::string>>>("libraries").empty());
     ought(!settings.changed("libraries"));
 
-    // Forgetting does not destroy history: `.twa` stays with a marker, and the lens goes out. Making
-    // the library again returns to the same folder, with the history that lay in it.
+    // Forgetting does not destroy history: `.twa` stays with a marker, and the lens goes out.
+    // Making the library again returns to the same folder, with the history that lay in it.
     ought(awaited(loop, [&where] {
         const std::string text = peeked(where / ".twa" / "library.json");
 
@@ -1406,8 +1408,8 @@ TRIAL("Screen: Add and Edit on the libraries page of the options open the librar
     same(settings.get<Listed>("libraries").size(), std::size_t{1});
 
     // The library's description is written on the pool, and `Edit` asks the disk, so we wait until
-    // the description is in place; otherwise, under load, the window may still be the one for making
-    // a new library.
+    // the description is in place; otherwise, under load, the window may still be the one for
+    // making a new library.
     ought(awaited(loop, [&where] { return stdfs::exists(where / ".twa" / "library.json"); }));
 
     options->pick();
@@ -1590,8 +1592,8 @@ TRIAL("Screen: OK in Options announces PreferencesEvent, Cancel nothing") {
 TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the panels") {
     twa::Settings settings;
 
-    // OK puts on the skin from the settings, so its file has to exist; without it, a trial run on its
-    // own would get an error window instead of the options.
+    // OK puts on the skin from the settings, so its file has to exist; without it, a trial run on
+    // its own would get an error window instead of the options.
     shipped("twilight-dark");
 
     talcite::Loop loop;
@@ -1659,8 +1661,9 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
     same(one.menubar()->menus().size(), std::size_t{5});
     same(one.legend()->items().size(), std::size_t{10});
 
-    // Without English: `Lang` refuses and keeps the old words, and the screen says so. The file goes
-    // away after the window opens, because otherwise English would not be on the list of choices.
+    // Without English: `Lang` refuses and keeps the old words, and the screen says so. The file
+    // goes away after the window opens, because otherwise English would not be on the list of
+    // choices.
     window = opened();
 
     stdfs::rename(twa::Lang::where() / "en-US.json", twa::Lang::where() / "en-US.json.odlozony", why);
@@ -1883,9 +1886,9 @@ TRIAL("Screen: in every shipped language the column headers fit") {
 
 // A header with the sort order, and the gap between columns. The sort column carries a direction
 // mark before its title, so the header of a fixed-width column that can be sorted by (size, time)
-// leaves a cell for it; otherwise it would be cut with an ellipsis. The same cell keeps the gap: two
-// right-aligned columns would otherwise touch with a single space, and "Размер Время правки" would
-// read as one text. Every language, sorted by size and by time, both ways.
+// leaves a cell for it; otherwise it would be cut with an ellipsis. The same cell keeps the gap:
+// two right-aligned columns would otherwise touch with a single space, and "Размер Время правки"
+// would read as one text. Every language, sorted by size and by time, both ways.
 TRIAL("Screen: a header with the sort order fits and does not touch its neighbor in every language") {
     twa::Settings settings;
 
@@ -2271,8 +2274,8 @@ TRIAL("Screen: a failed entry leaves the library's scan running") {
 }
 
 // Refreshes asked for while the shelf scan of a library folder runs read only the listing, so a new
-// entry shows at once, and the scan goes on; one full reading goes after it: copying many films into
-// a library would otherwise restart the scan after every film, and no scan would finish.
+// entry shows at once, and the scan goes on; one full reading goes after it: copying many films
+// into a library would otherwise restart the scan after every film, and no scan would finish.
 TRIAL("Screen: refreshes during a shelf scan read the listing and leave the scan going") {
     twa::Settings settings;
 
@@ -2345,8 +2348,8 @@ TRIAL("Screen: This computer stops the shelf scan of the folder left") {
     ought(!one.left()->shelving());
 }
 
-// In a library F8 can go without the question (shelf.confirm_erase off); outside a library, and in a
-// library with the option on, it asks as always.
+// In a library F8 can go without the question (shelf.confirm_erase off); outside a library, and in
+// a library with the option on, it asks as always.
 TRIAL("Screen: F8 in a library asks only with confirm_erase on") {
     twa::Settings settings;
 

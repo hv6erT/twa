@@ -100,13 +100,12 @@ void listed(talcite::ui::Node& under, std::vector<talcite::ui::ListItem*>& into)
 }
 
 // The row shows the names, not the words of the file, and the default in the hint is told the same
-// way; a word the dictionary does not know is dropped, as it is from the field.
-TRIAL("Picker: the row of a list with names shows the names") {
+// way; a word the dictionary does not know is dropped. The row is as wide as a choice: the names
+// that fit, then the count of the rest, never a name cut in the middle while the first one fits.
+TRIAL("Picker: the row of a list with names shows the names that fit and the count of the rest") {
     Sheet sheet;
 
-    // The row is at most as wide as a choice; the end of a longer list gives way to an ellipsis.
-    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Name, Size, Modify"));
-    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "…"));
+    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Name, Size +1"));
     ought(!anywhere(sheet.render({{0, 0}, {80, 24}}), "written"));
 
     sheet.columns->value(Words{"title", "sise", "name"});
@@ -114,6 +113,25 @@ TRIAL("Picker: the row of a list with names shows the names") {
     same(sheet.columns->value(), (Words{"title", "name"}));
     ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Name"));
     same(sheet.columns->fallback(), std::string{"Name, Size, Modify time"});
+
+    sheet.columns->value(Words{"title", "name", "size", "written", "year"});
+
+    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Name, Size +2"));
+    ought(!anywhere(sheet.render({{0, 0}, {80, 24}}), "…"));
+
+    auto* chooser = found<twa::ui::Chooser>(*sheet.columns);
+
+    ought(chooser != nullptr);
+
+    // A first name too long for the room is cut, the count of the rest kept.
+    if (chooser != nullptr) {
+        same(chooser->shown(20), std::string{"Title, Name, Size +2"});
+        same(chooser->shown(8), std::string{"Title +4"});
+        same(chooser->shown(7), std::string{"Tit… +4"});
+        same(chooser->shown(3), std::string{" +4"});
+        same(chooser->shown(2), std::string{" \u2026"});
+        same(chooser->shown(0), std::string{});
+    }
 }
 
 // Enter on the row opens the window above the page with every name: the chosen ones first in their
@@ -163,7 +181,7 @@ TRIAL("Picker: Space switches, Ctrl+arrows move, Enter keeps the order of what i
     same(sheet.columns->value(), (Words{"title", "written", "name"}));
     same(sheet.heard, 1);
     ought(sheet.columns->differs());
-    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Modify time, N…"));
+    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Modify time +1"));
 
     auto* chooser = found<twa::ui::Chooser>(*sheet.columns);
 
@@ -201,7 +219,8 @@ TRIAL("Picker: Esc and Cancel change nothing") {
     same(sheet.heard, 0);
 }
 
-// A click on a name switches it, as Space does; the second click of a double click switches it back.
+// A click on a name switches it, as Space does; the second click of a double click switches it
+// back.
 TRIAL("Picker: a click switches the name under it") {
     Sheet sheet;
 
@@ -259,8 +278,11 @@ TRIAL("Picker: a click switches the name under it") {
     ought(sheet.picker() != nullptr);
 }
 
-// Without labels a list of words stays a field with commas, and Enter on it opens nothing.
-TRIAL("Picker: a list without names stays a field") {
+// A list without a dictionary, such as the files sharing never takes, opens its window open: under
+// the words stands a field, and Enter in it adds the typed word, on, at the end, and stays there
+// for the next one; a word the list has turns on where it stands. Space turns a word off, and OK
+// keeps the words that are on: a word turned off is gone.
+TRIAL("Picker: a list without a dictionary opens open, and a typed word joins it") {
     Sheet sheet;
 
     const auto blocked = std::make_shared<twa::ui::Setting<Words>>(sheet.settings, "Blocked", Words{"share", "blocked"});
@@ -268,10 +290,79 @@ TRIAL("Picker: a list without names stays a field") {
     sheet.page->body()->children().add(blocked);
     (void)sheet.render({{0, 0}, {80, 24}});
 
-    ought(found<twa::ui::Chooser>(*blocked) == nullptr);
+    const Words before = blocked->value();
+
+    ought(before.size() > 2);
+    ought(found<twa::ui::Chooser>(*blocked) != nullptr);
 
     blocked->focus();
     (void)pressed(sheet, talcite::ui::Code::enter);
+    (void)sheet.render({{0, 0}, {80, 24}});
+
+    twa::ui::Picker* window = sheet.picker();
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    same(window->picks().size(), before.size());
+
+    // The first word off, on the list.
+    (void)pressed(sheet, U' ');
+
+    auto* field = found<talcite::ui::Field>(*window);
+
+    ought(field != nullptr);
+
+    if (field == nullptr) return;
+
+    field->focus();
+    typed(sheet, "  *.iso ");
+    (void)pressed(sheet, talcite::ui::Code::enter);
+
+    ought(sheet.picker() == window);
+    ought(field->focused());
+    same(field->text(), std::string{});
+    same(window->picks().back().value, std::string{"*.iso"});
+    ought(window->picks().back().on);
+
+    // A word the list has turns on again where it stands, and adds nothing; words apart by commas
+    // come in one by one; spaces alone add nothing and do not confirm the window.
+    typed(sheet, before.front());
+    (void)pressed(sheet, talcite::ui::Code::enter);
+
+    same(window->picks().size(), before.size() + 1);
+    ought(window->picks().front().on);
+
+    typed(sheet, "*.img, *.nrg,");
+    (void)pressed(sheet, talcite::ui::Code::enter);
+
+    same(window->picks().size(), before.size() + 3);
+    same(window->picks().back().value, std::string{"*.nrg"});
+
+    typed(sheet, "   ");
+    (void)pressed(sheet, talcite::ui::Code::enter);
+
+    ought(sheet.picker() == window);
+    same(field->text(), std::string{});
+    same(window->picks().size(), before.size() + 3);
+
+    // The second word off, by the window's own switch.
+    window->toggled(1);
+
+    // Enter in the empty field confirms the window.
+    field->focus();
+    (void)pressed(sheet, talcite::ui::Code::enter);
 
     ought(sheet.picker() == nullptr);
+
+    Words wanted = before;
+
+    wanted.erase(wanted.begin() + 1);
+    wanted.push_back("*.iso");
+    wanted.push_back("*.img");
+    wanted.push_back("*.nrg");
+
+    same(blocked->value(), wanted);
+    ought(blocked->differs());
 }

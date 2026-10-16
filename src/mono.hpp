@@ -142,6 +142,22 @@ inline constexpr const char* mono = R"json({
     "twa.setting.plain": {
       "faint": true
     },
+    "twa.setting.label.focus": {
+      "bold": true
+    },
+    "twa.setting.heading": {
+      "bold": true
+    },
+    "twa.setting.rule": {},
+    "twa.setting.changed": {
+      "bold": true
+    },
+    "twa.setting.advice": {
+      "bold": true
+    },
+    "twa.setting.flag": {
+      "bold": true
+    },
     "twa.options.match": {
       "faint": true
     },
@@ -189,6 +205,18 @@ inline constexpr const char* mono = R"json({
     }
   },
   "glyphs": {
+    "twa.setting.changed": {
+      "ascii": "*",
+      "unicode": "•"
+    },
+    "twa.chooser.mark": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "twa.options.current": {
+      "ascii": ">",
+      "unicode": "›"
+    },
     "twa.line.thin.upper.left": {
       "ascii": "+",
       "unicode": "┌"

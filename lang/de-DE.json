@@ -737,7 +737,7 @@
     "turn": "Wert einer Auswahl ändern",
     "keyed": "  Auf der Seite Tastenkürzel stehen Alternativen nach einem Komma, die zwei Tasten einer Folge nach einem Leerzeichen (Ctrl+X X); auto nimmt die Taste der Sprache, ein leeres Feld lässt die Aktion nur im Menü.",
     "restore": "Standardwert der Einstellung wiederherstellen",
-    "picks": "Auf einer Namensliste (Spalten, Quellen): öffnet ihr Fenster",
+    "picks": "Auf einer Liste (Spalten, Quellen, gesperrte Dateien): öffnet ihr Fenster",
     "moves": "In diesem Fenster: verschiebt den Eintrag; Leertaste schaltet ihn ein oder aus",
     "unsift": "„Suchen“ leeren, dann schließen",
     "sharing": "Freigabe",
@@ -804,13 +804,33 @@
       "off": "aus"
     },
     "title": "Optionen",
-    "find": "Suchen:",
+    "find": "Suchen…",
     "hint": "Strg+D stellt den Standard wieder her",
     "secret": {
       "stored": "gespeichert",
       "missing": "fehlt"
     },
     "reverts": "Strg+D stellt den Standard wieder her: {}",
+    "range": "von {} bis {}",
+    "unlimited": "unbegrenzt",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "other": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "other": "GB"
+      },
+      "days": {
+        "one": "Tag",
+        "other": "Tage"
+      }
+    },
     "unread": "Diese Tasten sind nicht lesbar: {}",
     "kept": "{} will auch „{}“; die Taste bleibt hier",
     "lost": "{} bleibt bei „{}“ (weiter oben in der Liste)",
@@ -828,7 +848,7 @@
       "glyphs": "Zeichen",
       "pictures": "Bilder",
       "dropdown": "Menüs sofort aufklappen",
-      "about": "Wie das Programm aussieht und spricht: Design, Sprache, Farben und Zeichen."
+      "about": "Wie das Programm aussieht und spricht."
     },
     "panel": {
       "title": "Panel",
@@ -844,15 +864,15 @@
       "popups": {
         "title": "Fenster, die von selbst aufgehen"
       },
-      "guard": "Tasten ignorieren für (ms)",
-      "about": "Was die Dateipanels zeigen und in welcher Reihenfolge."
+      "guard": "Tasten ignorieren für",
+      "about": "Was die Dateipanels zeigen, in welcher Folge."
     },
     "editor": {
       "title": "Editor",
       "wrap": "Lange Zeilen umbrechen",
       "scrollbar": "Bildlaufleiste zeigen",
       "save": "Dateien speichern",
-      "about": "Wie der eingebaute Editor Zeilen umbricht und Dateien speichert."
+      "about": "Wie der Editor umbricht und speichert."
     },
     "shortcuts": {
       "title": "Tastenkürzel",
@@ -895,7 +915,7 @@
         "path": "Pfad einfügen",
         "older": "Früherer Befehl",
         "newer": "Späterer Befehl",
-        "about": "Tasten der Panels. Wie man sie schreibt, sagt F1."
+        "about": "Tasten der Panels. Schreibweise: F1."
       },
       "editor": {
         "title": "Editor",
@@ -924,7 +944,7 @@
         "close": "Fenster schließen",
         "help": "Hilfe",
         "pull": "Menüleiste",
-        "about": "Tasten des Editors. Wie man sie schreibt, sagt F1."
+        "about": "Tasten des Editors. Schreibweise: F1."
       },
       "viewer": {
         "title": "Betrachter",
@@ -934,7 +954,7 @@
         "previous": "Voriges Bild",
         "next": "Nächstes Bild",
         "first": "Erstes Bild",
-        "about": "Tasten des Betrachters. Wie man sie schreibt, sagt F1."
+        "about": "Tasten des Betrachters. Schreibweise: F1."
       }
     },
     "libraries": {
@@ -942,16 +962,16 @@
       "add": "Hinzufügen...",
       "edit": "Bearbeiten...",
       "forget": "Vergessen",
-      "about": "Film- und Musikbibliotheken, die das Programm kennt, jede mit eigenem Verlauf auf der Festplatte, und darunter, wie das Panel in einer Bibliothek arbeitet."
+      "about": "Bekannte Bibliotheken und das Panel darin."
     },
     "shelf": {
       "view": {
         "title": "Was das Panel zeigt"
       },
       "confirm_erase": "Löschen bestätigen",
-      "least_room": "Frei lassen auf Datenträger (MB)",
-      "trash_days": "Frist im Papierkorb (Tage)",
-      "only": "Nur erkannte Einträge zeigen",
+      "least_room": "Freien Platz behalten",
+      "trash_days": "Im Papierkorb behalten",
+      "only": "Nur erkannte",
       "columns": "Spalten",
       "incoming": {
         "title": "Kopieren und Aufräumen"
@@ -967,21 +987,21 @@
       "title": "Metadaten",
       "results": "Angezeigte Ergebnisse",
       "pictures": "Poster und Cover",
-      "language": "Sprache",
+      "language": "Beschreibungssprache",
       "fallback": "Ersatzsprache",
       "films": "Filmquellen (Folge)",
       "music": "Musikquellen (Folge)",
       "stocks": "Lokale Datenbanken",
-      "about": "Woher die Beschreibungen kommen und in welcher Sprache, und ob Poster und Cover geholt werden."
+      "about": "Beschreibungen und Bilder: Quellen und Sprache."
     },
     "keys": {
       "title": "Schlüssel",
       "tmdb": "TMDB",
-      "about": "Schlüssel für Metadatendienste. Jeder Nutzer bekommt seinen eigenen, kostenlosen Schlüssel."
+      "about": "Schlüssel der Beschreibungsdienste, kostenlos."
     },
     "share": {
       "title": "Freigabe",
-      "about": "Dateien mit anderen Computern teilen: Start beim Anmelden, was nie hereinkommt, und der Virenschutz.",
+      "about": "Dateien mit anderen Computern teilen.",
       "port": "Port",
       "limit": "Geschwindigkeitsgrenze (KB/s)",
       "discovery": "Erkennungsserver",
@@ -991,7 +1011,7 @@
       "incoming": {
         "title": "Eingehende Dateien"
       },
-      "largest": "Max. Datei (GB, 0 = ohne Grenze)"
+      "largest": "Größte Datei"
     },
     "log": {
       "title": "Protokoll",
@@ -1594,7 +1614,9 @@
     "state": "Stand in der Bibliothek"
   },
   "picker": {
-    "hint": "Leertaste schaltet einen Eintrag ein oder aus; Strg+↑ und Strg+↓ verschieben ihn."
+    "hint": "Leertaste schaltet einen Eintrag ein oder aus; Strg+↑ und Strg+↓ verschieben ihn.",
+    "open": "Leertaste schaltet ein Muster aus oder ein, ausgeschaltete fallen mit OK weg; Strg+↑ und Strg+↓ verschieben es. Ein neues unten eingeben und Enter drücken.",
+    "add": "Hinzufügen:"
   },
   "stock": {
     "download": "Herunterladen",

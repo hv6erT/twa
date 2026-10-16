@@ -743,7 +743,7 @@
     "turn": "Cambiar el valor de una lista",
     "keyed": "  En la página Atajos las alternativas van tras una coma y las dos teclas de un atajo, tras un espacio (Ctrl+X X); auto toma la tecla del idioma y un campo vacío deja la acción solo en el menú.",
     "restore": "Restaurar el valor predeterminado del ajuste",
-    "picks": "En una lista de nombres (columnas, fuentes): abre su ventana",
+    "picks": "En una lista (columnas, fuentes, archivos bloqueados): abre su ventana",
     "moves": "En esa ventana: mueve el elemento; Espacio lo activa o desactiva",
     "unsift": "Vaciar Buscar y luego cerrar",
     "sharing": "Compartir",
@@ -810,13 +810,37 @@
       "off": "no"
     },
     "title": "Opciones",
-    "find": "Buscar:",
+    "find": "Buscar…",
     "hint": "Ctrl+D restaura el valor predeterminado",
     "secret": {
       "stored": "guardada",
       "missing": "falta"
     },
     "reverts": "Ctrl+D restaura el valor predeterminado: {}",
+    "range": "de {} a {}",
+    "unlimited": "sin límite",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "many": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "many": "MB",
+        "other": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "many": "GB",
+        "other": "GB"
+      },
+      "days": {
+        "one": "día",
+        "many": "días",
+        "other": "días"
+      }
+    },
     "unread": "Estas teclas no se pueden leer: {}",
     "kept": "{} también la quiere «{}»; la tecla se queda aquí",
     "lost": "{} se queda con «{}», que está más arriba en la lista",
@@ -834,7 +858,7 @@
       "glyphs": "Caracteres",
       "pictures": "Imágenes",
       "dropdown": "Abrir menús al instante",
-      "about": "Cómo se ve y habla el programa: tema, idioma, colores y caracteres."
+      "about": "Cómo se ve y habla el programa."
     },
     "panel": {
       "title": "Panel",
@@ -850,15 +874,15 @@
       "popups": {
         "title": "Ventanas que aparecen solas"
       },
-      "guard": "Ignoran las teclas (ms)",
-      "about": "Qué muestran los paneles de archivos y en qué orden."
+      "guard": "Ignoran las teclas",
+      "about": "Qué muestran los paneles y en qué orden."
     },
     "editor": {
       "title": "Editor",
       "wrap": "Ajustar líneas largas",
       "scrollbar": "Barra de desplazamiento",
       "save": "Guardar archivos",
-      "about": "Cómo ajusta las líneas y guarda los archivos el editor integrado."
+      "about": "Cómo el editor ajusta líneas y guarda archivos."
     },
     "shortcuts": {
       "title": "Atajos",
@@ -901,7 +925,7 @@
         "path": "Insertar ruta",
         "older": "Orden anterior",
         "newer": "Orden siguiente",
-        "about": "Teclas de los paneles. F1 explica cómo escribirlas."
+        "about": "Teclas de los paneles; cómo escribirlas: F1."
       },
       "editor": {
         "title": "Editor",
@@ -930,7 +954,7 @@
         "close": "Cerrar ventana",
         "help": "Ayuda",
         "pull": "Barra de menús",
-        "about": "Teclas del editor. F1 explica cómo escribirlas."
+        "about": "Teclas del editor; cómo escribirlas: F1."
       },
       "viewer": {
         "title": "Visor",
@@ -940,7 +964,7 @@
         "previous": "Imagen anterior",
         "next": "Imagen siguiente",
         "first": "Primera imagen",
-        "about": "Teclas del visor. F1 explica cómo escribirlas."
+        "about": "Teclas del visor; cómo escribirlas: F1."
       }
     },
     "libraries": {
@@ -948,16 +972,16 @@
       "add": "Añadir...",
       "edit": "Editar...",
       "forget": "Olvidar",
-      "about": "Las bibliotecas de películas y de música que conoce el programa, cada una con su historial en el disco, y debajo cómo funciona el panel dentro de una."
+      "about": "Bibliotecas conocidas y el panel dentro de ellas."
     },
     "shelf": {
       "view": {
         "title": "Qué muestra el panel"
       },
       "confirm_erase": "Confirmar el borrado",
-      "least_room": "Dejar libre en el disco (MB)",
-      "trash_days": "Conservación en papelera (días)",
-      "only": "Solo elementos reconocidos",
+      "least_room": "Dejar libre en disco",
+      "trash_days": "Conservar en papelera",
+      "only": "Solo reconocidos",
       "columns": "Columnas",
       "incoming": {
         "title": "Copia y ordenación"
@@ -973,21 +997,21 @@
       "title": "Metadatos",
       "results": "Resultados mostrados",
       "pictures": "Pósteres y portadas",
-      "language": "Idioma",
+      "language": "Idioma de descripción",
       "fallback": "Idioma de reserva",
       "films": "Fuentes de películas",
       "music": "Fuentes de música",
       "stocks": "Bases locales",
-      "about": "De dónde vienen las descripciones y en qué idioma, y si se descargan pósteres y portadas."
+      "about": "Descripciones e imágenes: fuentes e idioma."
     },
     "keys": {
       "title": "Claves",
       "tmdb": "TMDB",
-      "about": "Claves de los servicios de metadatos. Cada usuario obtiene su propia clave gratuita."
+      "about": "Claves de servicios de descripciones, gratuitas."
     },
     "share": {
       "title": "Compartir",
-      "about": "Compartir archivos con otros ordenadores: inicio al entrar, qué no aceptar nunca y el antivirus.",
+      "about": "Compartir archivos con otros ordenadores.",
       "port": "Puerto",
       "limit": "Límite de velocidad (KB/s)",
       "discovery": "Servidores de descubrimiento",
@@ -997,7 +1021,7 @@
       "incoming": {
         "title": "Archivos que llegan"
       },
-      "largest": "Archivo máx. (GB, 0 = sin límite)"
+      "largest": "Archivo más grande"
     },
     "log": {
       "title": "Registro",
@@ -1612,7 +1636,9 @@
     "state": "Estado en la biblioteca"
   },
   "picker": {
-    "hint": "Espacio activa o desactiva un elemento; Ctrl+↑ y Ctrl+↓ lo mueven."
+    "hint": "Espacio activa o desactiva un elemento; Ctrl+↑ y Ctrl+↓ lo mueven.",
+    "open": "Espacio desactiva o activa un patrón, y los desactivados desaparecen con OK; Ctrl+↑ y Ctrl+↓ lo mueven. Escriba uno nuevo abajo y pulse Intro.",
+    "add": "Añadir:"
   },
   "stock": {
     "download": "Descargar",

@@ -16,6 +16,10 @@ namespace twa {
 
 [[nodiscard]] std::string joined(const std::vector<std::string>& these);
 
+[[nodiscard]] std::string cut_to(const std::string& text, int room, char32_t mark);
+
+[[nodiscard]] std::string cut_before(const std::string& text, int room, char32_t mark);
+
 [[nodiscard]] std::optional<int> counted(std::string_view given);
 
 [[nodiscard]] std::string padded(int value);

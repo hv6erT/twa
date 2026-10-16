@@ -13,49 +13,46 @@
 #include "talcite/event.hpp"
 #include "talcite/listitem.hpp"
 #include "talcite/modals.hpp"
+#include "talcite/row.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "talcite/view.hpp"
 #include "dialogs.hpp"
 #include "twa/lang.hpp"
+#include "text.hpp"
 
 namespace twa::ui {
 
-// A list setting with names, such as the columns of a panel or the sources of films, is chosen in a
-// window of its own rather than typed: the row shows the chosen names in the language of the program
-// (`Chooser`), and Enter on it opens the window (`Picker`) with every name the setting knows, each
-// with a check box, the chosen ones first in their order. Space or a click turns a name on or off,
-// Ctrl+Up and Ctrl+Down move it, and OK gives the names that are on, in the order of the window.
-// The window works on its own copy; Cancel and Esc leave the setting as it was.
+// A list setting, such as the columns of a panel, the sources of films or the files sharing never
+// takes, is chosen in a window of its own rather than typed: the row shows the chosen names in the
+// language of the program (`Chooser`), as many as fit and a count of the rest ("TMDB, IMDb +4"),
+// and Enter on it opens the window (`Picker`) with every name the setting knows, each with a check
+// box, the chosen ones first in their order. Space or a click turns a name on or off, Ctrl+Up and
+// Ctrl+Down move it, and OK gives the names that are on, in the order of the window. A list without
+// a dictionary (the blocked files) opens the window `open`: under the names stands a field, and
+// Enter in it adds what was typed, on, at the end. The window works on its own copy; Cancel and Esc
+// leave the setting as it was.
 
 namespace {
 
 // The cells the mark of the row takes at its right edge, with the gap before it, as in a selection.
 constexpr int aside = 2;
 
-// The text cut to `room` cells with the ellipsis of the skin at the end, when it does not fit.
-std::string cut(const std::string& text, int room, char32_t mark) {
-    if (room <= 0) return {};
+// The most names the window shows at once; a longer list scrolls.
+constexpr int tallest = 12;
 
-    if (talcite::measured(text).wide <= room) return text;
+// The width of the field for a new name in an open window.
+constexpr int adding_wide = 24;
 
+// The names joined with commas, the first `many` of them, with the count of the rest after them.
+std::string listed(const std::vector<std::string>& names, std::size_t many) {
     std::string made;
-    int wide = 0;
 
-    for (std::size_t at = 0; at < text.size();) {
-        const std::size_t from = at;
+    for (std::size_t at = 0; at < many && at < names.size(); ++at) made += (at > 0 ? ", " : "") + names[at];
 
-        at = talcite::cluster_after(text, at);
+    if (many < names.size()) made += " +" + std::to_string(names.size() - many);
 
-        const int cells = talcite::width(std::string_view{text}.substr(from, at - from));
-
-        if (wide + cells > room - 1) break;
-
-        made.append(text, from, at - from);
-        wide += cells;
-    }
-
-    return made + talcite::utf8::encode(mark);
+    return made;
 }
 
 // A name in the window: the check box and the label. The row does not take Enter, which confirms
@@ -99,8 +96,26 @@ private:
 // The control has the role of a selection, so a skin shows it like one, with the same mark.
 Chooser::Chooser() { role("talcite.select"); }
 
-// The names shown in the row.
-void Chooser::text(std::string given) { text_ = std::move(given); }
+// The names shown in the row, in their order.
+void Chooser::names(std::vector<std::string> given) { names_ = std::move(given); }
+
+// What the row shows in `room` cells: as many names as fit, then the count of the rest; when not
+// even the first one fits with the count, the first one cut with an ellipsis before the count, and
+// in a room too narrow for the count, whatever of it fits.
+std::string Chooser::shown(int room) const {
+    if (room <= 0 || names_.empty()) return {};
+
+    for (std::size_t many = names_.size(); many > 0; --many) {
+        std::string made = listed(names_, many);
+
+        if (talcite::measured(made).wide <= room) return made;
+    }
+
+    const char32_t mark = skin().glyph("talcite.elide");
+    const std::string rest = names_.size() > 1 ? " +" + std::to_string(names_.size() - 1) : std::string{};
+
+    return cut_to(cut_to(names_.front(), room - talcite::measured(rest).wide, mark) + rest, room, mark);
+}
 
 // One row, as wide as the room it is given: the setting puts it in a box of its own width.
 talcite::ui::Size Chooser::wants(talcite::ui::Size room) const { return {room.wide, std::min(1, room.high)}; }
@@ -108,8 +123,9 @@ talcite::ui::Size Chooser::wants(talcite::ui::Size room) const { return {room.wi
 // No children.
 int Chooser::capacity() const { return 0; }
 
-// The names cut to the room, with the mark of a selection at the right edge, in the role of the
-// state (focused, disabled or plain), as a selection paints itself.
+// The names that fit (`shown`), with the mark of a list at the right edge, in the role of the state
+// (focused, disabled or plain), as a selection paints itself. The mark is not that of a selection:
+// a list opens a window, a selection drops down.
 talcite::View Chooser::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     talcite::View made{seen.size};
 
@@ -122,8 +138,8 @@ talcite::View Chooser::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 
     if (given.wide <= 0) return made;
 
-    made.put({given.wide - 1 - seen.at.x, -seen.at.y}, how.glyph(role() + ".mark"), look);
-    made.put({-seen.at.x, -seen.at.y}, cut(text_, given.wide - aside, how.glyph("talcite.elide")), look);
+    made.put({given.wide - 1 - seen.at.x, -seen.at.y}, how.glyph("twa.chooser.mark"), look);
+    made.put({-seen.at.x, -seen.at.y}, shown(given.wide - aside), look);
 
     return made;
 }
@@ -150,31 +166,60 @@ bool Chooser::handle(talcite::ui::ClickEvent&) {
     return true;
 }
 
-// The window with the names in the given order, a hint under them, and OK and Cancel. OK keeps the
-// names that are on, in the order of the list.
-Picker::Picker(std::string title, std::vector<Pick> picks) : Hooked<talcite::ui::Form>(std::move(title)), picks_(std::move(picks)) {
+// The window with the names in the given order, a hint under them, and OK and Cancel; an `open`
+// window has the field for a new name between the names and the hint. OK keeps the names that are
+// on, in the order of the list. The list is as wide as its longest name, or as the field in an open
+// window, and at most `tallest` names high, with a bar when it holds more.
+Picker::Picker(std::string title, std::vector<Pick> picks, bool open)
+    : Hooked<talcite::ui::Form>(std::move(title)), picks_(std::move(picks)) {
     const Lang& said = Lang::instance();
     Okayed buttons = okayed(*this, said);
 
     keep(std::move(buttons.heard));
 
-    int wide = 0;
+    int wide = open ? adding_wide : 0;
 
     for (const Pick& one : picks_) wide = std::max(wide, talcite::measured(one.label).wide);
 
-    list_ = std::make_shared<talcite::ui::List>(wide + 4, std::max(static_cast<int>(picks_.size()), 1));
+    list_ = std::make_shared<talcite::ui::List>(wide + 4, std::clamp(static_cast<int>(picks_.size()), 1, tallest),
+                                                talcite::ui::ScrollShape{true, true});
 
     for (std::size_t at = 0; at < picks_.size(); ++at) {
         list_->children().add(std::make_shared<PickRow>(*this, at));
         shown(at);
     }
 
-    const auto hint = std::make_shared<talcite::ui::Span>(said.get("picker", "hint"));
+    const auto hint = std::make_shared<talcite::ui::Span>(said.get("picker", open ? "open" : "hint"));
 
     hint->role("twa.hint");
     hint->wrapped(true);
 
     body()->children().add(list_);
+
+    if (open) {
+        const auto row = std::make_shared<talcite::ui::Row>(1);
+
+        adding_ = std::make_shared<talcite::ui::Field>(adding_wide);
+
+        row->children().add(std::make_shared<talcite::ui::Span>(said.get("picker", "add")));
+        row->children().add(adding_);
+
+        body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+        body()->children().add(row);
+
+        // Enter in the field adds what was typed and stays there for the next one, also when only
+        // spaces were typed; Enter in an empty field confirms the window, as everywhere in its
+        // forms.
+        keep(adding_->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+            if (adding_->text().empty()) return false;
+
+            added(adding_->text());
+            adding_->text({});
+
+            return true;
+        }));
+    }
+
     body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
     body()->children().add(hint);
 
@@ -201,6 +246,32 @@ void Picker::toggled(std::size_t at) {
     picks_[at].on = !picks_[at].on;
 
     shown(at);
+}
+
+// Adds the typed names at the end of the list, on, and puts the cursor on the last; several names
+// go apart by commas, as they were written in the settings field before ("*.iso, *.img"), and
+// spaces around a name do not count. A name the list already has is turned on where it stands.
+void Picker::added(const std::string& text) {
+    for (const std::string& name : split(text, ',')) {
+        const auto found = std::find_if(picks_.begin(), picks_.end(), [&name](const Pick& one) { return one.value == name; });
+
+        if (found != picks_.end()) {
+            const auto at = static_cast<std::size_t>(found - picks_.begin());
+
+            found->on = true;
+            shown(at);
+            list_->which(at);
+
+            continue;
+        }
+
+        picks_.push_back(Pick{name, name, true});
+        list_->children().add(std::make_shared<PickRow>(*this, picks_.size() - 1));
+        list_->high(std::clamp(static_cast<int>(picks_.size()), 1, tallest));
+        list_->wide(std::max(list_->wide(), talcite::measured(name).wide + 4));
+        shown(picks_.size() - 1);
+        list_->which(picks_.size() - 1);
+    }
 }
 
 // Moves the current name by `by` places, with the cursor; at either end it stays.
@@ -266,14 +337,14 @@ bool Picker::handle(talcite::ui::KeyEvent& what) {
     return talcite::ui::Form::handle(what);
 }
 
-// Opens the window on the modal stack that holds `near`, above everything on it; nothing when
-// `near` stands on no stack, as outside a window.
-std::shared_ptr<Picker> picked_over(talcite::ui::Node& near, std::string title, std::vector<Pick> picks) {
+// Opens the window on the modal stack that holds `near`, above everything on it, `open` for a list
+// without a dictionary; nothing when `near` stands on no stack, as outside a window.
+std::shared_ptr<Picker> picked_over(talcite::ui::Node& near, std::string title, std::vector<Pick> picks, bool open) {
     talcite::ui::Modals* modals = layered(near);
 
     if (modals == nullptr) return nullptr;
 
-    const auto made = std::make_shared<Picker>(std::move(title), std::move(picks));
+    const auto made = std::make_shared<Picker>(std::move(title), std::move(picks), open);
 
     modals->open(made);
 

@@ -5,10 +5,17 @@
 #include <vector>
 
 #include "talcite/node.hpp"
+#include "talcite/view.hpp"
 #include "twa/hooked.hpp"
 #include "twa/settings.hpp"
 
 namespace twa::ui {
+
+inline constexpr int labels_wide = 22;
+inline constexpr int controls_gap = 2;
+inline constexpr int controls_wide = 24;
+inline constexpr int numbers_wide = 8;
+inline constexpr int settings_wide = 1 + labels_wide + controls_gap + controls_wide;
 
 class Knob : public Hooked<talcite::ui::Node> {
 public:
@@ -17,6 +24,31 @@ public:
     virtual void revert(const Settings& from) = 0;
 
     [[nodiscard]] virtual std::string fallback() const { return {}; }
+
+    [[nodiscard]] virtual std::string scope() const { return {}; }
+
+    virtual void lit(bool on) { (void)on; }
+};
+
+class Heading final : public Knob {
+public:
+    explicit Heading(std::string text);
+
+    [[nodiscard]] const std::string& text() const { return text_; }
+
+    void apply(Settings& into) const override;
+
+    void revert(const Settings& from) override;
+
+    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
+
+    [[nodiscard]] int capacity() const override;
+
+protected:
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+
+private:
+    std::string text_;
 };
 
 template <typename T>
@@ -31,6 +63,10 @@ public:
     void options(std::vector<std::string> given, std::vector<std::string> labels);
 
     void range(int least, int most);
+
+    void unit(std::string key);
+
+    void zero(std::string meaning);
 
     void concealed(bool on);
 
@@ -51,6 +87,10 @@ public:
     [[nodiscard]] bool differs() const;
 
     [[nodiscard]] std::string fallback() const override;
+
+    [[nodiscard]] std::string scope() const override;
+
+    void lit(bool on) override;
 
     void restore();
 

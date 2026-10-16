@@ -47,6 +47,7 @@ private:
     struct Line {
         Stocked stocked;
         std::shared_ptr<talcite::ui::Span> state;
+        std::shared_ptr<talcite::ui::Span> advice;
         std::shared_ptr<talcite::ui::Span> note;
         std::shared_ptr<talcite::ui::Button> button;
     };

@@ -20,11 +20,13 @@
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/share.hpp"
+#include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
 #include "twa/panels.hpp"
 #include "twa/source.hpp"
+#include "text.hpp"
 
 // The small dialogs hand over their result like every window of twa: through `value()` and
 // `changed()`, while the caller registers for the window's `CloseEvent`, as with `SearchDialog`,
@@ -497,10 +499,10 @@ std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals,
 }
 
 // A large window leaves the menu line and the key bar visible: the card, the plan and the history,
-// with content filling the screen, cover neither. The window asks for its size with a room two lines
-// lower than the screen; the modal stack measures the room from the screen, so the answer is the
-// same on every ask. On a very small screen the content wins over the margin: when fewer than ten
-// lines would remain, the window takes the whole room.
+// with content filling the screen, cover neither. The window asks for its size with a room two
+// lines lower than the screen; the modal stack measures the room from the screen, so the answer is
+// the same on every ask. On a very small screen the content wins over the margin: when fewer than
+// ten lines would remain, the window takes the whole room.
 void spare(talcite::ui::Modal& one) {
     if (one.children().empty()) return;
 
@@ -537,6 +539,31 @@ talcite::View Centered::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const talcite::ui::Area part = talcite::ui::Area::crossed(seen, where);
 
     made.draw(children().front()->render(where, part - where.at), part.at - seen.at);
+
+    return made;
+}
+
+// A field with a word inside it while it is empty, such as "Find…": the word says what the field is
+// for, where a label beside it would take a column. It stays while the field has the focus, past
+// the cursor, which waits at the field's first cell, and goes with the first letter typed.
+Prompted::Prompted(std::shared_ptr<talcite::ui::Field> field, std::string word) : field_(std::move(field)), word_(std::move(word)) {
+    children().add(field_);
+}
+
+// Whether the word stands in the field: it is empty.
+bool Prompted::prompting() const { return field_->text().empty(); }
+
+// The field, and the word over it in the style of the field's suggestion while it is empty, a cell
+// from its left edge, past the cursor.
+talcite::View Prompted::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    talcite::View made = talcite::ui::Node::paint(given, seen);
+
+    if (!prompting() || given.wide <= 1) return made;
+
+    const talcite::ui::Skin& how = skin();
+    const talcite::Style look = talcite::Style::merge(how.style(field_->role()), how.style(field_->role() + ".guess"));
+
+    made.put({1 - seen.at.x, -seen.at.y}, cut_to(word_, given.wide - 1, how.glyph("talcite.elide")), look);
 
     return made;
 }

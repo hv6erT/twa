@@ -8,6 +8,7 @@
 
 #include "talcite/enablednode.hpp"
 #include "talcite/event.hpp"
+#include "talcite/field.hpp"
 #include "talcite/form.hpp"
 #include "talcite/list.hpp"
 #include "talcite/node.hpp"
@@ -20,9 +21,11 @@ class Chooser : public talcite::ui::EnabledNode<talcite::ui::Node> {
 public:
     Chooser();
 
-    [[nodiscard]] const std::string& text() const { return text_; }
+    [[nodiscard]] const std::vector<std::string>& names() const { return names_; }
 
-    void text(std::string given);
+    void names(std::vector<std::string> given);
+
+    [[nodiscard]] std::string shown(int room) const;
 
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
@@ -36,7 +39,7 @@ protected:
     bool handle(talcite::ui::ClickEvent& what) override;
 
 private:
-    std::string text_;
+    std::vector<std::string> names_;
 };
 
 struct Pick {
@@ -47,7 +50,7 @@ struct Pick {
 
 class Picker : public Hooked<talcite::ui::Form> {
 public:
-    Picker(std::string title, std::vector<Pick> picks);
+    Picker(std::string title, std::vector<Pick> picks, bool open);
 
     [[nodiscard]] const std::vector<Pick>& picks() const { return picks_; }
 
@@ -56,6 +59,8 @@ public:
     void toggled(std::size_t at);
 
     void moved(int by);
+
+    void added(const std::string& text);
 
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;
@@ -67,9 +72,10 @@ private:
 
     std::vector<Pick> picks_;
     std::shared_ptr<talcite::ui::List> list_;
+    std::shared_ptr<talcite::ui::Field> adding_;
     std::optional<std::vector<std::string>> chosen_;
 };
 
-[[nodiscard]] std::shared_ptr<Picker> picked_over(talcite::ui::Node& near, std::string title, std::vector<Pick> picks);
+[[nodiscard]] std::shared_ptr<Picker> picked_over(talcite::ui::Node& near, std::string title, std::vector<Pick> picks, bool open);
 
 }

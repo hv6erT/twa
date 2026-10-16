@@ -737,7 +737,7 @@
     "turn": "Change the value of a choice",
     "keyed": "  On the Shortcuts page alternatives go after a comma, the two keys of a chord after a space (Ctrl+X X); auto takes the key of the language, and an empty field leaves the action in the menu only.",
     "restore": "Restore the default of the setting",
-    "picks": "On a list of names (columns, sources): opens its window",
+    "picks": "On a list (columns, sources, blocked files): opens its window",
     "moves": "In that window: moves the name; Space turns it on or off",
     "unsift": "Clear Find, then close",
     "sharing": "Sharing",
@@ -804,13 +804,33 @@
       "off": "off"
     },
     "title": "Options",
-    "find": "Find:",
+    "find": "Find…",
     "hint": "Ctrl+D restores the default",
     "secret": {
       "stored": "saved",
       "missing": "none"
     },
     "reverts": "Ctrl+D restores the default: {}",
+    "range": "from {} to {}",
+    "unlimited": "no limit",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "other": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "other": "GB"
+      },
+      "days": {
+        "one": "day",
+        "other": "days"
+      }
+    },
     "unread": "These keys cannot be read: {}",
     "kept": "{} is also wanted by \"{}\"; the key stays here",
     "lost": "{} stays with \"{}\", which is higher on the list",
@@ -828,7 +848,7 @@
       "glyphs": "Characters",
       "pictures": "Pictures",
       "dropdown": "Drop down menus",
-      "about": "How the program looks and speaks: skin, language, colors and characters."
+      "about": "How the program looks and speaks."
     },
     "panel": {
       "title": "Panel",
@@ -844,7 +864,7 @@
       "popups": {
         "title": "Windows that pop up by themselves"
       },
-      "guard": "Ignore keys for (ms)",
+      "guard": "Ignore keys for",
       "about": "What the file panels show and in which order."
     },
     "editor": {
@@ -852,7 +872,7 @@
       "wrap": "Wrap long lines",
       "scrollbar": "Show scroll bar",
       "save": "Save files",
-      "about": "How the built-in editor wraps lines and saves files."
+      "about": "How the editor wraps lines and saves files."
     },
     "shortcuts": {
       "title": "Shortcuts",
@@ -942,16 +962,16 @@
       "add": "Add...",
       "edit": "Edit...",
       "forget": "Forget",
-      "about": "Film and music libraries known to the program, each with its own history on disk, and below them how the panel works inside one."
+      "about": "Known libraries and how the panel works in them."
     },
     "shelf": {
       "view": {
         "title": "What the panel shows"
       },
       "confirm_erase": "Confirm erasing",
-      "least_room": "Keep free on the disk (MB)",
-      "trash_days": "Trash period (days)",
-      "only": "Show only recognized items",
+      "least_room": "Keep free on the disk",
+      "trash_days": "Keep in the trash",
+      "only": "Recognized only",
       "columns": "Columns",
       "incoming": {
         "title": "Copying in and tidying up"
@@ -967,21 +987,21 @@
       "title": "Metadata",
       "results": "Results shown",
       "pictures": "Posters and covers",
-      "language": "Language",
+      "language": "Description language",
       "fallback": "Fallback language",
       "films": "Film sources, in order",
       "music": "Music sources, in order",
       "stocks": "Local bases",
-      "about": "Where descriptions come from and in which language, and whether posters and covers are fetched."
+      "about": "Descriptions and pictures: sources and language."
     },
     "keys": {
       "title": "Keys",
       "tmdb": "TMDB",
-      "about": "Keys to metadata services. Each user gets their own, free key."
+      "about": "Free keys to the description services."
     },
     "share": {
       "title": "Sharing",
-      "about": "Sharing files with other computers: start at login, what never comes in, and the antivirus.",
+      "about": "Sharing files with other computers.",
       "port": "Port",
       "limit": "Speed limit (KB/s)",
       "discovery": "Discovery servers",
@@ -991,7 +1011,7 @@
       "incoming": {
         "title": "Incoming files"
       },
-      "largest": "Largest file (GB, 0 = no limit)"
+      "largest": "Largest file"
     },
     "log": {
       "title": "Log",
@@ -1594,7 +1614,9 @@
     "state": "State in the library"
   },
   "picker": {
-    "hint": "Space turns a name on or off; Ctrl+↑ and Ctrl+↓ move it."
+    "hint": "Space turns a name on or off; Ctrl+↑ and Ctrl+↓ move it.",
+    "open": "Space turns a pattern off or on, and those off are gone after OK; Ctrl+↑ and Ctrl+↓ move it. Type a new one below and press Enter.",
+    "add": "Add:"
   },
   "stock": {
     "download": "Download",

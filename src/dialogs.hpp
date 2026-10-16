@@ -96,6 +96,22 @@ protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 };
 
+class Prompted : public talcite::ui::Node {
+public:
+    Prompted(std::shared_ptr<talcite::ui::Field> field, std::string word);
+
+    [[nodiscard]] const std::string& word() const { return word_; }
+
+    [[nodiscard]] bool prompting() const;
+
+protected:
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+
+private:
+    std::shared_ptr<talcite::ui::Field> field_;
+    std::string word_;
+};
+
 class Question : public Hooked<talcite::ui::Message> {
 public:
     Question(std::string title, std::string said, bool alarming, const std::vector<const char*>& keys);

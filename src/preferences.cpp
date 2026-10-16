@@ -19,11 +19,13 @@
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/frame.hpp"
+#include "talcite/line.hpp"
 #include "talcite/list.hpp"
 #include "talcite/listitem.hpp"
 #include "talcite/row.hpp"
 #include "talcite/span.hpp"
 #include "talcite/shape.hpp"
+#include "talcite/skin.hpp"
 #include "talcite/scroll.hpp"
 #include "talcite/fs.hpp"
 #include "twa/event.hpp"
@@ -43,12 +45,13 @@
 
 namespace twa::ui {
 
-// The options window: the list of sections on the left, the page on the right, Find above both. It
-// is built from `Setting<T>` nodes and knows about the settings only what the table of pages below
-// says: which section, which keys, of what type, with what word lists and ranges, under which
-// labels from `Lang`. This is knowledge of the interface: `Settings` does not have it and does not
-// get it; the store knows the values, the window knows how to show them. Adding a setting to the
-// window is one row in that table.
+// The options window: Find and the list of sections on the left, a thin line, the page on the
+// right, and under a line across the window the hint and the buttons. It is built from `Setting<T>`
+// nodes and knows about the settings only what the table of pages below says: which section, which
+// keys, of what type, with what word lists and ranges, under which labels from `Lang`. This is
+// knowledge of the interface: `Settings` does not have it and does not get it; the store knows the
+// values, the window knows how to show them. Adding a setting to the window is one row in that
+// table.
 //
 // All nodes are created once, on opening, for all sections, because the draft lives in the nodes
 // and a person moves between pages and comes back; a page is only a matter of attaching the nodes
@@ -59,17 +62,17 @@ namespace twa::ui {
 // The page follows the arrow on the list at once (a `ScrollEvent` from the list), without Enter:
 // the list of sections is a table of contents, not a menu. Esc means Cancel: `revert()` and close.
 //
-// Above the page stands a sentence on what it is for, in the `twa.hint` role. The "default: ..."
-// column beside the fields belongs to the node; the window only adds the bottom line about Ctrl+D,
-// so that people know it is there.
+// Above the page stands one line on what it is for, in the `twa.hint` role. Every page lays its
+// rows in the same grid (setting.cpp), so the labels and the controls stand in the same columns
+// whichever page is shown; a heading opens a group, with an empty row before it. The hint line
+// speaks of the focused setting: its default and the range of a number, or why it is marked.
 //
-// The Libraries page starts with a list, not fields: the `Shelves` node (shelves.cpp), also a `Knob`,
-// so in the window it is one more row of the node table, without a label; the settings of the panel
-// in a library follow it. Its Edit and Add buttons raise
-// `ShelfEvent`: the window then remembers the root (`shelved`; empty means the directory of the
-// active panel) and closes as after OK, because two windows at once make no sense. The screen
-// applies the draft and only then opens the library window; that window reads the list from the
-// settings, so the order matters.
+// The Libraries page starts with a list, not fields: the `Shelves` node (shelves.cpp), also a
+// `Knob`, so in the window it is one more row of the node table, without a label; the settings of
+// the panel in a library follow it. Its Edit and Add buttons raise `ShelfEvent`: the window then
+// remembers the root (`shelved`; empty means the directory of the active panel) and closes as after
+// OK, because two windows at once make no sense. The screen applies the draft and only then opens
+// the library window; that window reads the list from the settings, so the order matters.
 //
 // The settings window does not write. It reads from the `const Settings&` it got on opening
 // (current values, defaults, `revert`), and confirms only in the sense that it closes through OK
@@ -97,9 +100,10 @@ enum class Offered : std::uint8_t {
 
 // An entry lives under its block's section, or one level deeper, under `inner`: the keys of the
 // editor are shortcuts.editor.copy, and their labels settings.shortcuts.editor.copy. A heading
-// opens a block (`Kind::heading`, its text under settings.<section>.<key>.title).
-// The local bases of the sources (`Kind::stocks`) are no setting but a part of the page with their
-// own heading and buttons (stocks.cpp), shown only when some source keeps a base.
+// opens a block (`Kind::heading`, its text under settings.<section>.<key>.title). The local bases
+// of the sources (`Kind::stocks`) are no setting but a part of the page with their own heading and
+// buttons (stocks.cpp), shown only when some source keeps a base. A number may have a unit after
+// its field (`unit`, a key under settings.unit) and a zero that means no limit (`limitless`).
 struct Entry {
     std::string_view key;
     Kind kind;
@@ -107,13 +111,13 @@ struct Entry {
     int most = 0;
     Offered offered = Offered::none;
     std::string_view inner = {};
+    std::string_view unit = {};
+    bool limitless = false;
 };
 
 // A block of one page: the page it stands on (`page`, its title and description under
 // settings.<page>), the section of the store its entries live in, and the entries. A page may hold
-// several blocks, even from different sections, one under the other; the labels of a block stand in
-// one column of their own, so a block of long labels beside short fields does not push the choices
-// of another block out of the window.
+// several blocks, even from different sections, one under the other.
 struct Page {
     const char* page;
     const char* section;
@@ -286,9 +290,10 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
 // The table of pages, in the order of the file. `libraries` is a list section and has no entries:
 // its block is the `Shelves` node, and the behaviour of the panel in a library (`shelf`) stands
 // under it on the same page. The keys get a page for each screen, grouped under one heading on the
-// list of pages: a page of a group is named group.page. Word lists with a dictionary (the columns of the panel and the
-// shelf, the sources of films and music) are chosen in a window, under the names of their words; a
-// list without one (`share.blocked`) is a field with comma-separated words.
+// list of pages: a page of a group is named group.page. Word lists with a dictionary (the columns
+// of the panel and the shelf, the sources of films and music) are chosen in a window, under the
+// names of their words; a list without one (`share.blocked`) is chosen in an open window, where a
+// word is typed.
 //
 // Pages exist only for what works: a setting whose feature is not there yet gets no row, and the
 // log has no page at all.
@@ -313,7 +318,7 @@ std::vector<Page> tabled() {
           {"sizes", Kind::choice, 0, 0, Offered::sizes},
           {"units", Kind::choice, 0, 0, Offered::units},
           {"prefixes", Kind::choice, 0, 0, Offered::prefixes}}},
-        {"panel", "panel", {{"popups", Kind::heading}, {"guard", Kind::number, 0, 5000}}},
+        {"panel", "panel", {{"popups", Kind::heading}, {"guard", Kind::number, 0, 5000, Offered::none, {}, "ms"}}},
         {"editor",
          "editor",
          {{"wrap", Kind::flag},
@@ -334,8 +339,8 @@ std::vector<Page> tabled() {
          "shelf",
          {{"safety", Kind::heading},
           {"confirm_erase", Kind::flag},
-          {"least_room", Kind::number, 0, 1000000},
-          {"trash_days", Kind::number, 0, shelf::max_trash_days}}},
+          {"least_room", Kind::number, 0, 1000000, Offered::none, {}, "mb"},
+          {"trash_days", Kind::number, 0, shelf::max_trash_days, Offered::none, {}, "days"}}},
         {"metadata",
          "metadata",
          {{"results", Kind::number, 1, 50},
@@ -346,16 +351,11 @@ std::vector<Page> tabled() {
           {"music", Kind::list, 0, 0, Offered::music},
           {"stocks", Kind::stocks}}},
         {"share", "share", {{"autostart", Kind::flag}, {"scan", Kind::choice, 0, 0, Offered::scans}}},
-        {"share", "share", {{"incoming", Kind::heading}, {"blocked", Kind::list}, {"largest", Kind::number, 0, 100000}}},
+        {"share",
+         "share",
+         {{"incoming", Kind::heading}, {"blocked", Kind::list}, {"largest", Kind::number, 0, 100000, Offered::none, {}, "gb", true}}},
         {"keys", "keys", {{"tmdb", Kind::secret}}},
     };
-}
-
-// The text padded with spaces to the given display width.
-[[nodiscard]] std::string aligned(std::string what, int wide) {
-    for (int at = talcite::measured(what).wide; at < wide; ++at) what += ' ';
-
-    return what;
 }
 
 // A node without its type: the window treats all of them alike through `Knob` (apply and revert),
@@ -382,21 +382,64 @@ struct Keyboards {
     std::vector<Keyed<Sight>> viewer;
 };
 
-// A heading between groups of settings on one page: text only, nothing to apply or revert.
-class Heading final : public Knob {
+// The thin line between the list of sections and the page, as high as the room.
+class Upright final : public talcite::ui::Node {
 public:
-    // A heading with the text in the role of a frame's title, which stands out on every skin.
-    explicit Heading(const std::string& text) {
-        const auto made = std::make_shared<talcite::ui::Span>(text);
+    // The line in the role of the window's frame.
+    Upright() { role("twa.frame"); }
 
-        made->role("twa.frame.title");
+    // No children.
+    [[nodiscard]] int capacity() const override { return 0; }
 
-        children().add(made);
+    // One cell wide, as high as the room.
+    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override { return {std::min(1, room.wide), room.high}; }
+
+protected:
+    // The upright glyph of a thin line in every row.
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+        talcite::View made{seen.size};
+
+        made.clear({{0, 0}, seen.size});
+
+        if (given.wide <= 0) return made;
+
+        const talcite::ui::Skin& how = skin();
+        const talcite::Style look = how.style(role());
+        const char32_t upright = how.lines(talcite::ui::Border::thin).upright;
+
+        for (int y = 0; y < given.high; ++y) made.put({-seen.at.x, y - seen.at.y}, upright, look);
+
+        return made;
+    }
+};
+
+// A row of the list of sections: the page's name, and a cell before its right edge the mark of the
+// page shown, a glyph of the skin (`twa.options.current`), so the shown page stands out also while
+// the focus is elsewhere and the list's own marking is plain.
+class PageRow final : public talcite::ui::ListItem {
+public:
+    // The row with the name as the list shows it.
+    explicit PageRow(std::string text) : talcite::ui::ListItem(std::move(text)) {}
+
+    // Whether the row's page is the one shown.
+    void shown(bool on) { shown_ = on; }
+
+protected:
+    // The row as any row of a list, then the mark in the style the row gave its cell.
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+        talcite::View made = talcite::ui::ListItem::paint(given, seen);
+
+        const int x = given.wide - 2 - seen.at.x;
+
+        if (!shown_ || x < 0 || x >= seen.size.wide || seen.at.y > 0) return made;
+
+        made.put({x, -seen.at.y}, skin().glyph("twa.options.current"), made.at({x, -seen.at.y}).style);
+
+        return made;
     }
 
-    void apply(Settings&) const override {}
-
-    void revert(const Settings&) override {}
+private:
+    bool shown_ = false;
 };
 
 // Adds a field to the list of its screen, when the name is one of that screen's actions.
@@ -415,8 +458,8 @@ std::string labeled(const Lang& said, const Page& page, const Entry& one) {
     return said.get("settings", page.section, one.key);
 }
 
-// A text of a page from `Lang`: settings.<page>.<what>, and for a page of a group ("shortcuts.panels")
-// settings.shortcuts.panels.<what>.
+// A text of a page from `Lang`: settings.<page>.<what>, and for a page of a group
+// ("shortcuts.panels") settings.shortcuts.panels.<what>.
 const std::string& paged_as(const Lang& said, std::string_view page, const char* what) {
     const std::size_t dot = page.find('.');
 
@@ -454,12 +497,12 @@ struct Preferences::Held {
 
     std::shared_ptr<talcite::ui::Field> find;
     std::shared_ptr<talcite::ui::List> list;
+    std::vector<std::shared_ptr<PageRow>> pages;
     std::shared_ptr<talcite::ui::Span> title;
     std::shared_ptr<talcite::ui::Column> page;
     std::shared_ptr<talcite::ui::Span> hint;
-    const Knob* aimed = nullptr;
+    Knob* aimed = nullptr;
 
-    std::vector<std::shared_ptr<talcite::ui::Row>> rows;
     Keyboards keyed;
     std::map<const Knob*, std::string> warned;
 
@@ -494,17 +537,11 @@ std::shared_ptr<Setting<T>> made(const Settings& from, const Page& page, const E
 Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::make_unique<Held>(settings)) {
     const Lang& said = Lang::instance();
 
-    // Nodes for all pages, with labels aligned within the section, so the controls stand in one
-    // column: the label is part of the node's row, not a separate column of the layout.
+    // Nodes for all pages. Each lays its row in the grid of the settings, so the controls of every
+    // page stand in one column without the window measuring the labels.
     for (const Page& page : tabled()) {
         if (std::find(kept_->sections.begin(), kept_->sections.end(), page.page) == kept_->sections.end())
             kept_->sections.emplace_back(page.page);
-
-        int widest = 0;
-
-        for (const Entry& one : page.entries)
-            if (one.kind != Kind::heading && one.kind != Kind::stocks)
-                widest = std::max(widest, talcite::measured(labeled(said, page, one)).wide);
 
         for (const Entry& one : page.entries) {
             if (one.kind == Kind::heading) {
@@ -521,7 +558,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                 continue;
             }
 
-            const std::string label = aligned(labeled(said, page, one), widest);
+            const std::string label = labeled(said, page, one);
 
             std::shared_ptr<Knob> node;
 
@@ -533,6 +570,11 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                     const auto shaped = made<int>(settings, page, one, label);
 
                     shaped->range(one.least, one.most);
+
+                    if (!one.unit.empty()) shaped->unit(std::string{one.unit});
+
+                    if (one.limitless) shaped->zero(said.get("settings", "unlimited"));
+
                     node = shaped;
                     break;
                 }
@@ -583,10 +625,10 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
             kept_->all.push_back(Made{page.page, page.section, {}, {}, std::make_shared<Shelves>(settings)});
     }
 
-    // Layout: Box, Frame, Column{ Find, Box{ Row{ list, Column{ title, Scroll{ page } } } }, bottom
-    // }. The outer `Box` is necessary, as in the help: the overlay computes the box from the
-    // child's wish. The page sits in a scroller with a bar, and the focus from Tab and the arrows
-    // follows the field by itself.
+    // Layout: Box, Frame, Column{ Box{ Row{ Column{ Find, list }, line, Column{ title, Scroll{ page
+    // } } } }, line, hint, buttons }. The outer `Box` is necessary, as in the help: the overlay
+    // computes the box from the child's wish. The page sits in a scroller with a bar, and the focus
+    // from Tab and the arrows follows the field by itself.
     const auto whole = std::make_shared<talcite::ui::Column>();
 
     // Width as in the help: up to eighty columns, with a margin from the edge. The height stays the
@@ -602,18 +644,12 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     const auto frame = std::make_shared<talcite::ui::Frame>(
         said.get("settings", "title"), talcite::ui::FrameShape{talcite::ui::Border::twin});
 
-    const auto finding = std::make_shared<talcite::ui::Row>(1);
+    const auto middle = std::make_shared<talcite::ui::Row>();
 
-    kept_->find = std::make_shared<talcite::ui::Field>(40);
-
-    finding->children().add(std::make_shared<talcite::ui::Span>(said.get("settings", "find")));
-    finding->children().add(kept_->find);
-
-    const auto middle = std::make_shared<talcite::ui::Row>(2);
-
-    // The list of sections has a fixed width (the widest title plus room for the marker), because a
-    // layout row gives its children what they ask for, and a list without a width asks for all. The
-    // pages of a group stand indented under its heading, a row that cannot be chosen.
+    // The list of sections has a fixed width (the widest title, a cell, the mark of the page shown
+    // and a cell before the line), because a layout row gives its children what they ask for, and a
+    // list without a width asks for all. The pages of a group stand indented under its heading, a
+    // row that cannot be chosen.
     std::vector<std::shared_ptr<talcite::ui::ListItem>> rows;
     std::string group;
 
@@ -632,7 +668,10 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
         group = head;
 
-        rows.push_back(std::make_shared<talcite::ui::ListItem>((head.empty() ? "" : "  ") + paged_as(said, one, "title")));
+        const auto row = std::make_shared<PageRow>((head.empty() ? "" : "  ") + paged_as(said, one, "title"));
+
+        rows.push_back(row);
+        kept_->pages.push_back(row);
         kept_->listed.emplace_back(at);
     }
 
@@ -640,16 +679,35 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     for (const auto& one : rows) widest = std::max(widest, talcite::measured(one->text()).wide);
 
-    kept_->list = std::make_shared<talcite::ui::List>(widest + 2, static_cast<int>(rows.size()));
+    kept_->list = std::make_shared<talcite::ui::List>(widest + 3, static_cast<int>(rows.size()));
 
     for (const auto& one : rows) kept_->list->children().add(one);
 
+    // Find stands above the list, as wide as it, with its purpose written inside while it is empty;
+    // an empty row parts it from the list.
+    kept_->find = std::make_shared<talcite::ui::Field>(widest + 3);
+
+    const auto left = std::make_shared<talcite::ui::Column>();
+
+    left->children().add(std::make_shared<Prompted>(kept_->find, said.get("settings", "find")));
+    left->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    left->children().add(kept_->list);
+
     const auto right = std::make_shared<talcite::ui::Column>();
 
+    // Above the page stands one line on what it is for, not its name, which is already visible
+    // marked on the list. It stands where the labels begin, past the margin of the marks, dimmed
+    // like a hint; an empty row parts it from the settings, level with the one that parts Find from
+    // the list.
     kept_->title = std::make_shared<talcite::ui::Span>(std::string{});
     kept_->title->role("twa.hint");
-    kept_->title->wrapped(true);
+    kept_->title->elide(talcite::ui::Elide::right);
     kept_->page = std::make_shared<talcite::ui::Column>();
+
+    const auto titled = std::make_shared<talcite::ui::Row>();
+
+    titled->children().add(std::make_shared<talcite::ui::Box>(talcite::ui::Size{1, 1}));
+    titled->children().add(kept_->title);
 
     // A bar only when the page does not fit: short pages have nothing to scroll.
     const auto scrolled =
@@ -657,10 +715,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     scrolled->children().add(kept_->page);
 
-    // Above the page stands a sentence on what it is for, not its name, which is already visible
-    // highlighted on the list. It stands right above the fields, dimmed like a hint; an empty line
-    // would take room from the first field on a small screen.
-    right->children().add(kept_->title);
+    right->children().add(titled);
+    right->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
     right->children().add(scrolled);
 
     // The right part takes all the remaining width: the bar, when there is one, stands by the
@@ -676,15 +732,17 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     stretched->children().add(right);
 
-    middle->children().add(kept_->list);
+    middle->children().add(left);
+    middle->children().add(std::make_shared<Upright>());
+    middle->children().add(std::make_shared<talcite::ui::Box>(talcite::ui::Size{1, 1}));
     middle->children().add(stretched);
 
     // A scroller wants as much as it gets, and a column gives to its children in turn, so a tall
-    // page would push the buttons past the frame. The middle therefore sits in a box that takes what
-    // is left minus three rows: a gap, the hint and the buttons. A short page leaves its empty rows
-    // there, so the hint and the buttons stand at the bottom of the window on every page. `room` in
-    // the wish is the free space from the column, so the box knows how much is left even though it
-    // knows nothing about the siblings below.
+    // page would push the buttons past the frame. The middle therefore sits in a box that takes
+    // what is left minus three rows: the line, the hint and the buttons. A short page leaves its
+    // empty rows there, so the hint and the buttons stand at the bottom of the window on every
+    // page. `room` in the wish is the free space from the column, so the box knows how much is left
+    // even though it knows nothing about the siblings below.
     const auto bounded = std::make_shared<talcite::ui::Box>(
         [](talcite::ui::Size room) { return talcite::ui::Size{room.wide, std::max(room.high - 3, 0)}; });
 
@@ -719,11 +777,14 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     centered->children().add(bottom);
 
-    whole->children().add(finding);
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    // A thin line across the window parts the pages from what speaks of them and closes the window.
+    const auto across = std::make_shared<talcite::ui::Line>();
+
+    across->role("twa.frame");
+
     whole->children().add(bounded);
+    whole->children().add(across);
     whole->children().add(kept_->hint);
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
     whole->children().add(centered);
 
     frame->children().add(whole);
@@ -780,8 +841,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return true;
     }));
 
-    // Download, Refresh or Stop beside a local base: as with the libraries, the window remembers the
-    // source and closes as after OK; the screen applies the draft and then starts or stops the
+    // Download, Refresh or Stop beside a local base: as with the libraries, the window remembers
+    // the source and closes as after OK; the screen applies the draft and then starts or stops the
     // build.
     keep(on<StockEvent>([this](StockEvent& what) {
         const auto kept = shared_from_this();
@@ -804,14 +865,27 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     }));
 
     // The focus is on a control, and the setting above it is the one the hint line speaks of
-    // (`hinted`), so we go up. A change of value (Ctrl+D too) checks the keys again and updates the
-    // text, always for the focused setting, whichever one changed.
+    // (`hinted`) and whose label is lit, so we go up to it and find it among the nodes of the
+    // window. A change of value (Ctrl+D too) checks the keys again and updates the text, always for
+    // the focused setting, whichever one changed.
     keep(on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent& what) {
         const talcite::ui::Node* one = dynamic_cast<const talcite::ui::Node*>(what.target());
 
         while (one != nullptr && one != this && dynamic_cast<const Knob*>(one) == nullptr) one = one->parent();
 
-        kept_->aimed = dynamic_cast<const Knob*>(one);
+        Knob* now = nullptr;
+
+        for (const Made& each : kept_->all)
+            if (each.node.get() == one) now = each.node.get();
+
+        if (now != kept_->aimed) {
+            if (kept_->aimed != nullptr) kept_->aimed->lit(false);
+
+            if (now != nullptr) now->lit(true);
+
+            kept_->aimed = now;
+        }
+
         hinted();
 
         return false;
@@ -897,9 +971,9 @@ void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*
     for (const Keyed<Action>& one : fields)
         if (warned.contains(one.node.get())) one.node->flagged(true);
 
-    // Beside the field, what it stands for when the text does not say: the key behind "auto", as the
-    // language gives it and the clashes leave it, and a dash for an action without a key. Of several
-    // keys the first stands there, as on the key bar; the room beside a field is short.
+    // Beside the field, what it stands for when the text does not say: the key behind "auto", as
+    // the language gives it and the clashes leave it, and a dash for an action without a key. Of
+    // several keys the first stands there, as on the key bar; the room beside a field is short.
     constexpr const char* dash = "\xe2\x80\x94";
 
     for (const Keyed<Action>& one : fields) {
@@ -937,8 +1011,9 @@ void Preferences::checked() {
 }
 
 // The hint line for the focused setting: why it has an exclamation mark, when it has one, or what
-// Ctrl+D would bring back: "Ctrl+D restores the default: Unicode". The setting's own row has only a
-// star for the default, as the label and the field fill the window.
+// Ctrl+D would bring back, with the range of a number after it: "Ctrl+D restores the default: 750
+// ms · from 0 to 5000 ms". The setting's own row has only a dot for a changed value, as the label
+// and the control fill the window.
 void Preferences::hinted() {
     const Lang& said = Lang::instance();
 
@@ -949,8 +1024,13 @@ void Preferences::hinted() {
     }
 
     const std::string fallback = kept_->aimed != nullptr ? kept_->aimed->fallback() : std::string{};
+    const std::string scope = kept_->aimed != nullptr ? kept_->aimed->scope() : std::string{};
 
-    kept_->hint->text(fallback.empty() ? said.get("settings", "hint") : filled(said.get("settings", "reverts"), {fallback}));
+    std::string text = fallback.empty() ? said.get("settings", "hint") : filled(said.get("settings", "reverts"), {fallback});
+
+    if (!scope.empty()) text += " · " + scope;
+
+    kept_->hint->text(std::move(text));
 }
 
 // Whether every field of the keys page can be read. When one cannot, the window goes to its page,
@@ -992,6 +1072,8 @@ void Preferences::show(std::string_view section) {
     for (std::size_t row = 0; row < kept_->listed.size(); ++row)
         if (kept_->listed[row] == page) kept_->list->which(row);
 
+    for (std::size_t at = 0; at < kept_->pages.size(); ++at) kept_->pages[at]->shown(at == page);
+
     paged();
 }
 
@@ -1008,22 +1090,28 @@ void Preferences::find(std::string text) {
 }
 
 // Rebuilds the right part: the page of a section or the list of matches. Nodes are reattached, not
-// created, so the draft stays in them. In the list of matches every hit gets its section prefix in
-// a separate layout row, because the node itself does not show its section.
+// created, so the draft stays in them. A heading gets an empty row before it, unless it opens the
+// page. The list of matches gathers them under a heading for each page they stand on, as the node
+// itself does not show its page.
 void Preferences::paged() {
     const Lang& said = Lang::instance();
 
-    // The rows of the list of matches must be detached explicitly: a node removed together with its
-    // row would remember a parent that no longer exists and could not be attached anywhere else.
-    for (const auto& row : kept_->rows) row->children().clear();
-
-    kept_->rows.clear();
     kept_->page->children().clear();
+
+    // A group opens with an empty row, but not at the top of the page.
+    const auto opened = [this](std::shared_ptr<talcite::ui::Node> node) {
+        if (dynamic_cast<const Heading*>(node.get()) != nullptr && kept_->page->children().many() > 0)
+            kept_->page->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+
+        kept_->page->children().add(std::move(node));
+    };
 
     if (!kept_->found.empty()) {
         const std::string wanted = lowered(kept_->found);
 
         kept_->title->text(said.get("settings", "matches"));
+
+        std::string last;
 
         for (const Made& one : kept_->all) {
             if (one.label.empty()) continue;
@@ -1033,16 +1121,11 @@ void Preferences::paged() {
 
             if (label.find(wanted) == std::string::npos && key.find(wanted) == std::string::npos) continue;
 
-            const auto row = std::make_shared<talcite::ui::Row>(1);
-            const auto prefix = std::make_shared<talcite::ui::Span>(paged_as(said, one.page, "title") + " ·");
+            if (one.page != last) opened(std::make_shared<Heading>(paged_as(said, one.page, "title")));
 
-            prefix->role("twa.options.match");
+            last = one.page;
 
-            row->children().add(prefix);
-            row->children().add(one.node);
-
-            kept_->rows.push_back(row);
-            kept_->page->children().add(row);
+            opened(one.node);
         }
 
         return;
@@ -1051,7 +1134,7 @@ void Preferences::paged() {
     kept_->title->text(paged_as(said, kept_->shown, "about"));
 
     for (const Made& one : kept_->all)
-        if (one.page == kept_->shown) kept_->page->children().add(one.node);
+        if (one.page == kept_->shown) opened(one.node);
 }
 
 // Values from the nodes into the store; the screen calls it after OK, because it holds the

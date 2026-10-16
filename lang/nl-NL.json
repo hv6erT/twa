@@ -737,7 +737,7 @@
     "turn": "De waarde van een keuze wijzigen",
     "keyed": "  Op de pagina Sneltoetsen staan alternatieven na een komma, de twee toetsen van een reeks na een spatie (Ctrl+X X); auto neemt de toets van de taal, een leeg veld laat de actie alleen in het menu.",
     "restore": "Standaardwaarde van de instelling herstellen",
-    "picks": "Op een lijst met namen (kolommen, bronnen): opent het venster ervan",
+    "picks": "Op een lijst (kolommen, bronnen, geweigerde bestanden): opent het venster ervan",
     "moves": "In dat venster: verplaatst het item; Spatie zet het aan of uit",
     "unsift": "“Zoeken” wissen, daarna sluiten",
     "sharing": "Delen",
@@ -804,13 +804,33 @@
       "off": "uit"
     },
     "title": "Opties",
-    "find": "Zoeken:",
+    "find": "Zoeken…",
     "hint": "Ctrl+D herstelt de standaard",
     "secret": {
       "stored": "opgeslagen",
       "missing": "ontbreekt"
     },
     "reverts": "Ctrl+D herstelt de standaard: {}",
+    "range": "van {} tot {}",
+    "unlimited": "onbeperkt",
+    "unit": {
+      "ms": {
+        "one": "ms",
+        "other": "ms"
+      },
+      "mb": {
+        "one": "MB",
+        "other": "MB"
+      },
+      "gb": {
+        "one": "GB",
+        "other": "GB"
+      },
+      "days": {
+        "one": "dag",
+        "other": "dagen"
+      }
+    },
     "unread": "Deze toetsen zijn niet leesbaar: {}",
     "kept": "{} wil ook “{}”; de toets blijft hier",
     "lost": "{} blijft bij “{}”, dat hoger in de lijst staat",
@@ -828,7 +848,7 @@
       "glyphs": "Tekens",
       "pictures": "Afbeeldingen",
       "dropdown": "Menu's meteen open",
-      "about": "Hoe het programma eruitziet en spreekt: thema, taal, kleuren en tekens."
+      "about": "Hoe het programma eruitziet en spreekt."
     },
     "panel": {
       "title": "Paneel",
@@ -844,15 +864,15 @@
       "popups": {
         "title": "Vensters die vanzelf opengaan"
       },
-      "guard": "Negeren toetsen (ms)",
-      "about": "Wat de bestandspanelen tonen en in welke volgorde."
+      "guard": "Negeren toetsen",
+      "about": "Wat de panelen tonen en in welke volgorde."
     },
     "editor": {
       "title": "Editor",
       "wrap": "Lange regels afbreken",
       "scrollbar": "Schuifbalk tonen",
       "save": "Bestanden opslaan",
-      "about": "Hoe de ingebouwde editor regels afbreekt en bestanden opslaat."
+      "about": "Hoe de editor regels afbreekt en opslaat."
     },
     "shortcuts": {
       "title": "Sneltoetsen",
@@ -895,7 +915,7 @@
         "path": "Pad invoegen",
         "older": "Vorige opdracht",
         "newer": "Volgende opdracht",
-        "about": "Toetsen van de panelen. F1 legt uit hoe je ze schrijft."
+        "about": "Toetsen van de panelen; schrijfwijze: zie F1."
       },
       "editor": {
         "title": "Editor",
@@ -924,7 +944,7 @@
         "close": "Venster sluiten",
         "help": "Help",
         "pull": "Menubalk",
-        "about": "Toetsen van de editor. F1 legt uit hoe je ze schrijft."
+        "about": "Toetsen van de editor; schrijfwijze: zie F1."
       },
       "viewer": {
         "title": "Viewer",
@@ -934,7 +954,7 @@
         "previous": "Vorig beeld",
         "next": "Volgend beeld",
         "first": "Eerste beeld",
-        "about": "Toetsen van de viewer. F1 legt uit hoe je ze schrijft."
+        "about": "Toetsen van de viewer; schrijfwijze: zie F1."
       }
     },
     "libraries": {
@@ -942,16 +962,16 @@
       "add": "Toevoegen...",
       "edit": "Bewerken...",
       "forget": "Vergeten",
-      "about": "Film- en muziekbibliotheken die het programma kent, elk met een eigen geschiedenis op schijf, en daaronder hoe het paneel in een bibliotheek werkt."
+      "about": "Bekende bibliotheken en het paneel daarin."
     },
     "shelf": {
       "view": {
         "title": "Wat het paneel toont"
       },
       "confirm_erase": "Verwijderen bevestigen",
-      "least_room": "Vrij laten op de schijf (MB)",
-      "trash_days": "Bewaartermijn prullenbak (dagen)",
-      "only": "Alleen herkende items tonen",
+      "least_room": "Vrij laten op schijf",
+      "trash_days": "Bewaren in prullenbak",
+      "only": "Alleen herkende",
       "columns": "Kolommen",
       "incoming": {
         "title": "Kopiëren en opruimen"
@@ -967,21 +987,21 @@
       "title": "Metadata",
       "results": "Getoonde resultaten",
       "pictures": "Posters en hoezen",
-      "language": "Taal",
+      "language": "Beschrijvingstaal",
       "fallback": "Reservetaal",
       "films": "Filmbronnen, volgorde",
       "music": "Muziekbronnen, volgorde",
       "stocks": "Lokale databases",
-      "about": "Waar de beschrijvingen vandaan komen en in welke taal, en of posters en hoezen worden opgehaald."
+      "about": "Beschrijvingen en afbeeldingen: bronnen en taal."
     },
     "keys": {
       "title": "Sleutels",
       "tmdb": "TMDB",
-      "about": "Sleutels voor metadatadiensten. Elke gebruiker krijgt een eigen, gratis sleutel."
+      "about": "Sleutels voor beschrijvingsdiensten, gratis."
     },
     "share": {
       "title": "Delen",
-      "about": "Bestanden delen met andere computers: starten bij aanmelden, wat nooit binnenkomt en de virusscanner.",
+      "about": "Bestanden delen met andere computers.",
       "port": "Poort",
       "limit": "Snelheidslimiet (KB/s)",
       "discovery": "Detectieservers",
@@ -991,7 +1011,7 @@
       "incoming": {
         "title": "Binnenkomende bestanden"
       },
-      "largest": "Max. bestand (GB, 0 = geen grens)"
+      "largest": "Grootste bestand"
     },
     "log": {
       "title": "Logboek",
@@ -1594,7 +1614,9 @@
     "state": "Staat in de bibliotheek"
   },
   "picker": {
-    "hint": "Spatie zet een item aan of uit; Ctrl+↑ en Ctrl+↓ verplaatsen het."
+    "hint": "Spatie zet een item aan of uit; Ctrl+↑ en Ctrl+↓ verplaatsen het.",
+    "open": "Spatie zet een patroon uit of aan, en uitgezette verdwijnen bij OK; Ctrl+↑ en Ctrl+↓ verplaatsen het. Typ hieronder een nieuw patroon en druk op Enter.",
+    "add": "Toevoegen:"
   },
   "stock": {
     "download": "Downloaden",

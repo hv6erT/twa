@@ -43,6 +43,116 @@
         "background": "black"
       }
     },
+    "twa.setting.label.focus": {
+      "rgb": {
+        "foreground": "#ffffff",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color231",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "white",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.setting.heading": {
+      "rgb": {
+        "foreground": "#f0b45e",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.setting.rule": {
+      "rgb": {
+        "foreground": "#6f7599",
+        "background": "#1e2030"
+      },
+      "256": {
+        "foreground": "color103",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "black"
+      }
+    },
+    "twa.setting.changed": {
+      "rgb": {
+        "foreground": "#f0b45e",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.setting.plain": {
+      "rgb": {
+        "foreground": "#6f7599",
+        "background": "#1e2030"
+      },
+      "256": {
+        "foreground": "color103",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "black"
+      }
+    },
+    "twa.setting.advice": {
+      "rgb": {
+        "foreground": "#e5c07b",
+        "background": "#1e2030"
+      },
+      "256": {
+        "foreground": "color180",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "black"
+      }
+    },
+    "twa.setting.flag": {
+      "rgb": {
+        "foreground": "#e06c75",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color167",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "brightred",
+        "background": "black",
+        "bold": true
+      }
+    },
     "twa.panel": {
       "rgb": {
         "foreground": "#6f7599",

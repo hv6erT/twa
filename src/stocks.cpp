@@ -9,23 +9,25 @@
 #include <string>
 #include <utility>
 
+#include "talcite/box.hpp"
 #include "talcite/root.hpp"
 #include "talcite/row.hpp"
 #include "twa/lang.hpp"
 #include "text.hpp"
 
 // Local bases of the sources that keep one (the IMDb data sets): their state on the Metadata page
-// of the options, and the progress of a build at the right end of the hint line. The build itself is
-// the screen's (`Panels::restock`); these nodes only read it, frame by frame, from `Restocks`,
+// of the options, and the progress of a build at the right end of the hint line. The build itself
+// is the screen's (`Panels::restock`); these nodes only read it, frame by frame, from `Restocks`,
 // which the screen fills while a build runs and empties when it ends, and from the build's
 // `Stocking`, which the pool writes.
 //
-// The page lists every source with a base: what the base holds and from when, a note on what the
-// download costs, and one button that downloads the base, refreshes it, or stops the build under
-// way. Like Edit... on the Libraries page, the button goes through the screen, so it raises a
-// `StockEvent`; the options window remembers the source and closes as after OK, and the screen
-// starts or stops the build. A base older than `stale` days gets a sentence that a refresh is
-// advised: IMDb renews its data sets every day, but a month changes little in a film library.
+// The page lists every source with a base, under a heading like the groups of settings and in their
+// grid: what the base holds and from when, the advice to refresh an old one in a color of its own,
+// a note on what the download costs, and one button that downloads the base, refreshes it, or stops
+// the build under way. Like Edit... on the Libraries page, the button goes through the screen, so
+// it raises a `StockEvent`; the options window remembers the source and closes as after OK, and the
+// screen starts or stops the build. A base older than `stale` days gets a sentence that a refresh
+// is advised: IMDb renews its data sets every day, but a month changes little in a film library.
 namespace twa::ui {
 
 namespace {
@@ -74,26 +76,24 @@ std::string underway(const Restock& one) {
     return filled(said.get("stock", "writing"), {one.name});
 }
 
-// The page part with a heading and, for every source with a base, its state, its note and its
-// button.
+// The page part with a heading and, for every source with a base, its state, the advice for an old
+// one, its note and its button, past the margin of the settings and no wider than their grid.
 Stocks::Stocks(std::vector<Stocked> stocked, std::shared_ptr<const Restocks> restocks)
     : restocks_(std::move(restocks)), rows_(std::make_shared<talcite::ui::Column>()) {
     const Lang& said = Lang::instance();
 
-    const auto heading = std::make_shared<talcite::ui::Span>(said.get("settings", "metadata", "stocks"));
-
-    heading->role("twa.frame.title");
-
     rows_->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
-    rows_->children().add(heading);
+    rows_->children().add(std::make_shared<Heading>(said.get("settings", "metadata", "stocks")));
 
     for (Stocked& one : stocked) {
         const auto note = std::make_shared<talcite::ui::Span>(said.get("stock", "notes", one.id));
 
-        Line line{std::move(one), std::make_shared<talcite::ui::Span>(std::string{}), note,
-                  std::make_shared<talcite::ui::Button>(std::string{})};
+        Line line{std::move(one), std::make_shared<talcite::ui::Span>(std::string{}), std::make_shared<talcite::ui::Span>(std::string{}),
+                  note, std::make_shared<talcite::ui::Button>(std::string{})};
 
         line.state->wrapped(true);
+        line.advice->wrapped(true);
+        line.advice->role("twa.setting.advice");
         line.note->wrapped(true);
         line.note->role("twa.hint");
 
@@ -101,9 +101,27 @@ Stocks::Stocks(std::vector<Stocked> stocked, std::shared_ptr<const Restocks> res
 
         row->children().add(line.button);
 
-        rows_->children().add(line.state);
-        rows_->children().add(line.note);
-        rows_->children().add(row);
+        const auto lines = std::make_shared<talcite::ui::Column>();
+
+        lines->children().add(line.state);
+        lines->children().add(line.advice);
+        lines->children().add(line.note);
+        lines->children().add(row);
+
+        const auto gridded = std::make_shared<talcite::ui::Box>([lines](talcite::ui::Size room) {
+            const int wide = std::min(room.wide, settings_wide - 1);
+
+            return talcite::ui::Size{wide, lines->wants({wide, room.high}).high};
+        });
+
+        gridded->children().add(lines);
+
+        const auto margined = std::make_shared<talcite::ui::Row>();
+
+        margined->children().add(std::make_shared<talcite::ui::Box>(talcite::ui::Size{1, 1}));
+        margined->children().add(gridded);
+
+        rows_->children().add(margined);
 
         keep(line.button->on<talcite::ui::PickEvent>([this, id = line.stocked.id](talcite::ui::PickEvent&) {
             StockEvent asked{id};
@@ -139,8 +157,8 @@ void Stocks::stated(const std::string& id, shelf::Stock stock) {
     refreshed();
 }
 
-// A beat of the screen's schedule every 100 ms while a build runs, so its progress moves on the page.
-// The beat ends itself once no build runs, also when the page is not drawn meanwhile.
+// A beat of the screen's schedule every 100 ms while a build runs, so its progress moves on the
+// page. The beat ends itself once no build runs, also when the page is not drawn meanwhile.
 void Stocks::beating() {
     if (!restocks_->now.has_value()) {
         beat_.stop();
@@ -176,6 +194,7 @@ void Stocks::refreshed() {
         // The state is still being read: the button waits for it, since it could say Download for
         // a base that is there.
         one.button->enabled(stocked.known);
+        one.advice->text({});
 
         if (!stocked.known) {
             one.state->text(filled(said.get("stock", "unknown"), {stocked.name}));
@@ -207,9 +226,9 @@ void Stocks::refreshed() {
 
         if (!stocked.stock.region.empty()) text += " · " + filled(said.get("stock", "region"), {stocked.stock.region});
 
-        // The advice is a sentence of its own after the description, which has no full stop.
+        // The advice is a sentence of its own, on its own line.
         if (std::chrono::system_clock::now() - *stocked.stock.made > std::chrono::days{stale})
-            text += ". " + filled(said.counted(stale, "stock", "old"), {std::to_string(stale)});
+            one.advice->text(filled(said.counted(stale, "stock", "old"), {std::to_string(stale)}));
 
         one.state->text(std::move(text));
         one.button->text(said.get("stock", "refresh"));
