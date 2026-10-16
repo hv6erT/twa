@@ -606,7 +606,9 @@ TRIAL("Plan: a film with a bare title and nothing to do is to confirm, not in or
 
     put(root, "Heat/Heat.mkv");
 
-    const Placement* heat = at(plan(film(root)), "Heat");
+    // The plan is kept: the item points into it.
+    const Plan made = plan(film(root));
+    const Placement* heat = at(made, "Heat");
 
     ought(heat != nullptr);
     same(heat->standing, Standing::doubtful);
@@ -1307,6 +1309,58 @@ TRIAL("Plan: a lone disc or Polish part keeps its number, part words of other la
          std::string{"made Война и мир (1966)"
                      " | Война и мир 1966 Часть 1.mkv -> Война и мир (1966)/Война и мир (1966) - part1.mkv"
                      " | Война и мир 1966 Часть 2.mkv -> Война и мир (1966)/Война и мир (1966) - part2.mkv"});
+}
+
+// A film's folder holds one film, so a work's part right after the year in its name is a film of its
+// own, as before the year: "Nazwa filmu (2010) Część 2" is "Nazwa filmu Część 2" from 2010, and two
+// such folders are two films with their own places, no clash. So is a release name of a folder, with
+// its dots as spaces, and a part with a Roman numeral, a dash or an abbreviation. A disc after the
+// year is the medium, not a title, and stays out of it, as do a count of parts and a lettered part.
+// The tidy form is as sure as a tidy name, a release name as a release name.
+TRIAL("Plan: a work's part after the year in a folder's name stays in the title") {
+    const stdfs::path root = nooked("twa-plan-czesc-po-roku");
+
+    put(root, "Nazwa filmu (2010) CZęść 1/film.mkv");
+    put(root, "Nazwa filmu (2010) CZęść 2/film.mkv");
+    put(root, "Das.Boot.1981.Teil.2/film.mkv");
+    put(root, "Heat (1995) CD1/film.mkv");
+    put(root, "Ran (1985) 1 z 2/film.mkv");
+    put(root, "Kosmos (2001) cz. 2/film.mkv");
+    put(root, "Saga.2004.Part-II/film.mkv");
+    put(root, "Alien (1979) Part B/film.mkv");
+
+    const Plan made = plan(film(root));
+
+    ought(made.clashes.empty());
+
+    const auto known = [&made](const char* from) -> const Recognition* {
+        const Placement* one = at(made, from);
+
+        return one != nullptr && one->recognition ? &*one->recognition : nullptr;
+    };
+
+    for (const auto& [from, title, year, sure] :
+         {std::tuple{"Nazwa filmu (2010) CZęść 1", "Nazwa filmu CZęść 1", 2010, Certainty::high},
+          std::tuple{"Nazwa filmu (2010) CZęść 2", "Nazwa filmu CZęść 2", 2010, Certainty::high},
+          std::tuple{"Das.Boot.1981.Teil.2", "Das Boot Teil 2", 1981, Certainty::fair},
+          std::tuple{"Heat (1995) CD1", "Heat", 1995, Certainty::fair},
+          std::tuple{"Ran (1985) 1 z 2", "Ran", 1985, Certainty::fair},
+          std::tuple{"Kosmos (2001) cz. 2", "Kosmos cz. 2", 2001, Certainty::high},
+          std::tuple{"Saga.2004.Part-II", "Saga Part-II", 2004, Certainty::fair},
+          std::tuple{"Alien (1979) Part B", "Alien", 1979, Certainty::fair}}) {
+        const Recognition* one = known(from);
+
+        ought(one != nullptr);
+
+        if (one == nullptr) continue;
+
+        same(one->identity.title, std::string{title});
+        same(one->identity.years.from, std::optional<int>{year});
+        same(one->certainty, sure);
+    }
+
+    same(at(made, "Nazwa filmu (2010) CZęść 1")->to, stdfs::path{"Nazwa filmu CZęść 1 (2010)"});
+    same(at(made, "Nazwa filmu (2010) CZęść 2")->to, stdfs::path{"Nazwa filmu CZęść 2 (2010)"});
 }
 
 // Siblings make a part. "…Part 2 (2011)" is a title; `cd1` and `cd3` without `cd2` are not parts but

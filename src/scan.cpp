@@ -281,6 +281,29 @@ Named billed(std::string_view given) {
     return told;
 }
 
+// A film's title from its folder's name, as `billed`; a work's part right after the year stays in
+// it (`parting`): "Nazwa filmu (2010) Część 2" is "Nazwa filmu Część 2" from 2010. A series folder
+// does not go this way: its parts are its seasons, and it keeps its title.
+Named foldered(std::string_view name) {
+    const std::optional<Parting> split = parting(name);
+
+    if (!split) return billed(name);
+
+    Named made = billed(split->base);
+
+    made.title += " " + split->part;
+
+    return made;
+}
+
+// The piece of a film folder's name its certainty is judged by: the base before a work's part after
+// its year (`parting`), or the whole name.
+std::string unparted(const std::string& name) {
+    const std::optional<Parting> split = parting(name);
+
+    return split ? split->base : name;
+}
+
 // An episode under a season, with the last episode of the file when the file holds several.
 std::optional<Identity> episode_of(const Episodic& coded, Identity season) {
     Identity one = within(Kind::episode, coded.title, coded.number, std::move(season));
@@ -335,7 +358,7 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
             if (!holds(one, Media::video) && !holds(one, Media::nfo) && !imaged(one) && discs(path).empty())
                 return std::nullopt;
 
-            const Named told = billed(name);
+            const Named told = foldered(name);
 
             return validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
         }
@@ -1108,7 +1131,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
                                       : text(path.stem());
 
     made.evidence.push_back(inside ? Evidence::folder : Evidence::name);
-    made.certainty = certainty_of(said);
+    made.certainty = certainty_of((inside || folder) && found->kind == Kind::movie ? unparted(said) : said);
 
     // Music from tags: an album when the tracks' vote named it, a track when it had its own tags.
     // Certainty from the vote: the same MusicBrainz id in all of them is high, all in agreement is

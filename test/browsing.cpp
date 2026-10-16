@@ -2751,8 +2751,10 @@ TRIAL("Screen: F5 copies the selected entries to the other panel's folder") {
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Copy 2 files to:"));
     pressed(one, talcite::ui::Code::enter);
 
+    // The trial waits for the end of the job, not only for the files on the list: a copy still
+    // finishing on the pool would otherwise write into the folder the next trial makes anew.
     ought(awaited(loop, [&one] {
-        return listed(*one.right(), "plik.txt") && listed(*one.right(), "drugi.txt");
+        return listed(*one.right(), "plik.txt") && listed(*one.right(), "drugi.txt") && !one.hauling();
     }));
     ought(stdfs::exists(where / "plik.txt"));
     ought(stdfs::exists(where / "cel" / "drugi.txt"));

@@ -44,6 +44,11 @@ struct Numbered {
     std::string title;
 };
 
+struct Parting {
+    std::string base;
+    std::string part;
+};
+
 [[nodiscard]] Named titled(std::string_view given);
 
 [[nodiscard]] std::string spelled(std::string_view given);
@@ -79,5 +84,7 @@ struct Numbered {
 [[nodiscard]] Sliced sliced(std::string_view stem, std::string_view folder);
 
 [[nodiscard]] std::optional<int> disc_of(std::string_view name);
+
+[[nodiscard]] std::optional<Parting> parting(std::string_view folder);
 
 }

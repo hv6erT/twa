@@ -768,6 +768,10 @@ namespace {
 constexpr std::array<std::string_view, 16> pieces{"part", "disc", "disk", "dvd", "cd", "pt", "część", "cz",
                                                   "teil", "partie", "parte", "deel", "díl", "část", "часть", "частина"};
 
+// The words of `pieces` that name a part of a work, not the medium it lies on: "Część 2" or "Teil 2"
+// may be a film of its own, "CD1" or "DVD 2" never is.
+constexpr std::array<std::string_view, 12> works{"part", "pt", "część", "cz", "teil", "partie", "parte", "deel", "díl", "část", "часть", "частина"};
+
 // Whether the character separates a part tag from what precedes it.
 bool parted(char sign) { return blank(sign) || sign == '.' || sign == '-' || sign == '_'; }
 
@@ -1108,6 +1112,67 @@ std::string named(const Identity& one, const Library& on, std::string_view exten
         default:
             return {};
     }
+}
+
+// A folder name that ends with a work's part right after its year, split there: "Nazwa filmu (2010)
+// Część 2" is the base "Nazwa filmu (2010)" and the part "Część 2", and so is the release name
+// "Nazwa.filmu.2010.Część.2" ("Nazwa.filmu.2010" and "Część 2"). A film's folder holds one film, so
+// the part it names is a film of its own, as "Nazwa filmu Część 2 (2010)" is: the pieces of one
+// film lie in it as files side by side or as disc folders. Only a word of a work's part counts
+// (`works`), followed by a number or a Roman numeral; a count ("1 z 2"), a letter ("Part B") or a
+// disc ("CD1") is not a title. Nothing when the base has no title or does not end with its year.
+// Dots between the word and its number, and underscores, become spaces; a dot after an
+// abbreviation ("cz. 2") stays.
+std::optional<Parting> parting(std::string_view folder) {
+    const std::string bare = stripped(folder);
+    const std::optional<Tag> found = part_at(bare);
+
+    if (!found || !found->worded || found->total) return std::nullopt;
+
+    std::string part = after(std::string_view{bare}.substr(found->from));
+    const std::string base = trimmed(std::string_view{bare}.substr(0, found->from));
+
+    for (std::size_t at = 0; at < part.size(); ++at)
+        if (part[at] == '_' || (part[at] == '.' && at + 1 < part.size() && !blank(part[at + 1]))) part[at] = ' ';
+
+    std::size_t end = 0;
+
+    while (end < part.size() && !blank(part[end]) && part[end] != '.' && part[end] != '-' &&
+           std::isdigit(static_cast<unsigned char>(part[end])) == 0)
+        ++end;
+
+    const std::string word = part.substr(0, end);
+    std::string_view rest{part};
+
+    rest.remove_prefix(end);
+
+    while (!rest.empty() && (blank(rest.front()) || rest.front() == '.' || rest.front() == '-')) rest.remove_prefix(1);
+
+    if (std::none_of(works.begin(), works.end(), [&word](std::string_view one) { return unicode::caseless(word) == unicode::caseless(one); }))
+        return std::nullopt;
+
+    if (!digits(rest, 1, 3) && !roman(rest)) return std::nullopt;
+
+    std::string spaced;
+
+    for (const char sign : part)
+        if (!blank(sign) || (!spaced.empty() && !blank(spaced.back()))) spaced += sign;
+
+    part = trimmed(spaced);
+
+    if (const Named tidy = titled(base); tidy.years.from) {
+        if (tidy.title.empty()) return std::nullopt;
+
+        return Parting{base, part};
+    }
+
+    const std::optional<Named> scene = scened(base);
+
+    if (!scene || !scene->years.from || base.size() < 4 || !digits(std::string_view{base}.substr(base.size() - 4), 4, 4) ||
+        number(std::string_view{base}.substr(base.size() - 4)) != *scene->years.from)
+        return std::nullopt;
+
+    return Parting{base, part};
 }
 
 // The disc number from a whole directory name: CD1, "cd 2", "Disc 1", "Part 2", DVD-A, a part tag
