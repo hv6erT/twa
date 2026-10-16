@@ -654,7 +654,8 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
 // In the window another version waits for an answer, unticked, so that nothing happens to the old
 // file unless the person says so, even when what it is was decided before the window. Enter asks
 // what to do with it: "Replace" computes the plan anew with the old file to the trash and ticks it,
-// "Skip" unticks it, and "Add beside" places it under a label from its name.
+// "Skip" unticks it and forgets the answer, so the plan no longer sends the old file to the trash,
+// and "Add beside" places it under a label from its name.
 TRIAL("Drop in: another version waits for an answer, which places it or skips it") {
     talcite::Loop loop;
 
@@ -715,10 +716,13 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     ought(anywhere(instead, "in place of the old one"));
     ought(anywhere(instead, "To bring in (1) · ticked 1"));
 
-    // Skip: the item stays in the plan unticked, so nothing happens to it.
+    // Skip: the item stays in the plan unticked, so nothing happens to it, and the answer goes.
     answered("Skip");
 
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
     ought(!listed(top.render({{0, 0}, {120, 40}}), "[ ]", "heat.1995.1080p.mkv").empty());
+    ought(window->plan().placements.front().rivalry == Rivalry::version);
+    ought(!has(window->plan().placements.front().steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
 
     // Beside the old one, under a label from its name.
     answered("Add beside");
@@ -895,9 +899,9 @@ TRIAL("Drop in: the history window shows the brought files") {
 }
 
 // F5 into a library opens a drop in instead of a plain copy. A film nobody has said anything about
-// is ticked to come in as it is; Enter and Keep the guess put it in its place from the layout with an
-// NFO. "Drop in" carries it out, the window tells the result, and the source panel is read again
-// without marks.
+// waits unticked and would stay outside, and the pane says what Space approves; Enter and Keep the
+// guess put it in its place from the layout with an NFO. "Drop in" carries it out, the window
+// tells the result, and the source panel is read again without marks.
 TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in place") {
     twa::Settings settings;
 
@@ -930,9 +934,11 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Drop into:"));
-    ought(anywhere(plan, "To bring in (1) · ticked 1"));
-    ought(!listed(plan, "[x]", "Heat (1995).mkv").empty());
-    ought(anywhere(plan, "lands as it is"));
+    ought(anywhere(plan, "To bring in (1) · ticked 0"));
+    ought(!listed(plan, "[ ]", "Heat (1995).mkv").empty());
+    ought(!anywhere(plan, "lands as it is"));
+    ought(anywhere(plan, "stays outside the library"));
+    ought(anywhere(plan, "Space approves: Heat (1995)"));
     ought(button(*one.modals()->current(), "Plain copy") != nullptr);
 
     // Enter, then Keep the guess: the film goes to its place.
@@ -1162,10 +1168,13 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
     settled(loop);
 }
 
-// The drop-in window: one section of what comes in, with its own heading, everything ticked to land
-// as it is except a clash (unknown items and those waiting for a decision land too), rows saying how
-// each lands, and a pane with what the item is and where it goes.
-TRIAL("Drop in: the window brings in all but clashes as they are, and says where they land") {
+// The drop-in window: one section of what comes in, with its own heading, nothing ticked (what is
+// not approved stays outside), rows saying what each is, a clash saying so, and a pane with what the
+// item is, that it stays outside and what Space approves. Space approves the row and the pane then
+// says where it goes.
+TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then goes to its place") {
+    talcite::Loop loop;
+
     const Ground ground{"twa-wrzut-okno"};
 
     std::error_code why;
@@ -1195,18 +1204,35 @@ TRIAL("Drop in: the window brings in all but clashes as they are, and says where
 
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(seen, "To bring in (4) · ticked 3"));
-    ought(!listed(seen, "[x]", native("Alien (1979)/")).empty());
-    ought(!listed(seen, "[x]", "heat.1995.1080p.mkv").empty());
-    ought(!listed(seen, "[x]", "notes.txt").empty());
+    ought(anywhere(seen, "To bring in (4) · ticked 0"));
+    ought(!listed(seen, "[ ]", native("Alien (1979)/")).empty());
+    ought(!listed(seen, "[ ]", "heat.1995.1080p.mkv").empty());
+    ought(!listed(seen, "[ ]", "notes.txt").empty());
     ought(!listed(seen, "[ ]", native("Zajety/")).empty());
-    ought(listed(seen, "[x]", "heat.1995.1080p.mkv").find("lands as it is") != std::string::npos);
+    ought(listed(seen, "[ ]", "heat.1995.1080p.mkv").find("lands as it is") == std::string::npos);
     ought(listed(seen, "[ ]", native("Zajety/")).find("target taken") != std::string::npos);
-    ought(anywhere(seen, "Drop in 3"));
+    ought(anywhere(seen, "Drop in 0"));
 
-    // The pane of the first item: what it is, and that it lands as it lies outside, under its name.
+    // The pane of the first item: what it is, that it stays outside, and what Space approves.
     ought(anywhere(seen, "Alien (1979) · recognized from the file name"));
-    ought(anywhere(seen, native("Goes to: Alien (1979)/")));
+    ought(anywhere(seen, "stays outside the library"));
+    ought(anywhere(seen, "Space approves: Alien (1979)"));
+
+    ought(pressed(top, U' '));
+    ought(awaited(loop, [&top] {
+        const talcite::View now = top.render({{0, 0}, {100, 40}});
+
+        return anywhere(now, native("Goes to: Alien (1979)/")) && !anywhere(now, "computing");
+    }));
+
+    const talcite::View after = top.render({{0, 0}, {100, 40}});
+
+    ought(anywhere(after, "To bring in (4) · ticked 1"));
+    ought(listed(after, "[x]", native("Alien (1979)/")).find("approved") != std::string::npos);
+    ought(anywhere(after, "Drop in 1"));
+
+    modals->close();
+    settled(loop);
 }
 
 // A drop in with sources: the window asks about an item nobody decided, the source's candidate
@@ -1286,9 +1312,9 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
     ought(has(from(marked, loose).steps, Brought{loose, pathed("Rocky (1976)/Rocky (1976) {tmdb-1366}.mkv"), false}));
 }
 
-// F5 into a music library also opens a drop in: decided with Keep the guess, the album goes to its
-// place in the layout with the tracks under names from the layout. The panel has no tag seam, so the
-// album and tracks speak by their names.
+// F5 into a music library also opens a drop in, with the album unticked: decided with Keep the
+// guess, it goes to its place in the layout with the tracks under names from the layout. The panel
+// has no tag seam, so the album and tracks speak by their names.
 TRIAL("Drop in: F5 into a music library puts the album in place with track names") {
     twa::Settings settings;
 
@@ -1315,7 +1341,7 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (1) · ticked 1"));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (1) · ticked 0"));
 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(pressed(one, talcite::ui::Code::down));

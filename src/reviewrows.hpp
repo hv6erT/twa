@@ -40,6 +40,8 @@ struct ListLine {
 
 [[nodiscard]] std::string hint_of(const Review& review, std::size_t item);
 
+[[nodiscard]] std::string refusal_said(Refusal why);
+
 [[nodiscard]] std::string reported(const Review& review);
 
 }

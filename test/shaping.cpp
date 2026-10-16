@@ -516,7 +516,7 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(line_of(further, "Enter opens the candidates of the sources") > line_of(further, "Every row has a mark before its name"));
 
     ought(pressed(planned, talcite::ui::Code::pagedown));
-    ought(line_of(planned.seen(), "Dropping into a library:") > 0);
+    ought(line_of(planned.seen(), "Dropping into a library works the same way") > 0);
 
     const stdfs::path root = nooked("twa-ksztalt-f1-karta");
 

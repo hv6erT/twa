@@ -99,7 +99,7 @@ std::string state_of(const Review& review, std::size_t item) {
     if (const std::optional<Decision>& made = review.decision(item)) {
         if (made->stays) return state("kept");
 
-        return made->spaced ? state(dropping ? "arranged" : "approved") : state("decided");
+        return made->spaced ? state("approved") : state("decided");
     }
 
     std::string made;
@@ -129,8 +129,9 @@ std::string state_of(const Review& review, std::size_t item) {
 
     if (review.asking(item) == Asking::answered && review.asked_as(item)) joined(filled(state("query"), {quoted(*review.asked_as(item), said)}));
 
-    // How a dropped item lands comes first, since that is what Space brings in.
-    if (dropping && one.as_is) made = made.empty() ? state("lands") : state("lands") + " · " + made;
+    // A dropped item brought in as it is says so first, since that is what happens to it; unticked,
+    // it stays outside, and its row tells only what it is.
+    if (dropping && one.as_is && review.ticked(item)) made = made.empty() ? state("lands") : state("lands") + " · " + made;
     else if (!dropping && one.steps.empty() && (one.recognition || followed_by(one) != nullptr)) joined(state("inplace"));
 
     return made;
@@ -512,7 +513,20 @@ std::string hint_of(const Review& review, std::size_t item) {
 
     if (!review.choosing() || review.ticked(item)) return " ";
 
-    switch (review.refusal(item)) {
+    if (const Refusal why = review.refusal(item); why != Refusal::none) return refusal_said(why);
+
+    if (review.section(item) != Section::approve || review.plan().placements[item].twin) return " ";
+
+    if (const std::optional<shelf::Identity> shown = review.proposal(item)) return filled(said.get("review", "pane", "space"), {entitled(*shown)});
+
+    return " ";
+}
+
+// Why a tick cannot go on an item, in words; nothing without a refusal.
+std::string refusal_said(Refusal why) {
+    const Lang& said = Lang::instance();
+
+    switch (why) {
         case Refusal::nothing: return said.get("review", "pane", "refused", "nothing");
         case Refusal::taken: return said.get("review", "pane", "refused", "taken");
         case Refusal::version: return said.get("review", "pane", "refused", "version");
@@ -520,12 +534,7 @@ std::string hint_of(const Review& review, std::size_t item) {
         case Refusal::none: break;
     }
 
-    if (review.section(item) != Section::approve || review.plan().cause != shelf::Cause::tidy || review.plan().placements[item].twin)
-        return " ";
-
-    if (const std::optional<shelf::Identity> shown = review.proposal(item)) return filled(said.get("review", "pane", "space"), {entitled(*shown)});
-
-    return " ";
+    return {};
 }
 
 // The report as text for a file: the sections in the order of the window, each with its meaning,

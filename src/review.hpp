@@ -68,6 +68,10 @@ public:
 
     void versioned(std::size_t item, shelf::Rivalry how);
 
+    Refusal brought(std::size_t item);
+
+    void skipped(std::size_t item);
+
     [[nodiscard]] const std::optional<shelf::Rivalry>& rivalry(std::size_t item) const { return items_[item].rivalry; }
 
     [[nodiscard]] Asking asking(std::size_t item) const { return items_[item].asking; }
@@ -115,6 +119,8 @@ private:
         std::uint64_t drawn = 0;
         std::uint64_t flying = 0;
     };
+
+    [[nodiscard]] Refusal refused(std::size_t item, bool proposing) const;
 
     [[nodiscard]] shelf::Change change_of(std::size_t item) const;
 

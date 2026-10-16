@@ -97,7 +97,7 @@ constexpr std::array<shelf::Layout, 5> layouts{shelf::Layout::plex, shelf::Layou
 enum class Phase : std::uint8_t { choosing, running, finished };
 
 // What an offer of the decision window does.
-enum class Offered : std::uint8_t { describe, guessed, leave, again, revoke };
+enum class Offered : std::uint8_t { describe, guessed, leave, bring, again, revoke };
 
 // A path as the system writes it.
 std::string spelled(const std::filesystem::path& one) {
@@ -705,6 +705,21 @@ struct ReviewDialog::Held {
         refreshed();
     }
 
+    // A dropped item brought in as it is, unapproved: the review takes it, or the pane says why not.
+    void landed(std::size_t item) {
+        if (const Refusal why = review.brought(item); why != Refusal::none) {
+            noted(refusal_said(why));
+
+            return;
+        }
+
+        touched = true;
+        note.reset();
+
+        redrawn();
+        refreshed();
+    }
+
     // `+` and `-`: the section under the cursor ticked or unticked as far as the review allows.
     void all_of(bool on) {
         const std::optional<Section> section = section_here();
@@ -827,7 +842,13 @@ struct ReviewDialog::Held {
             }
 
             if (value == "skip") {
-                if (review.ticked(item)) toggled(item);
+                review.skipped(item);
+
+                touched = true;
+                note.reset();
+
+                redrawn();
+                refreshed();
 
                 return;
             }
@@ -887,6 +908,10 @@ struct ReviewDialog::Held {
 
         if (plan.cause == shelf::Cause::tidy) offer(Offered::leave, "leave", said.get("review", "offer", "leave"));
 
+        // A dropped item comes in as it is only from here, unless it already does.
+        if (plan.cause == shelf::Cause::drop && review.section(item) == Section::approve && !(review.ticked(item) && !review.decision(item)))
+            offer(Offered::bring, "bring", said.get("review", "offer", "bring"));
+
         if (searching() && one.recognition && review.asking(item) != Asking::waiting)
             offer(Offered::again, "again", said.get("review", "offer", "again"));
 
@@ -925,7 +950,8 @@ struct ReviewDialog::Held {
     }
 
     // An offer of the decision window taken: the card form for a description by hand, the guess from
-    // the name, the file left alone, the item asked again, or its approval taken back.
+    // the name, the file left alone, a dropped item brought in as it is, the item asked again, or its
+    // approval taken back.
     void offered(std::size_t item, Offered kind, std::vector<shelf::Ranked> listed) {
         const shelf::Placement& one = review.plan().placements[item];
 
@@ -948,6 +974,7 @@ struct ReviewDialog::Held {
 
                 return;
             }
+            case Offered::bring: landed(item); return;
             case Offered::again: asked_again(item); return;
             case Offered::revoke:
                 if (review.ticked(item)) toggled(item);
@@ -1347,8 +1374,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
 
     kept.pane.back()->role("twa.hint");
 
-    kept.legend = std::make_shared<talcite::ui::Span>(
-        said.get("review", "keys", !choosing ? "plain" : cause == shelf::Cause::drop ? "drop" : "tidy"));
+    kept.legend = std::make_shared<talcite::ui::Span>(said.get("review", "keys", choosing ? "tidy" : "plain"));
     kept.legend->role("twa.hint");
 
     kept.troubles = std::make_shared<talcite::ui::Column>();

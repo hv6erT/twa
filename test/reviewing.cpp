@@ -413,39 +413,90 @@ TRIAL("Review: the plan to carry out, with approvals where the person decided") 
                        [](const Step& one) { return std::holds_alternative<Approved>(one); }));
 }
 
-// Dropping in, a tick brings the item in as its row says: as it is until it is approved. So what
-// can land starts ticked, but not another version of a film the library has, nor a copy of one, nor
-// a clash; and Space there only ticks, it approves nothing.
-TRIAL("Review: dropping in ticks what can land, and a tick approves nothing") {
+// Dropping in works as tidying does: what waits for approval starts unticked and stays outside, and
+// a tick approves what its row shows, so the item goes to its place; taking the tick off takes that
+// approval back. Neither another version of a film the library has without an answer nor a copy of
+// one can be ticked. Only the decision window brings an item in as it is (`brought`): unapproved,
+// with a decision given up and the row computed anew, or at once without one, unless the item
+// cannot land; and only when dropping.
+TRIAL("Review: dropping in, Space approves what the row shows, and as it is comes only from a decision") {
     Placement lands = item("/pobrane/Heat.1995.mkv", "Heat", 1995, "Filmy/Heat.1995.mkv", Standing::doubtful);
     Placement rival = item("/pobrane/Alien.mkv", "Alien", 1979, "Filmy/Alien.mkv", Standing::doubtful);
     Placement twin = item("/pobrane/Ran.mkv", "Ran", 1985, "", Standing::tidy);
+    Placement taken = item("/pobrane/Lalka.mkv", "Lalka", 1968, "Filmy/Lalka.mkv", Standing::clashing);
+    Placement plain = item("/pobrane/Rejs.avi", "Rejs", 1970, "Filmy/Rejs.avi", Standing::doubtful);
 
     rival.rival = pathed("Alien (1979)/Alien (1979).mkv");
     twin.twin = pathed("Ran (1985)/Ran (1985).mkv");
     twin.steps.clear();
 
-    Plan dropping = tidying({lands, rival, twin});
+    // What waits for approval in a drop is laid down as it is, as `settle_dropped` does.
+    for (Placement* each : {&lands, &taken, &plain}) each->as_is = true;
+
+    Plan dropping = tidying({lands, rival, twin, taken, plain});
 
     dropping.cause = Cause::drop;
 
     Review review{dropping};
 
-    ought(review.ticked(0));
-    ought(!review.ticked(1));
-    ought(!review.ticked(2));
+    for (std::size_t at = 0; at < 5; ++at) {
+        same(review.section(at), Section::approve);
+        ought(!review.ticked(at));
+    }
+
+    same(review.waiting(), std::size_t{5});
+    same(review.tick(1), Refusal::version);
     same(review.tick(2), Refusal::nothing);
+    same(review.tick(3), Refusal::taken);
+
+    same(review.tick(0), Refusal::none);
+    ought(review.ticked(0));
+    ought(review.decision(0).has_value() && review.decision(0)->spaced && review.decision(0)->follows.has_value());
+    ought(review.pending(0));
+
+    if (review.decision(0) && review.decision(0)->follows) same(review.decision(0)->follows->card.identity.title, std::string{"Heat"});
+
+    echoed(review);
+
+    same(review.brought(0), Refusal::none);
+    ought(review.ticked(0));
+    ought(!review.decision(0).has_value());
+    ought(review.pending(0));
+
+    echoed(review);
 
     same(review.tick(0), Refusal::none);
     ought(!review.ticked(0));
     ought(!review.decision(0).has_value());
     ought(!review.pending(0));
+
+    same(review.brought(4), Refusal::none);
+    ought(review.ticked(4));
+    ought(!review.decision(4).has_value());
+    ought(!review.pending(4));
+
+    same(review.brought(2), Refusal::nothing);
+    same(review.brought(3), Refusal::taken);
+    ought(!review.ticked(2));
+    ought(!review.ticked(3));
+
+    // A plan in hand that does not lay the item down as it is (one not computed anew after a
+    // change) is computed anew first.
+    same(review.brought(1), Refusal::none);
+    ought(review.ticked(1));
+    ought(review.pending(1));
+
+    Review tidy{tidying({lands})};
+
+    same(tidy.brought(0), Refusal::nothing);
+    ought(!tidy.ticked(0));
 }
 
 // The mark of a row follows its tick: what is ticked and settled is certain when it moves and in
 // order when it does not, the same unticked waits, since it then stays as it lies; while the pool
-// computes an item, its mark says so. A drop brought in as it is is certain, and a dropped copy of a
-// film the library holds is in order, since nothing comes.
+// computes an item, its mark says so. A dropped item waiting unticked shows its verdict, the same
+// brought in as it is is certain, and a dropped copy of a film the library holds is in order, since
+// nothing comes.
 TRIAL("Review: the mark of a row follows its tick, and a dropped copy is in order") {
     const talcite::ui::Skin skin = twa::skins::read("mono").get();
 
@@ -487,6 +538,7 @@ TRIAL("Review: the mark of a row follows its tick, and a dropped copy is in orde
 
     twin.twin = pathed("Ran (1985)/Ran (1985).mkv");
     twin.steps.clear();
+    lands.as_is = true;
 
     Plan dropping = tidying({lands, twin});
 
@@ -494,12 +546,75 @@ TRIAL("Review: the mark of a row follows its tick, and a dropped copy is in orde
 
     Review dropped{dropping};
 
-    same(marked(dropped, 0), std::string{"twa.state.certain"});
+    same(marked(dropped, 0), std::string{"twa.state.doubtful"});
     same(marked(dropped, 1), std::string{"twa.state.tidy"});
+
+    same(dropped.brought(0), Refusal::none);
+
+    same(marked(dropped, 0), std::string{"twa.state.certain"});
 
     same(dropped.tick(0), Refusal::none);
 
     same(marked(dropped, 0), std::string{"twa.state.doubtful"});
+}
+
+// Skip on another version unticks the item and forgets the answer about it, so that the next tick
+// asks again. The plan computed anew without an answer keeps none either (`drawn` puts the plain
+// default back), so a Replace forgotten in the window cannot send the old file to the trash later.
+TRIAL("Review: Skip forgets the answer about another version, in the window and in the plan") {
+    Placement rival = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::doubtful);
+
+    rival.rival = pathed("Alien (1979)/Alien.old.mkv");
+    rival.approval = following(film("Alien", 1979, "348"));
+
+    Review review{tidying({rival})};
+
+    same(review.section(0), Section::move);
+    ought(!review.ticked(0));
+    same(review.tick(0), Refusal::version);
+
+    review.versioned(0, Rivalry::replace);
+
+    ought(review.ticked(0));
+    ought(review.rivalry(0) == std::optional{Rivalry::replace});
+
+    echoed(review);
+
+    review.skipped(0);
+
+    ought(!review.ticked(0));
+    ought(!review.rivalry(0).has_value());
+    ought(review.pending(0));
+
+    echoed(review);
+
+    same(review.tick(0), Refusal::version);
+
+    const stdfs::path root = nooked("twa-przeglad-pominiecie");
+
+    std::error_code why;
+
+    stdfs::create_directories(root, why);
+
+    std::ofstream{root / "Alien.1979.mkv"} << "film";
+
+    Plan made = planned(Library{root, Layout::jellyfin, Realm::film}, twa::codecs::Xml{talcite::adapters::pugixml::codec()}).get();
+
+    same(made.placements.size(), std::size_t{1});
+
+    if (made.placements.size() != 1) return;
+
+    made.placements.front().rivalry = Rivalry::replace;
+
+    Change forgotten;
+    forgotten.candidates = made.placements.front().candidates;
+    forgotten.chosen = made.placements.front().chosen;
+
+    Change answered = forgotten;
+    answered.rivalry = Rivalry::replace;
+
+    ought(drawn(made, {forgotten}, Search{}, twa::codecs::json()).get().placements.front().rivalry == Rivalry::version);
+    ought(drawn(made, {answered}, Search{}, twa::codecs::json()).get().placements.front().rivalry == Rivalry::replace);
 }
 
 // The computation on the pool (`drawn`): an item that follows an approved candidate goes to that
@@ -640,6 +755,7 @@ TRIAL("Review: a description by hand describes the NFO, a poster only for what i
 
     lands.candidates = {ranked_as(pictured, 0.97)};
     lands.chosen = 0;
+    lands.as_is = true;
 
     Plan dropping = tidying({lands});
 
@@ -647,7 +763,11 @@ TRIAL("Review: a description by hand describes the NFO, a poster only for what i
 
     Review dropped{dropping};
 
-    ought(dropped.ticked(0));
+    ought(!dropped.ticked(0));
+    ought(dropped.chosen(true, Search{}).placements.empty());
+
+    same(dropped.brought(0), Refusal::none);
+
     ought(!dropped.chosen(true, Search{}).placements.front().pictured);
 
     Decision approving;

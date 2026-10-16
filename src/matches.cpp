@@ -70,7 +70,8 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 
 // The plan computed anew after changes the plan window asks for: each changed item takes its
 // candidates, what it follows, whether the person decided, its approval and the person's answer
-// about another version, and gets its place and steps anew (`redrawn`); one approved to stay where
+// about another version (without one, the plain default, so that an answer forgotten in the window
+// does not live on in the plan), and gets its place and steps anew (`redrawn`); one approved to stay where
 // it lies has none. A new identity has a new place, so what stood at the old one says nothing any
 // more. Then the clashes and standings of the plan, asking the disk only about the changed items,
 // and a series that follows a candidate takes the years and episode titles from the source.
@@ -91,7 +92,7 @@ talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search sear
             one.confirmed = change.confirmed;
             one.approval = std::move(change.approval);
 
-            if (change.rivalry) one.rivalry = *change.rivalry;
+            one.rivalry = change.rivalry.value_or(Rivalry::version);
 
             one = redrawn(plan.library, std::move(one));
             one.rival.reset();
