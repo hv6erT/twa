@@ -1369,11 +1369,10 @@ struct ReviewDialog::Held {
     }
 
     // The bar of a phase above the list: the counts of the tally under the `Lang` key (`after` once
-    // `over` is set), and the bar itself.
+    // `over` is set), and the bar itself, beside it when the room holds both (`CaptionedBar`).
     void barred(const char* key, std::shared_ptr<const std::atomic<bool>> over, std::string after) {
         banner->children().clear();
-        banner->children().add(std::make_shared<Counted>(tally, key, std::move(over), std::move(after)));
-        banner->children().add(std::make_shared<Tallied>(50, tally));
+        banner->children().add(std::make_shared<CaptionedBar>(std::make_shared<Counted>(tally, key, std::move(over), std::move(after)), tally));
     }
 
     // Abort as the only button while the plan is carried out: the run stops after what is under way.

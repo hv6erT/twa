@@ -342,8 +342,7 @@ void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector
     if (!quiet) {
         const auto progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
 
-        progress->body()->children().add(std::make_shared<Counted>(tally, "carrying", nullptr, std::string{}, "mail"));
-        progress->body()->children().add(std::make_shared<Tallied>(50, tally));
+        progress->body()->children().add(std::make_shared<CaptionedBar>(std::make_shared<Counted>(tally, "carrying", nullptr, std::string{}, "mail"), tally));
 
         progress->keep(buttoned_as(*progress, "dialog", "abort")->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
             tally->halt();

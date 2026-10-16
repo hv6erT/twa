@@ -804,8 +804,7 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
         progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
 
         progress->body()->children().add(
-            std::make_shared<Counted>(tally, covered ? "covering" : "readying", over, said.get(branch(cause), "carrying")));
-        progress->body()->children().add(std::make_shared<Tallied>(50, tally));
+            std::make_shared<CaptionedBar>(std::make_shared<Counted>(tally, covered ? "covering" : "readying", over, said.get(branch(cause), "carrying")), tally));
 
         const auto halt = progress->buttons().add(said.get("dialog", "abort", "text"));
 
