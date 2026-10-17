@@ -64,9 +64,10 @@ talcite::Promise<void> recorded(History::Writing& writing, Address where, const 
 
 // After F6 the source folder disappears when it is empty, as in Midnight Commander. The files moved
 // one at a time, so empty folders remain after them. Only the folders something actually moved out
-// of are candidates, from the folder of each moved file up to the placement's own folder, and they
-// go deepest first, each only while it is empty (`fs::unmade`). A folder that was empty before, a
-// folder of a placement that did not run, and anything that still holds something stay.
+// of are candidates, from the folder of each moved file up to the placement's own folder (the
+// folder of things it was found in, `Placement::container`, when there is one), and they go deepest
+// first, each only while it is empty (`fs::unmade`). A folder that was empty before, a folder of a
+// placement that did not run, and anything that still holds something stay.
 talcite::Promise<void> pruned(std::vector<std::pair<stdfs::path, stdfs::path>> moved) {
     std::set<stdfs::path> folders;
 
@@ -211,7 +212,9 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
                 if (const auto* shift = std::get_if<Moved>(&got.step); shift != nullptr && !inside_den(shift->from))
                     if (const stdfs::path up = shift->from.parent_path(); !up.empty()) emptied.insert(up);
 
-                if (const auto* in = std::get_if<Brought>(&got.step); in != nullptr && in->moved) moved.emplace_back(in->origin, one.from);
+                // In a folder of things the folders on the way to the item go too, when emptied.
+                if (const auto* in = std::get_if<Brought>(&got.step); in != nullptr && in->moved)
+                    moved.emplace_back(in->origin, one.container.empty() ? one.from : one.container);
             }
 
             // Folders that have emptied: after a tidy-up placement, every folder something moved out

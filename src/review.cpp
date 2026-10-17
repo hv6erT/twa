@@ -181,11 +181,14 @@ Refusal Review::refusal(std::size_t item) const {
 }
 
 // Space on an item: ticks or unticks it (`toggled`). From then on the item's tick is the person's,
-// and the window does not put one on it by itself (`assured`).
+// and the window does not put one on it by itself (`assured`); a tick refused changes nothing, so
+// it says nothing either.
 Refusal Review::tick(std::size_t item) {
-    items_[item].spoken = true;
+    const Refusal why = toggled(item);
 
-    return toggled(item);
+    if (why == Refusal::none) items_[item].spoken = true;
+
+    return why;
 }
 
 // Ticks or unticks an item. Taking a tick off always works; putting one on works only without a

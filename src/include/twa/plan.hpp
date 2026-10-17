@@ -64,6 +64,7 @@ struct Placement {
     bool brought = false;
     std::filesystem::path content{};
     std::optional<std::filesystem::path> twin{};
+    std::filesystem::path container{};
     std::shared_ptr<const Shelving> shelving{};
     std::shared_ptr<const Findings> findings{};
     std::optional<std::string> print{};

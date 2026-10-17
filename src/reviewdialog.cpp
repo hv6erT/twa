@@ -135,7 +135,25 @@ void lettered(talcite::ui::Button& one, const std::string& letter) {
 }
 
 struct ReviewDialog::Held {
-    Held(ReviewDialog& window, const Store& from, shelf::Plan plan) : owner(window), settings(from), review(std::move(plan)) {}
+    // The window over a plan; the folders of things its items were found in are taken once, as the
+    // sections are, so no row moves out of its folder when the plan is computed anew.
+    Held(ReviewDialog& window, const Store& from, shelf::Plan plan) : owner(window), settings(from), review(std::move(plan)) {
+        const std::vector<shelf::Placement>& placements = review.plan().placements;
+
+        kept_in.resize(placements.size());
+
+        for (std::size_t at = 0; at < placements.size(); ++at) {
+            const std::filesystem::path& folder = placements[at].container;
+
+            if (folder.empty()) continue;
+
+            const auto found = std::find(containers.begin(), containers.end(), folder);
+
+            kept_in[at] = static_cast<std::size_t>(found - containers.begin());
+
+            if (found == containers.end()) containers.push_back(folder);
+        }
+    }
 
     ReviewDialog& owner;
 
@@ -154,6 +172,14 @@ struct ReviewDialog::Held {
     std::vector<ListLine> lines;
     std::map<std::size_t, std::size_t> rows;
     std::set<std::size_t> unfolded;
+
+    // The folders of things the items of a drop were found in (`Placement::container`), the folder
+    // of each item, the row of each folder in each section it has items in, and the folders
+    // unfolded there; a folder starts folded.
+    std::vector<std::filesystem::path> containers;
+    std::vector<std::optional<std::size_t>> kept_in;
+    std::map<std::pair<Section, std::size_t>, std::size_t> holders;
+    std::set<std::pair<Section, std::size_t>> opened;
 
     // The row the cursor stood on, to tell which way it went onto a heading.
     std::optional<std::size_t> last;
@@ -225,13 +251,32 @@ struct ReviewDialog::Held {
     [[nodiscard]] bool busy_asking() const { return preparing.has_value() || !flights.empty() || !queue.empty(); }
 
     // The item under the cursor, if the cursor stands on one or on one of its files: what is done
-    // on a file is done on its item.
+    // on a file is done on its item. A folder of things is not an item.
     [[nodiscard]] std::optional<std::size_t> current() const {
         const std::optional<std::size_t> at = table->which();
 
-        if (!at || *at >= lines.size() || lines[*at].heading) return std::nullopt;
+        if (!at || *at >= lines.size() || lines[*at].heading || lines[*at].folder) return std::nullopt;
 
         return lines[*at].item;
+    }
+
+    // The folder of things under the cursor, with its section, if the cursor stands on its row.
+    [[nodiscard]] std::optional<std::pair<Section, std::size_t>> holder_here() const {
+        const std::optional<std::size_t> at = table->which();
+
+        if (!at || *at >= lines.size() || !lines[*at].folder) return std::nullopt;
+
+        return std::pair{review.section(lines[*at].item), *lines[*at].container};
+    }
+
+    // The items of a folder of things in a section, in their order.
+    [[nodiscard]] std::vector<std::size_t> inside(Section section, std::size_t folder) const {
+        std::vector<std::size_t> made;
+
+        for (const std::size_t item : review.items(section))
+            if (kept_in[item] == folder) made.push_back(item);
+
+        return made;
     }
 
     // The line under the cursor, if there is one.
@@ -270,10 +315,12 @@ struct ReviewDialog::Held {
 
     // The lines of the list: the sections in their order, each with its heading, the tidy ones as a
     // count unless shown, undoing's tidy ones always; under an unfolded item its files, or one line
-    // for them while the item is being computed.
+    // for them while the item is being computed. The items a drop found in a folder of things stand
+    // under that folder's own line, at the place of its first item, and only while it is unfolded.
     void lined() {
         lines.clear();
         rows.clear();
+        holders.clear();
 
         for (const Section section : sections) {
             const std::vector<std::size_t>& these = review.items(section);
@@ -284,21 +331,41 @@ struct ReviewDialog::Held {
 
             if (section == Section::tidy && (!review.choosing() || !shown)) continue;
 
-            for (const std::size_t item : these) {
+            const auto itemed = [this](std::size_t item) {
                 rows.emplace(item, lines.size());
-                lines.push_back(ListLine{std::nullopt, item});
+                lines.push_back(ListLine{std::nullopt, item, std::nullopt, false, kept_in[item]});
 
-                if (!unfolded.contains(item)) continue;
+                if (!unfolded.contains(item)) return;
 
                 if (review.pending(item)) {
-                    lines.push_back(ListLine{std::nullopt, item, std::nullopt, true});
+                    lines.push_back(ListLine{std::nullopt, item, std::nullopt, true, kept_in[item]});
 
-                    continue;
+                    return;
                 }
 
                 const std::size_t many = files_of(review, item).size();
 
-                for (std::size_t file = 0; file < many; ++file) lines.push_back(ListLine{std::nullopt, item, file});
+                for (std::size_t file = 0; file < many; ++file)
+                    lines.push_back(ListLine{std::nullopt, item, file, false, kept_in[item]});
+            };
+
+            for (const std::size_t item : these) {
+                const std::optional<std::size_t> folder = kept_in[item];
+
+                if (!folder) {
+                    itemed(item);
+
+                    continue;
+                }
+
+                if (holders.contains({section, *folder})) continue;
+
+                holders.emplace(std::pair{section, *folder}, lines.size());
+                lines.push_back(ListLine{std::nullopt, item, std::nullopt, false, folder, true});
+
+                if (!opened.contains({section, *folder})) continue;
+
+                for (const std::size_t one : inside(section, *folder)) itemed(one);
             }
         }
     }
@@ -308,11 +375,35 @@ struct ReviewDialog::Held {
     [[nodiscard]] talcite::ui::TableRow row_of(const ListLine& one) const {
         if (one.heading) return heading_row(review, *one.heading, shown);
 
+        if (one.folder) {
+            const Section section = review.section(one.item);
+
+            return container_row(review, containers[*one.container], inside(section, *one.container),
+                                 opened.contains({section, *one.container}), owner.skin());
+        }
+
         if (one.computing) return computing_row(owner.skin());
 
         if (one.file) return file_row(review, one.item, *one.file, owner.skin());
 
-        return item_row(review, one.item, owner.skin());
+        talcite::ui::TableRow made = item_row(review, one.item, owner.skin());
+
+        // An item of a folder of things goes by its own name, under the folder's line and set in,
+        // without the folders on the way to it.
+        if (one.container && made.size() > 2) made[2].text = "  " + spelled(review.plan().placements[one.item].from.filename());
+
+        return made;
+    }
+
+    // The row of the item, or the row of the folder of things that holds it when the folder is
+    // folded; nothing when the item has no row.
+    [[nodiscard]] std::optional<std::size_t> row_for(std::size_t item) const {
+        if (const auto found = rows.find(item); found != rows.end()) return found->second;
+
+        if (kept_in[item])
+            if (const auto found = holders.find({review.section(item), *kept_in[item]}); found != holders.end()) return found->second;
+
+        return std::nullopt;
     }
 
     // Lays the list anew (`lined`), the cursor on `aim`, else the first item.
@@ -333,10 +424,45 @@ struct ReviewDialog::Held {
 
         last.reset();
 
-        const auto found = aim ? rows.find(*aim) : rows.end();
+        const std::optional<std::size_t> found = aim ? row_for(*aim) : std::nullopt;
 
-        if (found != rows.end()) table->which(found->second);
+        if (found) table->which(*found);
         else table->which(item_after(0).value_or(0));
+    }
+
+    // A folder of things unfolded or folded in its section; the cursor stays on the folder's line.
+    // The items under it come and go, so the list is laid anew.
+    void opened_as(std::pair<Section, std::size_t> holder, bool open) {
+        if (open == opened.contains(holder)) return;
+
+        if (open) opened.insert(holder);
+        else opened.erase(holder);
+
+        laid(std::nullopt);
+
+        if (const auto found = holders.find(holder); found != holders.end()) table->which(found->second);
+
+        told();
+    }
+
+    // Space on a folder of things: all its items in the section ticked as Space would tick each,
+    // or, when all that can be are ticked already, all unticked. Each is the person's word on its
+    // item.
+    void toggled_all(std::pair<Section, std::size_t> holder) {
+        const std::vector<std::size_t> items = inside(holder.first, holder.second);
+
+        const bool full = std::all_of(items.begin(), items.end(), [this](std::size_t item) {
+            return review.ticked(item) || review.refusal(item) != Refusal::none;
+        });
+
+        for (const std::size_t item : items)
+            if (review.ticked(item) == full) (void)review.tick(item);
+
+        touched = true;
+        note.reset();
+
+        redrawn();
+        refreshed();
     }
 
     // Follows the lines under the unfolded items when they change: an item being computed shows one
@@ -381,7 +507,7 @@ struct ReviewDialog::Held {
             const auto same = std::find(lines.begin(), lines.end(), *was);
 
             if (same != lines.end()) table->which(static_cast<std::size_t>(same - lines.begin()));
-            else if (const auto item = rows.find(was->item); item != rows.end()) table->which(item->second);
+            else if (const std::optional<std::size_t> row = row_for(was->item)) table->which(*row);
         }
 
         // The rows moved under the cursor: the way it last went is told from where it stands now.
@@ -389,8 +515,17 @@ struct ReviewDialog::Held {
     }
 
     // The arrows right and left: an item's files unfolded under it, or folded, from the item or
-    // from any of its files, the cursor going to the item when they fold.
+    // from any of its files, the cursor going to the item when they fold. The arrow left on an item
+    // of a folder of things whose files are folded, with the cursor on the item, folds the folder.
     void folded(std::size_t item, bool open) {
+        const std::optional<ListLine> line = line_here();
+
+        if (!open && !unfolded.contains(item) && kept_in[item] && line && !line->file && !line->computing) {
+            opened_as({review.section(item), *kept_in[item]}, false);
+
+            return;
+        }
+
         if (open == unfolded.contains(item)) {
             if (!open)
                 if (const auto found = rows.find(item); found != rows.end()) table->which(found->second);
@@ -408,21 +543,31 @@ struct ReviewDialog::Held {
     }
 
     // Ctrl with the arrows right and left: every item of the section under the cursor unfolded, or
-    // folded.
+    // folded, and so every folder of things in it. The cursor stays on its item, or goes to the
+    // folder that holds it when that folds.
     void folded_all(bool open) {
         const std::optional<Section> section = section_here();
 
         if (!section) return;
 
-        if (const std::optional<std::size_t> item = current(); item && !open)
-            if (const auto found = rows.find(*item); found != rows.end()) table->which(found->second);
+        const std::optional<std::size_t> aim = current();
+        const std::optional<std::pair<Section, std::size_t>> holder = holder_here();
 
         for (const std::size_t item : review.items(*section)) {
             if (open) unfolded.insert(item);
             else unfolded.erase(item);
+
+            if (!kept_in[item]) continue;
+
+            if (open) opened.insert({*section, *kept_in[item]});
+            else opened.erase({*section, *kept_in[item]});
         }
 
-        relined();
+        laid(aim);
+
+        if (holder)
+            if (const auto found = holders.find(*holder); found != holders.end()) table->which(found->second);
+
         told();
     }
 
@@ -468,7 +613,11 @@ struct ReviewDialog::Held {
         const std::optional<ListLine> line = line_here();
         const bool filed = line && !line->heading && line->file && !line->computing;
 
-        if (line && !line->heading) {
+        if (line && line->folder) {
+            const Section section = review.section(line->item);
+
+            lines_of = container_pane(review, containers[*line->container], inside(section, *line->container));
+        } else if (line && !line->heading) {
             const std::size_t item = line->item;
 
             if (line->computing) {
@@ -1180,7 +1329,10 @@ struct ReviewDialog::Held {
 
         // The arrows only show: they fold and unfold in every phase.
         if (code == talcite::ui::Code::right || code == talcite::ui::Code::left) {
-            if (const std::optional<std::size_t> item = current()) folded(*item, code == talcite::ui::Code::right);
+            if (const std::optional<std::pair<Section, std::size_t>> holder = holder_here())
+                opened_as(*holder, code == talcite::ui::Code::right);
+            else if (const std::optional<std::size_t> item = current())
+                folded(*item, code == talcite::ui::Code::right);
 
             return true;
         }
@@ -1193,6 +1345,14 @@ struct ReviewDialog::Held {
 
         if (letter == U'+' || letter == U'-') {
             all_of(letter == U'+');
+
+            return true;
+        }
+
+        // On a folder of things Enter unfolds or folds it, and Space ticks all it holds.
+        if (const std::optional<std::pair<Section, std::size_t>> holder = holder_here()) {
+            if (code == talcite::ui::Code::enter) opened_as(*holder, !opened.contains(*holder));
+            else toggled_all(*holder);
 
             return true;
         }
@@ -1219,6 +1379,12 @@ struct ReviewDialog::Held {
         const std::size_t row = table->first() + static_cast<std::size_t>(here.y - 1);
 
         if (row >= lines.size() || lines[row].heading || lines[row].file || lines[row].computing) return;
+
+        if (lines[row].folder) {
+            toggled_all({review.section(lines[row].item), *lines[row].container});
+
+            return;
+        }
 
         const std::size_t item = lines[row].item;
 
@@ -1555,7 +1721,10 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     }));
 
     keep(kept.table->on<talcite::ui::DoubleClickEvent>([this](talcite::ui::DoubleClickEvent&) {
-        if (const std::optional<std::size_t> item = kept_->current()) kept_->entered(*item);
+        if (const std::optional<std::pair<Section, std::size_t>> holder = kept_->holder_here())
+            kept_->opened_as(*holder, !kept_->opened.contains(*holder));
+        else if (const std::optional<std::size_t> item = kept_->current())
+            kept_->entered(*item);
 
         return true;
     }));

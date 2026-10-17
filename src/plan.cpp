@@ -25,6 +25,7 @@
 #include "den.hpp"
 #include "drafts.hpp"
 #include "names.hpp"
+#include "pathtree.hpp"
 #include "probes.hpp"
 #include "serials.hpp"
 #include "twa/match.hpp"
@@ -2389,12 +2390,165 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
     return assembled(on, std::move(drawings), top);
 }
 
+// How deep a folder dropped in is searched for what it holds: far deeper than any collection is
+// sorted, and an end to a loop the file system might hold despite the links being skipped.
+constexpr int searched_depth = 32;
+
+// What a name says of a film: the tidy "Title (Year)", else a release name
+// ("Heat.1995.1080p.BluRay").
+Named film_named(std::string_view name) {
+    const Named told = titled(name);
+
+    if (told.years.from) return told;
+
+    if (std::optional<Named> scene = scened(name)) return *scene;
+
+    return told;
 }
 
-// The drop plan, on the pool: every thing pointed at, with its recognition (a loose film or a folder
-// with one film) and its place from the layout; as it is only what the person brings so
+// Whether a folder in a folder of things that holds one film is that film's own folder: its name
+// has a year, as a film's folder does ("Heat.1995.1080p", "Heat (1995) [1080p]"), or names the
+// film's title. Otherwise it is one of the folders on the way ("Old", "Action"), and the film in it
+// is a thing of its own, by its own name.
+bool owned(const stdfs::path& folder, const stdfs::path& video) {
+    const Named told = film_named(text(folder.filename()));
+
+    if (told.years.from) return true;
+
+    return plained(told.title) == plained(film_named(text(video.stem())).title);
+}
+
+// Whether a folder holds a film on discs: a disc image (VIDEO_TS, BDMV, an .iso), or no film of its
+// own but disc folders (CD1, CD2) with the film's parts. Such a folder is one film, never looked
+// into.
+bool disced(const stdfs::path& folder, const Folder& inner) {
+    for (const Listed& one : inner.all)
+        if (disc_image(text(one.path.filename()), one.folder)) return true;
+
+    return films_in(inner).empty() && !discs(folder).empty();
+}
+
+// Whether a folder is one series by itself: a season pack by its name, tvshow.nfo, a season folder,
+// or loose episodes all of one show with no other video beside them; and the series recognition
+// takes it, as if it lay in the root beside it. A folder of episodes of several shows, or of
+// episodes and films, is not one series but a folder of things.
+bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on) {
+    bool marked = packed(text(folder.filename())).has_value();
+    bool other = false;
+
+    std::set<std::string> shows;
+
+    for (const Listed& one : inner.all) {
+        if (one.file && one.low == "tvshow.nfo") marked = true;
+
+        if (one.folder && seasoned(text(one.path.filename()), convention(on.layout))) marked = true;
+
+        if (!one.file || !film(one.path)) continue;
+
+        if (const std::optional<Episodic> episode = episodic(text(one.path.stem()))) shows.insert(plained(episode->before));
+        else other = true;
+    }
+
+    if (!marked && (other || shows.size() != 1)) return false;
+
+    Library above = on;
+
+    above.root = folder.parent_path();
+
+    return serial(folder, above).has_value();
+}
+
+// Sorts a folder dropped in into `into`: the folder itself when it is one thing (a film on discs, a
+// series, a film's own folder), else the things it holds at any depth, in order: each loose film,
+// and each folder that is one thing. A folder holding one film and nothing more in its folders is
+// that film's folder when pointed at (`pointed`: the person said so), and further down only when
+// it is the film's own (`owned`). Extras folders, the library itself and the folders on the way are
+// left behind, and so is whatever lies in them.
+void sorted_in(const stdfs::path& folder, const Library& on, bool pointed, int depth, std::vector<stdfs::path>& into) {
+    if (depth > searched_depth || tree::within(folder, on.root)) return;
+
+    const Folder inner = listed(folder);
+
+    if (disced(folder, inner) || one_show(folder, inner, on)) {
+        into.push_back(folder);
+
+        return;
+    }
+
+    std::vector<stdfs::path> deeper;
+
+    for (const Listed& one : inner.all) {
+        if (unwanted()) throw talcite::Cancelled{};
+
+        if (!one.folder || unseen(one.path) || bonus_folder(text(one.path.filename()))) continue;
+
+        sorted_in(one.path, on, false, depth + 1, deeper);
+    }
+
+    if (deeper.empty())
+        if (const std::optional<stdfs::path> video = video_of(folder); video && (pointed || owned(folder, *video))) {
+            into.push_back(folder);
+
+            return;
+        }
+
+    for (const stdfs::path& one : films_in(inner)) into.push_back(one);
+
+    into.insert(into.end(), deeper.begin(), deeper.end());
+}
+
+// The albums a folder of albums holds (an artist's folder, a collection sorted into folders), at
+// any depth, in order, each recognized as a dropped album, and the loose tracks between them, each
+// an item that can only be brought in as it is, as a loose track pointed at. The library itself is
+// left out.
+void albums_inside(const stdfs::path& folder, const Library& on, const codecs::Readers& readers, int depth,
+                   std::vector<Placement>& into) {
+    if (depth > searched_depth) return;
+
+    for (const Listed& one : listed(folder).all) {
+        if (unwanted()) throw talcite::Cancelled{};
+
+        if (unseen(one.path) || tree::within(one.path, on.root)) continue;
+
+        if (one.file && media(one.path) == Media::audio) {
+            Placement track;
+            track.from = one.path;
+
+            into.push_back(std::move(track));
+
+            continue;
+        }
+
+        if (!one.folder) continue;
+
+        if (std::optional<Placement> album = dropped_album(one.path, on, readers)) into.push_back(std::move(*album));
+        else albums_inside(one.path, on, readers, depth + 1, into);
+    }
+}
+
+// Marks every item that lies in one of the folders of things (`containers`) with that folder, so
+// that the plan window can gather them under it.
+void contained(Plan& plan, const std::vector<stdfs::path>& containers) {
+    for (Placement& one : plan.placements)
+        for (const stdfs::path& folder : containers)
+            if (tree::within(one.from, folder)) {
+                one.container = folder;
+
+                break;
+            }
+}
+
+}
+
+// The drop plan, on the pool: every thing pointed at, with its recognition (a loose film or a
+// folder with one film) and its place from the layout; as it is only what the person brings so
 // (`settle_dropped`). A file that is a companion of another film pointed at in the same folder
-// travels with it and is not a separate item. Writes nothing.
+// travels with it and is not a separate item. A folder pointed at that is not one thing but holds
+// films or series in its folders, at any depth (a folder of things, `sorted_in`), gives each of
+// them as an item, as if it had been pointed at itself, marked with that folder
+// (`Placement::container`); the folders on the way and whatever else lies in them stay behind. With
+// nothing found inside, the folder stays one item, which can only be brought in as it is. Music the
+// same way, with albums and loose tracks. Writes nothing.
 talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs::path into, bool moving,
                                codecs::Readers readers) {
     return talcite::run(talcite::io(), [on = std::move(on), these = std::move(these), into = std::move(into), moving,
@@ -2408,12 +2562,33 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
         made.into = relative == "." ? stdfs::path{} : relative;
 
-        // Music: every folder pointed at that is an album goes to its place from the layout with its
-        // tracks; the rest (a loose track, an artist folder) can only be brought in as it is, into the
-        // folder pointed at.
+        // Music: every folder pointed at that is an album goes to its place from the layout with
+        // its tracks; a folder of albums (an artist folder) gives its albums and loose tracks as
+        // items of their own; the rest (a loose track, a folder with nothing to recognize) can only
+        // be brought in as it is, into the folder pointed at.
         if (on.realm == Realm::music) {
+            std::vector<stdfs::path> containers;
+
             for (const stdfs::path& one : these) {
                 std::optional<Placement> album = dropped_album(one, on, readers);
+
+                std::error_code why;
+
+                if (!album && stdfs::is_directory(one, why)) {
+                    std::vector<Placement> inside;
+
+                    albums_inside(one, on, readers, 0, inside);
+
+                    // Loose tracks alone do not make a folder of things: such a folder comes in as
+                    // it is.
+                    if (std::any_of(inside.begin(), inside.end(), [](const Placement& each) { return each.recognition.has_value(); })) {
+                        containers.push_back(one);
+
+                        for (Placement& each : inside) made.placements.push_back(redrawn(on, std::move(each)));
+
+                        continue;
+                    }
+                }
 
                 if (!album) {
                     Placement placement;
@@ -2427,6 +2602,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
             std::sort(made.placements.begin(), made.placements.end(),
                       [](const Placement& left, const Placement& right) { return left.from < right.from; });
+
+            contained(made, containers);
 
             settle(on, made);
 
@@ -2443,7 +2620,26 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
             return found->second;
         };
 
-        std::vector<stdfs::path> sorted = these;
+        // A folder of things gives what it holds in its place.
+        std::vector<stdfs::path> containers;
+        std::vector<stdfs::path> sorted;
+
+        for (const stdfs::path& one : these) {
+            std::vector<stdfs::path> inside;
+
+            std::error_code why;
+
+            if (stdfs::is_directory(one, why)) sorted_in(one, on, true, 0, inside);
+
+            if (inside.empty() || (inside.size() == 1 && inside.front() == one)) {
+                sorted.push_back(one);
+
+                continue;
+            }
+
+            containers.push_back(one);
+            sorted.insert(sorted.end(), inside.begin(), inside.end());
+        }
 
         std::sort(sorted.begin(), sorted.end());
 
@@ -2520,6 +2716,8 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         }
 
         for (Placement& one : gathered(std::move(serials), on, true)) made.placements.push_back(redrawn(on, std::move(one)));
+
+        contained(made, containers);
 
         twinned(on, made);
 

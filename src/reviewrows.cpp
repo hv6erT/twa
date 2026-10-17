@@ -1,6 +1,8 @@
 #include "reviewrows.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -408,6 +410,45 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
 
     return {talcite::ui::TableCell{box_of(review, item), "twa.table.mark"}, talcite::ui::TableCell{mark, role},
             talcite::ui::TableCell{name, {}}, talcite::ui::TableCell{worded(review, item), review.choosing() ? role : std::string{}}};
+}
+
+// How many items a folder of things holds, in words.
+std::string counted_items(std::size_t many) {
+    return filled(Lang::instance().counted(many, "review", "container", "items"), {std::to_string(many)});
+}
+
+// How many of the items are ticked.
+std::size_t ticked_of(const Review& review, const std::vector<std::size_t>& items) {
+    return static_cast<std::size_t>(std::count_if(items.begin(), items.end(), [&review](std::size_t item) { return review.ticked(item); }));
+}
+
+// The row of a folder of things a drop found its items in: a tick that is full when all its items
+// in the section are ticked, empty when none is, and half otherwise; the glyph of a folded or an
+// unfolded folder; its name; how many items it holds and how many are ticked.
+talcite::ui::TableRow container_row(const Review& review, const std::filesystem::path& folder, const std::vector<std::size_t>& items,
+                                    bool open, const talcite::ui::Skin& skin) {
+    const std::size_t ticked = ticked_of(review, items);
+    const std::string box = ticked == 0 ? "[ ]" : ticked == items.size() ? "[x]" : "[-]";
+
+    std::string mark;
+
+    talcite::utf8::encode(skin.glyph(open ? "twa.plan.unfolded" : "twa.plan.folded"), mark);
+
+    return {talcite::ui::TableCell{box, "twa.table.mark"}, talcite::ui::TableCell{mark, "twa.plan.group"},
+            talcite::ui::TableCell{spelled(folder.filename()), "twa.plan.group"},
+            talcite::ui::TableCell{filled(Lang::instance().get("review", "container", "row"), {counted_items(items.size()), std::to_string(ticked)}),
+                                   "twa.hint"}};
+}
+
+// The pane on a folder of things: its name and how many items it holds, where it lies, how many of
+// them are ticked, and what the keys do on it.
+std::array<std::string, 4> container_pane(const Review& review, const std::filesystem::path& folder,
+                                          const std::vector<std::size_t>& items) {
+    const Lang& said = Lang::instance();
+
+    return {spelled(folder.filename()) + " · " + counted_items(items.size()), filled(said.get("review", "pane", "from"), {spelled(folder)}),
+            filled(said.get("review", "container", "ticked"), {std::to_string(ticked_of(review, items)), std::to_string(items.size())}),
+            said.get("review", "container", "keys")};
 }
 
 // The first line of the pane: what the item is and how that is known, with the parts it carries

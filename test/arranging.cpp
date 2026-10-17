@@ -747,15 +747,19 @@ TRIAL("Music drop in: an uncertain album lands as it is when brought, and a cand
     put(outside, "Artist/Other/b.mp3", tagged("Other", "Artist", "1/1", "B"));
 
     // Pointed at in any order, in the plan in order; an artist folder with a loose track is not an
-    // album.
+    // album but a folder of things: its album and its loose track are items of their own, marked
+    // with the folder.
     Plan plan = dropped(music(root), {outside / "whatever", outside / "song.mp3", outside / "Artist"}, root, false,
                         faked(coded())).get();
 
-    same(plan.placements.size(), std::size_t{3});
-    same(slashed(plan.placements[0].from.filename()), std::string{"Artist"});
-    ought(!plan.placements[0].recognition);
+    same(plan.placements.size(), std::size_t{4});
+    same(slashed(plan.placements[0].from.filename()), std::string{"Other"});
+    same(plan.placements[0].container, outside / "Artist");
+    ought(plan.placements[0].recognition.has_value());
+    same(slashed(plan.placements[1].from.filename()), std::string{"loose.mp3"});
+    same(plan.placements[1].container, outside / "Artist");
 
-    const std::size_t which = 2;
+    const std::size_t which = 3;
 
     same(static_cast<int>(plan.placements[which].standing), static_cast<int>(Standing::doubtful));
     same(told(plan.placements[which]),
@@ -764,7 +768,7 @@ TRIAL("Music drop in: an uncertain album lands as it is when brought, and a cand
     const Plan landing = brought_in(plan);
 
     same(told(landing.placements[which]), lines({"made whatever", "brought whatever/a.mp3 > whatever/a.mp3"}));
-    same(told(landing.placements[1]), lines({"brought " + slashed(outside.filename() / "song.mp3") + " > song.mp3"}));
+    same(told(landing.placements[2]), lines({"brought " + slashed(outside.filename() / "song.mp3") + " > song.mp3"}));
 
     plan.placements[which].candidates = {Ranked{group("The Wall", "Pink Floyd", 1979), 1.0}};
 

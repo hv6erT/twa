@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
@@ -21,6 +23,8 @@ struct ListLine {
     std::size_t item = 0;
     std::optional<std::size_t> file{};
     bool computing = false;
+    std::optional<std::size_t> container{};
+    bool folder = false;
 
     friend bool operator==(const ListLine&, const ListLine&) = default;
 };
@@ -36,6 +40,12 @@ struct ListLine {
 [[nodiscard]] talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown);
 
 [[nodiscard]] talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin);
+
+[[nodiscard]] talcite::ui::TableRow container_row(const Review& review, const std::filesystem::path& folder,
+                                                  const std::vector<std::size_t>& items, bool open, const talcite::ui::Skin& skin);
+
+[[nodiscard]] std::array<std::string, 4> container_pane(const Review& review, const std::filesystem::path& folder,
+                                                        const std::vector<std::size_t>& items);
 
 [[nodiscard]] std::string about_of(const Review& review, std::size_t item);
 

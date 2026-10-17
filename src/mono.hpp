@@ -229,6 +229,14 @@ inline constexpr const char* mono = R"json({
       "ascii": ">",
       "unicode": "›"
     },
+    "twa.plan.folded": {
+      "ascii": "+",
+      "unicode": "▸"
+    },
+    "twa.plan.unfolded": {
+      "ascii": "-",
+      "unicode": "▾"
+    },
     "twa.line.thin.upper.left": {
       "ascii": "+",
       "unicode": "┌"

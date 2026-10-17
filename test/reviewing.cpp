@@ -772,6 +772,42 @@ TRIAL("Review: dropping in, what is recognized with high confidence is ticked, n
     ought(!review.ticked(1));
     ought(!review.ticked(7));
 
+    // Space refused on an item being computed says nothing about it: once computed, a sure item is
+    // still ticked by the window.
+    Review busy{dropping};
+
+    same(busy.tick(5), Refusal::none);
+    same(busy.tick(5), Refusal::none);
+
+    echoed(busy);
+
+    busy.asked(7, 1, Identity{});
+
+    Answer tadeusz;
+    tadeusz.from = pathed("/pobrane/Pan.Tadeusz.avi");
+    tadeusz.candidates = {ranked_as(film("Pan Tadeusz", 1999, "1"), 0.98)};
+
+    ought(busy.answered(tadeusz, 1));
+    ought(busy.pending(7));
+    same(busy.tick(7), Refusal::busy);
+
+    std::optional<twa::ui::Redraw> later = busy.redraw();
+
+    ought(later.has_value());
+
+    if (later) {
+        Plan made = later->plan;
+
+        for (const Change& one : later->changes) {
+            made.placements[one.item].candidates = one.candidates;
+            made.placements[one.item].chosen = one.chosen;
+        }
+
+        ought(busy.drawn(later->token, std::move(made)));
+    }
+
+    ought(busy.ticked(7));
+
     // Tidying ticks nothing by itself, however sure.
     Review tidy{tidying({sure})};
 

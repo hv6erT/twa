@@ -106,6 +106,23 @@ struct Ground {
     }
 };
 
+// The first row of the screen with the text, or -1.
+int line_of(const talcite::View& seen, std::string_view text) {
+    for (int y = 0; y < seen.size().high; ++y)
+        if (read(seen, y).find(text) != std::string::npos) return y;
+
+    return -1;
+}
+
+// A click as it comes from the terminal: a press and a release in one cell.
+void clicked(talcite::ui::Root& top, talcite::ui::Spot at) {
+    for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
+        talcite::ui::MouseEvent what{at, press, talcite::ui::Mouse::left};
+
+        (void)top.dispatch(what);
+    }
+}
+
 // The plan's item that comes from `origin`; throws when there is none.
 const Placement& from(const Plan& plan, const stdfs::path& origin) {
     for (const Placement& one : plan.placements)
@@ -382,7 +399,8 @@ TRIAL("Drop in: brought in as they are, items land in the folder pointed at, sub
     ought(other.standing == Standing::unknown);
     same(other.steps, (std::vector<Step>{Brought{notes, pathed("Nowe/notes.txt"), false}}));
 
-    // A folder with two films is not a film but a bag; it goes as it is, without recognition.
+    // A folder with two films is not a film but a bag, a folder of things: each film is an item of
+    // its own, by its own name.
     const stdfs::path bag = ground.down / "Kolekcja (2001)";
 
     put(bag, "a.mkv");
@@ -390,9 +408,9 @@ TRIAL("Drop in: brought in as they are, items land in the folder pointed at, sub
 
     const Plan bagged = brought_in(dropped(ground.on, {bag}, ground.root, false, coded()).get());
 
-    ought(bagged.placements.front().standing == Standing::unknown);
-    ought(!bagged.placements.front().recognition.has_value());
-    same(bagged.placements.front().to, pathed("Kolekcja (2001)"));
+    same(bagged.placements.size(), std::size_t{2});
+    same(from(bagged, bag / "a.mkv").container, bag);
+    same(from(bagged, bag / "b.mkv").container, bag);
 
     // Both namesakes of a plain file, when picked, are two items; neither travels with the other.
     const stdfs::path note = put(ground.down, "list.txt");
@@ -1482,6 +1500,324 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
 
     one.modals()->close();
     settled(loop);
+}
+
+// A folder of things: not one film, but films and a series sorted into folders at any depth. Each
+// becomes its own item, recognized as if it had been pointed at, marked with the folder; the
+// folders on the way and the rest stay behind. A folder that is one film stays one item, and a
+// folder with nothing to recognize stays one item that can only come in as it is, neither of them
+// marked.
+TRIAL("Drop in: a folder of things gives each film and series inside as an item, without the folders on the way") {
+    const Ground ground{"twa-wrzut-zbior"};
+
+    const stdfs::path pack = ground.down / "Paczka";
+
+    put(pack, "Filmy 2020/Akcja/Heat.1995.1080p/Heat.1995.1080p.mkv");
+    put(pack, "Filmy 2020/Akcja/Heat.1995.1080p/Heat.1995.1080p.srt");
+    put(pack, "Filmy 2020/Dramat/Rejs (1970)/Rejs (1970).avi");
+    put(pack, "Stare/Lalka.1968.mkv");
+    put(pack, "Stare/Lalka.1968.pl.srt");
+    put(pack, "Stare/Vabank.1981.mkv");
+    put(pack, "Seriale/Breaking Bad/Season 01/Breaking.Bad.S01E01.mkv");
+    put(pack, "info.txt");
+
+    const stdfs::path single = ground.down / "Alien (1979)";
+    const stdfs::path notes = ground.down / "Notatki";
+
+    put(single, "Alien.1979.mkv");
+    put(notes, "Rok 2020/lista.txt");
+
+    const Plan plan = dropped(ground.on, {pack, single, notes}, ground.root, false, coded()).get();
+
+    same(plan.placements.size(), std::size_t{7});
+
+    for (const char* one :
+         {"Filmy 2020/Akcja/Heat.1995.1080p", "Filmy 2020/Dramat/Rejs (1970)", "Stare/Lalka.1968.mkv", "Stare/Vabank.1981.mkv", "Seriale/Breaking Bad"}) {
+        const stdfs::path at = pack / pathed(one);
+        const Placement& item = from(plan, at);
+
+        same(item.container, pack);
+        ought(item.recognition.has_value());
+    }
+
+    same(from(plan, pack / "Filmy 2020/Akcja/Heat.1995.1080p").to, pathed("Heat (1995)"));
+    same(from(plan, pack / "Stare/Lalka.1968.mkv").to, pathed("Lalka (1968)"));
+
+    const std::vector<Step>& lalka = from(plan, pack / "Stare/Lalka.1968.mkv").steps;
+
+    ought(std::any_of(lalka.begin(), lalka.end(), [&pack](const Step& one) {
+        const auto* in = std::get_if<Brought>(&one);
+
+        return in != nullptr && in->origin == pack / "Stare/Lalka.1968.pl.srt";
+    }));
+    same(from(plan, pack / "Seriale/Breaking Bad").recognition->identity.kind, Kind::series);
+
+    ought(from(plan, single).container.empty());
+    ought(from(plan, single).recognition.has_value());
+    ought(from(plan, notes).container.empty());
+    ought(!from(plan, notes).recognition.has_value());
+
+    for (const Placement& one : plan.placements) ought(one.from != pack / "info.txt" && one.from != pack);
+
+    // Computed anew, as the window has its items computed, an item keeps its folder.
+    const Plan approved = approving(plan);
+
+    same(from(approved, pack / "Stare/Vabank.1981.mkv").container, pack);
+}
+
+// What a folder of things is made of, told apart: a film on a disc image or on discs is one film,
+// never looked into; a release folder with a year is the film's own folder, whatever its file is
+// called; a folder on the way with one film gives the film by its own name; a series with seasons
+// is one series, a film inside it included, while a folder of episodes of two shows gives each
+// episode; extras folders stay behind, and the library itself, lying inside what was pointed at, is
+// never searched.
+TRIAL("Drop in: a folder of things tells films on discs, own folders, series and folders on the way apart") {
+    const Ground ground{"twa-wrzut-zbior-rodzaje"};
+
+    const stdfs::path pack = ground.down / "Paczka";
+
+    put(pack, "Dyski/Heat (1995)/BDMV/STREAM/00000.m2ts");
+    put(pack, "Dyski/Heat (1995)/BDMV/STREAM/00001.m2ts");
+    put(pack, "Dyski/Ran (1985)/VIDEO_TS/VTS_01_1.VOB");
+    put(pack, "Wydania/Alien.1979.1080p.BluRay.x264-GRUPA/grupa-alien-1080p.mkv");
+    put(pack, "Wydania/Alien.1979.1080p.BluRay.x264-GRUPA/Sample/sample.mkv");
+    put(pack, "Kino/Vabank.1981.mkv");
+    put(pack, "Kino/Extras/Deleted Scenes.mkv");
+    put(pack, "Seriale/Breaking Bad/Season 01/Breaking.Bad.S01E01.mkv");
+    put(pack, "Seriale/Breaking Bad/El Camino.mkv");
+    put(pack, "Mieszane/Dark.S01E01.mkv");
+    put(pack, "Mieszane/Lost.S01E01.mkv");
+
+    const Plan plan = dropped(ground.on, {pack}, ground.root, false, coded()).get();
+
+    std::vector<stdfs::path> items;
+
+    for (const Placement& one : plan.placements) {
+        items.push_back(one.from);
+
+        same(one.container, pack);
+    }
+
+    std::sort(items.begin(), items.end());
+
+    same(items, (std::vector<stdfs::path>{pack / "Dyski/Heat (1995)", pack / "Dyski/Ran (1985)", pack / "Kino/Vabank.1981.mkv",
+                                          pack / "Mieszane/Dark.S01E01.mkv", pack / "Mieszane/Lost.S01E01.mkv",
+                                          pack / "Seriale/Breaking Bad", pack / "Wydania/Alien.1979.1080p.BluRay.x264-GRUPA"}));
+
+    same(from(plan, pack / "Seriale/Breaking Bad").recognition->identity.kind, Kind::series);
+    same(from(plan, pack / "Wydania/Alien.1979.1080p.BluRay.x264-GRUPA").recognition->identity.title, std::string{"Alien"});
+
+    // A folder that holds the library: the library's own films are not brought in again.
+    const Ground nested{"twa-wrzut-zbior-z-biblioteka"};
+    const stdfs::path above = nested.root.parent_path() / "twa-wrzut-zbior-nad";
+
+    std::error_code why;
+
+    stdfs::remove_all(above, why);
+    put(above, "Nowe/Heat.1995.mkv");
+
+    const Library inner{above / "Filmy", Layout::jellyfin, Realm::film, true};
+
+    founded(inner, twa::codecs::json()).get();
+    put(inner.root, "Rejs (1970)/Rejs (1970).avi");
+
+    const Plan holding = dropped(inner, {above}, nested.root, false, coded()).get();
+
+    same(holding.placements.size(), std::size_t{1});
+    same(holding.placements.front().from, above / "Nowe/Heat.1995.mkv");
+}
+
+// F6 out of a folder of things: each film goes to its place; a folder on the way that held films
+// and was emptied goes, and so does the folder of things itself when nothing is left in it; a
+// folder that held no films stays, empty or not, and so does anything else left behind. F5 leaves
+// it all.
+TRIAL("Drop in: F6 out of a folder of things removes the folders emptied of films, and only those") {
+    const Ground ground{"twa-wrzut-zbior-f6"};
+
+    const stdfs::path pack = ground.down / "Paczka";
+    const stdfs::path other = ground.down / "Obwoluta" / "Druga";
+
+    put(pack, "Filmy 2020/Akcja/Heat.1995.1080p/Heat.1995.1080p.mkv", "heat");
+    put(pack, "Filmy 2020/Dramat/Rejs (1970)/Rejs (1970).avi", "rejs");
+    put(pack, "Stare/Lalka.1968.mkv", "lalka");
+    put(pack, "Stare/info.txt", "zostaje");
+    put(pack, "Dokumenty/readme.txt", "zostaje");
+
+    std::error_code why;
+
+    stdfs::create_directories(pack / "Puste", why);
+
+    put(other, "A/B/Vabank.1981.mkv", "vabank");
+    put(other, "C/Ran.1985.mkv", "ran");
+
+    const Plan plan = ticked(approving(dropped(ground.quiet(), {pack, other}, ground.root, true, coded()).get()));
+
+    const std::optional<Entry> entry = carried(chronicle(ground.root), plan, {}, coded()).get();
+
+    ought(entry.has_value());
+    ought(entry->missed.empty());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"heat"});
+    same(inside(ground.root / "Rejs (1970)" / "Rejs (1970).avi"), std::string{"rejs"});
+    same(inside(ground.root / "Lalka (1968)" / "Lalka (1968).mkv"), std::string{"lalka"});
+    same(inside(ground.root / "Vabank (1981)" / "Vabank (1981).mkv"), std::string{"vabank"});
+
+    ought(!there(pack / "Filmy 2020"));
+    ought(there(pack / "Stare" / "info.txt"));
+    ought(there(pack / "Dokumenty" / "readme.txt"));
+    ought(stdfs::is_directory(pack / "Puste"));
+    ought(!there(other));
+
+    // The folder of things itself goes when emptied, but nothing above it: the folder it lay in
+    // stays, empty.
+    ought(stdfs::is_directory(ground.down / "Obwoluta"));
+
+    // F5 takes the copies and leaves every folder as it was.
+    const Ground copied{"twa-wrzut-zbior-f5"};
+
+    const stdfs::path kept = copied.down / "Paczka";
+
+    put(kept, "Filmy/Akcja/Heat.1995.1080p/Heat.1995.1080p.mkv", "heat");
+    put(kept, "Filmy/Stare/Lalka.1968.mkv", "lalka");
+
+    const Plan copy = ticked(approving(dropped(copied.quiet(), {kept}, copied.root, false, coded()).get()));
+
+    ought(carried(chronicle(copied.root), copy, {}, coded()).get().has_value());
+    same(inside(copied.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"heat"});
+    same(inside(kept / "Filmy/Akcja/Heat.1995.1080p/Heat.1995.1080p.mkv"), std::string{"heat"});
+    same(inside(kept / "Filmy/Stare/Lalka.1968.mkv"), std::string{"lalka"});
+}
+
+// In the window a folder of things is one line, folded: its tick (full, empty or half), its name,
+// and how many items it holds and how many are ticked. The arrow right or Enter unfolds it, its
+// items under it by their own names without the folders on the way, each a row as any other; Space
+// on the folder ticks them all as Space would each, and again unticks them; the arrow left on an
+// item folds the folder, the cursor going to its line. A click on the folder's tick ticks too.
+TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it and ticks all it holds") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-zbior-okno"};
+
+    const stdfs::path pack = ground.down / "Paczka";
+
+    put(pack, "Filmy 2020/Akcja/Heat.1995.1080p/Heat.1995.1080p.mkv");
+    put(pack, "Filmy 2020/Dramat/Rejs (1970)/Rejs (1970).avi");
+    put(pack, "Stare/Lalka.1968.mkv");
+    put(pack, "Stare/info.txt");
+
+    const stdfs::path loose = put(ground.down, "Vabank.1981.mkv");
+
+    const Plan plan = dropped(ground.on, {pack, loose}, ground.root, false, coded()).get();
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+
+    (void)top.render({{0, 0}, {100, 40}});
+
+    modals->open(std::make_shared<twa::ui::ReviewDialog>(defaults(), plan));
+
+    const auto seen = [&top] { return top.render({{0, 0}, {100, 40}}); };
+
+    const talcite::View folded = seen();
+
+    ought(anywhere(folded, "To bring in (4) · ticked 0"));
+    ought(row(folded, "Paczka").find("[ ]") != std::string::npos);
+    ought(row(folded, "Paczka").find("3 items · ticked 0") != std::string::npos);
+    ought(!anywhere(folded, "Heat.1995.1080p"));
+    ought(!anywhere(folded, "Filmy 2020"));
+    ought(anywhere(folded, "Vabank.1981.mkv"));
+    ought(anywhere(folded, "From: " + talcite::fs::to_string(pack)));
+    ought(anywhere(folded, "Ticked 0 of 3"));
+
+    ought(pressed(top, talcite::ui::Code::right));
+
+    const talcite::View unfolded = seen();
+
+    ought(row(unfolded, "Heat.1995.1080p").find("  Heat.1995.1080p") != std::string::npos);
+    ought(anywhere(unfolded, "Rejs (1970)"));
+    ought(anywhere(unfolded, "Lalka.1968.mkv"));
+    ought(!anywhere(unfolded, "Filmy 2020"));
+    ought(!anywhere(unfolded, "Akcja"));
+    ought(line_of(unfolded, "Paczka") < line_of(unfolded, "Heat.1995.1080p"));
+
+    ought(pressed(top, U' '));
+    ought(awaited(loop, [&seen] {
+        const talcite::View now = seen();
+
+        return anywhere(now, "To bring in (4) · ticked 3") && !anywhere(now, "computing");
+    }));
+    ought(row(seen(), "Paczka").find("[x]") != std::string::npos);
+    ought(row(seen(), "Vabank.1981.mkv").find("[ ]") != std::string::npos);
+
+    // An item of it unticked leaves the folder half ticked.
+    ought(pressed(top, talcite::ui::Code::down));
+    ought(pressed(top, U' '));
+    ought(awaited(loop, [&seen] { return row(seen(), "Paczka").find("[-]") != std::string::npos && !anywhere(seen(), "computing"); }));
+
+    // Space on the folder ticks what is left; again, it unticks all.
+    ought(pressed(top, talcite::ui::Code::up));
+    ought(pressed(top, U' '));
+    ought(awaited(loop, [&seen] { return anywhere(seen(), "To bring in (4) · ticked 3") && !anywhere(seen(), "computing"); }));
+    ought(pressed(top, U' '));
+    ought(awaited(loop, [&seen] { return anywhere(seen(), "To bring in (4) · ticked 0") && !anywhere(seen(), "computing"); }));
+
+    // The arrow left on an item folds the folder, and Enter unfolds it again.
+    ought(pressed(top, talcite::ui::Code::down));
+    ought(pressed(top, talcite::ui::Code::left));
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+    ought(anywhere(seen(), "Ticked 0 of 3"));
+    ought(pressed(top, talcite::ui::Code::enter));
+    ought(anywhere(seen(), "Heat.1995.1080p"));
+    ought(pressed(top, talcite::ui::Code::enter));
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+
+    // A click on the folder's tick ticks all it holds.
+    const talcite::View now = seen();
+    const int y = line_of(now, "Paczka");
+
+    int x = 0;
+
+    while (x < now.size().wide && now.at({x, y}).letter != U'[') ++x;
+
+    clicked(top, {x + 1, y});
+
+    ought(awaited(loop, [&seen] { return anywhere(seen(), "To bring in (4) · ticked 3") && !anywhere(seen(), "computing"); }));
+
+    modals->close();
+    settled(loop);
+}
+
+// Music the same way: an artist's folder, and a collection sorted into folders, give each album
+// inside as its own item, marked with the folder, and each loose track as an item that comes in as
+// it is; other files stay behind.
+TRIAL("Drop in: a folder of albums gives each album inside as an item") {
+    const stdfs::path root = nooked("twa-wrzut-zbior-muzyka-lib");
+    const stdfs::path down = nooked("twa-wrzut-zbior-muzyka-dl");
+
+    const Library on{root, Layout::jellyfin, Realm::music, true};
+
+    founded(on, twa::codecs::json()).get();
+
+    const stdfs::path artist = down / "Artysta";
+    const stdfs::path shelf = down / "Kolekcja";
+
+    put(artist, "Album (1999)/1 - Song.flac");
+    put(artist, "Inny (2001)/1 - Utwor.flac");
+    put(artist, "Single.flac");
+    put(artist, "notatki.txt");
+    put(shelf, "Rock/Ktos/Trzeci (2005)/1 - Raz.flac");
+
+    const Plan plan = dropped(on, {artist, shelf}, root, false, coded()).get();
+
+    same(plan.placements.size(), std::size_t{4});
+    same(from(plan, artist / "Single.flac").container, artist);
+    ought(!from(plan, artist / "Single.flac").recognition.has_value());
+    same(from(plan, artist / "Album (1999)").container, artist);
+    same(from(plan, artist / "Inny (2001)").container, artist);
+    same(from(plan, shelf / "Rock/Ktos/Trzeci (2005)").container, shelf);
+    ought(from(plan, artist / "Album (1999)").recognition.has_value());
 }
 
 namespace {
