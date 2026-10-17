@@ -453,34 +453,34 @@ TRIAL("TMDB: an IMDb id finds the film through find, a malformed one asks nothin
 TRIAL("TMDB: an address of a film or a series points at it, other addresses at nothing") {
     Stage stage;
 
-    const std::optional<Candidate> film = stage.source->linked("https://www.themoviedb.org/movie/949-heat", Kind::series);
+    const std::optional<std::vector<Candidate>> film = linked_by(*stage.source, "https://www.themoviedb.org/movie/949-heat", Kind::series);
 
-    ought(film.has_value());
-    same(film->id, std::string{"949"});
-    same(film->source, std::string{"tmdb"});
-    same(film->card.identity.kind, Kind::movie);
+    ought(film.has_value() && film->size() == 1);
+    same(film->front().id, std::string{"949"});
+    same(film->front().source, std::string{"tmdb"});
+    same(film->front().card.identity.kind, Kind::movie);
 
-    const std::optional<Candidate> show = stage.source->linked(" HTTP://TheMovieDB.org/tv/1396-breaking-bad?language=pl#cast ", Kind::movie);
+    const std::optional<std::vector<Candidate>> show = linked_by(*stage.source, " HTTP://TheMovieDB.org/tv/1396-breaking-bad?language=pl#cast ", Kind::movie);
 
-    ought(show.has_value());
-    same(show->id, std::string{"1396"});
-    same(show->card.identity.kind, Kind::series);
+    ought(show.has_value() && show->size() == 1);
+    same(show->front().id, std::string{"1396"});
+    same(show->front().card.identity.kind, Kind::series);
 
     Card heat;
 
     heat.identity.kind = Kind::movie;
     heat.description.set(Trait::ids, std::map<std::string, std::string>{{"tmdb", "949"}});
 
-    ought(stage.source->linked(stage.source->address(heat), Kind::movie).has_value());
-    same(stage.source->linked(stage.source->address(heat), Kind::movie)->id, std::string{"949"});
+    ought(linked_by(*stage.source, stage.source->address(heat), Kind::movie).has_value());
+    same(linked_by(*stage.source, stage.source->address(heat), Kind::movie)->front().id, std::string{"949"});
 
-    ought(!stage.source->linked("themoviedb.org/person/287-brad-pitt", Kind::movie));
-    ought(!stage.source->linked("themoviedb.org/movie/heat", Kind::movie));
-    ought(!stage.source->linked("themoviedb.org/movie", Kind::movie));
-    ought(!stage.source->linked("https://notthemoviedb.org/movie/949", Kind::movie));
-    ought(!stage.source->linked("https://themoviedb.org.example/movie/949", Kind::movie));
-    ought(!stage.source->linked("https://example.org/themoviedb.org/movie/949", Kind::movie));
-    ought(!stage.source->linked("Heat", Kind::movie));
+    ought(!linked_by(*stage.source, "themoviedb.org/person/287-brad-pitt", Kind::movie));
+    ought(!linked_by(*stage.source, "themoviedb.org/movie/heat", Kind::movie));
+    ought(!linked_by(*stage.source, "themoviedb.org/movie", Kind::movie));
+    ought(!linked_by(*stage.source, "https://notthemoviedb.org/movie/949", Kind::movie));
+    ought(!linked_by(*stage.source, "https://themoviedb.org.example/movie/949", Kind::movie));
+    ought(!linked_by(*stage.source, "https://example.org/themoviedb.org/movie/949", Kind::movie));
+    ought(!linked_by(*stage.source, "Heat", Kind::movie));
     same(stage.web->requests.size(), std::size_t{0});
 }
 

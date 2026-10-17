@@ -48,6 +48,14 @@ constexpr std::size_t genres_most = 8;
 
 constexpr std::string_view group_key = "musicbrainzreleasegroup";
 
+// Whether the text has the shape of a MusicBrainz id: 36 characters of lowercase hex digits and
+// dashes, as the site writes them.
+bool numbered(std::string_view text) {
+    return text.size() == 36 && std::all_of(text.begin(), text.end(), [](char one) {
+               return (one >= '0' && one <= '9') || (one >= 'a' && one <= 'f') || one == '-';
+           });
+}
+
 // The text as a quoted phrase of a Lucene query. Inside quotes only the backslash and the double
 // quote are special, so only those are escaped.
 std::string phrased(std::string_view text) {
@@ -202,28 +210,40 @@ public:
         return group == nullptr ? std::string{} : "https://musicbrainz.org/release-group/" + *group;
     }
 
-    // The album a MusicBrainz address points at, as `address` writes it and as the site shows it:
-    // musicbrainz.org/release-group/ and the group's number, 36 characters of hex digits and
-    // dashes.
-    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, Kind) const override {
-        const std::optional<std::vector<std::string>> path = shelf::pathed(given, "musicbrainz.org");
+    // The album a MusicBrainz address points at, as the site shows it: the page of a release group
+    // (as `address` writes it) names the album itself; the page of a release, one edition of it,
+    // leads there through its group, which MusicBrainz is asked about. A release MusicBrainz does
+    // not know points at nothing.
+    [[nodiscard]] std::optional<talcite::Promise<std::vector<Candidate>>> linked(std::string_view given, Kind) override {
+        const std::optional<std::vector<std::string>> path = shelf::pathed(given, host);
 
-        if (!path || path->size() < 2 || (*path)[0] != "release-group") return std::nullopt;
+        if (!path || path->size() < 2 || !numbered((*path)[1])) return std::nullopt;
 
-        const std::string& group = (*path)[1];
+        const std::string source{id()};
+        const std::string& number = (*path)[1];
 
-        const bool shaped = group.size() == 36 && std::all_of(group.begin(), group.end(), [](char one) {
-                                return (one >= '0' && one <= '9') || (one >= 'a' && one <= 'f') || one == '-';
-                            });
+        if ((*path)[0] == "release-group") {
+            Candidate made;
+            made.card.identity.kind = Kind::album;
+            made.source = source;
+            made.id = number;
 
-        if (!shaped) return std::nullopt;
+            return talcite::ready(std::vector<Candidate>{std::move(made)});
+        }
 
-        Candidate made;
-        made.card.identity.kind = Kind::album;
-        made.source = std::string{id()};
-        made.id = group;
+        if ((*path)[0] != "release") return std::nullopt;
 
-        return made;
+        return found("/ws/2/release/" + number + "?inc=release-groups&fmt=json")
+            .then([source, number](const std::optional<json::Value>& got) {
+                if (!got) return std::vector<Candidate>{};
+
+                const json::Value* group = json::member(*got, "release-group");
+                std::optional<Card> card = group != nullptr ? carded(*group) : std::nullopt;
+
+                if (!card) throw broken("MusicBrainz did not say which album the release " + number + " belongs to.");
+
+                return std::vector<Candidate>{Candidate{std::move(*card), source, *text_of(*group, "id"), {}, {}, {}, {}, false}};
+            });
     }
 
     // MusicBrainz is asked only about albums.
@@ -297,30 +317,46 @@ private:
             });
     }
 
-    // The decoded JSON of a 200 answer. Any other status is a failed exchange; the exception carries
-    // MusicBrainz's own explanation (its error field) when the answer gave one.
+    // The decoded JSON of a 200 answer (`decoded`).
     [[nodiscard]] talcite::Promise<json::Value> asked(std::string target) {
         const auto self = shared_from_this();
 
         return queue_.pulled(kit::requested(host, std::move(target))).then([self](const talcite::net::Response& got) {
-            json::Value made;
-
-            try {
-                made = self->codec_.decoded(got.body);
-            } catch (const std::exception&) {
-                if (got.status != 200) throw kit::answered("MusicBrainz", got.status);
-
-                throw broken("MusicBrainz answered with something that is not JSON.");
-            }
-
-            if (got.status != 200) {
-                const std::string* said = text_of(made, "error");
-
-                throw broken("MusicBrainz refused: " + (said != nullptr ? *said : std::to_string(got.status)) + ".");
-            }
-
-            return made;
+            return self->decoded(got);
         });
+    }
+
+    // Like `asked`, for an entry that may not be there: a 404 is nothing, not a failed exchange.
+    [[nodiscard]] talcite::Promise<std::optional<json::Value>> found(std::string target) {
+        const auto self = shared_from_this();
+
+        return queue_.pulled(kit::requested(host, std::move(target))).then([self](const talcite::net::Response& got) {
+            if (got.status == 404) return std::optional<json::Value>{};
+
+            return std::optional<json::Value>{self->decoded(got)};
+        });
+    }
+
+    // The JSON of an answer. A status other than 200 is a failed exchange; the exception carries
+    // MusicBrainz's own explanation (its error field) when the answer gave one.
+    [[nodiscard]] json::Value decoded(const talcite::net::Response& got) const {
+        json::Value made;
+
+        try {
+            made = codec_.decoded(got.body);
+        } catch (const std::exception&) {
+            if (got.status != 200) throw kit::answered("MusicBrainz", got.status);
+
+            throw broken("MusicBrainz answered with something that is not JSON.");
+        }
+
+        if (got.status != 200) {
+            const std::string* said = text_of(made, "error");
+
+            throw broken("MusicBrainz refused: " + (said != nullptr ? *said : std::to_string(got.status)) + ".");
+        }
+
+        return made;
     }
 
     codecs::Json codec_;

@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 #include "talcite/bell.hpp"
 #include "talcite/clipboard.hpp"
@@ -18,6 +19,7 @@
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
 #include "talcite/view.hpp"
+#include "twa/source.hpp"
 #include "twa/store.hpp"
 
 [[nodiscard]] std::string read(const talcite::View& one, int y);
@@ -25,6 +27,8 @@
 [[nodiscard]] bool anywhere(const talcite::View& one, std::string_view said);
 
 [[nodiscard]] bool pictured(talcite::ui::Node& under);
+
+[[nodiscard]] std::optional<std::vector<twa::shelf::Candidate>> linked_by(twa::shelf::Source& one, std::string_view address, twa::shelf::Kind wanted);
 
 [[nodiscard]] std::string row(const talcite::View& one, std::string_view said);
 

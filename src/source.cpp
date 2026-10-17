@@ -67,11 +67,14 @@ bool Source::pictures(const Card&) const { return false; }
 // source does not know the card.
 std::string Source::address(const Card&) const { return {}; }
 
-// The other way round: the candidate an address of the source's own points at, as `address` writes
-// it (and as a browser shows it), with only the source, the id and the kind known; the details come
-// as for any candidate. Nothing is asked over the network. `wanted` is the kind the person looks
-// for, for an address that does not say it. By default the source knows no addresses.
-std::optional<Candidate> Source::linked(std::string_view, Kind) const { return std::nullopt; }
+// The other way round: what an address of the source's own points at, as `address` writes it (and
+// as a browser shows it). Nothing when the address is not the source's; otherwise the candidates it
+// points at, usually one, with at least the source, the id and the kind, and none when the source
+// has nothing there. Most addresses say it all and are read without a request; some name a page
+// that only leads to the entry, and the source asks where. The details come as for any candidate.
+// `wanted` is the kind the person looks for, for an address that does not say it. By default the
+// source knows no addresses.
+std::optional<talcite::Promise<std::vector<Candidate>>> Source::linked(std::string_view, Kind) { return std::nullopt; }
 
 // A local base: a source that keeps a copy of its data on the disk (the IMDb data sets) says yes
 // here, and the options window offers to download it and to refresh it. By default a source asks

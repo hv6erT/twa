@@ -15,6 +15,7 @@
 #include "wikidata/wikidata.hpp"
 
 #include "proving.hpp"
+#include "stage.hpp"
 
 // The Wikidata source over a fake fetcher: answers are chosen by the request's target, and a target
 // with nothing recorded gets 404. The responses of the action API (wbsearchentities, wbgetentities)
@@ -421,20 +422,20 @@ TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is re
 TRIAL("Wikidata: an address of an entry points at it in the kind looked for, other addresses at nothing") {
     Stage stage;
 
-    const std::optional<Candidate> film = stage.source->linked("https://www.wikidata.org/wiki/Q190050", Kind::movie);
+    const std::optional<std::vector<Candidate>> film = linked_by(*stage.source, "https://www.wikidata.org/wiki/Q190050", Kind::movie);
 
-    ought(film.has_value());
-    same(film->id, std::string{"Q190050"});
-    same(film->source, std::string{"wikidata"});
-    same(film->card.identity.kind, Kind::movie);
+    ought(film.has_value() && film->size() == 1);
+    same(film->front().id, std::string{"Q190050"});
+    same(film->front().source, std::string{"wikidata"});
+    same(film->front().card.identity.kind, Kind::movie);
 
-    same(stage.source->linked("http://www.wikidata.org/entity/Q1079", Kind::series)->card.identity.kind, Kind::series);
-    same(stage.source->linked("https://m.wikidata.org/wiki/Q193406", Kind::album)->card.identity.kind, Kind::album);
+    same(linked_by(*stage.source, "http://www.wikidata.org/entity/Q1079", Kind::series)->front().card.identity.kind, Kind::series);
+    same(linked_by(*stage.source, "https://m.wikidata.org/wiki/Q193406", Kind::album)->front().card.identity.kind, Kind::album);
 
-    ought(!stage.source->linked("https://www.wikidata.org/wiki/Q190050", Kind::episode));
-    ought(!stage.source->linked("https://www.wikidata.org/wiki/Property:P345", Kind::movie));
-    ought(!stage.source->linked("https://www.wikidata.org/wiki/Q", Kind::movie));
-    ought(!stage.source->linked("https://www.wikidata.org/wiki/Q19x", Kind::movie));
-    ought(!stage.source->linked("https://en.wikipedia.org/wiki/Q190050", Kind::movie));
+    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q190050", Kind::episode));
+    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Property:P345", Kind::movie));
+    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q", Kind::movie));
+    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q19x", Kind::movie));
+    ought(!linked_by(*stage.source, "https://en.wikipedia.org/wiki/Q190050", Kind::movie));
     same(stage.web->requests.size(), std::size_t{0});
 }

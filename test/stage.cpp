@@ -51,6 +51,16 @@ std::string read(const talcite::View& one, int y) {
 // Whether the text appears in any row of the view.
 bool anywhere(const talcite::View& one, std::string_view said) { return !row(one, said).empty(); }
 
+// What the source reads in the address (`Source::linked`), waited for; nothing when the address is
+// not the source's.
+std::optional<std::vector<twa::shelf::Candidate>> linked_by(twa::shelf::Source& one, std::string_view address, twa::shelf::Kind wanted) {
+    std::optional<talcite::Promise<std::vector<twa::shelf::Candidate>>> reading = one.linked(address, wanted);
+
+    if (!reading) return std::nullopt;
+
+    return std::move(*reading).get();
+}
+
 // Whether an image under the node holds a picture. A picture is painted with colors the trial root
 // does not have, so we ask the node.
 bool pictured(talcite::ui::Node& under) {

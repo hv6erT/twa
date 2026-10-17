@@ -16,6 +16,7 @@
 #include "anilist/anilist.hpp"
 
 #include "proving.hpp"
+#include "stage.hpp"
 
 // The AniList source on a fake fetcher: every POST takes the next recorded answer in turn, and with
 // none left the answer is 404. The response shapes come from the AniList API, cut down to what the
@@ -371,19 +372,19 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
 TRIAL("AniList: an address of an anime points at it in the kind looked for, other addresses at nothing") {
     Stage stage;
 
-    const std::optional<Candidate> film = stage.source->linked("https://anilist.co/anime/199/Sen-to-Chihiro-no-Kamikakushi/", Kind::movie);
+    const std::optional<std::vector<Candidate>> film = linked_by(*stage.source, "https://anilist.co/anime/199/Sen-to-Chihiro-no-Kamikakushi/", Kind::movie);
 
-    ought(film.has_value());
-    same(film->id, std::string{"199"});
-    same(film->source, std::string{"anilist"});
-    same(film->card.identity.kind, Kind::movie);
+    ought(film.has_value() && film->size() == 1);
+    same(film->front().id, std::string{"199"});
+    same(film->front().source, std::string{"anilist"});
+    same(film->front().card.identity.kind, Kind::movie);
 
-    same(stage.source->linked("anilist.co/anime/21", Kind::series)->card.identity.kind, Kind::series);
-    same(stage.source->linked("anilist.co/anime/21", Kind::album)->card.identity.kind, Kind::series);
+    same(linked_by(*stage.source, "anilist.co/anime/21", Kind::series)->front().card.identity.kind, Kind::series);
+    same(linked_by(*stage.source, "anilist.co/anime/21", Kind::album)->front().card.identity.kind, Kind::series);
 
-    ought(!stage.source->linked("https://anilist.co/manga/30013/One-Piece", Kind::series));
-    ought(!stage.source->linked("https://anilist.co/character/40/Luffy", Kind::series));
-    ought(!stage.source->linked("https://anilist.co/anime/", Kind::series));
-    ought(!stage.source->linked("https://myanimelist.net/anime/21", Kind::series));
+    ought(!linked_by(*stage.source, "https://anilist.co/manga/30013/One-Piece", Kind::series));
+    ought(!linked_by(*stage.source, "https://anilist.co/character/40/Luffy", Kind::series));
+    ought(!linked_by(*stage.source, "https://anilist.co/anime/", Kind::series));
+    ought(!linked_by(*stage.source, "https://myanimelist.net/anime/21", Kind::series));
     same(stage.web->requests.size(), std::size_t{0});
 }

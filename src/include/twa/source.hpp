@@ -151,7 +151,7 @@ public:
 
     [[nodiscard]] virtual std::string address(const Card& one) const;
 
-    [[nodiscard]] virtual std::optional<Candidate> linked(std::string_view address, Kind wanted) const;
+    [[nodiscard]] virtual std::optional<talcite::Promise<std::vector<Candidate>>> linked(std::string_view address, Kind wanted);
 
     [[nodiscard]] virtual bool stocks() const;
 

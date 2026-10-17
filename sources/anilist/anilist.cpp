@@ -287,7 +287,7 @@ public:
     // The anime an AniList address points at, as `address` writes it and as the site shows it:
     // anilist.co/anime/21/One-Piece. The address does not say whether it is a film or a series, so
     // it is the kind the person looks for, a series when that is neither.
-    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, Kind wanted) const override {
+    [[nodiscard]] std::optional<talcite::Promise<std::vector<Candidate>>> linked(std::string_view given, Kind wanted) override {
         const std::optional<std::vector<std::string>> path = shelf::pathed(given, "anilist.co");
 
         if (!path || path->size() < 2 || (*path)[0] != "anime") return std::nullopt;
@@ -301,7 +301,7 @@ public:
         made.source = std::string{id()};
         made.id = *number;
 
-        return made;
+        return talcite::ready(std::vector<Candidate>{std::move(made)});
     }
 
     // AniList knows anime films and series.

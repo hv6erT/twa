@@ -973,14 +973,15 @@ TRIAL("Candidates: a handshake refusal for a poster names the server") {
 namespace {
 
 // A source that reads its own addresses, as TMDB does: test.example/movie/N is the film N and
-// test.example/tv/N the series N. It also finds a work by its IMDb number, tt0069293, the 1972
-// Solaris.
+// test.example/tv/N the series N, and number 0 is an address of its own with nothing there. It
+// also finds a work by its IMDb number, tt0069293, the 1972 Solaris.
 class Linking : public Listed {
 public:
     using Listed::Listed;
 
-    // The candidate the address points at, with only its id and kind.
-    [[nodiscard]] std::optional<Candidate> linked(std::string_view address, Kind) const override {
+    // The candidate the address points at, with its id, kind and a title made from the id; none
+    // for number 0.
+    [[nodiscard]] std::optional<talcite::Promise<std::vector<Candidate>>> linked(std::string_view address, Kind) override {
         for (const auto& [path, kind] : {std::pair{std::string_view{"test.example/movie/"}, Kind::movie},
                                           std::pair{std::string_view{"test.example/tv/"}, Kind::series}}) {
             const std::size_t at = address.find(path);
@@ -993,7 +994,9 @@ public:
             made.card.identity.kind = kind;
             made.card.identity.title = "Wskazany " + made.id;
 
-            return made;
+            if (made.id == "0") return talcite::ready(std::vector<Candidate>{});
+
+            return talcite::ready(std::vector<Candidate>{std::move(made)});
         }
 
         return std::nullopt;
@@ -1033,8 +1036,8 @@ void pasted(Stage& stage, std::string text) {
 // options leaves out: pasted, it searches at once. The one candidate stands as certain as the
 // person's word, comes with its details, and the year no longer counts. An IMDb address, or the
 // number alone, goes to the sources that find a work by it. A link to a series where a film is
-// looked for is taken, and the card says so. A link nobody knows gets a sentence, and the list
-// stays.
+// looked for is taken, and the card says so. A link nobody knows gets a sentence, and so does one
+// whose source has nothing there; the list stays.
 TRIAL("Candidates: a link shows what it points at, from a source the list leaves out too") {
     talcite::Loop loop;
 
@@ -1125,6 +1128,13 @@ TRIAL("Candidates: a link shows what it points at, from a source the list leaves
     pasted(other, "https://nikt.example/film/1");
 
     ought(shows(loop, other, "No source knows this link."));
+    ought(anywhere(other.seen(), "Wskazany 1396"));
+
+    for (int one = 0; one < 60; ++one) ought(pressed(other, talcite::ui::Code::backspace));
+
+    pasted(other, "test.example/movie/0");
+
+    ought(shows(loop, other, "No source knows what the link points at."));
     ought(anywhere(other.seen(), "Wskazany 1396"));
 }
 

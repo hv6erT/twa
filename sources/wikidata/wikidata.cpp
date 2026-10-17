@@ -362,7 +362,7 @@ public:
     // The entry a Wikidata address points at: wikidata.org/wiki/Q190050, as `address` writes it, or
     // /entity/Q190050. The address does not say the kind, so it is the one the person looks for,
     // when Wikidata serves it.
-    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, Kind wanted) const override {
+    [[nodiscard]] std::optional<talcite::Promise<std::vector<Candidate>>> linked(std::string_view given, Kind wanted) override {
         const std::optional<std::vector<std::string>> path = shelf::pathed(given, "wikidata.org");
 
         if (!path || path->size() < 2 || ((*path)[0] != "wiki" && (*path)[0] != "entity") || !suits(wanted)) return std::nullopt;
@@ -379,7 +379,7 @@ public:
         made.source = std::string{id()};
         made.id = entry;
 
-        return made;
+        return talcite::ready(std::vector<Candidate>{std::move(made)});
     }
 
     // Wikidata knows albums but does not search for them; it completes them by the id that comes

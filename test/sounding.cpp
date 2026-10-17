@@ -24,6 +24,7 @@
 #include "wikipedia/wikipedia.hpp"
 
 #include "proving.hpp"
+#include "stage.hpp"
 
 // Music sources and Wikipedia on a fake fetcher: answers by host and request target, and a target
 // without a recording gets 404. The answers are cut down to what the sources read: the MusicBrainz
@@ -285,19 +286,74 @@ TRIAL("MusicBrainz: a refusal with a reason, a non-JSON answer and a search with
 TRIAL("MusicBrainz: an address of a release group points at the album, other addresses at nothing") {
     Brainz brainz;
 
-    const std::optional<Candidate> album = brainz.source->linked("https://musicbrainz.org/release-group/" + wall, Kind::movie);
+    const std::optional<std::vector<Candidate>> album = linked_by(*brainz.source, "https://musicbrainz.org/release-group/" + wall, Kind::movie);
 
-    ought(album.has_value());
-    same(album->id, wall);
-    same(album->source, std::string{"musicbrainz"});
-    same(album->card.identity.kind, Kind::album);
+    ought(album.has_value() && album->size() == 1);
+    same(album->front().id, wall);
+    same(album->front().source, std::string{"musicbrainz"});
+    same(album->front().card.identity.kind, Kind::album);
 
-    ought(brainz.source->linked("musicbrainz.org/release-group/" + wall + "?tab=reviews", Kind::album).has_value());
-    ought(!brainz.source->linked("https://musicbrainz.org/release-group/" + wall.substr(1), Kind::album));
-    ought(!brainz.source->linked("https://musicbrainz.org/release-group/" + wall.substr(1) + "x", Kind::album));
-    ought(!brainz.source->linked("https://musicbrainz.org/artist/" + floyd, Kind::album));
-    ought(!brainz.source->linked("https://example.org/release-group/" + wall, Kind::album));
+    ought(linked_by(*brainz.source, "musicbrainz.org/release-group/" + wall + "?tab=reviews", Kind::album).has_value());
+    ought(!linked_by(*brainz.source, "https://musicbrainz.org/release-group/" + wall.substr(1), Kind::album));
+    ought(!linked_by(*brainz.source, "https://musicbrainz.org/release-group/" + wall.substr(1) + "x", Kind::album));
+    ought(!linked_by(*brainz.source, "https://musicbrainz.org/artist/" + floyd, Kind::album));
+    ought(!linked_by(*brainz.source, "https://example.org/release-group/" + wall, Kind::album));
     same(brainz.web->requests.size(), std::size_t{0});
+}
+
+// The page of a release, one edition of an album, leads to the album through its release group,
+// which MusicBrainz is asked about once; a release it does not know (404) points at nothing, and an
+// answer without the group is a broken exchange. The album then gets its details as any candidate.
+TRIAL("MusicBrainz: an address of a release points at its album through the release group") {
+    Brainz brainz;
+
+    const std::string release = "a5b3e1f2-0c4d-4e6f-8a9b-0c1d2e3f4a5b";
+    const std::string unknown = "00000000-0000-0000-0000-000000000000";
+    const std::string bare = "11111111-1111-1111-1111-111111111111";
+    const auto asked = [](const std::string& one) { return "musicbrainz.org/ws/2/release/" + one + "?inc=release-groups&fmt=json"; };
+
+    brainz.web->said(asked(release), answer(200, R"({"id": ")" + release + R"(", "title": "The Wall", "release-group": )" + group + "}"));
+    brainz.web->said(asked(bare), answer(200, R"({"id": ")" + bare + R"(", "title": "The Wall"})"));
+
+    const std::optional<std::vector<Candidate>> album =
+        linked_by(*brainz.source, "https://musicbrainz.org/release/" + release + "/cover-art", Kind::movie);
+
+    ought(album.has_value() && album->size() == 1);
+
+    if (album && album->size() == 1) {
+        same(album->front().id, wall);
+        same(album->front().source, std::string{"musicbrainz"});
+        same(album->front().card.identity.kind, Kind::album);
+        same(album->front().card.identity.title, std::string{"The Wall"});
+    }
+
+    same(brainz.web->asked(), std::vector<std::string>{asked(release)});
+
+    const std::optional<std::vector<Candidate>> none = linked_by(*brainz.source, "musicbrainz.org/release/" + unknown, Kind::album);
+
+    ought(none.has_value() && none->empty());
+
+    threw((void)linked_by(*brainz.source, "musicbrainz.org/release/" + bare, Kind::album));
+    ought(!linked_by(*brainz.source, "musicbrainz.org/release/" + release.substr(1), Kind::album));
+
+    // Searched for as a link, the album comes with its details, pointed at.
+    brainz.web->said(looked(wall), answer(200, group));
+
+    Search search;
+
+    search.sources.emplace_back(brainz.source);
+
+    const std::optional<std::vector<Ranked>> followed_up = followed(search, "https://musicbrainz.org/release/" + release, Kind::album).get();
+
+    ought(followed_up.has_value() && followed_up->size() == 1);
+
+    if (followed_up && followed_up->size() == 1) {
+        const Candidate& one = followed_up->front().candidate;
+
+        ought(one.pointed);
+        same(one.card.identity.by, std::string{"Pink Floyd"});
+        ought(one.card.description.get<std::vector<std::string>>(Trait::genre) != nullptr);
+    }
 }
 
 // MusicBrainz accepts one request per second: the queue keeps that spacing unless told otherwise.

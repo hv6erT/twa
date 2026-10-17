@@ -386,7 +386,7 @@ public:
     // The film or series a TMDB address points at, as `address` writes it and as the site shows it:
     // themoviedb.org/movie/949-heat for a film, /tv/1396-breaking-bad for a series. The address
     // says the kind itself.
-    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, shelf::Kind) const override {
+    [[nodiscard]] std::optional<talcite::Promise<std::vector<Candidate>>> linked(std::string_view given, shelf::Kind) override {
         const std::optional<std::vector<std::string>> path = shelf::pathed(given, "themoviedb.org");
 
         if (!path || path->size() < 2 || ((*path)[0] != "movie" && (*path)[0] != "tv")) return std::nullopt;
@@ -400,7 +400,7 @@ public:
         made.source = std::string{id()};
         made.id = *number;
 
-        return made;
+        return talcite::ready(std::vector<Candidate>{std::move(made)});
     }
 
     // TMDB is asked about films and series.

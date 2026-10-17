@@ -79,6 +79,42 @@ talcite::Promise<std::vector<Candidate>> numbered_in(std::vector<talcite::Seam<S
         });
 }
 
+// What a link brought, with the details of each candidate, as certain as the person's word: it was
+// pointed at, not guessed (`Candidate::pointed`). A candidate whose details were refused stands as
+// the source gave it when it has a title; without one it is nothing to show, and when nothing is
+// left, the first refusal is the answer (a cancelled asking, when there was no refusal).
+talcite::Promise<std::vector<Ranked>> pointed_at(Search search, std::vector<Candidate> found) {
+    for (Candidate& one : found) one.pointed = true;
+
+    std::vector<talcite::Promise<Candidate>> each;
+
+    for (const Candidate& one : found) each.push_back(detailed(search, one));
+
+    return talcite::settled(std::move(each)).then([found](std::vector<talcite::Outcome<Candidate>> got) {
+        std::vector<Ranked> made;
+        std::exception_ptr refused;
+        bool cancelled = false;
+
+        for (std::size_t at = 0; at < got.size(); ++at) {
+            if (got[at].ok()) {
+                made.push_back(Ranked{std::move(got[at]).value(), 1, 1});
+            } else if (!found[at].card.identity.title.empty()) {
+                made.push_back(Ranked{found[at], 1, 1});
+            } else if (got[at].cancelled()) {
+                cancelled = true;
+            } else if (!refused) {
+                refused = got[at].error();
+            }
+        }
+
+        if (made.empty() && refused) std::rethrow_exception(refused);
+
+        if (made.empty() && cancelled) throw talcite::Cancelled{};
+
+        return made;
+    });
+}
+
 // The sources of the current search, in the order of the settings; this order leads when merging.
 std::vector<std::string> ordered(const Search& search) {
     std::vector<std::string> made;
@@ -507,23 +543,22 @@ bool linkish(std::string_view text) {
     return slash != std::string::npos && word.substr(0, slash).find('.') != std::string::npos;
 }
 
-// What an address points at, as candidates with their details: a source that reads its own
-// addresses (`linked`) gives the one candidate; an IMDb address or number goes to the sources that
-// find a work by its IMDb number (`identified`), one after another in the order of the search, the
-// person's list first. Each candidate stands as certain as a person's word: it was pointed at, not
-// guessed (`Candidate::pointed`). Nothing when no source knows the address.
+// What an address points at, as candidates with their details (`pointed_at`): the first source
+// that reads the address as its own (`linked`) says what it points at; an IMDb address or number
+// goes to the sources that find a work by its IMDb number (`identified`), one after another in the
+// order of the search, the person's list first. Nothing when no source knows the address; an empty
+// list when the source that knows it has nothing there.
 talcite::Promise<std::optional<std::vector<Ranked>>> followed(Search search, std::string address, Kind wanted) {
     const std::string word{trimmed(address)};
 
+    const auto given = [](std::vector<Ranked> made) { return std::optional<std::vector<Ranked>>{std::move(made)}; };
+
     for (const std::vector<talcite::Seam<Source>>* group : {&search.sources, &search.unlisted})
         for (const talcite::Seam<Source>& each : *group)
-            if (std::optional<Candidate> one = each.provider().linked(word, wanted)) {
-                one->pointed = true;
-
-                return detailed(search, std::move(*one)).then([](Candidate got) {
-                    return std::optional<std::vector<Ranked>>{std::vector<Ranked>{Ranked{std::move(got), 1, 1}}};
-                });
-            }
+            if (std::optional<talcite::Promise<std::vector<Candidate>>> reading = each.provider().linked(word, wanted))
+                return std::move(*reading)
+                    .then([search](std::vector<Candidate> found) { return pointed_at(search, std::move(found)); })
+                    .then(given);
 
     const std::optional<std::string> imdb = imdb_in(word);
 
@@ -534,23 +569,8 @@ talcite::Promise<std::optional<std::vector<Ranked>>> followed(Search search, std
     asked.insert(asked.end(), search.unlisted.begin(), search.unlisted.end());
 
     return numbered_in(std::move(asked), 0, *imdb, search.tongue, nullptr)
-        .then([search](std::vector<Candidate> found) {
-            for (Candidate& one : found) one.pointed = true;
-
-            std::vector<talcite::Promise<Candidate>> each;
-
-            for (const Candidate& one : found) each.push_back(detailed(search, one));
-
-            return talcite::settled(std::move(each)).then([found](std::vector<talcite::Outcome<Candidate>> got) {
-                std::vector<Ranked> made;
-
-                // A candidate whose details were refused stands as the source found it.
-                for (std::size_t at = 0; at < got.size(); ++at)
-                    made.push_back(Ranked{got[at].ok() ? std::move(got[at]).value() : found[at], 1, 1});
-
-                return std::optional<std::vector<Ranked>>{std::move(made)};
-            });
-        });
+        .then([search](std::vector<Candidate> found) { return pointed_at(search, std::move(found)); })
+        .then(given);
 }
 
 }

@@ -15,6 +15,7 @@
 #include "tvmaze/tvmaze.hpp"
 
 #include "proving.hpp"
+#include "stage.hpp"
 
 // The TVmaze source on a fake fetcher: answers by request target, and a target without a recording
 // gets 404. The response shapes come from the TVmaze documentation, cut down to what the source
@@ -376,17 +377,17 @@ TRIAL("TVmaze: a poster from the image host, a foreign address is rejected") {
 TRIAL("TVmaze: an address of a series points at it, other addresses at nothing") {
     Stage stage;
 
-    const std::optional<Candidate> show = stage.source->linked("https://www.tvmaze.com/shows/169/breaking-bad", Kind::movie);
+    const std::optional<std::vector<Candidate>> show = linked_by(*stage.source, "https://www.tvmaze.com/shows/169/breaking-bad", Kind::movie);
 
-    ought(show.has_value());
-    same(show->id, std::string{"169"});
-    same(show->source, std::string{"tvmaze"});
-    same(show->card.identity.kind, Kind::series);
+    ought(show.has_value() && show->size() == 1);
+    same(show->front().id, std::string{"169"});
+    same(show->front().source, std::string{"tvmaze"});
+    same(show->front().card.identity.kind, Kind::series);
 
-    ought(stage.source->linked("tvmaze.com/shows/169", Kind::series).has_value());
-    ought(!stage.source->linked("https://www.tvmaze.com/episodes/12192/breaking-bad-1x01-pilot", Kind::series));
-    ought(!stage.source->linked("https://www.tvmaze.com/people/14245/bryan-cranston", Kind::series));
-    ought(!stage.source->linked("https://www.tvmaze.com/shows/breaking-bad", Kind::series));
-    ought(!stage.source->linked("https://api.tvmaze.com/shows/169", Kind::series));
+    ought(linked_by(*stage.source, "tvmaze.com/shows/169", Kind::series).has_value());
+    ought(!linked_by(*stage.source, "https://www.tvmaze.com/episodes/12192/breaking-bad-1x01-pilot", Kind::series));
+    ought(!linked_by(*stage.source, "https://www.tvmaze.com/people/14245/bryan-cranston", Kind::series));
+    ought(!linked_by(*stage.source, "https://www.tvmaze.com/shows/breaking-bad", Kind::series));
+    ought(!linked_by(*stage.source, "https://api.tvmaze.com/shows/169", Kind::series));
     same(stage.web->requests.size(), std::size_t{0});
 }

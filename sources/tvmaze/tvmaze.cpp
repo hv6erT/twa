@@ -232,7 +232,7 @@ public:
 
     // The series a TVmaze address points at, as `address` writes it and as the site shows it:
     // tvmaze.com/shows/169/breaking-bad.
-    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, shelf::Kind) const override {
+    [[nodiscard]] std::optional<talcite::Promise<std::vector<Candidate>>> linked(std::string_view given, shelf::Kind) override {
         const std::optional<std::vector<std::string>> path = shelf::pathed(given, "tvmaze.com");
 
         if (!path || path->size() < 2 || (*path)[0] != "shows") return std::nullopt;
@@ -246,7 +246,7 @@ public:
         made.source = std::string{id()};
         made.id = *number;
 
-        return made;
+        return talcite::ready(std::vector<Candidate>{std::move(made)});
     }
 
     // TVmaze knows only series.
