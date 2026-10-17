@@ -1,0 +1,95 @@
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "talcite/meta.hpp"
+#include "twa/convention.hpp"
+#include "twa/shelf.hpp"
+
+namespace twa::shelf {
+
+struct Look {
+    std::filesystem::path name;
+    std::uintmax_t size = 0;
+    std::chrono::sys_seconds changed{};
+    std::optional<talcite::meta::Description> told;
+    std::vector<std::string> beside;
+};
+
+enum class Medium : std::uint8_t { video, audio, other };
+
+enum class Side : std::uint8_t { neither, incoming, present };
+
+enum class Ground : std::uint8_t {
+    resolution,
+    light,
+    depth,
+    pace,
+    lossless,
+    sampling,
+    channels,
+    voices,
+    subtitles,
+    cover,
+    newer,
+    larger
+};
+
+struct Verdict {
+    enum class Way : std::uint8_t { identical, better, equal, apart, facts };
+
+    Way way = Way::facts;
+    Side side = Side::neither;
+    std::vector<Ground> grounds;
+    std::vector<Ground> against;
+    std::chrono::seconds gap{};
+    bool retagged = false;
+};
+
+[[nodiscard]] Medium medium_of(const Look& one);
+
+[[nodiscard]] std::optional<std::chrono::milliseconds> lasting(const Look& one);
+
+[[nodiscard]] std::optional<std::uint64_t> pace_of(const Look& one);
+
+[[nodiscard]] const talcite::meta::Stream* picture_of(const Look& one);
+
+[[nodiscard]] std::vector<const talcite::meta::Stream*> voices_of(const Look& one);
+
+[[nodiscard]] std::vector<std::string> subtitles_of(const Look& one);
+
+[[nodiscard]] bool lossless(std::string_view codec);
+
+[[nodiscard]] std::optional<std::string> rung(const talcite::meta::Stream& picture);
+
+[[nodiscard]] Side ahead(Ground ground, const Look& incoming, const Look& present);
+
+[[nodiscard]] Verdict judged(const Look& incoming, const Look& present, std::optional<bool> same);
+
+[[nodiscard]] std::string numbered_aside(std::string_view name, std::span<const std::string> taken);
+
+[[nodiscard]] std::string version_label(const Look& incoming);
+
+enum class Flaw : std::uint8_t { empty, unportable, taken, ending, extra, part, unprefixed, forgetful };
+
+struct Naming {
+    bool library = false;
+    bool film = false;
+    Layout layout = Layout::neutral;
+    std::string folder;
+    std::string original;
+    bool present = false;
+};
+
+[[nodiscard]] std::vector<Flaw> flaws(std::string_view name, const Naming& how, std::span<const std::string> taken);
+
+[[nodiscard]] bool blocking(Flaw one);
+
+}
