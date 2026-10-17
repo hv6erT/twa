@@ -1312,8 +1312,9 @@ struct ReviewDialog::Held {
         (void)owner.trigger(what);
     }
 
-    // The bar of a phase above the list: the counts of the tally under the `Lang` key (`after` once
-    // `over` is set), and the bar itself, beside it when the room holds both (`CaptionedBar`).
+    // The bar of a phase under the window's content, right above the buttons: the counts of the
+    // tally under the `Lang` key (`after` once `over` is set), and the bar itself, beside it when
+    // the room holds both (`CaptionedBar`).
     void barred(const char* key, std::shared_ptr<const std::atomic<bool>> over, std::string after) {
         banner->children().clear();
         banner->children().add(std::make_shared<CaptionedBar>(std::make_shared<Counted>(tally, key, std::move(over), std::move(after)), tally));
@@ -1457,8 +1458,9 @@ struct ReviewDialog::Held {
     }
 };
 
-// Builds the window: the sources' problems and the progress or the result above the list, the list
-// in its sections, the pane, the line of keys and the controls below it, and the buttons of the
+// Builds the window: the sources' problems above the list, the list in its sections, the pane, the
+// line of keys and the controls below it, the progress or the result of a run under all of that,
+// right above the buttons (the form parts it from them with an empty row), and the buttons of the
 // choosing; then the asking starts.
 ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optional<shelf::Search> search,
                            talcite::Seam<talcite::ImageProvider> images)
@@ -1501,6 +1503,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
 
     lower->children().add(kept.legend);
     lower->children().add(kept.controls);
+    lower->children().add(kept.banner);
 
     // The window is as tall as the list, but not taller than the room: a row for the column titles
     // and a row for each line. What stands under the list is measured, so that the size asked for
@@ -1519,14 +1522,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
 
     box->children().add(kept.table);
 
-    const auto banner = std::make_shared<talcite::ui::Box>([mine](talcite::ui::Size room) {
-        return talcite::ui::Size{room.wide, mine->banner->wants(room).high};
-    });
-
-    banner->children().add(kept.banner);
-
     body()->children().add(kept.troubles);
-    body()->children().add(banner);
     body()->children().add(box);
     body()->children().add(lower);
 
@@ -1615,8 +1611,8 @@ void ReviewDialog::founded() {
     mine.controlled();
 }
 
-// The choice is being carried out: the bar of the run above the list (descriptions and posters
-// first when `over` is not yet set), and Abort.
+// The choice is being carried out: the bar of the run under the content, above Abort (descriptions
+// and posters first when `over` is not yet set).
 void ReviewDialog::running(std::shared_ptr<shelf::Tally> tally, std::shared_ptr<const std::atomic<bool>> over) {
     Held& mine = *kept_;
     const bool covered = mine.review.plan().library.realm == shelf::Realm::music;

@@ -49,6 +49,26 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
+// The first row of the screen that holds the text, or -1.
+int line_where(const talcite::View& seen, const std::string& text) {
+    for (int y = 0; y < seen.size().high; ++y)
+        if (read(seen, y).find(text) != std::string::npos) return y;
+
+    return -1;
+}
+
+// Whether the row holds nothing inside the window's double frame: an empty row of the window.
+bool blank_inside(const talcite::View& seen, int y) {
+    const std::string row = read(seen, y);
+    const std::string side = "\u2551";
+    const std::size_t left = row.find(side);
+    const std::size_t right = left == std::string::npos ? std::string::npos : row.find(side, left + side.size());
+
+    if (right == std::string::npos) return false;
+
+    return row.substr(left + side.size(), right - left - side.size()).find_first_not_of(' ') == std::string::npos;
+}
+
 // A TMDB film candidate with this title, year and id, and optionally an original title.
 Candidate movie(std::string title, std::optional<int> year, std::string id, std::string original = {}) {
     Candidate made;
@@ -1252,9 +1272,10 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
     ought(stored(loop, settings));
 }
 
-// Carrying out stays in the plan window: the bar of the run takes the place of the buttons' work,
-// Abort is the only button, and the keys of the list choose nothing meanwhile. The result comes
-// above the same list, with Undo entry and Close, and Close ends the window.
+// Carrying out stays in the plan window: the bar of the run stands under the content, right above
+// Abort with an empty row between them, Abort is the only button, and the keys of the list choose
+// nothing meanwhile. The result comes in the bar's place, with Undo entry and Close, and Close ends
+// the window.
 TRIAL("Tidy up: the run and its result stay in the plan window") {
     twa::Settings settings;
 
@@ -1289,12 +1310,26 @@ TRIAL("Tidy up: the run and its result stay in the plan window") {
     ought(button(*one.modals()->current(), "Cancel") == nullptr);
     ought(!anywhere(one.render({{0, 0}, {140, 30}}), "Carry out"));
 
-    // Space, Enter and the arrows change nothing on the screen while it runs.
+    // The bar under the line of keys and the pane, an empty row, then Abort.
+    {
+        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+        const int bar = line_where(seen, "Fetching descriptions and posters");
+        const int abort = line_where(seen, "[ Abort ]");
+        const int listed = line_where(seen, "heat.mkv  ");
+
+        ought(bar > listed && listed > 0);
+        same(abort, bar + 2);
+        ought(blank_inside(seen, bar + 1));
+    }
+
+    // Space, Enter and the arrows change nothing on the screen while it runs. The row of the bar is
+    // left out: its dots pulse with the clock, also between two frames of a slow run.
     const auto text = [&one] {
         const talcite::View seen = one.render({{0, 0}, {140, 30}});
         std::string made;
 
-        for (int y = 0; y < seen.size().high; ++y) made += read(seen, y) + "\n";
+        for (int y = 0; y < seen.size().high; ++y)
+            if (const std::string row = read(seen, y); row.find("Fetching descriptions") == std::string::npos) made += row + "\n";
 
         return made;
     };
@@ -1319,6 +1354,11 @@ TRIAL("Tidy up: the run and its result stay in the plan window") {
     ought(button(*one.modals()->current(), "Abort") == nullptr);
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
     ought(button(*one.modals()->current(), "Close") != nullptr);
+    const int closing = line_where(shown, "[< Close >]");
+
+    ought(line_where(shown, "Tidied up 1 of 1 item.") > line_where(shown, "heat.mkv  "));
+    ought(line_where(shown, "Tidied up 1 of 1 item.") < closing);
+    ought(blank_inside(shown, closing - 1));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
 
     ought(pressed(one, U'C'));
