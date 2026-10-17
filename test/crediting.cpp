@@ -769,12 +769,21 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
 
     ought(pressed(one, talcite::ui::Code::f1));
 
+    // Page by page to the end of the help, where a page down changes nothing any more.
     std::vector<std::string> said;
+    std::vector<std::string> last;
 
-    for (int page = 0; page < 20; ++page) {
+    for (int page = 0; page < 100; ++page) {
         const talcite::View seen = one.render({{0, 0}, {80, 24}});
 
-        for (int y = 0; y < seen.size().high; ++y) said.push_back(read(seen, y));
+        std::vector<std::string> lines;
+
+        for (int y = 0; y < seen.size().high; ++y) lines.push_back(read(seen, y));
+
+        if (lines == last) break;
+
+        said.insert(said.end(), lines.begin(), lines.end());
+        last = std::move(lines);
 
         ought(pressed(one, talcite::ui::Code::pagedown));
     }

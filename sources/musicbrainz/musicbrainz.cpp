@@ -202,6 +202,30 @@ public:
         return group == nullptr ? std::string{} : "https://musicbrainz.org/release-group/" + *group;
     }
 
+    // The album a MusicBrainz address points at, as `address` writes it and as the site shows it:
+    // musicbrainz.org/release-group/ and the group's number, 36 characters of hex digits and
+    // dashes.
+    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, Kind) const override {
+        const std::optional<std::vector<std::string>> path = shelf::pathed(given, "musicbrainz.org");
+
+        if (!path || path->size() < 2 || (*path)[0] != "release-group") return std::nullopt;
+
+        const std::string& group = (*path)[1];
+
+        const bool shaped = group.size() == 36 && std::all_of(group.begin(), group.end(), [](char one) {
+                                return (one >= '0' && one <= '9') || (one >= 'a' && one <= 'f') || one == '-';
+                            });
+
+        if (!shaped) return std::nullopt;
+
+        Candidate made;
+        made.card.identity.kind = Kind::album;
+        made.source = std::string{id()};
+        made.id = group;
+
+        return made;
+    }
+
     // MusicBrainz is asked only about albums.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::album; }
 
@@ -232,7 +256,7 @@ public:
                     if (std::optional<Card> card = carded(one)) {
                         const std::string group = *text_of(one, "id");
 
-                        made.push_back(Candidate{std::move(*card), source, group, {}, {}, {}, {}});
+                        made.push_back(Candidate{std::move(*card), source, group, {}, {}, {}, {}, false});
                     }
 
                 return made;

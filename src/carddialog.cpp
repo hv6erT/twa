@@ -285,9 +285,11 @@ struct CardDialog::Held {
     // a picture to offer; before that it would be a meaningless disabled bar. Its text says where
     // the picture comes from, unticking it sends none, and it is disabled when there is none. A
     // picture from a file is read and checked when it is chosen (`drawing`), and nothing goes to
-    // disk before Write.
+    // disk before Write. The candidate's poster the candidates window already brought (`fetched`)
+    // is written as it came, so it is not downloaded a second time.
     std::shared_ptr<talcite::ui::Tick> poster;
     std::optional<shelf::Candidate> picked;
+    std::optional<talcite::Bytes> fetched;
     std::shared_ptr<talcite::ui::Column> body;
 
     struct Drawn {
@@ -313,8 +315,9 @@ struct CardDialog::Held {
     // the traits the kind has into their fields. A trait the candidate does not have stays as it
     // was, since a source does not know everything about it. The status line names the button that
     // takes the description, and below it stand the sources the description was made from, with the
-    // addresses of their entries.
-    void adopted(const shelf::Candidate& from) {
+    // addresses of their entries. The candidate's poster comes along when it is already here
+    // (`brought`).
+    void adopted(const shelf::Candidate& from, std::optional<talcite::Bytes> brought) {
         const Lang& said = Lang::instance();
         const shelf::Card& card = from.card;
 
@@ -331,6 +334,7 @@ struct CardDialog::Held {
         if (search) whence->text(credited(shelf::origins(*search, from), said));
 
         picked = from;
+        fetched = std::move(brought);
 
         // A candidate with a poster comes after the picture from a file, so it takes its place; one
         // without leaves the picture as it is.
@@ -710,7 +714,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                             const shelf::Candidate one = answer->candidates[answer->chosen].candidate;
 
                             if (answer->detail) {
-                                kept_->adopted(*answer->detail);
+                                kept_->adopted(*answer->detail, answer->poster);
 
                                 return false;
                             }
@@ -719,9 +723,9 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
                             kept_->seeking.emplace(shelf::detailed(*kept_->search, one)
                                                        .here()
-                                                       .then([this](shelf::Candidate got) {
+                                                       .then([this, brought = answer->poster](shelf::Candidate got) {
                                                            kept_->seeking.reset();
-                                                           kept_->adopted(got);
+                                                           kept_->adopted(got, brought);
                                                        })
                                                        .recover([this](const std::exception& why) {
                                                            kept_->seeking.reset();
@@ -940,6 +944,7 @@ void CardDialog::write() {
         kept_->poster && kept_->poster->parent() != nullptr && kept_->poster->enabled() && kept_->poster->ticked();
     const std::optional<Held::Drawn> filed = sending ? kept_->drawn : std::nullopt;
     const std::optional<shelf::Candidate> wanted = sending && !filed ? kept_->picked : std::nullopt;
+    const std::optional<talcite::Bytes> brought = wanted ? kept_->fetched : std::nullopt;
     const auto noted = std::make_shared<bool>(false);
 
     const Worded words = worded(kept_->item.card.identity.kind);
@@ -968,7 +973,7 @@ void CardDialog::write() {
                 return rewrite.open().then([rewrite, made] { return rewrite.write(made); });
             })
             .then([rewrite] { return rewrite.seal(); })
-            .then([noted, filed, wanted, search = kept_->search, images = kept_->images, item = kept_->item,
+            .then([noted, filed, wanted, brought, search = kept_->search, images = kept_->images, item = kept_->item,
                    layout]() -> talcite::Promise<void> {
                 *noted = true;
 
@@ -984,11 +989,11 @@ void CardDialog::write() {
 
                 if (!wanted) return talcite::ready();
 
-                // The poster after the NFO: downloaded, checked, and written like the NFO, through
-                // `Rewrite`.
+                // The poster after the NFO: downloaded unless the candidates window brought it,
+                // checked, and written like the NFO, through `Rewrite`.
                 const auto aside = std::make_shared<std::optional<Rewrite>>();
 
-                return shelf::posted(*search, *wanted)
+                return (brought ? talcite::ready(*brought) : shelf::posted(*search, *wanted))
                     .then([images, item, layout, aside](talcite::Bytes got) {
                         const std::string ending = shelf::proven(got, images);
 

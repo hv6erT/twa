@@ -364,3 +364,26 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
         same(std::string{trouble.what()}, std::string{"This fetcher does not send POST."});
     }
 }
+
+// An AniList address names the anime, as the site shows it and as `address` writes it; it does not
+// say film or series, so it is the kind looked for, and a series when AniList does not serve that
+// kind. A manga, a character or another host point at nothing, and nothing is asked.
+TRIAL("AniList: an address of an anime points at it in the kind looked for, other addresses at nothing") {
+    Stage stage;
+
+    const std::optional<Candidate> film = stage.source->linked("https://anilist.co/anime/199/Sen-to-Chihiro-no-Kamikakushi/", Kind::movie);
+
+    ought(film.has_value());
+    same(film->id, std::string{"199"});
+    same(film->source, std::string{"anilist"});
+    same(film->card.identity.kind, Kind::movie);
+
+    same(stage.source->linked("anilist.co/anime/21", Kind::series)->card.identity.kind, Kind::series);
+    same(stage.source->linked("anilist.co/anime/21", Kind::album)->card.identity.kind, Kind::series);
+
+    ought(!stage.source->linked("https://anilist.co/manga/30013/One-Piece", Kind::series));
+    ought(!stage.source->linked("https://anilist.co/character/40/Luffy", Kind::series));
+    ought(!stage.source->linked("https://anilist.co/anime/", Kind::series));
+    ought(!stage.source->linked("https://myanimelist.net/anime/21", Kind::series));
+    same(stage.web->requests.size(), std::size_t{0});
+}

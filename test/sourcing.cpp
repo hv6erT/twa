@@ -446,6 +446,44 @@ TRIAL("TMDB: an IMDb id finds the film through find, a malformed one asks nothin
     same(stage.web->requests.size(), asked);
 }
 
+// A TMDB address names the film or the series itself, as the site shows it and as `address` writes
+// it: with or without the scheme and www, in any case of the host, with the name after the number,
+// a query or a fragment. Another page of the site, another host and a path without a number point
+// at nothing; nothing is asked.
+TRIAL("TMDB: an address of a film or a series points at it, other addresses at nothing") {
+    Stage stage;
+
+    const std::optional<Candidate> film = stage.source->linked("https://www.themoviedb.org/movie/949-heat", Kind::series);
+
+    ought(film.has_value());
+    same(film->id, std::string{"949"});
+    same(film->source, std::string{"tmdb"});
+    same(film->card.identity.kind, Kind::movie);
+
+    const std::optional<Candidate> show = stage.source->linked(" HTTP://TheMovieDB.org/tv/1396-breaking-bad?language=pl#cast ", Kind::movie);
+
+    ought(show.has_value());
+    same(show->id, std::string{"1396"});
+    same(show->card.identity.kind, Kind::series);
+
+    Card heat;
+
+    heat.identity.kind = Kind::movie;
+    heat.description.set(Trait::ids, std::map<std::string, std::string>{{"tmdb", "949"}});
+
+    ought(stage.source->linked(stage.source->address(heat), Kind::movie).has_value());
+    same(stage.source->linked(stage.source->address(heat), Kind::movie)->id, std::string{"949"});
+
+    ought(!stage.source->linked("themoviedb.org/person/287-brad-pitt", Kind::movie));
+    ought(!stage.source->linked("themoviedb.org/movie/heat", Kind::movie));
+    ought(!stage.source->linked("themoviedb.org/movie", Kind::movie));
+    ought(!stage.source->linked("https://notthemoviedb.org/movie/949", Kind::movie));
+    ought(!stage.source->linked("https://themoviedb.org.example/movie/949", Kind::movie));
+    ought(!stage.source->linked("https://example.org/themoviedb.org/movie/949", Kind::movie));
+    ought(!stage.source->linked("Heat", Kind::movie));
+    same(stage.web->requests.size(), std::size_t{0});
+}
+
 // The title is percent-encoded: spaces, reserved characters and Polish letters in UTF-8. An empty
 // language is not sent at all.
 TRIAL("TMDB: the title is percent-encoded") {

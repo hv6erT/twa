@@ -279,6 +279,27 @@ TRIAL("MusicBrainz: a refusal with a reason, a non-JSON answer and a search with
     threw(stage.source->poster(Candidate{}).get());
 }
 
+// A MusicBrainz address of a release group names the album, as the site shows it and as `address`
+// writes it; a group number of another shape, an artist, or another host point at nothing, and
+// nothing is asked.
+TRIAL("MusicBrainz: an address of a release group points at the album, other addresses at nothing") {
+    Brainz brainz;
+
+    const std::optional<Candidate> album = brainz.source->linked("https://musicbrainz.org/release-group/" + wall, Kind::movie);
+
+    ought(album.has_value());
+    same(album->id, wall);
+    same(album->source, std::string{"musicbrainz"});
+    same(album->card.identity.kind, Kind::album);
+
+    ought(brainz.source->linked("musicbrainz.org/release-group/" + wall + "?tab=reviews", Kind::album).has_value());
+    ought(!brainz.source->linked("https://musicbrainz.org/release-group/" + wall.substr(1), Kind::album));
+    ought(!brainz.source->linked("https://musicbrainz.org/release-group/" + wall.substr(1) + "x", Kind::album));
+    ought(!brainz.source->linked("https://musicbrainz.org/artist/" + floyd, Kind::album));
+    ought(!brainz.source->linked("https://example.org/release-group/" + wall, Kind::album));
+    same(brainz.web->requests.size(), std::size_t{0});
+}
+
 // MusicBrainz accepts one request per second: the queue keeps that spacing unless told otherwise.
 TRIAL("MusicBrainz and ListenBrainz: by default one request at a time and a second apart") {
     const musicbrainz::Setting brainz;

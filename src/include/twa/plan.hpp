@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "talcite/picture.hpp"
@@ -127,6 +128,7 @@ private:
 
 struct Search {
     std::vector<talcite::Seam<Source>> sources;
+    std::vector<talcite::Seam<Source>> unlisted{};
     Tongue tongue;
     std::size_t most = 8;
     bool offline = false;
@@ -203,6 +205,12 @@ struct Change {
 [[nodiscard]] talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted);
 
 [[nodiscard]] talcite::Promise<Candidate> detailed(Search search, Candidate one);
+
+[[nodiscard]] const talcite::Seam<Source>* source_named(const Search& search, std::string_view id, bool pointed);
+
+[[nodiscard]] bool linkish(std::string_view text);
+
+[[nodiscard]] talcite::Promise<std::optional<std::vector<Ranked>>> followed(Search search, std::string address, Kind wanted);
 
 [[nodiscard]] std::vector<Ranked> joined(std::vector<Ranked> had, std::vector<Ranked> found, const Search& search);
 

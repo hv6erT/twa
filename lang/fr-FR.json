@@ -735,7 +735,9 @@
     "leap": "Section suivante ou précédente",
     "shut": "Fermer sans modifications",
     "planned": "  La fenêtre s'ouvre aussitôt et interroge les sources en arrière-plan, au plus quatre éléments à la fois ; ce qui attend le dit, Abandonner laisse le reste sans interrogation, et Redemander l'interroge plus tard. Rien ne devient sûr sans approbation : une source et un nom de fichier ne font que proposer. L'exécution se fait dans la même fenêtre : une barre montre le déroulement, Abandonner ou Échap s'arrête après l'élément en cours, et à la fin la fenêtre donne le résultat et propose Annuler l'entrée.\n\n  La liste a des sections. À approuver : tout ce qui n'est pas encore approuvé, décoché ; la ligne montre ce que l'élément doit être et où cela en est — d'après le nom du fichier, non vérifié ; un candidat d'une source avec la question posée ; pas interrogé, abandonné ; destination occupée. Espace approuve ce que montre la ligne, un clic sur la coche fait de même ; Entrée décide autrement. À déplacer : approuvés plus tôt, mais pas là où la disposition les met, cochés. Rangés et approuvés : seulement un nombre, sauf si Montrer les éléments rangés est coché ; décoché, un tel élément perd son approbation et revient à la décision. L'approbation suit le fichier, pas son nom : twa reconnaît un fichier à sa taille et aux extrémités de son contenu, donc un fichier déplacé hors de twa la garde, et un fichier modifié revient.\n\n  Chaque ligne porte une marque avant son nom, la même que montrent les panneaux à la racine d'une bibliothèque : ✓ rangé et approuvé, ● approuvé et va à sa place, ◇ proposé par une source, ? attend une décision (deviné d'après le nom, choix parmi des candidats, copie, autre version, doute), ! destination occupée, · inconnu, … en calcul ; un terminal sans Unicode affiche = + * ? ! . ~. À la racine d'une bibliothèque, la ligne d'état sous le panneau dit sur quoi repose la marque, ce que Ranger en fera et où irait l'élément.\n\n  → sur un élément déplie ses fichiers en dessous, comme dans la fenêtre de l'historique : ce qui va où, (nouveau) pour ce qui arrive, (à la corbeille) pour ce qui part ; ← les replie, et Ctrl+→ et Ctrl+← le font pour toute la section. Sur la ligne d'un fichier, le panneau donne les deux chemins en entier, et Espace et Entrée agissent sur tout l'élément. Pendant le calcul d'un élément, ses fichiers cèdent la place à une seule ligne.\n\n  Entrée ouvre les candidats des sources avec une recherche d'un autre titre, et dessous les offres de la fenêtre : Décrire à la main… (toute la fiche, écrite dans le NFO à l'exécution du plan), Garder la supposition (le NFO reçoit le titre et l'année), Laisser ce fichier tranquille (il reste où il est et ne revient pas), Interroger à nouveau les sources et, sur un élément rangé, Retirer l'approbation. Une copie d'un autre film demande si elle va à la corbeille ; une autre version d'un film de la bibliothèque demande si elle va à côté de l'ancienne, à sa place, ou si elle est passée. Échap ferme la fenêtre ; après une décision, elle demande d'abord.\n\n  Dans les panneaux, Commande → Reconnaître comme... décide de l'élément sous le curseur : la fenêtre du plan montre alors ce seul élément, décidé. Une bibliothèque que le programme vient de créer montre sa disposition sous la liste ; une autre disposition recommence le rangement.\n\n  Faire entrer dans une bibliothèque fonctionne de même : ce qui n'est pas approuvé attend non coché et reste hors de la bibliothèque ; Espace approuve ce que montre la ligne, et l'élément va à sa place selon la disposition. Ce que les sources reconnaissent avec une grande certitude arrive déjà coché, comme si Espace avait été pressé ; décoché, il reste lui aussi dehors. Entrée décide autrement, y compris pour faire entrer l'élément sous son propre nom, sans approbation, le rangement posant la question plus tard (Le faire entrer tel quel). Déjà dans la bibliothèque : le même fichier, égal en taille et en contenu, s'y trouve déjà, donc rien n'est copié. Autre version : elle attend la réponse, comme lors du rangement. Un dossier qui n'est pas un film mais contient des films ou des séries dans ses dossiers, à n'importe quelle profondeur, donne chacun comme élément à part sous sa ligne : →, Entrée ou un clic sur son nom le déplie, Espace ou un clic sur la coche sélectionne tout ce qu'il contient. Les dossiers intermédiaires et le reste de leur contenu restent ; après un déplacement, un dossier qui contenait des films ou de la musique et s'est vidé disparaît. La musique de même, avec des albums et des pistes isolées.",
+    "candidated": "  La liste contient les propositions des sources et, en dessous, les autres issues de la fenêtre ; la fiche à côté montre celle qui est sous le curseur, avec son affiche et toute la description. Les détails et l'affiche ne sont téléchargés que pour la proposition où le curseur s'arrête, un à la fois ; tant que l'affiche n'est pas arrivée, son cadre tient sa place. Le champ Chercher accepte un titre (avec l'année à côté) ou un lien : une adresse de TMDB, IMDb, TVmaze, Wikidata, AniList ou MusicBrainz ne montre que ce qu'elle désigne, même d'une source que la liste des Options laisse de côté ; coller un lien lance la recherche tout de suite.",
     "take": "Choisir le candidat",
+    "browse": "Faire défiler la description de la proposition",
     "aside": "Champ ou bouton suivant",
     "back_aside": "Champ ou bouton précédent",
     "sift": "Tapé dans Chercher, montre les réglages correspondants de toutes les pages",
@@ -1729,13 +1731,12 @@
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
-    "title": "Candidats : {}",
-    "named": "Titre",
-    "original": "Original",
-    "released": "Année",
-    "match": "Certitude",
-    "wanted": "Chercher un autre titre :",
-    "year": "année :",
+    "title": "Choix : {}",
+    "wanted": "Chercher :",
+    "year": "Année :",
+    "found": "PROPOSITIONS · {}",
+    "pointed": "DU LIEN",
+    "aside": "AUTRES ISSUES",
     "pick": {
       "text": "Choisir",
       "key": "C"
@@ -1755,18 +1756,29 @@
     "badyear": "L'année est un nombre, par exemple 1995.",
     "directed": "Réalisé par {}",
     "minutes": "{} min",
+    "sure": "certitude {}",
+    "linked_sure": "du lien · certitude {}",
+    "keys": "Entrée choisit · PgDn fait défiler la description · dans Chercher, un titre ou un lien",
+    "reading": "Description : ↑↓ PgUp PgDn font défiler · Shift+Tab revient à la liste",
+    "offering": "Entrée prend cette issue",
+    "frame": {
+      "poster": "affiche",
+      "cover": "pochette",
+      "posterless": "pas d'affiche",
+      "coverless": "pas de pochette"
+    },
+    "linked": "Un lien vers {} : l'année n'a pas d'importance ici.",
+    "unlinked": "Aucune source ne connaît ce lien. Les liens de TMDB, IMDb, TVmaze, Wikidata, AniList et MusicBrainz fonctionnent.",
+    "unknown": "Aucune source ne connaît ce que désigne le lien.",
+    "unlike": {
+      "movie": "C'est un film, alors que l'élément ressemble à une série.",
+      "series": "C'est une série, alors que l'élément ressemble à un film."
+    },
     "hitch": {
       "keyless": "La recherche sur le web demande une clé — elle se saisit dans Options → Clés ; l'aide (F1) explique comment l'obtenir.",
       "refused": "La source a refusé la clé — vérifiez-la dans Options → Clés.",
       "broken": "La source ne répond pas — réessayez dans un instant."
-    },
-    "poster": {
-      "text": "Affiche",
-      "key": "f"
-    },
-    "posting": "Récupération de l'affiche...",
-    "posterless": "Ce candidat n'a pas d'affiche.",
-    "unpictured": "L'affiche ne peut pas être montrée : le fichier n'est pas une image."
+    }
   },
   "drop": {
     "place": "Par le plan",

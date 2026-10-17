@@ -120,12 +120,11 @@ bool postered(const std::vector<talcite::fs::Entry>& inside, const Placement& on
     return false;
 }
 
-// The candidate's source in this preparation, or nothing: the candidate may have come from the
-// match cache. The seam is returned by copy, because the requests run in the pool and must not
-// hang on a preparation that has already ended.
+// The candidate's source in this preparation (`source_named`), or nothing: the candidate may have
+// come from the match cache. The seam is returned by copy, because the requests run in the pool
+// and must not hang on a preparation that has already ended.
 std::optional<talcite::Seam<Source>> source_of(const Search& search, const Candidate& one) {
-    for (const talcite::Seam<Source>& each : search.sources)
-        if (each.provider().id() == one.source) return each;
+    if (const talcite::Seam<Source>* found = source_named(search, one.source, one.pointed)) return *found;
 
     return std::nullopt;
 }

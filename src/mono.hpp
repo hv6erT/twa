@@ -122,6 +122,95 @@ inline constexpr const char* mono = R"json({
         "background": "#e5534b"
       }
     },
+    "twa.confidence.full.dots": {
+      "mono": {
+        "bold": true
+      },
+      "16": {
+        "foreground": "brightgreen"
+      },
+      "256": {
+        "foreground": "color77"
+      },
+      "rgb": {
+        "foreground": "#5cc46f"
+      }
+    },
+    "twa.confidence.high.dots": {
+      "mono": {
+        "bold": true
+      },
+      "16": {
+        "foreground": "green"
+      },
+      "256": {
+        "foreground": "color150"
+      },
+      "rgb": {
+        "foreground": "#a6d96a"
+      }
+    },
+    "twa.confidence.medium.dots": {
+      "mono": {},
+      "16": {
+        "foreground": "yellow"
+      },
+      "256": {
+        "foreground": "color221"
+      },
+      "rgb": {
+        "foreground": "#f2c94c"
+      }
+    },
+    "twa.confidence.low.dots": {
+      "mono": {},
+      "16": {
+        "foreground": "brown"
+      },
+      "256": {
+        "foreground": "color215"
+      },
+      "rgb": {
+        "foreground": "#f59a4a"
+      }
+    },
+    "twa.confidence.minimal.dots": {
+      "mono": {},
+      "16": {
+        "foreground": "red"
+      },
+      "256": {
+        "foreground": "color167"
+      },
+      "rgb": {
+        "foreground": "#e5534b"
+      }
+    },
+    "twa.candidates.heading": {
+      "bold": true
+    },
+    "twa.candidates.aside": {
+      "bold": true
+    },
+    "twa.candidates.offer": {},
+    "twa.candidates.year": {},
+    "twa.candidates.title": {
+      "bold": true
+    },
+    "twa.candidates.facts": {},
+    "twa.candidates.frame": {},
+    "twa.candidates.warning": {
+      "bold": true
+    },
+    "twa.candidates.sure.full": {
+      "bold": true
+    },
+    "twa.candidates.sure.high": {
+      "bold": true
+    },
+    "twa.candidates.sure.medium": {},
+    "twa.candidates.sure.low": {},
+    "twa.candidates.sure.minimal": {},
     "twa.table": {},
     "twa.table.head": {
       "bold": true
@@ -240,6 +329,14 @@ inline constexpr const char* mono = R"json({
     "twa.plan.unfolded": {
       "ascii": "-",
       "unicode": "▾"
+    },
+    "twa.confidence.dot.full": {
+      "ascii": "*",
+      "unicode": "●"
+    },
+    "twa.confidence.dot.empty": {
+      "ascii": ".",
+      "unicode": "○"
     },
     "twa.line.thin.upper.left": {
       "ascii": "+",

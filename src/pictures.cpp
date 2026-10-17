@@ -96,15 +96,15 @@ std::string proven(const talcite::Bytes& got, const talcite::Seam<talcite::Image
 
 // The candidate's poster, from whoever has it. Only the source that gave a poster address can
 // download it: the leading source, or the one the poster came from when candidates were merged
-// (`pictured`). Without an address we ask, in turn, the sources that have a picture for the card by
-// its identifiers (`pictures`), and take the first one that arrives.
+// (`pictured`), also one the person's list leaves out when the candidate came from a link
+// (`source_named`). Without an address we ask, in turn, the sources that have a picture for the
+// card by its identifiers (`pictures`), and take the first one that arrives.
 talcite::Promise<talcite::Bytes> posted(const Search& search, const Candidate& one) {
     const std::string owner = one.pictured.empty() ? one.source : one.pictured;
 
     if (!one.poster.empty())
-        for (const talcite::Seam<Source>& each : search.sources)
-            if (each.provider().id() == owner)
-                return guarded<talcite::Bytes>([&each, &one] { return each.provider().poster(one); });
+        if (const talcite::Seam<Source>* each = source_named(search, owner, one.pointed))
+            return guarded<talcite::Bytes>([each, &one] { return each->provider().poster(one); });
 
     std::vector<talcite::Seam<Source>> picturing;
 
@@ -114,16 +114,17 @@ talcite::Promise<talcite::Bytes> posted(const Search& search, const Candidate& o
     return asked_for(std::move(picturing), 0, one);
 }
 
-// Whether `posted` has anyone to ask, among the sources of the search: the source that gave the
-// candidate's poster address (the leading one, or `pictured`), or one that has a picture for its
-// card. An address whose source is not among them is nobody to ask. Cover Art Archive gives the
-// cover of a MusicBrainz album even though MusicBrainz itself gives no address.
+// Whether `posted` has anyone to ask: the source that gave the candidate's poster address (the
+// leading one, or `pictured`, `source_named`), or one of the person's list that has a picture for
+// its card. An address whose source the program does not have is nobody to ask. Cover Art Archive
+// gives the cover of a MusicBrainz album even though MusicBrainz itself gives no address.
 bool picturable(const Search& search, const Candidate& one) {
     const std::string& owner = one.pictured.empty() ? one.source : one.pictured;
 
-    return std::any_of(search.sources.begin(), search.sources.end(), [&one, &owner](const talcite::Seam<Source>& each) {
-        return (!one.poster.empty() && each.provider().id() == owner) || each.provider().pictures(one.card);
-    });
+    if (!one.poster.empty() && source_named(search, owner, one.pointed) != nullptr) return true;
+
+    return std::any_of(search.sources.begin(), search.sources.end(),
+                       [&one](const talcite::Seam<Source>& each) { return each.provider().pictures(one.card); });
 }
 
 // The stem of an item's picture file in its directory: "poster" for a film or series, "folder" for

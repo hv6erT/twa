@@ -198,12 +198,11 @@ const Candidate* followed(const Placement& one) {
     return made.card.identity.kind == Kind::series ? &made : nullptr;
 }
 
-// The candidate's source among the sources of this run, or null when it is not one of them.
+// The candidate's source (`source_named`), or null when the program does not have it.
 Source* source_of(const Search& search, const Candidate& one) {
-    for (const talcite::Seam<Source>& each : search.sources)
-        if (each.provider().id() == one.source) return &each.provider();
+    const talcite::Seam<Source>* found = source_named(search, one.source, one.pointed);
 
-    return nullptr;
+    return found != nullptr ? &found->provider() : nullptr;
 }
 
 // One question to the source: about the series (no season) or about one season of the item's series.

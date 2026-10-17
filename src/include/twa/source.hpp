@@ -44,6 +44,7 @@ struct Candidate {
     std::vector<std::string> also{};
     std::vector<std::string> filled{};
     std::string pictured{};
+    bool pointed = false;
 
     friend bool operator==(const Candidate&, const Candidate&) = default;
 };
@@ -100,6 +101,8 @@ private:
 
 [[nodiscard]] const talcite::net::TlsTrouble* insecure(const std::exception& why);
 
+[[nodiscard]] std::optional<std::vector<std::string>> pathed(std::string_view address, std::string_view host);
+
 class Fetcher : public talcite::Provider {
 public:
     [[nodiscard]] static constexpr std::string_view kind() { return "fetcher"; }
@@ -147,6 +150,8 @@ public:
     [[nodiscard]] virtual talcite::Promise<Description> added(Card known, Tongue tongue);
 
     [[nodiscard]] virtual std::string address(const Card& one) const;
+
+    [[nodiscard]] virtual std::optional<Candidate> linked(std::string_view address, Kind wanted) const;
 
     [[nodiscard]] virtual bool stocks() const;
 

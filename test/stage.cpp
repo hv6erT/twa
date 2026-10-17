@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <exception>
 #include <fstream>
 #include <iterator>
@@ -16,6 +17,7 @@
 
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/image.hpp"
 #include "twa/lang.hpp"
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
@@ -48,6 +50,17 @@ std::string read(const talcite::View& one, int y) {
 
 // Whether the text appears in any row of the view.
 bool anywhere(const talcite::View& one, std::string_view said) { return !row(one, said).empty(); }
+
+// Whether an image under the node holds a picture. A picture is painted with colors the trial root
+// does not have, so we ask the node.
+bool pictured(talcite::ui::Node& under) {
+    if (auto* image = dynamic_cast<talcite::ui::Image*>(&under); image != nullptr && image->held()) return true;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (pictured(*under.children()[at])) return true;
+
+    return false;
+}
 
 // A path written in the trial with slashes, turned into how the system shows it: twa's windows
 // speak in system paths, so on Windows it has backslashes.

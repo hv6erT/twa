@@ -414,3 +414,27 @@ TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is re
 
     same(why(stage.source->poster(one)), std::optional{SourceTrouble::Why::broken});
 }
+
+// A Wikidata address names the entry, by its page as `address` writes it or by its entity URI. It
+// does not say the kind, so it is the kind looked for, when Wikidata serves it. Another page, an
+// id of another shape or another host point at nothing, and nothing is asked.
+TRIAL("Wikidata: an address of an entry points at it in the kind looked for, other addresses at nothing") {
+    Stage stage;
+
+    const std::optional<Candidate> film = stage.source->linked("https://www.wikidata.org/wiki/Q190050", Kind::movie);
+
+    ought(film.has_value());
+    same(film->id, std::string{"Q190050"});
+    same(film->source, std::string{"wikidata"});
+    same(film->card.identity.kind, Kind::movie);
+
+    same(stage.source->linked("http://www.wikidata.org/entity/Q1079", Kind::series)->card.identity.kind, Kind::series);
+    same(stage.source->linked("https://m.wikidata.org/wiki/Q193406", Kind::album)->card.identity.kind, Kind::album);
+
+    ought(!stage.source->linked("https://www.wikidata.org/wiki/Q190050", Kind::episode));
+    ought(!stage.source->linked("https://www.wikidata.org/wiki/Property:P345", Kind::movie));
+    ought(!stage.source->linked("https://www.wikidata.org/wiki/Q", Kind::movie));
+    ought(!stage.source->linked("https://www.wikidata.org/wiki/Q19x", Kind::movie));
+    ought(!stage.source->linked("https://en.wikipedia.org/wiki/Q190050", Kind::movie));
+    same(stage.web->requests.size(), std::size_t{0});
+}

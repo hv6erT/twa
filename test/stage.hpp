@@ -14,6 +14,7 @@
 #include "talcite/console.hpp"
 #include "talcite/event.hpp"
 #include "talcite/loop.hpp"
+#include "talcite/node.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
 #include "talcite/view.hpp"
@@ -22,6 +23,8 @@
 [[nodiscard]] std::string read(const talcite::View& one, int y);
 
 [[nodiscard]] bool anywhere(const talcite::View& one, std::string_view said);
+
+[[nodiscard]] bool pictured(talcite::ui::Node& under);
 
 [[nodiscard]] std::string row(const talcite::View& one, std::string_view said);
 

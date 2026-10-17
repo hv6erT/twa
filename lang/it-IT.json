@@ -735,7 +735,9 @@
     "leap": "Sezione successiva o precedente",
     "shut": "Chiudi senza modifiche",
     "planned": "  La finestra si apre subito e interroga le fonti in background, al massimo quattro voci alla volta; ciò che attende lo dice, Interrompi lascia il resto non interrogato e Chiedi di nuovo lo interroga più tardi. Nulla diventa certo senza approvazione: una fonte e un nome di file si limitano a proporre. L'esecuzione avviene nella stessa finestra: una barra mostra l'andamento, Interrompi o Esc si ferma dopo la voce corrente e alla fine la finestra dice il risultato e offre Annulla la voce.\n\n  L'elenco ha sezioni. Da approvare: tutto ciò che non è ancora approvato, senza spunta; la riga mostra che cosa si propone che sia la voce e come stanno le cose — dal nome del file, non verificato; un candidato di una fonte con la domanda posta; non interrogato, interrotto; destinazione occupata. Spazio approva ciò che mostra la riga, un clic sulla spunta fa lo stesso; Invio decide altrimenti. Da spostare: approvati in precedenza, ma non dove li mette la struttura, spuntati. Riordinati e approvati: solo un numero, a meno che non sia spuntato Mostra i riordinati; senza spunta, una tale voce perde l'approvazione e torna alla decisione. L'approvazione segue il file, non il suo nome: twa riconosce un file dalla sua dimensione e dagli estremi del contenuto, quindi un file spostato fuori da twa la conserva e uno modificato torna.\n\n  Ogni riga ha un segno prima del nome, lo stesso che mostrano i pannelli nella radice di una libreria: ✓ riordinato e approvato, ● approvato e va al suo posto, ◇ proposto da una fonte, ? attende una decisione (dedotto dal nome, scelta tra candidati, copia, altra versione, dubbio), ! destinazione occupata, · sconosciuto, … in calcolo; un terminale senza Unicode mostra = + * ? ! . ~. Nella radice di una libreria la riga di stato sotto il pannello dice su che cosa si basa il segno, che cosa ne farà Riordina e dove andrebbe la voce.\n\n  → su una voce apre sotto di essa i suoi file, come nella finestra della cronologia: cosa va dove, (nuovo) per ciò che arriva, (nel cestino) per ciò che se ne va; ← li chiude, e Ctrl+→ e Ctrl+← lo fanno per l'intera sezione. Sulla riga di un file il pannello mostra entrambi i percorsi per intero, e Spazio e Invio agiscono sull'intera voce. Mentre una voce viene calcolata, i suoi file lasciano il posto a una sola riga.\n\n  Invio apre i candidati delle fonti con una ricerca di un altro titolo e, sotto, le offerte della finestra: Descrivere a mano… (l'intera scheda, scritta nell'NFO all'esecuzione del piano), Tenere l'ipotesi (l'NFO riceve titolo e anno), Lasciare stare questo file (resta dov'è e non torna), Interrogare di nuovo le fonti e, su una voce riordinata, Ritirare l'approvazione. Una copia di un altro film chiede se va nel cestino; un'altra versione di un film che la libreria ha chiede se va accanto alla vecchia, al suo posto o se si salta. Esc chiude la finestra; dopo una decisione chiede prima.\n\n  Nei pannelli, Comando → Identifica come... decide sulla voce sotto il cursore: la finestra del piano mostra allora solo quella voce, decisa. Una libreria che il programma ha appena creato mostra la sua struttura sotto l'elenco; un'altra struttura ricomincia il riordino.\n\n  Portare dentro una libreria funziona allo stesso modo: ciò che non è approvato attende senza spunta e resta fuori dalla libreria; Spazio approva ciò che mostra la riga e la voce va al suo posto secondo la struttura. Ciò che le fonti riconoscono con alta certezza arriva già spuntato, come se si fosse premuto Spazio; senza spunta resta anch'esso fuori. Invio decide altrimenti, anche per portare dentro la voce con il proprio nome, senza approvazione, perché il riordino chieda più tardi che cos'è (Portarlo dentro così com'è). Già nella libreria: lo stesso file, uguale per dimensione e contenuto, c'è già, quindi non si copia nulla. Altra versione: attende la risposta, come nel riordino. Una cartella che non è un film ma contiene film o serie nelle sue cartelle, a qualsiasi profondità, dà ciascuno come voce a sé sotto la sua riga: →, Invio o un clic sul nome la espande, Spazio o un clic sulla spunta seleziona tutto ciò che contiene. Le cartelle intermedie e il resto del loro contenuto restano; dopo uno spostamento sparisce la cartella che conteneva film o musica ed è rimasta vuota. La musica allo stesso modo, con album e brani sciolti.",
+    "candidated": "  L'elenco contiene le proposte delle fonti e, sotto, le altre uscite della finestra; la scheda accanto mostra quella sotto il cursore, con la locandina e tutta la descrizione. I dettagli e la locandina si scaricano solo per la proposta su cui il cursore si ferma, uno alla volta; finché la locandina non arriva, al suo posto c'è la cornice. Il campo Cerca accetta un titolo (con l'anno accanto) o un link: un indirizzo di TMDB, IMDb, TVmaze, Wikidata, AniList o MusicBrainz mostra solo ciò a cui punta, anche da una fonte che l'elenco delle Opzioni lascia fuori; incollare un link cerca subito.",
     "take": "Scegli il candidato",
+    "browse": "Scorrere la descrizione della proposta",
     "aside": "Campo o pulsante successivo",
     "back_aside": "Campo o pulsante precedente",
     "sift": "Ciò che scrivi in Trova mostra le impostazioni corrispondenti di tutte le pagine",
@@ -1729,13 +1731,12 @@
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
-    "title": "Candidati: {}",
-    "named": "Titolo",
-    "original": "Originale",
-    "released": "Anno",
-    "match": "Certezza",
-    "wanted": "Cerca un altro titolo:",
-    "year": "anno:",
+    "title": "Scelta: {}",
+    "wanted": "Cerca:",
+    "year": "Anno:",
+    "found": "PROPOSTE · {}",
+    "pointed": "DAL LINK",
+    "aside": "ALTRE USCITE",
     "pick": {
       "text": "Scegli",
       "key": "S"
@@ -1755,18 +1756,29 @@
     "badyear": "L'anno è un numero, per esempio 1995.",
     "directed": "Regia di {}",
     "minutes": "{} min",
+    "sure": "certezza {}",
+    "linked_sure": "dal link · certezza {}",
+    "keys": "Invio sceglie · PgDn scorre la descrizione · in Cerca un titolo o un link",
+    "reading": "Descrizione: ↑↓ PgUp PgDn scorrono · Shift+Tab torna all'elenco",
+    "offering": "Invio prende questa uscita",
+    "frame": {
+      "poster": "locandina",
+      "cover": "copertina",
+      "posterless": "nessuna locandina",
+      "coverless": "nessuna copertina"
+    },
+    "linked": "Un link a {}: qui l'anno non conta.",
+    "unlinked": "Nessuna fonte conosce questo link. Funzionano i link di TMDB, IMDb, TVmaze, Wikidata, AniList e MusicBrainz.",
+    "unknown": "Nessuna fonte conosce ciò a cui punta il link.",
+    "unlike": {
+      "movie": "È un film, ma la voce sembra una serie.",
+      "series": "È una serie, ma la voce sembra un film."
+    },
     "hitch": {
       "keyless": "La ricerca sul web richiede una chiave — si inserisce in Opzioni → Chiavi; l'aiuto (F1) spiega come ottenerla.",
       "refused": "La fonte ha rifiutato la chiave — controllala in Opzioni → Chiavi.",
       "broken": "La fonte non risponde — riprova tra un momento."
-    },
-    "poster": {
-      "text": "Locandina",
-      "key": "L"
-    },
-    "posting": "Recupero della locandina...",
-    "posterless": "Questo candidato non ha una locandina.",
-    "unpictured": "La locandina non si può mostrare: il file non è un'immagine."
+    }
   },
   "drop": {
     "place": "Tramite il piano",

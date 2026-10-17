@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "talcite/bytes.hpp"
 #include "talcite/form.hpp"
 #include "talcite/picture.hpp"
 #include "talcite/seam.hpp"
@@ -31,6 +32,7 @@ public:
         std::vector<shelf::Ranked> candidates;
         std::size_t chosen = 0;
         std::optional<shelf::Candidate> detail;
+        std::optional<talcite::Bytes> poster;
     };
 
     CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ranked> candidates, shelf::Search search,

@@ -354,7 +354,8 @@ bool serves(const shelf::Source& one, shelf::Realm realm) {
 //
 // The sources come from the realm's list, in its order: only those the person named, and each only
 // once; names the program does not know are dropped. An empty list means "nowhere", and the network
-// stays untouched.
+// stays untouched, links included; with a list, the realm's other sources stand aside (`unlisted`),
+// only for what a link points at.
 shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam<shelf::Source>>& sources,
                        shelf::Realm realm) {
     shelf::Search made;
@@ -375,6 +376,18 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
 
         if (found != sources.end() && !twice) made.sources.push_back(*found);
     }
+
+    // The realm's other sources, which the list leaves out: nobody asks them on their own, but a
+    // candidate a link brought from one of them is answered by it (`source_named`). An empty list
+    // means nobody is asked, links included.
+    if (!made.sources.empty())
+        for (const talcite::Seam<shelf::Source>& one : sources) {
+            const bool listed = std::any_of(made.sources.begin(), made.sources.end(), [&one](const talcite::Seam<shelf::Source>& each) {
+                return each.provider().id() == one.provider().id();
+            });
+
+            if (!listed && serves(one.provider(), realm)) made.unlisted.push_back(one);
+        }
 
     made.tongue = shelf::Tongue{Lang::spoken(settings.get<std::string>("metadata", "language")),
                                 Lang::spoken(settings.get<std::string>("metadata", "fallback"))};

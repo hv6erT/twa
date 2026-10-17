@@ -44,7 +44,6 @@ inline constexpr talcite::ui::MessageShape unboxed{talcite::ui::Border::twin, fa
 
 [[nodiscard]] std::string credited(const std::vector<shelf::Origin>& from, const Lang& said);
 
-[[nodiscard]] std::string outlined(const shelf::Candidate& one, const shelf::Search& search, const Lang& said);
 
 [[nodiscard]] const char* confident(shelf::Confidence level);
 

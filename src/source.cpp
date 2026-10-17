@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "talcite/loop.hpp"
 #include "twa/settings.hpp"
@@ -65,6 +66,12 @@ bool Source::pictures(const Card&) const { return false; }
 // The address of the card's entry at the source, for "Sources:" next to a suggestion. Empty when the
 // source does not know the card.
 std::string Source::address(const Card&) const { return {}; }
+
+// The other way round: the candidate an address of the source's own points at, as `address` writes
+// it (and as a browser shows it), with only the source, the id and the kind known; the details come
+// as for any candidate. Nothing is asked over the network. `wanted` is the kind the person looks
+// for, for an address that does not say it. By default the source knows no addresses.
+std::optional<Candidate> Source::linked(std::string_view, Kind) const { return std::nullopt; }
 
 // A local base: a source that keeps a copy of its data on the disk (the IMDb data sets) says yes
 // here, and the options window offers to download it and to refresh it. By default a source asks
@@ -277,5 +284,53 @@ std::shared_ptr<Fetcher> fetcher(talcite::net::HttpClient client, std::string ag
 
 // The default vault: keys kept in the keys section of `settings`.
 std::shared_ptr<Vault> vault(Settings& settings) { return std::make_shared<Keyring>(settings); }
+
+// The path of an address on `host`, segment by segment: with or without the scheme (http or https),
+// the host itself or with "www." or "m." before it, the scheme and the host in any case; the query
+// and the fragment are dropped, and so are empty segments. The path keeps its letters as they are,
+// since an id may tell the case. "https://www.themoviedb.org/movie/949-heat?language=pl" on
+// "themoviedb.org" gives {"movie", "949-heat"}. Nothing for an address on another host.
+std::optional<std::vector<std::string>> pathed(std::string_view address, std::string_view host) {
+    const auto lowered = [](std::string_view text) {
+        std::string made;
+
+        for (const char one : text) made += static_cast<char>(one >= 'A' && one <= 'Z' ? one - 'A' + 'a' : one);
+
+        return made;
+    };
+
+    const auto opening = [&lowered](std::string_view text, std::string_view with) {
+        return text.size() >= with.size() && lowered(text.substr(0, with.size())) == with;
+    };
+
+    std::string_view rest = address;
+
+    while (!rest.empty() && (rest.front() == ' ' || rest.front() == '\t')) rest.remove_prefix(1);
+    while (!rest.empty() && (rest.back() == ' ' || rest.back() == '\t')) rest.remove_suffix(1);
+
+    for (const std::string_view scheme : {"https://", "http://"})
+        if (opening(rest, scheme)) rest.remove_prefix(scheme.size());
+
+    for (const std::string_view sub : {"www.", "m."})
+        if (opening(rest, sub)) rest.remove_prefix(sub.size());
+
+    if (!opening(rest, host) || (rest.size() > host.size() && rest[host.size()] != '/')) return std::nullopt;
+
+    rest.remove_prefix(host.size());
+    rest = rest.substr(0, rest.find_first_of("?#"));
+
+    std::vector<std::string> made;
+
+    while (!rest.empty()) {
+        const std::size_t slash = rest.find('/');
+        const std::string_view one = rest.substr(0, slash);
+
+        if (!one.empty()) made.emplace_back(one);
+
+        rest = slash == std::string_view::npos ? std::string_view{} : rest.substr(slash + 1);
+    }
+
+    return made;
+}
 
 }

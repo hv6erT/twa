@@ -688,10 +688,15 @@ talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// Picks the candidate in the candidates dialog and waits until the description is in the fields.
+// Picks the candidate in the candidates dialog, once its card has the details and its poster has
+// come or is known to be missing, and waits until the description is in the fields.
 void picked(talcite::Loop& loop, Stage& stage) {
     ought(candidates(loop, stage) != nullptr);
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
+    ought(awaited(loop, [&stage] {
+        const talcite::View shown = stage.seen();
+
+        return anywhere(shown, "Michael Mann") && (pictured(*stage.modals->current()) || anywhere(shown, "no poster"));
+    }));
     ought(pressed(stage, talcite::ui::Code::enter));
     ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
 }
@@ -701,7 +706,8 @@ void picked(talcite::Loop& loop, Stage& stage) {
 // The poster from the card: the "Fetch the poster" box appears in the dialog when the card searches
 // the web and the dialog has a decoder, ticked when a candidate with a poster is picked. "Write"
 // saves the NFO file and after it the poster, checked as in the plan, in the film directory as
-// poster with the extension taken from the bytes.
+// poster with the extension taken from the bytes. The candidates window, which got the decoder,
+// already brought the poster to show it, and Write takes that one instead of downloading it again.
 TRIAL("Card: the candidate's poster goes next to the NFO") {
     talcite::Loop loop;
 
@@ -715,12 +721,7 @@ TRIAL("Card: the candidate's poster goes next to the NFO") {
 
     ought(tick(*stage.window, "Fetch the poster") == nullptr);
 
-    // The candidates dialog opened from the card gets its decoder, so it has the poster button.
-    ought(candidates(loop, stage) != nullptr);
-    ought(button(*stage.modals->current(), "Poster") != nullptr);
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    picked(loop, stage);
 
     talcite::ui::Tick* poster = tick(*stage.window, "Fetch the poster");
 
@@ -739,7 +740,8 @@ TRIAL("Card: the candidate's poster goes next to the NFO") {
 
 // A poster that did not arrive or is not an image: the NFO file stays, the dialog stays open with the
 // reason, and the poster box is cleared, so a second write saves only the NFO. An unticked box
-// fetches nothing.
+// fetches nothing. The candidates window brings no poster that failed, so Write tries once more
+// itself: one download for the window, one for the first write, none for the second.
 TRIAL("Card: a bad poster leaves the NFO, keeps the dialog, and the second write goes without a poster") {
     talcite::Loop loop;
 
@@ -771,7 +773,7 @@ TRIAL("Card: a bad poster leaves the NFO, keeps the dialog, and the second write
     clicked(*stage.window, "Write");
 
     ought(awaited(loop, [&stage] { return stage.modals->current() != stage.window.get(); }));
-    same(source->posters.load(), 1);
+    same(source->posters.load(), 2);
 }
 
 // A candidate without a poster, a dialog without a decoder, a card without sources: no box.
@@ -1010,7 +1012,8 @@ public:
 
 // The cover from an album card: the album candidate has no poster address, but the image source
 // knows its card, so the "Fetch the cover" box appears in the dialog, and "Write" puts the cover in
-// the album directory as folder, next to album.nfo.
+// the album directory as folder, next to album.nfo: the one the candidates window brought from the
+// same image source to show it.
 TRIAL("Card: an album cover without an address comes from the image source as folder") {
     talcite::Loop loop;
 
@@ -1033,13 +1036,8 @@ TRIAL("Card: an album cover without an address comes from the image source as fo
 
     ought(tick(*stage.window, "Fetch the cover") == nullptr);
     ought(candidates(loop, stage) != nullptr);
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Sources: MusicBrainz"); }));
-
-    // The preview in the candidates dialog takes the cover from the same image source.
-    clicked(*stage.modals->current(), "Poster");
-
-    ought(awaited(loop, [&source] { return source->posters.load() == 1; }));
-    ought(!anywhere(stage.seen(), "This candidate has no poster."));
+    ought(awaited(loop, [&stage] { return pictured(*stage.modals->current()); }));
+    same(source->posters.load(), 1);
     ought(pressed(stage, talcite::ui::Code::enter));
     ought(awaited(loop, [&stage] { return stage.window->whence().find("MusicBrainz") != std::string::npos; }));
 
@@ -1055,7 +1053,7 @@ TRIAL("Card: an album cover without an address comes from the image source as fo
     clicked(*stage.window, "Write");
 
     ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-    same(source->posters.load(), 2);
+    same(source->posters.load(), 1);
     ought(tree.slurped(album.path / "album.nfo").find("Pink Floyd") != std::string::npos);
     same(tree.slurped(album.path / "folder.png"), spelled(picture()));
 }
@@ -1286,7 +1284,7 @@ TRIAL("Card: of a poster from a file and one from the web, the later goes") {
     clicked(*stage.window, "Write");
 
     ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
-    same(source->posters.load(), 0);
+    same(source->posters.load(), 1);
     same(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
 }
 

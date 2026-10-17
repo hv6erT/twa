@@ -370,6 +370,47 @@ TRIAL("Poster: from the source of its address, else from the first with a pictur
     threw(posted(ordered({one, refusing}), bare).get());
 }
 
+// A source off the list (`Search::unlisted`) answers only for what the person pointed at with a
+// link: the details, the address and the poster of such a candidate come from it, while a candidate
+// it gave before it left the list gets nothing from it, and it is not asked.
+TRIAL("Sources: a source off the list answers only for what a link pointed at") {
+    const auto listed = std::make_shared<Scripted>("pierwsze");
+    const auto aside = std::make_shared<Scripted>("poza", carded("Heat", 1995, {{"poza", "5"}}));
+
+    aside->poster_bytes = "spoza listy";
+
+    Search search = ordered({listed});
+
+    search.unlisted.emplace_back(aside);
+
+    Candidate before = leading("poza", "5");
+
+    before.poster = "/plakat.jpg";
+
+    ought(source_named(search, "poza", false) == nullptr);
+    threw(detailed(search, before).get());
+    ought(!picturable(search, before));
+    ought(origins(search, before).empty());
+    same(aside->details.load(), 0);
+    same(aside->posters.load(), 0);
+
+    Candidate pointed = before;
+
+    pointed.pointed = true;
+
+    ought(source_named(search, "poza", true) != nullptr);
+    ought(source_named(search, "pierwsze", false) != nullptr);
+
+    const Candidate got = detailed(search, pointed).get();
+
+    same(got.card.identity.title, std::string{"Heat"});
+    ought(got.pointed);
+    ought(picturable(search, pointed));
+    same(talcite::text(posted(search, pointed).get()), std::string{"spoza listy"});
+    same(origins(search, pointed), (std::vector<Origin>{{"poza", "https://poza/5"}}));
+    same(aside->details.load(), 1);
+}
+
 // Order is precedence: tidying up stops at the first source that decides, so the local base of IMDb,
 // last on the list, answers only for what the network sources did not settle.
 TRIAL("Settings: the film sources end with IMDb") {
@@ -381,7 +422,9 @@ TRIAL("Settings: the film sources end with IMDb") {
     same(films.back(), std::string{"imdb"});
 }
 
-TRIAL("Settings: every realm has its own list of sources, books none") {
+// Each realm asks the sources of its own list, in its order; books have none. The realm's other
+// sources stand aside for links.
+TRIAL("Settings: every realm has its own list of sources, books none, the rest stand aside for links") {
     twa::Settings settings;
 
     const auto film = std::make_shared<Scripted>("filmowe");
@@ -407,6 +450,24 @@ TRIAL("Settings: every realm has its own list of sources, books none") {
     // The fake knows only films, so the options page does not offer it in the music list.
     ought(twa::ui::serves(*film, Realm::film));
     ought(!twa::ui::serves(*film, Realm::music));
+
+    // The realm's sources the list leaves out stand aside for links; an empty list asks nobody,
+    // links included.
+    const auto aside = [](const Search& one) {
+        std::vector<std::string> made;
+
+        for (const talcite::Seam<Source>& each : one.unlisted) made.emplace_back(each.provider().id());
+
+        return made;
+    };
+
+    same(aside(twa::ui::searched(settings, sources, Realm::film)), std::vector<std::string>{"drugie"});
+    ought(aside(twa::ui::searched(settings, sources, Realm::music)).empty());
+
+    settings.set("metadata", "films", std::vector<std::string>{});
+
+    ought(twa::ui::searched(settings, sources, Realm::film).sources.empty());
+    ought(twa::ui::searched(settings, sources, Realm::film).unlisted.empty());
 }
 
 namespace {

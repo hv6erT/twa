@@ -58,4 +58,6 @@ private:
 
 [[nodiscard]] const std::string* known_as(const shelf::Card& one, std::string_view key);
 
+[[nodiscard]] std::optional<std::string> numeral(std::string_view text);
+
 }

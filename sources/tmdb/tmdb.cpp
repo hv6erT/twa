@@ -383,6 +383,26 @@ public:
         return std::string{"https://www.themoviedb.org/"} + (one.identity.kind == shelf::Kind::movie ? "movie/" : "tv/") + *id;
     }
 
+    // The film or series a TMDB address points at, as `address` writes it and as the site shows it:
+    // themoviedb.org/movie/949-heat for a film, /tv/1396-breaking-bad for a series. The address
+    // says the kind itself.
+    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, shelf::Kind) const override {
+        const std::optional<std::vector<std::string>> path = shelf::pathed(given, "themoviedb.org");
+
+        if (!path || path->size() < 2 || ((*path)[0] != "movie" && (*path)[0] != "tv")) return std::nullopt;
+
+        const std::optional<std::string> number = kit::numeral((*path)[1]);
+
+        if (!number) return std::nullopt;
+
+        Candidate made;
+        made.card.identity.kind = (*path)[0] == "tv" ? shelf::Kind::series : shelf::Kind::movie;
+        made.source = std::string{id()};
+        made.id = *number;
+
+        return made;
+    }
+
     // TMDB is asked about films and series.
     [[nodiscard]] bool suits(shelf::Kind kind) const override {
         return kind == shelf::Kind::movie || kind == shelf::Kind::series;

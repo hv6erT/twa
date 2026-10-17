@@ -370,3 +370,23 @@ TRIAL("TVmaze: a poster from the image host, a foreign address is rejected") {
 
     same(stage.web->requests.size(), std::size_t{1});
 }
+
+// A TVmaze address names the series, as the site shows it and as `address` writes it, whatever kind
+// is looked for; an episode, a person or another host point at nothing, and nothing is asked.
+TRIAL("TVmaze: an address of a series points at it, other addresses at nothing") {
+    Stage stage;
+
+    const std::optional<Candidate> show = stage.source->linked("https://www.tvmaze.com/shows/169/breaking-bad", Kind::movie);
+
+    ought(show.has_value());
+    same(show->id, std::string{"169"});
+    same(show->source, std::string{"tvmaze"});
+    same(show->card.identity.kind, Kind::series);
+
+    ought(stage.source->linked("tvmaze.com/shows/169", Kind::series).has_value());
+    ought(!stage.source->linked("https://www.tvmaze.com/episodes/12192/breaking-bad-1x01-pilot", Kind::series));
+    ought(!stage.source->linked("https://www.tvmaze.com/people/14245/bryan-cranston", Kind::series));
+    ought(!stage.source->linked("https://www.tvmaze.com/shows/breaking-bad", Kind::series));
+    ought(!stage.source->linked("https://api.tvmaze.com/shows/169", Kind::series));
+    same(stage.web->requests.size(), std::size_t{0});
+}

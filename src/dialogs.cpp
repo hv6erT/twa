@@ -304,50 +304,6 @@ std::string credited(const std::vector<shelf::Origin>& from, const Lang& said) {
     return listed.empty() ? std::string{} : filled(said.get("card", "whence"), {listed});
 }
 
-// The details of a candidate as one text, for the candidates window and the plan window: direction
-// and running time on the first line, the sources with their addresses below it, and the outline
-// (or the plot) below those. The sources come before the outline, because the outline can be longer
-// than the room under the details.
-std::string outlined(const shelf::Candidate& one, const shelf::Search& search, const Lang& said) {
-    const shelf::Card& card = one.card;
-
-    std::string head;
-
-    if (const auto* directors = card.description.get<std::vector<std::string>>(shelf::Trait::director);
-        directors != nullptr && !directors->empty()) {
-        std::string names;
-
-        for (const std::string& one : *directors) names += (names.empty() ? "" : ", ") + one;
-
-        head = filled(said.get("candidates", "directed"), {names});
-    }
-
-    if (const auto* runtime = card.description.get<std::chrono::minutes>(shelf::Trait::runtime)) {
-        if (!head.empty()) head += "  ·  ";
-
-        head += filled(said.get("candidates", "minutes"), {std::to_string(runtime->count())});
-    }
-
-    std::string story;
-
-    if (const auto* outline = card.description.get<std::string>(shelf::Trait::outline); outline != nullptr && !outline->empty())
-        story = *outline;
-    else if (const auto* plot = card.description.get<std::string>(shelf::Trait::plot))
-        story = *plot;
-
-    std::string made = head;
-
-    for (const std::string& line : {credited(shelf::origins(search, one), said), story}) {
-        if (line.empty()) continue;
-
-        if (!made.empty()) made += "\n";
-
-        made += line;
-    }
-
-    return made;
-}
-
 // The `Lang` key of a confidence level, under "plan" "confidence" for its word and under
 // "twa.confidence." for its colors in the skin.
 const char* confident(shelf::Confidence level) {

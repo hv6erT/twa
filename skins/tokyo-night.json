@@ -63,6 +63,134 @@
         "foreground": "lightgray"
       }
     },
+    "twa.candidates.heading": {
+      "rgb": {
+        "foreground": "#7aa2f7",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "bold": true
+      }
+    },
+    "twa.candidates.aside": {
+      "rgb": {
+        "foreground": "#a9b1d6",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "bold": true
+      }
+    },
+    "twa.candidates.offer": {
+      "rgb": {
+        "foreground": "#a9b1d6"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
+    "twa.candidates.year": {
+      "rgb": {
+        "foreground": "#a9b1d6"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
+    "twa.candidates.title": {
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#a9b1d6",
+        "background": "#1a1b26",
+        "bold": true
+      }
+    },
+    "twa.candidates.facts": {
+      "16": {
+        "foreground": "lightgray",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#a9b1d6",
+        "background": "#1a1b26"
+      }
+    },
+    "twa.candidates.frame": {
+      "16": {
+        "foreground": "lightgray",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#a9b1d6",
+        "background": "#1a1b26"
+      }
+    },
+    "twa.candidates.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "#1a1b26"
+      }
+    },
+    "twa.candidates.sure.full": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "#1a1b26"
+      }
+    },
+    "twa.candidates.sure.high": {
+      "16": {
+        "foreground": "green",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#a6d96a",
+        "background": "#1a1b26"
+      }
+    },
+    "twa.candidates.sure.medium": {
+      "16": {
+        "foreground": "yellow",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#f2c94c",
+        "background": "#1a1b26"
+      }
+    },
+    "twa.candidates.sure.low": {
+      "16": {
+        "foreground": "brown",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "#1a1b26"
+      }
+    },
+    "twa.candidates.sure.minimal": {
+      "16": {
+        "foreground": "red",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#e5534b",
+        "background": "#1a1b26"
+      }
+    },
     "twa.setting.label.focus": {
       "rgb": {
         "foreground": "#a9b1d6",

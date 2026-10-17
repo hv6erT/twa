@@ -276,8 +276,9 @@ TRIAL("Approval: prints are kept by size and change time, and only the asked one
     ought(!last.known(root, pathed("Alien.1979.mkv")).has_value());
 }
 
-// An approval reads back from its JSON form as it was written, in each of its ways; one that follows
-// something without a title, a source or a known kind, or one of an unknown way, is none.
+// An approval reads back from its JSON form as it was written, in each of its ways, also one the
+// person pointed at with a link; one that follows something without a title, a source or a known
+// kind, or one of an unknown way, is none.
 TRIAL("Approval: an approval reads back from its JSON form, a broken one is none") {
     Approval film = following("Heat", 1995, "949");
 
@@ -295,6 +296,15 @@ TRIAL("Approval: an approval reads back from its JSON form, a broken one is none
     album.card.identity.by = "Pink Floyd";
 
     same(approval_from(approval_value(album)), std::optional{album});
+
+    Approval linked = following("Heat", 1995, "949");
+    linked.source = "tvmaze";
+    linked.pointed = true;
+
+    same(approval_from(approval_value(linked)), std::optional{linked});
+    ought(candidate_of(linked).pointed);
+    ought(approval_of(candidate_of(linked)).pointed);
+    ought(!approval_from(approval_value(film))->pointed);
 
     for (const Approval::Way way : {Approval::Way::stays, Approval::Way::revoked}) {
         Approval one;

@@ -230,6 +230,25 @@ public:
         return id == nullptr ? std::string{} : "https://www.tvmaze.com/shows/" + *id;
     }
 
+    // The series a TVmaze address points at, as `address` writes it and as the site shows it:
+    // tvmaze.com/shows/169/breaking-bad.
+    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, shelf::Kind) const override {
+        const std::optional<std::vector<std::string>> path = shelf::pathed(given, "tvmaze.com");
+
+        if (!path || path->size() < 2 || (*path)[0] != "shows") return std::nullopt;
+
+        const std::optional<std::string> number = kit::numeral((*path)[1]);
+
+        if (!number) return std::nullopt;
+
+        Candidate made;
+        made.card.identity.kind = shelf::Kind::series;
+        made.source = std::string{id()};
+        made.id = *number;
+
+        return made;
+    }
+
     // TVmaze knows only series.
     [[nodiscard]] bool suits(shelf::Kind kind) const override { return kind == shelf::Kind::series; }
 

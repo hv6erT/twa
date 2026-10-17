@@ -25,6 +25,117 @@
     "twa.scroll.thumb.focus": {
       "foreground": "yellow"
     },
+    "twa.candidates.heading": {
+      "foreground": "yellow",
+      "bold": true
+    },
+    "twa.candidates.aside": {
+      "foreground": "lightgray",
+      "bold": true
+    },
+    "twa.candidates.offer": {
+      "foreground": "lightgray"
+    },
+    "twa.candidates.year": {
+      "foreground": "lightgray"
+    },
+    "twa.candidates.title": {
+      "foreground": "lightgray",
+      "background": "blue",
+      "bold": true
+    },
+    "twa.candidates.facts": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.candidates.frame": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.candidates.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "blue"
+      }
+    },
+    "twa.candidates.sure.full": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "blue"
+      }
+    },
+    "twa.candidates.sure.high": {
+      "16": {
+        "foreground": "green",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color150",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#a6d96a",
+        "background": "blue"
+      }
+    },
+    "twa.candidates.sure.medium": {
+      "16": {
+        "foreground": "yellow",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color221",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#f2c94c",
+        "background": "blue"
+      }
+    },
+    "twa.candidates.sure.low": {
+      "16": {
+        "foreground": "brown",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "blue"
+      }
+    },
+    "twa.candidates.sure.minimal": {
+      "16": {
+        "foreground": "red",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color167",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#e5534b",
+        "background": "blue"
+      }
+    },
     "twa.setting.label.focus": {
       "foreground": "lightgray",
       "background": "blue",

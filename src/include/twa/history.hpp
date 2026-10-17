@@ -76,6 +76,7 @@ struct Approval {
     std::string source{};
     std::string id{};
     Card card{};
+    bool pointed = false;
 
     friend bool operator==(const Approval&, const Approval&) = default;
 };

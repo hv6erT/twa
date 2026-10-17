@@ -359,6 +359,29 @@ public:
         return id == nullptr ? std::string{} : "https://www.wikidata.org/wiki/" + *id;
     }
 
+    // The entry a Wikidata address points at: wikidata.org/wiki/Q190050, as `address` writes it, or
+    // /entity/Q190050. The address does not say the kind, so it is the one the person looks for,
+    // when Wikidata serves it.
+    [[nodiscard]] std::optional<Candidate> linked(std::string_view given, Kind wanted) const override {
+        const std::optional<std::vector<std::string>> path = shelf::pathed(given, "wikidata.org");
+
+        if (!path || path->size() < 2 || ((*path)[0] != "wiki" && (*path)[0] != "entity") || !suits(wanted)) return std::nullopt;
+
+        const std::string& entry = (*path)[1];
+
+        const bool shaped = entry.size() >= 2 && entry[0] == 'Q' &&
+                            std::all_of(entry.begin() + 1, entry.end(), [](char one) { return one >= '0' && one <= '9'; });
+
+        if (!shaped) return std::nullopt;
+
+        Candidate made;
+        made.card.identity.kind = wanted;
+        made.source = std::string{id()};
+        made.id = entry;
+
+        return made;
+    }
+
     // Wikidata knows albums but does not search for them; it completes them by the id that comes
     // from MusicBrainz.
     [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie || kind == Kind::series || kind == Kind::album; }

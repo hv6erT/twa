@@ -8,7 +8,9 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
+#include <vector>
 #include <utility>
 
 #include "talcite/time.hpp"
@@ -387,6 +389,19 @@ const std::string* known_as(const shelf::Card& one, std::string_view key) {
     const auto found = ids->find(std::string{key});
 
     return found == ids->end() || found->second.empty() ? nullptr : &found->second;
+}
+
+// The number a path segment begins with, as the addresses of TMDB, TVmaze and AniList write their
+// ids before the title ("949-heat" gives "949"); nothing when the segment does not begin with a
+// digit.
+std::optional<std::string> numeral(std::string_view text) {
+    std::size_t digits = 0;
+
+    while (digits < text.size() && text[digits] >= '0' && text[digits] <= '9') ++digits;
+
+    if (digits == 0) return std::nullopt;
+
+    return std::string{text.substr(0, digits)};
 }
 
 }

@@ -63,6 +63,134 @@
         "foreground": "yellow"
       }
     },
+    "twa.candidates.heading": {
+      "256": {
+        "foreground": "color214",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "bold": true
+      }
+    },
+    "twa.candidates.aside": {
+      "256": {
+        "foreground": "lightgray",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "bold": true
+      }
+    },
+    "twa.candidates.offer": {
+      "256": {
+        "foreground": "lightgray"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
+    "twa.candidates.year": {
+      "256": {
+        "foreground": "lightgray"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
+    "twa.candidates.title": {
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      },
+      "256": {
+        "foreground": "lightgray",
+        "background": "color237",
+        "bold": true
+      }
+    },
+    "twa.candidates.facts": {
+      "16": {
+        "foreground": "lightgray",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "lightgray",
+        "background": "color237"
+      }
+    },
+    "twa.candidates.frame": {
+      "16": {
+        "foreground": "lightgray",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "lightgray",
+        "background": "color237"
+      }
+    },
+    "twa.candidates.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color237"
+      }
+    },
+    "twa.candidates.sure.full": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "color237"
+      }
+    },
+    "twa.candidates.sure.high": {
+      "16": {
+        "foreground": "green",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color150",
+        "background": "color237"
+      }
+    },
+    "twa.candidates.sure.medium": {
+      "16": {
+        "foreground": "yellow",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color221",
+        "background": "color237"
+      }
+    },
+    "twa.candidates.sure.low": {
+      "16": {
+        "foreground": "brown",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color237"
+      }
+    },
+    "twa.candidates.sure.minimal": {
+      "16": {
+        "foreground": "red",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color167",
+        "background": "color237"
+      }
+    },
     "twa.setting.label.focus": {
       "256": {
         "foreground": "lightgray",

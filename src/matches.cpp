@@ -9,12 +9,14 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "approvals.hpp"
 #include "drafts.hpp"
 #include "guarded.hpp"
+#include "text.hpp"
 
 // Choices about the items of a plan, a manual search in the sources and the details of a
 // candidate. Asking the sources about the items themselves, and remembering their answers, lives in
@@ -25,6 +27,57 @@ namespace {
 
 // The key of a candidate across sources: "source:id".
 std::string keyed(const Candidate& one) { return one.source + ":" + one.id; }
+
+// Whether the text is an IMDb number: "tt" and at least seven digits.
+bool imdb_numbered(std::string_view text) {
+    return text.size() >= 9 && text.starts_with("tt") &&
+           std::all_of(text.begin() + 2, text.end(), [](char one) { return one >= '0' && one <= '9'; });
+}
+
+// The IMDb number the text names: the number by itself, or the one in the address of a title page
+// on imdb.com, also in another language ("https://www.imdb.com/title/tt0113277/",
+// "m.imdb.com/pl/title/tt0113277/?ref_=…"); nothing for anything else.
+std::optional<std::string> imdb_in(std::string_view text) {
+    if (imdb_numbered(text)) return std::string{text};
+
+    const std::optional<std::vector<std::string>> path = pathed(text, "imdb.com");
+
+    if (!path) return std::nullopt;
+
+    const bool spoken = path->size() >= 3 && (*path)[0].size() == 2 &&
+                        std::all_of((*path)[0].begin(), (*path)[0].end(), [](char one) { return one >= 'a' && one <= 'z'; });
+    const std::size_t at = spoken ? 1 : 0;
+
+    if (path->size() < at + 2 || (*path)[at] != "title" || !imdb_numbered((*path)[at + 1])) return std::nullopt;
+
+    return (*path)[at + 1];
+}
+
+// The candidates of the first source that finds the work by its IMDb number (`identified`), asking
+// the sources one after another from `at`; a refusal does not stop the asking. Nothing found with
+// a refusal on the way is that refusal, the first one (`refused`): the person learns that a key is
+// missing rather than that the work is unknown. Nothing found without one is an empty list.
+talcite::Promise<std::vector<Candidate>> numbered_in(std::vector<talcite::Seam<Source>> these, std::size_t at, std::string imdb,
+                                                     Tongue tongue, std::exception_ptr refused) {
+    if (at >= these.size()) {
+        if (refused) return talcite::failed<std::vector<Candidate>>(refused);
+
+        return talcite::ready(std::vector<Candidate>{});
+    }
+
+    const talcite::Seam<Source> each = these[at];
+
+    return guarded<std::vector<Candidate>>([&each, &imdb, &tongue] { return each.provider().identified({{"imdb", imdb}}, tongue); })
+        .outcome()
+        .then([these = std::move(these), at, imdb, tongue, refused](talcite::Outcome<std::vector<Candidate>> got)
+                  -> talcite::Promise<std::vector<Candidate>> {
+            if (got.cancelled()) throw talcite::Cancelled{};
+
+            if (got.ok() && !got.value().empty()) return talcite::ready(std::move(got).value());
+
+            return numbered_in(these, at + 1, imdb, tongue, refused ? refused : got.error());
+        });
+}
 
 // The sources of the current search, in the order of the settings; this order leads when merging.
 std::vector<std::string> ordered(const Search& search) {
@@ -310,7 +363,8 @@ std::vector<Ranked> joined(std::vector<Ranked> had, std::vector<Ranked> found, c
     return made;
 }
 
-// The details of a candidate, assembled from several sources. First the leading source, whose
+// The details of a candidate, assembled from several sources. First the leading source (also one
+// the person's list leaves out, when the candidate came from a link, `source_named`), whose
 // refusal is a refusal of the details. Then, at once, every other enabled source that knows the
 // candidate: one absorbed when merging (`also`) gives its own details, and one that recognizes the
 // card by its ids (`knows`) adds what it knows (`added`). They are combined in the order of the
@@ -319,10 +373,9 @@ std::vector<Ranked> joined(std::vector<Ranked> had, std::vector<Ranked> found, c
 // arrived. A source that added by id something the card did not have yet goes into `filled`, for the
 // "Sources:" line of the hint.
 talcite::Promise<Candidate> detailed(Search search, Candidate one) {
-    const auto leader = std::find_if(search.sources.begin(), search.sources.end(),
-                                     [&one](const talcite::Seam<Source>& each) { return each.provider().id() == one.source; });
+    const talcite::Seam<Source>* leader = source_named(search, one.source, one.pointed);
 
-    if (leader == search.sources.end())
+    if (leader == nullptr)
         return talcite::failed<Candidate>(std::make_exception_ptr(std::runtime_error{"There is no source for the candidate."}));
 
     const talcite::Seam<Source> first = *leader;
@@ -358,7 +411,7 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
                 };
 
                 if (absorbed != one.also.end()) {
-                    Candidate theirs{one.card, id, absorbed->substr(id.size() + 1), {}, {}, {}, {}};
+                    Candidate theirs{one.card, id, absorbed->substr(id.size() + 1), {}, {}, {}, {}, false};
 
                     asked.push_back(guarded<Card>([&each, &theirs, &search] { return each.provider().detail(theirs, search.tongue); })
                                         .then(kept));
@@ -400,7 +453,7 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
 
 // Where the hint comes from: the leading source, those absorbed when merging, and those that
 // completed the card, each once, in this order, with the address of the entry if the source knows
-// it. A source outside the current list drops out, as there is nobody to ask for the address.
+// it. A source the program does not have drops out, as there is nobody to ask for the address.
 std::vector<Origin> origins(const Search& search, const Candidate& one) {
     std::vector<std::string> named{one.source};
 
@@ -413,11 +466,91 @@ std::vector<Origin> origins(const Search& search, const Candidate& one) {
     for (const std::string& id : named) {
         if (std::any_of(made.begin(), made.end(), [&id](const Origin& each) { return each.source == id; })) continue;
 
-        for (const talcite::Seam<Source>& each : search.sources)
-            if (each.provider().id() == id) made.push_back(Origin{id, each.provider().address(one.card)});
+        if (const talcite::Seam<Source>* each = source_named(search, id, one.pointed)) made.push_back(Origin{id, each->provider().address(one.card)});
     }
 
     return made;
+}
+
+// The source a candidate names, by its id: from the person's list, and for a candidate the person
+// pointed at with a link (`pointed`) also from the sources of the realm the list leaves out
+// (`Search::unlisted`). The list says whom to ask; a link is the person's word that its source may
+// answer for that one work, for its details, its address, its poster and its episodes. A source
+// taken off the list stays silent about everything else, also about candidates it gave before.
+// Null when there is no such source to ask.
+const talcite::Seam<Source>* source_named(const Search& search, std::string_view id, bool pointed) {
+    for (const talcite::Seam<Source>& each : search.sources)
+        if (each.provider().id() == id) return &each;
+
+    if (pointed)
+        for (const talcite::Seam<Source>& each : search.unlisted)
+            if (each.provider().id() == id) return &each;
+
+    return nullptr;
+}
+
+// Whether the text is meant as an address and not as a title: it has a scheme, or begins with
+// "www.", or is one word with a domain before its first slash ("themoviedb.org/movie/949"), or is
+// an IMDb number by itself ("tt0113277"). A title that only looks like that is rare enough; the
+// person can always search it without the slash.
+bool linkish(std::string_view text) {
+    const std::string word = trimmed(text);
+
+    if (word.empty() || word.find_first_of(" \t") != std::string::npos) return word.find("://") != std::string::npos;
+
+    if (word.find("://") != std::string::npos || word.starts_with("www.")) return true;
+
+    if (imdb_in(word)) return true;
+
+    const std::size_t slash = word.find('/');
+
+    return slash != std::string::npos && word.substr(0, slash).find('.') != std::string::npos;
+}
+
+// What an address points at, as candidates with their details: a source that reads its own
+// addresses (`linked`) gives the one candidate; an IMDb address or number goes to the sources that
+// find a work by its IMDb number (`identified`), one after another in the order of the search, the
+// person's list first. Each candidate stands as certain as a person's word: it was pointed at, not
+// guessed (`Candidate::pointed`). Nothing when no source knows the address.
+talcite::Promise<std::optional<std::vector<Ranked>>> followed(Search search, std::string address, Kind wanted) {
+    const std::string word{trimmed(address)};
+
+    for (const std::vector<talcite::Seam<Source>>* group : {&search.sources, &search.unlisted})
+        for (const talcite::Seam<Source>& each : *group)
+            if (std::optional<Candidate> one = each.provider().linked(word, wanted)) {
+                one->pointed = true;
+
+                return detailed(search, std::move(*one)).then([](Candidate got) {
+                    return std::optional<std::vector<Ranked>>{std::vector<Ranked>{Ranked{std::move(got), 1, 1}}};
+                });
+            }
+
+    const std::optional<std::string> imdb = imdb_in(word);
+
+    if (!imdb) return talcite::ready(std::optional<std::vector<Ranked>>{});
+
+    std::vector<talcite::Seam<Source>> asked = search.sources;
+
+    asked.insert(asked.end(), search.unlisted.begin(), search.unlisted.end());
+
+    return numbered_in(std::move(asked), 0, *imdb, search.tongue, nullptr)
+        .then([search](std::vector<Candidate> found) {
+            for (Candidate& one : found) one.pointed = true;
+
+            std::vector<talcite::Promise<Candidate>> each;
+
+            for (const Candidate& one : found) each.push_back(detailed(search, one));
+
+            return talcite::settled(std::move(each)).then([found](std::vector<talcite::Outcome<Candidate>> got) {
+                std::vector<Ranked> made;
+
+                // A candidate whose details were refused stands as the source found it.
+                for (std::size_t at = 0; at < got.size(); ++at)
+                    made.push_back(Ranked{got[at].ok() ? std::move(got[at]).value() : found[at], 1, 1});
+
+                return std::optional<std::vector<Ranked>>{std::move(made)};
+            });
+        });
 }
 
 }

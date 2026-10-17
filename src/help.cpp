@@ -100,8 +100,9 @@ constexpr std::array<Said, 7> planned{{{"↑ ↓", "walk"},
                                        {"+ -", "whole"},
                                        {"Esc", "shut"}}};
 
-constexpr std::array<Said, 5> chosen{{{"↑ ↓", "walk"},
+constexpr std::array<Said, 6> chosen{{{"↑ ↓", "walk"},
                                       {"Enter", "take"},
+                                      {"PgUp PgDn", "browse"},
                                       {"Tab", "aside"},
                                       {"Shift+Tab", "back_aside"},
                                       {"Esc", "shut"}}};
@@ -411,6 +412,13 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
         // name a group, while the keys alone do not say why an item waits.
         if (std::string_view{chapter} == "plan") {
             paragraphs(made, said.get("help", "planned"), wide);
+            made += '\n';
+        }
+
+        // The candidates chapter ends with what the window shows and when it fetches it, and with
+        // the links the search field takes.
+        if (std::string_view{chapter} == "candidates") {
+            paragraphs(made, said.get("help", "candidated"), wide);
             made += '\n';
         }
     }

@@ -735,7 +735,9 @@
     "leap": "Další či předchozí oddíl",
     "shut": "Zavření beze změn",
     "planned": "  Okno se otevře hned a ptá se zdrojů na pozadí, nejvýš na čtyři položky naráz; co čeká, říká to, Přerušit nechá zbytek nedotázaný a Zeptat se znovu se na něj zeptá později. Nic se nestane jistým bez schválení: zdroj a název souboru jen navrhují. Provedení běží ve stejném okně: pruh ukazuje průběh, Přerušit nebo Esc zastaví po aktuální položce a na konci okno řekne výsledek a nabídne Vrátit záznam.\n\n  Seznam má oddíly. Ke schválení: vše, co ještě není schválené, neoznačené; řádek ukazuje, čím má položka být a jak to stojí — z názvu souboru, neověřeno; kandidát zdroje s dotazem, který padl; nedotázáno, přerušeno; cíl obsazen. Mezerník schválí to, co ukazuje řádek, klik na značku udělá totéž; Enter rozhodne jinak. K přesunu: schválené dříve, ale ne tam, kam patří podle rozvržení, označené. Uspořádané a schválené: jen počet, pokud není označeno Zobrazit uspořádané; odznačená taková položka ztratí schválení a vrátí se k rozhodnutí. Schválení jde za souborem, ne za názvem: twa pozná soubor podle velikosti a konců obsahu, takže soubor přesunutý mimo twa je zachová a změněný se vrátí.\n\n  Každý řádek má před názvem značku, stejnou, jakou ukazují panely v kořeni knihovny: ✓ uspořádané a schválené, ● schválené a půjde na své místo, ◇ navržené zdrojem, ? čeká na rozhodnutí (odhad z názvu, výběr z kandidátů, kopie, jiná verze, pochybnost), ! cíl obsazen, · neznámé, … počítá se; terminál bez Unicode ukazuje = + * ? ! . ~. V kořeni knihovny řádek stavu pod panelem říká, o co se značka opírá, co s tím udělá Uspořádat a kam by položka šla.\n\n  → na položce pod ní rozbalí její soubory, jako v okně historie: co kam jde, (nový) u toho, co přibude, (do koše) u toho, co zmizí; ← je sbalí a Ctrl+→ a Ctrl+← to udělají pro celý oddíl. Na řádku souboru ukáže panel obě cesty celé a mezerník i Enter působí na celou položku. Dokud se položka počítá, její soubory ustoupí jedinému řádku.\n\n  Enter otevře kandidáty zdrojů s hledáním jiného názvu a pod nimi nabídky okna: Popsat ručně… (celá karta, zapsaná do NFO při provedení plánu), Ponechat odhad (NFO dostane název a rok), Tento soubor nechat být (zůstane na místě a nevrátí se), Zeptat se zdrojů znovu a u uspořádané položky Zrušit schválení. Kopie jiného filmu se zeptá, zda půjde do koše; jiná verze filmu, který knihovna má, se zeptá, zda přijde vedle staré, na její místo, nebo se přeskočí. Esc zavře okno; po rozhodnutí se nejdřív zeptá.\n\n  V panelech Příkaz → Rozpoznat jako... rozhodne o položce pod kurzorem: okno plánu pak ukáže jen tu jednu položku, rozhodnutou. Knihovna, kterou program právě založil, ukazuje pod seznamem své rozvržení; jiné rozvržení začne uspořádání znovu.\n\n  Vkládání do knihovny funguje stejně: co není schváleno, čeká neoznačené a zůstane mimo knihovnu; mezerník schválí to, co ukazuje řádek, a položka přijde na své místo podle rozvržení. Co zdroje rozpoznaly s vysokou jistotou, přijde už označené, jako by byl stisknut mezerník; po odznačení také zůstane mimo knihovnu. Enter rozhodne jinak, také když má položka vejít pod vlastním názvem, bez schválení, a uspořádání se na ni má zeptat později (Vnést tak, jak je). Už v knihovně: tentýž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje. Jiná verze: čeká na odpověď jako při uspořádání. Složka, která není jedním filmem, ale má ve svých složkách filmy nebo seriály, v libovolné hloubce, dá každý z nich jako samostatnou položku pod svým řádkem: →, Enter nebo klik na název ji rozbalí, mezerník nebo klik na značku označí vše, co obsahuje. Složky po cestě a zbytek toho, co v nich leží, zůstanou; po přesunu zmizí složka, která obsahovala filmy nebo hudbu a zůstala prázdná. Hudba stejně, s alby a samostatnými skladbami.",
+    "candidated": "  Seznam obsahuje návrhy zdrojů a pod nimi další možnosti okna; karta vedle ukazuje návrh pod kurzorem, s plakátem a celým popisem. Podrobnosti a plakát se stahují jen pro návrh, na kterém se kurzor zastavil, po jednom; než plakát dorazí, stojí na jeho místě rámeček. Pole Hledat přijímá název (s rokem vedle) nebo odkaz: adresa TMDB, IMDb, TVmaze, Wikidata, AniList nebo MusicBrainz ukáže jen to, na co ukazuje, i ze zdroje, který seznam v Nastavení vynechává; vložení odkazu hledá hned.",
     "take": "Výběr kandidáta",
+    "browse": "Posun popisu návrhu",
     "aside": "Další pole nebo tlačítko",
     "back_aside": "Předchozí pole nebo tlačítko",
     "sift": "Text v poli Hledat ukáže odpovídající nastavení ze všech stránek",
@@ -1729,13 +1731,12 @@
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {
-    "title": "Kandidáti: {}",
-    "named": "Název",
-    "original": "Původní",
-    "released": "Rok",
-    "match": "Jistota",
-    "wanted": "Hledat jiný název:",
-    "year": "rok:",
+    "title": "Výběr: {}",
+    "wanted": "Hledat:",
+    "year": "Rok:",
+    "found": "NÁVRHY · {}",
+    "pointed": "Z ODKAZU",
+    "aside": "DALŠÍ MOŽNOSTI",
     "pick": {
       "text": "Vybrat",
       "key": "V"
@@ -1755,18 +1756,29 @@
     "badyear": "Rok je číslo, například 1995.",
     "directed": "Režie: {}",
     "minutes": "{} min",
+    "sure": "jistota {}",
+    "linked_sure": "z odkazu · jistota {}",
+    "keys": "Enter vybere · PgDn posouvá popis · v poli Hledat název nebo odkaz",
+    "reading": "Popis: ↑↓ PgUp PgDn posouvají · Shift+Tab zpět na seznam",
+    "offering": "Enter zvolí tuto možnost",
+    "frame": {
+      "poster": "plakát",
+      "cover": "obal",
+      "posterless": "bez plakátu",
+      "coverless": "bez obalu"
+    },
+    "linked": "Odkaz na {}: rok tu nehraje roli.",
+    "unlinked": "Tento odkaz nezná žádný zdroj. Fungují odkazy TMDB, IMDb, TVmaze, Wikidata, AniList a MusicBrainz.",
+    "unknown": "Žádný zdroj nezná to, na co odkaz ukazuje.",
+    "unlike": {
+      "movie": "Toto je film, ale položka vypadá jako seriál.",
+      "series": "Toto je seriál, ale položka vypadá jako film."
+    },
     "hitch": {
       "keyless": "Hledání na webu vyžaduje klíč — zadává se v Nastavení → Klíče; jak ho získat, řekne nápověda (F1).",
       "refused": "Zdroj klíč nepřijal — zkontrolujte ho v Nastavení → Klíče.",
       "broken": "Zdroj neodpovídá — zkuste to za chvíli."
-    },
-    "poster": {
-      "text": "Plakát",
-      "key": "P"
-    },
-    "posting": "Stahování plakátu...",
-    "posterless": "Tento kandidát nemá plakát.",
-    "unpictured": "Plakát nelze zobrazit: soubor není obrázek."
+    }
   },
   "drop": {
     "place": "Přes plán",

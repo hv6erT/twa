@@ -567,7 +567,8 @@ talcite::Promise<void> Prints::kept(const stdfs::path& root, const codecs::Json&
 
 // An approval as JSON: its way and, when it follows something, the source and id of what it follows
 // with the kind, title, artist, years, original title and database ids. That is what the item's
-// place and name are made of; the rest of a description lives in the NFO.
+// place and name are made of; the rest of a description lives in the NFO. What the person pointed
+// at with a link says so ("pointed"), since its source may answer for it off the list.
 JsonValue approval_value(const Approval& one) {
     JsonObject made{{"way", JsonValue{std::string{way_word(one.way)}}}};
 
@@ -596,6 +597,8 @@ JsonValue approval_value(const Approval& one) {
 
         made.push_back(JsonMember{"ids", JsonValue{std::move(listed)}});
     }
+
+    if (one.pointed) made.push_back(JsonMember{"pointed", JsonValue{true}});
 
     return JsonValue{std::move(made)};
 }
@@ -650,15 +653,20 @@ std::optional<Approval> approval_from(const JsonValue& one) {
         if (!listed.empty()) made.card.description.set(Trait::ids, std::move(listed));
     }
 
+    const JsonValue* pointed = talcite::json::member(one, "pointed");
+
+    made.pointed = pointed != nullptr && pointed->boolean() != nullptr && *pointed->boolean();
+
     return made;
 }
 
-// The approval of following a candidate: its source, id and the part of its card that makes the
-// item's place and name.
+// The approval of following a candidate: its source, id, whether the person pointed at it with a
+// link, and the part of its card that makes the item's place and name.
 Approval approval_of(const Candidate& one) {
     Approval made;
     made.source = one.source;
     made.id = one.id;
+    made.pointed = one.pointed;
     made.card.identity.kind = one.card.identity.kind;
     made.card.identity.title = one.card.identity.title;
     made.card.identity.by = one.card.identity.by;
@@ -674,12 +682,13 @@ Approval approval_of(const Candidate& one) {
 }
 
 // The candidate an approval follows, as the plan follows a candidate: the same source and id, so
-// that a source's answer naming it is recognized as the one approved.
+// that a source's answer naming it is recognized as the one approved, and pointed at as it was.
 Candidate candidate_of(const Approval& one) {
     Candidate made;
     made.source = one.source;
     made.id = one.id;
     made.card = one.card;
+    made.pointed = one.pointed;
 
     return made;
 }
