@@ -352,7 +352,7 @@ TRIAL("Cover Art Archive: knows an album with a MusicBrainz id, does not search,
 
 // --- ListenBrainz ---------------------------------------------------------------------------------
 
-TRIAL("ListenBrainz: genres from listeners by group id, most frequent first, without loose tags") {
+TRIAL("ListenBrainz: the genres of MusicBrainz by group id, most frequent first, without loose tags") {
     const auto web = std::make_shared<Recorded>();
     const std::shared_ptr<Source> source = twa::sources::listenbrainz::source(
         talcite::Seam<Fetcher>{web}, twa::codecs::json(),

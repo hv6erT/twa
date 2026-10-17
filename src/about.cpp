@@ -73,11 +73,12 @@ constexpr std::array<Credited, 6> films{{{"tmdb", "tmdb", "", "themoviedb.org"},
                                          {"wikipedia", "wikipedia", "CC BY-SA", "wikipedia.org"}}};
 
 // The sources of music. MusicBrainz has two rows, since its data is CC0 and its genres are
-// CC BY-NC-SA. The Cover Art Archive states no license for the covers.
+// CC BY-NC-SA. ListenBrainz passes on the tags of MusicBrainz, so its genres are CC BY-NC-SA too.
+// The Cover Art Archive states no license for the covers.
 constexpr std::array<Credited, 6> music{{{"musicbrainz", "musicbrainz", "CC0", "musicbrainz.org"},
                                          {"", "genres", "CC BY-NC-SA", ""},
                                          {"coverart", "coverart", "", "coverartarchive.org"},
-                                         {"listenbrainz", "listenbrainz", "", "listenbrainz.org"},
+                                         {"listenbrainz", "listenbrainz", "CC BY-NC-SA", "listenbrainz.org"},
                                          {"wikidata", "wikidata", "CC0", "wikidata.org"},
                                          {"wikipedia", "wikipedia", "CC BY-SA", "wikipedia.org"}}};
 

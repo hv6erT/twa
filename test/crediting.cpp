@@ -240,7 +240,7 @@ const std::vector<Source> filmed{{"tmdb", "", "themoviedb.org"},   {"tvmaze", "C
 
 // The sources of music as the window lists them, without the second row of MusicBrainz.
 const std::vector<Source> played{{"musicbrainz", "CC0", "musicbrainz.org"}, {"coverart", "", "coverartarchive.org"},
-                                 {"listenbrainz", "", "listenbrainz.org"},   {"wikidata", "CC0", "wikidata.org"},
+                                 {"listenbrainz", "CC BY-NC-SA", "listenbrainz.org"},   {"wikidata", "CC0", "wikidata.org"},
                                  {"wikipedia", "CC BY-SA", "wikipedia.org"}};
 
 // A short stand-in for the license text.
@@ -315,7 +315,7 @@ TRIAL("About: the program first, the sources of films and of music on their own 
     ought(credited(music, {"MusicBrainz", "albums and artists", "CC0", "musicbrainz.org"}) >= 0);
     ought(credited(music, {"genres", "CC BY-NC-SA"}) == credited(music, {"MusicBrainz"}) + 1);
     ought(credited(music, {"Cover Art Archive", "album covers", "coverartarchive.org"}) >= 0);
-    ought(credited(music, {"ListenBrainz", "listeners' genres", "listenbrainz.org"}) >= 0);
+    ought(credited(music, {"ListenBrainz", "MusicBrainz genres", "CC BY-NC-SA", "listenbrainz.org"}) >= 0);
     ought(credited(music, {"Wikidata", "album data", "CC0", "wikidata.org"}) >= 0);
     ought(credited(music, {"Wikipedia", "album outlines", "CC BY-SA", "wikipedia.org"}) >= 0);
     ought(anywhere(music, "The archive states no license for the covers"));
@@ -789,7 +789,8 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
     ought(at("folder.jpg, the description into album.nfo.") >= 0);
     ought(at("https://musicbrainz.org") >= 0);
     ought(at("Covers from the Cover Art Archive. https://coverartarchive.org") >= 0);
-    ought(at("Listeners' genres from ListenBrainz. https://listenbrainz.org") >= 0);
+    ought(at("MusicBrainz genres through ListenBrainz (CC BY-NC-SA).") >= 0);
+    ought(at("https://listenbrainz.org") >= 0);
     ought(at("Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org") >= 0);
     // The TMDB sentence on two rows, one below the other, both together on some page. Pages
     // overlap, so the first occurrences may lie on different pages.

@@ -12,11 +12,13 @@
 #include "kit/kit.hpp"
 #include "talcite/json.hpp"
 
-// The ListenBrainz source: what listeners say about an album, looked up by its MusicBrainz release
-// group id. It lives outside the twa core, behind the `Fetcher` seam. It does not search; it only
-// completes a card that already carries the id (`knows`, `added`). It takes the listener tags that
-// MusicBrainz recognizes as genres (they carry a genre id), most frequent first; loose tags ("seen
-// live") are left out. Popularity is not taken until there is somewhere to show it.
+// The ListenBrainz source: the genres of an album, looked up by its MusicBrainz release group id.
+// It lives outside the twa core, behind the `Fetcher` seam. It does not search; it only completes a
+// card that already carries the id (`knows`, `added`). The tags ListenBrainz answers with are those
+// of MusicBrainz, which it copies from the MusicBrainz database (release_group_tag), so they come
+// under the license of MusicBrainz tags, CC BY-NC-SA; About and the help say so. It takes the tags
+// that MusicBrainz recognizes as genres (they carry a genre id), most frequent first; loose tags
+// ("seen live") are left out. Popularity is not taken until there is somewhere to show it.
 //
 // Like MusicBrainz, which it comes from, ListenBrainz wants one request per second and a User-Agent
 // naming the program. The queue keeps the spacing and retries 429 and 5xx on its own.
