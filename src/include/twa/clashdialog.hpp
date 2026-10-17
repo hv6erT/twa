@@ -1,0 +1,64 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "talcite/form.hpp"
+#include "twa/clash.hpp"
+#include "twa/hooked.hpp"
+
+namespace twa::ui {
+
+class ClashDialog : public Hooked<talcite::ui::Form> {
+public:
+    enum class Place : std::uint8_t { copy, move, library };
+
+    struct Answer {
+        enum class Way : std::uint8_t { replace, both, skip, abort };
+        enum class Rest : std::uint8_t { ask, same, better };
+
+        Way way = Way::skip;
+        std::string incoming;
+        std::string present;
+        Rest rest = Rest::ask;
+        bool identical = true;
+    };
+
+    struct Setting {
+        Place place = Place::copy;
+        std::string title;
+        std::string counter;
+        std::string source;
+        std::string target;
+        bool more = false;
+        Answer::Rest rest = Answer::Rest::ask;
+        bool identical = true;
+        bool kinds = false;
+        shelf::Naming naming;
+        std::string proposed;
+    };
+
+    ClashDialog(Setting setting, shelf::Look incoming, shelf::Look present, std::optional<bool> same,
+                std::vector<std::string> taken);
+
+    ~ClashDialog() override;
+
+    [[nodiscard]] std::optional<Answer> answer() const;
+
+private:
+    struct Held;
+
+    void choices();
+
+    void names();
+
+    void chosen(Answer::Way way);
+
+    std::unique_ptr<Held> kept_;
+};
+
+}

@@ -6,10 +6,14 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <exception>
+#include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "talcite/event.hpp"
 #include "talcite/gauge.hpp"
@@ -17,7 +21,9 @@
 #include "talcite/root.hpp"
 #include "talcite/span.hpp"
 #include "talcite/view.hpp"
+#include "twa/clash.hpp"
 #include "twa/lang.hpp"
+#include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
@@ -114,13 +120,14 @@ constexpr int barred = 16;
 }
 
 // The share of the running job that is done: the entries behind it plus the share of the current
-// one, which the operation itself reports. With the weights known, every entry counts with its
+// one, which the operation itself reports, unless it carries only a part of the entry (a task of a
+// merged folder: `Meter::inner`). With the weights known, every entry counts with its
 // weight, so one large film moves the bar as much as it takes time; until the pool has weighed
 // them, every entry counts as one.
 [[nodiscard]] double share(const Meter& meter) {
     if (meter.many == 0 || !meter.doing.has_value()) return 0.0;
 
-    const double now = meter.now ? meter.now->progress().fraction() : 0.0;
+    const double now = meter.now && !meter.inner ? meter.now->progress().fraction() : 0.0;
 
     if (meter.sums.size() != meter.many + 1)
         return std::min(1.0, (static_cast<double>(meter.at) + now) / static_cast<double>(meter.many));
@@ -140,7 +147,7 @@ constexpr int barred = 16;
 [[nodiscard]] std::optional<std::pair<std::uintmax_t, std::uintmax_t>> borne(const Meter& meter) {
     if (meter.sums.size() != meter.many + 1 || meter.many == 0) return std::nullopt;
 
-    const double now = meter.now ? meter.now->progress().fraction() : 0.0;
+    const double now = meter.now && !meter.inner ? meter.now->progress().fraction() : 0.0;
 
     const std::size_t at = std::min(meter.at, meter.many);
     const std::uintmax_t whole = meter.sums.back().bytes;
@@ -162,13 +169,6 @@ constexpr int barred = 16;
     }
 
     return "copy";
-}
-
-// One line describing a file in the overwrite window: the name and the size, both from the entry
-// the pool brought. Midnight Commander also shows the modification time there; the entry has it, so
-// it can follow together with the panel's date format.
-[[nodiscard]] std::string sided(const std::string& label, const talcite::fs::Entry& one) {
-    return label + " " + talcite::fs::to_string(one.where.filename()) + "   " + cells::grouped(one.size);
 }
 
 }
@@ -217,6 +217,8 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
     weigh();
 
     if (action_ == Action::erase) {
+        for (std::size_t at = 0; at < these_.size(); ++at) tasks_.push_back(Task{these_[at], {}, at});
+
         step();
 
         return;
@@ -236,16 +238,12 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
                      .then([self](talcite::fs::Kind kind) {
                          if (self->over_) return;
 
-                         self->into_ = kind == talcite::fs::Kind::folder || self->these_.size() > 1;
-
-                         self->step();
+                         self->aimed(kind == talcite::fs::Kind::folder || self->these_.size() > 1);
                      })
                      .recover([self](const std::exception&) {
                          if (self->over_) return;
 
-                         self->into_ = self->these_.size() > 1;
-
-                         self->step();
+                         self->aimed(self->these_.size() > 1);
                      }),
                  {});
 }
@@ -274,101 +272,390 @@ void Panels::Batch::weigh() {
 // cancels it (talcite removes a half-copied file). Once the job is over, this does nothing.
 void Panels::Batch::aborted() { finish(); }
 
-// One step of the job: the next file, or the end. The job checks whether the target exists itself
-// before it starts, because telling "the target already exists" from other failures by the text of
-// `what()` would be guesswork. Someone may plant a file between the check and the copy; then
-// `fs::Conflict::fail` refuses, the error window comes up, and Retry asks the right question.
-// Midnight Commander has the same race and the same way out.
+// The target is known: a folder means every entry goes under its own name, otherwise the single
+// entry takes the target's path. The tasks follow, one per entry, and the first step.
+void Panels::Batch::aimed(bool into) {
+    into_ = into;
+
+    for (std::size_t at = 0; at < these_.size(); ++at) tasks_.push_back(Task{these_[at], into_ ? to_ / these_[at].filename() : to_, at});
+
+    step();
+}
+
+// One step of the job: the next task, or the end. A task is an entry from the job's list or, when
+// a folder lands on a folder, one of its entries; the meter counts the job's own entries, so the
+// entries of a merged folder move the bar within their folder's share. The job checks whether the
+// target exists itself before it starts, because telling "the target already exists" from other
+// failures by the text of `what()` would be guesswork. Someone may plant a file between the check
+// and the copy; then `fs::Conflict::fail` refuses, the error window comes up, and Retry asks the
+// right question. Midnight Commander has the same race and the same way out.
 //
-// Skipping all is not a loop: every skipped file is one turn of the drawing loop, because the
-// answer about the target comes from the pool. That builds no deep stack, since each step returns
-// through `here()`.
+// Skipping is not a loop: every skipped file is one turn of the drawing loop, because the answer
+// about the target comes from the pool. That builds no deep stack, since each step returns through
+// `here()`.
 void Panels::Batch::step() {
     if (over_) return;
 
-    if (at_ >= these_.size()) {
+    if (tasks_.empty()) {
         finish();
 
         return;
     }
 
-    const std::filesystem::path from = these_[at_];
+    current_ = std::move(tasks_.front());
 
-    meter_->at = at_;
+    tasks_.pop_front();
+
+    const Task task = current_;
+
+    meter_->at = task.top;
+    meter_->inner = task.inner;
 
     if (action_ == Action::erase) {
-        act(from, {}, talcite::fs::Conflict::fail);
-
-        return;
-    }
-
-    const std::filesystem::path to = into_ ? to_ / from.filename() : to_;
-
-    if (once_ || clash_ == Told::always) {
-        once_ = false;
-
-        act(from, to, talcite::fs::Conflict::overwrite);
+        act(task.from, {}, talcite::fs::Conflict::fail);
 
         return;
     }
 
     const auto self = shared_from_this();
-    const auto looked = std::make_shared<Looked>();
 
-    // The entry of the target; when the target exists, also whether it is the same file as the
-    // source, and the entry of the source for the question.
-    talcite::Promise<void> asked =
-        talcite::fs::entry(to).then([looked, from, to](talcite::fs::Entry theirs) -> talcite::Promise<void> {
-            looked->theirs = std::move(theirs);
-
-            if (looked->theirs.kind == talcite::fs::Kind::none)
-                return talcite::ready();
-
-            return talcite::fs::equivalent(from, to).then([looked, from](bool same) {
-                looked->same = same;
-
-                return talcite::fs::entry(from).then([looked](talcite::fs::Entry mine) { looked->mine = std::move(mine); });
-            });
-        });
-
-    panels_.tend(std::move(asked)
-                     .here()
-                     .then([self, looked, from, to] {
-                         if (self->over_) return;
-
-                         // A target that is the source itself: asking "overwrite this file?" about
-                         // the same file makes no sense. The step goes on, and talcite refuses and
-                         // says why, so such a copy cannot truncate the file to zero.
-                         if (looked->theirs.kind == talcite::fs::Kind::none || looked->same) {
-                             self->act(from, to, talcite::fs::Conflict::fail);
-
-                             return;
-                         }
-
-                         if (self->clash_ == Told::never) {
-                             ++self->at_;
+    // A folder whose entries were moved out of it goes when nothing is left in it; one that kept a
+    // skipped entry stays, and that is no failure.
+    if (task.sweep) {
+        panels_.tend(talcite::fs::unmade(task.from)
+                         .here()
+                         .then([self] { self->step(); })
+                         .recover([self](const std::exception&) {
+                             if (self->over_) return;
 
                              self->step();
+                         }),
+                     {});
 
-                             return;
-                         }
+        return;
+    }
 
-                         self->clashed(*looked);
-                     })
-                     .recover([self, from](const std::exception& why) {
+    panels_.tend(looked_at(task, panels_.readers_.meta)
+                     .here()
+                     .then([self, task](const Facing& facing) {
                          if (self->over_) return;
 
-                         self->troubled(from, why.what());
+                         self->faced(task, facing);
+                     })
+                     .recover([self, task](const std::exception& why) {
+                         if (self->over_) return;
+
+                         self->troubled(task.from, why.what());
+                     }),
+                 {});
+}
+
+namespace {
+
+// The entries of a folder; an unreadable folder has none here, and the step that needs it says why.
+talcite::Promise<std::vector<talcite::fs::Entry>> listed_in(std::filesystem::path folder) {
+    try {
+        co_return co_await talcite::fs::list(folder);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+        co_return std::vector<talcite::fs::Entry>{};
+    }
+}
+
+// The paths of entries.
+Paths paths_of(const std::vector<talcite::fs::Entry>& entries) {
+    Paths made;
+
+    for (const talcite::fs::Entry& one : entries) made.push_back(one.where);
+
+    return made;
+}
+
+// One side of a clash as the weighing sees it: the entry's name, size and date, what talcite reads
+// in a video or a sound when a reader is bound, and for a video the languages of the subtitles
+// beside it among `around`. A file the reader cannot read is weighed by its facts.
+talcite::Promise<shelf::Look> look_of(talcite::fs::Entry one, Paths around, codecs::Meta meta) {
+    shelf::Look made;
+
+    made.name = one.where;
+    made.size = one.size;
+    made.changed = one.modified;
+    made.folder = one.kind == talcite::fs::Kind::folder;
+
+    if (made.folder) co_return made;
+
+    const shelf::Media kind = shelf::media(one.where);
+
+    if (meta.bound() && (kind == shelf::Media::video || kind == shelf::Media::audio)) {
+        try {
+            made.told = co_await meta.described(one.where);
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+        }
+    }
+
+    if (kind == shelf::Media::video) made.beside = shelf::beside_of(one.where, around);
+
+    co_return made;
+}
+
+// The word of a folder in a sentence of the clash window: its own name, or the whole path for the
+// root of a drive, which has none.
+std::string folder_named(const std::filesystem::path& folder) {
+    const std::filesystem::path name = folder.filename();
+
+    return talcite::fs::to_string(name.empty() ? folder : name);
+}
+
+}
+
+// What stands at the target of a task, found on the pool: nothing, the source itself, a folder
+// under a folder (with the source's entries, for merging), or a clash, with both sides as the
+// weighing sees them, whether their bytes are the same (read only when the sizes are equal) and the
+// names taken in the target's folder.
+struct Panels::Batch::Facing {
+    bool there = false;
+    bool itself = false;
+    bool folders = false;
+    Paths inside;
+    shelf::Look incoming;
+    shelf::Look present;
+    std::optional<bool> same;
+    std::vector<std::string> taken;
+};
+
+// Looks at the target of the task on the pool; see `Facing`.
+talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, codecs::Meta meta) {
+    Facing made;
+
+    const talcite::fs::Entry theirs = co_await talcite::fs::entry(task.to);
+
+    if (theirs.kind == talcite::fs::Kind::none) co_return made;
+
+    made.there = true;
+    made.itself = co_await talcite::fs::equivalent(task.from, task.to);
+
+    if (made.itself) co_return made;
+
+    const talcite::fs::Entry mine = co_await talcite::fs::entry(task.from);
+
+    if (mine.kind == talcite::fs::Kind::folder && theirs.kind == talcite::fs::Kind::folder) {
+        made.folders = true;
+        made.inside = paths_of(co_await talcite::fs::list(task.from));
+
+        co_return made;
+    }
+
+    const std::vector<talcite::fs::Entry> there = co_await listed_in(task.to.parent_path());
+    const std::vector<talcite::fs::Entry> here = co_await listed_in(task.from.parent_path());
+
+    for (const talcite::fs::Entry& one : there) made.taken.push_back(talcite::fs::to_string(one.where.filename()));
+
+    made.incoming = co_await look_of(mine, paths_of(here), meta);
+    made.present = co_await look_of(theirs, paths_of(there), meta);
+
+    if (mine.kind == talcite::fs::Kind::file && theirs.kind == talcite::fs::Kind::file && mine.size == theirs.size) {
+        const std::filesystem::path one = task.from;
+        const std::filesystem::path two = task.to;
+
+        made.same = co_await talcite::run(talcite::io(), [one, two] { return shelf::same_bytes(one, two); });
+    }
+
+    co_return made;
+}
+
+// What the pool found. Nothing at the target, or the source itself: the operation goes on, and for
+// the source itself talcite refuses and says why, so such a copy cannot truncate the file to zero.
+// A folder onto a folder merges, as in Windows Explorer; anything else is a clash.
+void Panels::Batch::faced(const Task& task, const Facing& facing) {
+    if (!facing.there || facing.itself) {
+        act(task.from, task.to, talcite::fs::Conflict::fail);
+
+        return;
+    }
+
+    if (facing.folders) {
+        merged(task, facing.inside);
+
+        return;
+    }
+
+    decided(task, facing);
+}
+
+// A folder lands on a folder of the same name: its entries go into the one there, each as a task of
+// its own at the head of the line, so that every clash inside is asked about by itself. After
+// moving, the source folder goes when the last of its entries has left it. Such a task carries a
+// part of the job's entry, so the bar does not follow its operation (`Meter::inner`).
+void Panels::Batch::merged(const Task& task, const Paths& inside) {
+    if (action_ == Action::move) tasks_.push_front(Task{task.from, {}, task.top, true, true});
+
+    for (auto one = inside.rbegin(); one != inside.rend(); ++one) tasks_.push_front(Task{*one, task.to / one->filename(), task.top, false, true});
+
+    step();
+}
+
+// A clash. Identical files are skipped without asking while the person wants that (on a move the
+// source stays, and the end of the job counts them). For the clashes after the first one the
+// person may have said to do the same, or to keep the better file: the better one replaces only
+// when the other leads on nothing, and a file equal or worse is skipped; whatever is left is asked,
+// identical files too when the person wants to see them.
+// Replace is never repeated between a file and a folder, which only the window can decide.
+void Panels::Batch::decided(const Task& task, const Facing& facing) {
+    using Way = ClashDialog::Answer::Way;
+    using Rest = ClashDialog::Answer::Rest;
+
+    const bool kinds = facing.incoming.folder != facing.present.folder;
+    const shelf::Weighing weighing = shelf::judged(facing.incoming, facing.present, facing.same);
+
+    std::optional<Way> way;
+
+    if (!kinds && identical_ && weighing.way == shelf::Weighing::Way::identical) {
+        if (action_ == Action::move) ++twins_;
+
+        way = Way::skip;
+    } else if (rest_ == Rest::same && repeated_ && !(kinds && *repeated_ == Way::replace)) {
+        way = *repeated_;
+    } else if (rest_ == Rest::better && !kinds) {
+        switch (weighing.way) {
+            case shelf::Weighing::Way::equal: way = Way::skip; break;
+            case shelf::Weighing::Way::better:
+                if (weighing.side == shelf::Side::present) way = Way::skip;
+                else if (weighing.against.empty()) way = Way::replace;
+
+                break;
+            case shelf::Weighing::Way::identical:
+            case shelf::Weighing::Way::apart:
+            case shelf::Weighing::Way::facts: break;
+        }
+    }
+
+    if (!way) {
+        asked(task, facing);
+
+        return;
+    }
+
+    ClashDialog::Answer answer;
+
+    answer.way = *way;
+    answer.incoming = shelf::numbered_aside(talcite::fs::to_string(task.to.filename()), facing.taken);
+    answer.present = talcite::fs::to_string(task.to.filename());
+    answer.rest = rest_;
+    answer.identical = identical_;
+
+    answered(task, answer);
+}
+
+// Opens the clash window. Its title is the operation's, with the entry's place in the job when the
+// job has more than one; the row of the rest stands while more tasks wait, set as the job has it.
+// Closing it without an answer (Esc) is Abort, as in Midnight Commander; otherwise the job would
+// wait forever and hold up the queue behind it. Abort ends this job; the jobs waiting behind it go
+// on, and stopping them all is the separate action of the screen (`Panels::halt`). A job that ended
+// while the window stood (halted) takes no answer.
+void Panels::Batch::asked(const Task& task, const Facing& facing) {
+    const Lang& said = Lang::instance();
+
+    ClashDialog::Setting setting;
+
+    setting.place = action_ == Action::move ? ClashDialog::Place::move : ClashDialog::Place::copy;
+    setting.title = said.get(key(action_), "title");
+
+    if (these_.size() > 1) setting.counter = std::to_string(task.top + 1) + "/" + std::to_string(these_.size());
+
+    setting.source = folder_named(task.from.parent_path());
+    setting.target = folder_named(task.to.parent_path());
+    setting.more = std::any_of(tasks_.begin(), tasks_.end(), [](const Task& one) { return !one.sweep; });
+    setting.rest = rest_;
+    setting.identical = identical_;
+    setting.kinds = facing.incoming.folder != facing.present.folder;
+    setting.proposed = shelf::numbered_aside(talcite::fs::to_string(task.to.filename()), facing.taken);
+
+    const auto self = shared_from_this();
+    const auto window = std::make_shared<ClashDialog>(std::move(setting), facing.incoming, facing.present, facing.same, facing.taken);
+    const std::weak_ptr<ClashDialog> weak = window;
+
+    window->keep(window->on<talcite::ui::CloseEvent>([self, weak, task](talcite::ui::CloseEvent&) {
+        if (self->over_) return false;
+
+        const auto one = weak.lock();
+        const std::optional<ClashDialog::Answer> answer = one ? one->answer() : std::nullopt;
+
+        if (!answer) {
+            self->finish();
+
+            return false;
+        }
+
+        self->rest_ = answer->rest;
+        self->identical_ = answer->identical;
+        self->repeated_ = answer->way;
+
+        self->answered(task, *answer);
+
+        return false;
+    }));
+
+    panels_.unbidden(window);
+}
+
+// Carries out the answer to a clash: Replace overwrites (talcite writes beside the target and
+// swaps the two at the end, so a failure leaves the old file whole), Skip goes on, Abort ends the
+// job, and Keep both renames.
+void Panels::Batch::answered(const Task& task, const ClashDialog::Answer& answer) {
+    using Way = ClashDialog::Answer::Way;
+
+    switch (answer.way) {
+        case Way::replace: act(task.from, task.to, talcite::fs::Conflict::overwrite); return;
+        case Way::skip: step(); return;
+        case Way::abort: finish(); return;
+        case Way::both: kept(task, answer.incoming, answer.present); return;
+    }
+}
+
+// Keeps both: the file there first takes its new name when the person gave it one, then the new
+// file comes under its own. Both renames refuse a name that has been taken in the meantime, and the
+// error window says so.
+void Panels::Batch::kept(const Task& task, const std::string& incoming, const std::string& present) {
+    const std::filesystem::path folder = task.to.parent_path();
+    const std::filesystem::path aside = folder / talcite::fs::from_string(incoming);
+
+    if (present == talcite::fs::to_string(task.to.filename())) {
+        act(task.from, aside, talcite::fs::Conflict::fail);
+
+        return;
+    }
+
+    const auto self = shared_from_this();
+
+    panels_.tend(talcite::fs::rename(task.to, folder / talcite::fs::from_string(present), talcite::fs::Conflict::fail)
+                     .here()
+                     .then([self, task, aside] {
+                         if (self->over_) return;
+
+                         // The old file has its new name now, so Retry aims at the new file's.
+                         self->current_.to = aside;
+
+                         self->act(task.from, aside, talcite::fs::Conflict::fail);
+                     })
+                     .recover([self, task](const std::exception& why) {
+                         if (self->over_) return;
+
+                         self->troubled(task.to, why.what());
                      }),
                  {});
 }
 
 // Runs one operation as a single promise together with its continuation, which the meter holds. In
 // talcite, cancelling the tail reaches the source, so the operation need not be held separately,
-// and a cancelled one runs none of the continuation. A job that is over touches the meter no more:
-// by then it may belong to the next job in the queue. Whatever the ending, the folder the step wrote
-// to is read again once the operation has really stopped (`Revisit`).
+// and a cancelled one runs none of the continuation. A job that is over runs nothing and touches
+// the meter no more: by then it may belong to the next job in the queue. Whatever the ending, the
+// folder the step wrote to is read again once the operation has really stopped (`Revisit`).
 void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, talcite::fs::Conflict how) {
+    if (over_) return;
+
     const auto self = shared_from_this();
 
     talcite::Promise<void> what = action_ == Action::erase ? talcite::fs::erase(from)
@@ -387,8 +674,6 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 
                           self->meter_->now.reset();
 
-                          ++self->at_;
-
                           self->step();
                       })
                       .recover([self, from](const std::exception& why) {
@@ -401,59 +686,11 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
                       .finally(Revisit{panels_.life_, &panels_, touched});
 }
 
-// The target already exists. The choices are the ones Midnight Commander offers: what to do with
-// this one and with all of them, or stop. The buttons say what they do (Skip, Overwrite, Skip all,
-// Overwrite all, Abort) and the window states one fact instead of asking two questions, so nobody
-// has to work out that None means skipping the rest. Skip comes first and is the default: unlike in
-// Midnight Commander, Enter pressed out of habit loses nothing. Append, Reget and the choices by date or size
-// are left out: nothing could handle them, and a button that lies is worse than none.
-// Abort ends this job; the jobs waiting behind it go on, and stopping them all is the separate
-// action of the screen (`Panels::halt`).
-void Panels::Batch::clashed(const Looked& looked) {
-    const Lang& said = Lang::instance();
-
-    const std::string text = sided(said.get("clash", "new"), looked.mine) + "\n" +
-                             sided(said.get("clash", "existing"), looked.theirs) + "\n\n" +
-                             said.get("clash", "exists");
-
-    const auto self = shared_from_this();
-    const auto asked = std::make_shared<Question>(said.get(key(action_), "title"), text, true,
-                                                  std::vector<const char*>{"skip", "overwrite", "skipall", "overwriteall", "abort"});
-    const std::weak_ptr<Question> weak = asked;
-
-    asked->keep(asked->on<talcite::ui::CloseEvent>([self, weak](talcite::ui::CloseEvent&) {
-        const auto one = weak.lock();
-
-        // Esc closes the question without an answer, and that is Abort, as in Midnight Commander;
-        // otherwise the job would wait forever and hold up the queue behind it.
-        if (!one || !one->changed()) {
-            self->finish();
-
-            return false;
-        }
-
-        const std::string told = one->value();
-
-        if (told == "overwrite") self->once_ = true;
-        if (told == "skip" || told == "skipall") ++self->at_;
-        if (told == "overwriteall") self->clash_ = Told::always;
-        if (told == "skipall") self->clash_ = Told::never;
-
-        if (told == "abort") self->finish();
-        else self->step();
-
-        return false;
-    }));
-
-    panels_.unbidden(asked);
-}
-
 // The operation failed. As in Midnight Commander, the window offers Ignore, Ignore all, Retry and
-// Abort, and this is the only place where an error halfway does not end the whole job.
+// Abort, and this is the only place where an error halfway does not end the whole job. Retry puts
+// the failed task back at the head of the line.
 void Panels::Batch::troubled(const std::filesystem::path& where, const std::string& why) {
     if (failing_ == Told::always) {
-        ++at_;
-
         step();
 
         return;
@@ -482,7 +719,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
         const std::string told = one->value();
 
         if (told == "ignoreall") self->failing_ = Told::always;
-        if (told == "ignore" || told == "ignoreall") ++self->at_;
+        if (told == "retry") self->tasks_.push_front(self->current_);
 
         if (told == "abort") self->finish();
         else self->step();
@@ -495,10 +732,11 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
 
 // The end of the job, also of an aborted one. The marks stay: an entry that was moved or deleted
 // leaves the panel by itself, and one that was skipped or failed stays marked, so the panel shows
-// what was not done. The source folder is read again: a move changes it, while a step refreshes
-// only the folder it wrote to (`Revisit` with `touched`), so the target already has its refresh and a
-// second one would repeat the same read. The queue hears last, because it may hand the meter to the
-// next job at once.
+// what was not done. Identical files a move skipped are counted in the hint line, since their
+// sources stay where they were and someone would wonder why. The source folder is read again: a
+// move changes it, while a step refreshes only the folder it wrote to (`Revisit` with `touched`),
+// so the target already has its refresh and a second one would repeat the same read. The queue
+// hears last, because it may hand the meter to the next job at once.
 void Panels::Batch::finish() {
     if (over_) return;
 
@@ -507,6 +745,8 @@ void Panels::Batch::finish() {
     weighing_.reset();
 
     if (meter_) meter_->now.reset();
+
+    if (twins_ > 0) panels_.announce(filled(Lang::instance().get("clash", "twins"), {std::to_string(twins_)}));
 
     panels_.revisit(from_);
 

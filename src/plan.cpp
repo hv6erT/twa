@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <fstream>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -28,6 +27,7 @@
 #include "pathtree.hpp"
 #include "probes.hpp"
 #include "serials.hpp"
+#include "twa/clash.hpp"
 #include "twa/match.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
@@ -980,58 +980,6 @@ struct Aimed {
     std::size_t index = 0;
     bool filed = false;
 };
-
-// Whether two files hold the same bytes, as far as a plan can afford to read. The sizes come
-// first, and different sizes settle it. A file up to `whole` is compared in full; a larger one, a
-// film of gigabytes, by `samples` blocks spread evenly from its first byte to its last, the first
-// and the last among them. Two encodings of a film are never of one size to the byte, and a change
-// of tags inside a container shows at its head, so the samples tell a copy from another file, and
-// the plan does not read two films through before it can be shown. A file that cannot be read is
-// not the same as anything.
-bool same_bytes(const stdfs::path& one, const stdfs::path& two) {
-    constexpr std::uintmax_t whole = 64ULL << 20;
-    constexpr std::uintmax_t block = 1ULL << 20;
-    constexpr std::uintmax_t samples = 16;
-
-    std::error_code why;
-
-    const std::uintmax_t size = stdfs::file_size(one, why);
-
-    if (why || stdfs::file_size(two, why) != size || why) return false;
-
-    std::ifstream left{one, std::ios::binary};
-    std::ifstream right{two, std::ios::binary};
-
-    if (!left || !right) return false;
-
-    std::vector<char> mine(block);
-    std::vector<char> theirs(block);
-
-    // Compares `much` bytes at `at` in both files.
-    const auto alike = [&](std::uintmax_t at, std::uintmax_t much) {
-        left.seekg(static_cast<std::streamoff>(at));
-        right.seekg(static_cast<std::streamoff>(at));
-
-        left.read(mine.data(), static_cast<std::streamsize>(much));
-        right.read(theirs.data(), static_cast<std::streamsize>(much));
-
-        return left.gcount() == static_cast<std::streamsize>(much) && right.gcount() == static_cast<std::streamsize>(much) &&
-               std::equal(mine.begin(), mine.begin() + static_cast<std::ptrdiff_t>(much), theirs.begin());
-    };
-
-    // A cancelled plan stops between blocks; its answer no longer matters.
-    if (size <= whole) {
-        for (std::uintmax_t at = 0; at < size; at += block)
-            if (unwanted() || !alike(at, std::min(block, size - at))) return false;
-
-        return true;
-    }
-
-    for (std::uintmax_t at = 0; at < samples; ++at)
-        if (unwanted() || !alike((size - block) * at / (samples - 1), block)) return false;
-
-    return true;
-}
 
 // The smallest video taken for a film when looking for copies. A smaller one is a stub (a file that
 // stands for a disc kept offline, a placeholder), and stubs are alike by design, not copies.

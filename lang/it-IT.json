@@ -365,14 +365,6 @@
       "text": "No",
       "key": "N"
     },
-    "overwrite": {
-      "text": "Sovrascrivi",
-      "key": "v"
-    },
-    "overwriteall": {
-      "text": "Sovrascrivi tutti",
-      "key": "u"
-    },
     "abort": {
       "text": "Interrompi",
       "key": "m"
@@ -400,10 +392,6 @@
     "skip": {
       "text": "Salta",
       "key": "l"
-    },
-    "skipall": {
-      "text": "Salta tutti",
-      "key": "t"
     },
     "version": {
       "text": "Aggiungi accanto",
@@ -490,9 +478,149 @@
     "off": "Deseleziona"
   },
   "clash": {
-    "new": "Nuovo:",
-    "existing": "Esistente:",
-    "exists": "Il file esiste già."
+    "lead": {
+      "file": "La cartella «{}» contiene già un file chiamato «{}».",
+      "folder": "La cartella «{}» contiene già una cartella chiamata «{}»."
+    },
+    "incoming": "NUOVO",
+    "present": "ESISTENTE",
+    "from": "da {}",
+    "in": "in {}",
+    "row": {
+      "verdict": "Verdetto",
+      "content": "Contenuto",
+      "changed": "Modificato",
+      "kind": "Tipo",
+      "size": "Dimensione",
+      "length": "Durata",
+      "picture": "Immagine",
+      "pace": "Bitrate",
+      "sound": "Audio",
+      "subtitles": "Sottotitoli",
+      "format": "Formato",
+      "sampling": "Campionamento",
+      "depth": "Profondità",
+      "channels": "Canali",
+      "tags": "Tag",
+      "cover": "Copertina"
+    },
+    "other": "altri byte",
+    "newer": "più recente",
+    "none": "—",
+    "mono": "mono",
+    "stereo": "stereo",
+    "channels": "{} can.",
+    "bit": "{} bit",
+    "beside": "{} (file accanto)",
+    "more": "+{} altri",
+    "lossless": "senza perdita",
+    "lossy": "con perdita",
+    "same_tags": "gli stessi",
+    "kind": {
+      "file": "file",
+      "folder": "cartella"
+    },
+    "ground": {
+      "against": "{} invece di {}",
+      "depth": "{} bit invece di {} bit",
+      "pace": "{} invece di {}",
+      "lossless_sound": "audio senza perdita",
+      "lossless": "senza perdita invece di {}",
+      "sampling": "{} kHz invece di {} kHz",
+      "channels": "{} invece di {}",
+      "voices": "più tracce audio ({})",
+      "subtitles": "più sottotitoli ({})",
+      "cover": "una copertina"
+    },
+    "verdict": {
+      "identical": "Lo stesso file: i byte coincidono.",
+      "identical_move": "Lo stesso file: i byte coincidono. Saltarlo lascia l’origine al suo posto.",
+      "equal": "Stessa qualità: niente li distingue.",
+      "retagged": "Altre registrazioni: il titolo o l’artista è diverso.",
+      "apart": "Altro materiale: le durate differiscono di {}.",
+      "incoming": "Il nuovo file è migliore: {}.",
+      "present": "Il file esistente è migliore: {}.",
+      "against": "L’altro però ha: {}.",
+      "kinds": "Un file e una cartella: nessuno dei due può sostituire l’altro.",
+      "newer": "Il nuovo file è più recente.",
+      "older": "Il nuovo file è più vecchio.",
+      "larger": "Il nuovo file è più grande.",
+      "smaller": "Il nuovo file è più piccolo.",
+      "newer_larger": "Il nuovo file è più recente e più grande.",
+      "newer_smaller": "Il nuovo file è più recente e più piccolo.",
+      "older_larger": "Il nuovo file è più vecchio e più grande.",
+      "older_smaller": "Il nuovo file è più vecchio e più piccolo.",
+      "alike": "Entrambi hanno la stessa dimensione e la stessa data."
+    },
+    "about": {
+      "replace": "Sostituisci: il file esistente viene eliminato per sempre e il nuovo prende il suo posto.",
+      "replace_library": "Sostituisci: il file esistente va nel cestino della libreria; la voce si può annullare.",
+      "both": "Mantieni entrambi: il nuovo file arriva come «{}»; entrambi i nomi si possono ancora cambiare.",
+      "skip": "Salta: qui non cambia nulla.",
+      "skip_move": "Salta: non cambia nulla e il nuovo file resta dov’è.",
+      "abort": "Interrompi: questo file e il resto del lavoro restano in sospeso.",
+      "final": "Invio è su Salta: {} non si può annullare.",
+      "advised": "Consigliato: {}"
+    },
+    "replace": {
+      "text": "Sostituisci",
+      "key": "S"
+    },
+    "both": {
+      "text": "Mantieni entrambi…",
+      "key": "M"
+    },
+    "skip": {
+      "text": "Salta",
+      "key": "l"
+    },
+    "abort": {
+      "text": "Interrompi",
+      "key": "I"
+    },
+    "keys": {
+      "first": "Tab passa · Invio preme · {} · F1 guida",
+      "abort": "Esc interrompe",
+      "undecided": "Esc lascia senza decisione"
+    },
+    "rest": {
+      "text": "Conflitti successivi:",
+      "ask": "chiedi",
+      "same": "allo stesso modo",
+      "better": "tieni il migliore"
+    },
+    "identical": {
+      "text": "salta gli identici",
+      "key": "d"
+    },
+    "twins": "File identici saltati, le loro origini sono rimaste al loro posto: {}"
+  },
+  "clashnames": {
+    "keep": {
+      "text": "Mantieni entrambi",
+      "key": "M"
+    },
+    "back": {
+      "text": "Indietro",
+      "key": "I"
+    },
+    "incoming": "Nuovo come",
+    "present": "Vecchio come",
+    "free": "Entrambi i nomi sono liberi.",
+    "versions": "Jellyfin, Emby e Plex mostreranno un film in due versioni.",
+    "keys": "Esc in un campo riporta il nome, altrove torna indietro · F1 guida",
+    "flaw": {
+      "incoming": "Nuovo:",
+      "present": "Vecchio:",
+      "empty": "nessun nome.",
+      "unportable": "un nome che Windows non può tenere.",
+      "taken": "il nome è occupato.",
+      "ending": "l’estensione passa da {} a {}.",
+      "extra": "{} lo prenderà per un extra (trailer, sample…), non per il film.",
+      "part": "{} lo prenderà per una parte del film (pt1, cd1…).",
+      "unprefixed": "il nome non comincia con «{}», quindi {} potrebbe non vederci una versione.",
+      "forgetful": "Plex tiene la cronologia sotto il vecchio nome, e un nome nuovo la perde."
+    }
   },
   "edit": {
     "saving": "salvataggio…",
@@ -725,6 +853,7 @@
       "plan": "Finestra del piano",
       "candidates": "Candidati",
       "card": "Scheda",
+      "clash": "Conflitto di nomi",
       "options": "Opzioni"
     },
     "walk": "Spostati tra le voci",
@@ -736,10 +865,14 @@
     "shut": "Chiudi senza modifiche",
     "planned": "  La finestra si apre subito e interroga le fonti in background, al massimo quattro voci alla volta; ciò che attende lo dice, Interrompi lascia il resto non interrogato e Chiedi di nuovo lo interroga più tardi. Nulla diventa certo senza approvazione: una fonte e un nome di file si limitano a proporre. L'esecuzione avviene nella stessa finestra: una barra mostra l'andamento, Interrompi o Esc si ferma dopo la voce corrente e alla fine la finestra dice il risultato e offre Annulla la voce.\n\n  L'elenco ha sezioni. Da approvare: tutto ciò che non è ancora approvato, senza spunta; la riga mostra che cosa si propone che sia la voce e come stanno le cose — dal nome del file, non verificato; un candidato di una fonte con la domanda posta; non interrogato, interrotto; destinazione occupata. Spazio approva ciò che mostra la riga, un clic sulla spunta fa lo stesso; Invio decide altrimenti. Da spostare: approvati in precedenza, ma non dove li mette la struttura, spuntati. Riordinati e approvati: solo un numero, a meno che non sia spuntato Mostra i riordinati; senza spunta, una tale voce perde l'approvazione e torna alla decisione. L'approvazione segue il file, non il suo nome: twa riconosce un file dalla sua dimensione e dagli estremi del contenuto, quindi un file spostato fuori da twa la conserva e uno modificato torna.\n\n  Ogni riga ha un segno prima del nome, lo stesso che mostrano i pannelli nella radice di una libreria: ✓ riordinato e approvato, ● approvato e va al suo posto, ◇ proposto da una fonte, ? attende una decisione (dedotto dal nome, scelta tra candidati, copia, altra versione, dubbio), ! destinazione occupata, · sconosciuto, … in calcolo; un terminale senza Unicode mostra = + * ? ! . ~. Nella radice di una libreria la riga di stato sotto il pannello dice su che cosa si basa il segno, che cosa ne farà Riordina e dove andrebbe la voce.\n\n  → su una voce apre sotto di essa i suoi file, come nella finestra della cronologia: cosa va dove, (nuovo) per ciò che arriva, (nel cestino) per ciò che se ne va; ← li chiude, e Ctrl+→ e Ctrl+← lo fanno per l'intera sezione. Sulla riga di un file il pannello mostra entrambi i percorsi per intero, e Spazio e Invio agiscono sull'intera voce. Mentre una voce viene calcolata, i suoi file lasciano il posto a una sola riga.\n\n  Invio apre i candidati delle fonti con una ricerca di un altro titolo e, sotto, le offerte della finestra: Descrivere a mano… (l'intera scheda, scritta nell'NFO all'esecuzione del piano), Tenere l'ipotesi (l'NFO riceve titolo e anno), Lasciare stare questo file (resta dov'è e non torna), Interrogare di nuovo le fonti e, su una voce riordinata, Ritirare l'approvazione. Una copia di un altro film chiede se va nel cestino; un'altra versione di un film che la libreria ha chiede se va accanto alla vecchia, al suo posto o se si salta. Esc chiude la finestra; dopo una decisione chiede prima.\n\n  Nei pannelli, Comando → Identifica come... decide sulla voce sotto il cursore: la finestra del piano mostra allora solo quella voce, decisa. Una libreria che il programma ha appena creato mostra la sua struttura sotto l'elenco; un'altra struttura ricomincia il riordino.\n\n  Portare dentro una libreria funziona allo stesso modo: ciò che non è approvato attende senza spunta e resta fuori dalla libreria; Spazio approva ciò che mostra la riga e la voce va al suo posto secondo la struttura. Ciò che le fonti riconoscono con alta certezza arriva già spuntato, come se si fosse premuto Spazio; senza spunta resta anch'esso fuori. Invio decide altrimenti, anche per portare dentro la voce con il proprio nome, senza approvazione, perché il riordino chieda più tardi che cos'è (Portarlo dentro così com'è). Già nella libreria: lo stesso file, uguale per dimensione e contenuto, c'è già, quindi non si copia nulla. Altra versione: attende la risposta, come nel riordino. Una cartella che non è un film ma contiene film o serie nelle sue cartelle, a qualsiasi profondità, dà ciascuno come voce a sé sotto la sua riga: →, Invio o un clic sul nome la espande, Spazio o un clic sulla spunta seleziona tutto ciò che contiene. Le cartelle intermedie e il resto del loro contenuto restano; dopo uno spostamento sparisce la cartella che conteneva film o musica ed è rimasta vuota. La musica allo stesso modo, con album e brani sciolti.",
     "candidated": "  L'elenco contiene le proposte delle fonti e, sotto, le altre uscite della finestra; la scheda accanto mostra quella sotto il cursore, con la locandina e tutta la descrizione. I dettagli e la locandina si scaricano solo per la proposta su cui il cursore si ferma, uno alla volta; finché la locandina non arriva, al suo posto c'è la cornice. Il campo Cerca accetta un titolo (con l'anno accanto) o un link: un indirizzo di TMDB, IMDb, TVmaze, Wikidata, AniList o MusicBrainz mostra solo ciò a cui punta, anche da una fonte che l'elenco delle Opzioni lascia fuori; incollare un link cerca subito.",
+    "clashing": "  La finestra si apre quando un file deve andare dove ce n’è già un altro con lo stesso nome. In alto i due file stanno fianco a fianco: un video con immagine, bitrate, tracce audio e sottotitoli, un file audio con formato, campionamento, profondità, canali, tag e copertina, tutto il resto con dimensione e data. Il lato in vantaggio in una riga è evidenziato e segnato con ▲, e il verdetto sotto dice quale file è migliore e perché. Se hanno la stessa dimensione, si confrontano anche i loro byte.\n  Sostituisci elimina per sempre il file esistente, come Esplora risorse di Windows, perciò fuori da una libreria Invio non sta mai su di esso. Mantieni entrambi… apre il secondo passo, Salta lascia i due file come sono e Interrompi chiude il lavoro. La scelta consigliata porta ▲, e la riga sotto il confronto dice che cosa farà la scelta sotto il cursore.\n  Nel secondo passo i due nomi sono campi: quello del nuovo file parte dal nome che gli darebbe Esplora risorse («Film (2).mkv»), il vecchio tiene il suo se non lo cambi. La riga sotto controlla i nomi mentre scrivi, e Mantieni entrambi aspetta finché nulla li blocca. Indietro, o Esc fuori da un campo, torna alle scelte e ricorda quanto scritto; Esc in un campo riporta la sua proposta.\n  Se seguono altre voci, la riga del resto decide i conflitti successivi: chiedi ogni volta, allo stesso modo o tieni il migliore. Il migliore sostituisce solo quando l’altro non è in vantaggio in nulla; altrimenti la finestra chiede. I file identici si saltano senza chiedere finché la casella è spuntata; dopo uno spostamento le loro origini restano al loro posto e la riga dei suggerimenti dice quanti sono. Una cartella su una cartella con lo stesso nome le unisce, come in Esplora risorse, e per ogni conflitto di file al suo interno la finestra chiede a parte.",
     "take": "Scegli il candidato",
     "browse": "Scorrere la descrizione della proposta",
     "aside": "Campo o pulsante successivo",
     "back_aside": "Campo o pulsante precedente",
+    "stops": "Passare tra i pulsanti, i campi e la riga del resto",
+    "press": "Premere il pulsante sotto il cursore",
+    "unclash": "In un campo: torna il suo nome; nei nomi: ritorno alle scelte; altrimenti interruzione",
     "sift": "Ciò che scrivi in Trova mostra le impostazioni corrispondenti di tutte le pagine",
     "flip": "In Trova, la pagina successiva o precedente; altrove la riga successiva o precedente",
     "turn": "Cambiare il valore di una scelta",

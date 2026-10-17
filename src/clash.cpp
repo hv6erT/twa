@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <fstream>
+#include <system_error>
 #include <cstddef>
 #include <set>
 #include <string>
@@ -15,6 +18,7 @@
 #include "probes.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
+#include "unwanted.hpp"
 
 // A clash: a file is to go where another one already stands. Before the person decides, the two are
 // weighed (`judged`): which is better and why, by the measures of their kind. A video is weighed by
@@ -107,11 +111,37 @@ template <typename Value>
     return Side::neither;
 }
 
-// A language as two files can compare it: lower case; none for an unknown one ("und", empty).
-[[nodiscard]] std::string spoken(const std::string& said) {
-    std::string made = lowered(said);
 
-    return made == "und" ? std::string{} : made;
+// The languages by their two letters (ISO 639-1) and by the three of 639-2/B, which Matroska and
+// MP4 write: "pl" and "pol" are one language to a comparison.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 67> two_letters{{
+    {"af", "afr"}, {"ar", "ara"}, {"az", "aze"}, {"be", "bel"}, {"bg", "bul"}, {"bn", "ben"}, {"bo", "tib"}, {"bs", "bos"},
+    {"ca", "cat"}, {"cs", "cze"}, {"cy", "wel"}, {"da", "dan"}, {"de", "ger"}, {"el", "gre"}, {"en", "eng"}, {"eo", "epo"},
+    {"es", "spa"}, {"et", "est"}, {"eu", "baq"}, {"fa", "per"}, {"fi", "fin"}, {"fr", "fre"}, {"ga", "gle"}, {"gl", "glg"},
+    {"he", "heb"}, {"hi", "hin"}, {"hr", "hrv"}, {"hu", "hun"}, {"hy", "arm"}, {"id", "ind"}, {"is", "ice"}, {"it", "ita"},
+    {"ja", "jpn"}, {"ka", "geo"}, {"kk", "kaz"}, {"ko", "kor"}, {"la", "lat"}, {"lb", "ltz"}, {"lt", "lit"}, {"lv", "lav"},
+    {"mk", "mac"}, {"ms", "may"}, {"mt", "mlt"}, {"my", "bur"}, {"nb", "nob"}, {"nl", "dut"}, {"nn", "nno"}, {"no", "nor"},
+    {"pl", "pol"}, {"pt", "por"}, {"ro", "rum"}, {"ru", "rus"}, {"sk", "slo"}, {"sl", "slv"}, {"sq", "alb"}, {"sr", "srp"},
+    {"sv", "swe"}, {"sw", "swa"}, {"ta", "tam"}, {"te", "tel"}, {"th", "tha"}, {"tl", "tgl"}, {"tr", "tur"}, {"uk", "ukr"},
+    {"ur", "urd"}, {"vi", "vie"}, {"zh", "chi"},
+}};
+
+// The terminological codes of 639-2/T, which some writers use, by the bibliographic ones.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 19> terminological{{
+    {"bod", "tib"}, {"ces", "cze"}, {"cym", "wel"}, {"deu", "ger"}, {"ell", "gre"}, {"eus", "baq"}, {"fas", "per"},
+    {"fra", "fre"}, {"hye", "arm"}, {"isl", "ice"}, {"kat", "geo"}, {"mkd", "mac"}, {"msa", "may"}, {"mya", "bur"},
+    {"nld", "dut"}, {"ron", "rum"}, {"slk", "slo"}, {"sqi", "alb"}, {"zho", "chi"},
+}};
+
+// The code of a language when it is one of the tables, by any of its spellings; empty otherwise.
+[[nodiscard]] std::string known_tongue(const std::string& code) {
+    for (const auto& [two, three] : two_letters)
+        if (code == two || code == three) return std::string{three};
+
+    for (const auto& [term, three] : terminological)
+        if (code == term) return std::string{three};
+
+    return {};
 }
 
 // The languages of the voices, each once, without the unknown.
@@ -119,7 +149,7 @@ template <typename Value>
     std::vector<std::string> made;
 
     for (const meta::Stream* voice : voices_of(one))
-        if (std::string language = spoken(voice->language); !language.empty()) made.push_back(std::move(language));
+        if (std::string language = tongue(voice->language); !language.empty()) made.push_back(std::move(language));
 
     return made;
 }
@@ -143,18 +173,15 @@ template <typename Value>
     return {};
 }
 
+// The spellings of the title and of the artist in ID3, Vorbis comments and MP4.
+constexpr std::array<std::string_view, 4> titles{"TIT2", "TITLE", "\xC2\xA9nam", "title"};
+constexpr std::array<std::string_view, 4> artists{"TPE1", "ARTIST", "\xC2\xA9" "ART", "artist"};
+
 // Whether the title or the artist of two sound files differ, when both have it: another recording,
 // not another copy.
 [[nodiscard]] bool retagged(const Look& incoming, const Look& present) {
-    static constexpr std::array<std::string_view, 4> titles{"TIT2", "TITLE", "\xC2\xA9nam", "title"};
-    static constexpr std::array<std::string_view, 4> artists{"TPE1", "ARTIST", "\xC2\xA9" "ART", "artist"};
-
-    for (const std::span<const std::string_view> keys : {std::span<const std::string_view>{titles}, std::span<const std::string_view>{artists}}) {
-        const std::string mine = tag_of(incoming, keys);
-        const std::string theirs = tag_of(present, keys);
-
+    for (const auto& [mine, theirs] : {std::pair{title_of(incoming), title_of(present)}, std::pair{artist_of(incoming), artist_of(present)}})
         if (!mine.empty() && !theirs.empty() && unicode::caseless(mine) != unicode::caseless(theirs)) return true;
-    }
 
     return false;
 }
@@ -272,7 +299,7 @@ std::vector<std::string> subtitles_of(const Look& one) {
     std::vector<std::string> made;
 
     const auto add = [&made](const std::string& said) {
-        const std::string language = spoken(said);
+        const std::string language = tongue(said);
 
         if (!language.empty() && std::find(made.begin(), made.end(), language) == made.end()) made.push_back(language);
     };
@@ -401,11 +428,11 @@ Side ahead(Ground ground, const Look& incoming, const Look& present) {
 // also another title or artist) are apart; otherwise the first ground on which one leads decides,
 // and the verdict keeps every ground it leads on and every ground the other one leads on. No lead
 // is equal quality. Files of other kinds, or of two kinds, have only facts.
-Verdict judged(const Look& incoming, const Look& present, std::optional<bool> same) {
-    Verdict made;
+Weighing judged(const Look& incoming, const Look& present, std::optional<bool> same) {
+    Weighing made;
 
     if (same == true) {
-        made.way = Verdict::Way::identical;
+        made.way = Weighing::Way::identical;
 
         return made;
     }
@@ -421,7 +448,7 @@ Verdict judged(const Look& incoming, const Look& present, std::optional<bool> sa
         const auto gap = std::chrono::duration_cast<std::chrono::seconds>(*one > *two ? *one - *two : *two - *one);
 
         if (gap > (kind == Medium::video ? apart_video : apart_audio)) {
-            made.way = Verdict::Way::apart;
+            made.way = Weighing::Way::apart;
             made.gap = gap;
 
             return made;
@@ -429,7 +456,7 @@ Verdict judged(const Look& incoming, const Look& present, std::optional<bool> sa
     }
 
     if (kind == Medium::audio && retagged(incoming, present)) {
-        made.way = Verdict::Way::apart;
+        made.way = Weighing::Way::apart;
         made.retagged = true;
 
         return made;
@@ -447,7 +474,7 @@ Verdict judged(const Look& incoming, const Look& present, std::optional<bool> sa
         (side == made.side ? made.grounds : made.against).push_back(ground);
     }
 
-    made.way = made.side == Side::neither ? Verdict::Way::equal : Verdict::Way::better;
+    made.way = made.side == Side::neither ? Weighing::Way::equal : Weighing::Way::better;
 
     return made;
 }
@@ -537,6 +564,107 @@ bool blocking(Flaw one) {
         case Flaw::unprefixed:
         case Flaw::forgetful: return false;
     }
+
+    return true;
+}
+
+
+// A language as two files can compare it: the three letters of ISO 639-2/B for a known one in any
+// spelling ("pl", "pol", "pl-PL"), otherwise lower case as written; nothing for an unknown one
+// ("und", empty).
+std::string tongue(std::string_view said) {
+    std::string made = lowered(std::string{said.substr(0, said.find_first_of("-_"))});
+
+    if (made.empty() || made == "und") return {};
+
+    if (std::string known = known_tongue(made); !known.empty()) return known;
+
+    return made;
+}
+
+// The languages of the subtitle files beside the file among the names of its folder: those with
+// the file's stem, a dot and a known language among the words before the extension
+// ("Film.pl.srt", "Film.eng.forced.srt"). A subtitle without a language says nothing here.
+std::vector<std::string> beside_of(const std::filesystem::path& file, std::span<const std::filesystem::path> around) {
+    const std::string stem = unicode::caseless(talcite::fs::to_string(file.stem())) + ".";
+
+    std::vector<std::string> made;
+
+    for (const std::filesystem::path& one : around) {
+        if (media(one) != Media::subtitle) continue;
+
+        const std::string name = unicode::caseless(talcite::fs::to_string(one.stem()));
+
+        if (!name.starts_with(stem)) continue;
+
+        for (const std::string& word : split(name.substr(stem.size()), '.')) {
+            if (word.size() < 2 || word.size() > 3) continue;
+
+            if (std::string known = known_tongue(word); !known.empty()) {
+                if (std::find(made.begin(), made.end(), known) == made.end()) made.push_back(std::move(known));
+
+                break;
+            }
+        }
+    }
+
+    return made;
+}
+
+// The title of a sound file from its tags, or empty.
+std::string title_of(const Look& one) { return tag_of(one, titles); }
+
+// The artist of a sound file from its tags, or empty.
+std::string artist_of(const Look& one) { return tag_of(one, artists); }
+
+// Whether two files hold the same bytes, as far as a clash or a plan can afford to read. The sizes
+// come first, and different sizes settle it. A file up to `whole` is compared in full; a larger
+// one, a film of gigabytes, by `samples` blocks spread evenly from its first byte to its last, the
+// first and the last among them. Two encodings of a film are never of one size to the byte, and a
+// change of tags inside a container shows at its head, so the samples tell a copy from another
+// file, and neither the plan nor the window of a clash reads two films through before it can be
+// shown. A file that cannot be read is not the same as anything.
+bool same_bytes(const std::filesystem::path& one, const std::filesystem::path& two) {
+    constexpr std::uintmax_t whole = 64ULL << 20;
+    constexpr std::uintmax_t block = 1ULL << 20;
+    constexpr std::uintmax_t samples = 16;
+
+    std::error_code why;
+
+    const std::uintmax_t size = std::filesystem::file_size(one, why);
+
+    if (why || std::filesystem::file_size(two, why) != size || why) return false;
+
+    std::ifstream left{one, std::ios::binary};
+    std::ifstream right{two, std::ios::binary};
+
+    if (!left || !right) return false;
+
+    std::vector<char> mine(block);
+    std::vector<char> theirs(block);
+
+    // Compares `much` bytes at `at` in both files.
+    const auto alike = [&](std::uintmax_t at, std::uintmax_t much) {
+        left.seekg(static_cast<std::streamoff>(at));
+        right.seekg(static_cast<std::streamoff>(at));
+
+        left.read(mine.data(), static_cast<std::streamsize>(much));
+        right.read(theirs.data(), static_cast<std::streamsize>(much));
+
+        return left.gcount() == static_cast<std::streamsize>(much) && right.gcount() == static_cast<std::streamsize>(much) &&
+               std::equal(mine.begin(), mine.begin() + static_cast<std::ptrdiff_t>(much), theirs.begin());
+    };
+
+    // A cancelled plan stops between blocks; its answer no longer matters.
+    if (size <= whole) {
+        for (std::uintmax_t at = 0; at < size; at += block)
+            if (unwanted() || !alike(at, std::min(block, size - at))) return false;
+
+        return true;
+    }
+
+    for (std::uintmax_t at = 0; at < samples; ++at)
+        if (unwanted() || !alike((size - block) * at / (samples - 1), block)) return false;
 
     return true;
 }

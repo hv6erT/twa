@@ -136,6 +136,110 @@
         "background": "blue"
       }
     },
+    "twa.clash.head": {
+      "foreground": "yellow",
+      "background": "blue",
+      "bold": true
+    },
+    "twa.clash.whence": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.clash.label": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.clash.value": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.clash.better": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "blue",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "blue",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "blue",
+        "bold": true
+      }
+    },
+    "twa.clash.worse": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.clash.lead": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "blue",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "blue",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "blue",
+        "bold": true
+      }
+    },
+    "twa.clash.said": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.clash.good": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "blue"
+      }
+    },
+    "twa.clash.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "blue"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "blue"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "blue"
+      }
+    },
+    "twa.clash.bad": {
+      "16": {
+        "foreground": "red",
+        "background": "blue",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color167",
+        "background": "blue",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#e5534b",
+        "background": "blue",
+        "bold": true
+      }
+    },
     "twa.setting.label.focus": {
       "foreground": "lightgray",
       "background": "blue",

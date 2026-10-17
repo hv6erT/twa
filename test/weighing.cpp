@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
@@ -134,9 +135,9 @@ TRIAL("Clash: a better picture wins, with all its grounds and the other side's")
                                 subtitle("eng")});
     const Look present = film("Heat (1995).mkv", 8'200'000'000, 170, {picture("h264", 1920, 1080), voice("dts", 6), subtitle("eng")});
 
-    const Verdict made = judged(incoming, present, std::nullopt);
+    const Weighing made = judged(incoming, present, std::nullopt);
 
-    ought(made.way == Verdict::Way::better);
+    ought(made.way == Weighing::Way::better);
     ought(made.side == Side::incoming);
     ought(made.grounds == (std::vector<Ground>{Ground::resolution, Ground::light, Ground::lossless, Ground::channels, Ground::voices,
                                                Ground::subtitles}));
@@ -151,9 +152,9 @@ TRIAL("Clash: a better picture wins, with all its grounds and the other side's")
     polish.told->streams.push_back(voice("ac3", 2, "pol"));
 
     const Look english = film("Heat.1995.2160p.mkv", 24'100'000'000, 170, {picture("hevc", 3840, 2160, 10), voice("truehd", 8)});
-    const Verdict other = judged(english, polish, std::nullopt);
+    const Weighing other = judged(english, polish, std::nullopt);
 
-    ought(other.way == Verdict::Way::better && other.side == Side::incoming);
+    ought(other.way == Weighing::Way::better && other.side == Side::incoming);
     ought(other.against == (std::vector<Ground>{Ground::voices, Ground::subtitles}));
 
     // Subtitles in a file beside count as the film's.
@@ -171,13 +172,13 @@ TRIAL("Clash: a bitrate counts only at the same codec and rung, when clearly hig
         return film("Alien.1979.mkv", size, 117, {picture(std::move(codec), 1920, 1080), voice("dts", 6)});
     };
 
-    const Verdict richer = judged(at(13'000'000'000), at(10'000'000'000), std::nullopt);
+    const Weighing richer = judged(at(13'000'000'000), at(10'000'000'000), std::nullopt);
 
-    ought(richer.way == Verdict::Way::better && richer.side == Side::incoming);
+    ought(richer.way == Weighing::Way::better && richer.side == Side::incoming);
     ought(richer.grounds == std::vector<Ground>{Ground::pace});
 
-    ought(judged(at(10'500'000'000), at(10'000'000'000), std::nullopt).way == Verdict::Way::equal);
-    ought(judged(at(4'000'000'000, "hevc"), at(10'000'000'000), std::nullopt).way == Verdict::Way::equal);
+    ought(judged(at(10'500'000'000), at(10'000'000'000), std::nullopt).way == Weighing::Way::equal);
+    ought(judged(at(4'000'000'000, "hevc"), at(10'000'000'000), std::nullopt).way == Weighing::Way::equal);
     ought(judged(at(10'000'000'000), at(13'000'000'000), std::nullopt).side == Side::present);
 }
 
@@ -187,28 +188,28 @@ TRIAL("Clash: other material, and the same bytes") {
     const Look cut = film("Heat.1995.Directors.Cut.mkv", 26'700'000'000, 188, {picture("hevc", 3840, 2160)});
     const Look theatrical = film("Heat (1995).mkv", 24'100'000'000, 170, {picture("hevc", 3840, 2160)});
 
-    const Verdict apart = judged(cut, theatrical, std::nullopt);
+    const Weighing apart = judged(cut, theatrical, std::nullopt);
 
-    ought(apart.way == Verdict::Way::apart);
+    ought(apart.way == Weighing::Way::apart);
     ought(apart.gap == std::chrono::seconds{18 * 60});
     ought(!apart.retagged);
 
     ought(judged(film("a.mkv", 1, 100.5, {picture("h264", 1920, 1080)}), film("b.mkv", 1, 100, {picture("h264", 1920, 1080)}), std::nullopt).way ==
-          Verdict::Way::equal);
+          Weighing::Way::equal);
 
-    const Verdict live = judged(song("flac", 44100, 16, 900'000, 199, "In the Flesh?", "Pink Floyd"),
+    const Weighing live = judged(song("flac", 44100, 16, 900'000, 199, "In the Flesh?", "Pink Floyd"),
                                 song("flac", 44100, 16, 900'000, 199, "In the Flesh (live)", "Pink Floyd"), std::nullopt);
 
-    ought(live.way == Verdict::Way::apart && live.retagged);
+    ought(live.way == Weighing::Way::apart && live.retagged);
 
     ought(judged(song("mp3", 44100, std::nullopt, 320'000, 199, "In the Flesh?"), song("mp3", 44100, std::nullopt, 320'000, 199, "in the flesh?"),
                  std::nullopt)
-              .way == Verdict::Way::equal);
+              .way == Weighing::Way::equal);
 
     ought(judged(song("mp3", 44100, std::nullopt, 320'000, 199), song("mp3", 44100, std::nullopt, 320'000, 195), std::nullopt).way ==
-          Verdict::Way::apart);
+          Weighing::Way::apart);
 
-    ought(judged(cut, theatrical, true).way == Verdict::Way::identical);
+    ought(judged(cut, theatrical, true).way == Weighing::Way::identical);
 }
 
 // Sound files: lossless before lossy, then the depth and the sampling of two lossless ones, the
@@ -220,15 +221,15 @@ TRIAL("Clash: sound files by losslessness, depth, sampling, bitrate and cover") 
     const Look low = song("mp3", 44100, std::nullopt, 128'000, 199);
     const Look aac = song("aac", 44100, std::nullopt, 256'000, 199);
 
-    const Verdict best = judged(studio, high, std::nullopt);
+    const Weighing best = judged(studio, high, std::nullopt);
 
-    ought(best.way == Verdict::Way::better && best.side == Side::incoming);
+    ought(best.way == Weighing::Way::better && best.side == Side::incoming);
     ought(best.grounds == std::vector<Ground>{Ground::lossless});
 
     ought(judged(studio, disc, std::nullopt).grounds == (std::vector<Ground>{Ground::depth, Ground::sampling}));
     ought(judged(low, high, std::nullopt).side == Side::present);
     ought(judged(low, high, std::nullopt).grounds == std::vector<Ground>{Ground::pace});
-    ought(judged(aac, high, std::nullopt).way == Verdict::Way::equal);
+    ought(judged(aac, high, std::nullopt).way == Weighing::Way::equal);
 
     Look covered = high;
 
@@ -252,15 +253,15 @@ TRIAL("Clash: other files have only facts") {
     old.size = 1'620'000;
     old.changed = std::chrono::sys_seconds{std::chrono::seconds{1'999'700'000}};
 
-    const Verdict made = judged(fresh, old, std::nullopt);
+    const Weighing made = judged(fresh, old, std::nullopt);
 
-    ought(made.way == Verdict::Way::facts);
+    ought(made.way == Weighing::Way::facts);
     ought(medium_of(fresh) == Medium::other);
     ought(ahead(Ground::newer, fresh, old) == Side::incoming);
     ought(ahead(Ground::larger, old, fresh) == Side::present);
     ought(ahead(Ground::newer, fresh, fresh) == Side::neither);
-    ought(judged(fresh, song("mp3", 44100, std::nullopt, 128'000, 10), std::nullopt).way == Verdict::Way::facts);
-    ought(judged(fresh, fresh, true).way == Verdict::Way::identical);
+    ought(judged(fresh, song("mp3", 44100, std::nullopt, 128'000, 10), std::nullopt).way == Weighing::Way::facts);
+    ought(judged(fresh, fresh, true).way == Weighing::Way::identical);
 }
 
 // Beside the old file the new one gets " (2)" before the extension, as Windows Explorer names it,
@@ -327,4 +328,44 @@ TRIAL("Clash: the flaws of a typed name") {
     for (const Flaw one : {Flaw::empty, Flaw::unportable, Flaw::taken, Flaw::extra, Flaw::part}) ought(blocking(one));
 
     for (const Flaw one : {Flaw::ending, Flaw::unprefixed, Flaw::forgetful}) ought(!blocking(one));
+}
+
+// A language in any of its spellings is one language to a comparison: two letters, three of
+// either kind of ISO 639-2, a region after it; an unknown code stays as written, and "und" is none.
+// So "pl" subtitles beside a film and a "pol" track inside another are the same subtitles.
+TRIAL("Clash: languages compare in every spelling") {
+    same(tongue("pl"), std::string{"pol"});
+    same(tongue("POL"), std::string{"pol"});
+    same(tongue("pl-PL"), std::string{"pol"});
+    same(tongue("deu"), std::string{"ger"});
+    same(tongue("de"), std::string{"ger"});
+    same(tongue("zh_CN"), std::string{"chi"});
+    same(tongue("tlh"), std::string{"tlh"});
+    same(tongue("und"), std::string{});
+    same(tongue(""), std::string{});
+
+    Look mine = film("Heat.mkv", 1000, 170, {picture("h264", 1920, 1080), voice("ac3", 6, "eng"), subtitle("pol")});
+    Look theirs = film("Heat.mkv", 1000, 170, {picture("h264", 1920, 1080), voice("ac3", 6, "en")});
+
+    theirs.beside = {"pl"};
+
+    same(ahead(Ground::subtitles, mine, theirs), Side::neither);
+    same(ahead(Ground::voices, mine, theirs), Side::neither);
+}
+
+// The subtitles beside a film are the subtitle files that continue its stem after a dot, by the
+// first word before the extension that names a language; a subtitle of a longer stem or without a
+// language says nothing, and every language counts once.
+TRIAL("Clash: the languages of the subtitles beside a film") {
+    std::vector<std::filesystem::path> around;
+
+    for (const char* name : {"Heat.mkv", "Heat.pl.srt", "heat.ENG.forced.srt", "Heat.forced.de.ass", "Heat.srt", "Heat-2.fr.srt", "Heat.pol.sub",
+                             "Heat.pl.nfo", "Other.it.srt"})
+        around.push_back(talcite::fs::from_string(name));
+
+    const std::vector<std::string> found = beside_of(talcite::fs::from_string("Heat.mkv"), around);
+
+    const std::vector<std::string> wanted{"pol", "eng", "ger"};
+
+    same(found, wanted);
 }

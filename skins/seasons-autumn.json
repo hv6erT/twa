@@ -191,6 +191,124 @@
         "background": "#992005"
       }
     },
+    "twa.clash.head": {
+      "16": {
+        "foreground": "yellow",
+        "background": "red",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#ffff55",
+        "background": "#992005",
+        "bold": true
+      }
+    },
+    "twa.clash.whence": {
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005"
+      }
+    },
+    "twa.clash.label": {
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005"
+      }
+    },
+    "twa.clash.value": {
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005"
+      }
+    },
+    "twa.clash.better": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "red",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "#992005",
+        "bold": true
+      }
+    },
+    "twa.clash.worse": {
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005"
+      }
+    },
+    "twa.clash.lead": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "red",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "#992005",
+        "bold": true
+      }
+    },
+    "twa.clash.said": {
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005"
+      }
+    },
+    "twa.clash.good": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "#992005"
+      }
+    },
+    "twa.clash.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "#992005"
+      }
+    },
+    "twa.clash.bad": {
+      "16": {
+        "foreground": "red",
+        "background": "red",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#e5534b",
+        "background": "#992005",
+        "bold": true
+      }
+    },
     "twa.setting.label.focus": {
       "rgb": {
         "foreground": "#ffffaa",

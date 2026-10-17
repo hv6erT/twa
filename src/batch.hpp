@@ -16,6 +16,8 @@
 #include "talcite/promise.hpp"
 #include "talcite/span.hpp"
 #include "talcite/timer.hpp"
+#include "twa/clashdialog.hpp"
+#include "twa/codecs.hpp"
 #include "twa/panels.hpp"
 
 namespace twa::ui {
@@ -43,19 +45,37 @@ public:
 private:
     enum class Told : std::uint8_t { ask, always, never };
 
-    struct Looked {
-        talcite::fs::Entry mine;
-        talcite::fs::Entry theirs;
-        bool same = false;
+    struct Task {
+        std::filesystem::path from;
+        std::filesystem::path to;
+        std::size_t top = 0;
+        bool sweep = false;
+        bool inner = false;
     };
+
+    struct Facing;
+
+    [[nodiscard]] static talcite::Promise<Facing> looked_at(Task task, codecs::Meta meta);
 
     void weigh();
 
+    void aimed(bool into);
+
     void step();
 
-    void act(std::filesystem::path from, std::filesystem::path to, talcite::fs::Conflict how);
+    void faced(const Task& task, const Facing& facing);
 
-    void clashed(const Looked& looked);
+    void merged(const Task& task, const std::vector<std::filesystem::path>& inside);
+
+    void decided(const Task& task, const Facing& facing);
+
+    void asked(const Task& task, const Facing& facing);
+
+    void answered(const Task& task, const ClashDialog::Answer& answer);
+
+    void kept(const Task& task, const std::string& incoming, const std::string& present);
+
+    void act(std::filesystem::path from, std::filesystem::path to, talcite::fs::Conflict how);
 
     void troubled(const std::filesystem::path& where, const std::string& why);
 
@@ -68,9 +88,12 @@ private:
     std::filesystem::path from_;
     std::filesystem::path to_;
     bool into_ = false;
-    bool once_ = false;
-    std::size_t at_ = 0;
-    Told clash_ = Told::ask;
+    std::deque<Task> tasks_;
+    Task current_;
+    ClashDialog::Answer::Rest rest_ = ClashDialog::Answer::Rest::ask;
+    std::optional<ClashDialog::Answer::Way> repeated_;
+    bool identical_ = true;
+    std::size_t twins_ = 0;
     Told failing_ = Told::ask;
     std::shared_ptr<Meter> meter_;
     std::optional<talcite::Promise<void>> weighing_;
@@ -85,6 +108,7 @@ struct Weight {
 struct Meter {
     std::optional<Operation> doing;
     std::optional<talcite::Promise<void>> now;
+    bool inner = false;
     std::size_t at = 0;
     std::size_t many = 0;
     std::vector<Weight> sums;

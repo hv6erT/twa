@@ -136,6 +136,110 @@
         "background": "black"
       }
     },
+    "twa.clash.head": {
+      "foreground": "brightred",
+      "background": "black",
+      "bold": true
+    },
+    "twa.clash.whence": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.clash.label": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.clash.value": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.clash.better": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "black",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "black",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.clash.worse": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.clash.lead": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "black",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "black",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.clash.said": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.clash.good": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#5cc46f",
+        "background": "black"
+      }
+    },
+    "twa.clash.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "black"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "black"
+      }
+    },
+    "twa.clash.bad": {
+      "16": {
+        "foreground": "red",
+        "background": "black",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color167",
+        "background": "black",
+        "bold": true
+      },
+      "rgb": {
+        "foreground": "#e5534b",
+        "background": "black",
+        "bold": true
+      }
+    },
     "twa.setting.label.focus": {
       "foreground": "lightgray",
       "background": "black",

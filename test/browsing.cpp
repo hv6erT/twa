@@ -37,6 +37,7 @@
 #include "talcite/picture.hpp"
 #include "talcite/pool.hpp"
 #include "talcite/root.hpp"
+#include "talcite/select.hpp"
 #include "talcite/skin.hpp"
 
 #include "batch.hpp"
@@ -1775,10 +1776,17 @@ talcite::ui::Field* fielded(talcite::ui::Node& under) {
     return nullptr;
 }
 
-// Waits for the overwrite question, which comes after a turn of the loop: whether the destination
-// exists is found out on the pool, not on the loop's thread.
+// Waits for the clash window, which comes after a turn of the loop: whether the destination exists
+// is found out on the pool, not on the loop's thread.
 bool clashed(talcite::Loop& loop, twa::ui::Panels& one) {
-    return awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "The file already exists."); });
+    return awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "already has a file named"); });
+}
+
+// Waits for the clash window about the named file.
+bool clashed_over(talcite::Loop& loop, twa::ui::Panels& one, const std::string& name) {
+    return awaited(loop, [&one, name] {
+        return one.modals()->current() != nullptr && anywhere(one.render({{0, 0}, {80, 24}}), "a file named “" + name + "”");
+    });
 }
 
 // The whole content of a file.
@@ -2020,9 +2028,9 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    // a.txt goes over at once; b.txt exists in the target, so the question comes. The question is
-    // the only window: there is none beneath it.
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "The file already exists."); }));
+    // a.txt goes over at once; b.txt exists in the target, so the clash window comes. It is the
+    // only window: there is none beneath it.
+    ought(clashed(loop, one));
     ought(stdfs::exists(where / "cel" / "a.txt"));
 
     // The hint line, one row above the command line, speaks of the second entry of two. The pool
@@ -2108,7 +2116,7 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
 
     ought(clashed(loop, one));
 
-    talcite::ui::Button* overwrite = button(*one.modals()->current(), "Overwrite");
+    talcite::ui::Button* overwrite = button(*one.modals()->current(), "Replace");
 
     ought(overwrite != nullptr && !overwrite->enabled());
 
@@ -2356,9 +2364,11 @@ TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing targ
     ought(stdfs::exists(where / "cel" / "plik.txt"));
     ought(stdfs::exists(where / "plik.txt"));
 
-    // The second time the destination exists: the overwrite question comes instead of a message,
-    // because existence is checked before anything moves. The pool does the check, so the question
-    // appears after a turn of the loop. Esc touches nothing.
+    // The second time the destination exists, and the source has changed meanwhile: the clash
+    // window comes instead of a message, because existence is checked before anything moves. The
+    // pool does the check, so the window appears after a turn of the loop. Esc touches nothing.
+    std::ofstream{where / "plik.txt"} << "abcd";
+
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
     ought(clashed(loop, one));
@@ -2850,7 +2860,7 @@ void twain(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) 
 
 }
 
-TRIAL("Screen: overwriting, Skip skips, Overwrite overwrites one, the rest ask separately") {
+TRIAL("Screen: a clash shows both files, Skip skips, Replace replaces one, the rest ask separately") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -2871,29 +2881,24 @@ TRIAL("Screen: overwriting, Skip skips, Overwrite overwrites one, the rest ask s
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    // The first one: the question with both sizes and the name.
-    ought(clashed(loop, one));
+    // The first one: the window names the folder and the file, and compares both: six bytes for the
+    // new one, seven for the old. One more entry waits, so the window asks about the rest too.
+    ought(clashed_over(loop, one, "a.txt"));
 
     View asked = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(asked, "The file already exists."));
-    ought(anywhere(asked, "New: a.txt"));
-    ought(anywhere(asked, "Existing: a.txt"));
-
-    // The sizes come from the entries the pool brought: six bytes for the new one, seven for the
-    // old.
-    ought(anywhere(asked, "New: a.txt 6"));
-    ought(anywhere(asked, "Existing: a.txt 7"));
+    ought(anywhere(asked, "The folder “cel” already has a file named “a.txt”."));
+    ought(anywhere(asked, "NEW from twa-kolejka"));
+    ought(anywhere(asked, "THERE in cel"));
+    ought(row(asked, "Size      6 B").find("7 B") != std::string::npos);
+    ought(anywhere(asked, "Next clashes:"));
 
     pressed(one, U'S');
 
     // The second one asks separately: Skip applied to one file.
-    ought(awaited(loop, [&one] {
-        return one.modals()->current() != nullptr &&
-               anywhere(one.render({{0, 0}, {80, 24}}), "New: b.txt");
-    }));
+    ought(clashed_over(loop, one, "b.txt"));
 
-    pressed(one, U'v');
+    pressed(one, U'R');
 
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
     ought(awaited(loop, [where] { return inside(where / "cel" / "b.txt") == "nowy b"; }));
@@ -2946,7 +2951,23 @@ TRIAL("Screen: an F5 target that is a link to a folder copies into it") {
 }
 #endif
 
-TRIAL("Screen: Overwrite all overwrites the rest without asking, Skip all skips the rest") {
+namespace {
+
+// The first selection list under the node, or null.
+talcite::ui::Select* selected(talcite::ui::Node& under) {
+    if (auto* mine = dynamic_cast<talcite::ui::Select*>(&under)) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Select* found = selected(*under.children()[at])) return found;
+
+    return nullptr;
+}
+
+}
+
+// "Do the same" in the row of the rest repeats the answer for the clashes after it: Replace
+// replaces the rest without asking, and Skip skips them.
+TRIAL("Screen: doing the same replaces or skips the rest without asking") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -2969,16 +2990,23 @@ TRIAL("Screen: Overwrite all overwrites the rest without asking, Skip all skips 
 
     ought(clashed(loop, one));
 
-    pressed(one, U'l');
+    talcite::ui::Select* rest = selected(*one.modals()->current());
+
+    ought(rest != nullptr);
+
+    rest->which(1);
+
+    pressed(one, U'R');
 
     ought(awaited(loop, [where] {
         return inside(where / "cel" / "a.txt") == "nowy a" &&
                inside(where / "cel" / "b.txt") == "nowy b";
     }));
 
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
     ought(one.modals()->current() == nullptr);
 
-    // Now the other way round: Skip all asks no more and touches nothing.
+    // Now the other way round: Skip for the rest asks no more and touches nothing.
     std::ofstream{where / "a.txt"} << "jeszcze nowszy";
     std::ofstream{where / "b.txt"} << "jeszcze nowszy";
 
@@ -2987,13 +3015,68 @@ TRIAL("Screen: Overwrite all overwrites the rest without asking, Skip all skips 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
     ought(clashed(loop, one));
-    pressed(one, U'k');
+
+    rest = selected(*one.modals()->current());
+
+    ought(rest != nullptr);
+
+    rest->which(1);
+
+    pressed(one, U'S');
 
     ought(awaited(loop, [&one] { return !one.hauling(); }));
 
     same(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
     same(inside(where / "cel" / "b.txt"), std::string{"nowy b"});
     ought(one.modals()->current() == nullptr);
+}
+
+// Keeping the better file decides only on grounds of quality; two text files have none, only
+// facts, so a clash is still asked about. Identical files are asked about too once the person has
+// unticked their box: the better of two identical files is neither.
+TRIAL("Screen: keeping the better asks when nothing tells which is better") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = twinned();
+
+    std::ofstream{where / "cel" / "b.txt"} << "nowy b";
+
+    twain(loop, one, where);
+
+    twa::ui::Filter how;
+
+    how.pattern = "*.txt";
+    one.left()->mark(how, true);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(clashed_over(loop, one, "a.txt"));
+
+    talcite::ui::Select* rest = selected(*one.modals()->current());
+
+    ought(rest != nullptr);
+
+    rest->which(2);
+
+    pressed(one, U'i');
+    pressed(one, U'S');
+
+    ought(clashed_over(loop, one, "b.txt"));
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "The same file: the bytes match."));
+
+    pressed(one, U'S');
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
+    same(inside(where / "cel" / "b.txt"), std::string{"nowy b"});
 }
 
 TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
@@ -3039,8 +3122,8 @@ TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
     same(one.left()->marked().size(), std::size_t{2});
 }
 
-// Overwrite applies to one file: the next one that collides asks again.
-TRIAL("Screen: Overwrite overwrites only one, the next asks again") {
+// Replace applies to one file: the next one that collides asks again.
+TRIAL("Screen: Replace replaces only one, the next asks again") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -3061,13 +3144,11 @@ TRIAL("Screen: Overwrite overwrites only one, the next asks again") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed(loop, one));
+    ought(clashed_over(loop, one, "a.txt"));
 
-    pressed(one, U'v');
+    pressed(one, U'R');
 
-    ought(awaited(loop, [&one] {
-        return one.modals()->current() != nullptr && anywhere(one.render({{0, 0}, {80, 24}}), "New: b.txt");
-    }));
+    ought(clashed_over(loop, one, "b.txt"));
 
     pressed(one, U'S');
 
@@ -3075,6 +3156,239 @@ TRIAL("Screen: Overwrite overwrites only one, the next asks again") {
 
     same(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
     same(inside(where / "cel" / "b.txt"), std::string{"stary b"});
+}
+
+// Identical files are skipped without a question while the window's box says so, which it does
+// from the start: after a move their sources stay where they were, and the hint line counts them.
+TRIAL("Screen: identical files are skipped without asking, and a move counts them") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = twinned();
+
+    std::ofstream{where / "cel" / "a.txt"} << "nowy a";
+    std::ofstream{where / "cel" / "b.txt"} << "nowy b";
+
+    twain(loop, one, where);
+
+    twa::ui::Filter how;
+
+    how.pattern = "*.txt";
+    one.left()->mark(how, true);
+
+    pressed(one, talcite::ui::Code::f6);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Identical files skipped, their sources left in place: 2"); }));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    ought(one.modals()->current() == nullptr);
+    ought(stdfs::exists(where / "a.txt"));
+    ought(stdfs::exists(where / "b.txt"));
+}
+
+// Keep both brings the new file in under the name Explorer would give it, and leaves the old one;
+// with a changed old name, the old one takes it first.
+TRIAL("Screen: Keep both brings the new file in beside, and renames the old one when asked") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = twinned();
+
+    twain(loop, one, where);
+
+    twa::ui::Filter how;
+
+    how.pattern = "*.txt";
+    one.left()->mark(how, true);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(clashed_over(loop, one, "a.txt"));
+
+    pressed(one, U'K');
+
+    talcite::ui::Field* name = fielded(*one.modals()->current());
+
+    ought(name != nullptr);
+    same(name->text(), std::string{"a (2).txt"});
+
+    pressed(one, talcite::ui::Code::enter);
+
+    // b.txt: the old one becomes b-old.txt, and the new one comes under the name proposed for it.
+    ought(clashed_over(loop, one, "b.txt"));
+
+    pressed(one, U'K');
+    pressed(one, talcite::ui::Code::down);
+
+    for (int at = 0; at < 4; ++at) pressed(one, talcite::ui::Code::backspace);
+
+    typed(one, "-old.txt");
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
+    same(inside(where / "cel" / "a (2).txt"), std::string{"nowy a"});
+    same(inside(where / "cel" / "b-old.txt"), std::string{"stary b"});
+    same(inside(where / "cel" / "b (2).txt"), std::string{"nowy b"});
+    ought(!stdfs::exists(where / "cel" / "b.txt"));
+}
+
+namespace {
+
+// A folder dir with x.txt and y.txt beside a folder cel that holds dir with another x.txt; the left
+// panel stands on dir, the right one in cel.
+stdfs::path doubled(talcite::Loop& loop, twa::ui::Panels& one) {
+    const stdfs::path where = nooked("twa-scalanie");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "dir", why);
+    stdfs::create_directories(where / "cel" / "dir", why);
+
+    std::ofstream{where / "dir" / "x.txt"} << "nowy x";
+    std::ofstream{where / "dir" / "y.txt"} << "y";
+    std::ofstream{where / "cel" / "dir" / "x.txt"} << "stary x";
+
+    twain(loop, one, where);
+
+    // Rows: `..`, cel, dir.
+    one.left()->table()->which(2);
+    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"dir"});
+
+    return where;
+}
+
+}
+
+// A folder onto a folder of the same name merges them, as in Explorer: only the file that clashes
+// asks. After a move the source folder goes once it is empty, and stays with what was skipped.
+TRIAL("Screen: a folder onto a folder merges, and only the clashing file asks") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    {
+        twa::ui::Panels one{settings};
+
+        const stdfs::path where = doubled(loop, one);
+
+        pressed(one, talcite::ui::Code::f6);
+        pressed(one, talcite::ui::Code::enter);
+
+        ought(clashed_over(loop, one, "x.txt"));
+
+        pressed(one, U'R');
+
+        ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+        same(inside(where / "cel" / "dir" / "x.txt"), std::string{"nowy x"});
+        same(inside(where / "cel" / "dir" / "y.txt"), std::string{"y"});
+        ought(!stdfs::exists(where / "dir"));
+    }
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = doubled(loop, one);
+
+    pressed(one, talcite::ui::Code::f6);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(clashed_over(loop, one, "x.txt"));
+
+    pressed(one, U'S');
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    same(inside(where / "cel" / "dir" / "x.txt"), std::string{"stary x"});
+    same(inside(where / "cel" / "dir" / "y.txt"), std::string{"y"});
+    same(inside(where / "dir" / "x.txt"), std::string{"nowy x"});
+    ought(!stdfs::exists(where / "dir" / "y.txt"));
+}
+
+// A file onto a folder of the same name cannot replace it: the window offers no Replace, and Skip
+// leaves both.
+TRIAL("Screen: a file onto a folder of its name offers no Replace") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = twinned();
+
+    std::error_code why;
+
+    stdfs::remove(where / "cel" / "a.txt", why);
+    stdfs::create_directory(where / "cel" / "a.txt", why);
+
+    twain(loop, one, where);
+
+    // Rows: `..`, cel, a.txt, b.txt.
+    one.left()->table()->which(2);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "already has a folder named “a.txt”"); }));
+    ought(button(*one.modals()->current(), "Replace") == nullptr);
+
+    pressed(one, U'S');
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    ought(stdfs::is_directory(where / "cel" / "a.txt"));
+}
+
+// F1 in the clash window opens the help at its own chapter: the keys of the window first, then
+// what it compares and what each choice does.
+TRIAL("Screen: F1 in the clash window opens the help at the chapter of the clash") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = twinned();
+
+    twain(loop, one, where);
+
+    // Rows: `..`, cel, a.txt, b.txt.
+    one.left()->table()->which(2);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(clashed(loop, one));
+
+    pressed(one, talcite::ui::Code::f1);
+
+    const View seen = one.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(seen, "Name clash"));
+    ought(anywhere(seen, "Press the button under the cursor"));
+
+    pressed(one, talcite::ui::Code::escape);
+    pressed(one, talcite::ui::Code::escape);
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
 }
 
 // The destination is read again after every file, not only at the end of the queue, so it can be
@@ -3217,7 +3531,7 @@ TRIAL("Screen: copying onto itself does not ask and does not destroy the file") 
     pressed(one, talcite::ui::Code::enter);
 
     // No question about replacing: it is clear at once that this cannot be done.
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "The file already exists."));
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "already has a file named"));
     ought(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
                anywhere(one.render({{0, 0}, {80, 24}}), "onto itself");

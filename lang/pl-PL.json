@@ -365,14 +365,6 @@
       "text": "Nie",
       "key": "N"
     },
-    "overwrite": {
-      "text": "Nadpisz",
-      "key": "z"
-    },
-    "overwriteall": {
-      "text": "Zawsze nadpisz",
-      "key": "w"
-    },
     "abort": {
       "text": "Przerwij",
       "key": "P"
@@ -400,10 +392,6 @@
     "skip": {
       "text": "Pomiń",
       "key": "m"
-    },
-    "skipall": {
-      "text": "Zawsze pomiń",
-      "key": "s"
     },
     "version": {
       "text": "Dodaj obok",
@@ -490,9 +478,149 @@
     "off": "Odznacz"
   },
   "clash": {
-    "new": "Nowy:",
-    "existing": "Istniejący:",
-    "exists": "Plik już istnieje."
+    "lead": {
+      "file": "W folderze „{}” jest już plik „{}”.",
+      "folder": "W folderze „{}” jest już folder „{}”."
+    },
+    "incoming": "NOWY",
+    "present": "OBECNY",
+    "from": "z {}",
+    "in": "w {}",
+    "row": {
+      "verdict": "Werdykt",
+      "content": "Zawartość",
+      "changed": "Zmieniony",
+      "kind": "Rodzaj",
+      "size": "Rozmiar",
+      "length": "Długość",
+      "picture": "Obraz",
+      "pace": "Przepływność",
+      "sound": "Dźwięk",
+      "subtitles": "Napisy",
+      "format": "Format",
+      "sampling": "Próbkowanie",
+      "depth": "Głębia",
+      "channels": "Kanały",
+      "tags": "Tagi",
+      "cover": "Okładka"
+    },
+    "other": "inne bajty",
+    "newer": "nowszy",
+    "none": "—",
+    "mono": "mono",
+    "stereo": "stereo",
+    "channels": "{} kan.",
+    "bit": "{} bit",
+    "beside": "{} (pliki obok)",
+    "more": "+{} więcej",
+    "lossless": "bezstratny",
+    "lossy": "stratny",
+    "same_tags": "te same",
+    "kind": {
+      "file": "plik",
+      "folder": "folder"
+    },
+    "ground": {
+      "against": "{} zamiast {}",
+      "depth": "{} bit zamiast {} bit",
+      "pace": "{} zamiast {}",
+      "lossless_sound": "bezstratny dźwięk",
+      "lossless": "bezstratny zamiast {}",
+      "sampling": "{} kHz zamiast {} kHz",
+      "channels": "{} zamiast {}",
+      "voices": "więcej ścieżek dźwięku ({})",
+      "subtitles": "więcej napisów ({})",
+      "cover": "okładka"
+    },
+    "verdict": {
+      "identical": "Ten sam plik: bajty się zgadzają.",
+      "identical_move": "Ten sam plik: bajty się zgadzają. Pominięcie zostawi źródło na miejscu.",
+      "equal": "Równe jakością: nic ich nie różni.",
+      "retagged": "Inne nagrania: różni się tytuł albo wykonawca.",
+      "apart": "Inny materiał: czas trwania różni się o {}.",
+      "incoming": "Nowy plik jest lepszy: {}.",
+      "present": "Obecny plik jest lepszy: {}.",
+      "against": "Drugi ma jednak: {}.",
+      "kinds": "Plik i folder: żadne nie zastąpi drugiego.",
+      "newer": "Nowy plik jest nowszy.",
+      "older": "Nowy plik jest starszy.",
+      "larger": "Nowy plik jest większy.",
+      "smaller": "Nowy plik jest mniejszy.",
+      "newer_larger": "Nowy plik jest nowszy i większy.",
+      "newer_smaller": "Nowy plik jest nowszy i mniejszy.",
+      "older_larger": "Nowy plik jest starszy i większy.",
+      "older_smaller": "Nowy plik jest starszy i mniejszy.",
+      "alike": "Oba mają ten sam rozmiar i datę."
+    },
+    "about": {
+      "replace": "Zastąp: obecny plik zniknie na dobre, a nowy zajmie jego miejsce.",
+      "replace_library": "Zastąp: obecny plik trafi do kosza biblioteki; wpis da się cofnąć.",
+      "both": "Zachowaj oba: nowy plik przyjdzie jako „{}”; obie nazwy można jeszcze zmienić.",
+      "skip": "Pomiń: nic się tu nie zmieni.",
+      "skip_move": "Pomiń: nic się nie zmieni, a nowy plik zostanie tam, gdzie jest.",
+      "abort": "Przerwij: ten plik i reszta zadania zostają.",
+      "final": "Enter stoi na Pomiń: {} jest nieodwracalne.",
+      "advised": "Zalecane: {}"
+    },
+    "replace": {
+      "text": "Zastąp",
+      "key": "Z"
+    },
+    "both": {
+      "text": "Zachowaj oba…",
+      "key": "o"
+    },
+    "skip": {
+      "text": "Pomiń",
+      "key": "m"
+    },
+    "abort": {
+      "text": "Przerwij",
+      "key": "P"
+    },
+    "keys": {
+      "first": "Tab przechodzi · Enter naciska · {} · F1 pomoc",
+      "abort": "Esc przerywa",
+      "undecided": "Esc zostawia bez decyzji"
+    },
+    "rest": {
+      "text": "Kolejne spory:",
+      "ask": "pytaj",
+      "same": "tak samo",
+      "better": "zostaw lepszy"
+    },
+    "identical": {
+      "text": "pomijaj identyczne",
+      "key": "i"
+    },
+    "twins": "Pominięte identyczne pliki, ich źródła zostały na miejscu: {}"
+  },
+  "clashnames": {
+    "keep": {
+      "text": "Zachowaj oba",
+      "key": "o"
+    },
+    "back": {
+      "text": "Wróć",
+      "key": "W"
+    },
+    "incoming": "Nowy jako",
+    "present": "Stary jako",
+    "free": "Obie nazwy wolne.",
+    "versions": "Jellyfin, Emby i Plex pokażą jeden film w dwóch wersjach.",
+    "keys": "Esc w polu przywraca nazwę, poza nim wraca · F1 pomoc",
+    "flaw": {
+      "incoming": "Nowy:",
+      "present": "Stary:",
+      "empty": "brak nazwy.",
+      "unportable": "nazwa, której Windows nie utrzyma.",
+      "taken": "nazwa zajęta.",
+      "ending": "rozszerzenie zmienia się z {} na {}.",
+      "extra": "{} uzna go za dodatek (zwiastun, próbka…), nie za film.",
+      "part": "{} uzna go za część filmu (pt1, cd1…).",
+      "unprefixed": "nazwa nie zaczyna się od „{}”, więc {} może nie widzieć w niej wersji.",
+      "forgetful": "Plex trzyma historię pod starą nazwą, a nowa nazwa ją gubi."
+    }
   },
   "edit": {
     "saving": "zapisywanie…",
@@ -725,6 +853,7 @@
       "plan": "Okno planu",
       "candidates": "Kandydaci",
       "card": "Karta",
+      "clash": "Spór o nazwę",
       "options": "Opcje"
     },
     "walk": "Przejście między pozycjami",
@@ -736,10 +865,14 @@
     "shut": "Zamknięcie bez zmian",
     "planned": "  Okno otwiera się od razu i pyta źródła w tle, najwyżej o cztery pozycje naraz; co czeka, mówi o tym, Przerwij zostawia resztę niezapytaną, a Zapytaj ponownie pyta o nią później. Nic nie staje się pewne bez zatwierdzenia: źródło i nazwa pliku tylko proponują. Wykonanie działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na koniec okno mówi, jak poszło, i proponuje Cofnij wpis.\n\n  Lista ma sekcje. Do zatwierdzenia: wszystko, co nie jest jeszcze zatwierdzone, niezaznaczone; wiersz pokazuje, czym pozycja ma być, i jak to stoi — z nazwy pliku, niesprawdzone; kandydat źródła z pytaniem, które padło; nie zapytano, przerwane; miejsce zajęte. Spacja zatwierdza to, co pokazuje wiersz, klik w znacznik robi to samo; Enter rozstrzyga inaczej. Do przeniesienia: zatwierdzone wcześniej, ale nie tam, gdzie każe układ, zaznaczone. Uporządkowane i zatwierdzone: tylko liczba, chyba że zaznaczono Pokaż uporządkowane; odznaczona taka pozycja traci zatwierdzenie i wraca do decyzji. Zatwierdzenie idzie za plikiem, nie za nazwą: twa poznaje plik po rozmiarze i końcach zawartości, więc plik przeniesiony poza twa je zachowuje, a zmieniony wraca.\n\n  Każdy wiersz ma przed nazwą znak, ten sam, który pokazują panele w korzeniu biblioteki: ✓ uporządkowane i zatwierdzone, ● zatwierdzone i trafi na swoje miejsce, ◇ proponowane przez źródło, ? czeka na decyzję (zgadnięte z nazwy, wybór spośród kandydatów, kopia, inna wersja, wątpliwość), ! miejsce zajęte, · nieznane, … liczenie; terminal bez Unicode pokazuje = + * ? ! . ~. W korzeniu biblioteki wiersz stanu pod panelem mówi, na czym znak się opiera, co zrobi z tym Uporządkuj i dokąd pozycja by trafiła.\n\n  → na pozycji rozwija pod nią jej pliki, jak w oknie historii: co dokąd idzie, (nowy) przy tym, co przybywa, (do kosza) przy tym, co znika; ← je zwija, a Ctrl+→ i Ctrl+← robią to dla całej sekcji. Na wierszu pliku panel podaje obie ścieżki w całości, a Spacja i Enter działają na całą pozycję. Gdy pozycja jest liczona, jej pliki ustępują jednemu wierszowi.\n\n  Enter otwiera kandydatów ze źródeł z wyszukiwaniem innego tytułu, a pod nimi oferty okna: Opisz ręcznie… (cała karta, zapisana do NFO przy wykonaniu planu), Zostaw zgadnięte (NFO dostaje tytuł i rok), Nie ruszaj tego pliku (zostaje na miejscu i nie wraca), Zapytaj źródła ponownie, a na pozycji uporządkowanej Cofnij zatwierdzenie. Kopia innego filmu pyta, czy trafi do kosza; inna wersja filmu, który biblioteka ma, pyta, czy stanie obok starej, w jej miejsce, czy ją pominąć. Esc zamyka okno; po decyzji najpierw pyta.\n\n  W panelach Polecenie → Rozpoznaj jako... rozstrzyga o pozycji pod kursorem: okno planu pokazuje wtedy tylko tę pozycję, rozstrzygniętą. Biblioteka, którą program właśnie założył, pokazuje pod listą swój układ; inny układ zaczyna porządkowanie od nowa.\n\n  Wrzucanie do biblioteki działa tak samo: to, co niezatwierdzone, czeka niezaznaczone i zostaje poza biblioteką; Spacja zatwierdza to, co pokazuje wiersz, i pozycja trafia na swoje miejsce według układu. To, co źródła rozpoznały z wysoką pewnością, przychodzi zaznaczone, jakby Spacja już padła; odznaczone też zostaje poza biblioteką. Enter rozstrzyga inaczej, także wtedy, gdy pozycja ma wejść pod własną nazwą, bez zatwierdzenia, a porządkowanie ma zapytać o nią później (Wnieś tak, jak jest). Już w bibliotece: ten sam plik, równy rozmiarem i zawartością, już tam jest, więc nic nie jest kopiowane. Inna wersja: czeka na odpowiedź, jak przy porządkowaniu. Katalog, który nie jest jednym filmem, tylko trzyma filmy albo seriale w swoich katalogach, na dowolnej głębokości, daje każdy z nich jako osobną pozycję pod swoim wierszem: →, Enter albo klik w nazwę go rozwija, Spacja albo klik w znacznik zaznacza wszystko, co trzyma. Katalogi po drodze i reszta tego, co w nich leży, zostają; po przeniesieniu znika katalog, który trzymał filmy albo muzykę i opustoszał. Muzyka tak samo, z albumami i luźnymi utworami.",
     "candidated": "  Lista ma propozycje źródeł, a pod nimi inne wyjścia okna; karta obok pokazuje tę pod kursorem, z plakatem i całym opisem. Szczegóły i plakat pobierają się tylko dla propozycji, na której kursor się zatrzymał, po jednym; zanim plakat przyjdzie, w jego miejscu stoi ramka. Pole Szukaj przyjmuje tytuł (z rokiem obok) albo link: adres TMDB, IMDb, TVmaze, Wikidata, AniList lub MusicBrainz pokazuje tylko to, na co wskazuje, także ze źródła, którego nie ma na liście w Opcjach; wklejenie linku szuka od razu.",
+    "clashing": "  Okno otwiera się, gdy plik ma trafić tam, gdzie jest już inny o tej samej nazwie. U góry stoją oba pliki obok siebie: wideo z obrazem, przepływnością, ścieżkami dźwięku i napisami, plik dźwiękowy z formatem, próbkowaniem, głębią, kanałami, tagami i okładką, wszystko inne z rozmiarem i datą. Strona, która w wierszu prowadzi, jest podświetlona i oznaczona ▲, a werdykt pod spodem mówi, który plik jest lepszy i czemu. Gdy oba mają jeden rozmiar, porównywane są też ich bajty.\n  Zastąp usuwa obecny plik na dobre, jak w Eksploratorze Windows, więc poza biblioteką Enter nigdy na nim nie stoi. Zachowaj oba… otwiera drugi krok, Pomiń zostawia oba pliki bez zmian, a Przerwij kończy zadanie. Zalecany wybór ma ▲, a wiersz pod porównaniem mówi, co zrobi wybór pod kursorem.\n  W drugim kroku obie nazwy są polami: nowy plik zaczyna od nazwy, jaką dałby mu Eksplorator („Film (2).mkv”), stary zachowuje swoją, chyba że ją zmienisz. Wiersz pod nimi sprawdza nazwy w trakcie pisania, a Zachowaj oba czeka, aż nic ich nie blokuje. Wróć albo Esc poza polem wraca do wyborów i pamięta, co wpisano; Esc w polu przywraca jego propozycję.\n  Gdy idą kolejne pozycje, wiersz reszty rozstrzyga spory po tym: pytaj za każdym razem, tak samo albo zostaw lepszy. Lepszy zastępuje tylko wtedy, gdy drugi w niczym nie prowadzi; inaczej okno pyta. Identyczne pliki są pomijane bez pytania, dopóki to pole jest zaznaczone; po przeniesieniu ich źródła zostają na miejscu, a wiersz podpowiedzi mówi, ile ich było. Folder na folder o tej samej nazwie łączy je, jak w Eksploratorze, a o każdy spór plików w środku okno pyta osobno.",
     "take": "Wybór kandydata",
     "browse": "Przewinięcie opisu propozycji",
     "aside": "Następne pole albo przycisk",
     "back_aside": "Poprzednie pole albo przycisk",
+    "stops": "Przejście między przyciskami, polami i wierszem reszty",
+    "press": "Naciśnięcie przycisku pod kursorem",
+    "unclash": "W polu: jego nazwa wraca; w nazwach: powrót do wyborów; poza tym przerwanie",
     "sift": "Wpisane w polu Szukaj pokazuje pasujące ustawienia ze wszystkich stron",
     "flip": "W polu Szukaj następna albo poprzednia strona, gdzie indziej następny albo poprzedni wiersz",
     "turn": "Zmiana wartości wyboru",

@@ -363,14 +363,6 @@
       "text": "Nein",
       "key": "N"
     },
-    "overwrite": {
-      "text": "Überschreiben",
-      "key": "c"
-    },
-    "overwriteall": {
-      "text": "Alle überschreiben",
-      "key": "e"
-    },
     "abort": {
       "text": "Abbruch",
       "key": "b"
@@ -398,10 +390,6 @@
     "skip": {
       "text": "Überspringen",
       "key": "p"
-    },
-    "skipall": {
-      "text": "Alle überspringen",
-      "key": "l"
     },
     "version": {
       "text": "Daneben hinzufügen",
@@ -485,9 +473,149 @@
     "off": "Abwählen"
   },
   "clash": {
-    "new": "Neu:",
-    "existing": "Vorhanden:",
-    "exists": "Die Datei existiert bereits."
+    "lead": {
+      "file": "Im Ordner „{}“ gibt es bereits eine Datei „{}“.",
+      "folder": "Im Ordner „{}“ gibt es bereits einen Ordner „{}“."
+    },
+    "incoming": "NEU",
+    "present": "VORHANDEN",
+    "from": "aus {}",
+    "in": "in {}",
+    "row": {
+      "verdict": "Urteil",
+      "content": "Inhalt",
+      "changed": "Geändert",
+      "kind": "Art",
+      "size": "Größe",
+      "length": "Länge",
+      "picture": "Bild",
+      "pace": "Bitrate",
+      "sound": "Ton",
+      "subtitles": "Untertitel",
+      "format": "Format",
+      "sampling": "Abtastrate",
+      "depth": "Bittiefe",
+      "channels": "Kanäle",
+      "tags": "Tags",
+      "cover": "Cover"
+    },
+    "other": "andere Bytes",
+    "newer": "neuer",
+    "none": "—",
+    "mono": "Mono",
+    "stereo": "Stereo",
+    "channels": "{} Kan.",
+    "bit": "{} Bit",
+    "beside": "{} (Dateien daneben)",
+    "more": "+{} weitere",
+    "lossless": "verlustfrei",
+    "lossy": "verlustbehaftet",
+    "same_tags": "dieselben",
+    "kind": {
+      "file": "Datei",
+      "folder": "Ordner"
+    },
+    "ground": {
+      "against": "{} statt {}",
+      "depth": "{} Bit statt {} Bit",
+      "pace": "{} statt {}",
+      "lossless_sound": "verlustfreier Ton",
+      "lossless": "verlustfrei statt {}",
+      "sampling": "{} kHz statt {} kHz",
+      "channels": "{} statt {}",
+      "voices": "mehr Tonspuren ({})",
+      "subtitles": "mehr Untertitel ({})",
+      "cover": "ein Cover"
+    },
+    "verdict": {
+      "identical": "Dieselbe Datei: Die Bytes stimmen überein.",
+      "identical_move": "Dieselbe Datei: Die Bytes stimmen überein. Überspringen lässt die Quelle an ihrem Platz.",
+      "equal": "Gleiche Qualität: Nichts unterscheidet sie.",
+      "retagged": "Andere Aufnahmen: Titel oder Interpret weichen ab.",
+      "apart": "Anderes Material: Die Laufzeiten weichen um {} ab.",
+      "incoming": "Die neue Datei ist besser: {}.",
+      "present": "Die vorhandene Datei ist besser: {}.",
+      "against": "Die andere hat allerdings: {}.",
+      "kinds": "Eine Datei und ein Ordner: Keins kann das andere ersetzen.",
+      "newer": "Die neue Datei ist neuer.",
+      "older": "Die neue Datei ist älter.",
+      "larger": "Die neue Datei ist größer.",
+      "smaller": "Die neue Datei ist kleiner.",
+      "newer_larger": "Die neue Datei ist neuer und größer.",
+      "newer_smaller": "Die neue Datei ist neuer und kleiner.",
+      "older_larger": "Die neue Datei ist älter und größer.",
+      "older_smaller": "Die neue Datei ist älter und kleiner.",
+      "alike": "Beide haben dieselbe Größe und dasselbe Datum."
+    },
+    "about": {
+      "replace": "Ersetzen: Die vorhandene Datei wird endgültig gelöscht, die neue nimmt ihren Platz ein.",
+      "replace_library": "Ersetzen: Die vorhandene Datei kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
+      "both": "Beide behalten: Die neue Datei kommt als „{}“; beide Namen lassen sich noch ändern.",
+      "skip": "Überspringen: Hier ändert sich nichts.",
+      "skip_move": "Überspringen: Nichts ändert sich, und die neue Datei bleibt, wo sie ist.",
+      "abort": "Abbruch: Diese Datei und der Rest des Auftrags bleiben liegen.",
+      "final": "Enter steht auf Überspringen: {} lässt sich nicht rückgängig machen.",
+      "advised": "Empfohlen: {}"
+    },
+    "replace": {
+      "text": "Ersetzen",
+      "key": "E"
+    },
+    "both": {
+      "text": "Beide behalten…",
+      "key": "B"
+    },
+    "skip": {
+      "text": "Überspringen",
+      "key": "p"
+    },
+    "abort": {
+      "text": "Abbruch",
+      "key": "A"
+    },
+    "keys": {
+      "first": "Tab wechselt · Enter drückt · {} · F1 Hilfe",
+      "abort": "Esc bricht ab",
+      "undecided": "Esc lässt es offen"
+    },
+    "rest": {
+      "text": "Nächste Konflikte:",
+      "ask": "fragen",
+      "same": "genauso",
+      "better": "bessere behalten"
+    },
+    "identical": {
+      "text": "identische überspringen",
+      "key": "i"
+    },
+    "twins": "Identische Dateien übersprungen, ihre Quellen blieben an ihrem Platz: {}"
+  },
+  "clashnames": {
+    "keep": {
+      "text": "Beide behalten",
+      "key": "B"
+    },
+    "back": {
+      "text": "Zurück",
+      "key": "Z"
+    },
+    "incoming": "Neu als",
+    "present": "Alt als",
+    "free": "Beide Namen sind frei.",
+    "versions": "Jellyfin, Emby und Plex zeigen einen Film in zwei Versionen.",
+    "keys": "Esc im Feld holt den Namen zurück, sonst geht es zurück · F1 Hilfe",
+    "flaw": {
+      "incoming": "Neu:",
+      "present": "Alt:",
+      "empty": "kein Name.",
+      "unportable": "ein Name, den Windows nicht halten kann.",
+      "taken": "der Name ist vergeben.",
+      "ending": "die Endung ändert sich von {} zu {}.",
+      "extra": "{} hält sie für ein Extra (Trailer, Sample…), nicht für den Film.",
+      "part": "{} hält sie für einen Teil des Films (pt1, cd1…).",
+      "unprefixed": "der Name beginnt nicht mit „{}“, daher erkennt {} darin vielleicht keine Version.",
+      "forgetful": "Plex führt die Historie unter dem alten Namen, ein neuer Name verliert sie."
+    }
   },
   "edit": {
     "saving": "speichern…",
@@ -719,6 +847,7 @@
       "plan": "Planfenster",
       "candidates": "Kandidaten",
       "card": "Karte",
+      "clash": "Namenskonflikt",
       "options": "Optionen"
     },
     "walk": "Zwischen Einträgen bewegen",
@@ -730,10 +859,14 @@
     "shut": "Ohne Änderungen schließen",
     "planned": "  Das Fenster öffnet sich sofort und fragt die Quellen im Hintergrund, höchstens vier Einträge auf einmal; was wartet, sagt es, Abbruch lässt den Rest ungefragt, und Erneut fragen fragt ihn später. Nichts wird ohne Bestätigung sicher: eine Quelle und ein Dateiname schlagen nur vor. Ausführen läuft im selben Fenster: ein Balken zeigt den Lauf, Abbruch oder Esc hält nach dem aktuellen Eintrag an, und am Ende sagt das Fenster das Ergebnis und bietet Eintrag rückgängig an.\n\n  Die Liste hat Abschnitte. Zu bestätigen: alles, was noch nicht bestätigt ist, nicht angehakt; die Zeile zeigt, was der Eintrag sein soll und wie das steht — aus dem Dateinamen, ungeprüft; ein Kandidat einer Quelle mit der gestellten Frage; nicht gefragt, abgebrochen; Ziel belegt. Leertaste bestätigt, was die Zeile zeigt, ein Klick auf den Haken ebenso; Enter entscheidet anders. Zu verschieben: früher bestätigt, aber nicht dort, wo der Aufbau ihn hinstellt, angehakt. Aufgeräumt und bestätigt: nur eine Zahl, außer Aufgeräumte zeigen ist angehakt; nicht angehakt verliert so ein Eintrag die Bestätigung und kommt zur Entscheidung zurück. Eine Bestätigung folgt der Datei, nicht ihrem Namen: twa erkennt eine Datei an ihrer Größe und den Enden ihres Inhalts, darum behält eine außerhalb von twa verschobene Datei sie, und eine veränderte kommt zurück.\n\n  Jede Zeile hat vor dem Namen ein Zeichen, dasselbe, das die Panels im Stamm einer Bibliothek zeigen: ✓ aufgeräumt und bestätigt, ● bestätigt und kommt an seinen Platz, ◇ von einer Quelle vorgeschlagen, ? wartet auf eine Entscheidung (aus dem Namen geraten, Wahl unter Kandidaten, Kopie, andere Version, Zweifel), ! Ziel belegt, · unbekannt, … wird berechnet; ein Terminal ohne Unicode zeigt = + * ? ! . ~. Im Stamm einer Bibliothek sagt die Statuszeile unter dem Panel, worauf das Zeichen beruht, was Aufräumen damit tut und wohin der Eintrag käme.\n\n  → auf einem Eintrag klappt darunter seine Dateien auf, wie im Verlaufsfenster: was wohin geht, (neu) bei dem, was hinzukommt, (in den Papierkorb) bei dem, was geht; ← klappt sie zu, und Strg+→ und Strg+← tun das für den ganzen Abschnitt. Auf der Zeile einer Datei zeigt der Bereich darunter beide Pfade ganz, und Leertaste und Enter wirken auf den ganzen Eintrag. Solange ein Eintrag berechnet wird, weichen seine Dateien einer einzigen Zeile.\n\n  Enter öffnet die Kandidaten der Quellen mit einer Suche nach einem anderen Titel und darunter die Angebote des Fensters: Von Hand beschreiben… (die ganze Karte, beim Ausführen in die NFO geschrieben), Vermutung behalten (die NFO bekommt Titel und Jahr), Diese Datei in Ruhe lassen (sie bleibt, wo sie ist, und kommt nicht zurück), Die Quellen erneut fragen und bei einem aufgeräumten Eintrag Bestätigung zurücknehmen. Eine Kopie eines anderen Films fragt, ob sie in den Papierkorb geht; eine andere Version eines Films der Bibliothek fragt, ob sie neben die alte kommt, an ihre Stelle oder übersprungen wird. Esc schließt das Fenster; nach einer Entscheidung fragt es zuerst.\n\n  Im Panel entscheidet Befehl → Erkennen als... über den Eintrag unter dem Cursor: das Planfenster zeigt dann nur diesen Eintrag, entschieden. Eine Bibliothek, die das Programm gerade angelegt hat, zeigt unter der Liste ihren Aufbau; ein anderer Aufbau beginnt das Aufräumen von vorn.\n\n  Das Hereinbringen in eine Bibliothek geht genauso: Was nicht bestätigt ist, wartet ohne Häkchen und bleibt außerhalb der Bibliothek; Leertaste bestätigt, was die Zeile zeigt, und der Eintrag kommt an seinen Platz nach dem Aufbau. Was die Quellen mit hoher Sicherheit erkennen, kommt schon mit Häkchen, als wäre die Leertaste gedrückt; ohne Häkchen bleibt es ebenfalls draußen. Enter entscheidet anders, auch wenn der Eintrag unter seinem eigenen Namen und unbestätigt hereinkommen soll, damit das Aufräumen später nach ihm fragt (Unverändert hereinbringen). Schon in der Bibliothek: dieselbe Datei, gleich in Größe und Inhalt, steht schon dort, also wird nichts kopiert. Andere Version: sie wartet auf die Antwort, wie beim Aufräumen. Ein Ordner, der nicht ein Film ist, sondern in seinen Ordnern Filme oder Serien enthält, in beliebiger Tiefe, liefert jeden davon als eigenen Eintrag unter seiner Zeile: →, Enter oder ein Klick auf den Namen klappt ihn auf, die Leertaste oder ein Klick auf den Haken hakt alles an, was er enthält. Die Ordner dazwischen und alles andere darin bleiben; nach dem Verschieben verschwindet ein Ordner, der Filme oder Musik enthielt und leer geworden ist. Musik genauso, mit Alben und einzelnen Titeln.",
     "candidated": "  Die Liste enthält die Vorschläge der Quellen und darunter die anderen Wege des Fensters; die Karte daneben zeigt den Vorschlag unter dem Cursor, mit Poster und der ganzen Beschreibung. Details und Poster werden nur für den Vorschlag geholt, auf dem der Cursor stehen bleibt, einer nach dem anderen; bis das Poster kommt, steht sein Rahmen an seiner Stelle. Das Suchfeld nimmt einen Titel (mit dem Jahr daneben) oder einen Link: Eine Adresse von TMDB, IMDb, TVmaze, Wikidata, AniList oder MusicBrainz zeigt nur, worauf sie zeigt, auch aus einer Quelle, die die Liste in den Optionen auslässt; ein eingefügter Link sucht sofort.",
+    "clashing": "  Das Fenster öffnet sich, wenn eine Datei dorthin soll, wo schon eine andere mit demselben Namen liegt. Oben stehen beide Dateien nebeneinander: ein Video mit Bild, Bitrate, Tonspuren und Untertiteln, eine Tondatei mit Format, Abtastrate, Bittiefe, Kanälen, Tags und Cover, alles andere mit Größe und Datum. Die Seite, die in einer Zeile vorn liegt, ist hervorgehoben und mit ▲ markiert, und das Urteil darunter sagt, welche Datei besser ist und warum. Sind beide gleich groß, werden auch ihre Bytes verglichen.\n  Ersetzen löscht die vorhandene Datei endgültig, wie im Windows-Explorer, daher steht Enter außerhalb einer Bibliothek nie darauf. Beide behalten… öffnet den zweiten Schritt, Überspringen lässt beide Dateien, wie sie sind, und Abbruch beendet den Auftrag. Die empfohlene Wahl trägt ▲, und die Zeile unter dem Vergleich sagt, was die Wahl unter dem Cursor tun wird.\n  Im zweiten Schritt sind beide Namen Felder: Die neue Datei beginnt mit dem Namen, den der Explorer ihr gäbe („Film (2).mkv“), die alte behält ihren, solange Sie ihn nicht ändern. Die Zeile darunter prüft die Namen beim Tippen, und Beide behalten wartet, bis sie nichts mehr blockiert. Zurück oder Esc außerhalb eines Feldes kehrt zur Auswahl zurück und behält das Getippte; Esc im Feld holt seinen Vorschlag zurück.\n  Folgen weitere Einträge, entscheidet die Zeile für den Rest die Konflikte danach: jedes Mal fragen, genauso, oder die bessere behalten. Die bessere ersetzt nur, wenn die andere in nichts vorn liegt; sonst fragt das Fenster. Identische Dateien werden ohne Frage übersprungen, solange das Kästchen angekreuzt ist; nach dem Verschieben bleiben ihre Quellen liegen, und die Hinweiszeile nennt ihre Zahl. Ein Ordner auf einen gleichnamigen Ordner führt beide zusammen, wie im Explorer, und nach jedem Konflikt von Dateien darin fragt das Fenster einzeln.",
     "take": "Den Kandidaten wählen",
     "browse": "Die Beschreibung des Vorschlags blättern",
     "aside": "Nächstes Feld oder nächste Schaltfläche",
     "back_aside": "Voriges Feld oder vorige Schaltfläche",
+    "stops": "Zwischen Schaltflächen, Feldern und der Zeile für den Rest wechseln",
+    "press": "Die Schaltfläche unter dem Cursor drücken",
+    "unclash": "Im Feld: sein Name zurück; bei den Namen: zurück zur Auswahl; sonst Abbruch",
     "sift": "In „Suchen“ getippt, zeigt die passenden Einstellungen aller Seiten",
     "flip": "In „Suchen“ die nächste oder vorige Seite, sonst die nächste oder vorige Zeile",
     "turn": "Wert einer Auswahl ändern",

@@ -211,6 +211,28 @@ inline constexpr const char* mono = R"json({
     "twa.candidates.sure.medium": {},
     "twa.candidates.sure.low": {},
     "twa.candidates.sure.minimal": {},
+    "twa.clash.head": {
+      "bold": true
+    },
+    "twa.clash.better": {
+      "bold": true
+    },
+    "twa.clash.lead": {
+      "bold": true
+    },
+    "twa.clash.warning": {
+      "bold": true
+    },
+    "twa.clash.whence": {},
+    "twa.clash.label": {},
+    "twa.clash.value": {},
+    "twa.clash.worse": {},
+    "twa.clash.said": {},
+    "twa.clash.good": {},
+    "twa.clash.bad": {
+      "bold": true,
+      "under": true
+    },
     "twa.table": {},
     "twa.table.head": {
       "bold": true
@@ -337,6 +359,10 @@ inline constexpr const char* mono = R"json({
     "twa.confidence.dot.empty": {
       "ascii": ".",
       "unicode": "○"
+    },
+    "twa.clash.lead": {
+      "ascii": "^",
+      "unicode": "▲"
     },
     "twa.line.thin.upper.left": {
       "ascii": "+",

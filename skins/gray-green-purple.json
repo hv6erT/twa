@@ -191,6 +191,124 @@
         "background": "gray22"
       }
     },
+    "twa.clash.head": {
+      "16": {
+        "foreground": "magenta",
+        "background": "white",
+        "bold": true
+      },
+      "256": {
+        "foreground": "rgb303",
+        "background": "gray22",
+        "bold": true
+      }
+    },
+    "twa.clash.whence": {
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      },
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      }
+    },
+    "twa.clash.label": {
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      },
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      }
+    },
+    "twa.clash.value": {
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      },
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      }
+    },
+    "twa.clash.better": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "white",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "gray22",
+        "bold": true
+      }
+    },
+    "twa.clash.worse": {
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      },
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      }
+    },
+    "twa.clash.lead": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "white",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "gray22",
+        "bold": true
+      }
+    },
+    "twa.clash.said": {
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      },
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      }
+    },
+    "twa.clash.good": {
+      "16": {
+        "foreground": "brightgreen",
+        "background": "white"
+      },
+      "256": {
+        "foreground": "color77",
+        "background": "gray22"
+      }
+    },
+    "twa.clash.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "white"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "gray22"
+      }
+    },
+    "twa.clash.bad": {
+      "16": {
+        "foreground": "red",
+        "background": "white",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color167",
+        "background": "gray22",
+        "bold": true
+      }
+    },
     "twa.setting.label.focus": {
       "256": {
         "foreground": "rgb000",

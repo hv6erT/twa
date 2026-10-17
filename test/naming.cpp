@@ -1228,6 +1228,7 @@ TRIAL("Loop: the sources do not touch the disk directly, except the listed files
         {"steps.cpp", "a step looks at its place and names a refusal only on the pool; writes go through talcite::fs"},
         {"undo.cpp", "the undo plan reads the disk only on the pool and writes nothing"},
         {"approvals.cpp", "prints, the ledger and its cache read the disk only on the pool; writes go through Rewrite"},
+        {"clash.cpp", "comparing the bytes of two files in a clash runs only on the pool and writes nothing"},
     };
 
     constexpr std::string_view touching[] = {

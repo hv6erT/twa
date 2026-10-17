@@ -90,8 +90,8 @@ constexpr std::array<Mixed, 28> panel{{{"Tab", {{}, "other"}},
 
 constexpr std::array<Said, 4> menus{{{"← →", "sides"}, {"↓", "drop"}, {"a-z", "letter"}, {"Esc", "close"}}};
 
-// Chapters for dialogs: F1 in the plan, candidates, card and options dialogs opens help right at
-// that dialog's chapter. The keys are the ones the dialog really takes, as above.
+// Chapters for dialogs: F1 in the plan, candidates, card, clash and options dialogs opens help
+// right at that dialog's chapter. The keys are the ones the dialog really takes, as above.
 constexpr std::array<Said, 7> planned{{{"↑ ↓", "walk"},
                                        {"PgUp PgDn", "leaf"},
                                        {"Ctrl+↑ ↓", "leap"},
@@ -108,6 +108,8 @@ constexpr std::array<Said, 6> chosen{{{"↑ ↓", "walk"},
                                       {"Esc", "shut"}}};
 
 constexpr std::array<Said, 3> carded{{{"Tab", "aside"}, {"Shift+Tab", "back_aside"}, {"Esc", "shut"}}};
+
+constexpr std::array<Said, 4> clashed{{{"↑ ↓ Tab", "stops"}, {"Enter", "press"}, {"a-z", "letter"}, {"Esc", "unclash"}}};
 
 constexpr std::array<Said, 8> optioned{{{"a-z", "sift"},
                                         {"↑ ↓", "flip"},
@@ -390,9 +392,10 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
     const std::vector<Line> plan = lined(planned);
     const std::vector<Line> candidates = lined(chosen);
     const std::vector<Line> card = lined(carded);
+    const std::vector<Line> clash = lined(clashed);
     const std::vector<Line> options = lined(optioned);
 
-    const int column = widest({keys, panels, bar, plan, candidates, card, options});
+    const int column = widest({keys, panels, bar, plan, candidates, card, clash, options});
 
     std::string made;
     Text text;
@@ -402,7 +405,7 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
     listed(made, said, said.get("help", "menus"), bar, column, wide);
 
     for (const auto& [chapter, lines] : {std::pair{"plan", &plan}, std::pair{"candidates", &candidates},
-                                        std::pair{"card", &card}, std::pair{"options", &options}}) {
+                                        std::pair{"card", &card}, std::pair{"clash", &clash}, std::pair{"options", &options}}) {
         text.chapters.emplace_back(chapter, lines_in(made));
 
         listed(made, said, said.get("help", "chapter", chapter), *lines, column, wide);
@@ -419,6 +422,13 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
         // the links the search field takes.
         if (std::string_view{chapter} == "candidates") {
             paragraphs(made, said.get("help", "candidated"), wide);
+            made += '\n';
+        }
+
+        // The clash chapter ends with what the window compares, what each choice does where, the
+        // second step with the names, and what the rest row decides for the clashes that follow.
+        if (std::string_view{chapter} == "clash") {
+            paragraphs(made, said.get("help", "clashing"), wide);
             made += '\n';
         }
     }

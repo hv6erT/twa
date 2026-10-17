@@ -21,6 +21,7 @@ struct Look {
     std::chrono::sys_seconds changed{};
     std::optional<talcite::meta::Description> told;
     std::vector<std::string> beside;
+    bool folder = false;
 };
 
 enum class Medium : std::uint8_t { video, audio, other };
@@ -42,7 +43,7 @@ enum class Ground : std::uint8_t {
     larger
 };
 
-struct Verdict {
+struct Weighing {
     enum class Way : std::uint8_t { identical, better, equal, apart, facts };
 
     Way way = Way::facts;
@@ -67,11 +68,21 @@ struct Verdict {
 
 [[nodiscard]] bool lossless(std::string_view codec);
 
+[[nodiscard]] std::string tongue(std::string_view said);
+
+[[nodiscard]] std::vector<std::string> beside_of(const std::filesystem::path& file, std::span<const std::filesystem::path> around);
+
+[[nodiscard]] std::string title_of(const Look& one);
+
+[[nodiscard]] std::string artist_of(const Look& one);
+
+[[nodiscard]] bool same_bytes(const std::filesystem::path& one, const std::filesystem::path& two);
+
 [[nodiscard]] std::optional<std::string> rung(const talcite::meta::Stream& picture);
 
 [[nodiscard]] Side ahead(Ground ground, const Look& incoming, const Look& present);
 
-[[nodiscard]] Verdict judged(const Look& incoming, const Look& present, std::optional<bool> same);
+[[nodiscard]] Weighing judged(const Look& incoming, const Look& present, std::optional<bool> same);
 
 [[nodiscard]] std::string numbered_aside(std::string_view name, std::span<const std::string> taken);
 

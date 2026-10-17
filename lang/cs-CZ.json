@@ -365,14 +365,6 @@
       "text": "Ne",
       "key": "N"
     },
-    "overwrite": {
-      "text": "Přepsat",
-      "key": "t"
-    },
-    "overwriteall": {
-      "text": "Přepsat vše",
-      "key": "v"
-    },
     "abort": {
       "text": "Přerušit",
       "key": "P"
@@ -400,10 +392,6 @@
     "skip": {
       "text": "Přeskočit",
       "key": "k"
-    },
-    "skipall": {
-      "text": "Přeskočit vše",
-      "key": "e"
     },
     "version": {
       "text": "Přidat vedle",
@@ -490,9 +478,149 @@
     "off": "Zrušit výběr"
   },
   "clash": {
-    "new": "Nový:",
-    "existing": "Stávající:",
-    "exists": "Soubor již existuje."
+    "lead": {
+      "file": "Ve složce „{}“ už je soubor „{}“.",
+      "folder": "Ve složce „{}“ už je složka „{}“."
+    },
+    "incoming": "NOVÝ",
+    "present": "STÁVAJÍCÍ",
+    "from": "z {}",
+    "in": "v {}",
+    "row": {
+      "verdict": "Verdikt",
+      "content": "Obsah",
+      "changed": "Změněno",
+      "kind": "Druh",
+      "size": "Velikost",
+      "length": "Délka",
+      "picture": "Obraz",
+      "pace": "Datový tok",
+      "sound": "Zvuk",
+      "subtitles": "Titulky",
+      "format": "Formát",
+      "sampling": "Vzorkování",
+      "depth": "Bitová hloubka",
+      "channels": "Kanály",
+      "tags": "Štítky",
+      "cover": "Obal"
+    },
+    "other": "jiné bajty",
+    "newer": "novější",
+    "none": "—",
+    "mono": "mono",
+    "stereo": "stereo",
+    "channels": "{} kan.",
+    "bit": "{} bitů",
+    "beside": "{} (soubory vedle)",
+    "more": "+{} další",
+    "lossless": "bezeztrátový",
+    "lossy": "ztrátový",
+    "same_tags": "stejné",
+    "kind": {
+      "file": "soubor",
+      "folder": "složka"
+    },
+    "ground": {
+      "against": "{} místo {}",
+      "depth": "{} bitů místo {} bitů",
+      "pace": "{} místo {}",
+      "lossless_sound": "bezeztrátový zvuk",
+      "lossless": "bezeztrátový místo {}",
+      "sampling": "{} kHz místo {} kHz",
+      "channels": "{} místo {}",
+      "voices": "více zvukových stop ({})",
+      "subtitles": "více titulků ({})",
+      "cover": "obal"
+    },
+    "verdict": {
+      "identical": "Tentýž soubor: bajty se shodují.",
+      "identical_move": "Tentýž soubor: bajty se shodují. Přeskočení nechá zdroj na místě.",
+      "equal": "Stejná kvalita: nic je neodlišuje.",
+      "retagged": "Jiné nahrávky: liší se název nebo interpret.",
+      "apart": "Jiný materiál: délka se liší o {}.",
+      "incoming": "Nový soubor je lepší: {}.",
+      "present": "Stávající soubor je lepší: {}.",
+      "against": "Druhý má však: {}.",
+      "kinds": "Soubor a složka: ani jedno nemůže nahradit druhé.",
+      "newer": "Nový soubor je novější.",
+      "older": "Nový soubor je starší.",
+      "larger": "Nový soubor je větší.",
+      "smaller": "Nový soubor je menší.",
+      "newer_larger": "Nový soubor je novější a větší.",
+      "newer_smaller": "Nový soubor je novější a menší.",
+      "older_larger": "Nový soubor je starší a větší.",
+      "older_smaller": "Nový soubor je starší a menší.",
+      "alike": "Oba mají stejnou velikost i datum."
+    },
+    "about": {
+      "replace": "Nahradit: stávající soubor nadobro zmizí a nový zaujme jeho místo.",
+      "replace_library": "Nahradit: stávající soubor půjde do koše knihovny; záznam lze vrátit.",
+      "both": "Ponechat oba: nový soubor přijde jako „{}“; obě jména lze ještě změnit.",
+      "skip": "Přeskočit: nic se tu nezmění.",
+      "skip_move": "Přeskočit: nic se nezmění a nový soubor zůstane, kde je.",
+      "abort": "Přerušit: tento soubor i zbytek úlohy zůstanou.",
+      "final": "Enter stojí na Přeskočit: {} nelze vrátit.",
+      "advised": "Doporučeno: {}"
+    },
+    "replace": {
+      "text": "Nahradit",
+      "key": "N"
+    },
+    "both": {
+      "text": "Ponechat oba…",
+      "key": "o"
+    },
+    "skip": {
+      "text": "Přeskočit",
+      "key": "k"
+    },
+    "abort": {
+      "text": "Přerušit",
+      "key": "P"
+    },
+    "keys": {
+      "first": "Tab přechází · Enter stiskne · {} · F1 nápověda",
+      "abort": "Esc přeruší",
+      "undecided": "Esc nechá bez rozhodnutí"
+    },
+    "rest": {
+      "text": "Další spory:",
+      "ask": "ptát se",
+      "same": "stejně",
+      "better": "nechat lepší"
+    },
+    "identical": {
+      "text": "přeskakovat totožné",
+      "key": "t"
+    },
+    "twins": "Přeskočené totožné soubory, jejich zdroje zůstaly na místě: {}"
+  },
+  "clashnames": {
+    "keep": {
+      "text": "Ponechat oba",
+      "key": "o"
+    },
+    "back": {
+      "text": "Zpět",
+      "key": "Z"
+    },
+    "incoming": "Nový jako",
+    "present": "Starý jako",
+    "free": "Obě jména jsou volná.",
+    "versions": "Jellyfin, Emby a Plex ukážou jeden film ve dvou verzích.",
+    "keys": "Esc v poli vrátí jméno, jinde se vrací · F1 nápověda",
+    "flaw": {
+      "incoming": "Nový:",
+      "present": "Starý:",
+      "empty": "chybí jméno.",
+      "unportable": "jméno, které Windows neudrží.",
+      "taken": "jméno je obsazené.",
+      "ending": "přípona se mění z {} na {}.",
+      "extra": "{} ho bude mít za doplněk (upoutávku, ukázku…), ne za film.",
+      "part": "{} ho bude mít za část filmu (pt1, cd1…).",
+      "unprefixed": "jméno nezačíná „{}“, takže {} v něm verzi nemusí poznat.",
+      "forgetful": "Plex drží historii pod starým jménem a nové jméno ji ztratí."
+    }
   },
   "edit": {
     "saving": "ukládání…",
@@ -725,6 +853,7 @@
       "plan": "Okno plánu",
       "candidates": "Kandidáti",
       "card": "Karta",
+      "clash": "Spor o jméno",
       "options": "Nastavení"
     },
     "walk": "Pohyb mezi položkami",
@@ -736,10 +865,14 @@
     "shut": "Zavření beze změn",
     "planned": "  Okno se otevře hned a ptá se zdrojů na pozadí, nejvýš na čtyři položky naráz; co čeká, říká to, Přerušit nechá zbytek nedotázaný a Zeptat se znovu se na něj zeptá později. Nic se nestane jistým bez schválení: zdroj a název souboru jen navrhují. Provedení běží ve stejném okně: pruh ukazuje průběh, Přerušit nebo Esc zastaví po aktuální položce a na konci okno řekne výsledek a nabídne Vrátit záznam.\n\n  Seznam má oddíly. Ke schválení: vše, co ještě není schválené, neoznačené; řádek ukazuje, čím má položka být a jak to stojí — z názvu souboru, neověřeno; kandidát zdroje s dotazem, který padl; nedotázáno, přerušeno; cíl obsazen. Mezerník schválí to, co ukazuje řádek, klik na značku udělá totéž; Enter rozhodne jinak. K přesunu: schválené dříve, ale ne tam, kam patří podle rozvržení, označené. Uspořádané a schválené: jen počet, pokud není označeno Zobrazit uspořádané; odznačená taková položka ztratí schválení a vrátí se k rozhodnutí. Schválení jde za souborem, ne za názvem: twa pozná soubor podle velikosti a konců obsahu, takže soubor přesunutý mimo twa je zachová a změněný se vrátí.\n\n  Každý řádek má před názvem značku, stejnou, jakou ukazují panely v kořeni knihovny: ✓ uspořádané a schválené, ● schválené a půjde na své místo, ◇ navržené zdrojem, ? čeká na rozhodnutí (odhad z názvu, výběr z kandidátů, kopie, jiná verze, pochybnost), ! cíl obsazen, · neznámé, … počítá se; terminál bez Unicode ukazuje = + * ? ! . ~. V kořeni knihovny řádek stavu pod panelem říká, o co se značka opírá, co s tím udělá Uspořádat a kam by položka šla.\n\n  → na položce pod ní rozbalí její soubory, jako v okně historie: co kam jde, (nový) u toho, co přibude, (do koše) u toho, co zmizí; ← je sbalí a Ctrl+→ a Ctrl+← to udělají pro celý oddíl. Na řádku souboru ukáže panel obě cesty celé a mezerník i Enter působí na celou položku. Dokud se položka počítá, její soubory ustoupí jedinému řádku.\n\n  Enter otevře kandidáty zdrojů s hledáním jiného názvu a pod nimi nabídky okna: Popsat ručně… (celá karta, zapsaná do NFO při provedení plánu), Ponechat odhad (NFO dostane název a rok), Tento soubor nechat být (zůstane na místě a nevrátí se), Zeptat se zdrojů znovu a u uspořádané položky Zrušit schválení. Kopie jiného filmu se zeptá, zda půjde do koše; jiná verze filmu, který knihovna má, se zeptá, zda přijde vedle staré, na její místo, nebo se přeskočí. Esc zavře okno; po rozhodnutí se nejdřív zeptá.\n\n  V panelech Příkaz → Rozpoznat jako... rozhodne o položce pod kurzorem: okno plánu pak ukáže jen tu jednu položku, rozhodnutou. Knihovna, kterou program právě založil, ukazuje pod seznamem své rozvržení; jiné rozvržení začne uspořádání znovu.\n\n  Vkládání do knihovny funguje stejně: co není schváleno, čeká neoznačené a zůstane mimo knihovnu; mezerník schválí to, co ukazuje řádek, a položka přijde na své místo podle rozvržení. Co zdroje rozpoznaly s vysokou jistotou, přijde už označené, jako by byl stisknut mezerník; po odznačení také zůstane mimo knihovnu. Enter rozhodne jinak, také když má položka vejít pod vlastním názvem, bez schválení, a uspořádání se na ni má zeptat později (Vnést tak, jak je). Už v knihovně: tentýž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje. Jiná verze: čeká na odpověď jako při uspořádání. Složka, která není jedním filmem, ale má ve svých složkách filmy nebo seriály, v libovolné hloubce, dá každý z nich jako samostatnou položku pod svým řádkem: →, Enter nebo klik na název ji rozbalí, mezerník nebo klik na značku označí vše, co obsahuje. Složky po cestě a zbytek toho, co v nich leží, zůstanou; po přesunu zmizí složka, která obsahovala filmy nebo hudbu a zůstala prázdná. Hudba stejně, s alby a samostatnými skladbami.",
     "candidated": "  Seznam obsahuje návrhy zdrojů a pod nimi další možnosti okna; karta vedle ukazuje návrh pod kurzorem, s plakátem a celým popisem. Podrobnosti a plakát se stahují jen pro návrh, na kterém se kurzor zastavil, po jednom; než plakát dorazí, stojí na jeho místě rámeček. Pole Hledat přijímá název (s rokem vedle) nebo odkaz: adresa TMDB, IMDb, TVmaze, Wikidata, AniList nebo MusicBrainz ukáže jen to, na co ukazuje, i ze zdroje, který seznam v Nastavení vynechává; vložení odkazu hledá hned.",
+    "clashing": "  Okno se otevře, když má soubor přijít tam, kde už je jiný se stejným jménem. Nahoře stojí oba soubory vedle sebe: video s obrazem, datovým tokem, zvukovými stopami a titulky, zvukový soubor s formátem, vzorkováním, hloubkou, kanály, štítky a obalem, cokoli jiného s velikostí a datem. Strana, která v řádku vede, je zvýrazněná a označená ▲, a verdikt pod tím říká, který soubor je lepší a proč. Mají-li oba stejnou velikost, porovnají se i jejich bajty.\n  Nahradit stávající soubor nadobro smaže, jako Průzkumník Windows, a proto mimo knihovnu na něm Enter nikdy nestojí. Ponechat oba… otevře druhý krok, Přeskočit nechá oba soubory, jak jsou, a Přerušit ukončí úlohu. Doporučená volba má ▲ a řádek pod porovnáním říká, co udělá volba pod kurzorem.\n  Ve druhém kroku jsou obě jména poli: nový soubor začíná jménem, jaké by mu dal Průzkumník („Film (2).mkv“), starý si nechá svoje, pokud ho nezměníte. Řádek pod nimi jména kontroluje během psaní a Ponechat oba čeká, dokud jim nic nebrání. Zpět nebo Esc mimo pole se vrátí k volbám a zapsané si pamatuje; Esc v poli vrátí jeho návrh.\n  Následují-li další položky, řádek zbytku rozhodne spory po tomto: ptát se pokaždé, stejně, nebo nechat lepší. Lepší nahradí jen tehdy, když druhý v ničem nevede; jinak se okno zeptá. Totožné soubory se přeskakují bez ptaní, dokud je to pole zaškrtnuté; po přesunu jejich zdroje zůstanou na místě a řádek nápovědy řekne kolik. Složka na složku stejného jména se spojí, jako v Průzkumníku, a na každý spor souborů uvnitř se okno zeptá zvlášť.",
     "take": "Výběr kandidáta",
     "browse": "Posun popisu návrhu",
     "aside": "Další pole nebo tlačítko",
     "back_aside": "Předchozí pole nebo tlačítko",
+    "stops": "Přechod mezi tlačítky, poli a řádkem zbytku",
+    "press": "Stisk tlačítka pod kurzorem",
+    "unclash": "V poli: jeho jméno zpět; ve jménech: zpět k volbám; jinak přerušení",
     "sift": "Text v poli Hledat ukáže odpovídající nastavení ze všech stránek",
     "flip": "V poli Hledat další nebo předchozí stránka, jinde další nebo předchozí řádek",
     "turn": "Změna hodnoty výběru",
