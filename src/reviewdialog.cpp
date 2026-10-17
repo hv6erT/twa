@@ -317,28 +317,34 @@ struct ReviewDialog::Held {
     // count unless shown, undoing's tidy ones always; under an unfolded item its files, or one line
     // for them while the item is being computed. The items a drop found in a folder of things stand
     // under that folder's own line, at the place of its first item, and only while it is unfolded.
+    // Each line carries its place in the list with everything unfolded (`ListLine::order`): the
+    // section, the place of the item or folder in it, the item's place in its folder, and the
+    // line's place under its item; so two lists laid at different times can be told apart line by
+    // line (`relined`).
     void lined() {
         lines.clear();
         rows.clear();
         holders.clear();
 
-        for (const Section section : sections) {
+        for (std::size_t rank = 0; rank < sections.size(); ++rank) {
+            const Section section = sections[rank];
             const std::vector<std::size_t>& these = review.items(section);
 
             if (these.empty()) continue;
 
-            lines.push_back(ListLine{section, 0});
+            lines.push_back(ListLine{.heading = section, .order = {rank, 0, 0, 0}});
 
             if (section == Section::tidy && (!review.choosing() || !shown)) continue;
 
-            const auto itemed = [this](std::size_t item) {
+            const auto itemed = [this, rank](std::size_t item, std::size_t slot, std::size_t held) {
                 rows.emplace(item, lines.size());
-                lines.push_back(ListLine{std::nullopt, item, std::nullopt, false, kept_in[item]});
+                lines.push_back(ListLine{.item = item, .container = kept_in[item], .order = {rank, slot, held, 0}});
 
                 if (!unfolded.contains(item)) return;
 
                 if (review.pending(item)) {
-                    lines.push_back(ListLine{std::nullopt, item, std::nullopt, true, kept_in[item]});
+                    lines.push_back(
+                        ListLine{.item = item, .computing = true, .container = kept_in[item], .order = {rank, slot, held, 1}});
 
                     return;
                 }
@@ -346,14 +352,16 @@ struct ReviewDialog::Held {
                 const std::size_t many = files_of(review, item).size();
 
                 for (std::size_t file = 0; file < many; ++file)
-                    lines.push_back(ListLine{std::nullopt, item, file, false, kept_in[item]});
+                    lines.push_back(
+                        ListLine{.item = item, .file = file, .container = kept_in[item], .order = {rank, slot, held, 2 + file}});
             };
 
-            for (const std::size_t item : these) {
+            for (std::size_t at = 0; at < these.size(); ++at) {
+                const std::size_t item = these[at];
                 const std::optional<std::size_t> folder = kept_in[item];
 
                 if (!folder) {
-                    itemed(item);
+                    itemed(item, at + 1, 0);
 
                     continue;
                 }
@@ -361,11 +369,13 @@ struct ReviewDialog::Held {
                 if (holders.contains({section, *folder})) continue;
 
                 holders.emplace(std::pair{section, *folder}, lines.size());
-                lines.push_back(ListLine{std::nullopt, item, std::nullopt, false, folder, true});
+                lines.push_back(ListLine{.item = item, .container = folder, .folder = true, .order = {rank, at + 1, 0, 0}});
 
                 if (!opened.contains({section, *folder})) continue;
 
-                for (const std::size_t one : inside(section, *folder)) itemed(one);
+                const std::vector<std::size_t> held = inside(section, *folder);
+
+                for (std::size_t one = 0; one < held.size(); ++one) itemed(held[one], at + 1, one + 1);
             }
         }
     }
@@ -430,18 +440,16 @@ struct ReviewDialog::Held {
         else table->which(item_after(0).value_or(0));
     }
 
-    // A folder of things unfolded or folded in its section; the cursor stays on the folder's line.
-    // The items under it come and go, so the list is laid anew.
+    // A folder of things unfolded or folded in its section, the list keeping its place on the
+    // screen (`relined`); the cursor stays on the folder's line, or goes to it from an item that
+    // folds under it.
     void opened_as(std::pair<Section, std::size_t> holder, bool open) {
         if (open == opened.contains(holder)) return;
 
         if (open) opened.insert(holder);
         else opened.erase(holder);
 
-        laid(std::nullopt);
-
-        if (const auto found = holders.find(holder); found != holders.end()) table->which(found->second);
-
+        relined();
         told();
     }
 
@@ -465,45 +473,60 @@ struct ReviewDialog::Held {
         refreshed();
     }
 
-    // Follows the lines under the unfolded items when they change: an item being computed shows one
-    // line for its files, a computed one its files anew, and an item folded or unfolded loses or gets
-    // them. The table keeps the rows that stay (`changed`, from the bottom up, so that the rows above
-    // keep their numbers), and the cursor stays on its line, or goes to the line's item when the line
-    // is gone. Only the lines under items change, so the items stand in the same order before and
-    // after.
+    // Follows the list when lines come and go: an item being computed shows one line for its files,
+    // a computed one its files anew, an item folded or unfolded loses or gets them, and so does a
+    // folder of things its items. Both lists stand in the order of the list with everything
+    // unfolded (`ListLine::order`), so walking them side by side tells each run of lines gone and
+    // lines come. The table keeps the rows that stay (`changed`, from the bottom up, so that the
+    // rows above keep their numbers), and so the list keeps its place on the screen. The cursor
+    // stays on its line, or goes to the row of its item when the line is gone: the item's own, or
+    // that of the folder that folded over it.
     void relined() {
         const std::vector<ListLine> before = lines;
         const std::optional<ListLine> was = line_here();
 
         lined();
 
-        // Each item's row and how many lines stand under it.
         struct Run {
-            std::size_t item = 0;
-            std::size_t row = 0;
-            std::size_t under = 0;
+            std::size_t at = 0;
+            std::size_t gone = 0;
+            std::size_t came = 0;
         };
 
-        const auto runs = [](const std::vector<ListLine>& all) {
-            std::vector<Run> made;
+        std::vector<Run> runs;
 
-            for (std::size_t at = 0; at < all.size(); ++at) {
-                if (all[at].heading) continue;
+        for (std::size_t old = 0, now = 0; old < before.size() || now < lines.size();) {
+            if (old < before.size() && now < lines.size() && before[old] == lines[now]) {
+                ++old;
+                ++now;
 
-                if (!all[at].file && !all[at].computing) made.push_back(Run{all[at].item, at, 0});
-                else if (!made.empty()) ++made.back().under;
+                continue;
             }
 
-            return made;
-        };
+            Run run{old};
 
-        const std::vector<Run> old = runs(before);
-        const std::vector<Run> now = runs(lines);
+            while ((old < before.size() || now < lines.size()) &&
+                   !(old < before.size() && now < lines.size() && before[old] == lines[now])) {
+                const bool out = now == lines.size() || (old < before.size() && before[old].order <= lines[now].order);
+                const bool in = old == before.size() || (now < lines.size() && lines[now].order <= before[old].order);
 
-        for (std::size_t at = old.size(); at-- > 0;)
-            if (at < now.size() && old[at].under != now[at].under) table->changed(old[at].row + 1, old[at].under, now[at].under);
+                if (out) {
+                    ++run.gone;
+                    ++old;
+                }
 
-        if (was && (was->file || was->computing)) {
+                if (in) {
+                    ++run.came;
+                    ++now;
+                }
+            }
+
+            runs.push_back(run);
+        }
+
+        for (std::size_t at = runs.size(); at-- > 0;) table->changed(runs[at].at, runs[at].gone, runs[at].came);
+
+        if (was) {
             const auto same = std::find(lines.begin(), lines.end(), *was);
 
             if (same != lines.end()) table->which(static_cast<std::size_t>(same - lines.begin()));
@@ -543,15 +566,13 @@ struct ReviewDialog::Held {
     }
 
     // Ctrl with the arrows right and left: every item of the section under the cursor unfolded, or
-    // folded, and so every folder of things in it. The cursor stays on its item, or goes to the
-    // folder that holds it when that folds.
+    // folded, and so every folder of things in it, the list keeping its place on the screen. The
+    // cursor stays on its line, or goes to its item, or to the folder that holds it when that
+    // folds.
     void folded_all(bool open) {
         const std::optional<Section> section = section_here();
 
         if (!section) return;
-
-        const std::optional<std::size_t> aim = current();
-        const std::optional<std::pair<Section, std::size_t>> holder = holder_here();
 
         for (const std::size_t item : review.items(*section)) {
             if (open) unfolded.insert(item);
@@ -563,11 +584,7 @@ struct ReviewDialog::Held {
             else opened.erase({*section, *kept_in[item]});
         }
 
-        laid(aim);
-
-        if (holder)
-            if (const auto found = holders.find(*holder); found != holders.end()) table->which(found->second);
-
+        relined();
         told();
     }
 
@@ -1367,24 +1384,31 @@ struct ReviewDialog::Held {
         return true;
     }
 
-    // A click: on the tick of an item's row it ticks as Space does; elsewhere, a file's row
-    // included, the table has only moved the cursor.
+    // A click: on the tick of an item's row it ticks as Space does; on a folder of things' row
+    // the tick ticks all it holds and the rest of the row, its name, unfolds or folds it, as it
+    // has nothing else to do; elsewhere, a file's row included, the table has only moved the
+    // cursor.
     void clicked(const talcite::ui::ClickEvent& what) {
         if (phase != Phase::choosing || what.button() != talcite::ui::Mouse::left) return;
 
         const talcite::ui::Spot here = table->local(what.where());
 
-        if (here.y < 1 || here.x < 0 || here.x >= 3) return;
+        if (here.y < 1 || here.x < 0) return;
 
         const std::size_t row = table->first() + static_cast<std::size_t>(here.y - 1);
 
         if (row >= lines.size() || lines[row].heading || lines[row].file || lines[row].computing) return;
 
         if (lines[row].folder) {
-            toggled_all({review.section(lines[row].item), *lines[row].container});
+            const std::pair<Section, std::size_t> holder{review.section(lines[row].item), *lines[row].container};
+
+            if (here.x < 3) toggled_all(holder);
+            else opened_as(holder, !opened.contains(holder));
 
             return;
         }
+
+        if (here.x >= 3) return;
 
         const std::size_t item = lines[row].item;
 
@@ -1720,11 +1744,11 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
         return false;
     }));
 
+    // On a folder of things' row the click before has already done what the row does.
     keep(kept.table->on<talcite::ui::DoubleClickEvent>([this](talcite::ui::DoubleClickEvent&) {
-        if (const std::optional<std::pair<Section, std::size_t>> holder = kept_->holder_here())
-            kept_->opened_as(*holder, !kept_->opened.contains(*holder));
-        else if (const std::optional<std::size_t> item = kept_->current())
-            kept_->entered(*item);
+        if (kept_->holder_here()) return true;
+
+        if (const std::optional<std::size_t> item = kept_->current()) kept_->entered(*item);
 
         return true;
     }));

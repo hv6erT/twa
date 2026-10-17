@@ -1,8 +1,10 @@
 #include "twa/plan.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -10,6 +12,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <variant>
 #include <vector>
@@ -114,10 +117,26 @@ int line_of(const talcite::View& seen, std::string_view text) {
     return -1;
 }
 
-// A click as it comes from the terminal: a press and a release in one cell.
-void clicked(talcite::ui::Root& top, talcite::ui::Spot at) {
+// The first column of the row where the text stands, cell by cell, or -1.
+int column_of(const talcite::View& seen, int y, std::u32string_view text) {
+    for (int x = 0; x + static_cast<int>(text.size()) <= seen.size().wide; ++x) {
+        std::size_t at = 0;
+
+        while (at < text.size() && seen.at({x + static_cast<int>(at), y}).letter == text[at]) ++at;
+
+        if (at == text.size()) return x;
+    }
+
+    return -1;
+}
+
+// A click as it comes from the terminal: a press and a release in one cell, at `when`. The root
+// turns two clicks in one cell in quick succession into a double click, so clicks meant apart are
+// given times far apart.
+void clicked(talcite::ui::Root& top, talcite::ui::Spot at,
+             std::chrono::steady_clock::time_point when = std::chrono::steady_clock::now()) {
     for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
-        talcite::ui::MouseEvent what{at, press, talcite::ui::Mouse::left};
+        talcite::ui::MouseEvent what{at, press, talcite::ui::Mouse::left, {}, when};
 
         (void)top.dispatch(what);
     }
@@ -1691,7 +1710,9 @@ TRIAL("Drop in: F6 out of a folder of things removes the folders emptied of film
 // and how many items it holds and how many are ticked. The arrow right or Enter unfolds it, its
 // items under it by their own names without the folders on the way, each a row as any other; Space
 // on the folder ticks them all as Space would each, and again unticks them; the arrow left on an
-// item folds the folder, the cursor going to its line. A click on the folder's tick ticks too.
+// item folds the folder, the cursor going to its line. A click on the folder's tick ticks too, and
+// a click on its name unfolds and folds it; a double click on the name does what its first click
+// did, and no more.
 TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it and ticks all it holds") {
     talcite::Loop loop;
 
@@ -1784,6 +1805,127 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
     clicked(top, {x + 1, y});
 
     ought(awaited(loop, [&seen] { return anywhere(seen(), "To bring in (4) · ticked 3") && !anywhere(seen(), "computing"); }));
+
+    // A click on the folder's name unfolds it and leaves the ticks; another, later, folds it.
+    const int name = column_of(now, y, U"Paczka");
+    const auto after = [](int seconds) { return std::chrono::steady_clock::now() + std::chrono::seconds{seconds}; };
+
+    ought(name > 0);
+
+    clicked(top, {name, y}, after(5));
+
+    ought(anywhere(seen(), "Heat.1995.1080p"));
+    ought(anywhere(seen(), "To bring in (4) · ticked 3"));
+    ought(anywhere(seen(), "From: " + talcite::fs::to_string(pack)));
+
+    clicked(top, {name, y}, after(10));
+
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+    ought(anywhere(seen(), "To bring in (4) · ticked 3"));
+
+    // A double click unfolds it once and opens nothing: the arrow left folds it again.
+    clicked(top, {name, y}, after(15));
+    clicked(top, {name, y}, after(15));
+
+    ought(anywhere(seen(), "Heat.1995.1080p"));
+    ought(pressed(top, talcite::ui::Code::left));
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+    ought(anywhere(seen(), "From: " + talcite::fs::to_string(pack)));
+
+    modals->close();
+    settled(loop);
+}
+
+// A folder of things unfolded or folded with the arrows or a click keeps the list where it stands
+// on the screen: the folder's line stays on its row and the cursor on it, also when the list is
+// scrolled down. Ctrl with an arrow does it to the whole section, the cursor staying on the folder.
+TRIAL("Drop in: a folder of things unfolds and folds where it stands on the screen") {
+    const Ground ground{"twa-wrzut-zbior-miejsce"};
+
+    const stdfs::path pack = ground.down / "Paczka";
+
+    put(pack, "Akcja/Heat.1995.1080p/Heat.1995.1080p.mkv");
+    put(pack, "Stare/Lalka.1968.mkv");
+
+    std::vector<stdfs::path> these{pack};
+
+    for (int at = 1; at <= 30; ++at) {
+        these.push_back(put(ground.down, std::format("Film {:02} ({}).mkv", at, 1950 + at)));
+        these.push_back(put(ground.down, std::format("Zfilm {:02} ({}).mkv", at, 1950 + at)));
+    }
+
+    const Plan plan = dropped(ground.on, these, ground.root, false, coded()).get();
+
+    talcite::Loop loop;
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+
+    (void)top.render({{0, 0}, {100, 40}});
+
+    modals->open(std::make_shared<twa::ui::ReviewDialog>(defaults(), plan));
+
+    const auto seen = [&top] { return top.render({{0, 0}, {100, 40}}); };
+    const std::string from = "From: " + talcite::fs::to_string(pack);
+
+    // The cursor goes down to the folder, past the bottom of the list, and further, then back to
+    // it: the list is scrolled and the folder's line stands inside it.
+    for (int step = 0; step < 100 && !anywhere(seen(), from); ++step) ought(pressed(top, talcite::ui::Code::down));
+
+    ought(anywhere(seen(), from));
+    ought(!anywhere(seen(), "Film 01 (1951)"));
+
+    for (int step = 0; step < 8; ++step) ought(pressed(top, talcite::ui::Code::down));
+    for (int step = 0; step < 8; ++step) ought(pressed(top, talcite::ui::Code::up));
+
+    ought(anywhere(seen(), from));
+
+    const int y = line_of(seen(), "Paczka");
+    const std::string top_line = read(seen(), 4);
+
+    ought(y > 4);
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+
+    const auto stood = [&] {
+        const talcite::View now = seen();
+
+        return line_of(now, "Paczka") == y && read(now, 4) == top_line && anywhere(now, from);
+    };
+
+    ought(pressed(top, talcite::ui::Code::right));
+    ought(anywhere(seen(), "Heat.1995.1080p"));
+    ought(stood());
+
+    ought(pressed(top, talcite::ui::Code::left));
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+    ought(stood());
+
+    const int name = column_of(seen(), y, U"Paczka");
+
+    ought(name > 0);
+
+    clicked(top, {name, y});
+    ought(anywhere(seen(), "Heat.1995.1080p"));
+    ought(stood());
+
+    clicked(top, {name, y}, std::chrono::steady_clock::now() + std::chrono::seconds{5});
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+    ought(stood());
+
+    // Ctrl with an arrow unfolds the whole section, the folder with it, and folds it back; the
+    // files unfolded above push the folder down, and the cursor stays on it all the time.
+    ought(pressed(top, talcite::ui::Code::right, talcite::ui::Mods{.ctrl = true}));
+    ought(anywhere(seen(), from));
+    ought(pressed(top, talcite::ui::Code::down));
+    ought(row(seen(), "Heat.1995.1080p").find("  Heat.1995.1080p") != std::string::npos);
+    ought(pressed(top, talcite::ui::Code::up));
+    ought(anywhere(seen(), from));
+
+    ought(pressed(top, talcite::ui::Code::left, talcite::ui::Mods{.ctrl = true}));
+    ought(!anywhere(seen(), "Heat.1995.1080p"));
+    ought(anywhere(seen(), from));
 
     modals->close();
     settled(loop);

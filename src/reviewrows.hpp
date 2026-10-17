@@ -19,12 +19,13 @@
 namespace twa::ui {
 
 struct ListLine {
-    std::optional<Section> heading;
+    std::optional<Section> heading{};
     std::size_t item = 0;
     std::optional<std::size_t> file{};
     bool computing = false;
     std::optional<std::size_t> container{};
     bool folder = false;
+    std::array<std::size_t, 4> order{};
 
     friend bool operator==(const ListLine&, const ListLine&) = default;
 };
