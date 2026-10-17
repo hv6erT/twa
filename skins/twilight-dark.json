@@ -153,6 +153,102 @@
         "bold": true
       }
     },
+    "twa.about.name": {
+      "rgb": {
+        "foreground": "#f0b45e",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.about.tab": {
+      "rgb": {
+        "foreground": "#a5a8bd",
+        "background": "#1e2030"
+      },
+      "256": {
+        "foreground": "color248",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "black"
+      }
+    },
+    "twa.about.tab.current": {
+      "rgb": {
+        "foreground": "#f0b45e",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.about.source": {
+      "rgb": {
+        "foreground": "#ffffff",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color231",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "white",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.about.license": {
+      "rgb": {
+        "foreground": "#f0b45e",
+        "background": "#1e2030",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.about.address": {
+      "rgb": {
+        "foreground": "#a5a8bd",
+        "background": "#1e2030"
+      },
+      "256": {
+        "foreground": "color248",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "gray",
+        "background": "black"
+      }
+    },
     "twa.panel": {
       "rgb": {
         "foreground": "#6f7599",

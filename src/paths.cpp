@@ -174,6 +174,16 @@ stdfs::path installed() {
     return from.empty() ? stdfs::path{} : from.parent_path() / "share" / mine;
 }
 
+// The documents folder after installation: share/doc/twa next to the bin/ that holds the program,
+// where cmake --install and every package put the license (/usr/local/share/doc/twa/LICENSE, and
+// on Windows C:\Program Files\twa\share\doc\twa). Empty when it is unknown where the program
+// started from.
+stdfs::path documents() {
+    const stdfs::path from = shipped();
+
+    return from.empty() ? stdfs::path{} : from.parent_path() / "share" / "doc" / mine;
+}
+
 namespace {
 
 // The places for a shipped file, in order of precedence: the user's folder, the folder next to the
@@ -217,6 +227,19 @@ talcite::Promise<std::optional<talcite::Bytes>> fetched(const stdfs::path& relat
     auto among = std::make_shared<std::vector<stdfs::path>>();
 
     for (const stdfs::path& one : places()) among->push_back(one / relative);
+
+    return first_of(std::move(among), 0);
+}
+
+// The text of the program's license, LICENSE: next to the program (a build, where CMake copies it)
+// or in the documents folder (`documents`). Unlike the files from `fetched`, the user's folder is
+// not asked: the license is what was shipped, and no file of the user's may stand in for it.
+// Nothing means "nowhere"; a rejection is a file that exists but cannot be read.
+talcite::Promise<std::optional<talcite::Bytes>> license() {
+    auto among = std::make_shared<std::vector<stdfs::path>>();
+
+    for (const stdfs::path& one : {shipped(), documents()})
+        if (!one.empty()) among->push_back(one / "LICENSE");
 
     return first_of(std::move(among), 0);
 }

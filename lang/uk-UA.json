@@ -1678,17 +1678,44 @@
     "what": "Файловий менеджер для бібліотек фільмів і музики",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Вільне ПЗ за GNU GPL 3.0 або пізнішою, без гарантій",
-    "sources": "Джерела метаданих",
+    "reading": "Повний текст ліцензії показує кнопка «Ліцензія».",
+    "reached": "Повний текст ліцензії: https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "Звідки беруться описи, постери й обкладинки, кажуть вкладки «Фільми й серіали» та «Музика».",
+    "tabs": {
+      "program": "Програма",
+      "films": "Фільми й серіали",
+      "music": "Музика"
+    },
+    "columns": {
+      "source": "Джерело",
+      "data": "Дані",
+      "license": "Ліцензія",
+      "address": "Адреса"
+    },
+    "films": {
+      "tmdb": "сюжети й постери",
+      "tvmaze": "серіали та епізоди",
+      "anilist": "аніме",
+      "imdb": "назви та епізоди",
+      "wikidata": "назви, роки, жанри",
+      "wikipedia": "стислі описи"
+    },
+    "music": {
+      "musicbrainz": "альбоми та виконавці",
+      "genres": "жанри",
+      "coverart": "обкладинки альбомів",
+      "listenbrainz": "жанри від слухачів",
+      "wikidata": "дані альбомів",
+      "wikipedia": "описи альбомів"
+    },
+    "covers": "Архів не вказує ліцензії обкладинок, тож вони потрапляють лише до власної бібліотеки.",
+    "keys": "← → перемикає вкладки · Esc закриває",
+    "button": {
+      "text": "Ліцензія",
+      "key": "Л"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "Дані серіалів з TVmaze (CC BY-SA) — https://www.tvmaze.com",
-    "anilist": "Дані про аніме з AniList — https://anilist.co",
-    "wikidata": "Дані фільмів, серіалів і альбомів з Wikidata (CC0) — https://www.wikidata.org",
-    "musicbrainz": "Музичні дані з MusicBrainz (CC0, жанри CC BY-NC-SA) — https://musicbrainz.org",
-    "coverart": "Обкладинки з Cover Art Archive — https://coverartarchive.org",
-    "listenbrainz": "Жанри від слухачів з ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Стислі описи з Вікіпедії (CC BY-SA) — https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

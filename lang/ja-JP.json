@@ -1628,17 +1628,44 @@
     "what": "映画と音楽のライブラリ用ファイルマネージャー",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "GNU GPL 3.0 以降のフリーソフトウェア、無保証",
-    "sources": "メタデータのソース",
+    "reading": "ライセンスの全文は「ライセンス」ボタンで表示されます。",
+    "reached": "ライセンスの全文: https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "説明・ポスター・カバーの出典は「映画とシリーズ」「音楽」タブにあります。",
+    "tabs": {
+      "program": "プログラム",
+      "films": "映画とシリーズ",
+      "music": "音楽"
+    },
+    "columns": {
+      "source": "ソース",
+      "data": "データ",
+      "license": "ライセンス",
+      "address": "アドレス"
+    },
+    "films": {
+      "tmdb": "あらすじ・ポスター",
+      "tvmaze": "シリーズとエピソード",
+      "anilist": "アニメ",
+      "imdb": "タイトルとエピソード",
+      "wikidata": "題名・年・ジャンル",
+      "wikipedia": "概要"
+    },
+    "music": {
+      "musicbrainz": "アルバムと演奏者",
+      "genres": "ジャンル",
+      "coverart": "アルバムのカバー",
+      "listenbrainz": "リスナーのジャンル",
+      "wikidata": "アルバムのデータ",
+      "wikipedia": "アルバムの概要"
+    },
+    "covers": "アーカイブはカバーのライセンスを示していないため、カバーは自分のライブラリにのみ保存されます。",
+    "keys": "← → タブ切り替え · Esc 閉じる",
+    "button": {
+      "text": "ライセンス(L)",
+      "key": "L"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "シリーズのデータ: TVmaze (CC BY-SA) — https://www.tvmaze.com",
-    "anilist": "アニメのデータは AniList より — https://anilist.co",
-    "wikidata": "映画・シリーズ・アルバムのデータ: Wikidata (CC0) — https://www.wikidata.org",
-    "musicbrainz": "音楽データ: MusicBrainz (CC0、ジャンルは CC BY-NC-SA) — https://musicbrainz.org",
-    "coverart": "カバー: Cover Art Archive — https://coverartarchive.org",
-    "listenbrainz": "リスナーのジャンル: ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "概要: Wikipedia (CC BY-SA) — https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

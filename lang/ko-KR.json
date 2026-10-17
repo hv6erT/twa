@@ -1628,17 +1628,44 @@
     "what": "영화와 음악 라이브러리용 파일 관리자",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "GNU GPL 3.0 이상의 자유 소프트웨어, 보증 없음",
-    "sources": "메타데이터 소스",
+    "reading": "라이선스 전문은 [라이선스] 버튼으로 볼 수 있습니다.",
+    "reached": "라이선스 전문: https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "설명, 포스터, 커버의 출처는 [영화와 시리즈]와 [음악] 탭에 있습니다.",
+    "tabs": {
+      "program": "프로그램",
+      "films": "영화와 시리즈",
+      "music": "음악"
+    },
+    "columns": {
+      "source": "출처",
+      "data": "데이터",
+      "license": "라이선스",
+      "address": "주소"
+    },
+    "films": {
+      "tmdb": "줄거리와 포스터",
+      "tvmaze": "시리즈와 에피소드",
+      "anilist": "애니메이션",
+      "imdb": "제목과 에피소드",
+      "wikidata": "제목, 연도, 장르",
+      "wikipedia": "요약"
+    },
+    "music": {
+      "musicbrainz": "앨범과 아티스트",
+      "genres": "장르",
+      "coverart": "앨범 커버",
+      "listenbrainz": "청취자 장르",
+      "wikidata": "앨범 데이터",
+      "wikipedia": "앨범 요약"
+    },
+    "covers": "아카이브가 커버의 라이선스를 밝히지 않으므로 커버는 자신의 라이브러리에만 저장됩니다.",
+    "keys": "← → 탭 전환 · Esc 닫기",
+    "button": {
+      "text": "라이선스(L)",
+      "key": "L"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "시리즈 데이터 출처: TVmaze (CC BY-SA) — https://www.tvmaze.com",
-    "anilist": "애니메이션 데이터: AniList — https://anilist.co",
-    "wikidata": "영화, 시리즈 및 앨범 데이터 출처: Wikidata (CC0) — https://www.wikidata.org",
-    "musicbrainz": "음악 데이터 출처: MusicBrainz (CC0, 장르는 CC BY-NC-SA) — https://musicbrainz.org",
-    "coverart": "커버 출처: Cover Art Archive — https://coverartarchive.org",
-    "listenbrainz": "청취자 장르 출처: ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "요약 출처: Wikipedia (CC BY-SA) — https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

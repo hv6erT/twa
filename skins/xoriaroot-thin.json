@@ -946,6 +946,72 @@
       "16": {
         "foreground": "cyan"
       }
+    },
+    "twa.about.name": {
+      "256": {
+        "foreground": "color180",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.about.tab": {
+      "256": {
+        "foreground": "color250",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black"
+      }
+    },
+    "twa.about.tab.current": {
+      "256": {
+        "foreground": "color180",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.about.source": {
+      "256": {
+        "foreground": "color250",
+        "background": "color234",
+        "bold": true
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.about.license": {
+      "256": {
+        "foreground": "color228",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "white",
+        "background": "black"
+      }
+    },
+    "twa.about.address": {
+      "256": {
+        "foreground": "color250",
+        "background": "color234"
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "black"
+      }
     }
   },
   "glyphs": {

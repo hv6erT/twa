@@ -19,7 +19,11 @@ namespace twa::paths {
 
 [[nodiscard]] std::filesystem::path installed();
 
+[[nodiscard]] std::filesystem::path documents();
+
 [[nodiscard]] talcite::Promise<std::optional<talcite::Bytes>> fetched(const std::filesystem::path& relative);
+
+[[nodiscard]] talcite::Promise<std::optional<talcite::Bytes>> license();
 
 [[nodiscard]] talcite::Promise<std::vector<std::string>> listed(const std::filesystem::path& relative,
                                                                 std::string_view extension);

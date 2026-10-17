@@ -1678,17 +1678,44 @@
     "what": "Správce souborů pro knihovny filmů a hudby",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Svobodný software pod GNU GPL 3.0 nebo pozdější, bez záruky",
-    "sources": "Zdroje metadat",
+    "reading": "Úplný text licence ukáže tlačítko Licence.",
+    "reached": "Úplný text licence: https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "Odkud pocházejí popisy, plakáty a obaly, říkají karty Filmy a seriály a Hudba.",
+    "tabs": {
+      "program": "Program",
+      "films": "Filmy a seriály",
+      "music": "Hudba"
+    },
+    "columns": {
+      "source": "Zdroj",
+      "data": "Data",
+      "license": "Licence",
+      "address": "Adresa"
+    },
+    "films": {
+      "tmdb": "děje a plakáty",
+      "tvmaze": "seriály a díly",
+      "anilist": "anime",
+      "imdb": "názvy a díly",
+      "wikidata": "názvy, roky, žánry",
+      "wikipedia": "shrnutí"
+    },
+    "music": {
+      "musicbrainz": "alba a interpreti",
+      "genres": "žánry",
+      "coverart": "obaly alb",
+      "listenbrainz": "žánry od posluchačů",
+      "wikidata": "data alb",
+      "wikipedia": "popisy alb"
+    },
+    "covers": "Archiv neuvádí licenci obalů, proto jdou jen do vlastní knihovny.",
+    "keys": "← → přepíná karty · Esc zavře",
+    "button": {
+      "text": "Licence",
+      "key": "L"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "Data seriálů z TVmaze (CC BY-SA) — https://www.tvmaze.com",
-    "anilist": "Data anime z AniList — https://anilist.co",
-    "wikidata": "Data filmů, seriálů a alb z Wikidata (CC0) — https://www.wikidata.org",
-    "musicbrainz": "Hudební data z MusicBrainz (CC0, žánry CC BY-NC-SA) — https://musicbrainz.org",
-    "coverart": "Obaly z Cover Art Archive — https://coverartarchive.org",
-    "listenbrainz": "Žánry od posluchačů z ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Shrnutí z Wikipedie (CC BY-SA) — https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

@@ -959,6 +959,74 @@
       "16": {
         "foreground": "lightgray"
       }
+    },
+    "twa.about.name": {
+      "rgb": {
+        "foreground": "#ffff55",
+        "background": "#992005",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "red",
+        "bold": true
+      }
+    },
+    "twa.about.tab": {
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005"
+      },
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      }
+    },
+    "twa.about.tab.current": {
+      "rgb": {
+        "foreground": "#ffff55",
+        "background": "#992005",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "red",
+        "bold": true
+      }
+    },
+    "twa.about.source": {
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005",
+        "bold": true
+      },
+      "16": {
+        "foreground": "white",
+        "background": "red",
+        "bold": true
+      }
+    },
+    "twa.about.license": {
+      "rgb": {
+        "foreground": "#ffff55",
+        "background": "#992005",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "background": "red",
+        "bold": true
+      }
+    },
+    "twa.about.address": {
+      "rgb": {
+        "foreground": "#ffffaa",
+        "background": "#992005"
+      },
+      "16": {
+        "foreground": "white",
+        "background": "red"
+      }
     }
   },
   "glyphs": {

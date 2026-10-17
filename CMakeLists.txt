@@ -223,8 +223,9 @@ target_link_libraries(twa PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa
                       talcite-stb talcite-miniz ${TWA_TLS})
 
 # Languages, skins and images (the TMDB logo for the About window) are copied next to the
-# executable on every build. The program looks for them there when the user's directory lacks them,
-# so it runs from the build directory without any copying by hand.
+# executable on every build, and so is LICENSE, which the License button of the About window shows.
+# The program looks for them there when the user's directory lacks them (the license only there and
+# in share/doc/twa), so it runs from the build directory without any copying by hand.
 add_custom_command(TARGET twa POST_BUILD
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang"
           "$<TARGET_FILE_DIR:twa>/lang"
@@ -232,15 +233,18 @@ add_custom_command(TARGET twa POST_BUILD
           "$<TARGET_FILE_DIR:twa>/skins"
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/images"
           "$<TARGET_FILE_DIR:twa>/images"
-  COMMENT "Copying lang/, skins/ and images/ next to twa")
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+          "$<TARGET_FILE_DIR:twa>/LICENSE"
+  COMMENT "Copying lang/, skins/, images/ and LICENSE next to twa")
 
 # Installation (`cmake --install`): the program goes to `bin/` and the data to `share/twa/`, where
 # `paths::installed` looks for them relative to the program's directory, so an installation can be
-# moved as a whole. The twa license (GPL 3.0 or later) and the licenses of the code that goes into
-# the executable go with the program to `share/doc/twa/`: talcite and talcite-adapters, pugixml,
-# nlohmann/json and miniz (all MIT), stb_image (MIT or public domain), and the Unicode license of the
-# character tables generated from the Unicode Character Database. The skins taken from Midnight
-# Commander carry their license in `skins/`.
+# moved as a whole. The twa license (GPL 3.0 or later; `paths::documents` finds it there for the
+# About window) and the licenses of the code that goes into the executable go with the program to
+# `share/doc/twa/`: talcite and talcite-adapters, pugixml, nlohmann/json and miniz (all MIT),
+# stb_image (MIT or public domain), and the Unicode license of the character tables generated from
+# the Unicode Character Database. The skins taken from Midnight Commander carry their license in
+# `skins/`.
 include(GNUInstallDirs)
 
 install(TARGETS twa twad RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

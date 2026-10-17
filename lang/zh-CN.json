@@ -1628,17 +1628,44 @@
     "what": "电影与音乐片库文件管理器",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "GNU GPL 3.0 或更高版本下的自由软件，不提供担保",
-    "sources": "元数据来源",
+    "reading": "“许可证”按钮可显示许可证全文。",
+    "reached": "许可证全文：https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "描述、海报和封面的出处见“电影与剧集”和“音乐”标签页。",
+    "tabs": {
+      "program": "程序",
+      "films": "电影与剧集",
+      "music": "音乐"
+    },
+    "columns": {
+      "source": "来源",
+      "data": "数据",
+      "license": "许可",
+      "address": "地址"
+    },
+    "films": {
+      "tmdb": "剧情与海报",
+      "tvmaze": "剧集与分集",
+      "anilist": "动画",
+      "imdb": "片名与分集",
+      "wikidata": "片名、年份、类型",
+      "wikipedia": "摘要"
+    },
+    "music": {
+      "musicbrainz": "专辑与艺人",
+      "genres": "流派",
+      "coverart": "专辑封面",
+      "listenbrainz": "听众流派",
+      "wikidata": "专辑数据",
+      "wikipedia": "专辑摘要"
+    },
+    "covers": "存档未注明封面的许可，因此封面只保存在自己的片库中。",
+    "keys": "← → 切换标签页 · Esc 关闭",
+    "button": {
+      "text": "许可证(L)",
+      "key": "L"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "剧集数据来自 TVmaze（CC BY-SA）— https://www.tvmaze.com",
-    "anilist": "动画数据来自 AniList — https://anilist.co",
-    "wikidata": "电影、剧集和专辑数据来自 Wikidata（CC0）— https://www.wikidata.org",
-    "musicbrainz": "音乐数据来自 MusicBrainz（CC0，流派为 CC BY-NC-SA）— https://musicbrainz.org",
-    "coverart": "封面来自 Cover Art Archive— https://coverartarchive.org",
-    "listenbrainz": "听众流派来自 ListenBrainz— https://listenbrainz.org",
-    "wikipedia": "摘要来自维基百科（CC BY-SA）— https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

@@ -1653,17 +1653,44 @@
     "what": "A file manager for film and music libraries",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Free software under the GNU GPL 3.0 or later, with no warranty",
-    "sources": "Metadata sources",
+    "reading": "The License button shows the full text of the license.",
+    "reached": "The full text of the license: https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "Where descriptions, posters and covers come from is told on the Films and series and Music tabs.",
+    "tabs": {
+      "program": "Program",
+      "films": "Films and series",
+      "music": "Music"
+    },
+    "columns": {
+      "source": "Source",
+      "data": "Data",
+      "license": "License",
+      "address": "Address"
+    },
+    "films": {
+      "tmdb": "plots and posters",
+      "tvmaze": "series and episodes",
+      "anilist": "anime",
+      "imdb": "titles and episodes",
+      "wikidata": "titles, years, genres",
+      "wikipedia": "outlines"
+    },
+    "music": {
+      "musicbrainz": "albums and artists",
+      "genres": "genres",
+      "coverart": "album covers",
+      "listenbrainz": "listeners' genres",
+      "wikidata": "album data",
+      "wikipedia": "album outlines"
+    },
+    "covers": "The archive states no license for the covers, so they go only into your own library.",
+    "keys": "← → change tabs · Esc closes",
+    "button": {
+      "text": "License",
+      "key": "L"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "Series data from TVmaze (CC BY-SA) — https://www.tvmaze.com",
-    "anilist": "Anime data from AniList — https://anilist.co",
-    "wikidata": "Film, series and album data from Wikidata (CC0) — https://www.wikidata.org",
-    "musicbrainz": "Music data from MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
-    "coverart": "Covers from the Cover Art Archive — https://coverartarchive.org",
-    "listenbrainz": "Listeners' genres from ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Outlines from Wikipedia (CC BY-SA) — https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

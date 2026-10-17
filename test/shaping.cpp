@@ -30,9 +30,9 @@
 #include "stage.hpp"
 
 // The shape of windows: a short page has no bar, the option controls stand in one column, the
-// buttons are centered with the hint above them; About is centered; large windows leave the menu
-// row and the key row free, and the plan window is as tall as the plan. The trials look at the
-// drawn screen, because its shape is what is being tested here.
+// buttons are centered with the hint above them; About has its name and tabs centered; large
+// windows leave the menu row and the key row free, and the plan window is as tall as the plan. The
+// trials look at the drawn screen, because its shape is what is being tested here.
 
 namespace {
 
@@ -197,21 +197,38 @@ TRIAL("Options: a long page on a small screen has a bar by the frame") {
     same(columns(seen, bar, U'▲').front(), edges.back() - 1);
 }
 
-// About is centered: the name, the sentence, the address. The heading of the sources is a separator
-// with a line on both sides, and the TMDB sentence is one row.
-TRIAL("About: rows centered, the sources heading as a separator") {
+// About has its name and its tabs centered, and a thick stroke under the name of the tab shown,
+// which follows the arrows. The table of sources stands in columns: the names under their title.
+TRIAL("About: the name and the tabs centered, a thick stroke under the tab shown") {
+    talcite::Loop loop;
+
     Shown stage{std::make_shared<twa::ui::About>(), {100, 30}};
 
     const talcite::View seen = stage.seen();
 
     ought(centered(seen, line_of(seen, "Twilight Archivist"), U'T', U't'));
-    ought(centered(seen, line_of(seen, "https://www.themoviedb.org"), U'h', U'g'));
 
-    const std::string heading = read(seen, line_of(seen, "Metadata sources"));
+    const int tabs = line_of(seen, "Films and series");
 
-    ought(heading.find("─ Metadata sources ─") != std::string::npos);
-    ought(heading.find("──") < heading.find("Metadata"));
-    ought(line_of(seen, "This product uses the TMDB API but is not endorsed or certified by TMDB.") > 0);
+    ought(tabs > 0);
+    ought(centered(seen, tabs, U'P', U'c'));
+
+    const std::vector<int> stroke = columns(seen, tabs + 1, U'━');
+
+    ought(!stroke.empty());
+    same(stroke.front(), column_of(seen, tabs, U"Program") - 1);
+    same(static_cast<int>(stroke.size()), 9);
+
+    ought(pressed(stage, talcite::ui::Code::right));
+
+    const talcite::View films = stage.seen();
+    const std::vector<int> moved = columns(films, tabs + 1, U'━');
+
+    ought(!moved.empty());
+    same(moved.front(), column_of(films, tabs, U"Films and series") - 1);
+    same(static_cast<int>(moved.size()), 18);
+    same(column_of(films, line_of(films, "Source"), U"Source"), column_of(films, line_of(films, "TVmaze"), U"TVmaze"));
+    same(column_of(films, line_of(films, "Address"), U"Address"), column_of(films, line_of(films, "TVmaze"), U"tvmaze.com"));
 }
 
 // A card and a plan with full-screen content cover neither the menu row nor the key row, on a large

@@ -411,7 +411,7 @@ TRIAL("Program: the image seam reaches the preview") {
 }
 
 // The sources and the image seam reach the panels from `Program`: tidying up asks the source, and
-// About draws the logo as an image.
+// About draws the logo as an image on its tab of films.
 TRIAL("Program: the sources reach tidying up and the image seam reaches the About window") {
     twa::Settings settings{aside()};
 
@@ -467,6 +467,9 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
     auto* about = dynamic_cast<twa::ui::About*>(panels.modals()->current());
 
     ought(about != nullptr);
+
+    // The logo stands on the tab of films.
+    ought(pressed(panels, talcite::ui::Code::right));
 
     const std::function<bool(talcite::ui::Node&)> drawn = [&drawn](talcite::ui::Node& one) {
         if (dynamic_cast<talcite::ui::Image*>(&one) != nullptr) return true;

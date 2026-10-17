@@ -1653,17 +1653,44 @@
     "what": "Een bestandsbeheerder voor film- en muziekbibliotheken",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Vrije software onder GNU GPL 3.0 of later, zonder garantie",
-    "sources": "Metadatabronnen",
+    "reading": "De knop Licentie toont de volledige tekst van de licentie.",
+    "reached": "Volledige tekst van de licentie: https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "Waar beschrijvingen, posters en hoezen vandaan komen, staat op de tabbladen Films en series en Muziek.",
+    "tabs": {
+      "program": "Programma",
+      "films": "Films en series",
+      "music": "Muziek"
+    },
+    "columns": {
+      "source": "Bron",
+      "data": "Gegevens",
+      "license": "Licentie",
+      "address": "Adres"
+    },
+    "films": {
+      "tmdb": "plots en posters",
+      "tvmaze": "series, afleveringen",
+      "anilist": "anime",
+      "imdb": "titels, afleveringen",
+      "wikidata": "titels, jaren, genres",
+      "wikipedia": "samenvattingen"
+    },
+    "music": {
+      "musicbrainz": "albums en artiesten",
+      "genres": "genres",
+      "coverart": "albumhoezen",
+      "listenbrainz": "luisteraarsgenres",
+      "wikidata": "albumgegevens",
+      "wikipedia": "albumsamenvattingen"
+    },
+    "covers": "Het archief noemt geen licentie voor de hoezen, dus ze gaan alleen naar je eigen bibliotheek.",
+    "keys": "← → wisselt van tabblad · Esc sluit",
+    "button": {
+      "text": "Licentie",
+      "key": "L"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "Seriegegevens van TVmaze (CC BY-SA) — https://www.tvmaze.com",
-    "anilist": "Anime-gegevens van AniList — https://anilist.co",
-    "wikidata": "Film-, serie- en albumgegevens van Wikidata (CC0) — https://www.wikidata.org",
-    "musicbrainz": "Muziekgegevens van MusicBrainz (CC0, genres CC BY-NC-SA) — https://musicbrainz.org",
-    "coverart": "Hoezen van het Cover Art Archive — https://coverartarchive.org",
-    "listenbrainz": "Genres van luisteraars van ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Samenvattingen van Wikipedia (CC BY-SA) — https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

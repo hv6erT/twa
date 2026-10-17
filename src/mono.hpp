@@ -161,6 +161,18 @@ inline constexpr const char* mono = R"json({
     "twa.options.match": {
       "faint": true
     },
+    "twa.about.name": {
+      "bold": true
+    },
+    "twa.about.tab": {},
+    "twa.about.tab.current": {
+      "bold": true
+    },
+    "twa.about.source": {
+      "bold": true
+    },
+    "twa.about.license": {},
+    "twa.about.address": {},
     "twa.command": {},
     "twa.menubar": {},
     "twa.menubar.focus": {

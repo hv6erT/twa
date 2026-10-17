@@ -1678,17 +1678,44 @@
     "what": "Um gerenciador de arquivos para bibliotecas de filmes e música",
     "copyright": "Copyright © 2026 hv6erT",
     "license": "Software livre sob GNU GPL 3.0 ou posterior, sem garantia",
-    "sources": "Fontes de metadados",
+    "reading": "O botão Licença mostra o texto completo da licença.",
+    "reached": "Texto completo da licença: https://www.gnu.org/licenses/gpl-3.0.html",
+    "pointer": "De onde vêm descrições, pôsteres e capas dizem as abas Filmes e séries e Música.",
+    "tabs": {
+      "program": "Programa",
+      "films": "Filmes e séries",
+      "music": "Música"
+    },
+    "columns": {
+      "source": "Fonte",
+      "data": "Dados",
+      "license": "Licença",
+      "address": "Endereço"
+    },
+    "films": {
+      "tmdb": "sinopses e pôsteres",
+      "tvmaze": "séries e episódios",
+      "anilist": "anime",
+      "imdb": "títulos e episódios",
+      "wikidata": "título, ano, gênero",
+      "wikipedia": "resumos"
+    },
+    "music": {
+      "musicbrainz": "álbuns e artistas",
+      "genres": "gêneros",
+      "coverart": "capas de álbuns",
+      "listenbrainz": "gêneros dos ouvintes",
+      "wikidata": "dados de álbuns",
+      "wikipedia": "resumos de álbuns"
+    },
+    "covers": "O arquivo não indica licença para as capas, então elas vão só para a sua própria biblioteca.",
+    "keys": "← → troca de aba · Esc fecha",
+    "button": {
+      "text": "Licença",
+      "key": "L"
+    },
     "logo": "TMDB",
     "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    "site": "https://www.themoviedb.org",
-    "tvmaze": "Dados de séries do TVmaze (CC BY-SA) — https://www.tvmaze.com",
-    "anilist": "Dados de anime do AniList — https://anilist.co",
-    "wikidata": "Dados de filmes, séries e álbuns do Wikidata (CC0) — https://www.wikidata.org",
-    "musicbrainz": "Dados musicais do MusicBrainz (CC0, gêneros CC BY-NC-SA) — https://musicbrainz.org",
-    "coverart": "Capas do Cover Art Archive — https://coverartarchive.org",
-    "listenbrainz": "Gêneros dos ouvintes do ListenBrainz — https://listenbrainz.org",
-    "wikipedia": "Resumos da Wikipédia (CC BY-SA) — https://www.wikipedia.org",
     "imdb": "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
   },
   "candidates": {

@@ -960,6 +960,74 @@
       "16": {
         "foreground": "gray"
       }
+    },
+    "twa.about.name": {
+      "256": {
+        "foreground": "rgb303",
+        "background": "gray22",
+        "bold": true
+      },
+      "16": {
+        "foreground": "magenta",
+        "background": "white",
+        "bold": true
+      }
+    },
+    "twa.about.tab": {
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      },
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      }
+    },
+    "twa.about.tab.current": {
+      "256": {
+        "foreground": "rgb303",
+        "background": "gray22",
+        "bold": true
+      },
+      "16": {
+        "foreground": "magenta",
+        "background": "white",
+        "bold": true
+      }
+    },
+    "twa.about.source": {
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22",
+        "bold": true
+      },
+      "16": {
+        "foreground": "black",
+        "background": "white",
+        "bold": true
+      }
+    },
+    "twa.about.license": {
+      "256": {
+        "foreground": "rgb303",
+        "background": "gray22",
+        "bold": true
+      },
+      "16": {
+        "foreground": "magenta",
+        "background": "white",
+        "bold": true
+      }
+    },
+    "twa.about.address": {
+      "256": {
+        "foreground": "rgb000",
+        "background": "gray22"
+      },
+      "16": {
+        "foreground": "black",
+        "background": "white"
+      }
     }
   },
   "glyphs": {

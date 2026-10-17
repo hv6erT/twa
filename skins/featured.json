@@ -375,6 +375,33 @@
     },
     "twa.file.database": {
       "foreground": "brightred"
+    },
+    "twa.about.name": {
+      "foreground": "yellow",
+      "background": "blue",
+      "bold": true
+    },
+    "twa.about.tab": {
+      "foreground": "lightgray",
+      "background": "blue"
+    },
+    "twa.about.tab.current": {
+      "foreground": "yellow",
+      "background": "blue",
+      "bold": true
+    },
+    "twa.about.source": {
+      "foreground": "lightgray",
+      "background": "blue",
+      "bold": true
+    },
+    "twa.about.license": {
+      "foreground": "yellow",
+      "background": "blue"
+    },
+    "twa.about.address": {
+      "foreground": "lightgray",
+      "background": "blue"
     }
   },
   "glyphs": {

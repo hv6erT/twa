@@ -985,6 +985,74 @@
         "background": "color88",
         "bold": true
       }
+    },
+    "twa.about.name": {
+      "16": {
+        "foreground": "color3",
+        "background": "color0",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color180",
+        "background": "color237",
+        "bold": true
+      }
+    },
+    "twa.about.tab": {
+      "16": {
+        "foreground": "color7",
+        "background": "color0"
+      },
+      "256": {
+        "foreground": "color252",
+        "background": "color237"
+      }
+    },
+    "twa.about.tab.current": {
+      "16": {
+        "foreground": "color3",
+        "background": "color0",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color180",
+        "background": "color237",
+        "bold": true
+      }
+    },
+    "twa.about.source": {
+      "16": {
+        "foreground": "color7",
+        "background": "color0",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color252",
+        "background": "color237",
+        "bold": true
+      }
+    },
+    "twa.about.license": {
+      "16": {
+        "foreground": "color11",
+        "background": "color0",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color228",
+        "background": "color237",
+        "bold": true
+      }
+    },
+    "twa.about.address": {
+      "16": {
+        "foreground": "color7",
+        "background": "color0"
+      },
+      "256": {
+        "foreground": "color252",
+        "background": "color237"
+      }
     }
   },
   "glyphs": {

@@ -354,6 +354,33 @@
     },
     "twa.file.graph": {
       "foreground": "magenta"
+    },
+    "twa.about.name": {
+      "foreground": "brightred",
+      "background": "black",
+      "bold": true
+    },
+    "twa.about.tab": {
+      "foreground": "lightgray",
+      "background": "black"
+    },
+    "twa.about.tab.current": {
+      "foreground": "brightred",
+      "background": "black",
+      "bold": true
+    },
+    "twa.about.source": {
+      "foreground": "lightgray",
+      "background": "black",
+      "bold": true
+    },
+    "twa.about.license": {
+      "foreground": "brightred",
+      "background": "black"
+    },
+    "twa.about.address": {
+      "foreground": "lightgray",
+      "background": "black"
     }
   },
   "glyphs": {
