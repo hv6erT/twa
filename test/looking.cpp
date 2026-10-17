@@ -111,12 +111,12 @@ TRIAL("Appearance: the built-in skin reads without a file, draws without colors 
 
     same(made.lines(talcite::ui::Border::thin).across, U'-');
     same(made.lines(talcite::ui::Border::twin).upright, U'#');
-    same(made.glyph("talcite.scroll.up"), U'^');
+    same(made.glyph("talcite.scroll.track.upright"), U'|');
 
     made.unicode(true);
 
     same(made.lines(talcite::ui::Border::thin).across, U'─');
-    same(made.glyph("talcite.scroll.up"), U'▲');
+    same(made.glyph("talcite.scroll.track.upright"), U'│');
 
     made.colors(Colors::rgb);
 
@@ -256,34 +256,34 @@ TRIAL("Appearance: a glyph with an ASCII and a unicode version") {
     fresh();
 
     planted("znaki", R"({"glyphs":{"twa.line.thin.across":{"ascii":"-","unicode":"═"},
-        "twa.scroll.up":"^"}})");
+        "twa.scroll.track.upright":"^"}})");
 
     talcite::ui::Skin made = skins::read("znaki").get();
 
     same(made.glyph("talcite.line.thin.across"), U'-');
-    same(made.glyph("talcite.scroll.up"), U'^');
+    same(made.glyph("talcite.scroll.track.upright"), U'^');
 
     made.unicode(true);
 
     same(made.glyph("talcite.line.thin.across"), U'═');
     same(made.lines(talcite::ui::Border::thin).across, U'═');
-    same(made.glyph("talcite.scroll.up"), U'^');
+    same(made.glyph("talcite.scroll.track.upright"), U'^');
 }
 
 TRIAL("Appearance: a glyph longer than one character is rejected and mono is the fallback") {
     fresh();
 
-    planted("dlugi", R"({"glyphs":{"twa.scroll.up":"^^"}})");
+    planted("dlugi", R"({"glyphs":{"twa.scroll.track.upright":"^^"}})");
 
     talcite::ui::Skin made = skins::read("dlugi").get();
 
     // A rejected glyph falls back to the layer below, which is `mono`, not talcite's built-in table,
-    // which at this level would give U+25B2, a unicode character on a terminal without unicode.
-    same(made.glyph("talcite.scroll.up"), U'^');
+    // which at this level would give U+2502, a unicode character on a terminal without unicode.
+    same(made.glyph("talcite.scroll.track.upright"), U'|');
 
     made.unicode(true);
 
-    same(made.glyph("talcite.scroll.up"), U'▲');
+    same(made.glyph("talcite.scroll.track.upright"), U'│');
 }
 
 // The same name is the same skin, only from the user's file instead of the program, so the list has
@@ -317,7 +317,7 @@ TRIAL("Appearance: the shipped twilight-dark has ASCII for every glyph and three
 
     same(made.lines(talcite::ui::Border::thin).across, U'-');
     same(made.lines(talcite::ui::Border::twin).upright, U'#');
-    same(made.glyph("talcite.scroll.up"), U'^');
+    same(made.glyph("talcite.scroll.track.upright"), U'|');
 
     made.unicode(true);
 
@@ -391,11 +391,11 @@ TRIAL("Appearance: mono lies under every skin, not talcite's built-in one") {
     ought(made.style("talcite.hint").faint);
 
     // A glyph the file says nothing about also comes from `mono`, in both versions.
-    same(made.glyph("talcite.scroll.up"), U'^');
+    same(made.glyph("talcite.plan.folded"), U'+');
 
     made.unicode(true);
 
-    same(made.glyph("talcite.scroll.up"), U'▲');
+    same(made.glyph("talcite.plan.folded"), U'▸');
 }
 
 // The file gives only `unicode`, which says "I have no ASCII version". The layer below supplies it
@@ -403,15 +403,15 @@ TRIAL("Appearance: mono lies under every skin, not talcite's built-in one") {
 TRIAL("Appearance: a glyph with only unicode takes its ASCII version from mono") {
     fresh();
 
-    planted("sam-unicode", R"({"glyphs":{"twa.scroll.up":{"unicode":"◆"}}})");
+    planted("sam-unicode", R"({"glyphs":{"twa.scroll.track.upright":{"unicode":"◆"}}})");
 
     talcite::ui::Skin made = skins::read("sam-unicode").get();
 
-    same(made.glyph("talcite.scroll.up"), U'^');
+    same(made.glyph("talcite.scroll.track.upright"), U'|');
 
     made.unicode(true);
 
-    same(made.glyph("talcite.scroll.up"), U'◆');
+    same(made.glyph("talcite.scroll.track.upright"), U'◆');
 }
 
 // The aliases from twa.X to talcite.X are given in a separate pass and through `insert`, so a key

@@ -43,6 +43,50 @@
         "background": "black"
       }
     },
+    "twa.scroll": {
+      "rgb": {
+        "foreground": "#6f7599"
+      },
+      "256": {
+        "foreground": "color103"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.scroll.thumb": {
+      "rgb": {
+        "foreground": "#6f7599"
+      },
+      "256": {
+        "foreground": "color103"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.scroll.focus": {
+      "rgb": {
+        "foreground": "#f0b45e"
+      },
+      "256": {
+        "foreground": "color215"
+      },
+      "16": {
+        "foreground": "yellow"
+      }
+    },
+    "twa.scroll.thumb.focus": {
+      "rgb": {
+        "foreground": "#f0b45e"
+      },
+      "256": {
+        "foreground": "color215"
+      },
+      "16": {
+        "foreground": "yellow"
+      }
+    },
     "twa.setting.label.focus": {
       "rgb": {
         "foreground": "#ffffff",
@@ -1712,19 +1756,11 @@
       "ascii": "+",
       "unicode": "┫"
     },
-    "twa.scroll.up": {
-      "ascii": "^",
-      "unicode": "▲"
-    },
-    "twa.scroll.down": {
-      "ascii": "v",
-      "unicode": "▼"
-    },
-    "twa.scroll.left": {
+    "twa.about.left": {
       "ascii": "<",
       "unicode": "◀"
     },
-    "twa.scroll.right": {
+    "twa.about.right": {
       "ascii": ">",
       "unicode": "▶"
     },
@@ -1732,9 +1768,13 @@
       "ascii": "#",
       "unicode": "█"
     },
-    "twa.scroll.track": {
-      "ascii": ":",
-      "unicode": "░"
+    "twa.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "twa.scroll.track.across": {
+      "ascii": "-",
+      "unicode": "─"
     },
     "twa.panel.sort.up": {
       "ascii": "'",

@@ -148,7 +148,7 @@ TRIAL("Options: a short page without a bar, choices in one column, buttons cente
 
     const talcite::View seen = stage.seen();
 
-    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'▲').empty());
+    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
 
     const int skin = line_of(seen, "Skin");
     const int glyphs = line_of(seen, "Characters");
@@ -187,14 +187,14 @@ TRIAL("Options: a long page on a small screen has a bar by the frame") {
     int bar = -1;
 
     for (int y = 0; y < seen.size().high && bar < 0; ++y)
-        if (const std::vector<int> up = columns(seen, y, U'▲'); !up.empty()) bar = y;
+        if (const std::vector<int> up = columns(seen, y, U'█'); !up.empty()) bar = y;
 
     ought(bar > 0);
 
     const std::vector<int> edges = columns(seen, bar, U'║');
 
     ought(edges.size() >= 2);
-    same(columns(seen, bar, U'▲').front(), edges.back() - 1);
+    same(columns(seen, bar, U'█').front(), edges.back() - 1);
 }
 
 // About has its name and its tabs centered, and a thick stroke under the name of the tab shown,
@@ -318,7 +318,7 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     ought(bottom - top < 20);
 
-    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'▲').empty());
+    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
 
     for (int one = 3; one < 40; ++one) plan.placements.push_back(placed(one, 0));
 
@@ -328,7 +328,7 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     bool bar = false;
 
-    for (int y = 0; y < full.size().high; ++y) bar = bar || !columns(full, y, U'▲').empty();
+    for (int y = 0; y < full.size().high; ++y) bar = bar || !columns(full, y, U'█').empty();
 
     ought(bar);
 }
@@ -362,7 +362,7 @@ TRIAL("History leaves the menu and key rows free, help has a bar only for a long
         const talcite::View seen = help.seen();
 
         for (int y = 0; y < seen.size().high; ++y)
-            if (!columns(seen, y, U'▲').empty()) return true;
+            if (!columns(seen, y, U'█').empty()) return true;
 
         return false;
     };
@@ -434,7 +434,7 @@ TRIAL("Card: a small screen gives the content, a tall one the page without a bar
 
     const talcite::View seen = tall.seen();
 
-    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'▲').empty());
+    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
 
     ought(anywhere(seen, "IDs (type=value)"));
 }

@@ -30,6 +30,7 @@
 #include "twa/panels.hpp"
 #include "twa/paths.hpp"
 #include "twa/settings.hpp"
+#include "twa/skins.hpp"
 
 #include "image.hpp"
 
@@ -725,7 +726,12 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
     ought(trimmed(tight, wikidata + 1).ends_with("genres"));
 
     // At thirty cells the names of the tabs do not fit side by side: the shown one stands between
-    // the arrows, and the arrows turn. The hint of the keys wraps rather than lose its end.
+    // the arrows, and the arrows turn. The hint of the keys wraps rather than lose its end. The
+    // arrows are glyphs of twa's own (twa.about.left and twa.about.right), so from here the screen
+    // wears the skin underneath every skin of the program.
+    stage.skin(twa::skins::read("mono").get());
+    stage.unicode(true);
+
     const talcite::View narrow = at(30);
 
     ought(anywhere(narrow, "change tabs") && anywhere(narrow, "closes"));

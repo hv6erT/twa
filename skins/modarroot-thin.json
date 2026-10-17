@@ -397,6 +397,38 @@
         "background": "color237"
       }
     },
+    "twa.scroll": {
+      "16": {
+        "foreground": "color7"
+      },
+      "256": {
+        "foreground": "color252"
+      }
+    },
+    "twa.scroll.thumb": {
+      "16": {
+        "foreground": "color7"
+      },
+      "256": {
+        "foreground": "color252"
+      }
+    },
+    "twa.scroll.focus": {
+      "16": {
+        "foreground": "color3"
+      },
+      "256": {
+        "foreground": "color180"
+      }
+    },
+    "twa.scroll.thumb.focus": {
+      "16": {
+        "foreground": "color3"
+      },
+      "256": {
+        "foreground": "color180"
+      }
+    },
     "twa.setting.label.focus": {
       "16": {
         "foreground": "color7",
@@ -1110,29 +1142,25 @@
       "ascii": "#",
       "unicode": "┤"
     },
-    "twa.scroll.up": {
-      "ascii": "^",
-      "unicode": "▲"
-    },
-    "twa.scroll.down": {
-      "ascii": "v",
-      "unicode": "▼"
-    },
-    "twa.scroll.left": {
+    "twa.about.left": {
       "ascii": "<",
       "unicode": "◀"
     },
-    "twa.scroll.right": {
+    "twa.about.right": {
       "ascii": ">",
       "unicode": "▶"
     },
     "twa.scroll.thumb": {
       "ascii": "#",
-      "unicode": "■"
+      "unicode": "█"
     },
-    "twa.scroll.track": {
-      "ascii": ":",
-      "unicode": "▒"
+    "twa.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "twa.scroll.track.across": {
+      "ascii": "-",
+      "unicode": "─"
     },
     "twa.panel.sort.up": {
       "ascii": "'",

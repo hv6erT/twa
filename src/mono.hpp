@@ -10,6 +10,10 @@ inline constexpr const char* mono = R"json({
     "twa.frame.title": {
       "bold": true
     },
+    "twa.scroll": {},
+    "twa.scroll.thumb": {},
+    "twa.scroll.focus": {},
+    "twa.scroll.thumb.focus": {},
     "twa.panel": {},
     "twa.panel.title": {},
     "twa.panel.focus": {},
@@ -333,19 +337,11 @@ inline constexpr const char* mono = R"json({
       "ascii": "+",
       "unicode": "┫"
     },
-    "twa.scroll.up": {
-      "ascii": "^",
-      "unicode": "▲"
-    },
-    "twa.scroll.down": {
-      "ascii": "v",
-      "unicode": "▼"
-    },
-    "twa.scroll.left": {
+    "twa.about.left": {
       "ascii": "<",
       "unicode": "◀"
     },
-    "twa.scroll.right": {
+    "twa.about.right": {
       "ascii": ">",
       "unicode": "▶"
     },
@@ -353,9 +349,13 @@ inline constexpr const char* mono = R"json({
       "ascii": "#",
       "unicode": "█"
     },
-    "twa.scroll.track": {
-      "ascii": ":",
-      "unicode": "░"
+    "twa.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "twa.scroll.track.across": {
+      "ascii": "-",
+      "unicode": "─"
     },
     "twa.panel.sort.up": {
       "ascii": "'",

@@ -13,6 +13,18 @@
       "foreground": "lightgray",
       "background": "black"
     },
+    "twa.scroll": {
+      "foreground": "lightgray"
+    },
+    "twa.scroll.thumb": {
+      "foreground": "lightgray"
+    },
+    "twa.scroll.focus": {
+      "foreground": "brightred"
+    },
+    "twa.scroll.thumb.focus": {
+      "foreground": "brightred"
+    },
     "twa.setting.label.focus": {
       "foreground": "lightgray",
       "background": "black",
@@ -448,12 +460,11 @@
       "ascii": "#",
       "unicode": "┤"
     },
-    "twa.scroll.up": "^",
-    "twa.scroll.down": "v",
-    "twa.scroll.left": "<",
-    "twa.scroll.right": ">",
-    "twa.scroll.thumb": "*",
-    "twa.scroll.track": "X",
+    "twa.about.left": "<",
+    "twa.about.right": ">",
+    "twa.scroll.thumb": "#",
+    "twa.scroll.track.upright": "|",
+    "twa.scroll.track.across": "-",
     "twa.panel.sort.up": "'",
     "twa.panel.sort.down": ".",
     "twa.panel.hidden.shown": ".",

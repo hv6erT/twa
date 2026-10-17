@@ -395,7 +395,7 @@ private:
 // the window with a thick stroke under the tab shown. The strip takes no focus: the arrows change
 // the tab whatever has the focus (the window passes them on), and a click on a name shows its page.
 // When the names do not fit side by side, even a cell apart, only the shown one stands, between the
-// arrows of the skin (talcite.scroll.left and talcite.scroll.right), and a click on an arrow turns
+// arrows of the skin (twa.about.left and twa.about.right), and a click on an arrow turns
 // that way.
 class Strip final : public talcite::ui::Node {
 public:
@@ -479,9 +479,9 @@ protected:
         if (!fitting(given.wide)) {
             const auto [from, upto] = lone(given.wide);
 
-            made.put({from - 2 - seen.at.x, -seen.at.y}, how.glyph("talcite.scroll.left"), other);
+            made.put({from - 2 - seen.at.x, -seen.at.y}, how.glyph("twa.about.left"), other);
             made.put({from - seen.at.x, -seen.at.y}, " " + names_[leaves_->shown()] + " ", current);
-            made.put({upto + 1 - seen.at.x, -seen.at.y}, how.glyph("talcite.scroll.right"), other);
+            made.put({upto + 1 - seen.at.x, -seen.at.y}, how.glyph("twa.about.right"), other);
 
             stroked(from, upto);
 
