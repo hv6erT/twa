@@ -1282,8 +1282,12 @@ TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    // The window opens while the source is still asked; the row names the source once it answered.
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "TMDB: "); }));
+    // The window opens while the source is still asked; its sure answer ticks the row by itself.
+    ought(awaited(loop, [&one] {
+        const talcite::View now = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(now, "To bring in (1) · ticked 1") && !anywhere(now, "computing");
+    }));
 
     // Enter offers the source's candidate first, and Enter on it decides.
     ought(pressed(one, talcite::ui::Code::enter));
@@ -1303,6 +1307,65 @@ TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its 
 
     one.modals()->close();
     settled(loop);
+}
+
+// A drop in with a source whose answer is sure: once the answer is in and the row computed, the
+// window ticks the item by itself, as Space would, so Drop in puts the film in its place with no
+// word from the person. Unticked by the person, it stays unticked.
+TRIAL("Drop in: what the sources recognize with high confidence comes ticked, and stays as the person leaves it") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    for (const bool untick : {true, false}) {
+        const Ground ground{untick ? "twa-wrzut-pewne-odznaczone" : "twa-wrzut-pewne"};
+
+        put(ground.down, "heat.1995.1080p.mkv", "wideo");
+
+        twa::ui::Panels one{settings, coded(), {talcite::Seam<Source>{std::make_shared<Answering>()}}};
+
+        one.visit(one.left(), ground.down);
+        one.visit(one.right(), ground.root);
+
+        ought(turned(loop, *one.left(), ground.down));
+        ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+        (void)one.render({{0, 0}, {100, 30}});
+
+        ought(pressed(one, talcite::ui::Code::down));
+        ought(pressed(one, talcite::ui::Code::f5));
+        ought(pressed(one, talcite::ui::Code::enter));
+        ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+        ought(awaited(loop, [&one] {
+            const talcite::View now = one.render({{0, 0}, {100, 30}});
+
+            return anywhere(now, "To bring in (1) · ticked 1") && !anywhere(now, "computing");
+        }));
+        ought(!listed(one.render({{0, 0}, {100, 30}}), "[x]", "heat.1995.1080p.mkv").empty());
+
+        if (untick) {
+            ought(pressed(one, U' '));
+
+            settled(loop, 40);
+
+            ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (1) · ticked 0"));
+
+            one.modals()->close();
+            settled(loop);
+
+            ought(!there(ground.root / "Heat (1995)"));
+
+            continue;
+        }
+
+        ought(pressed(one, U'd'));
+        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
+        same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+
+        one.modals()->close();
+        settled(loop);
+    }
 }
 
 // What waits for approval in a drop keeps the place the layout gives what it is, so that its rows

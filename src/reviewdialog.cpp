@@ -689,6 +689,7 @@ struct ReviewDialog::Held {
                                   (void)review.aborted(now);
                                   refreshed();
                                   noted(why.what());
+                                  redrawn();
                               }));
 
         counted();
@@ -741,6 +742,7 @@ struct ReviewDialog::Held {
                                          pumped();
                                          refreshed();
                                          noted(why.what());
+                                         redrawn();
                                      }));
         }
 
@@ -760,6 +762,7 @@ struct ReviewDialog::Held {
 
         remembered();
         refreshed();
+        redrawn();
     }
 
     // Asks one item again, or every item left unasked: in the current turn, with the question it
@@ -1584,6 +1587,13 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     }));
 
     kept.inquire();
+
+    // What a drop shows as certain and does not wait for the sources is ticked at once; the rest
+    // when its answer comes and its row is computed (`Review::assured`).
+    if (kept.review.assured() > 0) {
+        kept.refreshed();
+        kept.redrawn();
+    }
 }
 
 ReviewDialog::~ReviewDialog() = default;

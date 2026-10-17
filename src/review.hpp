@@ -61,6 +61,8 @@ public:
 
     std::size_t tick_all(Section one, bool on);
 
+    std::size_t assured();
+
     [[nodiscard]] std::optional<shelf::Identity> proposal(std::size_t item) const;
 
     [[nodiscard]] const std::optional<Decision>& decision(std::size_t item) const { return items_[item].decision; }
@@ -109,6 +111,7 @@ private:
     struct Item {
         Section section = Section::approve;
         bool ticked = false;
+        bool spoken = false;
         std::optional<Decision> decision{};
         std::optional<shelf::Rivalry> rivalry{};
         Asking asking = Asking::none;
@@ -129,6 +132,8 @@ private:
     [[nodiscard]] Decision proposed(std::size_t item) const;
 
     void touched(std::size_t item);
+
+    Refusal toggled(std::size_t item);
 
     shelf::Plan plan_;
     std::vector<Item> items_;

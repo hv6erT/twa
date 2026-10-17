@@ -659,6 +659,126 @@ TRIAL("Review: dropping in, Space approves what the row shows, and as it is come
     ought(!tidy.ticked(0));
 }
 
+// An item proposing the candidate, which decides: the plan follows it, as after an answer.
+Placement proposing(Placement made, const Candidate& one, double score) {
+    made.candidates = {ranked_as(one, score)};
+    made.chosen = 0;
+
+    return made;
+}
+
+// Dropping in, what the sources recognize with high confidence is ticked as Space would tick it
+// (`assured`), approving what its row shows: a candidate the plan proposes, its row saying high
+// confidence. At once when nothing is asked about the item, else once its answer is in and its row
+// computed, and when the asking is given up. Never an item the person ticked, unticked or decided
+// about, never one a tick could not go on (a clash, another version without an answer), never a
+// guess from the name or an item that waits for a choice, and never when tidying. An item ticked so
+// and unticked by the person stays so.
+TRIAL("Review: dropping in, what is recognized with high confidence is ticked, never against the person") {
+    const Candidate heat = film("Heat", 1995, "949");
+
+    Placement sure = proposing(item("/pobrane/Heat.1995.mkv", "Heat", 1995, "Filmy/Heat.1995.mkv", Standing::doubtful), heat, 0.97);
+    Placement guess = item("/pobrane/Rejs.1970.avi", "Rejs", 1970, "Filmy/Rejs.avi", Standing::doubtful);
+    Placement rival = proposing(item("/pobrane/Alien.mkv", "Alien", 1979, "Filmy/Alien.mkv", Standing::doubtful),
+                                film("Alien", 1979, "348"), 0.97);
+    Placement taken = proposing(item("/pobrane/Lalka.mkv", "Lalka", 1968, "Filmy/Lalka.mkv", Standing::clashing),
+                                film("Lalka", 1968, "77"), 0.97);
+    Placement asked = item("/pobrane/Ran.mkv", "Ran", 1985, "Filmy/Ran.mkv", Standing::doubtful);
+    Placement quiet = item("/pobrane/Seksmisja.avi", "Seksmisja", 1983, "Filmy/Seksmisja.avi", Standing::doubtful);
+    Placement aborted = proposing(item("/pobrane/Vabank.avi", "Vabank", 1981, "Filmy/Vabank.avi", Standing::doubtful),
+                                  film("Vabank", 1981, "5"), 0.97);
+    Placement choice = item("/pobrane/Pan.Tadeusz.avi", "Pan Tadeusz", std::nullopt, "Filmy/Pan.Tadeusz.avi", Standing::doubtful);
+
+    rival.rival = pathed("Alien (1979)/Alien (1979).mkv");
+    choice.candidates = {ranked_as(film("Pan Tadeusz", 1999, "1"), 0.9), ranked_as(film("Pan Tadeusz", 1928, "2"), 0.9)};
+
+    Plan dropping = tidying({sure, guess, rival, taken, asked, quiet, aborted, choice});
+
+    dropping.cause = Cause::drop;
+
+    Review review{dropping};
+
+    // The window asks the sources about two items first; the review alone ticks nothing yet.
+    review.asked(4, 1, Identity{});
+    review.asked(6, 1, Identity{});
+
+    for (std::size_t at = 0; at < 8; ++at) ought(!review.ticked(at));
+
+    // The person speaks about the quiet item before the sources say anything of it: ticked, then
+    // unticked again.
+    same(review.tick(5), Refusal::none);
+    same(review.tick(5), Refusal::none);
+    ought(!review.ticked(5));
+
+    same(review.assured(), std::size_t{1});
+    ought(review.ticked(0));
+    ought(review.decision(0).has_value() && review.decision(0)->spaced && review.decision(0)->follows.has_value());
+    ought(review.pending(0));
+
+    if (review.decision(0) && review.decision(0)->follows) same(review.decision(0)->follows->id, std::string{"949"});
+
+    for (const std::size_t at : {1, 2, 3, 4, 5, 6, 7}) ought(!review.ticked(at));
+
+    same(review.refusal(2), Refusal::version);
+    same(review.refusal(3), Refusal::taken);
+
+    // The answer about Ran decides: ticked once its row is computed, not before.
+    Answer ran;
+    ran.from = pathed("/pobrane/Ran.mkv");
+    ran.candidates = {ranked_as(film("Ran", 1985, "11645"), 0.98)};
+
+    ought(review.answered(ran, 1));
+    same(review.assured(), std::size_t{0});
+    ought(!review.ticked(4));
+
+    // The plan now proposes a sure candidate for the quiet item too; the person's word about it
+    // stands.
+    std::optional<twa::ui::Redraw> wanted = review.redraw();
+
+    ought(wanted.has_value());
+
+    if (wanted) {
+        Plan made = wanted->plan;
+
+        for (const Change& one : wanted->changes) {
+            made.placements[one.item].candidates = one.candidates;
+            made.placements[one.item].chosen = one.chosen;
+        }
+
+        made.placements[5] = proposing(made.placements[5], film("Seksmisja", 1983, "8"), 0.97);
+
+        ought(review.drawn(wanted->token, std::move(made)));
+    }
+
+    ought(review.ticked(4));
+    ought(review.decision(4).has_value() && review.decision(4)->spaced);
+    ought(!review.ticked(5));
+
+    // Giving up the asking of Vabank, whose plan already proposes a sure candidate, ticks it.
+    same(review.aborted(1), (std::vector<std::size_t>{6}));
+    ought(review.ticked(6));
+
+    // Unticked by the person, an item ticked so stays unticked through every computation.
+    echoed(review);
+
+    same(review.tick(0), Refusal::none);
+    ought(!review.ticked(0));
+    ought(!review.decision(0).has_value());
+
+    echoed(review);
+
+    same(review.assured(), std::size_t{0});
+    ought(!review.ticked(0));
+    ought(!review.ticked(1));
+    ought(!review.ticked(7));
+
+    // Tidying ticks nothing by itself, however sure.
+    Review tidy{tidying({sure})};
+
+    same(tidy.assured(), std::size_t{0});
+    ought(!tidy.ticked(0));
+}
+
 // The mark of a row follows its tick: what is ticked and settled is certain when it moves and in
 // order when it does not, the same unticked waits, since it then stays as it lies; while the pool
 // computes an item, its mark says so. A dropped item waiting unticked shows its verdict, the same

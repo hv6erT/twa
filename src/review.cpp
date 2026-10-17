@@ -20,6 +20,8 @@
 // untick takes the approval back when carried out. Dropping works the same way: an item waits
 // unticked, outside the library, until a tick approves what its row shows and it goes to its place;
 // only the decision window brings it in as it is, unapproved, as a decision of its own (`brought`).
+// What the sources recognize with high confidence the window ticks itself, as Space would
+// (`assured`), unless the person has said something about the item.
 // When undoing, a tick undoes.
 //
 // The plan is computed again on the pool after every change of what an item follows: the window asks
@@ -72,8 +74,9 @@ bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
 // Takes a plan: the sections of its items, which stay as they are, and the ticks they start with.
 // What is approved and moves is ticked, unless its place is taken or another version at its place
 // waits for the person's answer, and so is what is tidy (unticking it takes the approval back);
-// what waits for approval is not, when tidying and when dropping alike; when undoing, what is
-// certain.
+// what waits for approval is not, when tidying and when dropping alike (a drop ticks what the
+// sources recognize with high confidence later, `assured`, once nothing is asked about it); when
+// undoing, what is certain.
 Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placements.size()) {
     for (std::size_t at = 0; at < items_.size(); ++at) {
         const shelf::Placement& one = plan_.placements[at];
@@ -177,11 +180,19 @@ Refusal Review::refusal(std::size_t item) const {
     return Refusal::none;
 }
 
-// Space on an item: ticks or unticks it. Taking a tick off always works; putting one on works only
-// without a refusal, which it returns. When tidying or dropping, a tick on an item waiting for
-// approval approves what its row shows, so it becomes the item's decision, and taking the tick off
-// takes such a decision back; one made in the window stays until another takes its place.
+// Space on an item: ticks or unticks it (`toggled`). From then on the item's tick is the person's,
+// and the window does not put one on it by itself (`assured`).
 Refusal Review::tick(std::size_t item) {
+    items_[item].spoken = true;
+
+    return toggled(item);
+}
+
+// Ticks or unticks an item. Taking a tick off always works; putting one on works only without a
+// refusal, which it returns. When tidying or dropping, a tick on an item waiting for approval
+// approves what its row shows, so it becomes the item's decision, and taking the tick off takes
+// such a decision back; one made in the window stays until another takes its place.
+Refusal Review::toggled(std::size_t item) {
     Item& mine = items_[item];
 
     if (!mine.ticked) {
@@ -219,6 +230,35 @@ Refusal Review::tick(std::size_t item) {
     return Refusal::none;
 }
 
+// When dropping, what the sources recognize with high confidence needs no word from the person: an
+// item the plan proposes as a source's candidate (`Verdict::proposed`: a candidate that decides,
+// sure of its match, which the row shows with high confidence, and no copy, other version or doubt
+// in the way) is ticked as Space would tick it, so it goes to its place, approved. Only an item
+// waiting for approval, without a decision, with nothing to wait for (no answer of the sources on
+// its way, its row computed), that the person has not ticked, unticked or decided about, and that a
+// tick could go on (no clash). An item ticked so and then unticked by the person stays unticked.
+// Tidying ticks nothing by itself. How many items were ticked.
+std::size_t Review::assured() {
+    if (plan_.cause != shelf::Cause::drop) return 0;
+
+    std::size_t made = 0;
+
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        const Item& mine = items_[at];
+
+        if (mine.section != Section::approve || mine.spoken || mine.ticked || mine.decision || mine.asking == Asking::waiting)
+            continue;
+
+        if (shelf::verdict(plan_.placements[at]) != shelf::Verdict::proposed || refusal(at) != Refusal::none) continue;
+
+        (void)toggled(at);
+
+        ++made;
+    }
+
+    return made;
+}
+
 // `+` and `-`: ticks or unticks every item of a section that can be; how many changed.
 std::size_t Review::tick_all(Section one, bool on) {
     std::size_t made = 0;
@@ -254,6 +294,8 @@ std::optional<shelf::Identity> Review::proposal(std::size_t item) const {
 void Review::decide(std::size_t item, Decision made) {
     Item& mine = items_[item];
 
+    mine.spoken = true;
+
     made.spaced = false;
 
     mine.decision = std::move(made);
@@ -267,6 +309,8 @@ void Review::decide(std::size_t item, Decision made) {
 // approves what its row shows, as a decision of the window.
 void Review::versioned(std::size_t item, shelf::Rivalry how) {
     Item& mine = items_[item];
+
+    mine.spoken = true;
 
     if (choosing() && mine.section == Section::approve && !mine.decision)
         mine.decision = proposed(item);
@@ -290,6 +334,8 @@ Refusal Review::brought(std::size_t item) {
 
     if (pending(item)) return Refusal::busy;
 
+    mine.spoken = true;
+
     Decision made;
     made.brought = true;
 
@@ -307,6 +353,8 @@ Refusal Review::brought(std::size_t item) {
 // the next tick asks again; the row is then computed anew with no answer.
 void Review::skipped(std::size_t item) {
     Item& mine = items_[item];
+
+    mine.spoken = true;
 
     if (mine.ticked) (void)tick(item);
 
@@ -367,7 +415,8 @@ bool Review::answered(const shelf::Answer& one, std::uint64_t turn) {
 }
 
 // One question given up: the item, if it still waits for an answer of that turn, is left unasked,
-// as after Abort. Whether it was.
+// as after Abort; with nothing to wait for, an item of a drop recognized with high confidence is
+// ticked (`assured`). Whether it was.
 bool Review::abandoned(std::size_t item, std::uint64_t turn) {
     Item& mine = items_[item];
 
@@ -375,10 +424,13 @@ bool Review::abandoned(std::size_t item, std::uint64_t turn) {
 
     mine.asking = Asking::aborted;
 
+    (void)assured();
+
     return true;
 }
 
-// Abort: every item still waiting for an answer of the turn is left unasked; which ones.
+// Abort: every item still waiting for an answer of the turn is left unasked, and an item of a drop
+// recognized with high confidence that waited is ticked now (`assured`); which ones were left.
 std::vector<std::size_t> Review::aborted(std::uint64_t turn) {
     std::vector<std::size_t> made;
 
@@ -387,6 +439,8 @@ std::vector<std::size_t> Review::aborted(std::uint64_t turn) {
             items_[at].asking = Asking::aborted;
             made.push_back(at);
         }
+
+    (void)assured();
 
     return made;
 }
@@ -416,7 +470,8 @@ std::optional<Redraw> Review::redraw() {
 // Takes the plan computed for a `redraw`: only the one on its way, by its token. The items it was
 // computed for now show it; those changed meanwhile stay pending. A clash, which the new plan may
 // bring to any item, is never ticked, and neither is another version found at an item's new place
-// until the person answers about it. Whether it was taken.
+// until the person answers about it. What the new plan of a drop proposes with high confidence is
+// ticked (`assured`). Whether it was taken.
 bool Review::drawn(std::uint64_t token, shelf::Plan made) {
     if (flying_ != token) return false;
 
@@ -439,6 +494,8 @@ bool Review::drawn(std::uint64_t token, shelf::Plan made) {
     }
 
     flying_.reset();
+
+    (void)assured();
 
     return true;
 }
