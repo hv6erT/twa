@@ -125,10 +125,12 @@ std::string identified(const shelf::Item& one) {
 
 // The lens mark for a row: the item's verdict (`sign_of`), or, while the lens is still computing,
 // "…" for every item whose verdict is not known yet. An entry that is not an item gets no mark.
+// Whether the entry waits in the queue of file operations goes with it, for every entry.
 cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) {
     cells::Seen made;
 
     made.judgment = one.judgment(entry.where);
+    made.queued = one.queued(entry.where);
 
     std::string name;
 
@@ -537,6 +539,7 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     placed_.clear();
     whole_.clear();
     entries_.clear();
+    rows_.clear();
     lows_.clear();
     places_ = std::move(given);
 
@@ -754,6 +757,10 @@ void Panel::sift_to(const Standing& was, Keep keep) {
         if ((upward_ && at == 0) ||
             (passed(whole_[at], filter_) && shown(whole_[at], hidden_) && recognized(whole_[at])))
             entries_.push_back(whole_[at]);
+
+    rows_.clear();
+
+    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) rows_.emplace(entries_[at].where, at);
 
     // The columns are computed on every sift, because the directory may have become a shelf or
     // stopped being one; an entry's item is matched once, by path, so a row does not look it up on
@@ -1356,8 +1363,29 @@ void Panel::pick() {
 // Toggles the mark of one row. `..` is never marked, and This computer has nothing to mark. The
 // total of the footer moves by this one entry, so holding Insert down a long directory costs a row
 // per row, not all the marks per row.
+//
+// An entry waiting in the queue of file operations is not toggled but taken out of the queue: its
+// mark goes, if it had one, and the panel says so (`WithdrawEvent`) to the screen, which holds the
+// queue. The entry under way and the ones done are not waiting, so they toggle as any other.
 void Panel::toggled(std::size_t at) {
     if (computer_ || (upward_ && at == 0) || at >= entries_.size()) return;
+
+    if (queued(entries_[at].where)) {
+        if (table_->chosen().contains(at)) {
+            table_->chosen().remove(at);
+
+            marked_bytes_ -= entries_[at].size;
+            --marked_many_;
+        }
+
+        totaled();
+
+        WithdrawEvent told{entries_[at].where};
+
+        (void)trigger(told);
+
+        return;
+    }
 
     if (table_->chosen().contains(at)) {
         table_->chosen().remove(at);
@@ -1373,6 +1401,43 @@ void Panel::toggled(std::size_t at) {
 
     totaled();
 }
+
+// Takes the mark off the entry at `where`, when the panel shows it marked: a file operation is done
+// with it. An entry the panel does not show, or shows unmarked, is left as it is.
+void Panel::unmark(const stdfs::path& where) {
+    const auto found = rows_.find(where);
+
+    if (found == rows_.end() || !table_->chosen().contains(found->second)) return;
+
+    table_->chosen().remove(found->second);
+
+    marked_bytes_ -= entries_[found->second].size;
+    --marked_many_;
+
+    totaled();
+}
+
+// Counts the entry at `where` in or out of the queue of file operations (`on`). The screen counts
+// every job the entry waits in, since one entry may wait twice (copied to two places), and it stops
+// waiting when the last of them takes it. The panel keeps the count whatever folder it shows, so
+// coming back to the folder finds the entries still dimmed; the rows in view are read again when
+// the panel shows the entry.
+void Panel::queued(const stdfs::path& where, bool on) {
+    if (on) {
+        ++queued_[where];
+    } else {
+        const auto found = queued_.find(where);
+
+        if (found == queued_.end()) return;
+
+        if (--found->second == 0) queued_.erase(found);
+    }
+
+    if (rows_.contains(where)) table_->refresh();
+}
+
+// Whether the entry at `where` waits in the queue of file operations.
+bool Panel::queued(const stdfs::path& where) const { return queued_.contains(where); }
 
 // Sets the mark of every row from `from` to `to` (in either order) to `on`, `..` aside.
 void Panel::spread_marks(std::size_t from, std::size_t to, bool on) {

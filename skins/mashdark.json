@@ -1221,6 +1221,14 @@
         "foreground": "gray"
       }
     },
+    "twa.file.queued": {
+      "256": {
+        "foreground": "color245"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
     "twa.file.archive": {
       "256": {
         "foreground": "color172"

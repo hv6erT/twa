@@ -1944,6 +1944,17 @@
         "foreground": "gray"
       }
     },
+    "twa.file.queued": {
+      "rgb": {
+        "foreground": "#6f7599"
+      },
+      "256": {
+        "foreground": "color103"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
     "twa.file.archive": {
       "rgb": {
         "foreground": "#d19af0"

@@ -574,6 +574,9 @@
     "twa.file.temp": {
       "foreground": "gray"
     },
+    "twa.file.queued": {
+      "foreground": "gray"
+    },
     "twa.file.archive": {
       "foreground": "cyan"
     },

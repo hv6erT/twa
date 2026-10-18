@@ -21,6 +21,7 @@ struct Seen {
     const shelf::Judgment* judgment = nullptr;
     char32_t mark = 0;
     std::string role;
+    bool queued = false;
 };
 
 [[nodiscard]] std::vector<std::string> names();

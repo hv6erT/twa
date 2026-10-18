@@ -1198,6 +1198,14 @@
         "foreground": "gray"
       }
     },
+    "twa.file.queued": {
+      "rgb": {
+        "foreground": "#9e9e9e"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
     "twa.file.archive": {
       "rgb": {
         "foreground": "#005f87"

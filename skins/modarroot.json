@@ -377,6 +377,14 @@
         "foreground": "color245"
       }
     },
+    "twa.file.queued": {
+      "16": {
+        "foreground": "color8"
+      },
+      "256": {
+        "foreground": "color245"
+      }
+    },
     "twa.frame": {
       "16": {
         "foreground": "color7",

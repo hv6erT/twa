@@ -842,7 +842,7 @@
     "quit": "Koniec programu",
     "other": "Przejście na drugi panel",
     "enter": "Wejście do katalogu, uruchomienie pliku",
-    "mark": "Zaznaczenie wpisu i zejście o wiersz",
+    "mark": "Zaznaczenie wpisu i zejście o wiersz; czekający wypada z kolejki",
     "group": "Zaznaczenie wzorcem, odznaczenie wzorcem, odwrócenie",
     "range": "Zaznaczenie zakresu przy przesuwaniu",
     "all": "Zaznaczenie wszystkiego",

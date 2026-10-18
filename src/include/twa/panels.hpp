@@ -168,6 +168,8 @@ private:
 
     void hauled();
 
+    void queued(const std::filesystem::path& where, bool on);
+
     void looked();
 
     [[nodiscard]] bool watched(const talcite::ui::Node& one) const;

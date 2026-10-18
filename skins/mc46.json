@@ -612,6 +612,9 @@
     "twa.about.address": {
       "foreground": "lightgray",
       "background": "blue"
+    },
+    "twa.file.queued": {
+      "foreground": "gray"
     }
   },
   "glyphs": {

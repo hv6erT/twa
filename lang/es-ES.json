@@ -842,7 +842,7 @@
     "quit": "Salir del programa",
     "other": "Pasar al otro panel",
     "enter": "Entrar en un directorio, ejecutar un archivo",
-    "mark": "Marcar el elemento y bajar",
+    "mark": "Marcar el elemento y bajar; uno en espera sale de la cola",
     "group": "Marcar por patrón, desmarcar por patrón, invertir",
     "range": "Marcar un rango al moverse",
     "all": "Marcar todo",

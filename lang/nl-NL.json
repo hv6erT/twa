@@ -836,7 +836,7 @@
     "quit": "Programma afsluiten",
     "other": "Naar het andere paneel",
     "enter": "Map openen, bestand uitvoeren",
-    "mark": "Item markeren en omlaag",
+    "mark": "Item markeren en omlaag; een wachtend item verlaat de wachtrij",
     "group": "Markeren op patroon, demarkeren op patroon, omkeren",
     "range": "Bereik markeren tijdens het bewegen",
     "all": "Alles markeren",

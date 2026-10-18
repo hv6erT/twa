@@ -303,6 +303,88 @@ TRIAL("Panel: the name role by kind and by extension") {
     ought(view.at({1, 6}).style.foreground.transparent);
 }
 
+// An entry waiting in the queue of file operations is dimmed: its row takes the skin's queued
+// role over the color of its type. The panel counts the jobs the entry waits in, so it stays dimmed
+// until the last of them takes it. Marking a waiting entry, with Insert as with the mouse, does not
+// toggle it but takes it out of the queue: the mark goes and the panel says so to the screen.
+TRIAL("Panel: an entry waiting in the queue is dimmed, and marking it withdraws it") {
+    talcite::ui::Root top;
+
+    talcite::Style red;
+
+    red.foreground.transparent = false;
+    red.foreground.red = 255;
+
+    talcite::Style gray;
+
+    gray.foreground.transparent = false;
+    gray.foreground.red = 128;
+    gray.foreground.green = 128;
+    gray.foreground.blue = 128;
+
+    top.skin(talcite::ui::Skin{{{"twa.file.directory", red}, {"twa.file.queued", gray}}});
+
+    const auto one = shown(top, {made("kat", Kind::folder), made("plik", Kind::file)});
+    const stdfs::path folder = stdfs::path{"/dom"} / "kat";
+    const stdfs::path file = stdfs::path{"/dom"} / "plik";
+
+    // The row where the name stands.
+    const auto line_of = [&top](const std::string& name) {
+        const View view = top.render({{0, 0}, {40, 10}});
+
+        for (int y = 0; y < view.size().high; ++y)
+            if (read(view, y).find(name) != std::string::npos) return y;
+
+        return -1;
+    };
+
+    const auto color_of = [&top, &line_of](const std::string& name) {
+        const int y = line_of(name);
+
+        return top.render({{0, 0}, {40, 10}}).at({2, y}).style.foreground;
+    };
+
+    ought(line_of("plik") > 0);
+    ought(color_of("plik").transparent);
+    same(color_of("kat"), red.foreground);
+
+    one->queued(folder, true);
+    one->queued(folder, true);
+
+    ought(one->queued(folder));
+    same(color_of("kat"), gray.foreground);
+
+    one->queued(folder, false);
+
+    same(color_of("kat"), gray.foreground);
+
+    one->queued(folder, false);
+
+    ought(!one->queued(folder));
+    same(color_of("kat"), red.foreground);
+
+    // A mark, then the entry waits: marking it again takes it out of the queue.
+    std::vector<stdfs::path> withdrawn;
+
+    const talcite::ui::Hook heard = one->on<twa::ui::WithdrawEvent>([&withdrawn](twa::ui::WithdrawEvent& what) {
+        withdrawn.push_back(what.where());
+
+        return true;
+    });
+
+    one->table()->which(2);
+    one->flip();
+
+    same(one->marked().size(), std::size_t{1});
+
+    one->queued(file, true);
+    one->table()->which(2);
+    one->flip();
+
+    ought(one->marked().empty());
+    same(withdrawn, std::vector<stdfs::path>{file});
+}
+
 TRIAL("Panel: entry() is the current entry, Enter on a folder asks to enter, on a file stays silent") {
     talcite::ui::Root top;
 
@@ -1987,13 +2069,17 @@ TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") 
     ought(stdfs::exists(where / "podkatalog"));
 }
 
-// A job shows its progress in the hint line, not in a window: which entry out of how many, the bytes
-// once the pool has weighed them and the bar of the whole job. A question about a conflict is the
-// only window, and Esc on it ends the job; the entries done before stay done, and the marks stay.
+// A job shows its progress in the hint line, not in a window: which entry out of how many, the
+// bytes once the pool has weighed them and the bar of the whole job. Until the job takes them, its
+// entries wait, dimmed. A question about a conflict is the only window, and Esc on it ends the job;
+// the entry done before lost its mark at once, and the entry under way keeps it.
 TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question ends the job") {
     twa::Settings settings;
 
+    // Copying, not a drop with a plan: the job joins the queue at once, so the trial sees its
+    // entries wait before the loop turns.
     settings.set("panel", "guard", 0);
+    settings.set("shelf", "drop", std::string{"copy"});
 
     talcite::Loop loop;
 
@@ -2026,10 +2112,16 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
+    // The job has not started either entry yet: both wait.
+    ought(one.left()->queued(where / "a.txt") && one.left()->queued(where / "b.txt"));
+
     // a.txt goes over at once; b.txt exists in the target, so the clash window comes. It is the
-    // only window: there is none beneath it.
+    // only window: there is none beneath it. Neither waits now: a.txt is done and unmarked, b.txt
+    // is under way.
     ought(clashed(loop, one));
     ought(stdfs::exists(where / "cel" / "a.txt"));
+    ought(!one.left()->queued(where / "a.txt") && !one.left()->queued(where / "b.txt"));
+    same(one.left()->marked().size(), std::size_t{1});
 
     // The hint line, one row above the command line, speaks of the second entry of two. The pool
     // weighs the entries meanwhile; once it has, the bytes follow (seven of thirty), and the bar
@@ -2048,9 +2140,13 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr && !one.hauling(); }));
     same(inside(where / "cel" / "b.txt"), std::string{"old"});
 
-    // The job is over, so the hint line is the panel's again, and both files are still marked.
+    // The job is over, so the hint line is the panel's again, and the file not copied is still
+    // marked.
     ought(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
-    same(one.left()->marked().size(), std::size_t{2});
+    same(one.left()->marked().size(), std::size_t{1});
+
+    if (!one.left()->marked().empty())
+        same(talcite::fs::to_string(one.left()->marked().front()->where.filename()), std::string{"b.txt"});
 }
 
 namespace {
@@ -2768,10 +2864,10 @@ TRIAL("Screen: F5 copies the selected entries to the other panel's folder") {
     ought(stdfs::exists(where / "cel" / "drugi.txt"));
 }
 
-// The end of a job leaves the marks alone, in the panel it started from and in the other one, also
-// when the user has moved to the other panel meanwhile: copying takes time. The copied entries stay
-// marked in the source, and the mark in the destination, which nobody copied, stays too.
-TRIAL("Screen: the job keeps the marks in both panels, although another one is active now") {
+// A job takes the marks off what it copied in the panel it started from, also when the user has
+// moved to the other panel meanwhile: copying takes time. The mark in the destination, which
+// nobody copied, stays.
+TRIAL("Screen: the job unmarks what it copied in its panel, although another one is active now") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2819,7 +2915,7 @@ TRIAL("Screen: the job keeps the marks in both panels, although another one is a
     // a reading keeps the marks by name.
     settled(loop);
 
-    same(one.left()->marked().size(), std::size_t{2});
+    ought(one.left()->marked().empty());
     same(one.right()->marked().size(), std::size_t{1});
     same(talcite::fs::to_string(one.right()->marked().front()->where.filename()), std::string{"swoj.txt"});
 }
@@ -2904,9 +3000,100 @@ TRIAL("Screen: a clash shows both files, Skip skips, Replace replaces one, the r
     same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
 
     // The file on disk is ready before the loop turns the continuation that ends the job, so the
-    // check has to wait rather than ask at once. Both files stay marked: the job does not unmark.
+    // check has to wait rather than ask at once. The skipped file stays marked, the replacing one
+    // lost its mark.
     ought(awaited(loop, [&one] { return !one.hauling(); }));
+    same(one.left()->marked().size(), std::size_t{1});
+
+    if (!one.left()->marked().empty())
+        same(talcite::fs::to_string(one.left()->marked().front()->where.filename()), std::string{"a.txt"});
+}
+
+// Insert on an entry waiting in the queue takes it out of its job instead of toggling its mark: the
+// cursor moves on as after any Insert, and the job carries only the rest. A job left with nothing
+// leaves the queue, and the hint line stops counting it. An entry out of the queue toggles as usual
+// again.
+TRIAL("Screen: Insert on a waiting entry takes it out of the queue") {
+    twa::Settings settings;
+
+    // Copying, not a drop with a plan: the jobs join the queue at once, and the first does not
+    // start its first entry before the loop turns.
+    settings.set("panel", "guard", 0);
+    settings.set("shelf", "drop", std::string{"copy"});
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = nooked("twa-kolejka-wyjmij");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "cel", why);
+
+    std::ofstream{where / "a.txt"} << "aaa";
+    std::ofstream{where / "b.txt"} << "bbb";
+    std::ofstream{where / "c.txt"} << "ccc";
+
+    one.visit(one.left(), where);
+    one.visit(one.right(), where / "cel");
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    // The left panel: `..`, cel, a.txt, b.txt, c.txt. a.txt and c.txt go in one job; the marks
+    // come off with Minus, which takes no entry out of the queue, and b.txt goes in a second job,
+    // which waits behind the first.
+    one.left()->table()->which(2);
+    pressed(one, talcite::ui::Code::insert);
+    one.left()->table()->which(4);
+    pressed(one, talcite::ui::Code::insert);
     same(one.left()->marked().size(), std::size_t{2});
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    twa::ui::Filter every;
+
+    every.pattern = "*";
+    one.left()->mark(every, false);
+
+    one.left()->table()->which(3);
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(one.left()->queued(where / "c.txt") && one.left()->queued(where / "b.txt"));
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+
+    // Insert on c.txt: out of the first job, and the cursor goes on.
+    one.left()->table()->which(4);
+    pressed(one, talcite::ui::Code::insert);
+
+    ought(!one.left()->queued(where / "c.txt"));
+    ought(one.left()->marked().empty());
+
+    // Insert on b.txt: the second job has nothing left and leaves the queue.
+    one.left()->table()->which(3);
+    pressed(one, talcite::ui::Code::insert);
+
+    ought(!one.left()->queued(where / "b.txt"));
+    ought(one.left()->marked().empty());
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    settled(loop);
+
+    ought(stdfs::exists(where / "cel" / "a.txt"));
+    ought(!stdfs::exists(where / "cel" / "b.txt"));
+    ought(!stdfs::exists(where / "cel" / "c.txt"));
+
+    // c.txt waits no more, so Insert marks it.
+    one.left()->table()->which(4);
+    pressed(one, talcite::ui::Code::insert);
+
+    same(one.left()->marked().size(), std::size_t{1});
 }
 
 #ifndef _WIN32

@@ -26,6 +26,11 @@ enum class Operation : std::uint8_t { copy, move, erase };
 
 struct Meter;
 
+struct Weight {
+    std::uintmax_t bytes = 0;
+    std::uintmax_t steps = 1;
+};
+
 class Panels::Batch : public std::enable_shared_from_this<Panels::Batch> {
 public:
     using Action = Operation;
@@ -41,6 +46,12 @@ public:
     void begin(std::shared_ptr<Meter> meter);
 
     void aborted();
+
+    [[nodiscard]] const std::vector<std::filesystem::path>& entries() const { return these_; }
+
+    void withdrawn(const std::filesystem::path& one);
+
+    void released();
 
 private:
     enum class Told : std::uint8_t { ask, always, never };
@@ -58,6 +69,10 @@ private:
     [[nodiscard]] static talcite::Promise<Facing> looked_at(Task task, codecs::Meta meta);
 
     void weigh();
+
+    void resummed();
+
+    void settled();
 
     void aimed(bool into);
 
@@ -87,6 +102,7 @@ private:
     std::vector<std::filesystem::path> these_;
     std::filesystem::path from_;
     std::filesystem::path to_;
+    bool plural_ = false;
     bool into_ = false;
     std::deque<Task> tasks_;
     Task current_;
@@ -97,12 +113,12 @@ private:
     Told failing_ = Told::ask;
     std::shared_ptr<Meter> meter_;
     std::optional<talcite::Promise<void>> weighing_;
+    std::vector<Weight> weights_;
+    std::vector<std::size_t> origin_;
+    std::size_t begun_ = 0;
+    std::optional<std::size_t> settling_;
+    bool spoiled_ = false;
     bool over_ = false;
-};
-
-struct Weight {
-    std::uintmax_t bytes = 0;
-    std::uintmax_t steps = 1;
 };
 
 struct Meter {
@@ -124,6 +140,8 @@ public:
     void ended();
 
     void halt();
+
+    void withdrawn(const std::filesystem::path& one);
 
     [[nodiscard]] bool busy() const { return running_ != nullptr; }
 

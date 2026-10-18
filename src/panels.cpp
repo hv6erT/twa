@@ -259,6 +259,14 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         return false;
     }));
 
+    // Insert on an entry waiting in the queue, or the mouse marking it, takes it out of the queue:
+    // the panel has taken its mark off already.
+    keep(on<WithdrawEvent>([this](WithdrawEvent& what) {
+        queue_->withdrawn(what.where());
+
+        return true;
+    }));
+
     // A click on a column header sets the sort order of the panel clicked, like OK in the sort
     // window of its side, and the state keeps it.
     keep(on<SortEvent>([this](SortEvent& what) {
@@ -460,6 +468,13 @@ bool Panels::hauling() const { return queue_->busy(); }
 // The queue started or ended a job: the File menu's Stop item is live only while something runs.
 void Panels::hauled() {
     if (const auto item = halting_.lock()) item->enabled(queue_->busy());
+}
+
+// An entry joins the queue of file operations or leaves it (`on`): both panels count it, whatever
+// they show, so either panel standing in the entry's folder dims it, now or when it comes there.
+void Panels::queued(const std::filesystem::path& where, bool on) {
+    left_->queued(where, on);
+    right_->queued(where, on);
 }
 
 // F3 on a file: the viewer is a separate screen the panels do not know, so we say what the user

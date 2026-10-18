@@ -395,7 +395,10 @@ std::vector<talcite::ui::TableColumn> Rows::headers() const {
 //
 // `seen` is what the lens says about the row: its judgment of the item, the state mark from the
 // skin and the mark's role. A zero mark means no mark: an entry that is not an item, or a panel
-// outside the root of a library.
+// outside the root of a library. It also says whether the entry waits in the queue of file
+// operations (`queued`): then every cell takes the role `twa.file.queued`, the skin's dimmed color,
+// over the color of the file's type and of the lens, so the rows still to be carried stand apart
+// from the ones done and the one under way, marked or not.
 talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool up, const Seen& seen) const {
     const bool folder = one.kind == Kind::folder;
 
@@ -451,6 +454,9 @@ talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool 
                 break;
         }
     }
+
+    if (!up && seen.queued)
+        for (talcite::ui::TableCell& cell : made) cell.role = "twa.file.queued";
 
     return made;
 }

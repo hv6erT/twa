@@ -842,7 +842,7 @@
     "quit": "Esci dal programma",
     "other": "Passa all'altro pannello",
     "enter": "Entra in una directory, avvia un file",
-    "mark": "Segna la voce e scendi",
+    "mark": "Segna la voce e scendi; una voce in attesa esce dalla coda",
     "group": "Segna per modello, togli per modello, inverti",
     "range": "Segna un intervallo spostandoti",
     "all": "Segna tutto",

@@ -842,7 +842,7 @@
     "quit": "Sair do programa",
     "other": "Passar para o outro painel",
     "enter": "Entrar num diretório, executar um arquivo",
-    "mark": "Marcar o item e descer",
+    "mark": "Marcar o item e descer; um item em espera sai da fila",
     "group": "Marcar por padrão, desmarcar por padrão, inverter",
     "range": "Marcar um intervalo ao mover",
     "all": "Marcar tudo",

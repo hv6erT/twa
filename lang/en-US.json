@@ -836,7 +836,7 @@
     "quit": "Quit the program",
     "other": "Switch to the other panel",
     "enter": "Enter a directory, run a file",
-    "mark": "Mark the entry and step down",
+    "mark": "Mark the entry and step down; a waiting one leaves the queue",
     "group": "Mark by pattern, unmark by pattern, invert",
     "range": "Mark a range while moving",
     "all": "Mark everything",

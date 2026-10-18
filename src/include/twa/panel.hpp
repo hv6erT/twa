@@ -140,6 +140,12 @@ public:
 
     void mark(const Filter& how, bool on);
 
+    void unmark(const std::filesystem::path& where);
+
+    void queued(const std::filesystem::path& where, bool on);
+
+    [[nodiscard]] bool queued(const std::filesystem::path& where) const;
+
     void invert();
 
     void flip();
@@ -207,6 +213,8 @@ private:
     std::vector<shelf::Item> items_;
     std::vector<Place> places_;
     std::unordered_map<std::filesystem::path, std::size_t, Hashed> placed_;
+    std::unordered_map<std::filesystem::path, std::size_t, Hashed> rows_;
+    std::unordered_map<std::filesystem::path, std::size_t, Hashed> queued_;
     std::unordered_map<std::string, shelf::Judgment> judgments_;
     std::vector<std::string> lows_;
     std::shared_ptr<talcite::ui::Table> table_;

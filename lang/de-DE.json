@@ -836,7 +836,7 @@
     "quit": "Programm beenden",
     "other": "Zum anderen Panel wechseln",
     "enter": "Verzeichnis betreten, Datei ausführen",
-    "mark": "Eintrag markieren und weiter",
+    "mark": "Eintrag markieren und weiter; ein wartender verlässt die Warteschlange",
     "group": "Nach Muster markieren, nach Muster abwählen, umkehren",
     "range": "Bereich beim Bewegen markieren",
     "all": "Alles markieren",

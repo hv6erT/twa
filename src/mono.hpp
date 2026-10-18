@@ -36,6 +36,9 @@ inline constexpr const char* mono = R"json({
     },
     "twa.state.unknown": {},
     "twa.state.pending": {},
+    "twa.file.queued": {
+      "faint": true
+    },
     "twa.step.moved": {},
     "twa.step.new": {},
     "twa.step.binned": {

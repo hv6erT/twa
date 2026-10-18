@@ -10,6 +10,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <utility>
@@ -41,6 +42,12 @@
 // window, and only a question that needs an answer (the target exists, the operation failed)
 // opens one. Such a question comes by itself, in the middle of whatever the user is typing, so it
 // listens only after a moment (`Panels::unbidden`).
+//
+// The panels show the queue too. An entry waiting for its turn is dimmed in both panels (`queued`),
+// whichever job it waits in; the entry under way looks as usual, and the bar tells about it; an
+// entry done loses its mark at once, as in Midnight Commander, while one skipped or failed keeps
+// it, so at the end the marks are what was not done. Insert on a waiting entry takes it out of its
+// job (`withdrawn`), the bar and the count following.
 //
 // A job keeps itself alive: the continuations of promises and the handlers of windows carry a
 // `shared_ptr` to it, and the queue holds the one that runs and those that wait. It does not keep
@@ -101,7 +108,8 @@ constexpr int barred = 16;
 
 // The running sums of the weights: before every entry, and of all of them at the end, one more
 // than the entries. The bar asks for the share on every frame, and the sums answer it in two looks
-// however many entries the job has; they are made once, when the pool has weighed the entries.
+// however many entries the job has; they are made when the pool has weighed the entries, and again
+// when an entry is taken out of the job.
 [[nodiscard]] Weights summed(const Weights& each) {
     Weights made(each.size() + 1, Weight{0, 0});
 
@@ -184,6 +192,10 @@ Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem:
       to_(std::move(to)) {
     if (!these_.empty()) from_ = these_.front().parent_path();
 
+    // Several entries go into the target as a folder; this holds also when Insert has taken all but
+    // one of them out before the job's turn.
+    plural_ = these_.size() > 1;
+
     if (action_ == Action::erase) {
         to_ = from_;
         into_ = true;
@@ -201,10 +213,11 @@ void Panels::Batch::start(Panels& panels, Action action, std::vector<std::filesy
 }
 
 // The job's turn has come. The meter is the queue's, the one the hint line reads; the job writes
-// its count into it and sends the pool to weigh the entries. A target that is a folder means "under
-// its own name", and with several entries it must be one; otherwise it is the new path of a single
-// entry. The pool tells whether it is a folder, following links: a link to a folder is a folder, a
-// dangling one is not.
+// its count into it and sends the pool to weigh the entries, remembering which weighed entry each
+// of its entries is (`origin_`), since Insert may take entries out while the pool weighs. A target
+// that is a folder means "under its own name", and with several entries it must be one; otherwise
+// it is the new path of a single entry. The pool tells whether it is a folder, following links: a
+// link to a folder is a folder, a dangling one is not.
 void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
     meter_ = std::move(meter);
 
@@ -213,6 +226,9 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
     meter_->at = 0;
     meter_->many = these_.size();
     meter_->sums.clear();
+
+    origin_.resize(these_.size());
+    std::iota(origin_.begin(), origin_.end(), std::size_t{0});
 
     weigh();
 
@@ -238,12 +254,12 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
                      .then([self](talcite::fs::Kind kind) {
                          if (self->over_) return;
 
-                         self->aimed(kind == talcite::fs::Kind::folder || self->these_.size() > 1);
+                         self->aimed(kind == talcite::fs::Kind::folder || self->plural_);
                      })
                      .recover([self](const std::exception&) {
                          if (self->over_) return;
 
-                         self->aimed(self->these_.size() > 1);
+                         self->aimed(self->plural_);
                      }),
                  {});
 }
@@ -256,16 +272,82 @@ void Panels::Batch::weigh() {
 
     // Weakly, because the job holds this promise: a strong hold would tie the two together.
     weighing_ = weighed(std::make_shared<const Paths>(these_), 0, {})
-                    .then([](Weights got) { return summed(got); })
                     .here()
                     .then([weak](Weights got) {
                         const std::shared_ptr<Batch> self = weak.lock();
 
-                        if (!self || self->over_ || got.size() != self->these_.size() + 1) return;
+                        if (!self || self->over_) return;
 
-                        self->meter_->sums = std::move(got);
+                        self->weights_ = std::move(got);
+                        self->resummed();
                     })
                     .recover([](const std::exception&) {});
+}
+
+// The running sums for the meter from the weights of the entries the job still has: an entry taken
+// out leaves its weight out of the whole. Until the pool has weighed them there is nothing to sum.
+void Panels::Batch::resummed() {
+    if (weights_.empty() || !meter_) return;
+
+    Weights kept;
+
+    for (const std::size_t one : origin_) {
+        if (one >= weights_.size()) {
+            meter_->sums.clear();
+
+            return;
+        }
+
+        kept.push_back(weights_[one]);
+    }
+
+    meter_->sums = summed(kept);
+}
+
+// Takes a waiting entry out of the job: one the job has not started, so its task, if the job has
+// made them already, has done nothing. The tasks after it close up, and the count and the sums of
+// the meter follow, when the job runs. An entry under way or done is not waiting and stays.
+void Panels::Batch::withdrawn(const std::filesystem::path& one) {
+    if (over_ || begun_ >= these_.size()) return;
+
+    const auto found = std::find(these_.begin() + static_cast<std::ptrdiff_t>(begun_), these_.end(), one);
+
+    if (found == these_.end()) return;
+
+    const auto at = static_cast<std::size_t>(found - these_.begin());
+
+    these_.erase(found);
+
+    if (at < origin_.size()) origin_.erase(origin_.begin() + static_cast<std::ptrdiff_t>(at));
+
+    std::erase_if(tasks_, [at](const Task& each) { return each.top == at; });
+
+    for (Task& each : tasks_)
+        if (each.top > at) --each.top;
+
+    if (meter_) {
+        meter_->many = these_.size();
+
+        resummed();
+    }
+
+    panels_.queued(one, false);
+}
+
+// The entries the job has not started stop waiting: the job ended before them, or it was dropped
+// from the queue before its turn.
+void Panels::Batch::released() {
+    for (std::size_t at = begun_; at < these_.size(); ++at) panels_.queued(these_[at], false);
+
+    begun_ = these_.size();
+}
+
+// The entry the job worked on is done with: it loses its mark in the panel the job came from,
+// unless something of it was skipped or failed, so the mark stays on what was not done.
+void Panels::Batch::settled() {
+    if (!spoiled_ && *settling_ < these_.size()) panel_->unmark(these_[*settling_]);
+
+    settling_.reset();
 }
 
 // Stops the job: it ends as after the last entry, and letting go of the running operation there
@@ -296,6 +378,10 @@ void Panels::Batch::aimed(bool into) {
 void Panels::Batch::step() {
     if (over_) return;
 
+    // The entry worked on is done when the next task belongs to another one, or none is left; a
+    // retried task and the tasks of a merged folder belong to the same entry.
+    if (settling_ && (tasks_.empty() || tasks_.front().top != *settling_)) settled();
+
     if (tasks_.empty()) {
         finish();
 
@@ -307,6 +393,15 @@ void Panels::Batch::step() {
     tasks_.pop_front();
 
     const Task task = current_;
+
+    // A new entry starts: it no longer waits, so the panels show it as usual.
+    if (!settling_) {
+        settling_ = task.top;
+        spoiled_ = false;
+        begun_ = task.top + 1;
+
+        panels_.queued(these_[task.top], false);
+    }
 
     meter_->at = task.top;
     meter_->inner = task.inner;
@@ -580,7 +675,12 @@ void Panels::Batch::answered(const Task& task, const ClashDialog::Answer& answer
 
     switch (answer.way) {
         case Way::replace: act(task.from, task.to, talcite::fs::Conflict::overwrite); return;
-        case Way::skip: step(); return;
+        case Way::skip:
+            spoiled_ = true;
+
+            step();
+
+            return;
         // What is it… stands only in a library's window; outside one, ending is all an answer
         // without a way can mean.
         case Way::abort:
@@ -665,6 +765,8 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 // the failed task back at the head of the line.
 void Panels::Batch::troubled(const std::filesystem::path& where, const std::string& why) {
     if (failing_ == Told::always) {
+        spoiled_ = true;
+
         step();
 
         return;
@@ -693,6 +795,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
         const std::string told = one->value();
 
         if (told == "ignoreall") self->failing_ = Told::always;
+        if (told == "ignore" || told == "ignoreall") self->spoiled_ = true;
         if (told == "retry") self->tasks_.push_front(self->current_);
 
         if (told == "abort") self->finish();
@@ -704,17 +807,20 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
     panels_.unbidden(asked);
 }
 
-// The end of the job, also of an aborted one. The marks stay: an entry that was moved or deleted
-// leaves the panel by itself, and one that was skipped or failed stays marked, so the panel shows
-// what was not done. Identical files a move skipped are counted in the hint line, since their
-// sources stay where they were and someone would wonder why. The source folder is read again: a
-// move changes it, while a step refreshes only the folder it wrote to (`Revisit` with `touched`),
-// so the target already has its refresh and a second one would repeat the same read. The queue
-// hears last, because it may hand the meter to the next job at once.
+// The end of the job, also of an aborted one. The entries done have lost their marks one by one
+// (`settled`); the entry under way when the job was aborted and those it never reached keep theirs,
+// and the ones never reached stop waiting (`released`). Identical files a move skipped are counted
+// in the hint line, since their sources stay where they were and someone would wonder why. The
+// source folder is read again: a move changes it, while a step refreshes only the folder it wrote
+// to (`Revisit` with `touched`), so the target already has its refresh and a second one would
+// repeat the same read. The queue hears last, because it may hand the meter to the next job at
+// once.
 void Panels::Batch::finish() {
     if (over_) return;
 
     over_ = true;
+
+    released();
 
     weighing_.reset();
 
@@ -736,8 +842,11 @@ void Panels::Batch::finish() {
 // An empty queue over the screen's jobs.
 Panels::Queue::Queue(Panels& panels) : panels_(panels) {}
 
-// A job joins the queue and starts at once when nothing runs.
+// A job joins the queue and starts at once when nothing runs. Its entries wait from now on, dimmed
+// in the panels, until the job takes each of them.
 void Panels::Queue::add(std::shared_ptr<Batch> one) {
+    for (const std::filesystem::path& each : one->entries()) panels_.queued(each, true);
+
     waiting_.push_back(std::move(one));
 
     if (running_ == nullptr) next();
@@ -756,9 +865,12 @@ void Panels::Queue::ended() {
     panels_.hauled();
 }
 
-// Stops everything: the waiting jobs are dropped and the running one is aborted. The local copy
-// keeps the running job alive while it ends, because its end takes it out of the queue.
+// Stops everything: the waiting jobs are dropped, their entries waiting no longer, and the running
+// one is aborted. The local copy keeps the running job alive while it ends, because its end takes
+// it out of the queue.
 void Panels::Queue::halt() {
+    for (const std::shared_ptr<Batch>& one : waiting_) one->released();
+
     waiting_.clear();
 
     meter_->waiting = 0;
@@ -766,6 +878,18 @@ void Panels::Queue::halt() {
     if (const std::shared_ptr<Batch> one = running_) one->aborted();
 
     panels_.hauled();
+}
+
+// Takes a waiting entry out of every job it waits in, and a waiting job left with nothing out of
+// the queue, so the count of waiting jobs in the hint line follows.
+void Panels::Queue::withdrawn(const std::filesystem::path& one) {
+    if (running_) running_->withdrawn(one);
+
+    for (const std::shared_ptr<Batch>& each : waiting_) each->withdrawn(one);
+
+    std::erase_if(waiting_, [](const std::shared_ptr<Batch>& each) { return each->entries().empty(); });
+
+    if (running_) meter_->waiting = waiting_.size();
 }
 
 // Starts the first waiting job, or leaves the meter idle when none waits, so the hint line has

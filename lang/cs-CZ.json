@@ -842,7 +842,7 @@
     "quit": "Ukončení programu",
     "other": "Přechod na druhý panel",
     "enter": "Vstup do složky, spuštění souboru",
-    "mark": "Označení položky a posun o řádek dolů",
+    "mark": "Označení položky a posun o řádek dolů; čekající opustí frontu",
     "group": "Označení vzorem, zrušení označení vzorem, převrácení",
     "range": "Označit rozsah při pohybu",
     "all": "Označit vše",
