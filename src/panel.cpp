@@ -422,12 +422,14 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // Where the cursor goes: in the same directory it stays on its entry; going up it stands on the
     // directory we came out of, as in Midnight Commander, so that `..` and Enter lead back; anywhere
     // else it starts on the first row, since an entry of the same name there is another entry.
-    std::string onto = elsewhere ? std::string{} : pointed_name();
+    // A refresh of the same directory keeps the view as it was (`standing`): the cursor and the
+    // first visible row stay on their entries, and a new entry only comes in at its place.
+    Standing was = elsewhere ? Standing{} : standing();
 
     if (elsewhere && within(where_, where)) {
         const stdfs::path below = where_.lexically_relative(where);
 
-        if (!below.empty() && *below.begin() != "..") onto = talcite::fs::to_string(*below.begin());
+        if (!below.empty() && *below.begin() != "..") was.name = talcite::fs::to_string(*below.begin());
     }
 
     // The lens speaks about the directory it was computed in: another directory starts without it,
@@ -489,7 +491,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // (every film folder has its poster.jpg), and F8 would delete what nobody marked.
     if (elsewhere) table_->chosen().clear();
 
-    sift_to(onto);
+    sift_to(was, elsewhere ? Keep::nothing : Keep::view);
 }
 
 // The shelf items of the folder, after its listing: the panel shows the entries at once and fills in
@@ -663,7 +665,34 @@ std::vector<std::string> Panel::spoken() const {
 // marks, the cursor, the status line and the footer. This is the only way content reaches the
 // table, which is why `..` is handled once here and not in every setter, and why the order, the
 // filter and hiding need not go through `hold` with a copy of everything.
-void Panel::sift() { sift_to(pointed_name()); }
+// A new order or filter keeps the cursor on its entry and at the same height in the view.
+void Panel::sift() { sift_to(standing(), Keep::offset); }
+
+// Where the panel stands now, for a sift to come back to: the entry under the cursor, the first
+// visible row (or that the view starts at the top), how far below it the cursor stands, and the
+// names after and before the cursor, nearest first, for when its own entry is gone.
+Panel::Standing Panel::standing() const {
+    Standing made;
+
+    made.name = pointed_name();
+
+    const std::optional<std::size_t> at = table_->which();
+
+    if (!at || entries_.empty()) return made;
+
+    const std::size_t top = std::min(table_->first(), entries_.size() - 1);
+    const std::size_t from = upward_ ? 1 : 0;
+
+    made.upmost = top == 0;
+    made.top = made.upmost ? std::string{} : talcite::fs::to_string(entries_[top].where.filename());
+    made.offset = *at >= top ? *at - top : 0;
+
+    for (std::size_t one = *at + 1; one < entries_.size(); ++one) made.after.push_back(talcite::fs::to_string(entries_[one].where.filename()));
+
+    for (std::size_t one = *at; one > from; --one) made.before.push_back(talcite::fs::to_string(entries_[one - 1].where.filename()));
+
+    return made;
+}
 
 // The name of the entry under the cursor, by which the cursor survives a sift; empty on `..`, whose
 // path is the directory above, so its name would put the cursor on an entry that only shares it.
@@ -675,9 +704,14 @@ std::string Panel::pointed_name() const {
     return talcite::fs::to_string(held->where.filename());
 }
 
-// The sift with the cursor put on the entry of this name, or on the first row when there is none
-// (an empty name included).
-void Panel::sift_to(const std::string& name) {
+// The sift, coming back to where the panel stood (`was`): the cursor on its entry, or on the first
+// row when there is none (`..` included). A refresh (`Keep::view`) also keeps the first visible row
+// on its entry, or at the top when the view started there, so that the view does not move and a new
+// entry only comes in at its place; and when the entry under the cursor is gone, the cursor goes to
+// the nearest one after it that is still there, otherwise before it, as in Midnight Commander. A
+// new order or filter (`Keep::offset`) keeps the cursor at the same height in the view. Entering a
+// directory (`Keep::nothing`) starts at the top.
+void Panel::sift_to(const Standing& was, Keep keep) {
     // The marks and the cursor survive the sift by name, as they survive a refresh in Midnight
     // Commander (panel_set_current_by_name): after the replacement row numbers mean something else,
     // names mean the same. They are collected before the table forgets them, since `Table::source`
@@ -727,20 +761,58 @@ void Panel::sift_to(const std::string& name) {
     for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
         if (kept.contains(talcite::fs::to_string(entries_[at].where.filename()))) table_->chosen().add(at);
 
-    // An entry that disappeared leaves the cursor on the first row. Midnight Commander moves to the
-    // neighbor instead, but that requires remembering which entry was the neighbor, not just the
-    // name. The move is the sift's own, not the user's, so a search in progress goes on: a scan or
-    // a refresh arriving meanwhile must not end it.
-    if (!name.empty())
-        for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
-            if (talcite::fs::to_string(entries_[at].where.filename()) == name) {
-                const bool searching = std::exchange(seeking_, false);
+    std::unordered_map<std::string, std::size_t> found;
 
-                table_->which(at);
-                seeking_ = searching;
+    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) found.emplace(talcite::fs::to_string(entries_[at].where.filename()), at);
 
-                break;
-            }
+    // Where a name stands now, if it is still there.
+    const auto spot = [&found](const std::string& name) -> std::optional<std::size_t> {
+        const auto one = found.find(name);
+
+        return one != found.end() ? std::optional{one->second} : std::nullopt;
+    };
+
+    std::optional<std::size_t> cursor = was.name.empty() ? std::nullopt : spot(was.name);
+
+    if (!cursor && !was.name.empty() && keep == Keep::view) {
+        for (const std::vector<std::string>* side : {&was.after, &was.before}) {
+            for (const std::string& one : *side)
+                if ((cursor = spot(one))) break;
+
+            if (cursor) break;
+        }
+    }
+
+    if (entries_.empty()) {
+        told();
+        recounted();
+
+        return;
+    }
+
+    const std::size_t at = cursor.value_or(0);
+
+    std::size_t top = 0;
+
+    if (keep == Keep::view && !was.upmost) top = spot(was.top).value_or(at >= was.offset ? at - was.offset : 0);
+    else if (keep != Keep::nothing && !(keep == Keep::view && was.upmost)) top = at >= was.offset ? at - was.offset : 0;
+
+    // The cursor stays in view, and the view does not end in empty rows while rows above it are
+    // hidden.
+    const auto high = static_cast<std::size_t>(std::max(table_->area().size.high - (table_->heading() ? 1 : 0), 1));
+
+    top = std::min(top, entries_.size() > high ? entries_.size() - high : 0);
+    top = std::min(top, at);
+
+    if (at >= top + high) top = at - high + 1;
+
+    // The moves are the sift's own, not the user's, so a search in progress goes on: a scan or a
+    // refresh arriving meanwhile must not end it.
+    const bool searching = std::exchange(seeking_, false);
+
+    table_->first(top);
+    table_->which(at);
+    seeking_ = searching;
 
     told();
 

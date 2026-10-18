@@ -4022,8 +4022,9 @@ TRIAL("Panel: search after a change of order finds the new place") {
 }
 
 // After a save in the editor, which lives under another root, the panels standing in the file's folder
-// are read again (`revisit`); a panel standing elsewhere stays as it was.
-TRIAL("Screen: revisit reads again the panels standing in the folder and leaves the others") {
+// are read again (`revisit`), at once and without waiting for the folder's watch; a panel standing
+// elsewhere is not asked, but hears changes of its own folder by itself.
+TRIAL("Screen: revisit reads again the panels standing in the folder") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -4039,7 +4040,6 @@ TRIAL("Screen: revisit reads again the panels standing in the folder and leaves 
     ought(turned(loop, *one.right(), where / "podkatalog"));
 
     std::ofstream{where / "nowy.txt"} << "x";
-    std::ofstream{where / "podkatalog" / "nowy.txt"} << "x";
 
     one.revisit(where);
 
@@ -4275,4 +4275,236 @@ TRIAL("Tally: the bar beats every 100 ms from its first frame until it goes") {
     top.children().clear();
 
     ought(!top.schedule().next().has_value());
+}
+
+// --- Refreshing: the view stays, and a folder hears its changes --------------------------------
+
+namespace {
+
+// A folder of sixty files, f10.txt to f69.txt, more than the panel shows at once, with the left
+// panel in it.
+stdfs::path crowded(talcite::Loop& loop, twa::ui::Panels& one) {
+    const stdfs::path where = nooked("twa-tlok");
+
+    std::error_code why;
+
+    stdfs::create_directories(where, why);
+
+    for (int at = 10; at < 70; ++at) std::ofstream{where / ("f" + std::to_string(at) + ".txt")} << "x";
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    return where;
+}
+
+// The name of the panel's row number `at`.
+std::string name_at(const twa::ui::Panel& one, std::size_t at) { return talcite::fs::to_string(one.entries()[at].where.filename()); }
+
+// The name of the first row the panel shows.
+std::string topmost(const twa::ui::Panel& one) { return name_at(one, one.table()->first()); }
+
+// The name of the row under the cursor.
+std::string pointed(const twa::ui::Panel& one) { return name_at(one, *one.table()->which()); }
+
+// Puts the cursor on row `at` in the middle of the view: first further down, then back up, so the
+// view does not start at the cursor nor end at it.
+void midway(twa::ui::Panels& one, std::size_t at) {
+    one.left()->table()->which(at + 8);
+    (void)one.render({{0, 0}, {80, 24}});
+    one.left()->table()->which(at);
+    (void)one.render({{0, 0}, {80, 24}});
+}
+
+}
+
+// A refresh of the folder shown does not move the view: the first visible row and the cursor stay
+// on their entries, and a new entry only comes in at its place, here above the view, so nothing
+// visible moves. A view that starts at the top stays at the top.
+TRIAL("Screen: a refresh keeps the view, a new entry only comes in at its place") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = crowded(loop, one);
+
+    midway(one, 42);
+
+    const std::string top = topmost(*one.left());
+    const std::string under = pointed(*one.left());
+
+    ought(one.left()->table()->first() > 20 && one.left()->table()->first() < 42);
+
+    std::ofstream{where / "a.txt"} << "x";
+    one.revisit(where);
+
+    ought(awaited(loop, [&one] { return listed(*one.left(), "a.txt"); }));
+
+    same(pointed(*one.left()), under);
+    same(topmost(*one.left()), top);
+
+    // A new entry inside the view, between its first row and the cursor: the first row stays, and
+    // the cursor goes one row down with its entry.
+    const std::size_t height = *one.left()->table()->which() - one.left()->table()->first();
+
+    std::ofstream{where / "f48x.txt"} << "x";
+    one.revisit(where);
+
+    ought(awaited(loop, [&one] { return listed(*one.left(), "f48x.txt"); }));
+
+    same(topmost(*one.left()), top);
+    same(pointed(*one.left()), under);
+    same(*one.left()->table()->which() - one.left()->table()->first(), height + 1);
+
+    // At the top: the view stays there, and the cursor moves down with its entry.
+    one.left()->table()->which(5);
+    one.left()->table()->first(0);
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const std::string near = pointed(*one.left());
+
+    std::ofstream{where / "b.txt"} << "x";
+    one.revisit(where);
+
+    ought(awaited(loop, [&one] { return listed(*one.left(), "b.txt"); }));
+
+    same(one.left()->table()->first(), std::size_t{0});
+    same(pointed(*one.left()), near);
+}
+
+// When the entry under the cursor goes, the cursor stays where it was in the list: on the next
+// entry still there, or on the one before when nothing follows, as in Midnight Commander; not on
+// the first row.
+TRIAL("Screen: an entry gone from under the cursor leaves it on its neighbour") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = crowded(loop, one);
+
+    midway(one, 42);
+
+    // Rows: `..`, then f10.txt at 1, so row 42 is f51.txt.
+    same(pointed(*one.left()), std::string{"f51.txt"});
+
+    std::error_code why;
+
+    stdfs::remove(where / "f51.txt", why);
+    stdfs::remove(where / "f52.txt", why);
+    one.revisit(where);
+
+    ought(awaited(loop, [&one] { return !listed(*one.left(), "f51.txt"); }));
+
+    same(pointed(*one.left()), std::string{"f53.txt"});
+
+    // At the end of the list there is nothing after: the one before.
+    one.left()->table()->end();
+    (void)one.render({{0, 0}, {80, 24}});
+
+    same(pointed(*one.left()), std::string{"f69.txt"});
+
+    stdfs::remove(where / "f69.txt", why);
+    one.revisit(where);
+
+    ought(awaited(loop, [&one] { return !listed(*one.left(), "f69.txt"); }));
+
+    same(pointed(*one.left()), std::string{"f68.txt"});
+}
+
+// A new order keeps the cursor on its entry and at the same height in the view.
+TRIAL("Screen: a new order keeps the cursor at its height in the view") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)crowded(loop, one);
+
+    midway(one, 42);
+
+    const std::size_t height = *one.left()->table()->which() - one.left()->table()->first();
+
+    twa::ui::Sort how;
+
+    how.reverse = true;
+    one.left()->sort(how);
+
+    same(pointed(*one.left()), std::string{"f51.txt"});
+    same(*one.left()->table()->which() - one.left()->table()->first(), height);
+}
+
+// A folder hears its own changes: a file another program makes, renames or deletes shows in the
+// panel by itself, and so does a file that grows.
+TRIAL("Screen: a change made outside twa shows by itself") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = crowded(loop, one);
+
+    std::ofstream{where / "z-nowy.txt"} << "x";
+
+    ought(awaited(loop, [&one] { return listed(*one.left(), "z-nowy.txt"); }));
+
+    std::error_code why;
+
+    stdfs::rename(where / "z-nowy.txt", where / "z-inny.txt", why);
+
+    ought(awaited(loop, [&one] { return listed(*one.left(), "z-inny.txt") && !listed(*one.left(), "z-nowy.txt"); }));
+
+    std::ofstream{where / "z-inny.txt", std::ios::app} << "and more";
+
+    ought(awaited(loop, [&one] {
+        for (const Entry& each : one.left()->entries())
+            if (each.where.filename() == "z-inny.txt") return each.size == 9;
+
+        return false;
+    }));
+
+    stdfs::remove(where / "z-inny.txt", why);
+
+    ought(awaited(loop, [&one] { return !listed(*one.left(), "z-inny.txt"); }));
+}
+
+// While a copy waits on a clash, a change in the folder of the other panel still shows: the panel
+// hears its folder whatever the queue does.
+TRIAL("Screen: while a copy waits on a question, the other folder still shows its changes") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = twinned();
+
+    twain(loop, one, where);
+
+    // Rows: `..`, cel, a.txt, b.txt.
+    one.left()->table()->which(2);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(clashed(loop, one));
+
+    std::ofstream{where / "obcy.txt"} << "x";
+    std::ofstream{where / "cel" / "obcy.txt"} << "x";
+
+    ought(awaited(loop, [&one] { return listed(*one.left(), "obcy.txt") && listed(*one.right(), "obcy.txt"); }));
+
+    pressed(one, talcite::ui::Code::escape);
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
 }

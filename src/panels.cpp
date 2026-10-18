@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -483,20 +484,72 @@ void Panels::edit(std::filesystem::path where) {
 void Panels::revisit(const std::filesystem::path& folder) {
     if (folder.empty()) return;
 
+    for (const std::shared_ptr<Panel>& one : {left_, right_})
+        if (!one->computer() && one->where() == folder) owe(one == right_ ? 1 : 0);
+}
+
+// A refresh request for the panel on this side: recorded while a reading runs, otherwise it goes.
+void Panels::owe(std::size_t side) {
+    again_[side] = true;
+
+    if (begun_[side] == ended_[side]) refresh_owed(side);
+}
+
+// The panel on this side listens to the folder it shows (`listened`), so that a change made outside
+// twa shows by itself: a file another program copies in, deletes or renames. A new folder replaces
+// the listening, giving up the old one, and This computer has none. The same folder keeps the
+// listening it has.
+void Panels::listen(std::size_t side) {
+    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+
+    if (one->computer() || one->where().empty()) {
+        hearings_[side].reset();
+        heeded_[side].clear();
+
+        return;
+    }
+
+    if (hearings_[side] && heeded_[side] == one->where()) return;
+
+    heeded_[side] = one->where();
+    hearings_[side] = listened(one->where()).recover([](const std::exception&) {});
+}
+
+// Listens to the folder through talcite (inotify, ReadDirectoryChangesW, or looking in on a share
+// whose system does not tell), batch by batch, on the loop. After a batch it waits a moment
+// (`settling`): the changes that come meanwhile, the growing file of a copy above all, wait in the
+// watch and come as one batch, so a stream of them reads the folder at most once in that time
+// instead of without a break. A folder that cannot be watched simply is not: the request fails and
+// the panel stays as it is, refreshed by twa's own work.
+talcite::Promise<void> Panels::listened(std::filesystem::path where) {
+    constexpr std::chrono::milliseconds settling{500};
+
+    talcite::fs::Watch watch = co_await talcite::fs::watch(where).here();
+
+    for (;;) {
+        const std::vector<talcite::fs::Change> got = co_await watch.next().here();
+
+        const bool light = std::all_of(got.begin(), got.end(), [](const talcite::fs::Change& one) { return one.kind == talcite::fs::Change::Kind::modified; });
+
+        heard(where, light);
+
+        co_await talcite::later(settling).here();
+    }
+}
+
+// Changes heard in a folder: the panels standing there read it again. When files only changed
+// (written to, grown), the listing alone is read again (`relist`), which keeps the shelf items:
+// a film being copied in changes its size many times, and each time a scan of the library would
+// start anew. Anything else (an entry came, went, was renamed, or the watch lost count) is a full
+// refresh. A reading under way takes a request instead and goes once it ends.
+void Panels::heard(const std::filesystem::path& where, bool light) {
     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
-        if (one->where() != folder) continue;
+        if (one->computer() || one->where() != where) continue;
 
         const std::size_t side = one == right_ ? 1 : 0;
 
-        if (begun_[side] != ended_[side]) {
-            again_[side] = true;
-
-            continue;
-        }
-
-        again_[side] = true;
-
-        refresh_owed(side);
+        if (light && begun_[side] == ended_[side]) relist(one);
+        else owe(side);
     }
 }
 
@@ -728,6 +781,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 placed();
 
+                listen(side);
+
                 mailroom_->looked(where, arrived ? Mailroom::Why::arrival : Mailroom::Why::refresh);
             })
             .recover([this, where](const std::exception& why) {
@@ -954,6 +1009,8 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
                          shelves_[side].reset();
 
                          one->hold(got, focus);
+
+                         listen(side);
 
                          Menus::governed(*this);
 

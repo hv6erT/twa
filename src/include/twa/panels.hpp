@@ -283,6 +283,14 @@ private:
 
     void refresh_owed(std::size_t side);
 
+    void owe(std::size_t side);
+
+    void listen(std::size_t side);
+
+    [[nodiscard]] talcite::Promise<void> listened(std::filesystem::path where);
+
+    void heard(const std::filesystem::path& where, bool light);
+
     void unlisted(const std::vector<shelf::Library>& before);
 
     Settings& settings_;
@@ -337,6 +345,8 @@ private:
     std::array<bool, 2> again_{};
     std::array<bool, 2> owed_{};
     std::array<std::filesystem::path, 2> reading_;
+    std::array<std::optional<talcite::Promise<void>>, 2> hearings_;
+    std::array<std::filesystem::path, 2> heeded_;
     std::array<bool, 2> expected_{};
     std::array<std::string, 2> hints_;
     bool announcing_ = false;

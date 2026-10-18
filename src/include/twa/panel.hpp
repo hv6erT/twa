@@ -170,9 +170,22 @@ private:
         std::size_t operator()(const std::filesystem::path& one) const { return std::filesystem::hash_value(one); }
     };
 
+    enum class Keep : std::uint8_t { nothing, offset, view };
+
+    struct Standing {
+        std::string name;
+        std::string top;
+        bool upmost = true;
+        std::size_t offset = 0;
+        std::vector<std::string> after;
+        std::vector<std::string> before;
+    };
+
     void sift();
 
-    void sift_to(const std::string& name);
+    [[nodiscard]] Standing standing() const;
+
+    void sift_to(const Standing& was, Keep keep);
 
     [[nodiscard]] std::string pointed_name() const;
 
