@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <exception>
 #include <fstream>
 #include <system_error>
 #include <cstddef>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "talcite/promise.hpp"
 #include "names.hpp"
 #include "probes.hpp"
 #include "text.hpp"
@@ -203,26 +205,21 @@ constexpr std::array<std::string_view, 4> artists{"TPE1", "ARTIST", "\xC2\xA9" "
     return made + " ";
 }
 
-// The edition a name says, spelled as a label, or nothing.
-[[nodiscard]] std::optional<std::string> edition_in(const std::filesystem::path& name) {
-    const std::string words = worded(name);
-
-    for (const auto& [phrase, label] : editions)
-        if (words.find(" " + std::string{phrase} + " ") != std::string::npos) return std::string{label};
-
-    return std::nullopt;
-}
-
-// The release tag a name carries (BluRay, WEB-DL, x264…), the first one after the title, or
-// nothing.
+// The resolution a name gives (1080p, 2160p, 4K), otherwise its first release tag (BluRay,
+// WEB-DL, x264…), or nothing.
 [[nodiscard]] std::optional<std::string> tag_in(const std::filesystem::path& name) {
     std::string stem = talcite::fs::to_string(name.stem());
 
     for (char& sign : stem)
         if (sign == '.' || sign == '_') sign = ' ';
 
-    for (const std::string& token : split(stem, ' '))
-        if (!token.empty() && (resolution(token) || tagged(token))) return token.substr(0, token.find('-'));
+    const std::vector<std::string> tokens = split(stem, ' ');
+
+    for (const std::string& token : tokens)
+        if (!token.empty() && resolution(token)) return token;
+
+    for (const std::string& token : tokens)
+        if (!token.empty() && tagged(token)) return token.substr(0, token.find('-'));
 
     return std::nullopt;
 }
@@ -498,11 +495,21 @@ std::string numbered_aside(std::string_view name, std::span<const std::string> t
     }
 }
 
+// The edition a name says, spelled as a label, or nothing.
+std::optional<std::string> edition_of(const std::filesystem::path& name) {
+    const std::string words = worded(name);
+
+    for (const auto& [phrase, label] : editions)
+        if (words.find(" " + std::string{phrase} + " ") != std::string::npos) return std::string{label};
+
+    return std::nullopt;
+}
+
 // The label of the incoming file as another version in a library: the edition its name says, else
 // the rung of its picture, else the release tag of its name, else "2". The caller adds a number
 // when the name it makes is taken.
 std::string version_label(const Look& incoming) {
-    if (std::optional<std::string> found = edition_in(incoming.name)) return *found;
+    if (std::optional<std::string> found = edition_of(incoming.name)) return *found;
 
     if (const meta::Stream* picture = picture_of(incoming))
         if (std::optional<std::string> found = rung(*picture)) return *found;
@@ -667,6 +674,52 @@ bool same_bytes(const std::filesystem::path& one, const std::filesystem::path& t
         if (unwanted() || !alike((size - block) * at / (samples - 1), block)) return false;
 
     return true;
+}
+
+// One side of a clash as the weighing sees it: the entry's name, size and date, what talcite reads
+// in a video or a sound when a reader is bound, and for a video the languages of the subtitles
+// beside it among `around`. A file the reader cannot read is weighed by its facts.
+talcite::Promise<Look> looked(talcite::fs::Entry one, std::vector<std::filesystem::path> around, codecs::Meta meta) {
+    Look made;
+
+    made.name = one.where;
+    made.size = one.size;
+    made.changed = one.modified;
+    made.folder = one.kind == talcite::fs::Kind::folder;
+
+    if (made.folder) co_return made;
+
+    const Media kind = media(one.where);
+
+    if (meta.bound() && (kind == Media::video || kind == Media::audio)) {
+        try {
+            made.told = co_await meta.described(one.where);
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+        }
+    }
+
+    if (kind == Media::video) made.beside = beside_of(one.where, around);
+
+    co_return made;
+}
+
+// One side of a clash by its path alone: the entry and the listing of its folder are read first.
+// A folder that cannot be listed gives no subtitles beside.
+talcite::Promise<Look> looked(std::filesystem::path file, codecs::Meta meta) {
+    const talcite::fs::Entry one = co_await talcite::fs::entry(file);
+
+    std::vector<std::filesystem::path> around;
+
+    try {
+        for (const talcite::fs::Entry& each : co_await talcite::fs::list(file.parent_path())) around.push_back(each.where);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    co_return co_await looked(one, std::move(around), std::move(meta));
 }
 
 }

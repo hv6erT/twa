@@ -147,9 +147,13 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 
         one = redrawn(plan.library, std::move(one));
 
-        // A new identity has a new place, so what stood at the old one says nothing any more.
+        // A new identity has a new place, so what stood at the old one says nothing any more, nor
+        // the names given to the versions there.
         one.rival.reset();
+        one.suggested.clear();
         one.present = false;
+        one.versioned.clear();
+        one.displaced.clear();
 
         settle(plan.library, plan, std::set<std::size_t>{placement});
 
@@ -183,10 +187,13 @@ talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search sear
             one.approval = std::move(change.approval);
 
             one.rivalry = change.rivalry.value_or(Rivalry::version);
+            one.versioned = change.rivalry ? std::move(change.versioned) : std::string{};
+            one.displaced = change.rivalry ? std::move(change.displaced) : std::string{};
             one.brought = change.brought;
 
             one = redrawn(plan.library, std::move(one));
             one.rival.reset();
+            one.suggested.clear();
             one.present = false;
 
             if (one.approval && one.approval->way == Approval::Way::stays) {
@@ -205,19 +212,24 @@ talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search sear
     co_return co_await aired(std::move(made), std::move(search), std::move(codec));
 }
 
-// The person's answer about a version (`Placement::rival`): beside the old file, or in its place.
-// The item gets its steps from the layout anew, and `settle` faces the library with them the way
-// the answer says.
-talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how) {
-    return talcite::run(talcite::io(), [plan = std::move(plan), placement, how]() mutable -> Plan {
+// The person's answer about a version (`Placement::rival`): beside the old file, or in its place;
+// beside it under the name the person gave the new one (`versioned`, the proposal when empty), the
+// old one under a new name too when given (`displaced`). The item gets its steps from the layout
+// anew, and `settle` faces the library with them the way the answer says.
+talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how, std::string versioned, std::string displaced) {
+    return talcite::run(talcite::io(), [plan = std::move(plan), placement, how, versioned = std::move(versioned),
+                                        displaced = std::move(displaced)]() mutable -> Plan {
         if (placement >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
 
         Placement& one = plan.placements[placement];
 
         one = redrawn(plan.library, std::move(one));
         one.rival.reset();
+        one.suggested.clear();
         one.present = false;
         one.rivalry = how;
+        one.versioned = how == Rivalry::version ? std::move(versioned) : std::string{};
+        one.displaced = how == Rivalry::version ? std::move(displaced) : std::string{};
 
         settle(plan.library, plan, std::set<std::size_t>{placement});
 

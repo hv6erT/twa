@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "talcite/button.hpp"
+#include "talcite/field.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/message.hpp"
@@ -708,11 +709,102 @@ TRIAL("Drop in: another version waits, beside the old file under a label or in i
     same(inside(fresh.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
 }
 
+// Keep both under the names the person gave: the new version takes the old name, the old one with
+// its subtitle is renamed first, carried out both stand under their new names, and undo puts the
+// old one back under its own.
+TRIAL("Drop in: keep both under given names, the old one renamed, undone back") {
+    const Ground ground{"twa-wrzut-wersja-nazwy"};
+
+    put(ground.root, "Heat (1995)/Heat (1995).mkv", "stare");
+    put(ground.root, "Heat (1995)/Heat (1995).pl.srt", "stare napisy");
+
+    const stdfs::path video = put(ground.down, "heat.1995.2160p.mkv", "nowe");
+
+    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).get();
+
+    plan.placements.front().candidates = {Ranked{heat(), 1.0}};
+
+    const Plan proposed = chosen(plan, 0, 0).get();
+
+    same(proposed.placements.front().suggested, pathed("Heat (1995)/Heat (1995) - 2160p.mkv"));
+
+    const Plan named = rivaled(proposed, 0, Rivalry::version, "Heat (1995).mkv", "Heat (1995) - 1080p.mkv").get();
+    const Placement& one = named.placements.front();
+
+    ought(place_of(one.steps, Moved{pathed("Heat (1995)/Heat (1995).mkv"), pathed("Heat (1995)/Heat (1995) - 1080p.mkv")}) <
+          place_of(one.steps, Brought{video, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+    ought(has(one.steps, Moved{pathed("Heat (1995)/Heat (1995).pl.srt"), pathed("Heat (1995)/Heat (1995) - 1080p.pl.srt")}));
+    ought(named.clashes.empty());
+
+    const std::optional<Entry> done = carried(chronicle(ground.root), ticked(named), {}, coded()).get();
+
+    ought(done.has_value());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"nowe"});
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995) - 1080p.mkv"), std::string{"stare"});
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995) - 1080p.pl.srt"), std::string{"stare napisy"});
+
+    const Plan undo = reversed(chronicle(ground.root), *done).get();
+
+    ought(carried(chronicle(ground.root), undo, {}, coded()).get().has_value());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).pl.srt"), std::string{"stare napisy"});
+    ought(!stdfs::exists(ground.root / "Heat (1995)" / "Heat (1995) - 1080p.mkv"));
+}
+
+// In Plex an edition is a cut of its own: the proposal for another version whose name says an
+// edition is "{edition-…}" in a folder of that name beside the film's, its subtitle following, and
+// where it lands the tidy-up leaves it. A resolution stays beside, as on every server.
+TRIAL("Drop in: in Plex an edition gets a folder of its own") {
+    const Ground ground{"twa-wrzut-wydanie"};
+
+    Library plex = ground.on;
+
+    plex.layout = Layout::plex;
+
+    put(ground.root, "Heat (1995)/Heat (1995).mkv", "stare");
+
+    const stdfs::path video = put(ground.down, "Heat.1995.Directors.Cut.mkv", "nowe");
+    const stdfs::path subs = put(ground.down, "Heat.1995.Directors.Cut.en.srt", "napisy");
+
+    Plan plan = dropped(plex, {video}, ground.root, false, coded()).get();
+
+    plan.placements.front().candidates = {Ranked{heat(), 1.0}};
+
+    const Plan proposed = chosen(plan, 0, 0).get();
+    const Placement& one = proposed.placements.front();
+    const stdfs::path apart = pathed("Heat (1995) {edition-Director's Cut}");
+
+    same(one.rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    same(one.suggested, apart / "Heat (1995) {edition-Director's Cut}.mkv");
+    ought(place_of(one.steps, Made{apart}) < place_of(one.steps, Brought{video, apart / "Heat (1995) {edition-Director's Cut}.mkv", false}));
+    ought(has(one.steps, Brought{subs, apart / "Heat (1995) {edition-Director's Cut}.en.srt", false}));
+    ought(proposed.clashes.empty());
+
+    const std::optional<Entry> done = carried(chronicle(ground.root), ticked(proposed), {}, coded()).get();
+
+    ought(done.has_value());
+    same(inside(ground.root / apart / "Heat (1995) {edition-Director's Cut}.mkv"), std::string{"nowe"});
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"stare"});
+
+    const Plan again = planned(plex, coded()).get();
+
+    bool landed = false;
+
+    for (const Placement& each : again.placements)
+        if (each.from == apart) {
+            landed = true;
+
+            ought(each.steps.empty());
+        }
+
+    ought(landed);
+}
+
 // In the window another version waits for an answer, unticked, so that nothing happens to the old
-// file unless the person says so, even when what it is was decided before the window. Enter asks
-// what to do with it: "Replace" computes the plan anew with the old file to the trash and ticks it,
-// "Skip" unticks it and forgets the answer, so the plan no longer sends the old file to the trash,
-// and "Add beside" places it under a label from its name.
+// file unless the person says so, even when what it is was decided before the window. Enter opens
+// the clash window, which compares both files: "Replace" computes the plan anew with the old file
+// to the trash and ticks it, "Skip" unticks it and forgets the answer, so the plan no longer sends
+// the old file to the trash, and "Keep both" places it under a label from its name.
 TRIAL("Drop in: another version waits for an answer, which places it or skips it") {
     talcite::Loop loop;
 
@@ -744,23 +836,26 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     ought(anywhere(seen, "another version is in the library"));
     ought(anywhere(seen, "Drop in 0"));
 
-    const auto answered = [&top, &modals](const std::string& with) {
+    const auto answered = [&top, &modals, &loop](const std::vector<std::string>& with) {
         talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
         ought(top.dispatch(enter));
-        ought(anywhere(top.render({{0, 0}, {120, 40}}), "Another version of this film is already in the library"));
+        ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "already holds another version of this film"); }));
 
-        // The question is held while its button closes it, as the key path holds it in the program.
+        // The window is held while its button closes it, as the key path holds it in the program.
         const auto asked = modals->current()->shared_from_this();
-        talcite::ui::Button* one = button(*asked, with);
 
-        ought(one != nullptr);
+        for (const std::string& each : with) {
+            talcite::ui::Button* one = button(*asked, each);
 
-        if (one != nullptr) one->pick();
+            ought(one != nullptr);
+
+            if (one != nullptr) one->pick();
+        }
     };
 
     // In place of the old one: the plan comes back from the pool with the old file to the trash.
-    answered("Replace");
+    answered({"Replace"});
 
     ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::replace; }));
     ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
@@ -774,20 +869,109 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     ought(anywhere(instead, "To bring in (1) · ticked 1"));
 
     // Skip: the item stays in the plan unticked, so nothing happens to it, and the answer goes.
-    answered("Skip");
+    answered({"Skip"});
 
     ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
     ought(!listed(top.render({{0, 0}, {120, 40}}), "[ ]", "heat.1995.1080p.mkv").empty());
     ought(window->plan().placements.front().rivalry == Rivalry::version);
     ought(!has(window->plan().placements.front().steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
 
-    // Beside the old one, under a label from its name.
-    answered("Add beside");
+    // Beside the old one, under a label from its name: Keep both… opens the names, Keep both keeps
+    // the proposal.
+    answered({"Keep both…", "Keep both"});
 
     ought(awaited(loop, [&window] { return window->plan().placements.front().rivalry == Rivalry::version; }));
     ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "Beside Heat (1995)"); }));
     ought(anywhere(top.render({{0, 0}, {120, 40}}), "as Heat (1995) - 1080p.mkv"));
     ought(!listed(top.render({{0, 0}, {120, 40}}), "[x]", "heat.1995.1080p.mkv").empty());
+}
+
+namespace {
+
+// The fields under the node, in the order of the tree.
+void fields_in(talcite::ui::Node& under, std::vector<talcite::ui::Field*>& into) {
+    if (auto* mine = dynamic_cast<talcite::ui::Field*>(&under)) into.push_back(mine);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) fields_in(*under.children()[at], into);
+}
+
+}
+
+// The names typed in the clash window reach the plan: the new version under its own name, the old
+// one renamed first with the file named after it, and the window ticks the item.
+TRIAL("Drop in: the names of the clash window reach the plan") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-wersja-okno-nazwy"};
+
+    put(ground.root, "Heat (1995)/Heat (1995).mkv", "stare");
+    put(ground.root, "Heat (1995)/Heat (1995).pl.srt", "stare napisy");
+
+    const stdfs::path video = put(ground.down, "heat.1995.2160p.mkv", "nowe");
+
+    Plan plan = dropped(ground.on, {video}, ground.root, false, coded()).get();
+
+    plan.placements.front().candidates = {Ranked{heat(), 1.0}};
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), chosen(plan, 0, 0).get());
+
+    modals->open(window);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "already holds another version of this film"); }));
+
+    const auto asked = modals->current()->shared_from_this();
+
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "in the library"));
+
+    talcite::ui::Button* both = button(*asked, "Keep both…");
+
+    ought(both != nullptr);
+
+    if (both == nullptr) return;
+
+    both->pick();
+
+    std::vector<talcite::ui::Field*> names;
+
+    fields_in(*asked, names);
+
+    ought(names.size() == 2);
+
+    if (names.size() != 2) return;
+
+    same(names[0]->text(), std::string{"Heat (1995) - 2160p.mkv"});
+    same(names[1]->text(), std::string{"Heat (1995).mkv"});
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "Jellyfin, Emby and Plex show one film in two versions."));
+
+    names[0]->text("Heat (1995) - 4K.mkv");
+    names[1]->text("Heat (1995) - 1080p.mkv");
+
+    talcite::ui::Button* keep = button(*asked, "Keep both");
+
+    ought(keep != nullptr);
+
+    if (keep != nullptr) keep->pick();
+
+    ought(awaited(loop, [&window] {
+        return has(window->plan().placements.front().steps, Moved{pathed("Heat (1995)/Heat (1995).mkv"), pathed("Heat (1995)/Heat (1995) - 1080p.mkv")});
+    }));
+
+    const Placement& one = window->plan().placements.front();
+
+    ought(has(one.steps, Moved{pathed("Heat (1995)/Heat (1995).pl.srt"), pathed("Heat (1995)/Heat (1995) - 1080p.pl.srt")}));
+    ought(has(one.steps, Brought{video, pathed("Heat (1995)/Heat (1995) - 4K.mkv"), false}));
+    ought(awaited(loop, [&top] { return !listed(top.render({{0, 0}, {120, 40}}), "[x]", "heat.1995.2160p.mkv").empty(); }));
 }
 
 // F6: the approved files move one by one, the record has them as `Brought` with `moved` (also when

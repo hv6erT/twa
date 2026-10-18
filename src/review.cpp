@@ -308,9 +308,11 @@ void Review::decide(std::size_t item, Decision made) {
 }
 
 // Takes the person's answer about another version of the film at an item's place: beside it or in
-// its place. The item is ticked and computed anew; for an item waiting for approval, the answer
-// approves what its row shows, as a decision of the window.
-void Review::versioned(std::size_t item, shelf::Rivalry how) {
+// its place, beside it under the name the person gave the new one (`fresh`; the plan's proposal
+// when empty) and with a new name for the old one (`old`; it stays when empty). The item is ticked
+// and computed anew; for an item waiting for approval, the answer approves what its row shows, as
+// a decision of the window.
+void Review::versioned(std::size_t item, shelf::Rivalry how, std::string fresh, std::string old) {
     Item& mine = items_[item];
 
     mine.spoken = true;
@@ -319,6 +321,8 @@ void Review::versioned(std::size_t item, shelf::Rivalry how) {
         mine.decision = proposed(item);
 
     mine.rivalry = how;
+    mine.versioned = how == shelf::Rivalry::version ? std::move(fresh) : std::string{};
+    mine.displaced = how == shelf::Rivalry::version ? std::move(old) : std::string{};
     mine.ticked = true;
 
     touched(item);
@@ -344,6 +348,8 @@ Refusal Review::brought(std::size_t item) {
 
     mine.decision = std::move(made);
     mine.rivalry.reset();
+    mine.versioned.clear();
+    mine.displaced.clear();
     mine.ticked = true;
 
     touched(item);
@@ -364,6 +370,8 @@ void Review::skipped(std::size_t item) {
     if (!mine.rivalry) return;
 
     mine.rivalry.reset();
+    mine.versioned.clear();
+    mine.displaced.clear();
 
     touched(item);
 }
@@ -603,6 +611,8 @@ shelf::Change Review::change_of(std::size_t item) const {
     shelf::Change made;
     made.item = item;
     made.rivalry = mine.rivalry;
+    made.versioned = mine.versioned;
+    made.displaced = mine.displaced;
 
     if (mine.decision && !mine.decision->brought) {
         made.candidates = !mine.decision->offered.empty() ? mine.decision->offered : mine.heard ? *mine.heard : mine.had;

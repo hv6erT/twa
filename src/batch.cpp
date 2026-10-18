@@ -372,35 +372,6 @@ Paths paths_of(const std::vector<talcite::fs::Entry>& entries) {
     return made;
 }
 
-// One side of a clash as the weighing sees it: the entry's name, size and date, what talcite reads
-// in a video or a sound when a reader is bound, and for a video the languages of the subtitles
-// beside it among `around`. A file the reader cannot read is weighed by its facts.
-talcite::Promise<shelf::Look> look_of(talcite::fs::Entry one, Paths around, codecs::Meta meta) {
-    shelf::Look made;
-
-    made.name = one.where;
-    made.size = one.size;
-    made.changed = one.modified;
-    made.folder = one.kind == talcite::fs::Kind::folder;
-
-    if (made.folder) co_return made;
-
-    const shelf::Media kind = shelf::media(one.where);
-
-    if (meta.bound() && (kind == shelf::Media::video || kind == shelf::Media::audio)) {
-        try {
-            made.told = co_await meta.described(one.where);
-        } catch (const talcite::Cancelled&) {
-            throw;
-        } catch (const std::exception&) {
-        }
-    }
-
-    if (kind == shelf::Media::video) made.beside = shelf::beside_of(one.where, around);
-
-    co_return made;
-}
-
 // The word of a folder in a sentence of the clash window: its own name, or the whole path for the
 // root of a drive, which has none.
 std::string folder_named(const std::filesystem::path& folder) {
@@ -453,8 +424,8 @@ talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, code
 
     for (const talcite::fs::Entry& one : there) made.taken.push_back(talcite::fs::to_string(one.where.filename()));
 
-    made.incoming = co_await look_of(mine, paths_of(here), meta);
-    made.present = co_await look_of(theirs, paths_of(there), meta);
+    made.incoming = co_await shelf::looked(mine, paths_of(here), meta);
+    made.present = co_await shelf::looked(theirs, paths_of(there), meta);
 
     if (mine.kind == talcite::fs::Kind::file && theirs.kind == talcite::fs::Kind::file && mine.size == theirs.size) {
         const std::filesystem::path one = task.from;
@@ -610,7 +581,10 @@ void Panels::Batch::answered(const Task& task, const ClashDialog::Answer& answer
     switch (answer.way) {
         case Way::replace: act(task.from, task.to, talcite::fs::Conflict::overwrite); return;
         case Way::skip: step(); return;
-        case Way::abort: finish(); return;
+        // What is it… stands only in a library's window; outside one, ending is all an answer
+        // without a way can mean.
+        case Way::abort:
+        case Way::identity: finish(); return;
         case Way::both: kept(task, answer.incoming, answer.present); return;
     }
 }

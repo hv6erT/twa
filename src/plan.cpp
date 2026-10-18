@@ -1172,42 +1172,6 @@ void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::
     }
 }
 
-// The label of a version of a film, from the name of its file: the resolution when the name has
-// one (1080p, 2160p, 4K), otherwise the first release tag (BluRay, WEB-DL), otherwise "2". Jellyfin
-// and Plex take the files "Heat (1995).mkv" and "Heat (1995) - 1080p.mkv" in one folder as two
-// versions of one film.
-std::string labelled(const stdfs::path& video) {
-    std::string name = text(video.stem());
-
-    for (char& sign : name)
-        if (sign == '.' || sign == '_') sign = ' ';
-
-    std::vector<std::string> tokens;
-
-    for (std::size_t at = 0; at < name.size();) {
-        while (at < name.size() && name[at] == ' ') ++at;
-
-        const std::size_t from = at;
-
-        while (at < name.size() && name[at] != ' ') ++at;
-
-        if (at > from) tokens.push_back(name.substr(from, at - from));
-    }
-
-    for (const std::string& one : tokens)
-        if (resolution(one)) return one;
-
-    // A tag with its release group after a dash (x264-GRP) gives the tag alone.
-    for (std::size_t at = 1; at < tokens.size(); ++at)
-        if (tagged(tokens[at])) {
-            const std::string head = tokens[at].substr(0, tokens[at].find('-'));
-
-            return tagged(head) ? head : tokens[at];
-        }
-
-    return "2";
-}
-
 // The file name with its start `stem` replaced by `fresh`, when it starts with it: a video's
 // companions are named after it ("Heat (1995).pl.srt"), so they follow its new name.
 stdfs::path restemmed(const stdfs::path& at, const std::string& stem, const std::string& fresh) {
@@ -1218,24 +1182,115 @@ stdfs::path restemmed(const stdfs::path& at, const std::string& stem, const std:
     return at.parent_path() / talcite::fs::from_string(fresh + name.substr(stem.size()));
 }
 
+// Where a new version of a film goes beside the one standing in `folder`: the folder and the stem
+// of its name.
+struct Versioned {
+    stdfs::path folder;
+    std::string stem;
+};
+
+// The new version's name: the one the person gave it (`wanted`), otherwise the film's
+// stem with the label of the incoming file (`version_label`: the edition its name says, otherwise
+// its resolution or release tag, otherwise "2"), " - 2160p", and a number after the label while the
+// name is taken. Jellyfin, Emby, Kodi and Plex all take "Heat (1995).mkv" and "Heat (1995) -
+// 2160p.mkv" in one folder as two versions of one film. In Plex an edition is a cut of its own,
+// "Heat (1995) {edition-Director's Cut}", in a folder of that name beside the film's, as Plex asks;
+// a name the person gives with "{edition-…}" goes there too.
+Versioned versioned_as(const Library& on, const std::string& wanted, const stdfs::path& folder, const std::string& stem,
+                       const stdfs::path& incoming, const stdfs::path& extension) {
+    std::error_code why;
+
+    Versioned made{folder, {}};
+
+    // Whether a name is an edition of Plex, which has a folder of its own, and where it goes.
+    const auto apart = [&on](const std::string& name) { return on.layout == Layout::plex && name.find("{edition-") != std::string::npos; };
+    const auto placed = [&](const std::string& name) { return apart(name) ? folder.parent_path() / talcite::fs::from_string(name) : folder; };
+
+    if (!wanted.empty()) {
+        made.stem = text(talcite::fs::from_string(wanted).stem());
+    } else {
+        Look look;
+
+        look.name = incoming.filename();
+
+        const bool edition = on.layout == Layout::plex && edition_of(look.name).has_value();
+        const std::string label = version_label(look);
+
+        // The name with the label, and with a number from the second on.
+        const auto named = [&](int count) {
+            const std::string tail = count > 1 ? " " + std::to_string(count) : std::string{};
+
+            return edition ? stem + " {edition-" + label + tail + "}" : stem + " - " + label + tail;
+        };
+
+        int count = 1;
+
+        made.stem = named(count);
+
+        while (stdfs::exists(on.root / placed(made.stem) / talcite::fs::from_string(made.stem + text(extension)), why)) made.stem = named(++count);
+    }
+
+    made.folder = placed(made.stem);
+
+    return made;
+}
+
+// A path of the item under the version's name: a file in the film's folder that starts with the
+// film's stem takes the version's stem, and with an edition of Plex everything the item puts in
+// that folder goes to the edition's own.
+stdfs::path versioned_path(const stdfs::path& at, const stdfs::path& folder, const std::string& stem, const Versioned& version) {
+    if (at.parent_path() != folder) return at;
+
+    return version.folder / restemmed(at, stem, version.stem).filename();
+}
+
+// The old version under the name the person gave it (`Placement::displaced`), together with the
+// files named after it (`companions`): renamed in place before the new version comes, so that the
+// new one may take the old name. Nothing when the name stays.
+std::vector<Step> displacing(const stdfs::path& root, const Placement& one, const stdfs::path& rival) {
+    if (one.displaced.empty() || one.displaced == text(rival.filename())) return {};
+
+    const stdfs::path folder = rival.parent_path();
+    const std::string fresh = text(talcite::fs::from_string(one.displaced).stem());
+
+    std::vector<Step> made{Moved{rival, folder / talcite::fs::from_string(one.displaced)}};
+
+    for (const stdfs::path& each : companions(root / rival, listed(root / folder)))
+        made.push_back(Moved{each.lexically_relative(root), folder / renamed(each, root / rival, fresh)});
+
+    return made;
+}
+
+// Whether a step takes something away from the place of this key before the item fills it: the
+// trash, or the old version renamed.
+bool clearing(const Step& step, const std::string& key) {
+    if (const auto* thrown = std::get_if<Trashed>(&step)) return unicode::caseless(text(thrown->from)) == key;
+
+    if (const auto* moved = std::get_if<Moved>(&step)) return unicode::caseless(text(moved->from)) == key;
+
+    return false;
+}
+
 // What already stands in the library where a dropped film goes, and what the plan does about it.
 // Every file the item brings onto a taken place is compared with the one there (`same_bytes`):
 //
 // - Everything taken holds the same bytes: the film is already in the library. The copies are left
-//   out together with the folders that already stand; what is new (a subtitle the library lacks)
-//   still comes, and when nothing is, the item is present (`present`) and nothing happens to it:
-//   the source stays where it was, also when moving, since the program deletes nothing on its own.
-// - The film's one video differs from the video standing there: it is another version of the same
-//   film, because its place in the layout comes from the same title and year. The video standing
-//   there is the rival (`rival`), and `rivalry` says what happens: the new file joins as a version
-//   beside it, under the name with a label (`labelled`), its companions following, or it takes the
-//   place of the old one, which goes to the library's trash with the companions it would cover.
-// - Anything else (two videos, a companion that differs while the video is the same) stays a clash,
-//   for the person to sort out.
+// out together with the folders that already stand; what is new (a subtitle the library lacks)
+// still comes, and when nothing is, the item is present (`present`) and nothing happens to it: the
+// source stays where it was, also when moving, since the program deletes nothing on its own. - The
+// film's one video differs from the video standing there: it is another version of the same film,
+// because its place in the layout comes from the same title and year. The video standing there is
+// the rival (`rival`), and `rivalry` says what happens: the new file joins as a version beside it,
+// under the name with a label (`versioned_as`), its companions following, or it takes the place of
+// the old one, which goes to the library's trash with the companions it would cover. - Anything
+// else (two videos, a companion that differs while the video is the same) stays a clash, for the
+// person to sort out.
 //
 // A folder that already stands is not made again. Called once for a fresh item, its steps as the
 // layout gave them; an item already present or with a rival is left as it is.
-void faced(const stdfs::path& root, Placement& one) {
+void faced(const Library& on, Placement& one) {
+    const stdfs::path& root = on.root;
+
     std::error_code why;
 
     std::vector<std::size_t> same;
@@ -1296,6 +1351,12 @@ void faced(const stdfs::path& root, Placement& one) {
 
     one.rival = film.at;
 
+    // The name a new version gets by the proposal, whatever the answer: the window of the clash
+    // offers it.
+    const Versioned offer = versioned_as(on, {}, film.at.parent_path(), stem, film.origin, film.at.extension());
+
+    one.suggested = offer.folder / talcite::fs::from_string(offer.stem + text(film.at.extension()));
+
     std::vector<Step> made;
 
     if (one.rivalry == Rivalry::replace) {
@@ -1314,13 +1375,19 @@ void faced(const stdfs::path& root, Placement& one) {
         return;
     }
 
-    // A version: the label, with a number after it while that name is taken too.
-    const std::string label = labelled(film.origin);
+    // A version beside the old one, or apart in Plex (`versioned_as`), the old one renamed first
+    // when the person gave it a new name (`displacing`).
+    const stdfs::path folder = film.at.parent_path();
+    const Versioned version = versioned_as(on, one.versioned, folder, stem, film.origin, film.at.extension());
 
-    std::string fresh = stem + " - " + label;
+    made = displacing(root, one, film.at);
 
-    for (int count = 2; stdfs::exists(root / film.at.parent_path() / talcite::fs::from_string(fresh + text(film.at.extension())), why); ++count)
-        fresh = stem + " - " + label + " " + std::to_string(count);
+    // The files the renamed old version takes away, under their old names.
+    std::vector<std::string> away;
+
+    for (const Step& step : made) away.push_back(unicode::caseless(text(std::get<Moved>(step).from)));
+
+    if (version.folder != folder && !stdfs::is_directory(root / version.folder, why)) made.push_back(Made{version.folder});
 
     for (std::size_t at = 0; at < one.steps.size(); ++at) {
         Step step = one.steps[at];
@@ -1328,14 +1395,16 @@ void faced(const stdfs::path& root, Placement& one) {
         if (standing(step)) continue;
 
         if (auto* brought = std::get_if<Brought>(&step)) {
-            const stdfs::path renamed = restemmed(brought->at, stem, fresh);
+            const stdfs::path renamed = versioned_path(brought->at, folder, stem, version);
+            const bool leaving = std::find(away.begin(), away.end(), unicode::caseless(text(renamed))) != away.end();
 
-            // An identical companion that keeps its name is already there.
-            if (renamed == brought->at && std::find(same.begin(), same.end(), at) != same.end()) continue;
+            // An identical companion that keeps its name is already there, unless the old version
+            // takes it away with its new name.
+            if (renamed == brought->at && !leaving && std::find(same.begin(), same.end(), at) != same.end()) continue;
 
             brought->at = renamed;
         } else if (auto* wrote = std::get_if<Wrote>(&step)) {
-            wrote->at = restemmed(wrote->at, stem, fresh);
+            wrote->at = versioned_path(wrote->at, folder, stem, version);
             wrote->fresh = !stdfs::exists(root / wrote->at, why);
         }
 
@@ -1393,7 +1462,7 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
 
         // A film goes to its place from the layout, where the library may already hold it (`faced`):
         // then it is there already, or it is another version, which the person settles.
-        if (asked && arranged && !serialized(one) && !one.present && !one.rival) faced(root, one);
+        if (asked && arranged && !serialized(one) && !one.present && !one.rival) faced(plan.library, one);
 
         // A film the library already holds is in order once approved, and a copy at once; one waiting
         // for approval stays doubtful, approving it brings nothing.
@@ -1461,15 +1530,13 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
     for (std::vector<Clash>& some : own)
         for (const Clash& one : some) plan.clashes.push_back(one);
 
-    // A place the item itself clears first (a version that replaces the old file) is not taken.
+    // A place the item itself clears first (a version that replaces the old file, or the old one
+    // renamed) is not taken.
     const auto clears = [&plan](std::size_t at, const stdfs::path& where) {
         const std::string key = unicode::caseless(text(where));
 
-        return std::any_of(plan.placements[at].steps.begin(), plan.placements[at].steps.end(), [&key](const Step& step) {
-            const auto* thrown = std::get_if<Trashed>(&step);
-
-            return thrown != nullptr && unicode::caseless(text(thrown->from)) == key;
-        });
+        return std::any_of(plan.placements[at].steps.begin(), plan.placements[at].steps.end(),
+                           [&key](const Step& step) { return clearing(step, key); });
     };
 
     for (const auto& [key, slot] : aimed) {
@@ -1513,14 +1580,17 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
 
 // A loose film whose folder from the layout already stands with another version of the same film in
 // it: a video named after the film, of other bytes (an identical one makes the item a copy,
-// `duplicated`). The video standing there is the rival (`rival`), and `rivalry` says what happens, as on a drop (`faced`):
-// the film joins as a version beside it, under its name with a label (`labelled`), its companions
-// and NFO following, or it takes the place of the old video, which goes to the library's trash
-// together with the files the item would cover. Only a film that is certain (by recognition or by
-// the person's candidate) is looked at, since the folder's name is the film's; and only one that
-// would move into the folder, not a folder moved as a whole, which would have to be merged, nor a
-// folder that holds several films. Called once for a fresh item; one with a rival is left as it is.
-void hosted(const stdfs::path& root, Placement& one) {
+// `duplicated`). The video standing there is the rival (`rival`), and `rivalry` says what happens,
+// as on a drop (`faced`): the film joins as a version beside it, under its name with a label
+// (`versioned_as`), its companions and NFO following, or it takes the place of the old video, which
+// goes to the library's trash together with the files the item would cover. Only a film that is
+// certain (by recognition or by the person's candidate) is looked at, since the folder's name is
+// the film's; and only one that would move into the folder, not a folder moved as a whole, which
+// would have to be merged, nor a folder that holds several films. Called once for a fresh item; one
+// with a rival is left as it is.
+void hosted(const Library& on, Placement& one) {
+    const stdfs::path& root = on.root;
+
     std::error_code why;
 
     if (one.rival || one.twin || one.steps.empty() || one.from.parent_path() == one.to) return;
@@ -1559,6 +1629,12 @@ void hosted(const stdfs::path& root, Placement& one) {
 
     one.rival = rival->lexically_relative(root);
 
+    // The name a new version gets by the proposal, whatever the answer: the window of the clash
+    // offers it.
+    const Versioned offer = versioned_as(on, {}, one.to, stem, one.from, film.to.extension());
+
+    one.suggested = offer.folder / talcite::fs::from_string(offer.stem + text(film.to.extension()));
+
     std::vector<Step> made;
 
     if (one.rivalry == Rivalry::replace) {
@@ -1577,19 +1653,19 @@ void hosted(const stdfs::path& root, Placement& one) {
         return;
     }
 
-    // A version: the label, with a number after it while that name is taken too.
-    const std::string label = labelled(root / one.from);
+    // A version beside the old one, or apart in Plex (`versioned_as`), the old one renamed first
+    // when the person gave it a new name (`displacing`).
+    const Versioned version = versioned_as(on, one.versioned, one.to, stem, one.from, film.to.extension());
 
-    std::string fresh = stem + " - " + label;
+    made = displacing(root, one, *one.rival);
 
-    for (int count = 2; stdfs::exists(root / one.to / talcite::fs::from_string(fresh + text(film.to.extension())), why); ++count)
-        fresh = stem + " - " + label + " " + std::to_string(count);
+    if (version.folder != one.to && !stdfs::is_directory(root / version.folder, why)) made.push_back(Made{version.folder});
 
     for (Step step : one.steps) {
         if (auto* moved = std::get_if<Moved>(&step)) {
-            moved->to = restemmed(moved->to, stem, fresh);
+            moved->to = versioned_path(moved->to, one.to, stem, version);
         } else if (auto* wrote = std::get_if<Wrote>(&step)) {
-            wrote->at = restemmed(wrote->at, stem, fresh);
+            wrote->at = versioned_path(wrote->at, one.to, stem, version);
             wrote->fresh = !stdfs::exists(root / wrote->at, why);
         }
 
@@ -1600,7 +1676,7 @@ void hosted(const stdfs::path& root, Placement& one) {
 }
 
 // Whether an item with a rival (`hosted`) lands on something: any of its targets stands, unless the
-// item sends it to the trash first.
+// item sends it to the trash or moves it away (the old version renamed) first.
 bool crowding(const stdfs::path& root, const Placement& one) {
     std::vector<stdfs::path> cleared;
 
@@ -1609,9 +1685,12 @@ bool crowding(const stdfs::path& root, const Placement& one) {
 
         const auto* moved = std::get_if<Moved>(&step);
 
-        if (moved != nullptr && std::find(cleared.begin(), cleared.end(), moved->to) == cleared.end() &&
-            occupied(root, moved->from, moved->to))
-            return true;
+        if (moved == nullptr) continue;
+
+        if (std::find(cleared.begin(), cleared.end(), moved->to) == cleared.end() && occupied(root, moved->from, moved->to)) return true;
+
+        // What moved away leaves its place free for the steps after it: the old version renamed.
+        cleared.push_back(moved->from);
     }
 
     return false;
@@ -1658,7 +1737,7 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
         Placement& one = plan.placements[at];
 
         if (!serialized(one)) {
-            if (asks(at)) hosted(root, one);
+            if (asks(at)) hosted(on, one);
 
             continue;
         }

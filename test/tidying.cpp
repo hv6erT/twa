@@ -1018,8 +1018,8 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
 }
 
 // Another version of a film whose folder already stands waits, unticked, for an answer: skipped
-// until then; Enter asks, "Add beside" ticks it, and carried out it stands next to the old video
-// under a label.
+// until then; Enter opens the clash window, Keep both ticks it, and carried out it stands next to
+// the old video under a label.
 TRIAL("Tidy up: another version of a film in its folder asks, and joins beside the old one") {
     twa::Settings settings;
 
@@ -1054,15 +1054,19 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     ought(!anywhere(plan, "target taken"));
 
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(said_in(loop, one, "Another version of this film is already in the library"));
+    ought(said_in(loop, one, "already holds another version of this film"));
 
-    // The question is held while its button closes it, as the key path holds it in the program.
+    // The window is held while its button closes it, as the key path holds it in the program. Keep
+    // both… opens the names, and Keep both keeps the proposal.
     const auto asked = one.modals()->current()->shared_from_this();
-    talcite::ui::Button* beside = button(*asked, "Add beside");
 
-    ought(beside != nullptr);
+    for (const char* each : {"Keep both…", "Keep both"}) {
+        talcite::ui::Button* beside = button(*asked, each);
 
-    if (beside != nullptr) beside->pick();
+        ought(beside != nullptr);
+
+        if (beside != nullptr) beside->pick();
+    }
 
     ought(awaited(loop, [&one] {
         const talcite::View seen = one.render({{0, 0}, {100, 30}});

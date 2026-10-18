@@ -69,7 +69,7 @@ public:
 
     void decide(std::size_t item, Decision made);
 
-    void versioned(std::size_t item, shelf::Rivalry how);
+    void versioned(std::size_t item, shelf::Rivalry how, std::string fresh = {}, std::string old = {});
 
     Refusal brought(std::size_t item);
 
@@ -114,6 +114,8 @@ private:
         bool spoken = false;
         std::optional<Decision> decision{};
         std::optional<shelf::Rivalry> rivalry{};
+        std::string versioned{};
+        std::string displaced{};
         Asking asking = Asking::none;
         std::uint64_t turn = 0;
         std::optional<shelf::Identity> asked{};

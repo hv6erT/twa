@@ -18,7 +18,7 @@ public:
     enum class Place : std::uint8_t { copy, move, library };
 
     struct Answer {
-        enum class Way : std::uint8_t { replace, both, skip, abort };
+        enum class Way : std::uint8_t { replace, both, skip, abort, identity };
         enum class Rest : std::uint8_t { ask, same, better };
 
         Way way = Way::skip;

@@ -33,6 +33,8 @@
 #include "talcite/tick.hpp"
 #include "twa/candidatesdialog.hpp"
 #include "twa/carddialog.hpp"
+#include "twa/clash.hpp"
+#include "twa/clashdialog.hpp"
 #include "twa/codecs.hpp"
 #include "twa/convention.hpp"
 #include "twa/event.hpp"
@@ -238,6 +240,9 @@ struct ReviewDialog::Held {
 
     std::optional<talcite::Promise<void>> reporting;
     std::optional<shelf::Plan> chosen;
+
+    // Both files of a version clash, read on the pool before its window opens.
+    std::optional<talcite::Promise<void>> rivalling;
 
     // Alive while the window is: an answer from the pool that reaches the loop after the window
     // closed finds it expired and touches nothing.
@@ -1118,23 +1123,126 @@ struct ReviewDialog::Held {
         });
     }
 
-    // The question about another version of a film already in the library: beside it, in its place,
-    // skipped, or first what the item is.
+    // The file an item brings as the new version of a film at its place: from outside on a drop,
+    // otherwise the item itself.
+    [[nodiscard]] std::filesystem::path incoming_of(const shelf::Placement& one) const {
+        const shelf::Plan& plan = review.plan();
+
+        if (plan.cause == shelf::Cause::drop)
+            for (const shelf::Step& step : one.steps)
+                if (const auto* brought = std::get_if<shelf::Brought>(&step); brought != nullptr && shelf::media(brought->origin) == shelf::Media::video)
+                    return brought->origin;
+
+        return plan.library.root / one.from;
+    }
+
+    // The window of the clash about another version of a film at an item's place (`ClashDialog`):
+    // both files compared, read on the pool first (their entries, what talcite reads in them, the
+    // subtitles beside them, the names taken in the old one's folder). Replace sends the old file
+    // to the library's trash, Keep both brings the names the person gave both files (the plan's
+    // proposal when unchanged), Skip skips, What is it… opens the decision window, and Esc decides
+    // nothing.
     void rivaled(std::size_t item) {
+        const shelf::Plan& plan = review.plan();
+        const shelf::Placement& one = plan.placements[item];
+
+        const std::filesystem::path incoming = incoming_of(one);
+        const std::filesystem::path present = plan.library.root / *one.rival;
+        const codecs::Meta meta = search ? search->meta : codecs::Meta{};
+
+        struct Both {
+            shelf::Look incoming;
+            shelf::Look present;
+            std::vector<std::string> taken;
+        };
+
+        // Both sides and the names in the old one's folder, on the pool.
+        const auto read = [](std::filesystem::path mine, std::filesystem::path theirs, codecs::Meta meta) -> talcite::Promise<Both> {
+            Both made;
+
+            made.incoming = co_await shelf::looked(mine, meta);
+            made.present = co_await shelf::looked(theirs, meta);
+
+            // A folder that cannot be listed takes no name; the plan still refuses what it cannot
+            // do.
+            try {
+                for (const talcite::fs::Entry& each : co_await talcite::fs::list(theirs.parent_path()))
+                    made.taken.push_back(talcite::fs::to_string(each.where.filename()));
+            } catch (const talcite::Cancelled&) {
+                throw;
+            } catch (const std::exception&) {
+            }
+
+            co_return made;
+        };
+
+        rivalling = read(incoming, present, meta)
+                        .here()
+                        .then([this, item, alive = std::weak_ptr<int>{life}](Both both) {
+                            if (alive.expired()) return;
+
+                            asked_about(item, std::move(both.incoming), std::move(both.present), std::move(both.taken));
+                        })
+                        .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
+                            if (!alive.expired()) noted(why.what());
+                        });
+    }
+
+    // Opens the clash window over the plan window with both sides read, and takes its answer.
+    void asked_about(std::size_t item, shelf::Look incoming, shelf::Look present, std::vector<std::string> taken) {
         const Lang& said = Lang::instance();
-        const shelf::Placement& one = review.plan().placements[item];
+        const shelf::Plan& plan = review.plan();
+        const shelf::Placement& one = plan.placements[item];
 
-        const auto asked = std::make_shared<Question>(said.get("review", "decide"), filled(said.get("review", "rival"), {spelled(*one.rival)}),
-                                                      false, std::vector<const char*>{"version", "replace", "skip", "identity"});
+        const std::filesystem::path folder = one.rival->parent_path();
 
-        answered_by(asked, [this, item](const std::string& value) {
-            if (value == "identity") {
+        ClashDialog::Setting setting;
+
+        setting.place = ClashDialog::Place::library;
+        setting.title = filled(said.get("clash", "title"), {talcite::fs::to_string(plan.library.root.filename())});
+        setting.counter = talcite::fs::to_string(folder.filename());
+        setting.source = talcite::fs::to_string(incoming.name.parent_path().filename());
+        setting.target = talcite::fs::to_string(folder.filename());
+        setting.naming.library = true;
+        setting.naming.film = true;
+        setting.naming.layout = plan.library.layout;
+        setting.naming.folder = talcite::fs::to_string(folder.filename());
+        setting.proposed = talcite::fs::to_string((one.suggested.empty() ? incoming.name : one.suggested).filename());
+
+        const std::optional<bool> same = incoming.size == present.size ? std::optional{false} : std::nullopt;
+        const std::string proposed = setting.proposed;
+        const std::string original = talcite::fs::to_string(one.rival->filename());
+
+        const auto window = std::make_shared<ClashDialog>(std::move(setting), std::move(incoming), std::move(present), same, std::move(taken));
+        const std::weak_ptr<ClashDialog> weak = window;
+
+        window->keep(window->on<talcite::ui::CloseEvent>(
+            [this, weak, item, proposed, original, alive = std::weak_ptr<int>{life}](talcite::ui::CloseEvent&) {
+                const auto kept = weak.lock();
+
+                if (!kept || alive.expired()) return false;
+
+                const std::optional<ClashDialog::Answer> answer = kept->answer();
+
+                if (answer) settled_as(item, *answer, proposed, original);
+
+                return false;
+            }));
+
+        if (talcite::ui::Modals* modals = layered(owner)) modals->open(window);
+    }
+
+    // The answer of the clash window for an item: What is it… opens the decision window, Skip
+    // skips, Replace and Keep both answer about the version. Abort is not offered in a library.
+    void settled_as(std::size_t item, const ClashDialog::Answer& answer, const std::string& proposed, const std::string& original) {
+        using Way = ClashDialog::Answer::Way;
+
+        switch (answer.way) {
+            case Way::identity:
                 chose(item);
 
                 return;
-            }
-
-            if (value == "skip") {
+            case Way::skip:
                 review.skipped(item);
 
                 touched = true;
@@ -1144,15 +1252,19 @@ struct ReviewDialog::Held {
                 refreshed();
 
                 return;
-            }
+            case Way::replace: review.versioned(item, shelf::Rivalry::replace); break;
+            case Way::both:
+                review.versioned(item, shelf::Rivalry::version, answer.incoming == proposed ? std::string{} : answer.incoming,
+                                 answer.present == original ? std::string{} : answer.present);
 
-            review.versioned(item, value == "replace" ? shelf::Rivalry::replace : shelf::Rivalry::version);
+                break;
+            case Way::abort: return;
+        }
 
-            touched = true;
+        touched = true;
 
-            redrawn();
-            refreshed();
-        });
+        redrawn();
+        refreshed();
     }
 
     // Opens a question over the window and hands its answer to `then` when it closes with one.

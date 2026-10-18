@@ -9,7 +9,10 @@
 #include <string_view>
 #include <vector>
 
+#include "talcite/fs.hpp"
 #include "talcite/meta.hpp"
+#include "talcite/promise.hpp"
+#include "twa/codecs.hpp"
 #include "twa/convention.hpp"
 #include "twa/shelf.hpp"
 
@@ -78,6 +81,10 @@ struct Weighing {
 
 [[nodiscard]] bool same_bytes(const std::filesystem::path& one, const std::filesystem::path& two);
 
+[[nodiscard]] talcite::Promise<Look> looked(talcite::fs::Entry one, std::vector<std::filesystem::path> around, codecs::Meta meta);
+
+[[nodiscard]] talcite::Promise<Look> looked(std::filesystem::path file, codecs::Meta meta);
+
 [[nodiscard]] std::optional<std::string> rung(const talcite::meta::Stream& picture);
 
 [[nodiscard]] Side ahead(Ground ground, const Look& incoming, const Look& present);
@@ -85,6 +92,8 @@ struct Weighing {
 [[nodiscard]] Weighing judged(const Look& incoming, const Look& present, std::optional<bool> same);
 
 [[nodiscard]] std::string numbered_aside(std::string_view name, std::span<const std::string> taken);
+
+[[nodiscard]] std::optional<std::string> edition_of(const std::filesystem::path& name);
 
 [[nodiscard]] std::string version_label(const Look& incoming);
 

@@ -391,14 +391,6 @@
       "text": "Overslaan",
       "key": "v"
     },
-    "version": {
-      "text": "Ernaast toevoegen",
-      "key": "t"
-    },
-    "replace": {
-      "text": "Vervangen",
-      "key": "g"
-    },
     "trash": {
       "text": "Naar de prullenbak",
       "key": "u"
@@ -406,10 +398,6 @@
     "kept": {
       "text": "Bewaren",
       "key": "B"
-    },
-    "identity": {
-      "text": "Wat is het...",
-      "key": "W"
     }
   },
   "filter": {
@@ -475,12 +463,14 @@
   "clash": {
     "lead": {
       "file": "De map ‘{}’ heeft al een bestand met de naam ‘{}’.",
-      "folder": "De map ‘{}’ heeft al een map met de naam ‘{}’."
+      "folder": "De map ‘{}’ heeft al een map met de naam ‘{}’.",
+      "version": "De map ‘{}’ heeft al een andere versie van deze film: ‘{}’."
     },
     "incoming": "NIEUW",
     "present": "AANWEZIG",
     "from": "uit {}",
     "in": "in {}",
+    "shelved": "in de bibliotheek",
     "row": {
       "verdict": "Oordeel",
       "content": "Inhoud",
@@ -555,7 +545,9 @@
       "skip_move": "Overslaan: er verandert niets en het nieuwe bestand blijft waar het is.",
       "abort": "Afbreken: dit bestand en de rest van de taak blijven liggen.",
       "final": "Enter staat op Overslaan: {} kan niet ongedaan worden.",
-      "advised": "Aanbevolen: {}"
+      "advised": "Aanbevolen: {}",
+      "both_edition": "Beide houden: het nieuwe bestand komt als editie in een eigen map: ‘{}’.",
+      "identity": "Wat is dit…: het beslisvenster, om eerst te zeggen wat het nieuwe bestand is."
     },
     "replace": {
       "text": "Vervangen",
@@ -573,6 +565,10 @@
       "text": "Afbreken",
       "key": "A"
     },
+    "identity": {
+      "text": "Wat is dit…",
+      "key": "W"
+    },
     "keys": {
       "first": "Tab wisselt · Enter drukt · {} · F1 hulp",
       "abort": "Esc breekt af",
@@ -588,7 +584,8 @@
       "text": "identieke overslaan",
       "key": "i"
     },
-    "twins": "Identieke bestanden overgeslagen, hun bronnen bleven op hun plaats: {}"
+    "twins": "Identieke bestanden overgeslagen, hun bronnen bleven op hun plaats: {}",
+    "title": "Naar de bibliotheek · {}"
   },
   "clashnames": {
     "keep": {
@@ -615,7 +612,9 @@
       "part": "{} houdt het voor een deel van de film (pt1, cd1…).",
       "unprefixed": "de naam begint niet met ‘{}’, dus {} ziet er misschien geen versie in.",
       "forgetful": "Plex bewaart de geschiedenis onder de oude naam, en een nieuwe naam verliest die."
-    }
+    },
+    "kodi": "Kodi toont hier twee films; versies voegt het alleen met de hand samen.",
+    "edition": "Plex toont het als editie van de film (met Plex Pass)."
   },
   "edit": {
     "saving": "opslaan…",
@@ -859,7 +858,7 @@
     "shut": "Sluiten zonder wijzigingen",
     "planned": "  Het venster opent meteen en vraagt de bronnen op de achtergrond, hoogstens vier items tegelijk; wat wacht zegt dat, Afbreken laat de rest ongevraagd en Opnieuw vragen vraagt die later. Niets wordt zeker zonder goedkeuring: een bron en een bestandsnaam stellen alleen voor. Uitvoeren gebeurt in hetzelfde venster: een balk toont de voortgang, Afbreken of Esc stopt na het huidige item, en aan het eind meldt het venster het resultaat en biedt Stap ongedaan maken aan.\n\n  De lijst heeft secties. Goed te keuren: alles wat nog niet is goedgekeurd, niet aangevinkt; de regel toont wat het item zou zijn en hoe dat staat — aan de bestandsnaam, ongecontroleerd; een kandidaat van een bron met de vraag die gesteld is; niet gevraagd, afgebroken; doel bezet. Spatie keurt goed wat de regel toont, een klik op het vinkje doet hetzelfde; Enter beslist anders. Te verplaatsen: eerder goedgekeurd, maar niet waar de indeling ze zet, aangevinkt. Opgeruimd en goedgekeurd: alleen een aantal, tenzij Opgeruimde tonen is aangevinkt; niet aangevinkt verliest zo'n item de goedkeuring en komt terug voor een beslissing. Een goedkeuring volgt het bestand, niet de naam: twa herkent een bestand aan de grootte en de uiteinden van de inhoud, dus een buiten twa verplaatst bestand houdt haar, en een veranderd bestand komt terug.\n\n  Elke regel heeft een teken voor de naam, hetzelfde dat de panelen in de hoofdmap van een bibliotheek tonen: ✓ opgeruimd en goedgekeurd, ● goedgekeurd en gaat naar zijn plek, ◇ voorgesteld door een bron, ? wacht op een beslissing (geraden uit de naam, keuze uit kandidaten, kopie, andere versie, twijfel), ! doel bezet, · onbekend, … wordt berekend; een terminal zonder Unicode toont = + * ? ! . ~. In de hoofdmap van een bibliotheek zegt de statusregel onder het paneel waarop het teken berust, wat Opruimen ermee doet en waar het item heen zou gaan.\n\n  → op een item klapt de bestanden eronder uit, zoals in het geschiedenisvenster: wat waarheen gaat, (nieuw) bij wat erbij komt, (naar de prullenbak) bij wat verdwijnt; ← klapt ze in, en Ctrl+→ en Ctrl+← doen dat voor de hele sectie. Op de regel van een bestand geeft het paneel beide paden volledig, en Spatie en Enter werken op het hele item. Zolang een item wordt berekend, maken zijn bestanden plaats voor één regel.\n\n  Enter opent de kandidaten van de bronnen met een zoekveld voor een andere titel, en daaronder de aanbiedingen van het venster: Met de hand beschrijven… (de hele kaart, bij het uitvoeren in de NFO geschreven), De gok houden (de NFO krijgt titel en jaar), Dit bestand met rust laten (het blijft waar het is en komt niet terug), De bronnen opnieuw vragen en bij een opgeruimd item Goedkeuring intrekken. Een kopie van een andere film vraagt of die naar de prullenbak gaat; een andere versie van een film die de bibliotheek heeft vraagt of die naast de oude komt, in haar plaats of wordt overgeslagen. Esc sluit het venster; na een beslissing vraagt het eerst.\n\n  In de panelen beslist Opdracht → Herkennen als... over het item onder de cursor: het planvenster toont dan alleen dat ene item, beslist. Een bibliotheek die het programma zojuist heeft aangemaakt, toont haar indeling onder de lijst; een andere indeling begint het opruimen opnieuw.\n\n  Binnenhalen in een bibliotheek werkt net zo: wat niet is goedgekeurd, wacht zonder vinkje en blijft buiten de bibliotheek; Spatie keurt goed wat de regel toont, en het item gaat naar zijn plek volgens de indeling. Wat de bronnen met grote zekerheid herkennen, komt al met vinkje, alsof Spatie al is ingedrukt; zonder vinkje blijft het ook buiten. Enter beslist anders, ook om het item onder zijn eigen naam en zonder goedkeuring binnen te halen, zodat het opruimen er later naar vraagt (Binnenhalen zoals het is). Al in de bibliotheek: hetzelfde bestand, gelijk in grootte en inhoud, staat er al, dus er wordt niets gekopieerd. Andere versie: die wacht op het antwoord, zoals bij het opruimen. Een map die geen film is maar in zijn mappen films of series bevat, op elke diepte, geeft elk ervan als eigen item onder zijn regel: →, Enter of een klik op de naam klapt hem uit, Spatie of een klik op het vinkje vinkt alles aan wat erin zit. De mappen ertussen en de rest van wat erin ligt blijven; na verplaatsen verdwijnt een map die films of muziek bevatte en leeg is geraakt. Muziek net zo, met albums en losse nummers.",
     "candidated": "  De lijst bevat de voorstellen van de bronnen en daaronder de andere uitwegen van het venster; de kaart ernaast toont het voorstel onder de cursor, met de poster en de hele beschrijving. Details en poster worden alleen gehaald voor het voorstel waar de cursor op blijft staan, één tegelijk; tot de poster er is, staat zijn kader op zijn plaats. Het veld Zoeken neemt een titel (met het jaar ernaast) of een link: een adres van TMDB, IMDb, TVmaze, Wikidata, AniList of MusicBrainz toont alleen waar het naar wijst, ook van een bron die de lijst in Opties weglaat; een geplakte link zoekt meteen.",
-    "clashing": "  Het venster opent als een bestand moet komen waar al een ander met dezelfde naam staat. Bovenaan staan beide bestanden naast elkaar: een video met beeld, bitrate, geluidssporen en ondertitels, een geluidsbestand met formaat, bemonstering, bitdiepte, kanalen, tags en hoes, al het andere met grootte en datum. De kant die in een regel voorop ligt, is gemarkeerd met ▲, en het oordeel eronder zegt welk bestand beter is en waarom. Zijn ze even groot, dan worden ook hun bytes vergeleken.\n  Vervangen verwijdert het aanwezige bestand voorgoed, zoals Windows Verkenner, dus buiten een bibliotheek staat Enter er nooit op. Beide houden… opent de tweede stap, Overslaan laat beide bestanden zoals ze zijn en Afbreken beëindigt de taak. De aanbevolen keuze draagt ▲, en de regel onder de vergelijking zegt wat de keuze onder de cursor zal doen.\n  In de tweede stap zijn beide namen velden: het nieuwe bestand begint met de naam die Verkenner het zou geven (‘Film (2).mkv’), het oude houdt de zijne tenzij u die wijzigt. De regel eronder controleert de namen tijdens het typen, en Beide houden wacht tot niets ze meer blokkeert. Terug, of Esc buiten een veld, keert terug naar de keuzes en onthoudt wat getypt is; Esc in een veld haalt zijn voorstel terug.\n  Volgen er meer items, dan beslist de regel voor de rest over de conflicten hierna: elke keer vragen, hetzelfde, of de betere houden. De betere vervangt alleen als de andere nergens voorop ligt; anders vraagt het venster. Identieke bestanden worden zonder vragen overgeslagen zolang dat vakje is aangevinkt; na verplaatsen blijven hun bronnen staan en zegt de hintregel hoeveel. Een map op een map met dezelfde naam voegt ze samen, zoals in Verkenner, en elk conflict tussen bestanden daarin wordt apart gevraagd.",
+    "clashing": "  Het venster opent als een bestand moet komen waar al een ander met dezelfde naam staat. Bovenaan staan beide bestanden naast elkaar: een video met beeld, bitrate, geluidssporen en ondertitels, een geluidsbestand met formaat, bemonstering, bitdiepte, kanalen, tags en hoes, al het andere met grootte en datum. De kant die in een regel voorop ligt, is gemarkeerd met ▲, en het oordeel eronder zegt welk bestand beter is en waarom. Zijn ze even groot, dan worden ook hun bytes vergeleken.\n  Vervangen verwijdert het aanwezige bestand voorgoed, zoals Windows Verkenner, dus buiten een bibliotheek staat Enter er nooit op. Beide houden… opent de tweede stap, Overslaan laat beide bestanden zoals ze zijn en Afbreken beëindigt de taak. De aanbevolen keuze draagt ▲, en de regel onder de vergelijking zegt wat de keuze onder de cursor zal doen.\n  In de tweede stap zijn beide namen velden: het nieuwe bestand begint met de naam die Verkenner het zou geven (‘Film (2).mkv’), het oude houdt de zijne tenzij u die wijzigt. De regel eronder controleert de namen tijdens het typen, en Beide houden wacht tot niets ze meer blokkeert. Terug, of Esc buiten een veld, keert terug naar de keuzes en onthoudt wat getypt is; Esc in een veld haalt zijn voorstel terug.\n  Volgen er meer items, dan beslist de regel voor de rest over de conflicten hierna: elke keer vragen, hetzelfde, of de betere houden. De betere vervangt alleen als de andere nergens voorop ligt; anders vraagt het venster. Identieke bestanden worden zonder vragen overgeslagen zolang dat vakje is aangevinkt; na verplaatsen blijven hun bronnen staan en zegt de hintregel hoeveel. Een map op een map met dezelfde naam voegt ze samen, zoals in Verkenner, en elk conflict tussen bestanden daarin wordt apart gevraagd.\n  In een bibliotheek vraagt hetzelfde venster naar een andere versie van een film op zijn plaats. Vervangen stuurt het oude bestand met de bestanden die naar hem heten naar de prullenbak van de bibliotheek, en Ongedaan maken van de vermelding haalt het terug, dus staat Enter daar op de aanbeveling; in plaats van Afbreken is er Wat is dit…, dat het beslisvenster opent, en Esc laat het item onbeslist. Beide houden stelt de naam voor met het label van het nieuwe bestand (‘Heat (1995) - 2160p.mkv’); in Plex krijgt een editie ‘{edition-…}’ en een eigen map. Een nieuwe naam voor het oude bestand hernoemt het samen met ondertitels en NFO, voordat het nieuwe komt.",
     "take": "De kandidaat kiezen",
     "browse": "Door de beschrijving van het voorstel bladeren",
     "aside": "Volgend veld of volgende knop",
@@ -1637,7 +1636,6 @@
       "plain": "Spatie aanvinken · Ctrl+↑↓ secties · F1 hulp"
     },
     "twin": "{} is een identieke kopie van {}.",
-    "rival": "Een andere versie van deze film staat al in de bibliotheek: {}.",
     "close": "Het plan sluiten zonder iets uit te voeren? Wat erin beslist is, gaat verloren.",
     "container": {
       "items": {

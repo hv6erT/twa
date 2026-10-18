@@ -452,3 +452,68 @@ TRIAL("Clash window: channels by their layout or their count") {
     ought(sound.find("TrueHD 7.1 eng") != std::string::npos);
     ought(sound.find("AC-3 4 ch eng") != std::string::npos);
 }
+
+// In a library the check says how the servers show two versions: Kodi joins them only by hand, and
+// in Plex a name with "{edition-…}" is an edition in a folder of its own; What is it… answers as
+// itself.
+TRIAL("Clash window: in a library the servers' word on the names, and What is it…") {
+    {
+        Stage stage;
+
+        ClashDialog::Setting setting = copying(ClashDialog::Place::library);
+
+        setting.naming.library = true;
+        setting.naming.film = true;
+        setting.naming.layout = twa::shelf::Layout::kodi;
+        setting.naming.folder = "Heat (1995)";
+        setting.proposed = "Heat (1995) - 2160p.mkv";
+
+        const auto window = std::make_shared<ClashDialog>(setting, better(), worse(), std::nullopt, taken());
+
+        stage.modals->open(window);
+
+        ought(anywhere(stage.seen(), "already holds another version of this film"));
+        ought(anywhere(stage.seen(), "THERE in the library"));
+
+        pressed(stage, U'K');
+
+        ought(anywhere(stage.seen(), "Kodi shows two films here"));
+    }
+
+    {
+        Stage stage;
+
+        ClashDialog::Setting setting = copying(ClashDialog::Place::library);
+
+        setting.naming.library = true;
+        setting.naming.film = true;
+        setting.naming.layout = twa::shelf::Layout::plex;
+        setting.naming.folder = "Heat (1995)";
+        setting.proposed = "Heat (1995) {edition-Director's Cut}.mkv";
+
+        twa::shelf::Look cut = better();
+
+        cut.told->properties.duration = std::chrono::minutes{190};
+
+        const auto window = std::make_shared<ClashDialog>(setting, cut, worse(), std::nullopt, taken());
+
+        stage.modals->open(window);
+
+        ought(anywhere(stage.seen(), "comes in as an edition, in a folder of its own"));
+
+        pressed(stage, talcite::ui::Code::enter);
+
+        ought(anywhere(stage.seen(), "Plex shows it as an edition of the film"));
+    }
+
+    Stage stage;
+
+    const auto window = std::make_shared<ClashDialog>(copying(ClashDialog::Place::library), better(), worse(), std::nullopt, taken());
+
+    stage.modals->open(window);
+
+    pressed(stage, U'W');
+
+    ought(window->answer().has_value());
+    ought(window->answer()->way == ClashDialog::Answer::Way::identity);
+}

@@ -28,6 +28,7 @@
 #include "talcite/tick.hpp"
 #include "twa/candidatesdialog.hpp"
 #include "twa/carddialog.hpp"
+#include "twa/clashdialog.hpp"
 #include "twa/codecs.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
@@ -582,7 +583,8 @@ TRIAL("Plan window: a description by hand is the item's decision") {
 }
 
 // A copy of another film asks whether it goes to the trash, and the answer ticks it or not; another
-// version asks what to do with it, and an answer computes the item anew.
+// version opens the clash window, with What is it… in place of Abort, and an answer computes the
+// item anew.
 TRIAL("Plan window: a copy asks about the trash, another version asks beside or in its place") {
     talcite::Loop loop;
 
@@ -608,9 +610,10 @@ TRIAL("Plan window: a copy asks about the trash, another version asks beside or 
     ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::enter));
 
-    ought(dynamic_cast<twa::ui::Question*>(stage.modals->current()) != nullptr);
-    ought(anywhere(stage.seen(), "Another version of this film is already in the library"));
-    ought(anywhere(stage.seen(), "What is it..."));
+    ought(awaited(loop, [&stage] { return dynamic_cast<twa::ui::ClashDialog*>(stage.modals->current()) != nullptr; }));
+    ought(anywhere(stage.seen(), "already holds another version of this film"));
+    ought(anywhere(stage.seen(), "What is it…"));
+    ought(!anywhere(stage.seen(), "Abort"));
 
     clicked(*stage.modals->current(), "Replace");
 

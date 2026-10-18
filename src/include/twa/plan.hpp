@@ -60,6 +60,9 @@ struct Placement {
     bool pictured = false;
     std::optional<std::filesystem::path> rival{};
     Rivalry rivalry = Rivalry::version;
+    std::string versioned{};
+    std::string displaced{};
+    std::filesystem::path suggested{};
     bool present = false;
     bool as_is = false;
     bool brought = false;
@@ -184,7 +187,8 @@ void hindered(Plan& plan, std::string source, const std::exception& why);
 
 [[nodiscard]] talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<std::size_t> candidate);
 
-[[nodiscard]] talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how);
+[[nodiscard]] talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how, std::string versioned = {},
+                                             std::string displaced = {});
 
 struct Change {
     std::size_t item = 0;
@@ -193,6 +197,8 @@ struct Change {
     bool confirmed = false;
     std::optional<Approval> approval;
     std::optional<Rivalry> rivalry;
+    std::string versioned{};
+    std::string displaced{};
     bool brought = false;
 };
 

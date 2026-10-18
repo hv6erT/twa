@@ -757,6 +757,43 @@ TRIAL("Plan: another version of a film whose folder stands waits for an answer, 
     ought(replaced.clashes.empty());
 }
 
+// Keep both with the names the person gave: the new version under its own name, its subtitle
+// following, and the old one renamed first together with the files named after it, so that the new
+// one may even take the old name; the plan clashes with nothing.
+TRIAL("Plan: another version under given names, the old one renamed first with its companions") {
+    const stdfs::path root = nooked("twa-plan-wersja-nazwy");
+
+    put(root, "Heat (1995)/Heat (1995).mkv", std::string(1u << 20, 'h'));
+    put(root, "Heat (1995)/Heat (1995).pl.srt", "stare napisy");
+    put(root, "Heat (1995).mkv", std::string(1u << 20, 'k'));
+    put(root, "Heat (1995).en.srt", "napisy");
+
+    const Plan made = plan(film(root));
+    const Placement* other = at(made, "Heat (1995).mkv");
+
+    ought(other != nullptr);
+    same(other->suggested, pathed("Heat (1995)/Heat (1995) - 2.mkv"));
+
+    const std::size_t which = static_cast<std::size_t>(other - made.placements.data());
+
+    const Plan named = rivaled(made, which, Rivalry::version, "Heat (1995) - Lepsza.mkv", "Heat (1995) - Stara.mkv").get();
+
+    same(told(named.placements[which].steps), std::string{"Heat (1995)/Heat (1995).mkv -> Heat (1995)/Heat (1995) - Stara.mkv"
+                                                          " | Heat (1995)/Heat (1995).pl.srt -> Heat (1995)/Heat (1995) - Stara.pl.srt"
+                                                          " | Heat (1995).mkv -> Heat (1995)/Heat (1995) - Lepsza.mkv"
+                                                          " | Heat (1995).en.srt -> Heat (1995)/Heat (1995) - Lepsza.en.srt"});
+    ought(named.clashes.empty());
+
+    // The new one takes the old name, the old one goes aside: no clash either.
+    const Plan swapped = rivaled(made, which, Rivalry::version, "Heat (1995).mkv", "Heat (1995) - 1080p.mkv").get();
+
+    same(told(swapped.placements[which].steps), std::string{"Heat (1995)/Heat (1995).mkv -> Heat (1995)/Heat (1995) - 1080p.mkv"
+                                                            " | Heat (1995)/Heat (1995).pl.srt -> Heat (1995)/Heat (1995) - 1080p.pl.srt"
+                                                            " | Heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
+                                                            " | Heat (1995).en.srt -> Heat (1995)/Heat (1995).en.srt"});
+    ought(swapped.clashes.empty());
+}
+
 // A change of case alone is not a clash. On a case-insensitive file system (Windows, macOS)
 // `Heat (1995)` already "exists", since it is the same folder; `equivalent` decides, not the text. On
 // Linux the target simply does not exist.

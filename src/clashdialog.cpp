@@ -678,6 +678,7 @@ struct ClashDialog::Held {
             case Answer::Way::both: return "both";
             case Answer::Way::skip: return "skip";
             case Answer::Way::abort: return "abort";
+            case Answer::Way::identity: return "identity";
         }
 
         return "skip";
@@ -696,9 +697,12 @@ struct ClashDialog::Held {
             case Answer::Way::replace:
                 text = said.get("clash", "about", setting.place == Place::library ? "replace_library" : "replace");
                 break;
-            case Answer::Way::both: text = filled(said.get("clash", "about", "both"), {incoming->text()}); break;
+            case Answer::Way::both:
+                text = filled(said.get("clash", "about", edition(incoming->text()) ? "both_edition" : "both"), {incoming->text()});
+                break;
             case Answer::Way::skip: text = said.get("clash", "about", setting.place == Place::move ? "skip_move" : "skip"); break;
             case Answer::Way::abort: text = said.get("clash", "about", "abort"); break;
+            case Answer::Way::identity: text = said.get("clash", "about", "identity"); break;
         }
 
         if (recommended && *recommended != *way) {
@@ -764,7 +768,7 @@ struct ClashDialog::Held {
 
         if (!worst) {
             check->role("twa.clash.good");
-            check->text(said.get("clashnames", setting.naming.library && setting.naming.film ? "versions" : "free"));
+            check->text(said.get("clashnames", fine_word()));
         } else {
             check->role(blocked ? "twa.clash.bad" : "twa.clash.warning");
             check->text(*worst);
@@ -831,6 +835,21 @@ struct ClashDialog::Held {
         name.cursor(clusters);
     }
 
+    // Whether a name is an edition of Plex, which goes into a folder of its own.
+    [[nodiscard]] bool edition(const std::string& name) const {
+        return setting.naming.library && setting.naming.layout == shelf::Layout::plex && name.find("{edition-") != std::string::npos;
+    }
+
+    // What the check says of names with no flaw: free names outside a library; in a film library
+    // how the servers show the two versions, by the layout and the new name.
+    [[nodiscard]] const char* fine_word() const {
+        if (!setting.naming.library || !setting.naming.film) return "free";
+
+        if (edition(incoming->text())) return "edition";
+
+        return setting.naming.layout == shelf::Layout::kodi ? "kodi" : "versions";
+    }
+
     // The name of the new file as it was.
     [[nodiscard]] std::string mine_original() const { return talcite::fs::to_string(mine.name.filename()); }
 
@@ -873,7 +892,8 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     }
 
     const auto lead = std::make_shared<talcite::ui::Span>(
-        filled(said.get("clash", "lead", kept.theirs.folder ? "folder" : "file"), {how.target, kept.theirs_original()}));
+        filled(said.get("clash", "lead", how.place == Place::library ? "version" : kept.theirs.folder ? "folder" : "file"),
+               {how.target, kept.theirs_original()}));
 
     lead->wrapped(true);
     body()->children().add(lead);
@@ -881,7 +901,8 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     Said verdict = how.kinds ? Said{"·", "twa.clash.said", said.get("clash", "verdict", "kinds")} : verdict_said(kept.verdict, kept.mine, kept.theirs, how.place);
 
     body()->children().add(std::make_shared<Ledger>(said.get("clash", "incoming"), filled(said.get("clash", "from"), {how.source}),
-                                                    said.get("clash", "present"), filled(said.get("clash", "in"), {how.target}),
+                                                    said.get("clash", "present"),
+                                                    how.place == Place::library ? said.get("clash", "shelved") : filled(said.get("clash", "in"), {how.target}),
                                                     lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
     body()->children().add(std::make_shared<talcite::ui::Span>(" "));
 
@@ -1043,7 +1064,7 @@ void ClashDialog::choices() {
     ways.push_back(Answer::Way::both);
     ways.push_back(Answer::Way::skip);
 
-    if (held.setting.place != Place::library) ways.push_back(Answer::Way::abort);
+    ways.push_back(held.setting.place == Place::library ? Answer::Way::identity : Answer::Way::abort);
 
     // Enter stands on the recommendation when it can be undone, otherwise on Skip.
     const bool final = held.recommended == Answer::Way::replace && held.setting.place != Place::library;
