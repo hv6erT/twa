@@ -164,6 +164,10 @@
     "empty": "W schowku nie ma plików",
     "nowhere": "Tutaj nie można wkleić plików"
   },
+  "link": {
+    "copied": "Adres skopiowany do schowka: {}",
+    "refused": "Adresu nie udało się ani otworzyć, ani skopiować: {}"
+  },
   "panel": {
     "name": "Nazwa",
     "size": "Rozm.",

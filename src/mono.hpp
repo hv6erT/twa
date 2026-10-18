@@ -326,6 +326,13 @@ inline constexpr const char* mono = R"json({
       "reverse": true
     },
     "twa.viewer": {},
+    "twa.link": {
+      "under": true
+    },
+    "twa.link.focus": {
+      "under": true,
+      "reverse": true
+    },
     "twa.image": {},
     "twa.status": {
       "reverse": true

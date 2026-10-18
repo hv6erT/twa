@@ -23,6 +23,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
+#include "talcite/following.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/line.hpp"
 #include "talcite/modals.hpp"
@@ -331,7 +332,11 @@ struct CardDialog::Held {
 
         status->text(said.get("card", purpose == Purpose::describing ? "adopted" : "sourced"));
 
-        if (search) whence->text(credited(shelf::origins(*search, from), said));
+        // The addresses of the sources are links to their entries (`twa.link`).
+        if (search) {
+            whence->text(credited(shelf::origins(*search, from), said));
+            whence->marks().all(talcite::ui::addressed(whence->text(), "twa.link"));
+        }
 
         picked = from;
         fetched = std::move(brought);

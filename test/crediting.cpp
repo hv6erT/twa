@@ -1,6 +1,7 @@
 #include "twa/about.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -16,8 +17,10 @@
 #include "talcite/bytes.hpp"
 #include "talcite/button.hpp"
 #include "talcite/encoding.hpp"
+#include "talcite/following.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/image.hpp"
+#include "talcite/launcher.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/picture.hpp"
@@ -818,4 +821,124 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
 
     ought(joined);
     ought(at(twa::Lang::instance().get("help", "menus")) < at("Metadata sources"));
+}
+
+// --- Links ---------------------------------------------------------------------------------------
+
+namespace {
+
+// A launcher that opens nothing: it keeps the addresses it was asked about and answers `answer`.
+class Opening : public talcite::Launcher {
+public:
+    std::vector<std::string> asked;
+    talcite::Launched answer = talcite::Launched::opened;
+
+    // The launcher's name.
+    [[nodiscard]] std::string_view name() const override { return "fake launcher"; }
+
+    // Keeps the address and answers at once.
+    [[nodiscard]] talcite::Promise<talcite::Launched> open(std::string address) override {
+        asked.push_back(std::move(address));
+
+        return talcite::ready(answer);
+    }
+};
+
+// The address of the hyperlink the cell carries in the view, or nothing.
+std::string linked_at(const talcite::View& seen, talcite::ui::Spot where) {
+    const std::uint32_t mark = seen.at(where).link;
+
+    for (const talcite::Hyperlink& one : seen.links())
+        if (one.mark == mark && mark != 0) return one.address;
+
+    return {};
+}
+
+// The cell where the text first stands on screen, or {-1, -1}.
+talcite::ui::Spot spot_of(const talcite::View& seen, const std::string& text) {
+    for (int y = 0; y < seen.size().high; ++y)
+        if (const std::size_t at = read(seen, y).find(text); at != std::string::npos)
+            return {talcite::measured(read(seen, y).substr(0, at)).wide, y};
+
+    return {-1, -1};
+}
+
+}
+
+// The address of each source stands without its scheme and leads to the source's page, and the
+// addresses in the sentences under the table are links too.
+TRIAL("About: the address of each source is a link to its page, so is the address in a sentence") {
+    talcite::Loop loop;
+
+    Stage stage{{}};
+
+    ought(pressed(stage, talcite::ui::Code::right));
+
+    const talcite::View films = stage.seen();
+
+    same(linked_at(films, spot_of(films, "themoviedb.org")), std::string{"https://themoviedb.org"});
+    same(linked_at(films, spot_of(films, "tvmaze.com")), std::string{"https://tvmaze.com"});
+
+    const talcite::ui::Spot imdb = spot_of(films, "https://www.imdb.com");
+
+    same(linked_at(films, imdb), std::string{"https://www.imdb.com"});
+    same(linked_at(films, {imdb.x - 1, imdb.y}), std::string{});
+}
+
+// In the help the addresses are links: Tab steps to the first one and Enter follows it. An address
+// that went to the clipboard says so in the hint line of the panels.
+TRIAL("Help: Tab steps to the links of the help, Enter follows one, and a copy is said") {
+    talcite::Loop loop;
+    twa::Settings settings;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    ought(pressed(one, talcite::ui::Code::f1));
+
+    auto* help = dynamic_cast<twa::ui::Help*>(one.modals()->current());
+
+    ought(help != nullptr);
+
+    if (help == nullptr) return;
+
+    const auto opening = std::make_shared<Opening>();
+
+    opening->answer = talcite::Launched::copied;
+
+    help->viewer()->launcher(talcite::Seam<talcite::Launcher>{opening});
+
+    // The answer of the launcher reaches the panels a moment after it is given.
+    bool answered = false;
+
+    const talcite::ui::Hook heard = one.on<talcite::ui::FollowedEvent>([&answered](talcite::ui::FollowedEvent&) {
+        answered = true;
+
+        return false;
+    });
+
+    ought(!help->viewer()->marks().empty());
+
+    const std::string first = help->viewer()->marks()[0].address;
+
+    ought(first.starts_with("https://"));
+
+    ought(pressed(one, talcite::ui::Code::tab));
+
+    same(help->viewer()->which(), std::optional<std::size_t>{0});
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&answered] { return answered; }));
+
+    same(opening->asked.front(), first);
+
+
+    // Shift+Tab from the first link goes round to the last.
+    ought(pressed(one, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+
+    same(help->viewer()->which(), std::optional<std::size_t>{help->viewer()->marks().many() - 1});
+
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(awaited(loop, [&one, &first] { return anywhere(one.render({{0, 0}, {80, 24}}), "Address copied to the clipboard: " + first); }));
 }

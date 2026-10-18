@@ -17,6 +17,7 @@
 
 #include "talcite/box.hpp"
 #include "talcite/button.hpp"
+#include "talcite/following.hpp"
 #include "talcite/child.hpp"
 #include "talcite/choice.hpp"
 #include "talcite/column.hpp"
@@ -270,6 +271,19 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         placed();
 
         return true;
+    }));
+
+    // A link followed anywhere on the screen, in a window over it too, says in the hint line when
+    // its address went to the clipboard rather than to the browser (over ssh, without a graphical
+    // session, for an address the program does not open), or nowhere; an address opened needs no
+    // word, the browser shows it.
+    keep(on<talcite::ui::FollowedEvent>([this](talcite::ui::FollowedEvent& what) {
+        const Lang& said = Lang::instance();
+
+        if (what.how() == talcite::Launched::copied) announce(filled(said.get("link", "copied"), {what.address()}));
+        else if (what.how() == talcite::Launched::refused) announce(filled(said.get("link", "refused"), {what.address()}));
+
+        return false;
     }));
 
     // The focus starts on the left panel; this also sets `active_`, through the same handler.

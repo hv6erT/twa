@@ -502,6 +502,13 @@
       "foreground": "lightgray",
       "background": "black"
     },
+    "twa.link": {
+      "under": true
+    },
+    "twa.link.focus": {
+      "under": true,
+      "reverse": true
+    },
     "twa.viewer.mark": {
       "foreground": "yellow",
       "background": "black"

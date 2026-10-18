@@ -14,6 +14,8 @@
 
 #include "talcite/box.hpp"
 #include "talcite/button.hpp"
+#include "talcite/following.hpp"
+#include "talcite/mark.hpp"
 #include "talcite/bytes.hpp"
 #include "talcite/column.hpp"
 #include "talcite/encoding.hpp"
@@ -107,9 +109,17 @@ struct Placed {
     talcite::ui::Area where;
 };
 
-// A line of text, drawn in `role` when one is given.
+// Gives the line the text, with every address in it a link (`twa.link`).
+void told(talcite::ui::Span& one, std::string text) {
+    one.text(std::move(text));
+    one.marks().all(talcite::ui::addressed(one.text(), "twa.link"));
+}
+
+// A line of text, drawn in `role` when one is given, with its addresses as links.
 std::shared_ptr<talcite::ui::Span> spanned(const std::string& text, const char* role = nullptr) {
-    const auto made = std::make_shared<talcite::ui::Span>(text);
+    const auto made = std::make_shared<talcite::ui::Span>(std::string{});
+
+    told(*made, text);
 
     if (role != nullptr) made->role(role);
 
@@ -218,6 +228,11 @@ public:
         data_ = spanned(texts.data, heading ? "twa.hint" : nullptr);
         license_ = spanned(texts.license, heading ? "twa.hint" : "twa.about.license");
         address_ = spanned(texts.address, heading ? "twa.hint" : "twa.about.address");
+
+        // The address stands without its scheme, as sources write it of themselves, and leads to
+        // the source's page.
+        if (!heading && !texts.address.empty())
+            address_->marks().add(talcite::ui::Mark{0, 0, texts.address.size(), "twa.link", "https://" + texts.address});
 
         data_->wrapped(true);
 
@@ -750,7 +765,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
                             .here()
                             .then([this](std::optional<talcite::Bytes> got) {
                                 if (!got.has_value()) {
-                                    kept_->reading->text(Lang::instance().get("about", "reached"));
+                                    told(*kept_->reading, Lang::instance().get("about", "reached"));
 
                                     return;
                                 }
@@ -759,7 +774,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
                                 kept_->license->enabled(true);
                             })
                             .recover([this](const std::exception&) {
-                                kept_->reading->text(Lang::instance().get("about", "reached"));
+                                told(*kept_->reading, Lang::instance().get("about", "reached"));
                             }));
 }
 

@@ -1041,6 +1041,13 @@
         "background": "black"
       }
     },
+    "twa.link": {
+      "under": true
+    },
+    "twa.link.focus": {
+      "under": true,
+      "reverse": true
+    },
     "twa.viewer.mark": {
       "rgb": {
         "foreground": "#1a1b26",

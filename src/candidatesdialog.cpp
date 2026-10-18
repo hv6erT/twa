@@ -22,6 +22,7 @@
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/image.hpp"
+#include "talcite/mark.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
 #include "talcite/row.hpp"
@@ -143,6 +144,19 @@ std::string shortened(std::string address) {
 
     return address;
 }
+
+// A line of the card's facts: its role, its text and, when its end stands for an address, from
+// which byte it does and which address that is.
+struct Fact {
+    // The line in the role, with the link from byte `from` to its end when `address` is given.
+    Fact(std::string role, std::string text, std::string address = {}, std::size_t from = 0)
+        : role(std::move(role)), text(std::move(text)), address(std::move(address)), from(from) {}
+
+    std::string role;
+    std::string text;
+    std::string address;
+    std::size_t from = 0;
+};
 
 // Adds a button with the text and the hot key of the candidates.KEY entry of the language file.
 std::shared_ptr<talcite::ui::Button> buttoned_as(talcite::ui::Form& form, const Lang& said, const char* key) {
@@ -707,14 +721,18 @@ struct CandidatesDialog::Held final : Carding {
         return album ? talcite::ui::Size{wide, std::max(static_cast<int>(wide / shape + 0.5), 2)} : talcite::ui::Size{wide, poster};
     }
 
-    // The facts of the card: each a line in its role.
-    void facted(const std::vector<std::pair<std::string, std::string>>& these) {
+    // The facts of the card: each a line in its role, and the end of a line that stands for an
+    // address a link to it (`twa.link`), so that a click opens the source's page.
+    void facted(const std::vector<Fact>& these) {
         facts->children().clear();
 
-        for (const auto& [role, text] : these) {
-            const auto line = std::make_shared<talcite::ui::Span>(text.empty() ? std::string{" "} : text);
+        for (const Fact& one : these) {
+            const auto line = std::make_shared<talcite::ui::Span>(one.text.empty() ? std::string{" "} : one.text);
 
-            if (!role.empty()) line->role(role);
+            if (!one.role.empty()) line->role(one.role);
+
+            if (!one.address.empty() && one.from < one.text.size())
+                line->marks().add(talcite::ui::Mark{0, one.from, one.text.size(), "twa.link", one.address});
 
             facts->children().add(line);
         }
@@ -776,7 +794,7 @@ struct CandidatesDialog::Held final : Carding {
 
         const bool rich = poster_high(high) >= 9;
 
-        std::vector<std::pair<std::string, std::string>> these{{"twa.candidates.title", identity.title}};
+        std::vector<Fact> these{{"twa.candidates.title", identity.title}};
 
         std::vector<std::string> facts_line;
 
@@ -844,9 +862,15 @@ struct CandidatesDialog::Held final : Carding {
 
         const std::vector<shelf::Origin> whence = shelf::origins(search, one);
 
-        if (!whence.empty())
-            these.emplace_back("twa.hint", said.get("sources", whence.front().source) +
-                                               (whence.front().address.empty() ? std::string{} : "  " + shortened(whence.front().address)));
+        // The source and the address of its entry, which the line shows without the scheme and
+        // leads to in full.
+        if (!whence.empty()) {
+            const std::string named = said.get("sources", whence.front().source);
+            const std::string& address = whence.front().address;
+
+            if (address.empty()) these.emplace_back("twa.hint", named);
+            else these.emplace_back("twa.hint", named + "  " + shortened(address), address, named.size() + 2);
+        }
 
         facted(these);
 

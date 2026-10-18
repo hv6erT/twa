@@ -13,7 +13,9 @@
 #include "talcite/box.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
+#include "talcite/following.hpp"
 #include "talcite/frame.hpp"
+#include "talcite/mark.hpp"
 #include "talcite/shape.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/view.hpp"
@@ -502,6 +504,32 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
 // it at "Plan window". There is one list; only its first line on screen changes.
 namespace {
 
+// The viewer of the help, in which the addresses of the text are links (`talcite::ui::addressed`):
+// Tab and Shift+Tab step from link to link, the way they step from field to field in a window, past
+// the last one back to the first, and Enter follows the link stepped on (`Page::handle`). Taking
+// Tab here keeps it from the window, whose only field the viewer is anyway.
+class Guide final : public talcite::ui::Viewer {
+public:
+    using Viewer::Viewer;
+
+protected:
+    using Viewer::handle;
+
+    // Steps to the next link on Tab and to the previous one on Shift+Tab; any other key as in any
+    // viewer.
+    bool handle(talcite::ui::KeyEvent& what) override {
+        if (what.key().code() != talcite::ui::Code::tab || what.mods().ctrl || what.mods().alt) return Viewer::handle(what);
+
+        if (marks().empty()) return true;
+
+        const int by = what.mods().shift ? -1 : 1;
+
+        if (!step(by)) (void)reach(by > 0 ? 0 : marks().many() - 1);
+
+        return true;
+    }
+};
+
 // The help frame with [✕] in the right corner of its top edge: the same mark as in the editor's
 // windows, in the color of the edge. A click on it announces a `PickEvent`, and whoever holds the
 // frame closes the window: the help, as on Esc. The mark's position is computed from the width of
@@ -556,7 +584,7 @@ private:
 // Builds the help dialog, opened at the chapter `section` (empty or unknown: at the start), with the
 // keys of the panel screen from `shortcuts`.
 Help::Help(std::string_view section, Shortcuts shortcuts)
-    : shortcuts_(std::move(shortcuts)), viewer_(std::make_shared<talcite::ui::Viewer>(talcite::ui::ScrollShape{true, true})) {
+    : shortcuts_(std::move(shortcuts)), viewer_(std::make_shared<Guide>(talcite::ui::ScrollShape{true, true})) {
     const Lang& said = Lang::instance();
 
     section_ = std::string{section};
@@ -577,6 +605,7 @@ Help::Help(std::string_view section, Shortcuts shortcuts)
     const auto frame = std::make_shared<Closable>(said.get("help", "title"), talcite::ui::FrameShape{talcite::ui::Border::twin});
 
     viewer_->role("twa.viewer");
+    viewer_->chosen("twa.link.focus");
 
     composed(77);
 
@@ -603,14 +632,17 @@ Help::Help(std::string_view section, Shortcuts shortcuts)
     }));
 }
 
-// Lays the help text out for the width `wide`. A window opened with F1 from another dialog stands
-// at that dialog's chapter; an unknown chapter means the start.
+// Lays the help text out for the width `wide`, with its addresses as links. A window opened with F1
+// from another dialog stands at that dialog's chapter; an unknown chapter means the start.
 void Help::composed(int wide) {
     wide_ = wide;
 
     Text text = help_text(wide, shortcuts_);
 
+    std::vector<talcite::ui::Mark> links = talcite::ui::addressed(talcite::text(text.bytes), "twa.link");
+
     viewer_->hold(std::move(text.bytes));
+    viewer_->marks().all(std::move(links));
 
     for (const auto& [chapter, line] : text.chapters)
         if (chapter == section_) viewer_->first(line);

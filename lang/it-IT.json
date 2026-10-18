@@ -164,6 +164,10 @@
     "empty": "Negli appunti non ci sono file",
     "nowhere": "Qui non si possono incollare file"
   },
+  "link": {
+    "copied": "Indirizzo copiato negli appunti: {}",
+    "refused": "Non è stato possibile né aprire né copiare l’indirizzo: {}"
+  },
   "panel": {
     "name": "Nome",
     "size": "Dim.",

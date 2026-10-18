@@ -164,6 +164,10 @@
     "empty": "No hay archivos en el portapapeles",
     "nowhere": "Aquí no se pueden pegar archivos"
   },
+  "link": {
+    "copied": "Dirección copiada al portapapeles: {}",
+    "refused": "No se pudo ni abrir ni copiar la dirección: {}"
+  },
   "panel": {
     "name": "Nombre",
     "size": "Tamaño",

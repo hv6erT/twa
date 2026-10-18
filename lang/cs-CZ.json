@@ -164,6 +164,10 @@
     "empty": "Ve schránce nejsou žádné soubory",
     "nowhere": "Sem nelze soubory vložit"
   },
+  "link": {
+    "copied": "Adresa zkopírována do schránky: {}",
+    "refused": "Adresu se nepodařilo otevřít ani zkopírovat: {}"
+  },
   "panel": {
     "name": "Jméno",
     "size": "Velik.",

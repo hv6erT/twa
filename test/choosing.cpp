@@ -95,6 +95,9 @@ public:
     // This fake serves every kind.
     [[nodiscard]] bool suits(Kind) const override { return true; }
 
+    // The page of a work in this fake, made from its title.
+    [[nodiscard]] std::string address(const Card& one) const override { return "https://www.themoviedb.org/movie/" + one.identity.title; }
+
     // Records the question and answers with the table's list for the title, or with the trouble.
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity wanted, Tongue) override {
         {
@@ -452,6 +455,41 @@ public:
 // 80×24 screen it takes all but the shadow. The description is laid out word by word for the width
 // it has, never breaking a word, and scrolls: PageDown on the list scrolls it rather than the list,
 // and Tab goes into it, where the line of hints tells its keys.
+// The line of the source in the card shows the address of the candidate's page without its scheme
+// and its "www.", and is a link to it in full, so a click opens the page.
+TRIAL("Candidates: the address of the source is a link to the candidate's page") {
+    talcite::Loop loop;
+
+    const auto source = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{});
+
+    Stage stage;
+
+    const auto window = std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris", 2002), scored(solarises()), searched(source));
+
+    stage.modals->open(window);
+
+    ought(shows(loop, stage, "TMDB  themoviedb.org/movie/Solaris"));
+
+    const talcite::View seen = stage.seen();
+
+    bool linked = false;
+
+    for (int y = 0; y < seen.size().high; ++y) {
+        const std::size_t at = read(seen, y).find("themoviedb.org/movie/Solaris");
+
+        if (at == std::string::npos) continue;
+
+        const int x = talcite::measured(read(seen, y).substr(0, at)).wide;
+
+        linked = seen.at({x, y}).link != 0 && seen.at({x - 3, y}).link == 0;
+    }
+
+    ought(linked);
+    ought(std::any_of(seen.links().begin(), seen.links().end(), [](const talcite::Hyperlink& one) {
+        return one.address == "https://www.themoviedb.org/movie/Solaris";
+    }));
+}
+
 TRIAL("Candidates: the window grows with the screen, the description scrolls by words") {
     talcite::Loop loop;
 

@@ -521,6 +521,13 @@
       "foreground": "lightgray",
       "background": "blue"
     },
+    "twa.link": {
+      "under": true
+    },
+    "twa.link.focus": {
+      "under": true,
+      "reverse": true
+    },
     "twa.viewer.mark": {
       "foreground": "yellow",
       "background": "cyan"

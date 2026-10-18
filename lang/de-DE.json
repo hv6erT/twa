@@ -164,6 +164,10 @@
     "empty": "In der Zwischenablage sind keine Dateien",
     "nowhere": "Hier können keine Dateien eingefügt werden"
   },
+  "link": {
+    "copied": "Adresse in die Zwischenablage kopiert: {}",
+    "refused": "Die Adresse ließ sich weder öffnen noch kopieren: {}"
+  },
   "panel": {
     "name": "Name",
     "size": "Größe",

@@ -164,6 +164,10 @@
     "empty": "Er staan geen bestanden op het klembord",
     "nowhere": "Hier kunnen geen bestanden worden geplakt"
   },
+  "link": {
+    "copied": "Adres naar het klembord gekopieerd: {}",
+    "refused": "Het adres kon niet worden geopend of gekopieerd: {}"
+  },
   "panel": {
     "name": "Naam",
     "size": "Omvang",

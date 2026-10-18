@@ -164,6 +164,10 @@
     "empty": "Aucun fichier dans le presse-papiers",
     "nowhere": "Impossible de coller des fichiers ici"
   },
+  "link": {
+    "copied": "Adresse copiée dans le presse-papiers : {}",
+    "refused": "L’adresse n’a pu être ni ouverte ni copiée : {}"
+  },
   "panel": {
     "name": "Nom",
     "size": "Taille",

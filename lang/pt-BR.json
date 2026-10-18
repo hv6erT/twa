@@ -164,6 +164,10 @@
     "empty": "Não há arquivos na área de transferência",
     "nowhere": "Não é possível colar arquivos aqui"
   },
+  "link": {
+    "copied": "Endereço copiado para a área de transferência: {}",
+    "refused": "Não foi possível nem abrir nem copiar o endereço: {}"
+  },
   "panel": {
     "name": "Nome",
     "size": "Tam.",
