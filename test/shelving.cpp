@@ -1052,6 +1052,33 @@ TRIAL("Shelf: inspected guesses the realm and layout, counting folders with NFO"
     same(*inspected(music.root, coded()).realm, Realm::music);
 }
 
+// No `.twa` is walked, neither the folder's own nor one lying deeper, so the trash and the memories
+// of a library do not sway the guess; a library met below the folder is named (`below`, the first
+// one met), for the New library window to warn about.
+TRIAL("Shelf: inspected names a library lying below and walks no .twa") {
+    const Tree tree;
+
+    tree.file(pathed("Heat (1995)") / "Heat (1995).mkv");
+    tree.file(pathed("Muzyka") / ".twa" / "library.json", "{}");
+    tree.file(pathed("Muzyka") / ".twa" / "trash" / "1" / "a.flac");
+    tree.file(pathed("Muzyka") / ".twa" / "trash" / "1" / "b.flac");
+    tree.file(pathed(".twa") / "trash" / "c.flac");
+    tree.file(pathed(".twa") / "trash" / "d.flac");
+
+    const Inspection made = inspected(tree.root, coded());
+
+    ought(made.realm.has_value());
+    same(*made.realm, Realm::film);
+    ought(made.below == std::optional{tree.root / pathed("Muzyka")});
+    same(made.folders, std::size_t{2});
+
+    const Tree plain;
+
+    plain.file(pathed("Heat (1995)") / "Heat (1995).mkv");
+
+    ought(!inspected(plain.root, coded()).below.has_value());
+}
+
 // --- Scan with a listing of the level -----------------------------------------------------------
 
 namespace {

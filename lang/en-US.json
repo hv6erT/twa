@@ -32,38 +32,6 @@
       "text": "User menu",
       "key": "U"
     },
-    "initialize": {
-      "text": "Library settings...",
-      "key": "L"
-    },
-    "card": {
-      "text": "Card...",
-      "key": "C",
-      "shortcut": "Alt+C"
-    },
-    "recognize": {
-      "text": "Recognize as...",
-      "key": "g"
-    },
-    "tidy": {
-      "text": "Tidy up...",
-      "key": "T",
-      "shortcut": "Alt+T"
-    },
-    "undo": {
-      "text": "Undo",
-      "key": "n",
-      "shortcut": "Ctrl+Z"
-    },
-    "redo": {
-      "text": "Redo",
-      "key": "R",
-      "shortcut": "Ctrl+Y"
-    },
-    "history": {
-      "text": "Library history...",
-      "key": "h"
-    },
     "mail": {
       "text": "Mailboxes...",
       "key": "M"
@@ -87,6 +55,48 @@
     "screens": {
       "text": "Screen list",
       "key": "S"
+    }
+  },
+  "librarymenu": {
+    "found": {
+      "text": "New library...",
+      "key": "e"
+    },
+    "initialize": {
+      "text": "Library settings...",
+      "key": "L"
+    },
+    "history": {
+      "text": "Library history...",
+      "key": "h"
+    },
+    "tidy": {
+      "text": "Tidy up...",
+      "key": "T",
+      "shortcut": "Alt+T"
+    },
+    "recognize": {
+      "text": "Recognize as...",
+      "key": "g"
+    },
+    "card": {
+      "text": "Card...",
+      "key": "C",
+      "shortcut": "Alt+C"
+    },
+    "undo": {
+      "text": "Undo",
+      "key": "n",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "Redo",
+      "key": "R",
+      "shortcut": "Ctrl+Y"
+    },
+    "remove": {
+      "text": "Remove library...",
+      "key": "m"
     }
   },
   "options": {
@@ -249,6 +259,10 @@
     "proposal": {
       "one": "Looks like films: {} item.  {} — tidy up",
       "other": "Looks like films: {} items.  {} — tidy up"
+    },
+    "library": {
+      "text": "Library",
+      "key": "b"
     }
   },
   "legend": {
@@ -849,6 +863,8 @@
     "destination": "Go to a path, also a network share",
     "sources": "Metadata sources",
     "sourced": "  Tidying up asks TMDB (The Movie Database) about items whose name\n  on disk does not tell everything, and proposes the original title\n  with the year. Answers are kept in the library's .twa folder, so\n  the same files are asked about only once.\n\n  TMDB needs a key. The key is free: create an account\n  on themoviedb.org and request a key in the API part of the account\n  settings (themoviedb.org/settings/api). Enter the API key (v3)\n  or the read access token in Options → Keys. Without a key the plan\n  knows only the names on disk.\n\n  Series are asked about also at TVmaze, which needs no key — so\n  without a TMDB key films keep the names on disk, while series\n  still get their years and episode titles. Episode titles on disk\n  are in the original language of the series, like film titles.\n\n  Without a TMDB key films are asked about at Wikidata, which needs\n  no key either; with a key Wikidata adds what TMDB lacks.\n\n  Anime is asked about also at AniList, which needs no key.\n\n  IMDb answers from a local base on this computer: Options → Metadata → Local bases downloads it (about 0.7 GB, for personal and non-commercial use) and refreshes it; without the base IMDb finds nothing. IMDb stands last on the list of film sources, so it is asked only when the sources before it gave no certain answer.\n\n  Which sources are asked, and in which order, is set in Options →\n  Metadata. Answers of one film from several sources become one\n  candidate. An empty list means the program asks nobody.\n\n  Certain items can go without the plan window: Options → Libraries →\n  Tidying up, or for one library in its settings. The rest waits\n  for the Show button in the message after tidying up.\n\n  An album card asks MusicBrainz, by title and artist or by the\n  number in the file tags. Covers come from the Cover Art Archive,\n  genres from MusicBrainz also through ListenBrainz, and Wikidata and\n  Wikipedia add to albums and films what the others lack. None of\n  them needs a key. “Sources:” next to a suggestion tells where it\n  came from.\n\n  Tidying a music library asks the same sources as an album card. An\n  album goes under Artist/Album (year), its tracks under “NN - Title”.\n  Under Plex, tracks from discs (CD1, Disc 2) move into the album\n  folder with the disc number before the track number; other servers\n  read discs from subfolders, so those stay. The cover goes in as\n  folder.jpg, the description into album.nfo.\n\n  Series data from TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime data from AniList. https://anilist.co\n  Film, series and album data from Wikidata (CC0).\n  https://www.wikidata.org\n  Music data from MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Covers from the Cover Art Archive. https://coverartarchive.org\n  MusicBrainz genres through ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "libraries": "Libraries",
+    "shelved": "  A library is a folder with a hidden .twa folder inside: the\n  description of the library, the history of its changes, the trash\n  and the match memory. Nothing about a library is kept in the\n  settings, so it travels with its disk to another computer.\n\n  Left or Right → Library → New library... makes one in the folder\n  of that panel; Tidy up... in an ordinary folder opens the same\n  window. It asks what the folder holds and which program plays it\n  (Jellyfin, Plex, Emby, Kodi or none): the names twa gives follow\n  that program's rules, and the window shows how they will look.\n  Your files stay as they are until you tidy up.\n\n  Library settings... changes the program the library is laid out\n  for, the tidying mode, the trash period and the NFO files of that\n  library alone. A new library starts with what Options → Libraries\n  says; changing it there later changes no library that exists.\n\n  Remove library... either forgets the library, keeping .twa with\n  its history and trash, so New library... in the same folder brings\n  them back, or deletes the library's part of .twa for good, the\n  files in its trash included. Your media files, NFO files and\n  pictures stay either way.",
     "mailbox": "Mailboxes",
     "mailed": "  A mailbox joins two folders: the one where you stand (here) and\n  another one (there). Command → Mailboxes... lists them and makes\n  new ones.\n\n  Outgoing carries from here to there, incoming from there to here,\n  two-way both ways. A removal goes to the bin of the side it\n  reaches, and every sync is an entry in history — it can be undone.\n  A plain folder keeps its history and bin in its own .twa folder.\n\n  When you enter a mailbox, or drop something into it with twa, the\n  mailbox looks at what waits and asks. The window shows both sides:\n  new, changed, removed, conflicts and runnable files. New and\n  changed files are ticked; removals, conflicts and runnable files\n  you tick yourself. Not now leaves everything as it is — the panel\n  title says how much waits, and Sync now in the list asks again.\n\n  Modes: by itself carries new and changed files without asking\n  (never runnable ones) and asks about the rest; ask always asks;\n  manually only counts.\n\n  A one-way mailbox into a film library drops in through the plan,\n  as F5 into the library does: recognized, named by the layout,\n  with NFO.\n",
     "chapter": {
@@ -865,7 +881,7 @@
     "whole": "Tick or untick the whole section",
     "leap": "Next or previous section",
     "shut": "Close without changes",
-    "planned": "  The window opens at once and asks the sources in the background, at most four items at a time; what waits says so, Abort leaves the rest unasked, and Ask again asks it later. Nothing becomes certain without approval: a source and a file name only propose. Carry out works in the same window: a bar shows the run, Abort or Esc stops after the current item, and at the end the window tells the result and offers Undo entry.\n\n  The list has sections. To approve: everything not approved yet, unticked; the row shows what the item is proposed to be and how that stands — from the file name, unchecked; a source's candidate with the question that was asked; not asked, aborted; target taken. Space approves what the row shows, a click on the tick does the same; Enter decides otherwise. To move: approved earlier, but not where the layout puts it, ticked. Tidy and approved: only a count, unless Show the tidy ones is ticked; unticked, such an item loses its approval and comes back for a decision. An approval follows the file, not its name: twa knows a file by its size and the ends of its contents, so a file moved outside twa keeps it, and a changed one comes back.\n\n  Every row has a mark before its name, the same as the panels show in a library root: ✓ tidy and approved, ● approved and going to its place, ◇ proposed by a source, ? waiting for a decision (a guess from the name, a choice among candidates, a copy, another version, a doubt), ! target taken, · unknown, … being computed; a terminal without Unicode shows = + * ? ! . ~. In a library root the status line under the panel says what the mark rests on, what Tidy up does about it and where the item would go.\n\n  → on an item unfolds its files under it, as in the history window: what goes where, (new) for what arrives, (to the trash) for what goes; ← folds them, and Ctrl+→ and Ctrl+← do it for the whole section. On a file's row the pane gives both paths in full, and Space and Enter act on the whole item. While an item is being computed, its files give way to one row.\n\n  Enter opens the candidates of the sources with a search for another title, and under them the window's own offers: Describe it by hand… (the whole card, written into the NFO when the plan is carried out), Keep the guess (the NFO gets the title and the year), Leave this file alone (it stays where it is and does not come back), Ask the sources again, and on a tidy item Take the approval back. A copy of another film asks whether it goes to the trash; another version of a film the library has asks whether it goes beside the old one, in its place, or is skipped. Esc closes the window; after a decision it asks first.\n\n  In the panels, Command → Recognize as... decides about the item under the cursor: the plan window then shows that one item, decided. A library the program has just founded shows its layout under the list; another layout starts tidying up anew.\n\n  Dropping into a library works the same way: what is not approved waits unticked and stays outside the library; Space approves what the row shows, and the item goes to its place from the layout. What the sources recognize with high confidence comes ticked, as if Space had been pressed; unticked, it stays outside too. Enter decides otherwise, also to bring the item in under its own name, unapproved, for tidying up to ask about later (Bring it in as it is). Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied. Another version: it waits for the answer, as when tidying up. A folder that is not one film but holds films or series in its folders, at any depth, gives each of them as its own item under the folder's row: →, Enter or a click on its name unfolds it, Space or a click on its tick ticks all it holds. The folders on the way and whatever else lies in them stay behind; after a move, a folder that held films or music and was emptied goes. Music the same way, with albums and loose tracks.",
+    "planned": "  The window opens at once and asks the sources in the background, at most four items at a time; what waits says so, Abort leaves the rest unasked, and Ask again asks it later. Nothing becomes certain without approval: a source and a file name only propose. Carry out works in the same window: a bar shows the run, Abort or Esc stops after the current item, and at the end the window tells the result and offers Undo entry.\n\n  The list has sections. To approve: everything not approved yet, unticked; the row shows what the item is proposed to be and how that stands — from the file name, unchecked; a source's candidate with the question that was asked; not asked, aborted; target taken. Space approves what the row shows, a click on the tick does the same; Enter decides otherwise. To move: approved earlier, but not where the layout puts it, ticked. Tidy and approved: only a count, unless Show the tidy ones is ticked; unticked, such an item loses its approval and comes back for a decision. An approval follows the file, not its name: twa knows a file by its size and the ends of its contents, so a file moved outside twa keeps it, and a changed one comes back.\n\n  Every row has a mark before its name, the same as the panels show in a library root: ✓ tidy and approved, ● approved and going to its place, ◇ proposed by a source, ? waiting for a decision (a guess from the name, a choice among candidates, a copy, another version, a doubt), ! target taken, · unknown, … being computed; a terminal without Unicode shows = + * ? ! . ~. In a library root the status line under the panel says what the mark rests on, what Tidy up does about it and where the item would go.\n\n  → on an item unfolds its files under it, as in the history window: what goes where, (new) for what arrives, (to the trash) for what goes; ← folds them, and Ctrl+→ and Ctrl+← do it for the whole section. On a file's row the pane gives both paths in full, and Space and Enter act on the whole item. While an item is being computed, its files give way to one row.\n\n  Enter opens the candidates of the sources with a search for another title, and under them the window's own offers: Describe it by hand… (the whole card, written into the NFO when the plan is carried out), Keep the guess (the NFO gets the title and the year), Leave this file alone (it stays where it is and does not come back), Ask the sources again, and on a tidy item Take the approval back. A copy of another film asks whether it goes to the trash; another version of a film the library has asks whether it goes beside the old one, in its place, or is skipped. Esc closes the window; after a decision it asks first.\n\n  In the panels, Left or Right → Library → Recognize as... decides about the item under the cursor: the plan window then shows that one item, decided.\n\n  Dropping into a library works the same way: what is not approved waits unticked and stays outside the library; Space approves what the row shows, and the item goes to its place from the layout. What the sources recognize with high confidence comes ticked, as if Space had been pressed; unticked, it stays outside too. Enter decides otherwise, also to bring the item in under its own name, unapproved, for tidying up to ask about later (Bring it in as it is). Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied. Another version: it waits for the answer, as when tidying up. A folder that is not one film but holds films or series in its folders, at any depth, gives each of them as its own item under the folder's row: →, Enter or a click on its name unfolds it, Space or a click on its tick ticks all it holds. The folders on the way and whatever else lies in them stay behind; after a move, a folder that held films or music and was emptied goes. Music the same way, with albums and loose tracks.",
     "candidated": "  The list holds the candidates of the sources and, under them, the window's other ways out; the card beside it shows the one under the cursor, with its poster and the whole description. Details and the poster are fetched only for the candidate the cursor rests on, one at a time; until the poster comes, its frame stands in its place. The Search field takes a title (with the year beside it) or a link: an address of TMDB, IMDb, TVmaze, Wikidata, AniList or MusicBrainz shows only what it points at, also from a source the list in Options leaves out; pasting a link searches at once.",
     "clashing": "  The window opens when a file is to go where another one of the same name already is. Above stand both files side by side: a video with its picture, bitrate, sound tracks and subtitles, a sound file with its format, sampling, depth, channels, tags and cover, anything else with its size and date. The side that leads in a row is lit and marked ▲, and the verdict below says which file is better and why. When both are of one size, their bytes are compared too.\n  Replace deletes the file there for good, as in Windows Explorer, so outside a library Enter never stands on it. Keep both… opens the second step, Skip leaves both files as they are, and Abort ends the job. The recommended choice carries ▲, and the line under the comparison says what the choice under the cursor will do.\n  In the second step both names are fields: the new file's starts as Explorer would name it (“Film (2).mkv”), the old one keeps its own unless you change it. The line under them checks the names as you type, and Keep both waits until nothing blocks them. Back, or Esc outside a field, returns to the choices and keeps what you typed; Esc in a field brings back its proposal.\n  When more entries follow, the row of the rest decides for the clashes after this one: ask each time, do the same, or keep the better file. The better one replaces only when the other leads on nothing; otherwise the window asks. Identical files are skipped without asking while that box is ticked; after a move their sources stay where they were, and the hint line says how many. A folder onto a folder of the same name merges them, as in Explorer, and every clash of files inside is asked about by itself.\n  In a library the same window asks about another version of a film at its place. Replace sends the old file with the files named after it to the library's trash, and Undo of the entry brings it back, so Enter stands on the recommendation there; What is it… opens the decision window instead of Abort, and Esc leaves the item undecided. Keep both proposes the name with the label of the new file (“Heat (1995) - 2160p.mkv”); in Plex an edition gets “{edition-…}” and a folder of its own. A new name for the old file renames it together with its subtitles and NFO, before the new one comes.\n  An album dropped onto the album the library already holds merges with it: what is new comes in, and identical files are left out. A track at a seat the album already fills, the same disc and number, is a clash even under another extension, FLAC against MP3, and so is any other file of other bytes under a name that is taken. The window asks about them one by one, and the row of the rest decides for the rest of the album: keep the better replaces a worse track and skips the others. Replace sends the old track to the library's trash, its lyrics following the new one; Keep both leaves a duplicate in the album, since no music server knows versions of a track.",
     "take": "Pick the candidate",
@@ -1117,6 +1133,9 @@
       },
       "drop": "Copying into a library",
       "recognize": "Film-like folders",
+      "fresh": {
+        "title": "New libraries start with"
+      },
       "tidy": "Tidying up",
       "safety": {
         "title": "Erasing and free room"
@@ -1160,25 +1179,74 @@
   },
   "library": {
     "title": "Library settings",
-    "existing": "Library",
-    "realm": "Realm",
-    "layout": "Layout",
+    "realm": "What is here",
+    "layout": "Played by",
     "guessed": "guessed from content",
     "found": {
       "one": "found in {} NFO file",
       "other": "found in {} NFO files"
     },
     "none": "no NFO files found",
-    "stats": "{} folders, {} with NFO",
-    "forget": {
-      "text": "Forget",
-      "key": "F"
-    },
-    "trash": "Trash period (days)",
-    "trash_hint": "empty: as in the options",
+    "trash": "Keep in trash",
+    "trash_hint": "0: never emptied",
     "described": "Write NFO from source descriptions",
     "tidy": "Tidying up",
-    "ask": "Ask before tidying up without the plan"
+    "ask": "Ask before tidying up without the plan",
+    "unserved": "No server",
+    "chosen": "chosen by you",
+    "restored": "as it was",
+    "names": "After tidying up the names will look like this:",
+    "starts": "It starts with “{}” and {}; Library settings change both.",
+    "returns": "It comes back with “{}” and {}; Library settings change both.",
+    "days": {
+      "one": "{} day in the trash",
+      "other": "{} days in the trash"
+    },
+    "forever": "the trash never emptied",
+    "den": "twa keeps a hidden .twa folder here: the description, the history of changes, the trash and the match memory. Your files stay as they are until you tidy up.",
+    "unreadable": "The description in .twa cannot be read. Creating writes a new one and keeps the history.",
+    "forgotten": "A forgotten library is here. History entries: {}. Files in the trash: {} ({}). They come back with it.",
+    "below": "This folder holds the library {}, which stays a library of its own.",
+    "inside": "This folder lies in the library {}, so it gets no library of its own.",
+    "created": "Library {} created. {} tidies it up; the state column shows what would change.",
+    "new_title": "New library",
+    "restore_title": "Restore library",
+    "about": {
+      "film": "Films and series: tidying up names them and looks up their descriptions in the sources.",
+      "music": "Albums and tracks: tidying up names them from their tags and the sources.",
+      "book": "Books and their series: the panel recognizes them; tidying them up is not there yet."
+    },
+    "served": {
+      "plex": "Plex does not read NFO files: it describes items from its own sources, so twa writes none unless you tick it below.",
+      "jellyfin": "Jellyfin reads NFO files and posters next to the video; series carry their years as a range.",
+      "emby": "Emby reads NFO files and posters next to the video; series carry their years as a range.",
+      "kodi": "Kodi reads NFO files and posters next to the video; series carry their first year.",
+      "neutral": "Names without the habits of any server, for a library no media server reads."
+    },
+    "head": "{} · founded {} · {}",
+    "headless": "{} · {}",
+    "entries": {
+      "one": "{} history entry",
+      "other": "{} history entries"
+    },
+    "unit": "days",
+    "trashed": "in the trash now: {} ({})",
+    "files": {
+      "one": "{} file",
+      "other": "{} files"
+    },
+    "create": {
+      "text": "Create",
+      "key": "r"
+    },
+    "restore": {
+      "text": "Restore",
+      "key": "e"
+    },
+    "remove": {
+      "text": "Remove...",
+      "key": "m"
+    }
   },
   "card": {
     "title": "Card",
@@ -1639,7 +1707,6 @@
       "text": "Show the tidy ones",
       "key": "h"
     },
-    "layout": "Layout of the new library:",
     "keys": {
       "tidy": "Space approve · Enter decide · +/- section · Ctrl+↑↓ sections · F1 help",
       "plain": "Space tick · Ctrl+↑↓ sections · F1 help"
@@ -1702,11 +1769,9 @@
   },
   "recognize": {
     "ask": "Suggest tidying up",
-    "auto": "Library on entry",
     "menu": "Only from the menu"
   },
   "tidy": {
-    "settings": "As in the options",
     "plan": "Always with the plan",
     "certain": "Certain ones, no plan"
   },
@@ -2256,7 +2321,7 @@
     "address": "Address (empty: look in this network):",
     "library": "Into library:",
     "none": "(no film library)",
-    "no_library": "Add a film library first (Command → Library settings...).",
+    "no_library": "Make a film library first (Left or Right → Library → New library...).",
     "bad_code": "This is not a code from an invitation — it looks like label-word.",
     "bad_address": "An address goes with its port, e.g. 203.0.113.7:50000; several — separated by commas.",
     "befriend": {
@@ -2457,5 +2522,27 @@
     },
     "folderless": "A command runs in a folder; here only cd works.",
     "terminal": "The screen has no terminal to hand the command to."
+  },
+  "removal": {
+    "title": "Remove library",
+    "forgetting": "Forget: twa stops treating the folder as a library. .twa stays with the history, the match memory and the trash; New library... in this folder brings it all back.",
+    "deleting": "Delete: the library's part of .twa goes for good: {}, the match memory, {} kept NFO versions and the trash, {} ({}).",
+    "sure": {
+      "text": "The files in the trash cannot be brought back",
+      "key": "T"
+    },
+    "stays": "Your media files, NFO files and pictures stay where they are.",
+    "forget": {
+      "text": "Forget",
+      "key": "F"
+    },
+    "delete": {
+      "text": "Delete",
+      "key": "D"
+    },
+    "running": "A plan is being carried out in this library. It can be removed once that ends.",
+    "forgot": "Library {} forgotten. New library... in its folder brings it back.",
+    "erased": "Library {} deleted.",
+    "failed": "The library was not deleted whole: {}"
   }
 }

@@ -32,38 +32,6 @@
       "text": "Menú de usuario",
       "key": "u"
     },
-    "initialize": {
-      "text": "Ajustes de la biblioteca...",
-      "key": "j"
-    },
-    "card": {
-      "text": "Ficha...",
-      "key": "F",
-      "shortcut": "Alt+F"
-    },
-    "recognize": {
-      "text": "Reconocer como...",
-      "key": "n"
-    },
-    "tidy": {
-      "text": "Ordenar...",
-      "key": "O",
-      "shortcut": "Alt+O"
-    },
-    "undo": {
-      "text": "Deshacer",
-      "key": "D",
-      "shortcut": "Ctrl+Z"
-    },
-    "redo": {
-      "text": "Rehacer",
-      "key": "R",
-      "shortcut": "Ctrl+Y"
-    },
-    "history": {
-      "text": "Historial de la biblioteca...",
-      "key": "H"
-    },
     "mail": {
       "text": "Buzones...",
       "key": "B"
@@ -87,6 +55,48 @@
     "screens": {
       "text": "Lista de pantallas",
       "key": "L"
+    }
+  },
+  "librarymenu": {
+    "found": {
+      "text": "Nueva biblioteca...",
+      "key": "b"
+    },
+    "initialize": {
+      "text": "Ajustes de la biblioteca...",
+      "key": "j"
+    },
+    "history": {
+      "text": "Historial de la biblioteca...",
+      "key": "H"
+    },
+    "tidy": {
+      "text": "Ordenar...",
+      "key": "O",
+      "shortcut": "Alt+O"
+    },
+    "recognize": {
+      "text": "Reconocer como...",
+      "key": "n"
+    },
+    "card": {
+      "text": "Ficha...",
+      "key": "F",
+      "shortcut": "Alt+F"
+    },
+    "undo": {
+      "text": "Deshacer",
+      "key": "D",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "Rehacer",
+      "key": "R",
+      "shortcut": "Ctrl+Y"
+    },
+    "remove": {
+      "text": "Quitar biblioteca...",
+      "key": "Q"
     }
   },
   "options": {
@@ -251,6 +261,10 @@
       "one": "Parecen películas: {} elemento.  {} — ordenar",
       "many": "Parecen películas: {} de elementos.  {} — ordenar",
       "other": "Parecen películas: {} elementos.  {} — ordenar"
+    },
+    "library": {
+      "text": "Biblioteca",
+      "key": "c"
     }
   },
   "legend": {
@@ -855,6 +869,8 @@
     "destination": "Ir a una ruta, también a un recurso de red",
     "sources": "Fuentes de metadatos",
     "sourced": "  La ordenación consulta TMDB (The Movie Database) sobre los\n  elementos cuyo nombre en el disco no lo dice todo, y propone el\n  título original con el año. Las respuestas se guardan en la\n  carpeta .twa de la biblioteca, así que sobre los mismos archivos\n  se pregunta una sola vez.\n\n  TMDB requiere una clave. La clave es gratuita: cree una cuenta en\n  themoviedb.org y solicite una clave en la parte API de los ajustes\n  de la cuenta (themoviedb.org/settings/api). Introduzca la clave de\n  API (v3) o el token de acceso de lectura en Opciones → Claves. Sin\n  clave, el plan solo conoce los nombres del disco.\n\n  Sobre las series se consulta también TVmaze, que no requiere\n  clave — así que sin clave de TMDB las películas conservan los\n  nombres del disco, mientras que las series reciben igualmente sus\n  años y los títulos de los episodios. Los títulos de los episodios\n  en el disco están en el idioma original de la serie, como los\n  títulos de las películas.\n\n  Sin clave de TMDB, sobre las películas se consulta Wikidata, que\n  tampoco requiere clave; con clave, Wikidata completa lo que le\n  falta a TMDB.\n\n  Sobre el anime se consulta también AniList, que no requiere clave.\n\n  IMDb responde desde una base local en este equipo: Opciones → Metadatos → Bases locales la descarga (unos 0,7 GB, para uso personal y no comercial) y la actualiza; sin la base, IMDb no encuentra nada. IMDb está al final de la lista de fuentes de películas, así que solo se consulta cuando las fuentes anteriores no dieron una respuesta segura.\n\n  Qué fuentes se consultan, y en qué orden, se ajusta en Opciones →\n  Metadatos. Las respuestas de varias fuentes sobre una misma\n  película forman un solo candidato. Una lista vacía significa que\n  el programa no consulta a nadie.\n\n  Los elementos seguros pueden ir sin la ventana del plan:\n  Opciones → Bibliotecas → Ordenación, o para una sola biblioteca en\n  sus ajustes. El resto espera al botón Mostrar del mensaje que\n  sigue a la ordenación.\n\n  La ficha de un álbum consulta MusicBrainz, por título y artista o por\n  el número de las etiquetas de los archivos. Las portadas vienen del\n  Cover Art Archive, los géneros de MusicBrainz también a través de\n  ListenBrainz, y Wikidata y Wikipedia completan álbumes y películas\n  con lo que falta en los demás. Ninguna necesita clave. «Fuentes:»\n  junto a una sugerencia dice de dónde salió.\n\n  Ordenar una biblioteca de música consulta las mismas fuentes que la\n  ficha de un álbum. Un álbum va a Artista/Álbum (año) y sus pistas\n  a «NN - Título». Con Plex, las pistas de los discos (CD1, Disc 2)\n  pasan a la carpeta del álbum con el número de disco delante del de\n  pista; otros servidores leen los discos en subcarpetas, así que\n  estas se quedan. La portada queda como folder.jpg y la descripción\n  en album.nfo.\n\n  Datos de series de TVmaze (CC BY-SA). https://www.tvmaze.com\n  Datos de anime de AniList. https://anilist.co\n  Datos de películas, series y álbumes de Wikidata (CC0).\n  https://www.wikidata.org\n  Datos musicales de MusicBrainz (CC0, géneros CC BY-NC-SA).\n  https://musicbrainz.org\n  Portadas del Cover Art Archive. https://coverartarchive.org\n  Géneros de MusicBrainz a través de ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Resúmenes de Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "libraries": "Bibliotecas",
+    "shelved": "  Una biblioteca es una carpeta con una carpeta oculta .twa dentro:\n  la descripción de la biblioteca, el historial de sus cambios, la\n  papelera y la memoria de coincidencias. Los ajustes no guardan\n  nada de una biblioteca, así que viaja con su disco a otro\n  ordenador.\n\n  Izquierdo o Derecho → Biblioteca → Nueva biblioteca... crea una en\n  la carpeta de ese panel; Ordenar... en una carpeta corriente abre\n  la misma ventana. Pregunta qué contiene la carpeta y qué programa\n  la reproduce (Jellyfin, Plex, Emby, Kodi o ninguno): los nombres\n  que da twa siguen las reglas de ese programa, y la ventana muestra\n  cómo quedarán. Sus archivos quedan como están hasta que ordene.\n\n  Ajustes de la biblioteca... cambia el programa para el que está\n  dispuesta la biblioteca, el modo de ordenar, el plazo en la\n  papelera y los archivos NFO solo de esa biblioteca. Una biblioteca\n  nueva empieza con lo que dice Opciones → Bibliotecas; cambiarlo\n  allí después no cambia ninguna biblioteca existente.\n\n  Quitar biblioteca... o bien la olvida y deja .twa con su historial\n  y su papelera, de modo que Nueva biblioteca... en la misma carpeta\n  los devuelve, o bien elimina para siempre la parte de la\n  biblioteca en .twa, incluidos los archivos de su papelera. Sus\n  archivos multimedia, archivos NFO e imágenes se quedan en ambos\n  casos.",
     "mailbox": "Buzones",
     "mailed": "  Un buzón une dos carpetas: aquella en la que estás (aquí) y otra\n  (allí). Comando → Buzones... los muestra y crea otros nuevos.\n\n  El de salida lleva de aquí allí, el de entrada de allí aquí, el\n  bidireccional en ambos sentidos. Un borrado va a la papelera del\n  lado al que llega, y cada sincronización es una entrada del\n  historial: se puede deshacer. Una carpeta normal guarda el historial\n  y la papelera en su propia carpeta .twa.\n\n  Cuando entras en un buzón o dejas algo en él con twa, el buzón\n  mira qué espera y pregunta. La ventana muestra ambos lados: nuevos,\n  cambiados, borrados, conflictos y archivos ejecutables. Los nuevos\n  y cambiados van marcados; los borrados, conflictos y ejecutables los\n  marcas tú. Ahora no deja todo como está: el título del panel dice\n  cuánto espera, y Sincronizar ahora en la lista vuelve a preguntar.\n\n  Modos: solo lleva los archivos nuevos y cambiados sin preguntar\n  (nunca los ejecutables) y pregunta por el resto; preguntar pregunta\n  siempre; a mano solo cuenta.\n\n  Un buzón de un sentido hacia una biblioteca de películas deja\n  con el plan, como F5 hacia la biblioteca: reconocido, con nombres\n  según la disposición y con NFO.\n",
     "chapter": {
@@ -871,7 +887,7 @@
     "whole": "Marcar o desmarcar toda la sección",
     "leap": "Sección siguiente o anterior",
     "shut": "Cerrar sin cambios",
-    "planned": "  La ventana se abre enseguida y consulta las fuentes en segundo plano, como mucho cuatro elementos a la vez; lo que espera lo dice, Abortar deja el resto sin consultar y Volver a consultar lo consulta más tarde. Nada pasa a ser seguro sin aprobación: una fuente y un nombre de archivo solo proponen. La ejecución ocurre en la misma ventana: una barra muestra el avance, Abortar o Esc se detiene tras el elemento actual y al final la ventana dice el resultado y ofrece Deshacer la entrada.\n\n  La lista tiene secciones. Por aprobar: todo lo que aún no está aprobado, sin marcar; la fila muestra qué se propone que sea el elemento y cómo está — por el nombre del archivo, sin comprobar; un candidato de una fuente con la consulta que se hizo; sin consultar, abortado; destino ocupado. Espacio aprueba lo que muestra la fila, un clic en la marca hace lo mismo; Intro decide otra cosa. Por mover: aprobados antes, pero no donde los pone la estructura, marcados. Ordenados y aprobados: solo un número, salvo que esté marcado Mostrar los ordenados; sin marcar, un elemento así pierde la aprobación y vuelve a la decisión. La aprobación sigue al archivo, no a su nombre: twa reconoce un archivo por su tamaño y los extremos de su contenido, así que un archivo movido fuera de twa la conserva y uno cambiado vuelve.\n\n  Cada fila tiene una marca antes del nombre, la misma que muestran los paneles en la raíz de una biblioteca: ✓ ordenado y aprobado, ● aprobado y va a su sitio, ◇ propuesto por una fuente, ? espera una decisión (deducido del nombre, elección entre candidatos, copia, otra versión, duda), ! destino ocupado, · desconocido, … calculando; un terminal sin Unicode muestra = + * ? ! . ~. En la raíz de una biblioteca, la línea de estado bajo el panel dice en qué se basa la marca, qué hará Ordenar con ello y adónde iría el elemento.\n\n  → en un elemento despliega debajo sus archivos, como en la ventana del historial: qué va adónde, (nuevo) en lo que llega, (a la papelera) en lo que se va; ← los pliega, y Ctrl+→ y Ctrl+← lo hacen para toda la sección. En la fila de un archivo el panel da las dos rutas completas, y Espacio e Intro actúan sobre todo el elemento. Mientras se calcula un elemento, sus archivos dejan paso a una sola fila.\n\n  Intro abre los candidatos de las fuentes con una búsqueda de otro título y, debajo, las ofertas de la ventana: Describir a mano… (la ficha entera, escrita en el NFO al ejecutar el plan), Mantener la suposición (el NFO recibe el título y el año), Dejar este archivo en paz (se queda donde está y no vuelve), Consultar de nuevo las fuentes y, en un elemento ordenado, Retirar la aprobación. Una copia de otra película pregunta si va a la papelera; otra versión de una película que la biblioteca tiene pregunta si va junto a la antigua, en su lugar o se omite. Esc cierra la ventana; tras una decisión, primero pregunta.\n\n  En los paneles, Comando → Reconocer como... decide sobre el elemento bajo el cursor: la ventana del plan muestra entonces solo ese elemento, decidido. Una biblioteca que el programa acaba de crear muestra su estructura bajo la lista; otra estructura vuelve a empezar el orden.\n\n  Traer a una biblioteca funciona igual: lo que no está aprobado espera sin marcar y se queda fuera de la biblioteca; Espacio aprueba lo que muestra la fila y el elemento va a su sitio según la estructura. Lo que las fuentes reconocen con alta seguridad llega ya marcado, como si se hubiera pulsado Espacio; desmarcado, también se queda fuera. Intro decide otra cosa, también traer el elemento con su propio nombre, sin aprobar, para que al ordenar se pregunte por él más tarde (Traerlo tal cual). Ya en la biblioteca: el mismo archivo, igual en tamaño y contenido, ya está allí, así que no se copia nada. Otra versión: espera la respuesta, como al ordenar. Una carpeta que no es una película sino que tiene películas o series en sus carpetas, a cualquier profundidad, da cada una como elemento propio bajo su fila: →, Intro o un clic en su nombre la despliega, Espacio o un clic en la marca selecciona todo lo que contiene. Las carpetas intermedias y lo demás que hay en ellas se quedan; tras mover, desaparece la carpeta que contenía películas o música y quedó vacía. La música igual, con álbumes y pistas sueltas.",
+    "planned": "  La ventana se abre enseguida y consulta las fuentes en segundo plano, como mucho cuatro elementos a la vez; lo que espera lo dice, Abortar deja el resto sin consultar y Volver a consultar lo consulta más tarde. Nada pasa a ser seguro sin aprobación: una fuente y un nombre de archivo solo proponen. La ejecución ocurre en la misma ventana: una barra muestra el avance, Abortar o Esc se detiene tras el elemento actual y al final la ventana dice el resultado y ofrece Deshacer la entrada.\n\n  La lista tiene secciones. Por aprobar: todo lo que aún no está aprobado, sin marcar; la fila muestra qué se propone que sea el elemento y cómo está — por el nombre del archivo, sin comprobar; un candidato de una fuente con la consulta que se hizo; sin consultar, abortado; destino ocupado. Espacio aprueba lo que muestra la fila, un clic en la marca hace lo mismo; Intro decide otra cosa. Por mover: aprobados antes, pero no donde los pone la estructura, marcados. Ordenados y aprobados: solo un número, salvo que esté marcado Mostrar los ordenados; sin marcar, un elemento así pierde la aprobación y vuelve a la decisión. La aprobación sigue al archivo, no a su nombre: twa reconoce un archivo por su tamaño y los extremos de su contenido, así que un archivo movido fuera de twa la conserva y uno cambiado vuelve.\n\n  Cada fila tiene una marca antes del nombre, la misma que muestran los paneles en la raíz de una biblioteca: ✓ ordenado y aprobado, ● aprobado y va a su sitio, ◇ propuesto por una fuente, ? espera una decisión (deducido del nombre, elección entre candidatos, copia, otra versión, duda), ! destino ocupado, · desconocido, … calculando; un terminal sin Unicode muestra = + * ? ! . ~. En la raíz de una biblioteca, la línea de estado bajo el panel dice en qué se basa la marca, qué hará Ordenar con ello y adónde iría el elemento.\n\n  → en un elemento despliega debajo sus archivos, como en la ventana del historial: qué va adónde, (nuevo) en lo que llega, (a la papelera) en lo que se va; ← los pliega, y Ctrl+→ y Ctrl+← lo hacen para toda la sección. En la fila de un archivo el panel da las dos rutas completas, y Espacio e Intro actúan sobre todo el elemento. Mientras se calcula un elemento, sus archivos dejan paso a una sola fila.\n\n  Intro abre los candidatos de las fuentes con una búsqueda de otro título y, debajo, las ofertas de la ventana: Describir a mano… (la ficha entera, escrita en el NFO al ejecutar el plan), Mantener la suposición (el NFO recibe el título y el año), Dejar este archivo en paz (se queda donde está y no vuelve), Consultar de nuevo las fuentes y, en un elemento ordenado, Retirar la aprobación. Una copia de otra película pregunta si va a la papelera; otra versión de una película que la biblioteca tiene pregunta si va junto a la antigua, en su lugar o se omite. Esc cierra la ventana; tras una decisión, primero pregunta.\n\n  En los paneles, Izquierdo o Derecho → Biblioteca → Reconocer como... decide sobre el elemento bajo el cursor: la ventana del plan muestra entonces solo ese elemento, decidido.\n\n  Traer a una biblioteca funciona igual: lo que no está aprobado espera sin marcar y se queda fuera de la biblioteca; Espacio aprueba lo que muestra la fila y el elemento va a su sitio según la estructura. Lo que las fuentes reconocen con alta seguridad llega ya marcado, como si se hubiera pulsado Espacio; desmarcado, también se queda fuera. Intro decide otra cosa, también traer el elemento con su propio nombre, sin aprobar, para que al ordenar se pregunte por él más tarde (Traerlo tal cual). Ya en la biblioteca: el mismo archivo, igual en tamaño y contenido, ya está allí, así que no se copia nada. Otra versión: espera la respuesta, como al ordenar. Una carpeta que no es una película sino que tiene películas o series en sus carpetas, a cualquier profundidad, da cada una como elemento propio bajo su fila: →, Intro o un clic en su nombre la despliega, Espacio o un clic en la marca selecciona todo lo que contiene. Las carpetas intermedias y lo demás que hay en ellas se quedan; tras mover, desaparece la carpeta que contenía películas o música y quedó vacía. La música igual, con álbumes y pistas sueltas.",
     "candidated": "  La lista tiene las propuestas de las fuentes y, debajo, las otras salidas de la ventana; la ficha de al lado muestra la que está bajo el cursor, con su póster y la descripción entera. Los detalles y el póster se descargan solo para la propuesta en la que el cursor se detiene, de uno en uno; hasta que llega el póster, su marco ocupa su lugar. El campo Buscar admite un título (con el año al lado) o un enlace: una dirección de TMDB, IMDb, TVmaze, Wikidata, AniList o MusicBrainz muestra solo lo que señala, también de una fuente que la lista de Opciones deja fuera; pegar un enlace busca enseguida.",
     "clashing": "  La ventana se abre cuando un archivo debe ir donde ya hay otro con el mismo nombre. Arriba están los dos archivos uno al lado del otro: un vídeo con su imagen, tasa de bits, pistas de sonido y subtítulos, un archivo de sonido con su formato, muestreo, profundidad, canales, etiquetas y portada, cualquier otro con su tamaño y fecha. El lado que va delante en una fila está resaltado y marcado con ▲, y el veredicto de abajo dice qué archivo es mejor y por qué. Si los dos tienen el mismo tamaño, también se comparan sus bytes.\n  Reemplazar borra el archivo existente para siempre, como el Explorador de Windows, así que fuera de una biblioteca Enter nunca está en él. Conservar ambos… abre el segundo paso, Omitir deja los dos archivos como están y Abortar termina la tarea. La opción recomendada lleva ▲, y la línea bajo la comparación dice qué hará la opción bajo el cursor.\n  En el segundo paso los dos nombres son campos: el del archivo nuevo empieza como lo nombraría el Explorador («Film (2).mkv»), el viejo conserva el suyo salvo que lo cambies. La línea de debajo comprueba los nombres mientras escribes, y Conservar ambos espera hasta que nada los bloquee. Volver, o Esc fuera de un campo, regresa a las opciones y recuerda lo escrito; Esc en un campo recupera su propuesta.\n  Si siguen más entradas, la fila del resto decide los conflictos posteriores: preguntar cada vez, lo mismo o mantener el mejor. El mejor reemplaza solo cuando el otro no va delante en nada; si no, la ventana pregunta. Los archivos idénticos se omiten sin preguntar mientras esa casilla esté marcada; tras mover, sus orígenes siguen en su sitio y la línea de ayuda dice cuántos. Una carpeta sobre otra del mismo nombre las une, como en el Explorador, y la ventana pregunta por cada conflicto de archivos dentro por separado.\n  En una biblioteca la misma ventana pregunta por otra versión de una película en su sitio. Reemplazar manda el archivo viejo con los archivos nombrados como él a la papelera de la biblioteca, y Deshacer la entrada lo recupera, así que allí Enter está en lo recomendado; en vez de Abortar está ¿Qué es…?, que abre la ventana de decisión, y Esc deja la entrada sin decidir. Conservar ambos propone el nombre con la etiqueta del archivo nuevo («Heat (1995) - 2160p.mkv»); en Plex una edición recibe «{edition-…}» y una carpeta propia. Un nombre nuevo para el archivo viejo lo renombra junto con sus subtítulos y NFO, antes de que llegue el nuevo.\n  Un álbum soltado sobre el álbum que la biblioteca ya tiene se une a él: llega lo nuevo y los archivos idénticos se omiten. Una pista en un sitio que el álbum ya ocupa, mismo disco y número, es un conflicto aunque tenga otra extensión, FLAC frente a MP3, igual que cualquier otro archivo de otros bytes con un nombre ocupado. La ventana pregunta uno por uno, y la fila del resto decide por el resto del álbum: quedarse con el mejor reemplaza una pista peor y omite las demás. Reemplazar manda la pista vieja a la papelera de la biblioteca y su letra pasa a la nueva; Conservar ambos deja un duplicado en el álbum, porque ningún servidor de música conoce versiones de una pista.",
     "take": "Elegir el candidato",
@@ -1127,6 +1143,9 @@
       },
       "drop": "Copiar a una biblioteca",
       "recognize": "Carpetas de películas",
+      "fresh": {
+        "title": "Las bibliotecas nuevas empiezan con"
+      },
       "tidy": "Ordenación",
       "safety": {
         "title": "Borrado y espacio libre"
@@ -1170,9 +1189,8 @@
   },
   "library": {
     "title": "Ajustes de la biblioteca",
-    "existing": "Biblioteca",
-    "realm": "Ámbito",
-    "layout": "Estructura",
+    "realm": "Qué hay aquí",
+    "layout": "Lo reproduce",
     "guessed": "deducido del contenido",
     "found": {
       "one": "encontrado en {} archivo NFO",
@@ -1180,16 +1198,69 @@
       "other": "encontrado en {} archivos NFO"
     },
     "none": "no se encontraron archivos NFO",
-    "stats": "Carpetas: {}, con NFO: {}",
-    "forget": {
-      "text": "Olvidar",
-      "key": "O"
-    },
-    "trash": "Plazo en la papelera (días)",
-    "trash_hint": "vacío: como en las opciones",
+    "trash": "En la papelera",
+    "trash_hint": "0: no vaciar nunca",
     "described": "Escribir NFO a partir de las descripciones de las fuentes",
     "tidy": "Ordenación",
-    "ask": "Preguntar antes de ordenar sin el plan"
+    "ask": "Preguntar antes de ordenar sin el plan",
+    "unserved": "Ningún servidor",
+    "chosen": "elegido por usted",
+    "restored": "como estaba",
+    "names": "Tras ordenar, los nombres quedarán así:",
+    "starts": "Empieza con «{}» y {}; ambas cosas se cambian en los ajustes de la biblioteca.",
+    "returns": "Vuelve con «{}» y {}; ambas cosas se cambian en los ajustes de la biblioteca.",
+    "days": {
+      "one": "{} día en la papelera",
+      "many": "{} días en la papelera",
+      "other": "{} días en la papelera"
+    },
+    "forever": "la papelera sin vaciar nunca",
+    "den": "twa guarda aquí una carpeta oculta .twa: la descripción, el historial de cambios, la papelera y la memoria de coincidencias. Sus archivos quedan como están hasta que ordene.",
+    "unreadable": "La descripción de .twa no se puede leer. Al crear se escribe una nueva y se conserva el historial.",
+    "forgotten": "Aquí hay una biblioteca olvidada. Entradas del historial: {}. Archivos en la papelera: {} ({}). Vuelven con ella.",
+    "below": "Esta carpeta contiene la biblioteca {}, que sigue siendo una biblioteca propia.",
+    "inside": "Esta carpeta está dentro de la biblioteca {}, así que no tendrá una propia.",
+    "created": "Biblioteca {} creada. {} la ordena; la columna de estado muestra lo que cambiaría.",
+    "new_title": "Nueva biblioteca",
+    "restore_title": "Restaurar biblioteca",
+    "about": {
+      "film": "Películas y series: ordenar les da nombre y busca sus descripciones en las fuentes.",
+      "music": "Álbumes y pistas: ordenar les da nombre a partir de sus etiquetas y de las fuentes.",
+      "book": "Libros y sus series: el panel los reconoce; ordenarlos aún no es posible."
+    },
+    "served": {
+      "plex": "Plex no lee archivos NFO: describe los elementos con sus propias fuentes, así que twa no escribe ninguno salvo que lo marque abajo.",
+      "jellyfin": "Jellyfin lee los archivos NFO y los pósteres junto al vídeo; las series llevan sus años como intervalo.",
+      "emby": "Emby lee los archivos NFO y los pósteres junto al vídeo; las series llevan sus años como intervalo.",
+      "kodi": "Kodi lee los archivos NFO y los pósteres junto al vídeo; las series llevan su primer año.",
+      "neutral": "Nombres sin las costumbres de ningún servidor, para una biblioteca que no lee ningún servidor multimedia."
+    },
+    "head": "{} · creada el {} · {}",
+    "headless": "{} · {}",
+    "entries": {
+      "one": "{} entrada del historial",
+      "many": "{} entradas del historial",
+      "other": "{} entradas del historial"
+    },
+    "unit": "días",
+    "trashed": "ahora en la papelera: {} ({})",
+    "files": {
+      "one": "{} archivo",
+      "many": "{} archivos",
+      "other": "{} archivos"
+    },
+    "create": {
+      "text": "Crear",
+      "key": "r"
+    },
+    "restore": {
+      "text": "Restaurar",
+      "key": "e"
+    },
+    "remove": {
+      "text": "Quitar...",
+      "key": "Q"
+    }
   },
   "card": {
     "title": "Ficha",
@@ -1660,7 +1731,6 @@
       "text": "Mostrar los ordenados",
       "key": "M"
     },
-    "layout": "Estructura de la nueva biblioteca:",
     "keys": {
       "tidy": "Espacio aprobar · Intro decidir · +/- sección · Ctrl+↑↓ secciones · F1 ayuda",
       "plain": "Espacio marcar · Ctrl+↑↓ secciones · F1 ayuda"
@@ -1725,11 +1795,9 @@
   },
   "recognize": {
     "ask": "Proponer ordenar",
-    "auto": "Biblioteca al entrar",
     "menu": "Solo desde el menú"
   },
   "tidy": {
-    "settings": "Como en las opciones",
     "plan": "Siempre con el plan",
     "certain": "Seguros sin plan"
   },
@@ -2288,7 +2356,7 @@
     "address": "Dirección (vacía: buscar en esta red):",
     "library": "A la biblioteca:",
     "none": "(sin biblioteca de películas)",
-    "no_library": "Primero cree una biblioteca de películas (Órdenes → Ajustes de la biblioteca...).",
+    "no_library": "Primero cree una biblioteca de películas (Izquierdo o Derecho → Biblioteca → Nueva biblioteca...).",
     "bad_code": "Esto no es un código de invitación — tiene la forma etiqueta-palabra.",
     "bad_address": "La dirección va con su puerto, p. ej. 203.0.113.7:50000; varias — separadas por comas.",
     "befriend": {
@@ -2492,5 +2560,27 @@
     },
     "folderless": "Una orden se ejecuta en una carpeta; aquí solo funciona cd.",
     "terminal": "La pantalla no tiene un terminal al que entregar la orden."
+  },
+  "removal": {
+    "title": "Quitar biblioteca",
+    "forgetting": "Olvidar: twa deja de tratar la carpeta como biblioteca. .twa se queda con el historial, la memoria de coincidencias y la papelera; Nueva biblioteca... en esta carpeta lo devuelve todo.",
+    "deleting": "Eliminar: la parte de la biblioteca en .twa desaparece para siempre: {}, la memoria de coincidencias, {} versiones NFO guardadas y la papelera, {} ({}).",
+    "sure": {
+      "text": "Los archivos de la papelera no se podrán recuperar",
+      "key": "L"
+    },
+    "stays": "Sus archivos multimedia, archivos NFO e imágenes se quedan donde están.",
+    "forget": {
+      "text": "Olvidar",
+      "key": "O"
+    },
+    "delete": {
+      "text": "Eliminar",
+      "key": "E"
+    },
+    "running": "En esta biblioteca se está ejecutando un plan. Se podrá quitar cuando termine.",
+    "forgot": "Biblioteca {} olvidada. Nueva biblioteca... en su carpeta la devuelve.",
+    "erased": "Biblioteca {} eliminada.",
+    "failed": "La biblioteca no se eliminó entera: {}"
   }
 }

@@ -216,6 +216,19 @@ std::string stamped(std::chrono::sys_seconds when, std::chrono::sys_seconds now)
     return timed(localized(when), localized(now));
 }
 
+// A day on the user's local clock in ISO 8601, "2026-10-03": the date a library was founded. Like
+// the panel's time, a date format, not interface text.
+std::string dated(std::chrono::sys_seconds when) {
+    const std::chrono::year_month_day day{std::chrono::floor<std::chrono::days>(localized(when))};
+
+    char made[16];
+
+    std::snprintf(made, sizeof made, "%04d-%02u-%02u", static_cast<int>(day.year()), static_cast<unsigned>(day.month()),
+                  static_cast<unsigned>(day.day()));
+
+    return made;
+}
+
 // "This computer" in three columns: name, free space and size, like the list of drives in Explorer
 // and in Far. The size column also tells what cannot be measured: an unreachable volume and the
 // domain of a library.

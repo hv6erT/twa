@@ -34,6 +34,8 @@ struct Panels::Menus {
 
     static void panel_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel);
 
+    static void library_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel);
+
     static void file_menu(talcite::ui::Menu& one, Panels& panels);
 
     static void making(Panels& panels);

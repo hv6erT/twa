@@ -32,38 +32,6 @@
       "text": "Menu użytkownika",
       "key": "M"
     },
-    "initialize": {
-      "text": "Ustawienia biblioteki...",
-      "key": "b"
-    },
-    "card": {
-      "text": "Karta...",
-      "key": "K",
-      "shortcut": "Alt+K"
-    },
-    "recognize": {
-      "text": "Rozpoznaj jako...",
-      "key": "o"
-    },
-    "tidy": {
-      "text": "Uporządkuj...",
-      "key": "U",
-      "shortcut": "Alt+U"
-    },
-    "undo": {
-      "text": "Cofnij",
-      "key": "C",
-      "shortcut": "Ctrl+Z"
-    },
-    "redo": {
-      "text": "Ponów",
-      "key": "P",
-      "shortcut": "Ctrl+Y"
-    },
-    "history": {
-      "text": "Historia biblioteki...",
-      "key": "H"
-    },
     "mail": {
       "text": "Skrzynki...",
       "key": "S"
@@ -87,6 +55,48 @@
     "screens": {
       "text": "Lista ekranów",
       "key": "L"
+    }
+  },
+  "librarymenu": {
+    "found": {
+      "text": "Nowa biblioteka...",
+      "key": "N"
+    },
+    "initialize": {
+      "text": "Ustawienia biblioteki...",
+      "key": "b"
+    },
+    "history": {
+      "text": "Historia biblioteki...",
+      "key": "H"
+    },
+    "tidy": {
+      "text": "Uporządkuj...",
+      "key": "U",
+      "shortcut": "Alt+U"
+    },
+    "recognize": {
+      "text": "Rozpoznaj jako...",
+      "key": "o"
+    },
+    "card": {
+      "text": "Karta...",
+      "key": "K",
+      "shortcut": "Alt+K"
+    },
+    "undo": {
+      "text": "Cofnij",
+      "key": "C",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "Ponów",
+      "key": "P",
+      "shortcut": "Ctrl+Y"
+    },
+    "remove": {
+      "text": "Usuń bibliotekę...",
+      "key": "s"
     }
   },
   "options": {
@@ -251,6 +261,10 @@
       "one": "Wygląda na filmy: {} pozycja.  {} — uporządkuj",
       "few": "Wygląda na filmy: {} pozycje.  {} — uporządkuj",
       "many": "Wygląda na filmy: {} pozycji.  {} — uporządkuj"
+    },
+    "library": {
+      "text": "Biblioteka",
+      "key": "B"
     }
   },
   "legend": {
@@ -855,6 +869,8 @@
     "destination": "Przejdź do ścieżki, także do udziału sieciowego",
     "sources": "Źródła metadanych",
     "sourced": "  Porządkowanie pyta TMDB (The Movie Database) o pozycje, których\n  nazwa na dysku nie mówi wszystkiego, i proponuje tytuł oryginalny\n  z rokiem. Odpowiedzi pamięta w katalogu .twa biblioteki, więc\n  o te same pliki nie pyta znowu.\n\n  TMDB wymaga klucza. Klucz jest darmowy: załóż konto\n  na themoviedb.org, a w ustawieniach konta, w części API\n  (themoviedb.org/settings/api), poproś o klucz. Klucz API (v3)\n  albo token dostępu do odczytu wpisz w Opcje → Klucze. Bez klucza\n  plan zna tylko nazwy z dysku.\n\n  O seriale porządkowanie pyta też TVmaze, które klucza nie wymaga —\n  bez klucza TMDB filmy zostają przy nazwach z dysku, a seriale\n  i tak dostają lata i tytuły odcinków. Tytuły odcinków na dysku są\n  w języku oryginału serialu, jak tytuły filmów.\n\n  Bez klucza TMDB o filmy porządkowanie pyta Wikidata, która klucza\n  też nie wymaga; z kluczem Wikidata dopełnia to, czego brak w TMDB.\n\n  O anime porządkowanie pyta też AniList, który klucza nie wymaga.\n\n  IMDb odpowiada z lokalnej bazy na tym komputerze: Opcje → Metadane → Bazy lokalne pobiera ją (ok. 0,7 GB, do użytku osobistego i niekomercyjnego) i odświeża; bez bazy IMDb nic nie znajduje. IMDb stoi na końcu listy źródeł filmów, więc jest pytane tylko wtedy, gdy źródła przed nim nie dały pewnej odpowiedzi.\n\n  Które źródła pytać i w jakiej kolejności, mówi Opcje → Metadane.\n  Odpowiedzi o ten sam film z kilku źródeł stają się jednym\n  kandydatem. Pusta lista znaczy, że program nie pyta nikogo.\n\n  Pozycje pewne mogą iść bez okna planu: Opcje → Biblioteki →\n  Porządkowanie albo osobno w ustawieniach biblioteki. Reszta czeka\n  na przycisk Pokaż w komunikacie po porządkowaniu.\n\n  Karta albumu pyta MusicBrainz — po tytule i wykonawcy albo po\n  numerze ze znaczników plików. Okładki daje Cover Art Archive,\n  gatunki z MusicBrainz także przez ListenBrainz, a Wikidata i\n  Wikipedia dopełniają albumy i filmy tym, czego brak u innych. Żadne\n  nie wymaga klucza. Skąd wzięła się podpowiedź, mówi „Źródła:” przy\n  niej.\n\n  Porządkowanie biblioteki muzyki pyta te same źródła co karta albumu.\n  Album staje pod Wykonawca/Album (rok), a utwory pod „NN - Tytuł”.\n  Pod Pleksem utwory z płyt (CD1, Disc 2) idą do katalogu albumu\n  z numerem płyty przed numerem utworu; inne serwery czytają płyty\n  z podkatalogów, więc te zostają. Okładka staje jako folder.jpg,\n  a opis — w album.nfo.\n\n  Dane seriali z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dane o anime z AniList. https://anilist.co\n  Dane filmów, seriali i albumów z Wikidata (CC0).\n  https://www.wikidata.org\n  Dane muzyki z MusicBrainz (CC0, gatunki CC BY-NC-SA).\n  https://musicbrainz.org\n  Okładki z Cover Art Archive. https://coverartarchive.org\n  Gatunki z MusicBrainz przez ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Zarysy z Wikipedii (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "libraries": "Biblioteki",
+    "shelved": "  Biblioteka to katalog z ukrytym katalogiem .twa w środku: opisem\n  biblioteki, historią jej zmian, koszem i pamięcią dopasowań. W\n  ustawieniach nie ma nic o bibliotece, więc jedzie ona ze swoim\n  dyskiem na inny komputer.\n\n  Lewy albo Prawy → Biblioteka → Nowa biblioteka... zakłada ją w\n  katalogu tego panelu; Uporządkuj... w zwykłym katalogu otwiera to\n  samo okno. Okno pyta, co jest w katalogu i jaki program go\n  odtwarza (Jellyfin, Plex, Emby, Kodi albo żaden): nazwy nadawane\n  przez twa idą za zasadami tego programu, a okno pokazuje, jak będą\n  wyglądać. Twoje pliki zostają, jakie są, dopóki ich nie\n  uporządkujesz.\n\n  Ustawienia biblioteki... zmieniają program, pod który biblioteka\n  jest ułożona, sposób porządkowania, okres w koszu i pliki NFO\n  tylko tej biblioteki. Nowa biblioteka zaczyna z tym, co mówią\n  Opcje → Biblioteki; późniejsza zmiana tam nie zmienia żadnej\n  istniejącej biblioteki.\n\n  Usuń bibliotekę... albo ją zapomina, zostawiając .twa z historią i\n  koszem, tak że Nowa biblioteka... w tym samym katalogu je\n  przywraca, albo kasuje część biblioteki w .twa na dobre, razem z\n  plikami w koszu. Twoje pliki multimediów, pliki NFO i obrazy\n  zostają tak czy inaczej.",
     "mailbox": "Skrzynki",
     "mailed": "  Skrzynka łączy dwa katalogi: ten, w którym stoisz (tu), i drugi\n  (tam). Polecenie → Skrzynki... pokazuje je i zakłada nowe.\n\n  Nadawcza niesie stąd tam, odbiorcza stamtąd tu, dwustronna w obie\n  strony. Usunięcie idzie do kosza strony, do której dochodzi,\n  a każda synchronizacja to wpis historii — da się ją cofnąć. Zwykły\n  katalog trzyma historię i kosz we własnym katalogu .twa.\n\n  Gdy wchodzisz do skrzynki albo wrzucasz do niej coś przez twa,\n  skrzynka sprawdza, co czeka, i pyta. Okno pokazuje obie strony:\n  nowe, zmienione, usunięte, konflikty i pliki uruchamiane. Nowe\n  i zmienione są zaznaczone; usunięcia, konflikty i pliki\n  uruchamiane zaznaczasz sam. Nie teraz zostawia wszystko, jak jest\n  — tytuł panelu mówi, ile czeka, a Synchronizuj teraz w wykazie\n  pyta znowu.\n\n  Tryby: sama przenosi nowe i zmienione pliki bez pytania (nigdy\n  uruchamiane) i pyta o resztę; pytaj pyta zawsze; ręcznie tylko\n  liczy.\n\n  Jednostronna skrzynka do biblioteki filmów wrzuca planem, jak F5\n  do biblioteki: z rozpoznaniem, nazwami z układu i NFO.\n",
     "chapter": {
@@ -871,7 +887,7 @@
     "whole": "Zaznaczenie lub odznaczenie całej sekcji",
     "leap": "Następna lub poprzednia sekcja",
     "shut": "Zamknięcie bez zmian",
-    "planned": "  Okno otwiera się od razu i pyta źródła w tle, najwyżej o cztery pozycje naraz; co czeka, mówi o tym, Przerwij zostawia resztę niezapytaną, a Zapytaj ponownie pyta o nią później. Nic nie staje się pewne bez zatwierdzenia: źródło i nazwa pliku tylko proponują. Wykonanie działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na koniec okno mówi, jak poszło, i proponuje Cofnij wpis.\n\n  Lista ma sekcje. Do zatwierdzenia: wszystko, co nie jest jeszcze zatwierdzone, niezaznaczone; wiersz pokazuje, czym pozycja ma być, i jak to stoi — z nazwy pliku, niesprawdzone; kandydat źródła z pytaniem, które padło; nie zapytano, przerwane; miejsce zajęte. Spacja zatwierdza to, co pokazuje wiersz, klik w znacznik robi to samo; Enter rozstrzyga inaczej. Do przeniesienia: zatwierdzone wcześniej, ale nie tam, gdzie każe układ, zaznaczone. Uporządkowane i zatwierdzone: tylko liczba, chyba że zaznaczono Pokaż uporządkowane; odznaczona taka pozycja traci zatwierdzenie i wraca do decyzji. Zatwierdzenie idzie za plikiem, nie za nazwą: twa poznaje plik po rozmiarze i końcach zawartości, więc plik przeniesiony poza twa je zachowuje, a zmieniony wraca.\n\n  Każdy wiersz ma przed nazwą znak, ten sam, który pokazują panele w korzeniu biblioteki: ✓ uporządkowane i zatwierdzone, ● zatwierdzone i trafi na swoje miejsce, ◇ proponowane przez źródło, ? czeka na decyzję (zgadnięte z nazwy, wybór spośród kandydatów, kopia, inna wersja, wątpliwość), ! miejsce zajęte, · nieznane, … liczenie; terminal bez Unicode pokazuje = + * ? ! . ~. W korzeniu biblioteki wiersz stanu pod panelem mówi, na czym znak się opiera, co zrobi z tym Uporządkuj i dokąd pozycja by trafiła.\n\n  → na pozycji rozwija pod nią jej pliki, jak w oknie historii: co dokąd idzie, (nowy) przy tym, co przybywa, (do kosza) przy tym, co znika; ← je zwija, a Ctrl+→ i Ctrl+← robią to dla całej sekcji. Na wierszu pliku panel podaje obie ścieżki w całości, a Spacja i Enter działają na całą pozycję. Gdy pozycja jest liczona, jej pliki ustępują jednemu wierszowi.\n\n  Enter otwiera kandydatów ze źródeł z wyszukiwaniem innego tytułu, a pod nimi oferty okna: Opisz ręcznie… (cała karta, zapisana do NFO przy wykonaniu planu), Zostaw zgadnięte (NFO dostaje tytuł i rok), Nie ruszaj tego pliku (zostaje na miejscu i nie wraca), Zapytaj źródła ponownie, a na pozycji uporządkowanej Cofnij zatwierdzenie. Kopia innego filmu pyta, czy trafi do kosza; inna wersja filmu, który biblioteka ma, pyta, czy stanie obok starej, w jej miejsce, czy ją pominąć. Esc zamyka okno; po decyzji najpierw pyta.\n\n  W panelach Polecenie → Rozpoznaj jako... rozstrzyga o pozycji pod kursorem: okno planu pokazuje wtedy tylko tę pozycję, rozstrzygniętą. Biblioteka, którą program właśnie założył, pokazuje pod listą swój układ; inny układ zaczyna porządkowanie od nowa.\n\n  Wrzucanie do biblioteki działa tak samo: to, co niezatwierdzone, czeka niezaznaczone i zostaje poza biblioteką; Spacja zatwierdza to, co pokazuje wiersz, i pozycja trafia na swoje miejsce według układu. To, co źródła rozpoznały z wysoką pewnością, przychodzi zaznaczone, jakby Spacja już padła; odznaczone też zostaje poza biblioteką. Enter rozstrzyga inaczej, także wtedy, gdy pozycja ma wejść pod własną nazwą, bez zatwierdzenia, a porządkowanie ma zapytać o nią później (Wnieś tak, jak jest). Już w bibliotece: ten sam plik, równy rozmiarem i zawartością, już tam jest, więc nic nie jest kopiowane. Inna wersja: czeka na odpowiedź, jak przy porządkowaniu. Katalog, który nie jest jednym filmem, tylko trzyma filmy albo seriale w swoich katalogach, na dowolnej głębokości, daje każdy z nich jako osobną pozycję pod swoim wierszem: →, Enter albo klik w nazwę go rozwija, Spacja albo klik w znacznik zaznacza wszystko, co trzyma. Katalogi po drodze i reszta tego, co w nich leży, zostają; po przeniesieniu znika katalog, który trzymał filmy albo muzykę i opustoszał. Muzyka tak samo, z albumami i luźnymi utworami.",
+    "planned": "  Okno otwiera się od razu i pyta źródła w tle, najwyżej o cztery pozycje naraz; co czeka, mówi o tym, Przerwij zostawia resztę niezapytaną, a Zapytaj ponownie pyta o nią później. Nic nie staje się pewne bez zatwierdzenia: źródło i nazwa pliku tylko proponują. Wykonanie działa w tym samym oknie: pasek pokazuje przebieg, Przerwij albo Esc zatrzymuje po bieżącej pozycji, a na koniec okno mówi, jak poszło, i proponuje Cofnij wpis.\n\n  Lista ma sekcje. Do zatwierdzenia: wszystko, co nie jest jeszcze zatwierdzone, niezaznaczone; wiersz pokazuje, czym pozycja ma być, i jak to stoi — z nazwy pliku, niesprawdzone; kandydat źródła z pytaniem, które padło; nie zapytano, przerwane; miejsce zajęte. Spacja zatwierdza to, co pokazuje wiersz, klik w znacznik robi to samo; Enter rozstrzyga inaczej. Do przeniesienia: zatwierdzone wcześniej, ale nie tam, gdzie każe układ, zaznaczone. Uporządkowane i zatwierdzone: tylko liczba, chyba że zaznaczono Pokaż uporządkowane; odznaczona taka pozycja traci zatwierdzenie i wraca do decyzji. Zatwierdzenie idzie za plikiem, nie za nazwą: twa poznaje plik po rozmiarze i końcach zawartości, więc plik przeniesiony poza twa je zachowuje, a zmieniony wraca.\n\n  Każdy wiersz ma przed nazwą znak, ten sam, który pokazują panele w korzeniu biblioteki: ✓ uporządkowane i zatwierdzone, ● zatwierdzone i trafi na swoje miejsce, ◇ proponowane przez źródło, ? czeka na decyzję (zgadnięte z nazwy, wybór spośród kandydatów, kopia, inna wersja, wątpliwość), ! miejsce zajęte, · nieznane, … liczenie; terminal bez Unicode pokazuje = + * ? ! . ~. W korzeniu biblioteki wiersz stanu pod panelem mówi, na czym znak się opiera, co zrobi z tym Uporządkuj i dokąd pozycja by trafiła.\n\n  → na pozycji rozwija pod nią jej pliki, jak w oknie historii: co dokąd idzie, (nowy) przy tym, co przybywa, (do kosza) przy tym, co znika; ← je zwija, a Ctrl+→ i Ctrl+← robią to dla całej sekcji. Na wierszu pliku panel podaje obie ścieżki w całości, a Spacja i Enter działają na całą pozycję. Gdy pozycja jest liczona, jej pliki ustępują jednemu wierszowi.\n\n  Enter otwiera kandydatów ze źródeł z wyszukiwaniem innego tytułu, a pod nimi oferty okna: Opisz ręcznie… (cała karta, zapisana do NFO przy wykonaniu planu), Zostaw zgadnięte (NFO dostaje tytuł i rok), Nie ruszaj tego pliku (zostaje na miejscu i nie wraca), Zapytaj źródła ponownie, a na pozycji uporządkowanej Cofnij zatwierdzenie. Kopia innego filmu pyta, czy trafi do kosza; inna wersja filmu, który biblioteka ma, pyta, czy stanie obok starej, w jej miejsce, czy ją pominąć. Esc zamyka okno; po decyzji najpierw pyta.\n\n  W panelach Lewy albo Prawy → Biblioteka → Rozpoznaj jako... rozstrzyga o pozycji pod kursorem: okno planu pokazuje wtedy tylko tę pozycję, rozstrzygniętą.\n\n  Wrzucanie do biblioteki działa tak samo: to, co niezatwierdzone, czeka niezaznaczone i zostaje poza biblioteką; Spacja zatwierdza to, co pokazuje wiersz, i pozycja trafia na swoje miejsce według układu. To, co źródła rozpoznały z wysoką pewnością, przychodzi zaznaczone, jakby Spacja już padła; odznaczone też zostaje poza biblioteką. Enter rozstrzyga inaczej, także wtedy, gdy pozycja ma wejść pod własną nazwą, bez zatwierdzenia, a porządkowanie ma zapytać o nią później (Wnieś tak, jak jest). Już w bibliotece: ten sam plik, równy rozmiarem i zawartością, już tam jest, więc nic nie jest kopiowane. Inna wersja: czeka na odpowiedź, jak przy porządkowaniu. Katalog, który nie jest jednym filmem, tylko trzyma filmy albo seriale w swoich katalogach, na dowolnej głębokości, daje każdy z nich jako osobną pozycję pod swoim wierszem: →, Enter albo klik w nazwę go rozwija, Spacja albo klik w znacznik zaznacza wszystko, co trzyma. Katalogi po drodze i reszta tego, co w nich leży, zostają; po przeniesieniu znika katalog, który trzymał filmy albo muzykę i opustoszał. Muzyka tak samo, z albumami i luźnymi utworami.",
     "candidated": "  Lista ma propozycje źródeł, a pod nimi inne wyjścia okna; karta obok pokazuje tę pod kursorem, z plakatem i całym opisem. Szczegóły i plakat pobierają się tylko dla propozycji, na której kursor się zatrzymał, po jednym; zanim plakat przyjdzie, w jego miejscu stoi ramka. Pole Szukaj przyjmuje tytuł (z rokiem obok) albo link: adres TMDB, IMDb, TVmaze, Wikidata, AniList lub MusicBrainz pokazuje tylko to, na co wskazuje, także ze źródła, którego nie ma na liście w Opcjach; wklejenie linku szuka od razu.",
     "clashing": "  Okno otwiera się, gdy plik ma trafić tam, gdzie jest już inny o tej samej nazwie. U góry stoją oba pliki obok siebie: wideo z obrazem, przepływnością, ścieżkami dźwięku i napisami, plik dźwiękowy z formatem, próbkowaniem, głębią, kanałami, tagami i okładką, wszystko inne z rozmiarem i datą. Strona, która w wierszu prowadzi, jest podświetlona i oznaczona ▲, a werdykt pod spodem mówi, który plik jest lepszy i czemu. Gdy oba mają jeden rozmiar, porównywane są też ich bajty.\n  Zastąp usuwa obecny plik na dobre, jak w Eksploratorze Windows, więc poza biblioteką Enter nigdy na nim nie stoi. Zachowaj oba… otwiera drugi krok, Pomiń zostawia oba pliki bez zmian, a Przerwij kończy zadanie. Zalecany wybór ma ▲, a wiersz pod porównaniem mówi, co zrobi wybór pod kursorem.\n  W drugim kroku obie nazwy są polami: nowy plik zaczyna od nazwy, jaką dałby mu Eksplorator („Film (2).mkv”), stary zachowuje swoją, chyba że ją zmienisz. Wiersz pod nimi sprawdza nazwy w trakcie pisania, a Zachowaj oba czeka, aż nic ich nie blokuje. Wróć albo Esc poza polem wraca do wyborów i pamięta, co wpisano; Esc w polu przywraca jego propozycję.\n  Gdy idą kolejne pozycje, wiersz reszty rozstrzyga spory po tym: pytaj za każdym razem, tak samo albo zostaw lepszy. Lepszy zastępuje tylko wtedy, gdy drugi w niczym nie prowadzi; inaczej okno pyta. Identyczne pliki są pomijane bez pytania, dopóki to pole jest zaznaczone; po przeniesieniu ich źródła zostają na miejscu, a wiersz podpowiedzi mówi, ile ich było. Folder na folder o tej samej nazwie łączy je, jak w Eksploratorze, a o każdy spór plików w środku okno pyta osobno.\n  W bibliotece to samo okno pyta o inną wersję filmu na jego miejscu. Zastąp posyła stary plik z plikami nazwanymi po nim do kosza biblioteki, a Cofnij wpis go przywraca, więc Enter stoi tam na zaleceniu; zamiast Przerwij jest Co to jest…, które otwiera okno decyzji, a Esc zostawia pozycję bez decyzji. Zachowaj oba proponuje nazwę z etykietą nowego pliku („Heat (1995) - 2160p.mkv”); w Pleksie wydanie dostaje „{edition-…}” i własny folder. Nowa nazwa starego pliku zmienia ją razem z jego napisami i NFO, zanim przyjdzie nowy.\n  Album wrzucony na album, który biblioteka już ma, łączy się z nim: przychodzi to, co nowe, a identyczne pliki zostają pominięte. Utwór na miejscu, które album już zajmuje, ta sama płyta i numer, jest sporem także pod innym rozszerzeniem, FLAC wobec MP3, podobnie każdy inny plik o innych bajtach pod zajętą nazwą. Okno pyta o nie po kolei, a wiersz reszty decyduje za resztę albumu: zostaw lepszy zastępuje gorszy utwór, a resztę pomija. Zastąp posyła stary utwór do kosza biblioteki, a jego tekst przechodzi na nowy; Zachowaj oba zostawia dubel w albumie, bo żaden serwer muzyki nie zna wersji utworu.",
     "take": "Wybór kandydata",
@@ -1127,6 +1143,9 @@
       },
       "drop": "Kopia do biblioteki",
       "recognize": "Katalogi z filmami",
+      "fresh": {
+        "title": "Nowe biblioteki zaczynają z"
+      },
       "tidy": "Porządkowanie",
       "safety": {
         "title": "Kasowanie i wolne miejsce"
@@ -1170,9 +1189,8 @@
   },
   "library": {
     "title": "Ustawienia biblioteki",
-    "existing": "Biblioteka",
-    "realm": "Dziedzina",
-    "layout": "Układ",
+    "realm": "Co tu jest",
+    "layout": "Odtwarza",
     "guessed": "zgadnięte z zawartości",
     "found": {
       "one": "według {} pliku NFO",
@@ -1180,16 +1198,69 @@
       "many": "według {} plików NFO"
     },
     "none": "bez plików NFO",
-    "stats": "katalogów: {}, z NFO: {}",
-    "forget": {
-      "text": "Zapomnij",
-      "key": "Z"
-    },
-    "trash": "Okres w koszu (dni)",
-    "trash_hint": "puste: jak w opcjach",
+    "trash": "Trzymaj w koszu",
+    "trash_hint": "0: nigdy nie opróżniaj",
     "described": "Zapisuj NFO z opisem ze źródła",
     "tidy": "Porządkowanie",
-    "ask": "Pytaj przed porządkowaniem bez planu"
+    "ask": "Pytaj przed porządkowaniem bez planu",
+    "unserved": "Bez serwera",
+    "chosen": "wybrane przez ciebie",
+    "restored": "jak było",
+    "names": "Po uporządkowaniu nazwy będą wyglądać tak:",
+    "starts": "Zaczyna z porządkowaniem „{}” i {}; zmienisz to w ustawieniach biblioteki.",
+    "returns": "Wraca z porządkowaniem „{}” i {}; zmienisz to w ustawieniach biblioteki.",
+    "days": {
+      "one": "{} dniem w koszu",
+      "few": "{} dniami w koszu",
+      "many": "{} dniami w koszu"
+    },
+    "forever": "koszem nigdy nieopróżnianym",
+    "den": "twa trzyma tu ukryty katalog .twa: opis, historię zmian, kosz i pamięć dopasowań. Twoje pliki zostają, jakie są, dopóki ich nie uporządkujesz.",
+    "unreadable": "Opisu w .twa nie da się odczytać. Założenie zapisze nowy i zachowa historię.",
+    "forgotten": "Tu jest zapomniana biblioteka. Wpisy historii: {}. Pliki w koszu: {} ({}). Wracają razem z nią.",
+    "below": "W tym katalogu leży biblioteka {} i zostaje osobną biblioteką.",
+    "inside": "Ten katalog leży w bibliotece {}, więc nie dostanie własnej.",
+    "created": "Założono bibliotekę {}. {} ją porządkuje; kolumna stanu pokazuje, co by się zmieniło.",
+    "new_title": "Nowa biblioteka",
+    "restore_title": "Przywróć bibliotekę",
+    "about": {
+      "film": "Filmy i seriale: porządkowanie nadaje im nazwy i szuka ich opisów w źródłach.",
+      "music": "Albumy i utwory: porządkowanie nadaje im nazwy ze znaczników i źródeł.",
+      "book": "Książki i ich cykle: panel je rozpoznaje; porządkowania książek jeszcze nie ma."
+    },
+    "served": {
+      "plex": "Plex nie czyta plików NFO: opisuje pozycje z własnych źródeł, więc twa nie pisze ich, chyba że zaznaczysz to niżej.",
+      "jellyfin": "Jellyfin czyta pliki NFO i plakaty obok wideo; seriale niosą lata jako zakres.",
+      "emby": "Emby czyta pliki NFO i plakaty obok wideo; seriale niosą lata jako zakres.",
+      "kodi": "Kodi czyta pliki NFO i plakaty obok wideo; seriale niosą pierwszy rok.",
+      "neutral": "Nazwy bez przyzwyczajeń żadnego serwera, dla biblioteki, której nie czyta żaden serwer multimediów."
+    },
+    "head": "{} · założona {} · {}",
+    "headless": "{} · {}",
+    "entries": {
+      "one": "{} wpis historii",
+      "few": "{} wpisy historii",
+      "many": "{} wpisów historii"
+    },
+    "unit": "dni",
+    "trashed": "w koszu teraz: {} ({})",
+    "files": {
+      "one": "{} plik",
+      "few": "{} pliki",
+      "many": "{} plików"
+    },
+    "create": {
+      "text": "Załóż",
+      "key": "Z"
+    },
+    "restore": {
+      "text": "Przywróć",
+      "key": "P"
+    },
+    "remove": {
+      "text": "Usuń...",
+      "key": "U"
+    }
   },
   "card": {
     "title": "Karta",
@@ -1660,7 +1731,6 @@
       "text": "Pokaż uporządkowane",
       "key": "u"
     },
-    "layout": "Układ nowej biblioteki:",
     "keys": {
       "tidy": "Spacja zatwierdź · Enter zdecyduj · +/- sekcja · Ctrl+↑↓ sekcje · F1 pomoc",
       "plain": "Spacja zaznacz · Ctrl+↑↓ sekcje · F1 pomoc"
@@ -1725,11 +1795,9 @@
   },
   "recognize": {
     "ask": "Proponuj porządkowanie",
-    "auto": "Biblioteka od razu",
     "menu": "Tylko z menu"
   },
   "tidy": {
-    "settings": "Jak w opcjach",
     "plan": "Zawsze z planem",
     "certain": "Pewne bez planu"
   },
@@ -2288,7 +2356,7 @@
     "address": "Adres (puste — szukaj w tej sieci):",
     "library": "Do biblioteki:",
     "none": "(brak biblioteki filmów)",
-    "no_library": "Najpierw załóż bibliotekę filmów (Polecenia → Ustawienia biblioteki...).",
+    "no_library": "Najpierw załóż bibliotekę filmów (Lewy albo Prawy → Biblioteka → Nowa biblioteka...).",
     "bad_code": "To nie jest kod z zaproszenia — ma postać etykieta-słowo.",
     "bad_address": "Adres podaje się z portem, np. 203.0.113.7:50000; kilka — po przecinku.",
     "befriend": {
@@ -2492,5 +2560,27 @@
     },
     "folderless": "Polecenie działa w katalogu; tutaj działa tylko cd.",
     "terminal": "Ekran nie ma terminala, któremu mógłby oddać polecenie."
+  },
+  "removal": {
+    "title": "Usuń bibliotekę",
+    "forgetting": "Zapomnij: twa przestaje traktować katalog jak bibliotekę. .twa zostaje z historią, pamięcią dopasowań i koszem; Nowa biblioteka... w tym katalogu przywraca to wszystko.",
+    "deleting": "Skasuj: część biblioteki w .twa znika na dobre: {}, pamięć dopasowań, {} zachowanych wersji NFO i kosz, {} ({}).",
+    "sure": {
+      "text": "Plików z kosza nie da się odzyskać",
+      "key": "P"
+    },
+    "stays": "Twoje pliki multimediów, pliki NFO i obrazy zostają na miejscu.",
+    "forget": {
+      "text": "Zapomnij",
+      "key": "Z"
+    },
+    "delete": {
+      "text": "Skasuj",
+      "key": "S"
+    },
+    "running": "W tej bibliotece trwa wykonanie planu. Da się ją usunąć, gdy się skończy.",
+    "forgot": "Zapomniano bibliotekę {}. Nowa biblioteka... w jej katalogu ją przywróci.",
+    "erased": "Skasowano bibliotekę {}.",
+    "failed": "Biblioteki nie skasowano w całości: {}"
   }
 }

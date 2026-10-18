@@ -21,6 +21,7 @@
 #include "talcite/menu.hpp"
 #include "talcite/menuitem.hpp"
 #include "talcite/menuseparator.hpp"
+#include "talcite/submenu.hpp"
 #include "talcite/row.hpp"
 #include "talcite/tick.hpp"
 #include "twa/convention.hpp"
@@ -209,9 +210,10 @@ void Panels::Menus::selecting(Panels& panels, bool on) {
     panels.modals()->open(asked);
 }
 
-// The Command menu as in Midnight Commander (create_command_menu): User menu, Library settings...,
-// Card..., Recognize as..., Tidy up..., Undo, Redo and Library history..., then mailboxes, sharing
-// and the screen list. The rest will come together with its operations.
+// The Command menu as in Midnight Commander (create_command_menu): User menu, then mailboxes,
+// sharing and the screen list. The commands of a library live in the Library submenu of the Left
+// and Right menus, since each panel may stand in a library of its own. The rest will come together
+// with its operations.
 void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 
@@ -222,87 +224,6 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         panels.open_user_menu();
-
-        return true;
-    }));
-
-    const std::shared_ptr<talcite::ui::MenuItem> initialized =
-        itemed(said.get("command", "initialize", "text"), said.get("command", "initialize", "key"), "");
-
-    one.children().add(initialized);
-
-    panels.menu_hooks_.push_back(initialized->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.open_library();
-
-        return true;
-    }));
-
-    const std::shared_ptr<talcite::ui::MenuItem> carded =
-        itemed(said.get("command", "card", "text"), said.get("command", "card", "key"),
-               panels.shortcuts().shown(Act::card));
-
-    one.children().add(carded);
-
-    panels.menu_hooks_.push_back(carded->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.open_card();
-
-        return true;
-    }));
-
-    const std::shared_ptr<talcite::ui::MenuItem> recognized =
-        itemed(said.get("command", "recognize", "text"), said.get("command", "recognize", "key"), "");
-
-    one.children().add(recognized);
-
-    panels.menu_hooks_.push_back(recognized->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.open_recognize();
-
-        return true;
-    }));
-
-    const std::shared_ptr<talcite::ui::MenuItem> tidied =
-        itemed(said.get("command", "tidy", "text"), said.get("command", "tidy", "key"),
-               panels.shortcuts().shown(Act::tidy));
-
-    one.children().add(tidied);
-
-    panels.menu_hooks_.push_back(tidied->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.open_tidy();
-
-        return true;
-    }));
-
-    const std::shared_ptr<talcite::ui::MenuItem> undone =
-        itemed(said.get("command", "undo", "text"), said.get("command", "undo", "key"),
-               panels.shortcuts().shown(Act::undo));
-
-    one.children().add(undone);
-
-    panels.menu_hooks_.push_back(undone->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.undo_library();
-
-        return true;
-    }));
-
-    const std::shared_ptr<talcite::ui::MenuItem> redone =
-        itemed(said.get("command", "redo", "text"), said.get("command", "redo", "key"),
-               panels.shortcuts().shown(Act::redo));
-
-    one.children().add(redone);
-
-    panels.menu_hooks_.push_back(redone->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.redo_library();
-
-        return true;
-    }));
-
-    const std::shared_ptr<talcite::ui::MenuItem> chronicled =
-        itemed(said.get("command", "history", "text"), said.get("command", "history", "key"), "");
-
-    one.children().add(chronicled);
-
-    panels.menu_hooks_.push_back(chronicled->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.open_history();
 
         return true;
     }));
@@ -407,8 +328,13 @@ void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
 // modes, Sort order..., Filter..., This computer, Go to... and Rescan work; the rest stands in its
 // place, dimmed, so that the menu keeps the shape of MC's and still promises nothing that does not
 // work: a dimmed item answers neither its letter nor a click.
+//
+// Above them stands what MC does not have: the Library submenu of this panel (`library_menu`).
 void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel) {
     const Lang& said = Lang::instance();
+
+    library_menu(one, panels, panel);
+    one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
     const auto put = [&one, &said](const char* key, std::string hint = {}) {
         const std::shared_ptr<talcite::ui::MenuItem> made =
@@ -489,6 +415,83 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
             return true;
         }));
+}
+
+// The Library submenu at the top of the Left and Right menus: the commands of the library this
+// panel stands in, for each panel its own, because two libraries may stand side by side. A submenu
+// rather than items in the menu itself: ten of them would make the menu taller than a 24-row
+// terminal. The submenu's hint names the library the panel stands in (`governed`).
+//
+// An item first makes its panel the active one and shows it, as This computer and Go to... do, and
+// then does what the same command does for the active panel, so the keys (Alt+T, Ctrl+Z, Alt+C) and
+// the items are one path. Which items can be used follows where the panel stands (`governed`):
+// outside a library New library... and Tidy up..., inside one everything but New library..., and
+// on This computer what acts on the place under the cursor.
+void Panels::Menus::library_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel) {
+    const Lang& said = Lang::instance();
+    const std::size_t side = panel == panels.right() ? 1 : 0;
+
+    const auto deeper = std::make_shared<talcite::ui::Submenu>(said.get("panel", "library", "text"));
+
+    if (std::size_t at = 0; !said.get("panel", "library", "key").empty())
+        deeper->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("panel", "library", "key"), at)});
+
+    one.children().add(deeper);
+
+    panels.shelf_menus_[side] = deeper;
+    panels.shelved_[side].clear();
+
+    talcite::ui::Menu& list = deeper->menu();
+
+    struct Item {
+        const char* key;
+        std::optional<Act> act;
+        bool outside;
+        bool inside;
+        bool computer;
+        void (*done)(Panels&);
+    };
+
+    // Each command in the order of the list, with where it can be used and what it does; a null key
+    // is a separator.
+    constexpr std::array<Item, 12> items{{
+        {"found", std::nullopt, true, false, true, [](Panels& one) { one.open_founding(); }},
+        {"initialize", std::nullopt, false, true, true, [](Panels& one) { one.open_library(); }},
+        {"history", std::nullopt, false, true, false, [](Panels& one) { one.open_history(); }},
+        {nullptr, std::nullopt, false, false, false, nullptr},
+        {"tidy", Act::tidy, true, true, false, [](Panels& one) { one.open_tidy(); }},
+        {"recognize", std::nullopt, false, true, false, [](Panels& one) { one.open_recognize(); }},
+        {"card", Act::card, false, true, false, [](Panels& one) { one.open_card(); }},
+        {nullptr, std::nullopt, false, false, false, nullptr},
+        {"undo", Act::undo, false, true, false, [](Panels& one) { one.undo_library(); }},
+        {"redo", Act::redo, false, true, false, [](Panels& one) { one.redo_library(); }},
+        {nullptr, std::nullopt, false, false, false, nullptr},
+        {"remove", std::nullopt, false, true, true, [](Panels& one) { one.open_removal(); }},
+    }};
+
+    for (const Item& each : items) {
+        if (each.key == nullptr) {
+            list.children().add(std::make_shared<talcite::ui::MenuSeparator>());
+
+            continue;
+        }
+
+        const std::shared_ptr<talcite::ui::MenuItem> made =
+            itemed(said.get("librarymenu", each.key, "text"), said.get("librarymenu", each.key, "key"),
+                   each.act ? panels.shortcuts().shown(*each.act) : std::string{});
+
+        list.children().add(made);
+
+        panels.shelved_[side].push_back(Shelved{made, each.outside, each.inside, each.computer});
+
+        panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels, panel, done = each.done](talcite::ui::PickEvent&) {
+            panels.shown(panel);
+            panel->table()->focus();
+            done(panels);
+
+            return true;
+        }));
+    }
 }
 
 namespace {
@@ -731,6 +734,23 @@ void Panels::Menus::legended(Panels& one) {
 void Panels::Menus::governed(Panels& one) {
     for (const std::weak_ptr<talcite::ui::MenuItem>& item : one.filed_)
         if (const auto held = item.lock()) held->enabled(!one.active()->computer());
+
+    // The Library submenu of each panel follows where that panel stands, and its hint names the
+    // library the panel stands in.
+    for (std::size_t side = 0; side < 2; ++side) {
+        const std::shared_ptr<Panel>& panel = side == 0 ? one.left() : one.right();
+        const std::optional<shelf::Library>& on = one.shelves_[side];
+
+        const bool computer = panel->computer();
+        const bool inside = !computer && on.has_value();
+
+        for (const Shelved& each : one.shelved_[side])
+            if (const auto held = each.item.lock())
+                held->enabled(computer ? each.computer : inside ? each.inside : each.outside);
+
+        if (const auto deeper = one.shelf_menus_[side].lock())
+            deeper->hint(inside ? talcite::fs::to_string(on->root.filename()) : std::string{});
+    }
 
     for (const std::shared_ptr<talcite::ui::LegendItem>& item : one.legend()->items()) {
         if (item->keys().empty()) continue;

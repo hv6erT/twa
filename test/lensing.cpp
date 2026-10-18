@@ -800,9 +800,10 @@ TRIAL("Proposal: the inactive panel's sentence waits for Tab") {
     same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 }
 
-// With "auto", a folder that looks like films becomes a library on mere entry and gets the lens. With
-// "menu", nothing happens: neither a sentence nor a library.
-TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
+// With "menu", a folder that looks like films gets neither a sentence nor a library. A library
+// comes into being only through the New library window: "auto" from settings written before, which
+// made one on mere entry, now proposes as "ask" does and founds nothing.
+TRIAL("Proposal: menu stays silent, and auto from older settings only proposes") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -813,11 +814,11 @@ TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
     put(quiet, "solaris.avi");
     put(quiet, "heat.mkv");
 
-    const stdfs::path made = nooked("twa-propozycja-auto");
+    const stdfs::path older = nooked("twa-propozycja-auto");
 
-    put(made, "Alien (1979).mkv");
-    put(made, "solaris.avi");
-    put(made, "heat.mkv");
+    put(older, "Alien (1979).mkv");
+    put(older, "solaris.avi");
+    put(older, "heat.mkv");
 
     twa::ui::Panels one{settings, xml()};
 
@@ -834,58 +835,16 @@ TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
 
     settings.set("shelf", "recognize", std::string{"auto"});
 
-    one.visit(one.left(), made);
+    one.visit(one.left(), older);
 
-    ought(turned(loop, *one.left(), made));
-    ought(awaited(loop, [&made] { return stdfs::exists(made / ".twa" / "library.json"); }));
-    ought(judged(loop, *one.left(), made / "Alien (1979).mkv"));
-    same(one.left()->judgment(made / "Alien (1979).mkv")->verdict, Verdict::guessed);
-    ought(one.hint()->text().empty());
-    same(one.libraries(), std::vector<stdfs::path>{made});
-}
-
-// "auto" on a medium where the .twa folder cannot be created (here a file stands in its place): no
-// library is made, the hint line says why, the root does not go into the list of known libraries,
-// and visits to other folders carry on in both panels.
-TRIAL("Proposal: auto without write access says so and does not break visits") {
-    talcite::Loop loop;
-
-    const stdfs::path home = nooked("twa-propozycja-oporna-ust");
-
-    twa::Settings settings{home / "settings.json"};
-
-    settings.set("shelf", "recognize", std::string{"auto"});
-
-    const stdfs::path stubborn = nooked("twa-propozycja-oporna");
-
-    put(stubborn, "Alien (1979).mkv");
-    put(stubborn, "solaris.avi");
-    put(stubborn, "heat.mkv");
-    put(stubborn, ".twa");
-
-    const stdfs::path other = nooked("twa-propozycja-oporna-obok");
-
-    put(other, "notatka.txt");
-
-    twa::ui::Panels one{settings, xml()};
-
-    one.visit(one.left(), stubborn);
-
-    ought(turned(loop, *one.left(), stubborn));
+    ought(turned(loop, *one.left(), older));
     ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
-    ought(!stdfs::is_directory(stubborn / ".twa"));
-    ought(one.libraries().empty());
+    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 
-    one.visit(one.left(), other);
-
-    ought(turned(loop, *one.left(), other));
-    ought(one.modals()->current() == nullptr);
-
-    one.visit(one.right(), stubborn);
-
-    ought(turned(loop, *one.right(), stubborn));
     settled(loop, 50);
-    ought(one.modals()->current() == nullptr);
+
+    ought(!stdfs::exists(older / ".twa"));
+    ought(one.libraries().empty());
 }
 
 namespace {

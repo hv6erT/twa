@@ -29,8 +29,6 @@ public:
 
     void stays();
 
-    void founded();
-
     void running(std::shared_ptr<shelf::Tally> tally, std::shared_ptr<const std::atomic<bool>> over);
 
     void finished(std::string said);

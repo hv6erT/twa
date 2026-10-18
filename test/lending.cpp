@@ -351,7 +351,7 @@ TRIAL("Sharing windows: accepting without a film library says how to create one"
 
     desk.opened(window);
 
-    ought(desk.says("Add a film library first"));
+    ought(desk.says("Make a film library first"));
     ought(desk.says("(no film library)"));
 
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);

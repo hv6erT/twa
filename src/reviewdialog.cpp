@@ -91,10 +91,6 @@ constexpr int plan_least = 8;
 // The rows of the pane under the list.
 constexpr int pane_rows = 4;
 
-// The layouts a library founded just now may take, in the order of their list under the plan.
-constexpr std::array<shelf::Layout, 5> layouts{shelf::Layout::plex, shelf::Layout::jellyfin, shelf::Layout::emby, shelf::Layout::kodi,
-                                               shelf::Layout::neutral};
-
 // What the window is doing: letting the person choose, carrying out the choice, or telling how it
 // went.
 enum class Phase : std::uint8_t { choosing, running, finished };
@@ -187,11 +183,9 @@ struct ReviewDialog::Held {
     // The row the cursor stood on, to tell which way it went onto a heading.
     std::optional<std::size_t> last;
 
-    // Whether the tidy section shows its items, whether the library was founded just now (its layout
-    // can be changed), whether the window stays open for the run, and whether the person did
-    // anything the window would lose.
+    // Whether the tidy section shows its items, whether the window stays open for the run, and
+    // whether the person did anything the window would lose.
     bool shown = false;
-    bool fresh = false;
     bool staying = false;
     bool touched = false;
 
@@ -1766,11 +1760,9 @@ struct ReviewDialog::Held {
         toggled(item);
     }
 
-    // The controls under the pane: the tidy section shown or not, and the layout of a library
-    // founded just now.
+    // The controls under the pane: the tidy section shown or not.
     void controlled() {
         const Lang& said = Lang::instance();
-        const shelf::Plan& plan = review.plan();
 
         controls->children().clear();
         control_hooks.clear();
@@ -1792,39 +1784,6 @@ struct ReviewDialog::Held {
             }));
 
             controls->children().add(tidies);
-        }
-
-        if (fresh && phase == Phase::choosing) {
-            std::vector<std::string> names;
-
-            for (const shelf::Layout one : layouts) names.push_back(said.get("layout", std::string{shelf::convention(one).name}));
-
-            const auto at = static_cast<std::size_t>(std::find(layouts.begin(), layouts.end(), plan.library.layout) - layouts.begin());
-            const auto select = std::make_shared<talcite::ui::Select>(std::move(names), std::min(at, layouts.size() - 1));
-            const auto row = std::make_shared<talcite::ui::Row>(1);
-
-            row->children().add(std::make_shared<talcite::ui::Span>(said.get("review", "layout")));
-            row->children().add(select);
-
-            const std::weak_ptr<talcite::ui::Select> weak = select;
-
-            control_hooks.push_back(select->on<talcite::ui::PickEvent>([this, weak](talcite::ui::PickEvent&) {
-                const auto kept = weak.lock();
-
-                if (!kept || !kept->which()) return true;
-
-                const shelf::Layout chosen_layout = layouts[*kept->which()];
-
-                if (chosen_layout == review.plan().library.layout) return true;
-
-                LaidEvent what{chosen_layout};
-
-                (void)owner.trigger(what);
-
-                return true;
-            }));
-
-            controls->children().add(row);
         }
     }
 
@@ -2153,15 +2112,6 @@ bool ReviewDialog::asking() const { return kept_->busy_asking(); }
 // The window stays open after Carry out: it announces the choice (`ChosenEvent`) and waits for the
 // run to show its progress (`running`) and its result (`finished`).
 void ReviewDialog::stays() { kept_->staying = true; }
-
-// The plan's library was founded just now by twa from its own guess: under the list stands its
-// layout, and another one taken is announced (`LaidEvent`) for the caller to found the library anew.
-void ReviewDialog::founded() {
-    Held& mine = *kept_;
-
-    mine.fresh = true;
-    mine.controlled();
-}
 
 // The choice is being carried out: the bar of the run under the content, above Abort (descriptions
 // and posters first when `over` is not yet set).

@@ -101,12 +101,6 @@ Sizes sizes_of(const Settings& settings) {
 
 using talcite::ui::Size;
 
-// Whether two paths are the same library root once normalized: an entry in the settings and the
-// panel's folder may be spelled differently (a/./b, a trailing slash).
-bool same(const std::filesystem::path& left, const std::filesystem::path& right) {
-    return left.lexically_normal() == right.lexically_normal();
-}
-
 }
 
 // A screen as in Midnight Commander: the menu bar at the top, two panels, the hint line, the
@@ -873,14 +867,14 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
                               }));
 }
 
-// The proposal: a folder outside any library that looks like films gets a sentence in the hint
-// line ("Looks like films: 214 items.  Alt+U — tidy up"), and with `shelf.recognize` set to auto it
-// becomes a library at once and gets the lens. First a cheap check on what the panel has already
-// read (`promising`), only then a deeper look on the pool (`inspected`), remembered until the end
-// of the session, because a folder on a NAS is visited many times. The number of items is the
-// number of folders and videos in the folder itself, from the panel's list, without the disk. The
-// next entry of this panel breaks off the look, and the sentence goes away like any hint. With
-// menu nothing is said: the library is created only with Alt+U.
+// The proposal: a folder outside any library that looks like films gets a sentence in the hint line
+// ("Looks like films: 214 items.  Alt+U — tidy up"); tidying up then opens the New library window,
+// because a library comes into being only when the person creates it. First a cheap check on what
+// the panel has already read (`promising`), only then a deeper look on the pool (`inspected`),
+// remembered until the end of the session, because a folder on a NAS is visited many times. The
+// number of items is the number of folders and videos in the folder itself, from the panel's list,
+// without the disk. The next entry of this panel breaks off the look, and the sentence goes away
+// like any hint. With menu nothing is said, and the folder waits for New library... or Alt+U.
 void Panels::propose(const std::shared_ptr<Panel>& one) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -913,16 +907,13 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
             : talcite::run(talcite::io(), [where, xml]() -> shelf::Inspection { return shelf::inspected(where, xml); });
 
     proposals_[side].emplace(std::move(looked).here().then(
-        [this, weak, side, where, how, positions](shelf::Inspection guess) -> talcite::Promise<void> {
+        [this, weak, side, where, positions](shelf::Inspection guess) -> talcite::Promise<void> {
             remember(where, guess);
 
             const std::shared_ptr<Panel> held = weak.lock();
 
             if (!held || held->where() != where || guess.realm != shelf::Realm::film)
                 return talcite::ready();
-
-            if (how == "auto")
-                return established(where, guess).here().then([this, where](const shelf::Library&) { revisit(where); });
 
             const Lang& said = Lang::instance();
 
@@ -931,8 +922,8 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
             return talcite::ready();
         })
-        // A library that could not be created (a read-only medium) says so in the hint line, without
-        // a window, because with auto it would try on every entry.
+        // A folder that could not be looked at says so in the hint line, without a window: it is
+        // only a proposal.
         .recover([this, side](const std::exception& why) { tell(side, why.what()); }));
 }
 
@@ -1398,90 +1389,15 @@ void Panels::open_help() { modals_->open(std::make_shared<Help>(std::string_view
 // drawn as well as the terminal allows, which talcite decides.
 void Panels::open_about() { modals_->open(std::make_shared<About>(images_)); }
 
-// "Library settings...": recognition on the pool (through `fs::list`, to go the same way as a
-// visit) and the library of this root from disk (`found`, if it is the same root), then the window
-// with the ready guess and the existing entry. The window returns a value, and the screen writes
-// the truth to disk: after OK, .twa with what is in the fields (`founded`; on an existing library
-// this is a change and the history stays), after Forget the forgotten marker (`forgotten`, which
-// does not touch the history either). Only after the write is the active panel's folder read
-// again, so that the lens appears (or disappears) at once. An empty `root` means the active
-// panel's folder.
-void Panels::open_library(std::filesystem::path root) {
-    // In "This computer" the root is the place under the cursor; without one there is nothing to
-    // create.
-    if (root.empty() && active_->computer()) {
-        const Place* spot = active_->place();
-
-        if (spot == nullptr) return;
-
-        root = spot->where;
-    }
-
-    if (root.empty()) root = active_->where();
-
-    const codecs::Xml xml = readers_.xml;
-
-    // The promise must be kept: the links belong to the promise returned from `then`, and when it
-    // dies they die with it, as with the visits in `visits_`. The previous recognition is cancelled,
-    // as there.
-    inspection_.reset();
-
-    const codecs::Json json = codecs::json();
-
-    inspection_.emplace(
-        talcite::fs::list(root)
-        .then([root, xml](std::vector<talcite::fs::Entry>) { return shelf::inspected(root, xml); })
-        .then([root, json](shelf::Inspection guess) {
-            return shelf::found(root, json).then([root, guess](std::optional<shelf::Library> on) {
-                return std::pair{guess, on && same(on->root, root) ? on : std::nullopt};
-            });
-        })
-        .here()
-        .then([this, root, json](std::pair<shelf::Inspection, std::optional<shelf::Library>> made) {
-            const auto dialog = std::make_shared<LibraryDialog>(root, made.first, made.second);
-            const std::weak_ptr<LibraryDialog> weak = dialog;
-
-            dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, root, json](talcite::ui::CloseEvent&) {
-                const auto kept = weak.lock();
-
-                if (!kept || !kept->changed()) return false;
-
-                if (kept->forgotten()) unknown(root);
-
-                const talcite::SharedPromise<void> written =
-                    after_library_writes()
-                        .then([forgot = kept->forgotten(), value = kept->value(), root, json] {
-                            return forgot ? shelf::forgotten(root, json) : shelf::founded(value, json);
-                        })
-                        .share();
-
-                library_written(written);
-
-                tend(written.view()
-                         .here()
-                         .then([this] { visit(active_, active_->where()); })
-                         .recover([this](const std::exception& why) { failed(*modals_, why.what()); }),
-                     {});
-
-                return false;
-            }));
-
-            modals_->open(dialog);
-        })
-        .recover([this, root](const std::exception& why) {
-            failed(*modals_, filled(Lang::instance().get("error", "visit"), {talcite::fs::to_string(root)}) +
-                                "\n" + why.what());
-        }));
-}
-
-// The card window for the item under the active panel's cursor (Command → Card..., Alt+C).
+// The card window for the item under the active panel's cursor (Library → Card..., Alt+C).
 // Without an item (.., a file beside a film, a folder off the shelf) nothing happens: there is
 // nothing to tell. An entry of a library that could be an item but is not recognized has no card
-// either, and the hint line says how to tell what it is: Command → Recognize as..., by the names
-// the menu itself shows. Such an entry is one the lens marked as a place of an item, or, at the root
-// of the library, where items stand, a folder or a video or audio file; deeper down a folder
-// without a card belongs to its item (the extras of a film, the scans of an album). The window gets the
-// item, the shelf (the layout for writing) and the XML seam, and does not read the disk on opening.
+// either, and the hint line says how to tell what it is: Left or Right → Library → Recognize as...,
+// by the names the menu itself shows. Such an entry is one the lens marked as a place of an item,
+// or, at the root of the library, where items stand, a folder or a video or audio file; deeper
+// down a folder without a card belongs to its item (the extras of a film, the scans of an album).
+// The window gets the item, the shelf (the layout for writing) and the XML seam, and does not read
+// the disk on opening.
 // After the NFO is written the folder is read again, so that the panel shows the description from
 // the file, not from the name.
 void Panels::open_card() {
@@ -1504,7 +1420,9 @@ void Panels::open_card() {
 
         const std::string name = talcite::fs::to_string(held->where.filename());
 
-        tell(side, filled(said.get("identity", "unknown"), {name, said.get("menu", "command", "text"), said.get("command", "recognize", "text")}));
+        tell(side, filled(said.get("identity", "unknown"),
+                          {name, said.get("menu", side == 0 ? "left" : "right", "text") + " → " + said.get("panel", "library", "text"),
+                           said.get("librarymenu", "recognize", "text")}));
 
         return;
     }

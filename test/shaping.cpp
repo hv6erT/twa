@@ -14,12 +14,14 @@
 #include "twa/candidatesdialog.hpp"
 #include "twa/carddialog.hpp"
 #include "twa/codecs.hpp"
-#include "twa/help.hpp"
+#include "twa/foundingdialog.hpp"
 #include "twa/help.hpp"
 #include "twa/historydialog.hpp"
+#include "twa/librarydialog.hpp"
 #include "twa/lang.hpp"
-#include "twa/reviewdialog.hpp"
 #include "twa/preferences.hpp"
+#include "twa/removaldialog.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
 
@@ -367,7 +369,7 @@ TRIAL("History leaves the menu and key rows free, help has a bar only for a long
     };
 
     ought(barred(30));
-    ought(!barred(400));
+    ought(!barred(600));
 }
 
 // A card on a very small screen takes the whole room: a gap from the menu would take its only row
@@ -499,6 +501,31 @@ TRIAL("Options: labels and controls stand in the same columns on every page") {
 
         same(x, *labels);
         same(tick, *ticks);
+    }
+}
+
+// F1 in each of the three library windows opens the help at the Libraries chapter: what a library
+// is and where it lives, then founding one, its own settings and the two ways of removing it.
+TRIAL("F1: the library windows open the help at the Libraries chapter") {
+    const twa::shelf::Library library{nooked("twa-ksztalt-f1-biblioteka")};
+
+    const std::vector<std::shared_ptr<talcite::ui::Modal>> windows{
+        std::make_shared<twa::ui::FoundingDialog>(twa::shelf::Inspection{}, twa::shelf::Den{}, twa::shelf::Hoard{}, library),
+        std::make_shared<twa::ui::LibraryDialog>(library, twa::shelf::Den{}, twa::shelf::Hoard{}, library),
+        std::make_shared<twa::ui::RemovalDialog>(library, twa::shelf::Hoard{})};
+
+    for (const std::shared_ptr<talcite::ui::Modal>& one : windows) {
+        Shown stage{one, {100, 30}};
+
+        ought(pressed(stage, talcite::ui::Code::f1));
+        ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
+
+        const talcite::View seen = stage.seen();
+
+        ought(line_of(seen, "Libraries") > 0);
+        ought(line_of(seen, "A library is a folder with a hidden .twa folder inside") > line_of(seen, "Libraries"));
+        ought(line_of(seen, "Remove library... either forgets the library") > 0);
+        ought(line_of(seen, "Function keys") < 0);
     }
 }
 

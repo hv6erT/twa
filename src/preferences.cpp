@@ -68,7 +68,8 @@ namespace twa::ui {
 //
 // The Libraries page holds no list of libraries: a library is a directory with `.twa`, and its own
 // settings are changed in its own window. The page holds how the panel behaves in libraries and
-// what new libraries start with.
+// what new libraries start with (the tidying mode and the trash period, copied into a library when
+// it is founded, so changing them here changes no library that exists).
 //
 // The settings window does not write. It reads from the `const Settings&` it got on opening
 // (current values, defaults, `revert`), and confirms only in the sense that it closes through OK
@@ -270,7 +271,7 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
         case Offered::drops: return labeled("drop", {{"place", "place"}, {"copy", "copy"}});
         case Offered::films: return sourced(offers.films);
         case Offered::music: return sourced(offers.music);
-        case Offered::recognitions: return labeled("recognize", {{"ask", "ask"}, {"auto", "auto"}, {"menu", "menu"}});
+        case Offered::recognitions: return labeled("recognize", {{"ask", "ask"}, {"menu", "menu"}});
         case Offered::tidies: return labeled("tidy", {{"plan", "plan"}, {"certain", "certain"}});
         case Offered::pictures:
             return labeled("options", {{"pixels", "pixels"}, {"sextants", "sextants"}, {"blocks", "blocks"}});
@@ -327,14 +328,17 @@ std::vector<Page> tabled() {
          "shelf",
          {{"incoming", Kind::heading},
           {"drop", Kind::choice, 0, 0, Offered::drops},
-          {"recognize", Kind::choice, 0, 0, Offered::recognitions},
-          {"tidy", Kind::choice, 0, 0, Offered::tidies}}},
+          {"recognize", Kind::choice, 0, 0, Offered::recognitions}}},
+        {"libraries",
+         "shelf",
+         {{"fresh", Kind::heading},
+          {"tidy", Kind::choice, 0, 0, Offered::tidies},
+          {"trash_days", Kind::number, 0, shelf::max_trash_days, Offered::none, {}, "days"}}},
         {"libraries",
          "shelf",
          {{"safety", Kind::heading},
           {"confirm_erase", Kind::flag},
-          {"least_room", Kind::number, 0, 1000000, Offered::none, {}, "mb"},
-          {"trash_days", Kind::number, 0, shelf::max_trash_days, Offered::none, {}, "days"}}},
+          {"least_room", Kind::number, 0, 1000000, Offered::none, {}, "mb"}}},
         {"metadata",
          "metadata",
          {{"results", Kind::number, 1, 50},

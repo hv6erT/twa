@@ -1451,7 +1451,7 @@ TRIAL("Screen: Sort order offers the orders by the card, and Year sorts by year"
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    auto* sort = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[7].get());
+    auto* sort = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[9].get());
 
     ought(sort != nullptr);
 
@@ -1509,7 +1509,7 @@ TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone"
 
     const auto& menu = *one.menubar()->menus().front();
 
-    auto* sort = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[7].get());
+    auto* sort = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[9].get());
 
     ought(sort != nullptr);
     same(sort->text(), std::string{"Sort order..."});
@@ -1564,7 +1564,7 @@ TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone"
     // The Right menu with the left panel still active: the right panel takes the order.
     const auto& right = *one.menubar()->menus().back();
 
-    auto* other = dynamic_cast<talcite::ui::MenuItem*>(right.children()[7].get());
+    auto* other = dynamic_cast<talcite::ui::MenuItem*>(right.children()[9].get());
 
     ought(other != nullptr && one.active() == one.left());
 
@@ -1704,7 +1704,7 @@ TRIAL("Screen: Filter from the menu filters the active panel") {
 
     const auto& menu = *one.menubar()->menus().front();
 
-    auto* filter = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[8].get());
+    auto* filter = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[10].get());
 
     ought(filter != nullptr);
     same(filter->text(), std::string{"Filter..."});

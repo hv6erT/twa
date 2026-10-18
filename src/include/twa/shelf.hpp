@@ -93,6 +93,7 @@ struct Inspection {
     std::optional<Layout> layout;
     std::size_t folders = 0;
     std::size_t described = 0;
+    std::optional<std::filesystem::path> below{};
 };
 
 [[nodiscard]] bool promising(std::span<const talcite::fs::Entry> listed);

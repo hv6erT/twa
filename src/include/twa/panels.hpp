@@ -23,6 +23,7 @@
 #include "talcite/legend.hpp"
 #include "talcite/menubar.hpp"
 #include "talcite/menuitem.hpp"
+#include "talcite/submenu.hpp"
 #include "talcite/message.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
@@ -187,7 +188,6 @@ private:
 
     void propose(const std::shared_ptr<Panel>& one);
 
-    [[nodiscard]] talcite::Promise<shelf::Library> established(std::filesystem::path where, shelf::Inspection guess);
     void open_destination();
 
     void steer_to(std::string typed);
@@ -210,7 +210,11 @@ private:
 
     void open_user_menu();
 
+    void open_founding(std::filesystem::path root = {}, bool tidying = false);
+
     void open_library(std::filesystem::path root = {});
+
+    void open_removal(std::filesystem::path root = {});
 
     void open_card();
 
@@ -295,6 +299,12 @@ private:
 
     void heard(const std::filesystem::path& where, bool light);
 
+    void founding(std::filesystem::path root, shelf::Inspection guess, bool tidying);
+
+    void reread(const std::filesystem::path& root);
+
+    [[nodiscard]] std::filesystem::path library_root() const;
+
     void known(const std::filesystem::path& root);
 
     void unknown(const std::filesystem::path& root);
@@ -327,7 +337,6 @@ private:
     std::map<std::filesystem::path, shelf::Inspection> inspections_;
     std::map<std::filesystem::path, std::shared_ptr<shelf::Reckoning>> reckonings_;
     std::deque<std::filesystem::path> inspected_;
-    std::set<std::filesystem::path> fresh_;
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
     std::array<std::optional<talcite::Promise<void>>, 2> approaches_;
     std::vector<std::filesystem::path> shares_;
@@ -340,6 +349,8 @@ private:
     std::string draft_;
     std::array<std::shared_ptr<Scales>, 2> scales_;
     std::optional<talcite::Promise<void>> inspection_;
+    std::optional<talcite::Promise<void>> founding_;
+    std::optional<talcite::Promise<void>> curating_;
     std::optional<talcite::Promise<void>> tidying_;
     std::optional<talcite::Promise<void>> dropping_;
     std::weak_ptr<talcite::ui::Message> drop_note_;
@@ -385,6 +396,16 @@ private:
     std::shared_ptr<Queue> queue_;
     std::weak_ptr<talcite::ui::MenuItem> halting_;
     std::vector<std::weak_ptr<talcite::ui::MenuItem>> filed_;
+
+    struct Shelved {
+        std::weak_ptr<talcite::ui::MenuItem> item;
+        bool outside = false;
+        bool inside = false;
+        bool computer = false;
+    };
+
+    std::array<std::weak_ptr<talcite::ui::Submenu>, 2> shelf_menus_;
+    std::array<std::vector<Shelved>, 2> shelved_;
     Hooks menu_hooks_;
     Hooks legend_hooks_;
 

@@ -141,6 +141,10 @@ stdfs::path share_of(const stdfs::path& where) {
     return talcite::fs::from_string(talcite::fs::written(*mounted));
 }
 
+// Whether two paths name the same place once normalized: a/./b and a/b, with or without a trailing
+// slash, are the same library root.
+bool same(const stdfs::path& left, const stdfs::path& right) { return left.lexically_normal() == right.lexically_normal(); }
+
 // Whether `inner` lies in `outer` or is `outer`, compared by components, not by text: `C:\Filmy2`
 // does not lie in `C:\Filmy`.
 bool within(const stdfs::path& inner, const stdfs::path& outer) {

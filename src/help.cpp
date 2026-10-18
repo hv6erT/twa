@@ -440,6 +440,16 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
     paragraphs(made, said.get("help", "keyed"), wide);
     made += '\n';
 
+    // The Libraries chapter: what a library is and where it lives, founding one and the choices of
+    // its window, its own settings against those new libraries start with, and the two ways of
+    // removing it; from the translation. The library windows open the help here with F1.
+    text.chapters.emplace_back("libraries", lines_in(made));
+
+    paragraphs(made, said.get("help", "libraries"), wide);
+    made += '\n';
+    paragraphs(made, said.get("help", "shelved"), wide);
+    made += '\n';
+
     // The Mailboxes chapter: what a mailbox is, its kinds and modes, and the consent dialog; taken
     // whole from the translation, like the sources below.
     text.chapters.emplace_back("mail", lines_in(made));

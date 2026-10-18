@@ -35,6 +35,7 @@
 #include "twa/viewscreen.hpp"
 #include "twa/about.hpp"
 #include "twa/codecs.hpp"
+#include "twa/history.hpp"
 #include "twa/reviewdialog.hpp"
 #include "twa/source.hpp"
 #include "twa/handbook.hpp"
@@ -410,8 +411,8 @@ TRIAL("Program: the image seam reaches the preview") {
     same(glance->preview()->format(), talcite::Format::png);
 }
 
-// The sources and the image seam reach the panels from `Program`: tidying up asks the source, and
-// About draws the logo as an image on its tab of films.
+// The sources and the image seam reach the panels from `Program`: tidying up in a library asks the
+// source, and About draws the logo as an image on its tab of films.
 TRIAL("Program: the sources reach tidying up and the image seam reaches the About window") {
     twa::Settings settings{aside()};
 
@@ -420,6 +421,8 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
     const stdfs::path where = nooked("twa-program-zrodla");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
+
+    twa::shelf::founded(twa::shelf::Library{where}, twa::codecs::json()).get();
 
     Here here{where};
 
@@ -811,8 +814,9 @@ TRIAL("Program: Alt+` shows the screen list and a choice switches") {
     ought(term.shown() == &panels);
     same(program.screens().many(), std::size_t{2});
 
-    // The Screen list item in the Command menu sends the same key.
-    auto* listed = dynamic_cast<talcite::ui::MenuItem*>(panels.menubar()->menus()[2]->children()[13].get());
+    // The Screen list item in the Command menu, the last one, sends the same key.
+    const talcite::ui::Menu& commands = *panels.menubar()->menus()[2];
+    auto* listed = dynamic_cast<talcite::ui::MenuItem*>(commands.children()[commands.children().many() - 1].get());
 
     ought(listed != nullptr);
 

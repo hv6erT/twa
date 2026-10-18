@@ -79,16 +79,6 @@ class ChosenEvent : public talcite::ui::Event {};
 
 class KeylessEvent : public talcite::ui::Event {};
 
-class LaidEvent : public talcite::ui::Event {
-public:
-    explicit LaidEvent(shelf::Layout layout) : layout_(layout) {}
-
-    [[nodiscard]] shelf::Layout layout() const { return layout_; }
-
-private:
-    shelf::Layout layout_;
-};
-
 class CarriedEvent : public talcite::ui::Event {
 public:
     CarriedEvent(std::filesystem::path root, shelf::Entry entry) : root_(std::move(root)), entry_(std::move(entry)) {}

@@ -66,6 +66,11 @@ bool promising(std::span<const talcite::fs::Entry> listed) {
 // and as many NFO files, because the window opens only after it returns and must not read the whole
 // disk. Without an XML provider there is no layout and `described` stays zero; the realm is still
 // counted. A tie in the realm goes to films, the most common kind of library.
+//
+// A `.twa` folder is not walked: its trash holds real films that are not in the library any more,
+// and they would sway the realm. One met below the root, with a description in it, is a library
+// lying inside this folder (`below`, the first one met), which the window of a new library warns
+// about; within the same bounds as the rest, so it may miss one deeper or later in the order.
 Inspection inspected(const stdfs::path& root, codecs::Xml codec,
                 std::size_t most) {
     constexpr int depth = 2;
@@ -108,6 +113,15 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
         return true;
     };
 
+    // Whether the entry is a `.twa` folder; one with a description marks a library at `folder`.
+    const auto denned = [&](const stdfs::directory_entry& one, const stdfs::path& folder, int level) {
+        if (one.path().filename() != stdfs::path{".twa"}) return false;
+
+        if (level > 0 && !made.below && stdfs::is_regular_file(one.path() / "library.json", why)) made.below = folder;
+
+        return true;
+    };
+
     // Walks a folder at depth `level` below the root: true when an NFO lay in it or below it.
     const auto walked = [&](const auto& self, const stdfs::path& folder, int level) -> bool {
         bool noted = false;
@@ -118,6 +132,8 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
             if (one.is_symlink(why)) continue;
 
             if (one.is_directory(why)) {
+                if (denned(one, folder, level)) continue;
+
                 if (level < depth && self(self, one.path(), level + 1)) noted = true;
 
                 continue;
@@ -143,6 +159,8 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
 
             continue;
         }
+
+        if (denned(one, root, 0)) continue;
 
         ++made.folders;
 

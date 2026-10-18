@@ -9,6 +9,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -22,8 +23,8 @@
 #include "talcite/message.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
-#include "talcite/select.hpp"
 #include "twa/codecs.hpp"
+#include "twa/foundingdialog.hpp"
 #include "twa/history.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/lang.hpp"
@@ -35,6 +36,7 @@
 #include "annals.hpp"
 #include "approvals.hpp"
 #include "assent.hpp"
+#include "librarymenu.hpp"
 #include "review.hpp"
 #include "reviewrows.hpp"
 #include "proving.hpp"
@@ -127,16 +129,6 @@ struct Stage : talcite::ui::Root {
     [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
 };
 
-// The first list of choices in the tree, or null: under the plan, the layout of a new library.
-talcite::ui::Select* selected(talcite::ui::Node& under) {
-    if (auto* mine = dynamic_cast<talcite::ui::Select*>(&under); mine != nullptr) return mine;
-
-    for (std::size_t at = 0; at < under.children().many(); ++at)
-        if (talcite::ui::Select* found = selected(*under.children()[at]); found != nullptr) return found;
-
-    return nullptr;
-}
-
 // The first button with the given label in the tree, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
@@ -156,6 +148,31 @@ bool opened(talcite::Loop& loop, const twa::ui::Panels& one) {
 template <typename T>
 bool showing(talcite::Loop& loop, const twa::ui::Panels& one) {
     return awaited(loop, [&one] { return dynamic_cast<T*>(one.modals()->current()) != nullptr; });
+}
+
+// A film library in a fresh folder, as the New library window founds it: Alt+T in a folder that is
+// no library opens that window first, and the tidying up comes after.
+stdfs::path library_at(std::string_view name) {
+    const stdfs::path root = nooked(name);
+
+    twa::shelf::founded(Library{root}, twa::codecs::json()).get();
+
+    return root;
+}
+
+// Presses Create in the New library window on top. The window closes in the middle of the press,
+// so it is held until the press ends, as the root holds it for a key.
+bool created(twa::ui::Panels& one) {
+    talcite::ui::Node* window = one.modals()->current();
+    talcite::ui::Button* create = window != nullptr ? button(*window, "Create") : nullptr;
+
+    if (create == nullptr) return false;
+
+    const std::shared_ptr<talcite::ui::Node> kept = window->shared_from_this();
+
+    create->pick();
+
+    return true;
 }
 
 // Turns the loop until the panel stands in the folder and has read its entries (in a library also
@@ -225,11 +242,12 @@ TRIAL("Plan: minus and plus tick a section, nothing ticked disables Carry out, a
     ought(stage.modals->current() == nullptr);
 }
 
-// Tidy up on a folder that is not a library but looks like films: Alt+T founds a library without a
-// window (.twa and an entry in the list), the plan shows a loose film with subtitles waiting for
-// approval, Space approves what its name says, Carry out moves them in the pool with an NFO, and the
-// window says how much succeeded. A second time on the same folder the film is approved and in its
-// place, only a count, and there is nothing to execute.
+// Tidy up on a folder that is not a library: Alt+T opens the New library window and writes nothing
+// before Create; Create founds the library (.twa and an entry in the list) and the tidying up goes
+// on. The plan shows a loose film with subtitles waiting for approval, Space approves what its name
+// says, Carry out moves them in the pool with an NFO, and the window says how much succeeded. A
+// second time on the same folder the film is approved and in its place, only a count, and there is
+// nothing to execute.
 TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message tells the result") {
     twa::Settings settings;
 
@@ -249,6 +267,10 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::FoundingDialog>(loop, one));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "New library"));
+    ought(!stdfs::exists(where / ".twa"));
+    ought(created(one));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(stdfs::exists(where / ".twa" / "library.json"));
     same(one.libraries().size(), std::size_t{1});
@@ -292,80 +314,6 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     talcite::ui::Button* carry = button(*one.modals()->current(), "Carry out 0");
 
     ought(carry != nullptr && !carry->enabled());
-}
-
-// A library that Alt+T founds by itself offers its layout under the list of its plan; another layout
-// founds the library anew and starts tidying up again with it, the layout still offered. The first
-// plan carried out settles the library, and the next tidying up offers no layout.
-TRIAL("Tidy up: a library founded by Alt+T offers its layout under the list") {
-    twa::Settings settings;
-
-    talcite::Loop loop;
-
-    const stdfs::path where = nooked("twa-porzadek-uklad");
-
-    std::ofstream{where / "Alien (1979).mkv"} << "wideo";
-
-    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
-
-    one.visit(one.left(), where);
-
-    ought(turned(loop, *one.left(), where));
-
-    (void)one.render({{0, 0}, {100, 30}});
-
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::ReviewDialog>(loop, one));
-
-    const auto screen = [&one] { return one.render({{0, 0}, {100, 30}}); };
-
-    ought(anywhere(screen(), "Layout of the new library:"));
-
-    // Another layout from the list under the plan, the one before Neutral: the library is founded
-    // anew with it.
-    talcite::ui::Select* layout = selected(*one.modals()->current());
-
-    ought(layout != nullptr);
-
-    if (layout == nullptr) return;
-
-    layout->focus();
-
-    ought(pressed(one, talcite::ui::Code::left));
-
-    // The library is founded anew, and a new plan window comes with the layout still offered.
-    const auto described = [&where] {
-        std::stringstream written;
-
-        written << std::ifstream{where / ".twa" / "library.json"}.rdbuf();
-
-        return written.str();
-    };
-
-    ought(awaited(loop, [&one, &described] {
-        return described().find("\"kodi\"") != std::string::npos &&
-               dynamic_cast<const twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr &&
-               anywhere(one.render({{0, 0}, {100, 30}}), "Layout of the new library: Kodi");
-    }));
-
-    const std::optional<twa::shelf::Library> founded = twa::shelf::found(where, twa::codecs::json()).get();
-
-    same(one.libraries().size(), std::size_t{1});
-    ought(founded.has_value() && founded->layout == twa::shelf::Layout::kodi);
-
-    ought(approved_by(loop, one, U' '));
-    ought(pressed(one, U'o'));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
-    ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
-
-    one.modals()->close();
-    settled(loop);
-
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(!anywhere(screen(), "Layout of the new library:"));
-
-    one.modals()->close();
 }
 
 // A folder of books does not become a library: a message says that tidying up is for films and
@@ -415,8 +363,9 @@ TRIAL("Tidy up: a folder of books gets a message, not a library") {
     ought(one.libraries().empty());
 }
 
-// A folder of music becomes a music library, and the plan, approved, puts the tracks under names from
-// the layout. The panel has no tag seam, so the album and the tracks come from the names.
+// A folder of music becomes a music library: the New library window guesses the realm from the
+// files, and after Create the plan, approved, puts the tracks under names from the layout. The
+// panel has no tag seam, so the album and the tracks come from the names.
 TRIAL("Tidy up: a folder of music founds a music library, the plan names the tracks, and a message tells the result") {
     twa::Settings settings;
 
@@ -440,6 +389,9 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
     (void)one.render({{0, 0}, {100, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::FoundingDialog>(loop, one));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Music"));
+    ought(created(one));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
     const std::optional<twa::shelf::Library> known = twa::shelf::found(where, twa::codecs::json()).get();
@@ -468,8 +420,8 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
     one.modals()->close();
 }
 
-// In Polish, Tidy up is under Alt+U and the menu says the same; Undo and Redo stay under Ctrl+Z and
-// Ctrl+Y, and the help lists them.
+// In Polish, Tidy up is under Alt+U and the Library submenu says the same; Undo and Redo stay under
+// Ctrl+Z and Ctrl+Y, and the help lists them.
 TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same") {
     twa::Settings settings;
 
@@ -478,6 +430,8 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
     const stdfs::path where = nooked("twa-porzadek-pl");
 
     std::ofstream{where / "Alien (1979).mkv"} << "wideo";
+
+    same(outcome(loop, twa::shelf::founded(Library{where}, twa::codecs::json())), std::string{});
 
     const Bundled tongue{"pl-PL"};
 
@@ -490,20 +444,20 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
 
         ought(turned(loop, *one.left(), where));
 
-        auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[4].get());
+        talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::tidy);
 
         ought(wanted != nullptr);
         same(wanted->text(), std::string{"Uporządkuj..."});
         same(wanted->hint(), std::string{"Alt+U"});
 
-        auto* recognized = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[3].get());
+        talcite::ui::MenuItem* recognized = library_item(one, LibraryItem::recognize);
 
         ought(recognized != nullptr);
         same(recognized->text(), std::string{"Rozpoznaj jako..."});
 
-        auto* undo = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[5].get());
-        auto* redo = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[6].get());
-        auto* history = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[7].get());
+        talcite::ui::MenuItem* undo = library_item(one, LibraryItem::undo);
+        talcite::ui::MenuItem* redo = library_item(one, LibraryItem::redo);
+        talcite::ui::MenuItem* history = library_item(one, LibraryItem::history);
 
         ought(undo != nullptr && redo != nullptr && history != nullptr);
         same(undo->text(), std::string{"Cofnij"});
@@ -565,7 +519,7 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-porzadek-przerwa");
+    const stdfs::path where = library_at("twa-porzadek-przerwa");
     const stdfs::path aside = nooked("twa-porzadek-obok");
 
     std::ofstream{aside / "plik.txt"} << "x";
@@ -642,7 +596,7 @@ TRIAL("Tidy up: a taken place skips the item, and the message says so") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-porzadek-zajete");
+    const stdfs::path where = library_at("twa-porzadek-zajete");
 
     std::ofstream{where / "Alien (1979).mkv"} << "wideo";
     std::ofstream{where / "Heat (1995).mkv"} << "wideo";
@@ -715,14 +669,9 @@ bool undo_pressed(twa::ui::Panels& one) { return pressed(one, U'z', talcite::ui:
 // Presses Ctrl+Y.
 bool redo_pressed(twa::ui::Panels& one) { return pressed(one, U'y', talcite::ui::Mods{.ctrl = true}); }
 
-// The item of the Command menu at the given index: 5 is Undo, 6 Redo, 7 Library history....
-talcite::ui::MenuItem* commanded(twa::ui::Panels& one, std::size_t at) {
-    return dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[at].get());
-}
-
 // Opens the history window from the menu, with the cursor on row `row` (counted from the newest).
 bool chronicle_at(talcite::Loop& loop, twa::ui::Panels& one, int row) {
-    talcite::ui::MenuItem* wanted = commanded(one, 7);
+    talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::history);
 
     if (wanted == nullptr) return false;
 
@@ -869,7 +818,7 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-cofnij-przycisk");
+    const stdfs::path where = library_at("twa-cofnij-przycisk");
 
     std::ofstream{where / "Alien (1979).mkv"} << "wideo";
     std::ofstream{where / "Alien (1979).srt"} << "napisy";
@@ -914,9 +863,9 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
 
     one.modals()->close();
 
-    ought(commanded(one, 5) != nullptr);
+    ought(library_item(one, LibraryItem::undo) != nullptr);
 
-    commanded(one, 5)->pick();
+    library_item(one, LibraryItem::undo)->pick();
 
     ought(said_in(loop, one, "Nothing to undo."));
 
@@ -931,7 +880,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-porzadek-kopia");
+    const stdfs::path where = library_at("twa-porzadek-kopia");
     const std::string heat(1u << 20, 'h');
 
     stdfs::create_directories(where / "Heat (1995)");
@@ -995,7 +944,7 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-porzadek-wersja");
+    const stdfs::path where = library_at("twa-porzadek-wersja");
 
     stdfs::create_directories(where / "Heat (1995)");
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv", std::ios::binary} << std::string(1u << 20, 'h');
@@ -1063,7 +1012,7 @@ TRIAL("Undo: tidying up with no effect does not offer undo") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-cofnij-bez-skutku");
+    const stdfs::path where = library_at("twa-cofnij-bez-skutku");
 
     std::ofstream{where / "Alien (1979).mkv"} << "wideo";
 
@@ -1172,9 +1121,9 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
 
     (void)carried(history, approved_plan(where)).get();
 
-    ought(commanded(one, 6) != nullptr);
+    ought(library_item(one, LibraryItem::redo) != nullptr);
 
-    commanded(one, 6)->pick();
+    library_item(one, LibraryItem::redo)->pick();
 
     ought(said_in(loop, one, "Nothing to redo."));
 
@@ -1463,9 +1412,9 @@ TRIAL("History: without entries a message, outside a library nothing") {
     one.visit(one.left(), aside);
 
     ought(awaited(loop, [&one, &aside] { return one.left()->where() == aside; }));
-    ought(commanded(one, 7) != nullptr);
+    ought(library_item(one, LibraryItem::history) != nullptr);
 
-    commanded(one, 7)->pick();
+    library_item(one, LibraryItem::history)->pick();
     settled(loop, 40);
     ought(one.modals()->current() == nullptr);
 
@@ -1473,7 +1422,7 @@ TRIAL("History: without entries a message, outside a library nothing") {
 
     ought(awaited(loop, [&one, &where] { return one.left()->where() == where; }));
 
-    commanded(one, 7)->pick();
+    library_item(one, LibraryItem::history)->pick();
 
     ought(said_in(loop, one, "No history yet."));
 }

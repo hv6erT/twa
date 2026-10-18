@@ -58,4 +58,6 @@ private:
 
 [[nodiscard]] std::string stamped(std::chrono::sys_seconds when, std::chrono::sys_seconds now);
 
+[[nodiscard]] std::string dated(std::chrono::sys_seconds when);
+
 }

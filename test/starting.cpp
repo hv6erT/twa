@@ -37,6 +37,7 @@
 #include "twa/session.hpp"
 #include "twa/settings.hpp"
 
+#include "librarymenu.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -884,7 +885,7 @@ TRIAL("Screen: an entry while waiting wins over the remembered place") {
 }
 
 // Commands that would take an empty path for the program's current folder return at once on This
-// computer, also from the menu, where the key bar does not disable them. Library settings take the
+// computer, also from the menu, where the key bar does not disable them. New library... takes the
 // place under the cursor, and This computer from a side's menu gives that side the focus.
 TRIAL("Screen: the menu on This computer, what returns and what takes the place under the cursor") {
     talcite::Loop loop;
@@ -926,8 +927,8 @@ TRIAL("Screen: the menu on This computer, what returns and what takes the place 
 
     ought(one.modals()->current() == nullptr);
 
-    // Library settings, for the place under the cursor.
-    talcite::ui::MenuItem* library = item(2, "Library settings...");
+    // New library..., from the Library submenu of the Right menu, for the place under the cursor.
+    talcite::ui::MenuItem* library = library_item(one, LibraryItem::found, 1);
 
     ought(library != nullptr);
 
@@ -1262,7 +1263,7 @@ TRIAL("Program: each panel's sort order comes back from the state, and a change 
     ought(!one.right()->sort().reverse);
 
     // Sort order from the Right menu, Reverse ticked: the right panel alone changes.
-    auto* sorting = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[7].get());
+    auto* sorting = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[9].get());
 
     ought(sorting != nullptr);
 

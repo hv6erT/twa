@@ -19,6 +19,7 @@
 #include "talcite/select.hpp"
 #include "talcite/tick.hpp"
 #include "twa/codecs.hpp"
+#include "twa/foundingdialog.hpp"
 #include "twa/history.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/plan.hpp"
@@ -336,10 +337,10 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
     settled(loop);
 }
 
-// A folder that twa founds as a library on its own offers its layout in the plan's first row only
-// until its first plan is carried out; carried out without the plan window, after the question, it
-// is settled as well, and Show gives the rest without that row.
-TRIAL("Certain items alone: a library founded on the way is settled by the run without the window") {
+// Alt+T in a folder that is no library opens the New library window; Create founds the library with
+// the tidying mode the options give new libraries, written into its description, and the tidying up
+// goes on in that mode: the question, Carry out without the plan window, and Show gives the rest.
+TRIAL("Certain items alone: a library founded by Alt+T takes the mode from the options and goes on in it") {
     talcite::Loop loop;
 
     twa::Settings settings;
@@ -358,12 +359,19 @@ TRIAL("Certain items alone: a library founded on the way is settled by the run w
     one.visit(one.left(), root);
 
     ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty(); }));
-    ought(tidied(loop, one) == Outcome::asked);
+
+    (void)one.render({{0, 0}, {140, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
+    ought(clicked(*one.modals()->current(), "Create"));
+    ought(told(loop, one, question));
+    ought(described(root).find("\"certain\"") != std::string::npos);
+
     ought(clicked(*one.modals()->current(), "Carry out"));
     ought(told(loop, one, "Tidied up 1 of 1 item."));
     ought(clicked(*one.modals()->current(), "Show"));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
-    ought(!anywhere(one.render({{0, 0}, {140, 30}}), "New library"));
 
     one.modals()->close();
     settled(loop);
@@ -524,33 +532,35 @@ TRIAL("Certain items alone: the library's exception wins over the general settin
 }
 
 // The library window: the choice of tidying up and the "Ask before tidying up without the plan"
-// box, the inverse of the consent. A new library: as in the options and with the question.
+// box, the inverse of the consent. A description written before the mode was copied in at founding
+// shows the mode new libraries start with, and the question.
 TRIAL("Certain items alone: the library window shows and changes the exception and the consent") {
     const stdfs::path root = nooked("twa-pewne-okno");
 
-    twa::ui::LibraryDialog fresh{root, Inspection{}, std::nullopt};
+    Library defaults{root};
 
-    ought(!fresh.value().tidy.has_value());
-    ought(!fresh.value().trusted);
-    ought(nth<talcite::ui::Tick>(fresh, 1)->ticked());
+    defaults.tidy = Tidy::plan;
+    defaults.trash_days = 30;
 
-    twa::ui::LibraryDialog known{root, Inspection{}, Library{root, Layout::jellyfin, Realm::film, true, Tidy::certain, true}};
+    twa::ui::LibraryDialog older{Library{root, Layout::jellyfin, Realm::film, true}, Den{}, Hoard{}, defaults};
+
+    ought(older.value().tidy == std::optional{Tidy::plan});
+    ought(!older.value().trusted);
+    ought(nth<talcite::ui::Tick>(older, 1)->ticked());
+
+    twa::ui::LibraryDialog known{Library{root, Layout::jellyfin, Realm::film, true, Tidy::certain, true}, Den{}, Hoard{}, defaults};
 
     ought(known.value().tidy == std::optional{Tidy::certain});
     ought(known.value().trusted);
     ought(!nth<talcite::ui::Tick>(known, 1)->ticked());
 
     nth<talcite::ui::Tick>(known, 1)->ticked(true);
-    nth<talcite::ui::Select>(known, 2)->value("Always with the plan");
+    nth<talcite::ui::Select>(known, 1)->value("Always with the plan");
 
     ought(known.value().tidy == std::optional{Tidy::plan});
     ought(!known.value().trusted);
 
-    nth<talcite::ui::Select>(known, 2)->value("As in the options");
-
-    ought(!known.value().tidy.has_value());
-
-    twa::ui::LibraryDialog asking_one{root, Inspection{}, Library{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false}};
+    twa::ui::LibraryDialog asking_one{Library{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false}, Den{}, Hoard{}, defaults};
 
     ought(nth<talcite::ui::Tick>(asking_one, 1)->ticked());
     ought(!asking_one.value().trusted);

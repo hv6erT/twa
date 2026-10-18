@@ -694,43 +694,6 @@ TRIAL("Plan window: undo shows where things go back and ticks only what is ready
     ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) != nullptr);
 }
 
-// A library founded just now by twa shows its layout under the list, and another layout taken is
-// announced for the caller to found the library anew.
-TRIAL("Plan window: a new library offers its layout under the list") {
-    talcite::Loop loop;
-
-    Stage stage{by_hand({item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain)})};
-
-    ought(!anywhere(stage.seen(), "Layout of the new library:"));
-
-    stage.window->founded();
-
-    ought(anywhere(stage.seen(), "Layout of the new library:"));
-
-    std::optional<Layout> announced;
-
-    stage.window->keep(stage.window->on<twa::ui::LaidEvent>([&announced](twa::ui::LaidEvent& what) {
-        announced = what.layout();
-
-        return true;
-    }));
-
-    std::vector<talcite::ui::Select*> selects;
-
-    gathered(*stage.window, selects);
-
-    ought(selects.size() == 1);
-
-    if (selects.size() != 1) return;
-
-    // The layouts stand in the window's order: Plex, Jellyfin, Emby; the arrow right takes Emby.
-    selects.front()->focus();
-
-    ought(pressed(stage, talcite::ui::Code::right));
-
-    same(announced, std::optional{Layout::emby});
-}
-
 // Every row carries the mark of how it stands, the same as the panel's lens shows: a guess waits (?),
 // a source proposes (*), an approved item moves (+), a clash is blocked (!). The headings start where
 // the names do. The name and the words share the room two to three, so long words keep more of

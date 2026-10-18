@@ -16,7 +16,7 @@
 
 namespace twa::ui {
 
-// What an item of a library is, entered by hand: the window behind Command → Recognize as... in
+// What an item of a library is, entered by hand: the window behind Library → Recognize as... in
 // the panels. It asks only for the identity, which the whole card of Describe it by hand… in the
 // plan window (`CardDialog`) holds too: the title, the kind (a film or a series) in a film library
 // or the artist in a music one, where the item is an album, and the year. The window does not plan.

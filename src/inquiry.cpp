@@ -944,9 +944,16 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
         for (std::optional<Answer>& one : run->answers)
             if (one) answers.push_back(std::move(*one));
 
-        Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), &answers]() mutable { return applied(std::move(plan), answers); });
+        // The job owns the answers and gives them back with the plan: a matching cancelled while
+        // the job runs resumes and ends its frame at once, and a reference into the frame would
+        // then be read by the job after the frame is gone.
+        auto [made, kept] = co_await talcite::run(talcite::io(), [plan = std::move(plan), answers = std::move(answers)]() mutable {
+            Plan done = applied(std::move(plan), answers);
 
-        co_await remembered(made, ready.memory, std::move(answers));
+            return std::pair<Plan, std::vector<Answer>>{std::move(done), std::move(answers)};
+        });
+
+        co_await remembered(made, ready.memory, std::move(kept));
 
         co_return co_await aired(std::move(made), search, codec, tally);
     } catch (const talcite::Cancelled&) {

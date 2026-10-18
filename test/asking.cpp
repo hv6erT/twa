@@ -14,6 +14,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -444,6 +445,16 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
+// A film library in a fresh folder, as the New library window founds it: Alt+T in a folder that is
+// no library opens that window first, and the tidying up comes after.
+stdfs::path library_at(std::string_view name) {
+    const stdfs::path root = nooked(name);
+
+    founded(Library{root}, twa::codecs::json()).get();
+
+    return root;
+}
+
 // What tidying up a folder with Alt+T showed: whether the plan window came and settled, and whether
 // it asked the sources on the way.
 struct Tidied {
@@ -684,7 +695,7 @@ TRIAL("Tidy up: the window asks in the background, and Abort leaves the items un
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-przerwa");
+    const stdfs::path where = library_at("twa-pytanie-przerwa");
 
     for (const char* name : {"heat.mkv", "zodiac.mkv", "solaris.mkv", "ronin.mkv", "tron.mkv"}) std::ofstream{where / name} << "wideo";
 
@@ -739,7 +750,7 @@ TRIAL("Tidy up: a source that breaks down leaves its item unasked") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-awaria");
+    const stdfs::path where = library_at("twa-pytanie-awaria");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -770,7 +781,7 @@ TRIAL("Tidy up: after the answer the plan names the candidate") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-odpowiedz");
+    const stdfs::path where = library_at("twa-pytanie-odpowiedz");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -806,7 +817,7 @@ TRIAL("Tidy up: the language, fallback and number of results come from the curre
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-ustawienia");
+    const stdfs::path where = library_at("twa-pytanie-ustawienia");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -856,7 +867,7 @@ TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-klucz");
+    const stdfs::path where = library_at("twa-pytanie-klucz");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -910,7 +921,7 @@ TRIAL("Tidy up: without sources or without unapproved items nothing is asked") {
 
     talcite::Loop loop;
 
-    const stdfs::path lone = nooked("twa-pytanie-bez-zrodel");
+    const stdfs::path lone = library_at("twa-pytanie-bez-zrodel");
 
     std::ofstream{lone / "heat.mkv"} << "wideo";
 
@@ -930,7 +941,7 @@ TRIAL("Tidy up: without sources or without unapproved items nothing is asked") {
         one.modals()->close();
     }
 
-    const stdfs::path sure = nooked("twa-pytanie-pewne");
+    const stdfs::path sure = library_at("twa-pytanie-pewne");
 
     std::ofstream{sure / "Alien (1979).mkv"} << "wideo";
     std::ofstream{sure / "Alien (1979).nfo"} << "<movie><title>Alien</title><uniqueid type=\"tmdb\">348</uniqueid></movie>";
@@ -961,7 +972,7 @@ TRIAL("Tidy up: only the sources from the settings are asked, and an empty list 
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-wybor-zrodel");
+    const stdfs::path where = library_at("twa-pytanie-wybor-zrodel");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -1005,7 +1016,7 @@ TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it 
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-fokus");
+    const stdfs::path where = library_at("twa-pytanie-fokus");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -1043,7 +1054,7 @@ TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-pytanie-dwa-razy");
+    const stdfs::path where = library_at("twa-pytanie-dwa-razy");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -1096,7 +1107,7 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
     talcite::Loop loop;
 
     const auto run = [&settings, &loop](const std::string& name, bool silent, bool posters, bool pictured = false) {
-        const stdfs::path where = nooked(name);
+        const stdfs::path where = library_at(name);
 
         std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -1202,7 +1213,7 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-l7-ekran-przerwij");
+    const stdfs::path where = library_at("twa-l7-ekran-przerwij");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 
@@ -1253,7 +1264,7 @@ TRIAL("Tidy up: the run and its result stay in the plan window") {
 
     talcite::Loop loop;
 
-    const stdfs::path where = nooked("twa-l7-ekran-wynik");
+    const stdfs::path where = library_at("twa-l7-ekran-wynik");
 
     std::ofstream{where / "heat.mkv"} << "wideo";
 

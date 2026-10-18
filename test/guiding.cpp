@@ -519,7 +519,7 @@ TRIAL("Help: the section on the old Windows console says what to do about the ra
 
     std::vector<std::string> said;
 
-    for (int page = 0; page < 20; ++page) {
+    for (int page = 0; page < 30; ++page) {
         const std::vector<std::string> rows = whole(one.render({{0, 0}, {80, 24}}));
 
         said.insert(said.end(), rows.begin(), rows.end());

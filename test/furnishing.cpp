@@ -20,9 +20,13 @@
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "talcite/modals.hpp"
+#include "talcite/root.hpp"
 #include "talcite/seam.hpp"
+#include "talcite/select.hpp"
 #include "talcite/tick.hpp"
 #include "twa/codecs.hpp"
+#include "twa/foundingdialog.hpp"
 #include "twa/history.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/nfo.hpp"
@@ -1005,14 +1009,23 @@ talcite::ui::Tick* ticked(talcite::ui::Node& under) {
     return nullptr;
 }
 
+// Every list of choices in the tree, depth first.
+void selects(talcite::ui::Node& under, std::vector<talcite::ui::Select*>& into) {
+    if (auto* one = dynamic_cast<talcite::ui::Select*>(&under)) into.push_back(one);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) selects(*under.children()[at], into);
 }
 
-// The library window has the box "Write NFO from source descriptions": a new library starts with it
-// ticked, an existing one with what its description says; the window's value carries it on.
-TRIAL("Library: the window shows and returns described") {
-    const stdfs::path root = nooked("twa-l7-okno-biblioteki");
+}
 
-    twa::ui::LibraryDialog fresh{root, Inspection{}, std::nullopt};
+// Both library windows have the box "Write NFO from source descriptions". The New library window
+// ticks it unless the folder is played by Plex, which does not read NFO files; the Library settings
+// window shows what the description says. The windows' values carry it on.
+TRIAL("Library: the windows show and return described") {
+    const stdfs::path root = nooked("twa-l7-okno-biblioteki");
+    const Library start{root};
+
+    twa::ui::FoundingDialog fresh{Inspection{}, Den{}, Hoard{}, start};
 
     talcite::ui::Tick* one = ticked(fresh);
 
@@ -1021,7 +1034,16 @@ TRIAL("Library: the window shows and returns described") {
     ought(one->ticked());
     ought(fresh.value().described);
 
-    twa::ui::LibraryDialog known{root, Inspection{}, film(root, false)};
+    Inspection plexed;
+
+    plexed.layout = Layout::plex;
+
+    twa::ui::FoundingDialog served{plexed, Den{}, Hoard{}, start};
+
+    ought(!ticked(served)->ticked());
+    ought(!served.value().described);
+
+    twa::ui::LibraryDialog known{film(root, false), Den{}, Hoard{}, start};
 
     talcite::ui::Tick* other = ticked(known);
 
@@ -1031,4 +1053,71 @@ TRIAL("Library: the window shows and returns described") {
     other->pick();
 
     ought(known.value().described);
+}
+
+// In the New library window the NFO tick follows the program until the person touches it: Plex does
+// not read NFO files, the others do. Once touched it stays as the person left it, and the value
+// carries the realm, the program and the tick. The programs stand in the order Plex, Jellyfin,
+// Emby, Kodi, No server, and the arrows move along them.
+TRIAL("Library: the NFO tick follows the program until touched") {
+    const Library start{nooked("twa-l7-okno-nfo")};
+
+    const auto window = std::make_shared<twa::ui::FoundingDialog>(Inspection{}, Den{}, Hoard{}, start);
+
+    talcite::ui::Root screen;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    screen.children().add(modals);
+    (void)screen.render({{0, 0}, {100, 40}});
+    modals->open(window);
+    (void)screen.render({{0, 0}, {100, 40}});
+
+    std::vector<talcite::ui::Select*> lists;
+
+    selects(*window, lists);
+
+    talcite::ui::Tick* tick = ticked(*window);
+
+    same(lists.size(), std::size_t{2});
+    ought(tick != nullptr);
+
+    if (lists.size() != 2 || tick == nullptr) return;
+
+    const auto moved = [&screen](talcite::ui::Select& one, talcite::ui::Code way, int times) {
+        one.focus();
+
+        for (int at = 0; at < times; ++at) {
+            talcite::ui::KeyEvent key{talcite::ui::Key{way}};
+
+            (void)screen.dispatch(key);
+        }
+    };
+
+    ought(tick->ticked());
+
+    moved(*lists[1], talcite::ui::Code::left, 4);
+
+    same(lists[1]->value(), std::string{"Plex"});
+    ought(!tick->ticked());
+
+    moved(*lists[1], talcite::ui::Code::right, 3);
+
+    same(lists[1]->value(), std::string{"Kodi"});
+    ought(tick->ticked());
+
+    tick->pick();
+    moved(*lists[1], talcite::ui::Code::left, 2);
+
+    same(lists[1]->value(), std::string{"Jellyfin"});
+    ought(!tick->ticked());
+
+    moved(*lists[0], talcite::ui::Code::right, 1);
+
+    const Library made = window->value();
+
+    same(made.realm, Realm::music);
+    same(made.layout, Layout::jellyfin);
+    ought(!made.described);
+    ought(!window->changed());
 }

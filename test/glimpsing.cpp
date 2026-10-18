@@ -620,8 +620,8 @@ TRIAL("View: from the side menu, and the panel under the view waits with its fol
     ought(stood(loop, *one.left(), base));
     ought(awaited(loop, [&one, &base] { return one.right()->where() == base / "kat"; }));
 
-    auto* quick = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[0]->children()[1].get());
-    auto* listing = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[0]->children()[0].get());
+    auto* quick = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[0]->children()[3].get());
+    auto* listing = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[0]->children()[2].get());
 
     ought(quick != nullptr && listing != nullptr);
 

@@ -40,6 +40,8 @@ struct Place {
 
 [[nodiscard]] bool within(const std::filesystem::path& inner, const std::filesystem::path& outer);
 
+[[nodiscard]] bool same(const std::filesystem::path& left, const std::filesystem::path& right);
+
 [[nodiscard]] std::string refusal(talcite::fs::Refused why, const talcite::fs::Share& one, const std::string& told);
 
 }

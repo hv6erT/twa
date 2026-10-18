@@ -32,38 +32,6 @@
       "text": "Uživatelská nabídka",
       "key": "b"
     },
-    "initialize": {
-      "text": "Nastavení knihovny...",
-      "key": "N"
-    },
-    "card": {
-      "text": "Karta...",
-      "key": "K",
-      "shortcut": "Alt+A"
-    },
-    "recognize": {
-      "text": "Rozpoznat jako...",
-      "key": "a"
-    },
-    "tidy": {
-      "text": "Uspořádat...",
-      "key": "U",
-      "shortcut": "Alt+U"
-    },
-    "undo": {
-      "text": "Zpět",
-      "key": "Z",
-      "shortcut": "Ctrl+Z"
-    },
-    "redo": {
-      "text": "Znovu",
-      "key": "o",
-      "shortcut": "Ctrl+Y"
-    },
-    "history": {
-      "text": "Historie knihovny...",
-      "key": "H"
-    },
     "mail": {
       "text": "Schránky...",
       "key": "r"
@@ -87,6 +55,48 @@
     "screens": {
       "text": "Seznam obrazovek",
       "key": "S"
+    }
+  },
+  "librarymenu": {
+    "found": {
+      "text": "Nová knihovna...",
+      "key": "v"
+    },
+    "initialize": {
+      "text": "Nastavení knihovny...",
+      "key": "N"
+    },
+    "history": {
+      "text": "Historie knihovny...",
+      "key": "H"
+    },
+    "tidy": {
+      "text": "Uspořádat...",
+      "key": "U",
+      "shortcut": "Alt+U"
+    },
+    "recognize": {
+      "text": "Rozpoznat jako...",
+      "key": "a"
+    },
+    "card": {
+      "text": "Karta...",
+      "key": "K",
+      "shortcut": "Alt+A"
+    },
+    "undo": {
+      "text": "Zpět",
+      "key": "Z",
+      "shortcut": "Ctrl+Z"
+    },
+    "redo": {
+      "text": "Znovu",
+      "key": "o",
+      "shortcut": "Ctrl+Y"
+    },
+    "remove": {
+      "text": "Odebrat knihovnu...",
+      "key": "d"
     }
   },
   "options": {
@@ -213,7 +223,7 @@
     },
     "encoding": {
       "text": "Kódování…",
-      "key": "K"
+      "key": "d"
     },
     "ftp": {
       "text": "FTP spojení…",
@@ -251,6 +261,10 @@
       "one": "Vypadá to na filmy: {} položka.  {} — uspořádat",
       "few": "Vypadá to na filmy: {} položky.  {} — uspořádat",
       "other": "Vypadá to na filmy: {} položek.  {} — uspořádat"
+    },
+    "library": {
+      "text": "Knihovna",
+      "key": "K"
     }
   },
   "legend": {
@@ -855,6 +869,8 @@
     "destination": "Přechod na cestu, i na sdílenou síťovou složku",
     "sources": "Zdroje metadat",
     "sourced": "  Uspořádání se ptá TMDB (The Movie Database) na položky, jejichž\n  název na disku neřekne vše, a navrhuje původní název s rokem.\n  Odpovědi si pamatuje ve složce .twa knihovny, takže na tytéž\n  soubory se ptá jen jednou.\n\n  TMDB vyžaduje klíč. Klíč je zdarma: založte si účet\n  na themoviedb.org a v nastavení účtu, v části API\n  (themoviedb.org/settings/api), požádejte o klíč. Klíč API (v3)\n  nebo přístupový token pro čtení zadejte v Nastavení → Klíče. Bez\n  klíče zná plán jen názvy z disku.\n\n  Na seriály se uspořádání ptá i služby TVmaze, která klíč\n  nevyžaduje — bez klíče TMDB si filmy ponechají názvy z disku,\n  ale seriály přesto dostanou roky a názvy dílů. Názvy dílů\n  na disku jsou v původním jazyce seriálu, stejně jako názvy filmů.\n\n  Bez klíče TMDB se uspořádání na filmy ptá služby Wikidata, která\n  klíč také nevyžaduje; s klíčem Wikidata doplní, co v TMDB chybí.\n\n  Na anime se uspořádání ptá také AniList, který klíč nevyžaduje.\n\n  IMDb odpovídá z místní databáze v tomto počítači: Nastavení → Metadata → Místní databáze ji stáhne (asi 0,7 GB, pro osobní a nekomerční použití) a obnoví; bez databáze IMDb nic nenajde. IMDb stojí na konci seznamu zdrojů filmů, takže se ho program ptá, jen když zdroje před ním nedaly jistou odpověď.\n\n  Kterých zdrojů se ptát a v jakém pořadí, určuje Nastavení →\n  Metadata. Odpovědi o tomtéž filmu z několika zdrojů se stanou\n  jedním kandidátem. Prázdný seznam znamená, že se program\n  neptá nikoho.\n\n  Jisté položky mohou projít bez okna plánu: Nastavení → Knihovny →\n  Uspořádání, nebo zvlášť v nastavení knihovny. Zbytek čeká\n  na tlačítko Zobrazit ve zprávě po uspořádání.\n\n  Karta alba se ptá MusicBrainz — podle názvu a interpreta nebo podle\n  čísla ze štítků souborů. Obaly dává Cover Art Archive, žánry z\n  MusicBrainz také přes ListenBrainz a Wikidata s Wikipedií doplňují\n  alba i filmy o to, co jinde chybí. Žádný z nich nepotřebuje klíč.\n  Odkud nápověda pochází, říká „Zdroje:“ u ní.\n\n  Uspořádání hudební knihovny se ptá stejných zdrojů jako karta alba.\n  Album jde pod Interpret/Album (rok), jeho skladby pod „NN - Název“.\n  Pod Plexem jdou skladby z disků (CD1, Disc 2) do složky alba\n  s číslem disku před číslem skladby; jiné servery čtou disky\n  z podsložek, takže ty zůstávají. Obal se uloží jako folder.jpg\n  a popis do album.nfo.\n\n  Data seriálů z TVmaze (CC BY-SA). https://www.tvmaze.com\n  Data anime z AniList. https://anilist.co\n  Data filmů, seriálů a alb z Wikidata (CC0). https://www.wikidata.org\n  Hudební data z MusicBrainz (CC0, žánry CC BY-NC-SA).\n  https://musicbrainz.org\n  Obaly z Cover Art Archive. https://coverartarchive.org\n  Žánry z MusicBrainz přes ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Shrnutí z Wikipedie (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
+    "libraries": "Knihovny",
+    "shelved": "  Knihovna je složka se skrytou složkou .twa uvnitř: popisem\n  knihovny, historií jejích změn, košem a pamětí přiřazení. V\n  nastavení o knihovně nic není, takže cestuje se svým diskem na\n  jiný počítač.\n\n  Vlevo nebo Vpravo → Knihovna → Nová knihovna... ji založí ve\n  složce toho panelu; Uspořádat... v obyčejné složce otevře totéž\n  okno. Okno se ptá, co složka obsahuje a jaký program ji přehrává\n  (Jellyfin, Plex, Emby, Kodi nebo žádný): názvy, které twa dává, se\n  řídí pravidly toho programu, a okno ukazuje, jak budou vypadat.\n  Vaše soubory zůstanou, jak jsou, dokud je neuspořádáte.\n\n  Nastavení knihovny... mění program, pro který je knihovna\n  uspořádána, způsob uspořádání, dobu v koši a soubory NFO jen této\n  knihovny. Nová knihovna začíná s tím, co říkají Volby → Knihovny;\n  pozdější změna tam nezmění žádnou existující knihovnu.\n\n  Odebrat knihovnu... ji buď zapomene a ponechá .twa s historií a\n  košem, takže Nová knihovna... ve stejné složce je vrátí, nebo\n  smaže část knihovny v .twa natrvalo i se soubory v koši. Vaše\n  mediální soubory, soubory NFO a obrázky zůstanou v obou případech.",
     "mailbox": "Schránky",
     "mailed": "  Schránka spojuje dvě složky: tu, ve které stojíš (zde), a jinou\n  (tam). Příkaz → Schránky... je ukáže a založí nové.\n\n  Odchozí nese odsud tam, příchozí odtamtud sem, oboustranná oběma\n  směry. Smazání jde do koše strany, ke které dojde, a každá\n  synchronizace je záznam v historii — dá se vrátit. Obyčejná složka\n  drží historii a koš ve vlastní složce .twa.\n\n  Když vstoupíš do schránky nebo do ní něco vložíš přes twa, schránka\n  zjistí, co čeká, a zeptá se. Okno ukazuje obě strany: nové,\n  změněné, smazané, konflikty a spustitelné soubory. Nové a změněné\n  jsou zaškrtnuté; smazání, konflikty a spustitelné soubory\n  zaškrtáváš sám. Teď ne nechá vše, jak je — titulek panelu říká,\n  kolik čeká, a Synchronizovat teď v seznamu se zeptá znovu.\n\n  Režimy: sama přenese nové a změněné soubory bez ptaní (nikdy\n  spustitelné) a na zbytek se zeptá; ptát se ptá vždy; ručně jen\n  počítá.\n\n  Jednostranná schránka do filmové knihovny vkládá plánem, jako F5\n  do knihovny: s rozpoznáním, názvy podle rozvržení a NFO.\n",
     "chapter": {
@@ -871,7 +887,7 @@
     "whole": "Označení či odznačení celého oddílu",
     "leap": "Další či předchozí oddíl",
     "shut": "Zavření beze změn",
-    "planned": "  Okno se otevře hned a ptá se zdrojů na pozadí, nejvýš na čtyři položky naráz; co čeká, říká to, Přerušit nechá zbytek nedotázaný a Zeptat se znovu se na něj zeptá později. Nic se nestane jistým bez schválení: zdroj a název souboru jen navrhují. Provedení běží ve stejném okně: pruh ukazuje průběh, Přerušit nebo Esc zastaví po aktuální položce a na konci okno řekne výsledek a nabídne Vrátit záznam.\n\n  Seznam má oddíly. Ke schválení: vše, co ještě není schválené, neoznačené; řádek ukazuje, čím má položka být a jak to stojí — z názvu souboru, neověřeno; kandidát zdroje s dotazem, který padl; nedotázáno, přerušeno; cíl obsazen. Mezerník schválí to, co ukazuje řádek, klik na značku udělá totéž; Enter rozhodne jinak. K přesunu: schválené dříve, ale ne tam, kam patří podle rozvržení, označené. Uspořádané a schválené: jen počet, pokud není označeno Zobrazit uspořádané; odznačená taková položka ztratí schválení a vrátí se k rozhodnutí. Schválení jde za souborem, ne za názvem: twa pozná soubor podle velikosti a konců obsahu, takže soubor přesunutý mimo twa je zachová a změněný se vrátí.\n\n  Každý řádek má před názvem značku, stejnou, jakou ukazují panely v kořeni knihovny: ✓ uspořádané a schválené, ● schválené a půjde na své místo, ◇ navržené zdrojem, ? čeká na rozhodnutí (odhad z názvu, výběr z kandidátů, kopie, jiná verze, pochybnost), ! cíl obsazen, · neznámé, … počítá se; terminál bez Unicode ukazuje = + * ? ! . ~. V kořeni knihovny řádek stavu pod panelem říká, o co se značka opírá, co s tím udělá Uspořádat a kam by položka šla.\n\n  → na položce pod ní rozbalí její soubory, jako v okně historie: co kam jde, (nový) u toho, co přibude, (do koše) u toho, co zmizí; ← je sbalí a Ctrl+→ a Ctrl+← to udělají pro celý oddíl. Na řádku souboru ukáže panel obě cesty celé a mezerník i Enter působí na celou položku. Dokud se položka počítá, její soubory ustoupí jedinému řádku.\n\n  Enter otevře kandidáty zdrojů s hledáním jiného názvu a pod nimi nabídky okna: Popsat ručně… (celá karta, zapsaná do NFO při provedení plánu), Ponechat odhad (NFO dostane název a rok), Tento soubor nechat být (zůstane na místě a nevrátí se), Zeptat se zdrojů znovu a u uspořádané položky Zrušit schválení. Kopie jiného filmu se zeptá, zda půjde do koše; jiná verze filmu, který knihovna má, se zeptá, zda přijde vedle staré, na její místo, nebo se přeskočí. Esc zavře okno; po rozhodnutí se nejdřív zeptá.\n\n  V panelech Příkaz → Rozpoznat jako... rozhodne o položce pod kurzorem: okno plánu pak ukáže jen tu jednu položku, rozhodnutou. Knihovna, kterou program právě založil, ukazuje pod seznamem své rozvržení; jiné rozvržení začne uspořádání znovu.\n\n  Vkládání do knihovny funguje stejně: co není schváleno, čeká neoznačené a zůstane mimo knihovnu; mezerník schválí to, co ukazuje řádek, a položka přijde na své místo podle rozvržení. Co zdroje rozpoznaly s vysokou jistotou, přijde už označené, jako by byl stisknut mezerník; po odznačení také zůstane mimo knihovnu. Enter rozhodne jinak, také když má položka vejít pod vlastním názvem, bez schválení, a uspořádání se na ni má zeptat později (Vnést tak, jak je). Už v knihovně: tentýž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje. Jiná verze: čeká na odpověď jako při uspořádání. Složka, která není jedním filmem, ale má ve svých složkách filmy nebo seriály, v libovolné hloubce, dá každý z nich jako samostatnou položku pod svým řádkem: →, Enter nebo klik na název ji rozbalí, mezerník nebo klik na značku označí vše, co obsahuje. Složky po cestě a zbytek toho, co v nich leží, zůstanou; po přesunu zmizí složka, která obsahovala filmy nebo hudbu a zůstala prázdná. Hudba stejně, s alby a samostatnými skladbami.",
+    "planned": "  Okno se otevře hned a ptá se zdrojů na pozadí, nejvýš na čtyři položky naráz; co čeká, říká to, Přerušit nechá zbytek nedotázaný a Zeptat se znovu se na něj zeptá později. Nic se nestane jistým bez schválení: zdroj a název souboru jen navrhují. Provedení běží ve stejném okně: pruh ukazuje průběh, Přerušit nebo Esc zastaví po aktuální položce a na konci okno řekne výsledek a nabídne Vrátit záznam.\n\n  Seznam má oddíly. Ke schválení: vše, co ještě není schválené, neoznačené; řádek ukazuje, čím má položka být a jak to stojí — z názvu souboru, neověřeno; kandidát zdroje s dotazem, který padl; nedotázáno, přerušeno; cíl obsazen. Mezerník schválí to, co ukazuje řádek, klik na značku udělá totéž; Enter rozhodne jinak. K přesunu: schválené dříve, ale ne tam, kam patří podle rozvržení, označené. Uspořádané a schválené: jen počet, pokud není označeno Zobrazit uspořádané; odznačená taková položka ztratí schválení a vrátí se k rozhodnutí. Schválení jde za souborem, ne za názvem: twa pozná soubor podle velikosti a konců obsahu, takže soubor přesunutý mimo twa je zachová a změněný se vrátí.\n\n  Každý řádek má před názvem značku, stejnou, jakou ukazují panely v kořeni knihovny: ✓ uspořádané a schválené, ● schválené a půjde na své místo, ◇ navržené zdrojem, ? čeká na rozhodnutí (odhad z názvu, výběr z kandidátů, kopie, jiná verze, pochybnost), ! cíl obsazen, · neznámé, … počítá se; terminál bez Unicode ukazuje = + * ? ! . ~. V kořeni knihovny řádek stavu pod panelem říká, o co se značka opírá, co s tím udělá Uspořádat a kam by položka šla.\n\n  → na položce pod ní rozbalí její soubory, jako v okně historie: co kam jde, (nový) u toho, co přibude, (do koše) u toho, co zmizí; ← je sbalí a Ctrl+→ a Ctrl+← to udělají pro celý oddíl. Na řádku souboru ukáže panel obě cesty celé a mezerník i Enter působí na celou položku. Dokud se položka počítá, její soubory ustoupí jedinému řádku.\n\n  Enter otevře kandidáty zdrojů s hledáním jiného názvu a pod nimi nabídky okna: Popsat ručně… (celá karta, zapsaná do NFO při provedení plánu), Ponechat odhad (NFO dostane název a rok), Tento soubor nechat být (zůstane na místě a nevrátí se), Zeptat se zdrojů znovu a u uspořádané položky Zrušit schválení. Kopie jiného filmu se zeptá, zda půjde do koše; jiná verze filmu, který knihovna má, se zeptá, zda přijde vedle staré, na její místo, nebo se přeskočí. Esc zavře okno; po rozhodnutí se nejdřív zeptá.\n\n  V panelech Vlevo nebo Vpravo → Knihovna → Rozpoznat jako... rozhodne o položce pod kurzorem: okno plánu pak ukáže jen tu jednu položku, rozhodnutou.\n\n  Vkládání do knihovny funguje stejně: co není schváleno, čeká neoznačené a zůstane mimo knihovnu; mezerník schválí to, co ukazuje řádek, a položka přijde na své místo podle rozvržení. Co zdroje rozpoznaly s vysokou jistotou, přijde už označené, jako by byl stisknut mezerník; po odznačení také zůstane mimo knihovnu. Enter rozhodne jinak, také když má položka vejít pod vlastním názvem, bez schválení, a uspořádání se na ni má zeptat později (Vnést tak, jak je). Už v knihovně: tentýž soubor, stejný velikostí i obsahem, tam už je, takže se nic nekopíruje. Jiná verze: čeká na odpověď jako při uspořádání. Složka, která není jedním filmem, ale má ve svých složkách filmy nebo seriály, v libovolné hloubce, dá každý z nich jako samostatnou položku pod svým řádkem: →, Enter nebo klik na název ji rozbalí, mezerník nebo klik na značku označí vše, co obsahuje. Složky po cestě a zbytek toho, co v nich leží, zůstanou; po přesunu zmizí složka, která obsahovala filmy nebo hudbu a zůstala prázdná. Hudba stejně, s alby a samostatnými skladbami.",
     "candidated": "  Seznam obsahuje návrhy zdrojů a pod nimi další možnosti okna; karta vedle ukazuje návrh pod kurzorem, s plakátem a celým popisem. Podrobnosti a plakát se stahují jen pro návrh, na kterém se kurzor zastavil, po jednom; než plakát dorazí, stojí na jeho místě rámeček. Pole Hledat přijímá název (s rokem vedle) nebo odkaz: adresa TMDB, IMDb, TVmaze, Wikidata, AniList nebo MusicBrainz ukáže jen to, na co ukazuje, i ze zdroje, který seznam v Nastavení vynechává; vložení odkazu hledá hned.",
     "clashing": "  Okno se otevře, když má soubor přijít tam, kde už je jiný se stejným jménem. Nahoře stojí oba soubory vedle sebe: video s obrazem, datovým tokem, zvukovými stopami a titulky, zvukový soubor s formátem, vzorkováním, hloubkou, kanály, štítky a obalem, cokoli jiného s velikostí a datem. Strana, která v řádku vede, je zvýrazněná a označená ▲, a verdikt pod tím říká, který soubor je lepší a proč. Mají-li oba stejnou velikost, porovnají se i jejich bajty.\n  Nahradit stávající soubor nadobro smaže, jako Průzkumník Windows, a proto mimo knihovnu na něm Enter nikdy nestojí. Ponechat oba… otevře druhý krok, Přeskočit nechá oba soubory, jak jsou, a Přerušit ukončí úlohu. Doporučená volba má ▲ a řádek pod porovnáním říká, co udělá volba pod kurzorem.\n  Ve druhém kroku jsou obě jména poli: nový soubor začíná jménem, jaké by mu dal Průzkumník („Film (2).mkv“), starý si nechá svoje, pokud ho nezměníte. Řádek pod nimi jména kontroluje během psaní a Ponechat oba čeká, dokud jim nic nebrání. Zpět nebo Esc mimo pole se vrátí k volbám a zapsané si pamatuje; Esc v poli vrátí jeho návrh.\n  Následují-li další položky, řádek zbytku rozhodne spory po tomto: ptát se pokaždé, stejně, nebo nechat lepší. Lepší nahradí jen tehdy, když druhý v ničem nevede; jinak se okno zeptá. Totožné soubory se přeskakují bez ptaní, dokud je to pole zaškrtnuté; po přesunu jejich zdroje zůstanou na místě a řádek nápovědy řekne kolik. Složka na složku stejného jména se spojí, jako v Průzkumníku, a na každý spor souborů uvnitř se okno zeptá zvlášť.\n  V knihovně se stejné okno ptá na jinou verzi filmu na jeho místě. Nahradit pošle starý soubor se soubory pojmenovanými po něm do koše knihovny a Vrátit záznam ho obnoví, proto tam Enter stojí na doporučení; místo Přerušit je Co to je…, které otevře okno rozhodnutí, a Esc nechá položku bez rozhodnutí. Ponechat oba navrhne jméno se štítkem nového souboru („Heat (1995) - 2160p.mkv“); v Plexu dostane edice „{edition-…}“ a vlastní složku. Nové jméno starého souboru ho přejmenuje i s titulky a NFO, než přijde nový.\n  Album vhozené na album, které knihovna už má, se s ním spojí: přijde, co je nové, a stejné soubory se vynechají. Skladba na místě, které album už má obsazené, stejný disk a číslo, je spor i pod jinou příponou, FLAC proti MP3, a stejně tak každý jiný soubor s jinými bajty pod zabraným jménem. Okno se na ně ptá jeden po druhém a řádek zbytku rozhodne za zbytek alba: ponechat lepší nahradí horší skladbu a ostatní přeskočí. Nahradit pošle starou skladbu do koše knihovny a její text přejde na novou; Ponechat oba nechá v albu duplikát, protože žádný hudební server nezná verze skladby.",
     "take": "Výběr kandidáta",
@@ -1127,6 +1143,9 @@
       },
       "drop": "Kopírování do knihovny",
       "recognize": "Složky s filmy",
+      "fresh": {
+        "title": "Nové knihovny začínají s"
+      },
       "tidy": "Uspořádání",
       "safety": {
         "title": "Mazání a volné místo"
@@ -1170,9 +1189,8 @@
   },
   "library": {
     "title": "Nastavení knihovny",
-    "existing": "Knihovna",
-    "realm": "Oblast",
-    "layout": "Rozvržení",
+    "realm": "Co tu je",
+    "layout": "Přehrává",
     "guessed": "odhadnuto z obsahu",
     "found": {
       "one": "podle {} souboru NFO",
@@ -1180,16 +1198,69 @@
       "other": "podle {} souborů NFO"
     },
     "none": "žádné soubory NFO",
-    "stats": "složek: {}, s NFO: {}",
-    "forget": {
-      "text": "Zapomenout",
-      "key": "Z"
-    },
-    "trash": "Doba v koši (dny)",
-    "trash_hint": "prázdné: jako v nastavení",
+    "trash": "Držet v koši",
+    "trash_hint": "0: nikdy nevyprázdnit",
     "described": "Zapisovat NFO s popisem ze zdroje",
     "tidy": "Uspořádání",
-    "ask": "Ptát se před uspořádáním bez plánu"
+    "ask": "Ptát se před uspořádáním bez plánu",
+    "unserved": "Žádný server",
+    "chosen": "zvoleno vámi",
+    "restored": "jako dřív",
+    "names": "Po uspořádání budou názvy vypadat takto:",
+    "starts": "Začíná s uspořádáním „{}“ a {}; obojí změníte v nastavení knihovny.",
+    "returns": "Vrací se s uspořádáním „{}“ a {}; obojí změníte v nastavení knihovny.",
+    "days": {
+      "one": "{} dnem v koši",
+      "few": "{} dny v koši",
+      "other": "{} dny v koši"
+    },
+    "forever": "košem, který se nikdy nevyprázdní",
+    "den": "twa si zde vede skrytou složku .twa: popis, historii změn, koš a paměť přiřazení. Vaše soubory zůstanou, jak jsou, dokud je neuspořádáte.",
+    "unreadable": "Popis v .twa nelze přečíst. Založení zapíše nový a ponechá historii.",
+    "forgotten": "Je zde zapomenutá knihovna. Záznamy historie: {}. Soubory v koši: {} ({}). Vrátí se s ní.",
+    "below": "V této složce leží knihovna {}, která zůstane samostatnou knihovnou.",
+    "inside": "Tato složka leží v knihovně {}, takže vlastní knihovnu nedostane.",
+    "created": "Knihovna {} založena. {} ji uspořádá; sloupec stavu ukazuje, co by se změnilo.",
+    "new_title": "Nová knihovna",
+    "restore_title": "Obnovit knihovnu",
+    "about": {
+      "film": "Filmy a seriály: uspořádání jim dá názvy a vyhledá jejich popisy ve zdrojích.",
+      "music": "Alba a skladby: uspořádání jim dá názvy podle štítků a zdrojů.",
+      "book": "Knihy a jejich série: panel je rozpozná; jejich uspořádání zatím není."
+    },
+    "served": {
+      "plex": "Plex nečte soubory NFO: popisuje položky z vlastních zdrojů, takže twa žádné nepíše, pokud to níže nezaškrtnete.",
+      "jellyfin": "Jellyfin čte soubory NFO a plakáty vedle videa; seriály nesou roky jako rozsah.",
+      "emby": "Emby čte soubory NFO a plakáty vedle videa; seriály nesou roky jako rozsah.",
+      "kodi": "Kodi čte soubory NFO a plakáty vedle videa; seriály nesou první rok.",
+      "neutral": "Názvy bez zvyklostí jakéhokoli serveru, pro knihovnu, kterou žádný mediální server nečte."
+    },
+    "head": "{} · založena {} · {}",
+    "headless": "{} · {}",
+    "entries": {
+      "one": "{} záznam historie",
+      "few": "{} záznamy historie",
+      "other": "{} záznamů historie"
+    },
+    "unit": "dní",
+    "trashed": "v koši nyní: {} ({})",
+    "files": {
+      "one": "{} soubor",
+      "few": "{} soubory",
+      "other": "{} souborů"
+    },
+    "create": {
+      "text": "Založit",
+      "key": "Z"
+    },
+    "restore": {
+      "text": "Obnovit",
+      "key": "b"
+    },
+    "remove": {
+      "text": "Odebrat...",
+      "key": "d"
+    }
   },
   "card": {
     "title": "Karta",
@@ -1660,7 +1731,6 @@
       "text": "Zobrazit uspořádané",
       "key": "d"
     },
-    "layout": "Rozvržení nové knihovny:",
     "keys": {
       "tidy": "Mezerník schválit · Enter rozhodnout · +/- oddíl · Ctrl+↑↓ oddíly · F1 pomoc",
       "plain": "Mezerník označit · Ctrl+↑↓ oddíly · F1 nápověda"
@@ -1725,11 +1795,9 @@
   },
   "recognize": {
     "ask": "Navrhnout uspořádání",
-    "auto": "Knihovna hned",
     "menu": "Jen z nabídky"
   },
   "tidy": {
-    "settings": "Jako v nastavení",
     "plan": "Vždy s plánem",
     "certain": "Jisté bez plánu"
   },
@@ -2288,7 +2356,7 @@
     "address": "Adresa (prázdná — hledat v této síti):",
     "library": "Do knihovny:",
     "none": "(žádná filmová knihovna)",
-    "no_library": "Nejprve založte filmovou knihovnu (Příkaz → Nastavení knihovny...).",
+    "no_library": "Nejprve založte filmovou knihovnu (Vlevo nebo Vpravo → Knihovna → Nová knihovna...).",
     "bad_code": "Toto není kód z pozvánky — má tvar štítek-slovo.",
     "bad_address": "Adresa se zadává s portem, např. 203.0.113.7:50000; více — oddělené čárkou.",
     "befriend": {
@@ -2492,5 +2560,27 @@
     },
     "folderless": "Příkaz běží ve složce; zde funguje jen cd.",
     "terminal": "Obrazovka nemá terminál, kterému by příkaz předala."
+  },
+  "removal": {
+    "title": "Odebrat knihovnu",
+    "forgetting": "Zapomenout: twa přestane se složkou zacházet jako s knihovnou. .twa zůstane s historií, pamětí přiřazení a košem; Nová knihovna... v této složce vše vrátí.",
+    "deleting": "Smazat: část knihovny v .twa zmizí natrvalo: {}, paměť přiřazení, {} uchovaných verzí NFO a koš, {} ({}).",
+    "sure": {
+      "text": "Soubory z koše už nepůjde vrátit",
+      "key": "k"
+    },
+    "stays": "Vaše mediální soubory, soubory NFO a obrázky zůstanou na místě.",
+    "forget": {
+      "text": "Zapomenout",
+      "key": "Z"
+    },
+    "delete": {
+      "text": "Smazat",
+      "key": "m"
+    },
+    "running": "V této knihovně právě běží plán. Odebrat ji půjde, až skončí.",
+    "forgot": "Knihovna {} zapomenuta. Nová knihovna... v její složce ji vrátí.",
+    "erased": "Knihovna {} smazána.",
+    "failed": "Knihovna nebyla smazána celá: {}"
   }
 }

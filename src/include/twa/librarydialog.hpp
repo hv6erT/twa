@@ -1,10 +1,9 @@
 #pragma once
 
-#include <filesystem>
 #include <memory>
-#include <optional>
 
 #include "talcite/form.hpp"
+#include "twa/history.hpp"
 #include "twa/hooked.hpp"
 #include "twa/shelf.hpp"
 
@@ -12,15 +11,15 @@ namespace twa::ui {
 
 class LibraryDialog : public Hooked<talcite::ui::Form> {
 public:
-    LibraryDialog(std::filesystem::path root, shelf::Inspection guess, std::optional<shelf::Library> known);
+    LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoard hoard, shelf::Library defaults);
 
     ~LibraryDialog() override;
 
     [[nodiscard]] shelf::Library value() const;
 
-    [[nodiscard]] bool forgotten() const;
-
     [[nodiscard]] bool changed() const;
+
+    [[nodiscard]] bool removing() const;
 
 private:
     struct Held;

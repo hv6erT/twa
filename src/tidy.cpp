@@ -51,11 +51,6 @@ namespace twa::ui {
 
 namespace {
 
-// Whether two paths name the same place, compared lexically.
-bool same(const std::filesystem::path& left, const std::filesystem::path& right) {
-    return left.lexically_normal() == right.lexically_normal();
-}
-
 // Whether a path lies in a directory or is that directory.
 bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
     const std::filesystem::path relative = where.lexically_normal().lexically_relative(root.lexically_normal());
@@ -396,35 +391,6 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
     return made;
 }
 
-// A library from recognition, without a window: the film realm, the layout from the guess (neutral
-// without NFO), `.twa` on the disk, and after it a place among the libraries "This computer" knows.
-// Shared by Alt+U on a directory outside a library and by `shelf.recognize` set to auto on
-// entering. Nobody chose the layout, so the
-// library counts as new (`fresh_`) until its first plan is carried out: its plan window offers
-// the other layouts in the meantime.
-talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where, shelf::Inspection guess) {
-    const codecs::Json json = codecs::json();
-
-    const shelf::Library made{.root = where,
-                              .layout = guess.layout.value_or(shelf::Layout::neutral),
-                              .realm = guess.realm.value_or(shelf::Realm::film)};
-
-    const talcite::SharedPromise<void> written =
-        after_library_writes().then([made, json] { return shelf::founded(made, json); }).share();
-
-    library_written(written);
-
-    // Among the known libraries only after founding: a root where `.twa` failed (a read-only
-    // medium) is not remembered.
-    return written.view().here().then([this, made] {
-        known(made.root);
-
-        fresh_.insert(made.root);
-
-        return made;
-    });
-}
-
 // Tidy up for the active panel.
 void Panels::open_tidy() {
     // On "This computer" there is no library under the panel, and an empty path would look for one
@@ -434,9 +400,11 @@ void Panels::open_tidy() {
     open_tidy(active_->where());
 }
 
-// Tidy up for a folder: finds or founds the library, plans on the pool behind a waiting window with
-// the approvals the ledger keeps (`with_approvals`), and opens the plan window, which asks the
-// sources itself.
+// Tidy up for a folder: finds the library, plans on the pool behind a waiting window with the
+// approvals the ledger keeps (`with_approvals`), and opens the plan window, which asks the sources
+// itself. A folder that is no library yet is looked at first: one that holds films or music gets
+// the New library window, and after Create the tidying up starts in the new library (`founding`),
+// so a library never comes into being without the person creating it; anything else gets a message.
 void Panels::open_tidy(std::filesystem::path where) {
     const Lang& said = Lang::instance();
     const codecs::Readers readers = readers_;
@@ -459,36 +427,42 @@ void Panels::open_tidy(std::filesystem::path where) {
     tidying_.emplace(
         shelf::found(where, json)
             .here()
-            .then([this, where, xml, json](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Library>> {
-                if (on.has_value()) return talcite::ready(std::move(on));
+            .then([this, where, xml, json, readers, shut, title](std::optional<shelf::Library> on) -> talcite::Promise<void> {
+                if (on.has_value()) {
+                    if (!shelf::tidies(on->realm)) {
+                        shut();
+
+                        (void)noted(*modals_, title, Lang::instance().get("plan", "films"), nullptr);
+
+                        return talcite::ready();
+                    }
+
+                    return shelf::planned(*on, readers)
+                        .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                        .here()
+                        .then([this, shut](shelf::Plan made) {
+                            shut();
+
+                            decided(std::move(made), {}, {});
+                        });
+                }
 
                 return talcite::fs::list(where)
                     .then([where, xml](std::vector<talcite::fs::Entry>) { return shelf::inspected(where, xml); })
                     .here()
-                    .then([this, where](shelf::Inspection guess) -> talcite::Promise<std::optional<shelf::Library>> {
-                        if (!guess.realm || !shelf::tidies(*guess.realm)) return talcite::ready(std::optional<shelf::Library>{});
+                    .then([this, where, shut, title](shelf::Inspection guess) {
+                        shut();
 
-                        return established(where, guess).then([](shelf::Library made) { return std::optional{made}; });
+                        remember(where, guess);
+
+                        if (!guess.realm || !shelf::tidies(*guess.realm)) {
+                            (void)noted(*modals_, title, Lang::instance().get("plan", "films"), nullptr);
+
+                            return;
+                        }
+
+                        founding(where, std::move(guess), true);
                     });
-            })
-            .then([readers, json](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
-                if (!on.has_value() || !shelf::tidies(on->realm)) return talcite::ready(std::optional<shelf::Plan>{});
-
-                return shelf::planned(*on, readers)
-                    .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
-                    .then([](shelf::Plan made) { return std::optional{std::move(made)}; });
-            })
-            .here()
-            .then([this, shut, title](std::optional<shelf::Plan> made) {
-                shut();
-
-                if (!made.has_value()) {
-                    (void)noted(*modals_, title, Lang::instance().get("plan", "films"), nullptr);
-
-                    return;
-                }
-
-                decided(std::move(*made), {}, {});
             })
             .recover([this, shut](const std::exception& why) {
                 shut();
@@ -771,9 +745,6 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
     const shelf::Cause cause = plan.cause;
     const char* titled = cause == shelf::Cause::tidy ? "plan" : cause == shelf::Cause::drop ? "drop" : "history";
 
-    // The first plan carried out settles a library founded by twa itself, with the window or without
-    // it (`fresh_`).
-    if (cause == shelf::Cause::tidy) fresh_.erase(root);
     const std::string title = filled(said.get(titled, "title"), {talcite::fs::to_string(root.filename())});
 
     // After a drop-in the panel the person dropped from is read again without marks: after F6 what
@@ -1017,38 +988,6 @@ std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string tit
 
     dialog->stays();
 
-    // A library twa founded by itself shows its layout under the list. Another layout founds it
-    // anew and tidying up starts again with it, in that library whichever panel is active by then;
-    // a library that cannot be written says why.
-    if (tidying && fresh_.contains(dialog->plan().library.root)) {
-        dialog->founded();
-
-        dialog->keep(dialog->on<LaidEvent>([this, held](LaidEvent& what) {
-            const auto kept = held.lock();
-
-            if (!kept) return false;
-
-            const shelf::Library was = kept->plan().library;
-
-            shelf::Inspection guess;
-
-            guess.realm = was.realm;
-            guess.layout = what.layout();
-
-            kept->close();
-
-            tend(established(was.root, guess)
-                     .here()
-                     .then([this](const shelf::Library& made) { open_tidy(made.root); })
-                     .recover([this](const std::exception& why) {
-                         failed(*modals_, why.what());
-                     }),
-                 {});
-
-            return true;
-        }));
-    }
-
     dialog->keep(dialog->on<KeylessEvent>([this, held](KeylessEvent&) {
         if (const auto kept = held.lock()) kept->close();
 
@@ -1236,14 +1175,14 @@ void Panels::retraced(bool again) {
                 if (!got.library) return;
 
                 if (got.running) {
-                    (void)noted(*modals_, said.get("command", again ? "redo" : "undo", "text"),
+                    (void)noted(*modals_, said.get("librarymenu", again ? "redo" : "undo", "text"),
                                 filled(said.get("history", "running"), {std::to_string(got.entry.number)}), nullptr);
 
                     return;
                 }
 
                 if (!got.plan.has_value()) {
-                    (void)noted(*modals_, said.get("command", again ? "redo" : "undo", "text"),
+                    (void)noted(*modals_, said.get("librarymenu", again ? "redo" : "undo", "text"),
                                 said.get(again ? "redo" : "undo", "none"), nullptr);
 
                     return;
@@ -1287,7 +1226,7 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
                 if (!got.plan.has_value()) {
                     const bool again = got.entry.cause == shelf::Cause::undo;
 
-                    (void)noted(*modals_, said.get("command", again ? "redo" : "undo", "text"),
+                    (void)noted(*modals_, said.get("librarymenu", again ? "redo" : "undo", "text"),
                                 got.running ? filled(said.get("history", "running"), {std::to_string(got.entry.number)})
                                             : said.get(again ? "redo" : "undo", "none"),
                                 nullptr);

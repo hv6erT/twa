@@ -42,6 +42,7 @@
 #include "approvals.hpp"
 #include "image.hpp"
 
+#include "librarymenu.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 #include "xml.hpp"
@@ -1277,9 +1278,9 @@ bool pointed_at(twa::ui::Panels& one, const stdfs::path& where) {
     return false;
 }
 
-// Picks Recognize as... in the Command menu, the item after Card....
+// Picks Recognize as... in the Library submenu of the Left menu.
 void recognize_picked(twa::ui::Panels& one) {
-    auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[3].get());
+    talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::recognize);
 
     ought(wanted != nullptr);
 
@@ -1292,7 +1293,7 @@ void recognize_picked(twa::ui::Panels& one) {
 
 }
 
-// Command → Recognize as... in the panels says what the item under the cursor is: a small window
+// Library → Recognize as... in the panels says what the item under the cursor is: a small window
 // asks for the title, the kind and the year, refuses an empty title and a year that is not a
 // number, and the plan window then holds that one item following the entry, decided and ticked,
 // with the rest of the library left alone. Carry out takes it to its place with an NFO of what was
@@ -1398,8 +1399,8 @@ TRIAL("Recognize as: the item under the cursor follows what was entered, alone i
 // folder with one album in it stands for that album, which the window names. A folder with several
 // films names none of them, a file the plan does not place says there is nothing to recognize, an
 // identical copy says what it copies, a film's video stands for its film, and outside a library the
-// hint line says where the command works. The card of an entry at the root that is no item says how
-// to recognize it, by the names of the menu.
+// command stands dimmed in the Library submenu. The card of an entry at the root that is no item
+// says how to recognize it, by the names of the menu.
 TRIAL("Recognize as: an album with its artist, several or no items, outside a library, and the card's hint") {
     twa::Settings settings;
 
@@ -1512,7 +1513,7 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
         ought(pointed_at(one, where / "Puste"));
         ought(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
         ought(one.modals()->current() == nullptr);
-        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Puste is not recognized. Command → Recognize as... tells what it is."));
+        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Puste is not recognized. Left → Library → Recognize as... tells what it is."));
 
         // A text file is nothing the plan places.
         ought(pointed_at(one, where / "opis.txt"));
@@ -1576,9 +1577,8 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
 
         ought(pointed_at(one, where / "Alien (1979).mkv"));
 
-        recognize_picked(one);
+        talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::recognize);
 
-        ought(one.modals()->current() == nullptr);
-        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Recognize as... works on items of a film or music library."));
+        ought(wanted != nullptr && !wanted->enabled());
     }
 }
