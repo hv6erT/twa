@@ -27,7 +27,9 @@
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "talcite/term.hpp"
+#include "twa/codecs.hpp"
 #include "twa/event.hpp"
+#include "twa/history.hpp"
 #include "twa/lang.hpp"
 #include "twa/panel.hpp"
 #include "twa/panels.hpp"
@@ -253,15 +255,11 @@ TRIAL("Places: folders, volumes, shares and libraries, in order, without repeats
 
     const stdfs::path shelf = nooked("twa-start-polka");
 
-    twa::shelf::Library library;
-
-    library.root = shelf;
-
     const stdfs::path share = rooted() / "udzial";
 
     std::vector<Place> made;
 
-    same(outcome(loop, twa::places({library}, {share, share, stdfs::path{}}).then([&made](std::vector<Place> got) {
+    same(outcome(loop, twa::places({shelf}, {share, share, stdfs::path{}}).then([&made](std::vector<Place> got) {
              made = std::move(got);
          })),
          std::string{});
@@ -291,22 +289,35 @@ TRIAL("Places: folders, volumes, shares and libraries, in order, without repeats
     // The order of groups: folders, volumes, shares, libraries.
     for (std::size_t at = 1; at < made.size(); ++at) ought(made[at - 1].group <= made[at].group);
 
+    // What a library is comes with its details, from its description.
     same(made.back().group, Place::Group::library);
-    ought(made.back().realm == twa::shelf::Realm::film);
+    ought(!made.back().realm.has_value());
 }
 
-TRIAL("Places: the details of a volume and whether a library is reachable") {
+TRIAL("Places: the details of a volume, whether a library is reachable and what it is") {
     talcite::Loop loop;
 
     const stdfs::path shelf = nooked("twa-start-polka");
+    const stdfs::path bare = nooked("twa-start-polka-pusta");
+    const stdfs::path left = nooked("twa-start-polka-zapomniana");
 
     std::optional<Place> volume;
     std::optional<Place> present;
     std::optional<Place> absent;
     std::optional<Place> folder;
     std::optional<Place> file;
+    std::optional<Place> empty;
+    std::optional<Place> forgotten;
 
     std::ofstream{shelf / "plik.txt"} << "x";
+
+    twa::shelf::Library music{shelf};
+
+    music.realm = twa::shelf::Realm::music;
+
+    twa::shelf::founded(music, twa::codecs::json()).get();
+    twa::shelf::founded(twa::shelf::Library{left}, twa::codecs::json()).get();
+    twa::shelf::forgotten(left, twa::codecs::json()).get();
 
     same(outcome(loop, twa::detailed(placed(Place::Group::volume, rooted())).then([&volume](Place got) { volume = got; })),
          std::string{});
@@ -322,14 +333,25 @@ TRIAL("Places: the details of a volume and whether a library is reachable") {
              file = got;
          })),
          std::string{});
+    same(outcome(loop, twa::detailed(placed(Place::Group::library, bare)).then([&empty](Place got) { empty = got; })),
+         std::string{});
+    same(outcome(loop, twa::detailed(placed(Place::Group::library, left)).then([&forgotten](Place got) {
+             forgotten = got;
+         })),
+         std::string{});
 
     ought(volume && volume->reachable && volume->volume.has_value() && volume->volume->space.total > 0);
-    ought(present && present->reachable);
+    ought(present && present->reachable && !present->vacant && present->realm == twa::shelf::Realm::music);
     ought(absent && !absent->reachable);
     ought(folder && folder->reachable && !folder->volume.has_value());
 
     // A library whose root is a file is not a library.
     ought(file && !file->reachable);
+
+    // A root that is there but holds no library in use is vacant: the screen forgets it.
+    ought(empty && empty->reachable && empty->vacant && !empty->realm.has_value());
+    ought(forgotten && forgotten->reachable && forgotten->vacant);
+    ought(absent && !absent->vacant);
 }
 
 #ifdef _WIN32
@@ -520,6 +542,56 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 // library's row. The volume name: a /dev/... device says nothing and is not shown, a label is, a
 // network drive shows its share, and a trailing slash on the root is dropped. A volume that does not
 // answer has the color of a broken link.
+// A library whose root no longer holds one (erased, or forgotten, perhaps on another computer)
+// leaves This computer when its details say so; the cursor stays on its place, or goes to the place
+// the library lay in when it stood on the library.
+TRIAL("Panel: a vacant library leaves This computer, and the cursor goes to where it lay") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>();
+
+    top.children().add(one);
+
+    Place disk = placed(Place::Group::volume, stdfs::path{"/"});
+    Place films = placed(Place::Group::library, stdfs::path{"/dom/ala/Filmy"});
+    Place music = placed(Place::Group::library, stdfs::path{"/dom/ala/Muzyka"});
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    one->hold(std::vector<Place>{disk, films, music}, films.where);
+
+    ought(one->place() != nullptr && one->place()->where == films.where);
+
+    Place gone = films;
+
+    gone.vacant = true;
+
+    one->detailed(gone);
+
+    same(one->places().size(), std::size_t{2});
+    ought(one->place() != nullptr && one->place()->where == disk.where);
+    ought(!anywhere(top.render({{0, 0}, {40, 10}}), "/dom/ala/Filmy"));
+
+    // The cursor elsewhere stays where it was, and details of a place no longer listed change
+    // nothing.
+    one->table()->which(1);
+
+    Place quiet = music;
+
+    quiet.vacant = true;
+
+    one->detailed(gone);
+
+    same(one->places().size(), std::size_t{2});
+    ought(one->place() != nullptr && one->place()->where == music.where);
+
+    one->table()->which(0);
+    one->detailed(quiet);
+
+    same(one->places().size(), std::size_t{1});
+    ought(one->place() != nullptr && one->place()->where == disk.where);
+}
+
 TRIAL("Panel: This computer, volume names, the same path twice, the color of an unreachable one") {
     talcite::ui::Root top;
 
@@ -1021,13 +1093,17 @@ TRIAL("Program: last puts everything where it was at exit") {
 
     stdfs::create_directories(base / "a");
     stdfs::create_directories(base / "b");
+    stdfs::create_directories(base / "Filmy");
     std::ofstream{base / "a" / "plik.txt"} << "x";
+
+    twa::shelf::founded(twa::shelf::Library{base / "Filmy"}, twa::codecs::json()).get();
 
     const stdfs::path file = aside("last");
 
     stated(file, "{\"left\": {\"where\": " + quoted(base / "a") + ", \"trail\": [" + quoted(base / "b") + ", " +
                      quoted(base / "a") + "]}, \"right\": {\"where\": \"\"}, \"panels\": {\"active\": \"right\", "
-                     "\"went\": [" + quoted(base / "b") + "], \"shares\": [" + quoted(base / "udzial") + "]}}");
+                     "\"went\": [" + quoted(base / "b") + "], \"shares\": [" + quoted(base / "udzial") + "], "
+                     "\"libraries\": [" + quoted(base / "Filmy") + "]}}");
 
     twa::Settings settings{file};
 
@@ -1046,8 +1122,14 @@ TRIAL("Program: last puts everything where it was at exit") {
 
     same(one.went().size(), std::size_t{1});
 
-    // The shares from the previous time are listed on This computer.
+    // The shares and the libraries from the previous time are listed on This computer, the library
+    // with its realm once its details come.
     ought(listed(one.right()->places(), Place::Group::share, base / "udzial"));
+    ought(listed(one.right()->places(), Place::Group::library, base / "Filmy"));
+    ought(awaited(loop, [&one] {
+        return std::any_of(one.right()->places().begin(), one.right()->places().end(),
+                           [](const Place& each) { return each.group == Place::Group::library && each.realm.has_value(); });
+    }));
 
     // Alt+↑ on the left panel walks the loaded trail.
     one.left()->table()->focus();

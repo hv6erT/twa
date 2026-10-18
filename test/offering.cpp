@@ -15,6 +15,7 @@
 #include "talcite/select.hpp"
 #include "twa/acceptdialog.hpp"
 #include "twa/codecs.hpp"
+#include "twa/history.hpp"
 #include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
 #include "twa/porter.hpp"
@@ -114,10 +115,12 @@ bool soon_says(talcite::Loop& loop, twa::ui::Panels& one, const std::string& wha
     return awaited(loop, [&one, &what] { return says(one, what); });
 }
 
-// The trial's settings in its own directory, and a film library when the trial needs one.
+// The trial's settings in its own directory, and a film library when the trial needs one, with
+// the libraries the screen knows (`known`), as the session would give them.
 struct Desk {
     stdfs::path root;
     twa::Settings settings;
+    std::vector<stdfs::path> known;
 
     // Creates the trial directory and the settings file inside it.
     explicit Desk(const std::string& name)
@@ -127,7 +130,7 @@ struct Desk {
         stdfs::create_directories(root / "ustawienia", why);
     }
 
-    // Creates a film library and makes it the only one in the settings; returns its root.
+    // Founds a film library and makes it the only one the screen knows; returns its root.
     stdfs::path library() {
         const stdfs::path made = root / "Filmy";
 
@@ -135,9 +138,9 @@ struct Desk {
 
         stdfs::create_directories(made, why);
 
-        const std::vector<twa::shelf::Library> one{twa::shelf::Library{made}};
+        twa::shelf::founded(twa::shelf::Library{made}, twa::codecs::json()).get();
 
-        settings.set("libraries", twa::shelf::listed(one));
+        known = {made};
 
         return made;
     }
@@ -212,6 +215,8 @@ TRIAL("Sharing on screen: Share from the panel creates an invitation and shows t
 
     twa::ui::Panels one{desk.settings, coded()};
 
+    one.libraries(desk.known);
+
     one.sharing_at(giving.runtime(), std::nullopt);
     one.visit(one.left(), film.folder.parent_path());
 
@@ -261,6 +266,8 @@ TRIAL("Sharing on screen: the invitation dialog checks numbers and kinds") {
     Desk desk{"twa-ekran-liczby-biurko"};
 
     twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
 
     one.sharing_at(giving.runtime(), std::nullopt);
     one.visit(one.left(), film.folder.parent_path());
@@ -320,6 +327,8 @@ TRIAL("Sharing on screen: without a selection and without a daemon, a message in
 
     twa::ui::Panels one{desk.settings, coded()};
 
+    one.libraries(desk.known);
+
     const stdfs::path empty = desk.root / "pusto";
 
     std::error_code why;
@@ -363,6 +372,8 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
     Desk desk{"twa-ekran-wykaz-biurko"};
 
     twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
 
     one.sharing_at(giving.runtime(), std::nullopt);
 
@@ -450,6 +461,8 @@ TRIAL("Sharing on screen: an empty download does not go into the library") {
 
     twa::ui::Panels one{desk.settings, coded()};
 
+    one.libraries(desk.known);
+
     one.sharing_at(taker.runtime(), std::nullopt);
 
     commanded(one, U'e');
@@ -476,6 +489,8 @@ TRIAL("Sharing on screen: a code behind CGNAT warns that nobody gets in from out
     ought(opened_door(giving));
 
     twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
 
     one.sharing_at(giving.runtime(), std::nullopt);
 
@@ -514,6 +529,8 @@ TRIAL("Sharing on screen: a running download shows among the received and can be
     }));
 
     twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
 
     one.sharing_at(taker.runtime(), std::nullopt);
 
@@ -570,12 +587,16 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
 
     music.realm = twa::shelf::Realm::music;
 
-    desk.settings.set("libraries", twa::shelf::listed(std::vector<twa::shelf::Library>{music, twa::shelf::Library{first},
-                                                                                       twa::shelf::Library{library}}));
+    twa::shelf::founded(music, twa::codecs::json()).get();
+    twa::shelf::founded(twa::shelf::Library{library}, twa::codecs::json()).get();
+
+    desk.known = {series, first, library};
 
     const Taker taker{nooked("twa-ekran-przyjete-biorca"), std::nullopt};
 
     twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
 
     one.sharing_at(taker.runtime(), std::nullopt);
 
@@ -650,6 +671,8 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
     const Scanner scanner{desk.root / "skaner"};
 
     twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
 
     one.sharing_at(taker.runtime(), std::nullopt);
 

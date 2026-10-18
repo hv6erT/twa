@@ -13,6 +13,7 @@
 #include "talcite/random.hpp"
 #include "twa/box.hpp"
 
+#include "den.hpp"
 #include "keeping.hpp"
 
 // A download from an invitation: the receiving side, the core without the network. An order
@@ -314,7 +315,7 @@ std::uint64_t wanted_bytes(const Fetch& one) {
 stdfs::path fetching_in(const Fetch& one) {
     if (!one.box.empty()) return staging_in(one.library, one.box);
 
-    return one.library / ".twa" / "fetched" / talcite::fs::from_string(one.id);
+    return shelf::den_of(one.library) / "fetched" / talcite::fs::from_string(one.id);
 }
 
 // A new forest (a resume, a change at the source): a file that is the same in path, size, time and

@@ -595,9 +595,8 @@ void Panels::Menus::erasing(Panels& panels) {
 // counts from the folder of the entries, the active panel, as in F7 and in Midnight Commander: a bare
 // name under F6 renames in place, and the program's own working folder plays no part. A target in a
 // film library may turn the copy into a drop with a plan; the screen decides that (`delivered`).
-// When the other panel stands in a library known from the settings, the window says beforehand that
-// the plan comes first, so that Enter does not surprise; a library known only from its .twa folder
-// still gets the plan, without the sentence.
+// When the other panel stands in a library, the window says beforehand that the plan comes first,
+// so that Enter does not surprise.
 void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
     const std::vector<const talcite::fs::Entry*> targets = panels.active()->targets();
 
@@ -616,17 +615,13 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
         std::make_shared<Prompt>(said.get(what, "title"), phrased(what, targets), talcite::fs::to_string(other->where()));
     const std::weak_ptr<Prompt> weak = asked;
 
-    if (panels.settings_.get<std::string>("shelf", "drop") == "place") {
-        for (const shelf::Library& one : libraries(panels.settings_)) {
-            const bool outside = std::none_of(these.begin(), these.end(),
-                                              [&one](const std::filesystem::path& each) { return within(each, one.root); });
+    const std::optional<shelf::Library>& on = panels.shelves_[other == panels.right() ? 1 : 0];
 
-            if (!shelf::tidies(one.realm) || !within(other->where(), one.root) || !outside) continue;
+    if (panels.settings_.get<std::string>("shelf", "drop") == "place" && on.has_value() && shelf::tidies(on->realm)) {
+        const bool outside = std::none_of(these.begin(), these.end(),
+                                          [&on](const std::filesystem::path& each) { return within(each, on->root); });
 
-            asked->hinted(filled(said.get("drop", "ahead"), {talcite::fs::to_string(one.root.filename())}));
-
-            break;
-        }
+        if (outside) asked->hinted(filled(said.get("drop", "ahead"), {talcite::fs::to_string(on->root.filename())}));
     }
 
     const std::filesystem::path here = panels.active()->where();

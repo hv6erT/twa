@@ -76,34 +76,15 @@ Panels::Mailroom::Mailroom(Panels& panels) : panels_(panels) {
     }));
 }
 
-// The post office for the mailboxes: their state folder next to the settings file, the known
-// libraries and the JSON codec.
+// The post office for the mailboxes: their state folder next to the settings file, the JSON codec
+// and the trash period of histories outside libraries. The libraries come from the disk, for each
+// mailbox (`posted`).
 mail::Post Panels::Mailroom::post() const {
-    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json(),
-                      trash_period(panels_.settings_)};
+    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", {}, codecs::json(), trash_period(panels_.settings_)};
 }
 
-// The post office for one mailbox, with the libraries its ends lie in: found on disk
-// (`shelf::found`, as when entering a folder), on top of the list of known roots from the
-// settings. A library brought on a disk from another computer is not on that list yet, and the
-// mailbox still has to write to its history.
-talcite::Promise<mail::Post> Panels::Mailroom::posted(const mail::Mailbox& box) const {
-    const codecs::Json json = codecs::json();
-
-    return shelf::found(box.here, json).then([made = post(), there = box.there, json](std::optional<shelf::Library> near) {
-        return shelf::found(there, json).then([made, near](std::optional<shelf::Library> far) {
-            mail::Post more = made;
-
-            for (const std::optional<shelf::Library>& one : {near, far})
-                if (one && std::none_of(more.shelves.begin(), more.shelves.end(), [&one](const shelf::Library& known) {
-                        return known.root.lexically_normal() == one->root.lexically_normal();
-                    }))
-                    more.shelves.push_back(*one);
-
-            return more;
-        });
-    });
-}
+// The post office for one mailbox, with the libraries its ends lie in (`mail::shelved`).
+talcite::Promise<mail::Post> Panels::Mailroom::posted(const mail::Mailbox& box) const { return mail::shelved(post(), box); }
 
 // The mailbox with this name from the settings, or nothing when it has since been closed.
 std::optional<mail::Mailbox> Panels::Mailroom::named(const std::string& name) const {

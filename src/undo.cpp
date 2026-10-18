@@ -321,7 +321,7 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
                     // out, and only then does the old one come back to the place, now free.
                     // Otherwise the two would clash.
                     if (const auto* thrown = std::get_if<Trashed>(&step))
-                        future.moved(thrown->from, stdfs::path{".twa"} / "trash" / thrown->from);
+                        future.moved(thrown->from, den_of({}) / "trash" / thrown->from);
 
                     placement.steps.push_back(std::move(step));
                 }

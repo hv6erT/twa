@@ -87,8 +87,17 @@ struct Reckoning {
         Drawing drawing;
     };
 
+    // What the drawings were made for: another root, layout or realm makes every one of them stale.
+    struct Ground {
+        stdfs::path root;
+        Layout layout = Layout::neutral;
+        Realm realm = Realm::film;
+
+        friend bool operator==(const Ground&, const Ground&) = default;
+    };
+
     std::mutex guard;
-    std::vector<std::map<std::string, std::string>> library;
+    std::optional<Ground> library;
     std::map<stdfs::path, Kept> folders;
     std::optional<Kept> loose;
 
@@ -2345,7 +2354,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
     if (kept != nullptr) {
         held = std::unique_lock<std::mutex>{kept->guard};
 
-        if (const auto library = listed(std::span<const Library>{&on, 1}); kept->library != library) {
+        if (const Reckoning::Ground library{on.root.lexically_normal(), on.layout, on.realm}; kept->library != library) {
             kept->library = library;
             kept->folders.clear();
             kept->loose.reset();

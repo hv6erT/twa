@@ -1368,7 +1368,7 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     settled(loop);
 }
 
-// F5 towards a library known from the settings says under the field that the plan comes first, and
+// F5 towards a library says under the field that the plan comes first, and
 // Enter opens it. Towards an ordinary folder, or with the setting for plain copies, the window has
 // no such sentence.
 TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first") {
@@ -1378,8 +1378,6 @@ TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first")
 
     const Ground ground{"twa-wrzut-zapowiedz"};
     const stdfs::path plain = nooked("twa-wrzut-zapowiedz-zwykly");
-
-    twa::set_libraries(settings, {ground.on});
 
     put(ground.down, "Heat (1995).mkv", "wideo");
 

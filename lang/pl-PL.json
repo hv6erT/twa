@@ -992,7 +992,6 @@
       "text": "Nie da się przeczytać pliku ustawień:\n{}\n\nNaprawa usuwa komentarze i przecinki na końcu oraz domyka urwany koniec; oryginał zostaje obok jako .broken. Pomiń zaczyna na domyślnych i niczego nie zapisuje."
     },
     "matches": "Trafienia",
-    "none": "Na razie bez bibliotek",
     "appearance": {
       "title": "Wygląd",
       "skin": "Skórka",
@@ -1112,10 +1111,7 @@
     },
     "libraries": {
       "title": "Biblioteki",
-      "add": "Dodaj...",
-      "edit": "Zmień...",
-      "forget": "Zapomnij",
-      "about": "Znane biblioteki i to, jak panel w nich działa."
+      "about": "Jak panel działa w bibliotekach."
     },
     "shelf": {
       "view": {
@@ -2334,7 +2330,7 @@
     "done": "już gotowe",
     "cancelled": "już odwołane",
     "empty": "nic nie przyszło",
-    "no-library": "tej biblioteki nie ma już w ustawieniach",
+    "no-library": "ten katalog nie jest już biblioteką",
     "no-friendship": "zaproszenie nie pozwala na znajomość",
     "unknown-friend": "druga strona nie zna już tego komputera",
     "wrong-key": "klucze się nie zgadzają"

@@ -58,6 +58,14 @@ bool within(const stdfs::path& where, const stdfs::path& root) {
     return !inner.empty() && *inner.begin() != "..";
 }
 
+// What a survey of a box gathers before the comparison: the post with the libraries of our end,
+// the ledger and our end as it lies.
+struct Gathered {
+    mail::Post sent;
+    mail::Ledger ledger;
+    mail::Listing here;
+};
+
 // The friend's forest as the other end of the comparison.
 mail::Listing listing_of(const std::vector<share::Shared>& forest) {
     mail::Listing made;
@@ -79,10 +87,11 @@ talcite::Promise<share::Answer> Panels::Postroom::asked(std::string ask, Object 
     return panels_.shareroom_->asked(std::move(ask), std::move(with));
 }
 
-// The mail setup: the mailboxes folder next to the settings file, the libraries and the JSON codec.
+// The mail setup: the mailboxes folder next to the settings file, the JSON codec and the trash
+// period of histories outside libraries. The libraries come from the disk, for each box
+// (`mail::shelved`).
 mail::Post Panels::Postroom::post() const {
-    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", libraries(panels_.settings_), codecs::json(),
-                      trash_period(panels_.settings_)};
+    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", {}, codecs::json(), trash_period(panels_.settings_)};
 }
 
 // The box as the delivery knows it, with the far end named after the friend.
@@ -428,17 +437,20 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
     }
 
     const mail::Mailbox mine = mailbox(box);
-    const mail::Post sent = post();
 
-    panels_.tend(mail::recalled(sent, mine)
-                     .then([mine](mail::Ledger ledger) {
-                         return mail::listed(mine.here, mine.media).then([ledger = std::move(ledger)](mail::Listing here) mutable {
-                             return std::pair<mail::Ledger, mail::Listing>{std::move(ledger), std::move(here)};
+    panels_.tend(mail::shelved(post(), mine)
+                     .then([mine](mail::Post sent) {
+                         return mail::recalled(sent, mine).then([mine, sent](mail::Ledger ledger) {
+                             return mail::listed(mine.here, mine.media).then([sent, ledger = std::move(ledger)](mail::Listing here) mutable {
+                                 return Gathered{std::move(sent), std::move(ledger), std::move(here)};
+                             });
                          });
                      })
                      .here()
-                     .then([this, mine, sent, there, forced](std::pair<mail::Ledger, mail::Listing> got) {
-                         mail::Survey survey = mail::compared(mine, std::move(got.first), std::move(got.second), there);
+                     .then([this, mine, there, forced](Gathered got) {
+                         const mail::Post sent = std::move(got.sent);
+
+                         mail::Survey survey = mail::compared(mine, std::move(got.ledger), std::move(got.here), there);
 
                          // What the friend does on their side does not belong in this dialog.
                          std::erase_if(survey.differences, [](const mail::Difference& one) {

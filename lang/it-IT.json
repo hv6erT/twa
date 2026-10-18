@@ -992,7 +992,6 @@
       "text": "Il file delle impostazioni non si può leggere:\n{}\n\nRipara corregge commenti, virgole in eccesso e una fine troncata; l'originale resta accanto come .broken. Salta parte con i valori predefiniti e non salva nulla."
     },
     "matches": "Corrispondenze",
-    "none": "Ancora nessuna biblioteca",
     "appearance": {
       "title": "Aspetto",
       "skin": "Tema",
@@ -1112,10 +1111,7 @@
     },
     "libraries": {
       "title": "Biblioteche",
-      "add": "Aggiungi...",
-      "edit": "Modifica...",
-      "forget": "Dimentica",
-      "about": "Biblioteche note e il pannello al loro interno."
+      "about": "Come funziona il pannello nelle biblioteche."
     },
     "shelf": {
       "view": {
@@ -2334,7 +2330,7 @@
     "done": "già pronto",
     "cancelled": "già annullato",
     "empty": "non è arrivato niente",
-    "no-library": "questa biblioteca non è più nelle impostazioni",
+    "no-library": "questa cartella non è più una biblioteca",
     "no-friendship": "l’invito non offre l’amicizia",
     "unknown-friend": "l’altra parte non conosce più questo computer",
     "wrong-key": "le chiavi non corrispondono"

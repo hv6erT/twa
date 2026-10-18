@@ -417,14 +417,30 @@ void Panels::Shareroom::received_done(ReceivedDialog::Answer answer) {
                  {});
 }
 
-// "Accept invitation...": the film libraries from the settings, and the code and addresses from
-// the user.
+// "Accept invitation...": the film libraries among those this computer knows, each asked on the
+// pool what it is now (`shelf::surveyed`), since a library is its description and the list holds
+// only roots; then the window (`accepting`).
 void Panels::Shareroom::accept() {
-    std::vector<stdfs::path> roots;
+    const codecs::Json json = codecs::json();
 
-    for (const shelf::Library& one : libraries(panels_.settings_))
-        if (one.realm == shelf::Realm::film) roots.push_back(one.root);
+    talcite::Promise<std::vector<stdfs::path>> gathered = talcite::ready(std::vector<stdfs::path>{});
 
+    for (const stdfs::path& root : panels_.libraries_)
+        gathered = std::move(gathered).then([root, json](std::vector<stdfs::path> roots) {
+            return shelf::surveyed(root, json).then([root, roots = std::move(roots)](const shelf::Den& den) mutable {
+                if (den.state == shelf::Den::State::active && den.library && den.library->realm == shelf::Realm::film)
+                    roots.push_back(root);
+
+                return std::move(roots);
+            });
+        });
+
+    panels_.tend(std::move(gathered).here().then([this](std::vector<stdfs::path> roots) { accepting(std::move(roots)); }), {});
+}
+
+// The window of "Accept invitation...", with the film libraries a fetch may go into, and the code
+// and addresses from the user.
+void Panels::Shareroom::accepting(std::vector<stdfs::path> roots) {
     const auto dialog = std::make_shared<AcceptDialog>(std::move(roots));
     const std::weak_ptr<AcceptDialog> weak = dialog;
 
@@ -499,24 +515,22 @@ void Panels::Shareroom::place(const std::string& id) {
 
                              for (const talcite::fs::Entry& one : inside) these.push_back(one.where);
 
-                             return std::pair{fetch, these};
+                             return shelf::surveyed(fetch.library, codecs::json()).then([these](shelf::Den den) {
+                                 return std::pair{std::move(den), these};
+                             });
                          });
                      })
                      .here()
-                     .then([this](const std::pair<share::Fetch, std::vector<stdfs::path>>& got) {
-                         const auto& [fetch, these] = got;
+                     .then([this](const std::pair<shelf::Den, std::vector<stdfs::path>>& got) {
+                         const auto& [den, these] = got;
 
-                         for (const shelf::Library& one : libraries(panels_.settings_)) {
-                             if (one.root != fetch.library) continue;
+                         // The library the fetch was made for has to be one still: erased or
+                         // forgotten since, it takes nothing.
+                         if (den.state != shelf::Den::State::active || !den.library) return troubled("no-library");
 
-                             if (these.empty()) return troubled("empty");
+                         if (these.empty()) return troubled("empty");
 
-                             guarded(one, these);
-
-                             return;
-                         }
-
-                         troubled("no-library");
+                         guarded(*den.library, these);
                      })
                      .recover([this](const std::exception& why) {
                          troubled(why.what());

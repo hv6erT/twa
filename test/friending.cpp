@@ -18,6 +18,7 @@
 #include "twa/befrienddialog.hpp"
 #include "twa/friend.hpp"
 #include "twa/codecs.hpp"
+#include "twa/history.hpp"
 #include "twa/invitedialog.hpp"
 #include "twa/panels.hpp"
 #include "twa/receiveddialog.hpp"
@@ -491,7 +492,8 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
     std::error_code why;
 
     stdfs::create_directories(library, why);
-    asking.settings.set("libraries", twa::shelf::listed(std::vector<twa::shelf::Library>{twa::shelf::Library{library}}));
+    twa::shelf::founded(twa::shelf::Library{library}, twa::codecs::json()).get();
+    asking.panels.libraries({library});
     asking.panels.sharing_at(asker.runtime(), std::nullopt);
     asking.commanded(U'e');
 

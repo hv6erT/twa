@@ -768,6 +768,33 @@ talcite::Promise<void> forgotten(Post post, Mailbox box) {
     return talcite::fs::exists(where).then([where](bool there) { return there ? talcite::fs::erase(where) : talcite::ready(); });
 }
 
+// The post with the libraries the two ends of the mailbox lie in, found on disk (`shelf::found`, as
+// when entering a folder): a library is a directory with `.twa`, wherever it came from, so a disk
+// brought from another computer counts at once. An end without a path (a friend's end, which lives
+// on another computer) has nothing to find; a library already among the post's ones is not added
+// twice.
+talcite::Promise<Post> shelved(Post post, Mailbox box) {
+    const auto look = [json = post.json](const stdfs::path& end) -> talcite::Promise<std::optional<shelf::Library>> {
+        if (end.empty()) return talcite::ready(std::optional<shelf::Library>{});
+
+        return shelf::found(end, json);
+    };
+
+    return look(box.here).then([post = std::move(post), there = box.there, look](std::optional<shelf::Library> near) {
+        return look(there).then([post, near](std::optional<shelf::Library> far) {
+            Post more = post;
+
+            for (const std::optional<shelf::Library>& one : {near, far})
+                if (one && std::none_of(more.shelves.begin(), more.shelves.end(), [&one](const shelf::Library& known) {
+                        return known.root.lexically_normal() == one->root.lexically_normal();
+                    }))
+                    more.shelves.push_back(*one);
+
+            return more;
+        });
+    });
+}
+
 // What is waiting: the ledger, then both ends. Into a library a one-way mailbox carries through the
 // drop-in plan, so the library side is not read; only the source counts there.
 talcite::Promise<Survey> surveyed(Post post, Mailbox box) {

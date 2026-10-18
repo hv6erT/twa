@@ -10,6 +10,8 @@
 
 #include "talcite/fs.hpp"
 #include "talcite/share.hpp"
+#include "twa/codecs.hpp"
+#include "twa/history.hpp"
 #include "twa/lang.hpp"
 
 namespace twa {
@@ -159,8 +161,8 @@ bool within(const stdfs::path& inner, const stdfs::path& outer) {
 // folders and roots are queries that do not wait for the volumes (`fs::roots`), and the details of
 // each volume and the availability of libraries arrive later, one by one (`detailed`), so a slow NAS
 // delays its own row, not the whole view. A share already on the list is not repeated; libraries
-// come in the order of the list in the settings, because that is the user's order.
-talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, std::vector<stdfs::path> shares) {
+// come with the most recently seen first, and what each one is comes with its details.
+talcite::Promise<std::vector<Place>> places(std::vector<stdfs::path> libraries, std::vector<stdfs::path> shares) {
     const auto made = std::make_shared<std::vector<Place>>();
 
     talcite::Promise<void> chain = talcite::ready();
@@ -180,7 +182,7 @@ talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, s
 
     return std::move(chain)
         .then([] { return talcite::fs::roots(); })
-        .then([made, known = std::move(known), shares = std::move(shares)](std::vector<stdfs::path> roots) {
+        .then([made, libraries = std::move(libraries), shares = std::move(shares)](std::vector<stdfs::path> roots) {
             for (stdfs::path& one : roots) {
                 Place place;
 
@@ -206,12 +208,11 @@ talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known, s
                 made->push_back(std::move(place));
             }
 
-            for (const shelf::Library& one : known) {
+            for (const stdfs::path& one : libraries) {
                 Place place;
 
                 place.group = Place::Group::library;
-                place.where = one.root;
-                place.realm = one.realm;
+                place.where = one;
 
                 made->push_back(std::move(place));
             }
@@ -236,18 +237,30 @@ talcite::Promise<stdfs::path> reached(stdfs::path where) {
 }
 
 // The details of one place, on the pool: for a volume or a share, the label, the file system, the
-// space and what stands behind the letter; for a library, whether its root exists. A volume the
-// system said nothing about (a disconnected network drive, an empty card reader) is unavailable. A
-// known folder has already been checked.
+// space and what stands behind the letter; for a library, whether its root exists and what its
+// description says. A volume the system said nothing about (a disconnected network drive, an empty
+// card reader) is unavailable. A known folder has already been checked.
+//
+// A library root that is there but holds no library in use (erased, or forgotten, perhaps on
+// another computer) is `vacant`, and the screen forgets it. A description that cannot be read
+// keeps the row without a realm: a damaged file is not a reason to lose the way back.
 talcite::Promise<Place> detailed(Place one) {
     if (one.group == Place::Group::folder)
         return talcite::ready(Place(std::move(one)));
 
     if (one.group == Place::Group::library)
-        return talcite::fs::kind(one.where).then([one](talcite::fs::Kind told) mutable {
+        return talcite::fs::kind(one.where).then([one](talcite::fs::Kind told) mutable -> talcite::Promise<Place> {
             one.reachable = told == talcite::fs::Kind::folder || told == talcite::fs::Kind::link;
 
-            return one;
+            if (!one.reachable) return talcite::ready(Place(std::move(one)));
+
+            return shelf::surveyed(one.where, codecs::json()).then([one](shelf::Den den) mutable {
+                if (den.state == shelf::Den::State::active && den.library) one.realm = den.library->realm;
+
+                one.vacant = den.state == shelf::Den::State::none || den.state == shelf::Den::State::forgotten;
+
+                return one;
+            });
         });
 
     return talcite::fs::volume(one.where).then([one](talcite::fs::Volume told) mutable {

@@ -5,7 +5,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -47,14 +46,11 @@ namespace {
 // The window lives in curtains above the root, as in the program; otherwise it has no focus and no
 // keys. The root wears the built-in skin of twa, whose glyphs the window draws, on a terminal with
 // Unicode. It is offered a local base, so the Metadata page shows its part in every trial. The root
-// does what the screen does: after a close with OK it applies the changes to its `Settings&`, and
-// when the libraries page asked for the `Library settings` window (`shelved`), it remembers the
-// root.
+// does what the screen does: after a close with OK it applies the changes to its `Settings&`.
 struct Stage : talcite::ui::Root {
     twa::Settings& settings;
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
     std::shared_ptr<Preferences> window;
-    std::vector<std::filesystem::path> asked;
     twa::ui::Hooks hooks;
 
     // Opens the Options window on the given settings and renders it once at 80×24.
@@ -76,8 +72,6 @@ struct Stage : talcite::ui::Root {
             if (!window->changed()) return false;
 
             window->apply(settings);
-
-            if (window->shelved().has_value()) asked.push_back(*window->shelved());
 
             return false;
         }));
@@ -296,10 +290,10 @@ TRIAL("Options: sections in file order, opening on appearance") {
     ought(anywhere(shown, "Ctrl+D"));
 }
 
-// The libraries page holds the list of libraries and, under it, how the panel works in one, in
-// blocks with headings; there is no page of its own for that. The three pages of keys stand under
-// one heading on the list, and the arrows on the list step over the heading.
-TRIAL("Options: libraries and the panel in a library on one page, the keys pages under a heading") {
+// The libraries page holds how the panel works in a library, in blocks with headings, and no list
+// of libraries: a library is a directory with `.twa`. The three pages of keys stand under one
+// heading on the list, and the arrows on the list step over the heading.
+TRIAL("Options: the panel in a library on the libraries page, the keys pages under a heading") {
     twa::Settings settings;
 
     Stage stage{settings};
@@ -308,7 +302,8 @@ TRIAL("Options: libraries and the panel in a library on one page, the keys pages
 
     View shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(anywhere(shown, "Add..."));
+    ought(!anywhere(shown, "Add..."));
+    ought(!anywhere(shown, "No libraries yet"));
     ought(anywhere(shown, "What the panel shows"));
     ought(anywhere(shown, "Recognized only"));
     ought(anywhere(shown, "Copying in and tidying up"));
@@ -545,12 +540,6 @@ TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") 
     ought(!headed(*stage.window, "Appearance"));
     ought(anywhere(shown, "Results shown"));
 
-    // The libraries page has no label, so it does not appear among the matches, not even by its
-    // section key.
-    stage.window->find("librar");
-
-    ought(!anywhere(stage.render({{0, 0}, {80, 24}}), "Add..."));
-
     stage.window->find("METADATA.RES");
 
     shown = stage.render({{0, 0}, {80, 24}});
@@ -732,212 +721,6 @@ TRIAL("Options: apply writes every page, revert goes back to the store") {
 
     ought(!settings.changed("metadata", "results"));
     ought(!settings.changed("panel", "hidden"));
-}
-
-TRIAL("Options: the libraries page shows the list, and says so when there are none") {
-    twa::Settings settings;
-
-    {
-        Stage stage{settings};
-
-        stage.window->show("libraries");
-
-        const View shown = stage.render({{0, 0}, {80, 24}});
-
-        ought(anywhere(shown, "No libraries yet"));
-        ought(anywhere(shown, "Add..."));
-        ought(button(stage, "Edit...") != nullptr && !button(stage, "Edit...")->enabled());
-        ought(button(stage, "Forget") != nullptr && !button(stage, "Forget")->enabled());
-    }
-
-    using Listed = std::vector<std::map<std::string, std::string>>;
-
-    settings.set("libraries", Listed{{{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}},
-                                     {{"root", "/media/a/very/long/path/to/the/music/of/the/house"}, {"layout", "neutral"}, {"realm", "music"}}});
-
-    Stage stage{settings};
-
-    stage.window->show("appearance");
-    stage.window->show("libraries");
-
-    const View shown = stage.render({{0, 0}, {80, 24}});
-
-    // One row a library, the kinds padded, so the roots stand in one column; a long root keeps its
-    // end.
-    const int films = line_of(shown, "/media/films");
-    const int music = line_of(shown, "of/the/house");
-
-    ought(films > 0 && music == films + 1);
-    ought(anywhere(shown, "Jellyfin"));
-    same(read(shown, films).find("/media/films"), read(shown, music).find("\u2026"));
-    ought(button(stage, "Edit...") != nullptr && button(stage, "Edit...")->enabled());
-    ought(anywhere(shown, "Forget"));
-
-    // Enter on a row asks for the window of its library, as Edit... does.
-    auto* table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 2; });
-
-    ought(table != nullptr);
-
-    if (table == nullptr) return;
-
-    table->which(1);
-    table->current()->focus();
-    pressed(stage, talcite::ui::Code::enter);
-
-    same(stage.asked.size(), std::size_t{1});
-
-    if (!stage.asked.empty()) same(stage.asked.front(), std::filesystem::path{"/media/a/very/long/path/to/the/music/of/the/house"});
-}
-
-// `Forget` works on the draft like any setting: it shows at once, reaches the store with OK, and
-// Cancel (revert) brings back the list from the store.
-TRIAL("Options: Forget removes a library from the draft, OK writes, revert restores") {
-    twa::Settings settings;
-
-    using Listed = std::vector<std::map<std::string, std::string>>;
-
-    settings.set(
-        "libraries", Listed{{{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}},
-                            {{"root", "/media/music"}, {"layout", "neutral"}, {"realm", "music"}}});
-
-    Stage stage{settings};
-
-    stage.window->show("libraries");
-
-    talcite::ui::Button* forget = button(stage, "Forget");
-
-    ought(forget != nullptr);
-
-    pressed(stage, *forget);
-
-    View shown = stage.render({{0, 0}, {80, 24}});
-
-    ought(!anywhere(shown, "/media/films"));
-    ought(anywhere(shown, "/media/music"));
-    same(settings.get<Listed>("libraries").size(), std::size_t{2});
-
-    stage.window->revert();
-
-    shown = stage.render({{0, 0}, {80, 24}});
-
-    ought(anywhere(shown, "/media/films"));
-    same(settings.get<Listed>("libraries").size(), std::size_t{2});
-
-    // Forget works on the row at the cursor: the second one now.
-    auto* table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 2; });
-
-    ought(table != nullptr);
-
-    if (table != nullptr) table->which(1);
-
-    forget = button(stage, "Forget");
-
-    ought(forget != nullptr);
-
-    pressed(stage, *forget);
-    stage.window->apply(settings);
-
-    const Listed kept = settings.get<Listed>("libraries");
-
-    same(kept.size(), std::size_t{1});
-    same(kept.front().at("root"), std::string{"/media/films"});
-    ought(!stage.window->changed());
-
-    // The last one forgotten: the list returns to the default, and the entry leaves the store
-    // rather than becoming [] in the file.
-    forget = button(stage, "Forget");
-
-    ought(forget != nullptr);
-
-    pressed(stage, *forget);
-    stage.window->apply(settings);
-
-    ought(settings.get<Listed>("libraries").empty());
-    ought(!settings.changed("libraries"));
-
-}
-
-// Forget on the last row leaves the cursor on the row that is last now, not at the top.
-TRIAL("Options: Forget on the last library keeps the cursor at the end of the table") {
-    twa::Settings settings;
-
-    using Listed = std::vector<std::map<std::string, std::string>>;
-
-    settings.set("libraries", Listed{{{"root", "/media/a"}, {"layout", "jellyfin"}, {"realm", "film"}},
-                                     {{"root", "/media/b"}, {"layout", "jellyfin"}, {"realm", "film"}},
-                                     {{"root", "/media/c"}, {"layout", "jellyfin"}, {"realm", "film"}}});
-
-    Stage stage{settings};
-
-    stage.window->show("libraries");
-    (void)stage.render({{0, 0}, {80, 24}});
-
-    auto* table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 3; });
-
-    ought(table != nullptr);
-
-    if (table == nullptr) return;
-
-    table->which(2);
-
-    talcite::ui::Button* forget = button(stage, "Forget");
-
-    ought(forget != nullptr);
-
-    if (forget == nullptr) return;
-
-    pressed(stage, *forget);
-    (void)stage.render({{0, 0}, {80, 24}});
-
-    table = found<talcite::ui::List>(*stage.window, [](const talcite::ui::List& one) { return one.children().many() == 2; });
-
-    ought(table != nullptr);
-
-    if (table != nullptr) same(table->which(), std::optional<std::size_t>{1});
-}
-
-// `Add` and `Edit` open nothing themselves: they write the draft, ask for the library window by an
-// event (with an empty root or with the entry's root) and close.
-TRIAL("Options: Add and Edit write, ask for the library window by an event and close") {
-    twa::Settings settings;
-
-    using Listed = std::vector<std::map<std::string, std::string>>;
-
-    settings.set(
-        "libraries", Listed{{{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}}});
-
-    {
-        Stage stage{settings};
-
-        stage.window->show("libraries");
-        typed(stage, "");
-
-        talcite::ui::Button* add = button(stage, "Add...");
-
-        ought(add != nullptr);
-
-        pressed(stage, *add);
-
-        same(stage.asked.size(), std::size_t{1});
-        ought(stage.asked.front().empty());
-        ought(stage.modals->current() == nullptr);
-        ought(stage.window->changed());
-    }
-
-    Stage stage{settings};
-
-    stage.window->show("libraries");
-
-    talcite::ui::Button* edit = button(stage, "Edit...");
-
-    ought(edit != nullptr);
-
-    pressed(stage, *edit);
-
-    same(stage.asked.size(), std::size_t{1});
-    same(stage.asked.front(), std::filesystem::path{"/media/films"});
-    ought(stage.modals->current() == nullptr);
-
 }
 
 // A page longer than the window scrolls along with the focused field, and the buttons stay: the

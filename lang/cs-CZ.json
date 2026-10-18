@@ -992,7 +992,6 @@
       "text": "Soubor nastavení nelze přečíst:\n{}\n\nOprava odstraní komentáře a koncové čárky a doplní useknutý konec; originál zůstane vedle jako .broken. Přeskočit začne s výchozím nastavením a nic neuloží."
     },
     "matches": "Shody",
-    "none": "Zatím žádné knihovny",
     "appearance": {
       "title": "Vzhled",
       "skin": "Motiv",
@@ -1112,10 +1111,7 @@
     },
     "libraries": {
       "title": "Knihovny",
-      "add": "Přidat...",
-      "edit": "Upravit...",
-      "forget": "Zapomenout",
-      "about": "Známé knihovny a jak v nich funguje panel."
+      "about": "Jak v knihovnách funguje panel."
     },
     "shelf": {
       "view": {
@@ -2334,7 +2330,7 @@
     "done": "už hotovo",
     "cancelled": "už zrušeno",
     "empty": "nic nepřišlo",
-    "no-library": "tato knihovna už v nastavení není",
+    "no-library": "tato složka už není knihovnou",
     "no-friendship": "pozvánka přátelství nenabízí",
     "unknown-friend": "druhá strana už tento počítač nezná",
     "wrong-key": "klíče nesouhlasí"

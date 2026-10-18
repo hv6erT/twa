@@ -992,7 +992,6 @@
       "text": "No se puede leer el archivo de ajustes:\n{}\n\nReparar corrige comentarios, comas sobrantes y un final cortado; el original queda al lado como .broken. Omitir arranca con los valores predeterminados y no guarda nada."
     },
     "matches": "Coincidencias",
-    "none": "Aún no hay bibliotecas",
     "appearance": {
       "title": "Apariencia",
       "skin": "Tema",
@@ -1112,10 +1111,7 @@
     },
     "libraries": {
       "title": "Bibliotecas",
-      "add": "Añadir...",
-      "edit": "Editar...",
-      "forget": "Olvidar",
-      "about": "Bibliotecas conocidas y el panel dentro de ellas."
+      "about": "Cómo funciona el panel en las bibliotecas."
     },
     "shelf": {
       "view": {
@@ -2334,7 +2330,7 @@
     "done": "ya está lista",
     "cancelled": "ya está cancelada",
     "empty": "no ha llegado nada",
-    "no-library": "esta biblioteca ya no está en los ajustes",
+    "no-library": "esta carpeta ya no es una biblioteca",
     "no-friendship": "la invitación no ofrece amistad",
     "unknown-friend": "la otra parte ya no conoce este equipo",
     "wrong-key": "las claves no coinciden"

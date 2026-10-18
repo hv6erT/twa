@@ -868,17 +868,6 @@ TRIAL("Candidates: a search with another title and year") {
 
 namespace {
 
-// Waits until the settings file holds the libraries, that is, until the settings have been saved.
-bool stored(talcite::Loop& loop, const twa::Settings& settings) {
-    return awaited(loop, [&settings] {
-        std::ifstream input{settings.where(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        return text.find("\"libraries\"") != std::string::npos;
-    });
-}
-
 }
 
 namespace {

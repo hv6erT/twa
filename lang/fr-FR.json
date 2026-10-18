@@ -992,7 +992,6 @@
       "text": "Le fichier de réglages ne peut pas être lu :\n{}\n\nRéparer corrige les commentaires, les virgules en trop et une fin coupée ; l'original reste à côté en .broken. Passer démarre avec les valeurs par défaut et n'enregistre rien."
     },
     "matches": "Correspondances",
-    "none": "Aucune bibliothèque pour l'instant",
     "appearance": {
       "title": "Apparence",
       "skin": "Thème",
@@ -1112,10 +1111,7 @@
     },
     "libraries": {
       "title": "Bibliothèques",
-      "add": "Ajouter...",
-      "edit": "Modifier...",
-      "forget": "Oublier",
-      "about": "Les bibliothèques connues et le panneau dedans."
+      "about": "Le panneau dans les bibliothèques."
     },
     "shelf": {
       "view": {
@@ -2334,7 +2330,7 @@
     "done": "déjà terminée",
     "cancelled": "déjà annulée",
     "empty": "rien n'est arrivé",
-    "no-library": "cette bibliothèque n'est plus dans les réglages",
+    "no-library": "ce dossier n'est plus une bibliothèque",
     "no-friendship": "l’invitation n’offre pas l’amitié",
     "unknown-friend": "l’autre côté ne connaît plus cet ordinateur",
     "wrong-key": "les clés ne correspondent pas"

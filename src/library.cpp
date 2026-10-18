@@ -1,6 +1,8 @@
 #include "twa/history.hpp"
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <exception>
 #include <optional>
 #include <string>
@@ -15,8 +17,14 @@
 #include "journal.hpp"
 #include "probes.hpp"
 
-// A library on the disk: a directory with `.twa`, whose library.json describes it, together with
-// the exclusion files that keep media servers out of the trash.
+// A library on the disk: a directory whose `.twa` holds library.json, the description of the
+// library, together with the exclusion files that keep media servers out of the trash. The
+// description is the only truth about what a library is: nothing in the settings repeats it.
+//
+// `.twa` has other tenants besides the library: mailboxes keep their staging under `boxes/`, the
+// sharing daemon downloads into `fetched/`, and files on their way into the library wait in
+// `incoming/`. So whether a directory is a library is decided by library.json, not by `.twa`
+// alone, and erasing a library takes only its own parts (`parts`).
 namespace twa::shelf {
 
 namespace {
@@ -40,16 +48,40 @@ constexpr std::array<Marker, 4> markers{{
     {".nomedia", ""},
 }};
 
+// The parts of `.twa` that belong to the library, and who writes them: the description and the
+// markers here; the history, its locks, journals, inventory, kept versions, trash, sweep stamp and
+// clock (history.cpp); the match memory (inquiry.cpp) with the ledger of approvals and the file
+// prints (approvals.cpp); the memory of aired episodes (aired.cpp); the reports of plans
+// (reviewdialog.cpp). A new file of the library goes on this list, or erasing leaves it behind.
+constexpr std::array<std::string_view, 13> parts{{
+    "library.json",
+    "history",
+    "locks",
+    "inventory.json",
+    "kept",
+    "trash",
+    "swept",
+    "clock",
+    "matches.json",
+    "approvals.json",
+    "prints.json",
+    "episodes.json",
+    "reports",
+}};
+
 constexpr int version = 1;
 
 struct Claimed {
     Library library;
     bool forgotten = false;
+    std::optional<std::chrono::sys_seconds> created{};
 };
 
-// The library description written to library.json. The exceptions to `shelf.tidy` and to
-// `shelf.trash_days` appear only when there are some; their absence means "as in the settings".
-Value described(const Library& one, bool forgotten) {
+// The library description written to library.json. The tidying mode and the trash period appear
+// only when the library has them; a description written before they were copied in at founding
+// lacks them, and then the program's settings stand in. The moment of founding is kept across
+// changes and forgetting.
+Value described(const Library& one, bool forgotten, std::chrono::sys_seconds created) {
     Object made{
         {"version", Value{version}},
         {"realm", Value{std::string{name_of(one.realm)}}},
@@ -57,6 +89,7 @@ Value described(const Library& one, bool forgotten) {
         {"forgotten", Value{forgotten}},
         {"described", Value{one.described}},
         {"trusted", Value{one.trusted}},
+        {"created", Value{static_cast<std::int64_t>(created.time_since_epoch().count())}},
     };
 
     if (one.tidy) made.push_back({"tidy", Value{std::string{name_of(*one.tidy)}}});
@@ -95,21 +128,27 @@ std::optional<Claimed> claimed(const stdfs::path& root, const codecs::Json& code
         const Value* described = talcite::json::member(told, "described");
         const std::string* tidied = text_of(told, "tidy");
         const std::optional<std::int64_t> days = number_of(told, "trash_days");
+        const std::optional<std::int64_t> born = number_of(told, "created");
 
         Library made{root, *how, *which, described == nullptr || described->boolean() == nullptr || *described->boolean(),
                      tidied != nullptr ? tidy(*tidied) : std::nullopt, flag_of(told, "trusted")};
 
         if (days && *days >= 0 && *days <= max_trash_days) made.trash_days = static_cast<int>(*days);
 
-        return Claimed{std::move(made), flag_of(told, "forgotten")};
+        Claimed got{std::move(made), flag_of(told, "forgotten")};
+
+        if (born) got.created = std::chrono::sys_seconds{std::chrono::seconds{*born}};
+
+        return got;
     } catch (const std::exception&) {
         return std::nullopt;
     }
 }
 
 // Writes the library description to library.json in its twa directory.
-talcite::Promise<void> declared(const Library& one, bool forgotten, const codecs::Json& codec) {
-    return put(den_of(one.root) / "library.json", coded(codec, described(one, forgotten)));
+talcite::Promise<void> declared(const Library& one, bool forgotten, std::chrono::sys_seconds created,
+                                const codecs::Json& codec) {
+    return put(den_of(one.root) / "library.json", coded(codec, described(one, forgotten, created)));
 }
 
 // Writes the exclusion files of the media servers into the twa directory, one after another.
@@ -127,6 +166,38 @@ talcite::Promise<void> marked(const stdfs::path& root) {
     }
 
     return made;
+}
+
+// The present moment, to the second, as history entries keep it.
+std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
+
+// The regular files under a folder, at any depth, and their bytes. Links are neither followed nor
+// counted, as when weighing an item, and what cannot be read is passed over: the count is for a
+// person to see, not for a decision.
+std::pair<std::size_t, std::uintmax_t> counted(const stdfs::path& folder) {
+    std::pair<std::size_t, std::uintmax_t> made{0, 0};
+
+    std::error_code why;
+
+    for (stdfs::recursive_directory_iterator at{folder, stdfs::directory_options::skip_permission_denied, why}, end;
+         !why && at != end; at.increment(why)) {
+        std::error_code asked;
+
+        if (at->is_symlink(asked) || !at->is_regular_file(asked)) continue;
+
+        const std::uintmax_t size = at->file_size(asked);
+
+        ++made.first;
+
+        if (!asked) made.second += size;
+    }
+
+    return made;
+}
+
+// Whether the name is one of the exclusion files.
+bool marker(const stdfs::path& name) {
+    return std::any_of(markers.begin(), markers.end(), [&name](const Marker& one) { return name == stdfs::path{one.name}; });
 }
 
 }
@@ -154,29 +225,91 @@ talcite::Promise<std::optional<Library>> found(stdfs::path where, codecs::Json c
     });
 }
 
-// Creates or changes a library: `.twa`, its description and the exclusion files. Repeating it
-// breaks nothing: the existing history stays, and the description gets what was given, also after
-// the library was forgotten.
+// What `.twa` at exactly this root says, on the pool: no library, a library in use, a forgotten
+// one, or a description that cannot be read; with the description and the moment of founding
+// when there are some. Unlike `found`, it does not look upward: the windows of a library ask about
+// the directory they stand for.
+talcite::Promise<Den> surveyed(stdfs::path root, codecs::Json codec) {
+    return talcite::run(talcite::io(), [root = std::move(root), codec]() -> Den {
+        std::error_code why;
+
+        if (!stdfs::is_regular_file(den_of(root) / "library.json", why)) return Den{};
+
+        const std::optional<Claimed> got = claimed(root, codec);
+
+        if (!got) return Den{.state = Den::State::unreadable};
+
+        return Den{.state = got->forgotten ? Den::State::forgotten : Den::State::active,
+                   .library = got->library,
+                   .created = got->created};
+    });
+}
+
+// How much the library keeps in `.twa`, on the pool: the entries of its history (by their files,
+// a damaged one counts too), the files in its trash with their bytes, and the kept versions. The
+// windows show it before a person changes the trash period or erases the library.
+talcite::Promise<Hoard> hoarded(stdfs::path root) {
+    return talcite::run(talcite::io(), [root = std::move(root)]() -> Hoard {
+        Hoard made;
+
+        std::error_code why;
+
+        for (stdfs::directory_iterator at{den_of(root) / "history", why}, end; !why && at != end; at.increment(why)) {
+            std::error_code asked;
+
+            if (at->is_regular_file(asked) && at->path().extension() == ".json") ++made.entries;
+        }
+
+        const auto [trashed, bytes] = counted(den_of(root) / "trash");
+
+        made.trashed = trashed;
+        made.trash_bytes = bytes;
+        made.kept = counted(den_of(root) / "kept").first;
+
+        return made;
+    });
+}
+
+// Creates or changes a library: `.twa`, the exclusion files and the description. Repeating it
+// breaks nothing: the existing history stays, the moment of founding stays, and the description
+// gets what was given, also after the library was forgotten.
+//
+// The description goes last, because it is what makes the directory a library: founding cut short
+// on the way (a read-only medium, a share that went away) leaves no library behind, only the
+// message of the failure.
 //
 // On Windows `.twa` gets the hidden attribute, like `.git` in Git for Windows. The dot hides it
 // only on POSIX; without the attribute the directory would be in plain view in the panel, in
 // Explorer and in media servers.
 talcite::Promise<void> founded(Library made, codecs::Json codec) {
-    return declared(made, false, codec).then([root = made.root] { return marked(root); }).then([root = made.root] {
+    const stdfs::path root = made.root;
+
+    return talcite::run(talcite::io(), [root, codec]() -> std::optional<std::chrono::sys_seconds> {
+               const std::optional<Claimed> was = claimed(root, codec);
+
+               return was ? was->created : std::nullopt;
+           })
+        .then([root](std::optional<std::chrono::sys_seconds> created) {
+            return marked(root).then([created] { return created; });
+        })
+        .then([root](std::optional<std::chrono::sys_seconds> created) {
 #ifdef _WIN32
-        const stdfs::path den = den_of(root);
+            const stdfs::path den = den_of(root);
 
-        return talcite::fs::attributes(den).then([den](talcite::fs::Attributes told) {
-            told.hidden = true;
+            return talcite::fs::attributes(den).then([den](talcite::fs::Attributes told) {
+                told.hidden = true;
 
-            return talcite::fs::attributes(den, told);
-        });
+                return talcite::fs::attributes(den, told);
+            }).then([created] { return created; });
 #else
-        (void)root;
+            (void)root;
 
-        return talcite::ready();
+            return talcite::ready(std::optional<std::chrono::sys_seconds>{created});
 #endif
-    });
+        })
+        .then([made = std::move(made), codec](std::optional<std::chrono::sys_seconds> created) {
+            return declared(made, false, created.value_or(now()), codec);
+        });
 }
 
 // Forgetting does not destroy the history: the description gets a flag, the lens goes dark, and
@@ -187,41 +320,54 @@ talcite::Promise<void> forgotten(stdfs::path root, codecs::Json codec) {
         .then([codec](std::optional<Claimed> got) -> talcite::Promise<void> {
             if (!got) return talcite::ready();
 
-            return declared(got->library, true, codec);
+            return declared(got->library, true, got->created.value_or(now()), codec);
         });
 }
 
-// Moves the list from the settings. A library is a directory with `.twa`, and the list in the
-// settings is a list of known roots. A root from the list that exists but has no library.json yet
-// gets one now. A root that does not exist (an unplugged disk) waits for the next time; a root with
-// a description, even a forgotten one, stays as it is; a root where the description cannot be
-// written waits likewise. We ask about the description, not about `.twa` alone: founding puts the
-// directory in place before the description, so a second visit at the same moment would see `.twa`,
-// skip founding and look for a library whose description is still being written.
-talcite::Promise<void> migrated(std::vector<Library> known, codecs::Json codec) {
-    return talcite::run(talcite::io(), [known = std::move(known)]() -> std::vector<Library> {
-               std::vector<Library> wanted;
+// Erases the library from its directory, on the pool: every part of `.twa` that belongs to it
+// (`parts`), the trash with the files in it included. The other tenants stay, and so do the
+// exclusion files while any of them is there, since they keep media servers away from the files of
+// mailboxes too; a `.twa` left with nothing but them goes altogether. The media files, the NFO
+// files and the posters around `.twa` are not touched: they are the library's content, and media
+// servers read them.
+//
+// A part that cannot be erased stops nothing else, but the first such part is reported once the
+// rest has gone, so the person knows the library was not erased whole.
+talcite::Promise<void> erased(stdfs::path root) {
+    return talcite::run(talcite::io(), [root = std::move(root)] {
+        const stdfs::path den = den_of(root);
 
-               for (const Library& one : known) {
-                   std::error_code why;
+        std::error_code why;
 
-                   if (stdfs::is_directory(one.root, why) && !stdfs::exists(den_of(one.root) / "library.json", why))
-                       wanted.push_back(one);
-               }
+        if (!stdfs::is_directory(den, why)) return;
 
-               return wanted;
-           })
-        .then([codec](std::vector<Library> wanted) {
-            talcite::Promise<void> made = talcite::ready();
+        std::optional<stdfs::filesystem_error> failed;
 
-            // A root where `.twa` cannot be created (a disc, a read-only share) stops neither the
-            // rest nor the caller: the move runs in the background of a visit, and the visit must
-            // not fail because of it.
-            for (const Library& one : wanted)
-                made = std::move(made).then([one, codec] { return founded(one, codec).recover([](const std::exception&) {}); });
+        for (const std::string_view part : parts) {
+            const stdfs::path one = den / stdfs::path{part};
 
-            return made;
-        });
+            std::error_code bad;
+
+            stdfs::remove_all(one, bad);
+
+            if (bad && !failed) failed.emplace("cannot erase", one, bad);
+        }
+
+        bool alone = true;
+
+        for (stdfs::directory_iterator at{den, why}, end; !why && at != end; at.increment(why))
+            if (!marker(at->path().filename())) alone = false;
+
+        if (alone && !why && !failed) {
+            std::error_code bad;
+
+            stdfs::remove_all(den, bad);
+
+            if (bad) failed.emplace("cannot erase", den, bad);
+        }
+
+        if (failed) throw *failed;
+    });
 }
 
 }

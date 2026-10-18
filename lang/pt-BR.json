@@ -992,7 +992,6 @@
       "text": "O arquivo de configurações não pode ser lido:\n{}\n\nReparar corrige comentários, vírgulas sobrando e um final cortado; o original fica ao lado como .broken. Pular inicia com os padrões e não salva nada."
     },
     "matches": "Correspondências",
-    "none": "Nenhuma biblioteca ainda",
     "appearance": {
       "title": "Aparência",
       "skin": "Tema",
@@ -1112,10 +1111,7 @@
     },
     "libraries": {
       "title": "Bibliotecas",
-      "add": "Adicionar...",
-      "edit": "Editar...",
-      "forget": "Esquecer",
-      "about": "Bibliotecas conhecidas e o painel dentro delas."
+      "about": "Como o painel funciona nas bibliotecas."
     },
     "shelf": {
       "view": {
@@ -2334,7 +2330,7 @@
     "done": "já pronto",
     "cancelled": "já cancelado",
     "empty": "nada chegou",
-    "no-library": "esta biblioteca não está mais nas configurações",
+    "no-library": "esta pasta não é mais uma biblioteca",
     "no-friendship": "o convite não oferece amizade",
     "unknown-friend": "o outro lado não conhece mais este computador",
     "wrong-key": "as chaves não conferem"

@@ -43,6 +43,7 @@
 #include "twa/match.hpp"
 #include "cells.hpp"
 
+#include "den.hpp"
 #include "dialogs.hpp"
 #include "planrows.hpp"
 #include "review.hpp"
@@ -1941,7 +1942,7 @@ struct ReviewDialog::Held {
 
             const shelf::Plan& plan = review.plan();
             const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-            const std::filesystem::path folder = plan.library.root / ".twa" / "reports";
+            const std::filesystem::path folder = shelf::den_of(plan.library.root) / "reports";
             const std::filesystem::path where = folder / talcite::fs::from_string("plan-" + compacted(cells::localized(now)) + ".txt");
             const std::string text = reported(review);
 

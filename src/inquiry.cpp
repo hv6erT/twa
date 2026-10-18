@@ -19,6 +19,7 @@
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
 #include "clocks.hpp"
+#include "den.hpp"
 #include "drafts.hpp"
 #include "guarded.hpp"
 #include "probes.hpp"
@@ -54,7 +55,6 @@ constexpr std::size_t lanes = 4;
 
 constexpr std::int64_t version = 1;
 
-constexpr std::string_view den = ".twa";
 constexpr std::string_view file = "matches.json";
 
 // The key of the match memory has the same form as history paths, `fs::stored`, so a name that is
@@ -266,7 +266,7 @@ std::optional<Candidate> read(const Value& one) {
 Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
     Memory made;
 
-    const stdfs::path where = root / den / file;
+    const stdfs::path where = den_of(root) / file;
 
     std::error_code why;
 
@@ -362,7 +362,7 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
 
     made.push_back(std::byte{'\n'});
 
-    const Rewrite one{root / den / file, Rewrite::Way::automatic};
+    const Rewrite one{den_of(root) / file, Rewrite::Way::automatic};
 
     return one.open()
         .then([one, made = std::move(made)] { return one.write(made); })
@@ -846,7 +846,7 @@ talcite::Promise<void> remembered(Plan plan, std::shared_ptr<const Remembrance> 
 
     std::error_code why;
 
-    stdfs::create_directories(memory->root / den, why);
+    stdfs::create_directories(den_of(memory->root), why);
 
     co_await kept(memory->root, *changed, memory->codec).recover([](const std::exception&) {});
 }

@@ -525,6 +525,7 @@ struct Program::Held {
         };
 
         one.shares(pathed(session.get<std::vector<std::string>>("panels", "shares")));
+        one.libraries(pathed(session.get<std::vector<std::string>>("panels", "libraries")));
         one.went(pathed(session.get<std::vector<std::string>>("panels", "went")));
         one.commands(session.get<std::vector<std::string>>("panels", "commands"));
 
@@ -604,6 +605,7 @@ struct Program::Held {
             session.set("panels", "active", std::string{one.active() == one.right() ? "right" : "left"});
             session.set("panels", "went", texts(one.went(), 20));
             session.set("panels", "shares", texts(one.shares(), 8));
+            session.set("panels", "libraries", texts(one.libraries(), 16));
             session.set("panels", "commands", one.commands());
         }
 

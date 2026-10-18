@@ -11,6 +11,7 @@
 #include "twa/invitation.hpp"
 #include "twa/wire.hpp"
 
+#include "den.hpp"
 #include "keeping.hpp"
 
 // A mailbox shared with a friend, the core without the network. A mailbox over the network has one
@@ -82,7 +83,7 @@ mail::Kind mirrored(mail::Kind one) {
 std::string box_id() { return hex_of(talcite::random(16)); }
 
 // The staging folder of the mailbox `id` under the folder `here`.
-stdfs::path staging_in(const stdfs::path& here, const std::string& id) { return here / ".twa" / "boxes" / talcite::fs::from_string(id); }
+stdfs::path staging_in(const stdfs::path& here, const std::string& id) { return shelf::den_of(here) / "boxes" / talcite::fs::from_string(id); }
 
 // The staging folder of the mailbox at our end.
 stdfs::path staging_of(const Box& one) { return staging_in(one.here, one.id); }

@@ -485,16 +485,6 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
     panels.modals()->close();
 
     stdfs::remove(logo, why);
-
-    // Tidying up stored the list of libraries; wait for the file so the write does not land in the
-    // next trial.
-    ought(awaited(loop, [&settings] {
-        std::ifstream input{settings.where(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        return text.find("\"libraries\"") != std::string::npos;
-    }));
 }
 
 // The output of a handbook command (F2 with "view": true) goes to the preview: the panels announce

@@ -982,7 +982,6 @@
       "text": "Die Einstellungsdatei kann nicht gelesen werden:\n{}\n\nReparieren behebt Kommentare, überzählige Kommas und ein abgeschnittenes Ende; das Original bleibt daneben als .broken. Überspringen startet mit den Standardwerten und speichert nichts."
     },
     "matches": "Treffer",
-    "none": "Noch keine Bibliotheken",
     "appearance": {
       "title": "Darstellung",
       "skin": "Design",
@@ -1102,10 +1101,7 @@
     },
     "libraries": {
       "title": "Bibliotheken",
-      "add": "Hinzufügen...",
-      "edit": "Bearbeiten...",
-      "forget": "Vergessen",
-      "about": "Bekannte Bibliotheken und das Panel darin."
+      "about": "Wie das Panel in Bibliotheken arbeitet."
     },
     "shelf": {
       "view": {
@@ -2302,7 +2298,7 @@
     "done": "schon fertig",
     "cancelled": "schon abgebrochen",
     "empty": "nichts ist angekommen",
-    "no-library": "diese Bibliothek steht nicht mehr in den Einstellungen",
+    "no-library": "dieser Ordner ist keine Bibliothek mehr",
     "no-friendship": "die Einladung bietet keine Freundschaft an",
     "unknown-friend": "die andere Seite kennt diesen Computer nicht mehr",
     "wrong-key": "die Schlüssel passen nicht"

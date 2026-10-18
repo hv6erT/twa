@@ -41,7 +41,6 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
-#include <map>
 #include <optional>
 
 #include "proving.hpp"
@@ -1055,9 +1054,7 @@ TRIAL("Screen: visit on a shelf gives the panel items, outside a shelf it does n
     ought(one.left()->items().empty());
     ought(!one.left()->shelved());
 
-    settings.set(
-        "libraries", std::vector<std::map<std::string, std::string>>{
-                       {{"root", talcite::fs::to_string(where)}, {"layout", "jellyfin"}, {"realm", "film"}}});
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     one.visit(one.left(), where / "podkatalog");
 
@@ -1074,8 +1071,8 @@ TRIAL("Screen: visit on a shelf gives the panel items, outside a shelf it does n
 }
 
 // The `Library settings...` window from the `Command` menu: recognition on the pool, then a window
-// with the realm and the layout. OK makes `.twa` in the active panel's folder, adds it to the list
-// in the settings and after the write visits the folder again, so the lens shows at once; Esc
+// with the realm and the layout. OK makes `.twa` in the active panel's folder, and after the write
+// visits the folder again, so the lens shows at once and the library is among the known ones; Esc
 // changes nothing. Without NFO the layout is `neutral`, and the line under the fields says that no
 // NFO was found.
 TRIAL("Screen: Library settings from the Command menu recognizes the folder and makes a library") {
@@ -1119,7 +1116,7 @@ TRIAL("Screen: Library settings from the Command menu recognizes the folder and 
 
     ought(one.dispatch(escape));
     ought(one.modals()->current() == nullptr);
-    ought(!settings.changed("libraries"));
+    ought(!stdfs::exists(where / ".twa"));
 
     wanted->pick();
 
@@ -1129,29 +1126,21 @@ TRIAL("Screen: Library settings from the Command menu recognizes the folder and 
 
     ought(one.dispatch(ok));
     ought(one.modals()->current() == nullptr);
-    ought(settings.changed("libraries"));
-
-    // The pool writes the settings file; it arrives after a few turns of the loop.
-    ought(awaited(loop, [&settings] {
-        const std::string text = peeked(settings.where());
-
-        return text.find("\"libraries\"") != std::string::npos;
-    }));
-
-    const std::vector<twa::shelf::Library> made =
-        twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries"));
-
-    same(made.size(), std::size_t{1});
-    same(made.front().root, where);
-    same(made.front().layout, twa::shelf::Layout::neutral);
-    same(made.front().realm, twa::shelf::Realm::film);
 
     (void)awaited(loop, [&] { return !one.left()->items().empty(); });
 
     same(one.left()->items().size(), std::size_t{1});
 
-    // A second time on the same folder replaces the entry instead of adding another; the window now
-    // speaks of an existing library.
+    const std::optional<twa::shelf::Library> made = twa::shelf::found(where, twa::codecs::json()).get();
+
+    ought(made.has_value());
+    same(made->root, where);
+    same(made->layout, twa::shelf::Layout::neutral);
+    same(made->realm, twa::shelf::Realm::film);
+    same(one.libraries(), std::vector<stdfs::path>{where});
+
+    // A second time on the same folder the window speaks of an existing library, and the library
+    // stays known once.
     wanted->pick();
 
     ought(opened(loop, one));
@@ -1159,11 +1148,10 @@ TRIAL("Screen: Library settings from the Command menu recognizes the folder and 
     ought(one.dispatch(ok));
     ought(one.modals()->current() == nullptr);
 
-    same((settings.get<std::vector<std::map<std::string, std::string>>>("libraries").size()),
-         std::size_t{1});
+    same(one.libraries().size(), std::size_t{1});
 
-    // Forget on the only library: the list returns to the default, and the entry leaves the store;
-    // the file keeps only departures from the defaults, so not `"libraries": []`.
+    // Forget on the only library: it leaves the known ones, and nothing about libraries goes to the
+    // settings.
     wanted->pick();
 
     ought(opened(loop, one));
@@ -1172,8 +1160,8 @@ TRIAL("Screen: Library settings from the Command menu recognizes the folder and 
 
     ought(one.dispatch(forget));
     ought(one.modals()->current() == nullptr);
-    ought(settings.get<std::vector<std::map<std::string, std::string>>>("libraries").empty());
-    ought(!settings.changed("libraries"));
+    ought(one.libraries().empty());
+    ought(!settings.has("libraries"));
 
     // Forgetting does not destroy history: `.twa` stays with a marker, and the lens goes out.
     // Making the library again returns to the same folder, with the history that lay in it.
@@ -1200,27 +1188,6 @@ TRIAL("Screen: Library settings from the Command menu recognizes the folder and 
 
     ought(awaited(loop, [&] { return !one.left()->items().empty(); }));
     ought(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
-
-    // An entry in the list written with another spelling of the same path (…/./name) is the same
-    // library: the window speaks of an existing one, and OK replaces the entry instead of adding a
-    // second one.
-    const std::string spelled = talcite::fs::to_string(where.parent_path() / "." / where.filename());
-
-    settings.set("libraries", std::vector<std::map<std::string, std::string>>{
-                                  {{"root", spelled}, {"layout", "kodi"}, {"realm", "music"}}});
-
-    wanted->pick();
-
-    ought(opened(loop, one));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Library"));
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Library settings"));
-    ought(one.dispatch(ok));
-
-    const std::vector<twa::shelf::Library> again =
-        twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries"));
-
-    same(again.size(), std::size_t{1});
-    same(again.front().root, where);
 }
 
 // The card window: Command → Card... and Alt+C on the item under the cursor open it without reading
@@ -1254,9 +1221,7 @@ TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and af
     ought(one.dispatch(carded));
     ought(one.modals()->current() == nullptr);
 
-    settings.set(
-        "libraries", std::vector<std::map<std::string, std::string>>{
-                       {{"root", talcite::fs::to_string(where)}, {"layout", "jellyfin"}, {"realm", "film"}}});
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     one.visit(one.left(), where / "podkatalog");
 
@@ -1345,137 +1310,6 @@ TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and af
     (void)awaited(loop, [&] { return one.left()->items().front().card.identity.title == "Gorączka"; });
 
     same(one.left()->items().front().card.identity.title, std::string{"Gorączka"});
-}
-
-// The Libraries page in the options: `Add` closes the options and asks the screen for the library
-// window for the active panel's folder; `Edit` does so for the entry's root, and the window then
-// speaks of an existing library. The event goes from the window in the curtains up to the screen,
-// since only the screen has the pool and the curtains.
-TRIAL("Screen: Add and Edit on the libraries page of the options open the library window") {
-    twa::Settings settings;
-
-    shipped("twilight-dark");
-
-    talcite::Loop loop;
-
-    const stdfs::path where = nook();
-
-    std::ofstream{where / "Alien (1979).mkv"} << "x";
-
-    twa::ui::Panels one{settings};
-
-    one.visit(one.left(), where);
-
-    ought(turned(loop, *one.left(), where));
-
-    (void)one.render({{0, 0}, {80, 24}});
-
-    auto* options = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
-
-    ought(options != nullptr);
-
-    options->pick();
-
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-
-    auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
-
-    ought(window != nullptr);
-
-    window->show("libraries");
-
-    talcite::ui::Button* add = button(*window, "Add...");
-
-    ought(add != nullptr);
-
-    pressed(one, *add);
-
-    ought(one.modals()->current() == nullptr);
-    ought(opened(loop, one));
-
-    View shown = one.render({{0, 0}, {80, 24}});
-
-    ought(anywhere(shown, "Library settings"));
-    ought(anywhere(shown, "Alien") || anywhere(shown, talcite::fs::to_string(where.filename())));
-
-    talcite::ui::KeyEvent ok{talcite::ui::Key{U'O'}};
-
-    ought(one.dispatch(ok));
-    ought(one.modals()->current() == nullptr);
-
-    using Listed = std::vector<std::map<std::string, std::string>>;
-
-    same(settings.get<Listed>("libraries").size(), std::size_t{1});
-
-    // The library's description is written on the pool, and `Edit` asks the disk, so we wait until
-    // the description is in place; otherwise, under load, the window may still be the one for
-    // making a new library.
-    ought(awaited(loop, [&where] { return stdfs::exists(where / ".twa" / "library.json"); }));
-
-    options->pick();
-
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-
-    window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
-
-    ought(window != nullptr);
-
-    window->show("libraries");
-
-    talcite::ui::Button* edit = button(*window, "Edit...");
-
-    ought(edit != nullptr);
-
-    pressed(one, *edit);
-
-    ought(opened(loop, one));
-
-    shown = one.render({{0, 0}, {80, 24}});
-
-    ought(anywhere(shown, "Library"));
-    ought(anywhere(shown, "Forget"));
-
-    talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
-
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    same(settings.get<Listed>("libraries").size(), std::size_t{1});
-
-    // `Forget` on the page and OK: the library leaves the list and the disk, since `.twa` gets the
-    // forgotten marker; otherwise the panel would still see it. The history stays where it is.
-    ought(awaited(loop, [&] { return !one.left()->items().empty(); }));
-
-    options->pick();
-
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-
-    window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
-
-    ought(window != nullptr);
-
-    window->show("libraries");
-
-    talcite::ui::Button* forget = button(*window, "Forget");
-
-    ought(forget != nullptr);
-
-    pressed(one, *forget);
-
-    talcite::ui::Button* confirmed = button(*window, "OK");
-
-    ought(confirmed != nullptr);
-
-    pressed(one, *confirmed);
-
-    ought(settings.get<Listed>("libraries").empty());
-
-    ought(awaited(loop, [&] {
-        const std::string text = peeked(where / ".twa" / "library.json");
-
-        return text.find("\"forgotten\": true") != std::string::npos;
-    }));
-
-    ought(awaited(loop, [&] { return one.left()->items().empty(); }));
 }
 
 // F4 on a file: the editor is a separate screen the panels do not know, so the screen announces
@@ -1702,9 +1536,7 @@ TRIAL("Screen: in Polish the card is under Alt+K, and the menu and the help say 
 
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "x";
 
-    settings.set(
-        "libraries", std::vector<std::map<std::string, std::string>>{
-                       {{"root", talcite::fs::to_string(where)}, {"layout", "jellyfin"}, {"realm", "film"}}});
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     const Bundled tongue{"pl-PL"};
 
@@ -1766,9 +1598,7 @@ TRIAL("Screen: in every shipped language the screen comes up, and the card is un
 
     std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "x";
 
-    settings.set(
-        "libraries", std::vector<std::map<std::string, std::string>>{
-                       {{"root", talcite::fs::to_string(where)}, {"layout", "jellyfin"}, {"realm", "film"}}});
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     std::vector<std::string> tongues;
 

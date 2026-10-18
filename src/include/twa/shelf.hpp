@@ -30,11 +30,6 @@ struct Library {
     std::optional<int> trash_days{};
 };
 
-[[nodiscard]] std::vector<Library> libraries(
-    const std::vector<std::map<std::string, std::string>>& listed);
-
-[[nodiscard]] std::vector<std::map<std::string, std::string>> listed(std::span<const Library> shelves);
-
 [[nodiscard]] std::optional<Library> library(const std::filesystem::path& path,
                                           std::span<const Library> shelves);
 

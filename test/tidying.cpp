@@ -5,7 +5,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <map>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -177,18 +176,6 @@ bool approved_by(talcite::Loop& loop, twa::ui::Panels& one, char32_t key) {
     });
 }
 
-// The pool writes the list of libraries into the settings. The trial waits until the file has it;
-// otherwise a write late by a few turns would land in the settings file of the next trial.
-bool stored(talcite::Loop& loop, const twa::Settings& settings) {
-    return awaited(loop, [&settings] {
-        std::ifstream input{settings.where(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        return text.find("\"libraries\"") != std::string::npos;
-    });
-}
-
 }
 
 // Minus unticks the whole section of the cursor and plus ticks it again; with nothing ticked Carry
@@ -264,8 +251,7 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(stdfs::exists(where / ".twa" / "library.json"));
-    same(twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries")).size(),
-         std::size_t{1});
+    same(one.libraries().size(), std::size_t{1});
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
@@ -306,8 +292,6 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     talcite::ui::Button* carry = button(*one.modals()->current(), "Carry out 0");
 
     ought(carry != nullptr && !carry->enabled());
-
-    ought(stored(loop, settings));
 }
 
 // A library that Alt+T founds by itself offers its layout under the list of its plan; another layout
@@ -364,11 +348,10 @@ TRIAL("Tidy up: a library founded by Alt+T offers its layout under the list") {
                anywhere(one.render({{0, 0}, {100, 30}}), "Layout of the new library: Kodi");
     }));
 
-    const std::vector<twa::shelf::Library> listed =
-        twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries"));
+    const std::optional<twa::shelf::Library> founded = twa::shelf::found(where, twa::codecs::json()).get();
 
-    same(listed.size(), std::size_t{1});
-    ought(!listed.empty() && listed.front().layout == twa::shelf::Layout::kodi);
+    same(one.libraries().size(), std::size_t{1});
+    ought(founded.has_value() && founded->layout == twa::shelf::Layout::kodi);
 
     ought(approved_by(loop, one, U' '));
     ought(pressed(one, U'o'));
@@ -383,7 +366,6 @@ TRIAL("Tidy up: a library founded by Alt+T offers its layout under the list") {
     ought(!anywhere(screen(), "Layout of the new library:"));
 
     one.modals()->close();
-    ought(stored(loop, settings));
 }
 
 // A folder of books does not become a library: a message says that tidying up is for films and
@@ -430,7 +412,7 @@ TRIAL("Tidy up: a folder of books gets a message, not a library") {
     for (int y = title; y < title + 5; ++y) ought(read(told, y).find("║┌") == std::string::npos);
 
     ought(!stdfs::exists(where / ".twa"));
-    ought(twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries")).empty());
+    ought(one.libraries().empty());
 }
 
 // A folder of music becomes a music library, and the plan, approved, puts the tracks under names from
@@ -460,12 +442,11 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const std::vector<twa::shelf::Library> known =
-        twa::shelf::libraries(settings.get<std::vector<std::map<std::string, std::string>>>("libraries"));
+    const std::optional<twa::shelf::Library> known = twa::shelf::found(where, twa::codecs::json()).get();
 
-    same(known.size(), std::size_t{1});
+    same(one.libraries().size(), std::size_t{1});
 
-    if (!known.empty()) same(static_cast<int>(known.front().realm), static_cast<int>(Realm::music));
+    if (known) same(static_cast<int>(known->realm), static_cast<int>(Realm::music));
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
@@ -485,8 +466,6 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
     ought(!stdfs::exists(where / "Band" / "Album (1999)" / "1 - Song.flac"));
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // In Polish, Tidy up is under Alt+U and the menu says the same; Undo and Redo stay under Ctrl+Z and
@@ -546,8 +525,6 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
         ought(anywhere(one.render({{0, 0}, {100, 54}}), "Ponowienie tego, co cofnięto"));
 
         one.modals()->close();
-
-        ought(stored(loop, settings));
     }
 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
@@ -628,8 +605,6 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
     settled(loop, 60);
 
     same(one.right()->where(), aside);
-
-    ought(stored(loop, settings));
 }
 
 // Esc in the window that waits for the plan stops the planning as Cancel does: no plan window
@@ -658,7 +633,6 @@ TRIAL("Tidy up: Esc while the library is looked through stops it") {
     settled(loop, 60);
 
     ought(one.modals()->current() == nullptr);
-    ought(stored(loop, settings));
 }
 
 // A place taken after the plan was approved and computed skips the item, the rest goes on, and the
@@ -695,8 +669,6 @@ TRIAL("Tidy up: a taken place skips the item, and the message says so") {
     ought(stdfs::exists(where / "Alien (1979).mkv"));
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // --- Undo, redo, history --------------------------------------------------------------------------
@@ -949,8 +921,6 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(said_in(loop, one, "Nothing to undo."));
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // A copy of a film already in the library waits for a decision, unticked, the pane says where the
@@ -1117,8 +1087,6 @@ TRIAL("Undo: tidying up with no effect does not offer undo") {
     ought(button(*one.modals()->current(), "Undo entry") == nullptr);
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // Ctrl+Z and Ctrl+Y: undo takes the latest operation, redo the undo made after the latest

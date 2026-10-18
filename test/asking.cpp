@@ -444,18 +444,6 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
-// The pool writes the list of libraries into the settings. The trial waits until the file has it;
-// otherwise a write a few turns late would land in the next trial's settings file.
-bool stored(talcite::Loop& loop, const twa::Settings& settings) {
-    return awaited(loop, [&settings] {
-        std::ifstream input{settings.where(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        return text.find("\"libraries\"") != std::string::npos;
-    });
-}
-
 // What tidying up a folder with Alt+T showed: whether the plan window came and settled, and whether
 // it asked the sources on the way.
 struct Tidied {
@@ -742,7 +730,6 @@ TRIAL("Tidy up: the window asks in the background, and Abort leaves the items un
     one.modals()->close();
 
     ought(one.modals()->current() == nullptr);
-    ought(stored(loop, settings));
 }
 
 // A source that breaks down instead of answering leaves its item unasked: the window stays, says why
@@ -774,7 +761,6 @@ TRIAL("Tidy up: a source that breaks down leaves its item unasked") {
     one.modals()->close();
 
     ought(one.modals()->current() == nullptr);
-    ought(stored(loop, settings));
 }
 
 // After the answer the row names the source and how sure it is, and the pane the candidate the item
@@ -811,8 +797,6 @@ TRIAL("Tidy up: after the answer the plan names the candidate") {
     ought(anywhere(plan, "Carry out 0"));
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // The search takes the language, the fallback and the number of results from the current settings,
@@ -864,8 +848,6 @@ TRIAL("Tidy up: the language, fallback and number of results come from the curre
         same(one.language, std::string{"de-DE"});
         same(one.fallback, std::string{"fr-FR"});
     }
-
-    ought(stored(loop, settings));
 }
 
 // A source trouble reaches the plan window with its own sentence.
@@ -897,7 +879,6 @@ TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
 
     one.modals()->close();
 
-    ought(stored(loop, settings));
 
     // A key the source did not accept also leads to Keys; a source that stays silent does not.
     for (const auto& [why, keyed] :
@@ -970,8 +951,6 @@ TRIAL("Tidy up: without sources or without unapproved items nothing is asked") {
     ought(!stdfs::exists(sure / ".twa" / "matches.json"));
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // Sources from the settings: only those named by the domain's list (`metadata.films`) are asked,
@@ -1017,8 +996,6 @@ TRIAL("Tidy up: only the sources from the settings are asked, and an empty list 
     same(source->calls.load(), 2);
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // Abort with the focus on it while the sources answer: when the answers come Abort gives way to Ask
@@ -1057,7 +1034,6 @@ TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it 
 
     ought(pressed(one, talcite::ui::Code::escape));
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
-    ought(stored(loop, settings));
 }
 
 // Carry out pressed twice before the run shows its bar starts one run: the second press finds the
@@ -1107,7 +1083,6 @@ TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
 
     one.modals()->close();
-    ought(stored(loop, settings));
 }
 
 // Carrying out with descriptions and posters: after "Carry out", items with an NFO get details,
@@ -1178,7 +1153,6 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
 
         one.modals()->close();
 
-        ought(stored(loop, settings));
 
         std::error_code why;
 
@@ -1268,8 +1242,6 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
     ought(std::filesystem::exists(where / "heat.mkv"));
 
     one.modals()->close();
-
-    ought(stored(loop, settings));
 }
 
 // Carrying out stays in the plan window: the bar of the run stands under the content, right above
@@ -1363,7 +1335,6 @@ TRIAL("Tidy up: the run and its result stay in the plan window") {
 
     ought(pressed(one, U'C'));
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
-    ought(stored(loop, settings));
 }
 
 namespace {
@@ -1483,7 +1454,6 @@ TRIAL("Tidy up music: a cover by default, and the message talks about covers") {
 
         one.modals()->close();
 
-        ought(stored(loop, settings));
 
         return std::pair{said, stdfs::exists(where / "Band" / "Album (1999)" / "folder.png", why)};
     };

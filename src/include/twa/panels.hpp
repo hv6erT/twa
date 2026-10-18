@@ -94,6 +94,10 @@ public:
 
     void shares(std::vector<std::filesystem::path> given);
 
+    [[nodiscard]] const std::vector<std::filesystem::path>& libraries() const { return libraries_; }
+
+    void libraries(std::vector<std::filesystem::path> given);
+
     [[nodiscard]] const std::vector<std::filesystem::path>& went() const { return went_; }
 
     void went(std::vector<std::filesystem::path> given);
@@ -291,7 +295,9 @@ private:
 
     void heard(const std::filesystem::path& where, bool light);
 
-    void unlisted(const std::vector<shelf::Library>& before);
+    void known(const std::filesystem::path& root);
+
+    void unknown(const std::filesystem::path& root);
 
     Settings& settings_;
     codecs::Readers readers_;
@@ -325,6 +331,7 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
     std::array<std::optional<talcite::Promise<void>>, 2> approaches_;
     std::vector<std::filesystem::path> shares_;
+    std::vector<std::filesystem::path> libraries_;
     std::vector<std::filesystem::path> went_;
     std::vector<std::string> commands_;
     std::vector<std::string> skinned_;

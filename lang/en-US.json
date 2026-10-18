@@ -982,7 +982,6 @@
       "text": "The settings file cannot be read:\n{}\n\nRepair fixes comments, trailing commas and a cut-off end; the original stays beside it as .broken. Skip starts on the defaults and saves nothing."
     },
     "matches": "Matches",
-    "none": "No libraries yet",
     "appearance": {
       "title": "Appearance",
       "skin": "Skin",
@@ -1102,10 +1101,7 @@
     },
     "libraries": {
       "title": "Libraries",
-      "add": "Add...",
-      "edit": "Edit...",
-      "forget": "Forget",
-      "about": "Known libraries and how the panel works in them."
+      "about": "How the panel works in libraries."
     },
     "shelf": {
       "view": {
@@ -2302,7 +2298,7 @@
     "done": "already done",
     "cancelled": "already cancelled",
     "empty": "nothing arrived",
-    "no-library": "this library is no longer in the settings",
+    "no-library": "this folder is no longer a library",
     "no-friendship": "the invitation does not offer friendship",
     "unknown-friend": "the other side no longer knows this computer",
     "wrong-key": "the keys do not match"

@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <iterator>
-#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,8 +12,8 @@
 #include "talcite/fs.hpp"
 #include "text.hpp"
 
-// Shelves: the list of shelves read from the settings and written back, the shelf a path lies on,
-// the kind of media by extension, and the weight of an item's folder. Nothing here touches the disk
+// Shelves: the shelf a path lies on among those given, the kind of media by extension, and the
+// weight of an item's folder. Nothing here touches the disk
 // directly: the weight goes through `talcite::fs`, like everything the loop thread orders. Parsing
 // and spelling of names live in `names.cpp`, the scan in `scan.cpp`, recognizing a folder before the
 // library dialog in `inspection.cpp`, and the layouts in `convention.cpp`.
@@ -46,44 +45,9 @@ constexpr std::array<Known, 34> knowns{{
 
 }
 
-// The list of shelves from the settings. A broken entry (an empty root, an unknown layout or realm)
-// is skipped, not reported: the file is written by a person, and one bad line must not take the rest
-// with it.
-std::vector<Library> libraries(const std::vector<std::map<std::string, std::string>>& listed) {
-    std::vector<Library> made;
-
-    for (const auto& one : listed) {
-        const auto root = one.find("root");
-        const auto how = one.find("layout");
-        const auto what = one.find("realm");
-
-        if (root == one.end() || how == one.end() || what == one.end() || root->second.empty()) continue;
-
-        const std::optional<Layout> shaped = layout(how->second);
-        const std::optional<Realm> realmed = realm(what->second);
-
-        if (!shaped || !realmed) continue;
-
-        made.push_back(Library{.root = talcite::fs::restored(root->second), .layout = *shaped, .realm = *realmed});
-    }
-
-    return made;
-}
-
-// The shelves as settings entries (root, layout and realm), the reverse of `libraries`.
-std::vector<std::map<std::string, std::string>> listed(std::span<const Library> shelves) {
-    std::vector<std::map<std::string, std::string>> made;
-
-    for (const Library& one : shelves)
-        made.push_back({{"root", talcite::fs::stored(one.root)},
-                        {"layout", std::string{convention(one.layout).name}},
-                        {"realm", std::string{name_of(one.realm)}}});
-
-    return made;
-}
-
-// The shelf a path lies on, which the panel asks at every entry into a folder. The comparison is
-// lexical after normalizing, without the disk; with nested roots the deeper one wins.
+// The library among `shelves` that a path lies in. The mailboxes ask it of the libraries found at
+// their two ends. The comparison is lexical after normalizing, without the disk; with nested roots
+// the deeper one wins.
 std::optional<Library> library(const stdfs::path& path, std::span<const Library> shelves) {
     const stdfs::path wanted = path.lexically_normal();
 

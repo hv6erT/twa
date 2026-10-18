@@ -841,14 +841,7 @@ TRIAL("Proposal: auto makes a library on entry, menu stays silent") {
     ought(judged(loop, *one.left(), made / "Alien (1979).mkv"));
     same(one.left()->judgment(made / "Alien (1979).mkv")->verdict, Verdict::guessed);
     ought(one.hint()->text().empty());
-
-    ought(awaited(loop, [&settings] {
-        std::ifstream input{settings.where(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        return text.find("\"libraries\"") != std::string::npos;
-    }));
+    same(one.libraries(), std::vector<stdfs::path>{made});
 }
 
 // "auto" on a medium where the .twa folder cannot be created (here a file stands in its place): no
@@ -881,7 +874,7 @@ TRIAL("Proposal: auto without write access says so and does not break visits") {
     ought(turned(loop, *one.left(), stubborn));
     ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
     ought(!stdfs::is_directory(stubborn / ".twa"));
-    ought(settings.get<std::vector<std::map<std::string, std::string>>>("libraries").empty());
+    ought(one.libraries().empty());
 
     one.visit(one.left(), other);
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -45,8 +44,6 @@ public:
     void revert();
 
     [[nodiscard]] bool changed() const;
-
-    [[nodiscard]] const std::optional<std::filesystem::path>& shelved() const;
 
     [[nodiscard]] const std::optional<std::string>& stocked() const;
 

@@ -39,7 +39,6 @@
 #include "sights.hpp"
 #include "strokes.hpp"
 #include "dialogs.hpp"
-#include "shelves.hpp"
 #include "stocks.hpp"
 #include "text.hpp"
 
@@ -67,12 +66,9 @@ namespace twa::ui {
 // whichever page is shown; a heading opens a group, with an empty row before it. The hint line
 // speaks of the focused setting: its default and the range of a number, or why it is marked.
 //
-// The Libraries page starts with a list, not fields: the `Shelves` node (shelves.cpp), also a
-// `Knob`, so in the window it is one more row of the node table, without a label; the settings of
-// the panel in a library follow it. Its Edit and Add buttons raise `ShelfEvent`: the window then
-// remembers the root (`shelved`; empty means the directory of the active panel) and closes as after
-// OK, because two windows at once make no sense. The screen applies the draft and only then opens
-// the library window; that window reads the list from the settings, so the order matters.
+// The Libraries page holds no list of libraries: a library is a directory with `.twa`, and its own
+// settings are changed in its own window. The page holds how the panel behaves in libraries and
+// what new libraries start with.
 //
 // The settings window does not write. It reads from the `const Settings&` it got on opening
 // (current values, defaults, `revert`), and confirms only in the sense that it closes through OK
@@ -287,9 +283,8 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
     return {};
 }
 
-// The table of pages, in the order of the file. `libraries` is a list section and has no entries:
-// its block is the `Shelves` node, and the behaviour of the panel in a library (`shelf`) stands
-// under it on the same page. The keys get a page for each screen, grouped under one heading on the
+// The table of pages, in the order of the file. The Libraries page shows the `shelf` section. The
+// keys get a page for each screen, grouped under one heading on the
 // list of pages: a page of a group is named group.page. Word lists with a dictionary (the columns
 // of the panel and the shelf, the sources of films and music) are chosen in a window, under the
 // names of their words; a list without one (`share.blocked`) is chosen in an open window, where a
@@ -327,7 +322,6 @@ std::vector<Page> tabled() {
         keyed<Act>("shortcuts.panels"),
         keyed<Deed>("shortcuts.editor"),
         keyed<Sight>("shortcuts.viewer"),
-        {"libraries", "libraries", {}},
         {"libraries", "shelf", {{"view", Kind::heading}, {"only", Kind::flag}, {"columns", Kind::list, 0, 0, Offered::columns}}},
         {"libraries",
          "shelf",
@@ -509,7 +503,6 @@ struct Preferences::Held {
     std::string shown;
     std::string found;
     bool changed = false;
-    std::optional<std::filesystem::path> shelved;
     std::optional<std::string> stocked;
 
     explicit Held(const Settings& given) : settings(given) {}
@@ -620,9 +613,6 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
             kept_->all.push_back(Made{page.page, page.section, key, label, node});
         }
-
-        if (page.entries.empty())
-            kept_->all.push_back(Made{page.page, page.section, {}, {}, std::make_shared<Shelves>(settings)});
     }
 
     // Layout: Box, Frame, Column{ Box{ Row{ Column{ Find, list }, line, Column{ title, Scroll{ page
@@ -828,22 +818,9 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return true;
     }));
 
-    // Add and Edit on the libraries page: the window remembers the root and closes as after OK; the
-    // screen applies the draft and then opens the library window.
-    keep(on<ShelfEvent>([this](ShelfEvent& what) {
-        const auto kept = shared_from_this();
-
-        kept_->shelved = what.root();
-        kept_->changed = true;
-
-        close();
-
-        return true;
-    }));
-
-    // Download, Refresh or Stop beside a local base: as with the libraries, the window remembers
-    // the source and closes as after OK; the screen applies the draft and then starts or stops the
-    // build.
+    // Download, Refresh or Stop beside a local base: the window remembers the source and closes as
+    // after OK, because two windows at once make no sense; the screen applies the draft and then
+    // starts or stops the build.
     keep(on<StockEvent>([this](StockEvent& what) {
         const auto kept = shared_from_this();
 
@@ -1167,10 +1144,6 @@ bool Preferences::handle(talcite::ui::KeyEvent& what) {
 
     return true;
 }
-
-// The root for which the libraries page asks for the library window (empty means the directory of
-// the active panel); nothing when the window was closed otherwise.
-const std::optional<std::filesystem::path>& Preferences::shelved() const { return kept_->shelved; }
 
 // The source whose local base the Metadata page asks to build or to stop building; nothing when the
 // window was closed otherwise.

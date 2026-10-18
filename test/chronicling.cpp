@@ -184,64 +184,161 @@ TRIAL("History: a damaged library description means no library") {
     ought(!found(root).has_value());
 }
 
-// Migration from the old list in the settings: a root that exists and has no `.twa` gets one; one
-// that does not exist (a disconnected drive) is left alone; a forgotten one stays forgotten.
-TRIAL("History: migration from the list creates .twa only where it is missing and the directory exists") {
-    const stdfs::path root = nooked("twa-historia-przejscie");
+// Founding writes the description last, because the description is what makes a directory a
+// library: a root where `.twa` cannot be made (here a file stands in its place, as nothing can be
+// made on read-only media) fails, and no library is left behind.
+TRIAL("History: founding that fails on the way leaves no library") {
+    const stdfs::path root = nooked("twa-biblioteka-opor");
 
     std::error_code why;
 
-    stdfs::create_directories(root / "Stara", why);
-    stdfs::create_directories(root / "Zapomniana", why);
+    stdfs::create_directories(root, why);
 
-    twa::shelf::founded(film(root / "Zapomniana"), twa::codecs::json()).get();
-    twa::shelf::forgotten(root / "Zapomniana", twa::codecs::json()).get();
+    std::ofstream{root / ".twa", std::ios::binary} << "plik";
 
-    twa::shelf::migrated({Library{root / "Stara", twa::shelf::Layout::plex, twa::shelf::Realm::film},
-                          film(root / "Odpieta"), film(root / "Zapomniana")},
-                         twa::codecs::json())
-        .get();
+    threw(twa::shelf::founded(film(root), twa::codecs::json()).get());
 
-    const std::optional<Library> old = found(root / "Stara");
-
-    ought(old.has_value() && old->layout == twa::shelf::Layout::plex);
-    ought(!stdfs::exists(root / "Odpieta"));
-    ought(!found(root / "Zapomniana").has_value());
+    ought(!found(root).has_value());
 }
 
-// A `.twa` without a description is a founding halfway done: the directory exists, the
-// description is still being written. Migration asks about the description, not about the
-// directory, because a second visit at the same moment would see `.twa`, skip founding and find no
-// library.
-TRIAL("History: migration founds a library whose .twa stands without a description") {
-    const stdfs::path root = nooked("twa-historia-bez-opisu");
+// The four states of `.twa` at a root, and nothing above it: `surveyed` does not look upward the
+// way `found` does.
+TRIAL("History: a survey tells no library, one in use, a forgotten one and a damaged description") {
+    const stdfs::path root = nooked("twa-biblioteka-stan");
 
     std::error_code why;
 
-    stdfs::create_directories(root / ".twa", why);
+    stdfs::create_directories(root / "Wewnatrz", why);
 
-    twa::shelf::migrated({film(root)}, twa::codecs::json()).get();
+    using State = twa::shelf::Den::State;
 
-    ought(found(root).has_value());
+    const auto state = [](const stdfs::path& where) { return twa::shelf::surveyed(where, twa::codecs::json()).get().state; };
+
+    same(state(root), State::none);
+
+    twa::shelf::founded(film(root), twa::codecs::json()).get();
+
+    const twa::shelf::Den active = twa::shelf::surveyed(root, twa::codecs::json()).get();
+
+    same(active.state, State::active);
+    ought(active.library.has_value() && active.library->layout == twa::shelf::Layout::jellyfin);
+    ought(active.created.has_value());
+    same(state(root / "Wewnatrz"), State::none);
+
+    twa::shelf::forgotten(root, twa::codecs::json()).get();
+
+    same(state(root), State::forgotten);
+
+    written(root / ".twa" / "library.json", "{\"realm\": \"teatr\"");
+
+    same(state(root), State::unreadable);
 }
 
-// A root from the list where `.twa` cannot be created (here a file stands in place of the
-// directory, just as nothing can be created on read-only media) does not break the migration: the
-// following roots get theirs, and visits waiting for the migration go on.
-TRIAL("History: a root that cannot be written does not stop the migration") {
-    const stdfs::path root = nooked("twa-historia-przejscie-opor");
+// The moment of founding belongs to the library: a change of its description and forgetting it
+// keep it, and founding it again brings it back with the rest.
+TRIAL("History: the moment of founding stays through changes and forgetting") {
+    const stdfs::path root = nooked("twa-biblioteka-narodziny");
 
     std::error_code why;
 
-    stdfs::create_directories(root / "Oporna", why);
-    stdfs::create_directories(root / "Dobra", why);
+    stdfs::create_directories(root, why);
 
-    std::ofstream{root / "Oporna" / ".twa", std::ios::binary} << "plik";
+    twa::shelf::founded(film(root), twa::codecs::json()).get();
 
-    twa::shelf::migrated({film(root / "Oporna"), film(root / "Dobra")}, twa::codecs::json()).get();
+    const std::optional<std::chrono::sys_seconds> born = twa::shelf::surveyed(root, twa::codecs::json()).get().created;
 
-    ought(!found(root / "Oporna").has_value());
-    ought(found(root / "Dobra").has_value());
+    ought(born.has_value());
+
+    Library changed = film(root);
+
+    changed.layout = twa::shelf::Layout::kodi;
+
+    twa::shelf::founded(changed, twa::codecs::json()).get();
+    twa::shelf::forgotten(root, twa::codecs::json()).get();
+    twa::shelf::founded(film(root), twa::codecs::json()).get();
+
+    same(twa::shelf::surveyed(root, twa::codecs::json()).get().created, born);
+}
+
+// What the windows show before the trash period changes or the library goes: entries by their
+// files, the files in the trash at any depth with their bytes, and the kept versions.
+TRIAL("History: the hoard counts entries, the trash with its bytes and the kept versions") {
+    const stdfs::path root = nooked("twa-biblioteka-zapasy");
+
+    std::error_code why;
+
+    stdfs::create_directories(root, why);
+
+    twa::shelf::founded(film(root), twa::codecs::json()).get();
+
+    written(root / ".twa" / "history" / "00000001.json", "{}");
+    written(root / ".twa" / "history" / "00000002.json", "{}");
+    written(root / ".twa" / "history" / "00000002.steps", "");
+    written(root / ".twa" / "trash" / "1" / "Heat (1995)" / "Heat (1995).mkv", "12345");
+    written(root / ".twa" / "trash" / "2" / "a.srt", "123");
+    written(root / ".twa" / "kept" / "1" / "Heat (1995).nfo", "<movie/>");
+
+    const twa::shelf::Hoard got = twa::shelf::hoarded(root).get();
+
+    same(got.entries, std::size_t{2});
+    same(got.trashed, std::size_t{2});
+    same(got.trash_bytes, std::uintmax_t{8});
+    same(got.kept, std::size_t{1});
+
+    same(twa::shelf::hoarded(root / "nic").get().entries, std::size_t{0});
+}
+
+// Erasing takes every part that belongs to the library and nothing else: the mailbox staging, the
+// fetches and what waits to come in stay, and so do the exclusion files that keep media servers
+// away from them. The media around `.twa` are not touched.
+TRIAL("History: erasing takes the library's parts and leaves the other tenants") {
+    const stdfs::path root = nooked("twa-biblioteka-wymazana");
+
+    std::error_code why;
+
+    stdfs::create_directories(root, why);
+
+    written(root / "Heat (1995)" / "Heat (1995).mkv", "film");
+
+    twa::shelf::founded(film(root), twa::codecs::json()).get();
+
+    written(root / ".twa" / "history" / "00000001.json", "{}");
+    written(root / ".twa" / "trash" / "1" / "a.mkv", "x");
+    written(root / ".twa" / "matches.json", "{}");
+    written(root / ".twa" / "boxes" / "abc" / "film.mkv", "w drodze");
+
+    twa::shelf::erased(root).get();
+
+    ought(!found(root).has_value());
+    same(twa::shelf::surveyed(root, twa::codecs::json()).get().state, twa::shelf::Den::State::none);
+    ought(!stdfs::exists(root / ".twa" / "history"));
+    ought(!stdfs::exists(root / ".twa" / "trash"));
+    ought(!stdfs::exists(root / ".twa" / "matches.json"));
+    ought(stdfs::exists(root / ".twa" / "boxes" / "abc" / "film.mkv"));
+    ought(stdfs::exists(root / ".twa" / ".plexignore"));
+    ought(stdfs::exists(root / "Heat (1995)" / "Heat (1995).mkv"));
+}
+
+// A `.twa` that held the library alone goes away altogether, the exclusion files with it.
+TRIAL("History: erasing a library alone removes .twa") {
+    const stdfs::path root = nooked("twa-biblioteka-sama");
+
+    std::error_code why;
+
+    stdfs::create_directories(root, why);
+
+    twa::shelf::founded(film(root), twa::codecs::json()).get();
+
+    written(root / ".twa" / "inventory.json", "{}");
+    written(root / ".twa" / "kept" / "1" / "a.nfo", "x");
+
+    twa::shelf::erased(root).get();
+
+    ought(!stdfs::exists(root / ".twa"));
+    ought(stdfs::exists(root));
+
+    // A root without `.twa` has nothing to erase.
+    twa::shelf::erased(root).get();
 }
 
 // --- Entries -------------------------------------------------------------------------------------

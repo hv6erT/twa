@@ -590,9 +590,30 @@ void Panel::spread(const stdfs::path& focus) {
 // Details of a place that arrived from the pool, matched by path and group, because the same path
 // can be a drive and a library at once (/ on Linux). The cursor and everything else stay. A panel
 // in a directory has no places, so late details have nothing to change.
+//
+// A library whose root holds no library any more (`vacant`) leaves the list; the cursor stays on
+// the place it stood on, or, when that was the library, goes to the place the root lies in.
 void Panel::detailed(const Place& one) {
+    const auto alike = [&one](const Place& mine) { return mine.group == one.group && mine.where == one.where; };
+
+    if (one.group == Place::Group::library && one.vacant) {
+        if (std::none_of(places_.begin(), places_.end(), alike)) return;
+
+        const Place* spot = place();
+
+        const stdfs::path focus = spot != nullptr ? spot->where : stdfs::path{};
+
+        std::erase_if(places_, alike);
+
+        spread(focus);
+
+        told();
+
+        return;
+    }
+
     for (Place& mine : places_)
-        if (mine.group == one.group && mine.where == one.where) mine = one;
+        if (alike(mine)) mine = one;
 
     table_->refresh();
 

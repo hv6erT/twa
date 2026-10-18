@@ -155,6 +155,8 @@ void set_mailboxes(Settings& settings, const std::vector<Mailbox>& these);
 
 [[nodiscard]] talcite::Promise<void> forgotten(Post post, Mailbox box);
 
+[[nodiscard]] talcite::Promise<Post> shelved(Post post, Mailbox box);
+
 [[nodiscard]] talcite::Promise<Survey> surveyed(Post post, Mailbox box);
 
 [[nodiscard]] talcite::Promise<Delivery> delivered(Post post, Survey survey, std::vector<Choice> choices,

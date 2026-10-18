@@ -16,6 +16,7 @@
 
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
+#include "den.hpp"
 #include "drafts.hpp"
 #include "probes.hpp"
 #include "twa/match.hpp"
@@ -44,7 +45,6 @@ using talcite::json::Value;
 constexpr std::int64_t version = 1;
 constexpr std::int64_t week = 7 * 24 * 60 * 60;
 
-constexpr std::string_view den = ".twa";
 constexpr std::string_view file = "episodes.json";
 
 // The current time in seconds since the epoch.
@@ -94,7 +94,7 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
 
     std::error_code why;
 
-    const stdfs::path where = root / den / file;
+    const stdfs::path where = den_of(root) / file;
 
     if (!stdfs::is_regular_file(where, why)) return made;
 
@@ -177,7 +177,7 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
 
     made.push_back(std::byte{'\n'});
 
-    const Rewrite one{root / den / file, Rewrite::Way::automatic};
+    const Rewrite one{den_of(root) / file, Rewrite::Way::automatic};
 
     return one.open()
         .then([one, made = std::move(made)] { return one.write(made); })
@@ -415,7 +415,7 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
 
             std::error_code why;
 
-            stdfs::create_directories(root / den, why);
+            stdfs::create_directories(den_of(root), why);
 
             return kept(root, run->memory, run->codec).recover([](const std::exception&) {});
         })

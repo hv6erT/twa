@@ -53,6 +53,8 @@ private:
 
     void accept();
 
+    void accepting(std::vector<std::filesystem::path> roots);
+
     void friends_done(FriendsDialog::Answer answer);
 
     void befriend();

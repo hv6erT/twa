@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "talcite/button.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/view.hpp"
@@ -369,46 +368,6 @@ TRIAL("History leaves the menu and key rows free, help has a bar only for a long
 
     ought(barred(30));
     ought(!barred(400));
-}
-
-namespace {
-
-// Collects every node of type `T` in the tree under `under`, depth first.
-template <typename T>
-void gathered(talcite::ui::Node& under, std::vector<T*>& into) {
-    if (auto* one = dynamic_cast<T*>(&under)) into.push_back(one);
-
-    for (std::size_t at = 0; at < under.children().many(); ++at) gathered<T>(*under.children()[at], into);
-}
-
-}
-
-// The Add... button on the libraries page is as wide as its text, not as wide as the page.
-TRIAL("Options: the button for adding a library is as wide as its text") {
-    twa::Settings settings;
-
-    const auto window = options(settings);
-
-    window->show("libraries");
-
-    Shown stage{window, {100, 30}};
-
-    (void)stage.seen();
-
-    std::vector<talcite::ui::Button*> buttons;
-
-    gathered(*window, buttons);
-
-    bool found = false;
-
-    for (talcite::ui::Button* one : buttons)
-        if (one->text() == "Add...") {
-            found = true;
-
-            ought(one->area().size.wide < 20);
-        }
-
-    ought(found);
 }
 
 // A card on a very small screen takes the whole room: a gap from the menu would take its only row

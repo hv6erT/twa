@@ -878,50 +878,6 @@ TRIAL("Shelf: names of realms and layouts go both ways") {
     same(all[2], Realm::book);
 }
 
-// The list from the settings: a broken entry is skipped and does not take the rest with it; a good
-// entry comes back whole.
-TRIAL("Shelf: the list from the settings skips broken entries and goes both ways") {
-    const std::vector<std::map<std::string, std::string>> given{
-        {{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}},
-        {{"root", ""}, {"layout", "jellyfin"}, {"realm", "film"}},
-        {{"root", "/media/x"}, {"layout", "xbmc"}, {"realm", "film"}},
-        {{"root", "/media/x"}, {"layout", "kodi"}, {"realm", "games"}},
-        {{"root", "/media/x"}, {"layout", "kodi"}},
-        {{"root", "/media/music"}, {"layout", "neutral"}, {"realm", "music"}},
-    };
-
-    const std::vector<Library> made = libraries(given);
-
-    same(made.size(), std::size_t{2});
-    same(text(made[0].root), std::string{"/media/films"});
-    same(made[0].layout, Layout::jellyfin);
-    same(made[0].realm, Realm::film);
-    same(text(made[1].root), std::string{"/media/music"});
-    same(made[1].layout, Layout::neutral);
-    same(made[1].realm, Realm::music);
-
-    const std::vector<std::map<std::string, std::string>> back = listed(made);
-
-    same(back.size(), std::size_t{2});
-    same(back[0].at("root"), std::string{"/media/films"});
-    same(back[0].at("layout"), std::string{"jellyfin"});
-    same(back[0].at("realm"), std::string{"film"});
-    same(back[1].at("layout"), std::string{"neutral"});
-    same(back[1].at("realm"), std::string{"music"});
-    ought(libraries(back).size() == 2);
-    ought(libraries({}).empty());
-
-    // A root with a name outside UTF-8 goes into the settings in its stored form and comes back as
-    // the same path.
-#ifndef _WIN32
-    const Library odd{stdfs::path{std::string{"/media/Am\xE9lie"}}, Layout::jellyfin, Realm::film};
-    const std::vector<std::map<std::string, std::string>> kept = listed(std::vector<Library>{odd});
-
-    same(kept[0].at("root"), std::string{"\xEF\xBF\xBF/media/Am%E9lie"});
-    ought(libraries(kept).front().root == odd.root);
-#endif
-}
-
 // The shelf a path lies on: a root itself lies on its own shelf; with nested roots the deeper one
 // wins; outside all of them, nothing.
 TRIAL("Shelf: library finds the shelf of a path, deeper before shallower") {

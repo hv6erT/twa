@@ -982,7 +982,6 @@
       "text": "Het instellingenbestand kan niet worden gelezen:\n{}\n\nRepareren herstelt commentaar, overbodige komma's en een afgekapt einde; het origineel blijft ernaast staan als .broken. Overslaan start met de standaardwaarden en slaat niets op."
     },
     "matches": "Treffers",
-    "none": "Nog geen bibliotheken",
     "appearance": {
       "title": "Weergave",
       "skin": "Thema",
@@ -1102,10 +1101,7 @@
     },
     "libraries": {
       "title": "Bibliotheken",
-      "add": "Toevoegen...",
-      "edit": "Bewerken...",
-      "forget": "Vergeten",
-      "about": "Bekende bibliotheken en het paneel daarin."
+      "about": "Hoe het paneel in bibliotheken werkt."
     },
     "shelf": {
       "view": {
@@ -2302,7 +2298,7 @@
     "done": "al klaar",
     "cancelled": "al geannuleerd",
     "empty": "er is niets aangekomen",
-    "no-library": "deze bibliotheek staat niet meer in de instellingen",
+    "no-library": "deze map is geen bibliotheek meer",
     "no-friendship": "de uitnodiging biedt geen vriendschap",
     "unknown-friend": "de andere kant kent deze computer niet meer",
     "wrong-key": "de sleutels komen niet overeen"

@@ -1,6 +1,7 @@
 #include "twa/panel.hpp"
 #include "talcite/fs.hpp"
 #include "twa/event.hpp"
+#include "twa/history.hpp"
 #include "twa/lang.hpp"
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
@@ -14,7 +15,6 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
-#include <map>
 #include <optional>
 #include <random>
 #include <sstream>
@@ -1230,9 +1230,7 @@ TRIAL("Screen: shelf containers are weighed after the items are shown, all of th
 
     std::ofstream{where / "Solo (2010).mkv"} << "12345";
 
-    settings.set(
-        "libraries", std::vector<std::map<std::string, std::string>>{
-                         {{"root", talcite::fs::to_string(where)}, {"layout", "jellyfin"}, {"realm", "film"}}});
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     // The panel lives in its own block: it watches the folder, and removing a folder from under an
     // open watch makes `remove_all` from MinGW under Wine loop forever.

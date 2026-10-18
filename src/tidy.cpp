@@ -397,9 +397,9 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
 }
 
 // A library from recognition, without a window: the film realm, the layout from the guess (neutral
-// without NFO), `.twa` on the disk, and after it an entry in the list of libraries in the settings.
+// without NFO), `.twa` on the disk, and after it a place among the libraries "This computer" knows.
 // Shared by Alt+U on a directory outside a library and by `shelf.recognize` set to auto on
-// entering. Runs on the loop, because it writes the settings. Nobody chose the layout, so the
+// entering. Nobody chose the layout, so the
 // library counts as new (`fresh_`) until its first plan is carried out: its plan window offers
 // the other layouts in the meantime.
 talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where, shelf::Inspection guess) {
@@ -414,17 +414,10 @@ talcite::Promise<shelf::Library> Panels::established(std::filesystem::path where
 
     library_written(written);
 
-    // Into the list of known roots only after founding: a root where `.twa` failed (a read-only
-    // medium) does not stay on the list and does not come back on every visit.
+    // Among the known libraries only after founding: a root where `.twa` failed (a read-only
+    // medium) is not remembered.
     return written.view().here().then([this, made] {
-        std::vector<shelf::Library> list = libraries(settings_);
-
-        std::erase_if(list, [&made](const shelf::Library& one) { return same(one.root, made.root); });
-
-        list.push_back(made);
-
-        set_libraries(settings_, list);
-        Menus::stored(*this);
+        known(made.root);
 
         fresh_.insert(made.root);
 

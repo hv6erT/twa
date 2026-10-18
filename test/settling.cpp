@@ -333,10 +333,10 @@ TRIAL("Settings: a string, a number, a boolean and a list come back as what they
     same(one.get<std::vector<std::string>>("panel", "columns").size(), std::size_t{2});
 }
 
-// The list of shelves is an array of flat objects, the only such type in the settings. The empty
-// list is the built-in value, so it does not go to the file; a non-empty one comes back from the
-// file whole.
-TRIAL("Settings: the list of shelves is built in empty and comes back from the file whole") {
+// A list section is an array of flat objects, the only such type in the settings. The empty list is
+// the built-in value, so it does not go to the file; a non-empty one comes back from the file
+// whole. Libraries have no such list: a library is a directory with `.twa`.
+TRIAL("Settings: a list section is built in empty and comes back from the file whole") {
     talcite::Loop loop;
 
     using Listed = std::vector<std::map<std::string, std::string>>;
@@ -345,25 +345,25 @@ TRIAL("Settings: the list of shelves is built in empty and comes back from the f
 
     fresh(loop, one);
 
-    ought(one.get<Listed>("libraries").empty());
-    ought(!one.changed("libraries"));
+    ought(one.get<Listed>("mailboxes").empty());
+    ought(!one.changed("mailboxes"));
+    ought(!one.has("libraries"));
 
-    one.set("libraries", Listed{{{"root", "/media/films"}, {"layout", "jellyfin"}, {"realm", "film"}}});
+    one.set("mailboxes", Listed{{{"name", "Filmy"}, {"here", "/media/films"}}});
 
-    ought(one.changed("libraries"));
+    ought(one.changed("mailboxes"));
     one.write().get();
 
     one.reset();
 
-    ought(one.get<Listed>("libraries").empty());
+    ought(one.get<Listed>("mailboxes").empty());
     ought(reread(loop, one));
 
-    const Listed back = one.get<Listed>("libraries");
+    const Listed back = one.get<Listed>("mailboxes");
 
     same(back.size(), std::size_t{1});
-    same(back.front().at("layout"), std::string{"jellyfin"});
-    same(back.front().at("root"), std::string{"/media/films"});
-    ought(!one.has("shelf", "layout"));
+    same(back.front().at("name"), std::string{"Filmy"});
+    same(back.front().at("here"), std::string{"/media/films"});
     ought(one.has("shelf", "confirm_erase"));
 }
 
@@ -382,10 +382,10 @@ TRIAL("Settings: the list of keys uses dots and knows all built-in ones") {
     ought(std::find(made.begin(), made.end(), std::string{"appearance.skin"}) != made.end());
     ought(std::find(made.begin(), made.end(), std::string{"share"}) == made.end());
 
-    // Every value lies in a section: no top-level key is a leaf, except the list sections
-    // `libraries` and `mailboxes`, which are lists and therefore count as leaves.
+    // Every value lies in a section: no top-level key is a leaf, except the list section
+    // `mailboxes`, which is a list and therefore counts as a leaf.
     for (const std::string& key : made)
-        if (key.find('.') == std::string::npos) ought(key == "libraries" || key == "mailboxes");
+        if (key.find('.') == std::string::npos) ought(key == "mailboxes");
 }
 
 #ifndef _WIN32

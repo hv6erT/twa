@@ -75,6 +75,9 @@ namespace {
 // How many deeper looks at folders the session remembers (`remember`).
 constexpr std::size_t inspected_most = 256;
 
+// How many libraries "This computer" remembers (`known`).
+constexpr std::size_t known_most = 16;
+
 // Every button inside a window, at any depth, in tree order.
 [[nodiscard]] std::vector<std::shared_ptr<talcite::ui::Button>> buttons_of(const talcite::ui::Node& one) {
     std::vector<std::shared_ptr<talcite::ui::Button>> made;
@@ -672,9 +675,8 @@ void Panels::restyle() {
 // A folder on the shelf gets the lens: the shelf scan goes along with the reading, on the same
 // pool thread, right after it: one promise, one return to the loop, one `hold` with both at once.
 // The disk says what the library is (`shelf::found`: the folder with .twa, from the entered one
-// upwards), on the same pool, before the reading. Before that, entries of the old list in the
-// settings that do not have .twa yet get it (`shelf::migrated`): a few existence checks on entry,
-// and the migration does not race with the first entry. The library comes back to the loop
+// upwards), on the same pool, before the reading; its root then joins the libraries "This
+// computer" knows (`known`). The library comes back to the loop
 // together with the reading and stays with the panel (`shelves_`), and the card window takes it
 // from there, without the disk. In a library the listing is shown at once and the shelf scan comes
 // after it as a promise of its own (`scans_`): on a network share the scan of a library root takes
@@ -730,17 +732,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
     kept.reset();
     proposals_[side].reset();
 
-    // Only the libraries this folder lies in are moved from the settings list: asking every known
-    // root would make each visit, also to a local folder, wait for an unplugged disk or a sleeping
-    // NAS.
-    std::vector<shelf::Library> around;
-
-    for (shelf::Library& each : libraries(settings_))
-        if (within(where, each.root)) around.push_back(std::move(each));
-
     kept.emplace(
-        shelf::migrated(std::move(around), json)
-            .then([where, json] { return shelf::found(where, json); })
+        shelf::found(where, json)
             .then([where](std::optional<shelf::Library> on) {
                 return talcite::fs::list(where).then([on](std::vector<talcite::fs::Entry> made) { return Read{std::move(made), on}; });
             })
@@ -766,6 +759,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 }
 
                 shelves_[side] = made.on;
+
+                if (made.on) known(made.on->root);
 
                 const std::vector<talcite::fs::Entry> listed = made.on ? made.entries : std::vector<talcite::fs::Entry>{};
 
@@ -1003,7 +998,7 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
 
     const std::weak_ptr<Panel> weak = one;
 
-    kept.emplace(places(libraries(settings_), shares_)
+    kept.emplace(places(libraries_, shares_)
                      .here()
                      .then([this, one, side, weak, focus, which](std::vector<Place> got) {
                          // As in `visit`: the work of the folder left behind ends once the places
@@ -1030,14 +1025,18 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
 
                          placed();
 
-                         // A drive whose details do not come stays as it was listed.
+                         // A drive whose details do not come stays as it was listed. A library
+                         // root that is there but holds no library any more (erased or forgotten
+                         // elsewhere) leaves the libraries this computer knows.
                          std::vector<talcite::Promise<void>> details;
 
                          for (Place& each : got)
                              if (each.group != Place::Group::folder)
                                  details.push_back(detailed(std::move(each))
                                                        .here()
-                                                       .then([weak](Place made) {
+                                                       .then([this, weak](Place made) {
+                                                           if (made.group == Place::Group::library && made.vacant) unknown(made.where);
+
                                                            if (const std::shared_ptr<Panel> held = weak.lock()) held->detailed(made);
                                                        })
                                                        .recover([](const std::exception&) {}));
@@ -1109,6 +1108,26 @@ void Panels::stranded(std::size_t side, std::uint64_t which, const std::exceptio
 
 // Restores the network shares visited earlier, listed in "This computer".
 void Panels::shares(std::vector<std::filesystem::path> given) { shares_ = std::move(given); }
+
+// The libraries "This computer" knows, from the session state at startup. Remembering what the
+// program has seen is not a setting: the settings hold no list of libraries.
+void Panels::libraries(std::vector<std::filesystem::path> given) { libraries_ = std::move(given); }
+
+// A library seen just now goes to the front of the libraries "This computer" knows, once, and the
+// list keeps a bounded number of them, the oldest leaving first. Only roots are kept: what a
+// library is, its description says when "This computer" asks it (`detailed`).
+void Panels::known(const std::filesystem::path& root) {
+    std::erase_if(libraries_, [&root](const std::filesystem::path& one) { return same(one, root); });
+
+    libraries_.insert(libraries_.begin(), root);
+
+    if (libraries_.size() > known_most) libraries_.resize(known_most);
+}
+
+// A root that is no longer a library leaves the libraries "This computer" knows.
+void Panels::unknown(const std::filesystem::path& root) {
+    std::erase_if(libraries_, [&root](const std::filesystem::path& one) { return same(one, root); });
+}
 
 // Restores the history of the "Go to..." window.
 void Panels::went(std::vector<std::filesystem::path> given) { went_ = std::move(given); }
@@ -1351,37 +1370,6 @@ void Panels::Revisit::operator()() const {
     if (!alive.expired()) panels->revisit(touched);
 }
 
-// A library removed from the list on the Libraries page stops being a library on disk too: it gets
-// the forgotten marker (`forgotten`), because otherwise `found` would still see it. The history
-// stays, and creating the library again brings it back. After the write the active panel is read
-// again, so that the lens goes out.
-void Panels::unlisted(const std::vector<shelf::Library>& before) {
-    const std::vector<shelf::Library> now = libraries(settings_);
-    const codecs::Json json = codecs::json();
-
-    talcite::Promise<void> work = after_library_writes();
-
-    bool any = false;
-
-    for (const shelf::Library& one : before)
-        if (std::none_of(now.begin(), now.end(), [&one](const shelf::Library& mine) { return same(mine.root, one.root); })) {
-            work = std::move(work).then([root = one.root, json] { return shelf::forgotten(root, json); });
-            any = true;
-        }
-
-    if (!any) return;
-
-    const talcite::SharedPromise<void> written = std::move(work).share();
-
-    library_written(written);
-
-    tend(written.view()
-             .here()
-             .then([this] { visit(active_, active_->where()); })
-             .recover([this](const std::exception& why) { failed(*modals_, why.what()); }),
-         {});
-}
-
 // Writes of the library description go one after another, in the order of the user's actions.
 // Otherwise OK in the library window followed at once by Forget would give two writes of the
 // library file on the pool at the same time, and the one that reached the disk later would win
@@ -1415,11 +1403,9 @@ void Panels::open_about() { modals_->open(std::make_shared<About>(images_)); }
 // with the ready guess and the existing entry. The window returns a value, and the screen writes
 // the truth to disk: after OK, .twa with what is in the fields (`founded`; on an existing library
 // this is a change and the history stays), after Forget the forgotten marker (`forgotten`, which
-// does not touch the history either). The list of known roots in the settings follows: the entry
-// of this root drops out and after OK goes in again. Only after the write is the active panel's
-// folder read again, so that the lens appears (or disappears) at once. An empty `root` means the
-// active panel's folder; the Libraries page in the options asks for the same with the entry's
-// root.
+// does not touch the history either). Only after the write is the active panel's folder read
+// again, so that the lens appears (or disappears) at once. An empty `root` means the active
+// panel's folder.
 void Panels::open_library(std::filesystem::path root) {
     // In "This computer" the root is the place under the cursor; without one there is nothing to
     // create.
@@ -1460,14 +1446,7 @@ void Panels::open_library(std::filesystem::path root) {
 
                 if (!kept || !kept->changed()) return false;
 
-                std::vector<shelf::Library> list = libraries(settings_);
-
-                std::erase_if(list, [&root](const shelf::Library& one) { return same(one.root, root); });
-
-                if (!kept->forgotten()) list.push_back(kept->value());
-
-                set_libraries(settings_, list);
-                Menus::stored(*this);
+                if (kept->forgotten()) unknown(root);
 
                 const talcite::SharedPromise<void> written =
                     after_library_writes()
@@ -1608,11 +1587,7 @@ void Panels::open_options(std::string section) {
 
         if (!kept || !kept->changed()) return false;
 
-        const std::vector<shelf::Library> before = libraries(settings_);
-
         kept->apply(settings_);
-
-        unlisted(before);
 
         Menus::stored(*this);
 
@@ -1700,9 +1675,6 @@ void Panels::open_options(std::string section) {
         shareroom_->sieved(share::sieve_of(now));
 
         if (reordered) placed();
-
-        if (const std::optional<std::filesystem::path>& root = kept->shelved(); root.has_value())
-            open_library(*root);
 
         if (const std::optional<std::string>& id = kept->stocked(); id.has_value()) restock(*id);
 

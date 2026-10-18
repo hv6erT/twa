@@ -202,12 +202,31 @@ private:
     std::shared_ptr<Held> held_;
 };
 
+struct Den {
+    enum class State : std::uint8_t { none, active, forgotten, unreadable };
+
+    State state = State::none;
+    std::optional<Library> library{};
+    std::optional<std::chrono::sys_seconds> created{};
+};
+
+struct Hoard {
+    std::size_t entries = 0;
+    std::size_t trashed = 0;
+    std::uintmax_t trash_bytes = 0;
+    std::size_t kept = 0;
+};
+
 [[nodiscard]] talcite::Promise<std::optional<Library>> found(std::filesystem::path where, codecs::Json codec);
+
+[[nodiscard]] talcite::Promise<Den> surveyed(std::filesystem::path root, codecs::Json codec);
+
+[[nodiscard]] talcite::Promise<Hoard> hoarded(std::filesystem::path root);
 
 [[nodiscard]] talcite::Promise<void> founded(Library made, codecs::Json codec);
 
 [[nodiscard]] talcite::Promise<void> forgotten(std::filesystem::path root, codecs::Json codec);
 
-[[nodiscard]] talcite::Promise<void> migrated(std::vector<Library> known, codecs::Json codec);
+[[nodiscard]] talcite::Promise<void> erased(std::filesystem::path root);
 
 }

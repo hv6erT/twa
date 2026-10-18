@@ -22,9 +22,10 @@ struct Place {
     std::optional<shelf::Realm> realm;
     std::optional<talcite::fs::Volume> volume;
     bool reachable = true;
+    bool vacant = false;
 };
 
-[[nodiscard]] talcite::Promise<std::vector<Place>> places(std::vector<shelf::Library> known,
+[[nodiscard]] talcite::Promise<std::vector<Place>> places(std::vector<std::filesystem::path> libraries,
                                                           std::vector<std::filesystem::path> shares);
 
 [[nodiscard]] talcite::Promise<Place> detailed(Place one);
