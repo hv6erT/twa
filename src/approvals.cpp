@@ -817,6 +817,8 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
                 one.chosen = index;
                 one = redrawn(plan.library, std::move(one));
                 one.rival.reset();
+                one.contests.clear();
+                one.rulings.clear();
                 one.present = false;
             }
 

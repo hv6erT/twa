@@ -49,6 +49,9 @@ struct Folder {
 [[nodiscard]] std::filesystem::path renamed(const std::filesystem::path& companion, const std::filesystem::path& video,
                                             const std::string& stem);
 
+[[nodiscard]] std::vector<Step> displacing(const std::filesystem::path& root, const std::string& displaced,
+                                           const std::filesystem::path& rival);
+
 [[nodiscard]] bool occupied(const std::filesystem::path& root, const std::filesystem::path& from,
                             const std::filesystem::path& to);
 

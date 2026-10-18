@@ -469,7 +469,8 @@
     "lead": {
       "file": "A pasta “{}” já tem um arquivo chamado “{}”.",
       "folder": "A pasta “{}” já tem uma pasta chamada “{}”.",
-      "version": "A pasta “{}” já tem outra versão deste filme: “{}”."
+      "version": "A pasta “{}” já tem outra versão deste filme: “{}”.",
+      "track": "O álbum já tem a faixa {} do disco {}: “{}”."
     },
     "incoming": "NOVO",
     "present": "EXISTENTE",
@@ -552,7 +553,9 @@
       "final": "Enter está em Pular: {} não pode ser desfeito.",
       "advised": "Recomendado: {}",
       "both_edition": "Manter ambos: o arquivo novo chega como edição, numa pasta própria: “{}”.",
-      "identity": "O que é…: a janela de decisão, para dizer primeiro o que é o arquivo novo."
+      "identity": "O que é…: a janela de decisão, para dizer primeiro o que é o arquivo novo.",
+      "doubled": "Manter ambos deixaria uma duplicata: nenhum servidor de música conhece versões de uma faixa.",
+      "both_track": "Manter ambos: o arquivo novo chega como “{}”, uma duplicata no álbum: nenhum servidor de música conhece versões de uma faixa."
     },
     "replace": {
       "text": "Substituir",
@@ -583,7 +586,8 @@
       "text": "Próximos conflitos:",
       "ask": "perguntar",
       "same": "fazer igual",
-      "better": "ficar com o melhor"
+      "better": "ficar com o melhor",
+      "album": "Resto do álbum ({}):"
     },
     "identical": {
       "text": "pular idênticos",
@@ -619,7 +623,8 @@
       "forgetful": "o Plex guarda o histórico com o nome antigo, e um nome novo o perde."
     },
     "kodi": "O Kodi mostrará aqui dois filmes; ele junta versões só à mão.",
-    "edition": "O Plex o mostrará como edição do filme (com Plex Pass)."
+    "edition": "O Plex o mostrará como edição do filme (com Plex Pass).",
+    "doubled": "Os nomes estão livres; o álbum terá a faixa duas vezes."
   },
   "edit": {
     "saving": "salvando…",
@@ -864,7 +869,7 @@
     "shut": "Fechar sem alterações",
     "planned": "  A janela abre na hora e consulta as fontes em segundo plano, no máximo quatro itens por vez; o que espera diz isso, Abortar deixa o resto sem consulta e Consultar de novo o consulta depois. Nada fica certo sem aprovação: uma fonte e um nome de arquivo apenas propõem. A execução acontece na mesma janela: uma barra mostra o andamento, Abortar ou Esc para depois do item atual e, no fim, a janela diz o resultado e oferece Desfazer a entrada.\n\n  A lista tem seções. A aprovar: tudo o que ainda não foi aprovado, desmarcado; a linha mostra o que se propõe que o item seja e como isso está — pelo nome do arquivo, não verificado; um candidato de uma fonte com a pergunta feita; não consultado, abortado; destino ocupado. Espaço aprova o que a linha mostra, um clique na marca faz o mesmo; Enter decide de outro modo. A mover: aprovados antes, mas não onde a estrutura os põe, marcados. Organizados e aprovados: só um número, a menos que Mostrar os organizados esteja marcado; desmarcado, um item assim perde a aprovação e volta à decisão. A aprovação segue o arquivo, não o nome: o twa reconhece um arquivo pelo tamanho e pelas pontas do conteúdo, então um arquivo movido fora do twa a mantém, e um alterado volta.\n\n  Cada linha tem uma marca antes do nome, a mesma que os painéis mostram na raiz de uma biblioteca: ✓ organizado e aprovado, ● aprovado e vai para o seu lugar, ◇ proposto por uma fonte, ? aguarda uma decisão (deduzido do nome, escolha entre candidatos, cópia, outra versão, dúvida), ! destino ocupado, · desconhecido, … calculando; um terminal sem Unicode mostra = + * ? ! . ~. Na raiz de uma biblioteca, a linha de status sob o painel diz em que a marca se baseia, o que Organizar fará com isso e para onde o item iria.\n\n  → num item abre abaixo dele os seus arquivos, como na janela do histórico: o que vai para onde, (novo) no que chega, (para a lixeira) no que sai; ← os recolhe, e Ctrl+→ e Ctrl+← fazem isso para a seção inteira. Na linha de um arquivo o painel mostra os dois caminhos completos, e Espaço e Enter agem sobre o item inteiro. Enquanto um item é calculado, os seus arquivos dão lugar a uma única linha.\n\n  Enter abre os candidatos das fontes com uma busca por outro título e, abaixo, as ofertas da janela: Descrever à mão… (a ficha inteira, gravada no NFO ao executar o plano), Manter o palpite (o NFO recebe o título e o ano), Deixar este arquivo em paz (fica onde está e não volta), Consultar as fontes de novo e, num item organizado, Retirar a aprovação. Uma cópia de outro filme pergunta se vai para a lixeira; outra versão de um filme que a biblioteca tem pergunta se vai ao lado da antiga, no lugar dela ou se é pulada. Esc fecha a janela; depois de uma decisão, pergunta antes.\n\n  Nos painéis, Comando → Reconhecer como... decide sobre o item sob o cursor: a janela do plano mostra então só esse item, decidido. Uma biblioteca que o programa acabou de criar mostra sua estrutura abaixo da lista; outra estrutura recomeça a organização.\n\n  Trazer para uma biblioteca funciona do mesmo jeito: o que não está aprovado espera sem marca e fica fora da biblioteca; Espaço aprova o que a linha mostra, e o item vai para o seu lugar conforme a estrutura. O que as fontes reconhecem com alta certeza já vem marcado, como se Espaço tivesse sido pressionado; desmarcado, também fica fora. Enter decide de outro modo, inclusive trazer o item com o próprio nome, sem aprovação, para que a organização pergunte sobre ele depois (Trazer como está). Já na biblioteca: o mesmo arquivo, igual em tamanho e conteúdo, já está lá, então nada é copiado. Outra versão: espera a resposta, como ao organizar. Uma pasta que não é um filme, mas tem filmes ou séries em suas pastas, a qualquer profundidade, dá cada um como item próprio sob sua linha: →, Enter ou um clique no nome a expande, Espaço ou um clique na marca seleciona tudo o que ela contém. As pastas intermediárias e o restante do que há nelas ficam; depois de mover, some a pasta que continha filmes ou música e ficou vazia. Música do mesmo jeito, com álbuns e faixas avulsas.",
     "candidated": "  A lista traz as sugestões das fontes e, embaixo, as outras saídas da janela; a ficha ao lado mostra a que está sob o cursor, com o pôster e a descrição inteira. Os detalhes e o pôster só são baixados para a sugestão em que o cursor para, um de cada vez; até o pôster chegar, a moldura fica no lugar dele. O campo Buscar aceita um título (com o ano ao lado) ou um link: um endereço de TMDB, IMDb, TVmaze, Wikidata, AniList ou MusicBrainz mostra só aquilo para que aponta, também de uma fonte que a lista de Opções deixa de fora; colar um link busca na hora.",
-    "clashing": "  A janela se abre quando um arquivo deve ir para onde já existe outro com o mesmo nome. No alto ficam os dois arquivos lado a lado: um vídeo com imagem, taxa de bits, faixas de som e legendas, um arquivo de som com formato, amostragem, profundidade, canais, tags e capa, todo o resto com tamanho e data. O lado que está à frente numa linha fica destacado e marcado com ▲, e o veredito abaixo diz qual arquivo é melhor e por quê. Quando os dois têm o mesmo tamanho, os bytes também são comparados.\n  Substituir apaga o arquivo existente de vez, como o Explorador de Arquivos do Windows, por isso fora de uma biblioteca o Enter nunca fica nele. Manter ambos… abre o segundo passo, Pular deixa os dois arquivos como estão e Abortar encerra a tarefa. A escolha recomendada leva ▲, e a linha sob a comparação diz o que a escolha sob o cursor vai fazer.\n  No segundo passo os dois nomes são campos: o do arquivo novo começa como o Explorador o nomearia (“Film (2).mkv”), o antigo mantém o seu, a menos que você o mude. A linha de baixo verifica os nomes enquanto você digita, e Manter ambos espera até que nada os bloqueie. Voltar, ou Esc fora de um campo, retorna às escolhas e guarda o que foi digitado; Esc num campo traz de volta a sua proposta.\n  Quando vêm mais entradas, a linha do restante decide os conflitos seguintes: perguntar sempre, fazer igual ou ficar com o melhor. O melhor só substitui quando o outro não está à frente em nada; senão a janela pergunta. Arquivos idênticos são pulados sem perguntar enquanto a caixa estiver marcada; depois de mover, suas origens ficam no lugar e a linha de dicas diz quantos foram. Uma pasta sobre uma pasta de mesmo nome as junta, como no Explorador, e cada conflito de arquivos lá dentro é perguntado separadamente.\n  Numa biblioteca a mesma janela pergunta sobre outra versão de um filme no lugar dele. Substituir manda o arquivo antigo com os arquivos nomeados como ele para a lixeira da biblioteca, e Desfazer a entrada o traz de volta, por isso lá o Enter fica na escolha recomendada; em vez de Abortar há O que é…, que abre a janela de decisão, e Esc deixa o item sem decisão. Manter ambos propõe o nome com o rótulo do arquivo novo (“Heat (1995) - 2160p.mkv”); no Plex uma edição recebe “{edition-…}” e uma pasta própria. Um nome novo para o arquivo antigo o renomeia junto com legendas e NFO, antes de o novo chegar.",
+    "clashing": "  A janela se abre quando um arquivo deve ir para onde já existe outro com o mesmo nome. No alto ficam os dois arquivos lado a lado: um vídeo com imagem, taxa de bits, faixas de som e legendas, um arquivo de som com formato, amostragem, profundidade, canais, tags e capa, todo o resto com tamanho e data. O lado que está à frente numa linha fica destacado e marcado com ▲, e o veredito abaixo diz qual arquivo é melhor e por quê. Quando os dois têm o mesmo tamanho, os bytes também são comparados.\n  Substituir apaga o arquivo existente de vez, como o Explorador de Arquivos do Windows, por isso fora de uma biblioteca o Enter nunca fica nele. Manter ambos… abre o segundo passo, Pular deixa os dois arquivos como estão e Abortar encerra a tarefa. A escolha recomendada leva ▲, e a linha sob a comparação diz o que a escolha sob o cursor vai fazer.\n  No segundo passo os dois nomes são campos: o do arquivo novo começa como o Explorador o nomearia (“Film (2).mkv”), o antigo mantém o seu, a menos que você o mude. A linha de baixo verifica os nomes enquanto você digita, e Manter ambos espera até que nada os bloqueie. Voltar, ou Esc fora de um campo, retorna às escolhas e guarda o que foi digitado; Esc num campo traz de volta a sua proposta.\n  Quando vêm mais entradas, a linha do restante decide os conflitos seguintes: perguntar sempre, fazer igual ou ficar com o melhor. O melhor só substitui quando o outro não está à frente em nada; senão a janela pergunta. Arquivos idênticos são pulados sem perguntar enquanto a caixa estiver marcada; depois de mover, suas origens ficam no lugar e a linha de dicas diz quantos foram. Uma pasta sobre uma pasta de mesmo nome as junta, como no Explorador, e cada conflito de arquivos lá dentro é perguntado separadamente.\n  Numa biblioteca a mesma janela pergunta sobre outra versão de um filme no lugar dele. Substituir manda o arquivo antigo com os arquivos nomeados como ele para a lixeira da biblioteca, e Desfazer a entrada o traz de volta, por isso lá o Enter fica na escolha recomendada; em vez de Abortar há O que é…, que abre a janela de decisão, e Esc deixa o item sem decisão. Manter ambos propõe o nome com o rótulo do arquivo novo (“Heat (1995) - 2160p.mkv”); no Plex uma edição recebe “{edition-…}” e uma pasta própria. Um nome novo para o arquivo antigo o renomeia junto com legendas e NFO, antes de o novo chegar.\n  Um álbum solto sobre o álbum que a biblioteca já tem se junta a ele: o que é novo chega e os arquivos idênticos ficam de fora. Uma faixa num lugar que o álbum já ocupa, mesmo disco e número, é um conflito mesmo com outra extensão, FLAC contra MP3, assim como qualquer outro arquivo de outros bytes com um nome ocupado. A janela pergunta um por um, e a linha do resto decide pelo resto do álbum: ficar com o melhor substitui uma faixa pior e pula as outras. Substituir manda a faixa antiga para a lixeira da biblioteca e a letra passa para a nova; Manter ambos deixa uma duplicata no álbum, porque nenhum servidor de música conhece versões de uma faixa.",
     "take": "Escolher o candidato",
     "browse": "Rolar a descrição da sugestão",
     "aside": "Próximo campo ou botão",
@@ -1489,7 +1494,8 @@
       "title": "título:",
       "artist": "artista:",
       "untitled": "O título não pode ficar vazio."
-    }
+    },
+    "contest": "No álbum: {} substituídas, {} ao lado, {} puladas"
   },
   "undo": {
     "title": "Desfazer a entrada {}: {}",
@@ -1584,7 +1590,9 @@
       "feeble": "nada se encaixa bem",
       "close": "vários se encaixam",
       "query": "consultado {}",
-      "unplanned": "não foi possível calcular"
+      "unplanned": "não foi possível calcular",
+      "contested": "já no álbum: {}",
+      "ruled": "conflitos respondidos"
     },
     "quoted": {
       "plain": "“{}”",
@@ -1610,7 +1618,8 @@
         "taken": "O destino está ocupado: Enter decide de outro modo.",
         "version": "Há outra versão lá: Enter diz o que fazer com ela.",
         "busy": "Calculando — um momento.",
-        "unplanned": "Não foi possível calcular o plano: Enter decide de novo."
+        "unplanned": "Não foi possível calcular o plano: Enter decide de novo.",
+        "tracks": "Parte já está no álbum: Enter diz o que fazer com ela."
       },
       "waiting": "Aguardando o cálculo do plano…",
       "files": {

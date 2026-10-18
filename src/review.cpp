@@ -88,7 +88,7 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
         mine.before = one.approval;
 
         switch (mine.section) {
-            case Section::move: mine.ticked = one.standing != shelf::Standing::clashing && !one.rival; break;
+            case Section::move: mine.ticked = one.standing != shelf::Standing::clashing && !shelf::disputed(one); break;
             case Section::tidy: mine.ticked = true; break;
             case Section::ready: mine.ticked = one.standing == shelf::Standing::certain; break;
             case Section::approve:
@@ -105,7 +105,7 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
             else if (one.chosen && *one.chosen < one.candidates.size()) made.follows = one.candidates[*one.chosen].candidate;
 
             mine.decision = std::move(made);
-            mine.ticked = one.standing != shelf::Standing::clashing && !one.rival;
+            mine.ticked = one.standing != shelf::Standing::clashing && !shelf::disputed(one);
         }
 
         sections_[static_cast<std::size_t>(mine.section)].push_back(at);
@@ -173,7 +173,7 @@ Refusal Review::refusal(std::size_t item) const {
 
     if (one.standing == shelf::Standing::clashing) return Refusal::taken;
 
-    if (one.rival && !mine.rivalry) return Refusal::version;
+    if (shelf::disputed(one) && !resolved(item)) return one.rival ? Refusal::version : Refusal::tracks;
 
     if (plan_.cause == shelf::Cause::drop && one.steps.empty() && !one.present) return Refusal::nothing;
 
@@ -293,9 +293,12 @@ std::optional<shelf::Identity> Review::proposal(std::size_t item) const {
 }
 
 // Takes the person's decision about an item, made in the decision window: it ticks the item and
-// computes its row anew.
+// computes its row anew. Another album has another place, so the answers about the tracks met at
+// the old one go.
 void Review::decide(std::size_t item, Decision made) {
     Item& mine = items_[item];
+
+    const std::optional<shelf::Identity> before = proposal(item);
 
     mine.spoken = true;
 
@@ -303,6 +306,8 @@ void Review::decide(std::size_t item, Decision made) {
 
     mine.decision = std::move(made);
     mine.ticked = true;
+
+    if (proposal(item) != before) mine.rulings.clear();
 
     touched(item);
 }
@@ -328,6 +333,41 @@ void Review::versioned(std::size_t item, shelf::Rivalry how, std::string fresh, 
     touched(item);
 }
 
+// Takes the person's answers about the tracks and files an album meets at its place
+// (`Placement::contests`), each in place of an answer given before about the same file. Like an
+// answer about a version, it approves what the row shows for an item waiting for approval; the
+// item is ticked once every clash has its answer, and computed anew.
+void Review::ruled(std::size_t item, std::vector<shelf::Ruling> given) {
+    Item& mine = items_[item];
+
+    mine.spoken = true;
+
+    if (choosing() && mine.section == Section::approve && !mine.decision)
+        mine.decision = proposed(item);
+
+    for (shelf::Ruling& each : given) {
+        std::erase_if(mine.rulings, [&each](const shelf::Ruling& had) { return had.incoming == each.incoming; });
+        mine.rulings.push_back(std::move(each));
+    }
+
+    mine.ticked = resolved(item);
+
+    touched(item);
+}
+
+// Whether the person answered about what stands at the item's place: about another version of a
+// film, or about every clash of an album. An item with nothing there needs no answer.
+bool Review::resolved(std::size_t item) const {
+    const Item& mine = items_[item];
+    const shelf::Placement& one = plan_.placements[item];
+
+    if (one.rival) return mine.rivalry.has_value();
+
+    return std::all_of(one.contests.begin(), one.contests.end(), [&mine](const shelf::Contest& contest) {
+        return std::any_of(mine.rulings.begin(), mine.rulings.end(), [&contest](const shelf::Ruling& each) { return each.incoming == contest.incoming; });
+    });
+}
+
 // Takes the person's wish, when dropping, to bring an item waiting for approval in as it is: under
 // its own name, unapproved, so that tidying up asks about it later. It is the item's decision, as
 // one from the decision window, so it stays when the tick goes and Space ticks it again; it takes
@@ -350,6 +390,7 @@ Refusal Review::brought(std::size_t item) {
     mine.rivalry.reset();
     mine.versioned.clear();
     mine.displaced.clear();
+    mine.rulings.clear();
     mine.ticked = true;
 
     touched(item);
@@ -501,7 +542,7 @@ bool Review::drawn(std::uint64_t token, shelf::Plan made) {
         // can another version without an answer, which would otherwise go beside the old one unasked.
         const shelf::Placement& now = plan_.placements[at];
 
-        if (one.section != Section::tidy && (now.standing == shelf::Standing::clashing || (now.rival && !one.rivalry))) one.ticked = false;
+        if (one.section != Section::tidy && (now.standing == shelf::Standing::clashing || (shelf::disputed(now) && !resolved(at)))) one.ticked = false;
     }
 
     flying_.reset();
@@ -613,6 +654,7 @@ shelf::Change Review::change_of(std::size_t item) const {
     made.rivalry = mine.rivalry;
     made.versioned = mine.versioned;
     made.displaced = mine.displaced;
+    made.rulings = mine.rulings;
 
     if (mine.decision && !mine.decision->brought) {
         made.candidates = !mine.decision->offered.empty() ? mine.decision->offered : mine.heard ? *mine.heard : mine.had;

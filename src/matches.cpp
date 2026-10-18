@@ -148,9 +148,11 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
         one = redrawn(plan.library, std::move(one));
 
         // A new identity has a new place, so what stood at the old one says nothing any more, nor
-        // the names given to the versions there.
+        // the names given to the versions there, nor the answers about an album's tracks there.
         one.rival.reset();
         one.suggested.clear();
+        one.contests.clear();
+        one.rulings.clear();
         one.present = false;
         one.versioned.clear();
         one.displaced.clear();
@@ -189,11 +191,13 @@ talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search sear
             one.rivalry = change.rivalry.value_or(Rivalry::version);
             one.versioned = change.rivalry ? std::move(change.versioned) : std::string{};
             one.displaced = change.rivalry ? std::move(change.displaced) : std::string{};
+            one.rulings = std::move(change.rulings);
             one.brought = change.brought;
 
             one = redrawn(plan.library, std::move(one));
             one.rival.reset();
             one.suggested.clear();
+            one.contests.clear();
             one.present = false;
 
             if (one.approval && one.approval->way == Approval::Way::stays) {
@@ -226,10 +230,37 @@ talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how, st
         one = redrawn(plan.library, std::move(one));
         one.rival.reset();
         one.suggested.clear();
+        one.contests.clear();
         one.present = false;
         one.rivalry = how;
         one.versioned = how == Rivalry::version ? std::move(versioned) : std::string{};
         one.displaced = how == Rivalry::version ? std::move(displaced) : std::string{};
+
+        settle(plan.library, plan, std::set<std::size_t>{placement});
+
+        return std::move(plan);
+    });
+}
+
+// The person's answers about the tracks and files an album meets in the one standing at its place
+// (`Placement::contests`), each by the file coming in (`Ruling`): in place of the old one, beside
+// it under the names given (the proposal when empty), or skipped. They take the place of the
+// answers given before about the same files. The item gets its steps from the layout anew, and
+// `settle` merges it with the album there the way the answers say.
+talcite::Promise<Plan> ruled(Plan plan, std::size_t placement, std::vector<Ruling> rulings) {
+    return talcite::run(talcite::io(), [plan = std::move(plan), placement, rulings = std::move(rulings)]() mutable -> Plan {
+        if (placement >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
+
+        Placement& one = plan.placements[placement];
+
+        for (Ruling& each : rulings) {
+            std::erase_if(one.rulings, [&each](const Ruling& had) { return had.incoming == each.incoming; });
+            one.rulings.push_back(std::move(each));
+        }
+
+        one = redrawn(plan.library, std::move(one));
+        one.contests.clear();
+        one.present = false;
 
         settle(plan.library, plan, std::set<std::size_t>{placement});
 

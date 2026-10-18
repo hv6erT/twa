@@ -28,6 +28,11 @@ public:
         bool identical = true;
     };
 
+    struct Seat {
+        int disc = 1;
+        int number = 0;
+    };
+
     struct Setting {
         Place place = Place::copy;
         std::string title;
@@ -40,6 +45,8 @@ public:
         bool kinds = false;
         shelf::Naming naming;
         std::string proposed;
+        std::optional<Seat> seat{};
+        std::size_t remaining = 0;
     };
 
     ClashDialog(Setting setting, shelf::Look incoming, shelf::Look present, std::optional<bool> same,

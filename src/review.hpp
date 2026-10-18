@@ -19,7 +19,7 @@ inline constexpr std::array<Section, 6> sections{Section::approve, Section::move
 
 enum class Asking : std::uint8_t { none, waiting, answered, aborted };
 
-enum class Refusal : std::uint8_t { none, nothing, taken, version, busy, unplanned };
+enum class Refusal : std::uint8_t { none, nothing, taken, version, tracks, busy, unplanned };
 
 struct Decision {
     std::optional<shelf::Candidate> follows{};
@@ -77,6 +77,12 @@ public:
 
     [[nodiscard]] const std::optional<shelf::Rivalry>& rivalry(std::size_t item) const { return items_[item].rivalry; }
 
+    void ruled(std::size_t item, std::vector<shelf::Ruling> given);
+
+    [[nodiscard]] const std::vector<shelf::Ruling>& rulings(std::size_t item) const { return items_[item].rulings; }
+
+    [[nodiscard]] bool resolved(std::size_t item) const;
+
     [[nodiscard]] Asking asking(std::size_t item) const { return items_[item].asking; }
 
     [[nodiscard]] const std::optional<shelf::Identity>& asked_as(std::size_t item) const { return items_[item].asked; }
@@ -116,6 +122,7 @@ private:
         std::optional<shelf::Rivalry> rivalry{};
         std::string versioned{};
         std::string displaced{};
+        std::vector<shelf::Ruling> rulings{};
         Asking asking = Asking::none;
         std::uint64_t turn = 0;
         std::optional<shelf::Identity> asked{};

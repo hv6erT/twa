@@ -1,5 +1,6 @@
 #include "twa/plan.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -60,7 +61,7 @@ Verdict verdict(const Placement& one) {
 
     if (one.twin) return Verdict::copy;
 
-    if (one.rival) return Verdict::version;
+    if (disputed(one)) return Verdict::version;
 
     if (!one.doubts.empty()) return Verdict::doubted;
 
@@ -69,6 +70,19 @@ Verdict verdict(const Placement& one) {
     if (!one.candidates.empty()) return Verdict::choosing;
 
     return Verdict::guessed;
+}
+
+// Whether something already stands at the item's place and waits for the person's answer: another
+// version of a film (`Placement::rival`), or tracks and files of an album it would meet there
+// (`Placement::contests`).
+bool disputed(const Placement& one) { return one.rival.has_value() || !one.contests.empty(); }
+
+// The person's answer about one clash of an album, by the file coming in; none while unanswered.
+const Ruling* ruling_of(const Placement& one, const Contest& contest) {
+    const auto found = std::find_if(one.rulings.begin(), one.rulings.end(),
+                                    [&contest](const Ruling& each) { return each.incoming == contest.incoming; });
+
+    return found == one.rulings.end() ? nullptr : &*found;
 }
 
 // One row per place of each item: its verdict, the identity it follows (the chosen or the deciding

@@ -96,6 +96,8 @@ std::string state_of(const Review& review, std::size_t item) {
         return state(*review.rivalry(item) == shelf::Rivalry::replace ? "instead" : "beside");
     }
 
+    if (!one.contests.empty()) return review.resolved(item) ? state("ruled") : filled(state("contested"), {std::to_string(one.contests.size())});
+
     if (section == Section::tidy) return review.ticked(item) && !review.decision(item) ? state("approved")
                                          : review.ticked(item)                         ? state("decided")
                                                                                        : state("revoked");
@@ -172,7 +174,7 @@ const char* mark_of(const Review& review, std::size_t item) {
 
     if (one.standing == shelf::Standing::clashing) return "clashing";
 
-    if (one.rival) return review.rivalry(item) && ticked ? "certain" : "doubtful";
+    if (shelf::disputed(one)) return review.resolved(item) && ticked ? "certain" : "doubtful";
 
     if (const std::optional<Decision>& made = review.decision(item)) {
         if (!ticked) return "doubtful";
@@ -534,9 +536,33 @@ std::string asked_of(const Review& review, std::size_t item) {
     return " ";
 }
 
+namespace {
+
+// What an album does with the tracks and files it meets at its place, by the answers: how many take
+// the place of the old ones, how many stay beside them, and how many are skipped, an unanswered one
+// among them.
+std::string met_said(const shelf::Placement& one) {
+    std::size_t replaced = 0;
+    std::size_t kept = 0;
+    std::size_t skipped = 0;
+
+    for (const shelf::Contest& each : one.contests) {
+        const shelf::Ruling* ruling = shelf::ruling_of(one, each);
+
+        if (ruling == nullptr || ruling->way == shelf::Ruling::Way::skip) ++skipped;
+        else if (ruling->way == shelf::Ruling::Way::replace) ++replaced;
+        else ++kept;
+    }
+
+    return filled(Lang::instance().get("plan", "contest"), {std::to_string(replaced), std::to_string(kept), std::to_string(skipped)});
+}
+
+}
+
 // The third line of the pane: what happens to the item when carried out: where it goes (the first
-// file in full), another version beside the old file or in its place, a copy to the trash, the NFO,
-// or that it stays where it is because it is not ticked; a clash names the place that is taken.
+// file in full), another version beside the old file or in its place, what an album does with the
+// tracks it meets at its place, a copy to the trash, the NFO, or that it stays where it is because
+// it is not ticked; a clash names the place that is taken.
 std::string fate_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
@@ -560,6 +586,8 @@ std::string fate_of(const Review& review, std::size_t item) {
     if (one.rival)
         made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", "replace"), {spelled(*one.rival)})
                                                       : filled(said.get("plan", "rival", "version"), {spelled(*one.rival), video_of(one)});
+
+    if (!one.contests.empty()) made = met_said(one);
 
     made += destined(plan, one);
 
@@ -686,6 +714,7 @@ std::string refusal_said(Refusal why) {
         case Refusal::nothing: return said.get("review", "pane", "refused", "nothing");
         case Refusal::taken: return said.get("review", "pane", "refused", "taken");
         case Refusal::version: return said.get("review", "pane", "refused", "version");
+        case Refusal::tracks: return said.get("review", "pane", "refused", "tracks");
         case Refusal::busy: return said.get("review", "pane", "refused", "busy");
         case Refusal::unplanned: return said.get("review", "pane", "refused", "unplanned");
         case Refusal::none: break;

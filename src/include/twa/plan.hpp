@@ -44,6 +44,28 @@ struct Part {
     friend bool operator==(const Part&, const Part&) = default;
 };
 
+struct Contest {
+    std::filesystem::path incoming;
+    std::filesystem::path present;
+    std::filesystem::path at;
+    std::optional<int> disc{};
+    std::optional<int> number{};
+    std::filesystem::path suggested{};
+
+    friend bool operator==(const Contest&, const Contest&) = default;
+};
+
+struct Ruling {
+    enum class Way : std::uint8_t { replace, both, skip };
+
+    std::filesystem::path incoming;
+    Way way = Way::skip;
+    std::string named{};
+    std::string displaced{};
+
+    friend bool operator==(const Ruling&, const Ruling&) = default;
+};
+
 struct Placement {
     std::filesystem::path from;
     std::optional<Recognition> recognition;
@@ -63,6 +85,8 @@ struct Placement {
     std::string versioned{};
     std::string displaced{};
     std::filesystem::path suggested{};
+    std::vector<Contest> contests{};
+    std::vector<Ruling> rulings{};
     bool present = false;
     bool as_is = false;
     bool brought = false;
@@ -100,6 +124,7 @@ struct Plan {
     std::optional<std::uint64_t> reverts;
     std::filesystem::path into;
     bool moving = false;
+    codecs::Readers readers{};
 };
 
 struct Tally {
@@ -167,6 +192,10 @@ void forget(Reckoning& kept, const std::filesystem::path& item);
 
 [[nodiscard]] Verdict verdict(const Placement& one);
 
+[[nodiscard]] bool disputed(const Placement& one);
+
+[[nodiscard]] const Ruling* ruling_of(const Placement& one, const Contest& contest);
+
 [[nodiscard]] std::vector<Judgment> judged(const Plan& plan);
 
 [[nodiscard]] std::size_t certain(const Plan& plan);
@@ -199,8 +228,11 @@ struct Change {
     std::optional<Rivalry> rivalry;
     std::string versioned{};
     std::string displaced{};
+    std::vector<Ruling> rulings{};
     bool brought = false;
 };
+
+[[nodiscard]] talcite::Promise<Plan> ruled(Plan plan, std::size_t placement, std::vector<Ruling> rulings);
 
 [[nodiscard]] talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec);
 

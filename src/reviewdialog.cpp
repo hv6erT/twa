@@ -241,8 +241,10 @@ struct ReviewDialog::Held {
     std::optional<talcite::Promise<void>> reporting;
     std::optional<shelf::Plan> chosen;
 
-    // Both files of a version clash, read on the pool before its window opens.
+    // Both files of a version clash, read on the pool before its window opens, and the round of
+    // questions about the clashes of an album (`disputing`).
     std::optional<talcite::Promise<void>> rivalling;
+    std::optional<talcite::Promise<void>> arguing;
 
     // Alive while the window is: an answer from the pool that reaches the loop after the window
     // closed finds it expired and touches nothing.
@@ -948,7 +950,7 @@ struct ReviewDialog::Held {
 
             const shelf::Placement& one = review.plan().placements[at];
 
-            if (!one.recognition || one.twin || one.rival || review.asking(at) == Asking::waiting) continue;
+            if (!one.recognition || one.twin || shelf::disputed(one) || review.asking(at) == Asking::waiting) continue;
 
             auto question = questions.find(one.from);
 
@@ -1082,7 +1084,8 @@ struct ReviewDialog::Held {
     }
 
     // Enter on an item: its decision. A copy of another film asks whether it goes to the trash,
-    // another version what to do with it; anything else gets the candidates window.
+    // another version what to do with it, an album what to do with the tracks and files it meets
+    // at its place; anything else gets the candidates window.
     void entered(std::size_t item) {
         if (phase != Phase::choosing || !review.choosing()) return;
 
@@ -1102,6 +1105,12 @@ struct ReviewDialog::Held {
 
         if (one.rival) {
             rivaled(item);
+
+            return;
+        }
+
+        if (!one.contests.empty()) {
+            argued(item);
 
             return;
         }
@@ -1136,47 +1145,57 @@ struct ReviewDialog::Held {
         return plan.library.root / one.from;
     }
 
-    // The window of the clash about another version of a film at an item's place (`ClashDialog`):
-    // both files compared, read on the pool first (their entries, what talcite reads in them, the
-    // subtitles beside them, the names taken in the old one's folder). Replace sends the old file
-    // to the library's trash, Keep both brings the names the person gave both files (the plan's
-    // proposal when unchanged), Skip skips, What is it… opens the decision window, and Esc decides
-    // nothing.
-    void rivaled(std::size_t item) {
-        const shelf::Plan& plan = review.plan();
-        const shelf::Placement& one = plan.placements[item];
+    // Both files of a clash, read on the pool before its window opens, and the names taken in the
+    // folder of the one there.
+    struct Both {
+        shelf::Look incoming;
+        shelf::Look present;
+        std::vector<std::string> taken;
+    };
 
-        const std::filesystem::path incoming = incoming_of(one);
-        const std::filesystem::path present = plan.library.root / *one.rival;
-        const codecs::Meta meta = search ? search->meta : codecs::Meta{};
+    // Both sides of a clash and the names taken in the old one's folder and in the folder the new
+    // one goes to, when that is another, on the pool (their entries, what talcite reads in them,
+    // the subtitles beside them). A folder that cannot be listed takes no name; the plan still
+    // refuses what it cannot do.
+    static talcite::Promise<Both> both_read(std::filesystem::path mine, std::filesystem::path theirs, codecs::Meta meta,
+                                            std::filesystem::path into = {}) {
+        Both made;
 
-        struct Both {
-            shelf::Look incoming;
-            shelf::Look present;
-            std::vector<std::string> taken;
-        };
+        made.incoming = co_await shelf::looked(mine, meta);
+        made.present = co_await shelf::looked(theirs, meta);
 
-        // Both sides and the names in the old one's folder, on the pool.
-        const auto read = [](std::filesystem::path mine, std::filesystem::path theirs, codecs::Meta meta) -> talcite::Promise<Both> {
-            Both made;
+        std::vector<std::filesystem::path> folders{theirs.parent_path()};
 
-            made.incoming = co_await shelf::looked(mine, meta);
-            made.present = co_await shelf::looked(theirs, meta);
+        if (!into.empty() && into != theirs.parent_path()) folders.push_back(into);
 
-            // A folder that cannot be listed takes no name; the plan still refuses what it cannot
-            // do.
+        for (const std::filesystem::path& folder : folders) {
             try {
-                for (const talcite::fs::Entry& each : co_await talcite::fs::list(theirs.parent_path()))
+                for (const talcite::fs::Entry& each : co_await talcite::fs::list(folder))
                     made.taken.push_back(talcite::fs::to_string(each.where.filename()));
             } catch (const talcite::Cancelled&) {
                 throw;
             } catch (const std::exception&) {
             }
+        }
 
-            co_return made;
-        };
+        co_return made;
+    }
 
-        rivalling = read(incoming, present, meta)
+    // Whether the bytes of two files of one size may still be the same: the plan compared them, so
+    // a clash of one size is of other bytes; of two sizes nothing needs telling.
+    [[nodiscard]] static std::optional<bool> same_of(const Both& both) {
+        return both.incoming.size == both.present.size ? std::optional{false} : std::nullopt;
+    }
+
+    // The window of the clash about another version of a film at an item's place (`ClashDialog`):
+    // both files compared, read on the pool first (`both_read`). Replace sends the old file to the
+    // library's trash, Keep both brings the names the person gave both files (the plan's proposal
+    // when unchanged), Skip skips, What is it… opens the decision window, and Esc decides nothing.
+    void rivaled(std::size_t item) {
+        const shelf::Plan& plan = review.plan();
+        const shelf::Placement& one = plan.placements[item];
+
+        rivalling = both_read(incoming_of(one), plan.library.root / *one.rival, search ? search->meta : codecs::Meta{})
                         .here()
                         .then([this, item, alive = std::weak_ptr<int>{life}](Both both) {
                             if (alive.expired()) return;
@@ -1186,6 +1205,223 @@ struct ReviewDialog::Held {
                         .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
                             if (!alive.expired()) noted(why.what());
                         });
+    }
+
+    // A round of questions about the clashes of an album with the one at its place: the item, its
+    // clashes as the round began, the next one to answer, the answers given so far, and the row of
+    // the rest as the person left it, with the last choice for "do the same".
+    struct Dispute {
+        std::size_t item = 0;
+        std::vector<shelf::Contest> contests;
+        std::size_t next = 0;
+        std::vector<shelf::Ruling> given;
+        ClashDialog::Answer::Rest rest = ClashDialog::Answer::Rest::ask;
+        std::optional<ClashDialog::Answer::Way> repeated;
+    };
+
+    // Enter on an album that meets tracks and files of the album at its place: its clashes one by
+    // one (`disputing`), from the first one still without an answer, or from the first of all when
+    // every one has one, so that the answers can be given again.
+    void argued(std::size_t item) {
+        Dispute round;
+
+        round.item = item;
+        round.contests = review.plan().placements[item].contests;
+
+        const std::vector<shelf::Ruling>& had = review.rulings(item);
+
+        const auto open = std::find_if(round.contests.begin(), round.contests.end(), [&had](const shelf::Contest& one) {
+            return std::none_of(had.begin(), had.end(), [&one](const shelf::Ruling& each) { return each.incoming == one.incoming; });
+        });
+
+        round.next = open == round.contests.end() ? 0 : static_cast<std::size_t>(open - round.contests.begin());
+
+        arguing = disputing(std::move(round), std::weak_ptr<int>{life});
+    }
+
+    // The round, clash after clash. Do the same answers one at once; otherwise both files are read
+    // on the pool, keep the better answers when the weighing is clear, as a copy in the panels does
+    // (the better one replaces only when the other leads on nothing, an equal or worse one is
+    // skipped), and the clash window asks about the rest (`asked_in_album`). Esc ends the round and
+    // keeps what was answered, What is it… does the same and opens the decision window. At the end
+    // the answers go to the item (`concluded`). The window may be gone after any wait; then nothing
+    // is touched.
+    talcite::Promise<void> disputing(Dispute round, std::weak_ptr<int> alive) {
+        using Way = ClashDialog::Answer::Way;
+        using Rest = ClashDialog::Answer::Rest;
+
+        const std::filesystem::path root = review.plan().library.root;
+        const codecs::Meta meta = search ? search->meta : codecs::Meta{};
+
+        std::optional<std::string> failed;
+        bool deciding = false;
+
+        try {
+            for (; round.next < round.contests.size(); ++round.next) {
+                const shelf::Contest contest = round.contests[round.next];
+
+                if (round.rest == Rest::same && round.repeated) {
+                    round.given.push_back(ruling_for(contest, *round.repeated, {}, {}));
+
+                    continue;
+                }
+
+                Both both = co_await both_read(contest.incoming, root / contest.present, meta, root / contest.at.parent_path()).here();
+
+                if (alive.expired()) co_return;
+
+                if (round.rest == Rest::better)
+                    if (const std::optional<Way> way = kept_better(both)) {
+                        round.given.push_back(ruling_for(contest, *way, {}, {}));
+
+                        continue;
+                    }
+
+                const std::string proposed = talcite::fs::to_string(contest.suggested.filename());
+                const std::string original = talcite::fs::to_string(contest.present.filename());
+
+                const std::optional<ClashDialog::Answer> answer = co_await asked_in_album(round, std::move(both)).here();
+
+                if (alive.expired()) co_return;
+
+                if (!answer || answer->way == Way::abort) break;
+
+                if (answer->way == Way::identity) {
+                    deciding = true;
+
+                    break;
+                }
+
+                round.given.push_back(ruling_for(contest, answer->way, answer->incoming == proposed ? std::string{} : answer->incoming,
+                                                 answer->present == original ? std::string{} : answer->present));
+                round.rest = answer->rest;
+                round.repeated = answer->way;
+            }
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception& why) {
+            failed = why.what();
+        }
+
+        if (alive.expired()) co_return;
+
+        concluded(round);
+
+        if (failed) noted(*failed);
+
+        if (deciding) chose(round.item);
+    }
+
+    // What keep the better says about a clash: Replace when the new file is better and the old one
+    // leads on nothing, Skip when they are equal or the old one is better; nothing when it is not
+    // clear, and the window asks.
+    [[nodiscard]] static std::optional<ClashDialog::Answer::Way> kept_better(const Both& both) {
+        using Way = ClashDialog::Answer::Way;
+
+        const shelf::Weighing weighing = shelf::judged(both.incoming, both.present, same_of(both));
+
+        switch (weighing.way) {
+            case shelf::Weighing::Way::equal: return Way::skip;
+            case shelf::Weighing::Way::better:
+                if (weighing.side == shelf::Side::present) return Way::skip;
+
+                if (weighing.against.empty()) return Way::replace;
+
+                break;
+            case shelf::Weighing::Way::identical:
+            case shelf::Weighing::Way::apart:
+            case shelf::Weighing::Way::facts: break;
+        }
+
+        return std::nullopt;
+    }
+
+    // The clash window for the clash of the round at hand, over the plan window: a track at the
+    // seat the album already fills, or another file of the album, with the rest of the album
+    // counted. Its answer when it closes; nothing when it closes without one, or cannot open.
+    talcite::Promise<std::optional<ClashDialog::Answer>> asked_in_album(const Dispute& round, Both both) {
+        const Lang& said = Lang::instance();
+        const shelf::Plan& plan = review.plan();
+        const shelf::Placement& one = plan.placements[round.item];
+        const shelf::Contest& contest = round.contests[round.next];
+
+        ClashDialog::Setting setting;
+
+        setting.place = ClashDialog::Place::library;
+        setting.title = filled(said.get("clash", "title"), {talcite::fs::to_string(plan.library.root.filename())});
+        setting.counter = talcite::fs::to_string(one.to.filename());
+        setting.source = talcite::fs::to_string(both.incoming.name.parent_path().filename());
+        setting.target = talcite::fs::to_string(contest.present.parent_path().filename());
+        setting.more = round.next + 1 < round.contests.size();
+        setting.remaining = round.contests.size() - round.next - 1;
+        setting.rest = round.rest;
+        setting.naming.library = true;
+        setting.naming.layout = plan.library.layout;
+        setting.naming.folder = talcite::fs::to_string(one.to.filename());
+        setting.proposed = talcite::fs::to_string(contest.suggested.filename());
+
+        if (contest.number) setting.seat = ClashDialog::Seat{contest.disc.value_or(1), *contest.number};
+
+        const std::optional<bool> same = same_of(both);
+
+        auto [answer, settle] = talcite::promised<std::optional<ClashDialog::Answer>>();
+
+        talcite::ui::Modals* modals = layered(owner);
+
+        if (modals == nullptr) {
+            settle.value(std::nullopt);
+
+            return std::move(answer);
+        }
+
+        const auto window =
+            std::make_shared<ClashDialog>(std::move(setting), std::move(both.incoming), std::move(both.present), same, std::move(both.taken));
+        const std::weak_ptr<ClashDialog> weak = window;
+        const auto settling = std::make_shared<talcite::Settle<std::optional<ClashDialog::Answer>>>(std::move(settle));
+
+        window->keep(window->on<talcite::ui::CloseEvent>([weak, settling](talcite::ui::CloseEvent&) {
+            const auto kept = weak.lock();
+
+            settling->value(kept ? kept->answer() : std::nullopt);
+
+            return false;
+        }));
+
+        modals->open(window);
+
+        return std::move(answer);
+    }
+
+    // The answer about one clash of an album as the plan takes it: Keep both with the names the
+    // person gave (empty for the proposal and for the old name kept).
+    [[nodiscard]] static shelf::Ruling ruling_for(const shelf::Contest& contest, ClashDialog::Answer::Way way, std::string named,
+                                                  std::string displaced) {
+        using Way = ClashDialog::Answer::Way;
+
+        shelf::Ruling made;
+
+        made.incoming = contest.incoming;
+        made.way = way == Way::replace ? shelf::Ruling::Way::replace : way == Way::both ? shelf::Ruling::Way::both : shelf::Ruling::Way::skip;
+
+        if (made.way == shelf::Ruling::Way::both) {
+            made.named = std::move(named);
+            made.displaced = std::move(displaced);
+        }
+
+        return made;
+    }
+
+    // The end of a round: the answers given go to the item, which is computed anew; a round without
+    // any changes nothing.
+    void concluded(const Dispute& round) {
+        if (round.given.empty()) return;
+
+        review.ruled(round.item, round.given);
+
+        touched = true;
+
+        redrawn();
+        refreshed();
     }
 
     // Opens the clash window over the plan window with both sides read, and takes its answer.

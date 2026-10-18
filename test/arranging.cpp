@@ -780,6 +780,141 @@ TRIAL("Music drop in: an uncertain album lands as it is when brought, and a cand
     same(static_cast<int>(made.placements[which].standing), static_cast<int>(Standing::certain));
 }
 
+namespace {
+
+// The person's answer about the clash of the file `incoming` with the album at its place.
+Ruling ruling(const stdfs::path& incoming, Ruling::Way way, std::string named = {}, std::string displaced = {}) {
+    Ruling made;
+
+    made.incoming = incoming;
+    made.way = way;
+    made.named = std::move(named);
+    made.displaced = std::move(displaced);
+
+    return made;
+}
+
+}
+
+// An album dropped onto the one the library holds merges with it: a folder that stands is not made
+// again, an identical track is left out, a new one comes. A track at a seat the album already fills
+// clashes with the track there by its disc and number from the tags, also under another name and
+// extension (FLAC against an untidy MP3), and nothing of it comes until the person answers. Replace
+// sends the old track to the trash first, its lyrics follow the new name, and undo brings them
+// back. An album whose every file is there is present: nothing happens to it.
+TRIAL("Music drop in: an album merges with the one at its place, and a track at a taken seat waits for an answer") {
+    const stdfs::path root = nooked("twa-l12d-spor");
+    const stdfs::path outside = nooked("twa-l12d-spor-zrodlo");
+
+    put(root, "Artist/Album (1979)/One.mp3", identified("1/3", "One", "id3v2|COMM|stary\n"));
+    put(root, "Artist/Album (1979)/One.lrc", "stary tekst");
+    put(root, "Artist/Album (1979)/02 - Two.mp3", identified("2/3", "Two"));
+
+    put(outside, "whatever/a.flac", identified("1/3", "One", "id3v2|COMM|nowy\n"));
+    put(outside, "whatever/b.mp3", identified("2/3", "Two"));
+    put(outside, "whatever/c.mp3", identified("3/3", "Three"));
+    put(outside, "same/b.mp3", identified("2/3", "Two"));
+
+    const Plan plan = dropped(music(root), {outside / "whatever"}, root, false, faked(coded())).get();
+
+    same(plan.placements.size(), std::size_t{1});
+
+    const Placement& one = plan.placements.front();
+
+    same(one.contests.size(), std::size_t{1});
+    same(one.contests.front().incoming, outside / "whatever" / "a.flac");
+    same(slashed(one.contests.front().present), std::string{"Artist/Album (1979)/One.mp3"});
+    same(slashed(one.contests.front().suggested), std::string{"Artist/Album (1979)/01 - One.flac"});
+    same(one.contests.front().disc, std::optional<int>{1});
+    same(one.contests.front().number, std::optional<int>{1});
+    same(static_cast<int>(one.standing), static_cast<int>(Standing::doubtful));
+    same(static_cast<int>(verdict(one)), static_cast<int>(Verdict::version));
+    same(told(one), lines({"brought whatever/c.mp3 > Artist/Album (1979)/03 - Three.mp3"}));
+    ought(plan.clashes.empty());
+
+    const Plan present = dropped(music(root), {outside / "same"}, root, false, faked(coded())).get();
+
+    ought(present.placements.front().present);
+    ought(present.placements.front().steps.empty());
+    ought(present.placements.front().contests.empty());
+
+    Plan answered = ruled(plan, 0, {ruling(outside / "whatever" / "a.flac", Ruling::Way::replace)}).get();
+
+    same(told(answered.placements.front()), lines({"trashed Artist/Album (1979)/One.mp3", "moved Artist/Album (1979)/One.lrc > Artist/Album (1979)/01 - One.lrc",
+                                                  "brought whatever/a.flac > Artist/Album (1979)/01 - One.flac",
+                                                  "brought whatever/c.mp3 > Artist/Album (1979)/03 - Three.mp3"}));
+    ought(answered.clashes.empty());
+
+    answered.placements.front().standing = Standing::certain;
+
+    History history{root, twa::codecs::json()};
+
+    const Entry entry = carried(history, answered, {}, coded()).get().value();
+
+    ought(entry.missed.empty());
+    ought(there(root, "Artist/Album (1979)/01 - One.flac"));
+    ought(there(root, "Artist/Album (1979)/01 - One.lrc"));
+    ought(!there(root, "Artist/Album (1979)/One.mp3"));
+    ought(there(root, "Artist/Album (1979)/03 - Three.mp3"));
+
+    const Entry undone = carried(history, reversed(history, entry).get()).get().value();
+
+    ought(undone.missed.empty());
+    ought(there(root, "Artist/Album (1979)/One.mp3"));
+    ought(there(root, "Artist/Album (1979)/One.lrc"));
+    ought(!there(root, "Artist/Album (1979)/01 - One.flac"));
+    ought(!there(root, "Artist/Album (1979)/03 - Three.mp3"));
+}
+
+// Keep both brings the new track beside the old one under the layout's name when it is free, and
+// its lyrics after it, under the names the person gave when given, the old one renamed first so
+// that the new one may take its name; a cover of other bytes clashes by name, and Skip brings
+// nothing of it.
+TRIAL("Music drop in: keep both puts a track beside the old one, the old one renamed when asked, and skip brings nothing") {
+    const stdfs::path root = nooked("twa-l12d-spor-oba");
+    const stdfs::path outside = nooked("twa-l12d-spor-oba-zrodlo");
+
+    put(root, "Artist/Album (1979)/One.mp3", identified("1/2", "One", "id3v2|COMM|stary\n"));
+    put(root, "Artist/Album (1979)/One.lrc", "stary tekst");
+    put(root, "Artist/Album (1979)/02 - Two.mp3", identified("2/2", "Two", "id3v2|COMM|stary\n"));
+    put(root, "Artist/Album (1979)/cover.jpg", "stara okladka");
+
+    put(outside, "whatever/x.mp3", identified("1/2", "One", "id3v2|COMM|nowy\n"));
+    put(outside, "whatever/x.lrc", "nowy tekst");
+    put(outside, "whatever/y.mp3", identified("2/2", "Two", "id3v2|COMM|nowy\n"));
+    put(outside, "whatever/cover.jpg", "nowa okladka");
+
+    const Plan plan = dropped(music(root), {outside / "whatever"}, root, false, faked(coded())).get();
+    const Placement& one = plan.placements.front();
+
+    same(one.contests.size(), std::size_t{3});
+    same(slashed(one.contests[0].suggested), std::string{"Artist/Album (1979)/01 - One.mp3"});
+    same(slashed(one.contests[1].suggested), std::string{"Artist/Album (1979)/02 - Two (2).mp3"});
+    same(slashed(one.contests[2].present), std::string{"Artist/Album (1979)/cover.jpg"});
+    same(slashed(one.contests[2].suggested), std::string{"Artist/Album (1979)/cover (2).jpg"});
+    ought(!one.contests[2].number.has_value());
+    ought(one.steps.empty());
+
+    const Plan answered = ruled(plan, 0,
+                                {ruling(outside / "whatever" / "x.mp3", Ruling::Way::both),
+                                 ruling(outside / "whatever" / "y.mp3", Ruling::Way::both, "02 - Two.mp3", "02 - Two (old).mp3"),
+                                 ruling(outside / "whatever" / "cover.jpg", Ruling::Way::skip)})
+                              .get();
+
+    same(told(answered.placements.front()),
+         lines({"brought whatever/x.lrc > Artist/Album (1979)/01 - One.lrc", "brought whatever/x.mp3 > Artist/Album (1979)/01 - One.mp3",
+                "moved Artist/Album (1979)/02 - Two.mp3 > Artist/Album (1979)/02 - Two (old).mp3",
+                "brought whatever/y.mp3 > Artist/Album (1979)/02 - Two.mp3"}));
+    ought(answered.clashes.empty());
+
+    // An answer given again takes the place of the first one.
+    const Plan again = ruled(answered, 0, {ruling(outside / "whatever" / "y.mp3", Ruling::Way::skip)}).get();
+
+    same(again.placements.front().rulings.size(), std::size_t{3});
+    same(told(again.placements.front()),
+         lines({"brought whatever/x.lrc > Artist/Album (1979)/01 - One.lrc", "brought whatever/x.mp3 > Artist/Album (1979)/01 - One.mp3"}));
+}
+
 TRIAL("Music execution: album.nfo after a candidate speaks of the album, not of episodes") {
     const stdfs::path root = nooked("twa-l12d-nfo");
 

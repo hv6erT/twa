@@ -561,15 +561,15 @@ struct Remembrance {
 
 // The items to ask about: those to confirm, with a recognition to ask by. What is approved already
 // says what it is, even when a doubt about its files keeps it to confirm. A copy of another film
-// (`Placement::twin`) waits only for a tick and another version of a known film (`Placement::rival`)
-// for the person's answer, so neither is asked about.
+// (`Placement::twin`) waits only for a tick, and another version of a known film or the tracks an
+// album meets at its place (`disputed`) for the person's answer, so neither is asked about.
 std::vector<std::size_t> askable(const Plan& plan) {
     std::vector<std::size_t> made;
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         const Placement& one = plan.placements[at];
 
-        if (one.standing == Standing::doubtful && one.recognition && !one.twin && !one.rival && !approved(one)) made.push_back(at);
+        if (one.standing == Standing::doubtful && one.recognition && !one.twin && !disputed(one) && !approved(one)) made.push_back(at);
     }
 
     return made;

@@ -1244,22 +1244,26 @@ stdfs::path versioned_path(const stdfs::path& at, const stdfs::path& folder, con
     return version.folder / restemmed(at, stem, version.stem).filename();
 }
 
-// The old version under the name the person gave it (`Placement::displaced`), together with the
-// files named after it (`companions`): renamed in place before the new version comes, so that the
-// new one may take the old name. Nothing when the name stays.
-std::vector<Step> displacing(const stdfs::path& root, const Placement& one, const stdfs::path& rival) {
-    if (one.displaced.empty() || one.displaced == text(rival.filename())) return {};
+}
+
+// The old file under the name the person gave it (`displaced`), together with the files named after
+// it (`companions`): renamed in place before the new one comes, so that the new one may take the
+// old name. Nothing when the name stays. A film's old version, and a track an album meets.
+std::vector<Step> displacing(const stdfs::path& root, const std::string& displaced, const stdfs::path& rival) {
+    if (displaced.empty() || displaced == text(rival.filename())) return {};
 
     const stdfs::path folder = rival.parent_path();
-    const std::string fresh = text(talcite::fs::from_string(one.displaced).stem());
+    const std::string fresh = text(talcite::fs::from_string(displaced).stem());
 
-    std::vector<Step> made{Moved{rival, folder / talcite::fs::from_string(one.displaced)}};
+    std::vector<Step> made{Moved{rival, folder / talcite::fs::from_string(displaced)}};
 
     for (const stdfs::path& each : companions(root / rival, listed(root / folder)))
         made.push_back(Moved{each.lexically_relative(root), folder / renamed(each, root / rival, fresh)});
 
     return made;
 }
+
+namespace {
 
 // Whether a step takes something away from the place of this key before the item fills it: the
 // trash, or the old version renamed.
@@ -1380,7 +1384,7 @@ void faced(const Library& on, Placement& one) {
     const stdfs::path folder = film.at.parent_path();
     const Versioned version = versioned_as(on, one.versioned, folder, stem, film.origin, film.at.extension());
 
-    made = displacing(root, one, film.at);
+    made = displacing(root, one.displaced, film.at);
 
     // The files the renamed old version takes away, under their old names.
     std::vector<std::string> away;
@@ -1461,15 +1465,21 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         if (arranged && serialized(one)) own[at] = asked ? remembered(plan.library, one, *followed(one)).clashes : one.findings->own;
 
         // A film goes to its place from the layout, where the library may already hold it (`faced`):
-        // then it is there already, or it is another version, which the person settles.
-        if (asked && arranged && !serialized(one) && !one.present && !one.rival) faced(plan.library, one);
+        // then it is there already, or it is another version, which the person settles. An album
+        // merges with the one standing at its place (`met`), and the tracks and files it meets
+        // there are the person's to settle too.
+        if (asked && arranged && !serialized(one) && !one.present && !disputed(one)) {
+            if (const std::optional<Identity> follows = followed(one); follows && follows->kind == Kind::album)
+                met(plan.library, plan.readers, one);
+            else faced(plan.library, one);
+        }
 
-        // A film the library already holds is in order once approved, and a copy at once; one waiting
-        // for approval stays doubtful, approving it brings nothing.
+        // A thing the library already holds is in order once approved, and a copy at once; one
+        // waiting for approval stays doubtful, approving it brings nothing.
         if (one.present) wanted[at] = one.twin || wanted[at] == Standing::certain ? Standing::tidy : Standing::doubtful;
-        else if (one.rival) wanted[at] = Standing::doubtful;
+        else if (disputed(one)) wanted[at] = Standing::doubtful;
 
-        if (asked && one.brought && wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !one.rival) as_is(one, plan.into);
+        if (asked && one.brought && wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !disputed(one)) as_is(one, plan.into);
 
         // A thing nothing is known about has no place from the layout, whatever candidate it
         // follows: it comes in only as it is.
@@ -1657,7 +1667,7 @@ void hosted(const Library& on, Placement& one) {
     // when the person gave it a new name (`displacing`).
     const Versioned version = versioned_as(on, one.versioned, one.to, stem, one.from, film.to.extension());
 
-    made = displacing(root, one, *one.rival);
+    made = displacing(root, one.displaced, *one.rival);
 
     if (version.folder != one.to && !stdfs::is_directory(root / version.folder, why)) made.push_back(Made{version.folder});
 
@@ -2322,6 +2332,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
     if (on.realm == Realm::music) {
         Plan made;
         made.library = on;
+        made.readers = readers;
         made.placements = albums(on, readers);
 
         settle(on, made);
@@ -2414,7 +2425,11 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
         drawings.push_back(drawn_loose(on, readers, top));
     }
 
-    return assembled(on, std::move(drawings), top);
+    Plan made = assembled(on, std::move(drawings), top);
+
+    made.readers = readers;
+
+    return made;
 }
 
 // How deep a folder dropped in is searched for what it holds: far deeper than any collection is
@@ -2584,6 +2599,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         made.library = on;
         made.cause = Cause::drop;
         made.moving = moving;
+        made.readers = readers;
 
         const stdfs::path relative = into.lexically_normal().lexically_relative(on.root.lexically_normal());
 

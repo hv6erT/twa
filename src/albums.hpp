@@ -16,4 +16,6 @@ namespace twa::shelf {
 
 [[nodiscard]] Placement arranged(const Library& on, Placement given, const Identity& album);
 
+void met(const Library& on, const codecs::Readers& readers, Placement& one);
+
 }

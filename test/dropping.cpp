@@ -25,6 +25,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
+#include "talcite/select.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/historydialog.hpp"
@@ -972,6 +973,164 @@ TRIAL("Drop in: the names of the clash window reach the plan") {
     ought(has(one.steps, Moved{pathed("Heat (1995)/Heat (1995).pl.srt"), pathed("Heat (1995)/Heat (1995) - 1080p.pl.srt")}));
     ought(has(one.steps, Brought{video, pathed("Heat (1995)/Heat (1995) - 4K.mkv"), false}));
     ought(awaited(loop, [&top] { return !listed(top.render({{0, 0}, {120, 40}}), "[x]", "heat.1995.2160p.mkv").empty(); }));
+}
+
+namespace {
+
+// The selects under the node, in the order of the tree.
+void selects_in(talcite::ui::Node& under, std::vector<talcite::ui::Select*>& into) {
+    if (auto* mine = dynamic_cast<talcite::ui::Select*>(&under)) into.push_back(mine);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) selects_in(*under.children()[at], into);
+}
+
+}
+
+// An album dropped onto the one in a music library: the row says how many of its tracks are there
+// already and waits, unticked. Enter asks about the first track in the clash window, by its seat in
+// the album, with the rest of the album counted; Replace with "do the same" answers the rest at
+// once, so no second window comes, and the plan sends both old tracks to the trash and ticks the
+// album.
+TRIAL("Drop in: tracks at the seats an album already fills are asked about in the clash window") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-wrzut-album-spor-lib");
+    const stdfs::path down = nooked("twa-wrzut-album-spor-dl");
+    const Library on{root, Layout::jellyfin, Realm::music, true};
+
+    founded(on, twa::codecs::json()).get();
+
+    put(root, "Album (1999)/01 - Song.mp3", "stary");
+    put(root, "Album (1999)/02 - Other.mp3", "stary drugi");
+    put(down, "Album (1999)/1 - Song.flac", "nowy");
+    put(down, "Album (1999)/2 - Other.flac", "nowy drugi");
+
+    const Plan plan = dropped(on, {down / "Album (1999)"}, root, false, coded()).get();
+
+    same(plan.placements.front().contests.size(), std::size_t{2});
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), plan);
+
+    modals->open(window);
+
+    const talcite::View seen = top.render({{0, 0}, {120, 40}});
+
+    ought(anywhere(seen, "already in the album: 2"));
+    ought(!listed(seen, "[ ]", "Album (1999)").empty());
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "The album already has track 1 of disc 1"); }));
+
+    const talcite::View asked_seen = top.render({{0, 0}, {120, 40}});
+
+    ought(anywhere(asked_seen, "01 - Song.mp3"));
+    ought(anywhere(asked_seen, "Rest of the album (1):"));
+    ought(!anywhere(asked_seen, "skip identical files"));
+
+    const auto asked = modals->current()->shared_from_this();
+
+    std::vector<talcite::ui::Select*> rest;
+
+    selects_in(*asked, rest);
+
+    ought(rest.size() == 1);
+
+    if (rest.size() != 1) return;
+
+    rest.front()->which(1);
+
+    talcite::ui::Button* replace = button(*asked, "Replace");
+
+    ought(replace != nullptr);
+
+    if (replace != nullptr) replace->pick();
+
+    ought(awaited(loop, [&window] { return window->plan().placements.front().rulings.size() == 2; }));
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
+    ought(modals->current() == window.get());
+
+    const Placement& one = window->plan().placements.front();
+
+    ought(has(one.steps, Trashed{pathed("Album (1999)/01 - Song.mp3")}));
+    ought(has(one.steps, Trashed{pathed("Album (1999)/02 - Other.mp3")}));
+
+    const talcite::View after = top.render({{0, 0}, {120, 40}});
+
+    ought(!listed(after, "[x]", "Album (1999)").empty());
+    ought(anywhere(after, "clashes answered"));
+    ought(anywhere(after, "In the album: 2 replaced, 0 kept beside, 0 skipped"));
+}
+
+// Asking each time: an answer moves on to the next track's window, and Esc ends the round and
+// keeps the answers given. The album stays unticked while a clash waits, and Space says why; Enter
+// asks again from the first clash still without an answer.
+TRIAL("Drop in: Esc in the clash of an album keeps the answers given, and the album waits for the rest") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-wrzut-album-spor-esc-lib");
+    const stdfs::path down = nooked("twa-wrzut-album-spor-esc-dl");
+    const Library on{root, Layout::jellyfin, Realm::music, true};
+
+    founded(on, twa::codecs::json()).get();
+
+    put(root, "Album (1999)/01 - Song.mp3", "stary");
+    put(root, "Album (1999)/02 - Other.mp3", "stary drugi");
+    put(down, "Album (1999)/1 - Song.flac", "nowy");
+    put(down, "Album (1999)/2 - Other.flac", "nowy drugi");
+
+    const Plan plan = dropped(on, {down / "Album (1999)"}, root, false, coded()).get();
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), plan);
+
+    modals->open(window);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "The album already has track 1 of disc 1"); }));
+
+    {
+        const auto asked = modals->current()->shared_from_this();
+        talcite::ui::Button* skip = button(*asked, "Skip");
+
+        ought(skip != nullptr);
+
+        if (skip != nullptr) skip->pick();
+    }
+
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "The album already has track 2 of disc 1"); }));
+    ought(!anywhere(top.render({{0, 0}, {120, 40}}), "Rest of the album"));
+
+    talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    ought(top.dispatch(escape));
+    ought(awaited(loop, [&window] { return window->plan().placements.front().rulings.size() == 1; }));
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
+    ought(modals->current() == window.get());
+    ought(!listed(top.render({{0, 0}, {120, 40}}), "[ ]", "Album (1999)").empty());
+
+    ought(pressed(top, U' '));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "Some of it is in the album already"));
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "The album already has track 2 of disc 1"); }));
 }
 
 // F6: the approved files move one by one, the record has them as `Brought` with `moved` (also when

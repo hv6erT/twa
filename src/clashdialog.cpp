@@ -50,6 +50,12 @@
 // is final, as in Windows Explorer, so Enter stands on Skip then. When more clashes may follow, the
 // window asks what to do with them (ask, the same, keep the better) and whether identical files
 // are skipped without asking.
+//
+// In a library the window asks about another version of a film at its place, or about a track at
+// the seat an album already fills (`Setting::seat`: the same disc and number, whatever the
+// extension) or another file of the album. The rest is then the rest of the album, counted, and
+// the window warns that keeping both tracks leaves a duplicate: no music server knows versions of
+// a track.
 namespace twa::ui {
 
 namespace {
@@ -685,7 +691,9 @@ struct ClashDialog::Held {
     }
 
     // What the choice will do, said in the first step for the button under the cursor; for the
-    // default button the recommendation follows, when it is another choice.
+    // default button the recommendation follows, when it is another choice. Replace of a track
+    // warns that keeping both would leave a duplicate, unless a recommendation takes that room: the
+    // sentence of Keep both says it anyway.
     void told(std::optional<Answer::Way> way) {
         const Lang& said = Lang::instance();
 
@@ -696,9 +704,13 @@ struct ClashDialog::Held {
         switch (*way) {
             case Answer::Way::replace:
                 text = said.get("clash", "about", setting.place == Place::library ? "replace_library" : "replace");
+
+                if (setting.seat && (!recommended || *recommended == Answer::Way::replace)) text += " " + said.get("clash", "about", "doubled");
+
                 break;
             case Answer::Way::both:
-                text = filled(said.get("clash", "about", edition(incoming->text()) ? "both_edition" : "both"), {incoming->text()});
+                text = filled(said.get("clash", "about", setting.seat ? "both_track" : edition(incoming->text()) ? "both_edition" : "both"),
+                              {incoming->text()});
                 break;
             case Answer::Way::skip: text = said.get("clash", "about", setting.place == Place::move ? "skip_move" : "skip"); break;
             case Answer::Way::abort: text = said.get("clash", "about", "abort"); break;
@@ -841,8 +853,11 @@ struct ClashDialog::Held {
     }
 
     // What the check says of names with no flaw: free names outside a library; in a film library
-    // how the servers show the two versions, by the layout and the new name.
+    // how the servers show the two versions, by the layout and the new name; for a track, that the
+    // album will hold it twice.
     [[nodiscard]] const char* fine_word() const {
+        if (setting.seat) return "doubled";
+
         if (!setting.naming.library || !setting.naming.film) return "free";
 
         if (edition(incoming->text())) return "edition";
@@ -891,9 +906,14 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
         }
     }
 
-    const auto lead = std::make_shared<talcite::ui::Span>(
-        filled(said.get("clash", "lead", how.place == Place::library ? "version" : kept.theirs.folder ? "folder" : "file"),
-               {how.target, kept.theirs_original()}));
+    // The sentence of the clash: another version of a film, a track at the seat the album already
+    // fills, or a name taken.
+    const std::string sentence =
+        how.seat ? filled(said.get("clash", "lead", "track"), {std::to_string(how.seat->number), std::to_string(how.seat->disc), kept.theirs_original()})
+        : how.place == Place::library && how.naming.film ? filled(said.get("clash", "lead", "version"), {how.target, kept.theirs_original()})
+                                                         : filled(said.get("clash", "lead", kept.theirs.folder ? "folder" : "file"), {how.target, kept.theirs_original()});
+
+    const auto lead = std::make_shared<talcite::ui::Span>(sentence);
 
     lead->wrapped(true);
     body()->children().add(lead);
@@ -925,15 +945,22 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     if (how.more) {
         const auto line = std::make_shared<talcite::ui::Row>(1);
 
-        line->children().add(std::make_shared<talcite::ui::Span>(said.get("clash", "rest", "text")));
+        // In a library the rest is the rest of the album, counted; its identical files the plan
+        // already leaves out, so there is nothing to tick about them.
+        const bool album = how.place == Place::library;
+
+        line->children().add(std::make_shared<talcite::ui::Span>(
+            album ? filled(said.get("clash", "rest", "album"), {std::to_string(how.remaining)}) : said.get("clash", "rest", "text")));
 
         kept.rest = std::make_shared<talcite::ui::Select>(
             std::vector<std::string>{said.get("clash", "rest", "ask"), said.get("clash", "rest", "same"), said.get("clash", "rest", "better")},
             static_cast<std::size_t>(how.rest));
         line->children().add(kept.rest);
 
-        kept.identical = ticked(said, "clash", "identical", how.identical);
-        line->children().add(kept.identical);
+        if (!album) {
+            kept.identical = ticked(said, "clash", "identical", how.identical);
+            line->children().add(kept.identical);
+        }
 
         body()->children().add(line);
     }
