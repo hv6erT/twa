@@ -285,6 +285,7 @@
     "cut": "Aussch",
     "paste": "Einfüg",
     "halt": "Abbr",
+    "cancel": "Abbr.",
     "rescan": "Aktual",
     "hidden": "Verst",
     "back": "Zurück",
@@ -454,7 +455,8 @@
     "move": "Verschieben {}/{}",
     "erase": "Löschen {}/{}",
     "bytes": "{} von {}",
-    "waiting": "+{} wartend"
+    "waiting": "+{} wartend",
+    "cancel": "Abbrechen"
   },
   "copy": {
     "title": "Kopieren",
@@ -843,6 +845,7 @@
     "clip": "Markierte in die Zwischenablage kopieren oder ausschneiden",
     "paste": "Dateien aus der Zwischenablage hier einfügen",
     "halt": "Dateivorgänge abbrechen und die Warteschlange leeren",
+    "cancel": "Laufende Arbeit abbrechen; wartende Aufträge laufen weiter",
     "quick": "Schnellansicht anstelle des anderen Panels",
     "info": "Info anstelle des anderen Panels",
     "back": "Befehl oder Suchtext kürzen",
@@ -1055,6 +1058,7 @@
         "cut": "Ausschneiden",
         "paste": "Dateien einfügen",
         "halt": "Vorgänge abbrechen",
+        "cancel": "Laufende Arbeit abbrechen",
         "rescan": "Panel neu lesen",
         "hidden": "Versteckte Dateien",
         "back": "Pfad zurück",

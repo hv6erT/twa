@@ -285,6 +285,7 @@
     "cut": "Cut",
     "paste": "Paste",
     "halt": "Stop",
+    "cancel": "Cancel",
     "rescan": "Rescan",
     "hidden": "Hidden",
     "back": "Back",
@@ -454,7 +455,8 @@
     "move": "Moving {}/{}",
     "erase": "Deleting {}/{}",
     "bytes": "{} of {}",
-    "waiting": "+{} waiting"
+    "waiting": "+{} waiting",
+    "cancel": "Cancel"
   },
   "copy": {
     "title": "Copy",
@@ -843,6 +845,7 @@
     "clip": "Copy or cut the marked entries to the clipboard",
     "paste": "Paste files from the clipboard into this folder",
     "halt": "Stop file operations and empty the queue",
+    "cancel": "Cancel the running work; the jobs waiting go on",
     "quick": "Quick view in place of the other panel",
     "info": "Information in place of the other panel",
     "back": "Shorten the command or what you are seeking",
@@ -1055,6 +1058,7 @@
         "cut": "Cut to the clipboard",
         "paste": "Paste files",
         "halt": "Stop file operations",
+        "cancel": "Cancel the running work",
         "rescan": "Reread the panel",
         "hidden": "Hidden files",
         "back": "Trail back",

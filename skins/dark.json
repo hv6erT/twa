@@ -326,6 +326,10 @@
       "foreground": "default",
       "background": "default"
     },
+    "twa.hint.button": {
+      "foreground": "brightcyan",
+      "background": "blue"
+    },
     "twa.prompt": {
       "foreground": "default",
       "background": "default"

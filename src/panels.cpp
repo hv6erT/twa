@@ -259,6 +259,13 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         return false;
     }));
 
+    // Cancel beside the bar of the queue.
+    keep(on<CancelEvent>([this](CancelEvent&) {
+        cancel();
+
+        return true;
+    }));
+
     // Insert on an entry waiting in the queue, or the mouse marking it, takes it out of the queue:
     // the panel has taken its mark off already.
     keep(on<WithdrawEvent>([this](WithdrawEvent& what) {
@@ -461,6 +468,10 @@ void Panels::halt() {
 
     modals_->open(asked);
 }
+
+// Cancel beside the bar, or its key: the running job stops, and those waiting go on. Stop
+// (`halt`) is the one that empties the whole queue.
+void Panels::cancel() { queue_->cancel(); }
 
 // Whether file operations run or wait in the queue.
 bool Panels::hauling() const { return queue_->busy(); }

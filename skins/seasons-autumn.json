@@ -529,6 +529,16 @@
         "background": "default"
       }
     },
+    "twa.hint.button": {
+      "rgb": {
+        "foreground": "#000000",
+        "background": "#85a918"
+      },
+      "16": {
+        "foreground": "black",
+        "background": "brown"
+      }
+    },
     "twa.prompt": {
       "rgb": {
         "foreground": "default",

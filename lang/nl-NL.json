@@ -285,6 +285,7 @@
     "cut": "Knip",
     "paste": "Plak",
     "halt": "Stop",
+    "cancel": "Annul.",
     "rescan": "Herlez",
     "hidden": "Verbor",
     "back": "Terug",
@@ -454,7 +455,8 @@
     "move": "Verplaatsen {}/{}",
     "erase": "Verwijderen {}/{}",
     "bytes": "{} van {}",
-    "waiting": "+{} wachtend"
+    "waiting": "+{} wachtend",
+    "cancel": "Annuleren"
   },
   "copy": {
     "title": "Kopiëren",
@@ -843,6 +845,7 @@
     "clip": "Gemarkeerde items naar het klembord kopiëren of knippen",
     "paste": "Bestanden van het klembord in deze map plakken",
     "halt": "Bewerkingen stoppen en de wachtrij legen",
+    "cancel": "Lopend werk annuleren; wachtende taken gaan door",
     "quick": "Snelle weergave in plaats van het andere paneel",
     "info": "Info in plaats van het andere paneel",
     "back": "De opdracht of de zoektekst inkorten",
@@ -1055,6 +1058,7 @@
         "cut": "Knippen naar klembord",
         "paste": "Bestanden plakken",
         "halt": "Bewerkingen stoppen",
+        "cancel": "Lopend werk annuleren",
         "rescan": "Paneel herlezen",
         "hidden": "Verborgen bestanden",
         "back": "Spoor terug",

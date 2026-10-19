@@ -287,6 +287,7 @@
     "cut": "Recort",
     "paste": "Colar",
     "halt": "Parar",
+    "cancel": "Cancel",
     "rescan": "Reler",
     "hidden": "Ocult",
     "back": "Voltar",
@@ -457,7 +458,8 @@
     "move": "Movendo {}/{}",
     "erase": "Excluindo {}/{}",
     "bytes": "{} de {}",
-    "waiting": "+{} na fila"
+    "waiting": "+{} na fila",
+    "cancel": "Cancelar"
   },
   "copy": {
     "title": "Copiar",
@@ -849,6 +851,7 @@
     "clip": "Copiar ou recortar o marcado para a área de transferência",
     "paste": "Colar arquivos da área de transferência nesta pasta",
     "halt": "Interromper as operações e esvaziar a fila",
+    "cancel": "Cancelar o trabalho em curso; as tarefas em espera seguem",
     "quick": "Visão rápida no lugar do outro painel",
     "info": "Informações no lugar do outro painel",
     "back": "Encurtar o comando ou o que se busca",
@@ -1065,6 +1068,7 @@
         "cut": "Recortar para colar",
         "paste": "Colar arquivos",
         "halt": "Interromper operações",
+        "cancel": "Cancelar o trabalho em curso",
         "rescan": "Reler o painel",
         "hidden": "Arquivos ocultos",
         "back": "Rastro para trás",

@@ -31,7 +31,27 @@ struct Weight {
     std::uintmax_t steps = 1;
 };
 
-class Panels::Batch : public std::enable_shared_from_this<Panels::Batch> {
+class Panels::Job {
+public:
+    Job() = default;
+
+    Job(const Job&) = delete;
+    Job& operator=(const Job&) = delete;
+
+    virtual ~Job();
+
+    virtual void begin(std::shared_ptr<Meter> meter) = 0;
+
+    virtual void aborted() = 0;
+
+    [[nodiscard]] virtual const std::vector<std::filesystem::path>& entries() const = 0;
+
+    virtual void withdrawn(const std::filesystem::path& one) = 0;
+
+    virtual void released() = 0;
+};
+
+class Panels::Batch : public Panels::Job, public std::enable_shared_from_this<Panels::Batch> {
 public:
     using Action = Operation;
 
@@ -43,15 +63,15 @@ public:
     Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these, std::filesystem::path to,
           std::shared_ptr<Panel> from = {});
 
-    void begin(std::shared_ptr<Meter> meter);
+    void begin(std::shared_ptr<Meter> meter) override;
 
-    void aborted();
+    void aborted() override;
 
-    [[nodiscard]] const std::vector<std::filesystem::path>& entries() const { return these_; }
+    [[nodiscard]] const std::vector<std::filesystem::path>& entries() const override { return these_; }
 
-    void withdrawn(const std::filesystem::path& one);
+    void withdrawn(const std::filesystem::path& one) override;
 
-    void released();
+    void released() override;
 
 private:
     enum class Told : std::uint8_t { ask, always, never };
@@ -135,11 +155,13 @@ class Panels::Queue {
 public:
     explicit Queue(Panels& panels);
 
-    void add(std::shared_ptr<Batch> one);
+    void add(std::shared_ptr<Job> one);
 
     void ended();
 
     void halt();
+
+    void cancel();
 
     void withdrawn(const std::filesystem::path& one);
 
@@ -153,8 +175,8 @@ private:
     void next();
 
     Panels& panels_;
-    std::shared_ptr<Batch> running_;
-    std::deque<std::shared_ptr<Batch>> waiting_;
+    std::shared_ptr<Job> running_;
+    std::deque<std::shared_ptr<Job>> waiting_;
     std::shared_ptr<Meter> meter_ = std::make_shared<Meter>();
 };
 
@@ -169,14 +191,21 @@ public:
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
+    using talcite::ui::Node::handle;
+
+    bool handle(talcite::ui::ClickEvent& what) override;
+
 private:
     [[nodiscard]] std::string said() const;
+
+    [[nodiscard]] std::string cancelled() const;
 
     void beating();
 
     std::shared_ptr<const Meter> meter_;
     std::shared_ptr<talcite::ui::Span> text_;
     std::shared_ptr<talcite::ui::Gauge> bar_;
+    std::shared_ptr<talcite::ui::Span> cancel_;
     talcite::ui::Timer beat_;
 };
 

@@ -759,6 +759,16 @@
         "background": "default"
       }
     },
+    "twa.hint.button": {
+      "16": {
+        "foreground": "color0",
+        "background": "color7"
+      },
+      "256": {
+        "foreground": "color252",
+        "background": "color239"
+      }
+    },
     "twa.input": {
       "16": {
         "foreground": "color15",

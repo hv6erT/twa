@@ -23,6 +23,7 @@
 #include "talcite/span.hpp"
 #include "talcite/view.hpp"
 #include "twa/clash.hpp"
+#include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
@@ -180,6 +181,12 @@ constexpr int barred = 16;
 }
 
 }
+
+// A job of the queue: copying, moving or deleting entries (`Batch`), and whatever else writes to
+// the disk in its turn. The queue starts it (`begin`), and the job tells the queue when it has
+// ended (`Queue::ended`); Cancel beside the bar and Stop abort it (`aborted`). The entries a job
+// names wait dimmed in the panels until it takes them (`entries`, `withdrawn`, `released`).
+Panels::Job::~Job() = default;
 
 // The word of the operation in `Lang`, for the menus and the drop that build their questions.
 const char* Panels::Batch::key(Action one) { return worded(one); }
@@ -844,7 +851,7 @@ Panels::Queue::Queue(Panels& panels) : panels_(panels) {}
 
 // A job joins the queue and starts at once when nothing runs. Its entries wait from now on, dimmed
 // in the panels, until the job takes each of them.
-void Panels::Queue::add(std::shared_ptr<Batch> one) {
+void Panels::Queue::add(std::shared_ptr<Job> one) {
     for (const std::filesystem::path& each : one->entries()) panels_.queued(each, true);
 
     waiting_.push_back(std::move(one));
@@ -869,15 +876,22 @@ void Panels::Queue::ended() {
 // one is aborted. The local copy keeps the running job alive while it ends, because its end takes
 // it out of the queue.
 void Panels::Queue::halt() {
-    for (const std::shared_ptr<Batch>& one : waiting_) one->released();
+    for (const std::shared_ptr<Job>& one : waiting_) one->released();
 
     waiting_.clear();
 
     meter_->waiting = 0;
 
-    if (const std::shared_ptr<Batch> one = running_) one->aborted();
+    if (const std::shared_ptr<Job> one = running_) one->aborted();
 
     panels_.hauled();
+}
+
+// Cancel beside the bar, or its key: the running job is aborted, and the next one in line starts
+// when it has ended, as after Abort in a question of the job. The local copy keeps the job alive
+// while it ends.
+void Panels::Queue::cancel() {
+    if (const std::shared_ptr<Job> one = running_) one->aborted();
 }
 
 // Takes a waiting entry out of every job it waits in, and a waiting job left with nothing out of
@@ -885,9 +899,9 @@ void Panels::Queue::halt() {
 void Panels::Queue::withdrawn(const std::filesystem::path& one) {
     if (running_) running_->withdrawn(one);
 
-    for (const std::shared_ptr<Batch>& each : waiting_) each->withdrawn(one);
+    for (const std::shared_ptr<Job>& each : waiting_) each->withdrawn(one);
 
-    std::erase_if(waiting_, [](const std::shared_ptr<Batch>& each) { return each->entries().empty(); });
+    std::erase_if(waiting_, [](const std::shared_ptr<Job>& each) { return each->entries().empty(); });
 
     if (running_) meter_->waiting = waiting_.size();
 }
@@ -912,33 +926,38 @@ void Panels::Queue::next() {
 
     meter_->waiting = waiting_.size();
 
-    const std::shared_ptr<Batch> one = running_;
+    const std::shared_ptr<Job> one = running_;
 
     one->begin(meter_);
 }
 
 // The progress of the queue at the right end of the hint line: what runs, which entry of how many,
-// the bytes carried for copying and moving, the bar with its percentage, and how many jobs wait.
-// The text and the bar are its children, so they take their colors from the skin like any other
-// node: the text those of the hint line it stands in, the bar its own.
+// the bytes carried for copying and moving, the bar with its percentage, how many jobs wait, and
+// Cancel, which stops the running job. The text, the bar and Cancel are its children, so they take
+// their colors from the skin like any other node: the text those of the hint line it stands in, the
+// bar its own, Cancel the role of a button in the hint line.
 Underway::Underway(std::shared_ptr<const Meter> meter)
     : meter_(std::move(meter)), text_(std::make_shared<talcite::ui::Span>(std::string{})),
-      bar_(std::make_shared<talcite::ui::Gauge>(barred)) {
+      bar_(std::make_shared<talcite::ui::Gauge>(barred)), cancel_(std::make_shared<talcite::ui::Span>(std::string{})) {
     text_->role("twa.hint");
+    cancel_->role("twa.hint.button");
 
     children().add(text_);
     children().add(bar_);
+    children().add(cancel_);
 }
 
-// The text and the bar.
-int Underway::capacity() const { return 2; }
+// The text, the bar and Cancel.
+int Underway::capacity() const { return 3; }
 
 // Nothing while the queue is idle, so the hint line's sentence has the whole row; otherwise the text,
-// a space and the bar.
+// a space, the bar, a space and Cancel.
 talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
     if (!meter_->doing.has_value() || room.high <= 0) return {};
 
-    return {std::min(room.wide, talcite::measured(said()).wide + 1 + barred), 1};
+    const int cancel = talcite::measured(cancelled()).wide;
+
+    return {std::min(room.wide, talcite::measured(said()).wide + 1 + barred + 1 + cancel), 1};
 }
 
 // A beat of the screen's schedule every 100 ms while something runs, so the bar moves while the pool
@@ -958,8 +977,8 @@ void Underway::beating() {
         });
 }
 
-// Reads the meter on every frame. When the row is too narrow for both, the bar keeps its place at the
-// right and the text gives way on the left.
+// Reads the meter on every frame. When the row is too narrow for all three, Cancel and the bar keep
+// their places at the right and the text gives way on the left.
 talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     beating();
 
@@ -971,14 +990,18 @@ talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 
     text_->text(said());
     bar_->part(share(*meter_));
+    cancel_->text(cancelled());
 
-    const int bar = std::min(barred, given.wide);
-    const int text = std::max(0, given.wide - bar - 1);
+    const int cancel = std::min(talcite::measured(cancel_->text()).wide, given.wide);
+    const int bar = std::min(barred, std::max(0, given.wide - cancel - 1));
+    const int text = std::max(0, given.wide - cancel - bar - 2);
 
-    const std::array<talcite::ui::Area, 2> put{{{{0, 0}, {text, 1}}, {{given.wide - bar, 0}, {bar, 1}}}};
-    const std::array<std::shared_ptr<talcite::ui::Node>, 2> parts{text_, bar_};
+    const std::array<talcite::ui::Area, 3> put{{{{0, 0}, {text, 1}},
+                                               {{given.wide - cancel - 1 - bar, 0}, {bar, 1}},
+                                               {{given.wide - cancel, 0}, {cancel, 1}}}};
+    const std::array<std::shared_ptr<talcite::ui::Node>, 3> parts{text_, bar_, cancel_};
 
-    for (std::size_t which = 0; which < 2; ++which) {
+    for (std::size_t which = 0; which < 3; ++which) {
         const talcite::ui::Area part = talcite::ui::Area::crossed(seen, put[which]);
 
         made.draw(parts[which]->render(put[which], part - put[which].at), part.at - seen.at);
@@ -986,6 +1009,26 @@ talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 
     return made;
 }
+
+// A click on Cancel says so to the screen (`CancelEvent`), which holds the queue; the meter only
+// reads it. A click elsewhere on the progress does nothing.
+bool Underway::handle(talcite::ui::ClickEvent& what) {
+    if (!meter_->doing.has_value() || what.button() != talcite::ui::Mouse::left) return false;
+
+    const talcite::ui::Spot at = cancel_->local(what.where());
+    const talcite::ui::Size size = cancel_->area().size;
+
+    if (at.x < 0 || at.y < 0 || at.x >= size.wide || at.y >= size.high) return false;
+
+    CancelEvent told;
+
+    (void)trigger(told);
+
+    return true;
+}
+
+// The label of Cancel, in brackets, as a button reads.
+std::string Underway::cancelled() const { return "[" + Lang::instance().get("queue", "cancel") + "]"; }
 
 // The text before the bar: "Copying 3/12 · 12.4 GiB of 41.0 GiB · +1 waiting". The bytes come once
 // the pool has weighed the entries, and only for carrying; deleting counts entries.

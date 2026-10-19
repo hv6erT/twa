@@ -287,6 +287,7 @@
     "cut": "Wytnij",
     "paste": "Wklej",
     "halt": "Przerw",
+    "cancel": "Anuluj",
     "rescan": "Odśwż",
     "hidden": "Ukryte",
     "back": "Wstecz",
@@ -457,7 +458,8 @@
     "move": "Przenoszenie {}/{}",
     "erase": "Usuwanie {}/{}",
     "bytes": "{} z {}",
-    "waiting": "+{} w kolejce"
+    "waiting": "+{} w kolejce",
+    "cancel": "Anuluj"
   },
   "copy": {
     "title": "Kopiowanie",
@@ -849,6 +851,7 @@
     "clip": "Kopiowanie lub wycinanie zaznaczonych do schowka",
     "paste": "Wklejenie plików ze schowka do tego katalogu",
     "halt": "Przerwanie operacji na plikach i opróżnienie kolejki",
+    "cancel": "Anulowanie bieżącej pracy; czekające zadania idą dalej",
     "quick": "Szybki widok w miejscu drugiego panelu",
     "info": "Informacje w miejscu drugiego panelu",
     "back": "Skrócenie polecenia albo szukanego napisu",
@@ -1065,6 +1068,7 @@
         "cut": "Wycięcie do schowka",
         "paste": "Wklejenie plików",
         "halt": "Przerwanie operacji",
+        "cancel": "Anulowanie bieżącej pracy",
         "rescan": "Odświeżenie panelu",
         "hidden": "Ukryte pliki",
         "back": "Ślad wstecz",

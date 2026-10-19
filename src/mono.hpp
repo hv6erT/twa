@@ -253,6 +253,9 @@ inline constexpr const char* mono = R"json({
     "twa.hint": {
       "faint": true
     },
+    "twa.hint.button": {
+      "reverse": true
+    },
     "twa.plan.group": {
       "bold": true
     },

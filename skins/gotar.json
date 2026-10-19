@@ -618,6 +618,10 @@
     "twa.about.address": {
       "foreground": "lightgray",
       "background": "black"
+    },
+    "twa.hint.button": {
+      "foreground": "brightcyan",
+      "background": "blue"
     }
   },
   "glyphs": {

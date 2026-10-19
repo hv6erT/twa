@@ -61,7 +61,7 @@ struct Mixed {
     Acted acted;
 };
 
-constexpr std::array<Mixed, 28> panel{{{"Tab", {{}, "other"}},
+constexpr std::array<Mixed, 29> panel{{{"Tab", {{}, "other"}},
                                        {"Enter", {{}, "enter"}},
                                        {nullptr, {{Act::mark}, "mark"}},
                                        {"Shift+↑ ↓ PgUp PgDn", {{}, "range"}},
@@ -69,6 +69,7 @@ constexpr std::array<Mixed, 28> panel{{{"Tab", {{}, "other"}},
                                        {nullptr, {{Act::clip, Act::cut}, "clip"}},
                                        {nullptr, {{Act::paste}, "paste"}},
                                        {nullptr, {{Act::halt}, "halt"}},
+                                       {nullptr, {{Act::cancel}, "cancel"}},
                                        {nullptr, {{Act::select, Act::unselect, Act::invert}, "group"}},
                                        {"a-z 0-9", {{}, "typing"}},
                                        {nullptr, {{Act::older}, "older"}},

@@ -100,6 +100,8 @@ class SettingEvent : public talcite::ui::Event {};
 
 class PointedEvent : public talcite::ui::Event {};
 
+class CancelEvent : public talcite::ui::Event {};
+
 class WithdrawEvent : public talcite::ui::Event {
 public:
     explicit WithdrawEvent(std::filesystem::path where) : where_(std::move(where)) {}

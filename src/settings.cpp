@@ -84,6 +84,7 @@ constexpr const char* plain_text = R"({
       "cut": "Ctrl+X X",
       "paste": "Ctrl+V, Ctrl+X V",
       "halt": "Ctrl+X A",
+      "cancel": "Ctrl+X C",
       "rescan": "Ctrl+R",
       "hidden": "Alt+.",
       "back": "Alt+Up",

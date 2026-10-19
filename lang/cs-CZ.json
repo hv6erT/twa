@@ -287,6 +287,7 @@
     "cut": "Vyjmi",
     "paste": "Vlož",
     "halt": "Přeruš",
+    "cancel": "Zrušit",
     "rescan": "Obnov",
     "hidden": "Skryté",
     "back": "Zpět",
@@ -457,7 +458,8 @@
     "move": "Přesouvání {}/{}",
     "erase": "Mazání {}/{}",
     "bytes": "{} z {}",
-    "waiting": "+{} ve frontě"
+    "waiting": "+{} ve frontě",
+    "cancel": "Zrušit"
   },
   "copy": {
     "title": "Kopírování",
@@ -849,6 +851,7 @@
     "clip": "Kopírování nebo vyjmutí označených do schránky",
     "paste": "Vložení souborů ze schránky do této složky",
     "halt": "Přerušení operací se soubory a vyprázdnění fronty",
+    "cancel": "Zrušení běžící práce; čekající úlohy pokračují",
     "quick": "Rychlé zobrazení místo druhého panelu",
     "info": "Info místo druhého panelu",
     "back": "Zkrácení příkazu nebo hledaného textu",
@@ -1065,6 +1068,7 @@
         "cut": "Vyjmout do schránky",
         "paste": "Vložit soubory",
         "halt": "Přerušení operací",
+        "cancel": "Zrušení běžící práce",
         "rescan": "Znovu načíst panel",
         "hidden": "Skryté soubory",
         "back": "Stopa zpět",

@@ -287,6 +287,7 @@
     "cut": "Couper",
     "paste": "Coller",
     "halt": "Arrêt",
+    "cancel": "Annul.",
     "rescan": "Relire",
     "hidden": "Cachés",
     "back": "Retour",
@@ -457,7 +458,8 @@
     "move": "Déplacement {}/{}",
     "erase": "Suppression {}/{}",
     "bytes": "{} sur {}",
-    "waiting": "+{} en attente"
+    "waiting": "+{} en attente",
+    "cancel": "Annuler"
   },
   "copy": {
     "title": "Copier",
@@ -849,6 +851,7 @@
     "clip": "Copier ou couper la sélection dans le presse-papiers",
     "paste": "Coller les fichiers du presse-papiers dans ce dossier",
     "halt": "Arrêter les opérations et vider la file",
+    "cancel": "Annuler le travail en cours ; les tâches en attente continuent",
     "quick": "Vue rapide à la place de l'autre panneau",
     "info": "Infos à la place de l'autre panneau",
     "back": "Raccourcir la commande ou ce qui est cherché",
@@ -1065,6 +1068,7 @@
         "cut": "Couper pour coller",
         "paste": "Coller les fichiers",
         "halt": "Arrêter les opérations",
+        "cancel": "Annuler le travail en cours",
         "rescan": "Relire le panneau",
         "hidden": "Fichiers cachés",
         "back": "Parcours arrière",

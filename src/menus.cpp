@@ -794,6 +794,7 @@ void Panels::Menus::did(Panels& one, Act act) {
         case Act::cut: one.clip(talcite::Handing::cut); return;
         case Act::paste: (void)one.pasted(true); return;
         case Act::halt: one.halt(); return;
+        case Act::cancel: one.cancel(); return;
         // Rescan, like the item in the menu, because it is the same action.
         case Act::rescan: one.rescan(one.active()); return;
         // Hidden files as MC has it (ShowHidden = alt-dot); Ctrl+H cannot be the default: on a

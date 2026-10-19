@@ -287,6 +287,7 @@
     "cut": "Taglia",
     "paste": "Incoll",
     "halt": "Ferma",
+    "cancel": "Annul.",
     "rescan": "Rilegg",
     "hidden": "Nasc",
     "back": "Indiet",
@@ -457,7 +458,8 @@
     "move": "Spostamento {}/{}",
     "erase": "Eliminazione {}/{}",
     "bytes": "{} di {}",
-    "waiting": "+{} in coda"
+    "waiting": "+{} in coda",
+    "cancel": "Annulla"
   },
   "copy": {
     "title": "Copia",
@@ -849,6 +851,7 @@
     "clip": "Copia o taglia le voci segnate negli appunti",
     "paste": "Incolla i file dagli appunti in questa cartella",
     "halt": "Interrompere le operazioni e svuotare la coda",
+    "cancel": "Annullare il lavoro in corso; i lavori in attesa proseguono",
     "quick": "Vista rapida al posto dell'altro pannello",
     "info": "Informazioni al posto dell'altro pannello",
     "back": "Accorciare il comando o ciò che si cerca",
@@ -1065,6 +1068,7 @@
         "cut": "Taglia negli appunti",
         "paste": "Incolla i file",
         "halt": "Interrompi operazioni",
+        "cancel": "Annullare il lavoro in corso",
         "rescan": "Rileggi il pannello",
         "hidden": "File nascosti",
         "back": "Percorso indietro",

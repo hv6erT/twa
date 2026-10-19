@@ -287,6 +287,7 @@
     "cut": "Cortar",
     "paste": "Pegar",
     "halt": "Parar",
+    "cancel": "Cancel",
     "rescan": "Releer",
     "hidden": "Ocult",
     "back": "Atrás",
@@ -457,7 +458,8 @@
     "move": "Moviendo {}/{}",
     "erase": "Borrando {}/{}",
     "bytes": "{} de {}",
-    "waiting": "+{} en cola"
+    "waiting": "+{} en cola",
+    "cancel": "Cancelar"
   },
   "copy": {
     "title": "Copiar",
@@ -849,6 +851,7 @@
     "clip": "Copiar o cortar lo marcado al portapapeles",
     "paste": "Pegar archivos del portapapeles en esta carpeta",
     "halt": "Detener las operaciones y vaciar la cola",
+    "cancel": "Cancelar el trabajo en curso; las tareas en espera siguen",
     "quick": "Vista rápida en lugar del otro panel",
     "info": "Información en lugar del otro panel",
     "back": "Acortar la orden o lo que se busca",
@@ -1065,6 +1068,7 @@
         "cut": "Cortar al portapapeles",
         "paste": "Pegar archivos",
         "halt": "Detener operaciones",
+        "cancel": "Cancelar el trabajo en curso",
         "rescan": "Releer el panel",
         "hidden": "Archivos ocultos",
         "back": "Rastro atrás",

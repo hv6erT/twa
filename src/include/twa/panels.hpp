@@ -141,6 +141,8 @@ protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
 private:
+    class Job;
+
     class Batch;
 
     class Queue;
@@ -165,6 +167,8 @@ private:
     [[nodiscard]] bool withheld();
 
     void halt();
+
+    void cancel();
 
     void hauled();
 

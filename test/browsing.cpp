@@ -3009,6 +3009,74 @@ TRIAL("Screen: a clash shows both files, Skip skips, Replace replaces one, the r
         same(talcite::fs::to_string(one.left()->marked().front()->where.filename()), std::string{"a.txt"});
 }
 
+// Cancel beside the bar stops the running job, and the job waiting behind it starts; the hint line
+// shows the label at its right end. Its key does the same, and does nothing while nothing runs.
+TRIAL("Screen: Cancel beside the bar stops the running job, and the next one starts") {
+    twa::Settings settings;
+
+    // Copying, not a drop with a plan: the jobs join the queue at once, and the first does not
+    // start its first entry before the loop turns.
+    settings.set("panel", "guard", 0);
+    settings.set("shelf", "drop", std::string{"copy"});
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = nooked("twa-kolejka-anuluj");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "cel", why);
+
+    std::ofstream{where / "a.txt"} << "aaa";
+    std::ofstream{where / "b.txt"} << "bbb";
+    std::ofstream{where / "c.txt"} << "ccc";
+
+    one.visit(one.left(), where);
+    one.visit(one.right(), where / "cel");
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    // The left panel: `..`, cel, a.txt, b.txt, c.txt. Three jobs, one entry each.
+    for (const std::size_t at : {2, 3, 4}) {
+        one.left()->table()->which(at);
+        pressed(one, talcite::ui::Code::f5);
+        pressed(one, talcite::ui::Code::enter);
+    }
+
+    // The hint line, one row above the command line, ends with the label.
+    const View shown = one.render({{0, 0}, {80, 24}});
+    const std::string line = read(shown, 21);
+
+    ought(line.find("[Cancel]") != std::string::npos);
+    ought(line.find("+2 waiting") != std::string::npos);
+
+    // A click on it: a.txt never goes, and the job of b.txt takes its turn at once, before its
+    // first entry starts; the key stops that one, and c.txt goes.
+    talcite::ui::ClickEvent click{{78, 21}, talcite::ui::Mouse::left};
+
+    ought(one.dispatch(click));
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    settled(loop);
+
+    ought(!stdfs::exists(where / "cel" / "a.txt"));
+    ought(!stdfs::exists(where / "cel" / "b.txt"));
+    ought(stdfs::exists(where / "cel" / "c.txt"));
+
+    // Nothing runs: the key does nothing.
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
+    ought(one.modals()->current() == nullptr);
+}
+
 // Insert on an entry waiting in the queue takes it out of its job instead of toggling its mark: the
 // cursor moves on as after any Insert, and the job carries only the rest. A job left with nothing
 // leaves the queue, and the hint line stops counting it. An entry out of the queue toggles as usual
