@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -224,7 +225,7 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     one.children().add(made);
 
     panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.open_user_menu();
+        did(panels, Act::menu);
 
         return true;
     }));
@@ -357,12 +358,18 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
         return true;
     }));
     panels.menu_hooks_.push_back(put("quick", panels.shortcuts().shown(Act::quick))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+        const std::size_t said = panels.messages_;
+
         panels.look(at, Look::quick);
+        taught(panels, Act::quick, said);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("info", panels.shortcuts().shown(Act::info))->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+        const std::size_t said = panels.messages_;
+
         panels.look(at, Look::info);
+        taught(panels, Act::info, said);
 
         return true;
     }));
@@ -392,18 +399,19 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
     // without the menu.
     panels.menu_hooks_.push_back(put("computer", panels.shortcuts().shown(panel == panels.left() ? Act::left : Act::right))
         ->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
-            panels.shown(panel);
-            panel->table()->focus();
-            panels.visit(panel, {});
+            did(panels, panel == panels.left() ? Act::left : Act::right);
 
             return true;
         }));
 
     panels.menu_hooks_.push_back(put("destination", panels.shortcuts().shown(Act::destination))
         ->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
+            const std::size_t said = panels.messages_;
+
             panels.shown(panel);
             panel->table()->focus();
             panels.open_destination();
+            taught(panels, Act::destination, said);
 
             return true;
         }));
@@ -412,7 +420,10 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
     panels.menu_hooks_.push_back(put("rescan", panels.shortcuts().shown(Act::rescan))->on<talcite::ui::PickEvent>(
         [&panels, panel](talcite::ui::PickEvent&) {
+            const std::size_t said = panels.messages_;
+
             panels.rescan(panel);
+            taught(panels, Act::rescan, said);
 
             return true;
         }));
@@ -485,10 +496,14 @@ void Panels::Menus::library_menu(talcite::ui::Menu& one, Panels& panels, const s
 
         panels.shelved_[side].push_back(Shelved{made, each.outside, each.inside, each.computer});
 
-        panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels, panel, done = each.done](talcite::ui::PickEvent&) {
+        panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels, panel, done = each.done, act = each.act](talcite::ui::PickEvent&) {
+            const std::size_t said = panels.messages_;
+
             panels.shown(panel);
             panel->table()->focus();
             done(panels);
+
+            if (act.has_value()) taught(panels, *act, said);
 
             return true;
         }));
@@ -762,9 +777,18 @@ void Panels::Menus::governed(Panels& one) {
     }
 }
 
-// The one place that carries out an action of the screen, whichever way it came: a key, a chord
-// after a prefix or a field of the key bar.
+// The one place where an action of the screen happens, whichever way it came: a key, a chord after
+// a prefix, a field of the key bar or an item of a menu. The action is carried out (`acted`), and
+// the hint line says for a while what was done and under which key (`taught`).
 void Panels::Menus::did(Panels& one, Act act) {
+    const std::size_t said = one.messages_;
+
+    acted(one, act);
+    taught(one, act, said);
+}
+
+// Carries out an action of the screen.
+void Panels::Menus::acted(Panels& one, Act act) {
     const std::size_t other = one.active() == one.left() ? 1 : 0;
 
     switch (act) {
@@ -866,6 +890,39 @@ void Panels::Menus::did(Panels& one, Act act) {
     }
 }
 
+// The tip after an action (`panel.tips`): what was done, in the words of the Shortcuts page, and
+// the first key it lies under in the settings, as the key bar and the menus show it: "Copy · F5".
+// It comes every time, also after the key itself: someone learning keeps the key in mind by seeing
+// it again, and a key pressed by mistake is as puzzling as a stray click. A switch says how it left
+// things ("Hidden files: shown · Alt+."), since its name alone does not tell on from off; an action
+// without a key says only what was done. An action that put a message of its own into the hint
+// line since `said` (the count of messages before it) gets no tip: the message tells more.
+void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
+    if (one.messages_ != said || !one.settings_.get<bool>("panel", "tips")) return;
+
+    const Lang& tongue = Lang::instance();
+
+    std::string made = tongue.get("settings", "shortcuts", Shortcuts::branch(), Shortcuts::name(act));
+
+    // The state a switch left behind, when the action is one.
+    std::optional<bool> on;
+
+    switch (act) {
+        case Act::hidden: on = one.settings_.get<bool>("panel", "hidden"); break;
+        case Act::quick: on = one.looks_[0] == Look::quick || one.looks_[1] == Look::quick; break;
+        case Act::info: on = one.looks_[0] == Look::info || one.looks_[1] == Look::info; break;
+        case Act::terminal: on = one.subshell_->whole(); break;
+        case Act::lend: on = one.subshell_->holds(); break;
+        default: break;
+    }
+
+    if (on.has_value()) made = filled(tongue.get("tips", "state"), {made, tongue.get("tips", Shortcuts::name(act), *on ? "on" : "off")});
+
+    if (const std::string key = one.shortcuts_.shown(act); !key.empty()) made = filled(tongue.get("tips", "taught"), {made, key});
+
+    one.tip(std::move(made));
+}
+
 // The File menu as in Midnight Commander (create_file_menu in filemanager.c): the same operations as
 // the key bar, plus selecting by groups. It adds no operation of its own; each one works under its
 // key, and the menu is a second entry point.
@@ -892,37 +949,37 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
     };
 
     panels.menu_hooks_.push_back(put("view", panels.shortcuts().shown(Act::view))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        viewing(panels);
+        did(panels, Act::view);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("edit", panels.shortcuts().shown(Act::edit))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        editing(panels);
+        did(panels, Act::edit);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("copy", panels.shortcuts().shown(Act::copy))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        carrying(panels, Batch::Action::copy);
+        did(panels, Act::copy);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("move", panels.shortcuts().shown(Act::move))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        carrying(panels, Batch::Action::move);
+        did(panels, Act::move);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("paste", panels.shortcuts().shown(Act::paste))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        (void)panels.pasted(true);
+        did(panels, Act::paste);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("mkdir", panels.shortcuts().shown(Act::mkdir))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        making(panels);
+        did(panels, Act::mkdir);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("delete", panels.shortcuts().shown(Act::erase))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        erasing(panels);
+        did(panels, Act::erase);
 
         return true;
     }));
@@ -933,7 +990,7 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
     panels.filed_.pop_back();
 
     panels.menu_hooks_.push_back(stopping->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.halt();
+        did(panels, Act::halt);
 
         return true;
     }));
@@ -945,17 +1002,17 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
     panels.menu_hooks_.push_back(put("select", panels.shortcuts().shown(Act::select))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        selecting(panels, true);
+        did(panels, Act::select);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("unselect", panels.shortcuts().shown(Act::unselect))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        selecting(panels, false);
+        did(panels, Act::unselect);
 
         return true;
     }));
     panels.menu_hooks_.push_back(put("invert", panels.shortcuts().shown(Act::invert))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.active()->invert();
+        did(panels, Act::invert);
 
         return true;
     }));
@@ -966,7 +1023,7 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
         std::make_shared<talcite::ui::MenuItem>(said.get("menu", "quit"), panels.shortcuts().shown(Act::quit));
 
     panels.menu_hooks_.push_back(leaving->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.quit();
+        did(panels, Act::quit);
 
         return true;
     }));

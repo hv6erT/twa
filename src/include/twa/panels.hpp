@@ -238,6 +238,10 @@ private:
     void announce(std::string text);
     void retell();
     void shown(const std::string& text);
+    void tip(std::string text);
+    void prefixing(talcite::ui::Key key);
+    void unprefixed();
+    void relined();
 
     void went_to(std::filesystem::path where);
     void placed();
@@ -365,7 +369,10 @@ private:
     Shortcuts shortcuts_;
     bool prefixed_ = false;
     talcite::ui::Key prefix_;
-    std::string unhinted_;
+    std::string said_;
+    std::optional<std::string> tip_;
+    talcite::ui::Timer tipping_;
+    std::size_t messages_ = 0;
     std::array<std::optional<talcite::Promise<void>>, 2> visits_;
     std::array<std::optional<talcite::Promise<void>>, 2> lenses_;
     std::array<std::optional<talcite::Promise<void>>, 2> scans_;

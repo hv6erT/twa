@@ -1082,6 +1082,7 @@
       "sizes": "Größenformat",
       "units": "Größen teilen durch",
       "prefixes": "Einheitenpräfixe",
+      "tips": "Tipps zu Tastenkürzeln",
       "popups": {
         "title": "Fenster, die von selbst aufgehen"
       },
@@ -1259,6 +1260,30 @@
     "find": "Suchen…",
     "partly": "Nur manche Wörter",
     "none": "Nichts gefunden"
+  },
+  "tips": {
+    "taught": "{} · {}",
+    "state": "{}: {}",
+    "hidden": {
+      "on": "sichtbar",
+      "off": "verborgen"
+    },
+    "quick": {
+      "on": "an",
+      "off": "aus"
+    },
+    "info": {
+      "on": "an",
+      "off": "aus"
+    },
+    "terminal": {
+      "on": "an",
+      "off": "aus"
+    },
+    "lend": {
+      "on": "beim Terminal",
+      "off": "bei den Panels"
+    }
   },
   "library": {
     "title": "Bibliothekseinstellungen",
@@ -2665,6 +2690,7 @@
         "sizes": "Bytes, Kilobyte, Megabyte, lesbar",
         "units": "1024, 1000, binär, dezimal",
         "prefixes": "kib, kb, si, iec",
+        "tips": "Tipps, Hinweise, lernen, Tasten, Tastenkürzel, erinnern",
         "guard": "Verzögerung, tippen, Fenster, versehentlich, Schutz"
       },
       "terminal": {

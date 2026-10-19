@@ -2094,11 +2094,56 @@ void Panels::retell() {
     shown(hints_[active_ == right_ ? 1 : 0]);
 }
 
-// Puts the text into the hint line. While the Ctrl+X prefix waits for its key, the line shows the
-// prefix, and the text is kept for when the prefix ends.
+// Puts the text into the hint line: what the line says (`said_`), shown as soon as neither a prefix
+// nor a tip covers it (`relined`). Something to say, not an empty line, is news: it ends the tip at
+// once, since a message weighs more than a reminder of a key, and it is counted (`messages_`), so
+// an action that spoke for itself gets no tip after it (`Menus::taught`).
 void Panels::shown(const std::string& text) {
-    if (prefixed_) unhinted_ = text;
-    else hint_->text(text);
+    said_ = text;
+
+    if (!text.empty()) {
+        ++messages_;
+
+        tip_.reset();
+        tipping_.stop();
+    }
+
+    relined();
+}
+
+// A tip in the hint line for a while: what was done and under which key (`Menus::taught`). It
+// covers what the line says until it runs out, a message comes or the next tip takes its place.
+void Panels::tip(std::string text) {
+    tip_ = std::move(text);
+
+    tipping_ = schedule().after(std::chrono::seconds{4}, [this] {
+        tip_.reset();
+
+        relined();
+    });
+
+    relined();
+}
+
+// A chord's first key waits for the second, and the hint line shows it waiting.
+void Panels::prefixing(talcite::ui::Key key) {
+    prefixed_ = true;
+    prefix_ = key;
+
+    relined();
+}
+
+// The chord's prefix ends, with its second key or without it.
+void Panels::unprefixed() {
+    prefixed_ = false;
+
+    relined();
+}
+
+// What the hint line shows: a waiting prefix first, then a tip, then what the line says.
+void Panels::relined() {
+    if (prefixed_) hint_->text(talcite::ui::to_string(prefix_) + "…");
+    else hint_->text(tip_.has_value() ? *tip_ : said_);
 }
 
 // Keys the screen takes before the focus: the prefix of a two-step chord and Shift marking in the
@@ -2119,9 +2164,7 @@ bool Panels::foresee(talcite::ui::KeyEvent& what) {
     if (subshell_->holds()) return false;
 
     if (prefixed_) {
-        prefixed_ = false;
-
-        hint_->text(unhinted_);
+        unprefixed();
 
         if (const std::optional<Act> act = shortcuts_.after(prefix_, what.key()); act.has_value() && reachable(*act))
             Menus::did(*this, *act);
@@ -2130,11 +2173,7 @@ bool Panels::foresee(talcite::ui::KeyEvent& what) {
     }
 
     if (modals_->current() == nullptr && shortcuts_.prefix(what.key())) {
-        prefixed_ = true;
-        prefix_ = what.key();
-        unhinted_ = hint_->text();
-
-        hint_->text(talcite::ui::to_string(prefix_) + "…");
+        prefixing(what.key());
 
         return true;
     }

@@ -1093,6 +1093,7 @@
       "sizes": "Format des tailles",
       "units": "Tailles divisées par",
       "prefixes": "Préfixes d'unités",
+      "tips": "Astuces de raccourcis",
       "popups": {
         "title": "Fenêtres qui s’ouvrent d’elles-mêmes"
       },
@@ -1270,6 +1271,30 @@
     "find": "Chercher…",
     "partly": "Quelques mots seulement",
     "none": "Rien trouvé"
+  },
+  "tips": {
+    "taught": "{} · {}",
+    "state": "{} : {}",
+    "hidden": {
+      "on": "visibles",
+      "off": "cachés"
+    },
+    "quick": {
+      "on": "activée",
+      "off": "désactivée"
+    },
+    "info": {
+      "on": "activées",
+      "off": "désactivées"
+    },
+    "terminal": {
+      "on": "activé",
+      "off": "désactivé"
+    },
+    "lend": {
+      "on": "au terminal",
+      "off": "aux panneaux"
+    }
   },
   "library": {
     "title": "Réglages de la bibliothèque",
@@ -2704,6 +2729,7 @@
         "sizes": "octets, kilooctets, mégaoctets, lisible",
         "units": "1024, 1000, binaire, décimal",
         "prefixes": "kio, ko, si, iec",
+        "tips": "astuces, conseils, apprendre, touches, raccourcis, rappel",
         "guard": "délai, frappe, fenêtre, accidentel, protéger"
       },
       "terminal": {

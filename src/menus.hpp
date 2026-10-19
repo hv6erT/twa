@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <memory>
 
 #include "talcite/menu.hpp"
@@ -19,6 +20,10 @@ struct Panels::Menus {
     static void governed(Panels& one);
 
     static void did(Panels& one, Act act);
+
+    static void acted(Panels& one, Act act);
+
+    static void taught(Panels& one, Act act, std::size_t said);
 
     static void stored(Panels& panels);
 

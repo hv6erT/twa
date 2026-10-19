@@ -1082,6 +1082,7 @@
       "sizes": "Size format",
       "units": "Divide sizes by",
       "prefixes": "Unit prefixes",
+      "tips": "Show shortcut tips",
       "popups": {
         "title": "Windows that pop up by themselves"
       },
@@ -1259,6 +1260,30 @@
     "find": "Find…",
     "partly": "Some words only",
     "none": "Nothing found"
+  },
+  "tips": {
+    "taught": "{} · {}",
+    "state": "{}: {}",
+    "hidden": {
+      "on": "shown",
+      "off": "hidden"
+    },
+    "quick": {
+      "on": "on",
+      "off": "off"
+    },
+    "info": {
+      "on": "on",
+      "off": "off"
+    },
+    "terminal": {
+      "on": "on",
+      "off": "off"
+    },
+    "lend": {
+      "on": "with the terminal",
+      "off": "with the panels"
+    }
   },
   "library": {
     "title": "Library settings",
@@ -2665,6 +2690,7 @@
         "sizes": "bytes, kilobytes, megabytes, human readable",
         "units": "1024, 1000, binary, decimal",
         "prefixes": "kib, kb, si, iec",
+        "tips": "hints, tips, learn, keys, shortcuts, remind",
         "guard": "delay, typing, popup, accidental, protect"
       },
       "terminal": {

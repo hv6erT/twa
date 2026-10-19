@@ -56,7 +56,8 @@ constexpr const char* plain_text = R"({
     "sizes": "long",
     "units": "1024",
     "prefixes": "mc",
-    "guard": 750
+    "guard": 750,
+    "tips": true
   },
   "terminal": {
     "shown": true,

@@ -40,6 +40,8 @@ public:
 
     [[nodiscard]] bool holds() const;
 
+    [[nodiscard]] bool whole() const;
+
     [[nodiscard]] std::optional<std::filesystem::path> folder() const;
 
     void run(std::string line, std::filesystem::path where);
@@ -89,8 +91,6 @@ private:
     void pressed(talcite::ui::Key key);
 
     [[nodiscard]] bool pane() const;
-
-    [[nodiscard]] bool whole() const;
 
     [[nodiscard]] bool integrated() const;
 

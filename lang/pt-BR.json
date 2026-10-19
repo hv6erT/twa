@@ -1093,6 +1093,7 @@
       "sizes": "Formato de tamanhos",
       "units": "Dividir tamanhos por",
       "prefixes": "Prefixos de unidade",
+      "tips": "Dicas de atalhos",
       "popups": {
         "title": "Janelas que se abrem sozinhas"
       },
@@ -1270,6 +1271,30 @@
     "find": "Procurar…",
     "partly": "Só algumas palavras",
     "none": "Nada encontrado"
+  },
+  "tips": {
+    "taught": "{} · {}",
+    "state": "{}: {}",
+    "hidden": {
+      "on": "visíveis",
+      "off": "ocultos"
+    },
+    "quick": {
+      "on": "ativada",
+      "off": "desativada"
+    },
+    "info": {
+      "on": "ativadas",
+      "off": "desativadas"
+    },
+    "terminal": {
+      "on": "ativado",
+      "off": "desativado"
+    },
+    "lend": {
+      "on": "com o terminal",
+      "off": "com os painéis"
+    }
   },
   "library": {
     "title": "Configurações da biblioteca",
@@ -2704,6 +2729,7 @@
         "sizes": "bytes, kilobytes, megabytes, legível",
         "units": "1024, 1000, binário, decimal",
         "prefixes": "kib, kb, si, iec",
+        "tips": "dicas, sugestões, aprender, teclas, atalhos, lembrar",
         "guard": "atraso, digitação, janela, acidental, proteger"
       },
       "terminal": {

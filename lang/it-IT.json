@@ -1093,6 +1093,7 @@
       "sizes": "Formato dimensioni",
       "units": "Dividi dimensioni per",
       "prefixes": "Prefissi di unità",
+      "tips": "Suggerimenti sui tasti",
       "popups": {
         "title": "Finestre che si aprono da sole"
       },
@@ -1270,6 +1271,30 @@
     "find": "Trova…",
     "partly": "Solo alcune parole",
     "none": "Nessun risultato"
+  },
+  "tips": {
+    "taught": "{} · {}",
+    "state": "{}: {}",
+    "hidden": {
+      "on": "visibili",
+      "off": "nascosti"
+    },
+    "quick": {
+      "on": "attiva",
+      "off": "disattiva"
+    },
+    "info": {
+      "on": "attive",
+      "off": "disattive"
+    },
+    "terminal": {
+      "on": "attivo",
+      "off": "disattivo"
+    },
+    "lend": {
+      "on": "al terminale",
+      "off": "ai pannelli"
+    }
   },
   "library": {
     "title": "Impostazioni della biblioteca",
@@ -2704,6 +2729,7 @@
         "sizes": "byte, kilobyte, megabyte, leggibile",
         "units": "1024, 1000, binario, decimale",
         "prefixes": "kib, kb, si, iec",
+        "tips": "suggerimenti, consigli, imparare, tasti, scorciatoie, promemoria",
         "guard": "ritardo, digitare, finestra, accidentale, proteggere"
       },
       "terminal": {

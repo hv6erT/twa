@@ -1082,6 +1082,7 @@
       "sizes": "Grootte-notatie",
       "units": "Grootten delen door",
       "prefixes": "Voorvoegsels",
+      "tips": "Tips over sneltoetsen",
       "popups": {
         "title": "Vensters die vanzelf opengaan"
       },
@@ -1259,6 +1260,30 @@
     "find": "Zoeken…",
     "partly": "Maar enkele woorden",
     "none": "Niets gevonden"
+  },
+  "tips": {
+    "taught": "{} · {}",
+    "state": "{}: {}",
+    "hidden": {
+      "on": "zichtbaar",
+      "off": "verborgen"
+    },
+    "quick": {
+      "on": "aan",
+      "off": "uit"
+    },
+    "info": {
+      "on": "aan",
+      "off": "uit"
+    },
+    "terminal": {
+      "on": "aan",
+      "off": "uit"
+    },
+    "lend": {
+      "on": "bij de terminal",
+      "off": "bij de panelen"
+    }
   },
   "library": {
     "title": "Bibliotheekinstellingen",
@@ -2665,6 +2690,7 @@
         "sizes": "bytes, kilobytes, megabytes, leesbaar",
         "units": "1024, 1000, binair, decimaal",
         "prefixes": "kib, kb, si, iec",
+        "tips": "tips, hints, leren, toetsen, sneltoetsen, herinneren",
         "guard": "vertraging, typen, venster, per ongeluk, beschermen"
       },
       "terminal": {

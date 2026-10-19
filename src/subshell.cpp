@@ -269,9 +269,7 @@ bool Panels::Subshell::foreseen(const talcite::ui::KeyEvent& what) {
     const bool wide = whole();
 
     if (panels_.prefixed_) {
-        panels_.prefixed_ = false;
-
-        panels_.hint_->text(panels_.unhinted_);
+        panels_.unprefixed();
 
         const std::optional<Act> act = panels_.shortcuts_.after(panels_.prefix_, key);
 
@@ -301,11 +299,7 @@ bool Panels::Subshell::foreseen(const talcite::ui::KeyEvent& what) {
         if (act == Act::lend && wide) continue;
 
         if (caught(act, key, false)) {
-            panels_.prefixed_ = true;
-            panels_.prefix_ = key;
-            panels_.unhinted_ = panels_.hint_->text();
-
-            panels_.hint_->text(talcite::ui::to_string(key) + "…");
+            panels_.prefixing(key);
 
             return true;
         }

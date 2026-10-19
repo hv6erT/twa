@@ -731,8 +731,9 @@ TRIAL("Tidy up: the window asks in the background, and Abort leaves the items un
     same(source->calls.load(), 4);
 
     // The questions were let go of: none is left waiting for an answer, and answering them now
-    // changes nothing.
-    same(source->parked(), std::size_t{0});
+    // changes nothing. A question hears that it was let go of on the io lane (`Stop::when`), so
+    // the last of them may hear it a moment after the window shows the abort.
+    ought(awaited(loop, [&source] { return source->parked() == 0; }));
 
     source->released();
     settled(loop, 10);

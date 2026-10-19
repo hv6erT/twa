@@ -1093,6 +1093,7 @@
       "sizes": "Formát velikostí",
       "units": "Dělit velikosti",
       "prefixes": "Předpony jednotek",
+      "tips": "Tipy na zkratky",
       "popups": {
         "title": "Okna, která se objeví sama"
       },
@@ -1270,6 +1271,30 @@
     "find": "Hledat…",
     "partly": "Jen některá slova",
     "none": "Nic nenalezeno"
+  },
+  "tips": {
+    "taught": "{} · {}",
+    "state": "{}: {}",
+    "hidden": {
+      "on": "viditelné",
+      "off": "skryté"
+    },
+    "quick": {
+      "on": "zapnuto",
+      "off": "vypnuto"
+    },
+    "info": {
+      "on": "zapnuto",
+      "off": "vypnuto"
+    },
+    "terminal": {
+      "on": "zapnuto",
+      "off": "vypnuto"
+    },
+    "lend": {
+      "on": "u terminálu",
+      "off": "u panelů"
+    }
   },
   "library": {
     "title": "Nastavení knihovny",
@@ -2704,6 +2729,7 @@
         "sizes": "bajty, kilobajty, megabajty, čitelné",
         "units": "1024, 1000, binární, desítkové",
         "prefixes": "kib, kb, si, iec",
+        "tips": "tipy, nápověda, učení, klávesy, zkratky, připomenutí",
         "guard": "zpoždění, psaní, okno, náhodné, ochrana"
       },
       "terminal": {
