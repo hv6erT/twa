@@ -43,7 +43,6 @@
 #include "batch.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
-#include "tallies.hpp"
 
 namespace {
 
@@ -4503,30 +4502,6 @@ TRIAL("Queue: the bar beats every 100 ms while a job runs, and the beat ends wit
     time.advance(std::chrono::milliseconds{100});
 
     ought(top.elapse());
-    ought(!top.schedule().next().has_value());
-}
-
-// A progress bar of a window looks at its tally again by itself: from its first frame it beats every
-// 100 ms, since the pool gives the loop no word of the tally, and the beat goes together with the bar.
-TRIAL("Tally: the bar beats every 100 ms from its first frame until it goes") {
-    talcite::ManualClock time;
-    talcite::ui::Root top{time};
-
-    top.children().add(std::make_shared<twa::ui::Tallied>(50, std::make_shared<twa::shelf::Tally>()));
-
-    ought(!top.schedule().next().has_value());
-
-    (void)top.render({{0, 0}, {80, 1}});
-
-    ought(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
-
-    time.advance(std::chrono::milliseconds{250});
-
-    ought(top.elapse());
-    ought(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{50}});
-
-    top.children().clear();
-
     ought(!top.schedule().next().has_value());
 }
 

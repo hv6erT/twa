@@ -151,6 +151,8 @@ private:
 
     class Return;
 
+    class Delivery;
+
     class Queue;
 
     class Mailroom;

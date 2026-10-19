@@ -558,12 +558,12 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(line_of(planned.seen(), "Plan window") > 0);
     ought(line_of(planned.seen(), "Function keys") < 0);
 
-    // The plan chapter says, below its keys, how the window goes from the questions to the result,
-    // then what its sections mean.
+    // The plan chapter says, below its keys, how the work goes from the looking through the
+    // library to the result, then what its sections mean.
     const talcite::View chapter = planned.seen();
 
-    ought(line_of(chapter, "The window opens at once") > line_of(chapter, "Plan window"));
-    ought(line_of(chapter, "The list has sections.") > line_of(chapter, "The window opens at once"));
+    ought(line_of(chapter, "The library is looked through") > line_of(chapter, "Plan window"));
+    ought(line_of(chapter, "The list has sections.") > line_of(chapter, "The library is looked through"));
 
     // The marks of the rows, the offers of the decision and the cases of a drop close the chapter,
     // in that order, a page and two pages further.

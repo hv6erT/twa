@@ -28,6 +28,8 @@ public:
     void heard(const talcite::json::Value& event);
 
 private:
+    class Handover;
+
     struct Pending {
         std::string fetch;
         mail::Post post;

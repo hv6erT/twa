@@ -29,6 +29,8 @@ public:
     void open_list();
 
 private:
+    class Handover;
+
     [[nodiscard]] mail::Post post() const;
 
     [[nodiscard]] talcite::Promise<mail::Post> posted(const mail::Mailbox& box) const;
@@ -50,6 +52,8 @@ private:
     void ask_drop(mail::Survey survey);
 
     void deliver(mail::Post post, mail::Survey survey, std::vector<mail::Choice> choices, bool quiet);
+
+    void reread(const mail::Mailbox& box);
 
     void edit(mail::Mailbox box, bool known);
 

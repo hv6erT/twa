@@ -38,16 +38,16 @@ namespace twa::ui {
 
 namespace {
 
-// The word of a plan's job in the hint line, under `queue` in `Lang`. The causes no plan window
-// carries out here (a change from outside, a mailbox's sync) count as tidying up.
+// The word of a plan's job in the hint line, under `queue` in `Lang`. A change from outside, which
+// no plan window carries out, counts as tidying up.
 const char* worded(shelf::Cause cause) {
     switch (cause) {
         case shelf::Cause::tidy: return "tidy";
         case shelf::Cause::drop: return "drop";
         case shelf::Cause::undo: return "undo";
         case shelf::Cause::redo: return "redo";
-        case shelf::Cause::outside:
-        case shelf::Cause::sync: return "tidy";
+        case shelf::Cause::sync: return "mail";
+        case shelf::Cause::outside: return "tidy";
     }
 
     return "tidy";

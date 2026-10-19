@@ -27,7 +27,7 @@
 #include "postroom.hpp"
 #include "libraries.hpp"
 #include "menus.hpp"
-#include "tallies.hpp"
+#include "delivery.hpp"
 
 // Mailboxes on screen: when to survey a mailbox, whom to ask and what to show. Like `Batch`, this
 // is a class nested in `Panels`, because it drives the screen's windows and its drop-in to the
@@ -308,80 +308,73 @@ void Panels::Mailroom::ask_drop(mail::Survey survey) {
     panels_.unbidden(asked);
 }
 
-// A transfer: a window with a progress bar, then a message with the result and refreshed ends.
-// "By itself" mode carries without a window and reports only with a sentence in the hint line,
-// and then asks about the rest right away.
+// The sync of a mailbox on this computer as a job of the queue (`Delivery`), with what its end
+// needs: the mailbox, its title, and whether it goes by itself (`quiet`).
+class Panels::Mailroom::Handover : public Panels::Delivery {
+public:
+    Handover(Mailroom& room, mail::Post post, mail::Survey survey, std::vector<mail::Choice> choices, bool quiet)
+        : Delivery(room.panels_, std::move(post), survey, std::move(choices)), room_(room),
+          title_(filled(Lang::instance().get("mail", "title"), {addressed(survey.box)})), box_(survey.box), quiet_(quiet) {}
+
+protected:
+    void arrived(const mail::Delivery& made) override;
+
+    void broken(const std::string& why) override;
+
+private:
+    Mailroom& room_;
+    std::string title_;
+    mail::Mailbox box_;
+    bool quiet_ = false;
+};
+
+// A transfer waits its turn in the queue with the file operations and the plans, with its count
+// and Cancel in the hint line (`Handover`); its end brings a message with the result by itself, and
+// the panels on either side read again. "By itself" mode reports only with a sentence in the hint
+// line, and then asks about the rest right away.
 void Panels::Mailroom::deliver(mail::Post post, mail::Survey survey, std::vector<mail::Choice> choices, bool quiet) {
+    panels_.queue_->add(std::make_shared<Handover>(*this, std::move(post), std::move(survey), std::move(choices), quiet));
+}
+
+// The end of a transfer: the result in a message, or in the hint line by itself, the panels on the
+// mailbox's sides read again, and the next mailbox's turn. After "by itself" the rest is asked
+// about at once; after the message only what is left is counted.
+void Panels::Mailroom::Handover::arrived(const mail::Delivery& made) {
     const Lang& said = Lang::instance();
+    const shelf::Tally& count = tally();
 
-    const std::string title = filled(said.get("mail", "title"), {addressed(survey.box)});
-    const mail::Mailbox box = survey.box;
-    const auto tally = std::make_shared<shelf::Tally>();
+    const std::string done = std::to_string(count.done.load());
+    const std::string whole = std::to_string(count.whole.load());
 
-    std::weak_ptr<talcite::ui::Form> weak;
+    if (quiet_) {
+        panels_.announce(filled(said.get("mail", "itself"), {addressed(box_), done}));
+    } else {
+        std::string text = count.halted.load() ? filled(said.counted(count.whole.load(), "plan", "halted"), {done, whole})
+                                               : filled(said.get("mail", "done"), {done, whole});
 
-    if (!quiet) {
-        const auto progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
+        if (made.missed > 0) text += "\n" + filled(said.get("plan", "missed"), {std::to_string(made.missed)});
 
-        progress->body()->children().add(std::make_shared<CaptionedBar>(std::make_shared<Counted>(tally, "carrying", nullptr, std::string{}, "mail"), tally));
-
-        progress->keep(buttoned_as(*progress, "dialog", "abort")->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
-            tally->halt();
-
-            return true;
-        }));
-
-        panels_.modals_->open(progress);
-
-        weak = progress;
+        panels_.unbidden(note(title_, text, nullptr));
     }
 
-    const auto ends = [this, box] {
-        for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
-            if (!one->computer() && (within(one->where(), box.here) || within(one->where(), box.there)))
-                panels_.revisit(one->where());
-    };
+    room_.reread(box_);
+    room_.queued(box_.name, quiet_ ? Why::rest : Why::refresh, true);
+    room_.finished();
+}
 
-    panels_.tend(mail::delivered(std::move(post), std::move(survey), std::move(choices), tally)
-                     .here()
-                     .then([this, weak, tally, title, box, quiet, ends](const mail::Delivery& made) {
-                         const Lang& said = Lang::instance();
+// A transfer that broke: the error by itself, the panels on the mailbox's sides read again, and the
+// next mailbox's turn.
+void Panels::Mailroom::Handover::broken(const std::string& why) {
+    panels_.unbidden(failure(why));
 
-                         if (const auto kept = weak.lock()) kept->close();
+    room_.reread(box_);
+    room_.finished();
+}
 
-                         const std::string done = std::to_string(tally->done.load());
-                         const std::string whole = std::to_string(tally->whole.load());
-
-                         if (quiet) {
-                             panels_.announce(filled(said.get("mail", "itself"), {addressed(box), done}));
-                         } else {
-                             std::string text = tally->halted.load() ? filled(said.counted(tally->whole.load(), "plan", "halted"), {done, whole})
-                                                                     : filled(said.get("mail", "done"), {done, whole});
-
-                             if (made.missed > 0)
-                                 text += "\n" + filled(said.get("plan", "missed"), {std::to_string(made.missed)});
-
-                             (void)noted(*panels_.modals_, title, text, nullptr);
-                         }
-
-                         ends();
-
-                         // After "by itself" we ask about the rest at once; after the window we only
-                         // count what is left.
-                         queued(box.name, quiet ? Why::rest : Why::refresh, true);
-
-                         finished();
-                     })
-                     .recover([this, weak, ends](const std::exception& why) {
-                         if (const auto kept = weak.lock()) kept->close();
-
-                         failed(*panels_.modals_, why.what());
-
-                         ends();
-
-                         finished();
-                     }),
-                 {});
+// Reads again the panels standing on either side of the mailbox, after a transfer changed both.
+void Panels::Mailroom::reread(const mail::Mailbox& box) {
+    for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
+        if (!one->computer() && (within(one->where(), box.here) || within(one->where(), box.there))) panels_.revisit(one->where());
 }
 
 // A plan finished: the history entry it produced and the library it lies in. A mailbox listens,

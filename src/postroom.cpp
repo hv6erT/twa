@@ -19,7 +19,7 @@
 #include "libraries.hpp"
 #include "shareroom.hpp"
 #include "sweep.hpp"
-#include "tallies.hpp"
+#include "delivery.hpp"
 
 // Mailboxes with friends on screen. Everything the daemon knows about them comes back here as
 // the list of boxes and as the "boxes" event; the screen runs the dialogs and the delivery.
@@ -610,38 +610,56 @@ void Panels::Postroom::swept_deliver(Pending pending, std::vector<stdfs::path> f
                  {});
 }
 
+// A delivery from a friend's mailbox as a job of the queue (`Delivery`), with what its end needs:
+// the fetch request to forget, the title and the folder on this side.
+class Panels::Postroom::Handover : public Panels::Delivery {
+public:
+    Handover(Postroom& room, Pending pending)
+        : Delivery(room.panels_, std::move(pending.post), pending.survey, std::move(pending.choices), pending.survey.there),
+          room_(room), fetch_(std::move(pending.fetch)),
+          title_(filled(Lang::instance().get("mail", "title"), {addressed(pending.survey.box)})), here_(pending.survey.box.here) {}
+
+protected:
+    void arrived(const mail::Delivery& made) override;
+
+    void broken(const std::string& why) override;
+
+private:
+    Postroom& room_;
+    std::string fetch_;
+    std::string title_;
+    stdfs::path here_;
+};
+
 // Delivery from staging: the move to the place with history, the ledger with the friend's forest,
-// and the fetch request is forgotten together with the rest of the staging area.
+// and the fetch request is forgotten together with the rest of the staging area. It waits its turn
+// in the queue with the file operations and the plans, with its count and Cancel in the hint line.
 void Panels::Postroom::delivering(Pending pending) {
-    const std::string fetch = pending.fetch;
-    const std::string title = filled(Lang::instance().get("mail", "title"), {addressed(pending.survey.box)});
-    const mail::Listing there = pending.survey.there;
-    const stdfs::path here = pending.survey.box.here;
+    panels_.queue_->add(std::make_shared<Handover>(*this, std::move(pending)));
+}
 
-    const auto tally = std::make_shared<shelf::Tally>();
+// The end of a delivery: a message by itself with how many items came, the panels on this side read
+// again, the fetch request forgotten, and the next turn.
+void Panels::Postroom::Handover::arrived(const mail::Delivery&) {
+    const std::size_t done = tally().done.load();
 
-    panels_.tend(mail::delivered(std::move(pending.post), std::move(pending.survey), std::move(pending.choices), tally, there)
-                     .here()
-                     .then([this, fetch, title, here, tally](const mail::Delivery&) {
-                         panels_.announce(std::string{});
+    panels_.announce(std::string{});
+    panels_.unbidden(note(title_, filled(Lang::instance().counted(done, "boxes", "brought"), {std::to_string(done)}), nullptr));
 
-                         (void)noted(*panels_.modals_, title,
-                                     filled(Lang::instance().counted(tally->done.load(), "boxes", "brought"), {std::to_string(tally->done.load())}), nullptr);
+    for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
+        if (!one->computer() && within(one->where(), here_)) panels_.revisit(one->where());
 
-                         for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
-                             if (!one->computer() && within(one->where(), here)) panels_.revisit(one->where());
+    if (!fetch_.empty())
+        panels_.tend(room_.asked("forget-fetch", Object{{"fetch", Value{fetch_}}}).then([](const share::Answer&) {}).recover([](const std::exception&) {}),
+                     {});
 
-                         if (!fetch.empty())
-                             panels_.tend(asked("forget-fetch", Object{{"fetch", Value{fetch}}}).then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
+    room_.finished();
+}
 
-                         finished();
-                     })
-                     .recover([this](const std::exception& why) {
-                         troubled(why.what());
-
-                         finished();
-                     }),
-                 {});
+// A delivery that broke: the trouble is told as any of the postroom's, and the next turn.
+void Panels::Postroom::Handover::broken(const std::string& why) {
+    room_.troubled(why);
+    room_.finished();
 }
 
 }
