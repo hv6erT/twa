@@ -332,6 +332,13 @@ struct Program::Held {
             } catch (const std::exception&) {
             }
 
+            // The shell under the panels is hung up and its startup files go, for the same reason:
+            // after the loop the pool might not get to them.
+            try {
+                panels->parted().get();
+            } catch (const std::exception&) {
+            }
+
             term.stop();
 
             return;
@@ -502,6 +509,9 @@ struct Program::Held {
         }));
 
         opened(one);
+
+        // The shell of the terminal under the panels starts where the active panel starts.
+        one.start_shell();
 
         term.show(one);
     }

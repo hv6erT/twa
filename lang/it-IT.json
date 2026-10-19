@@ -933,7 +933,12 @@
     "older": "Comando precedente",
     "newer": "Comando successivo",
     "named": "Il nome sotto il cursore nella riga di comando",
-    "pathed": "Il percorso del pannello nella riga di comando"
+    "pathed": "Il percorso del pannello nella riga di comando",
+    "terminal": "Il terminale a tutto schermo e ritorno",
+    "lend": "Tasti di un comando in corso ai pannelli e ritorno",
+    "scrollback": "Output precedente del terminale",
+    "shell": "Il terminale sotto i pannelli",
+    "shelled": "  Sotto i pannelli stanno le ultime righe di un terminale con una sola shell, che vive quanto twa: export, gli alias e la cronologia propria della shell restano da un comando all’altro. Invio nella riga di comando manda la riga a quella shell, e l’output compare sotto i pannelli. Finché il comando gira, i tasti vanno a lui, perché può chiedere qualcosa; quando la shell attende di nuovo al suo prompt, tornano ai pannelli. Un programma che disegna su uno schermo intero tutto suo (vim, less, htop) riceve da solo lo schermo intero e lo restituisce quando finisce.\n\n  {} mostra il terminale a tutto schermo e ritorno, anche mentre gira un comando; lì ogni altro tasto va alla shell, e Maiusc+PgSu e Maiusc+PgGiù scorrono indietro il suo output. {} dà i tasti di un comando in corso ai pannelli e glieli restituisce; anche un clic nel terminale glieli restituisce.\n\n  Il pannello attivo e la shell camminano insieme: cd nella shell sposta il pannello, e un pannello che va altrove si porta dietro la shell senza una parola nel terminale; mentre gira un comando, la shell lo raggiunge al prompt successivo. Opzioni → Pannello → Terminale sotto i pannelli stabilisce se il terminale si vede, quante righe ha (almeno tre, al massimo metà schermo) e se segue il pannello. Nascosto, la shell resta viva, e {} la mostra. La stessa pagina imposta il cursore del terminale, la sua forma e se lampeggia; un programma nel terminale può chiederne uno suo, e Opzioni → Editor imposta allo stesso modo il cursore dell’editor.\n\n  La shell è quella del sistema: $SHELL; su Windows PowerShell 7, altrimenti Windows PowerShell, altrimenti cmd. Se ne può indicare un’altra nel file delle impostazioni (terminal.shell); «none» dà a ogni comando lo schermo intero finché non finisce, come su un sistema senza pseudoterminale. bash, zsh, fish e PowerShell dicono a twa la loro cartella e il loro prompt con uno script di twa che legge prima i tuoi file di avvio e non ne cambia nessuno; cmd mostra il cd che riceve; ogni altra shell funziona, ma non segue il pannello."
   },
   "kind": {
     "movie": "Film",
@@ -969,6 +974,11 @@
     "safe": "Accanto, poi rinomina",
     "auto": "Auto: link e proprietà",
     "direct": "Sul posto"
+  },
+  "caret": {
+    "block": "Blocco",
+    "underline": "Sottolineato",
+    "bar": "Barra"
   },
   "sizes": {
     "long": "Intero: 1234567",
@@ -1017,6 +1027,11 @@
         "one": "giorno",
         "many": "giorni",
         "other": "giorni"
+      },
+      "lines": {
+        "one": "riga",
+        "many": "righe",
+        "other": "righe"
       }
     },
     "unread": "Questi tasti non si possono leggere: {}",
@@ -1054,12 +1069,24 @@
       "guard": "Ignorano i tasti per",
       "about": "Cosa mostrano i pannelli e in quale ordine."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminale sotto i pannelli"
+      },
+      "shown": "Mostra il terminale",
+      "lines": "Altezza",
+      "follow": "Segui il pannello",
+      "cursor": "Cursore",
+      "blink": "Cursore lampeggiante"
+    },
     "editor": {
       "title": "Editor",
       "wrap": "A capo righe lunghe",
       "scrollbar": "Barra di scorrimento",
       "save": "Salvataggio dei file",
-      "about": "Come l'editor va a capo e salva i file."
+      "cursor": "Cursore",
+      "blink": "Cursore lampeggiante",
+      "about": "A capo, cursore e salvataggio nell'editor."
     },
     "shortcuts": {
       "title": "Scorciatoie",
@@ -1103,6 +1130,8 @@
         "path": "Inserire il percorso",
         "older": "Comando precedente",
         "newer": "Comando successivo",
+        "terminal": "Terminale a tutto schermo",
+        "lend": "Tasti al terminale",
         "about": "Tasti dei pannelli; come scriverli: F1."
       },
       "editor": {
@@ -2593,5 +2622,14 @@
     "forgot": "Biblioteca {} dimenticata. Nuova biblioteca... nella sua cartella la riporta.",
     "erased": "Biblioteca {} eliminata.",
     "failed": "La biblioteca non è stata eliminata del tutto: {}"
+  },
+  "terminal": {
+    "title": "Terminale",
+    "unsupported": "Questo sistema non ha uno pseudoterminale: un comando occupa tutto lo schermo finché non finisce.",
+    "unstarted": "La shell «{}» non è partita: un comando occupa tutto lo schermo finché non finisce.",
+    "unknown": "twa non conosce la shell «{}»: il terminale non segue il pannello.",
+    "ended": "La shell è terminata. Il prossimo comando ne avvia una nuova.",
+    "busy": "Nel terminale gira ancora un comando; {} lo mostra.",
+    "quit": "Nel terminale gira ancora un comando. Uscire lo termina. Uscire comunque?"
   }
 }

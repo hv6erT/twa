@@ -212,7 +212,7 @@ protected:
     bool handle(talcite::ui::ClickEvent& what) override;
 
 private:
-    [[nodiscard]] std::string said() const;
+    [[nodiscard]] std::string said(bool weighed) const;
 
     [[nodiscard]] std::string cancelled() const;
 

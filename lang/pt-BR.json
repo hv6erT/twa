@@ -933,7 +933,12 @@
     "older": "Comando anterior",
     "newer": "Comando seguinte",
     "named": "O nome sob o cursor para a linha de comando",
-    "pathed": "O caminho do painel para a linha de comando"
+    "pathed": "O caminho do painel para a linha de comando",
+    "terminal": "O terminal na tela inteira e de volta",
+    "lend": "Teclas de um comando em execução para os painéis e de volta",
+    "scrollback": "Saída anterior do terminal",
+    "shell": "O terminal sob os painéis",
+    "shelled": "  Sob os painéis ficam as últimas linhas de um terminal com um único shell, que vive tanto quanto o twa: export, os aliases e o histórico próprio do shell ficam de um comando para o outro. Enter na linha de comando envia a linha a esse shell, e a saída aparece sob os painéis. Enquanto o comando roda, as teclas vão para ele, pois ele pode perguntar algo; quando o shell volta a esperar no prompt, elas voltam aos painéis. Um programa que desenha numa tela inteira própria (vim, less, htop) recebe a tela inteira sozinho e a devolve quando termina.\n\n  {} mostra o terminal na tela inteira e de volta, também durante um comando; ali qualquer outra tecla vai para o shell, e Shift+PgUp e Shift+PgDn voltam pela saída dele. {} dá as teclas de um comando em execução aos painéis e as devolve a ele; um clique no terminal também as devolve.\n\n  O painel ativo e o shell andam juntos: cd no shell move o painel, e um painel que vai para outro lugar leva o shell junto sem uma palavra no terminal; enquanto um comando roda, o shell o alcança no próximo prompt. Opções → Painel → Terminal sob os painéis define se o terminal aparece, quantas linhas tem (pelo menos três, no máximo meia tela) e se acompanha o painel. Oculto, o shell continua vivo, e {} o mostra. A mesma página define o cursor do terminal, sua forma e se ele pisca; um programa no terminal pode pedir o seu, e Opções → Editor define do mesmo modo o cursor do editor.\n\n  O shell é o do sistema: $SHELL; no Windows, PowerShell 7, senão Windows PowerShell, senão cmd. Outro pode ser indicado no arquivo de configurações (terminal.shell); “none” dá a cada comando a tela inteira até terminar, como num sistema sem pseudoterminal. bash, zsh, fish e PowerShell contam ao twa sua pasta e seu prompt com um script próprio do twa, que primeiro lê seus arquivos de inicialização e não muda nenhum; o cmd mostra o cd que recebe; qualquer outro shell funciona, mas não acompanha o painel."
   },
   "kind": {
     "movie": "Filme",
@@ -969,6 +974,11 @@
     "safe": "Ao lado e renomear",
     "auto": "Auto: links e dono",
     "direct": "No lugar"
+  },
+  "caret": {
+    "block": "Bloco",
+    "underline": "Sublinhado",
+    "bar": "Barra"
   },
   "sizes": {
     "long": "Inteiro: 1234567",
@@ -1017,6 +1027,11 @@
         "one": "dia",
         "many": "dias",
         "other": "dias"
+      },
+      "lines": {
+        "one": "linha",
+        "many": "linhas",
+        "other": "linhas"
       }
     },
     "unread": "Estas teclas não podem ser lidas: {}",
@@ -1054,12 +1069,24 @@
       "guard": "Ignoram as teclas",
       "about": "O que os painéis mostram e em que ordem."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminal sob os painéis"
+      },
+      "shown": "Mostrar o terminal",
+      "lines": "Altura",
+      "follow": "Acompanhar o painel",
+      "cursor": "Cursor",
+      "blink": "Cursor piscante"
+    },
     "editor": {
       "title": "Editor",
       "wrap": "Quebrar linhas longas",
       "scrollbar": "Barra de rolagem",
       "save": "Salvar arquivos",
-      "about": "Como o editor quebra linhas e salva arquivos."
+      "cursor": "Cursor",
+      "blink": "Cursor piscante",
+      "about": "Como o editor quebra, mostra o cursor e salva."
     },
     "shortcuts": {
       "title": "Atalhos",
@@ -1103,6 +1130,8 @@
         "path": "Inserir o caminho",
         "older": "Comando anterior",
         "newer": "Comando seguinte",
+        "terminal": "Terminal na tela inteira",
+        "lend": "Teclas para o terminal",
         "about": "Teclas dos painéis; como escrevê-las: F1."
       },
       "editor": {
@@ -2593,5 +2622,14 @@
     "forgot": "Biblioteca {} esquecida. Nova biblioteca... na pasta dela a traz de volta.",
     "erased": "Biblioteca {} excluída.",
     "failed": "A biblioteca não foi excluída por inteiro: {}"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "unsupported": "Este sistema não tem pseudoterminal: um comando ocupa a tela inteira até terminar.",
+    "unstarted": "O shell “{}” não iniciou: um comando ocupa a tela inteira até terminar.",
+    "unknown": "O twa não conhece o shell “{}”: o terminal não acompanha o painel.",
+    "ended": "O shell terminou. O próximo comando inicia um novo.",
+    "busy": "Ainda há um comando rodando no terminal; {} o mostra.",
+    "quit": "Ainda há um comando rodando no terminal. Sair o encerra. Sair mesmo assim?"
   }
 }

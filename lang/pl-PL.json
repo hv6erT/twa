@@ -933,7 +933,12 @@
     "older": "Poprzednie polecenie",
     "newer": "Następne polecenie",
     "named": "Nazwa spod kursora do wiersza poleceń",
-    "pathed": "Ścieżka panelu do wiersza poleceń"
+    "pathed": "Ścieżka panelu do wiersza poleceń",
+    "terminal": "Terminal na całym ekranie i z powrotem",
+    "lend": "Klawisze biegnącego polecenia do paneli i z powrotem",
+    "scrollback": "Wcześniejsze wyjście terminala",
+    "shell": "Terminal pod panelami",
+    "shelled": "  Pod panelami stoją ostatnie wiersze terminala z jedną powłoką, która żyje tak długo jak twa: export, aliasy i własna historia powłoki zostają od polecenia do polecenia. Enter w wierszu poleceń wysyła wiersz do tej powłoki, a wyjście pojawia się pod panelami. Dopóki polecenie biegnie, klawisze idą do niego, bo może o coś pytać; gdy powłoka znów czeka przy znaku zachęty, wracają do paneli. Program, który rysuje na własnym całym ekranie (vim, less, htop), sam dostaje cały ekran i oddaje go, gdy się skończy.\n\n  {} pokazuje terminal na całym ekranie i z powrotem, także w trakcie polecenia; tam każdy inny klawisz idzie do powłoki, a Shift+PgUp i Shift+PgDn cofają się po jej wyjściu. {} daje klawisze biegnącego polecenia panelom i oddaje mu je z powrotem; klik w terminal też mu je oddaje.\n\n  Czynny panel i powłoka chodzą razem: cd w powłoce przenosi panel, a panel, który idzie gdzie indziej, zabiera powłokę ze sobą bez słowa w terminalu; gdy polecenie biegnie, powłoka dogania panel przy następnym znaku zachęty. Opcje → Panel → Terminal pod panelami ustala, czy terminal widać, ile ma wierszy (co najmniej trzy, najwyżej pół ekranu) i czy chodzi za panelem. Schowany terminal dalej ma żywą powłokę, a {} ją pokazuje. Na tej samej stronie ustawia się kursor terminala, jego kształt i to, czy miga; program w terminalu może poprosić o własny, a Opcje → Edytor ustawiają tak samo kursor edytora.\n\n  Powłoka jest systemowa: $SHELL; na Windows PowerShell 7, potem Windows PowerShell, potem cmd. Inną można podać w pliku ustawień (terminal.shell); „none” daje każdemu poleceniu cały ekran, aż się skończy, jak w systemie bez pseudoterminala. bash, zsh, fish i PowerShell mówią twa swój katalog i znak zachęty dzięki własnemu skryptowi twa, który najpierw czyta twoje pliki startowe i żadnego nie zmienia; cmd pokazuje wysłane mu cd; każda inna powłoka działa, ale nie chodzi za panelem."
   },
   "kind": {
     "movie": "Film",
@@ -969,6 +974,11 @@
     "safe": "Obok, potem przemianuj",
     "auto": "Sam wybierz",
     "direct": "Wprost"
+  },
+  "caret": {
+    "block": "Blok",
+    "underline": "Podkreślnik",
+    "bar": "Kreska"
   },
   "sizes": {
     "long": "Pełna: 1234567",
@@ -1017,6 +1027,11 @@
         "one": "dzień",
         "few": "dni",
         "many": "dni"
+      },
+      "lines": {
+        "one": "wiersz",
+        "few": "wiersze",
+        "many": "wierszy"
       }
     },
     "unread": "Tych klawiszy nie da się odczytać: {}",
@@ -1054,12 +1069,24 @@
       "guard": "Nie słuchają klawiszy",
       "about": "Co pokazują panele plików i w jakim porządku."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminal pod panelami"
+      },
+      "shown": "Pokazuj terminal",
+      "lines": "Wysokość",
+      "follow": "Chodź za panelem",
+      "cursor": "Kursor",
+      "blink": "Migający kursor"
+    },
     "editor": {
       "title": "Edytor",
       "wrap": "Zawijaj długie wiersze",
       "scrollbar": "Pasek przewijania",
       "save": "Zapis plików",
-      "about": "Jak edytor zawija wiersze i zapisuje pliki."
+      "cursor": "Kursor",
+      "blink": "Migający kursor",
+      "about": "Jak edytor zawija, pokazuje kursor i zapisuje."
     },
     "shortcuts": {
       "title": "Skróty",
@@ -1103,6 +1130,8 @@
         "path": "Wstawienie ścieżki",
         "older": "Poprzednie polecenie",
         "newer": "Następne polecenie",
+        "terminal": "Terminal na całym ekranie",
+        "lend": "Klawisze do terminala",
         "about": "Klawisze paneli. Jak je zapisywać, mówi F1."
       },
       "editor": {
@@ -2593,5 +2622,14 @@
     "forgot": "Zapomniano bibliotekę {}. Nowa biblioteka... w jej katalogu ją przywróci.",
     "erased": "Skasowano bibliotekę {}.",
     "failed": "Biblioteki nie skasowano w całości: {}"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "unsupported": "Ten system nie ma pseudoterminala: polecenie zajmuje cały ekran, aż się skończy.",
+    "unstarted": "Powłoka „{}” nie wystartowała: polecenie zajmuje cały ekran, aż się skończy.",
+    "unknown": "twa nie zna powłoki „{}”: terminal nie chodzi za panelem.",
+    "ended": "Powłoka się skończyła. Następne polecenie uruchomi nową.",
+    "busy": "W terminalu wciąż biegnie polecenie; {} je pokazuje.",
+    "quit": "W terminalu wciąż biegnie polecenie. Wyjście je zakończy. Wyjść mimo to?"
   }
 }

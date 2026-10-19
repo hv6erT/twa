@@ -92,7 +92,7 @@ enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, headi
 // them: it gets ready lists (`Offers`) from the screen, which read them on the pool.
 enum class Offered : std::uint8_t {
     none, skins, languages, tongues, colors, glyphs, orders, columns, saves, drops, films, music, recognitions, tidies, pictures,
-    sizes, units, prefixes, scans
+    sizes, units, prefixes, scans, carets
 };
 
 // An entry lives under its block's section, or one level deeper, under `inner`: the keys of the
@@ -268,6 +268,7 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
         case Offered::orders: return orders();
         case Offered::columns: return columned();
         case Offered::saves: return labeled("save", {{"safe", "safe"}, {"auto", "auto"}, {"direct", "direct"}});
+        case Offered::carets: return labeled("caret", {{"block", "block"}, {"underline", "underline"}, {"bar", "bar"}});
         case Offered::drops: return labeled("drop", {{"place", "place"}, {"copy", "copy"}});
         case Offered::films: return sourced(offers.films);
         case Offered::music: return sourced(offers.music);
@@ -315,10 +316,20 @@ std::vector<Page> tabled() {
           {"units", Kind::choice, 0, 0, Offered::units},
           {"prefixes", Kind::choice, 0, 0, Offered::prefixes}}},
         {"panel", "panel", {{"popups", Kind::heading}, {"guard", Kind::number, 0, 5000, Offered::none, {}, "ms"}}},
+        {"panel",
+         "terminal",
+         {{"pane", Kind::heading},
+          {"shown", Kind::flag},
+          {"lines", Kind::number, 3, 1000, Offered::none, {}, "lines"},
+          {"follow", Kind::flag},
+          {"cursor", Kind::choice, 0, 0, Offered::carets},
+          {"blink", Kind::flag}}},
         {"editor",
          "editor",
          {{"wrap", Kind::flag},
           {"scrollbar", Kind::flag},
+          {"cursor", Kind::choice, 0, 0, Offered::carets},
+          {"blink", Kind::flag},
           {"save", Kind::choice, 0, 0, Offered::saves}}},
         keyed<Act>("shortcuts.panels"),
         keyed<Deed>("shortcuts.editor"),

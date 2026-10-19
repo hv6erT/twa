@@ -65,7 +65,7 @@ std::optional<std::vector<Chord>> valued(const Bound<Action>& one, const std::st
 // The panel screen's actions in the order of the settings. The order also decides clashes: of two
 // actions with the same key, the earlier one keeps it. The labels of the key bar are the names.
 Board<Act> board(Act) {
-    static constexpr std::array<Bound<Act>, 38> made{{
+    static constexpr std::array<Bound<Act>, 40> made{{
         {Act::help, "help"},
         {Act::menu, "menu"},
         {Act::view, "view"},
@@ -104,6 +104,8 @@ Board<Act> board(Act) {
         {Act::path, "path"},
         {Act::older, "older", "line", "older"},
         {Act::newer, "newer", "line", "newer"},
+        {Act::terminal, "terminal"},
+        {Act::lend, "lend"},
     }};
 
     return {"panels", made};

@@ -1,0 +1,522 @@
+#include "twa/panels.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+#include "talcite/child.hpp"
+#include "talcite/event.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/loop.hpp"
+#include "talcite/pty.hpp"
+#include "talcite/view.hpp"
+#include "twa/event.hpp"
+#include "twa/lang.hpp"
+#include "twa/settings.hpp"
+
+#include "dock.hpp"
+#include "proving.hpp"
+#include "stage.hpp"
+
+// The terminal under the panels with a real shell in a pseudoterminal: the command line sends its
+// line to the shell and the output shows under the panels; the keys go to a running command and
+// come back at the prompt; Ctrl+O shows the whole screen, Ctrl+X O lends the keys; a program on the
+// alternate screen gets the whole screen by itself; the panel and the shell walk together; a shell
+// that ended starts again with the next command; and with `terminal.shell` set to "none" a command
+// takes the whole screen as before. The shells are the ones of this system: bash, zsh and fish
+// where they are installed, which is why these trials run on POSIX only.
+namespace {
+
+namespace stdfs = std::filesystem;
+
+constexpr talcite::ui::Mods ctrl{.ctrl = true};
+
+constexpr talcite::ui::Size screen{80, 24};
+
+// The screen drawn once, as the terminal would show it.
+talcite::View drawn(twa::ui::Panels& one) { return one.render({{0, 0}, screen}); }
+
+// Turns the loop, drawing the screen, until the text appears on it.
+bool shows(talcite::Loop& loop, twa::ui::Panels& one, std::string_view said) {
+    return awaited(loop, [&one, said] { return anywhere(drawn(one), said); });
+}
+
+// Turns the loop, drawing the screen, until the keys are back on the left panel.
+bool returned(talcite::Loop& loop, twa::ui::Panels& one) {
+    return awaited(loop, [&one] {
+        (void)drawn(one);
+
+        return one.left()->table()->focused();
+    });
+}
+
+// The panels with the left one in `where`, drawn once.
+void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) {
+    one.visit(one.left(), where);
+
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where; }));
+
+    (void)drawn(one);
+}
+
+// A command typed on the command line and Enter.
+void entered(twa::ui::Panels& one, std::string_view line) {
+    typed(one, line);
+
+    (void)pressed(one, talcite::ui::Code::enter);
+}
+
+#ifndef _WIN32
+
+// Whether a program of this name is in PATH.
+bool installed(const std::string& name) {
+    const char* path = std::getenv("PATH");
+
+    if (path == nullptr) return false;
+
+    const std::string all{path};
+
+    std::size_t from = 0;
+
+    while (from <= all.size()) {
+        const std::size_t to = std::min(all.find(':', from), all.size());
+
+        std::error_code why;
+
+        if (to > from && stdfs::is_regular_file(stdfs::path{all.substr(from, to - from)} / name, why)) return true;
+
+        from = to + 1;
+    }
+
+    return false;
+}
+
+// The settings of a trial: the shell named, the guard off.
+void shelled(twa::Settings& made, const std::string& shell) {
+    made.set("terminal", "shell", shell);
+    made.set("panel", "guard", 0);
+}
+
+#endif
+
+}
+
+#ifndef _WIN32
+
+// Enter sends the line to the shell under the panels: the output stands in the three rows above the
+// hint line, the shell's own prompt is not drawn there, since the command line shows the one
+// prompt, and once the shell waits at its prompt again the keys are back on the panel.
+TRIAL("Terminal: a command goes to the shell under the panels, and the keys come back at the prompt") {
+    if (!talcite::Pty::supported() || !installed("bash")) return;
+
+    twa::Settings settings;
+
+    shelled(settings, "bash");
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-pane");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "echo twa-$((6*7))");
+
+    ought(shows(loop, one, "twa-42"));
+    ought(returned(loop, one));
+
+    const talcite::View seen = drawn(one);
+
+    same(read(seen, 20), std::string{"twa-42"});
+    ought(read(seen, 22).ends_with(talcite::fs::to_string(where.filename()) + ">"));
+    ought(one.command()->text().empty());
+
+    (void)outcome(loop, one.parted());
+}
+
+// The panel and the shell walk together: a panel that enters a folder sends the shell there without
+// a cd on the screen, and a shell that changes its folder takes the active panel along.
+TRIAL("Terminal: the shell follows the panel without a word, and the panel follows the shell") {
+    if (!talcite::Pty::supported()) return;
+
+    for (const std::string shell : {"bash", "zsh", "fish"}) {
+        if (!installed(shell)) continue;
+
+        twa::Settings settings;
+
+        shelled(settings, shell);
+
+        talcite::Loop loop;
+
+        const stdfs::path where = nooked("twa-terminal-walk-" + shell);
+
+        stdfs::create_directories(where / "inner");
+
+        twa::ui::Panels one{settings};
+
+        opened(loop, one, where);
+
+        one.start_shell();
+
+        // Quotes glued to a word are the same in all three shells, and the echo of the line does
+        // not show what the command writes.
+        entered(one, "echo ready''-five");
+
+        ought(shows(loop, one, "ready-five"));
+        ought(returned(loop, one));
+
+        one.visit(one.left(), where / "inner");
+
+        ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
+
+        // The panel's title shows the folder too, so the trial waits for a word after it and reads
+        // the folder in the row above that word, in the terminal.
+        entered(one, "pwd; echo walked''-in");
+
+        ought(shows(loop, one, "walked-in"));
+        ought(returned(loop, one));
+
+        const talcite::View seen = drawn(one);
+
+        same(read(seen, 19), talcite::fs::to_string(where / "inner"));
+        same(read(seen, 20), std::string{"walked-in"});
+        ought(!anywhere(seen, "cd "));
+
+        // A move of the shell's own: the command does not start with cd, so it goes to the shell.
+        entered(one, "true; cd ..");
+
+        if (!awaited(loop, [&one, &where] {
+                (void)drawn(one);
+
+                return one.left()->where() == where;
+            }))
+            ::proving::fell(__FILE__, __LINE__, shell + ": the panel stays in " + talcite::fs::to_string(one.left()->where()));
+
+        (void)outcome(loop, one.parted());
+    }
+}
+
+// Ctrl+O shows the terminal over the whole screen with the shell's prompt, and back; Ctrl+X O gives
+// the keys to the terminal under the panels, where a typed line runs, and takes them back.
+TRIAL("Terminal: Ctrl+O shows the whole screen and back, Ctrl+X O lends the keys and takes them back") {
+    if (!talcite::Pty::supported() || !installed("bash")) return;
+
+    twa::Settings settings;
+
+    shelled(settings, "bash");
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-keys");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "echo first-$((1+1))");
+
+    ought(shows(loop, one, "first-2"));
+    ought(returned(loop, one));
+
+    ought(pressed(one, U'o', ctrl));
+    ought(one.modals()->current() != nullptr);
+    ought(!one.left()->table()->focused());
+    ought(anywhere(drawn(one), "first-2"));
+
+    ought(pressed(one, U'o', ctrl));
+    ought(one.modals()->current() == nullptr);
+    ought(one.left()->table()->focused());
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'o'));
+    ought(!one.left()->table()->focused());
+    ought(!one.command()->focused());
+
+    typed(one, "echo typed-$((3+4))");
+
+    (void)pressed(one, talcite::ui::Code::enter);
+
+    ought(shows(loop, one, "typed-7"));
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'o'));
+    ought(one.left()->table()->focused());
+
+    (void)outcome(loop, one.parted());
+}
+
+// The cursor of the terminal under the panels takes its shape and its blinking from the settings
+// (`terminal.cursor`, `terminal.blink`) while it has the keys; the panels' cursor stays the
+// terminal's usual one.
+TRIAL("Terminal: the cursor's shape and blinking come from the settings") {
+    if (!talcite::Pty::supported() || !installed("bash")) return;
+
+    twa::Settings settings;
+
+    shelled(settings, "bash");
+
+    settings.set("terminal", "cursor", std::string{"bar"});
+    settings.set("terminal", "blink", false);
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-caret");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "echo shaped-$((2*4))");
+
+    ought(shows(loop, one, "shaped-8"));
+    ought(returned(loop, one));
+    ought(one.caret_shape() == talcite::ui::CaretShape{});
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'o'));
+    ought(!one.left()->table()->focused());
+    ought(one.caret_shape() == (talcite::ui::CaretShape{talcite::ui::Caret::bar, false}));
+
+    (void)outcome(loop, one.parted());
+}
+
+// A program that turns to the alternate screen gets the whole screen and the keys by itself, and
+// gives both back when it leaves it and the shell waits at its prompt again.
+TRIAL("Terminal: a program on the alternate screen gets the whole screen by itself and gives it back") {
+    if (!talcite::Pty::supported() || !installed("bash")) return;
+
+    twa::Settings settings;
+
+    shelled(settings, "bash");
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-alternate");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "printf '\\033[?1049h'; sleep 1; printf '\\033[?1049l'");
+
+    ought(awaited(loop, [&one] {
+        (void)drawn(one);
+
+        return one.modals()->current() != nullptr;
+    }));
+
+    ought(awaited(loop, [&one] {
+        (void)drawn(one);
+
+        return one.modals()->current() == nullptr && one.left()->table()->focused();
+    }));
+
+    (void)outcome(loop, one.parted());
+}
+
+// While a command runs, its keys can go back to the panels; Enter on the command line then keeps
+// the line and says where the command is, and quitting asks first.
+TRIAL("Terminal: while a command runs, a new line waits on the command line and quitting asks") {
+    if (!talcite::Pty::supported() || !installed("bash")) return;
+
+    twa::Settings settings;
+
+    shelled(settings, "bash");
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-busy");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "echo up-$((4+4))");
+
+    ought(shows(loop, one, "up-8"));
+    ought(returned(loop, one));
+
+    entered(one, "sleep 3");
+
+    ought(awaited(loop, [&one] {
+        (void)drawn(one);
+
+        return !one.left()->table()->focused();
+    }));
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'o'));
+    ought(one.left()->table()->focused());
+
+    entered(one, "echo later");
+
+    same(one.command()->text(), std::string{"echo later"});
+    ought(one.hint()->text().find(twa::Lang::instance().get("terminal", "busy").substr(0, 8)) != std::string::npos);
+
+    one.command()->text({});
+    one.left()->table()->focus();
+
+    bool quitted = false;
+
+    const talcite::ui::Hook heard = one.on<twa::ui::QuitEvent>([&quitted](twa::ui::QuitEvent&) {
+        quitted = true;
+
+        return true;
+    });
+
+    ought(pressed(one, talcite::ui::Code::f10));
+    ought(one.modals()->current() != nullptr);
+    ought(!quitted);
+
+    one.modals()->close();
+
+    (void)outcome(loop, one.parted());
+}
+
+// A shell that ended is said in the hint line, and the next command starts a new one and runs in
+// it.
+TRIAL("Terminal: an ended shell is said, and the next command starts a new one") {
+    if (!talcite::Pty::supported() || !installed("bash")) return;
+
+    twa::Settings settings;
+
+    shelled(settings, "bash");
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-again");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "exit");
+
+    ought(awaited(loop, [&one] {
+        (void)drawn(one);
+
+        return one.hint()->text() == twa::Lang::instance().get("terminal", "ended");
+    }));
+
+    entered(one, "echo again-$((1+1))");
+
+    ought(shows(loop, one, "again-2"));
+
+    (void)outcome(loop, one.parted());
+}
+
+// Without following, the shell keeps its own folder, and the prompt of the command line shows it,
+// not the panel's.
+TRIAL("Terminal: without following the panel, the prompt shows the shell's folder") {
+    if (!talcite::Pty::supported() || !installed("bash")) return;
+
+    twa::Settings settings;
+
+    shelled(settings, "bash");
+
+    settings.set("terminal", "follow", false);
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-alone");
+
+    stdfs::create_directories(where / "inner");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "echo alone-$((5+5))");
+
+    ought(shows(loop, one, "alone-10"));
+
+    one.visit(one.left(), where / "inner");
+
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
+
+    same(one.command_folder(), where);
+
+    (void)outcome(loop, one.parted());
+}
+
+#endif
+
+// With `terminal.shell` set to "none" there is no terminal under the panels: a command takes the
+// whole screen, handed over as before.
+TRIAL("Terminal: with the shell set to none, a command takes the whole screen as before") {
+    twa::Settings settings;
+
+    settings.set("terminal", "shell", std::string{"none"});
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-none");
+
+    twa::ui::Panels one{settings};
+
+    std::optional<talcite::Command> handed;
+
+    const talcite::ui::Hook heard = one.on<twa::ui::HandEvent>([&handed](twa::ui::HandEvent& hand) {
+        handed = hand.command();
+
+        return true;
+    });
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "echo none");
+
+    ought(awaited(loop, [&handed] { return handed.has_value(); }));
+    ought(handed->where == where);
+    ought(one.modals()->current() == nullptr);
+}
+
+// The rows of the terminal come from the settings at every frame: three by default, as many as set
+// up to half the screen, none when the terminal is not to be shown, and none when half the screen
+// holds fewer than three rows.
+TRIAL("Terminal: its rows follow the settings, at most half the screen, none on a tiny one") {
+    twa::Settings settings;
+
+    same(twa::ui::docked(settings, 24), 3);
+
+    settings.set("terminal", "lines", 8);
+
+    same(twa::ui::docked(settings, 24), 8);
+
+    settings.set("terminal", "lines", 1000);
+
+    same(twa::ui::docked(settings, 24), 12);
+    same(twa::ui::docked(settings, 61), 30);
+    same(twa::ui::docked(settings, 6), 3);
+    same(twa::ui::docked(settings, 5), 0);
+
+    settings.set("terminal", "lines", 1);
+
+    same(twa::ui::docked(settings, 24), 3);
+
+    settings.set("terminal", "shown", false);
+
+    same(twa::ui::docked(settings, 24), 0);
+}

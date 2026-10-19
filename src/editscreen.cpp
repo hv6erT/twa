@@ -22,6 +22,7 @@
 #include "filewindow.hpp"
 #include "strokes.hpp"
 #include "dialogs.hpp"
+#include "caret.hpp"
 
 namespace twa::ui {
 
@@ -47,11 +48,13 @@ namespace twa::ui {
 
 namespace {
 
-// Applies the editor settings to the talcite page: wrapping of long lines and the scrollbar at the
-// side. `Page` has both; twa only passes the values.
+// Applies the editor settings to the talcite page: wrapping of long lines, the scrollbar at the
+// side and the shape of the cursor (`editor.cursor`, `editor.blink`). `Page` has the first two and
+// every node a cursor's shape; twa only passes the values.
 void tuned(talcite::ui::Editor& page, const Settings& mine) {
     page.wrapped(mine.get<bool>("editor", "wrap"));
     page.scrollbar(mine.get<bool>("editor", "scrollbar"));
+    page.caret_shape(caret_of(mine, "editor"));
 }
 
 }

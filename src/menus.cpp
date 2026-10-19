@@ -31,6 +31,7 @@
 #include "dialogs.hpp"
 #include "libraries.hpp"
 #include "commandline.hpp"
+#include "subshell.hpp"
 #include "bars.hpp"
 
 // The menu bar, the key bar and the small operation windows of the panels screen. All of them are
@@ -858,6 +859,10 @@ void Panels::Menus::did(Panels& one, Act act) {
         case Act::path: Commands::pathed(one); return;
         case Act::older: Commands::recalled(one, true); return;
         case Act::newer: Commands::recalled(one, false); return;
+        // The terminal under the panels: over the whole screen and back (Ctrl+O, as in MC), and
+        // its keys to the panels and back while a command runs (Ctrl+X O).
+        case Act::terminal: one.subshell_->toggle(); return;
+        case Act::lend: one.subshell_->lend(); return;
     }
 }
 

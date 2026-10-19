@@ -419,6 +419,33 @@ TRIAL("Editor: Fullscreen toggles the frame, and settings go to every window") {
     ought(one.draft(1)->editor()->wrapped());
 }
 
+// The cursor of the text takes its shape and its blinking from the settings (`editor.cursor`,
+// `editor.blink`), a blinking block by default, and a change reaches every window at once.
+TRIAL("Editor: the cursor's shape and blinking come from the settings") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    EditScreen one{settings};
+
+    one.edit(where / "plik.txt");
+    ought(edited(loop, one));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    ought(one.caret_shape() == (talcite::ui::CaretShape{talcite::ui::Caret::block, true}));
+
+    settings.set("editor", "cursor", std::string{"underline"});
+    settings.set("editor", "blink", false);
+
+    one.tune(one.skin());
+
+    ought(one.caret_shape() == (talcite::ui::CaretShape{talcite::ui::Caret::underline, false}));
+    ought(one.draft()->editor()->caret_shape() == (talcite::ui::CaretShape{talcite::ui::Caret::underline, false}));
+}
+
 // A click on the text of a window underneath raises it. The window itself does not see that click,
 // because the draft takes it, so a handler installed by the screen raises the window.
 TRIAL("Editor: a click on the text raises the window") {

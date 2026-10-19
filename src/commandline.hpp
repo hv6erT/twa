@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -55,6 +56,8 @@ struct Panels::Commands {
     static void changed(Panels& panels, std::string_view where);
 
     static void ran(Panels& panels, const std::string& line);
+
+    static void handed(Panels& panels, const std::string& line, const std::filesystem::path& where);
 };
 
 }

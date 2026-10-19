@@ -927,7 +927,12 @@
     "older": "Vorige opdracht",
     "newer": "Volgende opdracht",
     "named": "De naam onder de cursor naar de opdrachtregel",
-    "pathed": "Het pad van het paneel naar de opdrachtregel"
+    "pathed": "Het pad van het paneel naar de opdrachtregel",
+    "terminal": "De terminal op het hele scherm en terug",
+    "lend": "Toetsen van een lopende opdracht naar de panelen en terug",
+    "scrollback": "Eerdere uitvoer van de terminal",
+    "shell": "De terminal onder de panelen",
+    "shelled": "  Onder de panelen staan de laatste regels van een terminal met één shell, die net zo lang leeft als twa: export, aliassen en de eigen geschiedenis van de shell blijven van opdracht tot opdracht. Enter op de opdrachtregel stuurt de regel naar die shell, en de uitvoer verschijnt onder de panelen. Zolang de opdracht loopt, gaan de toetsen naar hem, want hij kan iets vragen; wacht de shell weer bij zijn prompt, dan gaan ze terug naar de panelen. Een programma dat op een eigen heel scherm tekent (vim, less, htop), krijgt vanzelf het hele scherm en geeft het terug als het eindigt.\n\n  {} toont de terminal op het hele scherm en terug, ook terwijl een opdracht loopt; daar gaat elke andere toets naar de shell, en Shift+PgUp en Shift+PgDn bladeren terug door zijn uitvoer. {} geeft de toetsen van een lopende opdracht aan de panelen en geeft ze hem terug; een klik in de terminal geeft ze ook terug.\n\n  Het actieve paneel en de shell lopen samen: cd in de shell verplaatst het paneel, en een paneel dat ergens anders heen gaat, neemt de shell mee zonder een woord in de terminal; loopt er een opdracht, dan haalt de shell het in bij zijn volgende prompt. Opties → Paneel → Terminal onder de panelen bepaalt of de terminal te zien is, hoeveel regels hij heeft (minstens drie, hoogstens het halve scherm) en of hij met het paneel meeloopt. Verborgen leeft de shell nog, en {} toont hem. Dezelfde pagina stelt de cursor van de terminal in, zijn vorm en of hij knippert; een programma in de terminal kan om een eigen vragen, en Opties → Editor stelt de cursor van de editor op dezelfde manier in.\n\n  De shell is die van het systeem: $SHELL; op Windows PowerShell 7, anders Windows PowerShell, anders cmd. Een andere kan in het instellingenbestand staan (terminal.shell); ‘none’ geeft elke opdracht het hele scherm tot hij klaar is, zoals op een systeem zonder pseudoterminal. bash, zsh, fish en PowerShell vertellen twa hun map en hun prompt met een eigen script van twa, dat eerst uw opstartbestanden leest en er geen verandert; cmd toont de cd die het krijgt; elke andere shell werkt, maar loopt niet met het paneel mee."
   },
   "kind": {
     "movie": "Film",
@@ -963,6 +968,11 @@
     "safe": "Ernaast, dan hernoemen",
     "auto": "Auto: links, eigenaar",
     "direct": "Ter plekke"
+  },
+  "caret": {
+    "block": "Blok",
+    "underline": "Onderstreping",
+    "bar": "Streep"
   },
   "sizes": {
     "long": "Volledig: 1234567",
@@ -1007,6 +1017,10 @@
       "days": {
         "one": "dag",
         "other": "dagen"
+      },
+      "lines": {
+        "one": "regel",
+        "other": "regels"
       }
     },
     "unread": "Deze toetsen zijn niet leesbaar: {}",
@@ -1044,12 +1058,24 @@
       "guard": "Negeren toetsen",
       "about": "Wat de panelen tonen en in welke volgorde."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminal onder de panelen"
+      },
+      "shown": "Terminal tonen",
+      "lines": "Hoogte",
+      "follow": "Met het paneel meelopen",
+      "cursor": "Cursor",
+      "blink": "Knipperende cursor"
+    },
     "editor": {
       "title": "Editor",
       "wrap": "Lange regels afbreken",
       "scrollbar": "Schuifbalk tonen",
       "save": "Bestanden opslaan",
-      "about": "Hoe de editor regels afbreekt en opslaat."
+      "cursor": "Cursor",
+      "blink": "Knipperende cursor",
+      "about": "Afbreken, cursor en opslaan in de editor."
     },
     "shortcuts": {
       "title": "Sneltoetsen",
@@ -1093,6 +1119,8 @@
         "path": "Pad invoegen",
         "older": "Vorige opdracht",
         "newer": "Volgende opdracht",
+        "terminal": "Terminal op het hele scherm",
+        "lend": "Toetsen naar de terminal",
         "about": "Toetsen van de panelen; schrijfwijze: zie F1."
       },
       "editor": {
@@ -2555,5 +2583,14 @@
     "forgot": "Bibliotheek {} vergeten. Nieuwe bibliotheek... in haar map brengt haar terug.",
     "erased": "Bibliotheek {} gewist.",
     "failed": "De bibliotheek is niet helemaal gewist: {}"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "unsupported": "Dit systeem heeft geen pseudoterminal: een opdracht neemt het hele scherm tot hij klaar is.",
+    "unstarted": "De shell ‘{}’ is niet gestart: een opdracht neemt het hele scherm tot hij klaar is.",
+    "unknown": "twa kent de shell ‘{}’ niet: de terminal loopt niet met het paneel mee.",
+    "ended": "De shell is beëindigd. De volgende opdracht start een nieuwe.",
+    "busy": "Er loopt nog een opdracht in de terminal; {} laat hem zien.",
+    "quit": "Er loopt nog een opdracht in de terminal. Afsluiten beëindigt hem. Toch afsluiten?"
   }
 }

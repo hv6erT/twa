@@ -58,9 +58,19 @@ constexpr const char* plain_text = R"({
     "prefixes": "mc",
     "guard": 750
   },
+  "terminal": {
+    "shown": true,
+    "lines": 3,
+    "follow": true,
+    "cursor": "block",
+    "blink": true,
+    "shell": ""
+  },
   "editor": {
     "wrap": false,
     "scrollbar": false,
+    "cursor": "block",
+    "blink": true,
     "save": "auto"
   },
   "shortcuts": {
@@ -102,7 +112,9 @@ constexpr const char* plain_text = R"({
       "name": "Alt+Enter, Ctrl+Enter",
       "path": "Ctrl+X P",
       "older": "auto",
-      "newer": "auto"
+      "newer": "auto",
+      "terminal": "Ctrl+O",
+      "lend": "Ctrl+X O"
     },
     "editor": {
       "open": "",

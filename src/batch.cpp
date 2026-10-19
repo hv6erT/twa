@@ -999,7 +999,7 @@ talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
 
     const int cancel = talcite::measured(cancelled()).wide;
 
-    return {std::min(room.wide, talcite::measured(said()).wide + 1 + barred + 1 + cancel), 1};
+    return {std::min(room.wide, talcite::measured(said(true)).wide + 1 + barred + 1 + cancel), 1};
 }
 
 // A beat of the screen's schedule every 100 ms while something runs, so the bar moves while the pool
@@ -1020,7 +1020,8 @@ void Underway::beating() {
 }
 
 // Reads the meter on every frame. When the row is too narrow for all three, Cancel and the bar keep
-// their places at the right and the text gives way on the left.
+// their places at the right and the text gives way: first the bytes go from it, since the count
+// and the jobs waiting say more, and then its end is cut.
 talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     beating();
 
@@ -1030,13 +1031,16 @@ talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 
     if (!meter_->running() || given.wide <= 0 || given.high <= 0) return made;
 
-    text_->text(said());
     bar_->part(share(*meter_));
     cancel_->text(cancelled());
 
     const int cancel = std::min(talcite::measured(cancel_->text()).wide, given.wide);
     const int bar = std::min(barred, std::max(0, given.wide - cancel - 1));
     const int text = std::max(0, given.wide - cancel - bar - 2);
+
+    const std::string whole = said(true);
+
+    text_->text(talcite::measured(whole).wide <= text ? whole : said(false));
 
     const std::array<talcite::ui::Area, 3> put{{{{0, 0}, {text, 1}},
                                                {{given.wide - cancel - 1 - bar, 0}, {bar, 1}},
@@ -1073,11 +1077,12 @@ bool Underway::handle(talcite::ui::ClickEvent& what) {
 std::string Underway::cancelled() const { return "[" + Lang::instance().get("queue", "cancel") + "]"; }
 
 // The text before the bar: "Copying 3/12 · 12.4 GiB of 41.0 GiB · +1 waiting". The bytes come once
-// the pool has weighed the entries, and only for carrying; deleting counts entries. A job of a plan
+// the pool has weighed the entries, and only for carrying and when `weighed`; deleting counts
+// entries. A job of a plan
 // says its own word (`Meter::word`: "Tidying up 3/12"), that of the descriptions and posters while
 // they come first (`Meter::preparing`), and counts the items of its plan; a chain of plans counts
 // its plans ("Returning: entry 2 of 5"). Bytes it has none to show: its tally counts items.
-std::string Underway::said() const {
+std::string Underway::said(bool weighed) const {
     const Meter& meter = *meter_;
 
     if (!meter.running()) return {};
@@ -1098,7 +1103,7 @@ std::string Underway::said() const {
 
         made = filled(words.get("queue", worded(*meter.doing)), {std::to_string(shown), std::to_string(meter.many)});
 
-        if (*meter.doing != Operation::erase)
+        if (weighed && *meter.doing != Operation::erase)
             if (const auto bytes = borne(meter))
                 made += " · " + filled(words.get("queue", "bytes"), {spoken(bytes->first), spoken(bytes->second)});
     }

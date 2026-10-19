@@ -927,7 +927,12 @@
     "older": "Earlier command",
     "newer": "Later command",
     "named": "The name under the cursor into the command line",
-    "pathed": "The panel's path into the command line"
+    "pathed": "The panel's path into the command line",
+    "terminal": "The terminal on the whole screen and back",
+    "lend": "Keys of a running command to the panels and back",
+    "scrollback": "Earlier output of the terminal",
+    "shell": "The terminal under the panels",
+    "shelled": "  Under the panels stand the last rows of a terminal with one shell, which lives as long as twa does: export, aliases and the shell's own history stay from one command to the next. Enter on the command line sends the line to that shell, and the output appears under the panels. While the command runs, the keys go to it, since it may ask something; when the shell waits at its prompt again, they come back to the panels. A program that draws on a whole screen of its own (vim, less, htop) gets the whole screen by itself and gives it back when it ends.\n\n  {} shows the terminal over the whole screen and back, also while a command runs; there every other key goes to the shell, and Shift+PgUp and Shift+PgDn walk back through its output. {} gives the keys of a running command to the panels, and gives them back to it; a click into the terminal gives them back too.\n\n  The active panel and the shell walk together: cd in the shell moves the panel, and a panel that goes elsewhere takes the shell along without a word in the terminal; while a command runs, the shell catches up at its next prompt. Options → Panel → Terminal under the panels sets whether the terminal shows, how many rows it has (at least three, at most half the screen) and whether it walks with the panel. Hidden, the shell still lives, and {} shows it. The same page sets the terminal's cursor, its shape and whether it blinks; a program in the terminal may ask for its own, and Options → Editor sets the editor's cursor the same way.\n\n  The shell is the system's own: $SHELL; on Windows PowerShell 7, else Windows PowerShell, else cmd. Another one can be named in the settings file (terminal.shell); “none” gives every command the whole screen until it ends, as on a system without a pseudoterminal. bash, zsh, fish and PowerShell tell twa their folder and their prompt, with a script of twa's own that reads your startup files first and changes none of them; cmd shows the cd it is sent; any other shell works, but does not walk with the panel."
   },
   "kind": {
     "movie": "Movie",
@@ -963,6 +968,11 @@
     "safe": "Beside, then rename",
     "auto": "Auto: keep links/owner",
     "direct": "In place"
+  },
+  "caret": {
+    "block": "Block",
+    "underline": "Underline",
+    "bar": "Bar"
   },
   "sizes": {
     "long": "Whole: 1234567",
@@ -1007,6 +1017,10 @@
       "days": {
         "one": "day",
         "other": "days"
+      },
+      "lines": {
+        "one": "line",
+        "other": "lines"
       }
     },
     "unread": "These keys cannot be read: {}",
@@ -1044,12 +1058,24 @@
       "guard": "Ignore keys for",
       "about": "What the file panels show and in which order."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminal under the panels"
+      },
+      "shown": "Show the terminal",
+      "lines": "Height",
+      "follow": "Walk with the panel",
+      "cursor": "Cursor",
+      "blink": "Blinking cursor"
+    },
     "editor": {
       "title": "Editor",
       "wrap": "Wrap long lines",
       "scrollbar": "Show scroll bar",
       "save": "Save files",
-      "about": "How the editor wraps lines and saves files."
+      "cursor": "Cursor",
+      "blink": "Blinking cursor",
+      "about": "How the editor wraps, shows the cursor and saves."
     },
     "shortcuts": {
       "title": "Shortcuts",
@@ -1093,6 +1119,8 @@
         "path": "Insert the path",
         "older": "Earlier command",
         "newer": "Later command",
+        "terminal": "Terminal on the whole screen",
+        "lend": "Keys to the terminal",
         "about": "Keys of the panels. F1 tells how to write them."
       },
       "editor": {
@@ -2555,5 +2583,14 @@
     "forgot": "Library {} forgotten. New library... in its folder brings it back.",
     "erased": "Library {} deleted.",
     "failed": "The library was not deleted whole: {}"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "unsupported": "This system has no pseudoterminal: a command takes the whole screen until it ends.",
+    "unstarted": "The shell “{}” did not start: a command takes the whole screen until it ends.",
+    "unknown": "twa does not know the shell “{}”: the terminal does not walk with the panel.",
+    "ended": "The shell has ended. The next command starts a new one.",
+    "busy": "A command is still running in the terminal; {} shows it.",
+    "quit": "A command is still running in the terminal. Quitting ends it. Quit anyway?"
   }
 }

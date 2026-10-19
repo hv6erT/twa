@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -9,6 +10,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -1482,6 +1484,304 @@ TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first")
     ought(pressed(one, talcite::ui::Code::escape));
 
     settled(loop);
+}
+
+namespace {
+
+// Lets a holding reader go when the trial ends, before the panels go: the work it holds is the
+// panels', and they wait for it.
+template <typename Held>
+struct Freed {
+    std::shared_ptr<Held> held;
+
+    // Lets go.
+    ~Freed() { held->let_go(); }
+};
+
+// An XML reader that holds every NFO with the mark in it until it is let go, so a plan that reads
+// such an NFO on the pool stands still, as long as a trial needs it to, and the trial does not
+// depend on how fast the pool is. Everything else it reads at once. It lets go when it goes, so a
+// trial that fails leaves no worker waiting.
+class Holding : public talcite::Codec<talcite::xml::Document> {
+public:
+    // The mark an NFO carries to be held.
+    static constexpr std::string_view mark = "twa-held";
+
+    // Lets go of what waits.
+    ~Holding() override { let_go(); }
+
+    Holding(const Holding&) = delete;
+    Holding& operator=(const Holding&) = delete;
+    Holding(Holding&&) = delete;
+    Holding& operator=(Holding&&) = delete;
+
+    Holding() = default;
+
+    // The reader's name.
+    [[nodiscard]] std::string_view name() const override { return "held pugixml"; }
+
+    // Reads the document; one with the mark waits first until `let_go`.
+    [[nodiscard]] std::string decode(const talcite::Bytes& given, talcite::xml::Document& into) override {
+        const std::string text = talcite::text(given);
+
+        if (text.find(mark) != std::string::npos) {
+            std::unique_lock<std::mutex> lock{guard_};
+
+            reached_ = true;
+
+            freed_.wait(lock, [this] { return free_; });
+        }
+
+        return real_->decode(given, into);
+    }
+
+    // Writes the document as the real reader does.
+    [[nodiscard]] std::string encode(const talcite::xml::Document& given, talcite::Bytes& into) override {
+        return real_->encode(given, into);
+    }
+
+    // Whether a document with the mark has been asked for.
+    [[nodiscard]] bool reached() {
+        const std::lock_guard<std::mutex> lock{guard_};
+
+        return reached_;
+    }
+
+    // Lets the held documents be read, and those that come later at once.
+    void let_go() {
+        {
+            const std::lock_guard<std::mutex> lock{guard_};
+
+            free_ = true;
+        }
+
+        freed_.notify_all();
+    }
+
+private:
+    std::shared_ptr<talcite::Codec<talcite::xml::Document>> real_ = talcite::adapters::pugixml::codec();
+    std::mutex guard_;
+    std::condition_variable freed_;
+    bool reached_ = false;
+    bool free_ = false;
+};
+
+}
+
+// A second drop into a library while the plan of the first is still being made is refused: the
+// hint line says what is looked through, beside the bar and Cancel of the first, and only the first
+// plan's window comes, with the first film alone. The first plan reads the film's NFO, which the
+// reader holds, so the second drop comes while the first is planned however fast the pool is.
+TRIAL("Drop in: a second drop while one is planned is refused, and only the first plan comes") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-drugi"};
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+    put(ground.down, "Ronin (1998).mkv", "wideo");
+
+    const std::string library = talcite::fs::to_string(ground.root.filename());
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, then the files by name.
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &library, &reader] {
+        return reader->reached() && anywhere(one.render({{0, 0}, {120, 30}}), "Planning the drop into " + library + "…");
+    }));
+
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &library] { return anywhere(one.render({{0, 0}, {120, 30}}), "Still looking through " + library + "."); }));
+    ought(one.modals()->current() == nullptr);
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "Planning the drop into " + library + "…"));
+
+    reader->let_go();
+
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    const auto* window = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
+
+    ought(window != nullptr && window->plan().placements.size() == 1);
+    ought(window != nullptr && window->plan().placements.front().from.filename() == "Heat (1995).mkv");
+
+    one.modals()->close();
+
+    settled(loop, 60);
+
+    ought(one.modals()->current() == nullptr);
+}
+
+namespace {
+
+// A reader of media descriptions that holds the first description asked for until it is let go: a
+// copy that meets a film of the same name asks for the descriptions of both before its clash
+// window, so it stands still in the middle of its job, as long as a trial needs it to. Whatever
+// asks later (the plan window, for running times) gets its answer at once. It describes nothing.
+class Described : public talcite::MetaProvider {
+public:
+    Described() = default;
+
+    // Lets go of what waits.
+    ~Described() override { let_go(); }
+
+    Described(const Described&) = delete;
+    Described& operator=(const Described&) = delete;
+    Described(Described&&) = delete;
+    Described& operator=(Described&&) = delete;
+
+    // The reader's name.
+    [[nodiscard]] std::string_view name() const override { return "held descriptions"; }
+
+    // The first time waits until `let_go`; then, and every other time, says that it has no
+    // description.
+    [[nodiscard]] std::string describe(talcite::meta::Reader&, talcite::meta::Description&) override {
+        std::unique_lock<std::mutex> lock{guard_};
+
+        if (reached_) return "no description";
+
+        reached_ = true;
+
+        freed_.wait(lock, [this] { return free_; });
+
+        return "no description";
+    }
+
+    // No pictures.
+    [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "no picture"; }
+
+    // Whether the first description has been asked for.
+    [[nodiscard]] bool reached() {
+        const std::lock_guard<std::mutex> lock{guard_};
+
+        return reached_;
+    }
+
+    // Lets the held description go.
+    void let_go() {
+        {
+            const std::lock_guard<std::mutex> lock{guard_};
+
+            free_ = true;
+        }
+
+        freed_.notify_all();
+    }
+
+private:
+    std::mutex guard_;
+    std::condition_variable freed_;
+    bool reached_ = false;
+    bool free_ = false;
+};
+
+}
+
+// One queue for everything that writes: a drop carried out while a copy runs waits behind it, and
+// goes once the copy has ended. The copy meets a film of the same name and stands still asking for
+// the descriptions of both, which the reader holds, so the drop is carried out while the copy runs
+// however fast the pool is.
+TRIAL("Queue: a plan carried out while a copy runs waits behind it, and goes after it") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-plan"};
+    const stdfs::path aside = nooked("twa-kolejka-plan-cel");
+
+    put(ground.down, "Ronin (1998).mkv", "wideo");
+    put(ground.down, "x.mkv", "nowy");
+    put(aside, "x.mkv", "stary");
+
+    const auto reader = std::make_shared<Described>();
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{coded(), twa::codecs::Meta{reader}}};
+
+    const Freed<Described> freed{reader};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), aside);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &aside] { return one.right()->where() == aside; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, Ronin (1998).mkv, x.mkv. The copy of x.mkv runs into its clash.
+    one.left()->table()->which(2);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&reader] { return reader->reached(); }));
+    ought(one.hauling());
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "Copying 1/1"));
+
+    // Ronin into the library, through the plan, approved and carried out.
+    one.visit(one.right(), ground.root);
+
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View now = one.render({{0, 0}, {120, 30}});
+
+        return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+
+    const talcite::View waiting = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(waiting, "Copying 1/1"));
+    ought(anywhere(waiting, "+1 waiting"));
+
+    settled(loop, 30);
+
+    ought(!stdfs::exists(ground.root / "Ronin (1998)"));
+
+    // The copy goes on to its clash window; Skip ends it, and the plan takes its turn.
+    reader->let_go();
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "already has a file named"); }));
+    ought(pressed(one, U'S'));
+    ought(awaited(loop, [&ground] { return stdfs::exists(ground.root / "Ronin (1998)" / "Ronin (1998).mkv"); }));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    same(inside(aside / "x.mkv"), std::string{"stary"});
+
+    one.modals()->close();
+
+    settled(loop, 60);
 }
 
 // The setting "Plain copy" and the button of that name in the drop-in window lead to the plain copy

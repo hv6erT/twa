@@ -19,6 +19,7 @@
 #include "dialogs.hpp"
 #include "menus.hpp"
 #include "shell.hpp"
+#include "subshell.hpp"
 
 // The command line under the panels, as in Midnight Commander. Typing over a panel goes into it, and
 // the panel keeps its cursor: the arrows still walk the panel, and Enter runs the line in the
@@ -122,13 +123,14 @@ talcite::View CommandPrompt::paint(talcite::ui::Size given, talcite::ui::Area se
     return talcite::ui::Span::paint(given, seen);
 }
 
-// The active panel's folder and "> ", nothing but "> " on This computer. A long folder loses its
-// beginning, so that the end, the part that tells folders apart, stays; the limit is a third of the
-// screen, not of the room the row offers, so the text is the same when the row asks and when it
+// The folder a command runs in and "> ": the active panel's, or the shell's when the terminal does
+// not follow the panel (`command_folder`); nothing but "> " on This computer. A long folder loses
+// its beginning, so that the end, the part that tells folders apart, stays; the limit is a third of
+// the screen, not of the room the row offers, so the text is the same when the row asks and when it
 // paints.
 std::string CommandPrompt::said() const {
-    const std::shared_ptr<Panel>& one = owner_.active();
-    const std::string where = one->computer() || one->where().empty() ? std::string{} : homed(one->where());
+    const std::filesystem::path folder = owner_.command_folder();
+    const std::string where = folder.empty() ? std::string{} : homed(folder);
     const std::string made = where + "> ";
 
     const int most = std::max(owner_.area().size.wide / 3, 8);
@@ -207,9 +209,19 @@ bool Panels::Commands::steered(Panels& panels, const talcite::ui::KeyEvent& what
 
 // Enter on the line: the line goes empty and the focus back to the panel, the command joins the
 // history (newest first, without repeats), and it runs: `cd` in the screen, anything else in the
-// shell, in the active panel's folder. On This computer there is no folder to run in.
+// shell, in the folder of the prompt (`command_folder`). On This computer there is no folder to run
+// in. While the terminal under the panels still runs a command, the line stays as it is, and the
+// hint line says where the command is.
 void Panels::Commands::submitted(Panels& panels) {
     const std::string line = trimmed(panels.command_->text());
+    const bool changing = line == "cd" || line.starts_with("cd ") || line.starts_with("cd\t");
+
+    if (!line.empty() && !changing && panels.subshell_->busy()) {
+        panels.tell(panels.active_ == panels.right_ ? 1 : 0,
+                    filled(Lang::instance().get("terminal", "busy"), {panels.shortcuts_.shown(Act::terminal)}));
+
+        return;
+    }
 
     panels.command_->text({});
     panels.recalled_.reset();
@@ -224,13 +236,13 @@ void Panels::Commands::submitted(Panels& panels) {
 
     panels.placed();
 
-    if (line == "cd" || line.starts_with("cd ") || line.starts_with("cd\t")) {
+    if (changing) {
         changed(panels, std::string_view{line}.substr(2));
 
         return;
     }
 
-    if (panels.active_->computer() || panels.active_->where().empty()) {
+    if (panels.command_folder().empty()) {
         panels.tell(panels.active_ == panels.right_ ? 1 : 0, Lang::instance().get("line", "folderless"));
 
         return;
@@ -338,13 +350,21 @@ void Panels::Commands::changed(Panels& panels, std::string_view where) {
     panels.steer_to(talcite::fs::to_string(path));
 }
 
-// A command for the shell: written into a script with a pause after it, run in the active panel's
-// folder with the terminal handed over (`HandEvent`), as the user menu runs its commands, and
-// followed by reading both panels again, since a command may have changed either of them.
+// A command for the shell: to the terminal under the panels while it has a shell, otherwise the old
+// way (`handed`).
 void Panels::Commands::ran(Panels& panels, const std::string& line) {
+    const std::filesystem::path where = panels.command_folder();
+
+    if (panels.subshell_->here()) panels.subshell_->run(line, where);
+    else handed(panels, line, where);
+}
+
+// A command without the terminal under the panels: written into a script with a pause after it, run
+// in the folder with the terminal handed over (`HandEvent`), as the user menu runs its commands,
+// and followed by reading both panels again, since a command may have changed either of them.
+void Panels::Commands::handed(Panels& panels, const std::string& line, const std::filesystem::path& where) {
     const Lang& said = Lang::instance();
 
-    const std::filesystem::path where = panels.active_->where();
     const std::filesystem::path there = (panels.active_ == panels.left_ ? panels.right_ : panels.left_)->where();
 
     panels.tend(scripted(line + "\n" + paused(said.get("handbook", "pause")))

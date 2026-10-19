@@ -470,8 +470,8 @@
     "tidy": "Bibliothek {} wird durchsucht…",
     "drop": "Einwerfen in {} wird geplant…",
     "recognize": "Erkennen: {}…",
-    "undo": "In {} wird gesucht, was rückgängig zu machen ist…",
-    "redo": "In {} wird gesucht, was zu wiederholen ist…",
+    "undo": "Rückgängigmachen in {} wird geplant…",
+    "redo": "Wiederholen in {} wird geplant…",
     "busy": "Bibliothek {} wird noch durchsucht."
   },
   "copy": {
@@ -927,7 +927,12 @@
     "older": "Früherer Befehl",
     "newer": "Späterer Befehl",
     "named": "Der Name unter dem Cursor in die Befehlszeile",
-    "pathed": "Der Pfad des Bereichs in die Befehlszeile"
+    "pathed": "Der Pfad des Bereichs in die Befehlszeile",
+    "terminal": "Das Terminal auf dem ganzen Bildschirm und zurück",
+    "lend": "Tasten eines laufenden Befehls an die Panels und zurück",
+    "scrollback": "Frühere Ausgabe des Terminals",
+    "shell": "Das Terminal unter den Panels",
+    "shelled": "  Unter den Panels stehen die letzten Zeilen eines Terminals mit einer einzigen Shell, die so lange lebt wie twa: export, Aliase und die eigene Historie der Shell bleiben von Befehl zu Befehl. Enter in der Befehlszeile schickt die Zeile an diese Shell, und die Ausgabe erscheint unter den Panels. Solange der Befehl läuft, gehen die Tasten an ihn, denn er kann etwas fragen; wartet die Shell wieder an ihrer Eingabeaufforderung, kommen sie zu den Panels zurück. Ein Programm, das auf einem eigenen ganzen Bildschirm zeichnet (vim, less, htop), bekommt den ganzen Bildschirm von selbst und gibt ihn zurück, wenn es endet.\n\n  {} zeigt das Terminal auf dem ganzen Bildschirm und zurück, auch während ein Befehl läuft; dort geht jede andere Taste an die Shell, und Shift+PgUp und Shift+PgDn blättern in ihrer Ausgabe zurück. {} gibt die Tasten eines laufenden Befehls an die Panels und gibt sie ihm zurück; ein Klick ins Terminal gibt sie ihm ebenfalls zurück.\n\n  Das aktive Panel und die Shell gehen zusammen: cd in der Shell bewegt das Panel, und ein Panel, das woanders hingeht, nimmt die Shell mit, ohne ein Wort im Terminal; läuft ein Befehl, holt die Shell an ihrer nächsten Eingabeaufforderung auf. Optionen → Panel → Terminal unter den Panels legt fest, ob das Terminal zu sehen ist, wie viele Zeilen es hat (mindestens drei, höchstens der halbe Bildschirm) und ob es mit dem Panel mitgeht. Versteckt lebt die Shell weiter, und {} zeigt sie. Dieselbe Seite legt den Cursor des Terminals fest, seine Form und ob er blinkt; ein Programm im Terminal kann um einen eigenen bitten, und Optionen → Editor legt den Cursor des Editors ebenso fest.\n\n  Die Shell ist die des Systems: $SHELL; unter Windows PowerShell 7, sonst Windows PowerShell, sonst cmd. Eine andere lässt sich in der Einstellungsdatei nennen (terminal.shell); „none“ gibt jedem Befehl den ganzen Bildschirm, bis er endet, wie auf einem System ohne Pseudoterminal. bash, zsh, fish und PowerShell sagen twa ihren Ordner und ihre Eingabeaufforderung, mit einem eigenen Skript von twa, das zuerst Ihre Startdateien liest und keine davon ändert; cmd zeigt das cd, das es bekommt; jede andere Shell funktioniert, geht aber nicht mit dem Panel mit."
   },
   "kind": {
     "movie": "Film",
@@ -963,6 +968,11 @@
     "safe": "Daneben, umbenennen",
     "auto": "Auto: Links, Besitzer",
     "direct": "An Ort und Stelle"
+  },
+  "caret": {
+    "block": "Block",
+    "underline": "Unterstrich",
+    "bar": "Strich"
   },
   "sizes": {
     "long": "Ganz: 1234567",
@@ -1007,6 +1017,10 @@
       "days": {
         "one": "Tag",
         "other": "Tage"
+      },
+      "lines": {
+        "one": "Zeile",
+        "other": "Zeilen"
       }
     },
     "unread": "Diese Tasten sind nicht lesbar: {}",
@@ -1044,12 +1058,24 @@
       "guard": "Tasten ignorieren für",
       "about": "Was die Dateipanels zeigen, in welcher Folge."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminal unter den Panels"
+      },
+      "shown": "Terminal zeigen",
+      "lines": "Höhe",
+      "follow": "Mit dem Panel mitgehen",
+      "cursor": "Cursor",
+      "blink": "Blinkender Cursor"
+    },
     "editor": {
       "title": "Editor",
       "wrap": "Lange Zeilen umbrechen",
       "scrollbar": "Bildlaufleiste zeigen",
       "save": "Dateien speichern",
-      "about": "Wie der Editor umbricht und speichert."
+      "cursor": "Cursor",
+      "blink": "Blinkender Cursor",
+      "about": "Umbruch, Cursor und Speichern im Editor."
     },
     "shortcuts": {
       "title": "Tastenkürzel",
@@ -1093,6 +1119,8 @@
         "path": "Pfad einfügen",
         "older": "Früherer Befehl",
         "newer": "Späterer Befehl",
+        "terminal": "Terminal auf dem ganzen Bildschirm",
+        "lend": "Tasten an das Terminal",
         "about": "Tasten der Panels. Schreibweise: F1."
       },
       "editor": {
@@ -2555,5 +2583,14 @@
     "forgot": "Bibliothek {} vergessen. Neue Bibliothek... in ihrem Ordner bringt sie zurück.",
     "erased": "Bibliothek {} gelöscht.",
     "failed": "Die Bibliothek wurde nicht ganz gelöscht: {}"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "unsupported": "Dieses System hat kein Pseudoterminal: Ein Befehl nimmt den ganzen Bildschirm, bis er endet.",
+    "unstarted": "Die Shell „{}“ ist nicht gestartet: Ein Befehl nimmt den ganzen Bildschirm, bis er endet.",
+    "unknown": "twa kennt die Shell „{}“ nicht: Das Terminal geht nicht mit dem Panel mit.",
+    "ended": "Die Shell ist beendet. Der nächste Befehl startet eine neue.",
+    "busy": "Im Terminal läuft noch ein Befehl; {} zeigt ihn.",
+    "quit": "Im Terminal läuft noch ein Befehl. Beenden bricht ihn ab. Trotzdem beenden?"
   }
 }

@@ -304,6 +304,10 @@ TRIAL("Help: descriptions wrap at words in every language and at every width") {
             for (const talcite::json::Member& member : *whole.object())
                 if (member.name == "help") walked(member.value);
 
+        // A placeholder is filled with a key from the settings, so a word with one in it is not
+        // looked for as it is written.
+        std::erase_if(wanted, [](const std::string& one) { return one.find("{}") != std::string::npos; });
+
         ought(!wanted.empty());
 
         for (const talcite::ui::Size screen : {talcite::ui::Size{80, 24}, talcite::ui::Size{64, 40}, talcite::ui::Size{132, 50}}) {

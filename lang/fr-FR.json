@@ -933,7 +933,12 @@
     "older": "Commande précédente",
     "newer": "Commande suivante",
     "named": "Le nom sous le curseur vers la ligne de commande",
-    "pathed": "Le chemin du panneau vers la ligne de commande"
+    "pathed": "Le chemin du panneau vers la ligne de commande",
+    "terminal": "Le terminal sur tout l’écran et retour",
+    "lend": "Touches d’une commande en cours aux panneaux et retour",
+    "scrollback": "Sortie précédente du terminal",
+    "shell": "Le terminal sous les panneaux",
+    "shelled": "  Sous les panneaux se tiennent les dernières lignes d’un terminal avec un seul shell, qui vit aussi longtemps que twa : export, les alias et l’historique propre du shell restent d’une commande à l’autre. Entrée dans la ligne de commande envoie la ligne à ce shell, et la sortie apparaît sous les panneaux. Tant que la commande tourne, les touches vont à elle, car elle peut demander quelque chose ; quand le shell attend de nouveau à son invite, elles reviennent aux panneaux. Un programme qui dessine sur un écran entier à lui (vim, less, htop) reçoit tout l’écran de lui-même et le rend quand il se termine.\n\n  {} montre le terminal sur tout l’écran et retour, aussi pendant une commande ; là, toute autre touche va au shell, et Maj+PgUp et Maj+PgDn remontent dans sa sortie. {} donne les touches d’une commande en cours aux panneaux et les lui rend ; un clic dans le terminal les lui rend aussi.\n\n  Le panneau actif et le shell marchent ensemble : cd dans le shell déplace le panneau, et un panneau qui va ailleurs emmène le shell sans un mot dans le terminal ; pendant une commande, le shell le rattrape à sa prochaine invite. Options → Panneau → Terminal sous les panneaux règle si le terminal se voit, combien de lignes il a (au moins trois, au plus la moitié de l’écran) et s’il suit le panneau. Caché, le shell vit toujours, et {} le montre. La même page règle le curseur du terminal, sa forme et s’il clignote ; un programme dans le terminal peut demander le sien, et Options → Éditeur règle de même le curseur de l’éditeur.\n\n  Le shell est celui du système : $SHELL ; sous Windows PowerShell 7, sinon Windows PowerShell, sinon cmd. On peut en nommer un autre dans le fichier des réglages (terminal.shell) ; « none » donne à chaque commande tout l’écran jusqu’à sa fin, comme sur un système sans pseudo-terminal. bash, zsh, fish et PowerShell disent à twa leur dossier et leur invite grâce à un script de twa qui lit d’abord vos fichiers de démarrage et n’en change aucun ; cmd montre le cd qu’on lui envoie ; tout autre shell fonctionne, mais ne suit pas le panneau."
   },
   "kind": {
     "movie": "Film",
@@ -969,6 +974,11 @@
     "safe": "À côté, puis renommer",
     "auto": "Auto : liens et droits",
     "direct": "Sur place"
+  },
+  "caret": {
+    "block": "Bloc",
+    "underline": "Souligné",
+    "bar": "Barre"
   },
   "sizes": {
     "long": "Entier : 1234567",
@@ -1017,6 +1027,11 @@
         "one": "jour",
         "many": "jours",
         "other": "jours"
+      },
+      "lines": {
+        "one": "ligne",
+        "many": "lignes",
+        "other": "lignes"
       }
     },
     "unread": "Ces touches sont illisibles : {}",
@@ -1054,12 +1069,24 @@
       "guard": "Ignorent les touches",
       "about": "Ce que montrent les panneaux, et dans quel ordre."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminal sous les panneaux"
+      },
+      "shown": "Afficher le terminal",
+      "lines": "Hauteur",
+      "follow": "Suivre le panneau",
+      "cursor": "Curseur",
+      "blink": "Curseur clignotant"
+    },
     "editor": {
       "title": "Éditeur",
       "wrap": "Lignes longues coupées",
       "scrollbar": "Barre de défilement",
       "save": "Enregistrement",
-      "about": "Comment l'éditeur coupe les lignes et enregistre."
+      "cursor": "Curseur",
+      "blink": "Curseur clignotant",
+      "about": "Coupure des lignes, curseur et enregistrement."
     },
     "shortcuts": {
       "title": "Raccourcis",
@@ -1103,6 +1130,8 @@
         "path": "Insérer le chemin",
         "older": "Commande précédente",
         "newer": "Commande suivante",
+        "terminal": "Terminal sur tout l’écran",
+        "lend": "Touches au terminal",
         "about": "Touches des panneaux. Leur écriture : F1."
       },
       "editor": {
@@ -2593,5 +2622,14 @@
     "forgot": "Bibliothèque {} oubliée. Nouvelle bibliothèque... dans son dossier la ramène.",
     "erased": "Bibliothèque {} supprimée.",
     "failed": "La bibliothèque n'a pas été supprimée en entier : {}"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "unsupported": "Ce système n’a pas de pseudo-terminal : une commande prend tout l’écran jusqu’à sa fin.",
+    "unstarted": "Le shell « {} » n’a pas démarré : une commande prend tout l’écran jusqu’à sa fin.",
+    "unknown": "twa ne connaît pas le shell « {} » : le terminal ne suit pas le panneau.",
+    "ended": "Le shell s’est terminé. La prochaine commande en démarre un nouveau.",
+    "busy": "Une commande tourne encore dans le terminal ; {} la montre.",
+    "quit": "Une commande tourne encore dans le terminal. Quitter l’arrête. Quitter quand même ?"
   }
 }

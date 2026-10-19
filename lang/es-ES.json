@@ -933,7 +933,12 @@
     "older": "Orden anterior",
     "newer": "Orden siguiente",
     "named": "El nombre bajo el cursor a la línea de órdenes",
-    "pathed": "La ruta del panel a la línea de órdenes"
+    "pathed": "La ruta del panel a la línea de órdenes",
+    "terminal": "El terminal en toda la pantalla y de vuelta",
+    "lend": "Teclas de una orden en curso a los paneles y de vuelta",
+    "scrollback": "Salida anterior del terminal",
+    "shell": "El terminal bajo los paneles",
+    "shelled": "  Bajo los paneles están las últimas líneas de un terminal con un único shell, que vive tanto como twa: export, los alias y el historial propio del shell se mantienen de una orden a otra. Enter en la línea de órdenes envía la línea a ese shell, y la salida aparece bajo los paneles. Mientras la orden corre, las teclas van a ella, porque puede preguntar algo; cuando el shell vuelve a esperar en su prompt, regresan a los paneles. Un programa que dibuja en una pantalla completa propia (vim, less, htop) recibe la pantalla entera por sí solo y la devuelve al terminar.\n\n  {} muestra el terminal en toda la pantalla y de vuelta, también mientras corre una orden; allí cualquier otra tecla va al shell, y Shift+PgUp y Shift+PgDn recorren hacia atrás su salida. {} da las teclas de una orden en curso a los paneles y se las devuelve; un clic en el terminal también se las devuelve.\n\n  El panel activo y el shell andan juntos: cd en el shell mueve el panel, y un panel que va a otro sitio se lleva el shell sin una palabra en el terminal; mientras corre una orden, el shell lo alcanza en su próximo prompt. Opciones → Panel → Terminal bajo los paneles decide si el terminal se ve, cuántas líneas tiene (al menos tres, como mucho media pantalla) y si sigue al panel. Oculto, el shell sigue vivo, y {} lo muestra. La misma página fija el cursor del terminal, su forma y si parpadea; un programa en el terminal puede pedir el suyo, y Opciones → Editor fija igual el cursor del editor.\n\n  El shell es el del sistema: $SHELL; en Windows, PowerShell 7, si no Windows PowerShell, si no cmd. Se puede nombrar otro en el archivo de ajustes (terminal.shell); «none» da a cada orden la pantalla entera hasta que termina, como en un sistema sin pseudoterminal. bash, zsh, fish y PowerShell dicen a twa su carpeta y su prompt con un script propio de twa, que primero lee sus archivos de inicio y no cambia ninguno; cmd muestra el cd que recibe; cualquier otro shell funciona, pero no sigue al panel."
   },
   "kind": {
     "movie": "Película",
@@ -969,6 +974,11 @@
     "safe": "Al lado y renombrar",
     "auto": "Auto: enlaces y dueño",
     "direct": "En el sitio"
+  },
+  "caret": {
+    "block": "Bloque",
+    "underline": "Subrayado",
+    "bar": "Barra"
   },
   "sizes": {
     "long": "Entero: 1234567",
@@ -1017,6 +1027,11 @@
         "one": "día",
         "many": "días",
         "other": "días"
+      },
+      "lines": {
+        "one": "línea",
+        "many": "líneas",
+        "other": "líneas"
       }
     },
     "unread": "Estas teclas no se pueden leer: {}",
@@ -1054,12 +1069,24 @@
       "guard": "Ignoran las teclas",
       "about": "Qué muestran los paneles y en qué orden."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminal bajo los paneles"
+      },
+      "shown": "Mostrar el terminal",
+      "lines": "Altura",
+      "follow": "Seguir al panel",
+      "cursor": "Cursor",
+      "blink": "Cursor parpadeante"
+    },
     "editor": {
       "title": "Editor",
       "wrap": "Ajustar líneas largas",
       "scrollbar": "Barra de desplazamiento",
       "save": "Guardar archivos",
-      "about": "Cómo el editor ajusta líneas y guarda archivos."
+      "cursor": "Cursor",
+      "blink": "Cursor parpadeante",
+      "about": "Cómo el editor ajusta, muestra el cursor y guarda."
     },
     "shortcuts": {
       "title": "Atajos",
@@ -1103,6 +1130,8 @@
         "path": "Insertar ruta",
         "older": "Orden anterior",
         "newer": "Orden siguiente",
+        "terminal": "Terminal en toda la pantalla",
+        "lend": "Teclas al terminal",
         "about": "Teclas de los paneles; cómo escribirlas: F1."
       },
       "editor": {
@@ -2593,5 +2622,14 @@
     "forgot": "Biblioteca {} olvidada. Nueva biblioteca... en su carpeta la devuelve.",
     "erased": "Biblioteca {} eliminada.",
     "failed": "La biblioteca no se eliminó entera: {}"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "unsupported": "Este sistema no tiene pseudoterminal: una orden ocupa toda la pantalla hasta que termina.",
+    "unstarted": "El shell «{}» no arrancó: una orden ocupa toda la pantalla hasta que termina.",
+    "unknown": "twa no conoce el shell «{}»: el terminal no sigue al panel.",
+    "ended": "El shell ha terminado. La próxima orden arranca uno nuevo.",
+    "busy": "Todavía corre una orden en el terminal; {} la muestra.",
+    "quit": "Todavía corre una orden en el terminal. Salir la termina. ¿Salir de todos modos?"
   }
 }

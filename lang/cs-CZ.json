@@ -933,7 +933,12 @@
     "older": "Předchozí příkaz",
     "newer": "Další příkaz",
     "named": "Název pod kurzorem do příkazového řádku",
-    "pathed": "Cesta panelu do příkazového řádku"
+    "pathed": "Cesta panelu do příkazového řádku",
+    "terminal": "Terminál přes celou obrazovku a zpět",
+    "lend": "Klávesy běžícího příkazu panelům a zpět",
+    "scrollback": "Dřívější výstup terminálu",
+    "shell": "Terminál pod panely",
+    "shelled": "  Pod panely stojí poslední řádky terminálu s jedním shellem, který žije stejně dlouho jako twa: export, aliasy a vlastní historie shellu zůstávají od příkazu k příkazu. Enter na příkazovém řádku pošle řádek tomuto shellu a výstup se objeví pod panely. Dokud příkaz běží, klávesy jdou jemu, protože se může na něco ptát; když shell znovu čeká u výzvy, vrátí se panelům. Program, který kreslí na vlastní celou obrazovku (vim, less, htop), dostane celou obrazovku sám a vrátí ji, když skončí.\n\n  {} ukáže terminál přes celou obrazovku a zpět, i za běhu příkazu; tam jde každá jiná klávesa shellu a Shift+PgUp a Shift+PgDn listují zpět jeho výstupem. {} dá klávesy běžícího příkazu panelům a vrátí mu je; vrátí mu je i klik do terminálu.\n\n  Aktivní panel a shell chodí spolu: cd v shellu přesune panel a panel, který jde jinam, vezme shell s sebou bez jediného slova v terminálu; za běhu příkazu ho shell dožene u další výzvy. Volby → Panel → Terminál pod panely určují, zda je terminál vidět, kolik má řádků (nejméně tři, nejvýš půl obrazovky) a zda chodí s panelem. Skrytý terminál má shell dál živý a {} ho ukáže. Na téže stránce se nastavuje kurzor terminálu, jeho tvar a zda bliká; program v terminálu si může říct o vlastní a Volby → Editor nastavují stejně kurzor editoru.\n\n  Shell je systémový: $SHELL; ve Windows PowerShell 7, jinak Windows PowerShell, jinak cmd. Jiný lze zadat v souboru nastavení (terminal.shell); „none“ dá každému příkazu celou obrazovku, dokud neskončí, jako v systému bez pseudoterminálu. bash, zsh, fish a PowerShell říkají twa svou složku a výzvu díky vlastnímu skriptu twa, který nejdřív přečte vaše spouštěcí soubory a žádný nezmění; cmd ukáže cd, které dostane; každý jiný shell funguje, ale nechodí s panelem."
   },
   "kind": {
     "movie": "Film",
@@ -969,6 +974,11 @@
     "safe": "Vedle, pak přejmenovat",
     "auto": "Automaticky",
     "direct": "Přímo"
+  },
+  "caret": {
+    "block": "Blok",
+    "underline": "Podtržítko",
+    "bar": "Svislá čára"
   },
   "sizes": {
     "long": "Celé: 1234567",
@@ -1017,6 +1027,11 @@
         "one": "den",
         "few": "dny",
         "other": "dní"
+      },
+      "lines": {
+        "one": "řádek",
+        "few": "řádky",
+        "other": "řádků"
       }
     },
     "unread": "Tyto klávesy nelze přečíst: {}",
@@ -1054,12 +1069,24 @@
       "guard": "Nereagují na klávesy",
       "about": "Co ukazují panely souborů a v jakém pořadí."
     },
+    "terminal": {
+      "pane": {
+        "title": "Terminál pod panely"
+      },
+      "shown": "Ukazovat terminál",
+      "lines": "Výška",
+      "follow": "Chodit s panelem",
+      "cursor": "Kurzor",
+      "blink": "Blikající kurzor"
+    },
     "editor": {
       "title": "Editor",
       "wrap": "Zalamovat dlouhé řádky",
       "scrollbar": "Zobrazit posuvník",
       "save": "Ukládání souborů",
-      "about": "Jak editor zalamuje řádky a ukládá soubory."
+      "cursor": "Kurzor",
+      "blink": "Blikající kurzor",
+      "about": "Jak editor zalamuje, ukazuje kurzor a ukládá."
     },
     "shortcuts": {
       "title": "Zkratky",
@@ -1103,6 +1130,8 @@
         "path": "Vložit cestu",
         "older": "Předchozí příkaz",
         "newer": "Další příkaz",
+        "terminal": "Terminál přes celou obrazovku",
+        "lend": "Klávesy do terminálu",
         "about": "Klávesy panelů. Jak je zapsat, řekne F1."
       },
       "editor": {
@@ -2593,5 +2622,14 @@
     "forgot": "Knihovna {} zapomenuta. Nová knihovna... v její složce ji vrátí.",
     "erased": "Knihovna {} smazána.",
     "failed": "Knihovna nebyla smazána celá: {}"
+  },
+  "terminal": {
+    "title": "Terminál",
+    "unsupported": "Tento systém nemá pseudoterminál: příkaz zabere celou obrazovku, dokud neskončí.",
+    "unstarted": "Shell „{}“ se nespustil: příkaz zabere celou obrazovku, dokud neskončí.",
+    "unknown": "twa nezná shell „{}“: terminál nechodí s panelem.",
+    "ended": "Shell skončil. Další příkaz spustí nový.",
+    "busy": "V terminálu ještě běží příkaz; {} ho ukáže.",
+    "quit": "V terminálu ještě běží příkaz. Ukončení ho zastaví. Přesto skončit?"
   }
 }

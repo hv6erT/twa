@@ -1038,7 +1038,15 @@ TRIAL("Options: a number tells its range in the hint, and the focused label is l
     const std::string bar = "\u2502";
     const std::string right = before.substr(before.find(bar) + bar.size());
 
-    ought(twa::trimmed(right.substr(0, right.rfind("\u2551"))).empty());
+    // The page is longer than the window, so its last column is the scrollbar's: the thumb or the
+    // track, and nothing else.
+    std::string inside = right.substr(0, right.rfind("\u2551"));
+
+    for (const std::string_view glyph : {std::string_view{"\u2588"}, std::string_view{"\u2502"}})
+        for (std::size_t at = inside.find(glyph); at != std::string::npos; at = inside.find(glyph))
+            inside.erase(at, glyph.size());
+
+    ought(twa::trimmed(inside).empty());
 
     auto* field = found<twa::ui::Setting<int>>(*stage.window, [](const twa::ui::Setting<int>& one) {
         return one.road() == std::vector<std::string>{"panel", "guard"};

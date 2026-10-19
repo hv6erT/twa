@@ -133,6 +133,12 @@ public:
 
     void sharing_at(std::filesystem::path runtime, std::optional<talcite::Command> daemon);
 
+    void start_shell();
+
+    [[nodiscard]] talcite::Promise<void> parted();
+
+    [[nodiscard]] std::filesystem::path command_folder() const;
+
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;
 
@@ -161,6 +167,8 @@ private:
     class Postroom;
 
     class Scales;
+
+    class Subshell;
 
     struct Menus;
 
@@ -438,6 +446,7 @@ private:
     std::shared_ptr<Mailroom> mailroom_;
     std::shared_ptr<Shareroom> shareroom_;
     std::shared_ptr<Postroom> postroom_;
+    std::shared_ptr<Subshell> subshell_;
 
     std::shared_ptr<Restocks> restocks_ = std::make_shared<Restocks>();
 };

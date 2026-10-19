@@ -61,7 +61,7 @@ struct Mixed {
     Acted acted;
 };
 
-constexpr std::array<Mixed, 29> panel{{{"Tab", {{}, "other"}},
+constexpr std::array<Mixed, 32> panel{{{"Tab", {{}, "other"}},
                                        {"Enter", {{}, "enter"}},
                                        {nullptr, {{Act::mark}, "mark"}},
                                        {"Shift+↑ ↓ PgUp PgDn", {{}, "range"}},
@@ -89,7 +89,10 @@ constexpr std::array<Mixed, 29> panel{{{"Tab", {{}, "other"}},
                                        {nullptr, {{Act::tidy}, "tidy"}},
                                        {nullptr, {{Act::undo}, "undo"}},
                                        {nullptr, {{Act::redo}, "redo"}},
-                                       {nullptr, {{Act::destination}, "destination"}}}};
+                                       {nullptr, {{Act::destination}, "destination"}},
+                                       {nullptr, {{Act::terminal}, "terminal"}},
+                                       {nullptr, {{Act::lend}, "lend"}},
+                                       {"Shift+PgUp PgDn", {{}, "scrollback"}}}};
 
 constexpr std::array<Said, 4> menus{{{"← →", "sides"}, {"↓", "drop"}, {"a-z", "letter"}, {"Esc", "close"}}};
 
@@ -439,6 +442,19 @@ Text help_text(int wide, const Shortcuts& shortcuts) {
     // The options chapter ends with how keys are written on the Shortcuts page, which the page
     // itself only points to: a paragraph of rules above the fields would push them down at once.
     paragraphs(made, said.get("help", "keyed"), wide);
+    made += '\n';
+
+    // The chapter "The terminal under the panels": the one shell, the keys of a running command,
+    // the whole screen, the walk with the panel and the choice of the shell; from the translation,
+    // with the keys from the settings.
+    text.chapters.emplace_back("terminal", lines_in(made));
+
+    paragraphs(made, said.get("help", "shell"), wide);
+    made += '\n';
+    paragraphs(made,
+               filled(said.get("help", "shelled"),
+                      {shortcuts.shown(Act::terminal), shortcuts.shown(Act::lend), shortcuts.shown(Act::terminal)}),
+               wide);
     made += '\n';
 
     // The Libraries chapter: what a library is and where it lives, founding one and the choices of

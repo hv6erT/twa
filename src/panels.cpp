@@ -68,6 +68,7 @@
 #include "postroom.hpp"
 #include "shareroom.hpp"
 #include "stocks.hpp"
+#include "subshell.hpp"
 
 namespace twa::ui {
 
@@ -127,6 +128,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     postroom_ = std::make_shared<Postroom>(*this);
     queue_ = std::make_shared<Queue>(*this);
     lookouts_ = std::make_shared<Lookouts>();
+    subshell_ = std::make_shared<Subshell>(*this);
 
     // Two panels side by side: the left one in a box that wants half, the right one in a box with
     // no wish, which takes the rest; `Row` asks its children in turn about what is left. The split
@@ -180,7 +182,10 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     strip->children().add(hint_);
     strip->children().add(tray);
 
+    // The terminal stands between the panels and the hint line, in as many rows as the settings
+    // give it (`Dock`); none until its shell starts (`start_shell`).
     column->children().add(split);
+    column->children().add(subshell_->dock());
     column->children().add(strip);
     column->children().add(line);
 
@@ -247,6 +252,8 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
                 active_ = kept;
 
                 retell();
+
+                subshell_->followed();
             }
 
             Menus::governed(*this);
@@ -318,8 +325,12 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 //
 // While file operations run, quitting asks first, because it would cut a copy in half: Yes stops
 // the queue (talcite removes the half-copied file) and then quits, No leaves everything running.
+// A command still running in the terminal under the panels asks the same way: quitting hangs its
+// shell up, and the command with it.
 void Panels::quit() {
-    if (!queue_->busy()) {
+    const bool copying = queue_->busy();
+
+    if (!copying && !subshell_->busy()) {
         QuitEvent what;
 
         (void)trigger(what);
@@ -329,8 +340,10 @@ void Panels::quit() {
 
     const Lang& said = Lang::instance();
 
-    const auto asked = std::make_shared<Question>(said.get("halt", "title"), said.get("halt", "quit"), true,
-                                                  std::vector<const char*>{"yes", "no"});
+    const auto asked = copying ? std::make_shared<Question>(said.get("halt", "title"), said.get("halt", "quit"), true,
+                                                            std::vector<const char*>{"yes", "no"})
+                               : std::make_shared<Question>(said.get("terminal", "title"), said.get("terminal", "quit"), true,
+                                                            std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = asked;
 
     asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
@@ -338,7 +351,7 @@ void Panels::quit() {
 
         if (!one || !one->changed() || one->value() != "yes") return false;
 
-        queue_->halt();
+        if (queue_->busy()) queue_->halt();
 
         QuitEvent what;
 
@@ -348,6 +361,23 @@ void Panels::quit() {
     }));
 
     modals_->open(asked);
+}
+
+// Starts the shell of the terminal under the panels, in the active panel's folder, or at home on
+// This computer. `Program` calls it once the panels stand where they start; until then, and without
+// it, commands take the whole screen.
+void Panels::start_shell() { subshell_->open(active_->computer() ? std::filesystem::path{} : active_->where()); }
+
+// Before the program ends: the terminal's shell is hung up and its startup files are removed, on
+// the pool.
+talcite::Promise<void> Panels::parted() { return subshell_->parted(); }
+
+// The folder a command from the command line runs in: the shell's own when it does not follow the
+// panel, the active panel's otherwise; empty on This computer and when the shell has not told it.
+std::filesystem::path Panels::command_folder() const {
+    if (const std::optional<std::filesystem::path> own = subshell_->folder()) return *own;
+
+    return active_->computer() ? std::filesystem::path{} : active_->where();
 }
 
 // Opens a window that comes by itself, not as the answer to a key: a question from the queue in the
@@ -434,6 +464,8 @@ bool Panels::withholding() const {
 // before the moment ends.
 talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const auto now = std::chrono::steady_clock::now();
+
+    subshell_->framed();
 
     lifted(now);
 
@@ -903,6 +935,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 placed();
 
                 listen(side);
+
+                if (one == active_) subshell_->followed();
 
                 mailroom_->looked(where, arrived ? Mailroom::Why::arrival : Mailroom::Why::refresh);
             })
@@ -1710,6 +1744,9 @@ void Panels::open_options(std::string section) {
         shareroom_->autostart(now.get<bool>("share", "autostart"));
         shareroom_->sieved(share::sieve_of(now));
 
+        subshell_->followed();
+        subshell_->tuned();
+
         if (reordered) placed();
 
         if (const std::optional<std::string>& id = kept->stocked(); id.has_value()) restock(*id);
@@ -1900,6 +1937,8 @@ bool Panels::reachable(Act act) const {
         case Act::move:
         case Act::mkdir:
         case Act::erase: return !active_->computer();
+        case Act::terminal:
+        case Act::lend: return subshell_->here();
         default: return true;
     }
 }
@@ -2069,6 +2108,12 @@ void Panels::shown(const std::string& text) {
 bool Panels::foresee(talcite::ui::KeyEvent& what) {
     // A window that came by itself does not listen yet (`unbidden`).
     if (withheld()) return true;
+
+    // While the terminal has the keys they are its program's, but for the few that take them back
+    // (`Subshell::foreseen`).
+    if (subshell_->foreseen(what)) return true;
+
+    if (subshell_->holds()) return false;
 
     if (prefixed_) {
         prefixed_ = false;
