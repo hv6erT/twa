@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -49,6 +50,8 @@ public:
     virtual void withdrawn(const std::filesystem::path& one) = 0;
 
     virtual void released() = 0;
+
+    [[nodiscard]] virtual std::filesystem::path library() const = 0;
 };
 
 class Panels::Batch : public Panels::Job, public std::enable_shared_from_this<Panels::Batch> {
@@ -72,6 +75,8 @@ public:
     void withdrawn(const std::filesystem::path& one) override;
 
     void released() override;
+
+    [[nodiscard]] std::filesystem::path library() const override { return {}; }
 
 private:
     enum class Told : std::uint8_t { ask, always, never };
@@ -143,6 +148,10 @@ private:
 
 struct Meter {
     std::optional<Operation> doing;
+    std::shared_ptr<const shelf::Tally> tally;
+    std::shared_ptr<const std::atomic<bool>> prepared;
+    const char* word = nullptr;
+    const char* preparing = nullptr;
     std::optional<talcite::Promise<void>> now;
     bool inner = false;
     std::size_t at = 0;
@@ -150,6 +159,10 @@ struct Meter {
     std::vector<Weight> sums;
     std::size_t waiting = 0;
     std::chrono::steady_clock::time_point since;
+
+    [[nodiscard]] bool running() const { return doing.has_value() || tally != nullptr; }
+
+    void cleared();
 };
 
 class Panels::Queue {
@@ -169,6 +182,8 @@ public:
     [[nodiscard]] bool busy() const { return running_ != nullptr; }
 
     [[nodiscard]] std::size_t waiting() const { return waiting_.size(); }
+
+    [[nodiscard]] bool holds(const std::filesystem::path& where) const;
 
     [[nodiscard]] const std::shared_ptr<Meter>& meter() const { return meter_; }
 

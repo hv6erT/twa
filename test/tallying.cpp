@@ -25,13 +25,13 @@ std::shared_ptr<twa::shelf::Tally> counted(std::size_t done, std::size_t whole) 
     return made;
 }
 
-// The caption "Dropping in..." with its bar, drawn `wide` cells wide.
+// The caption "Syncing 2 of 4..." with its bar, drawn `wide` cells wide.
 talcite::View drawn(int wide) {
     const auto tally = counted(2, 4);
 
     talcite::ui::Root top;
 
-    top.children().add(std::make_shared<twa::ui::CaptionedBar>(std::make_shared<twa::ui::Counted>(tally, "carrying", nullptr, std::string{}, "drop"), tally));
+    top.children().add(std::make_shared<twa::ui::CaptionedBar>(std::make_shared<twa::ui::Counted>(tally, "carrying", nullptr, std::string{}, "mail"), tally));
 
     return top.render({{0, 0}, {wide, 3}});
 }
@@ -56,14 +56,14 @@ TRIAL("Progress: the caption stands beside the bar when the room holds both, abo
 
     // The dots pulse with the clock, but always take three cells: the bar starts after them and a
     // cell.
-    ought(read(wide, 0).starts_with("Dropping in."));
-    same(read(wide, 0).substr(14, 2), std::string{" ["});
+    ought(read(wide, 0).starts_with("Syncing 2 of 4."));
+    same(read(wide, 0).substr(17, 2), std::string{" ["});
     ought(read(wide, 0).find('%') != std::string::npos);
     same(read(wide, 1), std::string{});
 
     const talcite::View narrow = drawn(40);
 
-    ought(read(narrow, 0).starts_with("Dropping in."));
+    ought(read(narrow, 0).starts_with("Syncing 2 of 4."));
     ought(read(narrow, 0).find('%') == std::string::npos);
     ought(read(narrow, 1).starts_with("["));
     ought(read(narrow, 1).ends_with("%"));

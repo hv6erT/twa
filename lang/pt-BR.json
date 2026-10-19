@@ -457,6 +457,13 @@
     "copy": "Copiando {}/{}",
     "move": "Movendo {}/{}",
     "erase": "Excluindo {}/{}",
+    "tidy": "Organizando {}/{}",
+    "drop": "Enviando {}/{}",
+    "undo": "Desfazendo {}/{}",
+    "redo": "Refazendo {}/{}",
+    "readying": "Descrições {}/{}",
+    "covering": "Capas {}/{}",
+    "return": "Voltando: entrada {} de {}",
     "bytes": "{} de {}",
     "waiting": "+{} na fila",
     "cancel": "Cancelar"
@@ -1422,7 +1429,6 @@
     "described": "{} · reconhecido por {}",
     "clash": "Destino ocupado: {}",
     "stranger": "Não reconhecido — fica onde está",
-    "carrying": "Organizando...",
     "done": {
       "one": "Organizado: {} de {} item.",
       "many": "Organizados: {} de {} de itens.",
@@ -1472,8 +1478,6 @@
       "saved": "Relatório salvo: {}",
       "failed": "Não foi possível salvar o relatório: {}"
     },
-    "readying": "Baixando descrições e pôsteres {} de {}...",
-    "covering": "Baixando descrições e capas {} de {}...",
     "undescribed": "NFO sem detalhes da fonte: {} — feitos com os resultados da busca.",
     "unpostered": "Pôsteres que não vieram ou não são imagens: {}.",
     "uncovered": "Capas que não vieram ou não são imagens: {}.",
@@ -1591,7 +1595,6 @@
       "key": "D"
     },
     "went": "Volta para: {}",
-    "carrying": "Desfazendo...",
     "done": {
       "one": "Desfeito: {} de {} item.",
       "many": "Desfeitos: {} de {} de itens.",
@@ -1615,7 +1618,6 @@
       "key": "R"
     },
     "went": "Vai de novo para: {}",
-    "carrying": "Refazendo...",
     "done": {
       "one": "Refeito: {} de {} item.",
       "many": "Refeitos: {} de {} de itens.",
@@ -1785,7 +1787,6 @@
       "key": "F"
     },
     "asked": "Voltar ao estado depois da entrada {}? Entradas a desfazer: {}.",
-    "returning": "Desfazendo a entrada {} de {}...",
     "stopped": "Parado na entrada {}: conflito em {}.",
     "altered": "Parado na entrada {}: arquivo {} alterado desde então.",
     "returned": "De volta ao estado depois da entrada {}.",
@@ -2015,7 +2016,6 @@
       "text": "Enviar: {}",
       "key": "E"
     },
-    "carrying": "Enviando...",
     "done": {
       "one": "Enviado: {} de {} item.",
       "many": "Enviados: {} de {} de itens.",

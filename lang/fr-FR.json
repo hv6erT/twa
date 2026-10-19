@@ -457,6 +457,13 @@
     "copy": "Copie {}/{}",
     "move": "Déplacement {}/{}",
     "erase": "Suppression {}/{}",
+    "tidy": "Rangement {}/{}",
+    "drop": "Dépôt {}/{}",
+    "undo": "Annulation {}/{}",
+    "redo": "Rétablissement {}/{}",
+    "readying": "Descriptions {}/{}",
+    "covering": "Pochettes {}/{}",
+    "return": "Retour : entrée {} sur {}",
     "bytes": "{} sur {}",
     "waiting": "+{} en attente",
     "cancel": "Annuler"
@@ -1422,7 +1429,6 @@
     "described": "{} · reconnu d'après {}",
     "clash": "Cible occupée : {}",
     "stranger": "Non reconnu — reste où il est",
-    "carrying": "Rangement...",
     "done": {
       "one": "Rangé : {} sur {} élément.",
       "many": "Rangés : {} sur {} d’éléments.",
@@ -1472,8 +1478,6 @@
       "saved": "Rapport enregistré : {}",
       "failed": "Impossible d'enregistrer le rapport : {}"
     },
-    "readying": "Récupération des descriptions et des affiches {} sur {}...",
-    "covering": "Récupération des descriptions et des pochettes {} sur {}...",
     "undescribed": "NFO sans détails de la source : {} — faits à partir des résultats de recherche.",
     "unpostered": "Affiches non reçues ou qui ne sont pas des images : {}.",
     "uncovered": "Pochettes non reçues ou qui ne sont pas des images : {}.",
@@ -1591,7 +1595,6 @@
       "key": "A"
     },
     "went": "Revient à : {}",
-    "carrying": "Annulation...",
     "done": {
       "one": "Annulé : {} sur {} élément.",
       "many": "Annulés : {} sur {} d’éléments.",
@@ -1615,7 +1618,6 @@
       "key": "R"
     },
     "went": "Va de nouveau à : {}",
-    "carrying": "Rétablissement...",
     "done": {
       "one": "Rétabli : {} sur {} élément.",
       "many": "Rétablis : {} sur {} d’éléments.",
@@ -1785,7 +1787,6 @@
       "key": "F"
     },
     "asked": "Revenir à l'état après l'entrée {} ? Entrées à annuler : {}.",
-    "returning": "Annulation de l'entrée {} sur {}...",
     "stopped": "Arrêté à l'entrée {} : conflit à {}.",
     "altered": "Arrêté à l'entrée {} : fichier {} modifié depuis.",
     "returned": "Revenu à l'état après l'entrée {}.",
@@ -2015,7 +2016,6 @@
       "text": "Déposer : {}",
       "key": "D"
     },
-    "carrying": "Dépôt...",
     "done": {
       "one": "Déposé : {} sur {} élément.",
       "many": "Déposés : {} sur {} d’éléments.",

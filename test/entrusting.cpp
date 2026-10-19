@@ -574,18 +574,23 @@ TRIAL("Certain items alone: the library window shows and changes the exception a
     ought(!asking_one.value().trusted);
 }
 
-// An aborted execution without the plan does not say how many wait: certain items that did not
-// make it wait too, and the number would speak only of the rest. The abort comes right after the
-// start, as in the trial of aborting the plan window.
-TRIAL("Certain items alone: Abort leaves neither the sentence about the rest nor Show") {
+// An execution without the plan cut short does not say how many wait: certain items that did not
+// make it wait too, and the number would speak only of the rest. Cancel comes right after the
+// start, while the run stands in the hint line; thirty more certain items keep it there long
+// enough.
+TRIAL("Certain items alone: Cancel leaves neither the sentence about the rest nor Show") {
     talcite::Loop loop;
 
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
     settings.set("shelf", "tidy", std::string{"certain"});
 
     const stdfs::path root = shelved("twa-pewne-przerwij", std::nullopt, true);
     const auto source = solaris();
+
+    for (int at = 0; at < 30; ++at)
+        approved_film(root, "film" + std::to_string(at), "Film " + std::to_string(at), std::to_string(5000 + at));
 
     twa::ui::Panels one{settings, xml(), sourced(source)};
 
@@ -596,11 +601,10 @@ TRIAL("Certain items alone: Abort leaves neither the sentence about the rest nor
     (void)one.render({{0, 0}, {140, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] {
-        return one.modals()->current() != nullptr && button(*one.modals()->current(), "Abort") != nullptr &&
-               anywhere(one.render({{0, 0}, {140, 30}}), "Tidying up");
-    }));
-    ought(pressed(one, U'A'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Tidying up"); }));
+    ought(one.modals()->current() == nullptr);
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
     ought(told(loop, one, "Stopped after"));
 
     const talcite::View seen = one.render({{0, 0}, {140, 30}});

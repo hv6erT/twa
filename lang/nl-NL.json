@@ -454,6 +454,13 @@
     "copy": "Kopiëren {}/{}",
     "move": "Verplaatsen {}/{}",
     "erase": "Verwijderen {}/{}",
+    "tidy": "Opruimen {}/{}",
+    "drop": "Toevoegen {}/{}",
+    "undo": "Ongedaan maken {}/{}",
+    "redo": "Opnieuw doen {}/{}",
+    "readying": "Beschrijvingen {}/{}",
+    "covering": "Hoesjes {}/{}",
+    "return": "Terug: item {} van {}",
     "bytes": "{} van {}",
     "waiting": "+{} wachtend",
     "cancel": "Annuleren"
@@ -1408,7 +1415,6 @@
     "described": "{} · herkend aan {}",
     "clash": "Doel bezet: {}",
     "stranger": "Niet herkend — blijft waar het is",
-    "carrying": "Opruimen...",
     "done": {
       "one": "{} van {} item opgeruimd.",
       "other": "{} van {} items opgeruimd."
@@ -1456,8 +1462,6 @@
       "saved": "Rapport opgeslagen: {}",
       "failed": "Rapport kan niet worden opgeslagen: {}"
     },
-    "readying": "Beschrijvingen en posters ophalen: {} van {}...",
-    "covering": "Beschrijvingen en hoezen ophalen: {} van {}...",
     "undescribed": "NFO zonder brongegevens: {} — gemaakt uit de zoekresultaten.",
     "unpostered": "Posters die niet kwamen of geen afbeelding zijn: {}.",
     "uncovered": "Hoezen die niet kwamen of geen afbeelding zijn: {}.",
@@ -1571,7 +1575,6 @@
       "key": "O"
     },
     "went": "Gaat terug naar: {}",
-    "carrying": "Ongedaan maken...",
     "done": {
       "one": "{} van {} item ongedaan gemaakt.",
       "other": "{} van {} items ongedaan gemaakt."
@@ -1594,7 +1597,6 @@
       "key": "O"
     },
     "went": "Gaat opnieuw naar: {}",
-    "carrying": "Opnieuw uitvoeren...",
     "done": {
       "one": "{} van {} item opnieuw uitgevoerd.",
       "other": "{} van {} items opnieuw uitgevoerd."
@@ -1760,7 +1762,6 @@
       "key": "S"
     },
     "asked": "Terug naar de toestand na stap {}? Ongedaan te maken stappen: {}.",
-    "returning": "Stap {} van {} ongedaan maken...",
     "stopped": "Gestopt bij stap {}: een conflict bij {}.",
     "altered": "Gestopt bij stap {}: bestand {} sindsdien gewijzigd.",
     "returned": "Terug in de toestand na stap {}.",
@@ -1986,7 +1987,6 @@
       "text": "Toevoegen: {}",
       "key": "T"
     },
-    "carrying": "Toevoegen...",
     "done": {
       "one": "{} van {} item toegevoegd.",
       "other": "{} van {} items toegevoegd."

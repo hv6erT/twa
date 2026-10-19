@@ -1216,9 +1216,9 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
     settings.reset("metadata", "pictures");
 }
 
-// Abort in the execution window before the descriptions have come: nothing moves, and the message
-// talks about the abort, not about NFO without details, because none was made.
-TRIAL("Tidy up: Abort during descriptions carries out nothing") {
+// Cancel beside the bar of the run before the descriptions have come: nothing moves, and the
+// result talks about the stop, not about NFO without details, because none was made.
+TRIAL("Tidy up: Cancel during descriptions carries out nothing") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -1242,10 +1242,11 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
     ought(approved_here(loop, one));
     ought(pressed(one, U'o'));
     ought(awaited(loop, [&one, &source] {
-        return source->parked() == 1 && anywhere(one.render({{0, 0}, {140, 30}}), "Fetching descriptions and posters");
+        return source->parked() == 1 && anywhere(one.render({{0, 0}, {140, 30}}), "Descriptions 1/1");
     }));
 
-    ought(pressed(one, U'A'));
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
 
     source->released();
 
@@ -1267,11 +1268,11 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
     one.modals()->close();
 }
 
-// Carrying out stays in the plan window: the bar of the run stands under the content, right above
-// Abort with an empty row between them, Abort is the only button, and the keys of the list choose
-// nothing meanwhile. The result comes in the bar's place, with Undo entry and Close, and Close ends
-// the window.
-TRIAL("Tidy up: the run and its result stay in the plan window") {
+// Carry out closes the plan window, and the run waits its turn in the queue: its word and count
+// stand in the hint line with Cancel beside the bar, the panels take keys meanwhile, and the
+// library takes no second plan. The result comes in the same plan window, opened again: the list,
+// the sentences of the result under it, Undo entry and Close, and Close ends the window.
+TRIAL("Tidy up: the run goes in the background, and its result comes in the plan window") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 0);
@@ -1298,46 +1299,25 @@ TRIAL("Tidy up: the run and its result stay in the plan window") {
     ought(window != nullptr);
     ought(approved_here(loop, one));
     ought(pressed(one, U'o'));
+    ought(one.modals()->current() == nullptr);
     ought(awaited(loop, [&one, &source] {
-        return source->parked() == 1 && anywhere(one.render({{0, 0}, {140, 30}}), "Fetching descriptions and posters");
+        return source->parked() == 1 && anywhere(one.render({{0, 0}, {140, 30}}), "Descriptions 1/1");
     }));
 
-    ought(one.modals()->current() == window);
-    ought(button(*one.modals()->current(), "Abort") != nullptr);
-    ought(button(*one.modals()->current(), "Cancel") == nullptr);
-    ought(!anywhere(one.render({{0, 0}, {140, 30}}), "Carry out"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "[Cancel]"));
 
-    // The bar under the line of keys and the pane, an empty row, then Abort.
-    {
-        const talcite::View seen = one.render({{0, 0}, {140, 30}});
-        const int bar = line_where(seen, "Fetching descriptions and posters");
-        const int abort = line_where(seen, "[ Abort ]");
-        const int listed = line_where(seen, "heat.mkv  ");
+    one.left()->table()->which(0);
 
-        ought(bar > listed && listed > 0);
-        same(abort, bar + 2);
-        ought(blank_inside(seen, bar + 1));
-    }
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(one.left()->table()->which() == std::optional<std::size_t>{1});
 
-    // Space, Enter and the arrows change nothing on the screen while it runs. The row of the bar is
-    // left out: its dots pulse with the clock, also between two frames of a slow run.
-    const auto text = [&one] {
-        const talcite::View seen = one.render({{0, 0}, {140, 30}});
-        std::string made;
-
-        for (int y = 0; y < seen.size().high; ++y)
-            if (const std::string row = read(seen, y); row.find("Fetching descriptions") == std::string::npos) made += row + "\n";
-
-        return made;
-    };
-
-    const std::string before = text();
-
-    (void)pressed(one, U' ');
-    (void)pressed(one, talcite::ui::Code::down);
-    (void)pressed(one, talcite::ui::Code::enter);
-
-    same(text(), before);
+    // A library with a plan under way takes no second one: a plan counted now would be stale once
+    // the first one has run. Tidy up and Undo say so in the hint line, and nothing opens.
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "twa-l7-ekran-wynik is being tidied up already."));
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "twa-l7-ekran-wynik is being tidied up already."));
+    ought(one.modals()->current() == nullptr);
 
     source->released();
 
@@ -1347,8 +1327,8 @@ TRIAL("Tidy up: the run and its result stay in the plan window") {
 
     ought(one.modals()->current() == window);
     ought(anywhere(shown, "Gorączka"));
-    ought(!anywhere(shown, "Fetching descriptions and posters"));
-    ought(button(*one.modals()->current(), "Abort") == nullptr);
+    ought(!anywhere(shown, "Descriptions 1/1"));
+    ought(button(*one.modals()->current(), "Carry out") == nullptr);
     ought(button(*one.modals()->current(), "Undo entry") != nullptr);
     ought(button(*one.modals()->current(), "Close") != nullptr);
     const int closing = line_where(shown, "[< Close >]");

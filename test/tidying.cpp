@@ -546,17 +546,13 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    // Plus approves the whole section.
+    // Plus approves the whole section. Carry out closes the window, and the run starts in the queue
+    // at once; Cancel from the keyboard stops it before its first item.
     ought(approved_by(loop, one, U'+'));
     ought(pressed(one, U'o'));
-
-    // Execution starts after the choices are saved to the match cache, so the plan window shows
-    // its bar and Abort a moment later.
-    ought(awaited(loop, [&one] {
-        return one.modals()->current() != nullptr && button(*one.modals()->current(), "Abort") != nullptr;
-    }));
-
-    ought(pressed(one, U'A'));
+    ought(one.modals()->current() == nullptr);
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
 
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Stopped after"); }));
     ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
@@ -1820,9 +1816,10 @@ TRIAL("History: returning without asking, a refusal, and an entry that is alread
     one.modals()->close();
 }
 
-// Abort right after Yes stops the return before the first entry: nothing is undone, no empty entry
-// is added to the history, and the message says how many entries were done.
-TRIAL("History: aborting stops the return") {
+// Cancel right after Yes stops the return before the first entry: nothing is undone, no empty entry
+// is added to the history, and the message says how many entries were done. The return runs in the
+// queue, with the entry it undoes in the hint line.
+TRIAL("History: Cancel stops the return") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1849,7 +1846,9 @@ TRIAL("History: aborting stops the return") {
     ought(pressed(one, U'R'));
     ought(said_in(loop, one, "Return to the state after entry 1? Entries to undo: 1."));
     ought(pressed(one, U'Y'));
-    ought(pressed(one, U'A'));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Returning: entry 1 of 1"));
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
     ought(said_in(loop, one, "Stopped after 0 of 1 entry."));
     ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
     same(history.entries().get().size(), std::size_t{3});

@@ -48,7 +48,6 @@
 #include "planrows.hpp"
 #include "review.hpp"
 #include "reviewrows.hpp"
-#include "tallies.hpp"
 #include "text.hpp"
 
 // The plan window: what tidying up, a drop, an undo or a redo would do, item by item, and the
@@ -76,8 +75,8 @@
 // Every change of what an item follows is computed on the pool (`shelf::drawn`), one computation at
 // a time; the review knows which result is the one awaited. Carry out waits for it.
 //
-// `chosen()` gives the plan to carry out; a window that stays open (`stays`) announces it
-// (`ChosenEvent`) and shows the run's bar (`running`) and its result (`finished`).
+// `chosen()` gives the plan to carry out; Carry out announces it (`ChosenEvent`) and closes the
+// window. Whoever runs the plan may open the same window again with the result (`finished`).
 namespace twa::ui {
 
 namespace {
@@ -91,9 +90,8 @@ constexpr int plan_least = 8;
 // The rows of the pane under the list.
 constexpr int pane_rows = 4;
 
-// What the window is doing: letting the person choose, carrying out the choice, or telling how it
-// went.
-enum class Phase : std::uint8_t { choosing, running, finished };
+// What the window is doing: letting the person choose, or telling how the run of the choice went.
+enum class Phase : std::uint8_t { choosing, finished };
 
 // What an offer of the decision window does.
 enum class Offered : std::uint8_t { describe, guessed, leave, bring, again, revoke };
@@ -183,14 +181,12 @@ struct ReviewDialog::Held {
     // The row the cursor stood on, to tell which way it went onto a heading.
     std::optional<std::size_t> last;
 
-    // Whether the tidy section shows its items, whether the window stays open for the run, and
-    // whether the person did anything the window would lose.
+    // Whether the tidy section shows its items, and whether the person did anything the window
+    // would lose.
     bool shown = false;
-    bool staying = false;
     bool touched = false;
 
     Phase phase = Phase::choosing;
-    std::shared_ptr<shelf::Tally> tally;
 
     std::shared_ptr<talcite::ui::Table> table;
     std::vector<std::shared_ptr<talcite::ui::Span>> pane;
@@ -1664,7 +1660,9 @@ struct ReviewDialog::Held {
     }
 
     // The keys of the list. Outside the choosing the list only shows: the arrows walk, fold and
-    // unfold, nothing is ticked or decided; the letters of the buttons still reach them.
+    // unfold, nothing is ticked or decided, and Enter closes the window, as Close does, since the
+    // window opened again with its result gives the focus to the list; the letters of the buttons
+    // still reach them.
     bool keyed_in(const talcite::ui::KeyEvent& what) {
         const char32_t letter = what.key().letter();
         const talcite::ui::Code code = what.key().code();
@@ -1701,7 +1699,15 @@ struct ReviewDialog::Held {
 
         if (!ours) return false;
 
-        if (phase != Phase::choosing) return true;
+        if (phase != Phase::choosing) {
+            if (code == talcite::ui::Code::enter) {
+                const auto held = owner.shared_from_this();
+
+                owner.close();
+            }
+
+            return true;
+        }
 
         if (letter == U'+' || letter == U'-') {
             all_of(letter == U'+');
@@ -1788,8 +1794,8 @@ struct ReviewDialog::Held {
     }
 
     // Carry out: the plan of what is ticked, once the plan shows everything decided; the asking
-    // stops first, since nothing it brings could change what goes. A window that stays announces the
-    // choice and waits for the run; any other closes.
+    // stops first, since nothing it brings could change what goes. The window announces the choice
+    // and closes; the run waits its turn elsewhere.
     void carried() {
         waiting = false;
 
@@ -1797,51 +1803,13 @@ struct ReviewDialog::Held {
 
         chosen = review.chosen(settings.get<bool>("metadata", "pictures"), search);
 
-        if (!staying) {
-            const auto held = owner.shared_from_this();
-
-            owner.close();
-
-            return;
-        }
-
-        phase = Phase::running;
-        counted();
+        const auto held = owner.shared_from_this();
 
         ChosenEvent what;
 
         (void)owner.trigger(what);
-    }
 
-    // The bar of a phase under the window's content, right above the buttons: the counts of the
-    // tally under the `Lang` key (`after` once `over` is set), and the bar itself, beside it when
-    // the room holds both (`CaptionedBar`).
-    void barred(const char* key, std::shared_ptr<const std::atomic<bool>> over, std::string after) {
-        banner->children().clear();
-        banner->children().add(std::make_shared<CaptionedBar>(std::make_shared<Counted>(tally, key, std::move(over), std::move(after)), tally));
-    }
-
-    // Abort as the only button while the plan is carried out: the run stops after what is under way.
-    void aborting() {
-        const Lang& said = Lang::instance();
-
-        owner.buttons().clear();
-        button_hooks.clear();
-        carry.reset();
-        asker.reset();
-        keyed.reset();
-
-        const auto halt = owner.buttons().add(said.get("dialog", "abort", "text"));
-
-        lettered(*halt, said.get("dialog", "abort", "key"));
-
-        button_hooks.push_back(halt->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-            if (tally) tally->halt();
-
-            return true;
-        }));
-
-        if (owner.root() != nullptr) table->focus();
+        owner.close();
     }
 
     // The buttons of the choosing: carry out, the asking (Abort or Ask again), the report and
@@ -2061,18 +2029,11 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
         return true;
     }));
 
-    // Esc: while the plan is carried out it is Abort, as in the windows with a bar; otherwise it
-    // closes the window, asking first when something done in it would be lost.
+    // Esc closes the window, asking first when something done in it would be lost.
     keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
         Held& self = *kept_;
-
-        if (self.phase == Phase::running) {
-            if (self.tally) self.tally->halt();
-
-            return true;
-        }
 
         if (self.phase == Phase::choosing) {
             self.closing();
@@ -2109,31 +2070,12 @@ const shelf::Plan& ReviewDialog::plan() const { return kept_->review.plan(); }
 // Whether the sources are being asked just now.
 bool ReviewDialog::asking() const { return kept_->busy_asking(); }
 
-// The window stays open after Carry out: it announces the choice (`ChosenEvent`) and waits for the
-// run to show its progress (`running`) and its result (`finished`).
-void ReviewDialog::stays() { kept_->staying = true; }
-
-// The choice is being carried out: the bar of the run under the content, above Abort (descriptions
-// and posters first when `over` is not yet set).
-void ReviewDialog::running(std::shared_ptr<shelf::Tally> tally, std::shared_ptr<const std::atomic<bool>> over) {
-    Held& mine = *kept_;
-    const bool covered = mine.review.plan().library.realm == shelf::Realm::music;
-
-    mine.phase = Phase::running;
-    mine.tally = std::move(tally);
-    mine.barred(covered ? "covering" : "readying", std::move(over), Lang::instance().get(branch(mine.review.plan().cause), "carrying"));
-    mine.aborting();
-    mine.controlled();
-    mine.refreshed();
-}
-
 // The result of the run, in the sentences of the message it replaces, and Close; the caller adds
-// what follows from it (Undo, Show the rest).
+// what follows from it (Undo, Show the rest) and opens the window again.
 void ReviewDialog::finished(std::string said) {
     Held& mine = *kept_;
 
     mine.phase = Phase::finished;
-    mine.tally.reset();
     mine.banner->children().clear();
 
     const auto told = std::make_shared<talcite::ui::Span>(std::move(said));
@@ -2160,7 +2102,8 @@ void ReviewDialog::finished(std::string said) {
         return true;
     }));
 
-    // The focus, which may have stood on Abort, goes to Close, so that Enter closes the window.
+    // The focus goes to Close, so that Enter closes the window. A window opened again gives it to
+    // the list, where Enter closes it too (`keyed_in`).
     if (root() != nullptr) closing->focus();
 
     mine.controlled();

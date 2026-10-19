@@ -457,6 +457,13 @@
     "copy": "Copiando {}/{}",
     "move": "Moviendo {}/{}",
     "erase": "Borrando {}/{}",
+    "tidy": "Ordenando {}/{}",
+    "drop": "Depositando {}/{}",
+    "undo": "Deshaciendo {}/{}",
+    "redo": "Rehaciendo {}/{}",
+    "readying": "Descripciones {}/{}",
+    "covering": "Portadas {}/{}",
+    "return": "Volviendo: entrada {} de {}",
     "bytes": "{} de {}",
     "waiting": "+{} en cola",
     "cancel": "Cancelar"
@@ -1422,7 +1429,6 @@
     "described": "{} · reconocido por {}",
     "clash": "Destino ocupado: {}",
     "stranger": "No reconocido — se queda donde está",
-    "carrying": "Ordenando...",
     "done": {
       "one": "Ordenado: {} de {} elemento.",
       "many": "Ordenados: {} de {} de elementos.",
@@ -1472,8 +1478,6 @@
       "saved": "Informe guardado: {}",
       "failed": "No se puede guardar el informe: {}"
     },
-    "readying": "Obteniendo descripciones y pósteres {} de {}...",
-    "covering": "Obteniendo descripciones y portadas {} de {}...",
     "undescribed": "NFO sin detalles de la fuente: {} — hechos con los resultados de búsqueda.",
     "unpostered": "Pósteres que no llegaron o no son imágenes: {}.",
     "uncovered": "Portadas que no llegaron o no son imágenes: {}.",
@@ -1591,7 +1595,6 @@
       "key": "D"
     },
     "went": "Vuelve a: {}",
-    "carrying": "Deshaciendo...",
     "done": {
       "one": "Deshecho: {} de {} elemento.",
       "many": "Deshechos: {} de {} de elementos.",
@@ -1615,7 +1618,6 @@
       "key": "R"
     },
     "went": "Va de nuevo a: {}",
-    "carrying": "Rehaciendo...",
     "done": {
       "one": "Rehecho: {} de {} elemento.",
       "many": "Rehechos: {} de {} de elementos.",
@@ -1785,7 +1787,6 @@
       "key": "C"
     },
     "asked": "¿Volver al estado tras la entrada {}? Entradas por deshacer: {}.",
-    "returning": "Deshaciendo la entrada {} de {}...",
     "stopped": "Detenido en la entrada {}: conflicto en {}.",
     "altered": "Detenido en la entrada {}: el archivo {} se modificó desde entonces.",
     "returned": "De vuelta al estado tras la entrada {}.",
@@ -2015,7 +2016,6 @@
       "text": "Depositar: {}",
       "key": "D"
     },
-    "carrying": "Depositando...",
     "done": {
       "one": "Depositado: {} de {} elemento.",
       "many": "Depositados: {} de {} de elementos.",

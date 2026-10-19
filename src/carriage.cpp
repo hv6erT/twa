@@ -1,0 +1,553 @@
+#include "carriage.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "talcite/fs.hpp"
+#include "talcite/promise.hpp"
+#include "twa/event.hpp"
+#include "twa/history.hpp"
+#include "twa/lang.hpp"
+#include "twa/places.hpp"
+#include "twa/plan.hpp"
+#include "twa/reviewdialog.hpp"
+#include "twa/sizes.hpp"
+#include "den.hpp"
+#include "dialogs.hpp"
+#include "libraries.hpp"
+#include "planrows.hpp"
+#include "searches.hpp"
+
+// The jobs of the queue that carry out plans: a plan chosen in its window or the certain items by
+// themselves (`Carriage`), and a return in a library's history, which undoes the later entries one
+// by one (`Return`). They wait their turn behind the file operations, as anything that writes to
+// the disk does, and show their progress in the hint line with Cancel beside the bar; their result
+// comes by itself when they end.
+namespace twa::ui {
+
+namespace {
+
+// The word of a plan's job in the hint line, under `queue` in `Lang`. The causes no plan window
+// carries out here (a change from outside, a mailbox's sync) count as tidying up.
+const char* worded(shelf::Cause cause) {
+    switch (cause) {
+        case shelf::Cause::tidy: return "tidy";
+        case shelf::Cause::drop: return "drop";
+        case shelf::Cause::undo: return "undo";
+        case shelf::Cause::redo: return "redo";
+        case shelf::Cause::outside:
+        case shelf::Cause::sync: return "tidy";
+    }
+
+    return "tidy";
+}
+
+// The sources of what a plan brings into the library (its `Brought` steps), or what an entry
+// brought.
+std::vector<std::filesystem::path> origins(const std::vector<shelf::Step>& steps, std::vector<std::filesystem::path> made = {}) {
+    for (const shelf::Step& step : steps)
+        if (const auto* one = std::get_if<shelf::Brought>(&step)) made.push_back(one->origin);
+
+    return made;
+}
+
+// The sources a plan brings in, over all its items.
+std::vector<std::filesystem::path> origins(const shelf::Plan& plan) {
+    std::vector<std::filesystem::path> made;
+
+    for (const shelf::Placement& one : plan.placements) made = origins(one.steps, std::move(made));
+
+    return made;
+}
+
+// Whether something of `these` lies in the entry the person pointed at, or is it.
+bool touches(const std::vector<std::filesystem::path>& these, const std::filesystem::path& pointed) {
+    return std::any_of(these.begin(), these.end(), [&pointed](const std::filesystem::path& one) { return within(one, pointed); });
+}
+
+}
+
+// Panels standing in the library are read again: those at the root stay there, those deeper go back
+// to the root, because their directory may just have been renamed.
+void refreshed(Panels& panels, const std::filesystem::path& root) {
+    for (const std::shared_ptr<Panel>& one : {panels.left(), panels.right()})
+        if (within(one->where(), root)) panels.visit(one, same(one->where(), root) ? one->where() : root);
+}
+
+// Whether a reversal plan has anything to show: something to do, something to decide (a file that
+// changed since the entry), or a clash that must be reported.
+bool worth(const shelf::Plan& plan) {
+    return std::any_of(plan.placements.begin(), plan.placements.end(), [](const shelf::Placement& one) {
+        return one.standing == shelf::Standing::certain || one.standing == shelf::Standing::doubtful ||
+               one.standing == shelf::Standing::clashing;
+    });
+}
+
+// The plan for an entry: the reversal of an undo entry is a redo, of any other an undo. Nothing for
+// an open entry that a living owner is still carrying out: its execution is still changing the
+// disk the plan would be computed against.
+talcite::Promise<std::optional<shelf::Plan>> reversal(const shelf::History& history, const shelf::Entry& one) {
+    const bool again = one.cause == shelf::Cause::undo;
+
+    talcite::Promise<bool> busy = one.finished ? talcite::ready(false) : history.running(one.number);
+
+    return std::move(busy).then([history, one, again](bool running) -> talcite::Promise<std::optional<shelf::Plan>> {
+        if (running) return talcite::ready(std::optional<shelf::Plan>{});
+
+        return shelf::reversed(history, one).then([again](shelf::Plan made) {
+            if (again) made.cause = shelf::Cause::redo;
+
+            return std::optional<shelf::Plan>{std::move(made)};
+        });
+    });
+}
+
+// A chosen plan as a job of the queue. `host` is the plan window it was chosen in, closed by now
+// and held here, so it can come back with the result; a run without one (the certain items by
+// themselves) ends with a message. `these` are what the person pointed at for a drop-in: only those
+// the plan brings something of wait dimmed in the panels.
+Panels::Carriage::Carriage(Panels& panels, shelf::Plan plan, std::size_t undecided, std::shared_ptr<ReviewDialog> host,
+                           std::vector<std::filesystem::path> these)
+    : panels_(panels), plan_(std::move(plan)), undecided_(undecided), host_(std::move(host)) {
+    const std::vector<std::filesystem::path> brought = origins(plan_);
+
+    for (std::filesystem::path& one : these)
+        if (touches(brought, one)) these_.push_back(std::move(one));
+
+    if (!readying()) prepared_->store(true);
+}
+
+// Whether descriptions and posters come before the moves: only when tidying up or dropping in, and
+// only when some item writes an NFO or wants a poster. Also without sources, because a candidate
+// may have come from the matching memory, and then the result says the NFO was written without
+// details.
+bool Panels::Carriage::readying() const {
+    const shelf::Cause cause = plan_.cause;
+
+    return (cause == shelf::Cause::tidy || cause == shelf::Cause::drop) &&
+           std::any_of(plan_.placements.begin(), plan_.placements.end(), [](const shelf::Placement& one) {
+               return one.pictured || std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
+                          return std::holds_alternative<shelf::Wrote>(step);
+                      });
+           });
+}
+
+// The title of the result: that of the plan window of the plan's kind, with the library's name.
+std::string Panels::Carriage::titled() const {
+    const shelf::Cause cause = plan_.cause;
+    const char* section = cause == shelf::Cause::tidy ? "plan" : cause == shelf::Cause::drop ? "drop" : "history";
+
+    return filled(Lang::instance().get(section, "title"), {talcite::fs::to_string(plan_.library.root.filename())});
+}
+
+// The job's turn has come: the meter counts the plan's items by its tally, under the word of the
+// plan's kind and, while descriptions and posters come first, under theirs (with music the picture
+// is a cover, not a poster). What the person pointed at waits no longer: the plan takes it all at
+// once. A drop-in first checks that the library has room for what it brings, with shelf.least_room
+// megabytes left free (`shelf::roomed`), now, not when it was chosen, since the copies before it in
+// the queue have taken their room meanwhile: a disk filled to the last byte breaks the copy of a
+// film halfway and leaves the system without room. Without room the result says how much is
+// missing, and nothing starts.
+void Panels::Carriage::begin(std::shared_ptr<Meter> meter) {
+    released();
+
+    meter->tally = tally_;
+    meter->word = worded(plan_.cause);
+
+    if (readying()) {
+        meter->prepared = prepared_;
+        meter->preparing = plan_.library.realm == shelf::Realm::music ? "covering" : "readying";
+    }
+
+    if (plan_.cause != shelf::Cause::drop) {
+        carrying();
+
+        return;
+    }
+
+    const auto self = shared_from_this();
+    const auto least = static_cast<std::uintmax_t>(std::max(panels_.settings_.get<int>("shelf", "least_room"), 0));
+
+    panels_.tend(shelf::roomed(plan_, least << 20)
+                     .here()
+                     .then([self](const std::optional<shelf::Shortage>& shortage) {
+                         if (!shortage) {
+                             self->carrying();
+
+                             return;
+                         }
+
+                         self->told(filled(Lang::instance().get("drop", "room"),
+                                           {spoken(shortage->needed), spoken(shortage->free), spoken(shortage->kept)}),
+                                    true);
+                     })
+                     .recover([self](const std::exception& why) { self->told(why.what(), true); }),
+                 {});
+}
+
+// The run on the pool: descriptions and posters first when the plan wants them, then the moves,
+// and the history entry tells what managed to happen. Cancel in the first stage carries out
+// nothing; in the second it finishes after the current item.
+void Panels::Carriage::carrying() {
+    const auto self = shared_from_this();
+    const codecs::Json json = codecs::json();
+
+    talcite::Promise<shelf::Plan> prepared =
+        readying() ? shelf::readied(plan_, searched(panels_.settings_, panels_.sources_, plan_.library.realm), panels_.images_, tally_)
+                   : talcite::ready(plan_);
+
+    panels_.tend(std::move(prepared)
+                     .then([over = prepared_, ready = ready_, root = plan_.library.root, json, tally = tally_,
+                            xml = panels_.readers_.xml, keep = trash_period(panels_.settings_)](shelf::Plan made) {
+                         over->store(true);
+
+                         *ready = made;
+
+                         return shelf::carried(shelf::History{root, json}, std::move(made), tally, xml, keep);
+                     })
+                     .here()
+                     .then([self](const std::optional<shelf::Entry>& entry) { self->ended(entry); })
+                     .recover([self](const std::exception& why) { self->told(why.what(), true); }),
+                 {});
+}
+
+// What the result says: how many items went of how many, or where the run stopped, how many were
+// skipped, what the sources did not give (details for the NFO, which was then written from the
+// search card, or a poster), and with the certain items by themselves how many still wait for a
+// decision.
+std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry) const {
+    const Lang& said = Lang::instance();
+
+    const std::string done = std::to_string(tally_->done.load());
+    const std::string whole = std::to_string(tally_->whole.load());
+
+    const std::size_t all = tally_->whole.load();
+    const bool halted = tally_->halted.load();
+
+    std::string text = halted ? filled(said.counted(all, "plan", "halted"), {done, whole})
+                              : filled(said.counted(all, branch(plan_.cause), "done"), {done, whole});
+
+    // Without an entry nothing moved: there is nothing missed and nothing to undo.
+    if (entry && !entry->missed.empty()) text += "\n" + filled(said.get("plan", "missed"), {std::to_string(entry->missed.size())});
+
+    if (readying() && !halted) {
+        std::size_t undescribed = 0;
+        std::size_t unpostered = 0;
+
+        for (const shelf::Placement& one : ready_->placements) {
+            const bool noting = std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
+                return std::holds_alternative<shelf::Wrote>(step);
+            });
+            const bool postered = std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
+                const auto* moved = std::get_if<shelf::Moved>(&step);
+
+                return moved != nullptr && shelf::inside_incoming(moved->from);
+            });
+
+            if (noting && !one.described) ++undescribed;
+            if (one.pictured && !postered) ++unpostered;
+        }
+
+        const bool covered = plan_.library.realm == shelf::Realm::music;
+
+        if (undescribed > 0) text += "\n" + filled(said.get("plan", "undescribed"), {std::to_string(undescribed)});
+        if (unpostered > 0) text += "\n" + filled(said.get("plan", covered ? "uncovered" : "unpostered"), {std::to_string(unpostered)});
+    }
+
+    if (undecided_ > 0 && !halted) text += "\n" + filled(said.get("rest", "waiting"), {std::to_string(undecided_)});
+
+    return text;
+}
+
+// The end of the run. The result comes by itself (`unbidden`): in the plan window that chose,
+// opened again in the phase of the result, or in a message. Both offer what follows from it: Show
+// the rest after the certain items by themselves, which opens the plan window with what waits,
+// planned again without the network from the memory matching has just written; and Undo entry, by
+// the same road as Ctrl+Z, through the plan window, only without looking for the entry. A run cut
+// short by Cancel ends the same way, since a part of an entry can be undone too. Then the panels on
+// the library read again, whoever waited for this plan (a mailbox that dropped into the library
+// with it) learns of it from the entry (`CarriedEvent`), and the panel the person dropped from
+// reads again too, without the marks of what came.
+void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
+    const std::filesystem::path root = plan_.library.root;
+    const shelf::Cause cause = plan_.cause;
+
+    const bool rest = undecided_ > 0 && !tally_->halted.load();
+    const bool undoable = (cause == shelf::Cause::tidy || cause == shelf::Cause::drop) && entry && !entry->steps.empty();
+    const std::uint64_t number = entry ? entry->number : 0;
+
+    Panels& panels = panels_;
+
+    const auto followed = [&panels, rest, undoable, root, number](auto& window) {
+        const std::weak_ptr<talcite::ui::Node> held = window.shared_from_this();
+
+        Hooks heard;
+
+        if (rest) {
+            const auto more = buttoned_as(window, "rest", "show");
+
+            heard.push_back(more->template on<talcite::ui::PickEvent>([&panels, held, root](talcite::ui::PickEvent&) {
+                if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
+
+                panels.remainder(root);
+
+                return true;
+            }));
+        }
+
+        if (undoable) {
+            const auto undo = buttoned_as(window, "history", "revert");
+
+            heard.push_back(undo->template on<talcite::ui::PickEvent>([&panels, held, root, number](talcite::ui::PickEvent&) {
+                if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
+
+                panels.undo_entry(root, number);
+
+                return true;
+            }));
+        }
+
+        return heard;
+    };
+
+    const std::string text = reported(entry);
+
+    if (host_) {
+        host_->finished(text);
+
+        for (talcite::ui::Hook& one : followed(*host_)) host_->keep_in_phase(std::move(one));
+
+        panels_.unbidden(host_);
+    } else {
+        const auto told = note(titled(), text, nullptr);
+
+        told->keep(followed(*told));
+
+        panels_.unbidden(told);
+    }
+
+    refreshed(panels_, root);
+
+    if (entry) {
+        CarriedEvent what{root, *entry};
+
+        (void)panels_.trigger(what);
+    }
+
+    unmarked(entry);
+
+    host_.reset();
+
+    panels_.queue_->ended();
+}
+
+// After a drop-in, an entry the person pointed at loses its mark when everything the plan brought
+// of it came (the `Brought` steps of the entry); one with something skipped keeps it, as after
+// copying. The panel it lies in reads again: after F6 what was moved is no longer there.
+void Panels::Carriage::unmarked(const std::optional<shelf::Entry>& entry) {
+    if (plan_.cause != shelf::Cause::drop || plan_.placements.empty()) return;
+
+    const std::vector<std::filesystem::path> planned = origins(plan_);
+    const std::vector<std::filesystem::path> came = entry ? origins(entry->steps) : std::vector<std::filesystem::path>{};
+
+    const std::filesystem::path source = plan_.placements.front().from.parent_path();
+
+    for (const std::filesystem::path& pointed : these_) {
+        const bool all = std::all_of(planned.begin(), planned.end(), [&pointed, &came](const std::filesystem::path& one) {
+            return !within(one, pointed) || std::find(came.begin(), came.end(), one) != came.end();
+        });
+
+        if (!all || !touches(came, pointed)) continue;
+
+        for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
+            if (same(one->where(), pointed.parent_path())) one->unmark(pointed);
+    }
+
+    panels_.revisit(source);
+}
+
+// A result without a run, or a run broken by an error: the plan window that chose tells it, opened
+// again, or a message does (an error one when `failing`). The job ends with it.
+void Panels::Carriage::told(const std::string& text, bool failing) {
+    if (host_) {
+        host_->finished(text);
+
+        panels_.unbidden(host_);
+    } else {
+        panels_.unbidden(failing ? failure(text) : note(titled(), text, nullptr));
+    }
+
+    host_.reset();
+
+    panels_.queue_->ended();
+}
+
+// Cancel beside the bar, or Stop: the run stops after the current item, and in the stage of
+// descriptions and posters carries out nothing.
+void Panels::Carriage::aborted() { tally_->halt(); }
+
+// Takes an entry the person pointed at out of a drop-in waiting for its turn: the items that bring
+// something of it leave the plan, and so does the dimming of whatever no item left brings anything
+// of. A job left with no item leaves the queue. Once the job has begun, the plan is on its way and
+// stays whole.
+void Panels::Carriage::withdrawn(const std::filesystem::path& one) {
+    if (!waiting_ || std::find(these_.begin(), these_.end(), one) == these_.end()) return;
+
+    std::erase_if(plan_.placements, [&one](const shelf::Placement& each) { return touches(origins(each.steps), one); });
+
+    const std::vector<std::filesystem::path> brought = origins(plan_);
+
+    std::erase_if(these_, [this, &brought](const std::filesystem::path& each) {
+        if (touches(brought, each)) return false;
+
+        panels_.queued(each, false);
+
+        return true;
+    });
+
+    if (plan_.placements.empty()) these_.clear();
+}
+
+// What the person pointed at waits no longer: the job has begun, or it left the queue before its
+// turn. The list stays, for the marks at the end.
+void Panels::Carriage::released() {
+    if (!waiting_) return;
+
+    waiting_ = false;
+
+    for (const std::filesystem::path& one : these_) panels_.queued(one, false);
+}
+
+// Going back to the state after an entry: the later entries are undone one by one, newest first,
+// each with an entry of its own. The meter counts the entries (`Meter::at` of `Meter::many`), the
+// tally the items of the one being undone.
+struct Panels::Return::Walk {
+    shelf::History history;
+    std::vector<shelf::Entry> later;
+    std::size_t at = 0;
+    std::shared_ptr<shelf::Tally> tally;
+    std::shared_ptr<Meter> meter;
+    std::optional<std::pair<std::uint64_t, std::filesystem::path>> stopped;
+    bool altered = false;
+    std::chrono::days keep{0};
+    std::optional<std::uint64_t> running{};
+};
+
+// A return to the state after entry `number` of the history, by undoing the `later` entries.
+Panels::Return::Return(Panels& panels, shelf::History history, std::vector<shelf::Entry> later, std::uint64_t number,
+                       std::chrono::days keep)
+    : panels_(panels),
+      walk_(std::make_shared<Walk>(Walk{std::move(history), std::move(later), 0, std::make_shared<shelf::Tally>(), {}, std::nullopt,
+                                        false, keep})),
+      number_(number) {}
+
+// The library the return goes back in.
+std::filesystem::path Panels::Return::library() const { return walk_->history.root(); }
+
+// The job's turn has come: the meter counts the entries under the word of the return, and the walk
+// begins.
+void Panels::Return::begin(std::shared_ptr<Meter> meter) {
+    meter->tally = walk_->tally;
+    meter->word = "return";
+    meter->many = walk_->later.size();
+    meter->at = 0;
+
+    walk_->meter = std::move(meter);
+
+    const auto self = shared_from_this();
+
+    panels_.tend(walked(walk_).here().then([self] { self->ended(); }).recover([self](const std::exception& why) {
+        self->panels_.unbidden(failure(why.what()));
+        self->panels_.queue_->ended();
+    }),
+                 {});
+}
+
+// Undoes the next later entry and goes on with the rest, until all are done, the run is halted, or
+// a clash or a file changed since the entry stops it (`stopped`, with `altered` for the latter), or
+// an entry still being carried out (`running`).
+talcite::Promise<void> Panels::Return::walked(std::shared_ptr<Walk> walk) {
+    if (walk->at >= walk->later.size() || walk->tally->halted.load()) return talcite::ready();
+
+    const shelf::Entry one = walk->later[walk->at];
+
+    walk->meter->at = walk->at;
+
+    return reversal(walk->history, one).here().then([walk, one](std::optional<shelf::Plan> got) -> talcite::Promise<void> {
+        if (!got) {
+            walk->running = one.number;
+
+            return talcite::ready();
+        }
+
+        shelf::Plan plan = std::move(*got);
+
+        // A clash stops the chain before running: further undos would stand on uncertain ground.
+        // So does a file changed since the entry: the chain has no window in which to ask about it.
+        for (const shelf::Placement& placement : plan.placements)
+            if (placement.standing == shelf::Standing::clashing || placement.standing == shelf::Standing::doubtful) {
+                walk->stopped = std::pair{one.number, placement.standing == shelf::Standing::clashing ? placement.to : placement.from};
+                walk->altered = placement.standing == shelf::Standing::doubtful;
+
+                return talcite::ready();
+            }
+
+        if (!worth(plan)) {
+            ++walk->at;
+
+            return walked(walk);
+        }
+
+        // The next entry is computed on the loop: `here` in `walked` needs its thread. An entry
+        // interrupted midway does not count as undone.
+        return shelf::carried(walk->history, std::move(plan), walk->tally, {}, walk->keep)
+            .here()
+            .then([walk](const std::optional<shelf::Entry>&) {
+                if (!walk->tally->halted.load()) ++walk->at;
+
+                return walked(walk);
+            });
+    });
+}
+
+// Cancel beside the bar, or Stop: the entry being undone stops after its current item, and the
+// return goes no further.
+void Panels::Return::aborted() { walk_->tally->halt(); }
+
+// The end of the return: a message by itself says where it got to, and the panels on the library
+// read again.
+void Panels::Return::ended() {
+    const Lang& said = Lang::instance();
+    const Walk& walk = *walk_;
+    const std::filesystem::path root = walk.history.root();
+
+    const std::string title = filled(said.get("history", "title"), {talcite::fs::to_string(root.filename())});
+
+    const std::string text = walk.running ? filled(said.get("history", "running"), {std::to_string(*walk.running)})
+                             : walk.stopped
+                                 ? filled(said.get("history", walk.altered ? "altered" : "stopped"),
+                                          {std::to_string(walk.stopped->first), talcite::fs::to_string(walk.stopped->second)})
+                             : walk.tally->halted.load()
+                                 ? filled(said.counted(walk.later.size(), "history", "halted"),
+                                          {std::to_string(walk.at), std::to_string(walk.later.size())})
+                                 : filled(said.get("history", "returned"), {std::to_string(number_)});
+
+    panels_.unbidden(note(title, text, nullptr));
+
+    refreshed(panels_, root);
+
+    panels_.queue_->ended();
+}
+
+}

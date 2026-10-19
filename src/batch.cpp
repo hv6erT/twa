@@ -25,6 +25,7 @@
 #include "twa/clash.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
+#include "twa/places.hpp"
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
@@ -128,12 +129,22 @@ constexpr int barred = 16;
     return static_cast<double>(one.bytes) + static_cast<double>(one.steps);
 }
 
-// The share of the running job that is done: the entries behind it plus the share of the current
-// one, which the operation itself reports, unless it carries only a part of the entry (a task of a
-// merged folder: `Meter::inner`). With the weights known, every entry counts with its
+// The share of the running job that is done. A job of a plan counts by its tally: the items of its
+// plan (`Tally::share`), or, in a chain of plans such as a return in the history, the plans behind
+// it plus the share of the current one. A batch counts the entries behind it plus the share of the
+// current one, which the operation itself reports, unless it carries only a part of the entry (a
+// task of a merged folder: `Meter::inner`). With the weights known, every entry counts with its
 // weight, so one large film moves the bar as much as it takes time; until the pool has weighed
 // them, every entry counts as one.
 [[nodiscard]] double share(const Meter& meter) {
+    if (meter.tally) {
+        if (meter.many == 0) return std::clamp(meter.tally->share(), 0.0, 1.0);
+
+        const double now = std::clamp(meter.tally->share(), 0.0, 1.0);
+
+        return std::min(1.0, (static_cast<double>(std::min(meter.at, meter.many)) + now) / static_cast<double>(meter.many));
+    }
+
     if (meter.many == 0 || !meter.doing.has_value()) return 0.0;
 
     const double now = meter.now && !meter.inner ? meter.now->progress().fraction() : 0.0;
@@ -182,11 +193,29 @@ constexpr int barred = 16;
 
 }
 
-// A job of the queue: copying, moving or deleting entries (`Batch`), and whatever else writes to
-// the disk in its turn. The queue starts it (`begin`), and the job tells the queue when it has
-// ended (`Queue::ended`); Cancel beside the bar and Stop abort it (`aborted`). The entries a job
-// names wait dimmed in the panels until it takes them (`entries`, `withdrawn`, `released`).
+// A job of the queue: copying, moving or deleting entries (`Batch`), carrying out a plan
+// (`Carriage`), going back in a library's history (`Return`), and whatever else writes to the disk
+// in its turn. The queue starts it (`begin`), and the job tells the queue when it has ended
+// (`Queue::ended`); Cancel beside the bar and Stop abort it (`aborted`). The entries a job names
+// wait dimmed in the panels until it takes them (`entries`, `withdrawn`, `released`). A job on a
+// library names its root (`library`), so the library takes no second plan meanwhile.
 Panels::Job::~Job() = default;
+
+// The meter of no job: what the last one wrote goes, so the next one starts from nothing and the
+// hint line shows nothing while the queue is idle. How many jobs wait and when the running one
+// began are the queue's, and stay.
+void Meter::cleared() {
+    doing.reset();
+    tally.reset();
+    prepared.reset();
+    word = nullptr;
+    preparing = nullptr;
+    now.reset();
+    inner = false;
+    at = 0;
+    many = 0;
+    sums.clear();
+}
 
 // The word of the operation in `Lang`, for the menus and the drop that build their questions.
 const char* Panels::Batch::key(Action one) { return worded(one); }
@@ -894,28 +923,39 @@ void Panels::Queue::cancel() {
     if (const std::shared_ptr<Job> one = running_) one->aborted();
 }
 
-// Takes a waiting entry out of every job it waits in, and a waiting job left with nothing out of
-// the queue, so the count of waiting jobs in the hint line follows.
+// Takes a waiting entry out of every job it waits in, and a waiting job left with nothing by it out
+// of the queue, so the count of waiting jobs in the hint line follows. A job that names no entries
+// (tidying up a library, a return in its history) has nothing to lose and stays.
 void Panels::Queue::withdrawn(const std::filesystem::path& one) {
     if (running_) running_->withdrawn(one);
 
-    for (const std::shared_ptr<Job>& each : waiting_) each->withdrawn(one);
+    std::erase_if(waiting_, [&one](const std::shared_ptr<Job>& each) {
+        if (each->entries().empty()) return false;
 
-    std::erase_if(waiting_, [](const std::shared_ptr<Job>& each) { return each->entries().empty(); });
+        each->withdrawn(one);
+
+        return each->entries().empty();
+    });
 
     if (running_) meter_->waiting = waiting_.size();
+}
+
+// Whether a job running or waiting works on the library `where` lies in (`library`).
+bool Panels::Queue::holds(const std::filesystem::path& where) const {
+    const auto on = [&where](const std::shared_ptr<Job>& one) { return within(where, one->library()); };
+
+    return (running_ && on(running_)) || std::any_of(waiting_.begin(), waiting_.end(), on);
 }
 
 // Starts the first waiting job, with the moment it began on the meter (`Meter::since`: Cancel from
 // the keyboard stops the work that began last), or leaves the meter idle when none waits, so the
 // hint line has nothing to show.
 void Panels::Queue::next() {
+    meter_->cleared();
+
     if (waiting_.empty()) {
         running_.reset();
 
-        meter_->doing.reset();
-        meter_->now.reset();
-        meter_->sums.clear();
         meter_->waiting = 0;
 
         return;
@@ -955,7 +995,7 @@ int Underway::capacity() const { return 3; }
 // Nothing while the queue is idle, so the hint line's sentence has the whole row; otherwise the text,
 // a space, the bar, a space and Cancel.
 talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
-    if (!meter_->doing.has_value() || room.high <= 0) return {};
+    if (!meter_->running() || room.high <= 0) return {};
 
     const int cancel = talcite::measured(cancelled()).wide;
 
@@ -965,7 +1005,7 @@ talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
 // A beat of the screen's schedule every 100 ms while something runs, so the bar moves while the pool
 // copies. An idle row takes no room and is not drawn, so the beat ends itself once the queue is idle.
 void Underway::beating() {
-    if (!meter_->doing.has_value()) {
+    if (!meter_->running()) {
         beat_.stop();
 
         return;
@@ -975,7 +1015,7 @@ void Underway::beating() {
 
     if (talcite::ui::Root* const top = root())
         beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this] {
-            if (!meter_->doing.has_value()) beat_.stop();
+            if (!meter_->running()) beat_.stop();
         });
 }
 
@@ -988,7 +1028,7 @@ talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 
     made.clear({{0, 0}, seen.size});
 
-    if (!meter_->doing.has_value() || given.wide <= 0 || given.high <= 0) return made;
+    if (!meter_->running() || given.wide <= 0 || given.high <= 0) return made;
 
     text_->text(said());
     bar_->part(share(*meter_));
@@ -1015,7 +1055,7 @@ talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 // A click on Cancel says so to the screen (`CancelEvent`), which holds the queue; the meter only
 // reads it. A click elsewhere on the progress does nothing.
 bool Underway::handle(talcite::ui::ClickEvent& what) {
-    if (!meter_->doing.has_value() || what.button() != talcite::ui::Mouse::left) return false;
+    if (!meter_->running() || what.button() != talcite::ui::Mouse::left) return false;
 
     const talcite::ui::Spot at = cancel_->local(what.where());
     const talcite::ui::Size size = cancel_->area().size;
@@ -1033,22 +1073,35 @@ bool Underway::handle(talcite::ui::ClickEvent& what) {
 std::string Underway::cancelled() const { return "[" + Lang::instance().get("queue", "cancel") + "]"; }
 
 // The text before the bar: "Copying 3/12 · 12.4 GiB of 41.0 GiB · +1 waiting". The bytes come once
-// the pool has weighed the entries, and only for carrying; deleting counts entries.
+// the pool has weighed the entries, and only for carrying; deleting counts entries. A job of a plan
+// says its own word (`Meter::word`: "Tidying up 3/12"), that of the descriptions and posters while
+// they come first (`Meter::preparing`), and counts the items of its plan; a chain of plans counts
+// its plans ("Returning: entry 2 of 5"). Bytes it has none to show: its tally counts items.
 std::string Underway::said() const {
     const Meter& meter = *meter_;
 
-    if (!meter.doing.has_value()) return {};
+    if (!meter.running()) return {};
 
     const Lang& words = Lang::instance();
 
-    const std::size_t shown = std::min(meter.at + 1, meter.many);
+    std::string made;
 
-    std::string made = filled(words.get("queue", worded(*meter.doing)),
-                              {std::to_string(shown), std::to_string(meter.many)});
+    if (meter.tally) {
+        const bool preparing = meter.prepared && !meter.prepared->load() && meter.preparing != nullptr;
+        const std::size_t whole = meter.many > 0 ? meter.many : meter.tally->whole.load();
+        const std::size_t done = meter.many > 0 ? meter.at : meter.tally->done.load();
 
-    if (*meter.doing != Operation::erase)
-        if (const auto bytes = borne(meter))
-            made += " · " + filled(words.get("queue", "bytes"), {spoken(bytes->first), spoken(bytes->second)});
+        made = filled(words.get("queue", preparing ? meter.preparing : meter.word != nullptr ? meter.word : "tidy"),
+                      {std::to_string(std::min(done + 1, std::max<std::size_t>(whole, 1))), std::to_string(whole)});
+    } else {
+        const std::size_t shown = std::min(meter.at + 1, meter.many);
+
+        made = filled(words.get("queue", worded(*meter.doing)), {std::to_string(shown), std::to_string(meter.many)});
+
+        if (*meter.doing != Operation::erase)
+            if (const auto bytes = borne(meter))
+                made += " · " + filled(words.get("queue", "bytes"), {spoken(bytes->first), spoken(bytes->second)});
+    }
 
     if (meter.waiting > 0) made += " · " + filled(words.get("queue", "waiting"), {std::to_string(meter.waiting)});
 

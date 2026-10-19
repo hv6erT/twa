@@ -457,6 +457,13 @@
     "copy": "Kopiowanie {}/{}",
     "move": "Przenoszenie {}/{}",
     "erase": "Usuwanie {}/{}",
+    "tidy": "Porządkowanie {}/{}",
+    "drop": "Wrzucanie {}/{}",
+    "undo": "Cofanie {}/{}",
+    "redo": "Ponawianie {}/{}",
+    "readying": "Opisy {}/{}",
+    "covering": "Okładki {}/{}",
+    "return": "Powrót: wpis {} z {}",
     "bytes": "{} z {}",
     "waiting": "+{} w kolejce",
     "cancel": "Anuluj"
@@ -1422,7 +1429,6 @@
     "described": "{} · rozpoznane z {}",
     "clash": "Miejsce zajęte: {}",
     "stranger": "Nie rozpoznano — zostaje na miejscu",
-    "carrying": "Porządkowanie...",
     "done": {
       "one": "Uporządkowano {} z {} pozycji.",
       "few": "Uporządkowano {} z {} pozycji.",
@@ -1472,8 +1478,6 @@
       "saved": "Raport zapisany: {}",
       "failed": "Nie da się zapisać raportu: {}"
     },
-    "readying": "Pobieranie opisów i plakatów {} z {}...",
-    "covering": "Pobieranie opisów i okładek {} z {}...",
     "undescribed": "NFO bez szczegółów ze źródła: {} — powstało z wyników wyszukiwania.",
     "unpostered": "Plakaty, które nie przyszły albo nie są obrazem: {}.",
     "uncovered": "Okładki, które nie przyszły albo nie są obrazem: {}.",
@@ -1591,7 +1595,6 @@
       "key": "C"
     },
     "went": "Wraca na miejsce: {}",
-    "carrying": "Cofanie...",
     "done": {
       "one": "Cofnięto {} z {} pozycji.",
       "few": "Cofnięto {} z {} pozycji.",
@@ -1615,7 +1618,6 @@
       "key": "P"
     },
     "went": "Idzie ponownie do: {}",
-    "carrying": "Ponawianie...",
     "done": {
       "one": "Ponowiono {} z {} pozycji.",
       "few": "Ponowiono {} z {} pozycji.",
@@ -1785,7 +1787,6 @@
       "key": "Z"
     },
     "asked": "Wrócić do stanu po wpisie {}? Wpisów do cofnięcia: {}.",
-    "returning": "Cofanie wpisu {} z {}...",
     "stopped": "Zatrzymano na wpisie {}: kolizja przy {}.",
     "altered": "Zatrzymano na wpisie {}: plik {} zmieniony od tamtej pory.",
     "returned": "Wrócono do stanu po wpisie {}.",
@@ -2015,7 +2016,6 @@
       "text": "Wrzuć {}",
       "key": "W"
     },
-    "carrying": "Wrzucanie...",
     "done": {
       "one": "Wrzucono {} z {} pozycji.",
       "few": "Wrzucono {} z {} pozycji.",

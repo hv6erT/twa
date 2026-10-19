@@ -1,8 +1,6 @@
 #include "twa/panels.hpp"
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <map>
@@ -14,11 +12,8 @@
 
 #include "talcite/button.hpp"
 #include "talcite/column.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
-#include "talcite/form.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/gauge.hpp"
 #include "talcite/message.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/span.hpp"
@@ -31,6 +26,7 @@
 #include "twa/reviewdialog.hpp"
 
 #include "batch.hpp"
+#include "carriage.hpp"
 #include "chronicle.hpp"
 #include "den.hpp"
 #include "approvals.hpp"
@@ -40,7 +36,6 @@
 #include "menus.hpp"
 #include "planrows.hpp"
 #include "searches.hpp"
-#include "tallies.hpp"
 
 // Tidy up: the library under the active panel, or, when there is none and the directory looks like
 // films, a new one, with the realm and layout from the guess and no window; then the plan on the
@@ -59,22 +54,6 @@ bool within(const std::filesystem::path& where, const std::filesystem::path& roo
     return !relative.empty() && *relative.begin() != "..";
 }
 
-// Panels standing in the library are read again: those at the root stay there, those deeper go back
-// to the root, because their directory may just have been renamed.
-void refreshed(Panels& panels, const std::filesystem::path& root) {
-    for (const std::shared_ptr<Panel>& one : {panels.left(), panels.right()})
-        if (within(one->where(), root)) panels.visit(one, same(one->where(), root) ? one->where() : root);
-}
-
-// Whether a reversal plan has anything to show: something to do, something to decide (a file that
-// changed since the entry), or a clash that must be reported.
-bool worth(const shelf::Plan& plan) {
-    return std::any_of(plan.placements.begin(), plan.placements.end(), [](const shelf::Placement& one) {
-        return one.standing == shelf::Standing::certain || one.standing == shelf::Standing::doubtful ||
-               one.standing == shelf::Standing::clashing;
-    });
-}
-
 // The result of looking for an entry to undo or redo. `running` marks an entry that a living owner
 // is still carrying out (in another window or on another computer).
 struct Sought {
@@ -83,25 +62,6 @@ struct Sought {
     shelf::Entry entry;
     bool running = false;
 };
-
-// The plan for an entry: the reversal of an undo entry is a redo, of any other an undo. Nothing for
-// an open entry that a living owner is still carrying out: its execution is still changing the
-// disk the plan would be computed against.
-talcite::Promise<std::optional<shelf::Plan>> reversal(const shelf::History& history, const shelf::Entry& one) {
-    const bool again = one.cause == shelf::Cause::undo;
-
-    talcite::Promise<bool> busy = one.finished ? talcite::ready(false) : history.running(one.number);
-
-    return std::move(busy).then([history, one, again](bool running) -> talcite::Promise<std::optional<shelf::Plan>> {
-        if (running) return talcite::ready(std::optional<shelf::Plan>{});
-
-        return shelf::reversed(history, one).then([again](shelf::Plan made) {
-            if (again) made.cause = shelf::Cause::redo;
-
-            return std::optional<shelf::Plan>{std::move(made)};
-        });
-    });
-}
 
 // Goes through the candidates in turn and takes the first whose plan has something to show. An
 // entry that is already fully undone gives an "all in order" plan, and the search goes on. An entry
@@ -153,69 +113,6 @@ std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool 
 
 // The root of a library and its entries; an empty root means there is no library.
 using Chronicled = std::pair<std::filesystem::path, std::vector<shelf::Entry>>;
-
-// Going back to the state after an entry: the later entries are undone one by one, newest first,
-// each with an entry of its own.
-struct Walk {
-    shelf::History history;
-    std::vector<shelf::Entry> later;
-    std::size_t at = 0;
-    std::shared_ptr<shelf::Tally> tally;
-    std::weak_ptr<talcite::ui::Span> said;
-    std::optional<std::pair<std::uint64_t, std::filesystem::path>> stopped;
-    bool altered = false;
-    std::chrono::days keep{0};
-    std::optional<std::uint64_t> running{};
-};
-
-// Undoes the next later entry and goes on with the rest, until all are done, the run is halted, or
-// a clash or a file changed since the entry stops it (`stopped`, with `altered` for the latter), or
-// an entry still being carried out (`running`).
-talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
-    if (walk->at >= walk->later.size() || walk->tally->halted.load()) return talcite::ready();
-
-    const shelf::Entry one = walk->later[walk->at];
-
-    return reversal(walk->history, one).here().then([walk, one](std::optional<shelf::Plan> got) -> talcite::Promise<void> {
-        if (!got) {
-            walk->running = one.number;
-
-            return talcite::ready();
-        }
-
-        shelf::Plan plan = std::move(*got);
-
-        if (const auto kept = walk->said.lock())
-            kept->text(filled(Lang::instance().get("history", "returning"),
-                              {std::to_string(walk->at + 1), std::to_string(walk->later.size())}));
-
-        // A clash stops the chain before running: further undos would stand on uncertain ground.
-        // So does a file changed since the entry: the chain has no window in which to ask about it.
-        for (const shelf::Placement& placement : plan.placements)
-            if (placement.standing == shelf::Standing::clashing || placement.standing == shelf::Standing::doubtful) {
-                walk->stopped = std::pair{one.number, placement.standing == shelf::Standing::clashing ? placement.to : placement.from};
-                walk->altered = placement.standing == shelf::Standing::doubtful;
-
-                return talcite::ready();
-            }
-
-        if (!worth(plan)) {
-            ++walk->at;
-
-            return walked(walk);
-        }
-
-        // The next entry is computed on the loop: `here` in `walked` needs its thread. An entry
-        // interrupted midway does not count as undone.
-        return shelf::carried(walk->history, std::move(plan), walk->tally, {}, walk->keep)
-            .here()
-            .then([walk](const std::optional<shelf::Entry>&) {
-                if (!walk->tally->halted.load()) ++walk->at;
-
-                return walked(walk);
-            });
-    });
-}
 
 // The item of a library's plan that an entry of a panel stands for (`relative` to the root): the
 // item one of whose places is the entry or holds it (a film folder holds its video; another version
@@ -380,7 +277,7 @@ void Panels::open_tidy() {
 // sources itself. A folder that is no library yet is looked at first: one that holds films or music
 // gets the New library window, and after Create the tidying up starts in the new library
 // (`founding`), so a library never comes into being without the person creating it; anything else
-// gets a message.
+// gets a message. A library with a plan's job in the queue takes no second plan (`busy_with`).
 void Panels::open_tidy(std::filesystem::path where) {
     const Lang& said = Lang::instance();
     const codecs::Readers readers = readers_;
@@ -389,6 +286,8 @@ void Panels::open_tidy(std::filesystem::path where) {
 
     const std::string name = talcite::fs::to_string(where.filename());
     const std::string title = filled(said.get("plan", "title"), {name});
+
+    if (busy_with(where)) return;
 
     if (!look_out(Work::library, where, filled(said.get("looking", "tidy"), {name}))) return;
 
@@ -436,7 +335,8 @@ void Panels::open_tidy(std::filesystem::path where) {
 // without the network, as the lens plans it (`shelf::reckoned`), and the item the entry stands for
 // (`spotted`) gets a small window by itself (`IdentityDialog`) that names the item and asks what it
 // is, filled with what it is known as (`known_as`); after OK the plan of that one item follows what
-// was entered (`recognized`). It
+// was entered (`recognized`). A library with a plan's job in the queue is not planned again
+// meanwhile (`busy_with`). It
 // works on an entry of a film or music library; `..` and This computer have no item to recognize.
 // A path where the plan has no item, or several, gets a message; so does an identical copy of
 // another film, which has nothing to be recognized as, only the trash that tidying up offers.
@@ -461,6 +361,8 @@ void Panels::open_recognize() {
     const std::string title = filled(said.get("plan", "title"), {talcite::fs::to_string(library.root.filename())});
     const std::string name = talcite::fs::to_string(held->where.filename());
     const std::filesystem::path relative = held->where.lexically_relative(library.root);
+
+    if (busy_with(library.root)) return;
 
     if (!look_out(Work::library, library.root, filled(said.get("looking", "recognize"), {name}))) return;
 
@@ -524,6 +426,8 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
 
     const std::filesystem::path root = plan.library.root;
     const std::string name = talcite::fs::to_string(plan.placements.front().from.filename());
+
+    if (busy_with(root)) return;
 
     if (!look_out(Work::library, root, filled(Lang::instance().get("looking", "recognize"), {name}))) return;
 
@@ -639,263 +543,13 @@ bool Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     return true;
 }
 
-// Runs the chosen plan, in the plan window that chose it (`host`) when there is one. A drop-in first
-// checks that the library has room for what it brings, with shelf.least_room megabytes left free
-// (`shelf::roomed`): a disk filled to the last byte breaks the copy of a film halfway and leaves the
-// system without room. Without room the window that chose, or a message, says how much is missing
-// and nothing starts.
-void Panels::carry(shelf::Plan plan, std::size_t undecided, std::weak_ptr<ReviewDialog> host) {
-    if (plan.cause != shelf::Cause::drop) {
-        carried_out(std::move(plan), undecided, std::move(host));
-
-        return;
-    }
-
-    const auto least = static_cast<std::uintmax_t>(std::max(settings_.get<int>("shelf", "least_room"), 0));
-    const auto checked = std::make_shared<shelf::Plan>(plan);
-
-    tend(shelf::roomed(std::move(plan), least << 20).here().then([this, checked, undecided, host](std::optional<shelf::Shortage> shortage) {
-        if (!shortage) {
-            carried_out(std::move(*checked), undecided, host);
-
-            return;
-        }
-
-        const std::string text = filled(Lang::instance().get("drop", "room"),
-                                        {spoken(shortage->needed), spoken(shortage->free), spoken(shortage->kept)});
-
-        // The plan window that chose tells it in place of the result; without one, a message.
-        if (const auto shown = host.lock()) shown->finished(text);
-        else failed(*modals_, text);
-    }),
-         {});
-}
-
-// Carries out the chosen plan: the pool moves, a bar shows how much is left (in the plan window that
-// chose, or in a window of its own), and Abort finishes after the current item; the history entry
-// then tells what managed to happen. At the end the result, in the same window or a message, and the
-// panels on the library are read again: one standing at the root stays, one standing deeper goes
-// back to the root, because its directory may just have been renamed.
-void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<ReviewDialog> host) {
-    const Lang& said = Lang::instance();
-    const codecs::Json json = codecs::json();
-
-    const std::filesystem::path root = plan.library.root;
-    const shelf::Cause cause = plan.cause;
-    const char* titled = cause == shelf::Cause::tidy ? "plan" : cause == shelf::Cause::drop ? "drop" : "history";
-
-    const std::string title = filled(said.get(titled, "title"), {talcite::fs::to_string(root.filename())});
-
-    // After a drop-in the panel the person dropped from is read again without marks: after F6 what
-    // was moved is no longer there.
-    std::filesystem::path source;
-
-    if (cause == shelf::Cause::drop && !plan.placements.empty()) source = plan.placements.front().from.parent_path();
-
-    const auto tally = std::make_shared<shelf::Tally>();
-
-    // Descriptions and posters before the moves: only when tidying up or dropping in, and only when
-    // some item writes an NFO or wants a poster. Also without sources, because a candidate may have
-    // come from the matching memory, and then the message says the NFO was written without details.
-    // One progress bar for both stages; Abort in the first one carries out nothing.
-    const bool readying =
-        (cause == shelf::Cause::tidy || cause == shelf::Cause::drop) &&
-        std::any_of(plan.placements.begin(), plan.placements.end(), [](const shelf::Placement& one) {
-            return one.pictured || std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
-                       return std::holds_alternative<shelf::Wrote>(step);
-                   });
-        });
-
-    const auto over = std::make_shared<std::atomic<bool>>(!readying);
-
-    // With music the picture is a cover, not a poster: the same sentences with another word.
-    const bool covered = plan.library.realm == shelf::Realm::music;
-
-    // The plan window that chose shows the progress itself; without one a window with a bar does.
-    std::shared_ptr<Hooked<talcite::ui::Form>> progress;
-
-    if (const auto shown = host.lock()) {
-        shown->running(tally, over);
-    } else {
-        progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
-
-        progress->body()->children().add(
-            std::make_shared<CaptionedBar>(std::make_shared<Counted>(tally, covered ? "covering" : "readying", over, said.get(branch(cause), "carrying")), tally));
-
-        const auto halt = progress->buttons().add(said.get("dialog", "abort", "text"));
-
-        if (std::size_t at = 0; !said.get("dialog", "abort", "key").empty())
-            halt->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "abort", "key"), at)});
-
-        progress->keep(halt->on<talcite::ui::PickEvent>([tally](talcite::ui::PickEvent&) {
-            tally->halt();
-
-            return true;
-        }));
-
-        // Esc is Abort here too: the window stays until the item being carried out stops.
-        progress->keep(progress->on<talcite::ui::KeyEvent>([tally](talcite::ui::KeyEvent& what) {
-            if (what.key().code() != talcite::ui::Code::escape) return false;
-
-            tally->halt();
-
-            return true;
-        }));
-
-        modals_->open(progress);
-    }
-
-    const std::weak_ptr<talcite::ui::Form> weak = progress;
-
-    carrying_.reset();
-
-    const auto ready = std::make_shared<shelf::Plan>();
-
-    shelf::Search search = searched(settings_, sources_, plan.library.realm);
-
-    talcite::Promise<shelf::Plan> prepared =
-        readying ? shelf::readied(std::move(plan), std::move(search), images_, tally) : talcite::ready(std::move(plan));
-
-    carrying_.emplace(
-        std::move(prepared)
-            .then([over, ready, root, json, tally, xml = readers_.xml, keep = trash_period(settings_)](shelf::Plan made) {
-                over->store(true);
-
-                *ready = made;
-
-                return shelf::carried(shelf::History{root, json}, std::move(made), tally, xml, keep);
-            })
-            .here()
-            .then([this, weak, host, tally, root, title, cause, ready, readying, covered, source,
-                   undecided](const std::optional<shelf::Entry>& entry) {
-                const Lang& said = Lang::instance();
-
-                if (const auto kept = weak.lock()) kept->close();
-
-                const std::string done = std::to_string(tally->done.load());
-                const std::string whole = std::to_string(tally->whole.load());
-
-                const std::size_t all = tally->whole.load();
-
-                std::string text = tally->halted.load() ? filled(said.counted(all, "plan", "halted"), {done, whole})
-                                                        : filled(said.counted(all, branch(cause), "done"), {done, whole});
-
-                // Without an entry nothing moved: there is nothing missed and nothing to undo.
-                if (entry && !entry->missed.empty())
-                    text += "\n" + filled(said.get("plan", "missed"), {std::to_string(entry->missed.size())});
-
-                // What the sources did not give: details for the NFO (the NFO was written from the
-                // search card) or a poster.
-                if (readying && !tally->halted.load()) {
-                    std::size_t undescribed = 0;
-                    std::size_t unpostered = 0;
-
-                    for (const shelf::Placement& one : ready->placements) {
-                        const bool noting = std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
-                            return std::holds_alternative<shelf::Wrote>(step);
-                        });
-                        const bool postered = std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
-                            const auto* moved = std::get_if<shelf::Moved>(&step);
-
-                            return moved != nullptr && shelf::inside_incoming(moved->from);
-                        });
-
-                        if (noting && !one.described) ++undescribed;
-                        if (one.pictured && !postered) ++unpostered;
-                    }
-
-                    if (undescribed > 0) text += "\n" + filled(said.get("plan", "undescribed"), {std::to_string(undescribed)});
-                    if (unpostered > 0) text += "\n" + filled(said.get("plan", covered ? "uncovered" : "unpostered"), {std::to_string(unpostered)});
-                }
-
-                // Certain ones by themselves: the message says how many wait, and Show opens the
-                // plan window with the rest, computed without the network from the memory matching
-                // has just written.
-                const bool rest = undecided > 0 && !tally->halted.load();
-
-                if (rest) text += "\n" + filled(said.get("rest", "waiting"), {std::to_string(undecided)});
-
-                // The result in the plan window that chose, or in a message. Both offer what
-                // follows from it: Show the rest, and undo right away, by the same road as Ctrl+Z,
-                // through the plan window, only without looking for the entry.
-                const bool undoable = (cause == shelf::Cause::tidy || cause == shelf::Cause::drop) && entry && !entry->steps.empty();
-                const std::uint64_t number = entry ? entry->number : 0;
-
-                const auto followed = [this, rest, undoable, root, number](auto& window) {
-                    const std::weak_ptr<talcite::ui::Node> held = window.shared_from_this();
-
-                    Hooks heard;
-
-                    if (rest) {
-                        const auto more = buttoned_as(window, "rest", "show");
-
-                        heard.push_back(more->template on<talcite::ui::PickEvent>([this, held, root](talcite::ui::PickEvent&) {
-                            if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
-
-                            remainder(root);
-
-                            return true;
-                        }));
-                    }
-
-                    if (undoable) {
-                        const auto undo = buttoned_as(window, "history", "revert");
-
-                        heard.push_back(undo->template on<talcite::ui::PickEvent>([this, held, root, number](talcite::ui::PickEvent&) {
-                            if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
-
-                            undo_entry(root, number);
-
-                            return true;
-                        }));
-                    }
-
-                    return heard;
-                };
-
-                if (const auto shown = host.lock()) {
-                    shown->finished(text);
-
-                    for (talcite::ui::Hook& one : followed(*shown)) shown->keep_in_phase(std::move(one));
-                } else {
-                    const auto told = noted(*modals_, title, text, nullptr);
-
-                    told->keep(followed(*told));
-                }
-
-                refreshed(*this, root);
-
-                // Whoever waited for this plan (a mailbox that dropped into the library with it)
-                // learns of it from the entry.
-                if (entry) {
-                    CarriedEvent what{root, *entry};
-
-                    (void)trigger(what);
-                }
-
-                if (!source.empty()) {
-                    Filter whole;
-
-                    whole.pattern = "*";
-                    whole.only = false;
-
-                    for (const std::shared_ptr<Panel>& one : {left_, right_})
-                        if (same(one->where(), source)) one->mark(whole, false);
-
-                    revisit(source);
-                }
-            })
-            .recover([this, weak, host](const std::exception& why) {
-                if (const auto kept = weak.lock()) kept->close();
-
-                if (const auto shown = host.lock()) {
-                    shown->finished(why.what());
-
-                    return;
-                }
-
-                failed(*modals_, why.what());
-            }));
+// Puts the chosen plan into the queue (`Carriage`), behind the file operations already waiting: the
+// plan window that chose it (`host`) has closed and comes back with the result; without one (the
+// certain items by themselves) a message brings it. `these` are what the person pointed at for a
+// drop-in, dimmed while the plan waits.
+void Panels::carry(shelf::Plan plan, std::size_t undecided, std::shared_ptr<ReviewDialog> host,
+                   std::vector<std::filesystem::path> these) {
+    queue_->add(std::make_shared<Carriage>(*this, std::move(plan), undecided, std::move(host), std::move(these)));
 }
 
 }
@@ -903,13 +557,14 @@ void Panels::carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<
 namespace twa::ui {
 
 // The plan window for a plan (tidying up, drop-in, undo or redo), with a title when one is given.
-// It stays open through the run: Carry out announces the choice (`ChosenEvent`), and the run shows
-// its progress and its result in the same window. Tidying up and dropping in get a search from the
+// Carry out announces the choice (`ChosenEvent`) and closes the window: the run waits its turn in
+// the queue with what the person pointed at for a drop-in (`these`), and the window comes back with
+// its result (`Carriage`). Tidying up and dropping in get a search from the
 // current settings, with the reader of the films' running times, so the window can ask the sources
 // and its decisions can search. When a source lacks its key, or refuses it, the window asks for it
 // (`KeylessEvent`): it closes, and Options open right on the Keys page; a plan without a key knows
 // no more than the names on the disk anyway, so after entering the key tidying up starts again.
-std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string title) {
+std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
     const bool tidying = plan.cause == shelf::Cause::tidy;
     const bool dropping = plan.cause == shelf::Cause::drop;
 
@@ -925,8 +580,6 @@ std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string tit
 
     if (!title.empty()) dialog->title(std::move(title));
 
-    dialog->stays();
-
     dialog->keep(dialog->on<KeylessEvent>([this, held](KeylessEvent&) {
         if (const auto kept = held.lock()) kept->close();
 
@@ -935,7 +588,7 @@ std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string tit
         return true;
     }));
 
-    dialog->keep(dialog->on<ChosenEvent>([this, held](ChosenEvent&) {
+    dialog->keep(dialog->on<ChosenEvent>([this, held, these = std::move(these)](ChosenEvent&) {
         const auto kept = held.lock();
 
         if (!kept) return false;
@@ -944,7 +597,7 @@ std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string tit
 
         if (!chosen.has_value()) return false;
 
-        carry(std::move(*chosen), 0, held);
+        carry(std::move(*chosen), 0, kept, these);
 
         return true;
     }));
@@ -977,7 +630,7 @@ void Panels::furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> 
 // the end of a looking in the background, so it opens as such a window does (`unbidden`): for a
 // moment it takes no key, and an Enter meant for the command line approves nothing.
 void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
-    const auto dialog = windowed(std::move(plan), std::move(title));
+    const auto dialog = windowed(std::move(plan), std::move(title), these);
 
     furnished(*dialog, std::move(these));
 
@@ -1059,6 +712,8 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
 void Panels::remainder(std::filesystem::path root) {
     const codecs::Json json = codecs::json();
 
+    if (busy_with(root)) return;
+
     if (!look_out(Work::library, root, filled(Lang::instance().get("looking", "tidy"), {talcite::fs::to_string(root.filename())})))
         return;
 
@@ -1089,7 +744,8 @@ void Panels::redo_library() { retraced(true); }
 // plan has something to show (`candidates`, `hunted`). The plan window always comes, with a title
 // saying which entry and from when, because Ctrl+Z out of habit can hit a tidying up from a week
 // ago. Outside a library the key does nothing; in a library with nothing to undo, a message. The
-// looking for the entry runs in the background, as a looking of the library.
+// looking for the entry runs in the background, as a looking of the library, and not while a job of
+// the queue works on the library (`busy_with`).
 void Panels::retraced(bool again) {
     if (active_->computer()) return;
 
@@ -1097,6 +753,8 @@ void Panels::retraced(bool again) {
     const std::filesystem::path known = library_root();
     const std::filesystem::path root = known.empty() ? where : known;
     const codecs::Json json = codecs::json();
+
+    if (busy_with(root)) return;
 
     if (!look_out(Work::library, root,
                   filled(Lang::instance().get("looking", again ? "redo" : "undo"), {talcite::fs::to_string(root.filename())})))
@@ -1146,9 +804,11 @@ void Panels::retraced(bool again) {
 
 // Undoes one chosen entry, from the message after tidying up and from the history window. An undo
 // entry is reversed by a redo. The looking for its reversal runs in the background, as a looking of
-// the library.
+// the library, and not while a job of the queue works on the library (`busy_with`).
 void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
+
+    if (busy_with(root)) return;
 
     if (!look_out(Work::library, root, filled(Lang::instance().get("looking", "undo"), {talcite::fs::to_string(root.filename())})))
         return;
@@ -1251,12 +911,15 @@ void Panels::open_history() {
 
 // Going back to the state after an entry: undoing, one by one, all later entries, newest first,
 // undos included (undoing an undo is a redo), since only that gives exactly the state after the
-// chosen one. Changes from outside twa are skipped, because they have no reversal. Asks once, shows
-// a progress bar and the number of the entry being undone; a plan with a clash stops the chain
-// before running, and the message says where it stopped. The entries are read as the history window
-// reads them (`chronicling_`).
+// chosen one. Changes from outside twa are skipped, because they have no reversal. Asks once, and
+// the return waits its turn in the queue (`Return`), with the number of the entry being undone in
+// the hint line; a plan with a clash stops the chain before running, and the message at the end
+// says where it stopped. The entries are read as the history window reads them (`chronicling_`). A
+// library with a job of the queue on it takes no return meanwhile (`busy_with`).
 void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
+
+    if (busy_with(root)) return;
 
     chronicling_.reset();
 
@@ -1285,70 +948,13 @@ void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
                     std::vector<const char*>{"yes", "no"});
                 const std::weak_ptr<Question> held = asked;
 
-                asked->keep(asked->on<talcite::ui::CloseEvent>([this, held, root, number, json, title,
+                asked->keep(asked->on<talcite::ui::CloseEvent>([this, held, root, number, json,
                                                           later = std::move(later)](talcite::ui::CloseEvent&) {
                     const auto kept = held.lock();
 
                     if (!kept || kept->value() != "yes") return false;
 
-                    const Lang& words = Lang::instance();
-
-                    const auto walk = std::make_shared<Walk>(Walk{shelf::History{root, json}, later, 0,
-                                                                  std::make_shared<shelf::Tally>(), {}, std::nullopt, false,
-                                                                  trash_period(settings_)});
-
-                    const auto progress = std::make_shared<Hooked<talcite::ui::Form>>(title);
-                    const auto line = std::make_shared<talcite::ui::Span>(
-                        filled(words.get("history", "returning"), {"1", std::to_string(later.size())}));
-
-                    walk->said = line;
-
-                    progress->body()->children().add(line);
-                    progress->body()->children().add(std::make_shared<Tallied>(50, walk->tally));
-
-                    const auto halt = progress->buttons().add(words.get("dialog", "abort", "text"));
-
-                    if (std::size_t at = 0; !words.get("dialog", "abort", "key").empty())
-                        halt->keys().add(talcite::ui::Key{talcite::utf8::decode(words.get("dialog", "abort", "key"), at)});
-
-                    progress->keep(halt->on<talcite::ui::PickEvent>([walk](talcite::ui::PickEvent&) {
-                        walk->tally->halt();
-
-                        return true;
-                    }));
-
-                    modals_->open(progress);
-
-                    const std::weak_ptr<talcite::ui::Form> shown = progress;
-
-                    carrying_.reset();
-
-                    carrying_.emplace(walked(walk)
-                                          .here()
-                                          .then([this, walk, shown, root, number, title] {
-                                              const Lang& said = Lang::instance();
-
-                                              if (const auto open = shown.lock()) open->close();
-
-                                              const std::string text =
-                                                  walk->running ? filled(said.get("history", "running"), {std::to_string(*walk->running)})
-                                                  : walk->stopped ? filled(said.get("history", walk->altered ? "altered" : "stopped"),
-                                                                         {std::to_string(walk->stopped->first),
-                                                                          talcite::fs::to_string(walk->stopped->second)})
-                                                  : walk->tally->halted.load()
-                                                      ? filled(said.counted(walk->later.size(), "history", "halted"),
-                                                               {std::to_string(walk->at), std::to_string(walk->later.size())})
-                                                      : filled(said.get("history", "returned"), {std::to_string(number)});
-
-                                              (void)noted(*modals_, title, text, nullptr);
-
-                                              refreshed(*this, root);
-                                          })
-                                          .recover([this, shown](const std::exception& why) {
-                                              if (const auto open = shown.lock()) open->close();
-
-                                              failed(*modals_, why.what());
-                                          }));
+                    queue_->add(std::make_shared<Return>(*this, shelf::History{root, json}, later, number, trash_period(settings_)));
 
                     return false;
                 }));

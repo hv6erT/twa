@@ -457,6 +457,13 @@
     "copy": "Kopírování {}/{}",
     "move": "Přesouvání {}/{}",
     "erase": "Mazání {}/{}",
+    "tidy": "Uspořádávání {}/{}",
+    "drop": "Vkládání {}/{}",
+    "undo": "Vracení {}/{}",
+    "redo": "Opakování {}/{}",
+    "readying": "Popisy {}/{}",
+    "covering": "Obaly {}/{}",
+    "return": "Návrat: záznam {} z {}",
     "bytes": "{} z {}",
     "waiting": "+{} ve frontě",
     "cancel": "Zrušit"
@@ -1422,7 +1429,6 @@
     "described": "{} · rozpoznáno z {}",
     "clash": "Cíl obsazen: {}",
     "stranger": "Nerozpoznáno — zůstává na místě",
-    "carrying": "Uspořádávání...",
     "done": {
       "one": "Uspořádáno {} z {} položky.",
       "few": "Uspořádáno {} z {} položek.",
@@ -1472,8 +1478,6 @@
       "saved": "Zpráva uložena: {}",
       "failed": "Zprávu nelze uložit: {}"
     },
-    "readying": "Stahování popisů a plakátů {} z {}...",
-    "covering": "Stahování popisů a obalů {} z {}...",
     "undescribed": "NFO bez podrobností ze zdroje: {} — vzniklo z výsledků hledání.",
     "unpostered": "Plakáty, které nedorazily nebo nejsou obrázky: {}.",
     "uncovered": "Obaly, které nedorazily nebo nejsou obrázky: {}.",
@@ -1591,7 +1595,6 @@
       "key": "V"
     },
     "went": "Vrací se do: {}",
-    "carrying": "Vracení...",
     "done": {
       "one": "Vráceno {} z {} položky.",
       "few": "Vráceno {} z {} položek.",
@@ -1615,7 +1618,6 @@
       "key": "O"
     },
     "went": "Jde znovu do: {}",
-    "carrying": "Opakování...",
     "done": {
       "one": "Opakováno {} z {} položky.",
       "few": "Opakováno {} z {} položek.",
@@ -1785,7 +1787,6 @@
       "key": "Z"
     },
     "asked": "Vrátit se ke stavu po záznamu {}? Záznamů k vrácení: {}.",
-    "returning": "Vracení záznamu {} z {}...",
     "stopped": "Zastaveno u záznamu {}: kolize u {}.",
     "altered": "Zastaveno u záznamu {}: soubor {} se od té doby změnil.",
     "returned": "Zpět ve stavu po záznamu {}.",
@@ -2015,7 +2016,6 @@
       "text": "Vložit {}",
       "key": "V"
     },
-    "carrying": "Vkládání...",
     "done": {
       "one": "Vloženo {} z {} položky.",
       "few": "Vloženo {} z {} položek.",

@@ -454,6 +454,13 @@
     "copy": "Copying {}/{}",
     "move": "Moving {}/{}",
     "erase": "Deleting {}/{}",
+    "tidy": "Tidying up {}/{}",
+    "drop": "Bringing in {}/{}",
+    "undo": "Undoing {}/{}",
+    "redo": "Redoing {}/{}",
+    "readying": "Descriptions {}/{}",
+    "covering": "Covers {}/{}",
+    "return": "Returning: entry {} of {}",
     "bytes": "{} of {}",
     "waiting": "+{} waiting",
     "cancel": "Cancel"
@@ -1408,7 +1415,6 @@
     "described": "{} · recognized from {}",
     "clash": "Target taken: {}",
     "stranger": "Not recognized — stays where it is",
-    "carrying": "Tidying up...",
     "done": {
       "one": "Tidied up {} of {} item.",
       "other": "Tidied up {} of {} items."
@@ -1456,8 +1462,6 @@
       "saved": "Report saved: {}",
       "failed": "Cannot save the report: {}"
     },
-    "readying": "Fetching descriptions and posters {} of {}...",
-    "covering": "Fetching descriptions and covers {} of {}...",
     "undescribed": "NFO without source details: {} — made from the search results.",
     "unpostered": "Posters that did not come or are not images: {}.",
     "uncovered": "Covers that did not come or are not images: {}.",
@@ -1571,7 +1575,6 @@
       "key": "U"
     },
     "went": "Goes back to: {}",
-    "carrying": "Undoing...",
     "done": {
       "one": "Undid {} of {} item.",
       "other": "Undid {} of {} items."
@@ -1594,7 +1597,6 @@
       "key": "R"
     },
     "went": "Goes again to: {}",
-    "carrying": "Redoing...",
     "done": {
       "one": "Redid {} of {} item.",
       "other": "Redid {} of {} items."
@@ -1760,7 +1762,6 @@
       "key": "C"
     },
     "asked": "Return to the state after entry {}? Entries to undo: {}.",
-    "returning": "Undoing entry {} of {}...",
     "stopped": "Stopped at entry {}: a clash at {}.",
     "altered": "Stopped at entry {}: file {} changed since then.",
     "returned": "Back to the state after entry {}.",
@@ -1986,7 +1987,6 @@
       "text": "Drop in {}",
       "key": "D"
     },
-    "carrying": "Dropping in...",
     "done": {
       "one": "Dropped in {} of {} item.",
       "other": "Dropped in {} of {} items."

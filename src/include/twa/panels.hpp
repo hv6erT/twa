@@ -147,6 +147,10 @@ private:
 
     class Batch;
 
+    class Carriage;
+
+    class Return;
+
     class Queue;
 
     class Mailroom;
@@ -181,6 +185,8 @@ private:
     void stop_looking(Work which);
 
     [[nodiscard]] bool engaged(const std::filesystem::path& root) const;
+
+    [[nodiscard]] bool busy_with(const std::filesystem::path& root);
 
     void hauled();
 
@@ -242,9 +248,8 @@ private:
 
     void open_tidy(std::filesystem::path where);
 
-    void carry(shelf::Plan plan, std::size_t undecided = 0, std::weak_ptr<ReviewDialog> host = {});
-
-    void carried_out(shelf::Plan plan, std::size_t undecided, std::weak_ptr<ReviewDialog> host = {});
+    void carry(shelf::Plan plan, std::size_t undecided = 0, std::shared_ptr<ReviewDialog> host = {},
+               std::vector<std::filesystem::path> these = {});
 
     void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
 
@@ -261,7 +266,8 @@ private:
 
     void offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these = {});
 
-    [[nodiscard]] std::shared_ptr<ReviewDialog> windowed(shelf::Plan plan, std::string title);
+    [[nodiscard]] std::shared_ptr<ReviewDialog> windowed(shelf::Plan plan, std::string title,
+                                                         std::vector<std::filesystem::path> these);
 
     void furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> these);
 
@@ -373,7 +379,6 @@ private:
     std::optional<talcite::Promise<void>> dropping_;
     std::optional<talcite::Promise<void>> chronicling_;
     std::shared_ptr<Lookouts> lookouts_;
-    std::optional<talcite::Promise<void>> carrying_;
     talcite::SharedPromise<void> library_writes_;
     std::array<std::optional<shelf::Library>, 2> shelves_;
     std::array<std::uint64_t, 2> begun_{};

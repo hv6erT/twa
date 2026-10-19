@@ -548,10 +548,21 @@ void Panels::stop_looking(Work which) {
     lookouts_->of(which).active = false;
 }
 
-// Whether the program's own work holds the library at `root` now: a looking through it for a plan.
-// Removing the library meanwhile would pull the ground from under it.
+// Whether the program's own work holds the library at `root` now: a looking through it for a plan,
+// or a job of the queue on it. Removing the library meanwhile would pull the ground from under it.
 bool Panels::engaged(const std::filesystem::path& root) const {
-    return lookouts_->library.active && same(lookouts_->library.root, root);
+    return (lookouts_->library.active && within(lookouts_->library.root, root)) || queue_->holds(root);
+}
+
+// Whether a job of the queue works on the library `root` lies in, so it takes no second plan now: a
+// plan counted on the disk before the first one has run would be stale at once. The hint line says
+// so. A looking through the library is the looking's own business (`look_out`).
+bool Panels::busy_with(const std::filesystem::path& root) {
+    if (!queue_->holds(root)) return false;
+
+    tell(active_ == right_ ? 1 : 0, filled(Lang::instance().get("library", "busy"), {talcite::fs::to_string(root.filename())}));
+
+    return true;
 }
 
 // Whether file operations run or wait in the queue.

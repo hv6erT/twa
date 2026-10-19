@@ -1370,6 +1370,61 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     settled(loop);
 }
 
+// After a drop-in an entry the person pointed at loses its mark only when what the plan brought of
+// it came: the film carried in loses it, the one left outside unticked keeps it, as a skipped file
+// keeps its mark after copying.
+TRIAL("Drop in: what came loses its mark, what stayed outside keeps it") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-znaki"};
+
+    (void)put(ground.down, "Heat (1995).mkv", "wideo");
+    (void)put(ground.down, "Zodiac (2007).mkv", "wideo");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::insert));
+    ought(pressed(one, talcite::ui::Code::insert));
+    same(one.left()->marked().size(), std::size_t{2});
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (2) · ticked 0"));
+
+    // Space approves the first row, Heat, as its name says.
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "To bring in (2) · ticked 1") && !anywhere(seen, "computing");
+    }));
+
+    ought(pressed(one, U'd'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
+    ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
+    ought(awaited(loop, [&one] { return one.left()->marked().size() == 1; }));
+
+    const std::vector<const talcite::fs::Entry*> kept = one.left()->marked();
+
+    ought(!kept.empty() && kept.front()->where.filename() == "Zodiac (2007).mkv");
+
+    one.modals()->close();
+    settled(loop);
+}
+
 // F5 towards a library says under the field that the plan comes first, and
 // Enter opens it. Towards an ordinary folder, or with the setting for plain copies, the window has
 // no such sentence.

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,10 +25,6 @@ public:
     [[nodiscard]] const shelf::Plan& plan() const;
 
     [[nodiscard]] bool asking() const;
-
-    void stays();
-
-    void running(std::shared_ptr<shelf::Tally> tally, std::shared_ptr<const std::atomic<bool>> over);
 
     void finished(std::string said);
 

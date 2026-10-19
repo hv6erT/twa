@@ -457,6 +457,13 @@
     "copy": "Copia {}/{}",
     "move": "Spostamento {}/{}",
     "erase": "Eliminazione {}/{}",
+    "tidy": "Riordino {}/{}",
+    "drop": "Inserimento {}/{}",
+    "undo": "Annullamento {}/{}",
+    "redo": "Ripristino {}/{}",
+    "readying": "Descrizioni {}/{}",
+    "covering": "Copertine {}/{}",
+    "return": "Ritorno: voce {} di {}",
     "bytes": "{} di {}",
     "waiting": "+{} in coda",
     "cancel": "Annulla"
@@ -1422,7 +1429,6 @@
     "described": "{} · riconosciuto da {}",
     "clash": "Destinazione occupata: {}",
     "stranger": "Non riconosciuto — resta dov'è",
-    "carrying": "Riordino in corso...",
     "done": {
       "one": "Riordinato: {} di {} elemento.",
       "many": "Riordinati: {} di {} di elementi.",
@@ -1472,8 +1478,6 @@
       "saved": "Rapporto salvato: {}",
       "failed": "Impossibile salvare il rapporto: {}"
     },
-    "readying": "Recupero di descrizioni e locandine {} di {}...",
-    "covering": "Recupero di descrizioni e copertine {} di {}...",
     "undescribed": "NFO senza dettagli dalla fonte: {} — creati dai risultati della ricerca.",
     "unpostered": "Locandine non arrivate o che non sono immagini: {}.",
     "uncovered": "Copertine non arrivate o che non sono immagini: {}.",
@@ -1591,7 +1595,6 @@
       "key": "A"
     },
     "went": "Torna a: {}",
-    "carrying": "Annullamento...",
     "done": {
       "one": "Annullato: {} di {} elemento.",
       "many": "Annullati: {} di {} di elementi.",
@@ -1615,7 +1618,6 @@
       "key": "R"
     },
     "went": "Va di nuovo a: {}",
-    "carrying": "Ripristino...",
     "done": {
       "one": "Ripristinato: {} di {} elemento.",
       "many": "Ripristinati: {} di {} di elementi.",
@@ -1785,7 +1787,6 @@
       "key": "C"
     },
     "asked": "Tornare allo stato dopo la voce {}? Voci da annullare: {}.",
-    "returning": "Annullamento della voce {} di {}...",
     "stopped": "Fermato alla voce {}: conflitto in {}.",
     "altered": "Fermato alla voce {}: file {} modificato da allora.",
     "returned": "Tornato allo stato dopo la voce {}.",
@@ -2015,7 +2016,6 @@
       "text": "Inserisci: {}",
       "key": "I"
     },
-    "carrying": "Inserimento...",
     "done": {
       "one": "Inserito: {} di {} elemento.",
       "many": "Inseriti: {} di {} di elementi.",

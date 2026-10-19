@@ -454,6 +454,13 @@
     "copy": "Kopieren {}/{}",
     "move": "Verschieben {}/{}",
     "erase": "Löschen {}/{}",
+    "tidy": "Aufräumen {}/{}",
+    "drop": "Einwerfen {}/{}",
+    "undo": "Rückgängig {}/{}",
+    "redo": "Wiederholen {}/{}",
+    "readying": "Beschreibungen {}/{}",
+    "covering": "Cover {}/{}",
+    "return": "Zurück: Eintrag {} von {}",
     "bytes": "{} von {}",
     "waiting": "+{} wartend",
     "cancel": "Abbrechen"
@@ -1408,7 +1415,6 @@
     "described": "{} · erkannt aus {}",
     "clash": "Ziel belegt: {}",
     "stranger": "Nicht erkannt — bleibt, wo es ist",
-    "carrying": "Aufräumen...",
     "done": {
       "one": "Aufgeräumt: {} von {} Eintrag.",
       "other": "Aufgeräumt: {} von {} Einträgen."
@@ -1456,8 +1462,6 @@
       "saved": "Bericht gespeichert: {}",
       "failed": "Bericht lässt sich nicht speichern: {}"
     },
-    "readying": "Beschreibungen und Poster {} von {}...",
-    "covering": "Beschreibungen und Cover {} von {}...",
     "undescribed": "NFO ohne Details aus der Quelle: {} — aus den Suchergebnissen erstellt.",
     "unpostered": "Poster, die nicht kamen oder keine Bilder sind: {}.",
     "uncovered": "Cover, die nicht kamen oder keine Bilder sind: {}.",
@@ -1571,7 +1575,6 @@
       "key": "R"
     },
     "went": "Geht zurück nach: {}",
-    "carrying": "Rückgängig machen...",
     "done": {
       "one": "Rückgängig gemacht: {} von {} Eintrag.",
       "other": "Rückgängig gemacht: {} von {} Einträgen."
@@ -1594,7 +1597,6 @@
       "key": "W"
     },
     "went": "Geht wieder nach: {}",
-    "carrying": "Wiederholen...",
     "done": {
       "one": "Wiederholt: {} von {} Eintrag.",
       "other": "Wiederholt: {} von {} Einträgen."
@@ -1760,7 +1762,6 @@
       "key": "S"
     },
     "asked": "Zum Stand nach Eintrag {} zurück? Rückgängig zu machende Einträge: {}.",
-    "returning": "Eintrag {} von {} wird rückgängig gemacht...",
     "stopped": "Angehalten bei Eintrag {}: Kollision bei {}.",
     "altered": "Angehalten bei Eintrag {}: Datei {} seitdem geändert.",
     "returned": "Zurück beim Stand nach Eintrag {}.",
@@ -1986,7 +1987,6 @@
       "text": "Einwerfen: {}",
       "key": "E"
     },
-    "carrying": "Einwerfen...",
     "done": {
       "one": "Eingeworfen: {} von {} Eintrag.",
       "other": "Eingeworfen: {} von {} Einträgen."
