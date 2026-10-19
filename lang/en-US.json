@@ -1069,6 +1069,7 @@
       "glyphs": "Characters",
       "pictures": "Pictures",
       "dropdown": "Drop down menus",
+      "tips": "Show shortcut tips",
       "about": "How the program looks and speaks."
     },
     "panel": {
@@ -1082,7 +1083,6 @@
       "sizes": "Size format",
       "units": "Divide sizes by",
       "prefixes": "Unit prefixes",
-      "tips": "Show shortcut tips",
       "popups": {
         "title": "Windows that pop up by themselves"
       },
@@ -1264,25 +1264,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}: {}",
-    "hidden": {
-      "on": "shown",
-      "off": "hidden"
+    "panels": {
+      "hidden": {
+        "on": "shown",
+        "off": "hidden"
+      },
+      "quick": {
+        "on": "on",
+        "off": "off"
+      },
+      "info": {
+        "on": "on",
+        "off": "off"
+      },
+      "terminal": {
+        "on": "on",
+        "off": "off"
+      },
+      "lend": {
+        "on": "with the terminal",
+        "off": "with the panels"
+      }
     },
-    "quick": {
-      "on": "on",
-      "off": "off"
+    "editor": {
+      "full": {
+        "on": "on",
+        "off": "off"
+      }
     },
-    "info": {
-      "on": "on",
-      "off": "off"
-    },
-    "terminal": {
-      "on": "on",
-      "off": "off"
-    },
-    "lend": {
-      "on": "with the terminal",
-      "off": "with the panels"
+    "viewer": {
+      "pause": {
+        "on": "animation paused",
+        "off": "animation playing"
+      }
     }
   },
   "library": {
@@ -2678,7 +2692,8 @@
         "colors": "colours, palette, 256, truecolor, monochrome",
         "glyphs": "unicode, ascii, frames, symbols, font, box drawing",
         "pictures": "images, sixel, kitty, pixels, graphics, blocks",
-        "dropdown": "menu, open, hover"
+        "dropdown": "menu, open, hover",
+        "tips": "hints, tips, learn, keys, shortcuts, remind"
       },
       "panel": {
         "hidden": "dotfiles, invisible, dot",
@@ -2690,7 +2705,6 @@
         "sizes": "bytes, kilobytes, megabytes, human readable",
         "units": "1024, 1000, binary, decimal",
         "prefixes": "kib, kb, si, iec",
-        "tips": "hints, tips, learn, keys, shortcuts, remind",
         "guard": "delay, typing, popup, accidental, protect"
       },
       "terminal": {

@@ -1069,6 +1069,7 @@
       "glyphs": "Zeichen",
       "pictures": "Bilder",
       "dropdown": "Menüs sofort aufklappen",
+      "tips": "Tipps zu Tastenkürzeln",
       "about": "Wie das Programm aussieht und spricht."
     },
     "panel": {
@@ -1082,7 +1083,6 @@
       "sizes": "Größenformat",
       "units": "Größen teilen durch",
       "prefixes": "Einheitenpräfixe",
-      "tips": "Tipps zu Tastenkürzeln",
       "popups": {
         "title": "Fenster, die von selbst aufgehen"
       },
@@ -1264,25 +1264,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}: {}",
-    "hidden": {
-      "on": "sichtbar",
-      "off": "verborgen"
+    "panels": {
+      "hidden": {
+        "on": "sichtbar",
+        "off": "verborgen"
+      },
+      "quick": {
+        "on": "an",
+        "off": "aus"
+      },
+      "info": {
+        "on": "an",
+        "off": "aus"
+      },
+      "terminal": {
+        "on": "an",
+        "off": "aus"
+      },
+      "lend": {
+        "on": "beim Terminal",
+        "off": "bei den Panels"
+      }
     },
-    "quick": {
-      "on": "an",
-      "off": "aus"
+    "editor": {
+      "full": {
+        "on": "an",
+        "off": "aus"
+      }
     },
-    "info": {
-      "on": "an",
-      "off": "aus"
-    },
-    "terminal": {
-      "on": "an",
-      "off": "aus"
-    },
-    "lend": {
-      "on": "beim Terminal",
-      "off": "bei den Panels"
+    "viewer": {
+      "pause": {
+        "on": "Animation angehalten",
+        "off": "Animation läuft"
+      }
     }
   },
   "library": {
@@ -2678,7 +2692,8 @@
         "colors": "Farbpalette, 256, truecolor, einfarbig",
         "glyphs": "unicode, ascii, Rahmen, Symbole, Schrift",
         "pictures": "Grafiken, sixel, kitty, Pixel, Blöcke",
-        "dropdown": "Menü, aufklappen, öffnen"
+        "dropdown": "Menü, aufklappen, öffnen",
+        "tips": "Tipps, Hinweise, lernen, Tasten, Tastenkürzel, erinnern"
       },
       "panel": {
         "hidden": "versteckt, Punktdateien, unsichtbar",
@@ -2690,7 +2705,6 @@
         "sizes": "Bytes, Kilobyte, Megabyte, lesbar",
         "units": "1024, 1000, binär, dezimal",
         "prefixes": "kib, kb, si, iec",
-        "tips": "Tipps, Hinweise, lernen, Tasten, Tastenkürzel, erinnern",
         "guard": "Verzögerung, tippen, Fenster, versehentlich, Schutz"
       },
       "terminal": {

@@ -1058,6 +1058,7 @@
       "glyphs": "字符",
       "pictures": "图片",
       "dropdown": "下拉菜单",
+      "tips": "快捷键提示",
       "about": "程序的外观和语言。"
     },
     "panel": {
@@ -1071,7 +1072,6 @@
       "sizes": "大小格式",
       "units": "大小换算基数",
       "prefixes": "单位前缀",
-      "tips": "快捷键提示",
       "popups": {
         "title": "自行弹出的窗口"
       },
@@ -1253,25 +1253,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}：{}",
-    "hidden": {
-      "on": "显示",
-      "off": "隐藏"
+    "panels": {
+      "hidden": {
+        "on": "显示",
+        "off": "隐藏"
+      },
+      "quick": {
+        "on": "开",
+        "off": "关"
+      },
+      "info": {
+        "on": "开",
+        "off": "关"
+      },
+      "terminal": {
+        "on": "开",
+        "off": "关"
+      },
+      "lend": {
+        "on": "在终端",
+        "off": "在面板"
+      }
     },
-    "quick": {
-      "on": "开",
-      "off": "关"
+    "editor": {
+      "full": {
+        "on": "开",
+        "off": "关"
+      }
     },
-    "info": {
-      "on": "开",
-      "off": "关"
-    },
-    "terminal": {
-      "on": "开",
-      "off": "关"
-    },
-    "lend": {
-      "on": "在终端",
-      "off": "在面板"
+    "viewer": {
+      "pause": {
+        "on": "动画已暂停",
+        "off": "动画播放中"
+      }
     }
   },
   "library": {
@@ -2639,7 +2653,8 @@
         "colors": "颜色，调色板，256，truecolor，单色",
         "glyphs": "unicode，ascii，边框，符号，字体",
         "pictures": "图像，sixel，kitty，像素，图形，色块",
-        "dropdown": "菜单，下拉，打开"
+        "dropdown": "菜单，下拉，打开",
+        "tips": "提示，帮助，学习，按键，快捷键，提醒"
       },
       "panel": {
         "hidden": "隐藏文件，点文件，不可见",
@@ -2651,7 +2666,6 @@
         "sizes": "字节，千字节，兆字节",
         "units": "1024，1000，二进制，十进制",
         "prefixes": "kib，kb，si，iec",
-        "tips": "提示，帮助，学习，按键，快捷键，提醒",
         "guard": "延迟，输入，弹窗，误操作，保护"
       },
       "terminal": {

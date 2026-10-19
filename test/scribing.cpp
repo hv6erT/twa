@@ -961,9 +961,12 @@ TRIAL("Editor: the length in the frame before the file arrives") {
 // The mcedit block from the key bar: F3 starts and ends it, F5 inserts it at the cursor, F6 moves
 // it, F8 deletes it; Esc with a block clears it, and the status row says Mark while the block is
 // being stretched. The mechanism lives in talcite (`Editor::block`, tested there); here we check
-// that the keys reach it, through `dispatch`, as a person presses them.
+// that the keys reach it, through `dispatch`, as a person presses them. The tips are off, since the
+// tip of F3 names the block too and the trial looks for the word of the status row alone.
 TRIAL("Editor: F3, F5, F6, F8 are the mcedit block, Esc clears it") {
     twa::Settings settings;
+
+    settings.set("appearance", "tips", false);
 
     talcite::Loop loop;
 
@@ -2423,4 +2426,47 @@ TRIAL("Editor: tune builds the menus and the key bar from the current language")
     std::filesystem::remove(twa::Lang::where() / "xx-PL.json", why);
 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+}
+
+// After an action the status line of the window says for a while what was done and under which
+// key, as the hint line does on the panels: F3 marks the start of a block. Fullscreen from the
+// Window menu has no key, so it says only what it did and how it left the window. The setting
+// turns the tips off on this screen too.
+TRIAL("Editor: the status line says what an action did and under which key") {
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    {
+        twa::Settings settings;
+
+        EditScreen one{settings};
+
+        one.edit(where / "plik.txt");
+        ought(edited(loop, one));
+
+        ought(pressed(one, talcite::ui::Code::f3));
+        ought(anywhere(one.render({{0, 0}, {80, 24}}), "Mark block · F3"));
+
+        ought(pressed(one, talcite::ui::Code::f9));
+        ought(pressed(one, U'W'));
+        ought(pressed(one, U'F'));
+
+        const talcite::View seen = one.render({{0, 0}, {80, 24}});
+
+        ought(anywhere(seen, one.full() ? "Full screen: on" : "Full screen: off"));
+        ought(!anywhere(seen, "Full screen: on ·") && !anywhere(seen, "Full screen: off ·"));
+    }
+
+    twa::Settings settings;
+
+    settings.set("appearance", "tips", false);
+
+    EditScreen one{settings};
+
+    one.edit(where / "plik.txt");
+    ought(edited(loop, one));
+
+    ought(pressed(one, talcite::ui::Code::f3));
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Mark block · F3"));
 }

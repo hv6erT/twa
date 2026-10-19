@@ -1080,6 +1080,7 @@
       "glyphs": "Znaki",
       "pictures": "Obrazy",
       "dropdown": "Rozwijaj menu od razu",
+      "tips": "Podpowiadaj skróty",
       "about": "Jak program wygląda i mówi."
     },
     "panel": {
@@ -1093,7 +1094,6 @@
       "sizes": "Postać rozmiarów",
       "units": "Dziel rozmiary przez",
       "prefixes": "Przedrostki jednostek",
-      "tips": "Podpowiadaj skróty",
       "popups": {
         "title": "Okna, które pojawiają się same"
       },
@@ -1275,25 +1275,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}: {}",
-    "hidden": {
-      "on": "widoczne",
-      "off": "ukryte"
+    "panels": {
+      "hidden": {
+        "on": "widoczne",
+        "off": "ukryte"
+      },
+      "quick": {
+        "on": "włączony",
+        "off": "wyłączony"
+      },
+      "info": {
+        "on": "włączone",
+        "off": "wyłączone"
+      },
+      "terminal": {
+        "on": "włączony",
+        "off": "wyłączony"
+      },
+      "lend": {
+        "on": "u terminala",
+        "off": "u paneli"
+      }
     },
-    "quick": {
-      "on": "włączony",
-      "off": "wyłączony"
+    "editor": {
+      "full": {
+        "on": "włączony",
+        "off": "wyłączony"
+      }
     },
-    "info": {
-      "on": "włączone",
-      "off": "wyłączone"
-    },
-    "terminal": {
-      "on": "włączony",
-      "off": "wyłączony"
-    },
-    "lend": {
-      "on": "u terminala",
-      "off": "u paneli"
+    "viewer": {
+      "pause": {
+        "on": "animacja wstrzymana",
+        "off": "animacja odtwarzana"
+      }
     }
   },
   "library": {
@@ -2717,7 +2731,8 @@
         "colors": "paleta, 256, truecolor, monochromatyczny",
         "glyphs": "unicode, ascii, ramki, symbole, czcionka",
         "pictures": "obrazki, sixel, kitty, piksele, grafika, bloki",
-        "dropdown": "menu, rozwijanie, otwieranie"
+        "dropdown": "menu, rozwijanie, otwieranie",
+        "tips": "podpowiedzi, wskazówki, nauka, klawisze, skróty, przypomnienie"
       },
       "panel": {
         "hidden": "ukryte, kropka, niewidoczne",
@@ -2729,7 +2744,6 @@
         "sizes": "bajty, kilobajty, megabajty, czytelne",
         "units": "1024, 1000, binarne, dziesiętne",
         "prefixes": "kib, kb, si, iec",
-        "tips": "podpowiedzi, wskazówki, nauka, klawisze, skróty, przypomnienie",
         "guard": "opóźnienie, pisanie, okienko, przypadkowe, ochrona"
       },
       "terminal": {

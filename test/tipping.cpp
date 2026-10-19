@@ -148,7 +148,7 @@ TRIAL("Tips: the setting turns them off") {
 
     twa::Settings settings;
 
-    settings.set("panel", "tips", false);
+    settings.set("appearance", "tips", false);
 
     twa::ui::Panels one{settings};
 

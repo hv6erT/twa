@@ -3,6 +3,7 @@
 #include <array>
 #include <cctype>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "talcite/editor.hpp"
@@ -15,6 +16,7 @@
 #include "talcite/menuseparator.hpp"
 #include "twa/lang.hpp"
 #include "bars.hpp"
+#include "tips.hpp"
 
 // One table of editor actions for the menus (in its order), and the keys of the actions from the
 // settings (shortcuts.editor, read through `Keys`), from which come the key bar, the key handler
@@ -150,9 +152,11 @@ std::string spelled(Key key) {
     return made + talcite::ui::to_string(Key{code});
 }
 
-// The one place that carries out an action. Actions on the text go to the current window's page;
-// actions on the screen go to `EditScreen`.
-void did(EditScreen& one, Deed deed) {
+namespace {
+
+// Carries out an action. Actions on the text go to the current window's page; actions on the
+// screen go to `EditScreen`.
+void acted(EditScreen& one, Deed deed) {
     talcite::ui::Editor& page = *one.draft()->editor();
 
     switch (deed) {
@@ -187,6 +191,23 @@ void did(EditScreen& one, Deed deed) {
 
             return;
     }
+}
+
+}
+
+// The one place where an action happens, whichever way it came: a key, a chord, a field of the key
+// bar or an item of the menu. The action is carried out (`acted`), and the status line of the
+// window that has the focus then says for a while what was done and under which key (`tip_of`),
+// every time, as on the panels. A switch says how it left things: Fullscreen, whether the window
+// takes the whole screen.
+void did(EditScreen& one, Deed deed) {
+    acted(one, deed);
+
+    if (deed == Deed::none || one.many() == 0 || !tipping(&one.settings())) return;
+
+    const std::optional<bool> on = deed == Deed::full ? std::optional<bool>{one.full()} : std::nullopt;
+
+    one.draft()->tip(tip_of(Keys<Deed>::read(one.settings()), deed, on));
 }
 
 // The editor's menu, as in mcedit: every item is a second way into an action that has a key (the

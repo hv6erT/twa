@@ -33,6 +33,7 @@
 #include "libraries.hpp"
 #include "commandline.hpp"
 #include "subshell.hpp"
+#include "tips.hpp"
 #include "bars.hpp"
 
 // The menu bar, the key bar and the small operation windows of the panels screen. All of them are
@@ -890,19 +891,12 @@ void Panels::Menus::acted(Panels& one, Act act) {
     }
 }
 
-// The tip after an action (`panel.tips`): what was done, in the words of the Shortcuts page, and
-// the first key it lies under in the settings, as the key bar and the menus show it: "Copy · F5".
-// It comes every time, also after the key itself: someone learning keeps the key in mind by seeing
-// it again, and a key pressed by mistake is as puzzling as a stray click. A switch says how it left
-// things ("Hidden files: shown · Alt+."), since its name alone does not tell on from off; an action
-// without a key says only what was done. An action that put a message of its own into the hint
-// line since `said` (the count of messages before it) gets no tip: the message tells more.
+// The tip after an action in the hint line (`tip_of`). It comes every time, also after the key
+// itself: someone learning keeps the key in mind by seeing it again, and a key pressed by mistake
+// is as puzzling as a stray click. An action that put a message of its own into the hint line since
+// `said` (the count of messages before it) gets no tip: the message tells more.
 void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
-    if (one.messages_ != said || !one.settings_.get<bool>("panel", "tips")) return;
-
-    const Lang& tongue = Lang::instance();
-
-    std::string made = tongue.get("settings", "shortcuts", Shortcuts::branch(), Shortcuts::name(act));
+    if (one.messages_ != said || !tipping(&one.settings_)) return;
 
     // The state a switch left behind, when the action is one.
     std::optional<bool> on;
@@ -916,11 +910,7 @@ void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
         default: break;
     }
 
-    if (on.has_value()) made = filled(tongue.get("tips", "state"), {made, tongue.get("tips", Shortcuts::name(act), *on ? "on" : "off")});
-
-    if (const std::string key = one.shortcuts_.shown(act); !key.empty()) made = filled(tongue.get("tips", "taught"), {made, key});
-
-    one.tip(std::move(made));
+    one.tip(tip_of(one.shortcuts_, act, on));
 }
 
 // The File menu as in Midnight Commander (create_file_menu in filemanager.c): the same operations as

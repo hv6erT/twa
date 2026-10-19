@@ -1080,6 +1080,7 @@
       "glyphs": "Caratteri",
       "pictures": "Immagini",
       "dropdown": "Apri i menu subito",
+      "tips": "Suggerimenti sui tasti",
       "about": "Come appare e parla il programma."
     },
     "panel": {
@@ -1093,7 +1094,6 @@
       "sizes": "Formato dimensioni",
       "units": "Dividi dimensioni per",
       "prefixes": "Prefissi di unità",
-      "tips": "Suggerimenti sui tasti",
       "popups": {
         "title": "Finestre che si aprono da sole"
       },
@@ -1275,25 +1275,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}: {}",
-    "hidden": {
-      "on": "visibili",
-      "off": "nascosti"
+    "panels": {
+      "hidden": {
+        "on": "visibili",
+        "off": "nascosti"
+      },
+      "quick": {
+        "on": "attiva",
+        "off": "disattiva"
+      },
+      "info": {
+        "on": "attive",
+        "off": "disattive"
+      },
+      "terminal": {
+        "on": "attivo",
+        "off": "disattivo"
+      },
+      "lend": {
+        "on": "al terminale",
+        "off": "ai pannelli"
+      }
     },
-    "quick": {
-      "on": "attiva",
-      "off": "disattiva"
+    "editor": {
+      "full": {
+        "on": "attivo",
+        "off": "disattivo"
+      }
     },
-    "info": {
-      "on": "attive",
-      "off": "disattive"
-    },
-    "terminal": {
-      "on": "attivo",
-      "off": "disattivo"
-    },
-    "lend": {
-      "on": "al terminale",
-      "off": "ai pannelli"
+    "viewer": {
+      "pause": {
+        "on": "animazione in pausa",
+        "off": "animazione in riproduzione"
+      }
     }
   },
   "library": {
@@ -2717,7 +2731,8 @@
         "colors": "colori, tavolozza, 256, truecolor, monocromatico",
         "glyphs": "unicode, ascii, cornici, simboli, carattere",
         "pictures": "immagini, sixel, kitty, pixel, grafica, blocchi",
-        "dropdown": "menu, tendina, aprire"
+        "dropdown": "menu, tendina, aprire",
+        "tips": "suggerimenti, consigli, imparare, tasti, scorciatoie, promemoria"
       },
       "panel": {
         "hidden": "nascosti, punto, invisibili",
@@ -2729,7 +2744,6 @@
         "sizes": "byte, kilobyte, megabyte, leggibile",
         "units": "1024, 1000, binario, decimale",
         "prefixes": "kib, kb, si, iec",
-        "tips": "suggerimenti, consigli, imparare, tasti, scorciatoie, promemoria",
         "guard": "ritardo, digitare, finestra, accidentale, proteggere"
       },
       "terminal": {

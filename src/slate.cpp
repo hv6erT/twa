@@ -1,12 +1,14 @@
 #include "twa/slate.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <string>
 #include <utility>
 
 #include "talcite/column.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/root.hpp"
 #include "talcite/shape.hpp"
 #include "twa/layout.hpp"
 #include "twa/sizes.hpp"
@@ -193,7 +195,23 @@ void Slate::clear() {
     status_->text({});
     content(inside_);
 
+    tip_.reset();
+    tipping_.stop();
+
     emptied();
+}
+
+// A tip in the status line for a while: what was done and under which key (`tip_of`). It stands
+// after what the slate says of its file (`tipped`, read by `says`) until it runs out or the next
+// tip takes its place; a slate outside the tree has no time to count it in and shows none.
+void Slate::tip(std::string text) {
+    talcite::ui::Root* const top = root();
+
+    if (top == nullptr) return;
+
+    tip_ = std::move(text);
+
+    tipping_ = top->schedule().after(std::chrono::seconds{4}, [this] { tip_.reset(); });
 }
 
 // Takes all the room it is given. The default `Node::wants` asks the first child, but the slate has

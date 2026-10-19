@@ -21,6 +21,7 @@
 #include "dialogs.hpp"
 #include "loading.hpp"
 #include "sights.hpp"
+#include "tips.hpp"
 
 namespace twa::ui {
 
@@ -91,11 +92,11 @@ Shown shown(const ViewScreen& one) {
 // image.
 bool fits(Sight act, Shown state) { return act == Sight::help || act == Sight::quit || state == Shown::image; }
 
-// The one place that carries out an action. Pause and the frames send the slate the very key it
-// already listens to (Space, the arrows, Home) instead of stepping through frames again here; the
-// slate's keys go through the root's `dispatch` like any other, so the F2 label is then corrected by
-// `handle`. With a single frame the slate lets these keys pass and the actions do nothing.
-void did(ViewScreen& one, Sight act) {
+// Carries out an action. Pause and the frames send the slate the very key it already listens to
+// (Space, the arrows, Home) instead of stepping through frames again here; the slate's keys go
+// through the root's `dispatch` like any other, so the F2 label is then corrected by `handle`. With
+// a single frame the slate lets these keys pass and the actions do nothing.
+void acted(ViewScreen& one, Sight act) {
     const auto sent = [&one](talcite::ui::Key key) {
         talcite::ui::KeyEvent what{key};
 
@@ -120,6 +121,20 @@ void did(ViewScreen& one, Sight act) {
         case Sight::next: sent(talcite::ui::Key{Code::right}); return;
         case Sight::first: sent(talcite::ui::Key{Code::home}); return;
     }
+}
+
+// The one place where an action happens, from a key, a chord or a field of the key bar. The action
+// is carried out (`acted`), and the status line then says for a while what was done and under which
+// key (`tip_of`), every time, as on the panels. Pause says whether the animation now stands.
+void did(ViewScreen& one, Sight act) {
+    acted(one, act);
+
+    if (!tipping(one.settings())) return;
+
+    const std::shared_ptr<talcite::ui::Image>& image = one.preview()->image();
+    const std::optional<bool> on = act == Sight::pause && image ? std::optional<bool>{!image->play()} : std::nullopt;
+
+    one.preview()->tip(tip_of(sights(one), act, on));
 }
 
 // The F2 label with an image follows the animation: Pause while it runs, Play while it stands, like

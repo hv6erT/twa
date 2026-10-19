@@ -680,6 +680,38 @@ TRIAL("Preview: the bar at an animation, F2 switches its label with the state, F
     same(talcite::fs::to_string(one.preview()->where()), std::string{""});
 }
 
+// After an action the status line says for a while what was done and under which key, as the hint
+// line does on the panels: F2 at an animation pauses it and says so, F5 steps a frame back.
+TRIAL("Preview: the status line says what an action did and under which key") {
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    headed(where / "anim.png", 0x00, 0x01, 0x00, 0x01);
+
+    const auto slow = std::make_shared<Slow>();
+
+    slow->frames = 3;
+    slow->after = std::chrono::hours{1};
+    slow->released.store(true);
+
+    ViewScreen one{talcite::Seam<talcite::ImageProvider>{slow}};
+
+    one.view(where / "anim.png");
+
+    ought(viewed(loop, one));
+    ought(one.preview()->image()->play());
+
+    one.legend()->items()[1]->pick();
+
+    ought(!one.preview()->image()->play());
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Pause or play: animation paused · F2"));
+
+    one.legend()->items()[4]->pick();
+
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Previous frame · F5"));
+}
+
 // --- Help and settings ---------------------------------------------------------------------------
 
 // F1 is help in each of the three bars; the skin is applied by `tune`, which `Program` calls when

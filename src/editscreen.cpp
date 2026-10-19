@@ -564,6 +564,9 @@ void EditScreen::move() { kept_->gripped(Grip::How::move); }
 // Window → Resize: arrow-key mode on the current window (`Grip`) for resizing it.
 void EditScreen::resize() { kept_->gripped(Grip::How::resize); }
 
+// Whether the window that has the focus takes the whole screen.
+bool EditScreen::full() const { return kept_->current().full(); }
+
 // Window → Fullscreen: a full window takes everything and has no frame; leaving full size places it
 // offset in steps, at three quarters of the room, so that two windows do not land exactly on top of
 // each other. The size is the window's state, so once placed it stays so until the user moves it.

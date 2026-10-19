@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "talcite/box.hpp"
@@ -10,6 +11,7 @@
 #include "talcite/frame.hpp"
 #include "talcite/node.hpp"
 #include "talcite/span.hpp"
+#include "talcite/timer.hpp"
 #include "talcite/view.hpp"
 #include "twa/hooked.hpp"
 
@@ -36,6 +38,8 @@ public:
 
     void clear();
 
+    void tip(std::string text);
+
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
     [[nodiscard]] bool focusable() const override;
@@ -57,6 +61,8 @@ protected:
 
     [[nodiscard]] virtual std::string foretold(const Head& head) const;
 
+    [[nodiscard]] const std::optional<std::string>& tipped() const { return tip_; }
+
     [[nodiscard]] virtual std::string says(int wide) const = 0;
 
     virtual void emptied() = 0;
@@ -76,6 +82,8 @@ private:
     std::shared_ptr<talcite::ui::Box> holder_;
     std::shared_ptr<talcite::ui::Frame> frame_;
     std::shared_ptr<talcite::ui::Node> inside_;
+    std::optional<std::string> tip_;
+    talcite::ui::Timer tipping_;
 };
 
 }

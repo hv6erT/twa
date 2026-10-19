@@ -201,9 +201,10 @@ void Preview::emptied() {
 std::string Preview::says(int) const {
     if (awaiting()) return title() + "   " + Lang::instance().get("preview", "loading");
 
-    if (content() == image_.get()) return stated(title(), *image_);
+    const std::string made = content() == image_.get() ? stated(title(), *image_) : stated(title(), *viewer_);
 
-    return stated(title(), *viewer_);
+    // The tip after an action stands after what is said of the file.
+    return tipped().has_value() ? made + "   " + *tipped() : made;
 }
 
 }

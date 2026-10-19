@@ -1058,6 +1058,7 @@
       "glyphs": "문자",
       "pictures": "그림",
       "dropdown": "드롭다운 메뉴",
+      "tips": "단축키 도움말",
       "about": "프로그램의 모양과 언어."
     },
     "panel": {
@@ -1071,7 +1072,6 @@
       "sizes": "크기 표기",
       "units": "크기 나눔 단위",
       "prefixes": "단위 접두어",
-      "tips": "단축키 도움말",
       "popups": {
         "title": "저절로 뜨는 창"
       },
@@ -1253,25 +1253,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}: {}",
-    "hidden": {
-      "on": "보임",
-      "off": "숨김"
+    "panels": {
+      "hidden": {
+        "on": "보임",
+        "off": "숨김"
+      },
+      "quick": {
+        "on": "켬",
+        "off": "끔"
+      },
+      "info": {
+        "on": "켬",
+        "off": "끔"
+      },
+      "terminal": {
+        "on": "켬",
+        "off": "끔"
+      },
+      "lend": {
+        "on": "터미널 쪽",
+        "off": "패널 쪽"
+      }
     },
-    "quick": {
-      "on": "켬",
-      "off": "끔"
+    "editor": {
+      "full": {
+        "on": "켬",
+        "off": "끔"
+      }
     },
-    "info": {
-      "on": "켬",
-      "off": "끔"
-    },
-    "terminal": {
-      "on": "켬",
-      "off": "끔"
-    },
-    "lend": {
-      "on": "터미널 쪽",
-      "off": "패널 쪽"
+    "viewer": {
+      "pause": {
+        "on": "애니메이션 일시 정지",
+        "off": "애니메이션 재생 중"
+      }
     }
   },
   "library": {
@@ -2639,7 +2653,8 @@
         "colors": "색, 팔레트, 256, truecolor, 흑백",
         "glyphs": "unicode, ascii, 테두리, 기호, 글꼴",
         "pictures": "이미지, sixel, kitty, 픽셀, 그래픽, 블록",
-        "dropdown": "메뉴, 풀다운, 열기"
+        "dropdown": "메뉴, 풀다운, 열기",
+        "tips": "도움말, 힌트, 배우기, 키, 단축키"
       },
       "panel": {
         "hidden": "숨김, 점 파일, 보이지 않는",
@@ -2651,7 +2666,6 @@
         "sizes": "바이트, 킬로바이트, 메가바이트",
         "units": "1024, 1000, 이진, 십진",
         "prefixes": "kib, kb, si, iec",
-        "tips": "도움말, 힌트, 배우기, 키, 단축키",
         "guard": "지연, 입력, 팝업, 실수, 보호"
       },
       "terminal": {

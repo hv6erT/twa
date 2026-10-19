@@ -1069,6 +1069,7 @@
       "glyphs": "Tekens",
       "pictures": "Afbeeldingen",
       "dropdown": "Menu's meteen open",
+      "tips": "Tips over sneltoetsen",
       "about": "Hoe het programma eruitziet en spreekt."
     },
     "panel": {
@@ -1082,7 +1083,6 @@
       "sizes": "Grootte-notatie",
       "units": "Grootten delen door",
       "prefixes": "Voorvoegsels",
-      "tips": "Tips over sneltoetsen",
       "popups": {
         "title": "Vensters die vanzelf opengaan"
       },
@@ -1264,25 +1264,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}: {}",
-    "hidden": {
-      "on": "zichtbaar",
-      "off": "verborgen"
+    "panels": {
+      "hidden": {
+        "on": "zichtbaar",
+        "off": "verborgen"
+      },
+      "quick": {
+        "on": "aan",
+        "off": "uit"
+      },
+      "info": {
+        "on": "aan",
+        "off": "uit"
+      },
+      "terminal": {
+        "on": "aan",
+        "off": "uit"
+      },
+      "lend": {
+        "on": "bij de terminal",
+        "off": "bij de panelen"
+      }
     },
-    "quick": {
-      "on": "aan",
-      "off": "uit"
+    "editor": {
+      "full": {
+        "on": "aan",
+        "off": "uit"
+      }
     },
-    "info": {
-      "on": "aan",
-      "off": "uit"
-    },
-    "terminal": {
-      "on": "aan",
-      "off": "uit"
-    },
-    "lend": {
-      "on": "bij de terminal",
-      "off": "bij de panelen"
+    "viewer": {
+      "pause": {
+        "on": "animatie gepauzeerd",
+        "off": "animatie speelt"
+      }
     }
   },
   "library": {
@@ -2678,7 +2692,8 @@
         "colors": "kleuren, palet, 256, truecolor, monochroom",
         "glyphs": "unicode, ascii, kaders, symbolen, lettertype",
         "pictures": "plaatjes, sixel, kitty, pixels, grafisch, blokken",
-        "dropdown": "menu, uitklappen, openen"
+        "dropdown": "menu, uitklappen, openen",
+        "tips": "tips, hints, leren, toetsen, sneltoetsen, herinneren"
       },
       "panel": {
         "hidden": "verborgen, punt, onzichtbaar",
@@ -2690,7 +2705,6 @@
         "sizes": "bytes, kilobytes, megabytes, leesbaar",
         "units": "1024, 1000, binair, decimaal",
         "prefixes": "kib, kb, si, iec",
-        "tips": "tips, hints, leren, toetsen, sneltoetsen, herinneren",
         "guard": "vertraging, typen, venster, per ongeluk, beschermen"
       },
       "terminal": {

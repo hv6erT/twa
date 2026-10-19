@@ -54,6 +54,8 @@ public:
 
     void fullscreen();
 
+    [[nodiscard]] bool full() const;
+
     [[nodiscard]] const std::shared_ptr<Draft>& draft() const;
 
     [[nodiscard]] const std::shared_ptr<Draft>& draft(std::size_t which) const;

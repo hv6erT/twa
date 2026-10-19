@@ -76,6 +76,9 @@ std::string Draft::says(int wide) const {
     // A block is being stretched: a word in the status line shows that the arrows now select.
     if (editor_->block().pending()) left += "   " + Lang::instance().get("edit", "marking");
 
+    // The tip after an action stands between what is said of the file and the position.
+    if (tipped().has_value()) left += "   " + *tipped();
+
     const std::string right =
         std::to_string(editor_->line() + 1) + ":" + std::to_string(editor_->column() + 1);
 

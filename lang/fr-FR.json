@@ -1080,6 +1080,7 @@
       "glyphs": "Caractères",
       "pictures": "Images",
       "dropdown": "Dérouler les menus",
+      "tips": "Astuces de raccourcis",
       "about": "L'aspect et la langue du programme."
     },
     "panel": {
@@ -1093,7 +1094,6 @@
       "sizes": "Format des tailles",
       "units": "Tailles divisées par",
       "prefixes": "Préfixes d'unités",
-      "tips": "Astuces de raccourcis",
       "popups": {
         "title": "Fenêtres qui s’ouvrent d’elles-mêmes"
       },
@@ -1275,25 +1275,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{} : {}",
-    "hidden": {
-      "on": "visibles",
-      "off": "cachés"
+    "panels": {
+      "hidden": {
+        "on": "visibles",
+        "off": "cachés"
+      },
+      "quick": {
+        "on": "activée",
+        "off": "désactivée"
+      },
+      "info": {
+        "on": "activées",
+        "off": "désactivées"
+      },
+      "terminal": {
+        "on": "activé",
+        "off": "désactivé"
+      },
+      "lend": {
+        "on": "au terminal",
+        "off": "aux panneaux"
+      }
     },
-    "quick": {
-      "on": "activée",
-      "off": "désactivée"
+    "editor": {
+      "full": {
+        "on": "activé",
+        "off": "désactivé"
+      }
     },
-    "info": {
-      "on": "activées",
-      "off": "désactivées"
-    },
-    "terminal": {
-      "on": "activé",
-      "off": "désactivé"
-    },
-    "lend": {
-      "on": "au terminal",
-      "off": "aux panneaux"
+    "viewer": {
+      "pause": {
+        "on": "animation en pause",
+        "off": "animation en lecture"
+      }
     }
   },
   "library": {
@@ -2717,7 +2731,8 @@
         "colors": "palette, 256, truecolor, monochrome",
         "glyphs": "unicode, ascii, cadres, symboles, police",
         "pictures": "images, sixel, kitty, pixels, graphismes, blocs",
-        "dropdown": "menu, dérouler, ouvrir"
+        "dropdown": "menu, dérouler, ouvrir",
+        "tips": "astuces, conseils, apprendre, touches, raccourcis, rappel"
       },
       "panel": {
         "hidden": "cachés, point, invisibles",
@@ -2729,7 +2744,6 @@
         "sizes": "octets, kilooctets, mégaoctets, lisible",
         "units": "1024, 1000, binaire, décimal",
         "prefixes": "kio, ko, si, iec",
-        "tips": "astuces, conseils, apprendre, touches, raccourcis, rappel",
         "guard": "délai, frappe, fenêtre, accidentel, protéger"
       },
       "terminal": {

@@ -1080,6 +1080,7 @@
       "glyphs": "Znaky",
       "pictures": "Obrázky",
       "dropdown": "Rozbalovat nabídky",
+      "tips": "Tipy na zkratky",
       "about": "Jak program vypadá a mluví."
     },
     "panel": {
@@ -1093,7 +1094,6 @@
       "sizes": "Formát velikostí",
       "units": "Dělit velikosti",
       "prefixes": "Předpony jednotek",
-      "tips": "Tipy na zkratky",
       "popups": {
         "title": "Okna, která se objeví sama"
       },
@@ -1275,25 +1275,39 @@
   "tips": {
     "taught": "{} · {}",
     "state": "{}: {}",
-    "hidden": {
-      "on": "viditelné",
-      "off": "skryté"
+    "panels": {
+      "hidden": {
+        "on": "viditelné",
+        "off": "skryté"
+      },
+      "quick": {
+        "on": "zapnuto",
+        "off": "vypnuto"
+      },
+      "info": {
+        "on": "zapnuto",
+        "off": "vypnuto"
+      },
+      "terminal": {
+        "on": "zapnuto",
+        "off": "vypnuto"
+      },
+      "lend": {
+        "on": "u terminálu",
+        "off": "u panelů"
+      }
     },
-    "quick": {
-      "on": "zapnuto",
-      "off": "vypnuto"
+    "editor": {
+      "full": {
+        "on": "zapnuto",
+        "off": "vypnuto"
+      }
     },
-    "info": {
-      "on": "zapnuto",
-      "off": "vypnuto"
-    },
-    "terminal": {
-      "on": "zapnuto",
-      "off": "vypnuto"
-    },
-    "lend": {
-      "on": "u terminálu",
-      "off": "u panelů"
+    "viewer": {
+      "pause": {
+        "on": "animace pozastavena",
+        "off": "animace běží"
+      }
     }
   },
   "library": {
@@ -2717,7 +2731,8 @@
         "colors": "paleta, 256, truecolor, černobílý",
         "glyphs": "unicode, ascii, rámečky, symboly, písmo",
         "pictures": "obrázky, sixel, kitty, pixely, grafika, bloky",
-        "dropdown": "nabídka, rozbalení, otevírání"
+        "dropdown": "nabídka, rozbalení, otevírání",
+        "tips": "tipy, nápověda, učení, klávesy, zkratky, připomenutí"
       },
       "panel": {
         "hidden": "skryté, tečka, neviditelné",
@@ -2729,7 +2744,6 @@
         "sizes": "bajty, kilobajty, megabajty, čitelné",
         "units": "1024, 1000, binární, desítkové",
         "prefixes": "kib, kb, si, iec",
-        "tips": "tipy, nápověda, učení, klávesy, zkratky, připomenutí",
         "guard": "zpoždění, psaní, okno, náhodné, ochrana"
       },
       "terminal": {
