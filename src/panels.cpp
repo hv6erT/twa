@@ -1535,7 +1535,7 @@ void Panels::library_written(talcite::SharedPromise<void> write) { library_write
 // A new one on every opening, not one kept for good: the content is built from `Lang`, and the
 // language changes in the options without a restart, so a window kept in a field would go on
 // speaking the old one.
-void Panels::open_help() { modals_->open(std::make_shared<Help>(std::string_view{}, shortcuts_)); }
+void Panels::open_help() { modals_->open(std::make_shared<Help>("panels", settings_)); }
 
 // The About window with the image seam: the logo is read from its file only now and is always
 // drawn as well as the terminal allows, which talcite decides.

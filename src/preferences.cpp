@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -41,6 +42,8 @@
 #include "dialogs.hpp"
 #include "stocks.hpp"
 #include "text.hpp"
+#include "contents.hpp"
+#include "query.hpp"
 
 namespace twa::ui {
 
@@ -55,8 +58,9 @@ namespace twa::ui {
 // All nodes are created once, on opening, for all sections, because the draft lives in the nodes
 // and a person moves between pages and comes back; a page is only a matter of attaching the nodes
 // of its blocks under the column. `apply()` and `revert()` go over all nodes, and Find over all
-// labels. The nodes do not duplicate values: they read them from their controls, and the defaults
-// from the store.
+// settings, with the table of contents and the search the help has too (`Contents`, `Query`). The
+// nodes do not duplicate values: they read them from their controls, and the defaults from the
+// store.
 //
 // The page follows the arrow on the list at once (a `ScrollEvent` from the list), without Enter:
 // the list of sections is a table of contents, not a menu. Esc means Cancel: `revert()` and close.
@@ -391,66 +395,6 @@ struct Keyboards {
     std::vector<Keyed<Sight>> viewer;
 };
 
-// The thin line between the list of sections and the page, as high as the room.
-class Upright final : public talcite::ui::Node {
-public:
-    // The line in the role of the window's frame.
-    Upright() { role("twa.frame"); }
-
-    // No children.
-    [[nodiscard]] int capacity() const override { return 0; }
-
-    // One cell wide, as high as the room.
-    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override { return {std::min(1, room.wide), room.high}; }
-
-protected:
-    // The upright glyph of a thin line in every row.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
-
-        made.clear({{0, 0}, seen.size});
-
-        if (given.wide <= 0) return made;
-
-        const talcite::ui::Skin& how = skin();
-        const talcite::Style look = how.style(role());
-        const char32_t upright = how.lines(talcite::ui::Border::thin).upright;
-
-        for (int y = 0; y < given.high; ++y) made.put({-seen.at.x, y - seen.at.y}, upright, look);
-
-        return made;
-    }
-};
-
-// A row of the list of sections: the page's name, and a cell before its right edge the mark of the
-// page shown, a glyph of the skin (`twa.options.current`), so the shown page stands out also while
-// the focus is elsewhere and the list's own marking is plain.
-class PageRow final : public talcite::ui::ListItem {
-public:
-    // The row with the name as the list shows it.
-    explicit PageRow(std::string text) : talcite::ui::ListItem(std::move(text)) {}
-
-    // Whether the row's page is the one shown.
-    void shown(bool on) { shown_ = on; }
-
-protected:
-    // The row as any row of a list, then the mark in the style the row gave its cell.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made = talcite::ui::ListItem::paint(given, seen);
-
-        const int x = given.wide - 2 - seen.at.x;
-
-        if (!shown_ || x < 0 || x >= seen.size.wide || seen.at.y > 0) return made;
-
-        made.put({x, -seen.at.y}, skin().glyph("twa.options.current"), made.at({x, -seen.at.y}).style);
-
-        return made;
-    }
-
-private:
-    bool shown_ = false;
-};
-
 // Adds a field to the list of its screen, when the name is one of that screen's actions.
 template <typename Action>
 void enlisted(std::vector<Keyed<Action>>& into, std::string_view name, const std::shared_ptr<Setting<std::string>>& node) {
@@ -499,21 +443,21 @@ struct Preferences::Held {
     const Settings& settings;
 
     std::vector<std::string> sections;
-    // The page of every row of the list of pages, by its place in `sections`; nothing for the
-    // heading of a group.
-    std::vector<std::optional<std::size_t>> listed;
     std::vector<Made> all;
 
+    std::shared_ptr<Contents> contents;
     std::shared_ptr<talcite::ui::Field> find;
-    std::shared_ptr<talcite::ui::List> list;
-    std::vector<std::shared_ptr<PageRow>> pages;
     std::shared_ptr<talcite::ui::Span> title;
     std::shared_ptr<talcite::ui::Column> page;
+    std::shared_ptr<talcite::ui::Scroll> scrolled;
     std::shared_ptr<talcite::ui::Span> hint;
     Knob* aimed = nullptr;
 
     Keyboards keyed;
     std::map<const Knob*, std::string> warned;
+    std::map<const Knob*, std::string> chorded;
+    std::vector<std::size_t> hits;
+    bool partly = false;
 
     std::string shown;
     std::string found;
@@ -630,8 +574,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         }
     }
 
-    // Layout: Box, Frame, Column{ Box{ Row{ Column{ Find, list }, line, Column{ title, Scroll{ page
-    // } } } }, line, hint, buttons }. The outer `Box` is necessary, as in the help: the overlay
+    // Layout: Box, Frame, Column{ Box{ Row{ Contents, line, Column{ title, Scroll{ page } } } },
+    // line, hint, buttons }. The outer `Box` is necessary, as in the help: the overlay
     // computes the box from the child's wish. The page sits in a scroller with a bar, and the focus
     // from Tab and the arrows follows the field by itself.
     const auto whole = std::make_shared<talcite::ui::Column>();
@@ -651,52 +595,21 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     const auto middle = std::make_shared<talcite::ui::Row>();
 
-    // The list of sections has a fixed width (the widest title, a cell, the mark of the page shown
-    // and a cell before the line), because a layout row gives its children what they ask for, and a
-    // list without a width asks for all. The pages of a group stand indented under its heading, a
-    // row that cannot be chosen.
-    std::vector<std::shared_ptr<talcite::ui::ListItem>> rows;
-    std::string group;
+    // The table of the pages (`Contents`, shared with the help): Find, a row for a word about the
+    // search, and the list of sections, the pages of a group indented under its heading.
+    std::vector<Contents::Topic> topics;
 
-    for (std::size_t at = 0; at < kept_->sections.size(); ++at) {
-        const std::string& one = kept_->sections[at];
+    for (const std::string& one : kept_->sections) {
         const std::size_t dot = one.find('.');
         const std::string head = dot == std::string::npos ? std::string{} : one.substr(0, dot);
 
-        if (!head.empty() && head != group) {
-            const auto heading = std::make_shared<talcite::ui::ListItem>(said.get("settings", head, "title"));
-
-            heading->enabled(false);
-            rows.push_back(heading);
-            kept_->listed.emplace_back();
-        }
-
-        group = head;
-
-        const auto row = std::make_shared<PageRow>((head.empty() ? "" : "  ") + paged_as(said, one, "title"));
-
-        rows.push_back(row);
-        kept_->pages.push_back(row);
-        kept_->listed.emplace_back(at);
+        topics.push_back({one, paged_as(said, one, "title"), head.empty() ? std::string{} : said.get("settings", head, "title")});
     }
 
-    int widest = 0;
+    kept_->contents = std::make_shared<Contents>(said.get("contents", "find"), std::vector<std::string>{}, std::move(topics));
+    kept_->find = kept_->contents->find();
 
-    for (const auto& one : rows) widest = std::max(widest, talcite::measured(one->text()).wide);
-
-    kept_->list = std::make_shared<talcite::ui::List>(widest + 3, static_cast<int>(rows.size()));
-
-    for (const auto& one : rows) kept_->list->children().add(one);
-
-    // Find stands above the list, as wide as it, with its purpose written inside while it is empty;
-    // an empty row parts it from the list.
-    kept_->find = std::make_shared<talcite::ui::Field>(widest + 3);
-
-    const auto left = std::make_shared<talcite::ui::Column>();
-
-    left->children().add(std::make_shared<Prompted>(kept_->find, said.get("settings", "find")));
-    left->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
-    left->children().add(kept_->list);
+    const std::shared_ptr<Contents>& left = kept_->contents;
 
     const auto right = std::make_shared<talcite::ui::Column>();
 
@@ -719,6 +632,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         std::make_shared<talcite::ui::Scroll>(talcite::ui::Axis::vertical, talcite::ui::ScrollShape{true, true});
 
     scrolled->children().add(kept_->page);
+    kept_->scrolled = scrolled;
 
     right->children().add(titled);
     right->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
@@ -848,10 +762,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     }));
 
     // An arrow on the list switches the page; typing in Find switches to the list of matches.
-    keep(kept_->list->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
-        if (const std::optional<std::size_t> at = kept_->list->which(); at.has_value() && *at < kept_->listed.size())
-            if (const std::optional<std::size_t> page = kept_->listed[*at]; page && kept_->sections[*page] != kept_->shown)
-                show(kept_->sections[*page]);
+    keep(kept_->contents->list()->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+        if (const std::optional<std::string> page = kept_->contents->pointed(); page && *page != kept_->shown) show(*page);
 
         return false;
     }));
@@ -929,7 +841,8 @@ namespace {
 // into settings of its own, so nothing reaches the real ones before OK; a field that cannot be read
 // stays out of it, as the screen would ignore it too. Each field also gets the word beside it.
 template <typename Action>
-void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*, std::string>& warned) {
+void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*, std::string>& warned,
+                  std::map<const Knob*, std::string>& chorded) {
     const Lang& said = Lang::instance();
 
     Settings draft{std::filesystem::path{}};
@@ -968,6 +881,8 @@ void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*
     // several keys the first stands there, as on the key bar; the room beside a field is short.
     constexpr const char* dash = "\xe2\x80\x94";
 
+    // Find looks for a key as it works now, all of its keys: the written ones, or those behind
+    // "auto".
     for (const Keyed<Action>& one : fields) {
         const std::string now = trimmed(one.node->value());
 
@@ -978,6 +893,8 @@ void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*
         } else {
             one.node->aside(now.empty() ? std::string{dash} : std::string{});
         }
+
+        chorded[one.node.get()] = now == "auto" ? keys.listed(one.act) : now;
     }
 }
 
@@ -997,9 +914,9 @@ Setting<std::string>* unread(const std::vector<Keyed<Action>>& fields) {
 void Preferences::checked() {
     kept_->warned.clear();
 
-    checked_keys(kept_->keyed.panels, kept_->warned);
-    checked_keys(kept_->keyed.editor, kept_->warned);
-    checked_keys(kept_->keyed.viewer, kept_->warned);
+    checked_keys(kept_->keyed.panels, kept_->warned, kept_->chorded);
+    checked_keys(kept_->keyed.editor, kept_->warned, kept_->chorded);
+    checked_keys(kept_->keyed.viewer, kept_->warned, kept_->chorded);
 }
 
 // The hint line for the focused setting: why it has an exclamation mark, when it has one, or what
@@ -1059,12 +976,7 @@ void Preferences::show(std::string_view section) {
 
     kept_->shown = *found;
 
-    const auto page = static_cast<std::size_t>(found - kept_->sections.begin());
-
-    for (std::size_t row = 0; row < kept_->listed.size(); ++row)
-        if (kept_->listed[row] == page) kept_->list->which(row);
-
-    for (std::size_t at = 0; at < kept_->pages.size(); ++at) kept_->pages[at]->shown(at == page);
+    kept_->contents->show(kept_->shown);
 
     paged();
 }
@@ -1072,19 +984,94 @@ void Preferences::show(std::string_view section) {
 // The text being searched for; empty when a page is shown.
 const std::string& Preferences::found() const { return kept_->found; }
 
-// Searches the labels and keys of all settings for the text; empty text goes back to the page.
+// Searches all settings for the text (`Query`) and narrows the list of pages to those it found
+// something on, the best first; empty text gives the whole list and the page back. A setting is
+// searched in its label, in its terms (words people use for it, from the language file), in the
+// title of its page, in its key in the settings file and, on the keys pages, in its keys as they
+// work now, so "Ctrl+O" finds the action behind it. When no setting holds every word, those that
+// hold some of them are found, and the line above them says so. The page shown stays: Esc gives it
+// back, and the arrows in Find go from it to the pages found.
 void Preferences::find(std::string text) {
+    const Lang& said = Lang::instance();
+
     kept_->found = std::move(text);
 
     if (kept_->find->text() != kept_->found) kept_->find->text(kept_->found);
 
+    kept_->hits.clear();
+
+    if (kept_->found.empty()) {
+        kept_->contents->only(std::nullopt);
+
+        paged();
+
+        return;
+    }
+
+    const Query query{kept_->found};
+
+    struct Ranked {
+        std::size_t at;
+        Query::Score score;
+    };
+
+    std::vector<Ranked> whole;
+    std::vector<Ranked> part;
+
+    for (std::size_t at = 0; at < kept_->all.size(); ++at) {
+        const Made& one = kept_->all[at];
+
+        if (one.label.empty() || query.empty()) continue;
+
+        // The keys of the screens have no terms: their labels name the actions already.
+        const bool keyed = one.key.find('.') != std::string::npos;
+        const std::string_view terms = keyed ? std::string_view{} : std::string_view{said.get("terms", "settings", one.section, one.key)};
+
+        const auto chord = kept_->chorded.find(one.node.get());
+
+        std::string text = paged_as(said, one.page, "title") + " " + one.section + "." + one.key;
+
+        if (chord != kept_->chorded.end()) text += " " + chord->second;
+
+        const Query::Score score = query.scored(one.label, terms, text);
+
+        if (score.matched == 0) continue;
+
+        (score.matched == query.words() ? whole : part).push_back({at, score});
+    }
+
+    const bool partly = whole.empty();
+    std::vector<Ranked>& ranked = partly ? part : whole;
+
+    std::stable_sort(ranked.begin(), ranked.end(), [](const Ranked& one, const Ranked& two) {
+        if (one.score.matched != two.score.matched) return one.score.matched > two.score.matched;
+
+        return one.score.weight > two.score.weight;
+    });
+
+    // The pages in the order of their best setting, and on each page its settings, best first.
+    std::vector<std::string> pages;
+
+    for (const Ranked& one : ranked)
+        if (std::find(pages.begin(), pages.end(), kept_->all[one.at].page) == pages.end())
+            pages.push_back(kept_->all[one.at].page);
+
+    for (const std::string& page : pages)
+        for (const Ranked& one : ranked)
+            if (kept_->all[one.at].page == page) kept_->hits.push_back(one.at);
+
+    kept_->contents->only(pages);
+    kept_->partly = partly;
+
     paged();
 }
 
-// Rebuilds the right part: the page of a section or the list of matches. Nodes are reattached, not
-// created, so the draft stays in them. A heading gets an empty row before it, unless it opens the
-// page. The list of matches gathers them under a heading for each page they stand on, as the node
-// itself does not show its page.
+// Rebuilds the right part: the page of a section or the list of what Find found. Nodes are
+// reattached, not created, so the draft stays in them. A heading gets an empty row before it,
+// unless it opens the page. The list of what was found gathers it under a heading for each page it
+// stands on, as the node itself does not show its page, and stands with the heading of the page
+// marked on the list at its top: the arrows in Find walk the pages found that way. A page starts at
+// its top.
 void Preferences::paged() {
     const Lang& said = Lang::instance();
 
@@ -1098,35 +1085,53 @@ void Preferences::paged() {
         kept_->page->children().add(std::move(node));
     };
 
-    if (!kept_->found.empty()) {
-        const std::string wanted = lowered(kept_->found);
+    if (kept_->found.empty()) {
+        kept_->title->text(paged_as(said, kept_->shown, "about"));
 
-        kept_->title->text(said.get("settings", "matches"));
+        for (const Made& one : kept_->all)
+            if (one.page == kept_->shown) opened(one.node);
 
-        std::string last;
-
-        for (const Made& one : kept_->all) {
-            if (one.label.empty()) continue;
-
-            const std::string label = lowered(one.label);
-            const std::string key = lowered(one.section + "." + one.key);
-
-            if (label.find(wanted) == std::string::npos && key.find(wanted) == std::string::npos) continue;
-
-            if (one.page != last) opened(std::make_shared<Heading>(paged_as(said, one.page, "title")));
-
-            last = one.page;
-
-            opened(one.node);
-        }
+        kept_->scrolled->shift({0, 0});
 
         return;
     }
 
-    kept_->title->text(paged_as(said, kept_->shown, "about"));
+    // The line above says whether all words were found, some of them or none.
+    const char* told = kept_->hits.empty() ? "none" : kept_->partly ? "partly" : nullptr;
 
-    for (const Made& one : kept_->all)
-        if (one.page == kept_->shown) opened(one.node);
+    kept_->title->text(told == nullptr ? said.get("settings", "matches") : said.get("contents", told));
+
+    // The rows above a node: the heights its elder siblings want at the width the scroller had.
+    const int wide = std::max(kept_->scrolled->area().size.wide - 1, 1);
+
+    const auto above = [this, wide] {
+        int made = 0;
+
+        for (const auto& one : kept_->page->children()) made += one->wants({wide, std::numeric_limits<int>::max() / 4}).high;
+
+        return made;
+    };
+
+    std::string last;
+    int top = 0;
+
+    for (const std::size_t at : kept_->hits) {
+        const Made& one = kept_->all[at];
+
+        if (one.page != last) {
+            const auto heading = std::make_shared<Heading>(paged_as(said, one.page, "title"));
+
+            opened(heading);
+
+            if (one.page == kept_->shown) top = above() - heading->wants({wide, 1}).high;
+        }
+
+        last = one.page;
+
+        opened(one.node);
+    }
+
+    kept_->scrolled->shift({0, top});
 }
 
 // Values from the nodes into the store; the screen calls it after OK, because it holds the
@@ -1150,12 +1155,18 @@ bool Preferences::handle(talcite::ui::KeyEvent& what) {
     if (!arrow || what.mods().shift || what.mods().ctrl || what.mods().alt || !kept_->find->focused())
         return talcite::ui::Dialog::handle(what);
 
-    const auto found = std::find(kept_->sections.begin(), kept_->sections.end(), kept_->shown);
-    const int at = found == kept_->sections.end() ? 0 : static_cast<int>(found - kept_->sections.begin());
-    const int many = static_cast<int>(kept_->sections.size());
-    const int next = ((at + (code == talcite::ui::Code::down ? 1 : -1)) % many + many) % many;
+    // While Find holds text, the arrows walk the pages it found something on, in the list's order.
+    const std::vector<std::string> pages = kept_->found.empty() ? kept_->sections : kept_->contents->listed();
 
-    show(kept_->sections[static_cast<std::size_t>(next)]);
+    if (pages.empty()) return true;
+
+    const auto found = std::find(pages.begin(), pages.end(), kept_->shown);
+    const bool down = code == talcite::ui::Code::down;
+    const int many = static_cast<int>(pages.size());
+    const int at = found == pages.end() ? (down ? -1 : 0) : static_cast<int>(found - pages.begin());
+    const int next = ((at + (down ? 1 : -1)) % many + many) % many;
+
+    show(pages[static_cast<std::size_t>(next)]);
 
     return true;
 }

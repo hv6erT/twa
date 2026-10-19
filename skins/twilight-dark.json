@@ -1595,6 +1595,20 @@
       "under": true,
       "reverse": true
     },
+    "twa.found": {
+      "rgb": {
+        "foreground": "#1e2030",
+        "background": "#f0b45e"
+      },
+      "256": {
+        "foreground": "color234",
+        "background": "color215"
+      },
+      "16": {
+        "foreground": "black",
+        "background": "yellow"
+      }
+    },
     "twa.viewer.mark": {
       "rgb": {
         "foreground": "#1e2030",

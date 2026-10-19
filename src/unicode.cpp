@@ -1157,4 +1157,36 @@ std::string caseless(std::string_view text) {
     return encoded(made);
 }
 
+// A character as a search compares it: in lower case and without its marks, so "Ź", "ź" and "z"
+// are one letter, and a few letters that have no decomposition but are read as plain ones in a
+// search are made plain too: ł, ø, đ, ħ, ı as l, o, d, h, i, and ß, æ, œ as ss, ae, oe. A combining
+// mark alone gives nothing. The marks go only from the alphabets before Hangul (Latin, Greek,
+// Cyrillic and the like): in kana the voicing marks make other letters, and Hangul syllables and
+// the ideographs stay whole.
+std::u32string bare(char32_t one) {
+    if (one >= 0x1100) return std::u32string(1, folded(one));
+
+    std::u32string made;
+
+    for (const char32_t each : spread_all(std::u32string(1, one))) {
+        if (rank_of(each) != 0) continue;
+
+        const char32_t low = folded(each);
+
+        switch (low) {
+            case U'ł': made += U'l'; break;
+            case U'ø': made += U'o'; break;
+            case U'đ': made += U'd'; break;
+            case U'ħ': made += U'h'; break;
+            case U'ı': made += U'i'; break;
+            case U'ß': made += U"ss"; break;
+            case U'æ': made += U"ae"; break;
+            case U'œ': made += U"oe"; break;
+            default: made += low; break;
+        }
+    }
+
+    return made;
+}
+
 }

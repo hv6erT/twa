@@ -1819,9 +1819,11 @@ TRIAL("Screen: in Polish the card is under Alt+K, and the menu and the help say 
 
     one.modals()->close();
 
+    // The help's chapter of the panels, on a screen where every description stands whole on the row
+    // of its key.
     ought(pressed(one, talcite::ui::Code::f1));
-    ought(anywhere(one.render({{0, 0}, {80, 56}}), "Alt+K"));
-    ought(anywhere(one.render({{0, 0}, {80, 56}}), "Karta pozycji pod wskazaniem"));
+    ought(anywhere(one.render({{0, 0}, {132, 80}}), "Alt+K"));
+    ought(anywhere(one.render({{0, 0}, {132, 80}}), "Karta pozycji pod wskazaniem"));
 
     one.modals()->close();
 

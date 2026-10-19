@@ -1066,6 +1066,18 @@
       "under": true,
       "reverse": true
     },
+    "twa.found": {
+      "256": {
+        "foreground": "color228",
+        "background": "blue",
+        "bold": true
+      },
+      "16": {
+        "foreground": "white",
+        "background": "blue",
+        "bold": true
+      }
+    },
     "twa.viewer.mark": {
       "256": {
         "foreground": "color228",

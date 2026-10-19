@@ -694,8 +694,10 @@ TRIAL("Preview: F1 opens help, tune applies the skin from the program") {
     // At the frame and at text.
     one.view(where / "plik.txt");
 
+    // F1 opens the help at the viewer's chapter.
     ought(pressed(one, talcite::ui::Code::f1));
     ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    same(dynamic_cast<twa::ui::Help&>(*one.modals()->current()).shown(), std::string{"viewer"});
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
 

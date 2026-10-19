@@ -7,4 +7,6 @@ namespace twa::unicode {
 
 [[nodiscard]] std::string caseless(std::string_view text);
 
+[[nodiscard]] std::u32string bare(char32_t one);
+
 }

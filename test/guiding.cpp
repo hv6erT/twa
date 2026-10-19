@@ -42,13 +42,39 @@ std::vector<std::string> whole(const View& one) {
     return made;
 }
 
-// The list is longer than the window, so a trial looking at a single frame sees two of the three
-// sections. This collects the whole of it, scrolling the way a user would.
-std::vector<std::string> gathered(twa::ui::Panels& one) {
-    std::vector<std::string> made;
+// The help window open over the panels, or null when there is none.
+twa::ui::Help* opened(twa::ui::Panels& one) {
+    return dynamic_cast<twa::ui::Help*>(one.modals()->current());
+}
 
-    for (int page = 0; page < 4; ++page) {
-        for (const std::string& row : whole(one.render({{0, 0}, {80, 24}}))) made.push_back(row);
+// The help opened with F1 over panels painted on a screen of `screen`.
+twa::ui::Help& helped(twa::ui::Panels& one, talcite::ui::Size screen) {
+    (void)one.render({{0, 0}, screen});
+
+    talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
+
+    (void)one.dispatch(open);
+
+    return *opened(one);
+}
+
+// A chapter is often longer than the window, so a trial looking at a single frame sees only its
+// start. This shows the chapter and collects all of it, turning the pages the way a user would,
+// until the frame stops changing.
+std::vector<std::string> gathered(twa::ui::Panels& one, twa::ui::Help& help, const std::string& chapter,
+                                  talcite::ui::Size screen = {80, 24}) {
+    help.show(chapter);
+
+    std::vector<std::string> made;
+    std::vector<std::string> last;
+
+    for (int page = 0; page < 40; ++page) {
+        const std::vector<std::string> rows = whole(one.render({{0, 0}, screen}));
+
+        if (rows == last) break;
+
+        made.insert(made.end(), rows.begin(), rows.end());
+        last = rows;
 
         talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::pagedown}};
 
@@ -66,16 +92,25 @@ bool anywhere(const std::vector<std::string>& these, const std::string& said) {
     return false;
 }
 
-// The help window open over the panels, or null when there is none.
-twa::ui::Help* opened(twa::ui::Panels& one) {
-    return dynamic_cast<twa::ui::Help*>(one.modals()->current());
+// The column of the thin line between the table of contents and the chapter in a row of the
+// window, counted from the screen's left edge; -1 in a row without the window.
+int parted(const View& shown, int y) {
+    int edge = 0;
+
+    while (edge < shown.size().wide && shown.at({edge, y}).letter != U'\u2551') ++edge;
+
+    for (int x = edge + 1; x < shown.size().wide; ++x)
+        if (shown.at({x, y}).letter == U'\u2502') return x;
+
+    return -1;
 }
 
 }
 
 // A window, not a mode. The panels stay underneath and can be seen around it; that is the whole
 // difference from the preview, which replaces them. The user glances at the help and goes back,
-// rather than switching to another way of working.
+// rather than switching to another way of working. F1 on the panels opens the chapter of the
+// panels, and the focus waits in Find: a letter searches at once.
 TRIAL("Help: F1 opens a window and the panels stay underneath") {
     twa::Settings settings;
 
@@ -91,7 +126,8 @@ TRIAL("Help: F1 opens a window and the panels stay underneath") {
 
     ought(one.dispatch(open));
     ought(opened(one) != nullptr);
-    ought(opened(one)->viewer()->focused());
+    same(opened(one)->shown(), std::string{"panels"});
+    ought(!opened(one)->viewer()->focused());
 
     const std::vector<std::string> said = whole(one.render({{0, 0}, {80, 24}}));
 
@@ -99,6 +135,17 @@ TRIAL("Help: F1 opens a window and the panels stay underneath") {
     // one decides it: RenMov belongs to the panels, and the preview would swap it for its own set.
     ought(anywhere(said, "Options"));
     ought(anywhere(said, "RenMov"));
+
+    // The table of contents stands beside the chapter, with Find above it.
+    const twa::Lang& told = twa::Lang::instance();
+
+    ought(anywhere(said, told.get("contents", "find")));
+    ought(anywhere(said, told.get("help", "titles", "editor")));
+    ought(anywhere(said, told.get("help", "titles", "windows")));
+
+    typed(one, "x");
+
+    same(opened(one)->found(), std::string{"x"});
 }
 
 // Esc closes it, like every window in the program. The modal layer does not do that by itself:
@@ -122,27 +169,25 @@ TRIAL("Help: Esc closes the window and gives the focus back to the panel") {
     ought(one.left()->table()->focused());
 }
 
-// The list says what the program really does. The trial asks for keys from three different parts of
-// the program (the bar, the panel, the menus), because a list built from a single source would grow
-// stale along with it.
-TRIAL("Help: the list names the keys of the bar, the panel and the menus") {
+// The keys say what the program really does. The trial asks for keys from three different parts
+// of the program (the bar, the panel, the menus), because a list built from a single source would
+// grow stale along with it.
+TRIAL("Help: the chapters name the keys of the bar, the panel and the menus") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
 
-    (void)one.render({{0, 0}, {80, 24}});
+    // A screen wide enough that every description stands whole on the row of its key.
+    twa::ui::Help& help = helped(one, {132, 50});
 
-    talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
-
-    ought(one.dispatch(open));
-
-    const std::vector<std::string> said = gathered(one);
+    const std::vector<std::string> said = gathered(one, help, "panels", {132, 50});
+    const std::vector<std::string> menu = gathered(one, help, "menu", {132, 50});
 
     const twa::Lang& told = twa::Lang::instance();
 
     ought(anywhere(said, told.get("help", "board")));
     ought(anywhere(said, told.get("help", "panel")));
-    ought(anywhere(said, told.get("help", "menus")));
+    ought(anywhere(menu, told.get("help", "menus")));
 
     ought(anywhere(said, "F5"));
     ought(anywhere(said, told.get("help", "copy")));
@@ -162,28 +207,69 @@ TRIAL("Help: the list names the keys of the bar, the panel and the menus") {
     ought(anywhere(said, told.get("help", "computer")));
     ought(anywhere(said, "Ctrl+G"));
     ought(anywhere(said, told.get("help", "destination")));
+
+    ought(anywhere(menu, "F9"));
+    ought(anywhere(menu, told.get("help", "sides")));
 }
 
-// The indentation of the descriptions. The key column is computed from the widest key text with
-// `measured`, not `size()`: "← →" is seven bytes in three cells, and "↓" three bytes in one. The
-// trial therefore checks rows with non-ASCII keys too, since ASCII rows alone cannot tell the two
-// apart.
+// The editor and the viewer have chapters of their own: the actions of the screen under their
+// labels from the Shortcuts page with the keys from the settings, the keys of the text, and how the
+// screen works. A key changed in the settings is the key the chapter names.
+TRIAL("Help: the editor and the viewer have chapters with their keys") {
+    const twa::Lang& told = twa::Lang::instance();
+
+    const std::string editor = twa::ui::chapter_text("editor", 70);
+
+    ought(editor.find(told.get("help", "editor")) == 0);
+    ought(editor.find(told.get("settings", "shortcuts", "editor", "mark")) != std::string::npos);
+    ought(editor.find("F3") != std::string::npos);
+    ought(editor.find(told.get("help", "words")) != std::string::npos);
+    ought(editor.find("Options → Editor") != std::string::npos);
+
+    const std::string viewer = twa::ui::chapter_text("viewer", 70);
+
+    ought(viewer.find(told.get("help", "viewer")) == 0);
+    ought(viewer.find(told.get("settings", "shortcuts", "viewer", "pause")) != std::string::npos);
+    ought(viewer.find(told.get("help", "frames")) != std::string::npos);
+
+    // The keys from the settings: Mark block on Ctrl+B.
+    twa::Settings settings;
+
+    settings.set("shortcuts", "editor", "mark", "ctrl+b");
+
+    twa::ui::Panels one{settings};
+
+    one.modals()->open(std::make_shared<twa::ui::Help>("editor", settings));
+
+    (void)one.render({{0, 0}, {100, 40}});
+
+    same(opened(one)->shown(), std::string{"editor"});
+
+    const std::vector<std::string> said = gathered(one, *opened(one), "editor", {100, 40});
+
+    bool marked = false;
+
+    for (const std::string& row : said)
+        if (row.find("Ctrl+B") != std::string::npos && row.find(told.get("settings", "shortcuts", "editor", "mark")) != std::string::npos)
+            marked = true;
+
+    ought(marked);
+}
+
+// The indentation of the descriptions. The key column is computed from the widest key text of the
+// chapter with `measured`, not `size()`: "← →" is seven bytes in three cells, and "↓" three bytes
+// in one. The trial therefore checks rows with non-ASCII keys too, since ASCII rows alone cannot
+// tell the two apart.
 TRIAL("Help: descriptions stand in one column, also next to non-ASCII keys") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
 
-    (void)one.render({{0, 0}, {80, 24}});
-
-    talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
-
-    ought(one.dispatch(open));
-
-    const std::vector<std::string> said = gathered(one);
+    twa::ui::Help& help = helped(one, {132, 50});
 
     const twa::Lang& told = twa::Lang::instance();
 
-    const auto column = [&said](const std::string& what) {
+    const auto column = [](const std::vector<std::string>& said, const std::string& what) {
         for (const std::string& row : said) {
             const std::size_t at = row.find(what);
 
@@ -193,35 +279,45 @@ TRIAL("Help: descriptions stand in one column, also next to non-ASCII keys") {
         return -1;
     };
 
-    const int first = column(told.get("help", "view"));
+    const std::vector<std::string> panels = gathered(one, help, "panels", {132, 50});
+    const int first = column(panels, told.get("help", "view"));
 
     ought(first > 0);
-    same(column(told.get("help", "rescan")), first);
-    same(column(told.get("help", "trail")), first);
-    same(column(told.get("help", "sides")), first);
-    same(column(told.get("help", "drop")), first);
+    same(column(panels, told.get("help", "rescan")), first);
+    same(column(panels, told.get("help", "trail")), first);
+    same(column(panels, told.get("help", "range")), first);
+
+    const std::vector<std::string> menu = gathered(one, help, "menu", {132, 50});
+    const int second = column(menu, told.get("help", "bar"));
+
+    ought(second > 0);
+    same(column(menu, told.get("help", "sides")), second);
+    same(column(menu, told.get("help", "drop")), second);
+
+    const std::vector<std::string> editor = gathered(one, help, "editor", {132, 50});
+    const int third = column(editor, told.get("settings", "shortcuts", "editor", "save"));
+
+    ought(third > 0);
+    same(column(editor, told.get("help", "cursor")), third);
+    same(column(editor, told.get("help", "words")), third);
 }
 
 // Without the `Box` the window would swell to the whole screen, because the modal layer sizes its
-// box from what the child wants, and `Page::wants` asks for all the room. The trial checks the size
+// box from what the child wants, and the chapter asks for all the room. The trial checks the size
 // of the frame and that a margin remains on every edge, which is exactly what the `Box` in this tree
-// is for.
+// is for. The size does not change with the chapter, and at most a hundred columns are taken.
 TRIAL("Help: the window keeps a margin from the edges and does not fill the screen") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
 
-    (void)one.render({{0, 0}, {80, 24}});
-
-    talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
-
-    ought(one.dispatch(open));
+    twa::ui::Help& help = helped(one, {80, 24});
 
     // The area is computed while painting, so it is read after a frame rather than right after the
     // key.
     (void)one.render({{0, 0}, {80, 24}});
 
-    const talcite::ui::Area where = opened(one)->children().front()->area();
+    const talcite::ui::Area where = help.children().front()->area();
 
     ought(where.at.x > 0 && where.at.y > 0);
     ought(where.at.x + where.size.wide < 80);
@@ -229,6 +325,18 @@ TRIAL("Help: the window keeps a margin from the edges and does not fill the scre
     // The room is not the screen: the modal layer subtracts the shadow before asking what the child
     // wants, so the margin counts from 78 columns, not 80.
     same(where.size.wide, 70);
+
+    for (const std::string& chapter : twa::ui::chapters()) {
+        help.show(chapter);
+
+        (void)one.render({{0, 0}, {80, 24}});
+
+        same(help.children().front()->area(), where);
+    }
+
+    (void)one.render({{0, 0}, {200, 50}});
+
+    same(help.children().front()->area().size.wide, 100);
 }
 
 namespace {
@@ -258,11 +366,49 @@ void worded(const std::string& row, std::set<std::string>& into) {
 
     for (std::string one; words >> one;) into.insert(one);
 }
+
+// The words of the help's texts in a language file: those of the chapter on the old Windows console
+// (`console`), which only Windows shows, or all the others; without words with a placeholder, which
+// is filled with a key from the settings.
+std::set<std::string> wanted_of(const std::filesystem::path& file, bool console) {
+    std::ifstream input{file, std::ios::binary};
+
+    const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+
+    const talcite::json::Value whole = twa::codecs::json().decoded(talcite::bytes(text));
+
+    std::set<std::string> made;
+
+    // The console's title in the table of contents belongs to neither: no system shows it beside
+    // the text of its chapter alone.
+    const std::function<void(const talcite::json::Value&, const std::string&)> walked = [&](const talcite::json::Value& one,
+                                                                                         const std::string& road) {
+        if (road == "help.titles.console") return;
+
+        const bool consoled = road == "help.console" || road == "help.consoled";
+
+        if (const std::string* said = one.string(); said != nullptr && consoled == console) worded(*said, made);
+
+        if (const talcite::json::Object* members = one.object(); members != nullptr)
+            for (const talcite::json::Member& member : *members) walked(member.value, road + "." + member.name);
+    };
+
+    if (whole.object() != nullptr)
+        for (const talcite::json::Member& member : *whole.object())
+            if (member.name == "help") walked(member.value, member.name);
+
+    std::erase_if(made, [](const std::string& one) { return one.find("{}") != std::string::npos; });
+
+    return made;
+}
+
 }
 
 // The help wraps descriptions at words. The viewer cuts at columns, so without that a description
 // longer than the window would break in the middle of a word. Every word of every help text, in each
-// bundled language and at several screen widths, must appear whole on the screen.
+// bundled language and at several screen widths, must appear whole on the screen, in its chapter or
+// in the table of contents. The chapter of the old Windows console, which only Windows shows, is
+// laid out by itself.
 TRIAL("Help: descriptions wrap at words in every language and at every width") {
     talcite::Loop loop;
 
@@ -285,70 +431,39 @@ TRIAL("Help: descriptions wrap at words in every language and at every width") {
 
         same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
-        std::ifstream input{file.path(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        const talcite::json::Value whole = twa::codecs::json().decoded(talcite::bytes(text));
-
-        std::set<std::string> wanted;
-
-        const std::function<void(const talcite::json::Value&)> walked = [&](const talcite::json::Value& one) {
-            if (const std::string* said = one.string(); said != nullptr) worded(*said, wanted);
-
-            if (const talcite::json::Object* members = one.object(); members != nullptr)
-                for (const talcite::json::Member& member : *members) walked(member.value);
-        };
-
-        if (whole.object() != nullptr)
-            for (const talcite::json::Member& member : *whole.object())
-                if (member.name == "help") walked(member.value);
-
-        // A placeholder is filled with a key from the settings, so a word with one in it is not
-        // looked for as it is written.
-        std::erase_if(wanted, [](const std::string& one) { return one.find("{}") != std::string::npos; });
+        const std::set<std::string> wanted = wanted_of(file.path(), false);
+        const std::set<std::string> consoled = wanted_of(file.path(), true);
 
         ought(!wanted.empty());
+        ought(!consoled.empty());
 
-        for (const talcite::ui::Size screen : {talcite::ui::Size{80, 24}, talcite::ui::Size{64, 40}, talcite::ui::Size{132, 50}}) {
+        for (const talcite::ui::Size screen : {talcite::ui::Size{80, 24}, talcite::ui::Size{100, 40}, talcite::ui::Size{132, 50}}) {
             twa::Settings settings;
 
             twa::ui::Panels one{settings};
 
-            (void)one.render({{0, 0}, screen});
-
-            talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
-
-            ought(one.dispatch(open));
+            twa::ui::Help& help = helped(one, screen);
 
             std::set<std::string> seen;
-            std::string last;
 
-            for (int page = 0; page < 40; ++page) {
-                const View shown = one.render({{0, 0}, screen});
+            for (const std::string& chapter : twa::ui::chapters())
+                for (const std::string& row : gathered(one, help, chapter, screen)) worded(row, seen);
 
-                std::string all;
+            // The console's chapter at the width the chapters of this window have: the viewer's,
+            // without its scroll bar.
+            std::set<std::string> laid;
+            std::istringstream lines{twa::ui::chapter_text("console", help.viewer()->area().size.wide - 1)};
 
-                for (int y = 0; y < screen.high; ++y) {
-                    const std::string line = read(shown, y);
-
-                    worded(line, seen);
-                    all += line;
-                }
-
-                if (all == last) break;
-
-                last = all;
-
-                talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::pagedown}};
-
-                (void)one.dispatch(down);
-            }
+            for (std::string line; std::getline(lines, line);) worded(line, laid);
 
             for (const std::string& word : wanted)
                 if (seen.count(word) == 0)
                     ::proving::fell(__FILE__, __LINE__,
                                     code + " " + std::to_string(screen.wide) + ": a word is not shown whole: " + word);
+
+            for (const std::string& word : consoled)
+                if (laid.count(word) == 0 && seen.count(word) == 0)
+                    ::proving::fell(__FILE__, __LINE__, code + " " + std::to_string(screen.wide) + ": a console word is not whole: " + word);
         }
     }
 
@@ -358,20 +473,19 @@ TRIAL("Help: descriptions wrap at words in every language and at every width") {
 }
 
 // A description that does not fit continues on the next line under the start of the description,
-// not under the key: a hanging indent. In English at 64 columns the description of F6 is too long for
-// one line.
+// not under the key: a hanging indent. In English at 100 columns the description of F6 is too long
+// for one line of the chapter. In a narrow window the column of the keys would leave too little
+// room beside it, so each key stands on its own line and its description under it.
 TRIAL("Help: the rest of a description stands under its start") {
+    constexpr int wide = 100;
+
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
 
-    (void)one.render({{0, 0}, {64, 40}});
+    (void)helped(one, {wide, 40});
 
-    talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
-
-    ought(one.dispatch(open));
-
-    const View shown = one.render({{0, 0}, {64, 40}});
+    const View shown = one.render({{0, 0}, {wide, 40}});
 
     const std::string& move = twa::Lang::instance().get("help", "move");
     const std::string first = move.substr(0, move.find(' '));
@@ -386,10 +500,10 @@ TRIAL("Help: the rest of a description stands under its start") {
     if (found < 0) return;
 
     const auto column = [&shown](int y, const std::string& word) {
-        for (int x = 0; x + 1 < 64; ++x) {
+        for (int x = 0; x + 1 < wide; ++x) {
             std::string here;
 
-            for (int at = x; at < 64 && static_cast<int>(here.size()) < static_cast<int>(word.size()); ++at)
+            for (int at = x; at < wide && static_cast<int>(here.size()) < static_cast<int>(word.size()); ++at)
                 talcite::utf8::encode(shown.at({at, y}).letter, here);
 
             if (here == word) return x;
@@ -403,14 +517,15 @@ TRIAL("Help: the rest of a description stands under its start") {
     ought(start > 0);
 
     // The line below F6 has no key, and its first character is in the column where the description
-    // starts. Counting starts at the window's left frame, since the panel shows to the left of it.
-    int edge = 0;
+    // starts. Counting starts at the thin line before the chapter, since the table of contents
+    // stands to the left of it.
+    const int edge = parted(shown, found + 1);
 
-    while (edge < 63 && shown.at({edge, found + 1}).letter != U'║') ++edge;
+    ought(edge > 0);
 
     int next = -1;
 
-    for (int x = edge + 1; x < 63 && next < 0; ++x) {
+    for (int x = edge + 1; x < wide - 1 && next < 0; ++x) {
         const char32_t letter = shown.at({x, found + 1}).letter;
 
         if (letter != U' ' && letter != 0 && letter < 0x2500) next = x;
@@ -418,6 +533,22 @@ TRIAL("Help: the rest of a description stands under its start") {
 
     ought(read(shown, found + 1).find("F7") == std::string::npos);
     same(next, start);
+
+    // At 64 columns: F6 alone, its description on the next line.
+    twa::ui::Panels narrow{settings};
+
+    (void)helped(narrow, {64, 40});
+
+    const View small = narrow.render({{0, 0}, {64, 40}});
+
+    int key = -1;
+
+    for (int y = 0; y < 39 && key < 0; ++y)
+        if (read(small, y).find("F6") != std::string::npos) key = y;
+
+    ought(key >= 0);
+    ought(read(small, key).find(first) == std::string::npos);
+    ought(read(small, key + 1).find(first) != std::string::npos);
 }
 
 // Scripts without spaces: in Chinese and Japanese the help breaks between characters, and a closing
@@ -430,7 +561,7 @@ TRIAL("Help: Chinese and Japanese break between characters, with no closing char
     ought(twa::ui::ideographic(U'カ'));
     ought(twa::ui::ideographic(U'。'));
     ought(!twa::ui::ideographic(U'한'));
-    ought(!twa::ui::ideographic(U'\u314A'));
+    ought(!twa::ui::ideographic(U'ㅊ'));
 
     // Wrapping directly: between characters of the script, where it meets Latin text, and with no
     // closing character at the start of a line.
@@ -464,41 +595,41 @@ TRIAL("Help: Chinese and Japanese break between characters, with no closing char
 
         twa::ui::Panels one{settings};
 
-        (void)one.render({{0, 0}, {64, 40}});
-
-        talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
-
-        ought(one.dispatch(open));
+        twa::ui::Help& help = helped(one, {100, 40});
 
         std::size_t lines = 0;
 
-        for (int page = 0; page < 30; ++page) {
-            const View shown = one.render({{0, 0}, {64, 40}});
+        for (const std::string& chapter : twa::ui::chapters()) {
+            help.show(chapter);
 
-            for (int y = 1; y < 39; ++y) {
-                int edge = 0;
+            for (int page = 0; page < 30; ++page) {
+                const View shown = one.render({{0, 0}, {100, 40}});
 
-                while (edge < 63 && shown.at({edge, y}).letter != U'║') ++edge;
+                for (int y = 1; y < 39; ++y) {
+                    const int edge = parted(shown, y);
 
-                if (edge >= 63) continue;
+                    if (edge < 0) continue;
 
-                int first = edge + 1;
+                    int first = edge + 1;
 
-                while (first < 63 && (shown.at({first, y}).letter == U' ' || shown.at({first, y}).letter == 0)) ++first;
+                    while (first < 99 && (shown.at({first, y}).letter == U' ' || shown.at({first, y}).letter == 0)) ++first;
 
-                if (first >= 63 || shown.at({first, y}).letter == U'║') continue;
+                    const char32_t start = shown.at({first, y}).letter;
 
-                ++lines;
+                    if (first >= 99 || (start >= 0x2500 && start < 0x2600)) continue;
 
-                const char32_t letter = shown.at({first, y}).letter;
+                    ++lines;
 
-                if (std::u32string_view{U"、。，．：；？！）」』】"}.find(letter) != std::u32string_view::npos)
-                    ::proving::fell(__FILE__, __LINE__, std::string{code} + ": a line starts with a closing character");
+                    const char32_t letter = shown.at({first, y}).letter;
+
+                    if (std::u32string_view{U"、。，．：；？！）」』】"}.find(letter) != std::u32string_view::npos)
+                        ::proving::fell(__FILE__, __LINE__, std::string{code} + ": a line starts with a closing character");
+                }
+
+                talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::pagedown}};
+
+                (void)one.dispatch(down);
             }
-
-            talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::pagedown}};
-
-            (void)one.dispatch(down);
         }
 
         ought(lines > 20);
@@ -507,44 +638,163 @@ TRIAL("Help: Chinese and Japanese break between characters, with no closing char
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
-// The section on the old Windows console: the raster font, switching to TrueType, and what to do when
-// that fails. It comes before the metadata sources, which end the help with the sentence TMDB
-// requires.
-TRIAL("Help: the section on the old Windows console says what to do about the raster font") {
+// The chapter on the old Windows console: the raster font, switching to TrueType, and what to do
+// when that fails. Only Windows has that console, so only there does the table of contents list the
+// chapter; the text is laid out the same everywhere.
+TRIAL("Help: the chapter on the old Windows console says what to do about the raster font") {
+    const std::vector<std::string> all = twa::ui::chapters();
+    const bool listed = std::find(all.begin(), all.end(), "console") != all.end();
+
+#ifdef _WIN32
+    ought(listed);
+#else
+    ought(!listed);
+#endif
+
+    // Wide enough that no sentence is broken across lines.
+    const std::string said = twa::ui::chapter_text("console", 200);
+
+    const twa::Lang& told = twa::Lang::instance();
+
+    ought(said.find(told.get("help", "console")) == 0);
+    ought(said.find("window to Consolas or Lucida Console") != std::string::npos);
+    ought(said.find("question marks") != std::string::npos);
+    ought(said.find("TrueType font") != std::string::npos);
+
+    same(all.front(), std::string{"panels"});
+    ought(std::find(all.begin(), all.end(), "sources") != all.end());
+}
+
+// The table of contents chooses the chapter: the arrows up and down in Find go to the next and the
+// previous one, past the last back to the first, and the chapter shows at once, from its start.
+TRIAL("Help: the arrows choose the chapter, the page keys move in it") {
     twa::Settings settings;
 
     twa::ui::Panels one{settings};
 
+    twa::ui::Help& help = helped(one, {80, 24});
+
+    const std::vector<std::string> all = twa::ui::chapters();
+
+    same(help.shown(), all[0]);
+
+    ought(pressed(one, talcite::ui::Code::down));
+    same(help.shown(), all[1]);
+
+    ought(pressed(one, talcite::ui::Code::up));
+    ought(pressed(one, talcite::ui::Code::up));
+    same(help.shown(), all.back());
+
+    ought(pressed(one, talcite::ui::Code::down));
+    same(help.shown(), all[0]);
+
+    // The page keys and Ctrl+End move in the chapter without leaving it.
     (void)one.render({{0, 0}, {80, 24}});
 
-    talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
+    ought(pressed(one, talcite::ui::Code::pagedown));
+    same(help.shown(), all[0]);
+    ought(help.viewer()->first().value_or(0) > 0);
 
-    ought(one.dispatch(open));
+    ought(pressed(one, talcite::ui::Code::home, talcite::ui::Mods{.ctrl = true}));
+    same(help.viewer()->first().value_or(1), std::size_t{0});
 
-    std::vector<std::string> said;
+    ought(pressed(one, talcite::ui::Code::end, talcite::ui::Mods{.ctrl = true}));
+    ought(help.viewer()->first().value_or(0) > 0);
+}
 
-    for (int page = 0; page < 30; ++page) {
-        const std::vector<std::string> rows = whole(one.render({{0, 0}, {80, 24}}));
+// Find searches all chapters: the list holds those found, the best first, the words found are
+// marked in the chapter shown, and Enter goes from one to the next, on into the next chapter. A
+// chapter is found also by its terms, words the text does not use: "shell" finds the terminal.
+// When no chapter holds every word, the chapters with some of them stay and the row under Find says
+// so; Esc clears Find first and closes the window then.
+TRIAL("Help: Find narrows the chapters, marks the words and Enter walks them") {
+    twa::Settings settings;
 
-        said.insert(said.end(), rows.begin(), rows.end());
+    twa::ui::Panels one{settings};
 
-        talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::pagedown}};
-
-        (void)one.dispatch(down);
-    }
-
-    const auto at = [&said](const std::string& text) {
-        for (std::size_t line = 0; line < said.size(); ++line)
-            if (said[line].find(text) != std::string::npos) return static_cast<int>(line);
-
-        return -1;
-    };
+    twa::ui::Help& help = helped(one, {80, 24});
 
     const twa::Lang& told = twa::Lang::instance();
 
-    ought(at(told.get("help", "console")) >= 0);
-    ought(at("window to Consolas or Lucida Console") >= 0);
-    ought(at("question marks") >= 0);
-    ought(at("TrueType font") >= 0);
-    ought(at(told.get("help", "console")) < at(told.get("help", "sources")));
+    typed(one, "shell");
+
+    same(help.found(), std::string{"shell"});
+    ought(!help.listed().empty());
+    same(help.listed().front(), std::string{"terminal"});
+    same(help.shown(), std::string{"terminal"});
+
+    // The words found are marks of their own, and the first one is stepped on.
+    const auto hits = [&help] {
+        std::size_t made = 0;
+
+        for (const talcite::ui::Mark& mark : help.viewer()->marks())
+            if (mark.role == "twa.found") ++made;
+
+        return made;
+    };
+
+    ought(hits() > 0);
+    ought(help.viewer()->which().has_value());
+
+    // Enter walks the words found, and after the last one in the chapter goes to the next chapter:
+    // "library" stands in many of them.
+    help.find("library");
+
+    std::set<std::string> visited;
+
+    for (int step = 0; step < 60; ++step) {
+        ought(pressed(one, talcite::ui::Code::enter));
+
+        visited.insert(help.shown());
+    }
+
+    ought(visited.size() > 1);
+
+    // A typing error is forgiven in a longer word, and the start of a word is enough.
+    help.find("termnal");
+
+    same(help.listed().front(), std::string{"terminal"});
+
+    help.find("clipb");
+
+    ought(!help.listed().empty());
+
+    // Words of which only some are found leave the chapters with some of them.
+    help.find("shell zzzqqq");
+
+    ought(!help.listed().empty());
+    ought(anywhere(whole(one.render({{0, 0}, {80, 24}})), told.get("contents", "partly")));
+
+    help.find("zzzqqq");
+
+    ought(help.listed().empty());
+    ought(anywhere(whole(one.render({{0, 0}, {80, 24}})), told.get("contents", "none")));
+
+    // Esc clears Find and gives the whole list back; the second Esc closes.
+    ought(pressed(one, talcite::ui::Code::escape));
+    same(help.found(), std::string{});
+    same(help.listed(), twa::ui::chapters());
+    same(hits(), std::size_t{0});
+    ought(opened(one) != nullptr);
+
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(opened(one) == nullptr);
+}
+
+// A key is found as it is written in the settings: Ctrl+O, which shows the terminal, finds the
+// chapter of the panels and the one of the terminal, which name it.
+TRIAL("Help: Find finds a key as the settings write it") {
+    twa::Settings settings;
+
+    twa::ui::Panels one{settings};
+
+    twa::ui::Help& help = helped(one, {80, 24});
+
+    help.find("ctrl+o");
+
+    const std::vector<std::string> found = help.listed();
+
+    ought(std::find(found.begin(), found.end(), "panels") != found.end());
+    ought(std::find(found.begin(), found.end(), "terminal") != found.end());
+    ought(std::find(found.begin(), found.end(), "sharing") == found.end());
 }

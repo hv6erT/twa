@@ -566,16 +566,35 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(line_of(chapter, "The list has sections.") > line_of(chapter, "The library is looked through"));
 
     // The marks of the rows, the offers of the decision and the cases of a drop close the chapter,
-    // in that order, a page and two pages further.
-    ought(pressed(planned, talcite::ui::Code::pagedown));
+    // in that order, on the pages further on.
+    std::vector<std::string> rows;
+    std::vector<std::string> last;
 
-    const talcite::View further = planned.seen();
+    for (int page = 0; page < 20; ++page) {
+        const talcite::View seen = planned.seen();
 
-    ought(line_of(further, "Every row has a mark before its name") > 0);
-    ought(line_of(further, "Enter opens the candidates of the sources") > line_of(further, "Every row has a mark before its name"));
+        std::vector<std::string> now;
 
-    ought(pressed(planned, talcite::ui::Code::pagedown));
-    ought(line_of(planned.seen(), "Dropping into a library works the same way") > 0);
+        for (int y = 0; y < seen.size().high; ++y) now.push_back(read(seen, y));
+
+        if (now == last) break;
+
+        rows.insert(rows.end(), now.begin(), now.end());
+        last = std::move(now);
+
+        ought(pressed(planned, talcite::ui::Code::pagedown));
+    }
+
+    const auto row_of = [&rows](const std::string& text) {
+        for (std::size_t at = 0; at < rows.size(); ++at)
+            if (rows[at].find(text) != std::string::npos) return static_cast<int>(at);
+
+        return -1;
+    };
+
+    ought(row_of("Every row has a mark before its name") > row_of("The list has sections."));
+    ought(row_of("Enter opens the candidates of the sources") > row_of("Every row has a mark before its name"));
+    ought(row_of("Dropping into a library works the same way") > row_of("Enter opens the candidates of the sources"));
 
     const stdfs::path root = nooked("twa-ksztalt-f1-karta");
 

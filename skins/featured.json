@@ -532,6 +532,10 @@
       "under": true,
       "reverse": true
     },
+    "twa.found": {
+      "foreground": "yellow",
+      "background": "cyan"
+    },
     "twa.viewer.mark": {
       "foreground": "yellow",
       "background": "cyan"

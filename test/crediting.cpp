@@ -768,16 +768,26 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
 
     twa::ui::Panels one{settings};
 
-    (void)one.render({{0, 0}, {80, 24}});
+    // A screen wide enough for the widest window, whose chapter holds the lines of the credits
+    // whole.
+    (void)one.render({{0, 0}, {132, 50}});
 
     ought(pressed(one, talcite::ui::Code::f1));
 
-    // Page by page to the end of the help, where a page down changes nothing any more.
+    auto* help = dynamic_cast<twa::ui::Help*>(one.modals()->current());
+
+    ought(help != nullptr);
+
+    if (help == nullptr) return;
+
+    help->show("sources");
+
+    // Page by page to the end of the chapter, where a page down changes nothing any more.
     std::vector<std::string> said;
     std::vector<std::string> last;
 
     for (int page = 0; page < 100; ++page) {
-        const talcite::View seen = one.render({{0, 0}, {80, 24}});
+        const talcite::View seen = one.render({{0, 0}, {132, 50}});
 
         std::vector<std::string> lines;
 
@@ -820,7 +830,10 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
             joined = true;
 
     ought(joined);
-    ought(at(twa::Lang::instance().get("help", "menus")) < at("Metadata sources"));
+
+    const std::vector<std::string> all = twa::ui::chapters();
+
+    ought(std::find(all.begin(), all.end(), "menu") < std::find(all.begin(), all.end(), "sources"));
 }
 
 // --- Links ---------------------------------------------------------------------------------------
@@ -885,8 +898,9 @@ TRIAL("About: the address of each source is a link to its page, so is the addres
     same(linked_at(films, {imdb.x - 1, imdb.y}), std::string{});
 }
 
-// In the help the addresses are links: Tab steps to the first one and Enter follows it. An address
-// that went to the clipboard says so in the hint line of the panels.
+// In the help the addresses are links: in the chapter on the sources, Tab steps to the first one
+// and Enter follows it, while the focus stays in Find. An address that went to the clipboard says
+// so in the hint line of the panels.
 TRIAL("Help: Tab steps to the links of the help, Enter follows one, and a copy is said") {
     talcite::Loop loop;
     twa::Settings settings;
@@ -917,6 +931,8 @@ TRIAL("Help: Tab steps to the links of the help, Enter follows one, and a copy i
 
         return false;
     });
+
+    help->show("sources");
 
     ought(!help->viewer()->marks().empty());
 

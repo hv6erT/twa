@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -16,10 +17,16 @@
 #include "talcite/following.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/mark.hpp"
+#include "talcite/row.hpp"
 #include "talcite/shape.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/view.hpp"
 #include "twa/lang.hpp"
+#include "twa/shortcuts.hpp"
+#include "contents.hpp"
+#include "query.hpp"
+#include "sights.hpp"
+#include "strokes.hpp"
 
 namespace twa::ui {
 
@@ -126,18 +133,35 @@ constexpr std::array<Said, 8> optioned{{{"a-z", "sift"},
                                         {"Ctrl+↑ ↓", "moves"},
                                         {"Esc", "unsift"}}};
 
-// A line ready to be written out: the keys as shown and the description's key in the translation.
+// The keys of the editor that belong to the text itself and do not change: the editor widget takes
+// them before the screen's actions, so the settings have no field for them.
+constexpr std::array<Said, 5> typed{{{"← → ↑ ↓", "cursor"},
+                                     {"Ctrl+← →", "words"},
+                                     {"Home End", "ends"},
+                                     {"PgUp PgDn", "pages"},
+                                     {"Backspace Del", "erase"}}};
+
+// The keys of the viewer that scroll a text, and those an animation listens to by itself beside
+// the actions of the settings (`Sight`), which send it the same keys.
+constexpr std::array<Said, 4> looked{{{"↑ ↓", "scroll"},
+                                      {"PgUp PgDn", "screens"},
+                                      {"Home End", "edges"},
+                                      {"Space ← → Home", "frames"}}};
+
+// A line ready to be written out: the keys as shown and what they do, from the translation.
 struct Line {
     std::string press;
-    const char* key;
+    std::string text;
 };
 
 // The lines of a fixed table, ready to be written out.
 template <std::size_t Many>
 std::vector<Line> lined(const std::array<Said, Many>& from) {
+    const Lang& said = Lang::instance();
+
     std::vector<Line> made;
 
-    for (const Said one : from) made.push_back({one.press, one.key});
+    for (const Said one : from) made.push_back({one.press, said.get("help", one.key)});
 
     return made;
 }
@@ -160,7 +184,7 @@ void acted(std::vector<Line>& into, const Acted& one, const Shortcuts& keys) {
         press += shown;
     }
 
-    if (!press.empty()) into.push_back({std::move(press), one.key});
+    if (!press.empty()) into.push_back({std::move(press), Lang::instance().get("help", one.key)});
 }
 
 // The key bar's lines.
@@ -177,7 +201,7 @@ std::vector<Line> paneled(const Shortcuts& keys) {
     std::vector<Line> made;
 
     for (const Mixed& one : panel) {
-        if (one.press != nullptr) made.push_back({one.press, one.acted.key});
+        if (one.press != nullptr) made.push_back({one.press, Lang::instance().get("help", one.acted.key)});
         else acted(made, one.acted, keys);
     }
 
@@ -190,14 +214,32 @@ std::vector<Line> menued(const Shortcuts& keys) {
 
     acted(made, {{Act::pull}, "bar"}, keys);
 
-    for (const Said one : menus) made.push_back({one.press, one.key});
+    for (const Line& one : lined(menus)) made.push_back(one);
 
     return made;
 }
 
-// The width of the key column is computed, not fixed: the widest key in the whole list sets the
-// indent of the descriptions. A fixed constant would break at the first longer key, and it has to
-// be measured anyway, because Alt+↑ is six bytes and four cells on screen: `measured` knows the
+// The lines of the actions of the editor or the viewer, in the order of the settings, each under
+// the label the Shortcuts page gives it, so the help and the page speak of an action in one word.
+// An action without keys is left out, as on the panels.
+template <typename Action>
+std::vector<Line> screened(const Keys<Action>& keys) {
+    const Lang& said = Lang::instance();
+
+    std::vector<Line> made;
+
+    for (const Action act : Keys<Action>::acts()) {
+        const std::string shown = keys.listed(act);
+
+        if (!shown.empty()) made.push_back({shown, said.get("settings", "shortcuts", Keys<Action>::branch(), Keys<Action>::name(act))});
+    }
+
+    return made;
+}
+
+// The width of the key column is computed, not fixed: the widest key in the chapter sets the indent
+// of the descriptions. A fixed constant would break at the first longer key, and it has to be
+// measured anyway, because Alt+↑ is six bytes and four cells on screen: `measured` knows the
 // difference, size() does not.
 int widest(const std::vector<std::vector<Line>>& all) {
     int most = 0;
@@ -340,14 +382,25 @@ void wrapped(std::string& into, std::string_view line, int indent, int wide) {
 
 namespace {
 
-// Writes a section of the key list: its heading, then each key padded to `column` and followed by
-// its translated description, wrapped to `wide`.
-void listed(std::string& into, const Lang& said, const std::string& head, const std::vector<Line>& from, int column,
-            int wide) {
+// Writes a section of a key list: its heading, then each key padded to `column` and followed by
+// what it does, wrapped to `wide`. When the column of the keys leaves too little room beside it, in
+// a narrow window, each key stands on its own line and what it does on the lines under it,
+// indented.
+void listed(std::string& into, const std::string& head, const std::vector<Line>& from, int column, int wide) {
     into += head;
     into += "\n\n";
 
+    const bool stacked = wide - (column + 4) < 20;
+
     for (const Line& one : from) {
+        if (stacked) {
+            into += "  " + one.press + "\n";
+
+            wrapped(into, "      " + one.text, 6, wide);
+
+            continue;
+        }
+
         std::string line = "  ";
 
         line += one.press;
@@ -355,7 +408,7 @@ void listed(std::string& into, const Lang& said, const std::string& head, const 
         for (int at = talcite::measured(one.press).wide; at < column; ++at) line += ' ';
 
         line += "  ";
-        line += said.get("help", one.key);
+        line += one.text;
 
         wrapped(into, line, column + 4, wide);
     }
@@ -363,7 +416,7 @@ void listed(std::string& into, const Lang& said, const std::string& head, const 
     into += '\n';
 }
 
-// Writes a translated paragraph: each line wraps under its own indent.
+// Writes a translated paragraph: each line wraps under its own indent; an empty line after it.
 void paragraphs(std::string& into, std::string_view text, int wide) {
     while (!text.empty()) {
         const std::size_t end = text.find('\n');
@@ -377,181 +430,254 @@ void paragraphs(std::string& into, std::string_view text, int wide) {
 
         text.remove_prefix(end + 1);
     }
+
+    into += '\n';
 }
 
-// The help text and the lines where the dialog chapters start.
-struct Text {
-    talcite::Bytes bytes;
-    std::vector<std::pair<std::string, std::size_t>> chapters;
+// The keys the help names: those of the panels, of the editor and of the viewer, from the
+// settings, so the help names exactly the keys that work.
+struct Keyboard {
+    Keys<Act> panels;
+    Keys<Deed> editor;
+    Keys<Sight> viewer;
 };
 
-// The number of lines written so far, which is the line a chapter added next starts on.
-std::size_t lines_in(const std::string& made) { return static_cast<std::size_t>(std::count(made.begin(), made.end(), '\n')); }
+// The keys from the settings.
+Keyboard keyboard_of(const Store& settings) { return {Keys<Act>::read(settings), Keys<Deed>::read(settings), Keys<Sight>::read(settings)}; }
 
-// The whole help text laid out for the width `wide`, with the starting line of every chapter.
-Text help_text(int wide, const Shortcuts& shortcuts) {
+// The built-in keys, for a help opened without settings.
+Keyboard built_keyboard() { return {Keys<Act>::built(), Keys<Deed>::built(), Keys<Sight>::built()}; }
+
+// A chapter of the help in the table of contents: its key (help.titles.<key> is its title there,
+// terms.help.<key> its terms for Find) and whether it stands in the group of the windows.
+struct Chapter {
+    std::string_view key;
+    bool windowed = false;
+};
+
+// The chapters in the order of the table of contents: what is looked for most comes first, the
+// windows of the dialogs make a group, and what concerns few people stands at the end.
+constexpr std::array<Chapter, 15> table{{{"panels"},
+                                        {"menu"},
+                                        {"terminal"},
+                                        {"editor"},
+                                        {"viewer"},
+                                        {"libraries"},
+                                        {"plan", true},
+                                        {"candidates", true},
+                                        {"card", true},
+                                        {"clash", true},
+                                        {"options", true},
+                                        {"mail"},
+                                        {"sharing"},
+                                        {"sources"},
+                                        {"console"}}};
+
+// Whether a chapter concerns this system: the old Windows console exists only on Windows.
+bool present(std::string_view key) {
+#ifdef _WIN32
+    (void)key;
+
+    return true;
+#else
+    return key != "console";
+#endif
+}
+
+// Whether a chapter stands in the group of the windows.
+bool windowed(std::string_view key) {
+    return std::any_of(table.begin(), table.end(), [key](const Chapter& one) { return one.key == key && one.windowed; });
+}
+
+// A chapter laid out for the width `wide`, with the keys from `keys`; an unknown chapter is empty.
+// Each chapter computes its own key column. It ends with one line break, not with empty lines.
+std::string written(std::string_view chapter, int wide, const Keyboard& keys) {
     const Lang& said = Lang::instance();
 
-    const std::vector<Line> panels = paneled(shortcuts);
-    const std::vector<Line> keys = barred(shortcuts);
-    const std::vector<Line> bar = menued(shortcuts);
-    const std::vector<Line> plan = lined(planned);
-    const std::vector<Line> candidates = lined(chosen);
-    const std::vector<Line> card = lined(carded);
-    const std::vector<Line> clash = lined(clashed);
-    const std::vector<Line> options = lined(optioned);
-
-    const int column = widest({keys, panels, bar, plan, candidates, card, clash, options});
-
     std::string made;
-    Text text;
 
-    listed(made, said, said.get("help", "board"), keys, column, wide);
-    listed(made, said, said.get("help", "panel"), panels, column, wide);
-    listed(made, said, said.get("help", "menus"), bar, column, wide);
+    // A chapter of a key table alone: a dialog's chapter, the menu.
+    const auto alone = [&made, wide](const std::string& head, const std::vector<Line>& lines) {
+        listed(made, head, lines, widest({lines}), wide);
+    };
 
-    for (const auto& [chapter, lines] : {std::pair{"plan", &plan}, std::pair{"candidates", &candidates},
-                                        std::pair{"card", &card}, std::pair{"clash", &clash}, std::pair{"options", &options}}) {
-        text.chapters.emplace_back(chapter, lines_in(made));
+    if (chapter == "panels") {
+        // The key bar and the panel, one key column for both, as one list.
+        const std::vector<Line> bar = barred(keys.panels);
+        const std::vector<Line> panels = paneled(keys.panels);
+        const int column = widest({bar, panels});
 
-        listed(made, said, said.get("help", "chapter", chapter), *lines, column, wide);
+        listed(made, said.get("help", "board"), bar, column, wide);
+        listed(made, said.get("help", "panel"), panels, column, wide);
+    } else if (chapter == "menu") {
+        alone(said.get("help", "menus"), menued(keys.panels));
+    } else if (chapter == "terminal") {
+        // The one shell, the keys of a running command, the whole screen, the walk with the panel
+        // and the choice of the shell, with the keys from the settings.
+        const Shortcuts& panels = keys.panels;
 
-        // The plan chapter ends with how the window goes from the sources' answers to the result,
-        // what its groups and confidence words mean, and the two cases of a drop: the headings
-        // name a group, while the keys alone do not say why an item waits.
-        if (std::string_view{chapter} == "plan") {
-            paragraphs(made, said.get("help", "planned"), wide);
-            made += '\n';
-        }
+        paragraphs(made, said.get("help", "shell"), wide);
+        paragraphs(made, filled(said.get("help", "shelled"), {panels.shown(Act::terminal), panels.shown(Act::lend), panels.shown(Act::terminal)}),
+                   wide);
+    } else if (chapter == "editor" || chapter == "viewer") {
+        // The actions of the screen under their labels from the Shortcuts page, then the keys of
+        // the text, then how the screen works.
+        const bool editor = chapter == "editor";
 
-        // The candidates chapter ends with what the window shows and when it fetches it, and with
-        // the links the search field takes.
-        if (std::string_view{chapter} == "candidates") {
-            paragraphs(made, said.get("help", "candidated"), wide);
-            made += '\n';
-        }
+        std::vector<Line> lines = editor ? screened(keys.editor) : screened(keys.viewer);
 
-        // The clash chapter ends with what the window compares, what each choice does where, the
-        // second step with the names, and what the rest row decides for the clashes that follow.
-        if (std::string_view{chapter} == "clash") {
-            paragraphs(made, said.get("help", "clashing"), wide);
-            made += '\n';
+        for (const Line& one : editor ? lined(typed) : lined(looked)) lines.push_back(one);
+
+        alone(said.get("help", editor ? "editor" : "viewer"), lines);
+        paragraphs(made, said.get("help", editor ? "edited" : "viewed"), wide);
+    } else if (chapter == "plan" || chapter == "candidates" || chapter == "card" || chapter == "clash" || chapter == "options") {
+        // A dialog's keys, then what the keys alone do not say: how the plan goes from the answers
+        // of the sources to the result, what the candidates show and fetch, what a clash compares
+        // and decides, how keys are written on the Shortcuts page.
+        const std::string& head = said.get("help", "chapter", chapter);
+
+        if (chapter == "plan") alone(head, lined(planned));
+        if (chapter == "candidates") alone(head, lined(chosen));
+        if (chapter == "card") alone(head, lined(carded));
+        if (chapter == "clash") alone(head, lined(clashed));
+        if (chapter == "options") alone(head, lined(optioned));
+
+        if (chapter == "plan") paragraphs(made, said.get("help", "planned"), wide);
+        if (chapter == "candidates") paragraphs(made, said.get("help", "candidated"), wide);
+        if (chapter == "clash") paragraphs(made, said.get("help", "clashing"), wide);
+        if (chapter == "options") paragraphs(made, said.get("help", "keyed"), wide);
+    } else {
+        // The chapters of text alone, each a heading and its paragraphs, taken whole from the
+        // translation with their indent.
+        static constexpr std::array<std::array<std::string_view, 3>, 5> texts{{{"libraries", "libraries", "shelved"},
+                                                                                {"mail", "mailbox", "mailed"},
+                                                                                {"sharing", "sharing", "shared"},
+                                                                                {"sources", "sources", "sourced"},
+                                                                                {"console", "console", "consoled"}}};
+
+        for (const auto& [key, head, body] : texts) {
+            if (key != chapter) continue;
+
+            paragraphs(made, said.get("help", head), wide);
+            paragraphs(made, said.get("help", body), wide);
         }
     }
 
-    // The options chapter ends with how keys are written on the Shortcuts page, which the page
-    // itself only points to: a paragraph of rules above the fields would push them down at once.
-    paragraphs(made, said.get("help", "keyed"), wide);
-    made += '\n';
+    while (made.ends_with("\n\n")) made.pop_back();
 
-    // The chapter "The terminal under the panels": the one shell, the keys of a running command,
-    // the whole screen, the walk with the panel and the choice of the shell; from the translation,
-    // with the keys from the settings.
-    text.chapters.emplace_back("terminal", lines_in(made));
-
-    paragraphs(made, said.get("help", "shell"), wide);
-    made += '\n';
-    paragraphs(made,
-               filled(said.get("help", "shelled"),
-                      {shortcuts.shown(Act::terminal), shortcuts.shown(Act::lend), shortcuts.shown(Act::terminal)}),
-               wide);
-    made += '\n';
-
-    // The Libraries chapter: what a library is and where it lives, founding one and the choices of
-    // its window, its own settings against those new libraries start with, and the two ways of
-    // removing it; from the translation. The library windows open the help here with F1.
-    text.chapters.emplace_back("libraries", lines_in(made));
-
-    paragraphs(made, said.get("help", "libraries"), wide);
-    made += '\n';
-    paragraphs(made, said.get("help", "shelved"), wide);
-    made += '\n';
-
-    // The Mailboxes chapter: what a mailbox is, its kinds and modes, and the consent dialog; taken
-    // whole from the translation, like the sources below.
-    text.chapters.emplace_back("mail", lines_in(made));
-
-    paragraphs(made, said.get("help", "mailbox"), wide);
-    made += '\n';
-    paragraphs(made, said.get("help", "mailed"), wide);
-    made += '\n';
-
-    // The Sharing chapter: the invitation with a code, addresses, the lists on both sides; from the
-    // translation.
-    text.chapters.emplace_back("sharing", lines_in(made));
-
-    paragraphs(made, said.get("help", "sharing"), wide);
-    made += '\n';
-    paragraphs(made, said.get("help", "shared"), wide);
-    made += '\n';
-
-    // The chapter "The old Windows console": the raster font, the switch to TrueType done by talcite,
-    // and what to choose when that fails; from the translation.
-    text.chapters.emplace_back("console", lines_in(made));
-
-    paragraphs(made, said.get("help", "console"), wide);
-    made += '\n';
-    paragraphs(made, said.get("help", "consoled"), wide);
-    made += '\n';
-
-    // The chapter "Metadata sources": where tidying up takes titles from, how to get a key, and the
-    // sentence the TMDB terms require. The text is in the translation whole, with its indent.
-    text.chapters.emplace_back("sources", lines_in(made));
-
-    paragraphs(made, said.get("help", "sources"), wide);
-    made += '\n';
-    paragraphs(made, said.get("help", "sourced"), wide);
-
-    text.bytes = talcite::bytes(made);
-
-    return text;
+    return made;
 }
 
 }
 
-// The key list under F1 is a dialog, not a mode. Midnight Commander's help is a centered window with
-// the panels visible behind it, and that fits how it is used: one glances and goes back, rather than
-// switching to another mode of work.
+// The keys of the chapters of the help on this system, in the order of the table of contents.
+std::vector<std::string> chapters() {
+    std::vector<std::string> made;
+
+    for (const Chapter& one : table)
+        if (present(one.key)) made.emplace_back(one.key);
+
+    return made;
+}
+
+// A chapter laid out for the width `wide` with the built-in keys, also one this system does not
+// show, so its words can be checked anywhere.
+std::string chapter_text(std::string_view chapter, int wide) { return written(chapter, wide, built_keyboard()); }
+
+// The help under F1 is a dialog, not a mode. Midnight Commander's help is a centered window with
+// the panels visible behind it, and that fits how it is used: one glances and goes back, rather
+// than switching to another mode of work.
 //
-// Layout: `Box`, then `Frame`, then `Viewer`. The `Box` is necessary, not decorative: the curtain
-// sizes the box from its child's wish, and `Page::wants` returns the whole room, so without it the
-// window would swell to the whole screen and the frame would change nothing.
+// The window is built like the options: the table of contents on the left (`Contents`, Find above
+// the list of chapters, the windows of the dialogs grouped under a heading), a thin line, and one
+// chapter on the right, in a viewer whose addresses are links. F1 opens it at the chapter of the
+// place it was pressed in: the panels, the editor, the viewer or a dialog. The focus stays in Find,
+// so letters always search; the arrows up and down choose the chapter, the page keys and Ctrl+Home
+// and Ctrl+End move in it, Tab and Shift+Tab step from link to link and Enter follows the link
+// stepped on. While Find holds text the list holds the chapters found, the best first, the words
+// found are marked in the chapter, and Enter goes to the next of them, on into the next chapter.
+// Esc clears Find first and closes the window then.
 //
-// The size is computed, not fixed: at most eighty columns, always with a gap from the edge. MC has
-// its own computation from COLS; ours is simpler, because we take the whole height there is. The
-// list has thirty-odd lines, so the more is visible, the less scrolling.
+// Layout: `Box`, then `Frame`, then a row: the table, the line, a gap, the chapter. The `Box` is
+// necessary, not decorative: the curtain sizes the box from its child's wish, and the row takes the
+// whole room, so without it the window would swell to the whole screen.
 //
-// The room is not the screen: `Modal::seat` subtracts the space for the shadow before asking for the
-// wish, so the gap is measured from what we got and comes out two columns wider on screen.
+// The size does not depend on the chapter, so the window does not jump while the chapters are
+// turned: at most a hundred columns, always with a gap from the edge, and the whole height there
+// is. The room is not the screen: `Modal::seat` subtracts the space for the shadow before asking
+// for the wish, so the gap is measured from what we got and comes out two columns wider on screen.
 //
 // There is no status line. The scroll bar at the right edge shows the position instead, one truth
-// about one thing rather than two, and only when the list does not fit (`needed`).
-//
-// Help has chapters for dialogs and opens at the given one (`section`): F1 in the plan window puts
-// it at "Plan window". There is one list; only its first line on screen changes.
+// about one thing rather than two, and only when the chapter does not fit.
 namespace {
 
-// The viewer of the help, in which the addresses of the text are links (`talcite::ui::addressed`):
-// Tab and Shift+Tab step from link to link, the way they step from field to field in a window, past
-// the last one back to the first, and Enter follows the link stepped on (`Page::handle`). Taking
-// Tab here keeps it from the window, whose only field the viewer is anyway.
+// The viewer of a chapter. It takes no focus, which stays in Find; the window hands it the keys
+// that move in it (`pressed`) and asks it to step to a link (`linked`) or to a word found (`hit`).
+// Marks of both kinds lie in it in the order of the text: links (`twa.link`) with an address, and
+// the words found (`twa.found`) without one.
 class Guide final : public talcite::ui::Viewer {
 public:
     using Viewer::Viewer;
 
-protected:
-    using Viewer::handle;
+    // Never the focus: a click scrolls and follows links without taking it from Find.
+    [[nodiscard]] bool focusable() const override { return false; }
 
-    // Steps to the next link on Tab and to the previous one on Shift+Tab; any other key as in any
-    // viewer.
-    bool handle(talcite::ui::KeyEvent& what) override {
-        if (what.key().code() != talcite::ui::Code::tab || what.mods().ctrl || what.mods().alt) return Viewer::handle(what);
+    // Moves in the chapter as the viewer does on this key.
+    bool pressed(talcite::ui::KeyEvent& what) { return Viewer::handle(what); }
 
-        if (marks().empty()) return true;
+    // Steps to the next link (`by` 1) or the previous one (-1), past the last one back to the
+    // first; from no link stepped on, to the first one from the top of the view down, or the last
+    // one above it. The words found are passed over.
+    void linked(int by) {
+        std::vector<std::size_t> links;
 
-        const int by = what.mods().shift ? -1 : 1;
+        for (std::size_t at = 0; at < marks().many(); ++at)
+            if (!marks()[at].address.empty()) links.push_back(at);
 
-        if (!step(by)) (void)reach(by > 0 ? 0 : marks().many() - 1);
+        if (links.empty()) return;
+
+        const std::optional<std::size_t> now = which();
+        const std::size_t top = topmost();
+
+        std::optional<std::size_t> next;
+
+        if (by > 0) {
+            for (const std::size_t one : links)
+                if (now.has_value() ? one > *now : marks()[one].line >= top) {
+                    next = one;
+
+                    break;
+                }
+        } else {
+            for (auto one = links.rbegin(); one != links.rend(); ++one)
+                if (now.has_value() ? *one < *now : marks()[*one].line < top) {
+                    next = *one;
+
+                    break;
+                }
+        }
+
+        (void)reach(next.value_or(by > 0 ? links.front() : links.back()));
+    }
+
+    // Steps to the next word found after the mark stepped on, or to the first one in the chapter
+    // (`afresh`); whether there was one.
+    bool hit(bool afresh) {
+        const std::optional<std::size_t> now = afresh ? std::nullopt : which();
+
+        for (std::size_t at = now.has_value() ? *now + 1 : 0; at < marks().many(); ++at)
+            if (marks()[at].role == "twa.found") return reach(at);
+
+        return false;
+    }
+
+    // Follows the link stepped on; whether there was one.
+    bool follow() {
+        const std::optional<std::size_t> now = which();
+
+        if (!now.has_value() || marks()[*now].address.empty()) return false;
+
+        followed(marks()[*now].address);
 
         return true;
     }
@@ -606,47 +732,110 @@ private:
     int wide_ = 0;
 };
 
+// The words of the query found in a chapter's text, as marks of the role `twa.found`, line by line.
+std::vector<talcite::ui::Mark> hits_in(const std::string& text, const Query& query) {
+    std::vector<talcite::ui::Mark> made;
+
+    std::size_t line = 0;
+
+    for (std::size_t from = 0; from <= text.size(); ++line) {
+        const std::size_t end = std::min(text.find('\n', from), text.size());
+
+        for (const Query::Stretch one : query.found(std::string_view{text}.substr(from, end - from)))
+            made.push_back({line, one.from, one.upto, "twa.found"});
+
+        from = end + 1;
+    }
+
+    return made;
 }
 
-// Builds the help dialog, opened at the chapter `section` (empty or unknown: at the start), with the
-// keys of the panel screen from `shortcuts`.
-Help::Help(std::string_view section, Shortcuts shortcuts)
-    : shortcuts_(std::move(shortcuts)), viewer_(std::make_shared<Guide>(talcite::ui::ScrollShape{true, true})) {
+}
+
+struct Help::Held {
+    Keyboard keys;
+
+    std::vector<std::string> chapters;
+    std::vector<std::string> texts;
+
+    std::shared_ptr<Contents> contents;
+    std::shared_ptr<Guide> guide;
+
+    std::string shown;
+    std::string found;
+    int wide = 0;
+
+    explicit Held(Keyboard given) : keys(std::move(given)) {}
+};
+
+// The help with the built-in keys, opened at `chapter` (empty or unknown: at the first one).
+Help::Help(std::string_view chapter) : Help(chapter, std::make_unique<Held>(built_keyboard())) {}
+
+// The help with the keys from the settings, opened at `chapter`.
+Help::Help(std::string_view chapter, const Store& settings) : Help(chapter, std::make_unique<Held>(keyboard_of(settings))) {}
+
+// Builds the window around the keys it holds, opened at `chapter`.
+Help::Help(std::string_view chapter, std::unique_ptr<Held> held) : kept_(std::move(held)) {
     const Lang& said = Lang::instance();
 
-    section_ = std::string{section};
+    kept_->chapters = chapters();
 
-    // The text is laid out for the width inside the window (without the frame and the scroll bar),
-    // so it is laid out again at the first size and at every change of width: only here does the
-    // window know how wide it will be. Laying it out again returns to the start of the chapter.
-    const talcite::ui::Box::Wish wish = [this](talcite::ui::Size room) {
-        const talcite::ui::Size made{std::min(80, room.wide - 8), room.high - 2};
+    std::vector<Contents::Topic> topics;
 
-        if (made.wide - 3 != wide_) composed(made.wide - 3);
+    for (const std::string& one : kept_->chapters)
+        topics.push_back({one, said.get("help", "titles", one), windowed(one) ? said.get("help", "titles", "windows") : std::string{}});
+
+    kept_->contents = std::make_shared<Contents>(said.get("contents", "find"),
+                                                 std::vector<std::string>{said.get("contents", "partly"), said.get("contents", "none")},
+                                                 std::move(topics));
+
+    kept_->guide = std::make_shared<Guide>(talcite::ui::ScrollShape{true, true});
+    kept_->guide->role("twa.viewer");
+    kept_->guide->chosen("twa.link.focus");
+
+    // The chapter is laid out for the width beside the table, without the frame, the line, the gap
+    // and the scroll bar, so it is laid out again at the first size and at every change of width:
+    // only here does the window know how wide it will be. Laying it out again returns to the start
+    // of the chapter, or to its first word found.
+    const auto width_of = [this](talcite::ui::Size made) { return made.wide - 2 - kept_->contents->wants(made).wide - 3; };
+
+    const talcite::ui::Box::Wish wish = [this, width_of](talcite::ui::Size room) {
+        const talcite::ui::Size made{std::min(100, room.wide - 8), room.high - 2};
+
+        if (width_of(made) != kept_->wide) composed(width_of(made));
 
         return made;
     };
 
     const auto box = std::make_shared<talcite::ui::Box>(wish);
-
     const auto frame = std::make_shared<Closable>(said.get("help", "title"), talcite::ui::FrameShape{talcite::ui::Border::twin});
+    const auto row = std::make_shared<talcite::ui::Row>();
 
-    viewer_->role("twa.viewer");
-    viewer_->chosen("twa.link.focus");
+    row->children().add(kept_->contents);
+    row->children().add(std::make_shared<Upright>());
+    row->children().add(std::make_shared<talcite::ui::Box>(talcite::ui::Size{1, 1}));
+    row->children().add(kept_->guide);
 
-    composed(77);
-
-    frame->children().add(viewer_);
+    frame->children().add(row);
     box->children().add(frame);
     children().add(box);
 
-    // Esc closes, like every dialog in the program. The curtain does not do it itself: `Modal::handle`
-    // swallows the key, but closing belongs to the caller, because only it knows whether there is
-    // something to abandon.
+    const bool known = std::find(kept_->chapters.begin(), kept_->chapters.end(), chapter) != kept_->chapters.end();
+
+    kept_->shown = known ? std::string{chapter} : kept_->chapters.front();
+
+    composed(width_of({100, 30}));
+
+    const std::shared_ptr<talcite::ui::Field>& field = kept_->contents->find();
+
+    // Esc clears Find first, as in the options; a second Esc closes, like every dialog in the
+    // program. The curtain does not do it itself: `Modal::handle` swallows the key, but closing
+    // belongs to the caller.
     keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 
-        close();
+        if (!kept_->found.empty()) find({});
+        else close();
 
         return true;
     }));
@@ -657,22 +846,236 @@ Help::Help(std::string_view section, Shortcuts shortcuts)
 
         return true;
     }));
+
+    // Typing and pasting into Find search at once.
+    keep(field->on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent&) {
+        if (kept_->contents->find()->text() != kept_->found) find(kept_->contents->find()->text());
+
+        return false;
+    }));
+
+    keep(field->on<talcite::ui::PasteEvent>([this](talcite::ui::PasteEvent&) {
+        if (kept_->contents->find()->text() != kept_->found) find(kept_->contents->find()->text());
+
+        return false;
+    }));
+
+    // Enter in Find goes to the next word found while Find holds text, and follows the link stepped
+    // on otherwise.
+    keep(field->on<talcite::ui::SubmitEvent>([this](talcite::ui::SubmitEvent&) {
+        if (!kept_->found.empty()) hit();
+        else (void)kept_->guide->follow();
+
+        return true;
+    }));
+
+    // A chapter chosen on the list with the mouse or its keys shows at once, as a page in the
+    // options does.
+    keep(kept_->contents->list()->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+        if (const std::optional<std::string> one = kept_->contents->pointed(); one && *one != kept_->shown) show(*one);
+
+        return false;
+    }));
 }
 
-// Lays the help text out for the width `wide`, with its addresses as links. A window opened with F1
-// from another dialog stands at that dialog's chapter; an unknown chapter means the start.
+Help::~Help() = default;
+
+// The viewer of the chapter shown.
+std::shared_ptr<talcite::ui::Viewer> Help::viewer() const { return kept_->guide; }
+
+// The key of the chapter shown.
+const std::string& Help::shown() const { return kept_->shown; }
+
+// Shows a chapter and marks it on the list: from its start, or from its first word found while Find
+// holds text. A chapter this system does not have changes nothing.
+void Help::show(std::string_view chapter) {
+    const auto found = std::find(kept_->chapters.begin(), kept_->chapters.end(), chapter);
+
+    if (found == kept_->chapters.end()) return;
+
+    kept_->shown = *found;
+    kept_->contents->show(kept_->shown);
+
+    kept_->guide->hold(talcite::bytes(kept_->texts[static_cast<std::size_t>(found - kept_->chapters.begin())]));
+
+    marked();
+
+    kept_->guide->first(0);
+
+    if (!kept_->found.empty()) (void)kept_->guide->hit(true);
+}
+
+// The chapters the list holds now, in its order.
+std::vector<std::string> Help::listed() const { return kept_->contents->listed(); }
+
+// The text Find holds.
+const std::string& Help::found() const { return kept_->found; }
+
+// Searches all chapters for the text (`Query`): their titles, their terms (words people use for
+// what a chapter tells, from the language file) and their text as the window shows it, with the
+// keys of the settings in the person's language. The list holds the chapters found, the best
+// first, and the best one shows with its first word found; when no chapter holds every word, those
+// that hold some of them are found, and the row under Find says so. Empty text gives the whole list
+// back and leaves the chapter where it is.
+void Help::find(std::string text) {
+    const Lang& said = Lang::instance();
+
+    kept_->found = std::move(text);
+
+    if (kept_->contents->find()->text() != kept_->found) kept_->contents->find()->text(kept_->found);
+
+    if (kept_->found.empty()) {
+        kept_->contents->only(std::nullopt);
+        kept_->contents->note({});
+
+        marked();
+
+        return;
+    }
+
+    const Query query{kept_->found};
+
+    struct Ranked {
+        std::size_t at;
+        Query::Score score;
+    };
+
+    std::vector<Ranked> whole;
+    std::vector<Ranked> part;
+
+    for (std::size_t at = 0; at < kept_->chapters.size() && !query.empty(); ++at) {
+        const std::string& one = kept_->chapters[at];
+        const Query::Score score = query.scored(said.get("help", "titles", one), said.get("terms", "help", one), kept_->texts[at]);
+
+        if (score.matched == 0) continue;
+
+        (score.matched == query.words() ? whole : part).push_back({at, score});
+    }
+
+    const bool partly = whole.empty();
+    std::vector<Ranked>& ranked = partly ? part : whole;
+
+    std::stable_sort(ranked.begin(), ranked.end(), [](const Ranked& one, const Ranked& two) {
+        if (one.score.matched != two.score.matched) return one.score.matched > two.score.matched;
+
+        return one.score.weight > two.score.weight;
+    });
+
+    std::vector<std::string> keys;
+
+    for (const Ranked& one : ranked) keys.push_back(kept_->chapters[one.at]);
+
+    kept_->contents->only(keys);
+    kept_->contents->note(ranked.empty() ? said.get("contents", "none") : partly ? said.get("contents", "partly") : std::string{});
+
+    if (keys.empty()) marked();
+    else show(keys.front());
+}
+
+// Lays every chapter out for the width `wide` and shows the chapter shown again.
 void Help::composed(int wide) {
-    wide_ = wide;
+    kept_->wide = wide;
+    kept_->texts.clear();
 
-    Text text = help_text(wide, shortcuts_);
+    for (const std::string& one : kept_->chapters) kept_->texts.push_back(written(one, wide, kept_->keys));
 
-    std::vector<talcite::ui::Mark> links = talcite::ui::addressed(talcite::text(text.bytes), "twa.link");
+    show(kept_->shown);
+}
 
-    viewer_->hold(std::move(text.bytes));
-    viewer_->marks().all(std::move(links));
+// Puts the marks into the chapter shown: its links, and the words found while Find holds text.
+void Help::marked() {
+    const auto at = std::find(kept_->chapters.begin(), kept_->chapters.end(), kept_->shown);
+    const std::string& text = kept_->texts[static_cast<std::size_t>(at - kept_->chapters.begin())];
 
-    for (const auto& [chapter, line] : text.chapters)
-        if (chapter == section_) viewer_->first(line);
+    std::vector<talcite::ui::Mark> made = talcite::ui::addressed(text, "twa.link");
+
+    if (!kept_->found.empty()) {
+        std::vector<talcite::ui::Mark> hits = hits_in(text, Query{kept_->found});
+
+        made.insert(made.end(), hits.begin(), hits.end());
+
+        std::stable_sort(made.begin(), made.end(), [](const talcite::ui::Mark& one, const talcite::ui::Mark& two) {
+            return one.line != two.line ? one.line < two.line : one.from < two.from;
+        });
+    }
+
+    kept_->guide->marks().all(std::move(made));
+}
+
+// Enter while Find holds text: the next word found in the chapter, or the first one of the next
+// chapter on the list that holds one, past the last chapter back to the first. A chapter found only
+// by its title or its terms has no word to go to and is passed over.
+void Help::hit() {
+    if (kept_->guide->hit(false)) return;
+
+    const std::vector<std::string> list = kept_->contents->listed();
+
+    if (list.empty()) return;
+
+    const Query query{kept_->found};
+    const auto here = std::find(list.begin(), list.end(), kept_->shown);
+    const std::size_t start = here == list.end() ? 0 : static_cast<std::size_t>(here - list.begin()) + 1;
+
+    for (std::size_t step = 0; step < list.size(); ++step) {
+        const std::string& one = list[(start + step) % list.size()];
+        const auto at = std::find(kept_->chapters.begin(), kept_->chapters.end(), one);
+
+        if (hits_in(kept_->texts[static_cast<std::size_t>(at - kept_->chapters.begin())], query).empty()) continue;
+
+        show(one);
+
+        return;
+    }
+}
+
+// The window's own keys, whichever node of it has the focus, as long as that node lets them pass:
+// the arrows up and down choose the chapter among those on the list, the page keys and Ctrl+Home
+// and Ctrl+End move in the chapter, Tab and Shift+Tab step from link to link. Here, in the window's
+// own handling and not in a handler on Find, so that the key ends here: past the field the window
+// would move the focus with it.
+bool Help::handle(talcite::ui::KeyEvent& what) {
+    using talcite::ui::Code;
+
+    const Code code = what.key().code();
+    const talcite::ui::Mods mods = what.mods();
+
+    if (mods.alt) return talcite::ui::Dialog::handle(what);
+
+    if ((code == Code::up || code == Code::down) && !mods.ctrl && !mods.shift) {
+        const std::vector<std::string> list = kept_->contents->listed();
+
+        if (list.empty()) return true;
+
+        const auto here = std::find(list.begin(), list.end(), kept_->shown);
+        const bool down = code == Code::down;
+        const int many = static_cast<int>(list.size());
+        const int at = here == list.end() ? (down ? -1 : 0) : static_cast<int>(here - list.begin());
+
+        show(list[static_cast<std::size_t>(((at + (down ? 1 : -1)) % many + many) % many)]);
+
+        return true;
+    }
+
+    if ((code == Code::pageup || code == Code::pagedown) && !mods.ctrl && !mods.shift) {
+        (void)kept_->guide->pressed(what);
+
+        return true;
+    }
+
+    if ((code == Code::home || code == Code::end) && mods.ctrl && !mods.shift) {
+        if (code == Code::home) kept_->guide->first(0);
+        else kept_->guide->end();
+
+        return true;
+    }
+
+    if (code == Code::tab && !mods.ctrl) {
+        kept_->guide->linked(mods.shift ? -1 : 1);
+
+        return true;
+    }
+
+    return talcite::ui::Dialog::handle(what);
 }
 
 }

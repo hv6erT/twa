@@ -555,6 +555,77 @@ TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") 
     ought(stage.modals->current() == nullptr);
 }
 
+// Find searches the settings in their terms too, words people use for them although the labels do
+// not: "theme" finds the skin. The list of pages narrows to the pages found, the best first, and
+// the arrows in Find walk them, the page marked on the list standing at the top of what was found.
+// A key is found as it works now, Ctrl+O the terminal. When no setting holds every word, those with
+// some of them are found and the line above says so; when none holds any, it says that.
+TRIAL("Options: Find searches the terms and the keys, narrows the pages, says what it found") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    const twa::Lang& told = twa::Lang::instance();
+
+    stage.window->find("theme");
+
+    View shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(headed(*stage.window, "Appearance"));
+    ought(anywhere(shown, "Skin"));
+    ought(anywhere(shown, told.get("settings", "matches")));
+    same(stage.window->shown(), std::string{"appearance"});
+
+    // Ctrl+O shows the terminal; the field of that action stands among what was found.
+    stage.window->find("ctrl+o");
+
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(headed(*stage.window, told.get("settings", "shortcuts", "panels", "title")));
+    ought(anywhere(shown, "Terminal on"));
+
+    // Several pages: the arrows in Find walk them, and leave the page to the one found next.
+    stage.window->find("cursor");
+
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(headed(*stage.window, "Editor"));
+    ought(headed(*stage.window, "Panel"));
+
+    pressed(stage, talcite::ui::Code::down);
+
+    const std::string first = stage.window->shown();
+
+    pressed(stage, talcite::ui::Code::down);
+
+    const std::string second = stage.window->shown();
+
+    ought(first != second);
+    ought(first == "editor" || first == "panel");
+    ought(second == "editor" || second == "panel");
+
+    // Some words only, then none.
+    stage.window->find("theme zzzqqq");
+
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, "Skin"));
+    ought(anywhere(shown, told.get("contents", "partly")));
+
+    stage.window->find("zzzqqq");
+
+    shown = stage.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(shown, told.get("contents", "none")));
+    ought(!anywhere(shown, "Skin"));
+
+    // Esc gives the page back where it was, with the whole list.
+    pressed(stage, talcite::ui::Code::escape);
+
+    same(stage.window->found(), std::string{});
+    ought(anywhere(stage.render({{0, 0}, {80, 24}}), told.get("settings", "shortcuts", "title")));
+}
+
 // Keys have a page of their own, and a key stands on it as dots. Searching goes over the labels and
 // keys of the settings, never over the values: typing a piece of a key into Find finds nothing.
 TRIAL("Options: a key on the keys page stands as dots, Find does not give it away") {
@@ -765,7 +836,7 @@ TRIAL("Options: a page longer than the window scrolls with the focus, the button
 
     ought(last.find("╚") != std::string::npos || last.find_first_not_of(' ') == std::string::npos);
 
-    stage.window->find("e");
+    stage.window->find("show");
 
     shown = stage.render({{0, 0}, {80, 12}});
 

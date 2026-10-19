@@ -305,9 +305,9 @@ void ViewScreen::leave() {
 }
 
 // Help under F1: a window in this screen's overlays, a new one on every opening, as with the panels,
-// naming the panel keys from the settings the program gave.
+// at the viewer's chapter, naming the keys from the settings the program gave.
 void ViewScreen::open_help() {
-    modals_->open(std::make_shared<Help>(std::string_view{}, settings_ != nullptr ? Shortcuts::read(*settings_) : Shortcuts::built()));
+    modals_->open(settings_ != nullptr ? std::make_shared<Help>("viewer", *settings_) : std::make_shared<Help>("viewer"));
 }
 
 // A key with an image may have paused or resumed the animation, so the F2 label follows the state.

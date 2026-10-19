@@ -845,6 +845,24 @@
   },
   "help": {
     "title": "Pomoc",
+    "titles": {
+      "panels": "Panele",
+      "menu": "Menu",
+      "terminal": "Terminal",
+      "editor": "Edytor",
+      "viewer": "Podgląd",
+      "libraries": "Biblioteki",
+      "windows": "Okna",
+      "plan": "Okno planu",
+      "candidates": "Kandydaci",
+      "card": "Karta",
+      "clash": "Spór o nazwę",
+      "options": "Opcje",
+      "mail": "Skrzynki",
+      "sharing": "Udostępnianie",
+      "sources": "Źródła metadanych",
+      "console": "Stara konsola Windows"
+    },
     "board": "Klawisze funkcyjne",
     "panel": "Panel",
     "menus": "Menu",
@@ -938,7 +956,20 @@
     "lend": "Klawisze biegnącego polecenia do paneli i z powrotem",
     "scrollback": "Wcześniejsze wyjście terminala",
     "shell": "Terminal pod panelami",
-    "shelled": "  Pod panelami stoją ostatnie wiersze terminala z jedną powłoką, która żyje tak długo jak twa: export, aliasy i własna historia powłoki zostają od polecenia do polecenia. Enter w wierszu poleceń wysyła wiersz do tej powłoki, a wyjście pojawia się pod panelami. Dopóki polecenie biegnie, klawisze idą do niego, bo może o coś pytać; gdy powłoka znów czeka przy znaku zachęty, wracają do paneli. Program, który rysuje na własnym całym ekranie (vim, less, htop), sam dostaje cały ekran i oddaje go, gdy się skończy.\n\n  {} pokazuje terminal na całym ekranie i z powrotem, także w trakcie polecenia; tam każdy inny klawisz idzie do powłoki, a Shift+PgUp i Shift+PgDn cofają się po jej wyjściu. {} daje klawisze biegnącego polecenia panelom i oddaje mu je z powrotem; klik w terminal też mu je oddaje.\n\n  Czynny panel i powłoka chodzą razem: cd w powłoce przenosi panel, a panel, który idzie gdzie indziej, zabiera powłokę ze sobą bez słowa w terminalu; gdy polecenie biegnie, powłoka dogania panel przy następnym znaku zachęty. Opcje → Panel → Terminal pod panelami ustala, czy terminal widać, ile ma wierszy (co najmniej trzy, najwyżej pół ekranu) i czy chodzi za panelem. Schowany terminal dalej ma żywą powłokę, a {} ją pokazuje. Na tej samej stronie ustawia się kursor terminala, jego kształt i to, czy miga; program w terminalu może poprosić o własny, a Opcje → Edytor ustawiają tak samo kursor edytora.\n\n  Powłoka jest systemowa: $SHELL; na Windows PowerShell 7, potem Windows PowerShell, potem cmd. Inną można podać w pliku ustawień (terminal.shell); „none” daje każdemu poleceniu cały ekran, aż się skończy, jak w systemie bez pseudoterminala. bash, zsh, fish i PowerShell mówią twa swój katalog i znak zachęty dzięki własnemu skryptowi twa, który najpierw czyta twoje pliki startowe i żadnego nie zmienia; cmd pokazuje wysłane mu cd; każda inna powłoka działa, ale nie chodzi za panelem."
+    "shelled": "  Pod panelami stoją ostatnie wiersze terminala z jedną powłoką, która żyje tak długo jak twa: export, aliasy i własna historia powłoki zostają od polecenia do polecenia. Enter w wierszu poleceń wysyła wiersz do tej powłoki, a wyjście pojawia się pod panelami. Dopóki polecenie biegnie, klawisze idą do niego, bo może o coś pytać; gdy powłoka znów czeka przy znaku zachęty, wracają do paneli. Program, który rysuje na własnym całym ekranie (vim, less, htop), sam dostaje cały ekran i oddaje go, gdy się skończy.\n\n  {} pokazuje terminal na całym ekranie i z powrotem, także w trakcie polecenia; tam każdy inny klawisz idzie do powłoki, a Shift+PgUp i Shift+PgDn cofają się po jej wyjściu. {} daje klawisze biegnącego polecenia panelom i oddaje mu je z powrotem; klik w terminal też mu je oddaje.\n\n  Czynny panel i powłoka chodzą razem: cd w powłoce przenosi panel, a panel, który idzie gdzie indziej, zabiera powłokę ze sobą bez słowa w terminalu; gdy polecenie biegnie, powłoka dogania panel przy następnym znaku zachęty. Opcje → Panel → Terminal pod panelami ustala, czy terminal widać, ile ma wierszy (co najmniej trzy, najwyżej pół ekranu) i czy chodzi za panelem. Schowany terminal dalej ma żywą powłokę, a {} ją pokazuje. Na tej samej stronie ustawia się kursor terminala, jego kształt i to, czy miga; program w terminalu może poprosić o własny, a Opcje → Edytor ustawiają tak samo kursor edytora.\n\n  Powłoka jest systemowa: $SHELL; na Windows PowerShell 7, potem Windows PowerShell, potem cmd. Inną można podać w pliku ustawień (terminal.shell); „none” daje każdemu poleceniu cały ekran, aż się skończy, jak w systemie bez pseudoterminala. bash, zsh, fish i PowerShell mówią twa swój katalog i znak zachęty dzięki własnemu skryptowi twa, który najpierw czyta twoje pliki startowe i żadnego nie zmienia; cmd pokazuje wysłane mu cd; każda inna powłoka działa, ale nie chodzi za panelem.",
+    "editor": "Edytor",
+    "cursor": "Ruch kursora; z Shiftem zaznacza blok",
+    "words": "O słowo",
+    "ends": "Początek i koniec wiersza",
+    "pages": "Ekran w górę i w dół",
+    "erase": "Kasuje przed kursorem i za nim",
+    "edited": "  F4 otwiera w edytorze plik spod kursora, a Otwarcie pliku dokłada kolejne, każdy w osobnym oknie. Okno w menu przesuwa okna, zmienia ich rozmiar, powiększa je i przełącza między nimi; Lista okien pokazuje wszystkie. Schowek jest jeden dla wszystkich okien.\n\n  Blok zaznacza się Shiftem ze strzałką albo Zaznaczeniem bloku na jego początku i drugi raz na końcu. Kopia bloku wstawia go przy kursorze, Przeniesienie bloku przenosi go tam, Usunięcie bloku go usuwa, a Cofnięcie odwraca każde z nich. Szukanie i Zamiana szukają od kursora, Szukanie dalej powtarza ostatnie szukanie, a Przejście do wiersza pyta o numer wiersza.\n\n  Opcje → Edytor ustawiają zawijanie długich wierszy, pasek przewijania, kształt kursora i jego miganie oraz sposób zapisu: obok, potem przemianowanie w miejsce starego pliku, więc przerwany zapis niczego nie psuje; wprost, do samego pliku; albo sam wybierz: obok, chyba że przemianowanie zgubiłoby drugą nazwę pliku albo jego właściciela. Opcje → Skróty → Edytor ustawiają klawisze.",
+    "viewer": "Podgląd",
+    "scroll": "Przewija tekst o wiersz",
+    "screens": "O ekran",
+    "edges": "Początek i koniec tekstu",
+    "frames": "W animacji: pauza, klatki, pierwsza klatka",
+    "viewed": "  F3 pokazuje plik spod kursora: tekst albo obraz. Obraz rysują piksele terminala, jeśli terminal to potrafi, a w przeciwnym razie znaki; Opcje → Wygląd → Obrazy wybierają sposób. Animacja gra sama, a klawisze wyżej ją zatrzymują i przechodzą po jej klatkach. Opcje → Skróty → Podgląd ustawiają klawisze."
   },
   "kind": {
     "movie": "Film",
@@ -998,7 +1029,6 @@
       "off": "nie"
     },
     "title": "Opcje",
-    "find": "Szukaj…",
     "hint": "Ctrl+D przywraca domyślne",
     "secret": {
       "stored": "zapisany",
@@ -1235,6 +1265,11 @@
       "level": "Poziom",
       "keep": "Zachowanych plików"
     }
+  },
+  "contents": {
+    "find": "Szukaj…",
+    "partly": "Tylko część słów",
+    "none": "Nic nie znaleziono"
   },
   "library": {
     "title": "Ustawienia biblioteki",
@@ -2631,5 +2666,88 @@
     "ended": "Powłoka się skończyła. Następne polecenie uruchomi nową.",
     "busy": "W terminalu wciąż biegnie polecenie; {} je pokazuje.",
     "quit": "W terminalu wciąż biegnie polecenie. Wyjście je zakończy. Wyjść mimo to?"
+  },
+  "terms": {
+    "help": {
+      "panels": "klawisze, klawiatura, skróty, klawisze funkcyjne, menedżer plików, kopiowanie, przenoszenie, usuwanie, zmiana nazwy, folder, katalog, zaznaczanie, pliki",
+      "menu": "pasek menu, rozwijane, polecenia",
+      "terminal": "konsola, powłoka, wiersz poleceń, shell, bash, zsh, fish, powershell, cmd, znak zachęty, uruchamianie, polecenie, wyjście",
+      "editor": "edycja, tekst, pisanie, notatnik, mcedit, blok, schowek, szukanie, zamiana, zapis, wiersz",
+      "viewer": "przeglądanie, pokaż, obraz, obrazek, zdjęcie, animacja, gif, czytanie",
+      "libraries": "biblioteka, kolekcja, media, filmy, seriale, muzyka, jellyfin, plex, emby, kodi, porządkowanie, kosz",
+      "plan": "porządkowanie, rozpoznawanie, dopasowanie, zatwierdzanie, przegląd, zmiana nazwy, kolejka",
+      "candidates": "kandydat, szukanie, dopasowanie, tytuł, rok, plakat, tmdb, imdb, link, zły film",
+      "card": "szczegóły, opis, nfo, metadane, plakat, okładka, album",
+      "clash": "konflikt, nadpisanie, zastąpienie, duplikat, ta sama nazwa, istnieje, zachowaj oba, pomiń, wersja",
+      "options": "ustawienia, preferencje, konfiguracja, skróty, klawisze",
+      "mail": "skrzynka, synchronizacja, lustro, kopia zapasowa, dwukierunkowa, wychodząca, przychodząca",
+      "sharing": "udostępnij, wyślij, przesyłanie, zaproszenie, kod, znajomy, pobieranie, sieć",
+      "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, klucz api, token, internet, online",
+      "console": "windows 7, czcionka rastrowa, znaki zapytania, czcionka, consolas, conhost, krzaki"
+    },
+    "settings": {
+      "appearance": {
+        "skin": "motyw, schemat kolorów, kolorystyka, ciemny, jasny",
+        "language": "tłumaczenie, język interfejsu, polski, angielski",
+        "colors": "paleta, 256, truecolor, monochromatyczny",
+        "glyphs": "unicode, ascii, ramki, symbole, czcionka",
+        "pictures": "obrazki, sixel, kitty, piksele, grafika, bloki",
+        "dropdown": "menu, rozwijanie, otwieranie"
+      },
+      "panel": {
+        "hidden": "ukryte, kropka, niewidoczne",
+        "sort": "sortowanie, według nazwy, według daty, według rozmiaru",
+        "reverse": "malejąco, odwrotnie, sortowanie",
+        "exact": "wielkość liter, wielkie litery, małe litery, sortowanie",
+        "runnable": "programy, skrypty, wykonywalne, sortowanie",
+        "columns": "rozmiar, data, modyfikacja, pola",
+        "sizes": "bajty, kilobajty, megabajty, czytelne",
+        "units": "1024, 1000, binarne, dziesiętne",
+        "prefixes": "kib, kb, si, iec",
+        "guard": "opóźnienie, pisanie, okienko, przypadkowe, ochrona"
+      },
+      "terminal": {
+        "shown": "konsola, powłoka, wiersz poleceń, ukryj",
+        "lines": "wiersze, rozmiar, konsola",
+        "follow": "cd, folder, katalog, razem, konsola",
+        "cursor": "karetka, blok, podkreślnik, kreska, konsola",
+        "blink": "miganie, mruganie, konsola"
+      },
+      "editor": {
+        "wrap": "zawijanie, długie wiersze, łamanie",
+        "scrollbar": "przewijanie",
+        "cursor": "karetka, blok, podkreślnik, kreska",
+        "blink": "miganie, mruganie",
+        "save": "zapisywanie, kopia, przemianowanie, dowiązanie, właściciel"
+      },
+      "shelf": {
+        "only": "ukryj, nierozpoznane, filtr",
+        "columns": "pola, rok",
+        "drop": "kopiowanie, przenoszenie, import, dodawanie",
+        "recognize": "foldery, wykrywanie, pytanie",
+        "tidy": "porządkowanie, plan, automatycznie, zatwierdzanie",
+        "trash_days": "kosz, usuwanie, dni",
+        "confirm_erase": "usuwanie, kasowanie, pytanie",
+        "least_room": "miejsce na dysku, wolne miejsce, pełny, megabajty"
+      },
+      "metadata": {
+        "results": "kandydaci, szukanie, liczba",
+        "pictures": "obrazy, grafika, pobieranie",
+        "language": "tłumaczenie, opis, tytuł",
+        "fallback": "tłumaczenie, drugi, angielski",
+        "films": "tmdb, tvmaze, imdb, wikidata, anilist, filmy, seriale, kolejność",
+        "music": "musicbrainz, okładki, albumy, kolejność",
+        "stocks": "imdb, baza danych, offline, pobieranie"
+      },
+      "share": {
+        "autostart": "demon, w tle, logowanie, start systemu",
+        "scan": "antywirus, defender, clamav, wirusy, złośliwe oprogramowanie",
+        "blocked": "rozszerzenia, programy, skrypty, filtr, exe",
+        "largest": "rozmiar, limit, gigabajty, pobieranie"
+      },
+      "keys": {
+        "tmdb": "klucz api, token, konto, hasło, themoviedb"
+      }
+    }
   }
 }

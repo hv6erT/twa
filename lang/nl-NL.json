@@ -839,6 +839,24 @@
   },
   "help": {
     "title": "Help",
+    "titles": {
+      "panels": "Panelen",
+      "menu": "Menu",
+      "terminal": "Terminal",
+      "editor": "Editor",
+      "viewer": "Viewer",
+      "libraries": "Bibliotheken",
+      "windows": "Vensters",
+      "plan": "Planvenster",
+      "candidates": "Kandidaten",
+      "card": "Kaart",
+      "clash": "Naamconflict",
+      "options": "Opties",
+      "mail": "Postvakken",
+      "sharing": "Delen",
+      "sources": "Metadatabronnen",
+      "console": "Oude Windows-console"
+    },
     "board": "Functietoetsen",
     "panel": "Paneel",
     "menus": "Menu",
@@ -932,7 +950,20 @@
     "lend": "Toetsen van een lopende opdracht naar de panelen en terug",
     "scrollback": "Eerdere uitvoer van de terminal",
     "shell": "De terminal onder de panelen",
-    "shelled": "  Onder de panelen staan de laatste regels van een terminal met één shell, die net zo lang leeft als twa: export, aliassen en de eigen geschiedenis van de shell blijven van opdracht tot opdracht. Enter op de opdrachtregel stuurt de regel naar die shell, en de uitvoer verschijnt onder de panelen. Zolang de opdracht loopt, gaan de toetsen naar hem, want hij kan iets vragen; wacht de shell weer bij zijn prompt, dan gaan ze terug naar de panelen. Een programma dat op een eigen heel scherm tekent (vim, less, htop), krijgt vanzelf het hele scherm en geeft het terug als het eindigt.\n\n  {} toont de terminal op het hele scherm en terug, ook terwijl een opdracht loopt; daar gaat elke andere toets naar de shell, en Shift+PgUp en Shift+PgDn bladeren terug door zijn uitvoer. {} geeft de toetsen van een lopende opdracht aan de panelen en geeft ze hem terug; een klik in de terminal geeft ze ook terug.\n\n  Het actieve paneel en de shell lopen samen: cd in de shell verplaatst het paneel, en een paneel dat ergens anders heen gaat, neemt de shell mee zonder een woord in de terminal; loopt er een opdracht, dan haalt de shell het in bij zijn volgende prompt. Opties → Paneel → Terminal onder de panelen bepaalt of de terminal te zien is, hoeveel regels hij heeft (minstens drie, hoogstens het halve scherm) en of hij met het paneel meeloopt. Verborgen leeft de shell nog, en {} toont hem. Dezelfde pagina stelt de cursor van de terminal in, zijn vorm en of hij knippert; een programma in de terminal kan om een eigen vragen, en Opties → Editor stelt de cursor van de editor op dezelfde manier in.\n\n  De shell is die van het systeem: $SHELL; op Windows PowerShell 7, anders Windows PowerShell, anders cmd. Een andere kan in het instellingenbestand staan (terminal.shell); ‘none’ geeft elke opdracht het hele scherm tot hij klaar is, zoals op een systeem zonder pseudoterminal. bash, zsh, fish en PowerShell vertellen twa hun map en hun prompt met een eigen script van twa, dat eerst uw opstartbestanden leest en er geen verandert; cmd toont de cd die het krijgt; elke andere shell werkt, maar loopt niet met het paneel mee."
+    "shelled": "  Onder de panelen staan de laatste regels van een terminal met één shell, die net zo lang leeft als twa: export, aliassen en de eigen geschiedenis van de shell blijven van opdracht tot opdracht. Enter op de opdrachtregel stuurt de regel naar die shell, en de uitvoer verschijnt onder de panelen. Zolang de opdracht loopt, gaan de toetsen naar hem, want hij kan iets vragen; wacht de shell weer bij zijn prompt, dan gaan ze terug naar de panelen. Een programma dat op een eigen heel scherm tekent (vim, less, htop), krijgt vanzelf het hele scherm en geeft het terug als het eindigt.\n\n  {} toont de terminal op het hele scherm en terug, ook terwijl een opdracht loopt; daar gaat elke andere toets naar de shell, en Shift+PgUp en Shift+PgDn bladeren terug door zijn uitvoer. {} geeft de toetsen van een lopende opdracht aan de panelen en geeft ze hem terug; een klik in de terminal geeft ze ook terug.\n\n  Het actieve paneel en de shell lopen samen: cd in de shell verplaatst het paneel, en een paneel dat ergens anders heen gaat, neemt de shell mee zonder een woord in de terminal; loopt er een opdracht, dan haalt de shell het in bij zijn volgende prompt. Opties → Paneel → Terminal onder de panelen bepaalt of de terminal te zien is, hoeveel regels hij heeft (minstens drie, hoogstens het halve scherm) en of hij met het paneel meeloopt. Verborgen leeft de shell nog, en {} toont hem. Dezelfde pagina stelt de cursor van de terminal in, zijn vorm en of hij knippert; een programma in de terminal kan om een eigen vragen, en Opties → Editor stelt de cursor van de editor op dezelfde manier in.\n\n  De shell is die van het systeem: $SHELL; op Windows PowerShell 7, anders Windows PowerShell, anders cmd. Een andere kan in het instellingenbestand staan (terminal.shell); ‘none’ geeft elke opdracht het hele scherm tot hij klaar is, zoals op een systeem zonder pseudoterminal. bash, zsh, fish en PowerShell vertellen twa hun map en hun prompt met een eigen script van twa, dat eerst uw opstartbestanden leest en er geen verandert; cmd toont de cd die het krijgt; elke andere shell werkt, maar loopt niet met het paneel mee.",
+    "editor": "De editor",
+    "cursor": "Cursor verplaatsen; met Shift een blok markeren",
+    "words": "Per woord",
+    "ends": "Begin en einde van de regel",
+    "pages": "Een scherm omhoog en omlaag",
+    "erase": "Wist voor en achter de cursor",
+    "edited": "  F4 opent het bestand onder de cursor in de editor, en Bestand openen haalt er meer bij, elk in een eigen venster. Venster in het menu verplaatst de vensters, verandert hun grootte, vergroot ze en wisselt ertussen; Vensterlijst toont ze allemaal. Het klembord is één voor alle vensters.\n\n  Een blok wordt gemarkeerd met Shift en een pijl, of met Blok markeren aan het begin en nog eens aan het einde. Blok kopiëren zet een kopie bij de cursor, Blok verplaatsen brengt het daarheen, Blok verwijderen haalt het weg, en Ongedaan maken draait elk daarvan terug. Zoeken en Vervangen zoeken vanaf de cursor, Verder zoeken herhaalt de laatste zoekopdracht, en Ga naar regel vraagt om het nummer van een regel.\n\n  Opties → Editor bepaalt of lange regels afbreken, of de schuifbalk te zien is, de vorm van de cursor en of hij knippert, en hoe bestanden worden opgeslagen: ernaast, dan hernoemd op de plaats van het oude bestand, zodat een afgebroken opslag niets beschadigt; ter plekke, in het bestand zelf; of auto: ernaast, tenzij hernoemen een tweede naam van het bestand of zijn eigenaar zou verliezen. Opties → Sneltoetsen → Editor bepaalt de toetsen.",
+    "viewer": "De viewer",
+    "scroll": "Schuift de tekst een regel",
+    "screens": "Een scherm",
+    "edges": "Begin en einde van de tekst",
+    "frames": "In een animatie: pauze, de beelden, het eerste beeld",
+    "viewed": "  F3 toont het bestand onder de cursor: een tekst of een afbeelding. Een afbeelding wordt getekend met de pixels van de terminal waar dat kan, anders met tekens; Opties → Weergave → Afbeeldingen kiest hoe. Een animatie speelt vanzelf, en de toetsen hierboven pauzeren haar en lopen door haar beelden. Opties → Sneltoetsen → Viewer bepaalt de toetsen."
   },
   "kind": {
     "movie": "Film",
@@ -992,7 +1023,6 @@
       "off": "uit"
     },
     "title": "Opties",
-    "find": "Zoeken…",
     "hint": "Ctrl+D herstelt de standaard",
     "secret": {
       "stored": "opgeslagen",
@@ -1224,6 +1254,11 @@
       "level": "Niveau",
       "keep": "Bewaarde bestanden"
     }
+  },
+  "contents": {
+    "find": "Zoeken…",
+    "partly": "Maar enkele woorden",
+    "none": "Niets gevonden"
   },
   "library": {
     "title": "Bibliotheekinstellingen",
@@ -2592,5 +2627,88 @@
     "ended": "De shell is beëindigd. De volgende opdracht start een nieuwe.",
     "busy": "Er loopt nog een opdracht in de terminal; {} laat hem zien.",
     "quit": "Er loopt nog een opdracht in de terminal. Afsluiten beëindigt hem. Toch afsluiten?"
+  },
+  "terms": {
+    "help": {
+      "panels": "toetsen, toetsenbord, sneltoetsen, functietoetsen, bestandsbeheer, kopiëren, verplaatsen, verwijderen, hernoemen, map, directory, selecteren, bestanden",
+      "menu": "menubalk, uitklappen, opdrachten",
+      "terminal": "console, shell, opdrachtregel, opdrachtprompt, bash, zsh, fish, powershell, cmd, prompt, uitvoeren, opdracht, uitvoer",
+      "editor": "bewerken, tekst, schrijven, kladblok, mcedit, blok, klembord, zoeken, vervangen, opslaan, regel",
+      "viewer": "bekijken, voorbeeld, tonen, afbeelding, foto, animatie, gif, lezen",
+      "libraries": "bibliotheek, verzameling, media, films, series, muziek, jellyfin, plex, emby, kodi, opruimen, prullenbak",
+      "plan": "opruimen, ordenen, herkennen, overeenkomst, goedkeuren, nakijken, hernoemen, wachtrij",
+      "candidates": "kandidaat, zoeken, overeenkomst, titel, jaar, poster, tmdb, imdb, link, verkeerde film",
+      "card": "details, beschrijving, nfo, metadata, poster, hoes, album",
+      "clash": "conflict, overschrijven, vervangen, dubbel, zelfde naam, bestaat, beide houden, overslaan, versie",
+      "options": "instellingen, voorkeuren, configuratie, sneltoetsen, toetsen",
+      "mail": "postvak, synchroniseren, spiegel, back-up, tweerichtings, uitgaand, inkomend",
+      "sharing": "delen, versturen, overdragen, uitnodiging, code, vriend, downloaden, netwerk",
+      "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, api-sleutel, token, internet, online",
+      "console": "windows 7, rasterlettertype, vraagtekens, lettertype, consolas, conhost, kapotte tekens"
+    },
+    "settings": {
+      "appearance": {
+        "skin": "thema, kleurenschema, uiterlijk, donker, licht",
+        "language": "vertaling, taal van de interface, Nederlands, Engels",
+        "colors": "kleuren, palet, 256, truecolor, monochroom",
+        "glyphs": "unicode, ascii, kaders, symbolen, lettertype",
+        "pictures": "plaatjes, sixel, kitty, pixels, grafisch, blokken",
+        "dropdown": "menu, uitklappen, openen"
+      },
+      "panel": {
+        "hidden": "verborgen, punt, onzichtbaar",
+        "sort": "sorteren, op naam, op datum, op grootte",
+        "reverse": "aflopend, omgekeerd, sorteren",
+        "exact": "hoofdletters, kleine letters, sorteren",
+        "runnable": "programma's, scripts, uitvoerbaar, sorteren",
+        "columns": "grootte, datum, gewijzigd, velden",
+        "sizes": "bytes, kilobytes, megabytes, leesbaar",
+        "units": "1024, 1000, binair, decimaal",
+        "prefixes": "kib, kb, si, iec",
+        "guard": "vertraging, typen, venster, per ongeluk, beschermen"
+      },
+      "terminal": {
+        "shown": "console, shell, opdrachtregel, verbergen",
+        "lines": "regels, grootte, console",
+        "follow": "cd, map, directory, meelopen, console",
+        "cursor": "blok, onderstreping, streep, console",
+        "blink": "knipperen, console"
+      },
+      "editor": {
+        "wrap": "regelterugloop, lange regels, afbreken",
+        "scrollbar": "schuiven",
+        "cursor": "blok, onderstreping, streep",
+        "blink": "knipperen",
+        "save": "schrijven, kopie, hernoemen, koppeling, eigenaar"
+      },
+      "shelf": {
+        "only": "verbergen, niet herkend, filter",
+        "columns": "velden, jaar",
+        "drop": "kopiëren, verplaatsen, importeren, toevoegen",
+        "recognize": "mappen, herkennen, vragen",
+        "tidy": "opruimen, plan, automatisch, goedkeuren",
+        "trash_days": "prullenbak, verwijderen, dagen",
+        "confirm_erase": "verwijderen, wissen, vragen",
+        "least_room": "schijfruimte, vrije ruimte, vol, megabytes"
+      },
+      "metadata": {
+        "results": "kandidaten, zoeken, aantal",
+        "pictures": "afbeeldingen, posters, downloaden",
+        "language": "vertaling, verhaal, titel",
+        "fallback": "vertaling, tweede, Engels",
+        "films": "tmdb, tvmaze, imdb, wikidata, anilist, films, series, volgorde",
+        "music": "musicbrainz, hoesjes, albums, volgorde",
+        "stocks": "imdb, database, offline, downloaden"
+      },
+      "share": {
+        "autostart": "daemon, achtergrond, aanmelden, opstarten",
+        "scan": "antivirus, defender, clamav, malware, virus",
+        "blocked": "extensies, programma's, scripts, filter, exe",
+        "largest": "grootte, limiet, gigabytes, downloaden"
+      },
+      "keys": {
+        "tmdb": "api-sleutel, token, account, wachtwoord, themoviedb"
+      }
+    }
   }
 }

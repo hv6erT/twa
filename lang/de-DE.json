@@ -839,6 +839,24 @@
   },
   "help": {
     "title": "Hilfe",
+    "titles": {
+      "panels": "Panels",
+      "menu": "Menü",
+      "terminal": "Terminal",
+      "editor": "Editor",
+      "viewer": "Betrachter",
+      "libraries": "Bibliotheken",
+      "windows": "Fenster",
+      "plan": "Planfenster",
+      "candidates": "Kandidaten",
+      "card": "Karte",
+      "clash": "Namenskonflikt",
+      "options": "Optionen",
+      "mail": "Postfächer",
+      "sharing": "Freigabe",
+      "sources": "Metadatenquellen",
+      "console": "Alte Windows-Konsole"
+    },
     "board": "Funktionstasten",
     "panel": "Panel",
     "menus": "Menü",
@@ -932,7 +950,20 @@
     "lend": "Tasten eines laufenden Befehls an die Panels und zurück",
     "scrollback": "Frühere Ausgabe des Terminals",
     "shell": "Das Terminal unter den Panels",
-    "shelled": "  Unter den Panels stehen die letzten Zeilen eines Terminals mit einer einzigen Shell, die so lange lebt wie twa: export, Aliase und die eigene Historie der Shell bleiben von Befehl zu Befehl. Enter in der Befehlszeile schickt die Zeile an diese Shell, und die Ausgabe erscheint unter den Panels. Solange der Befehl läuft, gehen die Tasten an ihn, denn er kann etwas fragen; wartet die Shell wieder an ihrer Eingabeaufforderung, kommen sie zu den Panels zurück. Ein Programm, das auf einem eigenen ganzen Bildschirm zeichnet (vim, less, htop), bekommt den ganzen Bildschirm von selbst und gibt ihn zurück, wenn es endet.\n\n  {} zeigt das Terminal auf dem ganzen Bildschirm und zurück, auch während ein Befehl läuft; dort geht jede andere Taste an die Shell, und Shift+PgUp und Shift+PgDn blättern in ihrer Ausgabe zurück. {} gibt die Tasten eines laufenden Befehls an die Panels und gibt sie ihm zurück; ein Klick ins Terminal gibt sie ihm ebenfalls zurück.\n\n  Das aktive Panel und die Shell gehen zusammen: cd in der Shell bewegt das Panel, und ein Panel, das woanders hingeht, nimmt die Shell mit, ohne ein Wort im Terminal; läuft ein Befehl, holt die Shell an ihrer nächsten Eingabeaufforderung auf. Optionen → Panel → Terminal unter den Panels legt fest, ob das Terminal zu sehen ist, wie viele Zeilen es hat (mindestens drei, höchstens der halbe Bildschirm) und ob es mit dem Panel mitgeht. Versteckt lebt die Shell weiter, und {} zeigt sie. Dieselbe Seite legt den Cursor des Terminals fest, seine Form und ob er blinkt; ein Programm im Terminal kann um einen eigenen bitten, und Optionen → Editor legt den Cursor des Editors ebenso fest.\n\n  Die Shell ist die des Systems: $SHELL; unter Windows PowerShell 7, sonst Windows PowerShell, sonst cmd. Eine andere lässt sich in der Einstellungsdatei nennen (terminal.shell); „none“ gibt jedem Befehl den ganzen Bildschirm, bis er endet, wie auf einem System ohne Pseudoterminal. bash, zsh, fish und PowerShell sagen twa ihren Ordner und ihre Eingabeaufforderung, mit einem eigenen Skript von twa, das zuerst Ihre Startdateien liest und keine davon ändert; cmd zeigt das cd, das es bekommt; jede andere Shell funktioniert, geht aber nicht mit dem Panel mit."
+    "shelled": "  Unter den Panels stehen die letzten Zeilen eines Terminals mit einer einzigen Shell, die so lange lebt wie twa: export, Aliase und die eigene Historie der Shell bleiben von Befehl zu Befehl. Enter in der Befehlszeile schickt die Zeile an diese Shell, und die Ausgabe erscheint unter den Panels. Solange der Befehl läuft, gehen die Tasten an ihn, denn er kann etwas fragen; wartet die Shell wieder an ihrer Eingabeaufforderung, kommen sie zu den Panels zurück. Ein Programm, das auf einem eigenen ganzen Bildschirm zeichnet (vim, less, htop), bekommt den ganzen Bildschirm von selbst und gibt ihn zurück, wenn es endet.\n\n  {} zeigt das Terminal auf dem ganzen Bildschirm und zurück, auch während ein Befehl läuft; dort geht jede andere Taste an die Shell, und Shift+PgUp und Shift+PgDn blättern in ihrer Ausgabe zurück. {} gibt die Tasten eines laufenden Befehls an die Panels und gibt sie ihm zurück; ein Klick ins Terminal gibt sie ihm ebenfalls zurück.\n\n  Das aktive Panel und die Shell gehen zusammen: cd in der Shell bewegt das Panel, und ein Panel, das woanders hingeht, nimmt die Shell mit, ohne ein Wort im Terminal; läuft ein Befehl, holt die Shell an ihrer nächsten Eingabeaufforderung auf. Optionen → Panel → Terminal unter den Panels legt fest, ob das Terminal zu sehen ist, wie viele Zeilen es hat (mindestens drei, höchstens der halbe Bildschirm) und ob es mit dem Panel mitgeht. Versteckt lebt die Shell weiter, und {} zeigt sie. Dieselbe Seite legt den Cursor des Terminals fest, seine Form und ob er blinkt; ein Programm im Terminal kann um einen eigenen bitten, und Optionen → Editor legt den Cursor des Editors ebenso fest.\n\n  Die Shell ist die des Systems: $SHELL; unter Windows PowerShell 7, sonst Windows PowerShell, sonst cmd. Eine andere lässt sich in der Einstellungsdatei nennen (terminal.shell); „none“ gibt jedem Befehl den ganzen Bildschirm, bis er endet, wie auf einem System ohne Pseudoterminal. bash, zsh, fish und PowerShell sagen twa ihren Ordner und ihre Eingabeaufforderung, mit einem eigenen Skript von twa, das zuerst Ihre Startdateien liest und keine davon ändert; cmd zeigt das cd, das es bekommt; jede andere Shell funktioniert, geht aber nicht mit dem Panel mit.",
+    "editor": "Der Editor",
+    "cursor": "Cursor bewegen; mit Shift einen Block markieren",
+    "words": "Wortweise",
+    "ends": "Anfang und Ende der Zeile",
+    "pages": "Einen Bildschirm hoch und runter",
+    "erase": "Vor und hinter dem Cursor löschen",
+    "edited": "  F4 öffnet die Datei unter dem Cursor im Editor, und Datei öffnen holt weitere dazu, jede in ein eigenes Fenster. Fenster im Menü verschiebt die Fenster, ändert ihre Größe, vergrößert sie und wechselt zwischen ihnen; Fensterliste zeigt alle. Die Zwischenablage ist eine für alle Fenster.\n\n  Ein Block wird mit Shift und einem Pfeil markiert oder mit Block markieren an seinem Anfang und noch einmal an seinem Ende. Block kopieren setzt eine Kopie an den Cursor, Block verschieben bringt ihn dorthin, Block löschen entfernt ihn, und Rückgängig nimmt jedes davon zurück. Suchen und Ersetzen suchen ab dem Cursor, Weitersuchen wiederholt die letzte Suche, und Gehe zu Zeile fragt nach der Nummer einer Zeile.\n\n  Optionen → Editor legt fest, ob lange Zeilen umbrechen, ob die Bildlaufleiste erscheint, welche Form der Cursor hat und ob er blinkt, und wie Dateien gespeichert werden: daneben, dann an die Stelle der alten Datei umbenannt, sodass ein abgebrochenes Speichern nichts beschädigt; an Ort und Stelle, in die Datei selbst; oder Auto: daneben, außer ein Umbenennen ginge auf Kosten eines zweiten Namens der Datei oder ihres Besitzers. Optionen → Tastenkürzel → Editor legt die Tasten fest.",
+    "viewer": "Der Betrachter",
+    "scroll": "Den Text um eine Zeile rollen",
+    "screens": "Um einen Bildschirm",
+    "edges": "Anfang und Ende des Textes",
+    "frames": "In einer Animation: Pause, die Bilder, das erste Bild",
+    "viewed": "  F3 zeigt die Datei unter dem Cursor: einen Text oder ein Bild. Ein Bild wird mit den Pixeln des Terminals gezeichnet, wo es das kann, sonst mit Zeichen; Optionen → Darstellung → Bilder wählt, wie. Eine Animation läuft von selbst, und die Tasten oben halten sie an und gehen durch ihre Bilder. Optionen → Tastenkürzel → Betrachter legt die Tasten fest."
   },
   "kind": {
     "movie": "Film",
@@ -992,7 +1023,6 @@
       "off": "aus"
     },
     "title": "Optionen",
-    "find": "Suchen…",
     "hint": "Strg+D stellt den Standard wieder her",
     "secret": {
       "stored": "gespeichert",
@@ -1224,6 +1254,11 @@
       "level": "Stufe",
       "keep": "Aufbewahrte Dateien"
     }
+  },
+  "contents": {
+    "find": "Suchen…",
+    "partly": "Nur manche Wörter",
+    "none": "Nichts gefunden"
   },
   "library": {
     "title": "Bibliothekseinstellungen",
@@ -2592,5 +2627,88 @@
     "ended": "Die Shell ist beendet. Der nächste Befehl startet eine neue.",
     "busy": "Im Terminal läuft noch ein Befehl; {} zeigt ihn.",
     "quit": "Im Terminal läuft noch ein Befehl. Beenden bricht ihn ab. Trotzdem beenden?"
+  },
+  "terms": {
+    "help": {
+      "panels": "Tasten, Tastatur, Tastenkürzel, Funktionstasten, Dateimanager, kopieren, verschieben, löschen, umbenennen, Ordner, Verzeichnis, auswählen, Dateien",
+      "menu": "Menüleiste, aufklappen, Befehle",
+      "terminal": "Konsole, Shell, Kommandozeile, Eingabeaufforderung, bash, zsh, fish, powershell, cmd, Prompt, ausführen, Befehl, Ausgabe",
+      "editor": "bearbeiten, Text, schreiben, Notepad, mcedit, Block, Zwischenablage, suchen, ersetzen, speichern, Zeile",
+      "viewer": "ansehen, Vorschau, anzeigen, Bild, Foto, Animation, gif, lesen",
+      "libraries": "Bibliothek, Sammlung, Medien, Filme, Serien, Musik, jellyfin, plex, emby, kodi, aufräumen, Papierkorb",
+      "plan": "aufräumen, ordnen, erkennen, zuordnen, bestätigen, prüfen, umbenennen, Warteschlange",
+      "candidates": "Kandidat, suchen, Treffer, Titel, Jahr, Poster, tmdb, imdb, Link, falscher Film",
+      "card": "Details, Beschreibung, nfo, Metadaten, Poster, Cover, Album",
+      "clash": "Konflikt, überschreiben, ersetzen, Duplikat, gleicher Name, vorhanden, beide behalten, überspringen, Version",
+      "options": "Einstellungen, Konfiguration, Tastenkürzel, Tasten",
+      "mail": "Postfach, synchronisieren, Abgleich, Spiegel, Sicherung, zweiseitig, ausgehend, eingehend",
+      "sharing": "teilen, senden, übertragen, Einladung, Code, Freund, herunterladen, Netzwerk",
+      "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, API-Schlüssel, Token, Internet, online",
+      "console": "Windows 7, Rasterschrift, Fragezeichen, Schriftart, consolas, conhost, kaputte Zeichen"
+    },
+    "settings": {
+      "appearance": {
+        "skin": "Thema, Farbschema, Aussehen, dunkel, hell",
+        "language": "Übersetzung, Sprache der Oberfläche, Deutsch, Englisch",
+        "colors": "Farbpalette, 256, truecolor, einfarbig",
+        "glyphs": "unicode, ascii, Rahmen, Symbole, Schrift",
+        "pictures": "Grafiken, sixel, kitty, Pixel, Blöcke",
+        "dropdown": "Menü, aufklappen, öffnen"
+      },
+      "panel": {
+        "hidden": "versteckt, Punktdateien, unsichtbar",
+        "sort": "sortieren, nach Name, nach Datum, nach Größe",
+        "reverse": "absteigend, umgekehrt, sortieren",
+        "exact": "Groß- und Kleinschreibung, Großbuchstaben, sortieren",
+        "runnable": "Programme, Skripte, ausführbar, sortieren",
+        "columns": "Größe, Datum, geändert, Felder",
+        "sizes": "Bytes, Kilobyte, Megabyte, lesbar",
+        "units": "1024, 1000, binär, dezimal",
+        "prefixes": "kib, kb, si, iec",
+        "guard": "Verzögerung, tippen, Fenster, versehentlich, Schutz"
+      },
+      "terminal": {
+        "shown": "Konsole, Shell, Kommandozeile, ausblenden",
+        "lines": "Zeilen, Größe, Konsole",
+        "follow": "cd, Ordner, Verzeichnis, mitgehen, Konsole",
+        "cursor": "Schreibmarke, Block, Unterstrich, Strich, Konsole",
+        "blink": "Schreibmarke, blinken, Konsole"
+      },
+      "editor": {
+        "wrap": "Zeilenumbruch, lange Zeilen, umbrechen",
+        "scrollbar": "Bildlauf, rollen",
+        "cursor": "Schreibmarke, Block, Unterstrich, Strich",
+        "blink": "Schreibmarke, blinken",
+        "save": "schreiben, Sicherung, umbenennen, Verknüpfung, Besitzer"
+      },
+      "shelf": {
+        "only": "ausblenden, unerkannt, Filter",
+        "columns": "Felder, Jahr",
+        "drop": "kopieren, verschieben, importieren, hinzufügen",
+        "recognize": "Ordner, erkennen, fragen",
+        "tidy": "aufräumen, Plan, automatisch, bestätigen",
+        "trash_days": "Papierkorb, löschen, Tage",
+        "confirm_erase": "löschen, entfernen, fragen",
+        "least_room": "Speicherplatz, freier Platz, voll, Megabyte"
+      },
+      "metadata": {
+        "results": "Kandidaten, Suche, Anzahl",
+        "pictures": "Bilder, Grafik, herunterladen",
+        "language": "Übersetzung, Handlung, Titel",
+        "fallback": "Übersetzung, zweite, Englisch",
+        "films": "tmdb, tvmaze, imdb, wikidata, anilist, Filme, Serien, Reihenfolge",
+        "music": "musicbrainz, Cover, Alben, Reihenfolge",
+        "stocks": "imdb, Datenbank, offline, herunterladen"
+      },
+      "share": {
+        "autostart": "Dienst, Hintergrund, Anmeldung, Systemstart",
+        "scan": "Virenschutz, defender, clamav, Schadsoftware, Virus",
+        "blocked": "Endungen, Programme, Skripte, Filter, exe",
+        "largest": "Größe, Grenze, Gigabyte, herunterladen"
+      },
+      "keys": {
+        "tmdb": "API-Schlüssel, Token, Konto, Passwort, themoviedb"
+      }
+    }
   }
 }

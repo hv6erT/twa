@@ -845,6 +845,24 @@
   },
   "help": {
     "title": "Ajuda",
+    "titles": {
+      "panels": "Painéis",
+      "menu": "Menu",
+      "terminal": "Terminal",
+      "editor": "Editor",
+      "viewer": "Visualizador",
+      "libraries": "Bibliotecas",
+      "windows": "Janelas",
+      "plan": "Janela do plano",
+      "candidates": "Candidatos",
+      "card": "Ficha",
+      "clash": "Conflito de nomes",
+      "options": "Opções",
+      "mail": "Caixas postais",
+      "sharing": "Compartilhamento",
+      "sources": "Fontes de metadados",
+      "console": "Console antigo do Windows"
+    },
     "board": "Teclas de função",
     "panel": "Painel",
     "menus": "Menu",
@@ -938,7 +956,20 @@
     "lend": "Teclas de um comando em execução para os painéis e de volta",
     "scrollback": "Saída anterior do terminal",
     "shell": "O terminal sob os painéis",
-    "shelled": "  Sob os painéis ficam as últimas linhas de um terminal com um único shell, que vive tanto quanto o twa: export, os aliases e o histórico próprio do shell ficam de um comando para o outro. Enter na linha de comando envia a linha a esse shell, e a saída aparece sob os painéis. Enquanto o comando roda, as teclas vão para ele, pois ele pode perguntar algo; quando o shell volta a esperar no prompt, elas voltam aos painéis. Um programa que desenha numa tela inteira própria (vim, less, htop) recebe a tela inteira sozinho e a devolve quando termina.\n\n  {} mostra o terminal na tela inteira e de volta, também durante um comando; ali qualquer outra tecla vai para o shell, e Shift+PgUp e Shift+PgDn voltam pela saída dele. {} dá as teclas de um comando em execução aos painéis e as devolve a ele; um clique no terminal também as devolve.\n\n  O painel ativo e o shell andam juntos: cd no shell move o painel, e um painel que vai para outro lugar leva o shell junto sem uma palavra no terminal; enquanto um comando roda, o shell o alcança no próximo prompt. Opções → Painel → Terminal sob os painéis define se o terminal aparece, quantas linhas tem (pelo menos três, no máximo meia tela) e se acompanha o painel. Oculto, o shell continua vivo, e {} o mostra. A mesma página define o cursor do terminal, sua forma e se ele pisca; um programa no terminal pode pedir o seu, e Opções → Editor define do mesmo modo o cursor do editor.\n\n  O shell é o do sistema: $SHELL; no Windows, PowerShell 7, senão Windows PowerShell, senão cmd. Outro pode ser indicado no arquivo de configurações (terminal.shell); “none” dá a cada comando a tela inteira até terminar, como num sistema sem pseudoterminal. bash, zsh, fish e PowerShell contam ao twa sua pasta e seu prompt com um script próprio do twa, que primeiro lê seus arquivos de inicialização e não muda nenhum; o cmd mostra o cd que recebe; qualquer outro shell funciona, mas não acompanha o painel."
+    "shelled": "  Sob os painéis ficam as últimas linhas de um terminal com um único shell, que vive tanto quanto o twa: export, os aliases e o histórico próprio do shell ficam de um comando para o outro. Enter na linha de comando envia a linha a esse shell, e a saída aparece sob os painéis. Enquanto o comando roda, as teclas vão para ele, pois ele pode perguntar algo; quando o shell volta a esperar no prompt, elas voltam aos painéis. Um programa que desenha numa tela inteira própria (vim, less, htop) recebe a tela inteira sozinho e a devolve quando termina.\n\n  {} mostra o terminal na tela inteira e de volta, também durante um comando; ali qualquer outra tecla vai para o shell, e Shift+PgUp e Shift+PgDn voltam pela saída dele. {} dá as teclas de um comando em execução aos painéis e as devolve a ele; um clique no terminal também as devolve.\n\n  O painel ativo e o shell andam juntos: cd no shell move o painel, e um painel que vai para outro lugar leva o shell junto sem uma palavra no terminal; enquanto um comando roda, o shell o alcança no próximo prompt. Opções → Painel → Terminal sob os painéis define se o terminal aparece, quantas linhas tem (pelo menos três, no máximo meia tela) e se acompanha o painel. Oculto, o shell continua vivo, e {} o mostra. A mesma página define o cursor do terminal, sua forma e se ele pisca; um programa no terminal pode pedir o seu, e Opções → Editor define do mesmo modo o cursor do editor.\n\n  O shell é o do sistema: $SHELL; no Windows, PowerShell 7, senão Windows PowerShell, senão cmd. Outro pode ser indicado no arquivo de configurações (terminal.shell); “none” dá a cada comando a tela inteira até terminar, como num sistema sem pseudoterminal. bash, zsh, fish e PowerShell contam ao twa sua pasta e seu prompt com um script próprio do twa, que primeiro lê seus arquivos de inicialização e não muda nenhum; o cmd mostra o cd que recebe; qualquer outro shell funciona, mas não acompanha o painel.",
+    "editor": "O editor",
+    "cursor": "Move o cursor; com Shift, marca um bloco",
+    "words": "Por palavras",
+    "ends": "Início e fim da linha",
+    "pages": "Uma tela para cima e para baixo",
+    "erase": "Apaga antes e depois do cursor",
+    "edited": "  F4 abre no editor o arquivo sob o cursor, e Abrir arquivo traz outros, cada um em uma janela própria. Janela no menu move as janelas, muda o tamanho delas, as amplia e passa de uma para outra; Lista de janelas mostra todas. A área de transferência é uma só para todas as janelas.\n\n  Um bloco é marcado com Shift e uma seta, ou com Marcar bloco no início dele e de novo no fim. Copiar bloco põe uma cópia no cursor, Mover bloco o leva até lá, Excluir bloco o remove, e Desfazer volta atrás em qualquer um deles. Buscar e Substituir procuram a partir do cursor, Buscar de novo repete a última busca, e Ir para a linha pede o número de uma linha.\n\n  Opções → Editor define se as linhas longas quebram, se a barra de rolagem aparece, a forma do cursor e se ele pisca, e como os arquivos são salvos: ao lado e depois renomeado no lugar do antigo, de modo que um salvamento interrompido não estraga nada; no lugar, no próprio arquivo; ou auto: ao lado, a menos que renomear perca um segundo nome do arquivo ou o dono dele. Opções → Atalhos → Editor define as teclas.",
+    "viewer": "O visualizador",
+    "scroll": "Rola o texto uma linha",
+    "screens": "Uma tela",
+    "edges": "Início e fim do texto",
+    "frames": "Numa animação: pausa, os quadros, o primeiro quadro",
+    "viewed": "  F3 mostra o arquivo sob o cursor: um texto ou uma imagem. A imagem é desenhada com os pixels do terminal onde ele consegue, senão com caracteres; Opções → Aparência → Imagens escolhe como. Uma animação toca sozinha, e as teclas acima a pausam e percorrem os quadros dela. Opções → Atalhos → Visualizar define as teclas."
   },
   "kind": {
     "movie": "Filme",
@@ -998,7 +1029,6 @@
       "off": "não"
     },
     "title": "Opções",
-    "find": "Procurar…",
     "hint": "Ctrl+D restaura o padrão",
     "secret": {
       "stored": "salva",
@@ -1235,6 +1265,11 @@
       "level": "Nível",
       "keep": "Arquivos mantidos"
     }
+  },
+  "contents": {
+    "find": "Procurar…",
+    "partly": "Só algumas palavras",
+    "none": "Nada encontrado"
   },
   "library": {
     "title": "Configurações da biblioteca",
@@ -2631,5 +2666,88 @@
     "ended": "O shell terminou. O próximo comando inicia um novo.",
     "busy": "Ainda há um comando rodando no terminal; {} o mostra.",
     "quit": "Ainda há um comando rodando no terminal. Sair o encerra. Sair mesmo assim?"
+  },
+  "terms": {
+    "help": {
+      "panels": "teclas, teclado, atalhos, teclas de função, gerenciador de arquivos, copiar, mover, excluir, renomear, pasta, diretório, selecionar, arquivos",
+      "menu": "barra de menus, suspenso, comandos",
+      "terminal": "console, shell, linha de comando, prompt de comando, bash, zsh, fish, powershell, cmd, executar, comando, saída",
+      "editor": "editar, texto, escrever, bloco de notas, mcedit, bloco, área de transferência, buscar, substituir, salvar, linha",
+      "viewer": "ver, pré-visualizar, mostrar, imagem, foto, animação, gif, ler",
+      "libraries": "biblioteca, coleção, mídia, filmes, séries, música, jellyfin, plex, emby, kodi, organizar, lixeira",
+      "plan": "arrumar, organizar, reconhecer, correspondência, aprovar, revisar, renomear, fila",
+      "candidates": "candidato, buscar, correspondência, título, ano, pôster, tmdb, imdb, link, filme errado",
+      "card": "detalhes, descrição, nfo, metadados, pôster, capa, álbum",
+      "clash": "conflito, sobrescrever, substituir, duplicado, mesmo nome, existe, manter ambos, pular, versão",
+      "options": "configurações, preferências, configuração, atalhos, teclas",
+      "mail": "caixa postal, sincronizar, espelho, backup, bidirecional, saída, entrada",
+      "sharing": "compartilhar, enviar, transferir, convite, código, amigo, baixar, rede",
+      "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, chave api, token, internet, online",
+      "console": "windows 7, fonte raster, pontos de interrogação, fonte, consolas, conhost, caracteres quebrados"
+    },
+    "settings": {
+      "appearance": {
+        "skin": "tema, esquema de cores, visual, escuro, claro",
+        "language": "tradução, idioma da interface, português, inglês",
+        "colors": "cores, paleta, 256, truecolor, monocromático",
+        "glyphs": "unicode, ascii, molduras, símbolos, fonte",
+        "pictures": "imagens, sixel, kitty, pixels, gráficos, blocos",
+        "dropdown": "menu, suspenso, abrir"
+      },
+      "panel": {
+        "hidden": "ocultos, ponto, invisíveis",
+        "sort": "ordenar, por nome, por data, por tamanho",
+        "reverse": "decrescente, ao contrário, ordenar",
+        "exact": "maiúsculas, minúsculas, ordenar",
+        "runnable": "programas, scripts, executáveis, ordenar",
+        "columns": "tamanho, data, modificado, campos",
+        "sizes": "bytes, kilobytes, megabytes, legível",
+        "units": "1024, 1000, binário, decimal",
+        "prefixes": "kib, kb, si, iec",
+        "guard": "atraso, digitação, janela, acidental, proteger"
+      },
+      "terminal": {
+        "shown": "console, shell, linha de comando, ocultar",
+        "lines": "linhas, tamanho, console",
+        "follow": "cd, pasta, diretório, acompanhar, console",
+        "cursor": "bloco, sublinhado, barra, console",
+        "blink": "piscar, console"
+      },
+      "editor": {
+        "wrap": "quebra de linha, linhas longas, quebrar",
+        "scrollbar": "rolagem",
+        "cursor": "bloco, sublinhado, barra",
+        "blink": "piscar",
+        "save": "gravar, cópia, renomear, link, dono"
+      },
+      "shelf": {
+        "only": "ocultar, não reconhecidos, filtro",
+        "columns": "campos, ano",
+        "drop": "copiar, mover, importar, adicionar",
+        "recognize": "pastas, detectar, perguntar",
+        "tidy": "arrumar, plano, automático, aprovar",
+        "trash_days": "lixeira, excluir, dias",
+        "confirm_erase": "excluir, apagar, perguntar",
+        "least_room": "espaço em disco, espaço livre, cheio, megabytes"
+      },
+      "metadata": {
+        "results": "candidatos, busca, quantidade",
+        "pictures": "imagens, pôsteres, baixar",
+        "language": "tradução, sinopse, título",
+        "fallback": "tradução, segundo, inglês",
+        "films": "tmdb, tvmaze, imdb, wikidata, anilist, filmes, séries, ordem",
+        "music": "musicbrainz, capas, álbuns, ordem",
+        "stocks": "imdb, banco de dados, offline, baixar"
+      },
+      "share": {
+        "autostart": "daemon, segundo plano, login, inicialização",
+        "scan": "antivírus, defender, clamav, malware, vírus",
+        "blocked": "extensões, programas, scripts, filtro, exe",
+        "largest": "tamanho, limite, gigabytes, baixar"
+      },
+      "keys": {
+        "tmdb": "chave api, token, conta, senha, themoviedb"
+      }
+    }
   }
 }

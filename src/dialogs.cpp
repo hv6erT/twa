@@ -390,8 +390,8 @@ talcite::ui::Modals* layered(talcite::ui::Node& one) {
 }
 
 // F1 in the window opens the help at the window's own chapter, above the window; closing the help
-// returns to the window. The panel keys in it come from the panel screen the window stands on. The
-// window keeps the hook.
+// returns to the window. The keys in it come from the settings of the panel screen the window
+// stands on. The window keeps the hook.
 talcite::ui::Hook helpful(talcite::ui::Modal& one, std::string section) {
     return one.on<talcite::ui::KeyEvent>([&one, section](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::f1) return false;
@@ -399,7 +399,7 @@ talcite::ui::Hook helpful(talcite::ui::Modal& one, std::string section) {
         const auto* panels = dynamic_cast<const Panels*>(one.root());
 
         if (talcite::ui::Modals* modals = layered(one))
-            modals->open(std::make_shared<Help>(section, panels != nullptr ? panels->shortcuts() : Shortcuts::built()));
+            modals->open(panels != nullptr ? std::make_shared<Help>(section, panels->settings()) : std::make_shared<Help>(section));
 
         return true;
     });

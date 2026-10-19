@@ -1341,8 +1341,10 @@ TRIAL("Editor: menus, F9, title letters, items call the same actions as keys; F1
     items[8]->pick();
     ought(one.menubar()->current() == nullptr);
 
+    // F1 opens the help at the editor's chapter.
     ought(pressed(one, talcite::ui::Code::f1));
     ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    same(dynamic_cast<twa::ui::Help&>(*one.modals()->current()).shown(), std::string{"editor"});
     ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
 

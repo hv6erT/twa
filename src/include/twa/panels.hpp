@@ -129,6 +129,8 @@ public:
 
     [[nodiscard]] const Shortcuts& shortcuts() const { return shortcuts_; }
 
+    [[nodiscard]] const Settings& settings() const { return settings_; }
+
     void rekeyed();
 
     void sharing_at(std::filesystem::path runtime, std::optional<talcite::Command> daemon);

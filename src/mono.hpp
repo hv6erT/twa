@@ -339,6 +339,9 @@ inline constexpr const char* mono = R"json({
       "under": true,
       "reverse": true
     },
+    "twa.found": {
+      "reverse": true
+    },
     "twa.image": {},
     "twa.status": {
       "reverse": true

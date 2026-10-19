@@ -514,9 +514,9 @@ void EditScreen::repeat() { kept_->finder.repeat(draft()); }
 void EditScreen::jump() { kept_->finder.jump(draft()); }
 
 // Help on F1: a window in this screen's curtains, made anew on every opening, as with the panels,
-// with the panel keys from the settings.
+// at the editor's chapter, with the keys from the settings.
 void EditScreen::open_help() {
-    kept_->modals->open(std::make_shared<Help>(std::string_view{}, Shortcuts::read(kept_->settings)));
+    kept_->modals->open(std::make_shared<Help>("editor", kept_->settings));
 }
 
 // Window → Next: raises the next window.

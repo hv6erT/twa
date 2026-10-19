@@ -845,6 +845,24 @@
   },
   "help": {
     "title": "Nápověda",
+    "titles": {
+      "panels": "Panely",
+      "menu": "Nabídka",
+      "terminal": "Terminál",
+      "editor": "Editor",
+      "viewer": "Prohlížeč",
+      "libraries": "Knihovny",
+      "windows": "Okna",
+      "plan": "Okno plánu",
+      "candidates": "Kandidáti",
+      "card": "Karta",
+      "clash": "Spor o jméno",
+      "options": "Nastavení",
+      "mail": "Schránky",
+      "sharing": "Sdílení",
+      "sources": "Zdroje metadat",
+      "console": "Stará konzole Windows"
+    },
     "board": "Funkční klávesy",
     "panel": "Panel",
     "menus": "Nabídka",
@@ -938,7 +956,20 @@
     "lend": "Klávesy běžícího příkazu panelům a zpět",
     "scrollback": "Dřívější výstup terminálu",
     "shell": "Terminál pod panely",
-    "shelled": "  Pod panely stojí poslední řádky terminálu s jedním shellem, který žije stejně dlouho jako twa: export, aliasy a vlastní historie shellu zůstávají od příkazu k příkazu. Enter na příkazovém řádku pošle řádek tomuto shellu a výstup se objeví pod panely. Dokud příkaz běží, klávesy jdou jemu, protože se může na něco ptát; když shell znovu čeká u výzvy, vrátí se panelům. Program, který kreslí na vlastní celou obrazovku (vim, less, htop), dostane celou obrazovku sám a vrátí ji, když skončí.\n\n  {} ukáže terminál přes celou obrazovku a zpět, i za běhu příkazu; tam jde každá jiná klávesa shellu a Shift+PgUp a Shift+PgDn listují zpět jeho výstupem. {} dá klávesy běžícího příkazu panelům a vrátí mu je; vrátí mu je i klik do terminálu.\n\n  Aktivní panel a shell chodí spolu: cd v shellu přesune panel a panel, který jde jinam, vezme shell s sebou bez jediného slova v terminálu; za běhu příkazu ho shell dožene u další výzvy. Volby → Panel → Terminál pod panely určují, zda je terminál vidět, kolik má řádků (nejméně tři, nejvýš půl obrazovky) a zda chodí s panelem. Skrytý terminál má shell dál živý a {} ho ukáže. Na téže stránce se nastavuje kurzor terminálu, jeho tvar a zda bliká; program v terminálu si může říct o vlastní a Volby → Editor nastavují stejně kurzor editoru.\n\n  Shell je systémový: $SHELL; ve Windows PowerShell 7, jinak Windows PowerShell, jinak cmd. Jiný lze zadat v souboru nastavení (terminal.shell); „none“ dá každému příkazu celou obrazovku, dokud neskončí, jako v systému bez pseudoterminálu. bash, zsh, fish a PowerShell říkají twa svou složku a výzvu díky vlastnímu skriptu twa, který nejdřív přečte vaše spouštěcí soubory a žádný nezmění; cmd ukáže cd, které dostane; každý jiný shell funguje, ale nechodí s panelem."
+    "shelled": "  Pod panely stojí poslední řádky terminálu s jedním shellem, který žije stejně dlouho jako twa: export, aliasy a vlastní historie shellu zůstávají od příkazu k příkazu. Enter na příkazovém řádku pošle řádek tomuto shellu a výstup se objeví pod panely. Dokud příkaz běží, klávesy jdou jemu, protože se může na něco ptát; když shell znovu čeká u výzvy, vrátí se panelům. Program, který kreslí na vlastní celou obrazovku (vim, less, htop), dostane celou obrazovku sám a vrátí ji, když skončí.\n\n  {} ukáže terminál přes celou obrazovku a zpět, i za běhu příkazu; tam jde každá jiná klávesa shellu a Shift+PgUp a Shift+PgDn listují zpět jeho výstupem. {} dá klávesy běžícího příkazu panelům a vrátí mu je; vrátí mu je i klik do terminálu.\n\n  Aktivní panel a shell chodí spolu: cd v shellu přesune panel a panel, který jde jinam, vezme shell s sebou bez jediného slova v terminálu; za běhu příkazu ho shell dožene u další výzvy. Volby → Panel → Terminál pod panely určují, zda je terminál vidět, kolik má řádků (nejméně tři, nejvýš půl obrazovky) a zda chodí s panelem. Skrytý terminál má shell dál živý a {} ho ukáže. Na téže stránce se nastavuje kurzor terminálu, jeho tvar a zda bliká; program v terminálu si může říct o vlastní a Volby → Editor nastavují stejně kurzor editoru.\n\n  Shell je systémový: $SHELL; ve Windows PowerShell 7, jinak Windows PowerShell, jinak cmd. Jiný lze zadat v souboru nastavení (terminal.shell); „none“ dá každému příkazu celou obrazovku, dokud neskončí, jako v systému bez pseudoterminálu. bash, zsh, fish a PowerShell říkají twa svou složku a výzvu díky vlastnímu skriptu twa, který nejdřív přečte vaše spouštěcí soubory a žádný nezmění; cmd ukáže cd, které dostane; každý jiný shell funguje, ale nechodí s panelem.",
+    "editor": "Editor",
+    "cursor": "Pohyb kurzoru; se Shiftem označí blok",
+    "words": "Po slovech",
+    "ends": "Začátek a konec řádku",
+    "pages": "O obrazovku nahoru a dolů",
+    "erase": "Smaže znak před kurzorem a za ním",
+    "edited": "  F4 otevře v editoru soubor pod kurzorem a Otevřít soubor přidá další, každý ve vlastním okně. Okno v nabídce okna přesouvá, mění jejich velikost, zvětšuje je a přepíná mezi nimi; Seznam oken ukáže všechna. Schránka je jedna pro všechna okna.\n\n  Blok se označí Shiftem a šipkou nebo Označit blok na jeho začátku a znovu na jeho konci. Kopírovat blok vloží jeho kopii u kurzoru, Přesunout blok ho tam přesune, Smazat blok ho odstraní a Zpět vrátí kterékoli z nich. Hledat a Nahradit hledají od kurzoru, Hledat znovu zopakuje poslední hledání a Přejít na řádek se zeptá na číslo řádku.\n\n  Nastavení → Editor určuje, zda se dlouhé řádky zalamují, zda je vidět posuvník, tvar kurzoru a zda bliká, a jak se soubory ukládají: vedle, pak přejmenovat na místo starého souboru, takže přerušené ukládání nic nepoškodí; přímo, do samotného souboru; nebo automaticky: vedle, ledaže by přejmenování ztratilo druhé jméno souboru nebo jeho vlastníka. Nastavení → Zkratky → Editor určuje klávesy.",
+    "viewer": "Prohlížeč",
+    "scroll": "Posune text o řádek",
+    "screens": "O obrazovku",
+    "edges": "Začátek a konec textu",
+    "frames": "V animaci: pauza, snímky, první snímek",
+    "viewed": "  F3 ukáže soubor pod kurzorem: text, nebo obrázek. Obrázek kreslí pixely terminálu, pokud to terminál umí, jinak znaky; Nastavení → Vzhled → Obrázky volí způsob. Animace hraje sama a klávesy výše ji zastaví a procházejí jejími snímky. Nastavení → Zkratky → Prohlížeč určuje klávesy."
   },
   "kind": {
     "movie": "Film",
@@ -998,7 +1029,6 @@
       "off": "vyp"
     },
     "title": "Nastavení",
-    "find": "Hledat…",
     "hint": "Ctrl+D obnoví výchozí",
     "secret": {
       "stored": "uložen",
@@ -1235,6 +1265,11 @@
       "level": "Úroveň",
       "keep": "Uchovaných souborů"
     }
+  },
+  "contents": {
+    "find": "Hledat…",
+    "partly": "Jen některá slova",
+    "none": "Nic nenalezeno"
   },
   "library": {
     "title": "Nastavení knihovny",
@@ -2631,5 +2666,88 @@
     "ended": "Shell skončil. Další příkaz spustí nový.",
     "busy": "V terminálu ještě běží příkaz; {} ho ukáže.",
     "quit": "V terminálu ještě běží příkaz. Ukončení ho zastaví. Přesto skončit?"
+  },
+  "terms": {
+    "help": {
+      "panels": "klávesy, klávesnice, zkratky, funkční klávesy, správce souborů, kopírovat, přesunout, smazat, přejmenovat, složka, adresář, výběr, soubory",
+      "menu": "lišta nabídky, rozbalit, příkazy",
+      "terminal": "konzole, shell, příkazová řádka, bash, zsh, fish, powershell, cmd, výzva, spustit, příkaz, výstup",
+      "editor": "úpravy, text, psaní, poznámkový blok, mcedit, blok, schránka, hledání, nahrazení, uložení, řádek",
+      "viewer": "prohlížení, náhled, zobrazit, obrázek, fotka, animace, gif, čtení",
+      "libraries": "knihovna, sbírka, média, filmy, seriály, hudba, jellyfin, plex, emby, kodi, úklid, koš",
+      "plan": "úklid, třídění, rozpoznání, shoda, schválení, kontrola, přejmenování, fronta",
+      "candidates": "kandidát, hledání, shoda, název, rok, plakát, tmdb, imdb, odkaz, špatný film",
+      "card": "podrobnosti, popis, nfo, metadata, plakát, obal, album",
+      "clash": "konflikt, přepsat, nahradit, duplikát, stejné jméno, existuje, ponechat oba, přeskočit, verze",
+      "options": "nastavení, předvolby, konfigurace, zkratky, klávesy",
+      "mail": "schránka, synchronizace, zrcadlo, záloha, obousměrná, odchozí, příchozí",
+      "sharing": "sdílet, poslat, přenos, pozvánka, kód, přítel, stahování, síť",
+      "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, klíč api, token, internet, online",
+      "console": "windows 7, rastrové písmo, otazníky, písmo, consolas, conhost, rozbité znaky"
+    },
+    "settings": {
+      "appearance": {
+        "skin": "motiv, barevné schéma, vzhled, tmavý, světlý",
+        "language": "překlad, jazyk rozhraní, čeština, angličtina",
+        "colors": "paleta, 256, truecolor, černobílý",
+        "glyphs": "unicode, ascii, rámečky, symboly, písmo",
+        "pictures": "obrázky, sixel, kitty, pixely, grafika, bloky",
+        "dropdown": "nabídka, rozbalení, otevírání"
+      },
+      "panel": {
+        "hidden": "skryté, tečka, neviditelné",
+        "sort": "řazení, podle jména, podle data, podle velikosti",
+        "reverse": "sestupně, obráceně, řazení",
+        "exact": "velikost písmen, velká písmena, malá písmena, řazení",
+        "runnable": "programy, skripty, spustitelné, řazení",
+        "columns": "velikost, datum, změna, pole",
+        "sizes": "bajty, kilobajty, megabajty, čitelné",
+        "units": "1024, 1000, binární, desítkové",
+        "prefixes": "kib, kb, si, iec",
+        "guard": "zpoždění, psaní, okno, náhodné, ochrana"
+      },
+      "terminal": {
+        "shown": "konzole, shell, příkazová řádka, skrýt",
+        "lines": "řádky, velikost, konzole",
+        "follow": "cd, složka, adresář, spolu, konzole",
+        "cursor": "blok, podtržítko, svislá čára, konzole",
+        "blink": "blikání, konzole"
+      },
+      "editor": {
+        "wrap": "zalamování, dlouhé řádky, zlom",
+        "scrollbar": "posouvání",
+        "cursor": "blok, podtržítko, svislá čára",
+        "blink": "blikání",
+        "save": "zápis, záloha, přejmenování, odkaz, vlastník"
+      },
+      "shelf": {
+        "only": "skrýt, nerozpoznané, filtr",
+        "columns": "pole, rok",
+        "drop": "kopírování, přesun, import, přidání",
+        "recognize": "složky, rozpoznání, dotaz",
+        "tidy": "úklid, plán, automaticky, schválení",
+        "trash_days": "koš, mazání, dny",
+        "confirm_erase": "mazání, odstranění, dotaz",
+        "least_room": "místo na disku, volné místo, plný, megabajty"
+      },
+      "metadata": {
+        "results": "kandidáti, hledání, počet",
+        "pictures": "obrázky, grafika, stahování",
+        "language": "překlad, děj, název",
+        "fallback": "překlad, druhý, angličtina",
+        "films": "tmdb, tvmaze, imdb, wikidata, anilist, filmy, seriály, pořadí",
+        "music": "musicbrainz, obaly, alba, pořadí",
+        "stocks": "imdb, databáze, offline, stahování"
+      },
+      "share": {
+        "autostart": "démon, na pozadí, přihlášení, start systému",
+        "scan": "antivir, defender, clamav, malware, virus",
+        "blocked": "přípony, programy, skripty, filtr, exe",
+        "largest": "velikost, limit, gigabajty, stahování"
+      },
+      "keys": {
+        "tmdb": "klíč api, token, účet, heslo, themoviedb"
+      }
+    }
   }
 }
