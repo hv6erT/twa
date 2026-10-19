@@ -182,11 +182,14 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     strip->children().add(hint_);
     strip->children().add(tray);
 
-    // The terminal stands between the panels and the hint line, in as many rows as the settings
-    // give it (`Dock`); none until its shell starts (`start_shell`).
+    // The hint line stands right under the panels, since it speaks of them and of their jobs; the
+    // terminal comes under it, in as many rows as the settings give it (`Dock`), none until its
+    // shell starts (`start_shell`), and the command line right under the terminal: the output of
+    // the shell and its prompt stand together, as in any terminal. Without the terminal it is MC's
+    // order.
     column->children().add(split);
-    column->children().add(subshell_->dock());
     column->children().add(strip);
+    column->children().add(subshell_->dock());
     column->children().add(line);
 
     menubar_->content(column);

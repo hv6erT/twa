@@ -108,9 +108,11 @@ void shelled(twa::Settings& made, const std::string& shell) {
 
 #ifndef _WIN32
 
-// Enter sends the line to the shell under the panels: the output stands in the three rows above the
-// hint line, the shell's own prompt is not drawn there, since the command line shows the one
-// prompt, and once the shell waits at its prompt again the keys are back on the panel.
+// Enter sends the line to the shell under the panels: the output stands in the three rows right
+// above the command line, under the hint line, which stays by the panels; the shell's own prompt is
+// not drawn there, since the command line shows the one prompt, and once the shell waits at its
+// prompt again the keys are back on the panel. The output and the prompt stand together, as in any
+// terminal: nothing parts the last row of the terminal from the command line.
 TRIAL("Terminal: a command goes to the shell under the panels, and the keys come back at the prompt") {
     if (!talcite::Pty::supported() || !installed("bash")) return;
 
@@ -135,7 +137,11 @@ TRIAL("Terminal: a command goes to the shell under the panels, and the keys come
 
     const talcite::View seen = drawn(one);
 
-    same(read(seen, 20), std::string{"twa-42"});
+    // At 24 rows: the panels end on row 17, the hint line is row 18, the terminal rows 19 to 21, the
+    // command line row 22 and the key bar row 23.
+    ought(seen.at({0, 17}).letter >= 0x2500 && seen.at({0, 17}).letter < 0x2580);
+    ought(read(seen, 18).find("twa-42") == std::string::npos);
+    same(read(seen, 21), std::string{"twa-42"});
     ought(read(seen, 22).ends_with(talcite::fs::to_string(where.filename()) + ">"));
     ought(one.command()->text().empty());
 
@@ -186,8 +192,8 @@ TRIAL("Terminal: the shell follows the panel without a word, and the panel follo
 
         const talcite::View seen = drawn(one);
 
-        same(read(seen, 19), talcite::fs::to_string(where / "inner"));
-        same(read(seen, 20), std::string{"walked-in"});
+        same(read(seen, 20), talcite::fs::to_string(where / "inner"));
+        same(read(seen, 21), std::string{"walked-in"});
         ought(!anywhere(seen, "cd "));
 
         // A move of the shell's own: the command does not start with cd, so it goes to the shell.

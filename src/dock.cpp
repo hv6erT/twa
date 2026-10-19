@@ -4,12 +4,12 @@
 
 #include "talcite/root.hpp"
 
-// The place of the terminal under the panels, above the hint line: as many rows as the settings
-// ask for (`terminal.lines`), at least three, at most half the screen, and none when the terminal
-// is not to be shown (`terminal.shown`), when it is not there (no pseudoterminal on this system,
-// or no session started), or when half the screen holds fewer than three rows. The rows are counted
-// at every frame, not when the setting is written, so a screen made larger gives the terminal back
-// the rows it was set to have.
+// The place of the terminal under the panels and the hint line, right above the command line: as
+// many rows as the settings ask for (`terminal.lines`), at least three, at most half the screen,
+// and none when the terminal is not to be shown (`terminal.shown`), when it is not there (no
+// pseudoterminal on this system, or no session started), or when half the screen holds fewer than
+// three rows. The rows are counted at every frame, not when the setting is written, so a screen
+// made larger gives the terminal back the rows it was set to have.
 namespace twa::ui {
 
 // The rows the terminal takes on a screen of `screen` rows, by the settings.
