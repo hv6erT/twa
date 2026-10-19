@@ -49,8 +49,13 @@ inline constexpr talcite::ui::MessageShape unboxed{talcite::ui::Border::twin, fa
 
 [[nodiscard]] std::optional<shelf::Years> years_in(std::string_view text);
 
+[[nodiscard]] std::shared_ptr<Hooked<talcite::ui::Message>> note(const std::string& title, const std::string& said,
+                                                                const char* role);
+
 std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals, const std::string& title,
                                                     const std::string& said, const char* role);
+
+[[nodiscard]] std::shared_ptr<Hooked<talcite::ui::Message>> failure(const std::string& said);
 
 std::shared_ptr<Hooked<talcite::ui::Message>> failed(talcite::ui::Modals& modals, const std::string& said);
 

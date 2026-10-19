@@ -166,7 +166,8 @@ void Panels::open_founding(std::filesystem::path root, bool tidying) {
 // library is written: its description last, so a founding cut short leaves no library behind
 // (`shelf::founded`). Then the panels in it read again, the library joins the known ones, and the
 // hint line says what to do next, or, when the window came from tidying up (`tidying`), the tidying
-// up starts in the new library. A forgotten library comes back with its history (Restore).
+// up starts in the new library. A forgotten library comes back with its history (Restore). From
+// tidying up the window comes by itself, at the end of a looking in the background (`unbidden`).
 void Panels::founding(std::filesystem::path root, shelf::Inspection guess, bool tidying) {
     const codecs::Json json = codecs::json();
 
@@ -213,7 +214,8 @@ void Panels::founding(std::filesystem::path root, shelf::Inspection guess, bool 
                                   return false;
                               }));
 
-                              modals_->open(dialog);
+                              if (tidying) unbidden(dialog);
+                              else modals_->open(dialog);
                           })
                           .recover([this](const std::exception& why) { failed(*modals_, why.what()); }));
 }
@@ -281,6 +283,8 @@ void Panels::open_library(std::filesystem::path root) {
 // Remove library...: the removal window for the library the active panel stands in, or the one
 // under the cursor on This computer, or the one whose settings asked for it. A library in which a
 // plan is being carried out is not removed meanwhile: the window does not open, a message says why.
+// Nor is one this program is looking through for a plan (`engaged`): the hint line says so, and
+// Cancel beside the bar of the looking frees it.
 // Forget puts the forgotten marker in the description (`shelf::forgotten`), Delete erases the
 // library's part of `.twa` (`shelf::erased`); either way the library leaves the known ones, the
 // panels in it read again, and the hint line says what happened.
@@ -288,6 +292,12 @@ void Panels::open_removal(std::filesystem::path root) {
     if (root.empty()) root = library_root();
 
     if (root.empty()) return;
+
+    if (engaged(root)) {
+        tell(active_ == right_ ? 1 : 0, filled(Lang::instance().get("library", "busy"), {talcite::fs::to_string(root.filename())}));
+
+        return;
+    }
 
     const codecs::Json json = codecs::json();
 

@@ -906,8 +906,9 @@ void Panels::Queue::withdrawn(const std::filesystem::path& one) {
     if (running_) meter_->waiting = waiting_.size();
 }
 
-// Starts the first waiting job, or leaves the meter idle when none waits, so the hint line has
-// nothing to show.
+// Starts the first waiting job, with the moment it began on the meter (`Meter::since`: Cancel from
+// the keyboard stops the work that began last), or leaves the meter idle when none waits, so the
+// hint line has nothing to show.
 void Panels::Queue::next() {
     if (waiting_.empty()) {
         running_.reset();
@@ -925,6 +926,7 @@ void Panels::Queue::next() {
     waiting_.pop_front();
 
     meter_->waiting = waiting_.size();
+    meter_->since = std::chrono::steady_clock::now();
 
     const std::shared_ptr<Job> one = running_;
 
@@ -1020,7 +1022,7 @@ bool Underway::handle(talcite::ui::ClickEvent& what) {
 
     if (at.x < 0 || at.y < 0 || at.x >= size.wide || at.y >= size.high) return false;
 
-    CancelEvent told;
+    CancelEvent told{Work::queue};
 
     (void)trigger(told);
 

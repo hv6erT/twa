@@ -461,6 +461,14 @@
     "waiting": "+{} w kolejce",
     "cancel": "Anuluj"
   },
+  "looking": {
+    "tidy": "Przeglądanie biblioteki {}…",
+    "drop": "Planowanie wrzucenia do biblioteki {}…",
+    "recognize": "Rozpoznawanie: {}…",
+    "undo": "Szukanie tego, co cofnąć w bibliotece {}…",
+    "redo": "Szukanie tego, co ponowić w bibliotece {}…",
+    "busy": "Biblioteka {} jest jeszcze przeglądana."
+  },
   "copy": {
     "title": "Kopiowanie",
     "file": "Skopiować plik „{}” do:",
@@ -1264,7 +1272,8 @@
     "remove": {
       "text": "Usuń...",
       "key": "U"
-    }
+    },
+    "busy": "Biblioteka {} jest już porządkowana."
   },
   "card": {
     "title": "Karta",
@@ -1413,7 +1422,6 @@
     "described": "{} · rozpoznane z {}",
     "clash": "Miejsce zajęte: {}",
     "stranger": "Nie rozpoznano — zostaje na miejscu",
-    "planning": "Przeglądanie biblioteki...",
     "carrying": "Porządkowanie...",
     "done": {
       "one": "Uporządkowano {} z {} pozycji.",
@@ -2014,7 +2022,6 @@
       "many": "Wrzucono {} z {} pozycji."
     },
     "room": "Za mało miejsca w bibliotece: potrzeba {}, wolne {}, wolne musi zostać {}.",
-    "planning": "Przeglądanie tego, co przychodzi...",
     "ahead": "Do biblioteki „{}”: najpierw plan, przed nim nic się nie dzieje.",
     "plain": {
       "text": "Zwykłe kopiowanie",

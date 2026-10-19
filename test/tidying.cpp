@@ -1,5 +1,7 @@
 #include "twa/reviewdialog.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -11,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #include "talcite/button.hpp"
@@ -251,6 +254,8 @@ TRIAL("Plan: minus and plus tick a section, nothing ticked disables Carry out, a
 TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message tells the result") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = nooked("twa-porzadek");
@@ -368,6 +373,8 @@ TRIAL("Tidy up: a folder of books gets a message, not a library") {
 // panel has no tag seam, so the album and the tracks come from the names.
 TRIAL("Tidy up: a folder of music founds a music library, the plan names the tracks, and a message tells the result") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -517,6 +524,8 @@ TRIAL("Tidy up: a book library gets a message, not a plan") {
 TRIAL("Tidy up: aborting, and a panel outside the library") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = library_at("twa-porzadek-przerwa");
@@ -561,31 +570,220 @@ TRIAL("Tidy up: aborting, and a panel outside the library") {
     same(one.right()->where(), aside);
 }
 
-// Esc in the window that waits for the plan stops the planning as Cancel does: no plan window
-// comes up later by itself.
-TRIAL("Tidy up: Esc while the library is looked through stops it") {
-    twa::Settings settings;
+namespace {
 
-    talcite::Loop loop;
+// A film library of twelve loose films with the left panel in it. A looking through it ends only
+// once the loop turns, since its end comes back to the loop's thread, so keys pressed right after
+// Alt+T find it still running.
+stdfs::path filmed(talcite::Loop& loop, twa::ui::Panels& one, std::string_view name) {
+    const stdfs::path where = library_at(name);
 
-    const stdfs::path where = nooked("twa-porzadek-esc");
-
-    for (int one = 0; one < 12; ++one) std::ofstream{where / ("Film " + std::to_string(one) + " (" + std::to_string(1970 + one) + ").mkv")} << "x";
-
-    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+    for (int at = 0; at < 12; ++at)
+        std::ofstream{where / ("Film " + std::to_string(at) + " (" + std::to_string(1970 + at) + ").mkv")} << "x";
 
     one.visit(one.left(), where);
 
     ought(turned(loop, *one.left(), where));
 
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(dynamic_cast<talcite::ui::Message*>(one.modals()->current()) != nullptr);
+    return where;
+}
 
-    ought(pressed(one, talcite::ui::Code::escape));
+// The cell where the text starts on the screen: its row and its column, counted in characters, not
+// in bytes, since the hint line holds an ellipsis before Cancel. A row of -1 when it is nowhere.
+talcite::ui::Spot spot_of(const talcite::View& seen, std::string_view said) {
+    for (int y = 0; y < seen.size().high; ++y) {
+        const std::string line = read(seen, y);
+        const std::size_t at = line.find(said);
+
+        if (at == std::string::npos) continue;
+
+        const int x = static_cast<int>(std::count_if(line.begin(), line.begin() + static_cast<std::ptrdiff_t>(at), [](char each) {
+            return (static_cast<unsigned char>(each) & 0xC0U) != 0x80U;
+        }));
+
+        return {x, y};
+    }
+
+    return {0, -1};
+}
+
+}
+
+// Tidying up looks through the library in the background: no window covers the panels, the hint
+// line shows the looking with Cancel beside its bar, the panel takes keys meanwhile, and the plan
+// window comes by itself once the plan is ready. The hint line then says nothing more of it.
+TRIAL("Tidy up: the library is looked through in the background, and the plan window comes by itself") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    (void)filmed(loop, one, "twa-porzadek-w-tle");
+
+    one.left()->table()->which(0);
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(one.modals()->current() == nullptr);
+
+    const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(seen, "Looking through twa-porzadek-w-tle…"));
+    ought(anywhere(seen, "[Cancel]"));
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(one.left()->table()->which() == std::optional<std::size_t>{1});
+
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Looking through"));
+
+    one.modals()->close();
+}
+
+// Cancel beside the bar of a looking stops it, and no plan window comes of it later; Ctrl+X C does
+// the same from the keyboard. The looking is free again afterwards.
+TRIAL("Tidy up: Cancel beside the bar of the looking stops it, and so does its key") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    (void)filmed(loop, one, "twa-porzadek-anuluj");
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+
+    const talcite::ui::Spot at = spot_of(one.render({{0, 0}, {100, 30}}), "[Cancel]");
+
+    ought(at.y >= 0);
+
+    talcite::ui::ClickEvent click{{at.x + 1, at.y}, talcite::ui::Mouse::left};
+
+    ought(one.dispatch(click));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Looking through"));
 
     settled(loop, 60);
 
+    ought(one.modals()->current() == nullptr);
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Looking through"));
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Looking through"));
+
+    settled(loop, 60);
+
+    ought(one.modals()->current() == nullptr);
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    one.modals()->close();
+}
+
+// A second looking through the library while one runs breaks nothing off: Ctrl+Z is refused, the
+// hint line says what runs, beside its bar and Cancel, and only the plan window of the tidying up
+// comes.
+TRIAL("Tidy up: a second looking while one runs is refused, and the hint line says so") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    (void)filmed(loop, one, "twa-porzadek-zajety");
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "Still looking through twa-porzadek-zajety."));
+
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    one.modals()->close();
+
+    settled(loop, 60);
+
+    ought(one.modals()->current() == nullptr);
+}
+
+// The history window reads the history on its own, so opening it while the library is looked
+// through breaks the looking off no more: both windows come.
+TRIAL("Tidy up: the history window breaks off no looking") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    (void)filmed(loop, one, "twa-porzadek-historia");
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+
+    talcite::ui::MenuItem* history = library_item(one, LibraryItem::history);
+
+    ought(history != nullptr && history->enabled());
+
+    if (history == nullptr) return;
+
+    history->pick();
+
+    bool planned = false;
+    bool told = false;
+
+    for (int round = 0; round < 2; ++round) {
+        ought(opened(loop, one));
+
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        planned = planned || dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr;
+        told = told || anywhere(seen, "No history yet.");
+
+        one.modals()->close();
+    }
+
+    ought(planned);
+    ought(told);
+}
+
+// The plan window comes by itself, so it does not take a key meant for something else: for a
+// moment after the first frame that shows it, keys go nowhere. A window that came while nothing was
+// drawn (the person in the editor) still waits once it is seen.
+TRIAL("Tidy up: the plan window holds its answers for a moment after it is first shown") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 300);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    (void)filmed(loop, one, "twa-porzadek-oslona");
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    std::this_thread::sleep_for(std::chrono::milliseconds{400});
+
+    ought(one.withholding());
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    (void)pressed(one, talcite::ui::Code::escape);
+
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
+
+    ought(awaited(loop, [&one] { return !one.withholding(); }));
+
+    ought(pressed(one, talcite::ui::Code::escape));
     ought(one.modals()->current() == nullptr);
 }
 
@@ -593,6 +791,8 @@ TRIAL("Tidy up: Esc while the library is looked through stops it") {
 // message says so.
 TRIAL("Tidy up: a taken place skips the item, and the message says so") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -816,6 +1016,8 @@ TRIAL("Plan: undo speaks in its own groups, and the unknown ones are things that
 TRIAL("Undo: the button after tidying up undoes the entry through the plan window, and then there is nothing to undo") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = library_at("twa-cofnij-przycisk");
@@ -877,6 +1079,8 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
 // sends it there.
 TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticked") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -941,6 +1145,8 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
 // the old video under a label.
 TRIAL("Tidy up: another version of a film in its folder asks, and joins beside the old one") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -1010,6 +1216,8 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
 TRIAL("Undo: tidying up with no effect does not offer undo") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = library_at("twa-cofnij-bez-skutku");
@@ -1045,6 +1253,8 @@ TRIAL("Undo: tidying up with no effect does not offer undo") {
 // editor.
 TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new tidying up cuts off the redos") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -1432,6 +1642,8 @@ TRIAL("History: without entries a message, outside a library nothing") {
 // entry undone in full says there is nothing to undo.
 TRIAL("Undo: a second Ctrl+Z reaches an earlier entry, and the history window undoes the one pointed at") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 

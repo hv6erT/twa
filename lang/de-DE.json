@@ -458,6 +458,14 @@
     "waiting": "+{} wartend",
     "cancel": "Abbrechen"
   },
+  "looking": {
+    "tidy": "Bibliothek {} wird durchsucht…",
+    "drop": "Einwerfen in {} wird geplant…",
+    "recognize": "Erkennen: {}…",
+    "undo": "In {} wird gesucht, was rückgängig zu machen ist…",
+    "redo": "In {} wird gesucht, was zu wiederholen ist…",
+    "busy": "Bibliothek {} wird noch durchsucht."
+  },
   "copy": {
     "title": "Kopieren",
     "file": "Datei „{}“ kopieren nach:",
@@ -1250,7 +1258,8 @@
     "remove": {
       "text": "Entfernen...",
       "key": "E"
-    }
+    },
+    "busy": "Bibliothek {} wird bereits aufgeräumt."
   },
   "card": {
     "title": "Karte",
@@ -1399,7 +1408,6 @@
     "described": "{} · erkannt aus {}",
     "clash": "Ziel belegt: {}",
     "stranger": "Nicht erkannt — bleibt, wo es ist",
-    "planning": "Bibliothek wird durchsucht...",
     "carrying": "Aufräumen...",
     "done": {
       "one": "Aufgeräumt: {} von {} Eintrag.",
@@ -1984,7 +1992,6 @@
       "other": "Eingeworfen: {} von {} Einträgen."
     },
     "room": "Zu wenig freier Platz in der Bibliothek: benötigt {}, frei {}, frei bleiben müssen {}.",
-    "planning": "Eingang wird gesichtet...",
     "ahead": "In die Bibliothek „{}“: zuerst der Plan, vorher geschieht nichts.",
     "plain": {
       "text": "Einfache Kopie",

@@ -422,17 +422,16 @@ talcite::ui::Hook escapable(talcite::ui::Modal& one) {
     });
 }
 
-// A message window opened on the modal stack: the title, the text and an OK button, in the given
-// role (an error message, as in Midnight Commander, uses `twa.error`). Like every message of twa it
-// uses the `unboxed` shape: text and buttons stand directly in the window's frame, centered, as in
-// forms, so that messages and forms look alike. The button, Enter on the button and Esc close it;
-// the closing is done by the handler, because a message does not leave the screen by itself. The
-// handler holds a weak pointer, since a strong one would make a cycle: the window holds the button
-// and the button holds the handler. The part of an error that says what happened does not go
-// through `Lang`: it is the exception's `what()`, in English, so that whoever the user shows it to
-// can read it.
-std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals, const std::string& title,
-                                                    const std::string& said, const char* role) {
+// A message window: the title, the text and an OK button, in the given role (an error message, as
+// in Midnight Commander, uses `twa.error`). Like every message of twa it uses the `unboxed` shape:
+// text and buttons stand directly in the window's frame, centered, as in forms, so that messages
+// and forms look alike. The button, Enter on the button and Esc close it; the closing is done by
+// the handler, because a message does not leave the screen by itself. The handler holds a weak
+// pointer, since a strong one would make a cycle: the window holds the button and the button holds
+// the handler. The part of an error that says what happened does not go through `Lang`: it is the
+// exception's `what()`, in English, so that whoever the user shows it to can read it. Whoever made
+// it opens it: at once (`noted`), or as a window that comes by itself (`Panels::unbidden`).
+std::shared_ptr<Hooked<talcite::ui::Message>> note(const std::string& title, const std::string& said, const char* role) {
     const Lang& told = Lang::instance();
 
     const auto one = std::make_shared<Hooked<talcite::ui::Message>>(title, said, unboxed);
@@ -448,6 +447,14 @@ std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals,
     }));
 
     one->keep(escapable(*one));
+
+    return one;
+}
+
+// A message window (`note`) opened on the modal stack at once.
+std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals, const std::string& title,
+                                                    const std::string& said, const char* role) {
+    const auto one = note(title, said, role);
 
     modals.open(one);
 
@@ -524,9 +531,18 @@ talcite::View Prompted::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     return made;
 }
 
-// An error message with the Error title and the error colors.
+// An error message with the Error title and the error colors, not yet opened.
+std::shared_ptr<Hooked<talcite::ui::Message>> failure(const std::string& said) {
+    return note(Lang::instance().get("error", "title"), said, "twa.error");
+}
+
+// An error message (`failure`) opened on the modal stack at once.
 std::shared_ptr<Hooked<talcite::ui::Message>> failed(talcite::ui::Modals& modals, const std::string& said) {
-    return noted(modals, Lang::instance().get("error", "title"), said, "twa.error");
+    const auto one = failure(said);
+
+    modals.open(one);
+
+    return one;
 }
 
 // A message button with its label and hot key from the dialog section of `Lang`, by key. It gets no

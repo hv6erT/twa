@@ -693,6 +693,8 @@ TRIAL("Plan: undo says where the thing goes back to, even with a candidate in th
 TRIAL("Tidy up: the window asks in the background, and Abort leaves the items unasked") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = library_at("twa-pytanie-przerwa");
@@ -865,6 +867,8 @@ TRIAL("Tidy up: the language, fallback and number of results come from the curre
 TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = library_at("twa-pytanie-klucz");
@@ -1014,6 +1018,8 @@ TRIAL("Tidy up: only the sources from the settings are asked, and an empty list 
 TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it had the focus on") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = library_at("twa-pytanie-fokus");
@@ -1051,6 +1057,8 @@ TRIAL("Tidy up: the window keeps its keys when the answers replace the Abort it 
 // window already past the choosing. The item is approved first, since nothing goes without it.
 TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -1103,6 +1111,8 @@ TRIAL("Tidy up: Carry out pressed twice runs the plan once") {
 // the message has nothing to say about them.
 TRIAL("Tidy up: execution fetches descriptions and posters, and the message says what was missing") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -1211,6 +1221,8 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
 TRIAL("Tidy up: Abort during descriptions carries out nothing") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = library_at("twa-l7-ekran-przerwij");
@@ -1261,6 +1273,8 @@ TRIAL("Tidy up: Abort during descriptions carries out nothing") {
 // the window.
 TRIAL("Tidy up: the run and its result stay in the plan window") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -1410,6 +1424,8 @@ public:
 // the message talks about covers that did not come, not about posters.
 TRIAL("Tidy up music: a cover by default, and the message talks about covers") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 

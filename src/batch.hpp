@@ -149,6 +149,7 @@ struct Meter {
     std::size_t many = 0;
     std::vector<Weight> sums;
     std::size_t waiting = 0;
+    std::chrono::steady_clock::time_point since;
 };
 
 class Panels::Queue {

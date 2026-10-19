@@ -458,6 +458,14 @@
     "waiting": "+{} waiting",
     "cancel": "Cancel"
   },
+  "looking": {
+    "tidy": "Looking through {}…",
+    "drop": "Planning the drop into {}…",
+    "recognize": "Looking up {}…",
+    "undo": "Looking for what to undo in {}…",
+    "redo": "Looking for what to redo in {}…",
+    "busy": "Still looking through {}."
+  },
   "copy": {
     "title": "Copy",
     "file": "Copy file \"{}\" to:",
@@ -1250,7 +1258,8 @@
     "remove": {
       "text": "Remove...",
       "key": "m"
-    }
+    },
+    "busy": "{} is being tidied up already."
   },
   "card": {
     "title": "Card",
@@ -1399,7 +1408,6 @@
     "described": "{} · recognized from {}",
     "clash": "Target taken: {}",
     "stranger": "Not recognized — stays where it is",
-    "planning": "Looking through the library...",
     "carrying": "Tidying up...",
     "done": {
       "one": "Tidied up {} of {} item.",
@@ -1984,7 +1992,6 @@
       "other": "Dropped in {} of {} items."
     },
     "room": "Not enough free space in the library: {} needed, {} free, {} must stay free.",
-    "planning": "Looking at what comes in...",
     "ahead": "Into the library “{}”: the plan comes first, nothing happens before it.",
     "plain": {
       "text": "Plain copy",

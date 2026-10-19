@@ -544,7 +544,11 @@ void Panels::Shareroom::place(const std::string& id) {
 void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path> these) {
     const Sweeping how = sweeping_of(panels_.settings_);
 
-    if (how == Sweeping::off) return panels_.open_drop(library, these, library.root, true);
+    if (how == Sweeping::off) {
+        (void)panels_.open_drop(library, these, library.root, true);
+
+        return;
+    }
 
     if (how == Sweeping::automatic) return swept_drop(std::move(library), std::move(these));
 
@@ -560,7 +564,7 @@ void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path>
         if (!kept || !kept->changed()) return false;
 
         if (kept->value() == "yes") swept_drop(library, these);
-        else panels_.open_drop(library, these, library.root, true);
+        else (void)panels_.open_drop(library, these, library.root, true);
 
         return false;
     }));
@@ -584,7 +588,7 @@ void Panels::Shareroom::swept_drop(shelf::Library library, std::vector<stdfs::pa
                          panels_.announce(got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered")
                                                                                          : std::string{});
 
-                         if (!kept.empty()) panels_.open_drop(library, kept, library.root, true);
+                         if (!kept.empty()) (void)panels_.open_drop(library, kept, library.root, true);
 
                          if (!got.infected.empty()) failed(*panels_.modals_, flagged(got.infected));
                      })

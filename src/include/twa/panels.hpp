@@ -51,6 +51,8 @@ namespace twa::ui {
 
 class ReviewDialog;
 
+struct Lookouts;
+
 enum class Look : std::uint8_t { listing, quick, info };
 
 class Panels : public Hooked<talcite::ui::Root> {
@@ -170,6 +172,16 @@ private:
 
     void cancel();
 
+    void cancel(Work which);
+
+    [[nodiscard]] bool look_out(Work which, std::filesystem::path root, std::string said);
+
+    void keep_looking(Work which, talcite::Promise<void> work);
+
+    void stop_looking(Work which);
+
+    [[nodiscard]] bool engaged(const std::filesystem::path& root) const;
+
     void hauled();
 
     void queued(const std::filesystem::path& where, bool on);
@@ -244,7 +256,7 @@ private:
 
     bool pasted(bool always);
 
-    void open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into, bool moving);
+    [[nodiscard]] bool open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into, bool moving);
 
 
     void offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these = {});
@@ -359,7 +371,8 @@ private:
     std::optional<talcite::Promise<void>> curating_;
     std::optional<talcite::Promise<void>> tidying_;
     std::optional<talcite::Promise<void>> dropping_;
-    std::weak_ptr<talcite::ui::Message> drop_note_;
+    std::optional<talcite::Promise<void>> chronicling_;
+    std::shared_ptr<Lookouts> lookouts_;
     std::optional<talcite::Promise<void>> carrying_;
     talcite::SharedPromise<void> library_writes_;
     std::array<std::optional<shelf::Library>, 2> shelves_;

@@ -461,6 +461,14 @@
     "waiting": "+{} en cola",
     "cancel": "Cancelar"
   },
+  "looking": {
+    "tidy": "Revisando la biblioteca {}…",
+    "drop": "Planeando el depósito en {}…",
+    "recognize": "Reconociendo: {}…",
+    "undo": "Buscando qué deshacer en {}…",
+    "redo": "Buscando qué rehacer en {}…",
+    "busy": "Aún se está revisando la biblioteca {}."
+  },
   "copy": {
     "title": "Copiar",
     "file": "Copiar el archivo «{}» a:",
@@ -1264,7 +1272,8 @@
     "remove": {
       "text": "Quitar...",
       "key": "Q"
-    }
+    },
+    "busy": "La biblioteca {} ya se está ordenando."
   },
   "card": {
     "title": "Ficha",
@@ -1413,7 +1422,6 @@
     "described": "{} · reconocido por {}",
     "clash": "Destino ocupado: {}",
     "stranger": "No reconocido — se queda donde está",
-    "planning": "Revisando la biblioteca...",
     "carrying": "Ordenando...",
     "done": {
       "one": "Ordenado: {} de {} elemento.",
@@ -2014,7 +2022,6 @@
       "other": "Depositados: {} de {} elementos."
     },
     "room": "No hay espacio suficiente en la biblioteca: se necesitan {}, libres {}, deben quedar libres {}.",
-    "planning": "Revisando lo que llega...",
     "ahead": "A la biblioteca «{}»: primero el plan; antes no ocurre nada.",
     "plain": {
       "text": "Copia simple",

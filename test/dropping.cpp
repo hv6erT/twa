@@ -1305,6 +1305,8 @@ TRIAL("Drop in: the history window shows the brought files") {
 TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in place") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     // Certain items going without a plan apply to Alt+U only; a drop in shows the plan even then.
     settings.set("shelf", "tidy", std::string{"certain"});
 
@@ -1439,6 +1441,8 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
     {
         twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
         settings.set("shelf", "drop", std::string{"copy"});
 
         twa::ui::Panels one{settings, coded()};
@@ -1545,6 +1549,8 @@ TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {
 
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     twa::ui::Panels one{settings, coded()};
 
     one.visit(one.left(), ground.down);
@@ -1639,6 +1645,8 @@ TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then g
 TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its details") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-zrodlo"};
@@ -1692,6 +1700,8 @@ TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its 
 // word from the person. Unticked by the person, it stays unticked.
 TRIAL("Drop in: what the sources recognize with high confidence comes ticked, and stays as the person leaves it") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 
@@ -1818,6 +1828,8 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
 // has no tag seam, so the album and tracks speak by their names.
 TRIAL("Drop in: F5 into a music library puts the album in place with track names") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 

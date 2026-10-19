@@ -63,6 +63,7 @@
 #include "usermenu.hpp"
 #include "commandline.hpp"
 #include "libraries.hpp"
+#include "looking.hpp"
 #include "mailroom.hpp"
 #include "postroom.hpp"
 #include "shareroom.hpp"
@@ -125,6 +126,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     shareroom_ = std::make_shared<Shareroom>(*this);
     postroom_ = std::make_shared<Postroom>(*this);
     queue_ = std::make_shared<Queue>(*this);
+    lookouts_ = std::make_shared<Lookouts>();
 
     // Two panels side by side: the left one in a box that wants half, the right one in a box with
     // no wish, which takes the rest; `Row` asks its children in turn about what is left. The split
@@ -165,11 +167,13 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     }));
 
     // The hint line: the panel's sentence on the left, and at the right end, while they run, the
-    // progress of file operations and of the build of a local base.
+    // progress of the build of a local base, of the lookings through a library and of file
+    // operations.
     const auto strip = std::make_shared<Strip>();
     const auto tray = std::make_shared<Tray>();
 
     tray->children().add(std::make_shared<Restocking>(restocks_));
+    tray->children().add(std::make_shared<Looking>(lookouts_));
     tray->children().add(std::make_shared<Underway>(queue_->meter()));
 
     strip->role("twa.hint");
@@ -259,9 +263,9 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         return false;
     }));
 
-    // Cancel beside the bar of the queue.
-    keep(on<CancelEvent>([this](CancelEvent&) {
-        cancel();
+    // Cancel beside the bar of the queue or of a looking.
+    keep(on<CancelEvent>([this](CancelEvent& what) {
+        cancel(what.which());
 
         return true;
     }));
@@ -469,9 +473,86 @@ void Panels::halt() {
     modals_->open(asked);
 }
 
-// Cancel beside the bar, or its key: the running job stops, and those waiting go on. Stop
-// (`halt`) is the one that empties the whole queue.
-void Panels::cancel() { queue_->cancel(); }
+// The key of Cancel: it stops the work that began last of those running, a looking or the job of
+// the queue, as Cancel beside its bar would (`cancel(Work)`). With nothing running it does nothing.
+void Panels::cancel() {
+    std::optional<Work> latest;
+    std::chrono::steady_clock::time_point since;
+
+    if (queue_->busy()) {
+        latest = Work::queue;
+        since = queue_->meter()->since;
+    }
+
+    for (const Work which : {Work::library, Work::drop})
+        if (const Lookout& one = lookouts_->of(which); one.active && (!latest || one.since > since)) {
+            latest = which;
+            since = one.since;
+        }
+
+    if (latest) cancel(*latest);
+}
+
+// Cancel beside a bar: beside that of the queue the running job stops, and those waiting go on
+// (Stop, `halt`, is the one that empties the whole queue); beside that of a looking the looking
+// ends, and no window comes of it.
+void Panels::cancel(Work which) {
+    if (which == Work::queue) {
+        queue_->cancel();
+
+        return;
+    }
+
+    stop_looking(which);
+}
+
+// Claims the looking `which` for the library at `root`, with the sentence the hint line shows
+// beside its bar (`said`). One looking of each kind runs at a time: while one runs, another one is
+// refused and the hint line says what runs and that Cancel beside the bar stops it, so nothing is
+// broken off without a word. The caller then hands the work over (`keep_looking`).
+bool Panels::look_out(Work which, std::filesystem::path root, std::string said) {
+    Lookout& one = lookouts_->of(which);
+
+    if (one.active) {
+        tell(active_ == right_ ? 1 : 0,
+             filled(Lang::instance().get("looking", "busy"), {talcite::fs::to_string(one.root.filename())}));
+
+        return false;
+    }
+
+    one.active = true;
+    one.root = std::move(root);
+    one.said = std::move(said);
+    one.since = std::chrono::steady_clock::now();
+
+    return true;
+}
+
+// Holds the work of a claimed looking, which ends in the loop's thread with what it found (a
+// window, a message), and frees the looking when it ends. A promise is never let go from its own
+// continuation; the work that ended stays until the next looking of the kind takes its place.
+void Panels::keep_looking(Work which, talcite::Promise<void> work) {
+    std::optional<talcite::Promise<void>>& slot = which == Work::drop ? dropping_ : tidying_;
+
+    slot.reset();
+
+    slot.emplace(std::move(work).then([this, which] { lookouts_->of(which).active = false; }));
+}
+
+// Cancel of a looking: its work is let go, so nothing comes of it, and the looking is free.
+void Panels::stop_looking(Work which) {
+    if (which == Work::queue) return;
+
+    (which == Work::drop ? dropping_ : tidying_).reset();
+
+    lookouts_->of(which).active = false;
+}
+
+// Whether the program's own work holds the library at `root` now: a looking through it for a plan.
+// Removing the library meanwhile would pull the ground from under it.
+bool Panels::engaged(const std::filesystem::path& root) const {
+    return lookouts_->library.active && same(lookouts_->library.root, root);
+}
 
 // Whether file operations run or wait in the queue.
 bool Panels::hauling() const { return queue_->busy(); }

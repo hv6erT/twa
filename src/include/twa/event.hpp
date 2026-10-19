@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -100,7 +101,17 @@ class SettingEvent : public talcite::ui::Event {};
 
 class PointedEvent : public talcite::ui::Event {};
 
-class CancelEvent : public talcite::ui::Event {};
+enum class Work : std::uint8_t { queue, library, drop };
+
+class CancelEvent : public talcite::ui::Event {
+public:
+    explicit CancelEvent(Work which) : which_(which) {}
+
+    [[nodiscard]] Work which() const { return which_; }
+
+private:
+    Work which_;
+};
 
 class WithdrawEvent : public talcite::ui::Event {
 public:

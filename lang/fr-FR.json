@@ -461,6 +461,14 @@
     "waiting": "+{} en attente",
     "cancel": "Annuler"
   },
+  "looking": {
+    "tidy": "Examen de la bibliothèque {}…",
+    "drop": "Préparation du dépôt dans {}…",
+    "recognize": "Reconnaissance : {}…",
+    "undo": "Recherche de ce qu'il faut annuler dans {}…",
+    "redo": "Recherche de ce qu'il faut rétablir dans {}…",
+    "busy": "La bibliothèque {} est encore en cours d'examen."
+  },
   "copy": {
     "title": "Copier",
     "file": "Copier le fichier « {} » vers :",
@@ -1264,7 +1272,8 @@
     "remove": {
       "text": "Retirer...",
       "key": "e"
-    }
+    },
+    "busy": "La bibliothèque {} est déjà en cours de rangement."
   },
   "card": {
     "title": "Fiche",
@@ -1413,7 +1422,6 @@
     "described": "{} · reconnu d'après {}",
     "clash": "Cible occupée : {}",
     "stranger": "Non reconnu — reste où il est",
-    "planning": "Examen de la bibliothèque...",
     "carrying": "Rangement...",
     "done": {
       "one": "Rangé : {} sur {} élément.",
@@ -2014,7 +2022,6 @@
       "other": "Déposés : {} sur {} éléments."
     },
     "room": "Espace libre insuffisant dans la bibliothèque : {} nécessaires, {} libres, {} doivent rester libres.",
-    "planning": "Examen de ce qui arrive...",
     "ahead": "Vers la bibliothèque « {} » : d’abord le plan, rien ne se passe avant.",
     "plain": {
       "text": "Copie simple",

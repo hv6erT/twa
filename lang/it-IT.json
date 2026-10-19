@@ -461,6 +461,14 @@
     "waiting": "+{} in coda",
     "cancel": "Annulla"
   },
+  "looking": {
+    "tidy": "Esame della biblioteca {}…",
+    "drop": "Preparazione dell'inserimento in {}…",
+    "recognize": "Identificazione: {}…",
+    "undo": "Ricerca di cosa annullare in {}…",
+    "redo": "Ricerca di cosa ripristinare in {}…",
+    "busy": "La biblioteca {} è ancora in esame."
+  },
   "copy": {
     "title": "Copia",
     "file": "Copia il file «{}» in:",
@@ -1264,7 +1272,8 @@
     "remove": {
       "text": "Rimuovi...",
       "key": "i"
-    }
+    },
+    "busy": "La biblioteca {} è già in riordino."
   },
   "card": {
     "title": "Scheda",
@@ -1413,7 +1422,6 @@
     "described": "{} · riconosciuto da {}",
     "clash": "Destinazione occupata: {}",
     "stranger": "Non riconosciuto — resta dov'è",
-    "planning": "Esame della biblioteca...",
     "carrying": "Riordino in corso...",
     "done": {
       "one": "Riordinato: {} di {} elemento.",
@@ -2014,7 +2022,6 @@
       "other": "Inseriti: {} di {} elementi."
     },
     "room": "Spazio libero insufficiente nella libreria: servono {}, liberi {}, devono restare liberi {}.",
-    "planning": "Esame di ciò che arriva...",
     "ahead": "Nella libreria «{}»: prima il piano, prima di esso non accade nulla.",
     "plain": {
       "text": "Copia semplice",

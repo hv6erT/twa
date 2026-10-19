@@ -1301,6 +1301,8 @@ void recognize_picked(twa::ui::Panels& one) {
 TRIAL("Recognize as: the item under the cursor follows what was entered, alone in its plan") {
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     talcite::Loop loop;
 
     const stdfs::path where = nooked("twa-rozpoznaj-jako");
@@ -1403,6 +1405,8 @@ TRIAL("Recognize as: the item under the cursor follows what was entered, alone i
 // says how to recognize it, by the names of the menu.
 TRIAL("Recognize as: an album with its artist, several or no items, outside a library, and the card's hint") {
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     talcite::Loop loop;
 

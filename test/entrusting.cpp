@@ -283,6 +283,8 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
 
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     settings.set("shelf", "tidy", std::string{"certain"});
 
     const stdfs::path root = shelved("twa-pewne-pytanie");
@@ -345,6 +347,8 @@ TRIAL("Certain items alone: a library founded by Alt+T takes the mode from the o
 
     twa::Settings settings;
 
+    settings.set("panel", "guard", 0);
+
     settings.set("shelf", "tidy", std::string{"certain"});
 
     const stdfs::path root = nooked("twa-pewne-nowa");
@@ -381,6 +385,8 @@ TRIAL("Certain items alone: Don't ask again saves the consent, then no question,
     talcite::Loop loop;
 
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     settings.set("shelf", "tidy", std::string{"certain"});
 
@@ -427,6 +433,8 @@ TRIAL("Certain items alone: Show the plan in the question gives the plan window,
     talcite::Loop loop;
 
     twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
 
     settings.set("shelf", "tidy", std::string{"certain"});
 
@@ -588,8 +596,10 @@ TRIAL("Certain items alone: Abort leaves neither the sentence about the rest nor
     (void)one.render({{0, 0}, {140, 30}});
 
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return button(*one.modals()->current(), "Abort") != nullptr &&
-                                        anywhere(one.render({{0, 0}, {140, 30}}), "Tidying up"); }));
+    ought(awaited(loop, [&one] {
+        return one.modals()->current() != nullptr && button(*one.modals()->current(), "Abort") != nullptr &&
+               anywhere(one.render({{0, 0}, {140, 30}}), "Tidying up");
+    }));
     ought(pressed(one, U'A'));
     ought(told(loop, one, "Stopped after"));
 

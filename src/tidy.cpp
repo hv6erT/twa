@@ -36,6 +36,7 @@
 #include "approvals.hpp"
 #include "dialogs.hpp"
 #include "libraries.hpp"
+#include "looking.hpp"
 #include "menus.hpp"
 #include "planrows.hpp"
 #include "searches.hpp"
@@ -216,36 +217,6 @@ talcite::Promise<void> walked(const std::shared_ptr<Walk>& walk) {
     });
 }
 
-// A window for the time a library is being looked through: with a few thousand items the plan
-// takes seconds, and Cancel stops it (`stop`) instead of waiting for a result nobody wants any more.
-// Esc stops it as Cancel does: a window that only hid would leave the plan running, and its next
-// window would come up later by itself.
-template <typename Stop>
-std::shared_ptr<Hooked<talcite::ui::Message>> waiting_on(const std::string& title, const std::string& text, Stop stop) {
-    const auto made = std::make_shared<Hooked<talcite::ui::Message>>(title, text, unboxed);
-    const std::weak_ptr<talcite::ui::Message> weak = made;
-
-    made->keep(buttoned(*made, "cancel")->on<talcite::ui::PickEvent>([stop, weak](talcite::ui::PickEvent&) {
-        stop();
-
-        if (const auto kept = weak.lock()) kept->close();
-
-        return true;
-    }));
-
-    made->keep(made->on<talcite::ui::KeyEvent>([stop, weak](talcite::ui::KeyEvent& what) {
-        if (what.key().code() != talcite::ui::Code::escape) return false;
-
-        stop();
-
-        if (const auto kept = weak.lock()) kept->close();
-
-        return true;
-    }));
-
-    return made;
-}
-
 // The item of a library's plan that an entry of a panel stands for (`relative` to the root): the
 // item one of whose places is the entry or holds it (a film folder holds its video; another version
 // of a loose film, a season pack and a loose episode are places of their film or series, as the lens
@@ -391,48 +362,47 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
     return made;
 }
 
-// Tidy up for the active panel.
+// Tidy up for the active panel: for its library from the root, when the panel knows it already,
+// so the hint line names the library, not the folder the panel stands in.
 void Panels::open_tidy() {
     // On "This computer" there is no library under the panel, and an empty path would look for one
     // from the program's current directory.
     if (active_->computer()) return;
 
-    open_tidy(active_->where());
+    const std::filesystem::path root = library_root();
+
+    open_tidy(root.empty() ? active_->where() : root);
 }
 
-// Tidy up for a folder: finds the library, plans on the pool behind a waiting window with the
-// approvals the ledger keeps (`with_approvals`), and opens the plan window, which asks the sources
-// itself. A folder that is no library yet is looked at first: one that holds films or music gets
-// the New library window, and after Create the tidying up starts in the new library (`founding`),
-// so a library never comes into being without the person creating it; anything else gets a message.
+// Tidy up for a folder: finds the library and plans on the pool with the approvals the ledger keeps
+// (`with_approvals`), in the background: the panels stay free, the hint line shows the looking with
+// Cancel beside its bar, and the plan window comes by itself once the plan is ready, asking the
+// sources itself. A folder that is no library yet is looked at first: one that holds films or music
+// gets the New library window, and after Create the tidying up starts in the new library
+// (`founding`), so a library never comes into being without the person creating it; anything else
+// gets a message.
 void Panels::open_tidy(std::filesystem::path where) {
     const Lang& said = Lang::instance();
     const codecs::Readers readers = readers_;
     const codecs::Xml xml = readers_.xml;
     const codecs::Json json = codecs::json();
 
-    const std::string title = filled(said.get("plan", "title"), {talcite::fs::to_string(where.filename())});
+    const std::string name = talcite::fs::to_string(where.filename());
+    const std::string title = filled(said.get("plan", "title"), {name});
 
-    tidying_.reset();
+    if (!look_out(Work::library, where, filled(said.get("looking", "tidy"), {name}))) return;
 
-    const std::shared_ptr<talcite::ui::Message> waiting = waiting_on(title, said.get("plan", "planning"), [this] { tidying_.reset(); });
-    const std::weak_ptr<talcite::ui::Message> weak = waiting;
-
-    modals_->open(waiting);
-
-    const auto shut = [weak] {
-        if (const auto kept = weak.lock()) kept->close();
-    };
-
-    tidying_.emplace(
+    keep_looking(
+        Work::library,
         shelf::found(where, json)
             .here()
-            .then([this, where, xml, json, readers, shut, title](std::optional<shelf::Library> on) -> talcite::Promise<void> {
+            .then([this, where, xml, json, readers, title](std::optional<shelf::Library> on) -> talcite::Promise<void> {
                 if (on.has_value()) {
-                    if (!shelf::tidies(on->realm)) {
-                        shut();
+                    // The library is known now from its root, wherever in it the folder lay.
+                    lookouts_->library.root = on->root;
 
-                        (void)noted(*modals_, title, Lang::instance().get("plan", "films"), nullptr);
+                    if (!shelf::tidies(on->realm)) {
+                        unbidden(note(title, Lang::instance().get("plan", "films"), nullptr));
 
                         return talcite::ready();
                     }
@@ -440,23 +410,17 @@ void Panels::open_tidy(std::filesystem::path where) {
                     return shelf::planned(*on, readers)
                         .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
                         .here()
-                        .then([this, shut](shelf::Plan made) {
-                            shut();
-
-                            decided(std::move(made), {}, {});
-                        });
+                        .then([this](shelf::Plan made) { decided(std::move(made), {}, {}); });
                 }
 
                 return talcite::fs::list(where)
                     .then([where, xml](std::vector<talcite::fs::Entry>) { return shelf::inspected(where, xml); })
                     .here()
-                    .then([this, where, shut, title](shelf::Inspection guess) {
-                        shut();
-
+                    .then([this, where, title](shelf::Inspection guess) {
                         remember(where, guess);
 
                         if (!guess.realm || !shelf::tidies(*guess.realm)) {
-                            (void)noted(*modals_, title, Lang::instance().get("plan", "films"), nullptr);
+                            unbidden(note(title, Lang::instance().get("plan", "films"), nullptr));
 
                             return;
                         }
@@ -464,18 +428,15 @@ void Panels::open_tidy(std::filesystem::path where) {
                         founding(where, std::move(guess), true);
                     });
             })
-            .recover([this, shut](const std::exception& why) {
-                shut();
-
-                failed(*modals_, why.what());
-            }));
+            .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }
 
 // Recognize as... for the entry under the cursor of the active panel: the library is planned on
-// the pool behind a waiting window, from the matching memory and without the network, as the lens
-// plans it (`shelf::reckoned`), and the item the entry stands for (`spotted`) gets a small window
-// (`IdentityDialog`) that names the item and asks what it is, filled with what it is known as
-// (`known_as`); after OK the plan of that one item follows what was entered (`recognized`). It
+// the pool in the background, with the looking in the hint line, from the matching memory and
+// without the network, as the lens plans it (`shelf::reckoned`), and the item the entry stands for
+// (`spotted`) gets a small window by itself (`IdentityDialog`) that names the item and asks what it
+// is, filled with what it is known as (`known_as`); after OK the plan of that one item follows what
+// was entered (`recognized`). It
 // works on an entry of a film or music library; `..` and This computer have no item to recognize.
 // A path where the plan has no item, or several, gets a message; so does an identical copy of
 // another film, which has nothing to be recognized as, only the trash that tidying up offers.
@@ -501,28 +462,18 @@ void Panels::open_recognize() {
     const std::string name = talcite::fs::to_string(held->where.filename());
     const std::filesystem::path relative = held->where.lexically_relative(library.root);
 
-    tidying_.reset();
+    if (!look_out(Work::library, library.root, filled(said.get("looking", "recognize"), {name}))) return;
 
-    const std::shared_ptr<talcite::ui::Message> waiting = waiting_on(title, said.get("plan", "planning"), [this] { tidying_.reset(); });
-    const std::weak_ptr<talcite::ui::Message> weak = waiting;
-
-    modals_->open(waiting);
-
-    const auto shut = [weak] {
-        if (const auto kept = weak.lock()) kept->close();
-    };
-
-    tidying_.emplace(
+    keep_looking(
+        Work::library,
         shelf::reckoned(library, readers_, searched(settings_, sources_, library.realm), codecs::json())
             .here()
-            .then([this, shut, title, name, relative](shelf::Plan made) {
-                shut();
-
+            .then([this, title, name, relative](shelf::Plan made) {
                 const Lang& said = Lang::instance();
                 const Spotted found = spotted(made, relative);
 
                 if (!found.item) {
-                    (void)noted(*modals_, title, filled(said.get("identity", found.several ? "several" : "nothing"), {name}), nullptr);
+                    unbidden(note(title, filled(said.get("identity", found.several ? "several" : "nothing"), {name}), nullptr));
 
                     return;
                 }
@@ -530,9 +481,9 @@ void Panels::open_recognize() {
                 shelf::Placement one = std::move(made.placements[*found.item]);
 
                 if (one.twin) {
-                    (void)noted(*modals_, title,
-                                filled(said.get("identity", "twin"), {talcite::fs::to_string(one.from), talcite::fs::to_string(*one.twin)}),
-                                nullptr);
+                    unbidden(note(title,
+                                  filled(said.get("identity", "twin"), {talcite::fs::to_string(one.from), talcite::fs::to_string(*one.twin)}),
+                                  nullptr));
 
                     return;
                 }
@@ -553,13 +504,9 @@ void Panels::open_recognize() {
                     return false;
                 }));
 
-                modals_->open(asked);
+                unbidden(asked);
             })
-            .recover([this, shut](const std::exception& why) {
-                shut();
-
-                failed(*modals_, why.what());
-            }));
+            .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }
 
 // The plan of one item (`plan`, which holds only it), following what was entered for it: a
@@ -570,9 +517,15 @@ void Panels::open_recognize() {
 // here, since the plan without the network knows only the prints kept already. The plan window then
 // shows the item decided, and Carry out takes it there and keeps the approval. What the other items
 // of the library would do is not in this plan, so it does not warn of an item that a later tidying
-// up would send to the same place; that one then finds the place taken.
+// up would send to the same place; that one then finds the place taken. The computing is a looking
+// of the library, as the one that found the item was.
 void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
     if (plan.placements.size() != 1) return;
+
+    const std::filesystem::path root = plan.library.root;
+    const std::string name = talcite::fs::to_string(plan.placements.front().from.filename());
+
+    if (!look_out(Work::library, root, filled(Lang::instance().get("looking", "recognize"), {name}))) return;
 
     shelf::Search search = searched(settings_, sources_, plan.library.realm);
 
@@ -583,38 +536,39 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
         std::vector<shelf::Change> changes;
     };
 
-    tidying_.reset();
+    // The candidate by hand joins the item's own on the pool, which reads the print of its file.
+    talcite::Promise<Asked> asked = talcite::run(talcite::io(), [plan = std::move(plan), by_hand = shelf::handmade(std::move(identity))]() mutable {
+        shelf::Placement& item = plan.placements.front();
 
-    tidying_.emplace(talcite::run(talcite::io(),
-                                  [plan = std::move(plan), by_hand = shelf::handmade(std::move(identity))]() mutable {
-                                      shelf::Placement& item = plan.placements.front();
+        if (const std::optional<std::filesystem::path> file = shelf::principal(plan.library.root, item.from))
+            item.print = shelf::printed(*file);
 
-                                      if (const std::optional<std::filesystem::path> file = shelf::principal(plan.library.root, item.from))
-                                          item.print = shelf::printed(*file);
+        shelf::Change made;
+        made.candidates = item.candidates;
+        made.confirmed = true;
+        made.approval = shelf::approval_of(by_hand);
 
-                                      shelf::Change made;
-                                      made.candidates = item.candidates;
-                                      made.confirmed = true;
-                                      made.approval = shelf::approval_of(by_hand);
+        const std::string key = by_hand.source + ":" + by_hand.id;
 
-                                      const std::string key = by_hand.source + ":" + by_hand.id;
+        const auto same = std::find_if(made.candidates.begin(), made.candidates.end(), [&key](const shelf::Ranked& each) {
+            return each.candidate.source + ":" + each.candidate.id == key;
+        });
 
-                                      const auto same = std::find_if(made.candidates.begin(), made.candidates.end(), [&key](const shelf::Ranked& each) {
-                                          return each.candidate.source + ":" + each.candidate.id == key;
-                                      });
+        made.chosen = static_cast<std::size_t>(same - made.candidates.begin());
 
-                                      made.chosen = static_cast<std::size_t>(same - made.candidates.begin());
+        if (same == made.candidates.end()) made.candidates.push_back(shelf::Ranked{by_hand, 1.0, 1.0});
 
-                                      if (same == made.candidates.end()) made.candidates.push_back(shelf::Ranked{by_hand, 1.0, 1.0});
+        return Asked{std::move(plan), {std::move(made)}};
+    });
 
-                                      return Asked{std::move(plan), {std::move(made)}};
-                                  })
-                         .then([search, json = codecs::json()](Asked got) {
-                             return shelf::drawn(std::move(got.plan), std::move(got.changes), search, json);
-                         })
-                         .here()
-                         .then([this](shelf::Plan chosen) { offered(std::move(chosen), {}); })
-                         .recover([this](const std::exception& why) { failed(*modals_, why.what()); }));
+    keep_looking(Work::library,
+                 std::move(asked)
+                     .then([search, json = codecs::json()](Asked got) {
+                         return shelf::drawn(std::move(got.plan), std::move(got.changes), search, json);
+                     })
+                     .here()
+                     .then([this](shelf::Plan chosen) { offered(std::move(chosen), {}); })
+                     .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }
 
 // F5 and F6 into a library. When the `shelf.drop` setting says "put in place", the target is a
@@ -653,7 +607,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
                      return;
                  }
 
-                 open_drop(*on, these, to, moving);
+                 (void)open_drop(*on, these, to, moving);
              })
              .recover([this, these, to, action, from](const std::exception&) {
                  Batch::start(*this, action, these, to, from);
@@ -661,43 +615,28 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
          {});
 }
 
-// The drop-in plan on the pool, with a window for the time it looks through, the approvals the
-// library keeps for what comes in (`with_approvals`), and the plan window, which asks the sources
-// itself. The plan window has an extra Plain copy button (`offered`): a way out to the ordinary
-// queue at any trouble.
-void Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into,
+// The drop-in plan on the pool, in the background as a looking of its own kind, with the approvals
+// the library keeps for what comes in (`with_approvals`), and the plan window, which comes by
+// itself and asks the sources itself. The plan window has an extra Plain copy button (`offered`): a
+// way out to the ordinary queue at any trouble. While another drop-in is being planned this one is
+// refused, and the hint line says so; whoever asked learns it from the answer (false) and keeps
+// what it held.
+bool Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into,
                        bool moving) {
     const Lang& said = Lang::instance();
 
-    const std::string title = filled(said.get("drop", "title"), {talcite::fs::to_string(on.root.filename())});
+    const std::string name = talcite::fs::to_string(on.root.filename());
+    const std::string title = filled(said.get("drop", "title"), {name});
 
-    // A new drop-in replaces the one still being planned, its window too: a cancelled one does not
-    // close it by itself (cancelling can also mean the end of the screen), and its Cancel would
-    // break off the new one.
-    if (const auto old = drop_note_.lock()) old->close();
+    if (!look_out(Work::drop, on.root, filled(said.get("looking", "drop"), {name}))) return false;
 
-    dropping_.reset();
+    keep_looking(Work::drop, shelf::dropped(on, these, into, moving, readers_)
+                                 .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                                 .here()
+                                 .then([this, title, these](shelf::Plan made) { decided(std::move(made), title, these); })
+                                 .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 
-    const std::shared_ptr<talcite::ui::Message> waiting = waiting_on(title, said.get("drop", "planning"), [this] { dropping_.reset(); });
-    const std::weak_ptr<talcite::ui::Message> weak = waiting;
-
-    drop_note_ = waiting;
-
-    modals_->open(waiting);
-
-    dropping_.emplace(shelf::dropped(on, these, into, moving, readers_)
-                          .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
-                          .here()
-                          .then([this, weak, title, these](shelf::Plan made) {
-                              if (const auto kept = weak.lock()) kept->close();
-
-                              decided(std::move(made), title, these);
-                          })
-                          .recover([this, weak](const std::exception& why) {
-                              if (const auto kept = weak.lock()) kept->close();
-
-                              failed(*modals_, why.what());
-                          }));
+    return true;
 }
 
 // Runs the chosen plan, in the plan window that chose it (`host`) when there is one. A drop-in first
@@ -1034,13 +973,15 @@ void Panels::furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> 
     }));
 }
 
-// The plan window for a ready plan, with its buttons, on the screen.
+// The plan window for a ready plan, with its buttons, on the screen. It always comes by itself, at
+// the end of a looking in the background, so it opens as such a window does (`unbidden`): for a
+// moment it takes no key, and an Enter meant for the command line approves nothing.
 void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
     const auto dialog = windowed(std::move(plan), std::move(title));
 
     furnished(*dialog, std::move(these));
 
-    modals_->open(dialog);
+    unbidden(dialog);
 }
 
 // Certain ones by themselves. Tidying up with `certain` (from the library, or without its own
@@ -1050,7 +991,8 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
 // carried out: only what was approved before. The first time on a library there is a question
 // (`Unshown`); "Don't ask again for this library" goes to library.json as `trusted`, by the same
 // road as a write from the library window, and the run waits for the write. Drop-ins, undos and
-// plans without certain items get the plan window.
+// plans without certain items get the plan window. The question comes by itself, as the plan window
+// does (`unbidden`).
 void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
     const shelf::Tidy way = way_of(settings_, plan.library);
 
@@ -1108,18 +1050,20 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
         return false;
     }));
 
-    modals_->open(asked);
+    unbidden(asked);
 }
 
-// Show after tidying up without the plan: the plan window with what is left, planned again with
-// the approvals the ledger keeps now; the window asks the sources itself, and the match memory
-// answers what it already knows without the network.
+// Show after tidying up without the plan: the plan window with what is left, planned again in the
+// background with the approvals the ledger keeps now; the window asks the sources itself, and the
+// match memory answers what it already knows without the network.
 void Panels::remainder(std::filesystem::path root) {
     const codecs::Json json = codecs::json();
 
-    tidying_.reset();
+    if (!look_out(Work::library, root, filled(Lang::instance().get("looking", "tidy"), {talcite::fs::to_string(root.filename())})))
+        return;
 
-    tidying_.emplace(
+    keep_looking(
+        Work::library,
         shelf::found(root, json)
             .then([readers = readers_, json](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
                 if (!on.has_value()) return talcite::ready(std::optional<shelf::Plan>{});
@@ -1132,9 +1076,7 @@ void Panels::remainder(std::filesystem::path root) {
             .then([this](std::optional<shelf::Plan> made) {
                 if (made.has_value()) offered(std::move(*made), {});
             })
-            .recover([this](const std::exception& why) {
-                failed(*modals_, why.what());
-            }));
+            .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }
 
 // Ctrl+Z: undoes the latest action in the library under the active panel.
@@ -1146,16 +1088,22 @@ void Panels::redo_library() { retraced(true); }
 // Ctrl+Z and Ctrl+Y: the library under the active panel, its entries, and the first candidate whose
 // plan has something to show (`candidates`, `hunted`). The plan window always comes, with a title
 // saying which entry and from when, because Ctrl+Z out of habit can hit a tidying up from a week
-// ago. Outside a library the key does nothing; in a library with nothing to undo, a message.
+// ago. Outside a library the key does nothing; in a library with nothing to undo, a message. The
+// looking for the entry runs in the background, as a looking of the library.
 void Panels::retraced(bool again) {
     if (active_->computer()) return;
 
     const std::filesystem::path where = active_->where();
+    const std::filesystem::path known = library_root();
+    const std::filesystem::path root = known.empty() ? where : known;
     const codecs::Json json = codecs::json();
 
-    tidying_.reset();
+    if (!look_out(Work::library, root,
+                  filled(Lang::instance().get("looking", again ? "redo" : "undo"), {talcite::fs::to_string(root.filename())})))
+        return;
 
-    tidying_.emplace(
+    keep_looking(
+        Work::library,
         shelf::found(where, json)
             .then([json, again](std::optional<shelf::Library> on) -> talcite::Promise<Sought> {
                 if (!on.has_value()) return talcite::ready(Sought{});
@@ -1175,15 +1123,15 @@ void Panels::retraced(bool again) {
                 if (!got.library) return;
 
                 if (got.running) {
-                    (void)noted(*modals_, said.get("librarymenu", again ? "redo" : "undo", "text"),
-                                filled(said.get("history", "running"), {std::to_string(got.entry.number)}), nullptr);
+                    unbidden(note(said.get("librarymenu", again ? "redo" : "undo", "text"),
+                                  filled(said.get("history", "running"), {std::to_string(got.entry.number)}), nullptr));
 
                     return;
                 }
 
                 if (!got.plan.has_value()) {
-                    (void)noted(*modals_, said.get("librarymenu", again ? "redo" : "undo", "text"),
-                                said.get(again ? "redo" : "undo", "none"), nullptr);
+                    unbidden(note(said.get("librarymenu", again ? "redo" : "undo", "text"), said.get(again ? "redo" : "undo", "none"),
+                                  nullptr));
 
                     return;
                 }
@@ -1193,19 +1141,20 @@ void Panels::retraced(bool again) {
                 offered(std::move(*got.plan), filled(said.get(branch(cause), "title"),
                                                      {std::to_string(got.entry.number), told(got.entry)}));
             })
-            .recover([this](const std::exception& why) {
-                failed(*modals_, why.what());
-            }));
+            .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }
 
 // Undoes one chosen entry, from the message after tidying up and from the history window. An undo
-// entry is reversed by a redo.
+// entry is reversed by a redo. The looking for its reversal runs in the background, as a looking of
+// the library.
 void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
 
-    tidying_.reset();
+    if (!look_out(Work::library, root, filled(Lang::instance().get("looking", "undo"), {talcite::fs::to_string(root.filename())})))
+        return;
 
-    tidying_.emplace(
+    keep_looking(
+        Work::library,
         shelf::History{root, json}
             .entries()
             .then([root, json, number](std::vector<shelf::Entry> list) -> talcite::Promise<Sought> {
@@ -1226,10 +1175,10 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
                 if (!got.plan.has_value()) {
                     const bool again = got.entry.cause == shelf::Cause::undo;
 
-                    (void)noted(*modals_, said.get("librarymenu", again ? "redo" : "undo", "text"),
-                                got.running ? filled(said.get("history", "running"), {std::to_string(got.entry.number)})
-                                            : said.get(again ? "redo" : "undo", "none"),
-                                nullptr);
+                    unbidden(note(said.get("librarymenu", again ? "redo" : "undo", "text"),
+                                  got.running ? filled(said.get("history", "running"), {std::to_string(got.entry.number)})
+                                              : said.get(again ? "redo" : "undo", "none"),
+                                  nullptr));
 
                     return;
                 }
@@ -1239,22 +1188,21 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
                 offered(std::move(*got.plan), filled(said.get(branch(cause), "title"),
                                                      {std::to_string(got.entry.number), told(got.entry)}));
             })
-            .recover([this](const std::exception& why) {
-                failed(*modals_, why.what());
-            }));
+            .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }
 
 // The history window of the library under the active panel; a choice from it goes to undoing an
-// entry or to going back to it.
+// entry or to going back to it. Reading the history has a promise of its own (`chronicling_`), so
+// opening the window breaks off no looking through the library.
 void Panels::open_history() {
     if (active_->computer()) return;
 
     const std::filesystem::path where = active_->where();
     const codecs::Json json = codecs::json();
 
-    tidying_.reset();
+    chronicling_.reset();
 
-    tidying_.emplace(
+    chronicling_.emplace(
         shelf::found(where, json)
             .then([json](std::optional<shelf::Library> on) -> talcite::Promise<Chronicled> {
                 if (!on.has_value()) return talcite::ready(Chronicled{});
@@ -1305,13 +1253,14 @@ void Panels::open_history() {
 // undos included (undoing an undo is a redo), since only that gives exactly the state after the
 // chosen one. Changes from outside twa are skipped, because they have no reversal. Asks once, shows
 // a progress bar and the number of the entry being undone; a plan with a clash stops the chain
-// before running, and the message says where it stopped.
+// before running, and the message says where it stopped. The entries are read as the history window
+// reads them (`chronicling_`).
 void Panels::return_to(std::filesystem::path root, std::uint64_t number) {
     const codecs::Json json = codecs::json();
 
-    tidying_.reset();
+    chronicling_.reset();
 
-    tidying_.emplace(
+    chronicling_.emplace(
         shelf::History{root, json}
             .entries()
             .here()

@@ -296,9 +296,9 @@ void Panels::Mailroom::ask_drop(mail::Survey survey) {
         const mail::Side to = one.box.kind == mail::Kind::sending ? mail::Side::there : mail::Side::here;
         const std::filesystem::path into = to == mail::Side::here ? one.box.here : one.box.there;
 
-        dropping_ = one;
-
-        panels_.open_drop(*one.library, these, into, one.box.moving);
+        // A drop-in already being planned refuses this one, and the hint line says so; the box
+        // keeps its differences for the next look.
+        if (panels_.open_drop(*one.library, these, into, one.box.moving)) dropping_ = one;
 
         finished();
 

@@ -461,6 +461,14 @@
     "waiting": "+{} ve frontě",
     "cancel": "Zrušit"
   },
+  "looking": {
+    "tidy": "Procházení knihovny {}…",
+    "drop": "Plánování vložení do knihovny {}…",
+    "recognize": "Rozpoznávání: {}…",
+    "undo": "Hledání toho, co vrátit v knihovně {}…",
+    "redo": "Hledání toho, co zopakovat v knihovně {}…",
+    "busy": "Knihovna {} se ještě prochází."
+  },
   "copy": {
     "title": "Kopírování",
     "file": "Kopírovat soubor „{}“ do:",
@@ -1264,7 +1272,8 @@
     "remove": {
       "text": "Odebrat...",
       "key": "d"
-    }
+    },
+    "busy": "Knihovna {} se už uspořádává."
   },
   "card": {
     "title": "Karta",
@@ -1413,7 +1422,6 @@
     "described": "{} · rozpoznáno z {}",
     "clash": "Cíl obsazen: {}",
     "stranger": "Nerozpoznáno — zůstává na místě",
-    "planning": "Procházení knihovny...",
     "carrying": "Uspořádávání...",
     "done": {
       "one": "Uspořádáno {} z {} položky.",
@@ -2014,7 +2022,6 @@
       "other": "Vloženo {} z {} položek."
     },
     "room": "V knihovně není dost místa: potřeba {}, volno {}, volných musí zůstat {}.",
-    "planning": "Prohlížení příchozího...",
     "ahead": "Do knihovny „{}“: nejdřív plán, před ním se nic nestane.",
     "plain": {
       "text": "Prosté kopírování",

@@ -458,6 +458,14 @@
     "waiting": "+{} wachtend",
     "cancel": "Annuleren"
   },
+  "looking": {
+    "tidy": "Bibliotheek {} doorzoeken…",
+    "drop": "Toevoegen aan {} plannen…",
+    "recognize": "Herkennen: {}…",
+    "undo": "Zoeken wat ongedaan te maken in {}…",
+    "redo": "Zoeken wat opnieuw te doen in {}…",
+    "busy": "Bibliotheek {} wordt nog doorzocht."
+  },
   "copy": {
     "title": "Kopiëren",
     "file": "Bestand “{}” kopiëren naar:",
@@ -1250,7 +1258,8 @@
     "remove": {
       "text": "Verwijderen...",
       "key": "V"
-    }
+    },
+    "busy": "Bibliotheek {} wordt al opgeruimd."
   },
   "card": {
     "title": "Kaart",
@@ -1399,7 +1408,6 @@
     "described": "{} · herkend aan {}",
     "clash": "Doel bezet: {}",
     "stranger": "Niet herkend — blijft waar het is",
-    "planning": "De bibliotheek doorzoeken...",
     "carrying": "Opruimen...",
     "done": {
       "one": "{} van {} item opgeruimd.",
@@ -1984,7 +1992,6 @@
       "other": "{} van {} items toegevoegd."
     },
     "room": "Te weinig vrije ruimte in de bibliotheek: nodig {}, vrij {}, vrij moet blijven {}.",
-    "planning": "Bekijken wat er binnenkomt...",
     "ahead": "Naar de bibliotheek ‘{}’: eerst het plan, daarvoor gebeurt er niets.",
     "plain": {
       "text": "Gewone kopie",
