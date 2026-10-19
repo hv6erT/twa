@@ -13,7 +13,8 @@
 // the key bar and the menus show it: "Copy · F5". A switch says how it left things
 // (tips.<screen>.<action>.on and .off: "Hidden files: shown · Alt+."), since its name alone does
 // not tell on from off; an action without a key says only what was done. Each screen puts the tip
-// where it speaks: the panels in the hint line, the editor and the viewer in the status line.
+// where it speaks: the panels in the hint line, the editor and the viewer in the status line, for
+// the same while on every screen (`tip_lasting`, five seconds).
 namespace twa::ui {
 
 // Whether the tips are wanted (`appearance.tips`); a screen without settings shows them, as the

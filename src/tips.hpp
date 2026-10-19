@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -7,6 +8,8 @@
 #include "twa/store.hpp"
 
 namespace twa::ui {
+
+inline constexpr std::chrono::seconds tip_lasting{5};
 
 [[nodiscard]] bool tipping(const Store* settings);
 

@@ -1,7 +1,6 @@
 #include "twa/slate.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -12,6 +11,7 @@
 #include "talcite/shape.hpp"
 #include "twa/layout.hpp"
 #include "twa/sizes.hpp"
+#include "tips.hpp"
 
 namespace twa::ui {
 
@@ -211,7 +211,7 @@ void Slate::tip(std::string text) {
 
     tip_ = std::move(text);
 
-    tipping_ = top->schedule().after(std::chrono::seconds{4}, [this] { tip_.reset(); });
+    tipping_ = top->schedule().after(tip_lasting, [this] { tip_.reset(); });
 }
 
 // Takes all the room it is given. The default `Node::wants` asks the first child, but the slate has

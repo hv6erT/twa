@@ -69,6 +69,7 @@
 #include "shareroom.hpp"
 #include "stocks.hpp"
 #include "subshell.hpp"
+#include "tips.hpp"
 
 namespace twa::ui {
 
@@ -2116,7 +2117,7 @@ void Panels::shown(const std::string& text) {
 void Panels::tip(std::string text) {
     tip_ = std::move(text);
 
-    tipping_ = schedule().after(std::chrono::seconds{4}, [this] {
+    tipping_ = schedule().after(tip_lasting, [this] {
         tip_.reset();
 
         relined();
