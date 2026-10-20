@@ -53,6 +53,56 @@ std::exception_ptr aborted() { return std::make_exception_ptr(talcite::Rejected{
 // Whether two paths name the same place once normalized.
 bool alike(const stdfs::path& one, const stdfs::path& two) { return one.lexically_normal() == two.lexically_normal(); }
 
+// The bytes that bringing a file in copies: its size for a copy, or for a move from another volume,
+// which talcite carries out as a copy; nothing for a move within the library's volume (`target`),
+// which is a rename, or when the size cannot be read. `volumes` keeps the volume of every folder
+// asked about, so a folder of many files is asked once. Reads the disk, so it runs on the pool.
+std::uintmax_t copied(const Brought& one, const stdfs::path& target, std::map<stdfs::path, stdfs::path>& volumes) {
+    std::error_code why;
+
+    const std::uintmax_t size = stdfs::is_regular_file(one.origin, why) ? stdfs::file_size(one.origin, why) : 0;
+
+    if (why || size == 0) return 0;
+
+    if (one.moved) {
+        const stdfs::path folder = one.origin.parent_path();
+
+        auto found = volumes.find(folder);
+
+        if (found == volumes.end()) found = volumes.emplace(folder, talcite::fs::mounted(folder).get()).first;
+
+        if (found->second == target) return 0;
+    }
+
+    return size;
+}
+
+// The weights of the steps of the placements carried out (`chosen`), in their order, on the pool: a
+// file brought in weighs the bytes it copies (`copied`) and a step; every other step (a folder
+// made, a rename within the library, an NFO written, a file to the trash) one step, since it takes
+// no time worth showing.
+std::vector<std::vector<Tally::Weight>> weights_of(const Plan& plan, const std::vector<std::size_t>& chosen) {
+    const stdfs::path target = talcite::fs::mounted(plan.library.root).get();
+
+    std::map<stdfs::path, stdfs::path> volumes;
+    std::vector<std::vector<Tally::Weight>> made;
+
+    for (const std::size_t at : chosen) {
+        std::vector<Tally::Weight>& mine = made.emplace_back();
+
+        for (const Step& step : plan.placements[at].steps) {
+            const auto* brought = std::get_if<Brought>(&step);
+
+            mine.push_back(Tally::Weight{brought != nullptr ? copied(*brought, target, volumes) : 0, 1});
+        }
+    }
+
+    return made;
+}
+
+// The two weights together.
+Tally::Weight summed(Tally::Weight one, const Tally::Weight& two) { return {one.bytes + two.bytes, one.steps + two.steps}; }
+
 // Writes the outcome of a step to the entry.
 talcite::Promise<void> recorded(History::Writing& writing, Address where, const Outcome& got) {
     if (got.result == Result::done) return writing.done(where, got.step);
@@ -173,6 +223,29 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
                     }
         }
 
+        // The weight of every step, so that the bar counts the whole plan by its bytes, not each
+        // file on its own (`Tally::weighed`). Without the weights the tally counts as before.
+        std::vector<std::vector<Tally::Weight>> weights;
+
+        try {
+            weights = co_await talcite::run(talcite::io(), [run, chosen] { return weights_of(run->plan, chosen); });
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+            weights.clear();
+        }
+
+        const bool weighing = weights.size() == chosen.size();
+
+        if (weighing) {
+            Tally::Weight all;
+
+            for (const std::vector<Tally::Weight>& each : weights)
+                for (const Tally::Weight& one : each) all = summed(all, one);
+
+            run->tally->weighed(all);
+        }
+
         std::vector<std::vector<Step>> planned;
 
         for (const std::size_t at : chosen) planned.push_back(places[at].steps);
@@ -185,6 +258,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
         std::vector<std::pair<stdfs::path, stdfs::path>> moved;
         std::vector<stdfs::path> placed;
+        Tally::Weight behind;
 
         for (std::size_t placement = 0; placement < chosen.size(); ++placement) {
             if (run->tally->halted.load()) break;
@@ -196,14 +270,27 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
             std::set<stdfs::path> emptied;
 
+            Tally::Weight passed = behind;
+
             for (std::size_t step = 0; step < one.steps.size(); ++step) {
                 const Step& wanted = one.steps[step];
+
+                // The step that runs now counts by the share of its operation; once over, it is
+                // behind (for a watched copy as soon as its watch ends, `Tally::unwatched`), so the
+                // bar never steps back.
+                if (weighing) run->tally->stepping(passed, weights[placement][step]);
 
                 std::optional<std::vector<Card>> mine;
 
                 if (const auto* nfo = std::get_if<Wrote>(&wanted)) mine = cards.of(nfo->at);
 
                 const Outcome got = co_await performed(on, wanted, std::move(mine));
+
+                if (weighing) {
+                    passed = summed(passed, weights[placement][step]);
+
+                    run->tally->stepping(passed, {});
+                }
 
                 co_await recorded(writing, Address{placement, step}, got);
 
@@ -240,6 +327,14 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
             }
 
             if (approved(one)) placed.push_back(one.to.empty() ? one.from : one.to);
+
+            // The whole placement is behind, the steps a miss left out too: the bar goes on from
+            // where the next placement starts.
+            if (weighing) {
+                for (const Tally::Weight& each : weights[placement]) behind = summed(behind, each);
+
+                run->tally->stepping(behind, {});
+            }
 
             run->tally->done.fetch_add(1);
         }
@@ -321,8 +416,9 @@ talcite::Promise<void> Tally::watched(talcite::Promise<void> now) {
     return talcite::failed<void>(aborted());
 }
 
-// The step is over: nothing runs for the bar any more. What the tally held is let go of outside the
-// lock.
+// The step is over: nothing runs for the bar any more, and in a weighed work the step is behind, so
+// the share does not fall back for the moment until the execution says where it stands
+// (`stepping`). What the tally held is let go of outside the lock.
 void Tally::unwatched() {
     talcite::SharedPromise<void> running;
     std::optional<talcite::Settle<void>> stopping;
@@ -334,6 +430,9 @@ void Tally::unwatched() {
         stopping = std::move(stopping_);
 
         stopping_.reset();
+
+        behind_ = summed(behind_, running_);
+        running_ = {};
     }
 }
 
@@ -462,11 +561,58 @@ talcite::Promise<void> Tally::abortable(talcite::Promise<void> work) {
         });
 }
 
-// The done share of the placement being carried out now, between 0 and 1, or 0 when none runs.
+namespace {
+
+// What a weight counts for the share: its bytes and its steps, so that a step without bytes still
+// moves the bar a little and a film moves it as much as it takes time.
+double counted(const Tally::Weight& one) { return static_cast<double>(one.bytes) + static_cast<double>(one.steps); }
+
+}
+
+// The weight of the whole work, before it starts (`carrying`): what the share and the bytes borne
+// are counted against. Nothing is behind yet.
+void Tally::weighed(Weight all) {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    all_ = all;
+    behind_ = {};
+    running_ = {};
+}
+
+// Where the work stands: the weight of what is behind, and of the step that runs now, whose watched
+// operation (`watched`) tells how far it has come.
+void Tally::stepping(Weight behind, Weight now) {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    behind_ = behind;
+    running_ = now;
+}
+
+// The done share between 0 and 1. A weighed work (`weighed`) counts the whole: what is behind, and
+// the step that runs now by the share of its watched operation, so a series of many episodes goes
+// once from 0 to 1, not once for every file. Unweighed, it is the share of the watched operation
+// alone, or 0 when none runs.
 double Tally::share() const {
     const std::lock_guard<std::mutex> held{guard_};
 
-    return now_ ? now_.progress().fraction() : 0.0;
+    const double now = now_ ? now_.progress().fraction() : 0.0;
+
+    if (!all_ || counted(*all_) <= 0.0) return now;
+
+    return std::clamp((counted(behind_) + counted(running_) * now) / counted(*all_), 0.0, 1.0);
+}
+
+// The bytes borne so far and the bytes of the whole work, for a weighed work that carries bytes;
+// otherwise nothing.
+std::optional<std::pair<std::uint64_t, std::uint64_t>> Tally::borne() const {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    if (!all_ || all_->bytes == 0) return std::nullopt;
+
+    const double now = now_ ? now_.progress().fraction() : 0.0;
+    const auto carried = behind_.bytes + static_cast<std::uint64_t>(static_cast<double>(running_.bytes) * now);
+
+    return std::pair{std::min(carried, all_->bytes), all_->bytes};
 }
 
 // Execution of a plan (see `carrying`). Giving up the promise cancels the execution at once, in
@@ -518,27 +664,7 @@ talcite::Promise<std::optional<Shortage>> roomed(Plan plan, std::uintmax_t kept)
             if (one.standing != Standing::certain) continue;
 
             for (const Step& step : one.steps) {
-                const auto* brought = std::get_if<Brought>(&step);
-
-                if (brought == nullptr) continue;
-
-                std::error_code why;
-
-                const std::uintmax_t size = stdfs::is_regular_file(brought->origin, why) ? stdfs::file_size(brought->origin, why) : 0;
-
-                if (why || size == 0) continue;
-
-                if (brought->moved) {
-                    const stdfs::path folder = brought->origin.parent_path();
-
-                    auto found = roots.find(folder);
-
-                    if (found == roots.end()) found = roots.emplace(folder, talcite::fs::mounted(folder).get()).first;
-
-                    if (found->second == target) continue;
-                }
-
-                needed += size;
+                if (const auto* brought = std::get_if<Brought>(&step)) needed += copied(*brought, target, roots);
             }
         }
 

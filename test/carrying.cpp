@@ -42,6 +42,13 @@ namespace stdfs = std::filesystem;
 // A path from a UTF-8 string.
 stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
 
+// Whether a copy of the execution is moving its bytes: some of them are borne.
+bool copying(const Tally& one) {
+    const auto borne = one.borne();
+
+    return borne && borne->first > 0;
+}
+
 // A path as UTF-8 with forward slashes, so that expectations read the same on every system.
 std::string slashed(const stdfs::path& one) {
     std::string made = talcite::fs::to_string(one);
@@ -1003,7 +1010,8 @@ TRIAL("Execution: Abort in the middle of a copy closes the entry as aborted") {
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{30};
 
-    while (tally->share() <= 0.0 && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
+    // The bytes of the big copy are moving: the rename before it carries none.
+    while (!copying(*tally) && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
 
     tally->halt();
 
@@ -1043,7 +1051,7 @@ TRIAL("Execution: giving up in the middle of a copy closes the entry in the back
 
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{30};
 
-        while (tally->share() <= 0.0 && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
+        while (!copying(*tally) && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
     }
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{30};

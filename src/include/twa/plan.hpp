@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <set>
 #include <string>
 #include <string_view>
@@ -133,9 +134,18 @@ struct Plan {
 };
 
 struct Tally {
+    struct Weight {
+        std::uint64_t bytes = 0;
+        std::uint64_t steps = 0;
+    };
+
     std::atomic<std::size_t> done{0};
     std::atomic<std::size_t> whole{0};
     std::atomic<bool> halted{false};
+
+    void weighed(Weight all);
+
+    void stepping(Weight behind, Weight now);
 
     [[nodiscard]] talcite::Promise<void> watched(talcite::Promise<void> now);
 
@@ -147,11 +157,16 @@ struct Tally {
 
     [[nodiscard]] double share() const;
 
+    [[nodiscard]] std::optional<std::pair<std::uint64_t, std::uint64_t>> borne() const;
+
     [[nodiscard]] talcite::Promise<void> quiet() const;
 
 private:
     mutable std::mutex guard_;
     talcite::SharedPromise<void> now_;
+    std::optional<Weight> all_;
+    Weight behind_;
+    Weight running_;
     std::optional<talcite::Settle<void>> stopping_;
     talcite::SharedPromise<void> working_;
     struct Halting;

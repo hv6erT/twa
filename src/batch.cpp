@@ -108,19 +108,6 @@ constexpr int barred = 16;
         });
 }
 
-// The running sums of the weights: before every entry, and of all of them at the end, one more
-// than the entries. The bar asks for the share on every frame, and the sums answer it in two looks
-// however many entries the job has; they are made when the pool has weighed the entries, and again
-// when an entry is taken out of the job.
-[[nodiscard]] Weights summed(const Weights& each) {
-    Weights made(each.size() + 1, Weight{0, 0});
-
-    for (std::size_t at = 0; at < each.size(); ++at)
-        made[at + 1] = Weight{made[at].bytes + each[at].bytes, made[at].steps + each[at].steps};
-
-    return made;
-}
-
 // What a weight counts for the share: bytes and steps for carrying, steps alone for deleting. A sum
 // of weights counts as the sum of what they count.
 [[nodiscard]] double counted(const Weight& one, Operation doing) {
@@ -129,20 +116,32 @@ constexpr int barred = 16;
     return static_cast<double>(one.bytes) + static_cast<double>(one.steps);
 }
 
-// The share of the running job that is done. A job of a plan counts by its tally: the items of its
-// plan (`Tally::share`), or, in a chain of plans such as a return in the history, the plans behind
-// it plus the share of the current one. A batch counts the entries behind it plus the share of the
-// current one, which the operation itself reports, unless it carries only a part of the entry (a
-// task of a merged folder: `Meter::inner`). With the weights known, every entry counts with its
-// weight, so one large film moves the bar as much as it takes time; until the pool has weighed
-// them, every entry counts as one.
+// The share of the running job that is done. A job of a plan counts by its tally: the whole plan,
+// weighed by the bytes and steps of its steps (`Tally::share`), or, in a chain of plans such as a
+// return in the history, the plans behind it plus the share of the current one, each plan with its
+// weight when the chain knows them (`Meter::sums`). A batch counts the entries behind it plus the
+// share of the current one, which the operation itself reports, unless it carries only a part of
+// the entry (a task of a merged folder: `Meter::inner`). With the weights known, every entry counts
+// with its weight, so one large film moves the bar as much as it takes time; until the pool has
+// weighed them, every entry counts as one.
 [[nodiscard]] double share(const Meter& meter) {
     if (meter.tally) {
-        if (meter.many == 0) return std::clamp(meter.tally->share(), 0.0, 1.0);
-
         const double now = std::clamp(meter.tally->share(), 0.0, 1.0);
 
-        return std::min(1.0, (static_cast<double>(std::min(meter.at, meter.many)) + now) / static_cast<double>(meter.many));
+        if (meter.many == 0) return now;
+
+        const std::size_t at = std::min(meter.at, meter.many);
+
+        if (meter.sums.size() != meter.many + 1)
+            return std::min(1.0, (static_cast<double>(at) + now) / static_cast<double>(meter.many));
+
+        const double whole = counted(meter.sums.back(), Operation::copy);
+
+        double done = counted(meter.sums[at], Operation::copy);
+
+        if (at < meter.many) done += (counted(meter.sums[at + 1], Operation::copy) - counted(meter.sums[at], Operation::copy)) * now;
+
+        return whole <= 0.0 ? 0.0 : std::min(1.0, done / whole);
     }
 
     if (meter.many == 0 || !meter.doing.has_value()) return 0.0;
@@ -191,6 +190,19 @@ constexpr int barred = 16;
     return "copy";
 }
 
+}
+
+// The running sums of the weights: before every entry, and of all of them at the end, one more
+// than the entries. The bar asks for the share on every frame, and the sums answer it in two looks
+// however many entries the job has; a batch makes them when the pool has weighed its entries, and
+// again when an entry is taken out of it; a return in the history makes them from its entries.
+std::vector<Weight> summed(const std::vector<Weight>& each) {
+    std::vector<Weight> made(each.size() + 1, Weight{0, 0});
+
+    for (std::size_t at = 0; at < each.size(); ++at)
+        made[at + 1] = Weight{made[at].bytes + each[at].bytes, made[at].steps + each[at].steps};
+
+    return made;
 }
 
 // A job of the queue: copying, moving or deleting entries (`Batch`), carrying out a plan
@@ -1078,10 +1090,10 @@ std::string Underway::cancelled() const { return "[" + Lang::instance().get("que
 
 // The text before the bar: "Copying 3/12 · 12.4 GiB of 41.0 GiB · +1 waiting". The bytes come once
 // the pool has weighed the entries, and only for carrying and when `weighed`; deleting counts
-// entries. A job of a plan
-// says its own word (`Meter::word`: "Tidying up 3/12"), that of the descriptions and posters while
-// they come first (`Meter::preparing`), and counts the items of its plan; a chain of plans counts
-// its plans ("Returning: entry 2 of 5"). Bytes it has none to show: its tally counts items.
+// entries. A job of a plan says its own word (`Meter::word`: "Tidying up 3/12"), that of the
+// descriptions and posters while they come first (`Meter::preparing`), and counts the items of
+// its plan, with the bytes it brings in once its execution has weighed them (`Tally::borne`): a
+// series is one item of many files. A chain of plans counts its plans ("Returning: entry 2 of 5").
 std::string Underway::said(bool weighed) const {
     const Meter& meter = *meter_;
 
@@ -1098,6 +1110,12 @@ std::string Underway::said(bool weighed) const {
 
         made = filled(words.get("queue", preparing ? meter.preparing : meter.word != nullptr ? meter.word : "tidy"),
                       {std::to_string(std::min(done + 1, std::max<std::size_t>(whole, 1))), std::to_string(whole)});
+
+        // The bytes of a single plan that brings files in, as a copy shows them: the bar counts
+        // them, and the count of items alone would say "1/1" for a whole series.
+        if (weighed && !preparing && meter.many == 0)
+            if (const auto bytes = meter.tally->borne())
+                made += " · " + filled(words.get("queue", "bytes"), {spoken(bytes->first), spoken(bytes->second)});
     } else {
         const std::size_t shown = std::min(meter.at + 1, meter.many);
 

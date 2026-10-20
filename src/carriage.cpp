@@ -455,13 +455,19 @@ Panels::Return::Return(Panels& panels, shelf::History history, std::vector<shelf
 // The library the return goes back in.
 std::filesystem::path Panels::Return::library() const { return walk_->history.root(); }
 
-// The job's turn has come: the meter counts the entries under the word of the return, and the walk
-// begins.
+// The job's turn has come: the meter counts the entries under the word of the return, each by the
+// count of its steps (`Meter::sums`), which its undoing mirrors, and the walk begins.
 void Panels::Return::begin(std::shared_ptr<Meter> meter) {
     meter->tally = walk_->tally;
     meter->word = "return";
     meter->many = walk_->later.size();
     meter->at = 0;
+
+    std::vector<Weight> each;
+
+    for (const shelf::Entry& one : walk_->later) each.push_back(Weight{0, std::max<std::uintmax_t>(one.steps.size(), 1)});
+
+    meter->sums = summed(each);
 
     walk_->meter = std::move(meter);
 

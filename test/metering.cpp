@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "talcite/view.hpp"
@@ -162,4 +164,75 @@ TRIAL("Hint line: the bytes of a job of files stand in the row while it has room
     ought(holds(row, "Copying 999/999 · "));
     ought(holds(row, " of "));
     ought(holds(row, "+9 waiting"));
+}
+
+// A plan that brings files in counts the whole plan by the weight of its steps, the bytes of its
+// copies with them: a series of many episodes goes once from 0 to 100%, not once for every file,
+// and the row says the bytes beside the count of items, which says 1/1 for the whole series. A
+// tally nobody weighed counts the running operation alone, and says no bytes.
+TRIAL("Hint line: a plan counts the whole by its weight and says its bytes") {
+    talcite::Loop loop;
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+
+    auto tally = std::make_shared<twa::shelf::Tally>();
+
+    tally->whole.store(1);
+    tally->weighed({3000, 0});
+    tally->stepping({1500, 0}, {1500, 0});
+
+    same(tally->share(), 0.5);
+    same(tally->borne(), (std::optional<std::pair<std::uint64_t, std::uint64_t>>{std::pair<std::uint64_t, std::uint64_t>{1500, 3000}}));
+
+    auto meter = std::make_shared<twa::ui::Meter>();
+
+    meter->tally = tally;
+    meter->word = "drop";
+
+    twa::ui::Underway part{meter};
+
+    const std::string row = read(part.render({{0, 0}, {120, 1}}), 0);
+
+    ought(holds(row, "Bringing in 1/1 · "));
+    ought(holds(row, " of "));
+    ought(holds(row, "50%"));
+
+    // The step's watch ends: it is behind at once, and the share does not fall back.
+    tally->unwatched();
+
+    same(tally->share(), 1.0);
+
+    auto plain = std::make_shared<twa::shelf::Tally>();
+
+    plain->whole.store(1);
+
+    same(plain->share(), 0.0);
+    ought(!plain->borne().has_value());
+
+    meter->tally = plain;
+
+    ought(!holds(read(part.render({{0, 0}, {120, 1}}), 0), " · "));
+}
+
+// A chain of plans counts each plan by its weight (`Meter::sums`): behind the first entry of one
+// step, with three steps of the second still to go, a quarter is done.
+TRIAL("Hint line: a chain of plans counts each plan by its weight") {
+    talcite::Loop loop;
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+
+    auto meter = std::make_shared<twa::ui::Meter>();
+
+    meter->tally = std::make_shared<twa::shelf::Tally>();
+    meter->word = "return";
+    meter->many = 2;
+    meter->at = 1;
+    meter->sums = twa::ui::summed({twa::ui::Weight{0, 1}, twa::ui::Weight{0, 3}});
+
+    twa::ui::Underway part{meter};
+
+    const std::string row = read(part.render({{0, 0}, {120, 1}}), 0);
+
+    ought(holds(row, "Returning: entry 2 of 2"));
+    ought(holds(row, "25%"));
 }

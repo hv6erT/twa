@@ -32,6 +32,8 @@ struct Weight {
     std::uintmax_t steps = 1;
 };
 
+[[nodiscard]] std::vector<Weight> summed(const std::vector<Weight>& each);
+
 class Panels::Job {
 public:
     Job() = default;

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -16,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -2783,4 +2785,26 @@ TRIAL("Drop in: a series approved with a source stays approved once it came") {
     same(lens.placements.size(), std::size_t{1});
     ought(approved(lens.placements.front()));
     same(verdict(lens.placements.front()), Verdict::tidy);
+}
+
+// The execution weighs the plan before it starts: a series dropped in by copying is one item, and
+// the tally counts the bytes of all its episodes, so that the bar goes once from 0 to 100% for the
+// whole series and ends full.
+TRIAL("Drop in: the execution counts a series by the bytes of all its episodes") {
+    const Ground ground{"twa-wrzut-serial-bajty"};
+
+    put(ground.down, "Breaking Bad/Breaking.Bad.S01E01.720p.mkv", "pierwszy");
+    put(ground.down, "Breaking Bad/Breaking.Bad.S01E02.720p.mkv", "drugi");
+
+    const Plan plan = ticked(approving(dropped(ground.quiet(), {ground.down / "Breaking Bad"}, ground.root, false, coded()).get()));
+
+    same(plan.placements.size(), std::size_t{1});
+
+    const auto tally = std::make_shared<Tally>();
+
+    ought(carried(chronicle(ground.root), plan, tally, coded()).get().has_value());
+
+    same(tally->whole.load(), std::size_t{1});
+    same(tally->share(), 1.0);
+    same(tally->borne(), (std::optional<std::pair<std::uint64_t, std::uint64_t>>{std::pair<std::uint64_t, std::uint64_t>{13, 13}}));
 }
