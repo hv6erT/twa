@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -564,7 +565,8 @@ namespace twa::ui {
 // and its decisions can search. When a source lacks its key, or refuses it, the window asks for it
 // (`KeylessEvent`): it closes, and Options open right on the Keys page; a plan without a key knows
 // no more than the names on the disk anyway, so after entering the key tidying up starts again.
-std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
+std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these,
+                                               std::optional<Resumed> resumed) {
     const bool tidying = plan.cause == shelf::Cause::tidy;
     const bool dropping = plan.cause == shelf::Cause::drop;
 
@@ -575,10 +577,20 @@ std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string tit
         search->meta = readers_.meta;
     }
 
-    const auto dialog = std::make_shared<ReviewDialog>(settings_, std::move(plan), std::move(search), images_);
+    const auto dialog = std::make_shared<ReviewDialog>(settings_, std::move(plan), std::move(search), images_, std::move(resumed));
     const std::weak_ptr<ReviewDialog> held = dialog;
 
-    if (!title.empty()) dialog->title(std::move(title));
+    if (!title.empty()) dialog->title(title);
+
+    dialog->keep(dialog->on<ApartEvent>([this, held, title, these](ApartEvent& what) {
+        const auto kept = held.lock();
+
+        if (!kept) return false;
+
+        parted(kept->plan(), what.folder(), what.resumed(), title, these);
+
+        return true;
+    }));
 
     dialog->keep(dialog->on<KeylessEvent>([this, held](KeylessEvent&) {
         if (const auto kept = held.lock()) kept->close();
@@ -629,12 +641,65 @@ void Panels::furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> 
 // The plan window for a ready plan, with its buttons, on the screen. It always comes by itself, at
 // the end of a looking in the background, so it opens as such a window does (`unbidden`): for a
 // moment it takes no key, and an Enter meant for the command line approves nothing.
-void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
-    const auto dialog = windowed(std::move(plan), std::move(title), these);
+void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these, std::optional<Resumed> resumed) {
+    const auto dialog = windowed(std::move(plan), std::move(title), these, std::move(resumed));
 
     furnished(*dialog, std::move(these));
 
     unbidden(dialog);
+}
+
+// "These are separate films" in the plan window (`ApartEvent`): the plan is drawn again in the
+// background with the folder held apart (`Plan::apart`, with those held apart before), as a tidying
+// up or as the same drop-in (`these`, into the same folder), with the approvals the ledger keeps;
+// then what the window before decided goes into it, by the paths of the items (`Resumed::changes`,
+// through `shelf::drawn`, which also takes episode titles from the sources), and a new window over
+// it takes the ticks and answers over. A library with a plan's job in the queue is not planned
+// again meanwhile (`busy_with`).
+void Panels::parted(const shelf::Plan& plan, std::filesystem::path folder, Resumed resumed, std::string title,
+                    std::vector<std::filesystem::path> these) {
+    const shelf::Library on = plan.library;
+    const bool dropping = plan.cause == shelf::Cause::drop;
+    const Work work = dropping ? Work::drop : Work::library;
+    const std::string name = talcite::fs::to_string(on.root.filename());
+
+    if (!dropping && busy_with(on.root)) return;
+
+    if (!look_out(work, on.root, filled(Lang::instance().get("looking", dropping ? "drop" : "tidy"), {name}))) return;
+
+    std::set<std::filesystem::path> apart = plan.apart;
+
+    apart.insert(std::move(folder));
+
+    shelf::Search search = searched(settings_, sources_, on.realm);
+
+    search.meta = readers_.meta;
+
+    talcite::Promise<shelf::Plan> drawing = dropping ? shelf::dropped(on, these, on.root / plan.into, plan.moving, readers_, apart)
+                                                     : shelf::planned(on, readers_, apart);
+
+    keep_looking(work,
+                 std::move(drawing)
+                     .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                     .then([search, resumed](shelf::Plan made) {
+                         std::vector<shelf::Change> changes;
+
+                         for (const auto& [from, change] : resumed.changes)
+                             for (std::size_t at = 0; at < made.placements.size(); ++at)
+                                 if (made.placements[at].from == from) {
+                                     shelf::Change moved = change;
+
+                                     moved.item = at;
+                                     changes.push_back(std::move(moved));
+
+                                     break;
+                                 }
+
+                         return shelf::drawn(std::move(made), std::move(changes), search, codecs::json());
+                     })
+                     .here()
+                     .then([this, title, these, resumed](shelf::Plan made) { offered(std::move(made), title, these, resumed); })
+                     .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }
 
 // Certain ones by themselves. Tidying up with `certain` (from the library, or without its own

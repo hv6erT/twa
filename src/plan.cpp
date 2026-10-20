@@ -2108,13 +2108,14 @@ void considered(const Library& on, const codecs::Readers& readers, const stdfs::
 }
 
 // A folder in the root, with its listing `inner`: a series thing, a bag of films, a film on discs in
-// subfolders, or a film.
-Drawing drawn_folder(const Library& on, const codecs::Readers& readers, const Listed& one, const Folder& inner) {
+// subfolders, or a film. A folder the person said holds separate films (`apart`) is never a series
+// thing: its numbered videos are films, not episodes.
+Drawing drawn_folder(const Library& on, const codecs::Readers& readers, const Listed& one, const Folder& inner, bool apart) {
     const stdfs::path root = on.root;
 
     Drawing made;
 
-    if (serialish(one.path, inner, on))
+    if (!apart && serialish(one.path, inner, on))
         if (std::optional<Serial> found = serial(one.path, on)) {
             made.serials.push_back(std::move(*found));
 
@@ -2338,8 +2339,9 @@ Reckoning::Print loose_print(const Folder& top) {
 // holds come from it instead of from the disk, and what was drawn anew goes into it; the entries
 // gone from the root leave it. The reckoning is held for the whole drawing, so the two panels on one
 // library do not draw it twice at once. A cancelled drawing stops at the next entry and leaves the
-// reckoning as it was, except for the entries forgotten (`forget`), which stay forgotten.
-Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
+// reckoning as it was, except for the entries forgotten (`forget`), which stay forgotten. A folder
+// the person said holds separate films (`apart`) is drawn as a folder of films.
+Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, const std::set<stdfs::path>& apart) {
     // Music has its own items, albums, and shares nothing with films except the standings. They come
     // in the order of the folder listings, level by level, so they need no sorting. An album's place
     // depends on the artist folders standing in the root, so music is not drawn entry by entry.
@@ -2398,7 +2400,11 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
 
         if (unseen(one.path) || !one.folder) continue;
 
-        if (kept != nullptr)
+        // A folder held apart is drawn anew and not remembered: its drawing is not the one the
+        // reckoning would keep for the same print.
+        const bool parted = apart.contains(one.path);
+
+        if (kept != nullptr && !parted)
             if (const auto found = kept->folders.find(one.path); found != kept->folders.end() && holds(found->second.print)) {
                 drawings.push_back(found->second.drawing);
                 remembered.insert(*found);
@@ -2419,9 +2425,9 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
         // The print before the drawing, so that whatever changes while the entry is drawn shows next time.
         Reckoning::Print print = kept != nullptr ? folder_print(one.path, inner, before, settled) : Reckoning::Print{};
 
-        drawings.push_back(drawn_folder(on, readers, one, inner));
+        drawings.push_back(drawn_folder(on, readers, one, inner, parted));
 
-        if (kept != nullptr) remembered.emplace(one.path, Reckoning::Kept{std::move(print), drawings.back()});
+        if (kept != nullptr && !parted) remembered.emplace(one.path, Reckoning::Kept{std::move(print), drawings.back()});
     }
 
     if (kept != nullptr) {
@@ -2442,6 +2448,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept) {
     Plan made = assembled(on, std::move(drawings), top);
 
     made.readers = readers;
+    made.apart = apart;
 
     return made;
 }
@@ -2486,10 +2493,12 @@ bool disced(const stdfs::path& folder, const Folder& inner) {
 
 // Whether a folder is one series by itself: a season pack by its name, tvshow.nfo, a season folder,
 // loose episodes all of one show with no other video beside them, or videos whose names make a
-// sequence; and the series recognition
-// takes it, as if it lay in the root beside it. A folder of episodes of several shows, or of
-// episodes and films, is not one series but a folder of things.
-bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on) {
+// sequence, unless the person said they are separate films (`Plan::apart`); and the series
+// recognition takes it, as if it lay in the root beside it. A folder of episodes of several shows,
+// or of episodes and films, is not one series but a folder of things.
+bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on, const std::set<stdfs::path>& apart) {
+    if (apart.contains(folder)) return false;
+
     bool marked = packed(text(folder.filename())).has_value();
     bool other = false;
 
@@ -2524,12 +2533,13 @@ bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on)
 // that film's folder when pointed at (`pointed`: the person said so), and further down only when
 // it is the film's own (`owned`). Extras folders, the library itself and the folders on the way are
 // left behind, and so is whatever lies in them.
-void sorted_in(const stdfs::path& folder, const Library& on, bool pointed, int depth, std::vector<stdfs::path>& into) {
+void sorted_in(const stdfs::path& folder, const Library& on, bool pointed, int depth, const std::set<stdfs::path>& apart,
+               std::vector<stdfs::path>& into) {
     if (depth > searched_depth || tree::within(folder, on.root)) return;
 
     const Folder inner = listed(folder);
 
-    if (disced(folder, inner) || one_show(folder, inner, on)) {
+    if (disced(folder, inner) || one_show(folder, inner, on, apart)) {
         into.push_back(folder);
 
         return;
@@ -2542,7 +2552,7 @@ void sorted_in(const stdfs::path& folder, const Library& on, bool pointed, int d
 
         if (!one.folder || unseen(one.path) || bonus_folder(text(one.path.filename()))) continue;
 
-        sorted_in(one.path, on, false, depth + 1, deeper);
+        sorted_in(one.path, on, false, depth + 1, apart, deeper);
     }
 
     if (deeper.empty())
@@ -2607,17 +2617,19 @@ void contained(Plan& plan, const std::vector<stdfs::path>& containers) {
 // films or series in its folders, at any depth (a folder of things, `sorted_in`), gives each of
 // them as an item, as if it had been pointed at itself, marked with that folder
 // (`Placement::container`); the folders on the way and whatever else lies in them stay behind. With
-// nothing found inside, the folder stays one item, which can only be brought in as it is. Music the
-// same way, with albums and loose tracks. Writes nothing.
+// nothing found inside, the folder stays one item, which can only be brought in as it is. A folder
+// the person said holds separate films (`apart`) is never one series. Music the same way, with
+// albums and loose tracks. Writes nothing.
 talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs::path into, bool moving,
-                               codecs::Readers readers) {
+                               codecs::Readers readers, std::set<stdfs::path> apart) {
     return talcite::run(talcite::io(), [on = std::move(on), these = std::move(these), into = std::move(into), moving,
-                                   readers = std::move(readers)]() -> Plan {
+                                   readers = std::move(readers), apart = std::move(apart)]() -> Plan {
         Plan made;
         made.library = on;
         made.cause = Cause::drop;
         made.moving = moving;
         made.readers = readers;
+        made.apart = apart;
 
         const stdfs::path relative = into.lexically_normal().lexically_relative(on.root.lexically_normal());
 
@@ -2690,7 +2702,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
             std::error_code why;
 
-            if (stdfs::is_directory(one, why)) sorted_in(one, on, true, 0, inside);
+            if (stdfs::is_directory(one, why)) sorted_in(one, on, true, 0, apart, inside);
 
             if (inside.empty() || (inside.size() == 1 && inside.front() == one)) {
                 sorted.push_back(one);
@@ -2792,7 +2804,15 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 // listing before and after.
 talcite::Promise<Plan> planned(Library on, codecs::Readers readers) {
     return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers)]() -> Plan {
-        return drawn(on, readers, nullptr);
+        return drawn(on, readers, nullptr, {});
+    });
+}
+
+// The plan of the whole library, on the pool, with the folders the person said hold separate films
+// (`apart`, absolute paths) drawn as folders of films, never as series.
+talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::set<stdfs::path> apart) {
+    return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers), apart = std::move(apart)]() -> Plan {
+        return drawn(on, readers, nullptr, apart);
     });
 }
 
@@ -2800,7 +2820,7 @@ talcite::Promise<Plan> planned(Library on, codecs::Readers readers) {
 // reckoning, which keeps what is drawn anew (`drawn`).
 talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::shared_ptr<Reckoning> kept) {
     return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers), kept = std::move(kept)]() -> Plan {
-        return drawn(on, readers, kept.get());
+        return drawn(on, readers, kept.get(), {});
     });
 }
 

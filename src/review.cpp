@@ -108,6 +108,16 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
             mine.ticked = one.standing != shelf::Standing::clashing && !shelf::disputed(one);
         }
 
+        // So does a dropped item the window was told to bring in as it is (a window over a plan
+        // drawn anew, `resume`).
+        if (one.brought && plan_.cause == shelf::Cause::drop && mine.section == Section::approve && !mine.decision) {
+            Decision made;
+            made.brought = true;
+
+            mine.decision = std::move(made);
+            mine.ticked = true;
+        }
+
         sections_[static_cast<std::size_t>(mine.section)].push_back(at);
         places_.emplace(one.from, at);
     }
@@ -638,6 +648,45 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
     }
 
     return made;
+}
+
+// What the window holds about its items, by their paths, for a window over the plan drawn anew (a
+// folder held apart, `ApartEvent`): what each item the person decided about or answered about, or
+// the sources answered about, follows (`change_of`), every tick, and the items whose answer came.
+Resumed Review::resumed() const {
+    Resumed made;
+
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        const Item& mine = items_[at];
+        const std::filesystem::path& from = plan_.placements[at].from;
+
+        if (mine.decision || mine.heard || mine.rivalry || !mine.rulings.empty()) made.changes.emplace_back(from, change_of(at));
+
+        made.ticks.emplace(from, mine.ticked);
+
+        if (mine.asking == Asking::answered) made.answered.insert(from);
+    }
+
+    return made;
+}
+
+// Takes over what the window before held (`resumed`), in a window over the plan drawn anew, which
+// already follows what was decided there (the changes went into it): an item answered there is not
+// asked again, the candidates the plan holds now being its answer, and each item takes the tick it
+// had, as far as a tick can go on it. An item the window before did not know (a film of a folder
+// held apart) starts as any item does.
+void Review::resume(const Resumed& had) {
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        Item& mine = items_[at];
+        const std::filesystem::path& from = plan_.placements[at].from;
+
+        if (had.answered.contains(from)) {
+            mine.asking = Asking::answered;
+            mine.heard = mine.had;
+        }
+
+        if (const auto found = had.ticks.find(from); found != had.ticks.end() && found->second != mine.ticked) (void)tick(at);
+    }
 }
 
 // What an item follows now, for the pool to compute it: the person's decision (a candidate, kept

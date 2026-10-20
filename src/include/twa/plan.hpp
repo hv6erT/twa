@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -127,6 +128,7 @@ struct Plan {
     std::filesystem::path into;
     bool moving = false;
     codecs::Readers readers{};
+    std::set<std::filesystem::path> apart{};
 };
 
 struct Tally {
@@ -181,6 +183,8 @@ struct Judgment {
 
 [[nodiscard]] talcite::Promise<Plan> planned(Library on, codecs::Readers readers);
 
+[[nodiscard]] talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::set<std::filesystem::path> apart);
+
 [[nodiscard]] talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json);
 
 struct Reckoning;
@@ -211,7 +215,8 @@ void forget(Reckoning& kept, const std::filesystem::path& item);
 void hindered(Plan& plan, std::string source, const std::exception& why);
 
 [[nodiscard]] talcite::Promise<Plan> dropped(Library on, std::vector<std::filesystem::path> these,
-                                             std::filesystem::path into, bool moving, codecs::Readers readers);
+                                             std::filesystem::path into, bool moving, codecs::Readers readers,
+                                             std::set<std::filesystem::path> apart = {});
 
 [[nodiscard]] talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec,
                                              std::shared_ptr<Tally> tally = {});

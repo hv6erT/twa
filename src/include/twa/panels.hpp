@@ -41,6 +41,7 @@
 #include "twa/panel.hpp"
 #include "twa/plan.hpp"
 #include "twa/quickview.hpp"
+#include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/shortcuts.hpp"
@@ -48,8 +49,6 @@
 #include "twa/stocks.hpp"
 
 namespace twa::ui {
-
-class ReviewDialog;
 
 struct Lookouts;
 
@@ -280,10 +279,14 @@ private:
     [[nodiscard]] bool open_drop(shelf::Library on, std::vector<std::filesystem::path> these, std::filesystem::path into, bool moving);
 
 
-    void offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these = {});
+    void offered(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these = {},
+                 std::optional<Resumed> resumed = {});
 
     [[nodiscard]] std::shared_ptr<ReviewDialog> windowed(shelf::Plan plan, std::string title,
-                                                         std::vector<std::filesystem::path> these);
+                                                         std::vector<std::filesystem::path> these, std::optional<Resumed> resumed = {});
+
+    void parted(const shelf::Plan& plan, std::filesystem::path folder, Resumed resumed, std::string title,
+                std::vector<std::filesystem::path> these);
 
     void furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> these);
 

@@ -9,6 +9,7 @@
 
 #include "twa/inquiry.hpp"
 #include "twa/plan.hpp"
+#include "twa/reviewdialog.hpp"
 
 namespace twa::ui {
 
@@ -112,6 +113,10 @@ public:
     [[nodiscard]] bool settled() const;
 
     [[nodiscard]] shelf::Plan chosen(bool pictured, const std::optional<shelf::Search>& search) const;
+
+    [[nodiscard]] Resumed resumed() const;
+
+    void resume(const Resumed& had);
 
 private:
     struct Item {

@@ -1112,28 +1112,29 @@ void composed(Item& item, const Visited& folder) {
 // a year, or with a database id, gives high certainty, because someone has already checked it. The
 // title from the NFO beats the name (the original before the translated one, because the name on
 // disk is made from the recognition), and a year the name lacks comes from the premiere date. A
-// film in a bag with several films speaks by its own name, not by the bag's.
+// film in a bag with several films speaks by its own name, not by the bag's. A folder of several
+// videos that is a series (seasons, codes, a sequence of names) is no bag: its videos are episodes.
 std::optional<Recognition> recognition(const stdfs::path& path, const Library& on, const codecs::Readers& readers) {
     std::error_code why;
 
     const stdfs::path relative = path.lexically_relative(on.root);
     const auto depth = static_cast<std::size_t>(std::distance(relative.begin(), relative.end()));
 
-    const bool bagged = depth == 2 && !stdfs::is_directory(path, why) && crowded(Visited{path.parent_path()});
+    const Visited folder{path.parent_path()};
+
+    const bool bagged = depth == 2 && !stdfs::is_directory(path, why) && crowded(folder) && !seriesish(folder, convention(on.layout));
 
     return recognition(path, on, readers, bagged);
 }
 
 // The same, when the caller already knows whether the file lies in a bag: the plan knows the
-// directory listing and does not have it counted again for every film inside.
+// directory listing and does not have it counted again for every film inside. The caller's word
+// counts whatever the folder alone would be taken for: a folder the person held apart from a series
+// (`Plan::apart`) is a bag of films, though its names make a sequence.
 std::optional<Recognition> recognition(const stdfs::path& path, const Library& on, const codecs::Readers& readers,
                                        bool bagged) {
     const Visited one{path};
     const Above up{path.parent_path(), on, readers};
-
-    std::optional<Identity> found = recognized(one, on, up);
-
-    if (!found) return std::nullopt;
 
     std::error_code why;
 
@@ -1141,19 +1142,23 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     const stdfs::path relative = path.lexically_relative(on.root);
     const auto depth = static_cast<std::size_t>(std::distance(relative.begin(), relative.end()));
 
-    bagged = bagged && found->kind == Kind::movie && !folder && depth == 2;
+    bagged = bagged && !folder && depth == 2 && mediated(path) == Media::video;
 
     // In a bag a file speaks by its base, without the version label and the part mark:
     // "Heat (1995) - 2009 Remaster" is "Heat" from 1995, not "Heat (1995)" from 2009.
     const std::string base = bagged ? sliced(text(path.stem()), text(path.parent_path().filename())).base : std::string{};
 
+    std::optional<Identity> found;
+
     if (bagged) {
         const Named told = billed(base);
 
         found = validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
-
-        if (!found) return std::nullopt;
+    } else {
+        found = recognized(one, on, up);
     }
+
+    if (!found) return std::nullopt;
 
     Recognition made;
     made.identity = *found;

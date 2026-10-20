@@ -94,7 +94,7 @@ constexpr int pane_rows = 4;
 enum class Phase : std::uint8_t { choosing, finished };
 
 // What an offer of the decision window does.
-enum class Offered : std::uint8_t { describe, guessed, leave, bring, again, revoke };
+enum class Offered : std::uint8_t { describe, guessed, leave, bring, again, revoke, apart };
 
 // A path as the system writes it.
 std::string spelled(const std::filesystem::path& one) {
@@ -805,7 +805,9 @@ struct ReviewDialog::Held {
         for (const std::size_t item : shelf::askable(review.plan())) {
             const shelf::Placement& one = review.plan().placements[item];
 
-            if (review.decision(item) || review.section(item) != Section::approve || !one.recognition) continue;
+            if (review.decision(item) || review.section(item) != Section::approve || !one.recognition ||
+                review.asking(item) == Asking::answered)
+                continue;
 
             review.asked(item, now, one.recognition->identity);
             ++many;
@@ -1551,6 +1553,10 @@ struct ReviewDialog::Held {
 
         if (review.section(item) == Section::tidy && review.ticked(item)) offer(Offered::revoke, "revoke", said.get("review", "offer", "revoke"));
 
+        // A series the plan made of a sequence of names may be a series of films ("Rambo 1", "Rambo
+        // 2"); only the person knows.
+        if (review.section(item) == Section::approve && sequenced(one)) offer(Offered::apart, "apart", said.get("review", "offer", "apart"));
+
         const auto window = std::make_shared<CandidatesDialog>(wanted, review.offered(item), search.value_or(shelf::Search{}), images, offers);
         const std::weak_ptr<CandidatesDialog> weak = window;
 
@@ -1614,7 +1620,34 @@ struct ReviewDialog::Held {
                 if (review.ticked(item)) toggled(item);
 
                 return;
+            case Offered::apart: parted(item); return;
         }
+    }
+
+    // Whether an item is a series the plan made of a sequence of names: some of its episodes have a
+    // season neither a code nor a folder gave (`Part::guessed`).
+    [[nodiscard]] static bool sequenced(const shelf::Placement& one) {
+        return std::any_of(one.parts.begin(), one.parts.end(), [](const shelf::Part& part) { return part.guessed; });
+    }
+
+    // "Separate films, not episodes": the folder of the item is held apart (`ApartEvent`), with
+    // what the window holds so far (`Review::resumed`), and the window closes; the plan is drawn
+    // again with the folder as a folder of films, and a new window over it takes over. The asking
+    // stops first, so that what it would bring does not come to a window that is gone; what it left
+    // unasked the new window asks again.
+    void parted(std::size_t item) {
+        if (busy_asking()) aborted();
+
+        const shelf::Plan& plan = review.plan();
+        const std::filesystem::path& from = plan.placements[item].from;
+
+        ApartEvent what{from.is_absolute() ? from : plan.library.root / from, review.resumed()};
+
+        const auto held = owner.shared_from_this();
+
+        (void)owner.trigger(what);
+
+        owner.close();
     }
 
     // The card form for what the item is, by hand: it starts from what the row shows (the decision,
@@ -1930,9 +1963,11 @@ struct ReviewDialog::Held {
 // Builds the window: the sources' problems above the list, the list in its sections, the pane, the
 // line of keys and the controls below it, the progress or the result of a run under all of that,
 // right above the buttons (the form parts it from them with an empty row), and the buttons of the
-// choosing; then the asking starts.
+// choosing; then the asking starts. A window that takes over from one before it (`resumed`, after a
+// folder was held apart) takes its ticks and answers first, so that nothing answered is asked
+// again.
 ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optional<shelf::Search> search,
-                           talcite::Seam<talcite::ImageProvider> images)
+                           talcite::Seam<talcite::ImageProvider> images, std::optional<Resumed> resumed)
     : Hooked<talcite::ui::Form>(filled(Lang::instance().get("plan", "title"), {spelled(plan.library.root.filename())})),
       kept_(std::make_unique<Held>(*this, settings, std::move(plan))) {
     const Lang& said = Lang::instance();
@@ -2048,7 +2083,14 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
         return true;
     }));
 
+    if (resumed) kept.review.resume(*resumed);
+
     kept.inquire();
+
+    if (resumed) {
+        kept.refreshed();
+        kept.redrawn();
+    }
 
     // What a drop shows as certain and does not wait for the sources is ticked at once; the rest
     // when its answer comes and its row is computed (`Review::assured`).
