@@ -1588,7 +1588,8 @@
       "unlike": " · the tags disagree with the folder name",
       "yearless": " · no year in the name",
       "expired": " · removed from the trash after the trash period",
-      "altered": " · file changed since then"
+      "altered": " · file changed since then",
+      "season": " · season guessed, no S01E05 code in the names"
     },
     "decide": "To decide: {} of {}",
     "confidence": {

@@ -1607,7 +1607,8 @@
       "unlike": " · i tag non corrispondono al nome della cartella",
       "yearless": " · nel nome manca l’anno",
       "expired": " · rimosso dal cestino dopo il periodo di conservazione",
-      "altered": " · file modificato da allora"
+      "altered": " · file modificato da allora",
+      "season": " · stagione supposta, nei nomi manca il codice S01E05"
     },
     "decide": "Da decidere: {} di {}",
     "confidence": {

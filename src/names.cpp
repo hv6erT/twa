@@ -506,9 +506,12 @@ std::optional<std::size_t> counted(std::string_view given, std::size_t on, std::
     return on;
 }
 
+}
+
 // The episode title from what follows the code. A scene-style name (no spaces, with dots or
 // underscores) gets spaces and loses its release tail ("Pilot.720p.HDTV" becomes "Pilot"); a tidy
-// name stays as it is, because "Into the Web" is a title, not a tail.
+// name stays as it is, because "Into the Web" is a title, not a tail. A sequence of names
+// (`sequenced`) takes the title after its number the same way.
 std::string untailed(std::string_view given) {
     std::string made = after(given);
 
@@ -540,8 +543,6 @@ std::string untailed(std::string_view given) {
     while (!kept.empty() && (kept.back() == '-' || blank(kept.back()))) kept.pop_back();
 
     return kept;
-}
-
 }
 
 // Finds S02E05 or 2x05 anywhere in the stem. The title is what follows, without separators, and
@@ -980,6 +981,17 @@ std::optional<std::string> labeled(std::string_view tail) {
     return made;
 }
 
+}
+
+// Whether the text ends with a word that a part number follows ("cz.", "Part", "CD"), with the
+// separators after it: a number standing there numbers a part of one film, not an item of a
+// sequence (`sequenced`).
+bool pieced(std::string_view given) {
+    std::size_t at = given.size();
+
+    while (at > 0 && parted(given[at - 1])) --at;
+
+    return word_before(given, at).has_value();
 }
 
 // Splits a video name into a base, a version label and a part. From the end: a Plex edition

@@ -1607,7 +1607,8 @@
       "unlike": " · las etiquetas no coinciden con el nombre de la carpeta",
       "yearless": " · el nombre no tiene año",
       "expired": " · eliminado de la papelera tras el periodo de conservación",
-      "altered": " · archivo modificado desde entonces"
+      "altered": " · archivo modificado desde entonces",
+      "season": " · temporada supuesta, los nombres no tienen código S01E05"
     },
     "decide": "Por decidir: {} de {}",
     "confidence": {

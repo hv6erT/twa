@@ -99,6 +99,7 @@ const char* doubt_key(shelf::Doubt one) {
         case shelf::Doubt::tags_unlike: return "unlike";
         case shelf::Doubt::altered: return "altered";
         case shelf::Doubt::expired: return "expired";
+        case shelf::Doubt::season_guessed: return "season";
     }
 
     return "many";

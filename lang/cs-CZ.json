@@ -1607,7 +1607,8 @@
       "unlike": " · štítky říkají něco jiného než název složky",
       "yearless": " · v názvu chybí rok",
       "expired": " · odstraněno z koše po uplynutí doby uchování",
-      "altered": " · soubor se od té doby změnil"
+      "altered": " · soubor se od té doby změnil",
+      "season": " · řada odhadnuta, v názvech chybí kód S01E05"
     },
     "decide": "K rozhodnutí: {} z {}",
     "confidence": {

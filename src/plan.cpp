@@ -26,6 +26,7 @@
 #include "names.hpp"
 #include "pathtree.hpp"
 #include "probes.hpp"
+#include "sequence.hpp"
 #include "serials.hpp"
 #include "twa/clash.hpp"
 #include "twa/match.hpp"
@@ -2109,7 +2110,7 @@ Drawing drawn_folder(const Library& on, const codecs::Readers& readers, const Li
 
     Drawing made;
 
-    if (serialish(inner, on))
+    if (serialish(one.path, inner, on))
         if (std::optional<Serial> found = serial(one.path, on)) {
             made.serials.push_back(std::move(*found));
 
@@ -2480,7 +2481,8 @@ bool disced(const stdfs::path& folder, const Folder& inner) {
 }
 
 // Whether a folder is one series by itself: a season pack by its name, tvshow.nfo, a season folder,
-// or loose episodes all of one show with no other video beside them; and the series recognition
+// loose episodes all of one show with no other video beside them, or videos whose names make a
+// sequence; and the series recognition
 // takes it, as if it lay in the root beside it. A folder of episodes of several shows, or of
 // episodes and films, is not one series but a folder of things.
 bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on) {
@@ -2499,6 +2501,9 @@ bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on)
         if (const std::optional<Episodic> episode = episodic(text(one.path.stem()))) shows.insert(plained(episode->before));
         else other = true;
     }
+
+    // Episodes without a code are one series when their names make a sequence (`sequenced`).
+    if (!marked && other && !sequenced(films_in(inner), text(folder.filename())).empty()) marked = true;
 
     if (!marked && (other || shows.size() != 1)) return false;
 

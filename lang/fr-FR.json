@@ -1607,7 +1607,8 @@
       "unlike": " · les étiquettes contredisent le nom du dossier",
       "yearless": " · pas d’année dans le nom",
       "expired": " · supprimé de la corbeille après la durée de conservation",
-      "altered": " · fichier modifié depuis"
+      "altered": " · fichier modifié depuis",
+      "season": " · saison devinée, pas de code S01E05 dans les noms"
     },
     "decide": "À décider : {} sur {}",
     "confidence": {

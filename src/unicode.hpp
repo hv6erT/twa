@@ -9,4 +9,6 @@ namespace twa::unicode {
 
 [[nodiscard]] std::u32string bare(char32_t one);
 
+[[nodiscard]] bool lettered(char32_t one);
+
 }

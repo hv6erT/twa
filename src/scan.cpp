@@ -24,6 +24,7 @@
 #include "clocks.hpp"
 #include "names.hpp"
 #include "probes.hpp"
+#include "sequence.hpp"
 #include "tagged.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
@@ -148,9 +149,27 @@ std::optional<int> season_of(std::string_view name, const Convention& how) {
     return std::nullopt;
 }
 
-// A series is recognized by seasons inside it, by tvshow.nfo, or by files with "S01E05" in their
-// names. "Specials" counts only with an episode with a code inside: Emby keeps a film's extras in
-// a folder of that name, and a film folder with it would pass for a series without episodes.
+// The films of a directory (videos that are not extras), in byte order of their names.
+std::vector<stdfs::path> films_of(const Visited& folder) {
+    std::error_code why;
+
+    std::vector<stdfs::path> made;
+
+    for (const Visited::Seen& one : folder.seen())
+        if (one.entry.is_regular_file(why) && !unseen(one.entry.path()) && mediated(one.entry.path()) == Media::video &&
+            !extra(one.entry.path()))
+            made.push_back(one.entry.path());
+
+    std::sort(made.begin(), made.end(), [](const stdfs::path& left, const stdfs::path& right) { return text(left) < text(right); });
+
+    return made;
+}
+
+// A series is recognized by seasons inside it, by tvshow.nfo, by files with "S01E05" in their
+// names, or by files whose names make a sequence (`sequenced`): "E01 - Pilot" says nothing alone,
+// eighteen such names side by side do. "Specials" counts only with an episode with a code inside:
+// Emby keeps a film's extras in a folder of that name, and a film folder with it would pass for a
+// series without episodes.
 bool seriesish(const Visited& folder, const Convention& how) {
     std::error_code why;
 
@@ -171,7 +190,7 @@ bool seriesish(const Visited& folder, const Convention& how) {
         if (mediated(one.entry.path()) == Media::video && episodic(text(one.entry.path().stem()))) return true;
     }
 
-    return false;
+    return !sequenced(films_of(folder), text(folder.path().filename())).empty();
 }
 
 // The vote of an album's tracks. An album is what its tracks say: the most common pair (album,
@@ -195,6 +214,7 @@ struct Voted {
 struct Heard {
     std::map<stdfs::path, std::optional<Tagged>> tags;
     std::map<stdfs::path, Voted> votes;
+    std::map<stdfs::path, std::map<stdfs::path, Sequenced>> sequences;
 };
 
 // The identity of the directory above an entry, computed once. Recognizing an entry deeper than
@@ -227,6 +247,8 @@ public:
     [[nodiscard]] const Voted& voted(const Visited& album) const;
 
     [[nodiscard]] const Voted* album() const;
+
+    [[nodiscard]] std::optional<Episodic> sequenced_as(const stdfs::path& file) const;
 
     // The directory above, sharing this run's seams and tags.
     [[nodiscard]] Above higher(const stdfs::path& folder) const { return Above{folder, on_, readers_, heard_}; }
@@ -394,7 +416,10 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
 
     if (above->kind == Kind::movie) return above;
 
-    const std::optional<Episodic> coded = episodic(stem);
+    // An episode without a code in its name takes its place from its siblings' sequence.
+    std::optional<Episodic> coded = episodic(stem);
+
+    if (!coded) coded = up.sequenced_as(path);
 
     if (!coded) return std::nullopt;
 
@@ -722,6 +747,31 @@ const Voted* Above::album() const {
     return &voted(Visited{disc_ ? folder_.parent_path() : folder_});
 }
 
+// An episode without a code, placed by the sequence of the videos in this directory (`sequenced`),
+// as a code would place it: the number and title from the sequence, the season from the names or,
+// without one, the first (in a season directory `filmed` takes the directory's). The sequence is
+// worked out once per run, for the first episode that asks, since it reads the whole directory.
+// Nothing for a file outside the sequence.
+std::optional<Episodic> Above::sequenced_as(const stdfs::path& file) const {
+    auto known = heard_->sequences.find(folder_);
+
+    if (known == heard_->sequences.end())
+        known = heard_->sequences.emplace(folder_, sequenced(films_of(Visited{folder_, talcite::fs::Kind::folder}), text(folder_.filename())))
+                    .first;
+
+    const auto found = known->second.find(folder_ / file.filename());
+
+    if (found == known->second.end()) return std::nullopt;
+
+    Episodic made;
+    made.season = found->second.season.value_or(1);
+    made.number = found->second.number;
+    made.through = found->second.through;
+    made.title = found->second.title;
+
+    return made;
+}
+
 // --- Scan -------------------------------------------------------------------------------------
 
 // The file's date from the listing entry: where the system gives it together with the listing
@@ -1011,22 +1061,6 @@ Certainty certainty_of(std::string_view said) {
     if (const std::optional<Named> scene = scened(said); scene && scene->years.from) return Certainty::fair;
 
     return Certainty::low;
-}
-
-// The films of a directory (videos that are not extras), in byte order of their names.
-std::vector<stdfs::path> films_of(const Visited& folder) {
-    std::error_code why;
-
-    std::vector<stdfs::path> made;
-
-    for (const Visited::Seen& one : folder.seen())
-        if (one.entry.is_regular_file(why) && !unseen(one.entry.path()) && mediated(one.entry.path()) == Media::video &&
-            !extra(one.entry.path()))
-            made.push_back(one.entry.path());
-
-    std::sort(made.begin(), made.end(), [](const stdfs::path& left, const stdfs::path& right) { return text(left) < text(right); });
-
-    return made;
 }
 
 // A directory with several films is not a film directory but a bag: each film in it speaks for

@@ -1189,4 +1189,27 @@ std::u32string bare(char32_t one) {
     return made;
 }
 
+namespace {
+
+// Whether a character is a mark of a script without spaces (its commas, stops and brackets), which
+// parts its words like a space.
+bool punctuating(char32_t one) {
+    return (one >= 0x3000 && one <= 0x303F) || (one >= 0xFF00 && one <= 0xFF0F) || (one >= 0xFF1A && one <= 0xFF20) ||
+           (one >= 0xFF3B && one <= 0xFF40) || (one >= 0xFF5B && one <= 0xFF65);
+}
+
+}
+
+// Whether a character belongs to a word: a letter or a digit of any script, not a space, a mark
+// of punctuation or a frame. Outside ASCII, everything below the general punctuation, the arrows
+// and the frames counts as a letter, which is true of the alphabets the program speaks. A search
+// splits its text into words by it, and a sequence of names compares what stands before a number.
+bool lettered(char32_t one) {
+    if (one < 0x80) return (one >= U'a' && one <= U'z') || (one >= U'A' && one <= U'Z') || (one >= U'0' && one <= U'9');
+
+    if (one >= 0x2000 && one <= 0x2BFF) return false;
+
+    return !punctuating(one) && one != 0xA0 && one != 0xAB && one != 0xBB && one != 0xB7;
+}
+
 }

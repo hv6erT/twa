@@ -20,6 +20,7 @@
 #include "drafts.hpp"
 #include "names.hpp"
 #include "probes.hpp"
+#include "sequence.hpp"
 #include "twa/convention.hpp"
 #include "unicode.hpp"
 
@@ -80,25 +81,45 @@ Identity reparented(const Identity& episode, const Identity& show) {
     return made;
 }
 
-// Collects the episodes in a folder: video files with a code in the name, each under the season
-// from its own code.
-void collected(const stdfs::path& folder, const Identity& show, std::vector<Part>& into) {
-    for (const Listed& one : listed(folder).all) {
-        if (!one.file || unseen(one.path) || !film(one.path)) continue;
+// Collects the episodes in a folder into the series thing: video files with a code in the name,
+// each under the season from its own code, and the others by their siblings' sequence
+// (`sequenced`), under the folder's season (`season`: a season folder, a pack), else the one the
+// names give, else the first. A season that neither a code nor a folder gave is a guess, and the
+// thing says so (`Serial::assumed`).
+void collected(const stdfs::path& folder, std::optional<int> season, Serial& into) {
+    std::vector<stdfs::path> videos;
 
-        const std::optional<Episodic> coded = episodic(text(one.path.stem()));
+    for (const Listed& one : listed(folder).all)
+        if (one.file && film(one.path)) videos.push_back(one.path);
 
-        if (!coded) continue;
+    const std::map<stdfs::path, Sequenced> sequence = sequenced(videos, text(folder.filename()));
 
+    for (const stdfs::path& video : videos) {
         Identity episode;
 
         episode.kind = Kind::episode;
-        episode.title = coded->title;
-        episode.number = coded->number;
-        episode.through = coded->through;
-        episode.parent = std::make_shared<const Identity>(season_under(show, coded->season));
 
-        if (valid(episode)) into.push_back(Part{.from = one.path, .identity = std::move(episode)});
+        std::optional<int> placed_in;
+
+        if (const std::optional<Episodic> coded = episodic(text(video.stem()))) {
+            episode.title = coded->title;
+            episode.number = coded->number;
+            episode.through = coded->through;
+            placed_in = coded->season;
+        } else if (const auto found = sequence.find(video); found != sequence.end()) {
+            episode.title = found->second.title;
+            episode.number = found->second.number;
+            episode.through = found->second.through;
+            placed_in = season ? season : found->second.season.value_or(1);
+
+            if (!season) into.assumed = true;
+        } else {
+            continue;
+        }
+
+        episode.parent = std::make_shared<const Identity>(season_under(into.show, placed_in));
+
+        if (valid(episode)) into.parts.push_back(Part{.from = video, .identity = std::move(episode)});
     }
 }
 
@@ -558,12 +579,12 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
 }
 
-// Whether a folder with this listing is worth asking about a series: a season folder inside,
-// tvshow.nfo, or an episode with a code. A cheap sieve before the recognition, which reads the
-// folder a second time; a film does not pass it, and a pack without episodes is not an item anyway.
-// "Specials" counts only with an episode with a code inside, as in `seriesish`: it is also where
-// Emby keeps a film's extras.
-bool serialish(const Folder& inner, const Library& on) {
+// Whether the folder with this listing is worth asking about a series: a season folder inside,
+// tvshow.nfo, an episode with a code, or videos whose names make a sequence (`sequenced`). A cheap
+// sieve before the recognition, which reads the folder a second time; a film does not pass it, and
+// a pack without episodes is not an item anyway. "Specials" counts only with an episode with a code
+// inside, as in `seriesish`: it is also where Emby keeps a film's extras.
+bool serialish(const stdfs::path& folder, const Folder& inner, const Library& on) {
     for (const Listed& one : inner.all) {
         if (one.folder && one.low == "specials") {
             for (const Listed& each : listed(one.path).all)
@@ -576,7 +597,12 @@ bool serialish(const Folder& inner, const Library& on) {
         if (one.file && (one.low == "tvshow.nfo" || (film(one.path) && episodic(text(one.path.stem()))))) return true;
     }
 
-    return false;
+    std::vector<stdfs::path> videos;
+
+    for (const Listed& one : inner.all)
+        if (one.file && film(one.path)) videos.push_back(one.path);
+
+    return !sequenced(videos, text(folder.filename())).empty();
 }
 
 // The series thing at the path: a series folder with the episodes in it and in its season folders,
@@ -596,17 +622,17 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
             made.show = *found;
             made.home = true;
 
-            collected(path, made.show, made.parts);
+            collected(path, std::nullopt, made);
 
             for (const Listed& one : listed(path).all)
-                if (one.folder && !unseen(one.path) && season_of(text(one.path.filename()), on))
-                    collected(one.path, made.show, made.parts);
+                if (one.folder && !unseen(one.path))
+                    if (const std::optional<int> season = season_of(text(one.path.filename()), on)) collected(one.path, season, made);
 
             return made;
         case Kind::season:
             made.show = *found->parent;
 
-            collected(path, made.show, made.parts);
+            collected(path, found->number, made);
 
             if (made.parts.empty()) return std::nullopt;
 
@@ -628,7 +654,8 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
 // already stands in its place), and without one at the first thing. The recognition is certain
 // when we know the year or the series already has a folder under the name from the layout;
 // otherwise it awaits confirmation. An uncertain drop-in goes thing by thing, because each lands as
-// it is.
+// it is. An item with a season guessed from a sequence of names has that doubt
+// (`Doubt::season_guessed`), and so waits for confirmation however certain its series is.
 std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside) {
     std::sort(found.begin(), found.end(), [](const Serial& left, const Serial& right) { return left.path < right.path; });
 
@@ -709,6 +736,9 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
 
             for (const Serial& member : members)
                 for (const Part& part : member.parts) one.parts.push_back(Part{.from = where(part.from), .identity = reparented(part.identity, group.show)});
+
+            if (std::any_of(members.begin(), members.end(), [](const Serial& member) { return member.assumed; }))
+                one.doubts.push_back(Doubt::season_guessed);
 
             return one;
         };

@@ -12,12 +12,13 @@ struct Serial {
     std::filesystem::path path;
     Identity show;
     bool home = false;
+    bool assumed = false;
     std::vector<Part> parts;
 };
 
 struct Folder;
 
-[[nodiscard]] bool serialish(const Folder& inner, const Library& on);
+[[nodiscard]] bool serialish(const std::filesystem::path& folder, const Folder& inner, const Library& on);
 
 [[nodiscard]] bool episodic(const Placement& one);
 

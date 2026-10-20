@@ -26,7 +26,7 @@ namespace twa::shelf {
 
 enum class Standing : std::uint8_t { tidy, certain, doubtful, unknown, clashing };
 
-enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike, altered, expired };
+enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike, altered, expired, season_guessed };
 
 enum class Rivalry : std::uint8_t { version, replace };
 

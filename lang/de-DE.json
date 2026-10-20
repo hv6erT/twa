@@ -1588,7 +1588,8 @@
       "unlike": " · die Tags widersprechen dem Ordnernamen",
       "yearless": " · im Namen fehlt das Jahr",
       "expired": " · nach der Aufbewahrungsdauer aus dem Papierkorb entfernt",
-      "altered": " · Datei seitdem geändert"
+      "altered": " · Datei seitdem geändert",
+      "season": " · Staffel geraten, kein Code S01E05 in den Namen"
     },
     "decide": "Zu entscheiden: {} von {}",
     "confidence": {

@@ -1607,7 +1607,8 @@
       "unlike": " · znaczniki mówią co innego niż nazwa katalogu",
       "yearless": " · w nazwie nie ma roku",
       "expired": " · usunięte z kosza po okresie przechowywania",
-      "altered": " · plik zmieniony od tamtej pory"
+      "altered": " · plik zmieniony od tamtej pory",
+      "season": " · sezon zgadnięty, w nazwach nie ma kodu S01E05"
     },
     "decide": "Do decyzji: {} z {}",
     "confidence": {

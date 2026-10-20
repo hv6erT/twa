@@ -1607,7 +1607,8 @@
       "unlike": " · as etiquetas não batem com o nome da pasta",
       "yearless": " · o nome não tem ano",
       "expired": " · removido da lixeira após o período de retenção",
-      "altered": " · arquivo alterado desde então"
+      "altered": " · arquivo alterado desde então",
+      "season": " · temporada presumida, os nomes não têm código S01E05"
     },
     "decide": "A decidir: {} de {}",
     "confidence": {

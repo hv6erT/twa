@@ -67,6 +67,8 @@ struct Parting {
 
 [[nodiscard]] std::optional<int> seasoned(std::string_view given, const Convention& how);
 
+[[nodiscard]] std::string untailed(std::string_view given);
+
 [[nodiscard]] std::optional<Episodic> episodic(std::string_view stem);
 
 [[nodiscard]] std::optional<Packed> packed(std::string_view name);
@@ -80,6 +82,8 @@ struct Parting {
 [[nodiscard]] std::string unmarked(std::string_view name);
 
 [[nodiscard]] std::string identifiers(std::string_view name);
+
+[[nodiscard]] bool pieced(std::string_view given);
 
 [[nodiscard]] Sliced sliced(std::string_view stem, std::string_view folder);
 

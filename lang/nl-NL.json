@@ -1588,7 +1588,8 @@
       "unlike": " · de tags spreken de mapnaam tegen",
       "yearless": " · geen jaartal in de naam",
       "expired": " · na de bewaartermijn uit de prullenbak verwijderd",
-      "altered": " · bestand sindsdien gewijzigd"
+      "altered": " · bestand sindsdien gewijzigd",
+      "season": " · seizoen geraden, geen code S01E05 in de namen"
     },
     "decide": "Te beslissen: {} van {}",
     "confidence": {

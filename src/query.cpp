@@ -45,24 +45,6 @@ struct Token {
     std::vector<std::size_t> starts;
 };
 
-// Whether a character is a mark of a script without spaces (its commas, stops and brackets), which
-// parts its words like a space.
-bool punctuating(char32_t one) {
-    return (one >= 0x3000 && one <= 0x303F) || (one >= 0xFF00 && one <= 0xFF0F) || (one >= 0xFF1A && one <= 0xFF20) ||
-           (one >= 0xFF3B && one <= 0xFF40) || (one >= 0xFF5B && one <= 0xFF65);
-}
-
-// Whether a character belongs to a word: a letter or a digit of any script, not a space, a mark
-// of punctuation or a frame. Outside ASCII, everything below the general punctuation, the arrows
-// and the frames counts as a letter, which is true of the alphabets the program speaks.
-bool lettered(char32_t one) {
-    if (one < 0x80) return (one >= U'a' && one <= U'z') || (one >= U'A' && one <= U'Z') || (one >= U'0' && one <= U'9');
-
-    if (one >= 0x2000 && one <= 0x2BFF) return false;
-
-    return !punctuating(one) && one != 0xA0 && one != 0xAB && one != 0xBB && one != 0xB7;
-}
-
 // The words of a text, in order. A plus between two words joins them into one, as in key names.
 std::vector<Token> tokens(std::string_view text) {
     std::vector<Token> made;
@@ -73,13 +55,13 @@ std::vector<Token> tokens(std::string_view text) {
         std::size_t next = at;
         const char32_t one = talcite::utf8::decode(text, next);
 
-        if (!lettered(one)) {
+        if (!unicode::lettered(one)) {
             // A plus that joins a word before it to a word after it stays inside the word.
             if (one == U'+' && !made.empty() && made.back().upto == at && !made.back().ideograph && next < text.size()) {
                 std::size_t after = next;
                 const char32_t then = talcite::utf8::decode(text, after);
 
-                if (lettered(then) && !ideographic(then)) {
+                if (unicode::lettered(then) && !ideographic(then)) {
                     made.back().bare += U'+';
                     made.back().upto = next;
                     at = next;
@@ -90,7 +72,7 @@ std::vector<Token> tokens(std::string_view text) {
                         std::size_t step = more;
                         const char32_t letter = talcite::utf8::decode(text, step);
 
-                        if (!lettered(letter) || ideographic(letter)) break;
+                        if (!unicode::lettered(letter) || ideographic(letter)) break;
 
                         made.back().bare += unicode::bare(letter);
                         more = step;
