@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,8 @@ struct Question {
     Recognition known;
     std::vector<Candidate> had{};
     std::vector<std::string> skipped{};
+    bool sequenced = false;
+    std::optional<std::vector<Collection>> collections{};
 };
 
 struct Answer {
@@ -29,6 +32,7 @@ struct Answer {
     std::vector<std::string> answered{};
     std::vector<Hitch> hitches{};
     std::vector<std::string> closed{};
+    std::optional<std::vector<Collection>> collections{};
     bool fresh = false;
     bool complete = true;
 
@@ -44,6 +48,8 @@ struct Prepared {
 };
 
 [[nodiscard]] std::vector<std::size_t> askable(const Plan& plan);
+
+[[nodiscard]] Question question_of(const Placement& one);
 
 [[nodiscard]] talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec);
 

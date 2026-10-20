@@ -805,6 +805,45 @@ TRIAL("TMDB: the counts of a series' seasons") {
     same(stage.web->requests.size(), std::size_t{1});
 }
 
+// Collections by the title: a search of collections, and the films of the first two found, in the
+// order of their years, a film without a date last; a collection without films is left out, and a
+// third one is not asked about.
+TRIAL("TMDB: collections of films by the title, with their films in order") {
+    Stage stage;
+
+    stage.web->said("/3/search/collection?query=Rambo&language=pl-PL",
+                    {answer(200, R"({"page": 1, "results": [{"id": 5039, "name": "Rambo - kolekcja"}, {"id": 5040, "name": "Pusta"},
+                                                            {"id": 5041, "name": "Trzecia"}]})")});
+    stage.web->said("/3/collection/5039?language=pl-PL", {answer(200, R"({"id": 5039, "name": "Rambo - kolekcja", "parts": [
+      {"id": 7555, "title": "John Rambo", "release_date": "2008-01-24"},
+      {"id": 1368, "title": "Rambo: Pierwsza krew", "original_title": "First Blood", "release_date": "1982-10-22", "poster_path": "/a.jpg"},
+      {"id": 1369, "title": "Rambo II", "release_date": "1985-05-21"},
+      {"id": 9999, "title": "Zapowiedziany", "release_date": ""}]})")});
+    stage.web->said("/3/collection/5040?language=pl-PL", {answer(200, R"({"id": 5040, "name": "Pusta", "parts": []})")});
+
+    const std::vector<Collection> found = stage.source->collections(wanted("Rambo", std::nullopt), polish).get();
+
+    same(stage.web->requests.size(), std::size_t{3});
+    same(found.size(), std::size_t{1});
+
+    if (found.size() != 1) return;
+
+    same(found.front().source, std::string{"tmdb"});
+    same(found.front().id, std::string{"5039"});
+    same(found.front().name, std::string{"Rambo - kolekcja"});
+    same(found.front().films.size(), std::size_t{4});
+    same(found.front().films[0].id, std::string{"1368"});
+    same(found.front().films[0].card.identity.kind, Kind::movie);
+    same(*found.front().films[0].card.description.get<std::string>(Trait::original), std::string{"First Blood"});
+    same(found.front().films[0].poster, std::string{"https://image.tmdb.org/t/p/original/a.jpg"});
+    same(found.front().films[1].id, std::string{"1369"});
+    same(found.front().films[2].id, std::string{"7555"});
+    same(found.front().films[3].id, std::string{"9999"});
+
+    ought(stage.source->collections(wanted("", std::nullopt), polish).get().empty());
+    same(stage.web->requests.size(), std::size_t{3});
+}
+
 // An answer from a live recording (Breaking Bad, cut down to the fields we read): TMDB no longer
 // fills episode_run_time, so the episode runtime comes from the last aired episode, and without it
 // from the next one. The rest of the card is as in the trial above, but from the real shape of the

@@ -90,6 +90,8 @@ public:
 
     [[nodiscard]] const std::vector<shelf::Ranked>& offered(std::size_t item) const;
 
+    [[nodiscard]] const std::vector<shelf::Collection>& collections(std::size_t item) const;
+
     void asked(std::size_t item, std::uint64_t turn, shelf::Identity as);
 
     bool answered(const shelf::Answer& one, std::uint64_t turn);
@@ -132,6 +134,7 @@ private:
         std::uint64_t turn = 0;
         std::optional<shelf::Identity> asked{};
         std::optional<std::vector<shelf::Ranked>> heard{};
+        std::optional<std::vector<shelf::Collection>> told{};
         std::vector<shelf::Ranked> had{};
         std::optional<std::size_t> followed{};
         std::optional<shelf::Approval> before{};

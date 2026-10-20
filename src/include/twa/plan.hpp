@@ -100,6 +100,7 @@ struct Placement {
     std::shared_ptr<const Findings> findings{};
     std::optional<std::string> print{};
     std::optional<Approval> approval{};
+    std::vector<Collection> collections{};
 };
 
 struct Clash {

@@ -45,6 +45,7 @@
 
 #include "den.hpp"
 #include "dialogs.hpp"
+#include "approvals.hpp"
 #include "planrows.hpp"
 #include "review.hpp"
 #include "reviewrows.hpp"
@@ -94,7 +95,14 @@ constexpr int pane_rows = 4;
 enum class Phase : std::uint8_t { choosing, finished };
 
 // What an offer of the decision window does.
-enum class Offered : std::uint8_t { describe, guessed, leave, bring, again, revoke, apart };
+enum class Offered : std::uint8_t { describe, guessed, leave, bring, again, revoke, apart, collection };
+
+// An offer of the decision window: what it does, and for a collection of films which one, as it
+// stood when the window opened.
+struct Way {
+    Offered kind = Offered::describe;
+    std::optional<shelf::Collection> collection{};
+};
 
 // A path as the system writes it.
 std::string spelled(const std::filesystem::path& one) {
@@ -947,7 +955,7 @@ struct ReviewDialog::Held {
 
             auto question = questions.find(one.from);
 
-            if (question == questions.end()) question = questions.emplace(one.from, shelf::Question{one.from, *one.recognition}).first;
+            if (question == questions.end()) question = questions.emplace(one.from, shelf::question_of(one)).first;
 
             question->second.had.clear();
             question->second.skipped.clear();
@@ -1529,11 +1537,12 @@ struct ReviewDialog::Held {
         else wanted.title = talcite::fs::to_string(one.from.stem());
 
         std::vector<CandidatesDialog::Offer> offers;
-        std::vector<Offered> kinds;
+        std::vector<Way> kinds;
 
-        const auto offer = [&offers, &kinds, &said](Offered kind, const char* key, std::string text) {
+        const auto offer = [&offers, &kinds, &said](Offered kind, const char* key, std::string text,
+                                                    std::optional<shelf::Collection> which = std::nullopt) {
             offers.push_back(CandidatesDialog::Offer{std::move(text), said.get("review", "offer", std::string{key} + "_about")});
-            kinds.push_back(kind);
+            kinds.push_back(Way{kind, std::move(which)});
         };
 
         offer(Offered::describe, "describe", said.get("review", "offer", "describe"));
@@ -1555,7 +1564,20 @@ struct ReviewDialog::Held {
 
         // A series the plan made of a sequence of names may be a series of films ("Rambo 1", "Rambo
         // 2"); only the person knows.
-        if (review.section(item) == Section::approve && sequenced(one)) offer(Offered::apart, "apart", said.get("review", "offer", "apart"));
+        if (review.section(item) == Section::approve && sequenced(one)) {
+            offer(Offered::apart, "apart", said.get("review", "offer", "apart"));
+
+            // The collections of films the sources found under its title: each film of the folder
+            // follows one of them.
+            for (const shelf::Collection& found : review.collections(item)) {
+                const std::size_t many = found.films.size();
+
+                offer(Offered::collection, "collection",
+                      filled(said.get("review", "offer", "collection"),
+                             {found.name, filled(said.counted(many, "review", "films"), {std::to_string(many)})}),
+                      found);
+            }
+        }
 
         const auto window = std::make_shared<CandidatesDialog>(wanted, review.offered(item), search.value_or(shelf::Search{}), images, offers);
         const std::weak_ptr<CandidatesDialog> weak = window;
@@ -1590,12 +1612,12 @@ struct ReviewDialog::Held {
     }
 
     // An offer of the decision window taken: the card form for a description by hand, the guess from
-    // the name, the file left alone, a dropped item brought in as it is, the item asked again, or its
-    // approval taken back.
-    void offered(std::size_t item, Offered kind, std::vector<shelf::Ranked> listed) {
+    // the name, the file left alone, a dropped item brought in as it is, the item asked again, its
+    // approval taken back, or its folder held apart as films, alone or following a collection.
+    void offered(std::size_t item, Way way, std::vector<shelf::Ranked> listed) {
         const shelf::Placement& one = review.plan().placements[item];
 
-        switch (kind) {
+        switch (way.kind) {
             case Offered::describe: described(item); return;
             case Offered::guessed: {
                 Decision made;
@@ -1620,7 +1642,11 @@ struct ReviewDialog::Held {
                 if (review.ticked(item)) toggled(item);
 
                 return;
-            case Offered::apart: parted(item); return;
+            case Offered::apart: parted(item, nullptr); return;
+            case Offered::collection:
+                if (way.collection) parted(item, &*way.collection);
+
+                return;
         }
     }
 
@@ -1635,13 +1661,44 @@ struct ReviewDialog::Held {
     // again with the folder as a folder of films, and a new window over it takes over. The asking
     // stops first, so that what it would bring does not come to a window that is gone; what it left
     // unasked the new window asks again.
-    void parted(std::size_t item) {
+    //
+    // Following a collection (`followed`), each video of the folder follows one of its films, in
+    // order: the lowest number the first film by its year, and on; a video past the films, or a
+    // film past the videos, stays without a pair. Each video's choice goes over as the person's
+    // decision, ticked, as if made in the new window.
+    void parted(std::size_t item, const shelf::Collection* followed) {
         if (busy_asking()) aborted();
 
         const shelf::Plan& plan = review.plan();
-        const std::filesystem::path& from = plan.placements[item].from;
+        const shelf::Placement& one = plan.placements[item];
+        const std::filesystem::path& from = one.from;
 
-        ApartEvent what{from.is_absolute() ? from : plan.library.root / from, review.resumed()};
+        Resumed kept = review.resumed();
+
+        if (followed != nullptr) {
+            std::vector<const shelf::Part*> parts;
+
+            for (const shelf::Part& part : one.parts) parts.push_back(&part);
+
+            std::stable_sort(parts.begin(), parts.end(), [](const shelf::Part* left, const shelf::Part* right) {
+                return left->counted.value_or(*left->identity.number) < right->counted.value_or(*right->identity.number);
+            });
+
+            for (std::size_t at = 0; at < parts.size() && at < followed->films.size(); ++at) {
+                const shelf::Candidate& film = followed->films[at];
+
+                shelf::Change made;
+                made.candidates = {shelf::Ranked{film, 1.0, 1.0}};
+                made.chosen = 0;
+                made.confirmed = true;
+                made.approval = shelf::approval_of(film);
+
+                kept.changes.emplace_back(parts[at]->from, std::move(made));
+                kept.ticks[parts[at]->from] = true;
+            }
+        }
+
+        ApartEvent what{from.is_absolute() ? from : plan.library.root / from, std::move(kept)};
 
         const auto held = owner.shared_from_this();
 

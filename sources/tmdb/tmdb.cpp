@@ -50,6 +50,10 @@ constexpr std::string_view poster_path = "/t/p/w780/";
 // The cast can be long; the card keeps those that the screen and the NFO actually show.
 constexpr std::size_t cast_most = 20;
 
+// How many of the collections a search finds have their films asked for: a folder's title names
+// one series of films, and the next is only a near miss.
+constexpr std::size_t collected_most = 2;
+
 using kit::broken;
 
 // An access token (JWT) has three parts separated by dots; a v3 key is 32 hex characters.
@@ -367,6 +371,32 @@ bool imdb_shaped(const std::string& one) {
     return std::all_of(one.begin() + 2, one.end(), [](char sign) { return sign >= '0' && sign <= '9'; });
 }
 
+// A collection from its object: its name and its parts as candidates of the source's films, in the
+// order of their release, a film without a date last. Nothing for a collection without a name or
+// without films.
+std::optional<shelf::Collection> filmed_in(const json::Value& got, const std::string& source, const std::string& id) {
+    shelf::Collection made{source, id, {}, {}};
+
+    if (const std::string* name = text_of(got, "name")) made.name = *name;
+
+    if (const json::Value* parts = json::member(got, "parts"); parts != nullptr && parts->array() != nullptr)
+        for (const json::Value& part : *parts->array())
+            if (const std::optional<std::int64_t> film = number_of(part, "id"))
+                made.films.push_back(Candidate{.card = carded(part), .source = source, .id = std::to_string(*film),
+                                               .poster = pictured(text_of(part, "poster_path"))});
+
+    std::stable_sort(made.films.begin(), made.films.end(), [](const Candidate& left, const Candidate& right) {
+        const std::optional<int> early = left.card.identity.years.from;
+        const std::optional<int> late = right.card.identity.years.from;
+
+        return early && (!late || *early < *late);
+    });
+
+    if (made.name.empty() || made.films.empty()) return std::nullopt;
+
+    return made;
+}
+
 class Tmdb : public shelf::Source, public std::enable_shared_from_this<Tmdb> {
 public:
     // The source with its own request queue, paced by the setting.
@@ -591,6 +621,33 @@ public:
         });
     }
 
+    // The collections whose name answers the identity's title, each with its films as candidates of
+    // TMDB films in the order of their release, a film without a date last (`filmed_in`): a search
+    // of collections, then the parts of each of the first `collected_most` found, one question at a
+    // time (`collected`), in the language from `Tongue`. No title, no question.
+    [[nodiscard]] talcite::Promise<std::vector<shelf::Collection>> collections(shelf::Identity wanted, Tongue tongue) override {
+        if (wanted.title.empty()) return talcite::ready(std::vector<shelf::Collection>{});
+
+        const auto self = shared_from_this();
+
+        return asked("/search/collection", {{"query", wanted.title}, {"language", tongue.language}})
+            .then([self, tongue](const json::Value& found) {
+                const json::Value* results = json::member(found, "results");
+
+                if (results == nullptr || results->array() == nullptr) throw broken("TMDB answered a search without results.");
+
+                std::vector<std::string> ids;
+
+                for (const json::Value& one : *results->array()) {
+                    if (ids.size() == collected_most) break;
+
+                    if (const std::optional<std::int64_t> id = number_of(one, "id")) ids.push_back(std::to_string(*id));
+                }
+
+                return self->collected(std::move(ids), 0, tongue, {});
+            });
+    }
+
     // The candidate's poster, only from TMDB's image host and only over HTTPS, at size `w780`. The
     // address comes from the candidate, and a candidate may come from the cache on disk, so we accept
     // only the shape we produce ourselves: our prefix, a size, and a single file name without special
@@ -643,6 +700,23 @@ private:
 
             return made;
         });
+    }
+
+    // The collections of `ids` from `at` on, one question at a time, after those already `made`; a
+    // collection without a name or without films is left out (`filmed_in`).
+    [[nodiscard]] talcite::Promise<std::vector<shelf::Collection>> collected(std::vector<std::string> ids, std::size_t at, Tongue tongue,
+                                                                          std::vector<shelf::Collection> made) {
+        if (at >= ids.size()) return talcite::ready(std::move(made));
+
+        const auto self = shared_from_this();
+        const std::string id = ids[at];
+
+        return asked("/collection/" + id, {{"language", tongue.language}})
+            .then([self, ids = std::move(ids), at, tongue, made = std::move(made), id](const json::Value& got) mutable {
+                if (std::optional<shelf::Collection> one = filmed_in(got, std::string{self->id()}, id)) made.push_back(std::move(*one));
+
+                return self->collected(std::move(ids), at + 1, tongue, std::move(made));
+            });
     }
 
     // The key from the vault, read once per source until TMDB refuses it.

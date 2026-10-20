@@ -142,7 +142,8 @@ std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
 // A remembered entry. `answered` lists the sources that have already answered about this item. The
 // memory is a shortcut per source: a source enabled later, or skipped so far because an earlier one
 // decided, is asked on its own, and the answers of the others stay. An entry without this field
-// counts as if all sources had answered.
+// counts as if all sources had answered. `collections` are the collections of films found for a
+// series made of numbered names; an entry without them was not asked about collections.
 struct Remembered {
     Stamp stamp;
     std::int64_t asked = 0;
@@ -150,6 +151,7 @@ struct Remembered {
     std::optional<std::string> chosen;
     std::optional<std::vector<std::string>> answered;
     std::optional<std::int64_t> lasted{};
+    std::optional<std::vector<Collection>> collections{};
 };
 
 using Memory = std::map<std::string, Remembered>;
@@ -278,6 +280,33 @@ std::optional<Candidate> read(const Value& one) {
     return made;
 }
 
+// A collection as a memory entry: its source, id and name, and its films as candidates are written.
+Value written(const Collection& one) {
+    Array films;
+
+    for (const Candidate& each : one.films) films.push_back(written(each));
+
+    return Value{Object{{"source", Value{one.source}}, {"id", Value{one.id}}, {"name", Value{one.name}}, {"films", Value{std::move(films)}}}};
+}
+
+// A collection from a memory entry, the reverse of `written`; one without source, id or name gives
+// nothing, and a film that cannot be read drops out.
+std::optional<Collection> collection_read(const Value& one) {
+    const std::string* source = text_of(one, "source");
+    const std::string* id = text_of(one, "id");
+    const std::string* name = text_of(one, "name");
+
+    if (source == nullptr || id == nullptr || name == nullptr) return std::nullopt;
+
+    Collection made{*source, *id, *name, {}};
+
+    if (const Value* films = talcite::json::member(one, "films"); films != nullptr && films->array() != nullptr)
+        for (const Value& each : *films->array())
+            if (std::optional<Candidate> film = read(each)) made.films.push_back(std::move(*film));
+
+    return made;
+}
+
 // The memory from the disk. A missing file, a broken one, or one of another version gives an empty
 // memory: it is only a shortcut before the network, and asking again breaks nothing. An entry that
 // cannot be read drops out by itself.
@@ -333,6 +362,16 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
             kept.answered = std::move(named);
         }
 
+        if (const Value* collections = talcite::json::member(one.value, "collections");
+            collections != nullptr && collections->array() != nullptr) {
+            std::vector<Collection> found;
+
+            for (const Value& each : *collections->array())
+                if (std::optional<Collection> collection = collection_read(each)) found.push_back(std::move(*collection));
+
+            kept.collections = std::move(found);
+        }
+
         made.emplace(one.name, std::move(kept));
     }
 
@@ -363,6 +402,14 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
             for (const std::string& each : *one.answered) named.emplace_back(each);
 
             entry.push_back({"answered", Value{std::move(named)}});
+        }
+
+        if (one.collections) {
+            Array collections;
+
+            for (const Collection& each : *one.collections) collections.push_back(written(each));
+
+            entry.push_back({"collections", Value{std::move(collections)}});
         }
 
         entries.push_back({name, Value{std::move(entry)}});
@@ -638,6 +685,18 @@ struct Remembrance {
     bool offline = false;
 };
 
+// The question about an item, by its recognition: a series the plan made of numbered names (some of
+// its episodes with a season neither a code nor a folder gave, `Part::guessed`) is asked about
+// collections of films too, since "Rambo 1", "Rambo 2" may as well be films (K3: only such an item,
+// whose kind is in doubt). The item must have a recognition.
+Question question_of(const Placement& one) {
+    Question made{one.from, *one.recognition};
+
+    made.sequenced = std::any_of(one.parts.begin(), one.parts.end(), [](const Part& part) { return part.guessed; });
+
+    return made;
+}
+
 // The items to ask about: those to confirm, with a recognition to ask by. What is approved already
 // says what it is, even when a doubt about its files keeps it to confirm. A copy of another film
 // (`Placement::twin`) waits only for a tick, and another version of a known film or the tracks an
@@ -688,7 +747,7 @@ talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec
 
             memory->stamps[one.from] = stamp;
 
-            Question question{one.from, *one.recognition};
+            Question question = question_of(one);
 
             const auto was = memory->memory.find(spelled(one.from));
             const bool same = was != memory->memory.end() && stamp && was->second.stamp == *stamp;
@@ -710,6 +769,8 @@ talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec
             if (same) {
                 question.had = allowed(was->second.candidates, memory->order, was->second.chosen);
                 question.skipped = was->second.answered ? *was->second.answered : memory->order;
+
+                if (question.sequenced) question.collections = was->second.collections;
             }
 
             const Kind kind = question.known.identity.kind;
@@ -717,13 +778,17 @@ talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec
                                     return each.provider().suits(kind);
                                 });
 
-            if (nobody || (same && enough(search, question.known, question.had, question.skipped, memory->order))) {
+            // A series made of numbered names is asked about collections once, too.
+            const bool collected = !question.sequenced || question.collections.has_value();
+
+            if (nobody || (same && collected && enough(search, question.known, question.had, question.skipped, memory->order))) {
                 Answer known;
                 known.from = one.from;
                 known.known = question.known;
                 known.found = question.had;
                 known.candidates = scored(question.known, question.had, memory->order, search.most);
                 known.answered = question.skipped;
+                known.collections = question.collections;
 
                 made.answers.push_back(std::move(known));
 
@@ -745,9 +810,10 @@ talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec
 // refusal is a hitch of the answer, and a missing or rejected key closes the source for the rest of
 // the run (`Answer::closed`), since every further question would end the same way. An answer that
 // misses a source, refused or closed, is not complete, so the memory does not keep it as if every
-// source had spoken. Then the running times of the leading candidates (`timed_up`), and for a
-// series the counts of their seasons (`sized_up`). The answer is the item's own value: nothing is
-// shared with the questions about other items.
+// source had spoken. Then the running times of the leading candidates (`timed_up`), for a series
+// the counts of their seasons (`sized_up`), and for a series made of numbered names the collections
+// of films whose name answers its title (`Source::collections`), unless the memory knows them. The
+// answer is the item's own value: nothing is shared with the questions about other items.
 talcite::Promise<Answer> inquired(Search search, Question question, std::vector<std::string> closed) {
     const std::vector<std::string> order = ordered(search);
     const Kind kind = question.known.identity.kind;
@@ -802,6 +868,34 @@ talcite::Promise<Answer> inquired(Search search, Question question, std::vector<
     co_await timed_up(search, question.known, order, found);
     co_await sized_up(search, question.known, order, found);
 
+    if (question.sequenced) {
+        if (question.collections) {
+            made.collections = question.collections;
+        } else {
+            std::vector<Collection> collections;
+
+            for (const talcite::Seam<Source>& each : search.sources) {
+                const Source& from = each.provider();
+
+                if (!from.suits(Kind::movie) || std::find(closed.begin(), closed.end(), std::string{from.id()}) != closed.end()) continue;
+
+                talcite::Promise<std::vector<Collection>> going =
+                    guarded<std::vector<Collection>>([&each, &question, &search] { return each.provider().collections(question.known.identity, search.tongue); });
+
+                try {
+                    for (Collection& one : co_await std::move(going)) collections.push_back(std::move(one));
+                } catch (const talcite::Cancelled&) {
+                    throw;
+                } catch (const std::exception& why) {
+                    made.hitches.push_back(hitch_of(std::string{from.name()}, why));
+                    made.complete = false;
+                }
+            }
+
+            made.collections = std::move(collections);
+        }
+    }
+
     made.found = std::move(*found);
     made.candidates = scored(question.known, made.found, order, search.most);
 
@@ -831,6 +925,7 @@ Plan applied(Plan plan, const std::vector<Answer>& answers) {
         if (placement.recognition && answer.known.runtime) placement.recognition->runtime = answer.known.runtime;
 
         placement.candidates = answer.candidates;
+        placement.collections = answer.collections.value_or(std::vector<Collection>{});
         placement.chosen.reset();
         placement.confirmed = false;
 
@@ -890,6 +985,8 @@ talcite::Promise<void> remembered(Plan plan, std::shared_ptr<const Remembrance> 
             Remembered fresh{*stamp->second, memory->now, answer.found, was != made.end() ? was->second.chosen : std::nullopt, answer.answered};
 
             if (answer.known.runtime) fresh.lasted = answer.known.runtime->count();
+
+            fresh.collections = answer.collections;
 
             if (was != made.end() && was->second.stamp == *stamp->second) {
                 for (const Candidate& one : was->second.candidates) {

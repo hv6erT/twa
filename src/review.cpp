@@ -439,6 +439,14 @@ const std::vector<shelf::Ranked>& Review::offered(std::size_t item) const {
     return mine.had;
 }
 
+// The collections of films the sources found for an item, a series made of numbered names: those an
+// answer in the window brought, else those the plan came with.
+const std::vector<shelf::Collection>& Review::collections(std::size_t item) const {
+    const Item& mine = items_[item];
+
+    return mine.told ? *mine.told : plan_.placements[item].collections;
+}
+
 // The item is being asked about, in a turn, as what.
 void Review::asked(std::size_t item, std::uint64_t turn, shelf::Identity as) {
     Item& mine = items_[item];
@@ -450,8 +458,9 @@ void Review::asked(std::size_t item, std::uint64_t turn, shelf::Identity as) {
 
 // Takes an answer of the sources: only for an item of the plan, asked in that very turn and still
 // waiting for it. The answer's troubles join those of the review, once per source and reason; its
-// candidates become what the item offers, and an item the person has not decided about follows the
-// one that decides, so its row is computed anew. Whether the answer was taken.
+// candidates become what the item offers, and so do the collections of films it found, and an item
+// the person has not decided about follows the one that decides, so its row is computed anew.
+// Whether the answer was taken.
 bool Review::answered(const shelf::Answer& one, std::uint64_t turn) {
     const std::optional<std::size_t> item = item_of(one.from);
 
@@ -464,6 +473,8 @@ bool Review::answered(const shelf::Answer& one, std::uint64_t turn) {
     mine.asking = Asking::answered;
     mine.asked = one.known.identity;
     mine.heard = one.candidates;
+
+    if (one.collections) mine.told = *one.collections;
 
     for (const shelf::Hitch& each : one.hitches)
         if (std::none_of(hitches_.begin(), hitches_.end(), [&each](const shelf::Hitch& had) {

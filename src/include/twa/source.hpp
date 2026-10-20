@@ -50,6 +50,15 @@ struct Candidate {
     friend bool operator==(const Candidate&, const Candidate&) = default;
 };
 
+struct Collection {
+    std::string source;
+    std::string id;
+    std::string name;
+    std::vector<Candidate> films{};
+
+    friend bool operator==(const Collection&, const Collection&) = default;
+};
+
 struct Stock {
     std::optional<std::chrono::sys_seconds> made{};
     std::uint64_t entries = 0;
@@ -143,6 +152,8 @@ public:
     [[nodiscard]] virtual talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue);
 
     [[nodiscard]] virtual talcite::Promise<std::map<int, int>> seasons(Candidate show);
+
+    [[nodiscard]] virtual talcite::Promise<std::vector<Collection>> collections(Identity wanted, Tongue tongue);
 
     [[nodiscard]] virtual talcite::Promise<talcite::Bytes> poster(Candidate one) = 0;
 

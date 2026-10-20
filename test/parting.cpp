@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -15,10 +16,12 @@
 #include "twa/candidatesdialog.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
+#include "twa/inquiry.hpp"
 #include "twa/panels.hpp"
 #include "twa/plan.hpp"
 #include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
+#include "twa/source.hpp"
 
 #include "xml.hpp"
 
@@ -87,6 +90,57 @@ bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& u
 
 // The plan window on top of the panels, or null.
 twa::ui::ReviewDialog* planning(twa::ui::Panels& one) { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()); }
+
+// A TMDB film candidate with the id, title and year.
+Candidate film(std::string id, std::string title, int year) {
+    Candidate made;
+
+    made.source = "tmdb";
+    made.id = std::move(id);
+    made.card.identity.kind = Kind::movie;
+    made.card.identity.title = std::move(title);
+    made.card.identity.years.from = year;
+
+    return made;
+}
+
+// The collection of the three Rambo films, in the order of their years.
+Collection rambo() {
+    return Collection{"tmdb", "5039", "Rambo", {film("1368", "First Blood", 1982), film("1369", "Rambo: First Blood Part II", 1985),
+                                                 film("1370", "Rambo III", 1988)}};
+}
+
+// A fake TMDB that finds no film or series and knows the Rambo collection; it counts the questions
+// about collections.
+class Collecting : public Source {
+public:
+    // The display name of the fake.
+    [[nodiscard]] std::string_view name() const override { return "TMDB"; }
+
+    // The fake poses as TMDB.
+    [[nodiscard]] std::string_view id() const override { return "tmdb"; }
+
+    // Films and series, as TMDB.
+    [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie || kind == Kind::series; }
+
+    // Nothing found by title.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override { return talcite::ready(std::vector<Candidate>{}); }
+
+    // The details are the candidate's own card.
+    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return talcite::ready(Card(one.card)); }
+
+    // Counts the question and answers with the Rambo collection.
+    [[nodiscard]] talcite::Promise<std::vector<Collection>> collections(Identity, Tongue) override {
+        asked.fetch_add(1);
+
+        return talcite::ready(std::vector<Collection>{rambo()});
+    }
+
+    // An empty poster.
+    [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override { return talcite::ready(talcite::Bytes{}); }
+
+    std::atomic<int> asked{0};
+};
 
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
@@ -287,4 +341,86 @@ TRIAL("Apart: in the panels the plan window comes again with the films") {
         ought(kinds(again->plan()) == (std::vector<Kind>{Kind::movie, Kind::movie, Kind::movie}));
         ought(again->plan().apart.contains(root / "Rambo"));
     }
+}
+
+// A series made of numbered names is asked about collections too, and the memory keeps the answer;
+// a series with episode codes is not asked.
+TRIAL("Apart: matching asks about collections for a series of numbered names, once") {
+    const stdfs::path root = nooked("twa-osobno-kolekcje");
+
+    numbered(root);
+    put(root, "Fargo (2014)/Fargo S01E01.mkv");
+
+    const auto source = std::make_shared<Collecting>();
+
+    Search search;
+
+    search.sources.push_back(talcite::Seam<Source>{source});
+    search.tongue = Tongue{"pl-PL", "en-US"};
+
+    const auto at = [](const Plan& plan, const std::string& from) -> const Placement* {
+        for (const Placement& one : plan.placements)
+            if (slashed(one.from) == from) return &one;
+
+        return nullptr;
+    };
+
+    const Plan made = matched(planned(shelved(root), twa::codecs::Readers{}).get(), search, twa::codecs::json()).get();
+
+    ought(at(made, "Rambo") != nullptr && at(made, "Rambo")->collections == std::vector<Collection>{rambo()});
+    ought(at(made, "Fargo (2014)") != nullptr && at(made, "Fargo (2014)")->collections.empty());
+    same(source->asked.load(), 1);
+
+    const Plan again = matched(planned(shelved(root), twa::codecs::Readers{}).get(), search, twa::codecs::json()).get();
+
+    ought(at(again, "Rambo") != nullptr && at(again, "Rambo")->collections == std::vector<Collection>{rambo()});
+    same(source->asked.load(), 1);
+}
+
+// A collection the sources found stands among the offers; taken, each video of the folder follows a
+// film of it in order, as the person's decision, ticked, and the window holds the folder apart.
+TRIAL("Apart: a collection among the offers gives each video its film") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-osobno-kolekcja-okno");
+
+    numbered(root);
+
+    Plan plan = with_approvals(planned(shelved(root), twa::codecs::Readers{}).get(), twa::codecs::json(), true).get();
+
+    plan.placements.front().collections = {rambo()};
+
+    Stage stage{std::move(plan)};
+
+    std::optional<twa::ui::Resumed> held;
+
+    stage.window->keep(stage.window->on<twa::ui::ApartEvent>([&held](twa::ui::ApartEvent& what) {
+        held = what.resumed();
+
+        return true;
+    }));
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(anywhere(stage.seen(), "Collection: Rambo · 3 films"));
+
+    for (int at = 0; at < 8 && !anywhere(stage.seen(), "Each film of the folder follows a film of the collection"); ++at)
+        ought(pressed(stage, talcite::ui::Code::down));
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+    ought(held.has_value());
+
+    if (!held) return;
+
+    const auto follows = [&held](const std::string& from) -> std::string {
+        for (const auto& [path, change] : held->changes)
+            if (slashed(path) == from && change.chosen && *change.chosen < change.candidates.size())
+                return change.candidates[*change.chosen].candidate.id;
+
+        return {};
+    };
+
+    same(follows("Rambo/Rambo 1.mkv"), std::string{"1368"});
+    same(follows("Rambo/Rambo 2.mkv"), std::string{"1369"});
+    same(follows("Rambo/Rambo 3.mkv"), std::string{"1370"});
+    ought(held->ticks.at("Rambo/Rambo 2.mkv"));
 }
