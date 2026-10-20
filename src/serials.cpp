@@ -631,8 +631,12 @@ bool serialish(const stdfs::path& folder, const Folder& inner, const Library& on
 // The series thing at the path: a series folder with the episodes in it and in its season folders,
 // a season pack with episodes, or a loose episode. Each names the series by its own name; the
 // gathering comes in `gathered`. The recognition is the same as in a scan; for a thing from outside
-// the library the caller gives the root above it. Nothing when the path is none of these.
-std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
+// the library the caller gives the root above it. A series folder is also described by its
+// tvshow.nfo, as a film by its NFO (`described_by`): the series is named by it, and what it says
+// stays with the thing (`Serial::noted`), the ids that approve it included. A caller that only asks
+// whether the path is a series thing gives a codec without a provider, and no NFO is read. Nothing
+// when the path is none of these.
+std::optional<Serial> serial(const stdfs::path& path, const Library& on, const codecs::Xml& codec) {
     const std::optional<Identity> found = guessed(path, on);
 
     if (!found) return std::nullopt;
@@ -641,9 +645,18 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
     made.path = path;
 
     switch (found->kind) {
-        case Kind::series:
-            made.show = *found;
+        case Kind::series: {
+            Recognition named;
+            named.identity = *found;
+
+            const Recognition told = described_by(named, path / "tvshow.nfo", codec);
+
+            made.show = told.identity;
             made.home = true;
+
+            if (std::find(told.evidence.begin(), told.evidence.end(), Evidence::nfo) != told.evidence.end() ||
+                std::find(told.evidence.begin(), told.evidence.end(), Evidence::ids) != told.evidence.end())
+                made.noted = told;
 
             collected(path, std::nullopt, made);
 
@@ -652,6 +665,7 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
                     if (const std::optional<int> season = season_of(text(one.path.filename()), on)) collected(one.path, season, made);
 
             return made;
+        }
         case Kind::season:
             made.show = *found->parent;
 
@@ -674,12 +688,14 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
 // the series folder when there is one, since a person has already named it, and the year from
 // whoever knows it. Things from outside the library also look for a series that stands in it under
 // the name from the layout and join it. An item starts at the series folder (first the one that
-// already stands in its place), and without one at the first thing. The recognition is certain
-// when we know the year or the series already has a folder under the name from the layout;
-// otherwise it awaits confirmation. An uncertain drop-in goes thing by thing, because each lands as
-// it is. The recognition knows the episodes the item holds (`held_in`), for comparing with the
-// counts of a source. An item with a season guessed from a sequence of names has that doubt
-// (`Doubt::season_guessed`), and so waits for confirmation however certain its series is.
+// already stands in its place), and without one at the first thing. The recognition is certain when
+// we know the year or the series already has a folder under the name from the layout; otherwise it
+// awaits confirmation. What the series folder's tvshow.nfo says (`Serial::noted`) goes with the
+// item: its ids, which approve it, and the certainty. An uncertain drop-in goes thing by thing,
+// because each lands as it is. The recognition knows the episodes the item holds (`held_in`), for
+// comparing with the counts of a source. An item with a season guessed from a sequence of names has
+// that doubt (`Doubt::season_guessed`), and so waits for confirmation however certain its series
+// is.
 std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside) {
     std::sort(found.begin(), found.end(), [](const Serial& left, const Serial& right) { return left.path < right.path; });
 
@@ -750,13 +766,24 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
         known.identity = group.show;
         known.certainty = group.show.years.from || stdfs::is_directory(root / to, why) ? Certainty::high : Certainty::fair;
 
+        // What the series folder's tvshow.nfo says goes with the whole item: its ids approve it,
+        // as an NFO's ids approve a film.
+        if (home != group.members.end() && home->noted) {
+            known.ids = home->noted->ids;
+
+            for (const Evidence one : home->noted->evidence)
+                if (one == Evidence::nfo || one == Evidence::ids) known.evidence.push_back(one);
+
+            if (home->noted->certainty == Certainty::high) known.certainty = Certainty::high;
+        }
+
         // The series is named by the folder name when the item starts at a folder, of a series or
         // of a pack.
         const auto placement = [&](const Serial& first, std::span<const Serial> members) {
             Placement one;
             one.from = where(first.path);
             one.recognition = known;
-            one.recognition->evidence.push_back(stdfs::is_directory(first.path, why) ? Evidence::folder : Evidence::name);
+            one.recognition->evidence.insert(one.recognition->evidence.begin(), stdfs::is_directory(first.path, why) ? Evidence::folder : Evidence::name);
 
             for (const Serial& member : members)
                 for (const Part& part : member.parts) {

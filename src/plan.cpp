@@ -2117,7 +2117,7 @@ Drawing drawn_folder(const Library& on, const codecs::Readers& readers, const Li
     Drawing made;
 
     if (!apart && serialish(one.path, inner, on))
-        if (std::optional<Serial> found = serial(one.path, on)) {
+        if (std::optional<Serial> found = serial(one.path, on, readers.xml)) {
             made.serials.push_back(std::move(*found));
 
             return made;
@@ -2170,7 +2170,7 @@ Drawing drawn_loose(const Library& on, const codecs::Readers& readers, const Fol
     for (const Listed& one : top.all) {
         if (unseen(one.path) || one.folder || !one.file || !film(one.path)) continue;
 
-        if (std::optional<Serial> found = serial(one.path, on)) {
+        if (std::optional<Serial> found = serial(one.path, on, readers.xml)) {
             made.serials.push_back(std::move(*found));
 
             continue;
@@ -2513,7 +2513,8 @@ bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on,
 
     above.root = folder.parent_path();
 
-    return serial(folder, above).has_value();
+    // Only whether it is a series thing: no NFO is read for that.
+    return serial(folder, above, codecs::Xml{}).has_value();
 }
 
 // Sorts a folder dropped in into `into`: the folder itself when it is one thing (a film on discs, a
@@ -2742,7 +2743,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
             above.root = one.parent_path();
 
-            if (std::optional<Serial> found = serial(one, above)) {
+            if (std::optional<Serial> found = serial(one, above, readers.xml)) {
                 serials.push_back(std::move(*found));
 
                 continue;

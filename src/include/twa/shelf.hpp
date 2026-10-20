@@ -94,6 +94,8 @@ struct Recognition {
     std::vector<Identity> alternatives{};
 };
 
+[[nodiscard]] Recognition described_by(Recognition made, const std::filesystem::path& nfo, const codecs::Xml& codec);
+
 [[nodiscard]] std::optional<Recognition> recognition(const std::filesystem::path& path, const Library& on,
                                                      const codecs::Readers& readers);
 

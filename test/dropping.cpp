@@ -2750,3 +2750,37 @@ TRIAL("Drop in: a choice settles as the whole plan settled anew would") {
         ought(alike(chain, anew(chain)));
     }
 }
+
+// A series dropped in, with the candidate the person chose from the list, comes with its
+// tvshow.nfo, and the ids in it approve the series afterwards, as the ids of a film's NFO approve
+// the film: the lens shows it in order, not as a guess.
+TRIAL("Drop in: a series approved with a source stays approved once it came") {
+    const Ground ground{"twa-wrzut-serial-zatwierdzony"};
+
+    put(ground.down, "Breaking Bad/Breaking.Bad.S01E01.720p.mkv", "pierwszy");
+    put(ground.down, "Breaking Bad/Breaking.Bad.S01E02.720p.mkv", "drugi");
+
+    Candidate show;
+
+    show.source = "tmdb";
+    show.id = "1396";
+    show.card.identity.kind = Kind::series;
+    show.card.identity.title = "Breaking Bad";
+    show.card.identity.years.from = 2008;
+    show.card.description.set(Trait::ids, std::map<std::string, std::string>{{"tmdb", "1396"}, {"imdb", "tt0903747"}});
+
+    Plan plan = dropped(ground.on, {ground.down / "Breaking Bad"}, ground.root, false, coded()).get();
+
+    same(plan.placements.size(), std::size_t{1});
+
+    plan.placements.front().candidates = {Ranked{show, 1.0}};
+
+    ought(carried(chronicle(ground.root), ticked(chosen(plan, 0, 0).get()), {}, coded()).get().has_value());
+    ought(there(ground.root / "Breaking Bad (2008)" / "tvshow.nfo"));
+
+    const Plan lens = reckoned(ground.on, coded(), Search{}, twa::codecs::json()).get();
+
+    same(lens.placements.size(), std::size_t{1});
+    ought(approved(lens.placements.front()));
+    same(verdict(lens.placements.front()), Verdict::tidy);
+}

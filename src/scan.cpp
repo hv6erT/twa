@@ -1249,11 +1249,23 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
         if (!made.ids.empty()) made.evidence.push_back(Evidence::release);
     };
 
-    if (where.empty() || !stdfs::is_regular_file(where, why)) {
-        unread();
+    made = described_by(std::move(made), where, codec);
 
-        return made;
-    }
+    unread();
+
+    return made;
+}
+
+// A recognition with the NFO at `where` laid over it, for a film and for a series alike (its
+// tvshow.nfo): the title from the NFO beats the name (the original before the translated one,
+// because the name on disk is made from the recognition) and drops the other readings of the name,
+// a year the name lacks comes from the premiere date, and a title with a year, or database ids,
+// give high certainty, because someone has already checked them; the ids also approve the item. An
+// NFO that is missing or cannot be read (not XML, a foreign root, no provider) changes nothing.
+Recognition described_by(Recognition made, const stdfs::path& where, const codecs::Xml& codec) {
+    std::error_code why;
+
+    if (where.empty() || !codec.bound() || !stdfs::is_regular_file(where, why)) return made;
 
     try {
         Nfo one{codec};
@@ -1283,8 +1295,6 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
         }
     } catch (const std::exception&) {
     }
-
-    unread();
 
     return made;
 }

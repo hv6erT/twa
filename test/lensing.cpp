@@ -1,6 +1,7 @@
 #include "twa/panels.hpp"
 #include "twa/plan.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -1052,4 +1053,40 @@ TRIAL("Lens: the reckoning keeps an entry until it changes or is forgotten") {
     plex.layout = Layout::plex;
 
     same(title(plex), std::string{"Żar"});
+}
+
+// A series folder is described by its tvshow.nfo, as a film by its NFO: the title from it beats
+// the folder's name, and its ids approve the series, so a series in its place is in order. Without
+// ids the NFO still names the series, with the year of its premiere, but approves nothing.
+TRIAL("Lens: a series folder is described by its tvshow.nfo, whose ids approve it") {
+    const stdfs::path root = nooked("twa-soczewka-serial-nfo");
+    const Library on = film(root);
+
+    put(root, "Breaking Bad (2008)/Season 01/Breaking Bad S01E01.mkv");
+    put(root, "Breaking Bad (2008)/tvshow.nfo",
+        "<tvshow><title>Breaking Bad</title><year>2008</year><uniqueid type=\"tmdb\">1396</uniqueid></tvshow>");
+    put(root, "breaking.bad.2/Season 01/Breaking Bad S01E01.mkv", "inny");
+    put(root, "breaking.bad.2/tvshow.nfo", "<tvshow><title>Better Call Saul</title><premiered>2015-02-08</premiered></tvshow>");
+
+    const Plan lens = reckoned(on, xml(), Search{}, twa::codecs::json()).get();
+
+    same(lens.placements.size(), std::size_t{2});
+
+    const auto at = [&lens](const char* from) {
+        return *std::find_if(lens.placements.begin(), lens.placements.end(),
+                             [from](const Placement& one) { return one.from == stdfs::path{from}; });
+    };
+
+    const Placement told = at("Breaking Bad (2008)");
+
+    ought(approved(told));
+    same(verdict(told), Verdict::tidy);
+    ought(told.recognition->evidence == (std::vector<Evidence>{Evidence::folder, Evidence::nfo, Evidence::ids}));
+    same(told.recognition->ids, (std::map<std::string, std::string>{{"tmdb", "1396"}}));
+
+    const Placement named = at("breaking.bad.2");
+
+    ought(!approved(named));
+    same(named.recognition->identity.title, std::string{"Better Call Saul"});
+    same(named.to, stdfs::path{"Better Call Saul (2015)"});
 }
