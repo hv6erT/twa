@@ -366,11 +366,9 @@ bool identical(const Recognition& ours, const Candidate& theirs) {
     });
 }
 
-}
-
-// The candidates scored against our recognition, best first; equal scores keep the sources' order.
-// A candidate with the same id as the item (`identical`) scores in full.
-std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> theirs) {
+// The candidates scored against one reading of the item, our recognition's identity, in their
+// order. A candidate with the same id as the item (`identical`) scores in full.
+std::vector<Ranked> scored_by(const Recognition& ours, const std::vector<Candidate>& theirs) {
     std::vector<Ranked> made;
 
     made.reserve(theirs.size());
@@ -405,7 +403,7 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
     });
 
     for (std::size_t at = 0; at < theirs.size(); ++at) {
-        Candidate& one = theirs[at];
+        const Candidate& one = theirs[at];
         const double kind = one.card.identity.kind == ours.identity.kind ? 1.0 : 0.0;
 
         double sum = kind_weight * kind;
@@ -426,7 +424,32 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
 
         const bool same = identical(ours, one);
 
-        made.push_back(Ranked{std::move(one), same ? 1.0 : sum / weight, same ? 1.0 : std::min(1.0, weight / whole)});
+        made.push_back(Ranked{one, same ? 1.0 : sum / weight, same ? 1.0 : std::min(1.0, weight / whole)});
+    }
+
+    return made;
+}
+
+}
+
+// The candidates scored against our recognition, best first; equal scores keep the sources' order.
+// A recognition with other readings of its name (`Recognition::alternatives`) scores each candidate
+// by the reading it fits best, the likeliest one when two fit alike: for "Blade.Runner.2049.1080p"
+// the film of 2017 fits the reading "Blade Runner 2049" without a year, though the likeliest one is
+// "Blade Runner" from 2049.
+std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> theirs) {
+    std::vector<Ranked> made = scored_by(ours, theirs);
+
+    for (const Identity& other : ours.alternatives) {
+        Recognition reread = ours;
+
+        reread.identity = other;
+        reread.alternatives.clear();
+
+        std::vector<Ranked> again = scored_by(reread, theirs);
+
+        for (std::size_t at = 0; at < made.size(); ++at)
+            if (again[at].score > made[at].score + slack) made[at] = std::move(again[at]);
     }
 
     std::stable_sort(made.begin(), made.end(), [](const Ranked& one, const Ranked& two) { return one.score > two.score; });

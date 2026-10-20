@@ -24,6 +24,7 @@
 #include "guarded.hpp"
 #include "probes.hpp"
 #include "text.hpp"
+#include "unicode.hpp"
 #include "twa/rewrite.hpp"
 
 // Asking the sources what the items of a plan are, and remembering their answers.
@@ -518,6 +519,50 @@ talcite::Promise<std::vector<Candidate>> sought(talcite::Seam<Source> from, Reco
         });
 }
 
+// A question one source answered about an item: the title and the year asked, and whether anything
+// came back.
+struct Hearing {
+    std::string source;
+    std::string title;
+    std::optional<int> year;
+    bool found = false;
+};
+
+// Whether the source's earlier answers hold what a reading would find. A search by title finds the
+// titles that start with the words asked, so a reading whose title is one asked, or extends it,
+// finds nothing new when that question found nothing, or was asked without a year, or with the
+// reading's own year.
+bool covered(const std::vector<Hearing>& heard, std::string_view source, const Identity& reading) {
+    const std::string mine = unicode::caseless(reading.title);
+
+    return std::any_of(heard.begin(), heard.end(), [&](const Hearing& one) {
+        if (one.source != source) return false;
+
+        const std::string asked = unicode::caseless(one.title);
+        const bool extends = mine == asked || (mine.size() > asked.size() && mine.starts_with(asked) && mine[asked.size()] == ' ');
+
+        return extends && (!one.found || !one.year || one.year == reading.years.from);
+    });
+}
+
+// The readings an item is asked by, in order: its recognition, then one for each other reading of
+// its name (`Recognition::alternatives`), by title alone.
+std::vector<Recognition> rereadings(const Recognition& known) {
+    std::vector<Recognition> made{known};
+
+    for (const Identity& other : known.alternatives) {
+        Recognition one = known;
+
+        one.identity = other;
+        one.ids.clear();
+        one.alternatives.clear();
+
+        made.push_back(std::move(one));
+    }
+
+    return made;
+}
+
 // How many candidates of one item have their running time asked from the details, and how far
 // below the best they may score: only those that could still win are worth a question.
 constexpr std::size_t timed_most = 3;
@@ -806,14 +851,17 @@ talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec
 
 // Asks the sources about one item, in the order of the settings: each source that knows its kind,
 // that the memory did not already hear (`Question::skipped`) and that a key trouble has not closed
-// for the run (`closed`), until the candidates gathered, merged into works, decide. A source's
-// refusal is a hitch of the answer, and a missing or rejected key closes the source for the rest of
-// the run (`Answer::closed`), since every further question would end the same way. An answer that
-// misses a source, refused or closed, is not complete, so the memory does not keep it as if every
-// source had spoken. Then the running times of the leading candidates (`timed_up`), for a series
-// the counts of their seasons (`sized_up`), and for a series made of numbered names the collections
-// of films whose name answers its title (`Source::collections`), unless the memory knows them. The
-// answer is the item's own value: nothing is shared with the questions about other items.
+// for the run (`closed`), until the candidates gathered, merged into works, decide. Every source
+// hears the likeliest reading first; while nothing decides, the other readings of the item's name
+// follow (`rereadings`), each source skipping a reading its earlier answers hold (`covered`). A
+// source's refusal is a hitch of the answer, and a missing or rejected key closes the source for
+// the rest of the run (`Answer::closed`), since every further question would end the same way. An
+// answer that misses a source, refused or closed, is not complete, so the memory does not keep it
+// as if every source had spoken. Then the running times of the leading candidates (`timed_up`), for
+// a series the counts of their seasons (`sized_up`), and for a series made of numbered names the
+// collections of films whose name answers its title (`Source::collections`), unless the memory
+// knows them. The answer is the item's own value: nothing is shared with the questions about other
+// items.
 talcite::Promise<Answer> inquired(Search search, Question question, std::vector<std::string> closed) {
     const std::vector<std::string> order = ordered(search);
     const Kind kind = question.known.identity.kind;
@@ -825,44 +873,57 @@ talcite::Promise<Answer> inquired(Search search, Question question, std::vector<
     made.fresh = true;
 
     const auto found = std::make_shared<std::vector<Candidate>>(question.had);
+    const std::vector<Recognition> readings = rereadings(question.known);
 
-    for (const talcite::Seam<Source>& each : search.sources) {
-        const Source& from = each.provider();
-        const std::string id{from.id()};
+    std::vector<Hearing> heard;
 
-        if (!from.suits(kind) || std::find(question.skipped.begin(), question.skipped.end(), id) != question.skipped.end()) continue;
+    for (std::size_t at = 0; at < readings.size(); ++at) {
+        const Recognition& reading = readings[at];
 
-        if (std::find(closed.begin(), closed.end(), id) != closed.end()) {
-            made.complete = false;
+        if (at > 0 && decisive(ranked(question.known, merged(*found, order)))) break;
 
-            continue;
-        }
+        for (const talcite::Seam<Source>& each : search.sources) {
+            const Source& from = each.provider();
+            const std::string id{from.id()};
 
-        // A source that throws instead of answering fails the whole question, as a fault of the
-        // program, not of the source: the caller decides what that means.
-        talcite::Promise<std::vector<Candidate>> going = sought(each, question.known, search.tongue);
+            if (!from.suits(kind) || std::find(question.skipped.begin(), question.skipped.end(), id) != question.skipped.end()) continue;
 
-        try {
-            std::vector<Candidate> got = co_await std::move(going);
+            if (std::find(closed.begin(), closed.end(), id) != closed.end()) {
+                made.complete = false;
 
-            for (Candidate& one : got) found->push_back(std::move(one));
-
-            made.answered.push_back(id);
-        } catch (const talcite::Cancelled&) {
-            throw;
-        } catch (const std::exception& why) {
-            const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
-
-            if (trouble != nullptr && trouble->why() != SourceTrouble::Why::broken) {
-                made.closed.push_back(id);
-                closed.push_back(id);
+                continue;
             }
 
-            made.hitches.push_back(hitch_of(std::string{from.name()}, why));
-            made.complete = false;
-        }
+            if (at > 0 && covered(heard, id, reading.identity)) continue;
 
-        if (decisive(ranked(question.known, merged(*found, order)))) break;
+            // A source that throws instead of answering fails the whole question, as a fault of the
+            // program, not of the source: the caller decides what that means.
+            talcite::Promise<std::vector<Candidate>> going = sought(each, reading, search.tongue);
+
+            try {
+                std::vector<Candidate> got = co_await std::move(going);
+
+                heard.push_back(Hearing{id, reading.identity.title, reading.identity.years.from, !got.empty()});
+
+                for (Candidate& one : got) found->push_back(std::move(one));
+
+                if (at == 0) made.answered.push_back(id);
+            } catch (const talcite::Cancelled&) {
+                throw;
+            } catch (const std::exception& why) {
+                const auto* trouble = dynamic_cast<const SourceTrouble*>(&why);
+
+                if (trouble != nullptr && trouble->why() != SourceTrouble::Why::broken) {
+                    made.closed.push_back(id);
+                    closed.push_back(id);
+                }
+
+                made.hitches.push_back(hitch_of(std::string{from.name()}, why));
+                made.complete = false;
+            }
+
+            if (decisive(ranked(question.known, merged(*found, order)))) break;
+        }
     }
 
     co_await timed_up(search, question.known, order, found);

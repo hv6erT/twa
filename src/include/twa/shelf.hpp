@@ -91,6 +91,7 @@ struct Recognition {
     std::map<std::string, std::string> ids{};
     std::optional<std::chrono::seconds> runtime{};
     std::vector<Held> held{};
+    std::vector<Identity> alternatives{};
 };
 
 [[nodiscard]] std::optional<Recognition> recognition(const std::filesystem::path& path, const Library& on,

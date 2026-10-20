@@ -449,15 +449,18 @@ TRIAL("Cache: merging by identifiers works from the cache too") {
     const auto wiki = std::make_shared<Named>(
         "wikidata", std::map<std::string, std::vector<Candidate>>{{"Heat", {made("wikidata", "Q496255", "Fieber", 1995, {{"tmdb", "949"}})}}});
 
+    // Neither title is "Heat", so nothing decides, and each source hears the other reading of the
+    // name too: "Heat 1995" without a year.
     const Plan asked = hunted(root, search({tmdb, wiki}));
 
-    same(wiki->calls.load(), 1);
+    same(tmdb->calls.load(), 2);
+    same(wiki->calls.load(), 2);
     same(asked.placements.front().candidates.size(), std::size_t{1});
 
     const Plan again = hunted(root, search({tmdb, wiki}));
 
-    same(tmdb->calls.load(), 1);
-    same(wiki->calls.load(), 1);
+    same(tmdb->calls.load(), 2);
+    same(wiki->calls.load(), 2);
     same(again.placements.front().candidates.size(), std::size_t{1});
     same(*ids_of(again.placements.front().candidates.front().candidate), (Ids{{"tmdb", "949"}}));
 }

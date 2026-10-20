@@ -292,21 +292,23 @@ std::optional<Identity> validated(Identity one) {
     return one;
 }
 
-// A film's title from its folder's name, as the likeliest reading of it (`reading`); a work's part
-// right after the year stays in it (`parting`): "Nazwa filmu (2010) Część 2" is "Nazwa filmu Część
-// 2" from 2010. A series folder does not go this way: its parts are its seasons, and it keeps its
-// title.
-Named foldered(std::string_view name) {
+// The readings of a film folder's name (`readings`), the likeliest first; a work's part right after
+// the year stays in each (`parting`): "Nazwa filmu (2010) Część 2" is "Nazwa filmu Część 2" from
+// 2010. A series folder does not go this way: its parts are its seasons, and it keeps its title.
+std::vector<Named> foldered(std::string_view name) {
     const std::optional<Parting> split = parting(name);
 
-    if (!split) return reading(name);
+    if (!split) return readings(name);
 
-    Named made = reading(split->base);
+    std::vector<Named> made = readings(split->base);
 
-    made.title += " " + split->part;
+    for (Named& one : made) one.title += " " + split->part;
 
     return made;
 }
+
+// The first of the readings, or an empty title when there are none.
+Named likeliest(const std::vector<Named>& all) { return all.empty() ? Named{} : all.front(); }
 
 // The piece of a film folder's name its certainty is judged by: the base before a work's part after
 // its year (`parting`), or the whole name.
@@ -370,7 +372,7 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
             if (!holds(one, Media::video) && !holds(one, Media::nfo) && !imaged(one) && discs(path).empty())
                 return std::nullopt;
 
-            const Named told = foldered(name);
+            const Named told = likeliest(foldered(name));
 
             return validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
         }
@@ -1053,6 +1055,22 @@ Certainty certainty_of(std::string_view said) {
     return Certainty::low;
 }
 
+// The other readings of the name a film's identity was read from (`read`, the likeliest first), as
+// identities of films: the sources hear them when the likeliest one does not decide, and the match
+// weighs a candidate by the reading it fits best. None when the identity is not the likeliest
+// reading of that name.
+std::vector<Identity> alternatives_of(const Identity& found, const std::vector<Named>& read) {
+    if (read.empty() || read.front().title != found.title || read.front().years.from != found.years.from) return {};
+
+    std::vector<Identity> made;
+
+    for (std::size_t at = 1; at < read.size(); ++at)
+        if (std::optional<Identity> one = validated(built(Kind::movie, read[at].title, {read[at].years.from, std::nullopt})))
+            made.push_back(std::move(*one));
+
+    return made;
+}
+
 // A directory with several films is not a film directory but a bag: each film in it speaks for
 // itself. Versions and parts of one film are one film, not a bag.
 bool crowded(const Visited& folder) { return grouped(films_of(folder), text(folder.path().filename())).size() >= 2; }
@@ -1102,8 +1120,10 @@ void composed(Item& item, const Visited& folder) {
 // a year, or with a database id, gives high certainty, because someone has already checked it. The
 // title from the NFO beats the name (the original before the translated one, because the name on
 // disk is made from the recognition), and a year the name lacks comes from the premiere date. A
-// film in a bag with several films speaks by its own name, not by the bag's. A folder of several
-// videos that is a series (seasons, codes, a sequence of names) is no bag: its videos are episodes.
+// film read from its name carries the other readings of the name (`alternatives_of`), which an NFO
+// title drops. A film in a bag with several films speaks by its own name, not by the bag's. A
+// folder of several videos that is a series (seasons, codes, a sequence of names) is no bag: its
+// videos are episodes.
 std::optional<Recognition> recognition(const stdfs::path& path, const Library& on, const codecs::Readers& readers) {
     std::error_code why;
 
@@ -1161,6 +1181,8 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 
     made.evidence.push_back(inside ? Evidence::folder : Evidence::name);
     made.certainty = certainty_of((inside || folder) && found->kind == Kind::movie ? unparted(said) : said);
+
+    if (found->kind == Kind::movie) made.alternatives = alternatives_of(*found, inside || folder ? foldered(said) : readings(said));
 
     // Music from tags: an album when the tracks' vote named it, a track when it had its own tags.
     // Certainty from the vote: the same MusicBrainz id in all of them is high, all in agreement is
@@ -1248,6 +1270,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 
         if (!title.empty()) {
             made.identity.title = title;
+            made.alternatives.clear();
             made.evidence.push_back(Evidence::nfo);
 
             if (made.identity.years.from) made.certainty = Certainty::high;
