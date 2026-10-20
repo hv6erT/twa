@@ -105,8 +105,9 @@ talcite::Promise<void> pruned(std::vector<std::pair<stdfs::path, stdfs::path>> m
 // step ends its placement, because the steps inside a folder already refer to its new place; what
 // came about stays in the entry and can be undone. After a tidy-up placement the folders it emptied
 // go to the trash, each clutter file and folder as a step added to the placement. Abort stops
-// before the next placement. At the end the entry is closed, as aborted after an Abort, and the
-// inventory takes in what it touched. When no placement started, there is no entry.
+// before the next placement. At the end the entry is closed, as aborted after an Abort, the
+// inventory takes in what it touched, and the prints learn where the approved items now stand. When
+// no placement started, there is no entry.
 talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
     try {
         if (run->tally->halted.load()) co_return std::nullopt;
@@ -183,6 +184,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
         const Context on{run->history, writing.entry(), run->tally, run->codec, run->plan.library.layout};
 
         std::vector<std::pair<stdfs::path, stdfs::path>> moved;
+        std::vector<stdfs::path> placed;
 
         for (std::size_t placement = 0; placement < chosen.size(); ++placement) {
             if (run->tally->halted.load()) break;
@@ -237,6 +239,8 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
                 }
             }
 
+            if (approved(one)) placed.push_back(one.to.empty() ? one.from : one.to);
+
             run->tally->done.fetch_add(1);
         }
 
@@ -255,6 +259,18 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
         } catch (const talcite::Cancelled&) {
             throw;
         } catch (const std::exception&) {
+        }
+
+        // The approved items' prints at their new places (`reprinted`), so that their approvals
+        // reach them at once, in the lens too; prints that cannot be kept now are read by the next
+        // tidy-up.
+        if (!placed.empty()) {
+            try {
+                co_await reprinted(run->history.root(), std::move(placed), run->history.codec());
+            } catch (const talcite::Cancelled&) {
+                throw;
+            } catch (const std::exception&) {
+            }
         }
 
         co_return made;

@@ -550,19 +550,36 @@ std::optional<std::string> Prints::known(const stdfs::path& root, const stdfs::p
     return found->second.print;
 }
 
-// Writes the prints of the files asked about since they were read (`of`) to .twa/prints.json; files
-// nobody asked about any more drop out.
-talcite::Promise<void> Prints::kept(const stdfs::path& root, const codecs::Json& codec) const {
+// Writes the prints to .twa/prints.json: those of the files asked about since they were read
+// (`of`), so that files nobody asked about any more drop out, as a tidy-up asks about every item;
+// or all of them, for a look at a few items that must not forget the rest (`reprinted`).
+talcite::Promise<void> Prints::kept(const stdfs::path& root, const codecs::Json& codec, Keeping which) const {
     JsonObject marks;
 
     for (const auto& [key, one] : marks_) {
-        if (!seen_.contains(key)) continue;
+        if (which == Keeping::asked && !seen_.contains(key)) continue;
 
         marks.push_back(JsonMember{key, JsonValue{JsonObject{{"size", JsonValue{one.size}}, {"written", JsonValue{one.written}}, {"print", JsonValue{one.print}}}}});
     }
 
     return written_document(den_of(root) / stdfs::path{prints_file}, JsonValue{JsonObject{{"version", JsonValue{version}}, {"prints", JsonValue{std::move(marks)}}}},
                             codec);
+}
+
+// Keeps the prints of the items now at `places` under `root`, read from their principal files,
+// beside every print kept before. After an execution the approved items stand where the kept prints
+// do not know them yet, and the lens, which reads no file (`Prints::known`), would find no approval
+// for them until the next tidy-up. Reads the disk on the pool.
+talcite::Promise<void> reprinted(stdfs::path root, std::vector<stdfs::path> places, codecs::Json codec) {
+    const Prints prints = co_await talcite::run(talcite::io(), [root, places = std::move(places), codec] {
+        Prints made = Prints::recalled(root, codec);
+
+        for (const stdfs::path& one : places) (void)made.of(root, one);
+
+        return made;
+    });
+
+    if (prints.changed()) co_await prints.kept(root, codec, Prints::Keeping::all);
 }
 
 // An approval as JSON: its way and, when it follows something, the source and id of what it follows
@@ -833,7 +850,7 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
     if (keeping && made.plan.cause != Cause::drop) {
         const stdfs::path root = made.plan.library.root;
 
-        if (made.prints.changed()) co_await made.prints.kept(root, codec).recover([](const std::exception&) {});
+        if (made.prints.changed()) co_await made.prints.kept(root, codec, Prints::Keeping::asked).recover([](const std::exception&) {});
 
         if (made.settled) co_await ledger_kept(root, *made.settled, codec).recover([](const std::exception&) {});
     }

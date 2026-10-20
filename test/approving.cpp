@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
@@ -15,6 +16,7 @@
 #include "talcite/fs.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
+#include "twa/match.hpp"
 
 #include "approvals.hpp"
 #include "clocks.hpp"
@@ -247,7 +249,7 @@ TRIAL("Approval: prints are kept by size and change time, and only the asked one
     ought(prints.of(root, pathed("Alien.1979.mkv")).has_value());
     ought(prints.changed());
 
-    prints.kept(root, codec).get();
+    prints.kept(root, codec, Prints::Keeping::asked).get();
 
     Prints again = Prints::recalled(root, codec);
 
@@ -268,7 +270,7 @@ TRIAL("Approval: prints are kept by size and change time, and only the asked one
     ought(second != first);
     ought(again.changed());
 
-    again.kept(root, codec).get();
+    again.kept(root, codec, Prints::Keeping::asked).get();
 
     const Prints last = Prints::recalled(root, codec);
 
@@ -641,4 +643,72 @@ TRIAL("Approval: a dropped file approved before goes to its approved place") {
         return brought != nullptr && brought->at == pathed("Gorączka (1995)/Gorączka (1995).mkv");
     }));
     ought(!stdfs::exists(root / ".twa" / "prints.json"));
+}
+
+// The approval of the person's own words, without ids of a source in an NFO, reaches the item at
+// its new place at once: the execution keeps the prints of the approved items where they now stand,
+// beside the prints kept before, so the lens, which reads no file, finds the approval there, after
+// a tidy-up and after a drop alike, and not only after the next tidy-up.
+TRIAL("Approval: after an execution the approved items' prints stand at their new places") {
+    const stdfs::path root = nooked("twa-zatwierdzone-po-wykonaniu");
+    const stdfs::path outside = nooked("twa-zatwierdzone-po-wykonaniu-z");
+    const twa::codecs::Json codec = twa::codecs::json();
+    const Library on{root, Layout::jellyfin, Realm::film, false};
+
+    put(root, "heat.1995.mkv", "film");
+    put(root, "Alien (1979)/Alien (1979).mkv", "obcy");
+
+    Plan plan = with_approvals(planned(on, twa::codecs::Readers{}).get(), codec, true).get();
+
+    const auto index = [](const Plan& of, const std::string& from) {
+        return static_cast<std::size_t>(placed(of, from) - of.placements.data());
+    };
+
+    const auto by_hand = [&index](Plan of, const std::string& from) {
+        const std::size_t at = index(of, from);
+        Placement& one = of.placements[at];
+
+        one.candidates.push_back(Ranked{handmade(one.recognition->identity), 1.0, 1.0});
+
+        const std::size_t last = one.candidates.size() - 1;
+
+        Plan made = chosen(std::move(of), at, last).get();
+
+        for (Placement& each : made.placements)
+            if (each.standing != Standing::certain) each.standing = Standing::doubtful;
+
+        // As the window carries a decision out: the item ends with its approval, at its place.
+        Placement& decided = made.placements[at];
+
+        if (!decided.approval) decided.approval = approval_of(decided.candidates[last].candidate);
+
+        ought(decided.print.has_value());
+
+        decided.steps.push_back(Approved{decided.print.value_or(""), decided.to, std::nullopt, *decided.approval});
+
+        return made;
+    };
+
+    ought(carried(chronicle(root), by_hand(std::move(plan), "heat.1995.mkv")).get().has_value());
+
+    const Plan tidied = with_approvals(planned(on, twa::codecs::Readers{}).get(), codec, false).get();
+
+    ought(placed(tidied, "heat (1995)") != nullptr && placed(tidied, "heat (1995)")->approval.has_value());
+    same(placed(tidied, "heat (1995)")->standing, Standing::tidy);
+
+    std::ifstream kept{root / ".twa" / "prints.json", std::ios::binary};
+    const std::string prints{std::istreambuf_iterator<char>{kept}, std::istreambuf_iterator<char>{}};
+
+    ought(prints.find("Alien (1979)/Alien (1979).mkv") != std::string::npos);
+
+    const stdfs::path solaris = put(outside, "solaris.1972.mkv", "solaris");
+
+    const Plan dropping = with_approvals(dropped(on, {solaris}, root, false, twa::codecs::Readers{}).get(), codec, true).get();
+
+    ought(carried(chronicle(root), by_hand(dropping, talcite::fs::to_string(solaris))).get().has_value());
+
+    const Plan dropped_in = with_approvals(planned(on, twa::codecs::Readers{}).get(), codec, false).get();
+
+    ought(placed(dropped_in, "solaris (1972)") != nullptr && placed(dropped_in, "solaris (1972)")->approval.has_value());
+    same(placed(dropped_in, "solaris (1972)")->standing, Standing::tidy);
 }

@@ -22,6 +22,8 @@ namespace twa::shelf {
 
 class Prints {
 public:
+    enum class Keeping { asked, all };
+
     [[nodiscard]] static Prints recalled(const std::filesystem::path& root, const codecs::Json& codec);
 
     [[nodiscard]] std::optional<std::string> of(const std::filesystem::path& root, const std::filesystem::path& from);
@@ -30,7 +32,7 @@ public:
 
     [[nodiscard]] bool changed() const { return changed_; }
 
-    [[nodiscard]] talcite::Promise<void> kept(const std::filesystem::path& root, const codecs::Json& codec) const;
+    [[nodiscard]] talcite::Promise<void> kept(const std::filesystem::path& root, const codecs::Json& codec, Keeping which) const;
 
 private:
     struct Mark {
@@ -71,5 +73,7 @@ struct Ledgered {
 [[nodiscard]] Ledgered ledgered(const std::filesystem::path& root, const codecs::Json& codec);
 
 [[nodiscard]] talcite::Promise<void> ledger_kept(const std::filesystem::path& root, const Ledger& ledger, const codecs::Json& codec);
+
+[[nodiscard]] talcite::Promise<void> reprinted(std::filesystem::path root, std::vector<std::filesystem::path> places, codecs::Json codec);
 
 }
