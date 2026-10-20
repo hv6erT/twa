@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
-#include <format>
 #include <map>
 #include <memory>
 #include <optional>
@@ -15,7 +14,6 @@
 #include <string>
 #include <tuple>
 #include <utility>
-#include <version>
 #include <vector>
 
 #include "talcite/box.hpp"
@@ -41,10 +39,9 @@
 #include "twa/inquiry.hpp"
 #include "twa/lang.hpp"
 #include "twa/match.hpp"
-#include "cells.hpp"
 
-#include "den.hpp"
 #include "dialogs.hpp"
+#include "meter.hpp"
 #include "approvals.hpp"
 #include "planrows.hpp"
 #include "review.hpp"
@@ -89,7 +86,11 @@ constexpr std::size_t lanes = 4;
 constexpr int plan_least = 8;
 
 // The rows of the pane under the list.
-constexpr int pane_rows = 4;
+constexpr int pane_rows = 5;
+
+// How often what turns in the list moves on (`paced`): ten times a second, as a gauge of the
+// library turns, and only while something does.
+constexpr std::chrono::milliseconds pacing{100};
 
 // What the window is doing: letting the person choose, or telling how the run of the choice went.
 enum class Phase : std::uint8_t { choosing, finished };
@@ -111,23 +112,6 @@ std::string spelled(const std::filesystem::path& one) {
     made.make_preferred();
 
     return talcite::fs::to_string(made);
-}
-
-// The moment in a report's name: 20261009-153000. `std::format` is C++20; Apple's libc++ provides
-// it only from macOS 13.3 (twa targets 11) and otherwise does not define __cpp_lib_format, so there
-// we build it by hand.
-std::string compacted(std::chrono::sys_seconds when) {
-#if defined(__cpp_lib_format)
-    return std::format("{:%Y%m%d-%H%M%S}", when);
-#else
-    const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(when);
-    const std::chrono::year_month_day date{day};
-    const std::chrono::hh_mm_ss<std::chrono::seconds> time{when - day};
-
-    return std::to_string(static_cast<int>(date.year())) + padded(static_cast<int>(static_cast<unsigned>(date.month()))) +
-           padded(static_cast<int>(static_cast<unsigned>(date.day()))) + "-" + padded(static_cast<int>(time.hours().count())) +
-           padded(static_cast<int>(time.minutes().count())) + padded(static_cast<int>(time.seconds().count()));
-#endif
 }
 
 // A button's hotkey from the language file, when it has one.
@@ -207,8 +191,8 @@ struct ReviewDialog::Held {
     std::shared_ptr<talcite::ui::Button> asker;
     std::shared_ptr<talcite::ui::Button> keyed;
 
-    // A sentence for the last line of the pane in place of the item's own (a trouble, a saved
-    // report), until the cursor moves.
+    // A sentence for the last line of the pane in place of the item's own (a trouble, a refusal),
+    // until the cursor moves.
     std::optional<std::string> note;
 
     // The hooks of the buttons of the current phase, and of the controls under the list; the buttons
@@ -237,8 +221,12 @@ struct ReviewDialog::Held {
     std::optional<talcite::Promise<void>> drawing;
     bool waiting = false;
 
-    std::optional<talcite::Promise<void>> reporting;
     std::optional<shelf::Plan> chosen;
+
+    // The beat of what turns in the list while the sources are asked or the pool computes (the
+    // glyph of the mark, the light of the meter), and its next step while it runs.
+    std::size_t beat = 0;
+    std::optional<talcite::Promise<void>> beating;
 
     // Both files of a version clash, read on the pool before its window opens, and the round of
     // questions about the clashes of an album (`disputing`).
@@ -319,8 +307,9 @@ struct ReviewDialog::Held {
         return std::nullopt;
     }
 
-    // The lines of the list: the sections in their order, each with its heading, the tidy ones as a
-    // count unless shown, undoing's tidy ones always; under an unfolded item its files, or one line
+    // The lines of the list: the sections in their order, each with its heading when there is more
+    // than one, the tidy ones as a count unless shown, undoing's tidy ones always (that count is a
+    // heading, so it stands also alone); under an unfolded item its files, or one line
     // for them while the item is being computed. The items a drop found in a folder of things stand
     // under that folder's own line, at the place of its first item, and only while it is unfolded.
     // Each line carries its place in the list with everything unfolded (`ListLine::order`): the
@@ -332,15 +321,19 @@ struct ReviewDialog::Held {
         rows.clear();
         holders.clear();
 
+        const auto filled_sections = std::count_if(sections.begin(), sections.end(), [this](Section one) { return !review.items(one).empty(); });
+
         for (std::size_t rank = 0; rank < sections.size(); ++rank) {
             const Section section = sections[rank];
             const std::vector<std::size_t>& these = review.items(section);
 
             if (these.empty()) continue;
 
-            lines.push_back(ListLine{.heading = section, .order = {rank, 0, 0, 0}});
+            const bool counted_only = section == Section::tidy && (!review.choosing() || !shown);
 
-            if (section == Section::tidy && (!review.choosing() || !shown)) continue;
+            if (filled_sections > 1 || counted_only) lines.push_back(ListLine{.heading = section, .order = {rank, 0, 0, 0}});
+
+            if (counted_only) continue;
 
             const auto itemed = [this, rank](std::size_t item, std::size_t slot, std::size_t held) {
                 rows.emplace(item, lines.size());
@@ -398,15 +391,15 @@ struct ReviewDialog::Held {
                                  opened.contains({section, *one.container}), owner.skin());
         }
 
-        if (one.computing) return computing_row(owner.skin());
+        if (one.computing) return computing_row(owner.skin(), beat);
 
         if (one.file) return file_row(review, one.item, *one.file, owner.skin());
 
-        talcite::ui::TableRow made = item_row(review, one.item, owner.skin());
+        talcite::ui::TableRow made = item_row(review, one.item, owner.skin(), beat);
 
         // An item of a folder of things goes by its own name, under the folder's line and set in,
         // without the folders on the way to it.
-        if (one.container && made.size() > 2) made[2].text = "  " + spelled(review.plan().placements[one.item].from.filename());
+        if (one.container && made.size() > 3) made[3].text = "  " + spelled(review.plan().placements[one.item].from.filename());
 
         return made;
     }
@@ -443,7 +436,7 @@ struct ReviewDialog::Held {
         const std::optional<std::size_t> found = aim ? row_for(*aim) : std::nullopt;
 
         if (found) table->which(*found);
-        else table->which(item_after(0).value_or(0));
+        else table->which(lines.front().heading ? item_after(0).value_or(0) : 0);
     }
 
     // A folder of things unfolded or folded in its section, the list keeping its place on the
@@ -623,15 +616,16 @@ struct ReviewDialog::Held {
         told();
     }
 
-    // Fills the pane: on an item what it is, what was asked, where it goes, after how many files it
-    // unfolds, and what Space does; on one of its files what the item is, then where the file lies
-    // and where it goes, in full and elided from the start, so the file name stays, and that Space
-    // and Enter work on the item; while its files are being computed, that they are; on a heading
-    // what its section means.
+    // Fills the pane: on an item what it is, how sure twa is of it and on what grounds, what was
+    // asked, where it goes, after how many files it unfolds, and what Space does; on one of its
+    // files what the item is, then where the file lies and where it goes, in full and elided from
+    // the start, so the file name stays, and that Space and Enter work on the item; while its files
+    // are being computed, that they are; on a heading what its section means.
     void told() {
         const Lang& said = Lang::instance();
 
-        std::array<std::string, pane_rows> lines_of{" ", " ", " ", " "};
+        std::array<std::string, pane_rows> lines_of{" ", " ", " ", " ", " "};
+        Inked sure;
 
         const std::optional<ListLine> line = line_here();
         const bool filed = line && !line->heading && line->file && !line->computing;
@@ -644,29 +638,33 @@ struct ReviewDialog::Held {
             const std::size_t item = line->item;
 
             if (line->computing) {
-                lines_of = {about_of(review, item), " ", said.get("review", "state", "computing"), " "};
+                lines_of = {about_of(review, item), " ", " ", said.get("review", "state", "computing"), " "};
             } else if (filed) {
                 const auto [from, to] = paths_of(review, item, *line->file);
 
-                lines_of = {about_of(review, item), from, to, said.get("review", "pane", review.choosing() ? "file" : "file_plain")};
+                lines_of = {about_of(review, item), " ", from, to, said.get("review", "pane", review.choosing() ? "file" : "file_plain")};
             } else {
                 const std::string fate = fate_of(review, item);
                 const std::string many = unfolding_of(review, item);
                 const bool blank = fate.find_first_not_of(' ') == std::string::npos;
 
-                lines_of = {about_of(review, item), asked_of(review, item), many.empty() ? fate : blank ? many : many + " · " + fate,
+                sure = sured_of(review, item, owner.skin(), beat);
+
+                lines_of = {about_of(review, item), sure.text, asked_of(review, item), many.empty() ? fate : blank ? many : many + " · " + fate,
                             hint_of(review, item)};
             }
         } else if (const std::optional<Section> section = section_here()) {
             lines_of[0] = meant(review, *section);
         }
 
-        if (note) lines_of[3] = *note;
+        if (note) lines_of[4] = *note;
 
-        pane[1]->elide(filed ? talcite::ui::Elide::left : talcite::ui::Elide::none);
         pane[2]->elide(filed ? talcite::ui::Elide::left : talcite::ui::Elide::none);
+        pane[3]->elide(filed ? talcite::ui::Elide::left : talcite::ui::Elide::none);
 
         for (std::size_t at = 0; at < pane.size(); ++at) pane[at]->text(lines_of[at].empty() ? std::string{" "} : lines_of[at]);
+
+        if (!sure.text.empty()) pane[1]->marks().all(sure.marks);
     }
 
     // A sentence in the last line of the pane, until the cursor moves.
@@ -710,9 +708,16 @@ struct ReviewDialog::Held {
 
     // The number of things to carry out on the button, with what still waits for approval, enabled
     // only when there is something; the asking button: Abort while the sources are asked, "Ask
-    // again" with the number of items not asked otherwise.
+    // again" with the number of items not asked otherwise. The asking button comes and goes with
+    // what it can do (`asks`): the buttons are laid anew when that changes, and lay their texts.
     void counted() {
         const Lang& said = Lang::instance();
+
+        if (phase == Phase::choosing && asks() != (asker != nullptr)) {
+            armed();
+
+            return;
+        }
 
         if (carry) {
             const std::size_t many = review.ticked_many();
@@ -736,10 +741,14 @@ struct ReviewDialog::Held {
 
                 asker->text(filled(said.get("review", "ask", "text"), {std::to_string(left)}));
                 lettered(*asker, said.get("review", "ask", "key"));
-                asker->enabled(left > 0 && phase == Phase::choosing);
+                asker->enabled(phase == Phase::choosing);
             }
         }
     }
+
+    // Whether the asking button has something to do: the sources are being asked, which it can
+    // abort, or the asking left items unasked, which it can ask again.
+    [[nodiscard]] bool asks() const { return searching() && (busy_asking() || aborted_many() > 0); }
 
     // How many items the asking left unasked.
     [[nodiscard]] std::size_t aborted_many() const {
@@ -760,6 +769,33 @@ struct ReviewDialog::Held {
         troubled_by();
         counted();
         told();
+        paced();
+    }
+
+    // Whether anything in the list turns: an item asked about or computed.
+    [[nodiscard]] bool turning() const {
+        for (std::size_t at = 0; at < review.plan().placements.size(); ++at)
+            if (review.pending(at) || review.asking(at) == Asking::waiting) return true;
+
+        return false;
+    }
+
+    // Keeps the beat while something in the list turns: every tenth of a second (`pacing`) the beat
+    // moves on, and the rows in view and the pane are drawn anew with it; once nothing turns, the
+    // beat stops, and the next change that makes something turn (`refreshed`) starts it again. An
+    // answer that comes meanwhile draws the list itself, so the beat never holds anything back.
+    void paced() {
+        if (beating || !turning()) return;
+
+        beating.emplace(talcite::later(pacing).here().then([this, alive = std::weak_ptr<int>{life}] {
+            if (alive.expired()) return;
+
+            beating.reset();
+            ++beat;
+            table->refresh();
+            told();
+            paced();
+        }));
     }
 
     // Has the pool compute what changed, one computation at a time; the result is taken only when it
@@ -1902,11 +1938,17 @@ struct ReviewDialog::Held {
         owner.close();
     }
 
-    // The buttons of the choosing: carry out, the asking (Abort or Ask again), the report and
-    // Cancel.
+    // The buttons of the choosing: carry out, the asking (Abort or Ask again) while there is
+    // something to abort or to ask again (`asks`), Cancel, and the key a source lacks
+    // (`troubled_by`).
     void armed() {
         const Lang& said = Lang::instance();
         const char* own = branch(review.plan().cause);
+
+        // A button that had the focus goes with the others; the focus then goes to the list, so the
+        // window keeps its keys.
+        const auto& before = owner.buttons().all();
+        const bool held = std::any_of(before.begin(), before.end(), [](const auto& one) { return one->focused(); });
 
         owner.buttons().clear();
         button_hooks.clear();
@@ -1917,12 +1959,10 @@ struct ReviewDialog::Held {
 
         asker.reset();
 
-        if (searching()) asker = owner.buttons().add(std::string{});
+        if (asks()) asker = owner.buttons().add(std::string{});
 
-        const auto report = owner.buttons().add(said.get("plan", "report", "text"));
         const auto cancel = owner.buttons().add(said.get("dialog", "cancel", "text"));
 
-        lettered(*report, said.get("plan", "report", "key"));
         lettered(*cancel, said.get("dialog", "cancel", "key"));
 
         button_hooks.push_back(carry->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
@@ -1951,44 +1991,18 @@ struct ReviewDialog::Held {
                 return true;
             }));
 
-        // The report goes to .twa/reports in the library root, under the date and time, next to the
-        // history twa keeps there anyway, without asking for a place. It is written on the pool; the
-        // last line of the pane says where it lies.
-        button_hooks.push_back(report->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-            if (reporting) return true;
-
-            const shelf::Plan& plan = review.plan();
-            const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-            const std::filesystem::path folder = shelf::den_of(plan.library.root) / "reports";
-            const std::filesystem::path where = folder / talcite::fs::from_string("plan-" + compacted(cells::localized(now)) + ".txt");
-            const std::string text = reported(review);
-
-            reporting.emplace(talcite::fs::make_folder(folder)
-                                  .then([where, text] { return talcite::fs::write(where, talcite::bytes(text)); })
-                                  .here()
-                                  .then([this, alive = std::weak_ptr<int>{life}, where] {
-                                      if (alive.expired()) return;
-
-                                      noted(filled(Lang::instance().get("plan", "report", "saved"), {spelled(where)}));
-                                      reporting.reset();
-                                  })
-                                  .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
-                                      if (alive.expired()) return;
-
-                                      noted(filled(Lang::instance().get("plan", "report", "failed"), {why.what()}));
-                                      reporting.reset();
-                                  }));
-
-            return true;
-        }));
-
         button_hooks.push_back(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             closing();
 
             return true;
         }));
 
+        // The button that asks for a source's key went with the others; the troubles bring it back.
+        keyed.reset();
+        troubled_by();
         counted();
+
+        if (held && owner.root() != nullptr) table->focus();
     }
 
     // Closing while choosing: with nothing done in the window at once; after the person ticked or
@@ -2025,7 +2039,8 @@ struct ReviewDialog::Held {
 // again.
 ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optional<shelf::Search> search,
                            talcite::Seam<talcite::ImageProvider> images, std::optional<Resumed> resumed)
-    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("plan", "title"), {spelled(plan.library.root.filename())})),
+    : Hooked<talcite::ui::Form>(filled(Lang::instance().get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "title"),
+                                       {spelled(plan.library.root.filename())})),
       kept_(std::make_unique<Held>(*this, settings, std::move(plan))) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
@@ -2039,9 +2054,14 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
     kept.table->role("twa.table");
 
-    // The tick and the mark have their own width; the name and what it is share the rest two to
+    // The tick, the meter and the mark have their own width, the meter's as wide as its title when
+    // the language's word is longer than the meter; the name and what it is share the rest two to
     // three, since the words say more than a name and the mark keeps the state when they are cut.
+    const std::string sure = choosing ? said.get("plan", "confidence", "title") : std::string{};
+    const int metering = choosing ? std::max(static_cast<int>(meter_cells), talcite::width(sure)) : 0;
+
     kept.table->columns({talcite::ui::TableColumn{std::string{}, 3, talcite::ui::Justify::left},
+                         talcite::ui::TableColumn{sure, metering, talcite::ui::Justify::left},
                          talcite::ui::TableColumn{std::string{}, 1, talcite::ui::Justify::left},
                          talcite::ui::TableColumn{said.get("plan", "before"), 0, talcite::ui::Justify::left, 2},
                          talcite::ui::TableColumn{choosing ? said.get("review", "column") : said.get(branch(cause), "after"), 0,
@@ -2051,7 +2071,12 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
 
     kept.pane.back()->role("twa.hint");
 
-    kept.legend = std::make_shared<talcite::ui::Span>(said.get("review", "keys", choosing ? "tidy" : "plain"));
+    // The keys under the pane; with one section in the list there is nothing to leap between, and
+    // + and - take all of it.
+    const auto filled_sections = std::count_if(sections.begin(), sections.end(), [&kept](Section one) { return !kept.review.items(one).empty(); });
+    const std::string keys = std::string{choosing ? "tidy" : "plain"} + (filled_sections > 1 ? "" : "_one");
+
+    kept.legend = std::make_shared<talcite::ui::Span>(said.get("review", "keys", keys));
     kept.legend->role("twa.hint");
 
     kept.troubles = std::make_shared<talcite::ui::Column>();
@@ -2095,7 +2120,6 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     kept.table->first(0);
     kept.controlled();
     kept.armed();
-    kept.troubled_by();
     kept.told();
 
     keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
@@ -2143,6 +2167,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     if (resumed) kept.review.resume(*resumed);
 
     kept.inquire();
+    kept.refreshed();
 
     if (resumed) {
         kept.refreshed();

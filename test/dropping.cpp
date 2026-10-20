@@ -625,7 +625,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
 
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(seen, "To bring in (2) · ticked 1"));
+    ought(anywhere(seen, "Drop in 1 · 1 waiting >"));
     ought(!listed(seen, "[ ]", "Heat (1995).mkv").empty());
     ought(anywhere(seen, native("copy of Nieposortowane/heat.mkv")));
     ought(anywhere(seen, "Drop in 1"));
@@ -836,7 +836,7 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
 
     const talcite::View seen = top.render({{0, 0}, {120, 40}});
 
-    ought(anywhere(seen, "To bring in (1) · ticked 0"));
+    ought(anywhere(seen, "Drop in 0 · 1 waiting >"));
     ought(!listed(seen, "[ ]", "heat.1995.1080p.mkv").empty());
     ought(anywhere(seen, "another version is in the library"));
     ought(anywhere(seen, "Drop in 0"));
@@ -871,7 +871,7 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     ought(anywhere(instead, native("In place of Heat (1995)/Heat (1995).mkv, the old one to the trash")));
     ought(!listed(instead, "[x]", "heat.1995.1080p.mkv").empty());
     ought(anywhere(instead, "in place of the old one"));
-    ought(anywhere(instead, "To bring in (1) · ticked 1"));
+    ought(anywhere(instead, "Drop in 1 >"));
 
     // Skip: the item stays in the plan unticked, so nothing happens to it, and the answer goes.
     answered({"Skip"});
@@ -1340,7 +1340,7 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Drop into:"));
-    ought(anywhere(plan, "To bring in (1) · ticked 0"));
+    ought(anywhere(plan, "Drop in 0 · 1 waiting >"));
     ought(!listed(plan, "[ ]", "Heat (1995).mkv").empty());
     ought(!anywhere(plan, "lands as it is"));
     ought(anywhere(plan, "stays outside the library"));
@@ -1406,14 +1406,14 @@ TRIAL("Drop in: what came loses its mark, what stayed outside keeps it") {
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (2) · ticked 0"));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 2 waiting >"));
 
     // Space approves the first row, Heat, as its name says.
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
         const talcite::View seen = one.render({{0, 0}, {100, 30}});
 
-        return anywhere(seen, "To bring in (2) · ticked 1") && !anywhere(seen, "computing");
+        return anywhere(seen, "Drop in 1 · 1 waiting >") && !anywhere(seen, "computing");
     }));
 
     ought(pressed(one, U'd'));
@@ -1965,7 +1965,7 @@ TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then g
 
     const talcite::View seen = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(seen, "To bring in (4) · ticked 0"));
+    ought(anywhere(seen, "Drop in 0 · 4 waiting >"));
     ought(!listed(seen, "[ ]", native("Alien (1979)/")).empty());
     ought(!listed(seen, "[ ]", "heat.1995.1080p.mkv").empty());
     ought(!listed(seen, "[ ]", "notes.txt").empty());
@@ -1988,7 +1988,7 @@ TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then g
 
     const talcite::View after = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(after, "To bring in (4) · ticked 1"));
+    ought(anywhere(after, "Drop in 1 · 3 waiting >"));
     ought(listed(after, "[x]", native("Alien (1979)/")).find("approved") != std::string::npos);
     ought(anywhere(after, "Drop in 1"));
 
@@ -2029,7 +2029,7 @@ TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its 
     ought(awaited(loop, [&one] {
         const talcite::View now = one.render({{0, 0}, {100, 30}});
 
-        return anywhere(now, "To bring in (1) · ticked 1") && !anywhere(now, "computing");
+        return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
     }));
 
     // Enter offers the source's candidate first, and Enter on it decides.
@@ -2085,7 +2085,7 @@ TRIAL("Drop in: what the sources recognize with high confidence comes ticked, an
         ought(awaited(loop, [&one] {
             const talcite::View now = one.render({{0, 0}, {100, 30}});
 
-            return anywhere(now, "To bring in (1) · ticked 1") && !anywhere(now, "computing");
+            return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
         }));
         ought(!listed(one.render({{0, 0}, {100, 30}}), "[x]", "heat.1995.1080p.mkv").empty());
 
@@ -2094,7 +2094,7 @@ TRIAL("Drop in: what the sources recognize with high confidence comes ticked, an
 
             settled(loop, 40);
 
-            ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (1) · ticked 0"));
+            ought(anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"));
 
             one.modals()->close();
             settled(loop);
@@ -2211,7 +2211,7 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "To bring in (1) · ticked 0"));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"));
 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(pressed(one, talcite::ui::Code::down));
@@ -2422,7 +2422,7 @@ TRIAL("Drop in: F6 out of a folder of things removes the folders emptied of film
 // on the folder ticks them all as Space would each, and again unticks them; the arrow left on an
 // item folds the folder, the cursor going to its line. A click on the folder's tick ticks too, and
 // a click on its name unfolds and folds it; a double click on the name does what its first click
-// did, and no more.
+// did, and no more. The window's title says where things are dropped.
 TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it and ticks all it holds") {
     talcite::Loop loop;
 
@@ -2453,7 +2453,8 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
 
     const talcite::View folded = seen();
 
-    ought(anywhere(folded, "To bring in (4) · ticked 0"));
+    ought(anywhere(folded, "Drop in 0 · 4 waiting >"));
+    ought(anywhere(folded, "Drop into: " + talcite::fs::to_string(ground.root.filename())));
     ought(row(folded, "Paczka").find("[ ]") != std::string::npos);
     ought(row(folded, "Paczka").find("3 items · ticked 0") != std::string::npos);
     ought(!anywhere(folded, "Heat.1995.1080p"));
@@ -2477,7 +2478,7 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
     ought(awaited(loop, [&seen] {
         const talcite::View now = seen();
 
-        return anywhere(now, "To bring in (4) · ticked 3") && !anywhere(now, "computing");
+        return anywhere(now, "Drop in 3 · 1 waiting >") && !anywhere(now, "computing");
     }));
     ought(row(seen(), "Paczka").find("[x]") != std::string::npos);
     ought(row(seen(), "Vabank.1981.mkv").find("[ ]") != std::string::npos);
@@ -2490,9 +2491,9 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
     // Space on the folder ticks what is left; again, it unticks all.
     ought(pressed(top, talcite::ui::Code::up));
     ought(pressed(top, U' '));
-    ought(awaited(loop, [&seen] { return anywhere(seen(), "To bring in (4) · ticked 3") && !anywhere(seen(), "computing"); }));
+    ought(awaited(loop, [&seen] { return anywhere(seen(), "Drop in 3 · 1 waiting >") && !anywhere(seen(), "computing"); }));
     ought(pressed(top, U' '));
-    ought(awaited(loop, [&seen] { return anywhere(seen(), "To bring in (4) · ticked 0") && !anywhere(seen(), "computing"); }));
+    ought(awaited(loop, [&seen] { return anywhere(seen(), "Drop in 0 · 4 waiting >") && !anywhere(seen(), "computing"); }));
 
     // The arrow left on an item folds the folder, and Enter unfolds it again.
     ought(pressed(top, talcite::ui::Code::down));
@@ -2514,7 +2515,7 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
 
     clicked(top, {x + 1, y});
 
-    ought(awaited(loop, [&seen] { return anywhere(seen(), "To bring in (4) · ticked 3") && !anywhere(seen(), "computing"); }));
+    ought(awaited(loop, [&seen] { return anywhere(seen(), "Drop in 3 · 1 waiting >") && !anywhere(seen(), "computing"); }));
 
     // A click on the folder's name unfolds it and leaves the ticks; another, later, folds it.
     const int name = column_of(now, y, U"Paczka");
@@ -2525,13 +2526,13 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
     clicked(top, {name, y}, after(5));
 
     ought(anywhere(seen(), "Heat.1995.1080p"));
-    ought(anywhere(seen(), "To bring in (4) · ticked 3"));
+    ought(anywhere(seen(), "Drop in 3 · 1 waiting >"));
     ought(anywhere(seen(), "From: " + talcite::fs::to_string(pack)));
 
     clicked(top, {name, y}, after(10));
 
     ought(!anywhere(seen(), "Heat.1995.1080p"));
-    ought(anywhere(seen(), "To bring in (4) · ticked 3"));
+    ought(anywhere(seen(), "Drop in 3 · 1 waiting >"));
 
     // A double click unfolds it once and opens nothing: the arrow left folds it again.
     clicked(top, {name, y}, after(15));

@@ -1576,12 +1576,6 @@
       "filled": " · NFO se doplní: {}",
       "counted": " · NFO nová: {}, doplněná: {}"
     },
-    "report": {
-      "text": "Zpráva",
-      "key": "Z",
-      "saved": "Zpráva uložena: {}",
-      "failed": "Zprávu nelze uložit: {}"
-    },
     "undescribed": "NFO bez podrobností ze zdroje: {} — vzniklo z výsledků hledání.",
     "unpostered": "Plakáty, které nedorazily nebo nejsou obrázky: {}.",
     "uncovered": "Obaly, které nedorazily nebo nejsou obrázky: {}.",
@@ -1618,7 +1612,9 @@
       "high": "vysoká",
       "medium": "střední",
       "low": "nízká",
-      "minimal": "mizivá"
+      "minimal": "mizivá",
+      "asking": "zatím neznámá",
+      "none": "žádná"
     },
     "row": {
       "stays": "zůstane na místě",
@@ -1776,7 +1772,6 @@
       "lands": "vejde beze změny",
       "unchecked": "z {}, neověřeno",
       "nameless": "název nic neříká",
-      "found": "{}: {}",
       "none": "ve zdrojích není",
       "feeble": "nic dobře nesedí",
       "close": "sedí několik",
@@ -1797,6 +1792,9 @@
       "asking": "Dotaz na zdroje: {}…",
       "aborted": "Nedotázáno: dotazování bylo přerušeno. Enter nabídne nový dotaz.",
       "nothing": "Dotaz {}: nic nenalezeno.",
+      "grounds": "na základě {}",
+      "score": "Shoda {}.",
+      "scores": "Shoda {}; druhý kandidát, {}: {}.",
       "asked": {
         "one": "Dotaz {}: {} kandidát.",
         "few": "Dotaz {}: {} kandidáti.",
@@ -1862,7 +1860,9 @@
     },
     "keys": {
       "tidy": "Mezerník schválit · Enter rozhodnout · +/- oddíl · Ctrl+↑↓ oddíly · F1 pomoc",
-      "plain": "Mezerník označit · Ctrl+↑↓ oddíly · F1 nápověda"
+      "plain": "Mezerník označit · Ctrl+↑↓ oddíly · F1 nápověda",
+      "tidy_one": "Mezerník schválit · Enter rozhodnout · +/- vše · F1 pomoc",
+      "plain_one": "Mezerník označit · F1 nápověda"
     },
     "twin": "{} je shodná kopie souboru {}.",
     "close": "Zavřít plán bez provedení? Co se v něm rozhodlo, bude ztraceno.",

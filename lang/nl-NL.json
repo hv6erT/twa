@@ -1559,12 +1559,6 @@
       "filled": " · NFO wordt aangevuld: {}",
       "counted": " · NFO nieuw: {}, aangevuld: {}"
     },
-    "report": {
-      "text": "Rapport",
-      "key": "R",
-      "saved": "Rapport opgeslagen: {}",
-      "failed": "Rapport kan niet worden opgeslagen: {}"
-    },
     "undescribed": "NFO zonder brongegevens: {} — gemaakt uit de zoekresultaten.",
     "unpostered": "Posters die niet kwamen of geen afbeelding zijn: {}.",
     "uncovered": "Hoezen die niet kwamen of geen afbeelding zijn: {}.",
@@ -1599,7 +1593,9 @@
       "high": "hoog",
       "medium": "gemiddeld",
       "low": "laag",
-      "minimal": "minimaal"
+      "minimal": "minimaal",
+      "asking": "nog onbekend",
+      "none": "geen"
     },
     "row": {
       "stays": "blijft waar het is",
@@ -1753,7 +1749,6 @@
       "lands": "komt binnen zoals het is",
       "unchecked": "aan {}, ongecontroleerd",
       "nameless": "de naam zegt niets",
-      "found": "{}: {}",
       "none": "niet in de bronnen",
       "feeble": "niets past goed",
       "close": "meerdere passen",
@@ -1774,6 +1769,9 @@
       "asking": "Bronnen worden gevraagd naar {}…",
       "aborted": "Niet gevraagd: het vragen werd afgebroken. Enter biedt aan opnieuw te vragen.",
       "nothing": "Gevraagd naar {}: niets gevonden.",
+      "grounds": "op basis van {}",
+      "score": "Overeenkomst {}.",
+      "scores": "Overeenkomst {}; tweede kandidaat, {}: {}.",
       "asked": {
         "one": "Gevraagd naar {}: {} kandidaat.",
         "other": "Gevraagd naar {}: {} kandidaten."
@@ -1836,7 +1834,9 @@
     },
     "keys": {
       "tidy": "Spatie goedkeuren · Enter beslissen · +/- sectie · Ctrl+↑↓ secties · F1 hulp",
-      "plain": "Spatie aanvinken · Ctrl+↑↓ secties · F1 hulp"
+      "plain": "Spatie aanvinken · Ctrl+↑↓ secties · F1 hulp",
+      "tidy_one": "Spatie goedkeuren · Enter beslissen · +/- alles · F1 hulp",
+      "plain_one": "Spatie aanvinken · F1 hulp"
     },
     "twin": "{} is een identieke kopie van {}.",
     "close": "Het plan sluiten zonder iets uit te voeren? Wat erin beslist is, gaat verloren.",

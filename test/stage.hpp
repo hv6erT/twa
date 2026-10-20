@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "talcite/bell.hpp"
@@ -33,6 +34,11 @@
 [[nodiscard]] std::string row(const talcite::View& one, std::string_view said);
 
 [[nodiscard]] std::string listed(const talcite::View& one, std::string_view box, std::string_view name);
+
+[[nodiscard]] std::string marked(const talcite::View& one, std::string_view box, std::string_view name);
+
+[[nodiscard]] std::optional<std::pair<int, int>> metered(const talcite::View& one, std::string_view said, char32_t lit = U'\u25AC',
+                                                         char32_t empty = U'\u25AC');
 
 [[nodiscard]] std::string native(std::string_view relative);
 

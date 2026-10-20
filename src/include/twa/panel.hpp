@@ -14,6 +14,7 @@
 #include "talcite/frame.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/line.hpp"
+#include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "twa/hooked.hpp"
@@ -91,6 +92,8 @@ public:
     [[nodiscard]] bool lens_due() const { return lens_due_; }
 
     [[nodiscard]] char32_t sign(std::string_view key) const;
+
+    [[nodiscard]] const talcite::ui::Skin& worn() const;
 
     void judged(std::vector<shelf::Judgment> given);
 

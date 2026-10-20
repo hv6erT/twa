@@ -282,7 +282,7 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(plan, "To approve (1) · ticked 0"));
+    ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
     ought(!listed(plan, "[ ]", native("Alien (1979).mkv")).empty());
     ought(anywhere(plan, "Carry out 0 · 1 waiting"));
 
@@ -410,7 +410,7 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     // An album whose folder stays shows the folder, and the pane how many tracks it carries.
-    ought(anywhere(plan, "To approve (1) · ticked 0"));
+    ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
     ought(!listed(plan, "[ ]", native("Band/Album (1999)/")).empty());
     ought(anywhere(plan, "· 1 track"));
 
@@ -1045,7 +1045,7 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Undo entry 1: Tidy up, items: 1"));
-    ought(anywhere(plan, "To undo (1)"));
+    ought(!anywhere(plan, "To undo ("));
     ought(anywhere(plan, "After undo"));
     ought(!listed(plan, "[x]", native("Alien (1979)/Alien (1979).mkv")).empty());
     ought(anywhere(plan, "Goes back to: Alien (1979).mkv"));
@@ -1106,7 +1106,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(plan, "To approve (2) · ticked 0"));
+    ought(anywhere(plan, "Carry out 0 · 2 waiting >"));
     ought(!listed(plan, "[ ]", "heat.1995.mkv").empty());
     ought(anywhere(plan, "copy of " + native("Heat (1995)/Heat (1995).mkv")));
     ought(anywhere(plan, "Identical copy of: " + native("Heat (1995)/Heat (1995).mkv")));
@@ -1128,7 +1128,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     const talcite::View chosen = one.render({{0, 0}, {100, 30}});
 
     ought(!listed(chosen, "[x]", "heat.1995.mkv").empty());
-    ought(anywhere(chosen, "To approve (2) · ticked 1"));
+    ought(anywhere(chosen, "Carry out 1 · 1 waiting >"));
     ought(pressed(one, U'o'));
     ought(said_in(loop, one, "Tidied up 1 of 1 item."));
     ought(!stdfs::exists(where / "heat.1995.mkv"));
@@ -1171,7 +1171,7 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
 
     const talcite::View plan = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(plan, "To approve (2) · ticked 0"));
+    ought(anywhere(plan, "Carry out 0 · 2 waiting >"));
     ought(!listed(plan, "[ ]", "Heat (1995).mkv").empty());
     ought(anywhere(plan, "Another version is there: Enter says what to do with it."));
     ought(!anywhere(plan, "target taken"));
@@ -1287,7 +1287,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     const talcite::View redo = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(redo, "Redo entry 2: Undid entry 1"));
-    ought(anywhere(redo, "To redo (1)"));
+    ought(!anywhere(redo, "To redo ("));
     ought(anywhere(redo, "After redo"));
     ought(anywhere(redo, native("Goes again to: Alien (1979)/Alien (1979).mkv")));
     ought(button(*one.modals()->current(), "Redo 1") != nullptr);
@@ -1446,7 +1446,7 @@ TRIAL("Undo: a lone clash shows in the window") {
 
     ought(undo_pressed(one));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Target taken (1)"));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "target taken: "));
     ought(pressed(one, talcite::ui::Code::escape));
 }
 
@@ -1478,7 +1478,7 @@ TRIAL("Undo: a file changed since the entry waits for a confirmation in the wind
 
     const talcite::View shown = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(shown, "To undo (1)"));
+    ought(!anywhere(shown, "To undo ("));
     ought(!listed(shown, "[ ]", native("Alien (1979)/Alien (1979).mkv")).empty());
     ought(anywhere(shown, "file changed since then"));
     ought(pressed(one, talcite::ui::Code::escape));
@@ -2123,102 +2123,4 @@ TRIAL("Plan: an album shows its artist, the doubts from the tags and its one NFO
     // An album has one NFO, so the pane gives its name, not a count as for episodes.
     ought(anywhere(seen, "· new NFO: album.nfo"));
     ought(!anywhere(seen, "NFO new:"));
-}
-
-// The plan report (for a trial run on a NAS): the sections in the window's order with what they
-// mean, each item from where and to where with the words of its row, and each step with its sign; no
-// percentages; the tidy items only as a count.
-TRIAL("Plan: the report says what the window says, all at once") {
-    Plan made = drawn();
-
-    made.placements[0].approval = approval_of(made.placements[0].candidates.empty() ? handmade(made.placements[0].recognition->identity)
-                                                                                      : made.placements[0].candidates.front().candidate);
-    made.placements[3].approval = Approval{Approval::Way::stays};
-
-    const std::string text = twa::ui::reported(twa::ui::Review{made});
-
-    ought(text.find("Tidy up: filmy") != std::string::npos);
-    ought(text.find("To approve (4) · ticked 0") != std::string::npos);
-    ought(text.find("To move (1) · ticked 1") != std::string::npos);
-    ought(text.find("Tidy and approved (1) · ticked 1") != std::string::npos);
-    ought(text.find("Approved earlier; they go to their places.") != std::string::npos);
-    ought(text.find(talcite::fs::to_string(made.library.root) + "\n") != std::string::npos);
-    ought(text.find("\n  [x] Alien (1979).mkv → Alien (1979)\n") != std::string::npos);
-    ought(text.find("Alien (1979) · approved · goes to its place") != std::string::npos);
-    ought(text.find("Zodiac (2007) · from the file name, unchecked") != std::string::npos);
-    ought(text.find("+ Alien (1979)") != std::string::npos);
-    ought(text.find(native("Alien (1979).srt → Alien (1979)/Alien (1979).srt")) != std::string::npos);
-    ought(text.find("? · the name tells nothing") != std::string::npos);
-    ought(text.find("Rocky (1976)\n") == std::string::npos);
-    ought(text.find("%") == std::string::npos);
-
-    // Sections in the window's order: to approve, to move, tidy.
-    ought(text.find("To approve (4)") < text.find("To move (1)"));
-    ought(text.find("To move (1)") < text.find("Tidy and approved (1)"));
-}
-
-// The button saves the report into .twa/reports in the library root and says where; when that is
-// not possible, it says why.
-TRIAL("Plan: the Report button saves the report in the library") {
-    talcite::Loop loop;
-
-    const stdfs::path root = nooked("twa-raport");
-
-    Plan made = drawn();
-
-    made.library.root = root;
-
-    Stage stage{made};
-
-    talcite::ui::Button* report = button(*stage.window, "Report");
-
-    ought(report != nullptr);
-
-    if (report == nullptr) return;
-
-    report->focus();
-
-    ought(pressed(stage, talcite::ui::Code::enter));
-
-    ought(awaited(loop, [&] { return anywhere(stage.seen(), "Report saved:"); }));
-    ought(!anywhere(stage.seen(), "Cannot save"));
-
-    std::error_code why;
-
-    std::vector<stdfs::path> found;
-
-    for (const auto& one : stdfs::directory_iterator{root / ".twa" / "reports", why}) found.push_back(one.path());
-
-    same(found.size(), std::size_t{1});
-
-    if (found.size() == 1) {
-        ought(talcite::fs::to_string(found.front().filename()).starts_with("plan-"));
-        ought(talcite::fs::to_string(found.front().extension()) == ".txt");
-
-        std::ifstream input{found.front(), std::ios::binary};
-
-        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
-
-        same(text, twa::ui::reported(twa::ui::Review{made}));
-    }
-
-    // A library that does not exist gets no report, and the window says why.
-    Plan nowhere = drawn();
-
-    nowhere.library.root = root / "plik.txt";
-
-    std::ofstream{root / "plik.txt"} << "x";
-
-    Stage failing{nowhere};
-
-    talcite::ui::Button* other = button(*failing.window, "Report");
-
-    ought(other != nullptr);
-
-    if (other == nullptr) return;
-
-    other->focus();
-
-    ought(pressed(failing, talcite::ui::Code::enter));
-    ought(awaited(loop, [&] { return anywhere(failing.seen(), "Cannot save the report:"); }));
 }

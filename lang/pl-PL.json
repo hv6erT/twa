@@ -1576,12 +1576,6 @@
       "filled": " · NFO uzupełni się: {}",
       "counted": " · NFO nowe: {}, uzupełniane: {}"
     },
-    "report": {
-      "text": "Raport",
-      "key": "R",
-      "saved": "Raport zapisany: {}",
-      "failed": "Nie da się zapisać raportu: {}"
-    },
     "undescribed": "NFO bez szczegółów ze źródła: {} — powstało z wyników wyszukiwania.",
     "unpostered": "Plakaty, które nie przyszły albo nie są obrazem: {}.",
     "uncovered": "Okładki, które nie przyszły albo nie są obrazem: {}.",
@@ -1618,7 +1612,9 @@
       "high": "wysoka",
       "medium": "średnia",
       "low": "niska",
-      "minimal": "znikoma"
+      "minimal": "znikoma",
+      "asking": "jeszcze nieznana",
+      "none": "brak"
     },
     "row": {
       "stays": "zostaje na miejscu",
@@ -1776,7 +1772,6 @@
       "lands": "wejdzie bez zmian",
       "unchecked": "z {}, niesprawdzone",
       "nameless": "nazwa nic nie mówi",
-      "found": "{}: {}",
       "none": "brak w źródłach",
       "feeble": "nic nie pasuje dobrze",
       "close": "pasuje kilka",
@@ -1797,6 +1792,9 @@
       "asking": "Pytanie źródeł o {}…",
       "aborted": "Nie zapytano: pytanie przerwano. Enter pozwala zapytać ponownie.",
       "nothing": "Zapytano o {}: nic nie znaleziono.",
+      "grounds": "na podstawie {}",
+      "score": "Trafność {}.",
+      "scores": "Trafność {}; drugi kandydat, {}: {}.",
       "asked": {
         "one": "Zapytano o {}: {} kandydat.",
         "few": "Zapytano o {}: {} kandydaci.",
@@ -1862,7 +1860,9 @@
     },
     "keys": {
       "tidy": "Spacja zatwierdź · Enter zdecyduj · +/- sekcja · Ctrl+↑↓ sekcje · F1 pomoc",
-      "plain": "Spacja zaznacz · Ctrl+↑↓ sekcje · F1 pomoc"
+      "plain": "Spacja zaznacz · Ctrl+↑↓ sekcje · F1 pomoc",
+      "tidy_one": "Spacja zatwierdź · Enter zdecyduj · +/- wszystko · F1 pomoc",
+      "plain_one": "Spacja zaznacz · F1 pomoc"
     },
     "twin": "„{}” jest identyczną kopią pliku {}.",
     "close": "Zamknąć plan bez wykonania? To, co w nim rozstrzygnięto, przepadnie.",

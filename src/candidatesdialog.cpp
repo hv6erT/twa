@@ -36,14 +36,15 @@
 
 #include "dialogs.hpp"
 #include "pictures.hpp"
+#include "meter.hpp"
 #include "reviewrows.hpp"
 
 // The window for choosing a candidate, of the plan and of the card. At the top the search field,
 // which takes a title or a link; below it, side by side, the list and the card of what stands under
-// the cursor. The list holds the candidates (title, year, and the confidence in four dots of its
-// color) and, under a heading of their own, the window's other ways out (`Offer`). The card holds
-// the poster in a fixed frame, the facts beside it (title, original title, year and running time,
-// direction, genres, the confidence in words, the source with its address) and the whole
+// the cursor. The list holds the candidates (title, year, and the meter of its confidence,
+// `metered`) and, under a heading of their own, the window's other ways out (`Offer`). The card
+// holds the poster in a fixed frame, the facts beside it (title, original title, year and running
+// time, direction, genres, the confidence in words, the source with its address) and the whole
 // description below them, in a page of its own that scrolls; on an offer the card says what it
 // does. A line of hints, or of what the window has to say, stands under both.
 //
@@ -79,10 +80,6 @@ constexpr int lowest = 9;
 constexpr int tallest = 23;
 constexpr int widest = 100;
 
-// The confidence levels in the order of their dots, the full one first.
-constexpr std::array<shelf::Confidence, 5> levels{shelf::Confidence::full, shelf::Confidence::high, shelf::Confidence::medium,
-                                                 shelf::Confidence::low, shelf::Confidence::minimal};
-
 // The candidate's key in the window's memory of details and posters, the same shape as in the
 // matching cache.
 std::string keyed(const shelf::Candidate& one) { return one.source + ":" + one.id; }
@@ -116,18 +113,6 @@ double cell_shape(const talcite::ui::Node& one) {
     return static_cast<double>(top->cell().high) / top->cell().wide;
 }
 
-// The dots of a confidence level: four, as many full as the level is high, from the skin's glyphs.
-std::string dotted(shelf::Confidence level, const talcite::ui::Skin& skin) {
-    const auto full = static_cast<std::size_t>(levels.size() - 1 - static_cast<std::size_t>(std::find(levels.begin(), levels.end(), level) - levels.begin()));
-
-    std::string made;
-
-    for (std::size_t at = 0; at < levels.size() - 1; ++at)
-        made += talcite::utf8::encode(skin.glyph(at < full ? "twa.confidence.dot.full" : "twa.confidence.dot.empty"));
-
-    return made;
-}
-
 // The texts of a list joined with commas, at most `most` of them.
 std::string listed_of(const std::vector<std::string>& these, std::size_t most) {
     std::string made;
@@ -148,14 +133,13 @@ std::string shortened(std::string address) {
 // A line of the card's facts: its role, its text and, when its end stands for an address, from
 // which byte it does and which address that is.
 struct Fact {
-    // The line in the role, with the link from byte `from` to its end when `address` is given.
-    Fact(std::string role, std::string text, std::string address = {}, std::size_t from = 0)
-        : role(std::move(role)), text(std::move(text)), address(std::move(address)), from(from) {}
+    // The line in the role, with marks laid over stretches of it: a link, the meter.
+    Fact(std::string role, std::string text, std::vector<talcite::ui::Mark> marks = {})
+        : role(std::move(role)), text(std::move(text)), marks(std::move(marks)) {}
 
     std::string role;
     std::string text;
-    std::string address;
-    std::size_t from = 0;
+    std::vector<talcite::ui::Mark> marks;
 };
 
 // Adds a button with the text and the hot key of the candidates.KEY entry of the language file.
@@ -616,14 +600,15 @@ struct CandidatesDialog::Held final : Carding {
                 {}, std::max(talcite::width(said.get("kind", "movie")), talcite::width(said.get("kind", "series"))), talcite::ui::Justify::left});
 
         made.push_back(talcite::ui::TableColumn{{}, 4, talcite::ui::Justify::right});
-        made.push_back(talcite::ui::TableColumn{{}, 4, talcite::ui::Justify::left});
+        made.push_back(talcite::ui::TableColumn{{}, static_cast<int>(meter_cells), talcite::ui::Justify::left});
 
         table->columns(std::move(made));
     }
 
-    // The confidence of a candidate as the window shows it: full for one a link pointed at.
-    [[nodiscard]] shelf::Confidence level_of(const shelf::Ranked& one) const {
-        return pointed ? shelf::Confidence::full : shelf::confidence(one);
+    // The confidence of a candidate as the window shows it: a source's, full for one a link pointed
+    // at.
+    [[nodiscard]] Sureness sureness_of(const shelf::Ranked& one) const {
+        return {Ground::source, pointed ? shelf::Confidence::full : shelf::confidence(one)};
     }
 
     // The row of a line, in the skin of the window.
@@ -644,14 +629,14 @@ struct CandidatesDialog::Held final : Carding {
 
         const shelf::Ranked& ranked = candidates[one.at];
         const shelf::Identity& identity = ranked.candidate.card.identity;
-        const shelf::Confidence level = level_of(ranked);
+        const Inked meter = metered(sureness_of(ranked), skin, 0);
 
         talcite::ui::TableRow made{talcite::ui::TableCell{" " + identity.title, {}, false, talcite::ui::Elide::right}};
 
         if (mixed()) made.push_back(talcite::ui::TableCell{said.get("kind", shelf::nature(identity.kind).name), "twa.candidates.year"});
 
         made.push_back(talcite::ui::TableCell{identity.years.from ? std::to_string(*identity.years.from) : std::string{}, "twa.candidates.year"});
-        made.push_back(talcite::ui::TableCell{dotted(level, skin), std::string{"twa.confidence."} + confident(level) + ".dots"});
+        made.push_back(talcite::ui::TableCell{meter.text, {}, false, talcite::ui::Elide::none, meter.marks});
 
         return made;
     }
@@ -758,8 +743,9 @@ struct CandidatesDialog::Held final : Carding {
         return album ? talcite::ui::Size{wide, std::max(static_cast<int>(wide / shape + 0.5), 2)} : talcite::ui::Size{wide, poster};
     }
 
-    // The facts of the card: each a line in its role, and the end of a line that stands for an
-    // address a link to it (`twa.link`), so that a click opens the source's page.
+    // The facts of the card: each a line in its role, with its marks over it: the link of a line
+    // that stands for an address (`twa.link`), so that a click opens the source's page, and the
+    // meter of the confidence.
     void facted(const std::vector<Fact>& these) {
         facts->children().clear();
 
@@ -768,8 +754,7 @@ struct CandidatesDialog::Held final : Carding {
 
             if (!one.role.empty()) line->role(one.role);
 
-            if (!one.address.empty() && one.from < one.text.size())
-                line->marks().add(talcite::ui::Mark{0, one.from, one.text.size(), "twa.link", one.address});
+            line->marks().all(one.marks);
 
             facts->children().add(line);
         }
@@ -901,13 +886,20 @@ struct CandidatesDialog::Held final : Carding {
         if (screen && looked && identity.kind != wanted.kind)
             these.emplace_back("twa.candidates.warning", said.get("candidates", "unlike", identity.kind == shelf::Kind::series ? "series" : "movie"));
 
-        const shelf::Confidence level = level_of(candidates[*at]);
-        const std::string word = said.get("plan", "confidence", confident(level));
+        const Sureness sure = sureness_of(candidates[*at]);
+        const std::string word = sure_word(sure);
 
-        // From a link the dots would only repeat that the person pointed at it.
-        these.emplace_back(std::string{"twa.candidates.sure."} + confident(level),
-                           pointed ? filled(said.get("candidates", "linked_sure"), {word})
-                                   : filled(said.get("candidates", "sure"), {word}) + " " + dotted(level, table->worn()));
+        // From a link the meter would only repeat that the person pointed at it.
+        if (pointed) {
+            these.emplace_back(std::string{"twa.candidates.sure."} + confident(sure.level), filled(said.get("candidates", "linked_sure"), {word}));
+        } else {
+            Inked line;
+
+            line.add(filled(said.get("candidates", "sure"), {word}) + " ");
+            line.add(metered(sure, table->worn(), 0));
+
+            these.emplace_back(std::string{"twa.candidates.sure."} + confident(sure.level), line.text, line.marks);
+        }
 
         const std::vector<shelf::Origin> whence = shelf::origins(search, one);
 
@@ -918,7 +910,9 @@ struct CandidatesDialog::Held final : Carding {
             const std::string& address = whence.front().address;
 
             if (address.empty()) these.emplace_back("twa.hint", named);
-            else these.emplace_back("twa.hint", named + "  " + shortened(address), address, named.size() + 2);
+            else
+                these.emplace_back("twa.hint", named + "  " + shortened(address),
+                                   std::vector<talcite::ui::Mark>{talcite::ui::Mark{0, named.size() + 2, named.size() + 2 + shortened(address).size(), "twa.link", address}});
         }
 
         facted(these);

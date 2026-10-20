@@ -387,13 +387,13 @@ TRIAL("Plan window: Space and a click on the tick approve, Carry out hands the p
 
     Stage stage{drawn_from(root)};
 
-    ought(anywhere(stage.seen(), "To approve (2) · ticked 0"));
+    ought(anywhere(stage.seen(), "Carry out 0 · 2 waiting >"));
     ought(anywhere(stage.seen(), "Carry out 0"));
 
     ought(pressed(stage, U' '));
     ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "· approved"); }));
     ought(anywhere(stage.seen(), "Carry out 1"));
-    ought(anywhere(stage.seen(), "To approve (2) · ticked 1"));
+    ought(anywhere(stage.seen(), "Carry out 1 · 1 waiting >"));
 
     // The second item: a click on its name moves the cursor there and ticks nothing; a click on
     // its tick ticks it.
@@ -406,13 +406,13 @@ TRIAL("Plan window: Space and a click on the tick approve, Carry out hands the p
     tapped(stage, column_of(read(seen, y), "Heat.1995.mkv") + 1, y);
 
     ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
-    ought(anywhere(stage.seen(), "To approve (2) · ticked 1"));
+    ought(anywhere(stage.seen(), "Carry out 1 · 1 waiting >"));
 
     seen = stage.seen();
 
     tapped(stage, column_of(read(seen, y), "[ ]") + 1, y);
 
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "To approve (2) · ticked 2"); }));
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Carry out 2 >"); }));
     ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "computing"); }));
 
     clicked(*stage.window, "Carry out 2");
@@ -437,7 +437,7 @@ TRIAL("Plan window: Space and a click on the tick approve, Carry out hands the p
 // The window opens at once and asks the sources in the background: what waits says so, an answer
 // reaches its own row, Abort leaves the rest unasked and says so, and Ask again asks only that. When
 // the asking is over, the answers go to the match memory.
-TRIAL("Plan window: asked in the background, Abort leaves the rest unasked, Ask again asks it") {
+TRIAL("Plan window: asked in the background, Abort leaves the rest unasked, Ask again asks it, then the button goes") {
     talcite::Loop loop;
 
     const stdfs::path root = nooked("twa-okno-planu-pytanie");
@@ -448,12 +448,20 @@ TRIAL("Plan window: asked in the background, Abort leaves the rest unasked, Ask 
     const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{
         {"solaris", {movie("Solaris", 1972, "593")}}, {"stalker", {movie("Stalker", 1979, "1398")}}});
 
-    Stage stage{drawn_from(root), searched(source)};
+    Stage stage{drawn_from(root), searched(source), twa::skins::read("mono").get()};
 
     ought(stage.window->asking());
     ought(awaited(loop, [&source] { return source->waiting().size() == 2; }));
     ought(anywhere(stage.seen(), "asking the sources…"));
     ought(anywhere(stage.seen(), "Abort"));
+
+    // While an item is asked about, its mark turns and a light runs along its meter.
+    const std::string turned = marked(stage.seen(), "[ ]", "solaris.mkv");
+    const std::string lit = listed(stage.seen(), "[ ]", "solaris.mkv");
+
+    ought(!turned.empty());
+    ought(awaited(loop, [&stage, &turned] { return marked(stage.seen(), "[ ]", "solaris.mkv") != turned; }));
+    ought(awaited(loop, [&stage, &lit] { return listed(stage.seen(), "[ ]", "solaris.mkv") != lit; }));
 
     ought(source->released("solaris"));
     ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "asked “"); }));
@@ -476,6 +484,9 @@ TRIAL("Plan window: asked in the background, Abort leaves the rest unasked, Ask 
     ought(source->released("stalker"));
     ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "not asked, aborted") && !anywhere(stage.seen(), "asking the sources"); }));
     ought(awaited(loop, [&root] { return stdfs::exists(root / ".twa" / "matches.json"); }));
+
+    // With nothing to abort and nothing to ask again, the asking button goes.
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "Abort") && !anywhere(stage.seen(), "Ask again"); }));
 }
 
 // Enter opens the decision: the candidates and the window's own offers under them. Keep the guess
@@ -605,7 +616,7 @@ TRIAL("Plan window: a copy asks about the trash, another version asks beside or 
 
     clicked(*stage.modals->current(), "To the trash");
 
-    ought(anywhere(stage.seen(), "To approve (2) · ticked 1"));
+    ought(anywhere(stage.seen(), "Carry out 1 · 1 waiting >"));
 
     ought(pressed(stage, talcite::ui::Code::down));
     ought(pressed(stage, talcite::ui::Code::enter));
@@ -618,7 +629,7 @@ TRIAL("Plan window: a copy asks about the trash, another version asks beside or 
     clicked(*stage.modals->current(), "Replace");
 
     ought(anywhere(stage.seen(), "computing…"));
-    ought(anywhere(stage.seen(), "To approve (2) · ticked 2"));
+    ought(anywhere(stage.seen(), "Carry out 2 >"));
 }
 
 // Esc closes a window where nothing was done at once; after a tick it asks, and No keeps the window
@@ -640,7 +651,7 @@ TRIAL("Plan window: Esc asks before losing what was decided") {
     Stage stage{by_hand({copy})};
 
     ought(pressed(stage, U' '));
-    ought(anywhere(stage.seen(), "ticked 1"));
+    ought(anywhere(stage.seen(), "Carry out 1 >"));
     ought(pressed(stage, talcite::ui::Code::escape));
 
     ought(dynamic_cast<twa::ui::Question*>(stage.modals->current()) != nullptr);
@@ -649,7 +660,7 @@ TRIAL("Plan window: Esc asks before losing what was decided") {
     clicked(*stage.modals->current(), "No");
 
     ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) != nullptr);
-    ought(anywhere(stage.seen(), "ticked 1"));
+    ought(anywhere(stage.seen(), "Carry out 1 >"));
 
     ought(pressed(stage, talcite::ui::Code::escape));
 
@@ -717,10 +728,10 @@ TRIAL("Plan window: each row has the mark of how it stands, and the name and the
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "[ ] ? " + name.substr(0, 20)));
-    ought(anywhere(seen, "[x] + Alien.mkv"));
-    ought(anywhere(seen, "[ ] * matrix.mkv"));
-    ought(anywhere(seen, "[ ] ! heat.mkv"));
+    same(marked(seen, "[ ]", name.substr(0, 20)), std::string{"?"});
+    same(marked(seen, "[x]", "Alien.mkv"), std::string{"+"});
+    same(marked(seen, "[ ]", "matrix.mkv"), std::string{"*"});
+    same(marked(seen, "[ ]", "heat.mkv"), std::string{"!"});
 
     const std::string line = listed(seen, "[ ]", name.substr(0, 20));
     const int named = column_of(line, name.substr(0, 20));
@@ -759,13 +770,13 @@ TRIAL("Plan window: the mark follows the tick") {
 
     Stage stage{drawn_from(root), std::nullopt, twa::skins::read("mono").get()};
 
-    ought(anywhere(stage.seen(), "[ ] ? " + name.substr(0, 20)));
+    same(marked(stage.seen(), "[ ]", name.substr(0, 20)), std::string{"?"});
 
     ought(pressed(stage, U' '));
-    ought(awaited(loop, [&stage, &name] { return anywhere(stage.seen(), "[x] + " + name.substr(0, 20)); }));
+    ought(awaited(loop, [&stage, &name] { return marked(stage.seen(), "[x]", name.substr(0, 20)) == "+"; }));
 
     ought(pressed(stage, U' '));
-    ought(awaited(loop, [&stage, &name] { return anywhere(stage.seen(), "[ ] ? " + name.substr(0, 20)); }));
+    ought(awaited(loop, [&stage, &name] { return marked(stage.seen(), "[ ]", name.substr(0, 20)) == "?"; }));
 }
 
 // The arrow right unfolds an item's files under its row, the same rows the history window unfolds:
@@ -796,7 +807,7 @@ TRIAL("Plan window: the arrow right unfolds an item's files under it, the arrow 
 
     seen = stage.seen();
 
-    ought(row(seen, "Alien.1979.1080p.BluRay.en.srt").find("Alien (1979).en.srt") != std::string::npos);
+    ought(row(seen, "1080p.BluRay.en.srt").find("Alien (1979).en.srt") != std::string::npos);
     ought(anywhere(seen, "Alien (1979) · recognized from the file name"));
     ought(!anywhere(seen, "(to the trash)"));
 
@@ -860,7 +871,7 @@ TRIAL("Plan window: Space on a file approves its item, whose files give way to o
 
     talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "To approve (1) · ticked 1"));
+    ought(anywhere(seen, "Carry out 1 >"));
     ought(!anywhere(seen, "Alien (1979).en.srt"));
     ought(anywhere(seen, "Alien (1979) · recognized from the file name, approved"));
     ought(!anywhere(seen, "← folds"));
@@ -984,16 +995,98 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
              {twa::filled(said.get("review", "section", "approve"), {"1", "0"}), twa::filled(said.get("review", "section", "move"), {"1", "1"}),
               twa::filled(said.get("review", "hidden"), {"1"}), said.get("review", "column"),
               twa::filled(said.get("review", "pane", "asking"), {twa::filled(said.get("review", "quoted", "dated"), {"Heat", "1995"})}),
-              said.get("review", "keys", "tidy"), carry, said.get("review", "halt", "text"), said.get("plan", "report", "text"),
-              said.get("dialog", "cancel", "text"), said.get("review", "shown", "text")})
+              said.get("review", "keys", "tidy"), carry, said.get("review", "halt", "text"),
+              said.get("dialog", "cancel", "text"), said.get("review", "shown", "text"), said.get("plan", "confidence", "title")})
             if (!anywhere(shown, each) && !anywhere(ended, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
 
         (void)source->released("Heat");
 
-        ought(awaited(loop, [&stage, &said] {
-            return anywhere(stage.render({{0, 0}, {80, 24}}), twa::filled(said.get("review", "ask", "text"), {"0"}));
-        }));
+        // Answered, nothing is left to abort or to ask again, and the button goes.
+        ought(awaited(loop, [&stage, &said] { return !anywhere(stage.render({{0, 0}, {80, 24}}), said.get("review", "halt", "text")); }));
+        ought(!anywhere(stage.render({{0, 0}, {80, 24}}), twa::filled(said.get("review", "ask", "text"), {"0"})));
     }
 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+}
+
+// A window of one section shows no heading: the cursor stands on the first item, the key line says
+// that + and - take all of it, and the drop's window says where things are dropped. The meter in
+// the row is a mark laid over its cell, in the level's role, and the words color only the reason
+// the item waits, in the role of its mark. There is no report.
+TRIAL("Plan window: one section has no heading, the meter and the reason are marks of their cells") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-sekcja");
+
+    put(root, "solaris.mkv", "solaris");
+    put(root, "stalker.mkv", "stalker");
+
+    const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{
+        {"solaris", {movie("Solaris", 1972, "593"), movie("Solaris", 2002, "2103")}}, {"stalker", {movie("Stalker", 1979, "1398")}}});
+
+    Stage stage{drawn_from(root), searched(source), twa::skins::read("mono").get()};
+
+    ought(awaited(loop, [&source] { return source->waiting().size() == 2; }));
+    ought(source->released("solaris"));
+    ought(source->released("stalker"));
+    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "asking the sources") && !anywhere(stage.seen(), "computing"); }));
+
+    const talcite::View seen = stage.seen();
+
+    ought(!anywhere(seen, "To approve ("));
+    ought(anywhere(seen, "Space approve · Enter decide · +/- all · F1 help"));
+    ought(!anywhere(seen, "Report"));
+    ought(anywhere(seen, "Confidence"));
+
+    // The cursor stands on the first item: the pane speaks of it, with how sure, on what grounds,
+    // and how well the candidates fit.
+    ought(anywhere(seen, "Asked about “solaris”: 2 candidates. Match 1.00; the second candidate, Solaris (2002): 1.00."));
+    ought(anywhere(seen, "based on the file name"));
+
+    // In the mono skin the meter's lit segments are plain and its empty ones faint; the reason
+    // takes the bold of the waiting mark, and the words around it do not. The cursor goes down, so
+    // the row is drawn in its own roles.
+    ought(pressed(stage, talcite::ui::Code::down));
+
+    const talcite::View below = stage.seen();
+
+    int y = 0;
+
+    while (y < below.size().high && read(below, y).find("solaris.mkv") == std::string::npos) ++y;
+
+    const std::string line = read(below, y);
+
+    // The cell of the n-th letter of the row as `read` gives it, which skips the empty halves of
+    // wide cells; the row holds only ASCII before the words, and the frame.
+    const auto column = [&below, y](int nth) {
+        for (int at = 0; at < below.size().wide; ++at)
+            if (below.at({at, y}).letter != 0 && nth-- == 0) return at;
+
+        return -1;
+    };
+
+    // The n-th letter of the row for a byte of it.
+    const auto letter_of = [&line](std::size_t byte) {
+        int made = 0;
+
+        for (std::size_t at = 0; at < byte; ++at)
+            if ((static_cast<unsigned char>(line[at]) & 0xC0U) != 0x80U) ++made;
+
+        return made;
+    };
+
+    const std::size_t meter = line.find("[ ] ===..");
+
+    ought(meter != std::string::npos);
+
+    const int segments = letter_of(meter + 4);
+
+    for (int at = 0; at < 3; ++at) ought(!below.at({column(segments + at), y}).style.faint);
+    for (int at = 3; at < 5; ++at) ought(below.at({column(segments + at), y}).style.faint);
+
+    const std::size_t byte = line.find("several fit");
+
+    ought(byte != std::string::npos);
+    ought(below.at({column(letter_of(byte)), y}).style.bold);
+    ought(!below.at({column(letter_of(byte) - 3), y}).style.bold);
 }

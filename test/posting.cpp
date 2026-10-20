@@ -506,7 +506,7 @@ TRIAL("Mailbox on screen: into a library through the drop-in plan") {
     ought(pressed(one, U'd'));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(says(one, "Heat (1995).mkv"));
-    ought(says(one, "To bring in (1) · ticked 0"));
+    ought(says(one, "Drop in 0 · 1 waiting >"));
 
     // Enter, then Bring it in as it is: the film comes in under its own name, unapproved.
     ought(pressed(one, talcite::ui::Code::enter));
@@ -515,7 +515,7 @@ TRIAL("Mailbox on screen: into a library through the drop-in plan") {
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(awaited(loop, [&one] { return says(one, "To bring in (1) · ticked 1") && says(one, "lands as it is"); }));
+    ought(awaited(loop, [&one] { return says(one, "Drop in 1 >") && says(one, "lands as it is"); }));
 
     // The plan window itself tells the result once the work is done.
     ought(pressed(one, U'd'));
@@ -687,7 +687,7 @@ TRIAL("Mailbox on screen: an incoming one into a library at the here end") {
     ought(pressed(one, U'd'));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(pressed(one, U' '));
-    ought(awaited(loop, [&one] { return says(one, "To bring in (1) · ticked 1") && !says(one, "computing"); }));
+    ought(awaited(loop, [&one] { return says(one, "Drop in 1 >") && !says(one, "computing"); }));
     ought(pressed(one, U'd'));
     ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
     same(inside(office.here / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
@@ -736,7 +736,7 @@ TRIAL("Mailbox on screen: a drop in into another library does not settle the mai
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(pressed(one, U' '));
-    ought(awaited(loop, [&one] { return says(one, "To bring in (1) · ticked 1") && !says(one, "computing"); }));
+    ought(awaited(loop, [&one] { return says(one, "Drop in 1 >") && !says(one, "computing"); }));
     ought(pressed(one, U'd'));
     ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
     same(inside(elsewhere / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});

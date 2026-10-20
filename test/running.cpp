@@ -447,7 +447,7 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
     // The window opens at once and asks the source in the background; the row then says what the
     // source proposes.
     ought(awaited(loop, [&panels] { return dynamic_cast<twa::ui::ReviewDialog*>(panels.modals()->current()) != nullptr; }));
-    ought(awaited(loop, [&panels] { return anywhere(panels.render({{0, 0}, {140, 30}}), "TMDB: "); }));
+    ought(awaited(loop, [&panels] { return anywhere(panels.render({{0, 0}, {140, 30}}), " · TMDB"); }));
     same(source->calls.load(), 1);
 
     panels.modals()->close();

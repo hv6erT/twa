@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <exception>
@@ -124,30 +125,93 @@ std::string row(const talcite::View& one, std::string_view said) {
     return {};
 }
 
-// The row of the plan window that shows the tick `box`, then any mark, then `name` from its start,
-// or an empty string when there is none. The mark is one character between two spaces; which one it
-// is depends on the skin and the terminal, so it is skipped.
-std::string listed(const talcite::View& one, std::string_view box, std::string_view name) {
+namespace {
+
+// A row of the plan window found by its tick and the start of its name: the row, and the mark
+// between them.
+struct Listed {
+    std::string row;
+    std::string mark;
+};
+
+// The first row that shows the tick `box`, then the meter, then a mark, then `name` from its start.
+// The mark is one character between two spaces; the meter between the tick and the mark is
+// whatever stands there, as long as it holds no letter or digit (its segments, or the unknown glyph
+// of a bare skin).
+std::optional<Listed> found_listed(const talcite::View& one, std::string_view box, std::string_view name) {
     for (int y = 0; y < one.size().high; ++y) {
         const std::string made = read(one, y);
 
         for (std::size_t at = made.find(box); at != std::string::npos; at = made.find(box, at + 1)) {
-            std::size_t next = at + box.size();
+            const std::size_t from = at + box.size();
 
-            if (next >= made.size() || made[next] != ' ') continue;
+            if (from >= made.size() || made[from] != ' ') continue;
 
-            ++next;
+            for (std::size_t named = made.find(name, from); named != std::string::npos; named = made.find(name, named + 1)) {
+                if (named < from + 3 || made[named - 1] != ' ') continue;
 
-            // One character of UTF-8: its first byte and the bytes that continue it.
-            if (next < made.size()) ++next;
+                // The mark: one character of UTF-8 before the space, its first byte found back
+                // over the bytes that continue it, with a space before it.
+                std::size_t mark = named - 2;
 
-            while (next < made.size() && (static_cast<unsigned char>(made[next]) & 0xC0U) == 0x80U) ++next;
+                while (mark > from && (static_cast<unsigned char>(made[mark]) & 0xC0U) == 0x80U) --mark;
 
-            if (made.compare(next, 1, " ") == 0 && made.compare(next + 1, name.size(), name) == 0) return made;
+                if (mark <= from || made[mark - 1] != ' ') continue;
+
+                const std::string_view meter = std::string_view{made}.substr(from, mark - from);
+
+                if (std::none_of(meter.begin(), meter.end(), [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0; }))
+                    return Listed{made, made.substr(mark, named - 1 - mark)};
+            }
         }
     }
 
-    return {};
+    return std::nullopt;
+}
+
+}
+
+// The row of the plan window that shows the tick `box`, then the meter, then any mark, then `name`
+// from its start (`found_listed`), or an empty string when there is none.
+std::string listed(const talcite::View& one, std::string_view box, std::string_view name) {
+    const std::optional<Listed> found = found_listed(one, box, name);
+
+    return found ? found->row : std::string{};
+}
+
+// The mark of that row, or an empty string when there is none.
+std::string marked(const talcite::View& one, std::string_view box, std::string_view name) {
+    const std::optional<Listed> found = found_listed(one, box, name);
+
+    return found ? found->mark : std::string{};
+}
+
+// How many segments of the meter in the first row with the text and a meter are lit, and how many
+// there are: a segment is a cell of the meter's lit glyph (`lit`) or its empty one (`empty`), lit
+// when it has the lit glyph and is not faint, as the mono skin draws the empty ones (in Unicode
+// both glyphs are the same). Nothing when no row has both.
+std::optional<std::pair<int, int>> metered(const talcite::View& one, std::string_view said, char32_t lit, char32_t empty) {
+    for (int y = 0; y < one.size().high; ++y) {
+        if (read(one, y).find(said) == std::string::npos) continue;
+
+        std::pair<int, int> made{0, 0};
+
+        for (int x = 0; x < one.size().wide; ++x) {
+            const talcite::Cell cell = one.at({x, y});
+
+            if (cell.letter != lit && cell.letter != empty) continue;
+
+            ++made.second;
+
+            if (cell.letter == lit && !cell.style.faint) ++made.first;
+        }
+
+        if (made.second == 0) continue;
+
+        return made;
+    }
+
+    return std::nullopt;
 }
 
 // A key event for a letter with modifiers.

@@ -485,7 +485,7 @@ TRIAL("Review: a guess approved says where it came from, and a dropped film alre
 
     const talcite::ui::Skin skin = twa::skins::read("mono").get();
 
-    ought(twa::ui::item_row(dropped, 0, skin)[3].text.find("already there: Heat (1995)") != std::string::npos);
+    ought(twa::ui::item_row(dropped, 0, skin, 0)[4].text.find("already there: Heat (1995)") != std::string::npos);
     same(dropped.refusal(0), Refusal::none);
 }
 
@@ -823,7 +823,7 @@ TRIAL("Review: dropping in, what is recognized with high confidence is ticked, n
 TRIAL("Review: the mark of a row follows its tick, and a dropped copy is in order") {
     const talcite::ui::Skin skin = twa::skins::read("mono").get();
 
-    const auto marked = [&skin](const Review& review, std::size_t item) { return twa::ui::item_row(review, item, skin)[1].role; };
+    const auto marked = [&skin](const Review& review, std::size_t item) { return twa::ui::item_row(review, item, skin, 0)[2].role; };
 
     Placement guessed = item("Rejs.avi", "Rejs", 1970, "Rejs (1970)/Rejs (1970).avi", Standing::doubtful);
     Placement moving = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);

@@ -152,6 +152,16 @@ std::string sign(const twa::ui::Panel& one, const char* state) {
     return talcite::utf8::encode(one.sign(std::string{"twa.state."} + state));
 }
 
+// The meter of the lens line as the panel's skin writes it: `lit` segments in the lit glyph, the
+// rest of the five in the empty one.
+std::string metering(const twa::ui::Panel& one, int lit) {
+    std::string made;
+
+    for (int at = 0; at < 5; ++at) made += talcite::utf8::encode(one.sign(at < lit ? "twa.meter.lit" : "twa.meter.empty"));
+
+    return made;
+}
+
 // Puts the left panel's cursor on the entry at `at`.
 void stand(twa::ui::Panels& one, const stdfs::path& at) {
     for (std::size_t row = 0; row < one.left()->entries().size(); ++row)
@@ -361,7 +371,9 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
     stand(one, root / "matrix.mkv");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "proposed") + " TMDB: high; Alt+T to approve; → "));
+    const talcite::View proposing = one.render({{0, 0}, {140, 30}});
+
+    ought(anywhere(proposing, sign(left, "proposed") + " " + metering(left, 4) + " TMDB; Alt+T to approve; → "));
 
     // A refresh computes everything again, and the old marks stay until the new ones arrive.
     put(root, "Obcy.mkv");
@@ -528,7 +540,9 @@ TRIAL("Lens: the status line says what a verdict rests on, what Alt+T does and w
 
     ought(anywhere(told("a.mkv"), waits + " from the file name, unchecked; Alt+T to approve; → A (2000)"));
     ought(anywhere(told("b.mkv"), waits + " from the file name, the NFO file, unchecked; Alt+T to approve; in place"));
-    ought(anywhere(told("c.mkv"), sign(left, "proposed") + " TMDB: medium; Alt+T to approve; in place"));
+    const talcite::View medium = told("c.mkv");
+
+    ought(anywhere(medium, sign(left, "proposed") + " " + metering(left, 3) + " TMDB; Alt+T to approve; in place"));
     ought(anywhere(told("d.mkv"), sign(left, "unknown") + " the name tells nothing; Alt+T asks the sources"));
     ought(anywhere(told("e.mkv"), waits + " identical copy: Heat (1995).mkv; Alt+T shows the plan"));
     ought(anywhere(told("f.mkv"), waits + " another version is in the library; Alt+T shows the plan"));

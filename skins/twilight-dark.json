@@ -1884,6 +1884,30 @@
         "foreground": "gray"
       }
     },
+    "twa.review.aside": {
+      "rgb": {
+        "foreground": "#8f94b4"
+      },
+      "256": {
+        "foreground": "color103"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.review.source": {
+      "rgb": {
+        "foreground": "#aab4e2",
+        "background": "#2c3152"
+      },
+      "256": {
+        "foreground": "color146",
+        "background": "color236"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
     "twa.step.moved": {
       "rgb": {
         "foreground": "#8a919c"

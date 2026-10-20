@@ -344,13 +344,13 @@ TRIAL("Candidates: the list beside the card, details when the cursor rests, Ente
     ought(anywhere(first, "Choose: Solaris (2002)"));
     ought(anywhere(first, "CANDIDATES · 3"));
     ought(row(first, "Solaris").find("2002") != std::string::npos);
-    ought(anywhere(first, "2002 ●●●○"));
+    ought(metered(first, "2002") == std::optional{std::pair{4, 5}});
     ought(!anywhere(first, "%"));
 
     ought(shows(loop, stage, "Directed by Reżyser 2103"));
     ought(anywhere(stage.seen(), "Zarys 2103."));
     ought(anywhere(stage.seen(), "2002 · Movie · 103 min"));
-    ought(anywhere(stage.seen(), "high confidence ●●●○"));
+    ought(metered(stage.seen(), "high confidence") == std::optional{std::pair{4, 5}});
     ought(anywhere(stage.seen(), "TMDB"));
     same(source->details.load(), 1);
 
@@ -530,7 +530,7 @@ TRIAL("Candidates: the window grows with the screen, the description scrolls by 
     const talcite::View down = stage.render({{0, 0}, {80, 24}});
 
     ought(!anywhere(down, "zdanie1 "));
-    ought(anywhere(down, "2002 ●●●○"));
+    ought(metered(down, "2002") == std::optional{std::pair{4, 5}});
     ought(anywhere(down, "Directed by Reżyser 2103"));
 
     ought(pressed(stage, talcite::ui::Code::pageup));
@@ -902,7 +902,7 @@ TRIAL("Candidates: a search with another title and year") {
     clicked(*refused, "Search");
 
     ought(shows(loop, other, "Searching the web needs a key"));
-    ought(anywhere(other.seen(), "1972 ●●○○"));
+    ought(metered(other.seen(), "1972") == std::optional{std::pair{3, 5}});
 }
 
 namespace {
@@ -1133,7 +1133,7 @@ TRIAL("Candidates: a link shows what it points at, from a source the list leaves
     const talcite::View seen = stage.seen();
 
     ought(anywhere(seen, "Wskazany 949"));
-    ought(anywhere(seen, "●●●●"));
+    ought(metered(seen, "Wskazany 949") == std::optional{std::pair{5, 5}});
     ought(anywhere(seen, "Directed by Reżyser 949"));
     ought(anywhere(seen, "from the link · full confidence"));
     ought(anywhere(seen, "A link to TMDB: the year does not matter here."));

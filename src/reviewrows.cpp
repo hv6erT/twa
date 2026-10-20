@@ -16,19 +16,23 @@
 #include "twa/match.hpp"
 
 #include "dialogs.hpp"
+#include "meter.hpp"
 #include "planrows.hpp"
 #include "serials.hpp"
 
 // The words of the plan window over a review (`Review`): the headings of its sections, the row of
-// every item, the lines of the pane under the list, and the report. Pure functions of the review;
-// a row is made only when the table fetches it.
+// every item and the lines of the pane under the list. Pure functions of the review and of the
+// beat the window keeps for what turns while the sources are asked; a row is made only when the
+// table fetches it.
 //
-// A row is its tick, the mark of its verdict (the same marks as the panel's lens: ✓ in order, ●
-// certain, ◇ proposed by a source, ? waiting for the person, ! clashing, · unknown, … computing),
-// the item as it lies now, and what it is with how that stands: "Heat (1995) · TMDB: high · asked
-// “Heat” 1995", in the tone of the mark. So the eye finds what waits for a decision, what is being
-// computed, what is decided and what is blocked, even where the words are cut at the column.
-// Whatever the row proposes is what Space approves; the pane says where the item goes. The arrow
+// A row is its tick, the meter of how sure twa is of what the item is (`metered`), the mark of its
+// verdict (the same marks as the panel's lens: ✓ in order, ● certain, ◇ proposed by a source, ?
+// waiting for the person, ! clashing, · unknown, a turning glyph while it is asked about or
+// computed), the item as it lies now, and what it is with how that stands: "Heat (1995) · TMDB ·
+// asked “Heat” 1995". The words stay in the plain color of the list; only the reason an item
+// waits or is blocked ("several fit", "place taken") takes the tone of the mark, so the eye finds
+// it even where the words are cut at the column. Whatever the row proposes is what Space
+// approves; the pane says where the item goes. The arrow
 // right unfolds an item's files under its row, the same rows the history window unfolds, with the
 // sign of each step in the mark's column; on a file row the pane gives both paths in full.
 namespace twa::ui {
@@ -71,80 +75,115 @@ const char* section_key(const Review& review, Section one) {
 }
 
 // The state of an item the window chooses about, in words: what blocks it, what is decided, what
-// the sources said or what they were not asked, and for an approved item what it does. `steps`
-// tells an item in place from one that moves.
-std::string state_of(const Review& review, std::size_t item) {
+// the sources said or what they were not asked, and for an approved item what it does; each piece
+// after the one before it, behind a dot. A piece that says why the item waits or is blocked (a
+// place taken, several candidates that fit, nothing found, a doubt of the plan) stands in `reason`,
+// the role of the row's mark; the rest in the quiet role of an aside. The source an item follows is
+// named alone: how sure it is, the meter says. `steps` tells an item in place from one that moves.
+Inked state_of(const Review& review, std::size_t item, const std::string& reason) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
     const Section section = review.section(item);
     const bool dropping = plan.cause == shelf::Cause::drop;
+    const std::string aside = "twa.review.aside";
 
     const auto state = [&said](const char* key) { return said.get("review", "state", key); };
 
-    if (review.pending(item)) return state("computing");
+    Inked made;
 
-    if (review.unplanned(item)) return state("unplanned");
+    const auto joined = [&made](const std::string& more, const std::string& role) {
+        if (!made.text.empty()) made.add(" · ", "twa.review.aside");
 
-    if (one.twin) return filled(state("twin"), {spelled(one.twin->filename())});
+        made.add(more, role);
+    };
 
-    if (one.standing == shelf::Standing::clashing) return state("taken");
+    const auto alone = [&joined, &made](const std::string& more, const std::string& role) {
+        joined(more, role);
+
+        return made;
+    };
+
+    if (review.pending(item)) return alone(state("computing"), aside);
+
+    if (review.unplanned(item)) return alone(state("unplanned"), reason);
+
+    if (one.twin) return alone(filled(state("twin"), {spelled(one.twin->filename())}), aside);
+
+    if (one.standing == shelf::Standing::clashing) return alone(state("taken"), reason);
 
     if (one.rival) {
-        if (!review.rivalry(item)) return state("rival");
+        if (!review.rivalry(item)) return alone(state("rival"), reason);
 
-        return state(*review.rivalry(item) == shelf::Rivalry::replace ? "instead" : "beside");
+        return alone(state(*review.rivalry(item) == shelf::Rivalry::replace ? "instead" : "beside"), aside);
     }
 
-    if (!one.contests.empty()) return review.resolved(item) ? state("ruled") : filled(state("contested"), {std::to_string(one.contests.size())});
+    if (!one.contests.empty())
+        return review.resolved(item) ? alone(state("ruled"), aside) : alone(filled(state("contested"), {std::to_string(one.contests.size())}), reason);
 
-    if (section == Section::tidy) return review.ticked(item) && !review.decision(item) ? state("approved")
-                                         : review.ticked(item)                         ? state("decided")
-                                                                                       : state("revoked");
+    if (section == Section::tidy)
+        return review.ticked(item) && !review.decision(item) ? alone(state("approved"), aside)
+               : review.ticked(item)                         ? alone(state("decided"), aside)
+                                                             : alone(state("revoked"), reason);
 
-    if (section == Section::move && !review.decision(item)) return state(dropping ? "arranged" : "moves");
+    if (section == Section::move && !review.decision(item)) return alone(state(dropping ? "arranged" : "moves"), aside);
 
-    if (const std::optional<Decision>& made = review.decision(item); made && !made->brought) {
-        if (made->stays) return state("kept");
+    if (const std::optional<Decision>& decided = review.decision(item); decided && !decided->brought) {
+        if (decided->stays) return alone(state("kept"), aside);
 
-        return made->spaced ? state("approved") : state("decided");
+        return alone(decided->spaced ? state("approved") : state("decided"), aside);
     }
-
-    std::string made;
-
-    const auto joined = [&made](const std::string& more) { made += (made.empty() ? "" : " · ") + more; };
 
     switch (review.asking(item)) {
-        case Asking::waiting: return state("asking");
-        case Asking::aborted: joined(state("aborted")); break;
+        case Asking::waiting: return alone(state("asking"), aside);
+        case Asking::aborted: joined(state("aborted"), reason); break;
         case Asking::answered:
         case Asking::none: break;
     }
 
     if (const shelf::Candidate* by = followed_by(one); by != nullptr) {
-        const std::optional<shelf::Confidence> level = shelf::confidence(one);
-
-        joined(filled(state("found"), {source_named(by->source, said), said.get("plan", "confidence", confident(level.value_or(shelf::Confidence::high)))}));
+        joined(source_named(by->source, said), "twa.review.source");
     } else if (review.asking(item) == Asking::answered) {
         const std::vector<shelf::Ranked>& heard = review.offered(item);
 
-        joined(heard.empty() ? state("none") : !shelf::assured(heard.front()) ? state("feeble") : state("close"));
+        joined(heard.empty() ? state("none") : !shelf::assured(heard.front()) ? state("feeble") : state("close"), reason);
     } else if (one.recognition) {
-        joined(filled(state("unchecked"), {grounds(one.recognition->evidence, said)}));
+        joined(filled(state("unchecked"), {grounds(one.recognition->evidence, said)}), aside);
     } else {
-        joined(state("nameless"));
+        joined(state("nameless"), reason);
     }
 
-    if (review.asking(item) == Asking::answered && review.asked_as(item)) joined(filled(state("query"), {quoted(*review.asked_as(item), said)}));
+    if (review.asking(item) == Asking::answered && review.asked_as(item)) joined(filled(state("query"), {quoted(*review.asked_as(item), said)}), aside);
 
     // A dropped item waiting for approval that the library already holds at its place says so,
     // since approving it brings nothing.
-    if (dropping && one.present && !one.twin) joined(filled(said.get("plan", "row", "there"), {spelled(one.to)}));
+    if (dropping && one.present && !one.twin) joined(filled(said.get("plan", "row", "there"), {spelled(one.to)}), reason);
+
+    // What the plan doubts about the item is why it waits, however sure it is of what it is.
+    for (const shelf::Doubt doubt : one.doubts) {
+        std::string told = said.get("plan", "doubt", doubt_key(doubt));
+
+        if (const std::string separator = " · "; told.starts_with(separator)) told.erase(0, separator.size());
+
+        joined(told, reason);
+    }
 
     // A dropped item brought in as it is says so first, since that is what happens to it; unticked,
     // it stays outside, and its row tells only what it is.
-    if (dropping && one.as_is && review.ticked(item)) made = made.empty() ? state("lands") : state("lands") + " · " + made;
-    else if (!dropping && one.steps.empty() && (one.recognition || followed_by(one) != nullptr)) joined(state("inplace"));
+    if (dropping && one.as_is && review.ticked(item)) {
+        Inked first;
+
+        first.add(state("lands"), aside);
+
+        if (!made.text.empty()) {
+            first.add(" · ", aside);
+            first.add(made);
+        }
+
+        return first;
+    }
+
+    if (!dropping && one.steps.empty() && (one.recognition || followed_by(one) != nullptr)) joined(state("inplace"), aside);
 
     return made;
 }
@@ -284,13 +323,19 @@ std::string box_of(const Review& review, std::size_t item) {
 }
 
 // What an item is with how that stands, as its row says it: the proposal of the row (a decision,
-// else the candidate the item follows, else the recognition), then the state (`state_of`); when
-// undoing, where it goes back.
-std::string worded(const Review& review, std::size_t item) {
+// else the candidate the item follows, else the recognition), then the state (`state_of`), its
+// reasons in the role of the row's mark; when undoing, where it goes back.
+Inked worded(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Placement& one = review.plan().placements[item];
 
-    if (!review.choosing()) return returned(review, item);
+    Inked made;
+
+    if (!review.choosing()) {
+        made.add(returned(review, item));
+
+        return made;
+    }
 
     std::string is;
 
@@ -304,9 +349,32 @@ std::string worded(const Review& review, std::size_t item) {
         is = said.get("review", "row", "unknown");
     }
 
-    const std::string state = state_of(review, item);
+    made.add(is);
 
-    return state.empty() ? is : is + " · " + state;
+    const Inked state = state_of(review, item, std::string{"twa.state."} + mark_of(review, item));
+
+    if (!state.text.empty()) {
+        made.add(" · ", "twa.review.aside");
+        made.add(state);
+    }
+
+    return made;
+}
+
+// How sure twa is of what an item is, for its meter: being asked about or computed while the
+// window is at it; else the plan's confidence (`shelf::confidence`), resting on a source when the
+// item follows a candidate or is approved, on its name otherwise. An identical copy has nothing to
+// be sure of.
+Sureness sureness_of(const Review& review, std::size_t item) {
+    const shelf::Placement& one = review.plan().placements[item];
+
+    if (review.pending(item) || review.asking(item) == Asking::waiting) return {Ground::asking};
+
+    const std::optional<shelf::Confidence> level = shelf::confidence(one);
+
+    if (!level) return {};
+
+    return {shelf::approved(one) || followed_by(one) != nullptr ? Ground::source : Ground::name, *level};
 }
 
 }
@@ -357,8 +425,7 @@ std::string headed(const Review& review, Section one, bool shown) {
     }
 }
 
-// What a section means, for the pane when the cursor stands in it without an item, and for the
-// report under the heading.
+// What a section means, for the pane when the cursor stands on its heading.
 std::string meant(const Review& review, Section one) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
@@ -383,13 +450,15 @@ std::string meant(const Review& review, Section one) {
 // The row of a section's heading: its words from the name column across the rest of the row, so a
 // long heading is not cut at the column, in the role of a heading.
 talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown) {
-    return {talcite::ui::TableCell{}, talcite::ui::TableCell{}, talcite::ui::TableCell{headed(review, one, shown), "twa.plan.group", true}};
+    return {talcite::ui::TableCell{}, talcite::ui::TableCell{}, talcite::ui::TableCell{},
+            talcite::ui::TableCell{headed(review, one, shown), "twa.plan.group", true}};
 }
 
-// The row of an item: its tick, the mark of how it stands (`mark_of`) with the glyph from the skin,
-// its name as it lies now, and its words (`worded`) in the tone of the mark; when undoing, where it
-// goes back.
-talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin) {
+// The row of an item: its tick, the meter of how sure twa is of it (`sureness_of`), the mark of how
+// it stands (`mark_of`) with the glyph from the skin, turning at the beat while the item is asked
+// about or computed, its name as it lies now, and its words (`worded`) with their reasons in the
+// tone of the mark. Undoing and redoing have no meter: what goes back is not recognized anew.
+talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin, std::size_t beat) {
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
 
@@ -404,14 +473,15 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
     else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
     else if (plan.cause == shelf::Cause::drop) name = spelled(one.from.filename());
 
-    const std::string role = std::string{"twa.state."} + mark_of(review, item);
+    const std::string mark = mark_of(review, item);
+    const std::string role = "twa.state." + mark;
+    const std::string sign = mark == "pending" ? pending_glyph(skin, beat) : talcite::utf8::encode(skin.glyph(role));
+    const Inked meter = review.choosing() ? metered(sureness_of(review, item), skin, beat) : Inked{};
+    const Inked words = worded(review, item);
 
-    std::string mark;
-
-    talcite::utf8::encode(skin.glyph(role), mark);
-
-    return {talcite::ui::TableCell{box_of(review, item), "twa.table.mark"}, talcite::ui::TableCell{mark, role},
-            talcite::ui::TableCell{name, {}}, talcite::ui::TableCell{worded(review, item), review.choosing() ? role : std::string{}}};
+    return {talcite::ui::TableCell{box_of(review, item), "twa.table.mark"},
+            talcite::ui::TableCell{meter.text, {}, false, talcite::ui::Elide::none, meter.marks}, talcite::ui::TableCell{sign, role},
+            talcite::ui::TableCell{name, {}}, talcite::ui::TableCell{words.text, {}, false, talcite::ui::Elide::none, words.marks}};
 }
 
 // How many items a folder of things holds, in words.
@@ -436,7 +506,7 @@ talcite::ui::TableRow container_row(const Review& review, const std::filesystem:
 
     talcite::utf8::encode(skin.glyph(open ? "twa.plan.unfolded" : "twa.plan.folded"), mark);
 
-    return {talcite::ui::TableCell{box, "twa.table.mark"}, talcite::ui::TableCell{mark, "twa.plan.group"},
+    return {talcite::ui::TableCell{box, "twa.table.mark"}, talcite::ui::TableCell{}, talcite::ui::TableCell{mark, "twa.plan.group"},
             talcite::ui::TableCell{spelled(folder.filename()), "twa.plan.group"},
             talcite::ui::TableCell{filled(Lang::instance().get("review", "container", "row"), {counted_items(items.size()), std::to_string(ticked)}),
                                    "twa.hint"}};
@@ -444,12 +514,12 @@ talcite::ui::TableRow container_row(const Review& review, const std::filesystem:
 
 // The pane on a folder of things: its name and how many items it holds, where it lies, how many of
 // them are ticked, and what the keys do on it.
-std::array<std::string, 4> container_pane(const Review& review, const std::filesystem::path& folder,
+std::array<std::string, 5> container_pane(const Review& review, const std::filesystem::path& folder,
                                           const std::vector<std::size_t>& items) {
     const Lang& said = Lang::instance();
 
     return {spelled(folder.filename()) + " · " + counted_items(items.size()), filled(said.get("review", "pane", "from"), {spelled(folder)}),
-            filled(said.get("review", "container", "ticked"), {std::to_string(ticked_of(review, items)), std::to_string(items.size())}),
+            filled(said.get("review", "container", "ticked"), {std::to_string(ticked_of(review, items)), std::to_string(items.size())}), " ",
             said.get("review", "container", "keys")};
 }
 
@@ -509,8 +579,58 @@ std::string about_of(const Review& review, std::size_t item) {
     return made;
 }
 
-// The second line of the pane: what the sources were asked and what they gave, that the asking is
-// under way, or that it was aborted before this item.
+// The second line of the pane: how sure twa is of what the item is, in words and in the meter
+// (`sureness_of`), and what that rests on: the evidence of the recognition on disk. Undoing and
+// redoing recognize nothing anew, so the line stays empty.
+Inked sured_of(const Review& review, std::size_t item, const talcite::ui::Skin& skin, std::size_t beat) {
+    const Lang& said = Lang::instance();
+    const shelf::Placement& one = review.plan().placements[item];
+
+    Inked made;
+
+    if (!review.choosing()) {
+        made.add(" ");
+
+        return made;
+    }
+
+    const Sureness sure = sureness_of(review, item);
+
+    made.add(said.get("plan", "confidence", "title") + " " + sure_word(sure) + " ");
+    made.add(metered(sure, skin, beat));
+
+    if (one.recognition && !one.recognition->evidence.empty())
+        made.add(" · " + filled(said.get("review", "pane", "grounds"), {grounds(one.recognition->evidence, said)}));
+
+    return made;
+}
+
+namespace {
+
+// A fraction with two digits after the language's decimal mark, as the pane gives scores.
+std::string decimal(double value) {
+    const auto hundredths = static_cast<long>(value * 100.0 + 0.5);
+    const long rest = hundredths % 100;
+
+    return std::to_string(hundredths / 100) + Lang::instance().get("meta", "decimal") + (rest < 10 ? "0" : "") + std::to_string(rest);
+}
+
+// How well the candidates fit, after what was asked: the score of the best one, and of the second
+// with its name when there is one, so the person sees why the answer decides or does not.
+std::string scored(const std::vector<shelf::Ranked>& heard) {
+    const Lang& said = Lang::instance();
+
+    if (heard.empty()) return {};
+
+    if (heard.size() == 1) return filled(said.get("review", "pane", "score"), {decimal(heard.front().score)});
+
+    return filled(said.get("review", "pane", "scores"), {decimal(heard.front().score), entitled(heard[1].candidate.card.identity), decimal(heard[1].score)});
+}
+
+}
+
+// The third line of the pane: what the sources were asked and what they gave, with how well the
+// candidates fit (`scored`), that the asking is under way, or that it was aborted before this item.
 std::string asked_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
 
@@ -528,7 +648,7 @@ std::string asked_of(const Review& review, std::size_t item) {
 
             if (many == 0) return filled(said.get("review", "pane", "nothing"), {quoted(*as, said)});
 
-            return filled(said.counted(many, "review", "pane", "asked"), {quoted(*as, said), std::to_string(many)});
+            return filled(said.counted(many, "review", "pane", "asked"), {quoted(*as, said), std::to_string(many)}) + " " + scored(review.offered(item));
         }
         case Asking::none: break;
     }
@@ -559,7 +679,7 @@ std::string met_said(const shelf::Placement& one) {
 
 }
 
-// The third line of the pane: what happens to the item when carried out: where it goes (the first
+// The fourth line of the pane: what happens to the item when carried out: where it goes (the first
 // file in full), another version beside the old file or in its place, what an album does with the
 // tracks it meets at its place, a copy to the trash, the NFO, or that it stays where it is because
 // it is not ticked; a clash names the place that is taken.
@@ -663,6 +783,7 @@ talcite::ui::TableRow file_row(const Review& review, std::size_t item, std::size
     talcite::utf8::encode(skin.glyph(role), sign);
 
     return {talcite::ui::TableCell{},
+            talcite::ui::TableCell{},
             talcite::ui::TableCell{sign, role},
             talcite::ui::TableCell{nested(rows, file, row.left, said.get("plan", "file", "new")), "twa.plan.file", false, talcite::ui::Elide::left},
             talcite::ui::TableCell{nested(rows, file, row.right, said.get("plan", "file", "binned")), row.right ? "twa.plan.file" : "twa.step.binned",
@@ -670,13 +791,9 @@ talcite::ui::TableRow file_row(const Review& review, std::size_t item, std::size
 }
 
 // The single row that stands for an item's files while the item is being computed: its files are
-// those of a plan about to change.
-talcite::ui::TableRow computing_row(const talcite::ui::Skin& skin) {
-    std::string mark;
-
-    talcite::utf8::encode(skin.glyph("twa.state.pending"), mark);
-
-    return {talcite::ui::TableCell{}, talcite::ui::TableCell{mark, "twa.state.pending"},
+// those of a plan about to change. Its glyph turns at the beat, as the item's does.
+talcite::ui::TableRow computing_row(const talcite::ui::Skin& skin, std::size_t beat) {
+    return {talcite::ui::TableCell{}, talcite::ui::TableCell{}, talcite::ui::TableCell{pending_glyph(skin, beat), "twa.state.pending"},
             talcite::ui::TableCell{"  " + Lang::instance().get("review", "state", "computing"), "twa.state.pending"}, talcite::ui::TableCell{}};
 }
 
@@ -721,61 +838,6 @@ std::string refusal_said(Refusal why) {
     }
 
     return {};
-}
-
-// The report as text for a file: the sections in the order of the window, each with its meaning,
-// and every item but the tidy ones with its row's words, where it goes and every step. Steps are
-// signs, not words (+ folder, → move, × to the trash, ✎ NFO, ✓ approval), so that the report is the
-// same in every language and can be searched.
-std::string reported(const Review& review) {
-    const Lang& said = Lang::instance();
-    const shelf::Plan& plan = review.plan();
-
-    std::string made = filled(said.get("plan", "title"), {spelled(plan.library.root.filename())}) + "\n" +
-                       talcite::fs::to_string(plan.library.root) + "\n";
-
-    const auto stepped = [](const shelf::Step& one) -> std::string {
-        if (const auto* step = std::get_if<shelf::Made>(&one)) return "+ " + spelled(step->at);
-        if (const auto* step = std::get_if<shelf::Moved>(&one)) return spelled(step->from) + " → " + spelled(step->to);
-        if (const auto* step = std::get_if<shelf::Brought>(&one)) return spelled(step->origin) + " → " + spelled(step->at);
-        if (const auto* step = std::get_if<shelf::Trashed>(&one)) return "× " + spelled(step->from);
-        if (const auto* step = std::get_if<shelf::Wrote>(&one)) return "✎ " + spelled(step->at);
-        if (const auto* step = std::get_if<shelf::Approved>(&one)) return "✓ " + spelled(step->at);
-
-        return {};
-    };
-
-    for (const Section section : sections) {
-        const std::vector<std::size_t>& these = review.items(section);
-
-        if (these.empty()) continue;
-
-        made += "\n" + headed(review, section, true) + "\n" + meant(review, section) + "\n";
-
-        if (section == Section::tidy) continue;
-
-        for (const std::size_t item : these) {
-            const shelf::Placement& one = plan.placements[item];
-            const std::string box = box_of(review, item);
-
-            made += "\n  " + box + (box.empty() ? "" : " ") + spelled(one.from);
-
-            if (!one.to.empty() && one.to != one.from) made += " → " + spelled(one.to);
-
-            made += "\n    " + worded(review, item) + "\n";
-
-            for (const shelf::Step& step : one.steps)
-                if (const std::string line = stepped(step); !line.empty()) made += "      " + line + "\n";
-        }
-    }
-
-    if (!review.hitches().empty()) {
-        made += "\n" + hitched(review.hitches(), said) + "\n";
-
-        for (const shelf::Hitch& one : review.hitches()) made += "  " + one.source + ": " + one.said + "\n";
-    }
-
-    return made;
 }
 
 }

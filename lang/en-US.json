@@ -1559,12 +1559,6 @@
       "filled": " · NFO gets filled in: {}",
       "counted": " · NFO new: {}, filled in: {}"
     },
-    "report": {
-      "text": "Report",
-      "key": "R",
-      "saved": "Report saved: {}",
-      "failed": "Cannot save the report: {}"
-    },
     "undescribed": "NFO without source details: {} — made from the search results.",
     "unpostered": "Posters that did not come or are not images: {}.",
     "uncovered": "Covers that did not come or are not images: {}.",
@@ -1599,7 +1593,9 @@
       "high": "high",
       "medium": "medium",
       "low": "low",
-      "minimal": "minimal"
+      "minimal": "minimal",
+      "asking": "not known yet",
+      "none": "none"
     },
     "row": {
       "stays": "stays where it is",
@@ -1753,7 +1749,6 @@
       "lands": "lands as it is",
       "unchecked": "from {}, unchecked",
       "nameless": "the name tells nothing",
-      "found": "{}: {}",
       "none": "not in the sources",
       "feeble": "nothing fits well",
       "close": "several fit",
@@ -1774,6 +1769,9 @@
       "asking": "Asking the sources about {}…",
       "aborted": "Not asked: the asking was aborted. Enter offers to ask again.",
       "nothing": "Asked about {}: nothing found.",
+      "grounds": "based on {}",
+      "score": "Match {}.",
+      "scores": "Match {}; the second candidate, {}: {}.",
       "asked": {
         "one": "Asked about {}: {} candidate.",
         "other": "Asked about {}: {} candidates."
@@ -1836,7 +1834,9 @@
     },
     "keys": {
       "tidy": "Space approve · Enter decide · +/- section · Ctrl+↑↓ sections · F1 help",
-      "plain": "Space tick · Ctrl+↑↓ sections · F1 help"
+      "plain": "Space tick · Ctrl+↑↓ sections · F1 help",
+      "tidy_one": "Space approve · Enter decide · +/- all · F1 help",
+      "plain_one": "Space tick · F1 help"
     },
     "twin": "{} is an identical copy of {}.",
     "close": "Close the plan without carrying anything out? What was decided in it will be lost.",

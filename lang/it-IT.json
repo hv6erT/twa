@@ -1576,12 +1576,6 @@
       "filled": " · NFO completati: {}",
       "counted": " · NFO nuovi: {}, completati: {}"
     },
-    "report": {
-      "text": "Rapporto",
-      "key": "R",
-      "saved": "Rapporto salvato: {}",
-      "failed": "Impossibile salvare il rapporto: {}"
-    },
     "undescribed": "NFO senza dettagli dalla fonte: {} — creati dai risultati della ricerca.",
     "unpostered": "Locandine non arrivate o che non sono immagini: {}.",
     "uncovered": "Copertine non arrivate o che non sono immagini: {}.",
@@ -1618,7 +1612,9 @@
       "high": "alta",
       "medium": "media",
       "low": "bassa",
-      "minimal": "minima"
+      "minimal": "minima",
+      "asking": "non ancora nota",
+      "none": "nessuna"
     },
     "row": {
       "stays": "resta dov'è",
@@ -1776,7 +1772,6 @@
       "lands": "entra così com'è",
       "unchecked": "da {}, non verificato",
       "nameless": "il nome non dice nulla",
-      "found": "{}: {}",
       "none": "non presente nelle fonti",
       "feeble": "niente corrisponde bene",
       "close": "ne corrispondono diversi",
@@ -1797,6 +1792,9 @@
       "asking": "Interrogazione delle fonti su {}…",
       "aborted": "Non interrogato: l'interrogazione è stata interrotta. Invio propone di chiedere di nuovo.",
       "nothing": "Chiesto di {}: non trovato nulla.",
+      "grounds": "fonte: {}",
+      "score": "Corrispondenza {}.",
+      "scores": "Corrispondenza {}; secondo candidato, {}: {}.",
       "asked": {
         "one": "Chiesto di {}: {} candidato.",
         "many": "Chiesto di {}: {} candidati.",
@@ -1862,7 +1860,9 @@
     },
     "keys": {
       "tidy": "Spazio approva · Invio decidi · +/- sezione · Ctrl+↑↓ sezioni · F1 aiuto",
-      "plain": "Spazio spunta · Ctrl+↑↓ sezioni · F1 aiuto"
+      "plain": "Spazio spunta · Ctrl+↑↓ sezioni · F1 aiuto",
+      "tidy_one": "Spazio approva · Invio decidi · +/- tutto · F1 aiuto",
+      "plain_one": "Spazio spunta · F1 aiuto"
     },
     "twin": "{} è una copia identica di {}.",
     "close": "Chiudere il piano senza eseguire nulla? Ciò che vi è stato deciso andrà perso.",

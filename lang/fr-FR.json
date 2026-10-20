@@ -1576,12 +1576,6 @@
       "filled": " · NFO complétés : {}",
       "counted": " · NFO nouveaux : {}, complétés : {}"
     },
-    "report": {
-      "text": "Rapport",
-      "key": "R",
-      "saved": "Rapport enregistré : {}",
-      "failed": "Impossible d'enregistrer le rapport : {}"
-    },
     "undescribed": "NFO sans détails de la source : {} — faits à partir des résultats de recherche.",
     "unpostered": "Affiches non reçues ou qui ne sont pas des images : {}.",
     "uncovered": "Pochettes non reçues ou qui ne sont pas des images : {}.",
@@ -1618,7 +1612,9 @@
       "high": "haute",
       "medium": "moyenne",
       "low": "faible",
-      "minimal": "minime"
+      "minimal": "minime",
+      "asking": "pas encore connue",
+      "none": "aucune"
     },
     "row": {
       "stays": "reste où il est",
@@ -1776,7 +1772,6 @@
       "lands": "entre tel quel",
       "unchecked": "d'après {}, non vérifié",
       "nameless": "le nom ne dit rien",
-      "found": "{} : {}",
       "none": "absent des sources",
       "feeble": "rien ne correspond bien",
       "close": "plusieurs correspondent",
@@ -1797,6 +1792,9 @@
       "asking": "Interrogation des sources sur {}…",
       "aborted": "Pas interrogé : l'interrogation a été abandonnée. Entrée propose de redemander.",
       "nothing": "Interrogé sur {} : rien trouvé.",
+      "grounds": "d'après {}",
+      "score": "Correspondance {}.",
+      "scores": "Correspondance {} ; deuxième candidat, {} : {}.",
       "asked": {
         "one": "Interrogé sur {} : {} candidat.",
         "many": "Interrogé sur {} : {} candidats.",
@@ -1862,7 +1860,9 @@
     },
     "keys": {
       "tidy": "Espace approuver · Entrée décider · +/- section · Ctrl+↑↓ sections · F1 aide",
-      "plain": "Espace cocher · Ctrl+↑↓ sections · F1 aide"
+      "plain": "Espace cocher · Ctrl+↑↓ sections · F1 aide",
+      "tidy_one": "Espace approuver · Entrée décider · +/- tout · F1 aide",
+      "plain_one": "Espace cocher · F1 aide"
     },
     "twin": "{} est une copie identique de {}.",
     "close": "Fermer le plan sans rien exécuter ? Ce qui y a été décidé sera perdu.",

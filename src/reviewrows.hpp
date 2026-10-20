@@ -14,6 +14,7 @@
 #include "twa/lang.hpp"
 #include "twa/plan.hpp"
 
+#include "meter.hpp"
 #include "review.hpp"
 
 namespace twa::ui {
@@ -40,15 +41,17 @@ struct ListLine {
 
 [[nodiscard]] talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown);
 
-[[nodiscard]] talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin);
+[[nodiscard]] talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin, std::size_t beat);
 
 [[nodiscard]] talcite::ui::TableRow container_row(const Review& review, const std::filesystem::path& folder,
                                                   const std::vector<std::size_t>& items, bool open, const talcite::ui::Skin& skin);
 
-[[nodiscard]] std::array<std::string, 4> container_pane(const Review& review, const std::filesystem::path& folder,
+[[nodiscard]] std::array<std::string, 5> container_pane(const Review& review, const std::filesystem::path& folder,
                                                         const std::vector<std::size_t>& items);
 
 [[nodiscard]] std::string about_of(const Review& review, std::size_t item);
+
+[[nodiscard]] Inked sured_of(const Review& review, std::size_t item, const talcite::ui::Skin& skin, std::size_t beat);
 
 [[nodiscard]] std::string asked_of(const Review& review, std::size_t item);
 
@@ -62,12 +65,10 @@ struct ListLine {
 
 [[nodiscard]] talcite::ui::TableRow file_row(const Review& review, std::size_t item, std::size_t file, const talcite::ui::Skin& skin);
 
-[[nodiscard]] talcite::ui::TableRow computing_row(const talcite::ui::Skin& skin);
+[[nodiscard]] talcite::ui::TableRow computing_row(const talcite::ui::Skin& skin, std::size_t beat);
 
 [[nodiscard]] std::string unfolding_of(const Review& review, std::size_t item);
 
 [[nodiscard]] std::pair<std::string, std::string> paths_of(const Review& review, std::size_t item, std::size_t file);
-
-[[nodiscard]] std::string reported(const Review& review);
 
 }

@@ -1087,7 +1087,7 @@ TRIAL("Series: the plan window tells of the series' episodes and clashes") {
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "To approve (1) · ticked 0"));
+    ought(anywhere(seen, "Carry out 0 · 1 waiting >"));
     ought(!listed(seen, "[ ]", native("Show (2005)/")).empty());
     ought(anywhere(seen, "Show (2005) · recognized from the folder name · 3 episodes · stay put, their target is taken: 1"));
 

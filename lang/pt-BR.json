@@ -1576,12 +1576,6 @@
       "filled": " · NFO completados: {}",
       "counted": " · NFO novos: {}, completados: {}"
     },
-    "report": {
-      "text": "Relatório",
-      "key": "R",
-      "saved": "Relatório salvo: {}",
-      "failed": "Não foi possível salvar o relatório: {}"
-    },
     "undescribed": "NFO sem detalhes da fonte: {} — feitos com os resultados da busca.",
     "unpostered": "Pôsteres que não vieram ou não são imagens: {}.",
     "uncovered": "Capas que não vieram ou não são imagens: {}.",
@@ -1618,7 +1612,9 @@
       "high": "alta",
       "medium": "média",
       "low": "baixa",
-      "minimal": "mínima"
+      "minimal": "mínima",
+      "asking": "ainda desconhecida",
+      "none": "nenhuma"
     },
     "row": {
       "stays": "fica onde está",
@@ -1776,7 +1772,6 @@
       "lands": "entra como está",
       "unchecked": "por {}, não verificado",
       "nameless": "o nome não diz nada",
-      "found": "{}: {}",
       "none": "não está nas fontes",
       "feeble": "nada se encaixa bem",
       "close": "vários se encaixam",
@@ -1797,6 +1792,9 @@
       "asking": "Consultando as fontes sobre {}…",
       "aborted": "Não consultado: a consulta foi abortada. Enter oferece consultar de novo.",
       "nothing": "Consultado sobre {}: nada encontrado.",
+      "grounds": "fonte: {}",
+      "score": "Correspondência {}.",
+      "scores": "Correspondência {}; segundo candidato, {}: {}.",
       "asked": {
         "one": "Consultado sobre {}: {} candidato.",
         "many": "Consultado sobre {}: {} candidatos.",
@@ -1862,7 +1860,9 @@
     },
     "keys": {
       "tidy": "Espaço aprovar · Enter decidir · +/- seção · Ctrl+↑↓ seções · F1 ajuda",
-      "plain": "Espaço marcar · Ctrl+↑↓ seções · F1 ajuda"
+      "plain": "Espaço marcar · Ctrl+↑↓ seções · F1 ajuda",
+      "tidy_one": "Espaço aprovar · Enter decidir · +/- tudo · F1 ajuda",
+      "plain_one": "Espaço marcar · F1 ajuda"
     },
     "twin": "{} é uma cópia idêntica de {}.",
     "close": "Fechar o plano sem executar nada? O que foi decidido nele se perderá.",

@@ -321,7 +321,7 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
 
     const talcite::View plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "To approve (1) · ticked 0"));
+    ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
     ought(!anywhere(plan, "To move ("));
 
     // The window asks the source about what waits, in the background, as any plan window does.

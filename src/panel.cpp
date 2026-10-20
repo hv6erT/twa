@@ -22,6 +22,7 @@
 #include "twa/shortcuts.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
+#include "meter.hpp"
 #include "names.hpp"
 #include "planrows.hpp"
 #include "text.hpp"
@@ -145,16 +146,25 @@ cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) 
     return made;
 }
 
+// A line of the status without marks.
+Inked plainly(std::string text) {
+    Inked made;
+
+    made.add(text);
+
+    return made;
+}
+
 // The status line with the lens: the mark and what the verdict rests on, then what Tidy up (its
 // shortcut) would do about it, then where the item would go, each part after the language's
-// separator (`lens.then`). The place comes last, because a long path is what a narrow line may
-// cut. An item waiting for approval says what proposes it (the source and how sure the plan is) or
-// what it is guessed from, and whether it is in place already or where it would go; a choice says
-// how many candidates wait; an unknown item sends to the sources; a copy, another version, a doubt
-// and a collision send to the plan. An item inside the row's folder lends the row its verdict, but
-// neither its place nor its candidates are the row's, so the row says neither. A tidy item says
-// what it is, as without the lens.
-std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::string plain) {
+// separator (`lens.then`). The place comes last, because a long path is what a narrow line may cut.
+// An item waiting for approval says what proposes it (the source, with the meter of how sure the
+// plan is, `metered`) or what it is guessed from (with the meter of the name alone), and whether it
+// is in place already or where it would go; a choice says how many candidates wait; an unknown item
+// sends to the sources; a copy, another version, a doubt and a collision send to the plan. An item
+// inside the row's folder lends the row its verdict, but neither its place nor its candidates are
+// the row's, so the row says neither. A tidy item says what it is, as without the lens.
+Inked lensed_line(const Panel& one, const shelf::Judgment& judgment, std::string plain) {
     const Lang& said = Lang::instance();
     const std::string key = one.tidied_by();
     const bool inside = !judgment.from.empty() && std::next(judgment.from.begin()) != judgment.from.end();
@@ -170,17 +180,19 @@ std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::
     };
 
     std::vector<std::string> parts;
+    std::optional<Sureness> sure;
 
     switch (judgment.verdict) {
         case shelf::Verdict::tidy: parts = {std::move(plain)}; break;
         case shelf::Verdict::certain: parts = {inside ? state("approved") : filled(said.get("lens", "certain"), {to})}; break;
         case shelf::Verdict::proposed:
-            parts = {filled(state("found"), {said.get("sources", judgment.source),
-                                             said.get("plan", "confidence", confident(judgment.confidence.value_or(shelf::Confidence::high)))}),
-                     hinted("approve"), where()};
+            sure = Sureness{Ground::source, judgment.confidence.value_or(shelf::Confidence::high)};
+            parts = {said.get("sources", judgment.source), hinted("approve"), where()};
             break;
         case shelf::Verdict::guessed: {
             const std::string from = grounds(judgment.evidence, said);
+
+            if (judgment.confidence) sure = Sureness{Ground::name, *judgment.confidence};
 
             parts = {from.empty() ? std::string{} : filled(state("unchecked"), {from}), hinted("approve"), where()};
 
@@ -208,9 +220,14 @@ std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::
             break;
     }
 
-    std::string made;
+    Inked made;
 
-    talcite::utf8::encode(one.sign(std::string{"twa.state."} + sign_of(judgment.verdict)), made);
+    made.add(talcite::utf8::encode(one.sign(std::string{"twa.state."} + sign_of(judgment.verdict))));
+
+    if (sure) {
+        made.add(" ");
+        made.add(metered(*sure, one.worn(), 0));
+    }
 
     const std::string& then = said.get("lens", "then");
 
@@ -219,8 +236,8 @@ std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::
     for (const std::string& part : parts) {
         if (part.empty()) continue;
 
-        made += first ? " " : then;
-        made += part;
+        made.add(first ? " " : then);
+        made.add(part);
 
         first = false;
     }
@@ -233,42 +250,40 @@ std::string lensed_line(const Panel& one, const shelf::Judgment& judgment, std::
 // nothing without an entry; on a shelf, what the item is. It is computed after every move in the
 // table and after every change of content, because the table reports no move when the cursor stays
 // in place while the entry under it has changed.
-std::string stated(const Panel& one, bool upward) {
+Inked stated(const Panel& one, bool upward) {
     // During a search the status line shows the searched text after a slash, as Midnight Commander
     // does (display_mini_info while quick search is active), and in the color of a field, not of the
     // panel.
-    if (one.seeking()) return "/" + one.search();
+    if (one.seeking()) return plainly("/" + one.search());
 
     // On This computer the status line tells where the place lies: the name in the column is often
     // a word (Downloads), and the user wants to know where Enter leads.
     if (one.computer()) {
         const Place* spot = one.place();
 
-        return spot == nullptr ? std::string{} : talcite::fs::to_string(spot->where);
+        return plainly(spot == nullptr ? std::string{} : talcite::fs::to_string(spot->where));
     }
 
     const Entry* held = one.current();
 
     if (held == nullptr) return {};
 
-    if (upward && one.table()->which() == std::optional<std::size_t>{0})
-        return Lang::instance().get("panel", "updir");
+    if (upward && one.table()->which() == std::optional<std::size_t>{0}) return plainly(Lang::instance().get("panel", "updir"));
 
-    if (held->kind == Kind::link && held->target)
-        return "-> " + talcite::fs::to_string(*held->target);
+    if (held->kind == Kind::link && held->target) return plainly("-> " + talcite::fs::to_string(*held->target));
 
     if (const shelf::Item* item = one.item(); item != nullptr) {
         if (const shelf::Judgment* judgment = one.judgment(); judgment != nullptr)
             return lensed_line(one, *judgment, identified(*item));
 
-        return identified(*item);
+        return plainly(identified(*item));
     }
 
     // An entry without an item but with a lens result: a film the shelf did not recognize by name.
     if (const shelf::Judgment* judgment = one.judgment(); judgment != nullptr)
         return lensed_line(one, *judgment, (held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename()));
 
-    return (held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename());
+    return plainly((held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename()));
 }
 
 }
@@ -1144,7 +1159,7 @@ Pointed Panel::pointed() const {
 
     if (const shelf::Item* one = item()) made.item = *one;
 
-    made.state = stated(*this, upward_);
+    made.state = stated(*this, upward_).text;
     made.upward = upward_ && table_->which() == std::optional<std::size_t>{0} && !computer_;
 
     return made;
@@ -1194,7 +1209,10 @@ talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 // a moment when the preview next to the panel should look again. Listeners compare for themselves;
 // the panel does not know who is watching.
 void Panel::told() {
-    status_->text(stated(*this, upward_));
+    const Inked state = stated(*this, upward_);
+
+    status_->text(state.text);
+    status_->marks().all(state.marks);
 
     PointedEvent what;
 
@@ -1287,6 +1305,9 @@ const shelf::Judgment* Panel::judgment(const stdfs::path& where) const {
 
 // A glyph from the panel's skin, for the lens, which draws state marks in the table's cells.
 char32_t Panel::sign(std::string_view key) const { return skin().glyph(key); }
+
+// The skin the panel wears, for what it draws as text with marks (the meter of the lens line).
+const talcite::ui::Skin& Panel::worn() const { return skin(); }
 
 // The lens result for the entry under the cursor. `..` needs no guard: its path is the directory
 // above, not an entry of this directory.

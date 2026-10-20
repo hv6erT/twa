@@ -1559,12 +1559,6 @@
       "filled": " · NFO wird ergänzt: {}",
       "counted": " · NFO neu: {}, ergänzt: {}"
     },
-    "report": {
-      "text": "Bericht",
-      "key": "B",
-      "saved": "Bericht gespeichert: {}",
-      "failed": "Bericht lässt sich nicht speichern: {}"
-    },
     "undescribed": "NFO ohne Details aus der Quelle: {} — aus den Suchergebnissen erstellt.",
     "unpostered": "Poster, die nicht kamen oder keine Bilder sind: {}.",
     "uncovered": "Cover, die nicht kamen oder keine Bilder sind: {}.",
@@ -1599,7 +1593,9 @@
       "high": "hoch",
       "medium": "mittel",
       "low": "gering",
-      "minimal": "minimal"
+      "minimal": "minimal",
+      "asking": "noch unbekannt",
+      "none": "keine"
     },
     "row": {
       "stays": "bleibt, wo es ist",
@@ -1753,7 +1749,6 @@
       "lands": "kommt unverändert herein",
       "unchecked": "aus {}, ungeprüft",
       "nameless": "der Name sagt nichts",
-      "found": "{}: {}",
       "none": "in den Quellen nicht gefunden",
       "feeble": "nichts passt gut",
       "close": "mehrere passen",
@@ -1774,6 +1769,9 @@
       "asking": "Quellen werden zu {} gefragt…",
       "aborted": "Nicht gefragt: das Fragen wurde abgebrochen. Enter bietet erneutes Fragen an.",
       "nothing": "Gefragt nach {}: nichts gefunden.",
+      "grounds": "ermittelt aus {}",
+      "score": "Treffer {}.",
+      "scores": "Treffer {}; zweiter Kandidat, {}: {}.",
       "asked": {
         "one": "Gefragt nach {}: {} Kandidat.",
         "other": "Gefragt nach {}: {} Kandidaten."
@@ -1836,7 +1834,9 @@
     },
     "keys": {
       "tidy": "Leer bestätigen · Enter wählen · +/- Abschnitt · Strg+↑↓ springen · F1 Hilfe",
-      "plain": "Leertaste anhaken · Strg+↑↓ Abschnitte · F1 Hilfe"
+      "plain": "Leertaste anhaken · Strg+↑↓ Abschnitte · F1 Hilfe",
+      "tidy_one": "Leer bestätigen · Enter wählen · +/- alle · F1 Hilfe",
+      "plain_one": "Leertaste anhaken · F1 Hilfe"
     },
     "twin": "{} ist eine identische Kopie von {}.",
     "close": "Den Plan schließen, ohne etwas auszuführen? Was darin entschieden wurde, geht verloren.",

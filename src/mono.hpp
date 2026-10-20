@@ -36,6 +36,8 @@ inline constexpr const char* mono = R"json({
     },
     "twa.state.unknown": {},
     "twa.state.pending": {},
+    "twa.review.aside": {},
+    "twa.review.source": {},
     "twa.file.queued": {
       "faint": true
     },
@@ -45,87 +47,7 @@ inline constexpr const char* mono = R"json({
       "bold": true
     },
     "twa.plan.file": {},
-    "twa.confidence.full": {
-      "mono": {},
-      "16": {
-        "foreground": "black",
-        "background": "brightgreen"
-      },
-      "256": {
-        "foreground": "color16",
-        "background": "color77"
-      },
-      "rgb": {
-        "foreground": "#000000",
-        "background": "#5cc46f"
-      }
-    },
-    "twa.confidence.high": {
-      "mono": {},
-      "16": {
-        "foreground": "black",
-        "background": "green"
-      },
-      "256": {
-        "foreground": "color16",
-        "background": "color150"
-      },
-      "rgb": {
-        "foreground": "#000000",
-        "background": "#a6d96a"
-      }
-    },
-    "twa.confidence.medium": {
-      "mono": {},
-      "16": {
-        "foreground": "black",
-        "background": "yellow"
-      },
-      "256": {
-        "foreground": "color16",
-        "background": "color221"
-      },
-      "rgb": {
-        "foreground": "#000000",
-        "background": "#f2c94c"
-      }
-    },
-    "twa.confidence.low": {
-      "mono": {
-        "bold": true
-      },
-      "16": {
-        "foreground": "black",
-        "background": "brown"
-      },
-      "256": {
-        "foreground": "color16",
-        "background": "color215"
-      },
-      "rgb": {
-        "foreground": "#000000",
-        "background": "#f59a4a"
-      }
-    },
-    "twa.confidence.minimal": {
-      "mono": {
-        "bold": true,
-        "under": true
-      },
-      "16": {
-        "foreground": "white",
-        "background": "red"
-      },
-      "256": {
-        "foreground": "color16",
-        "background": "color167"
-      },
-      "rgb": {
-        "foreground": "#000000",
-        "background": "#e5534b"
-      }
-    },
-    "twa.confidence.full.dots": {
+    "twa.meter.full": {
       "mono": {
         "bold": true
       },
@@ -139,7 +61,7 @@ inline constexpr const char* mono = R"json({
         "foreground": "#5cc46f"
       }
     },
-    "twa.confidence.high.dots": {
+    "twa.meter.high": {
       "mono": {
         "bold": true
       },
@@ -153,7 +75,7 @@ inline constexpr const char* mono = R"json({
         "foreground": "#a6d96a"
       }
     },
-    "twa.confidence.medium.dots": {
+    "twa.meter.medium": {
       "mono": {},
       "16": {
         "foreground": "yellow"
@@ -165,7 +87,7 @@ inline constexpr const char* mono = R"json({
         "foreground": "#f2c94c"
       }
     },
-    "twa.confidence.low.dots": {
+    "twa.meter.low": {
       "mono": {},
       "16": {
         "foreground": "brown"
@@ -177,7 +99,7 @@ inline constexpr const char* mono = R"json({
         "foreground": "#f59a4a"
       }
     },
-    "twa.confidence.minimal.dots": {
+    "twa.meter.minimal": {
       "mono": {},
       "16": {
         "foreground": "red"
@@ -189,6 +111,14 @@ inline constexpr const char* mono = R"json({
         "foreground": "#e5534b"
       }
     },
+    "twa.meter.guess": {},
+    "twa.meter.empty": {
+      "faint": true
+    },
+    "twa.meter.beam": {
+      "bold": true
+    },
+    "twa.meter.trail": {},
     "twa.candidates.heading": {
       "bold": true
     },
@@ -368,13 +298,17 @@ inline constexpr const char* mono = R"json({
       "ascii": "-",
       "unicode": "▾"
     },
-    "twa.confidence.dot.full": {
-      "ascii": "*",
-      "unicode": "●"
+    "twa.meter.lit": {
+      "ascii": "#",
+      "unicode": "▬"
     },
-    "twa.confidence.dot.empty": {
+    "twa.meter.guess": {
+      "ascii": "=",
+      "unicode": "─"
+    },
+    "twa.meter.empty": {
       "ascii": ".",
-      "unicode": "○"
+      "unicode": "▬"
     },
     "twa.clash.lead": {
       "ascii": "^",
@@ -561,6 +495,46 @@ inline constexpr const char* mono = R"json({
     "twa.state.pending": {
       "ascii": "~",
       "unicode": "…"
+    },
+    "twa.state.pending.0": {
+      "ascii": "|",
+      "unicode": "⠋"
+    },
+    "twa.state.pending.1": {
+      "ascii": "/",
+      "unicode": "⠙"
+    },
+    "twa.state.pending.2": {
+      "ascii": "-",
+      "unicode": "⠹"
+    },
+    "twa.state.pending.3": {
+      "ascii": "\\",
+      "unicode": "⠸"
+    },
+    "twa.state.pending.4": {
+      "ascii": "|",
+      "unicode": "⠼"
+    },
+    "twa.state.pending.5": {
+      "ascii": "/",
+      "unicode": "⠴"
+    },
+    "twa.state.pending.6": {
+      "ascii": "-",
+      "unicode": "⠦"
+    },
+    "twa.state.pending.7": {
+      "ascii": "\\",
+      "unicode": "⠧"
+    },
+    "twa.state.pending.8": {
+      "ascii": "|",
+      "unicode": "⠇"
+    },
+    "twa.state.pending.9": {
+      "ascii": "/",
+      "unicode": "⠏"
     },
     "twa.step.moved": {
       "ascii": ">",
