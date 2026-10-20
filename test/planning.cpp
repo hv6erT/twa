@@ -2233,3 +2233,42 @@ TRIAL("Planning: a hard link under the target's name is a clash") {
     ought(!why);
     same(at(plan(film(root)), "Heat.1995.1080p")->standing, Standing::clashing);
 }
+
+// A series whose seasons are called in Polish, with episodes named by their codes alone, is one
+// series in every layout, tidied up or dropped in: its seasons are its seasons, and tidying names
+// them as the layout does.
+TRIAL("Plan: a series with seasons named Sezon 1, Sezon 2 is one series in every layout") {
+    for (const Layout layout : {Layout::plex, Layout::neutral, Layout::jellyfin}) {
+        const stdfs::path root = nooked("twa-plan-sezony-" + std::string{convention(layout).name});
+
+        put(root, "Mój serial/Sezon 1/S01E01 - Początek.mkv");
+        put(root, "Mój serial/Sezon 1/S01E02 - Drugi.mkv");
+        put(root, "Mój serial/Sezon 2/S02E01 - Powrót.mkv");
+
+        const Plan made = plan(film(root, layout));
+
+        same(made.placements.size(), std::size_t{1});
+
+        const Placement& one = made.placements.front();
+
+        ought(one.recognition && one.recognition->identity.kind == Kind::series);
+        same(one.recognition->identity.title, std::string{"Mój serial"});
+        same(one.parts.size(), std::size_t{3});
+        ought(told(one.steps).find("Mój serial/Sezon 2 -> Mój serial/Season 02") != std::string::npos);
+        ought(told(one.steps).find("Mój serial/Season 02/S02E01 - Powrót.mkv -> Mój serial/Season 02/Mój serial S02E01 - Powrót.mkv") !=
+              std::string::npos);
+
+        // Dropped in from outside it is one series too.
+        const stdfs::path down = nooked("twa-plan-sezony-wrzut-" + std::string{convention(layout).name});
+        const stdfs::path shelf = nooked("twa-plan-sezony-polka-" + std::string{convention(layout).name});
+
+        put(down, "Mój serial/Sezon 1/S01E01 - Początek.mkv");
+        put(down, "Mój serial/Sezon 2/S02E01 - Powrót.mkv");
+
+        const Plan drop = dropped(film(shelf, layout), {down / "Mój serial"}, shelf, false, coded()).get();
+
+        same(drop.placements.size(), std::size_t{1});
+        ought(drop.placements.front().recognition && drop.placements.front().recognition->identity.kind == Kind::series);
+        same(drop.placements.front().parts.size(), std::size_t{2});
+    }
+}

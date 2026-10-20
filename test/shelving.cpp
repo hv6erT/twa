@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "talcite/fs.hpp"
@@ -18,6 +19,8 @@
 #include "talcite/seam.hpp"
 #include "talcite/xml.hpp"
 
+#include "names.hpp"
+#include "probes.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -177,15 +180,13 @@ stdfs::path planted(const Tree& tree, const Identity& one, const Library& on, st
 // --- Tables -----------------------------------------------------------------------------------
 
 TRIAL("Shelf: the convention table knows all five layouts in full") {
-    const auto row = [](Layout layout, std::string_view name, bool ranged, bool localized,
-                        std::string_view poster, std::string_view thumb, Seasoned seasons,
-                        std::string_view specials) {
+    const auto row = [](Layout layout, std::string_view name, bool ranged, std::string_view poster, std::string_view thumb,
+                        Seasoned seasons, std::string_view specials) {
         const Convention& one = convention(layout);
 
         same(one.layout, layout);
         same(one.name, name);
         same(one.ranged, ranged);
-        same(one.localized, localized);
         same(one.poster, poster);
         same(one.thumb, thumb);
         same(one.seasons, seasons);
@@ -197,11 +198,11 @@ TRIAL("Shelf: the convention table knows all five layouts in full") {
     // Season zero: Plex accepts `Season 00` and `Specials`, Jellyfin documents only `Season 00`,
     // Emby three names, and Kodi requires none (it recognizes the episodes by S00Exx); we write
     // what each system documents, and without a system we use the word, not digits.
-    row(Layout::plex, "plex", false, false, "", "", Seasoned::stamped, "Season 00");
-    row(Layout::jellyfin, "jellyfin", true, true, "-poster", "-thumb", Seasoned::inside, "Season 00");
-    row(Layout::emby, "emby", true, true, "-poster", "-thumb", Seasoned::inside, "Season 00");
-    row(Layout::kodi, "kodi", false, true, "-poster", "-thumb", Seasoned::above, "Specials");
-    row(Layout::neutral, "neutral", false, false, "-poster", "-thumb", Seasoned::inside, "Specials");
+    row(Layout::plex, "plex", false, "", "", Seasoned::stamped, "Season 00");
+    row(Layout::jellyfin, "jellyfin", true, "-poster", "-thumb", Seasoned::inside, "Season 00");
+    row(Layout::emby, "emby", true, "-poster", "-thumb", Seasoned::inside, "Season 00");
+    row(Layout::kodi, "kodi", false, "-poster", "-thumb", Seasoned::above, "Specials");
+    row(Layout::neutral, "neutral", false, "-poster", "-thumb", Seasoned::inside, "Specials");
 }
 
 TRIAL("Shelf: the realm determines the kinds") {
@@ -548,16 +549,78 @@ TRIAL("Shelf: parentheses without a year, a year instead of a number and a resol
     ought(guessed(counted, music) == track());
 }
 
-TRIAL("Shelf: the Polish word Sezon only where the layout allows it") {
+// A season's name in another language is a season in every layout: the layout says how twa names a
+// season, not which names it understands, and the Polish "Sezon 02" is renamed to the layout's
+// "Season 02" only once it is read as a season.
+TRIAL("Shelf: the Polish word Sezon makes a season in every layout") {
     const Tree tree;
 
     tree.file(pathed("Show (2001)") / "Sezon 02" / "Show S02E01.mkv");
 
     const stdfs::path part = tree.root / pathed("Show (2001)") / "Sezon 02";
 
-    ought(guessed(part, tree.shelf(Layout::kodi)).has_value());
-    ought(!guessed(part, tree.shelf(Layout::plex)));
-    ought(!guessed(part, tree.shelf(Layout::neutral)));
+    for (const Layout layout : {Layout::kodi, Layout::plex, Layout::neutral, Layout::jellyfin, Layout::emby}) {
+        const std::optional<Identity> found = guessed(part, tree.shelf(layout));
+
+        ought(found.has_value() && found->kind == Kind::season && found->number == std::optional<int>{2});
+    }
+}
+
+// The name of a season in the languages of twa, with its word before the number or after it, and
+// the Chinese form; a name that only begins like one is no season.
+TRIAL("Shelf: season names in every language of twa") {
+    for (const auto& [name, number] : std::vector<std::pair<std::string, int>>{
+             {"Season 02", 2},
+             {"season.3", 3},
+             {"Sezon 1", 1},
+             {"SEZON_10", 10},
+             {"2. Sezon", 2},
+             {"Staffel 4", 4},
+             {"Saison 5", 5},
+             {"Temporada 6", 6},
+             {"Stagione 7", 7},
+             {"Seizoen 8", 8},
+             {"S\xC3\xA9rie 2", 2},
+             {"1. \xC5\x99" "ada", 1},
+             {"\xD0\xA1\xD0\xB5\xD0\xB7\xD0\xBE\xD0\xBD 3", 3},
+             {"3 \xD1\x81\xD0\xB5\xD0\xB7\xD0\xBE\xD0\xBD", 3},
+             {"\xE3\x82\xB7\xE3\x83\xBC\xE3\x82\xBA\xE3\x83\xB3 2", 2},
+             {"\xEC\x8B\x9C\xEC\xA6\x8C 4", 4},
+             {"\xE7\xAC\xAC" "5" "\xE5\xAD\xA3", 5},
+             {"Specials", 0},
+         })
+        same(seasoned(name), std::optional<int>{number});
+
+    for (const std::string name : {"Seasoned", "Sezony", "Season", "Season 2008 extras", "Staffel"})
+        ought(!seasoned(name).has_value());
+}
+
+// A folder inside a series whose videos are all episodes of one season by their codes is that
+// season, whatever it is called, when the episodes name no series or the series above; a folder of
+// bonus material, one whose episodes name another series or several, and one of mixed seasons or
+// of other videos are none.
+TRIAL("Shelf: a folder of the episodes of one season is a season, whatever its name") {
+    const Tree tree;
+
+    tree.file(pathed("Serial") / "Pierwsza seria" / "S01E01 - Pilot.mkv");
+    tree.file(pathed("Serial") / "Pierwsza seria" / "S01E02 - Drugi.mkv");
+    tree.file(pathed("Serial") / "Pierwsza seria" / "S01E02 - Drugi.srt");
+    tree.file(pathed("Mixed") / "Odcinki" / "S01E01.mkv");
+    tree.file(pathed("Mixed") / "Odcinki" / "S02E01.mkv");
+    tree.file(pathed("TV") / "Breaking Bad" / "Breaking.Bad.S01E01.mkv");
+    tree.file(pathed("Heat (1995)") / "Featurettes" / "Making of.mkv");
+    tree.file(pathed("Breaking Bad (2008)") / "Pierwszy" / "Breaking.Bad.S01E01.mkv");
+    tree.file(pathed("Tale (2010)") / "Extras" / "Tale.S00E01.mkv");
+    tree.file(pathed("Paczka") / "Mieszane" / "Dark.S01E01.mkv");
+    tree.file(pathed("Paczka") / "Mieszane" / "Lost.S01E01.mkv");
+
+    same(season_of(tree.root / pathed("Serial") / "Pierwsza seria"), std::optional<int>{1});
+    same(season_of(tree.root / pathed("Breaking Bad (2008)") / "Pierwszy"), std::optional<int>{1});
+    ought(!season_of(tree.root / pathed("Mixed") / "Odcinki").has_value());
+    ought(!season_of(tree.root / pathed("TV") / "Breaking Bad").has_value());
+    ought(!season_of(tree.root / pathed("Heat (1995)") / "Featurettes").has_value());
+    ought(!season_of(tree.root / pathed("Tale (2010)") / "Extras").has_value());
+    ought(!season_of(tree.root / pathed("Paczka") / "Mieszane").has_value());
 }
 
 // Season zero (`Specials`) has an identity (see the spelling inverse trial above); what remains

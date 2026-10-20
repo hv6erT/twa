@@ -36,7 +36,6 @@ struct Convention {
     Layout layout;
     std::string_view name;
     bool ranged;
-    bool localized;
     std::string_view poster;
     std::string_view thumb;
     Seasoned seasons;

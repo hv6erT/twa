@@ -52,11 +52,13 @@ struct Parting {
 
 [[nodiscard]] std::string fitted(std::string_view given, std::size_t spare);
 
-[[nodiscard]] std::optional<int> seasoned(std::string_view given, const Convention& how);
+[[nodiscard]] std::optional<int> seasoned(std::string_view given);
 
 [[nodiscard]] std::optional<Episodic> episodic(std::string_view stem);
 
 [[nodiscard]] std::optional<Packed> packed(std::string_view name);
+
+[[nodiscard]] std::optional<int> season_named(std::string_view name);
 
 [[nodiscard]] std::string coded(const Identity& episode);
 

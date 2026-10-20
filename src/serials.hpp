@@ -19,7 +19,7 @@ struct Serial {
 
 struct Folder;
 
-[[nodiscard]] bool serialish(const std::filesystem::path& folder, const Folder& inner, const Library& on);
+[[nodiscard]] bool serialish(const std::filesystem::path& folder, const Folder& inner);
 
 [[nodiscard]] bool episodic(const Placement& one);
 

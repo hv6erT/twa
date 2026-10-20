@@ -51,16 +51,6 @@ std::optional<stdfs::path> inside(const stdfs::path& one, const stdfs::path& fol
     return inner;
 }
 
-// The season number from the name of a folder in a series: Season 02, Specials, S02, or a pack put
-// into the series as it came.
-std::optional<int> season_of(std::string_view name, const Library& on) {
-    if (const std::optional<int> count = seasoned(name, convention(on.layout))) return count;
-
-    if (const std::optional<Packed> pack = packed(name)) return pack->season;
-
-    return std::nullopt;
-}
-
 // The identity of a season with the given number under the series.
 Identity season_under(const Identity& show, std::optional<int> number) {
     Identity made;
@@ -356,7 +346,7 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
         // series is not a season, even if it holds the episodes of one.
         const stdfs::path above = folder.parent_path();
         const bool fitting = ((home && above == *home) || above == to || above.empty()) &&
-                             season_of(text(folder.filename()), on).has_value();
+                             season_named(text(folder.filename())).has_value();
         const int season = season_number(*parts.front());
         const bool single = std::all_of(parts.begin(), parts.end(), [season](const Part* each) { return season_number(*each) == season; });
 
@@ -584,7 +574,7 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
         for (const Listed& each : around(one.from).all)
             if (each.folder && !unseen(each.path))
-                if (const std::optional<int> season = season_of(text(each.path.filename()), on))
+                if (const std::optional<int> season = season_of(each.path))
                     extras(each.path, season_at(made.to, show, season, on));
     }
 
@@ -607,7 +597,7 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 // sieve before the recognition, which reads the folder a second time; a film does not pass it, and
 // a pack without episodes is not an item anyway. "Specials" counts only with an episode with a code
 // inside, as in `seriesish`: it is also where Emby keeps a film's extras.
-bool serialish(const stdfs::path& folder, const Folder& inner, const Library& on) {
+bool serialish(const stdfs::path& folder, const Folder& inner) {
     for (const Listed& one : inner.all) {
         if (one.folder && one.low == "specials") {
             for (const Listed& each : listed(one.path).all)
@@ -616,7 +606,7 @@ bool serialish(const stdfs::path& folder, const Folder& inner, const Library& on
             continue;
         }
 
-        if (one.folder && season_of(text(one.path.filename()), on)) return true;
+        if (one.folder && season_of(one.path)) return true;
         if (one.file && (one.low == "tvshow.nfo" || (film(one.path) && episodic(text(one.path.stem()))))) return true;
     }
 
@@ -662,7 +652,7 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on, const c
 
             for (const Listed& one : listed(path).all)
                 if (one.folder && !unseen(one.path))
-                    if (const std::optional<int> season = season_of(text(one.path.filename()), on)) collected(one.path, season, made);
+                    if (const std::optional<int> season = season_of(one.path)) collected(one.path, season, made);
 
             return made;
         }

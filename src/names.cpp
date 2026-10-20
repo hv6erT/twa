@@ -220,20 +220,60 @@ bool edition(std::string_view label) {
     return !tag || tag->role == Role::edition;
 }
 
-// The season number of a directory name: "Season 02", the Polish "Sezon 2" (when the layout allows
-// localized names), and "Specials" as zero.
-std::optional<int> seasoned(std::string_view given, const Convention& how) {
-    const std::string low = lowered(std::string{given});
+namespace {
+
+// The words that name a season in the languages of twa, in a folder's name: the Czech "série" and
+// "řada", the Russian and Ukrainian "сезон", the Japanese "シーズン" and the Korean "시즌" among
+// them. The Chinese name has a form of its own, 第2季 (`seasoned`).
+constexpr auto season_words = std::to_array<std::string_view>(
+    {"season", "sezon", "staffel", "saison", "temporada", "stagione", "seizoen", "s\xC3\xA9rie", "\xC5\x99" "ada",
+     "\xD1\x81\xD0\xB5\xD0\xB7\xD0\xBE\xD0\xBD", "\xE3\x82\xB7\xE3\x83\xBC\xE3\x82\xBA\xE3\x83\xB3", "\xEC\x8B\x9C\xEC\xA6\x8C"});
+
+// Whether the character separates a season's word from its number: a blank, a dot, an underscore
+// or a dash.
+bool spacing(char sign) { return blank(sign) || sign == '.' || sign == '_' || sign == '-'; }
+
+// The text without the separators (`spacing`) at both ends.
+std::string_view unspaced(std::string_view given) {
+    while (!given.empty() && spacing(given.front())) given.remove_prefix(1);
+    while (!given.empty() && spacing(given.back())) given.remove_suffix(1);
+
+    return given;
+}
+
+}
+
+// The season number of a directory name, in any of the languages of twa (`season_words`) and with
+// the word before the number or after it: "Season 02", "Sezon 2", "Staffel.3", "2. Sezon",
+// "1 сезон", the Chinese "第2季", and "Specials" as zero. The layout does not matter: it says how
+// twa names a season ("Season 02"), not which names it understands, and a season it did not
+// understand it could not rename to the layout's form.
+std::optional<int> seasoned(std::string_view given) {
+    const std::string low = unicode::caseless(trimmed(given));
 
     if (low == "specials") return 0;
 
-    for (const std::string_view word : {std::string_view{"season"}, std::string_view{"sezon"}}) {
-        if (word == "sezon" && !how.localized) continue;
-        if (!low.starts_with(word)) continue;
+    // 第 (U+7B2C), the number, 季 (U+5B63).
+    if (low.starts_with("\xE7\xAC\xAC") && low.ends_with("\xE5\xAD\xA3")) {
+        const std::string_view inner = std::string_view{low}.substr(3, low.size() - 6);
 
-        const std::string rest = trimmed(std::string_view{low}.substr(word.size()));
+        if (digits(inner, 1, 3)) return number(inner);
+    }
 
-        if (digits(rest, 1, 3)) return number(rest);
+    for (const std::string_view word : season_words) {
+        const std::string mine = unicode::caseless(word);
+
+        if (low.starts_with(mine)) {
+            const std::string_view rest = unspaced(std::string_view{low}.substr(mine.size()));
+
+            if (digits(rest, 1, 3)) return number(rest);
+        }
+
+        if (low.ends_with(mine)) {
+            const std::string_view rest = unspaced(std::string_view{low}.substr(0, low.size() - mine.size()));
+
+            if (digits(rest, 1, 3)) return number(rest);
+        }
     }
 
     return std::nullopt;
@@ -351,6 +391,17 @@ std::optional<Packed> packed(std::string_view name) {
 
         return Packed{std::string{name.substr(0, at)}, number(std::string_view{low}.substr(on, *end - on))};
     }
+
+    return std::nullopt;
+}
+
+// The season number a folder's name gives inside a series: a season's name in any language
+// (`seasoned`), or a mark of a pack, "S02" or a pack put into the series as it came,
+// "Show.S02.1080p" (`packed`).
+std::optional<int> season_named(std::string_view name) {
+    if (const std::optional<int> count = seasoned(name)) return count;
+
+    if (const std::optional<Packed> pack = packed(name)) return pack->season;
 
     return std::nullopt;
 }

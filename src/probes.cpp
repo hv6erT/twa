@@ -213,6 +213,41 @@ bool unseen(const std::filesystem::path& one) {
     return std::find(systemic.begin(), systemic.end(), low) != systemic.end();
 }
 
+// The season a folder inside a series holds: by its name (`season_named`), or else by its videos,
+// whatever the folder is called: every one of them, and at least one, an episode of the same
+// season by its code ("S02E01 - Powrót.mkv"), and an episode that names its series names the
+// series of the folder above. A folder of bonus material ("Extras") is no season, and neither is
+// one whose episodes name another series: "TV/Breaking Bad" with Breaking.Bad.S01E01 in it is a
+// series in a folder of things, "Mieszane" with Dark and Lost in it holds two series.
+std::optional<int> season_of(const std::filesystem::path& folder) {
+    const std::string name = talcite::fs::to_string(folder.filename());
+
+    if (const std::optional<int> count = season_named(name)) return count;
+
+    if (bonus_folder(name)) return std::nullopt;
+
+    const std::string above = unicode::caseless(reading(talcite::fs::to_string(folder.parent_path().filename())).title);
+
+    std::error_code why;
+    std::optional<int> made;
+
+    for (const std::filesystem::directory_entry& one : std::filesystem::directory_iterator{folder, why}) {
+        std::error_code each;
+
+        if (!one.is_regular_file(each) || unseen(one.path()) || media(one.path()) != Media::video || extra(one.path())) continue;
+
+        const std::optional<Episodic> code = episodic(talcite::fs::to_string(one.path().stem()));
+
+        if (!code || (made && *made != code->season)) return std::nullopt;
+
+        if (const std::string named = unicode::caseless(reading(code->before).title); !named.empty() && named != above) return std::nullopt;
+
+        made = code->season;
+    }
+
+    return made;
+}
+
 // A film on discs in subfolders: "Heat (1995)/CD1/heat-a.avi", "CD2/heat-b.avi", a layout from the
 // CD era that no media server joins. The discs are subfolders whose whole name is a part marker
 // (`disc_of`), numbered 1 to n without gaps or repeats, n >= 2, each holding exactly one film

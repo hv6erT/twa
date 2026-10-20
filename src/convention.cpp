@@ -11,16 +11,16 @@ namespace twa::shelf {
 namespace {
 
 // The table of conventions: five layouts and everything in which they differ on disk. Whether a
-// series year is a range, whether "Season 01" counts as a season, the poster and thumbnail
-// suffixes next to a file, and where a season poster lies: in the season folder, next to it with
-// the number in the name (Plex), or next to it with a suffix (Kodi). Music and books have the same
-// shape in every layout, so there are no columns for them.
+// series year is a range, the poster and thumbnail suffixes next to a file, and where a season
+// poster lies: in the season folder, next to it with the number in the name (Plex), or next to it
+// with a suffix (Kodi). Music and books have the same shape in every layout, so there are no
+// columns for them. Which names of seasons are understood is no matter of the layout (`seasoned`).
 constexpr std::array<Convention, 5> conventioned{{
-    {Layout::plex, "plex", false, false, "", "", Seasoned::stamped, "Season 00"},
-    {Layout::jellyfin, "jellyfin", true, true, "-poster", "-thumb", Seasoned::inside, "Season 00"},
-    {Layout::emby, "emby", true, true, "-poster", "-thumb", Seasoned::inside, "Season 00"},
-    {Layout::kodi, "kodi", false, true, "-poster", "-thumb", Seasoned::above, "Specials"},
-    {Layout::neutral, "neutral", false, false, "-poster", "-thumb", Seasoned::inside, "Specials"},
+    {Layout::plex, "plex", false, "", "", Seasoned::stamped, "Season 00"},
+    {Layout::jellyfin, "jellyfin", true, "-poster", "-thumb", Seasoned::inside, "Season 00"},
+    {Layout::emby, "emby", true, "-poster", "-thumb", Seasoned::inside, "Season 00"},
+    {Layout::kodi, "kodi", false, "-poster", "-thumb", Seasoned::above, "Specials"},
+    {Layout::neutral, "neutral", false, "-poster", "-thumb", Seasoned::inside, "Specials"},
 }};
 
 }

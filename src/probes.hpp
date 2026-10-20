@@ -32,6 +32,8 @@ struct Suffix {
 
 [[nodiscard]] bool unseen(const std::filesystem::path& one);
 
+[[nodiscard]] std::optional<int> season_of(const std::filesystem::path& folder);
+
 struct Member {
     std::filesystem::path video;
     std::string label;

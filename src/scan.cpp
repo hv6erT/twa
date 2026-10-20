@@ -140,16 +140,6 @@ bool holds(const Visited& folder, Media wanted) {
     return false;
 }
 
-// The season number from the name of a directory inside a series: "Season 02", "Specials", but
-// also "S02" or a season pack "Show.S02.1080p" put into the series as it came.
-std::optional<int> season_of(std::string_view name, const Convention& how) {
-    if (const std::optional<int> count = seasoned(name, how)) return count;
-
-    if (const std::optional<Packed> pack = packed(name)) return pack->season;
-
-    return std::nullopt;
-}
-
 // The films of a directory (videos that are not extras), in byte order of their names.
 std::vector<stdfs::path> films_of(const Visited& folder) {
     std::error_code why;
@@ -171,14 +161,14 @@ std::vector<stdfs::path> films_of(const Visited& folder) {
 // eighteen such names side by side do. "Specials" counts only with an episode with a code inside:
 // Emby keeps a film's extras in a folder of that name, and a film folder with it would pass for a
 // series without episodes.
-bool seriesish(const Visited& folder, const Convention& how) {
+bool seriesish(const Visited& folder) {
     std::error_code why;
 
     if (stdfs::is_regular_file(folder.path() / "tvshow.nfo", why)) return true;
 
     for (const Visited::Seen& one : folder.seen()) {
         if (one.entry.is_directory(why)) {
-            if (!season_of(one.name, how)) continue;
+            if (!season_of(one.entry.path())) continue;
 
             if (lowered(one.name) != "specials") return true;
 
@@ -340,10 +330,9 @@ std::optional<Identity> show_of(std::string_view before) {
 // Recognition in a film library. On the first level: a season pack, a single-episode release, a
 // series, or a film (a directory or a loose video file, possibly a loose episode). Deeper: seasons
 // under a series, a film's video, and episodes under a season or a series.
-std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_t depth, const Above& up) {
+std::optional<Identity> filmed(const Visited& one, std::size_t depth, const Above& up) {
     const stdfs::path& path = one.path();
     const bool folder = one.folder();
-    const Convention& how = convention(on.layout);
     const std::string name = text(path.filename());
     const std::string stem = text(path.stem());
 
@@ -361,7 +350,7 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
                 if (std::optional<Identity> show = show_of(coded->before))
                     return validated(within(Kind::season, {}, coded->season, std::move(*show)));
 
-            if (seriesish(one, how)) {
+            if (seriesish(one)) {
                 const Named told = reading(name);
 
                 return validated(built(Kind::series, told.title, told.years));
@@ -397,7 +386,7 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
     if (folder) {
         if (above->kind != Kind::series) return std::nullopt;
 
-        const std::optional<int> count = season_of(name, how);
+        const std::optional<int> count = season_of(path);
 
         if (!count) return std::nullopt;
 
@@ -562,7 +551,7 @@ std::optional<Identity> recognized(const Visited& one, const Library& on, const 
 
     switch (on.realm) {
         case Realm::film:
-            found = filmed(one, on, depth, up);
+            found = filmed(one, depth, up);
             break;
         case Realm::music:
             found = played(one, on, depth, up);
@@ -1132,7 +1121,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 
     const Visited folder{path.parent_path()};
 
-    const bool bagged = depth == 2 && !stdfs::is_directory(path, why) && crowded(folder) && !seriesish(folder, convention(on.layout));
+    const bool bagged = depth == 2 && !stdfs::is_directory(path, why) && crowded(folder) && !seriesish(folder);
 
     return recognition(path, on, readers, bagged);
 }

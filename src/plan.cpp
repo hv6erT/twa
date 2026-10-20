@@ -2116,7 +2116,7 @@ Drawing drawn_folder(const Library& on, const codecs::Readers& readers, const Li
 
     Drawing made;
 
-    if (!apart && serialish(one.path, inner, on))
+    if (!apart && serialish(one.path, inner))
         if (std::optional<Serial> found = serial(one.path, on, readers.xml)) {
             made.serials.push_back(std::move(*found));
 
@@ -2496,7 +2496,7 @@ bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on,
     for (const Listed& one : inner.all) {
         if (one.file && one.low == "tvshow.nfo") marked = true;
 
-        if (one.folder && seasoned(text(one.path.filename()), convention(on.layout))) marked = true;
+        if (one.folder && season_of(one.path)) marked = true;
 
         if (!one.file || !film(one.path)) continue;
 
