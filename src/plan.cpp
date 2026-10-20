@@ -31,6 +31,7 @@
 #include "twa/clash.hpp"
 #include "twa/match.hpp"
 #include "text.hpp"
+#include "titles.hpp"
 #include "unicode.hpp"
 #include "unwanted.hpp"
 
@@ -2457,28 +2458,16 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, c
 // sorted, and an end to a loop the file system might hold despite the links being skipped.
 constexpr int searched_depth = 32;
 
-// What a name says of a film: the tidy "Title (Year)", else a release name
-// ("Heat.1995.1080p.BluRay").
-Named film_named(std::string_view name) {
-    const Named told = titled(name);
-
-    if (told.years.from) return told;
-
-    if (std::optional<Named> scene = scened(name)) return *scene;
-
-    return told;
-}
-
 // Whether a folder in a folder of things that holds one film is that film's own folder: its name
 // has a year, as a film's folder does ("Heat.1995.1080p", "Heat (1995) [1080p]"), or names the
 // film's title. Otherwise it is one of the folders on the way ("Old", "Action"), and the film in it
 // is a thing of its own, by its own name.
 bool owned(const stdfs::path& folder, const stdfs::path& video) {
-    const Named told = film_named(text(folder.filename()));
+    const Named told = reading(text(folder.filename()));
 
     if (told.years.from) return true;
 
-    return plained(told.title) == plained(film_named(text(video.stem())).title);
+    return plained(told.title) == plained(reading(text(video.stem())).title);
 }
 
 // Whether a folder holds a film on discs: a disc image (VIDEO_TS, BDMV, an .iso), or no film of its

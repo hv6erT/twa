@@ -27,6 +27,7 @@
 #include "sequence.hpp"
 #include "tagged.hpp"
 #include "text.hpp"
+#include "titles.hpp"
 #include "unicode.hpp"
 #include "unwanted.hpp"
 
@@ -291,27 +292,16 @@ std::optional<Identity> validated(Identity one) {
     return one;
 }
 
-// A film title from a name: first the tidy form "Title (Year)"; without a year in parentheses, a
-// messy release name (`scened`): "The.Matrix.1999.1080p.BluRay" is "The Matrix" from 1999.
-Named billed(std::string_view given) {
-    const Named told = titled(given);
-
-    if (told.years.from) return told;
-
-    if (std::optional<Named> scene = scened(given)) return *scene;
-
-    return told;
-}
-
-// A film's title from its folder's name, as `billed`; a work's part right after the year stays in
-// it (`parting`): "Nazwa filmu (2010) Część 2" is "Nazwa filmu Część 2" from 2010. A series folder
-// does not go this way: its parts are its seasons, and it keeps its title.
+// A film's title from its folder's name, as the likeliest reading of it (`reading`); a work's part
+// right after the year stays in it (`parting`): "Nazwa filmu (2010) Część 2" is "Nazwa filmu Część
+// 2" from 2010. A series folder does not go this way: its parts are its seasons, and it keeps its
+// title.
 Named foldered(std::string_view name) {
     const std::optional<Parting> split = parting(name);
 
-    if (!split) return billed(name);
+    if (!split) return reading(name);
 
-    Named made = billed(split->base);
+    Named made = reading(split->base);
 
     made.title += " " + split->part;
 
@@ -338,11 +328,11 @@ std::optional<Identity> episode_of(const Episodic& coded, Identity season) {
 // A series from the messy name before an episode code or a season mark: "Breaking.Bad." gives
 // "Breaking Bad", "Doctor.Who.2005." gives "Doctor Who" from 2005. Without a title, nothing.
 std::optional<Identity> show_of(std::string_view before) {
-    const std::optional<Named> told = scened(before);
+    const Named told = reading(before);
 
-    if (!told) return std::nullopt;
+    if (told.title.empty()) return std::nullopt;
 
-    return validated(built(Kind::series, told->title, {told->years.from, std::nullopt}));
+    return validated(built(Kind::series, told.title, {told.years.from, std::nullopt}));
 }
 
 // Recognition in a film library. On the first level: a season pack, a single-episode release, a
@@ -370,7 +360,7 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
                     return validated(within(Kind::season, {}, coded->season, std::move(*show)));
 
             if (seriesish(one, how)) {
-                const Named told = billed(name);
+                const Named told = reading(name);
 
                 return validated(built(Kind::series, told.title, told.years));
             }
@@ -393,7 +383,7 @@ std::optional<Identity> filmed(const Visited& one, const Library& on, std::size_
             if (std::optional<Identity> show = show_of(coded->before))
                 return episode_of(*coded, within(Kind::season, {}, coded->season, std::move(*show)));
 
-        const Named told = billed(stem);
+        const Named told = reading(stem);
 
         return validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
     }
@@ -1058,7 +1048,7 @@ std::map<std::string, std::string> released(const Visited& one, bool folder) {
 Certainty certainty_of(std::string_view said) {
     if (titled(said).years.from) return Certainty::high;
 
-    if (const std::optional<Named> scene = scened(said); scene && scene->years.from) return Certainty::fair;
+    if (reading(said).years.from) return Certainty::fair;
 
     return Certainty::low;
 }
@@ -1151,7 +1141,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     std::optional<Identity> found;
 
     if (bagged) {
-        const Named told = billed(base);
+        const Named told = reading(base);
 
         found = validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
     } else {

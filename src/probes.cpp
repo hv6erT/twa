@@ -24,6 +24,7 @@
 #include "talcite/fs.hpp"
 #include "names.hpp"
 #include "text.hpp"
+#include "titles.hpp"
 #include "unicode.hpp"
 
 namespace twa::shelf {
@@ -153,7 +154,7 @@ std::optional<Suffix> suffixed(const std::filesystem::path& one) {
         const std::size_t cut = head.find_last_of(" ._-");
         const std::string_view token = cut == std::string_view::npos ? head : head.substr(cut + 1);
 
-        if (!loose && tagged(token)) continue;
+        if (!loose && tag_of(token)) continue;
 
         return Suffix{each.kind, mark, before, original.substr(0, head.size())};
     }

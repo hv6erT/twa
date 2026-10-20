@@ -15,13 +15,15 @@
 #include "talcite/fs.hpp"
 #include "twa/shelf.hpp"
 #include "text.hpp"
+#include "titles.hpp"
 #include "unicode.hpp"
 
-// Shelf names in both directions: parsing a file or directory name into title, year, season and
-// number (`titled`, `seasoned`, `episodic`, `numbered`), and spelling an identity back into a place
-// and a name (`placed`, `named`). Both directions live in one file because one is the inverse of
-// the other: whatever `named` writes, the parsing must read back. No disk access; these are pure
-// string functions.
+// Shelf names in both directions: parsing a file or directory name into season, episode, number
+// and part (`seasoned`, `episodic`, `numbered`, `sliced`), and spelling an identity back into a
+// place and a name (`placed`, `named`). Both directions live in one file because one is the inverse
+// of the other: whatever `named` writes, the parsing must read back. The title and the year of a
+// name are read in titles.cpp (`titled`, `readings`). No disk access; these are pure string
+// functions.
 namespace twa::shelf {
 
 namespace {
@@ -47,50 +49,6 @@ bool digits(std::string_view given, std::size_t least, std::size_t most) {
 
 // The decimal number in the text, which the caller has already checked to be digits.
 int number(std::string_view given) { return std::stoi(std::string{given}); }
-
-// Whether the content of square brackets is a plausible year: four digits, 1900 to 2099.
-bool bracketed_year(std::string_view inside) {
-    if (!digits(inside, 4, 4)) return false;
-
-    const int one = number(inside);
-
-    return one >= 1900 && one <= 2099;
-}
-
-// Removes brackets with foreign identifiers, such as `{tmdb-1396}` and `[tmdbid=1396]`, from the
-// name before it is read. They are not part of the identity, and not only our program writes them.
-// A year in square brackets ("Dyrygent [1979]") is the film's year, not an identifier, so it stays
-// as a plain word, and the scene reading finds it.
-std::string stripped(std::string_view given) {
-    std::string made;
-
-    for (std::size_t at = 0; at < given.size(); ++at) {
-        const char open = given[at];
-
-        if (open != '{' && open != '[') {
-            made += open;
-
-            continue;
-        }
-
-        const std::size_t shut = given.find(open == '{' ? '}' : ']', at);
-
-        if (shut == std::string_view::npos) {
-            made += open;
-
-            continue;
-        }
-
-        while (!made.empty() && blank(made.back())) made.pop_back();
-
-        if (const std::string inside = trimmed(given.substr(at + 1, shut - at - 1)); open == '[' && bracketed_year(inside))
-            made += " " + inside;
-
-        at = shut;
-    }
-
-    return trimmed(made);
-}
 
 // The text without the leading blanks, dashes, dots and underscores that separate it from what
 // came before.
@@ -239,138 +197,16 @@ bool portable(std::string_view name) {
     return std::find(reserved.begin(), reserved.end(), low) == reserved.end();
 }
 
-// Parses "Title (1995)", "Title (2001-2004)" and "Title (2001-)": the year comes from the last
-// parenthesis, the rest is the title. A parenthesis without a year stays in the title.
-Named titled(std::string_view given) {
-    const std::string bare = stripped(given);
-
-    const std::size_t open = bare.rfind('(');
-    const std::size_t shut = bare.find(')', open == std::string::npos ? 0 : open);
-
-    if (open == std::string::npos || shut == std::string::npos ||
-        trimmed(std::string_view{bare}.substr(shut + 1)) != "")
-        return {bare, {}};
-
-    const std::string_view inside{bare.data() + open + 1, shut - open - 1};
-    const std::size_t dash = inside.find('-');
-
-    Years years;
-
-    if (dash == std::string_view::npos) {
-        if (!digits(inside, 4, 4)) return {bare, {}};
-
-        years.from = number(inside);
-    } else {
-        const std::string_view from = inside.substr(0, dash);
-        const std::string_view to = inside.substr(dash + 1);
-
-        if (!digits(from, 4, 4) || (!to.empty() && !digits(to, 4, 4))) return {bare, {}};
-
-        years.from = number(from);
-
-        if (!to.empty()) years.to = number(to);
-    }
-
-    return {trimmed(std::string_view{bare}.substr(0, open)), years};
-}
-
-namespace {
-
-// Release tags that start the tail of a scene-style name: resolution, source, codec, audio, picture
-// and edition. The comparison ignores case; for a tag with a group (x264-GRP) the part before the
-// dash counts, so a tag written with a dash of its own ("film-edited") is matched whole.
-constexpr std::array<std::string_view, 65> released{{
-    "480p",   "576p",    "720p",   "1080p",  "1080i", "2160p",   "4k",      "uhd",     "bluray",   "blu-ray",
-    "bdrip",  "brrip",   "bdremux", "remux", "webrip", "web-dl", "webdl",   "web",     "hdtv",     "dvdrip",
-    "dvd",    "hdrip",   "hdtvrip", "x264",  "x265",  "h264",    "h265",    "hevc",    "avc",      "xvid",
-    "divx",   "10bit",   "8bit",   "aac",    "ac3",   "dts",     "dd5",     "ddp5",    "eac3",     "atmos",
-    "truehd", "flac",    "mp3",    "hdr",    "hdr10", "dv",      "sdr",     "extended", "unrated", "remastered",
-    "proper", "repack",  "internal", "limited", "multi", "dual", "lektor",  "dubbing",
-    "film-edited", "hdcam", "dvdscr", "telesync", "uncut", "uncensored", "rerip",
-}};
-
-// Editions written in two words, "Directors Cut", "Collector's Edition": the first word says which,
-// the second that it is an edition. Neither is a tag alone ("Cut" and "Special" are words of
-// titles), so only the pair starts the tail.
-constexpr std::array<std::string_view, 8> editions{
-    {"directors", "director's", "theatrical", "ultimate", "special", "collectors", "collector's", "anniversary"}};
-constexpr std::array<std::string_view, 3> editioned{{"cut", "edition", "version"}};
-
-// The release tags that name a cut of the film, not its picture, sound or source: these make an
-// edition in Plex's sense.
-constexpr std::array<std::string_view, 6> cuts{{"extended", "unrated", "remastered", "uncut", "uncensored", "film-edited"}};
-
-// Whether the token is a release tag from `released`, alone or with a group after a dash.
-bool tailing(std::string_view token) {
-    const std::string low = lowered(std::string{token});
-    const std::string head = low.substr(0, low.find('-'));
-
-    for (const std::string_view one : released)
-        if (low == one || head == one) return true;
-
-    return false;
-}
-
-// Whether the two words make an edition (`editions`, `editioned`), ignoring case.
-bool edition(std::string_view first, std::string_view second) {
-    const std::string one = lowered(std::string{first});
-    const std::string two = lowered(std::string{second});
-
-    return std::find(editions.begin(), editions.end(), one) != editions.end() &&
-           std::find(editioned.begin(), editioned.end(), two) != editioned.end();
-}
-
-// Whether the token is a plausible year, 1900 to 2099, bare or in parentheses.
-bool yearly(std::string_view token) {
-    if (token.size() == 6 && token.front() == '(' && token.back() == ')') token = token.substr(1, 4);
-
-    if (!digits(token, 4, 4)) return false;
-
-    const int one = number(token);
-
-    return one >= 1900 && one <= 2099;
-}
-
-// Whether the dots of a name are separators: when it has no spaces at all
-// ("The.Matrix.1999.1080p"), or when every run of spaces follows a dot, as some ripping tools write
-// it ("Dyrygent. 1979. Film-edited"). A title with an abbreviation among plain words
-// ("Mr. Smith Goes to Washington 1939") keeps its dot.
-bool dotted(std::string_view name) {
-    for (std::size_t at = 0; at < name.size(); ++at) {
-        if (!blank(name[at]) || (at > 0 && blank(name[at - 1]))) continue;
-
-        if (at == 0 || name[at - 1] != '.') return false;
-    }
-
-    return true;
-}
-
-}
-
-// Whether the token is a release tag (1080p, x264, BluRay), the word where the tail of a scene-style
-// name starts. It is exported because a suffix after a dash (-short) following such a tag is the
-// release group.
-bool tagged(std::string_view token) { return tailing(token); }
-
 // A piece of a file name taken from elsewhere (a version label from an old name), spelled so that
 // every system keeps it (`spelled`) and shortened so that, with `spare` bytes of the rest of the
 // name, the whole stays within the limit of a name.
 std::string fitted(std::string_view given, std::size_t spare) { return shortened(spelled(given), spare); }
 
-// Whether the token names a picture resolution (1080p, 2160p, 4K), the usual mark of a version.
-bool resolution(std::string_view token) {
-    static constexpr std::array<std::string_view, 8> resolutions{"480p",  "576p",  "720p", "1080p",
-                                                                 "1080i", "2160p", "4k",   "uhd"};
-
-    const std::string low = lowered(std::string{token});
-
-    return std::find(resolutions.begin(), resolutions.end(), low) != resolutions.end();
-}
-
 // Whether a version label is an edition in Plex's sense ({edition-Director's Cut}): a cut of its
 // own, which Plex shows apart. A resolution (1080p, also "1080p HDR"), another release tag (BluRay,
-// WEB-DL; `cuts` are editions) or a bare number ("2", as twa numbers a second copy) is not: Plex
-// takes such a file, "Heat (1995) - 1080p.mkv", as another version of the same film.
+// WEB-DL; the tags of an edition, such as Extended, are editions) or a bare number ("2", as twa
+// numbers a second copy) is not: Plex takes such a file, "Heat (1995) - 1080p.mkv", as another
+// version of the same film.
 bool edition(std::string_view label) {
     const std::string_view first = label.substr(0, label.find(' '));
 
@@ -379,97 +215,9 @@ bool edition(std::string_view label) {
     if (std::all_of(first.begin(), first.end(), [](char sign) { return sign >= '0' && sign <= '9'; }) && first == label)
         return false;
 
-    if (resolution(first)) return false;
+    const std::optional<Tag> tag = tag_of(first);
 
-    const std::string low = lowered(std::string{first});
-
-    return !tailing(first) || std::find(cuts.begin(), cuts.end(), low) != cuts.end();
-}
-
-// Parses a scene-style name: "The.Matrix.1999.1080p.BluRay.x264-GRP", "Heat_1995_DVDRip",
-// "Alien 1979 Directors Cut 720p", "Dyrygent. 1979. Film-edited". Dots are spaces when they are
-// separators (`dotted`); underscores always are. The year is the last four-digit word from 1900 to
-// 2099 followed only by the tail or nothing, and never the first word: "1917 2019 1080p" is the film
-// "1917" from 2019, while "1917" alone is a title without a year. Without a year the title ends at
-// the first release tag or two-word edition ("Dyrygent.Film-edited", "Alien Directors Cut"). Nor
-// does the tail start at the first word: a name starts with its title, so "Uncut Gems" keeps it. An
-// empty title gives nothing.
-std::optional<Named> scened(std::string_view given) {
-    std::string bare = stripped(given);
-
-    const bool separating = dotted(bare);
-
-    for (char& sign : bare)
-        if (sign == '_' || (separating && sign == '.')) sign = ' ';
-
-    std::vector<std::string> tokens;
-
-    for (std::size_t at = 0; at < bare.size();) {
-        while (at < bare.size() && blank(bare[at])) ++at;
-
-        const std::size_t from = at;
-
-        while (at < bare.size() && !blank(bare[at])) ++at;
-
-        if (at > from) tokens.emplace_back(bare.substr(from, at - from));
-    }
-
-    std::size_t cut = tokens.size();
-
-    for (std::size_t at = 1; at < tokens.size(); ++at)
-        if (tailing(tokens[at])) {
-            cut = at;
-
-            break;
-        }
-
-    // An edition ends the title but not the search for the year, which may stand after it
-    // ("Alien Directors Cut 1979 1080p").
-    std::size_t edited = cut;
-
-    for (std::size_t at = 1; at + 1 < cut; ++at)
-        if (edition(tokens[at], tokens[at + 1])) {
-            edited = at;
-
-            break;
-        }
-
-    std::optional<std::size_t> year;
-
-    for (std::size_t at = cut; at-- > 1;)
-        if (yearly(tokens[at])) {
-            year = at;
-
-            break;
-        }
-
-    const std::size_t end = std::min(year ? *year : cut, edited);
-
-    std::string title;
-
-    for (std::size_t at = 0; at < end; ++at) {
-        if (!title.empty()) title += ' ';
-
-        title += tokens[at];
-    }
-
-    while (!title.empty() && (blank(title.back()) || title.back() == '-')) title.pop_back();
-
-    title = trimmed(title);
-
-    if (title.empty()) return std::nullopt;
-
-    Named made{std::move(title), {}};
-
-    if (year) {
-        std::string_view token = tokens[*year];
-
-        if (token.front() == '(') token = token.substr(1, 4);
-
-        made.years.from = number(token);
-    }
-
-    return made;
+    return !tag || tag->role == Role::edition;
 }
 
 // The season number of a directory name: "Season 02", the Polish "Sezon 2" (when the layout allows
@@ -506,43 +254,6 @@ std::optional<std::size_t> counted(std::string_view given, std::size_t on, std::
     return on;
 }
 
-}
-
-// The episode title from what follows the code. A scene-style name (no spaces, with dots or
-// underscores) gets spaces and loses its release tail ("Pilot.720p.HDTV" becomes "Pilot"); a tidy
-// name stays as it is, because "Into the Web" is a title, not a tail. A sequence of names
-// (`sequenced`) takes the title after its number the same way.
-std::string untailed(std::string_view given) {
-    std::string made = after(given);
-
-    if (made.find(' ') != std::string::npos) return made;
-
-    for (char& sign : made)
-        if (sign == '.' || sign == '_') sign = ' ';
-
-    std::string kept;
-
-    for (std::size_t at = 0; at < made.size();) {
-        while (at < made.size() && made[at] == ' ') ++at;
-
-        const std::size_t from = at;
-
-        while (at < made.size() && made[at] != ' ') ++at;
-
-        if (at == from) break;
-
-        const std::string_view token{made.data() + from, at - from};
-
-        if (tailing(token)) break;
-
-        if (!kept.empty()) kept += ' ';
-
-        kept += token;
-    }
-
-    while (!kept.empty() && (kept.back() == '-' || blank(kept.back()))) kept.pop_back();
-
-    return kept;
 }
 
 // Finds S02E05 or 2x05 anywhere in the stem. The title is what follows, without separators, and
@@ -779,7 +490,7 @@ bool parted(char sign) { return blank(sign) || sign == '.' || sign == '-' || sig
 // A part tag found at the end of a name: the part's number, the count of all parts when the tag
 // names it ("1 z 2"), where the tag starts (with the separators before it), and whether a word from
 // `pieces` stands in it.
-struct Tag {
+struct PartTag {
     int number = 0;
     std::optional<int> total;
     std::size_t from = 0;
@@ -834,7 +545,7 @@ std::optional<std::size_t> word_before(std::string_view given, std::size_t at) {
 // ranges of years are never read as parts. A word from `pieces` may stand before it ("cz. 1 z 2"); without
 // one, the count alone says it is a part. The text before the tag must end in a separator or be
 // empty.
-std::optional<Tag> counted_at(std::string_view given) {
+std::optional<PartTag> counted_at(std::string_view given) {
     std::size_t end = given.size();
 
     const char closing = end > 0 ? given[end - 1] : '\0';
@@ -903,7 +614,7 @@ std::optional<Tag> counted_at(std::string_view given) {
 
     while (from > 0 && parted(given[from - 1])) --from;
 
-    Tag made{*number, *total, from, false};
+    PartTag made{*number, *total, from, false};
 
     if (!bracketed)
         if (const std::optional<std::size_t> word = word_before(given, from)) {
@@ -920,8 +631,8 @@ std::optional<Tag> counted_at(std::string_view given) {
 // or digit, or nothing: Concept1 is not a part, but CD1.avi alone is (with an empty base, the file
 // speaks only by its part number). A Roman numeral needs the word, so "Rocky II" stays a title. A
 // part number zero never makes a sequence 1…n, so it needs no separate guard.
-std::optional<Tag> part_at(std::string_view given) {
-    if (const std::optional<Tag> found = counted_at(given)) return found;
+std::optional<PartTag> part_at(std::string_view given) {
+    if (const std::optional<PartTag> found = counted_at(given)) return found;
 
     std::size_t end = given.size();
     std::size_t at = end;
@@ -959,7 +670,7 @@ std::optional<Tag> part_at(std::string_view given) {
 
     if (!from) return std::nullopt;
 
-    return Tag{number, std::nullopt, *from, true};
+    return PartTag{number, std::nullopt, *from, true};
 }
 
 // The label from what follows the base. It must start with a separator: a dash, a dot, an
@@ -1018,7 +729,7 @@ Sliced sliced(std::string_view stem, std::string_view folder) {
 
     made.whole = rest;
 
-    if (const std::optional<Tag> found = part_at(rest)) {
+    if (const std::optional<PartTag> found = part_at(rest)) {
         made.part = found->number;
         made.parts = found->total;
         made.piece = after(std::string_view{rest}.substr(found->from));
@@ -1136,8 +847,8 @@ std::string named(const Identity& one, const Library& on, std::string_view exten
 // Dots between the word and its number, and underscores, become spaces; a dot after an
 // abbreviation ("cz. 2") stays.
 std::optional<Parting> parting(std::string_view folder) {
-    const std::string bare = stripped(folder);
-    const std::optional<Tag> found = part_at(bare);
+    const std::string bare = unbracketed(folder);
+    const std::optional<PartTag> found = part_at(bare);
 
     if (!found || !found->worded || found->total) return std::nullopt;
 
@@ -1178,10 +889,10 @@ std::optional<Parting> parting(std::string_view folder) {
         return Parting{base, part};
     }
 
-    const std::optional<Named> scene = scened(base);
+    const Named release = reading(base);
 
-    if (!scene || !scene->years.from || base.size() < 4 || !digits(std::string_view{base}.substr(base.size() - 4), 4, 4) ||
-        number(std::string_view{base}.substr(base.size() - 4)) != *scene->years.from)
+    if (!release.years.from || base.size() < 4 || !digits(std::string_view{base}.substr(base.size() - 4), 4, 4) ||
+        number(std::string_view{base}.substr(base.size() - 4)) != *release.years.from)
         return std::nullopt;
 
     return Parting{base, part};
@@ -1191,7 +902,7 @@ std::optional<Parting> parting(std::string_view folder) {
 // from the first character to the last. "Heat CD1" is not a disc (it is a name with a note), and
 // neither is a bare 1, nor a bare "1 z 2", which without the word are just numbers.
 std::optional<int> disc_of(std::string_view name) {
-    const std::optional<Tag> found = part_at(name);
+    const std::optional<PartTag> found = part_at(name);
 
     if (!found || found->from != 0 || !found->worded) return std::nullopt;
 

@@ -19,6 +19,7 @@
 #include "names.hpp"
 #include "probes.hpp"
 #include "text.hpp"
+#include "titles.hpp"
 #include "unicode.hpp"
 #include "unwanted.hpp"
 
@@ -163,9 +164,9 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 19> terminol
     return all.empty() ? nullptr : all.front();
 }
 
-// A tag of a sound file by any of its spellings (ID3, Vorbis, MP4), as text; empty when it is not
-// there.
-[[nodiscard]] std::string tag_of(const Look& one, std::span<const std::string_view> keys) {
+// A field of a sound file's tags by any of its spellings (ID3, Vorbis, MP4), as text; empty when it
+// is not there.
+[[nodiscard]] std::string field_of(const Look& one, std::span<const std::string_view> keys) {
     if (!one.told) return {};
 
     for (const meta::Field& field : one.told->fields)
@@ -205,8 +206,8 @@ constexpr std::array<std::string_view, 4> artists{"TPE1", "ARTIST", "\xC2\xA9" "
     return made + " ";
 }
 
-// The resolution a name gives (1080p, 2160p, 4K), otherwise its first release tag (BluRay,
-// WEB-DL, x264…), or nothing.
+// The resolution a name gives (1080p, 2160p, 4K), otherwise its first release tag that never
+// stands in a title (BluRay, WEB-DL, x264…), or nothing: "Web" in "The Web (2013)" is no label.
 [[nodiscard]] std::optional<std::string> tag_in(const std::filesystem::path& name) {
     std::string stem = talcite::fs::to_string(name.stem());
 
@@ -216,10 +217,10 @@ constexpr std::array<std::string_view, 4> artists{"TPE1", "ARTIST", "\xC2\xA9" "
     const std::vector<std::string> tokens = split(stem, ' ');
 
     for (const std::string& token : tokens)
-        if (!token.empty() && resolution(token)) return token;
+        if (const std::optional<Tag> tag = tag_of(token); tag && tag->role == Role::resolution) return token;
 
     for (const std::string& token : tokens)
-        if (!token.empty() && tagged(token)) return token.substr(0, token.find('-'));
+        if (const std::optional<Tag> tag = tag_of(token); tag && !tag->weak) return token.substr(0, token.find('-'));
 
     return std::nullopt;
 }
@@ -619,10 +620,10 @@ std::vector<std::string> beside_of(const std::filesystem::path& file, std::span<
 }
 
 // The title of a sound file from its tags, or empty.
-std::string title_of(const Look& one) { return tag_of(one, titles); }
+std::string title_of(const Look& one) { return field_of(one, titles); }
 
 // The artist of a sound file from its tags, or empty.
-std::string artist_of(const Look& one) { return tag_of(one, artists); }
+std::string artist_of(const Look& one) { return field_of(one, artists); }
 
 // Whether two files hold the same bytes, as far as a clash or a plan can afford to read. The sizes
 // come first, and different sizes settle it. A file up to `whole` is compared in full; a larger

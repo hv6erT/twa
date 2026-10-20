@@ -12,6 +12,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 #include "names.hpp"
+#include "titles.hpp"
 #include "unicode.hpp"
 
 // A sequence of names: the videos of one folder read together, not one by one. A name alone does
@@ -220,14 +221,8 @@ std::string title_of(std::string_view rest) {
     return made;
 }
 
-// The year a name carries, in the tidy form or the scene one, or nothing.
-std::optional<int> year_of(std::string_view name) {
-    if (const Named tidy = titled(name); tidy.years.from) return tidy.years.from;
-
-    if (const std::optional<Named> scene = scened(name)) return scene->years.from;
-
-    return std::nullopt;
-}
+// The year a name carries, by its likeliest reading (`reading`), or nothing.
+std::optional<int> year_of(std::string_view name) { return reading(name).years.from; }
 
 // Whether the numbers of each season are close enough to be one run: the span of a season at most
 // twice as long as the count of its episodes.

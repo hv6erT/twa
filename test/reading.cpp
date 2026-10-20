@@ -1,0 +1,221 @@
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "titles.hpp"
+
+#include "proving.hpp"
+
+// The title and the year of a work's name (`readings`): the tidy form, release names with their
+// tags, the shell around them, and the readings a choice leaves for the sources to decide; the
+// tags by their words and shapes (`tag_of`), and the title of an episode after its code
+// (`untailed`).
+
+using namespace twa::shelf;
+
+namespace {
+
+// The readings of a name, each as "title|year", with nothing after the bar for no year.
+std::vector<std::string> spelled_out(std::string_view name) {
+    std::vector<std::string> made;
+
+    for (const Named& one : readings(name)) made.push_back(one.title + "|" + (one.years.from ? std::to_string(*one.years.from) : ""));
+
+    return made;
+}
+
+// The readings of a name in one line, separated by " ; ", so that a failure shows them all.
+std::string read(std::string_view name) {
+    std::string made;
+
+    for (const std::string& one : spelled_out(name)) made += (made.empty() ? "" : " ; ") + one;
+
+    return made;
+}
+
+// The likeliest reading of a name, as "title|year".
+std::string likeliest(std::string_view name) {
+    const std::vector<std::string> all = spelled_out(name);
+
+    return all.empty() ? std::string{} : all.front();
+}
+
+// Whether a reading after the likeliest one is `wanted`.
+bool offered(std::string_view name, const std::string& wanted) {
+    const std::vector<std::string> all = spelled_out(name);
+
+    for (std::size_t at = 1; at < all.size(); ++at)
+        if (all[at] == wanted) return true;
+
+    return false;
+}
+
+}
+
+// A tidy name has the one reading its writer meant, with a range of years for a series; a
+// catalogue's article behind a comma goes back in front, and an "aka" gives both titles.
+TRIAL("Titles: a tidy name has the reading its writer meant") {
+    same(read("Heat (1995)"), std::string{"Heat|1995"});
+    same(readings("Show (2001-2004)").front().years, (Years{2001, 2004}));
+    same(read("Matrix, The (1999)"), std::string{"The Matrix|1999"});
+    same(read("Ringu aka The Ring (1998)"), std::string{"Ringu|1998 ; The Ring|1998"});
+    same(read("Amelie, Le Fabuleux Destin (2001)"), std::string{"Amelie, Le Fabuleux Destin|2001"});
+    same(read("Kimi no Na wa (2016) [BD 1080p HEVC FLAC]"), std::string{"Kimi no Na wa|2016"});
+    ought(readings("").empty());
+    ought(readings("[GRP]").empty());
+}
+
+// The names of releases: the year is the last one before the first strong tag, never the first
+// word, and the title is what precedes it, also in other scripts and with dots for spaces.
+TRIAL("Titles: a release name gives its title and year") {
+    same(likeliest("The.Matrix.1999.1080p.BluRay.x264-SPARKS"), std::string{"The Matrix|1999"});
+    same(likeliest("Heat_1995_DVDRip"), std::string{"Heat|1995"});
+    same(likeliest("Dyrygent. 1979. Film-edited"), std::string{"Dyrygent|1979"});
+    same(likeliest("1917.2019.1080p.WEB-DL"), std::string{"1917|2019"});
+    same(likeliest("2001.A.Space.Odyssey.1968.1080p"), std::string{"2001 A Space Odyssey|1968"});
+    same(likeliest("Blade.Runner.2049.2017.2160p.UHD"), std::string{"Blade Runner 2049|2017"});
+    same(likeliest("Mr. Smith Goes to Washington 1939"), std::string{"Mr. Smith Goes to Washington|1939"});
+    same(likeliest("Rejs 1970 polski film"), std::string{"Rejs|1970"});
+    same(likeliest("Сталкер.1979.BDRip.720p"), std::string{"Сталкер|1979"});
+    same(likeliest("Inception.2010.1080p.BluRay.DTS-HD.MA.5.1.x264-GRP"), std::string{"Inception|2010"});
+    same(likeliest("Heat 1995 1080p.BluRay.x264"), std::string{"Heat|1995"});
+    same(likeliest("1917"), std::string{"1917|"});
+}
+
+// A weak tag before the year is a word of the title; an edition right before the year ends the
+// title, and the title with it is the next reading.
+TRIAL("Titles: a weak tag before the year is a word of the title, an edition is not") {
+    same(likeliest("The.Web.2013.1080p"), std::string{"The Web|2013"});
+    same(likeliest("The.Extended.Family.2018.720p"), std::string{"The Extended Family|2018"});
+    same(likeliest("The.Proper.Way.2010.DVDRip"), std::string{"The Proper Way|2010"});
+    same(likeliest("Mr.Web.Dl.2015"), std::string{"Mr Web Dl|2015"});
+    same(likeliest("Step.Up.3D.2010.720p"), std::string{"Step Up 3D|2010"});
+    same(likeliest("Ghost.in.the.Shell.2.0.2008.1080p"), std::string{"Ghost in the Shell 2.0|2008"});
+    same(likeliest("Lektor 2008"), std::string{"Lektor|2008"});
+    same(likeliest("Uncut.Gems.2019.1080p"), std::string{"Uncut Gems|2019"});
+
+    same(likeliest("Heat.Extended.1995.1080p"), std::string{"Heat|1995"});
+    ought(offered("Heat.Extended.1995.1080p", "Heat Extended|1995"));
+    same(likeliest("Alien Directors Cut 1979 720p"), std::string{"Alien|1979"});
+    same(likeliest("Die.Hard.1988.REMASTERED.Open.Matte.1080p"), std::string{"Die Hard|1988"});
+}
+
+// Without a year the tail starts at the first strong tag, or earlier at a tag that only tags
+// follow; a weak tag among words stays in the title, and the title up to the strong tag is the next
+// reading.
+TRIAL("Titles: without a year the tail starts where only tags follow") {
+    same(likeliest("Heat.AMZN.WEB-DL.DDP5.1.H.264-NTb"), std::string{"Heat|"});
+    same(likeliest("Heat.IMAX.2160p"), std::string{"Heat|"});
+    same(likeliest("Heat.H.264.AAC2.0"), std::string{"Heat|"});
+    same(likeliest("Heat.HDTS.XViD"), std::string{"Heat|"});
+    same(likeliest("Heat.CAM"), std::string{"Heat|"});
+    same(likeliest("Heat.NAPISY.PL.720p"), std::string{"Heat|"});
+    same(likeliest("Heat Lektor PL"), std::string{"Heat|"});
+    same(likeliest("Heat.3D.HSBS.1080p"), std::string{"Heat|"});
+    same(likeliest("Heat.DoVi.HDR10+.2160p"), std::string{"Heat|"});
+    same(likeliest("Heat.READNFO.DVDRip"), std::string{"Heat|"});
+    same(likeliest("Heat.Open.Matte.1080p"), std::string{"Heat|"});
+    same(likeliest("Seksmisja.PL"), std::string{"Seksmisja|"});
+    same(likeliest("The.Extended.Family.1080p"), std::string{"The Extended Family|"});
+
+    same(likeliest("Ghost in the Shell 2.0"), std::string{"Ghost in the Shell|"});
+    ought(offered("Ghost in the Shell 2.0", "Ghost in the Shell 2.0|"));
+    same(likeliest("Alien Directors Cut"), std::string{"Alien|"});
+    ought(offered("Alien Directors Cut", "Alien Directors Cut|"));
+}
+
+// Brackets hold marks, groups and tags, and the lenticular ones of Chinese releases too; a group in
+// parentheses that starts with a tag is a part of the tail; a year set apart goes before a bare
+// one.
+TRIAL("Titles: brackets and parentheses around tags are left out") {
+    same(likeliest("[SubsPlease] Suzume no Tojimari (1080p) [ABCD1234]"), std::string{"Suzume no Tojimari|"});
+    same(likeliest("Inception (2010) (1080p BluRay x265 10bit AAC 5.1 Tigole)"), std::string{"Inception|2010"});
+    same(likeliest("[YTS.MX] Inception (2010) [1080p] [BluRay] [5.1]"), std::string{"Inception|2010"});
+    same(likeliest("Heat (1080p BluRay)"), std::string{"Heat|"});
+    same(likeliest("Heat (1995) (Remastered)"), std::string{"Heat|1995"});
+    same(likeliest("Blade Runner (1982) (The Final Cut)"), std::string{"Blade Runner|1982"});
+    same(likeliest("Kiler [1997] [DVDRip] [Lektor PL]"), std::string{"Kiler|1997"});
+    same(likeliest("\xE3\x80\x90\xE9\xAB\x98\xE6\xB8\x85\xE3\x80\x91\xE9\x9C\xB8\xE7\x8E\x8B\xE5\x88\xAB\xE5\xA7\xAC.1993.1080p"),
+         std::string{"\xE9\x9C\xB8\xE7\x8E\x8B\xE5\x88\xAB\xE5\xA7\xAC|1993"});
+    same(likeliest("Heat (1995) - 2009 Remaster"), std::string{"Heat|1995"});
+    same(likeliest("Psy (1992) [Lektor PL] [1080p]"), std::string{"Psy|1992"});
+}
+
+// The address of a site, before the title or in parentheses after it, is no part of the title; a
+// Polish title with the language after a dot is not a site.
+TRIAL("Titles: the addresses of sites are left out") {
+    same(likeliest("www.TamilBlasters.xyz - Heat (1995)"), std::string{"Heat|1995"});
+    same(likeliest("www.Torrenting.com - The Matrix 1999 1080p"), std::string{"The Matrix|1999"});
+    same(likeliest("www.Torrent9.com.Heat.1995.1080p"), std::string{"Heat|1995"});
+    same(likeliest("Heat.1995.1080p-[rarbg.to]"), std::string{"Heat|1995"});
+    same(likeliest("Heat 1995 (www.filmy.pl)"), std::string{"Heat|1995"});
+    same(likeliest("Heat 1995 4.37GB"), std::string{"Heat|1995"});
+    same(likeliest("Kiler.1997.PL.DVDRip"), std::string{"Kiler|1997"});
+}
+
+// A year in front of the title counts when parentheses or a dash set it apart; the year of a date
+// counts as the year.
+TRIAL("Titles: a year in front of the title, and the year of a date") {
+    same(likeliest("1999 - The Matrix"), std::string{"The Matrix|1999"});
+    ought(offered("1999 - The Matrix", "1999 - The Matrix|"));
+    same(read("(1999) The Matrix"), std::string{"The Matrix|1999"});
+    same(likeliest("The Matrix (1999.1080p)"), std::string{"The Matrix|1999"});
+    same(likeliest("The Matrix 1999-03-31"), std::string{"The Matrix|1999"});
+    same(likeliest("The.Matrix.1999.03.31.720p"), std::string{"The Matrix|1999"});
+}
+
+// A bare year at the end of the title may be its last word: the title with it, without a year, is
+// the next reading; so is the first of several years. A year that words follow is only a year.
+TRIAL("Titles: a number at the end of the title is another reading") {
+    same(read("Blade.Runner.2049.1080p.BluRay"), std::string{"Blade Runner|2049 ; Blade Runner 2049|"});
+    same(read("Death Race 2000"), std::string{"Death Race|2000 ; Death Race 2000|"});
+    ought(offered("Wonder.Woman.1984.2160p.WEB", "Wonder Woman 1984|"));
+    ought(offered("Class.of.1984.DVDRip", "Class of 1984|"));
+    ought(offered("Blade.Runner.1982.Final.Cut.2007.1080p", "Blade Runner|1982"));
+    same(read("Rejs 1970 polski film"), std::string{"Rejs|1970"});
+    same(read("Heat (1995) PL"), std::string{"Heat|1995"});
+}
+
+// Tags by their words and by their shapes, with a release group after a dash; the weak ones are
+// words of titles too, and an ordinary word is no tag.
+TRIAL("Titles: tags by their words and shapes") {
+    const auto role = [](std::string_view token) { return tag_of(token) ? std::optional<Role>{tag_of(token)->role} : std::nullopt; };
+    const auto weak = [](std::string_view token) { return tag_of(token) && tag_of(token)->weak; };
+
+    same(role("1080p"), std::optional<Role>{Role::resolution});
+    same(role("2160P"), std::optional<Role>{Role::resolution});
+    same(role("4K"), std::optional<Role>{Role::resolution});
+    same(role("x264-GRP"), std::optional<Role>{Role::codec});
+    same(role("H.265"), std::optional<Role>{Role::codec});
+    same(role("DDP5.1"), std::optional<Role>{Role::sound});
+    same(role("DD+7.1"), std::optional<Role>{Role::sound});
+    same(role("AAC2.0"), std::optional<Role>{Role::sound});
+    same(role("WEB-DL"), std::optional<Role>{Role::source});
+    same(role("WEB-DL-GRP"), std::optional<Role>{Role::source});
+    same(role("AMZN"), std::optional<Role>{Role::service});
+    same(role("PLSUBBED"), std::optional<Role>{Role::language});
+    same(role("Film-edited"), std::optional<Role>{Role::edition});
+    same(role("10-bit"), std::optional<Role>{Role::picture});
+    same(role("4.37GB"), std::optional<Role>{Role::size});
+
+    ought(weak("Web"));
+    ought(weak("Extended"));
+    ought(weak("PL"));
+    ought(weak("5.1"));
+    ought(!weak("BluRay"));
+    ought(!tag_of("Heat").has_value());
+    ought(!tag_of("Cut").has_value());
+    ought(!tag_of("2049").has_value());
+}
+
+// The title of an episode after its code loses the release tail by the same rules, in a name with
+// dots for spaces; a tidy one stays whole.
+TRIAL("Titles: the title of an episode loses its release tail") {
+    same(untailed(".Pilot.720p.HDTV.x264-GRP"), std::string{"Pilot"});
+    same(untailed(".The.Bridge.DDP5.1.H.264-NTb"), std::string{"The Bridge"});
+    same(untailed(".PROPER.720p.HDTV"), std::string{});
+    same(untailed(".720p.HDTV"), std::string{});
+    same(untailed(" - Into the Web"), std::string{"Into the Web"});
+}
