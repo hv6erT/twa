@@ -28,7 +28,7 @@ namespace twa::shelf {
 
 enum class Standing : std::uint8_t { tidy, certain, doubtful, unknown, clashing };
 
-enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike, altered, expired, season_guessed };
+enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike, altered, expired, season_guessed, strays };
 
 enum class Rivalry : std::uint8_t { version, replace };
 
@@ -44,6 +44,7 @@ struct Part {
     std::vector<Card> described{};
     std::optional<int> counted{};
     bool guessed = false;
+    std::optional<int> piece{};
 
     friend bool operator==(const Part&, const Part&) = default;
 };

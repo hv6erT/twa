@@ -218,4 +218,15 @@ TRIAL("Titles: the title of an episode loses its release tail") {
     same(untailed(".PROPER.720p.HDTV"), std::string{});
     same(untailed(".720p.HDTV"), std::string{});
     same(untailed(" - Into the Web"), std::string{"Into the Web"});
+    same(untailed(" - Dama w woalce [720p]"), std::string{"Dama w woalce"});
+    same(untailed(" - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD]"), std::string{"Samotny Dom"});
+}
+
+// A folder may describe the work in parentheses after its title: a range of years with words after
+// it, or another title before the year, which is the next reading.
+TRIAL("Titles: a description in parentheses after the title") {
+    same(read("Poirot (1989-2013, serial)"), std::string{"Poirot|1989"});
+    same(likeliest("Zadzwo\xC5\x84 do Saula (Better Call Saul, 2015, serial)"), std::string{"Zadzwo\xC5\x84 do Saula|2015"});
+    ought(offered("Zadzwo\xC5\x84 do Saula (Better Call Saul, 2015, serial)", "Better Call Saul|2015"));
+    same(read("Dark (2017-2020)"), std::string{"Dark|2017"});
 }

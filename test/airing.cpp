@@ -1665,3 +1665,82 @@ TRIAL("Series: the title key ignores Unicode case") {
     same(made.placements.size(), std::size_t{1});
     same(made.placements.front().parts.size(), std::size_t{2});
 }
+
+// A series dropped in as people keep it: the folder describes the series in parentheses, the
+// seasons carry their year, one episode lies in two files (S02E01a, S02E01b) and the titles carry
+// tags in brackets. It is one series with all its seasons; the two files of one episode keep their
+// order as its parts. A season folder brings its other files, and a video in a folder that is no
+// season stays outside, which the plan tells.
+TRIAL("Series: a dropped series with seasons named with a year and an episode in two files") {
+    const Ground ground{"twa-seriale-poirot"};
+
+    const stdfs::path home = ground.down / "Poirot (1989-2013, serial)";
+
+    put(home, "Sezon 1 (1989)/S01E01 - Przygoda kucharki [HD].mp4");
+    put(home, "Sezon 2 (1990)/S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD].mp4");
+    put(home, "Sezon 2 (1990)/S02E01b - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 II, HD].mp4");
+    put(home, "Sezon 2 (1990)/S02E02 - Dama w woalce [720p].mp4");
+    put(home, "Sezon 2 (1990)/Wywiad.mp4");
+    put(home, "Dokumenty/Suchet.mp4");
+
+    const Plan made = approving(dropped(ground.quiet(), {home}, ground.root, false, coded()).get());
+
+    same(made.placements.size(), std::size_t{1});
+
+    const Placement& one = made.placements.front();
+
+    ought(one.recognition && one.recognition->identity.kind == Kind::series);
+    same(one.recognition->identity.title, std::string{"Poirot"});
+    same(one.recognition->identity.years.from, std::optional<int>{1989});
+    same(one.parts.size(), std::size_t{4});
+    ought(one.doubts == std::vector<Doubt>{Doubt::strays});
+    same(told(one.steps, ground.down),
+         std::string{"made Poirot (1989) | made Poirot (1989)/Season 01 | made Poirot (1989)/Season 02"
+                     " | @/Poirot (1989-2013, serial)/Sezon 1 (1989)/S01E01 - Przygoda kucharki [HD].mp4"
+                     " => Poirot (1989)/Season 01/Poirot S01E01 - Przygoda kucharki.mp4"
+                     " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD].mp4"
+                     " => Poirot (1989)/Season 02/Poirot S02E01 - Samotny Dom - part1.mp4"
+                     " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01b - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 II, HD].mp4"
+                     " => Poirot (1989)/Season 02/Poirot S02E01 - Samotny Dom - part2.mp4"
+                     " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E02 - Dama w woalce [720p].mp4"
+                     " => Poirot (1989)/Season 02/Poirot S02E02 - Dama w woalce.mp4"
+                     " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/Wywiad.mp4 => Poirot (1989)/Season 02/Wywiad.mp4"});
+}
+
+// The season left behind, dropped in again, goes to the series already on the shelf once the
+// source names it, though the dropped folder calls it otherwise.
+TRIAL("Series: a season left behind joins the series on the shelf") {
+    const Ground ground{"twa-seriale-poirot-reszta"};
+
+    put(ground.root, "Agatha Christie's Poirot (1989-2013)/Season 01/Agatha Christie's Poirot S01E01 - Kucharka.mp4");
+
+    const stdfs::path home = ground.down / "Poirot (1989-2013, serial)";
+
+    put(home, "Sezon 2 (1990)/S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD].mp4");
+    put(home, "Sezon 2 (1990)/S02E01b - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 II, HD].mp4");
+    put(home, "Sezon 2 (1990)/S02E02 - Dama w woalce [720p].mp4");
+
+    Plan made = dropped(ground.quiet(), {home}, ground.root, false, coded()).get();
+
+    same(made.placements.size(), std::size_t{1});
+    same(made.placements.front().parts.size(), std::size_t{3});
+
+    Candidate poirot = show_candidate("790", "Agatha Christie's Poirot", 1989);
+
+    poirot.card.identity.years.to = 2013;
+
+    made.placements.front().candidates = {Ranked{poirot, 1.0}};
+
+    const Placement one = chosen(std::move(made), 0, 0).get().placements.front();
+
+    same(slashed(one.to), std::string{"Agatha Christie's Poirot (1989-2013)"});
+    ought(one.doubts.empty());
+    same(told(one.steps, ground.down),
+         std::string{"made Agatha Christie's Poirot (1989-2013)/Season 02"
+                     " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD].mp4"
+                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E01 - Samotny Dom - part1.mp4"
+                     " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01b - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 II, HD].mp4"
+                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E01 - Samotny Dom - part2.mp4"
+                     " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E02 - Dama w woalce [720p].mp4"
+                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E02 - Dama w woalce.mp4"});
+}

@@ -1936,11 +1936,16 @@ Placement redrawn(const Library& on, Placement given) {
     // A series has the steps of its episodes, in the library and from outside it, and following a
     // candidate, at the end, the NFO steps of the series, seasons and episodes, like a film.
     // Episodes numbered across the series take their seasons from the candidate's counts first
-    // (`renumbered`).
+    // (`renumbered`). A series from outside that leaves videos behind has that doubt
+    // (`Doubt::strays`).
     if (identity->kind == Kind::series) {
         renumbered(given, candidate ? given.candidates[*given.chosen].candidate.seasons : std::map<int, int>{});
 
         Laid laid = remembered(on, given, *identity);
+
+        std::erase(given.doubts, Doubt::strays);
+
+        if (!laid.strays.empty()) given.doubts.push_back(Doubt::strays);
 
         if (noting)
             for (Wrote& one : described(on, given, *identity, laid)) laid.steps.push_back(std::move(one));

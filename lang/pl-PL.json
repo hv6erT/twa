@@ -1608,7 +1608,8 @@
       "yearless": " · w nazwie nie ma roku",
       "expired": " · usunięte z kosza po okresie przechowywania",
       "altered": " · plik zmieniony od tamtej pory",
-      "season": " · sezon zgadnięty, w nazwach nie ma kodu S01E05"
+      "season": " · sezon zgadnięty, w nazwach nie ma kodu S01E05",
+      "strays": " · filmy w środku, które nie są odcinkami, zostają na miejscu"
     },
     "decide": "Do decyzji: {} z {}",
     "confidence": {

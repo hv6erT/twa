@@ -1608,7 +1608,8 @@
       "yearless": " · pas d’année dans le nom",
       "expired": " · supprimé de la corbeille après la durée de conservation",
       "altered": " · fichier modifié depuis",
-      "season": " · saison devinée, pas de code S01E05 dans les noms"
+      "season": " · saison devinée, pas de code S01E05 dans les noms",
+      "strays": " · les vidéos à l'intérieur qui ne sont pas des épisodes restent en place"
     },
     "decide": "À décider : {} sur {}",
     "confidence": {

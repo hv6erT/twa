@@ -1589,7 +1589,8 @@
       "yearless": " · no year in the name",
       "expired": " · removed from the trash after the trash period",
       "altered": " · file changed since then",
-      "season": " · season guessed, no S01E05 code in the names"
+      "season": " · season guessed, no S01E05 code in the names",
+      "strays": " · videos inside that are not episodes stay where they are"
     },
     "decide": "To decide: {} of {}",
     "confidence": {

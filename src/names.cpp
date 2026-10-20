@@ -245,11 +245,26 @@ std::string_view unspaced(std::string_view given) {
 
 // The season number of a directory name, in any of the languages of twa (`season_words`) and with
 // the word before the number or after it: "Season 02", "Sezon 2", "Staffel.3", "2. Sezon",
-// "1 сезон", the Chinese "第2季", and "Specials" as zero. The layout does not matter: it says how
-// twa names a season ("Season 02"), not which names it understands, and a season it did not
-// understand it could not rename to the layout's form.
+// "1 сезон", the Chinese "第2季", and "Specials" as zero. A note in parentheses or brackets at the
+// end does not count: "Sezon 2 (1990)" and "Season 1 [1080p]" are seasons too. The layout does not
+// matter: it says how twa names a season ("Season 02"), not which names it understands, and a
+// season it did not understand it could not rename to the layout's form.
 std::optional<int> seasoned(std::string_view given) {
-    const std::string low = unicode::caseless(trimmed(given));
+    const std::string whole = trimmed(given);
+
+    std::string_view bare = whole;
+
+    while (!bare.empty() && (bare.back() == ')' || bare.back() == ']')) {
+        const std::size_t open = bare.rfind(bare.back() == ')' ? '(' : '[');
+
+        if (open == std::string_view::npos || open == 0) break;
+
+        bare = bare.substr(0, open);
+
+        while (!bare.empty() && blank(bare.back())) bare.remove_suffix(1);
+    }
+
+    const std::string low = unicode::caseless(bare);
 
     if (low == "specials") return 0;
 
@@ -299,7 +314,8 @@ std::optional<std::size_t> counted(std::string_view given, std::size_t on, std::
 // Finds S02E05 or 2x05 anywhere in the stem. The title is what follows, without separators, and
 // what precedes stays in `before`, where a scene-style name carries the series. A file with several
 // episodes has more after the code: S01E01E02, S01E01-E02, S01E01-02; the last of them is
-// `through`.
+// `through`. A letter from a to d right after the number names a part of one episode in several
+// files: S02E01a and S02E01b are its first and second (`Episodic::part`).
 std::optional<Episodic> episodic(std::string_view stem) {
     for (std::size_t at = 0; at < stem.size(); ++at) {
         if (at > 0 && lettered(stem[at - 1])) continue;
@@ -347,6 +363,15 @@ std::optional<Episodic> episodic(std::string_view stem) {
 
             made.through = one;
             on = *end;
+        }
+
+        if (!made.through && on < stem.size()) {
+            const char letter = static_cast<char>(std::tolower(static_cast<unsigned char>(stem[on])));
+
+            if (letter >= 'a' && letter <= 'd' && (on + 1 == stem.size() || !lettered(stem[on + 1]))) {
+                made.part = letter - 'a' + 1;
+                ++on;
+            }
         }
 
         if (on < stem.size() && lettered(stem[on])) continue;

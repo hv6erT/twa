@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -588,11 +589,37 @@ TRIAL("Shelf: season names in every language of twa") {
              {"\xEC\x8B\x9C\xEC\xA6\x8C 4", 4},
              {"\xE7\xAC\xAC" "5" "\xE5\xAD\xA3", 5},
              {"Specials", 0},
+             {"Sezon 2 (1990)", 2},
+             {"Season 1 [1080p]", 1},
          })
         same(seasoned(name), std::optional<int>{number});
 
-    for (const std::string name : {"Seasoned", "Sezony", "Season", "Season 2008 extras", "Staffel"})
+    for (const std::string name : {"Seasoned", "Sezony", "Season", "Season 2008 extras", "Staffel", "Season (2008)"})
         ought(!seasoned(name).has_value());
+}
+
+// A letter from a to d right after the episode number names a part of one episode in several
+// files; a letter that begins a word is no part, and a file of several episodes has none.
+TRIAL("Shelf: an episode in several files has its parts by letters") {
+    const auto part = [](std::string_view stem) {
+        const std::optional<Episodic> made = episodic(stem);
+
+        return made ? made->part : std::optional<int>{-1};
+    };
+
+    same(part("S02E01a - Samotny Dom"), std::optional<int>{1});
+    same(part("S02E01B - Samotny Dom"), std::optional<int>{2});
+    same(part("Show.2x05d"), std::optional<int>{4});
+    same(part("S02E01 - Samotny Dom"), std::optional<int>{});
+    same(part("S02E01E02"), std::optional<int>{});
+    same(part("S02E01ab"), std::optional<int>{-1});
+    same(part("S02E01e"), std::optional<int>{-1});
+
+    const std::optional<Episodic> first = episodic("S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD]");
+
+    ought(first.has_value());
+    same(first ? first->number : 0, 1);
+    same(first ? first->title : std::string{}, std::string{"Samotny Dom"});
 }
 
 // A folder inside a series whose videos are all episodes of one season by their codes is that

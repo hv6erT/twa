@@ -31,6 +31,7 @@ struct Laid {
     std::filesystem::path to;
     std::vector<Step> steps;
     std::vector<Clash> clashes;
+    std::vector<std::filesystem::path> strays{};
 };
 
 void renumbered(Placement& one, const std::map<int, int>& seasons);

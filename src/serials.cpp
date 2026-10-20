@@ -71,6 +71,56 @@ Identity reparented(const Identity& episode, const Identity& show) {
     return made;
 }
 
+// The videos a series folder from outside the library leaves behind: those in it and in its
+// folders at any depth that neither are its episodes (`parts`, whose clashes are told on their own)
+// nor go along (`brought`). A sample is the litter of a release and stays unmentioned. A season
+// folder that is no season by its name nor by its episodes would otherwise stay outside without a
+// word, as would bonus material and a film in a series folder.
+std::vector<stdfs::path> strays_in(const stdfs::path& folder, const std::vector<Part>& parts, const std::vector<Brought>& brought) {
+    std::set<stdfs::path> going;
+
+    for (const Part& one : parts) going.insert(one.from);
+    for (const Brought& one : brought) going.insert(one.origin);
+
+    std::vector<stdfs::path> made;
+    std::vector<stdfs::path> pending{folder};
+
+    while (!pending.empty()) {
+        const stdfs::path at = std::move(pending.back());
+
+        pending.pop_back();
+
+        for (const Listed& one : listed(at).all) {
+            if (unseen(one.path)) continue;
+
+            if (one.folder) pending.push_back(one.path);
+            else if (one.file && film(one.path) && !going.contains(one.path) && bonus(one.path) != Bonus::sample)
+                made.push_back(one.path);
+        }
+    }
+
+    std::sort(made.begin(), made.end());
+
+    return made;
+}
+
+// The part of an episode in several files that a video holds, by its code (`Episodic::part`), or
+// nothing.
+std::optional<int> coded_part(const stdfs::path& video) {
+    const std::optional<Episodic> coded = episodic(text(video.stem()));
+
+    return coded ? coded->part : std::nullopt;
+}
+
+// The file name of an episode's video: the layout's name for the episode, and for an episode in
+// several files the part the video holds, as the parts of a film are named: "Show S02E01 - Title -
+// part1.mp4". Its NFO and companions take the same stem.
+std::string filed(const Identity& episode, const Library& on, const Part& part) {
+    const std::string piece = part.piece ? " - part" + std::to_string(*part.piece) : std::string{};
+
+    return named(episode, on, piece + text(part.from.extension()));
+}
+
 // Collects the episodes in a folder into the series thing: video files with a code in the name,
 // each under the season from its own code, and the others by their siblings' sequence
 // (`sequenced`), under the folder's season (`season`: a season folder, a pack), else the one the
@@ -92,6 +142,7 @@ void collected(const stdfs::path& folder, std::optional<int> season, Serial& int
 
         std::optional<int> placed_in;
         std::optional<int> counted;
+        std::optional<int> piece;
         bool guessed = false;
 
         if (const std::optional<Episodic> coded = episodic(text(video.stem()))) {
@@ -99,6 +150,7 @@ void collected(const stdfs::path& folder, std::optional<int> season, Serial& int
             episode.number = coded->number;
             episode.through = coded->through;
             placed_in = coded->season;
+            piece = coded->part;
         } else if (const auto found = sequence.find(video); found != sequence.end()) {
             episode.title = found->second.title;
             episode.number = found->second.number;
@@ -115,7 +167,7 @@ void collected(const stdfs::path& folder, std::optional<int> season, Serial& int
         episode.parent = std::make_shared<const Identity>(season_under(into.show, placed_in));
 
         if (valid(episode))
-            into.parts.push_back(Part{.from = video, .identity = std::move(episode), .counted = counted, .guessed = guessed});
+            into.parts.push_back(Part{.from = video, .identity = std::move(episode), .counted = counted, .guessed = guessed, .piece = piece});
     }
 }
 
@@ -170,8 +222,8 @@ std::vector<const Part*> ordered(const std::vector<Part>& parts) {
     for (const Part& one : parts) made.push_back(&one);
 
     std::sort(made.begin(), made.end(), [](const Part* left, const Part* right) {
-        return std::tuple{season_number(*left), left->identity.number, left->from} <
-               std::tuple{season_number(*right), right->identity.number, right->from};
+        return std::tuple{season_number(*left), left->identity.number, left->piece, left->from} <
+               std::tuple{season_number(*right), right->identity.number, right->piece, right->from};
     });
 
     return made;
@@ -382,7 +434,7 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
         const stdfs::path season = season_at(to, show, season_number(*part), on);
         const stdfs::path current = later(part->from, shifts);
         const stdfs::path target =
-            season / talcite::fs::from_string(named(episode, on, text(part->from.extension())));
+            season / talcite::fs::from_string(filed(episode, on, *part));
 
         if (current == target) continue;
 
@@ -487,7 +539,7 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
 // companions; a series folder also brings its own files (tvshow.nfo, posters) and the files of its
 // season folders. Folders missing from the library are created; those that exist take the new
 // files. An episode's occupied target is its clash, while another file already in place simply
-// stays.
+// stays. The videos that stay outside are told (`Laid::strays`).
 Laid fetched(const Library& on, const Placement& one, const Identity& show) {
     const stdfs::path root = on.root;
 
@@ -522,7 +574,7 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
         const Identity episode = reparented(part->identity, show);
         const stdfs::path season = season_at(made.to, show, season_number(*part), on);
         const stdfs::path target =
-            season / talcite::fs::from_string(named(episode, on, text(part->from.extension())));
+            season / talcite::fs::from_string(filed(episode, on, *part));
         const std::string stem = text(target.stem());
 
         const auto free = [&](const stdfs::path& at) { return !claimed.contains(at) && !stands(at); };
@@ -582,6 +634,8 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
     for (const Brought& each : files)
         for (stdfs::path up = each.at.parent_path(); !up.empty() && !stands(up); up = up.parent_path()) needed.insert(up);
+
+    if (stdfs::is_directory(one.from, why)) made.strays = strays_in(one.from, one.parts, files);
 
     for (const stdfs::path& each : needed) made.steps.push_back(Made{each});
 
@@ -666,7 +720,7 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on, const c
             return made;
         case Kind::episode:
             made.show = *found->parent->parent;
-            made.parts.push_back(Part{.from = path, .identity = *found});
+            made.parts.push_back(Part{.from = path, .identity = *found, .piece = coded_part(path)});
 
             return made;
         default:
@@ -938,7 +992,7 @@ std::vector<Caption> captions(const Library& on, const Placement& one, const Ide
         const Identity episode = reparented(part.identity, show);
 
         stdfs::path at = season_at(to, show, season_number(part), on) /
-                         talcite::fs::from_string(named(episode, on, text(part.from.extension())));
+                         talcite::fs::from_string(filed(episode, on, part));
 
         at.replace_extension(".nfo");
 

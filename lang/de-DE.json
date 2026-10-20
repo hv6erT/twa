@@ -1589,7 +1589,8 @@
       "yearless": " · im Namen fehlt das Jahr",
       "expired": " · nach der Aufbewahrungsdauer aus dem Papierkorb entfernt",
       "altered": " · Datei seitdem geändert",
-      "season": " · Staffel geraten, kein Code S01E05 in den Namen"
+      "season": " · Staffel geraten, kein Code S01E05 in den Namen",
+      "strays": " · Videos darin, die keine Folgen sind, bleiben, wo sie sind"
     },
     "decide": "Zu entscheiden: {} von {}",
     "confidence": {

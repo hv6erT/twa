@@ -1608,7 +1608,8 @@
       "yearless": " · nel nome manca l’anno",
       "expired": " · rimosso dal cestino dopo il periodo di conservazione",
       "altered": " · file modificato da allora",
-      "season": " · stagione supposta, nei nomi manca il codice S01E05"
+      "season": " · stagione supposta, nei nomi manca il codice S01E05",
+      "strays": " · i video all'interno che non sono episodi restano dove sono"
     },
     "decide": "Da decidere: {} di {}",
     "confidence": {

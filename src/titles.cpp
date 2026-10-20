@@ -415,22 +415,40 @@ std::optional<int> dated(std::string_view word) {
     return number(word.substr(0, 4));
 }
 
-// The token a word is, standing in the parentheses `group`.
+// The first year of a range of years written in a name: 1989-2013, or nothing.
+std::optional<int> spanned(std::string_view word) {
+    const std::size_t dash = word.find('-');
+
+    if (dash == std::string_view::npos || !yearlike(word.substr(0, dash)) || !yearlike(word.substr(dash + 1))) return std::nullopt;
+
+    return number(word.substr(0, dash));
+}
+
+// The token a word is, standing in the parentheses `group`. A comma or a semicolon after the word
+// only separates it from the next ("(Better Call Saul, 2015, serial)"), so the word is known
+// without it.
 Token token_of(std::string word, int group) {
     Token made;
 
     made.group = group;
 
+    std::string_view core = word;
+
+    while (core.size() > 1 && (core.back() == ',' || core.back() == ';')) core.remove_suffix(1);
+
     if (word == "-" || word == "\xE2\x80\x93" || word == "\xE2\x80\x94") {
         made.sense = Sense::dash;
-    } else if (yearlike(word)) {
+    } else if (yearlike(core)) {
         made.sense = Sense::year;
-        made.year = number(word);
-        made.plain = true;
-    } else if (const std::optional<int> year = dated(word)) {
+        made.year = number(core);
+        made.plain = core.size() == word.size();
+    } else if (const std::optional<int> year = dated(core)) {
         made.sense = Sense::year;
         made.year = *year;
-    } else if (const std::optional<Tag> tag = tag_of(word)) {
+    } else if (const std::optional<int> first = spanned(core)) {
+        made.sense = Sense::year;
+        made.year = *first;
+    } else if (const std::optional<Tag> tag = tag_of(core)) {
         made.sense = Sense::tag;
         made.tag = *tag;
     }
@@ -633,7 +651,8 @@ std::size_t edition_before(const std::vector<Token>& tokens, std::size_t from, s
 // The spans a release name may be read as, the likeliest first. The title starts at the first token
 // that is not a dash. The year is the last one before the first strong tag, never the first token:
 // "1917.2019" is the film "1917" from 2019; a year set apart in parentheses or brackets goes before
-// the bare ones, which may be the year of a remaster ("Heat (1995) - 2009 Remaster"). With no year
+// the bare ones, which may be the year of a remaster ("Heat (1995) - 2009 Remaster"); a year among
+// other words in a parenthesis ends the title where the parenthesis opens. With no year
 // there, a year in front of the title counts when parentheses or a dash set it apart ("(1999) The
 // Matrix", "1999 - The Matrix"). Other readings follow, from what was a choice: the title with the
 // edition or the weak tags that ended it, the first of several years, and a bare year read as the
@@ -666,6 +685,23 @@ std::vector<Span> spans(const std::vector<Token>& tokens) {
 
     if (last) {
         const Token& year = tokens[*last];
+
+        // A year among other words in a parenthesis describes the work there ("Zadzwoń do Saula
+        // (Better Call Saul, 2015, serial)"): the title ends where the parenthesis opens, and the
+        // words before the year in it are another title of the work.
+        if (year.group != 0) {
+            std::size_t opened = *last;
+
+            while (opened > from && tokens[opened - 1].group == year.group) --opened;
+
+            if (opened > from && opened < *last) {
+                made.push_back({from, opened, year.year});
+                made.push_back({opened, *last, year.year});
+
+                return made;
+            }
+        }
+
         const std::size_t end = edition_before(tokens, from, *last);
 
         made.push_back({from, end, year.year});
@@ -719,13 +755,28 @@ std::string spoken(const std::vector<Token>& tokens, std::size_t from, std::size
 constexpr auto articles = std::to_array<std::string_view>(
     {"the", "a", "an", "der", "die", "das", "le", "la", "les", "el", "los", "las", "il", "lo", "gli", "het"});
 
-// A title as a reading gives it: without the dashes, commas and blanks at its ends, and with an
-// article that a catalogue put behind a comma put back in front: "Matrix, The" is "The Matrix".
+// A title as a reading gives it: without the dashes, commas and blanks at its ends, nor a
+// parenthesis left open or closed by a cut ("(Better Call Saul,"), and with an article that a
+// catalogue put behind a comma put back in front: "Matrix, The" is "The Matrix".
 std::string tidied(std::string_view title) {
     const auto loose = [](char sign) { return blank(sign) || sign == '-' || sign == ',' || sign == ':'; };
 
-    while (!title.empty() && loose(title.front())) title.remove_prefix(1);
-    while (!title.empty() && loose(title.back())) title.remove_suffix(1);
+    for (bool cut = true; cut;) {
+        cut = false;
+
+        while (!title.empty() && loose(title.front())) title.remove_prefix(1);
+        while (!title.empty() && loose(title.back())) title.remove_suffix(1);
+
+        if (!title.empty() && title.front() == '(' && title.find(')') == std::string_view::npos) {
+            title.remove_prefix(1);
+            cut = true;
+        }
+
+        if (!title.empty() && title.back() == ')' && title.find('(') == std::string_view::npos) {
+            title.remove_suffix(1);
+            cut = true;
+        }
+    }
 
     const std::size_t comma = title.rfind(", ");
 
@@ -859,13 +910,14 @@ Named reading(std::string_view name) {
 
 // The episode title from what follows the code. A scene-style name (no spaces, with dots or
 // underscores) gets spaces and loses its release tail ("Pilot.720p.HDTV" becomes "Pilot"), as a
-// title without a year loses it (`tail_of`); a tidy name stays as it is, because "Into the Web" is
-// a title, not a tail. A sequence of names (`sequenced`) takes the title after its number the same
-// way.
+// title without a year loses it (`tail_of`); a tidy name keeps its words, because "Into the Web" is
+// a title, not a tail, and loses only its brackets with marks and tags (`unbracketed`): "Dama w
+// woalce [720p]" is "Dama w woalce". A sequence of names (`sequenced`) takes the title after its
+// number the same way.
 std::string untailed(std::string_view given) {
     std::string made = after(given);
 
-    if (made.find(' ') != std::string::npos) return made;
+    if (made.find(' ') != std::string::npos) return tidied(unbracketed(made));
 
     const std::vector<Token> tokens = tokenized(made);
 

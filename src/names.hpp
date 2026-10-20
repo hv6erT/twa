@@ -16,6 +16,7 @@ struct Episodic {
     std::optional<int> through;
     std::string title;
     std::string before;
+    std::optional<int> part{};
 };
 
 struct Packed {

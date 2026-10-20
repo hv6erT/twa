@@ -1589,7 +1589,8 @@
       "yearless": " · geen jaartal in de naam",
       "expired": " · na de bewaartermijn uit de prullenbak verwijderd",
       "altered": " · bestand sindsdien gewijzigd",
-      "season": " · seizoen geraden, geen code S01E05 in de namen"
+      "season": " · seizoen geraden, geen code S01E05 in de namen",
+      "strays": " · video's erin die geen afleveringen zijn, blijven waar ze zijn"
     },
     "decide": "Te beslissen: {} van {}",
     "confidence": {
