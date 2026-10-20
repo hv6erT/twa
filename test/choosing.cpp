@@ -317,11 +317,12 @@ public:
 }
 
 // The list beside the card: each candidate a row with its title, year and four dots of confidence,
-// under a heading with their number; the card of the one under the cursor shows its facts and
-// description. The details come at the last moment: on opening for the first candidate at once,
-// and after a move only once the cursor has rested, so that a quick walk asks for none of the
-// candidates it passes; what came stays in the window, so a return asks nothing. Enter picks, and
-// the answer carries the list, the index and the details that came.
+// under a heading with their number; the card of the one under the cursor shows its facts (among
+// them whether it is a film or a series) and description. The details come at the last moment: on
+// opening for the first candidate at once, and after a move only once the cursor has rested, so
+// that a quick walk asks for none of the candidates it passes; what came stays in the window, so a
+// return asks nothing. Enter picks, and the answer carries the list, the index and the details that
+// came.
 TRIAL("Candidates: the list beside the card, details when the cursor rests, Enter picks") {
     talcite::Loop loop;
 
@@ -348,7 +349,7 @@ TRIAL("Candidates: the list beside the card, details when the cursor rests, Ente
 
     ought(shows(loop, stage, "Directed by Reżyser 2103"));
     ought(anywhere(stage.seen(), "Zarys 2103."));
-    ought(anywhere(stage.seen(), "2002 · 103 min"));
+    ought(anywhere(stage.seen(), "2002 · Movie · 103 min"));
     ought(anywhere(stage.seen(), "high confidence ●●●○"));
     ought(anywhere(stage.seen(), "TMDB"));
     same(source->details.load(), 1);
@@ -720,6 +721,43 @@ TRIAL("Candidates: without sources only the list, an empty list cannot be picked
 
     ought(pressed(empty, talcite::ui::Code::enter));
     ought(!nothing->answer().has_value());
+}
+
+// A list of films and series together says in each row which a candidate is; a list of one kind
+// does not. The card of a series says how many episodes its source counts in its seasons.
+TRIAL("Candidates: the kind in a mixed list, the count of a series' episodes") {
+    talcite::Loop loop;
+
+    Candidate show = movie("Stawka większa niż życie", 1967, "6526");
+
+    show.card.identity.kind = Kind::series;
+    show.seasons = {{1, 18}};
+
+    Stage stage;
+
+    const auto window = std::make_shared<twa::ui::CandidatesDialog>(identity("Stawka większa niż życie"),
+                                                                     scored({show, movie("Stawka większa niż śmierć", 2012, "1")}), searched({}));
+
+    stage.modals->open(window);
+
+    const talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "Series 1967"));
+    ought(anywhere(seen, "Movie  2012"));
+
+    ought(anywhere(seen, "2012 · Movie"));
+    ought(pressed(stage, talcite::ui::Code::down));
+
+    ought(anywhere(stage.seen(), "1967 · Series · 18 episodes"));
+
+    Stage alone;
+
+    const auto single = std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris"), scored(solarises()), searched({}));
+
+    alone.modals->open(single);
+
+    ought(!anywhere(alone.seen(), "Movie  2002"));
+    ought(anywhere(alone.seen(), "2002 · Movie"));
 }
 
 // Offers stand under the candidates, under a heading of their own; the cursor goes from the last

@@ -57,6 +57,10 @@ constexpr std::size_t most_keyed = 200;
 // How many episodes one season may have; more is a broken base.
 constexpr std::size_t most_episodes = 2000;
 
+// The most episodes of one series counted for the counts of its seasons: a daily soap runs to
+// thousands of them, and every line read is only a number added.
+constexpr std::size_t most_counted = 100000;
+
 // The free space a build needs beside an existing base: the largest data set, the working files and
 // the new base at once.
 constexpr std::uintmax_t room = std::uintmax_t{2} * 1024 * 1024 * 1024;
@@ -304,6 +308,32 @@ public:
 
                 made.push_back(std::move(card));
             }
+
+            return made;
+        });
+    }
+
+    // How many episodes each season of the series has, counted in the base's lines of its episodes
+    // (all of them begin with the series' number); an episode without a season or a number, and
+    // season zero, are not counted. A base not built yet knows none.
+    [[nodiscard]] talcite::Promise<std::map<int, int>> seasons(Candidate show) override {
+        const std::optional<std::uint32_t> parent = numbered(show.id);
+
+        if (!parent) return ready(std::map<int, int>{});
+
+        const auto self = shared_from_this();
+
+        return talcite::run(talcite::io(), [self, parent = *parent]() -> std::map<int, int> {
+            const std::shared_lock<std::shared_mutex> held{self->guard_};
+
+            const std::filesystem::path base = self->base();
+
+            std::map<int, int> made;
+
+            if (!stated(base)) return made;
+
+            for (const std::string& line : sought(bucket(base, "episodes", parent % buckets), padded(parent) + '\t', most_counted))
+                if (const std::optional<Episode> one = episoded(line); one && one->season > 0 && one->number > 0) ++made[one->season];
 
             return made;
         });

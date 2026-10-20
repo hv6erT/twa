@@ -2052,6 +2052,10 @@
     "badyear": "Het jaar is een getal, bijvoorbeeld 1995.",
     "directed": "Regie: {}",
     "minutes": "{} min",
+    "episodes": {
+      "one": "{} aflevering",
+      "other": "{} afleveringen"
+    },
     "sure": "zekerheid {}",
     "linked_sure": "uit de link · zekerheid {}",
     "keys": "Enter kiest · PgDn bladert door de beschrijving · in Zoeken een titel of een link",

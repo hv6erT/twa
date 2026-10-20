@@ -48,6 +48,12 @@ talcite::Promise<std::vector<Card>> Source::episodes(Candidate, int, Tongue) {
     return talcite::ready(std::vector<Card>{});
 }
 
+// How many episodes each season of the candidate series has, season zero (the specials) aside: what
+// the count of an item's episodes is compared with (`ranked`), and what places episodes that are
+// numbered across the series. A source that does not know the counts answers with none, which
+// leaves the count out of the scoring, as a refusal would not.
+talcite::Promise<std::map<int, int>> Source::seasons(Candidate) { return talcite::ready(std::map<int, int>{}); }
+
 // Completion by identifier: a source that does not search, or searches for something else, can add
 // to an already recognized card what it knows from the card's identifiers (`knows`, `added`). By
 // default a source knows nothing about a card.

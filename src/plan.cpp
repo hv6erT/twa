@@ -1934,7 +1934,11 @@ Placement redrawn(const Library& on, Placement given) {
 
     // A series has the steps of its episodes, in the library and from outside it, and following a
     // candidate, at the end, the NFO steps of the series, seasons and episodes, like a film.
+    // Episodes numbered across the series take their seasons from the candidate's counts first
+    // (`renumbered`).
     if (identity->kind == Kind::series) {
+        renumbered(given, candidate ? given.candidates[*given.chosen].candidate.seasons : std::map<int, int>{});
+
         Laid laid = remembered(on, given, *identity);
 
         if (noting)

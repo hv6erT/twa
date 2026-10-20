@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -443,14 +444,16 @@ std::vector<Ranked> joined(std::vector<Ranked> had, std::vector<Ranked> found, c
 }
 
 // The details of a candidate, assembled from several sources. First the leading source (also one
-// the person's list leaves out, when the candidate came from a link, `source_named`), whose
-// refusal is a refusal of the details. Then, at once, every other enabled source that knows the
-// candidate: one absorbed when merging (`also`) gives its own details, and one that recognizes the
-// card by its ids (`knows`) adds what it knows (`added`). They are combined in the order of the
-// settings (`completed`), so the result does not depend on who answers first, and an earlier source
-// wins over a later one. A refusal of a completing source spoils nothing: the card keeps what
-// arrived. A source that added by id something the card did not have yet goes into `filled`, for the
-// "Sources:" line of the hint.
+// the person's list leaves out, when the candidate came from a link, `source_named`), whose refusal
+// is a refusal of the details. Then, at once, every other enabled source that knows the candidate:
+// one absorbed when merging (`also`) gives its own details, and one that recognizes the card by its
+// ids (`knows`) adds what it knows (`added`). They are combined in the order of the settings
+// (`completed`), so the result does not depend on who answers first, and an earlier source wins
+// over a later one. A refusal of a completing source spoils nothing: the card keeps what arrived. A
+// source that added by id something the card did not have yet goes into `filled`, for the
+// "Sources:" line of the hint. A series without the counts of its seasons asks the leading source
+// for them too (`Source::seasons`), so the window can say how many episodes it has; a refusal there
+// leaves the candidate without them and spoils nothing else.
 talcite::Promise<Candidate> detailed(Search search, Candidate one) {
     const talcite::Seam<Source>* leader = source_named(search, one.source, one.pointed);
 
@@ -527,6 +530,17 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
 
                 return made;
             });
+        })
+        .then([first](Candidate made) -> talcite::Promise<Candidate> {
+            if (made.card.identity.kind != Kind::series || !made.seasons.empty()) return talcite::ready(Candidate(std::move(made)));
+
+            return guarded<std::map<int, int>>([&first, &made] { return first.provider().seasons(made); })
+                .recover([](const std::exception&) { return std::map<int, int>{}; })
+                .then([made](std::map<int, int> counts) mutable {
+                    made.seasons = std::move(counts);
+
+                    return made;
+                });
         });
 }
 

@@ -2052,6 +2052,10 @@
     "badyear": "The year is a number, for example 1995.",
     "directed": "Directed by {}",
     "minutes": "{} min",
+    "episodes": {
+      "one": "{} episode",
+      "other": "{} episodes"
+    },
     "sure": "{} confidence",
     "linked_sure": "from the link · {} confidence",
     "keys": "Enter picks · PgDn scrolls the description · a title or a link in Search",

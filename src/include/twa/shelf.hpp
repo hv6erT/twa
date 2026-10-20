@@ -77,12 +77,20 @@ enum class Certainty : std::uint8_t { low, fair, high };
 
 enum class Evidence : std::uint8_t { name, folder, nfo, ids, release, tags };
 
+struct Held {
+    std::optional<int> season;
+    int number = 0;
+
+    friend bool operator==(const Held&, const Held&) = default;
+};
+
 struct Recognition {
     Identity identity;
     Certainty certainty = Certainty::low;
     std::vector<Evidence> evidence;
     std::map<std::string, std::string> ids{};
     std::optional<std::chrono::seconds> runtime{};
+    std::vector<Held> held{};
 };
 
 [[nodiscard]] std::optional<Recognition> recognition(const std::filesystem::path& path, const Library& on,

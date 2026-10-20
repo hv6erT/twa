@@ -34,6 +34,13 @@
 // recording with adverts) says something about itself, not about which film it is. Then two films
 // under one title, a remake of different length, part on the running time alone.
 //
+// The episodes a series item holds are such a term too, with the same weight and the same two
+// rules: a candidate without its seasons' counts (`Candidate::seasons`, from the source's details)
+// has no term, and the term counts only when some candidate holds every episode of the item. A
+// candidate holds an episode when its season has that many episodes, or, for an episode numbered
+// across the series, when the whole series has; one that holds them all and no more fits fully, one
+// with more episodes than the item holds a little less, since a person may keep a part of a series.
+//
 // A candidate is decisive when it has at least 0.85, the coverage is at least 0.7 (the title and the
 // kind), and it leads the second by at least 0.10 or is the only one. A matching title and year give
 // 1, and so does a matching title for a name without a year; a remake under the same title then
@@ -47,6 +54,10 @@ constexpr double title_weight = 0.6;
 constexpr double year_weight = 0.3;
 constexpr double kind_weight = 0.1;
 constexpr double runtime_weight = 0.2;
+constexpr double count_weight = 0.2;
+
+// The likeness of the count of a candidate that holds every episode of the item and more besides.
+constexpr double partly = 0.8;
 
 // A running time within this share of the candidate's, or within these minutes, is the same one: a
 // PAL copy runs 4% faster, and a studio logo or longer credits add a minute or two. Past it the
@@ -303,6 +314,44 @@ std::optional<double> timed(const Recognition& ours, const Candidate& theirs) {
     return std::max(0.0, 1.0 - (apart - tolerance) / (3.0 * tolerance));
 }
 
+// The count term: the share of the item's episodes the candidate holds (`Recognition::held`), in
+// full when the candidate has exactly as many as the item, `partly` when it has more. None when
+// either side does not know its episodes; a season zero on our side (specials) is not counted,
+// since the sources count it differently or not at all.
+std::optional<double> counted(const Recognition& ours, const Candidate& theirs) {
+    if (ours.held.empty() || theirs.seasons.empty()) return std::nullopt;
+
+    int whole = 0;
+
+    for (const auto& [season, count] : theirs.seasons)
+        if (season > 0) whole += std::max(count, 0);
+
+    std::size_t asked = 0;
+    std::size_t held = 0;
+
+    for (const Held& one : ours.held) {
+        if (one.season && *one.season <= 0) continue;
+
+        ++asked;
+
+        if (!one.season) {
+            if (one.number <= whole) ++held;
+
+            continue;
+        }
+
+        const auto found = theirs.seasons.find(*one.season);
+
+        if (found != theirs.seasons.end() && one.number <= found->second) ++held;
+    }
+
+    if (asked == 0) return std::nullopt;
+
+    const double share = static_cast<double>(held) / static_cast<double>(asked);
+
+    return share * (static_cast<int>(asked) == whole ? 1.0 : partly);
+}
+
 // Whether the candidate carries an id the recognition carries too: the same database and the same
 // value. Such a candidate is the item itself, whatever its title says.
 bool identical(const Recognition& ours, const Candidate& theirs) {
@@ -344,6 +393,17 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
         return one.has_value() && *one >= fitting - slack;
     });
 
+    // The count counts for the item only when some candidate holds all its episodes.
+    std::vector<std::optional<double>> counts;
+
+    counts.reserve(theirs.size());
+
+    for (const Candidate& one : theirs) counts.push_back(counted(ours, one));
+
+    const bool holding = std::any_of(counts.begin(), counts.end(), [](const std::optional<double>& one) {
+        return one.has_value() && *one >= partly - slack;
+    });
+
     for (std::size_t at = 0; at < theirs.size(); ++at) {
         Candidate& one = theirs[at];
         const double kind = one.card.identity.kind == ours.identity.kind ? 1.0 : 0.0;
@@ -357,6 +417,11 @@ std::vector<Ranked> ranked(const Recognition& ours, std::vector<Candidate> their
         if (fits && times[at]) {
             sum += runtime_weight * *times[at];
             weight += runtime_weight;
+        }
+
+        if (holding && counts[at]) {
+            sum += count_weight * *counts[at];
+            weight += count_weight;
         }
 
         const bool same = identical(ours, one);

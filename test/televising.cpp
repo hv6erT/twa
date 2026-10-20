@@ -287,6 +287,18 @@ TRIAL("TVmaze: the episodes of a season from one list per series") {
     same(stage.web->requests.size(), std::size_t{1});
 }
 
+// The counts of the seasons come from the same list as the episodes, asked once: an episode without
+// a number (a special) and one numbered zero are not counted.
+TRIAL("TVmaze: the counts of the seasons from the list of episodes") {
+    Stage stage;
+
+    stage.web->said("/shows/179/episodes", {answer(200, episodes)});
+
+    ought(stage.source->seasons(wire()).get() == (std::map<int, int>{{1, 2}, {2, 1}}));
+    same(stage.source->episodes(wire(), 1, polish).get().size(), std::size_t{2});
+    same(stage.web->requests.size(), std::size_t{1});
+}
+
 // A response other than 200 is a broken exchange; without a key there is no key refusal. The queue
 // retries 429 and 5xx. A response that is not a list is broken too.
 TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {

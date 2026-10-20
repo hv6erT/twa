@@ -2082,6 +2082,11 @@
     "badyear": "El año es un número, por ejemplo 1995.",
     "directed": "Dirigida por {}",
     "minutes": "{} min",
+    "episodes": {
+      "one": "{} episodio",
+      "many": "{} de episodios",
+      "other": "{} episodios"
+    },
     "sure": "certeza {}",
     "linked_sure": "del enlace · certeza {}",
     "keys": "Intro elige · PgDn desplaza la descripción · en Buscar un título o un enlace",

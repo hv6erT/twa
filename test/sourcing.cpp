@@ -561,6 +561,32 @@ TRIAL("TMDB: details give a full card") {
     same(cast.back().name, std::string{"Aktor 19"});
 }
 
+// A film of a series of films carries the collection TMDB puts it in, which its NFO writes as the
+// set; a film of no collection (null) has none.
+TRIAL("TMDB: a film of a collection carries its set") {
+    std::string told = detailed("Haker Neo.", "", 1);
+
+    told.insert(told.find("\"genres\""), R"("belongs_to_collection": {"id": 2344, "name": "Matrix – kolekcja", "poster_path": null},)");
+
+    Stage stage;
+
+    stage.web->said(detail_target, {answer(200, told)});
+
+    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
+
+    same(*card.description.get<std::string>(Trait::collection), std::string{"Matrix – kolekcja"});
+
+    std::string alone = detailed("Haker Neo.", "", 1);
+
+    alone.insert(alone.find("\"genres\""), R"("belongs_to_collection": null,)");
+
+    Stage single;
+
+    single.web->said(detail_target, {answer(200, alone)});
+
+    ought(!single.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().description.has(Trait::collection));
+}
+
 // There is no overview in the language, so it comes from the fallback together with the tagline, in
 // one request without the crew. When the fallback is the same or empty, there is no second request;
 // an overview in the language stays as it is.
@@ -755,6 +781,28 @@ TRIAL("TMDB: series details with a year range only for an ended series") {
 
     same(open.identity.years, (Years{2008, std::nullopt}));
     same(*open.description.get<std::string>(Trait::plot), std::string{"A chemistry teacher."});
+}
+
+// The counts of a series' seasons from the series' own object, without a language, season zero
+// aside and a season without a count dropped; a film asks nothing.
+TRIAL("TMDB: the counts of a series' seasons") {
+    Stage stage;
+
+    stage.web->said("/3/tv/1396", {answer(200, R"({"id": 1396, "seasons": [
+      {"season_number": 0, "episode_count": 9}, {"season_number": 1, "episode_count": 7},
+      {"season_number": 2, "episode_count": 13}, {"season_number": 3}]})")});
+
+    ought(stage.source->seasons(breaking()).get() == (std::map<int, int>{{1, 7}, {2, 13}}));
+    same(keyless(stage.web->requests.front().url.target), std::string{"/3/tv/1396"});
+
+    Candidate film;
+
+    film.source = "tmdb";
+    film.id = "603";
+    film.card.identity.kind = Kind::movie;
+
+    ought(stage.source->seasons(film).get().empty());
+    same(stage.web->requests.size(), std::size_t{1});
 }
 
 // An answer from a live recording (Breaking Bad, cut down to the fields we read): TMDB no longer

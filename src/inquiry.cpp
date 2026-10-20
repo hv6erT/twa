@@ -23,6 +23,7 @@
 #include "drafts.hpp"
 #include "guarded.hpp"
 #include "probes.hpp"
+#include "text.hpp"
 #include "twa/rewrite.hpp"
 
 // Asking the sources what the items of a plan are, and remembering their answers.
@@ -177,8 +178,9 @@ std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
 }
 
 // A candidate as a memory entry: source, id, kind and title, and the original title, year, running
-// time, poster and database ids when known. The running time comes from the details, asked for an
-// undecided item (`timed_up`); kept here, it decides the next run the same way without the network.
+// time, the counts of a series' seasons, poster and database ids when known. The running time and
+// the counts come from the details, asked for an undecided item (`timed_up`, `sized_up`); kept
+// here, they decide the next run the same way without the network.
 Value written(const Candidate& one) {
     Object made{{"source", Value{one.source}}, {"id", Value{one.id}},
                 {"kind", Value{std::string{nature(one.card.identity.kind).name}}},
@@ -191,6 +193,14 @@ Value written(const Candidate& one) {
 
     if (const auto* minutes = one.card.description.get<std::chrono::minutes>(Trait::runtime); minutes != nullptr)
         made.push_back({"runtime", Value{static_cast<std::int64_t>(minutes->count())}});
+
+    if (!one.seasons.empty()) {
+        Object counts;
+
+        for (const auto& [season, count] : one.seasons) counts.push_back({std::to_string(season), Value{static_cast<std::int64_t>(count)}});
+
+        made.push_back({"seasons", Value{std::move(counts)}});
+    }
 
     if (!one.poster.empty()) made.push_back({"poster", Value{one.poster}});
 
@@ -245,6 +255,14 @@ std::optional<Candidate> read(const Value& one) {
 
     if (const std::optional<std::int64_t> minutes = number_of(one, "runtime"); minutes && *minutes > 0)
         made.card.description.set(Trait::runtime, std::chrono::minutes{*minutes});
+
+    if (const Value* counts = talcite::json::member(one, "seasons"); counts != nullptr && counts->object() != nullptr)
+        for (const talcite::json::Member& each : *counts->object()) {
+            const std::optional<int> season = counted(each.name);
+
+            if (season && each.value.integer() != nullptr && *each.value.integer() > 0 && *each.value.integer() < 100000)
+                made.seasons[*season] = static_cast<int>(*each.value.integer());
+        }
 
     if (const std::string* poster = text_of(one, "poster")) made.poster = *poster;
 
@@ -519,6 +537,67 @@ talcite::Promise<void> timed_up(Search search, Recognition known, std::vector<st
             if (keyed(each) == key) each.card.description.set(Trait::runtime, minutes);
 }
 
+// How many series candidates of one item have the counts of their seasons asked, and how far below
+// the best: as for the running time.
+constexpr std::size_t sized_most = 3;
+
+// The counts of the seasons of the leading series candidates of an undecided series item, which
+// knows the episodes it holds (`Recognition::held`): search results do not carry them, the source
+// does (`Source::seasons`). Each answer puts only the counts into the candidate, so the memory
+// grows by them alone; a refused or failed question leaves the candidate without them. The
+// candidates are the answer's own (`found`), touched only after every question is over.
+talcite::Promise<void> sized_up(Search search, Recognition known, std::vector<std::string> order,
+                                std::shared_ptr<std::vector<Candidate>> found) {
+    if (known.held.empty()) co_return;
+
+    const std::vector<Ranked> sorted = ranked(known, merged(*found, order));
+
+    if (sorted.empty() || decisive(sorted)) co_return;
+
+    struct Told {
+        std::mutex guard;
+        std::vector<std::pair<std::string, std::map<int, int>>> got;
+    };
+
+    const auto told = std::make_shared<Told>();
+
+    std::vector<talcite::Promise<void>> asked;
+
+    for (const Ranked& each : sorted) {
+        if (asked.size() == sized_most || each.score < sorted.front().score - reach) break;
+
+        const Candidate& candidate = each.candidate;
+
+        if (candidate.card.identity.kind != Kind::series || !candidate.seasons.empty()) continue;
+
+        const auto source = std::find_if(search.sources.begin(), search.sources.end(),
+                                         [&candidate](const talcite::Seam<Source>& seam) { return seam.provider().id() == candidate.source; });
+
+        if (source == search.sources.end()) continue;
+
+        const talcite::Seam<Source> from = *source;
+
+        asked.push_back(guarded<std::map<int, int>>([&from, &candidate] { return from.provider().seasons(candidate); })
+                            .then([told, key = keyed(candidate)](std::map<int, int> counts) {
+                                if (counts.empty()) return;
+
+                                const std::lock_guard<std::mutex> held{told->guard};
+
+                                told->got.emplace_back(key, std::move(counts));
+                            }));
+    }
+
+    if (asked.empty()) co_return;
+
+    (void)co_await settled(std::move(asked));
+
+    const std::lock_guard<std::mutex> kept{told->guard};
+
+    for (const auto& [key, counts] : told->got)
+        for (Candidate& each : *found)
+            if (keyed(each) == key) each.seasons = counts;
+}
+
 // The candidates of an answer, merged into works in the order of the settings, scored against what
 // the item is known as, and cut to `most`.
 std::vector<Ranked> scored(const Recognition& known, const std::vector<Candidate>& found, const std::vector<std::string>& order,
@@ -666,8 +745,9 @@ talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec
 // refusal is a hitch of the answer, and a missing or rejected key closes the source for the rest of
 // the run (`Answer::closed`), since every further question would end the same way. An answer that
 // misses a source, refused or closed, is not complete, so the memory does not keep it as if every
-// source had spoken. Then the running times of the leading candidates (`timed_up`). The answer is
-// the item's own value: nothing is shared with the questions about other items.
+// source had spoken. Then the running times of the leading candidates (`timed_up`), and for a
+// series the counts of their seasons (`sized_up`). The answer is the item's own value: nothing is
+// shared with the questions about other items.
 talcite::Promise<Answer> inquired(Search search, Question question, std::vector<std::string> closed) {
     const std::vector<std::string> order = ordered(search);
     const Kind kind = question.known.identity.kind;
@@ -720,6 +800,7 @@ talcite::Promise<Answer> inquired(Search search, Question question, std::vector<
     }
 
     co_await timed_up(search, question.known, order, found);
+    co_await sized_up(search, question.known, order, found);
 
     made.found = std::move(*found);
     made.candidates = scored(question.known, made.found, order, search.most);

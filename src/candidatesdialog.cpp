@@ -590,6 +590,37 @@ struct CandidatesDialog::Held final : Carding {
         return row < lines.size() && (lines[row].kind == Line::Kind::candidate || lines[row].kind == Line::Kind::offer);
     }
 
+    // Whether the list holds films and series together, as a search for both kinds gives them: then
+    // every candidate's row says which it is.
+    [[nodiscard]] bool mixed() const {
+        bool films = false;
+        bool shows = false;
+
+        for (const shelf::Ranked& one : candidates) {
+            films = films || one.candidate.card.identity.kind == shelf::Kind::movie;
+            shows = shows || one.candidate.card.identity.kind == shelf::Kind::series;
+        }
+
+        return films && shows;
+    }
+
+    // The columns of the list: the title, the kind when the list is mixed (`mixed`), as wide as the
+    // longer of the two words, the year and the dots.
+    void columned() {
+        const Lang& said = Lang::instance();
+
+        std::vector<talcite::ui::TableColumn> made{talcite::ui::TableColumn{{}, 0, talcite::ui::Justify::left}};
+
+        if (mixed())
+            made.push_back(talcite::ui::TableColumn{
+                {}, std::max(talcite::width(said.get("kind", "movie")), talcite::width(said.get("kind", "series"))), talcite::ui::Justify::left});
+
+        made.push_back(talcite::ui::TableColumn{{}, 4, talcite::ui::Justify::right});
+        made.push_back(talcite::ui::TableColumn{{}, 4, talcite::ui::Justify::left});
+
+        table->columns(std::move(made));
+    }
+
     // The confidence of a candidate as the window shows it: full for one a link pointed at.
     [[nodiscard]] shelf::Confidence level_of(const shelf::Ranked& one) const {
         return pointed ? shelf::Confidence::full : shelf::confidence(one);
@@ -615,9 +646,14 @@ struct CandidatesDialog::Held final : Carding {
         const shelf::Identity& identity = ranked.candidate.card.identity;
         const shelf::Confidence level = level_of(ranked);
 
-        return {talcite::ui::TableCell{" " + identity.title, {}, false, talcite::ui::Elide::right},
-                talcite::ui::TableCell{identity.years.from ? std::to_string(*identity.years.from) : std::string{}, "twa.candidates.year"},
-                talcite::ui::TableCell{dotted(level, skin), std::string{"twa.confidence."} + confident(level) + ".dots"}};
+        talcite::ui::TableRow made{talcite::ui::TableCell{" " + identity.title, {}, false, talcite::ui::Elide::right}};
+
+        if (mixed()) made.push_back(talcite::ui::TableCell{said.get("kind", shelf::nature(identity.kind).name), "twa.candidates.year"});
+
+        made.push_back(talcite::ui::TableCell{identity.years.from ? std::to_string(*identity.years.from) : std::string{}, "twa.candidates.year"});
+        made.push_back(talcite::ui::TableCell{dotted(level, skin), std::string{"twa.confidence."} + confident(level) + ".dots"});
+
+        return made;
     }
 
     // The index of the candidate under the cursor, or nothing.
@@ -659,6 +695,7 @@ struct CandidatesDialog::Held final : Carding {
     // or to the first offer when there is none.
     void listed() {
         lined();
+        columned();
 
         const std::vector<Line> all = lines;
 
@@ -809,6 +846,18 @@ struct CandidatesDialog::Held final : Carding {
             if (identity.years.to && *identity.years.to != *identity.years.from) years += "–" + std::to_string(*identity.years.to);
 
             facts_line.push_back(years);
+        }
+
+        // A film or a series says which it is, and a series how many episodes its source counts.
+        if (identity.kind == shelf::Kind::movie || identity.kind == shelf::Kind::series)
+            facts_line.push_back(said.get("kind", shelf::nature(identity.kind).name));
+
+        if (identity.kind == shelf::Kind::series && !one.seasons.empty()) {
+            int episodes = 0;
+
+            for (const auto& [season, count] : one.seasons) episodes += count;
+
+            facts_line.push_back(filled(said.counted(static_cast<std::uint64_t>(episodes), "candidates", "episodes"), {std::to_string(episodes)}));
         }
 
         if (const auto* runtime = card.description.get<std::chrono::minutes>(shelf::Trait::runtime))
@@ -1223,8 +1272,6 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     }
 
     kept.table = std::make_shared<Listing>();
-    kept.table->columns({talcite::ui::TableColumn{{}, 0, talcite::ui::Justify::left}, talcite::ui::TableColumn{{}, 4, talcite::ui::Justify::right},
-                         talcite::ui::TableColumn{{}, 4, talcite::ui::Justify::left}});
 
     kept.placard = std::make_shared<Placard>();
     kept.facts = std::make_shared<talcite::ui::Column>();

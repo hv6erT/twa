@@ -155,7 +155,9 @@ void credited(Card& made, const json::Value& credits, std::string_view acting) {
 }
 
 // A card from a film object, from a search result or from the details. What the object lacks, the
-// card lacks: the details add the tagline, runtime, genres, countries, studios, IMDb and the crew.
+// card lacks: the details add the tagline, runtime, genres, countries, studios, IMDb, the crew and
+// the collection a film of a series of films belongs to (`belongs_to_collection`), which the NFO
+// writes as its set, so that media servers gather the films by it themselves.
 Card carded(const json::Value& movie) {
     Card made;
 
@@ -187,6 +189,10 @@ Card carded(const json::Value& movie) {
         made.description.set(shelf::Trait::country, std::move(one));
     if (std::vector<std::string> one = names(movie, "production_companies"); !one.empty())
         made.description.set(shelf::Trait::studio, std::move(one));
+
+    if (const json::Value* set = json::member(movie, "belongs_to_collection"))
+        if (const std::string* name = text_of(*set, "name"); name != nullptr && !name->empty())
+            made.description.set(shelf::Trait::collection, *name);
 
     std::map<std::string, std::string> ids;
 
@@ -557,6 +563,32 @@ public:
 
                 return made;
             });
+    }
+
+    // How many episodes each season of the candidate series has, from the series' own object: its
+    // `seasons` with `season_number` and `episode_count`, season zero (the specials) aside. The
+    // counts do not depend on the language, so none is asked for. A film, or a series whose object
+    // lists no seasons, has none.
+    [[nodiscard]] talcite::Promise<std::map<int, int>> seasons(Candidate show) override {
+        if (show.card.identity.kind != shelf::Kind::series) return talcite::ready(std::map<int, int>{});
+
+        return asked("/tv/" + show.id, {}).then([](const json::Value& got) {
+            std::map<int, int> made;
+
+            const json::Value* listed = json::member(got, "seasons");
+
+            if (listed == nullptr || listed->array() == nullptr) return made;
+
+            for (const json::Value& one : *listed->array()) {
+                const std::optional<std::int64_t> season = number_of(one, "season_number");
+                const std::optional<std::int64_t> count = number_of(one, "episode_count");
+
+                if (season && count && *season > 0 && *season < 1000 && *count > 0 && *count < 100000)
+                    made[static_cast<int>(*season)] = static_cast<int>(*count);
+            }
+
+            return made;
+        });
     }
 
     // The candidate's poster, only from TMDB's image host and only over HTTPS, at size `w780`. The

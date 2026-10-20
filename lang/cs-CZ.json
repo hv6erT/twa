@@ -2082,6 +2082,11 @@
     "badyear": "Rok je číslo, například 1995.",
     "directed": "Režie: {}",
     "minutes": "{} min",
+    "episodes": {
+      "one": "{} díl",
+      "few": "{} díly",
+      "other": "{} dílů"
+    },
     "sure": "jistota {}",
     "linked_sure": "z odkazu · jistota {}",
     "keys": "Enter vybere · PgDn posouvá popis · v poli Hledat název nebo odkaz",

@@ -2022,6 +2022,9 @@
     "badyear": "年份应为数字，例如 1995。",
     "directed": "导演：{}",
     "minutes": "{} 分钟",
+    "episodes": {
+      "other": "{} 集"
+    },
     "sure": "可信度：{}",
     "linked_sure": "来自链接 · 可信度：{}",
     "keys": "Enter 选定 · PgDn 滚动简介 · 搜索框可填标题或链接",

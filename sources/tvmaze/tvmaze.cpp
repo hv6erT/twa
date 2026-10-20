@@ -316,6 +316,24 @@ public:
         });
     }
 
+    // How many episodes each season of the series has, counted in the list of all its episodes (the
+    // same list `episodes` takes the seasons from, asked once per series). An episode without a
+    // number is a special, which TVmaze does not number, so it is not counted.
+    [[nodiscard]] talcite::Promise<std::map<int, int>> seasons(Candidate show) override {
+        return listed(show.id).then([](const json::Value& got) {
+            std::map<int, int> made;
+
+            for (const json::Value& one : *got.array()) {
+                const std::optional<std::int64_t> season = number_of(one, "season");
+                const std::optional<std::int64_t> number = number_of(one, "number");
+
+                if (season && number && *season > 0 && *season < 1000 && *number > 0) ++made[static_cast<int>(*season)];
+            }
+
+            return made;
+        });
+    }
+
     // The candidate's poster, only from the TVmaze image host and only over HTTPS. The address
     // comes with the candidate, and a candidate may come from the cache on disk, so we accept only
     // the shape we give ourselves. Whether the bytes are an image is checked by the core.

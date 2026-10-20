@@ -2022,6 +2022,9 @@
     "badyear": "연도는 숫자입니다(예: 1995).",
     "directed": "감독: {}",
     "minutes": "{}분",
+    "episodes": {
+      "other": "에피소드 {}개"
+    },
     "sure": "확실도: {}",
     "linked_sure": "링크에서 · 확실도: {}",
     "keys": "Enter 선택 · PgDn 설명 스크롤 · 검색 칸에 제목이나 링크",

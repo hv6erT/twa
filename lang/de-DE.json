@@ -2052,6 +2052,10 @@
     "badyear": "Das Jahr ist eine Zahl, zum Beispiel 1995.",
     "directed": "Regie: {}",
     "minutes": "{} Min.",
+    "episodes": {
+      "one": "{} Folge",
+      "other": "{} Folgen"
+    },
     "sure": "Sicherheit {}",
     "linked_sure": "aus dem Link · Sicherheit {}",
     "keys": "Enter wählt · PgDn blättert die Beschreibung · im Suchfeld ein Titel oder ein Link",

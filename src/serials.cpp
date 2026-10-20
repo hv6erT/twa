@@ -84,8 +84,9 @@ Identity reparented(const Identity& episode, const Identity& show) {
 // Collects the episodes in a folder into the series thing: video files with a code in the name,
 // each under the season from its own code, and the others by their siblings' sequence
 // (`sequenced`), under the folder's season (`season`: a season folder, a pack), else the one the
-// names give, else the first. A season that neither a code nor a folder gave is a guess, and the
-// thing says so (`Serial::assumed`).
+// names give. A season that neither a code nor a folder gave is a guess (`Part::guessed`); names
+// that give no season at all number the episodes across the series (`Part::counted`), and until a
+// source tells the seasons apart (`renumbered`) such an episode stands under the first.
 void collected(const stdfs::path& folder, std::optional<int> season, Serial& into) {
     std::vector<stdfs::path> videos;
 
@@ -100,6 +101,8 @@ void collected(const stdfs::path& folder, std::optional<int> season, Serial& int
         episode.kind = Kind::episode;
 
         std::optional<int> placed_in;
+        std::optional<int> counted;
+        bool guessed = false;
 
         if (const std::optional<Episodic> coded = episodic(text(video.stem()))) {
             episode.title = coded->title;
@@ -112,15 +115,35 @@ void collected(const stdfs::path& folder, std::optional<int> season, Serial& int
             episode.through = found->second.through;
             placed_in = season ? season : found->second.season.value_or(1);
 
-            if (!season) into.assumed = true;
+            guessed = !season;
+
+            if (guessed && !found->second.season) counted = found->second.number;
         } else {
             continue;
         }
 
         episode.parent = std::make_shared<const Identity>(season_under(into.show, placed_in));
 
-        if (valid(episode)) into.parts.push_back(Part{.from = video, .identity = std::move(episode)});
+        if (valid(episode))
+            into.parts.push_back(Part{.from = video, .identity = std::move(episode), .counted = counted, .guessed = guessed});
     }
+}
+
+// How many episodes a file holds past its first: the span to its last (`Identity::through`).
+int spanned(const Identity& episode) { return episode.through ? *episode.through - *episode.number : 0; }
+
+// The episodes an item holds, as a source's counts are compared with them (`Recognition::held`):
+// the season when a code, a folder or the names give it, and the last number of each file; an
+// episode counted across the series has no season.
+std::vector<Held> held_in(const std::vector<Part>& parts) {
+    std::vector<Held> made;
+
+    for (const Part& part : parts) {
+        if (part.counted) made.push_back(Held{std::nullopt, *part.counted + spanned(part.identity)});
+        else made.push_back(Held{part.identity.parent->number, part.identity.through.value_or(*part.identity.number)});
+    }
+
+    return made;
 }
 
 // The title key for gathering: letters and digits regardless of case, without the ASCII characters
@@ -654,7 +677,8 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on) {
 // already stands in its place), and without one at the first thing. The recognition is certain
 // when we know the year or the series already has a folder under the name from the layout;
 // otherwise it awaits confirmation. An uncertain drop-in goes thing by thing, because each lands as
-// it is. An item with a season guessed from a sequence of names has that doubt
+// it is. The recognition knows the episodes the item holds (`held_in`), for comparing with the
+// counts of a source. An item with a season guessed from a sequence of names has that doubt
 // (`Doubt::season_guessed`), and so waits for confirmation however certain its series is.
 std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside) {
     std::sort(found.begin(), found.end(), [](const Serial& left, const Serial& right) { return left.path < right.path; });
@@ -735,9 +759,18 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
             one.recognition->evidence.push_back(stdfs::is_directory(first.path, why) ? Evidence::folder : Evidence::name);
 
             for (const Serial& member : members)
-                for (const Part& part : member.parts) one.parts.push_back(Part{.from = where(part.from), .identity = reparented(part.identity, group.show)});
+                for (const Part& part : member.parts) {
+                    Part kept = part;
 
-            if (std::any_of(members.begin(), members.end(), [](const Serial& member) { return member.assumed; }))
+                    kept.from = where(part.from);
+                    kept.identity = reparented(part.identity, group.show);
+
+                    one.parts.push_back(std::move(kept));
+                }
+
+            one.recognition->held = held_in(one.parts);
+
+            if (std::any_of(one.parts.begin(), one.parts.end(), [](const Part& part) { return part.guessed; }))
                 one.doubts.push_back(Doubt::season_guessed);
 
             return one;
@@ -753,6 +786,80 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
     }
 
     return made;
+}
+
+// Places the episodes numbered across the series (`Part::counted`) by the seasons of the source the
+// item follows (`seasons`, the count of each): the 25th episode of a series of two seasons of
+// thirteen is the twelfth of the second. Without the counts, or for a number past them, an episode
+// stands under the first season with its own number; the place comes from the count every time, so
+// following another candidate, or none, places the episodes anew. The season stays a guess
+// (`Doubt::season_guessed`) unless the counts settle it: every guessed episode has its place in
+// them, and the episodes counted across the series meet a series of a single season or are the
+// whole of it, since in a series of several only the person knows where files numbered from one
+// begin.
+void renumbered(Placement& one, const std::map<int, int>& seasons) {
+    std::map<int, int> counts;
+    int whole = 0;
+
+    for (const auto& [season, count] : seasons)
+        if (season > 0 && count > 0) {
+            counts.emplace(season, count);
+            whole += count;
+        }
+
+    bool fitting = !counts.empty();
+    bool guessed = false;
+    std::set<int> across;
+
+    for (Part& part : one.parts) {
+        guessed = guessed || part.guessed;
+
+        if (!part.counted) {
+            if (part.guessed) {
+                const auto found = counts.find(*part.identity.parent->number);
+
+                fitting = fitting && found != counts.end() && part.identity.through.value_or(*part.identity.number) <= found->second;
+            }
+
+            continue;
+        }
+
+        const int span = spanned(part.identity);
+
+        for (int number = *part.counted; number <= *part.counted + span; ++number) across.insert(number);
+
+        int season = 1;
+        int number = *part.counted;
+
+        if (*part.counted + span <= whole) {
+            for (const auto& [which, count] : counts) {
+                season = which;
+
+                if (number <= count) break;
+
+                number -= count;
+            }
+        } else {
+            fitting = false;
+        }
+
+        Identity placed = *part.identity.parent;
+
+        placed.number = season;
+
+        part.identity.parent = std::make_shared<const Identity>(std::move(placed));
+        part.identity.number = number;
+
+        if (span > 0) part.identity.through = number + span;
+    }
+
+    const bool whole_series = !across.empty() && static_cast<int>(across.size()) == whole && *across.begin() == 1 && *across.rbegin() == whole;
+
+    if (!across.empty() && counts.size() > 1 && !whole_series) fitting = false;
+
+    std::erase(one.doubts, Doubt::season_guessed);
+
+    if (guessed && !fitting) one.doubts.push_back(Doubt::season_guessed);
 }
 
 // The steps of a series item for the series it follows: moves within the library, bringing from

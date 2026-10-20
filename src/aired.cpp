@@ -19,6 +19,8 @@
 #include "den.hpp"
 #include "drafts.hpp"
 #include "probes.hpp"
+#include "serials.hpp"
+#include "text.hpp"
 #include "twa/match.hpp"
 #include "twa/rewrite.hpp"
 
@@ -27,11 +29,17 @@
 // in the original language, because the names on disk are made from them, like a film's title.
 // The plan is then computed again, so the window already shows the names from the source.
 //
+// Episodes numbered across the series (`Part::counted`) are placed in its seasons first, by the
+// counts of the seasons (`renumbered`): the candidate may bring them from matching, otherwise they
+// are asked of its source before the seasons' titles, since which seasons to ask about depends on
+// them.
+//
 // The episode cache lives in .twa/episodes.json, under the source's series key (tmdb:1396): the
-// years, the original language and the lists of seasons with their titles. A season that lacks
-// any of the episodes on disk asks the source again, since a running series gains episodes; the
-// years of a running series are asked again after a week too. The cache is only a shortcut before
-// the network: a missing file, a broken one or one of another version is an empty cache.
+// years, the original language, the counts of the seasons and the lists of seasons with their
+// titles. A season that lacks any of the episodes on disk asks the source again, since a running
+// series gains episodes; the years of a running series are asked again after a week too. The
+// cache is only a shortcut before the network: a missing file, a broken one or one of another
+// version is an empty cache.
 namespace twa::shelf {
 
 namespace {
@@ -66,6 +74,7 @@ struct Show {
     std::int64_t asked = 0;
     Years years;
     std::string language;
+    std::map<int, int> sizes;
     std::map<int, Season> seasons;
 };
 
@@ -121,6 +130,11 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
         if (const std::optional<std::int64_t> from = number_of(one.value, "from")) show.years.from = static_cast<int>(*from);
         if (const std::optional<std::int64_t> to = number_of(one.value, "to")) show.years.to = static_cast<int>(*to);
 
+        if (const Value* sizes = talcite::json::member(one.value, "sizes"); sizes != nullptr && sizes->object() != nullptr)
+            for (const talcite::json::Member& each : *sizes->object())
+                if (const std::optional<int> season = counted(each.name); season && each.value.integer() != nullptr && *each.value.integer() > 0)
+                    show.sizes[*season] = static_cast<int>(*each.value.integer());
+
         if (const Value* seasons = talcite::json::member(one.value, "seasons"); seasons != nullptr && seasons->object() != nullptr)
             for (const talcite::json::Member& each : *seasons->object()) {
                 Season season;
@@ -168,6 +182,14 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
         if (show.years.from) entry.push_back({"from", Value{static_cast<std::int64_t>(*show.years.from)}});
         if (show.years.to) entry.push_back({"to", Value{static_cast<std::int64_t>(*show.years.to)}});
 
+        if (!show.sizes.empty()) {
+            Object sizes;
+
+            for (const auto& [season, count] : show.sizes) sizes.push_back({std::to_string(season), Value{static_cast<std::int64_t>(count)}});
+
+            entry.push_back({"sizes", Value{std::move(sizes)}});
+        }
+
         entry.push_back({"seasons", Value{std::move(seasons)}});
 
         shows.push_back({name, Value{std::move(entry)}});
@@ -205,10 +227,12 @@ Source* source_of(const Search& search, const Candidate& one) {
     return found != nullptr ? &found->provider() : nullptr;
 }
 
-// One question to the source: about the series (no season) or about one season of the item's series.
+// One question to the source: about the series (no season), about the counts of its seasons
+// (`sizes`), or about one season of the item's series.
 struct Work {
     std::size_t placement = 0;
     std::optional<int> season;
+    bool sizes = false;
 };
 
 struct Run {
@@ -269,6 +293,47 @@ std::vector<Work> planned_works(const Run& run) {
     return made;
 }
 
+// Whether the item holds episodes numbered across the series, which only the counts of the seasons
+// place.
+bool counted_across(const Placement& one) {
+    return std::any_of(one.parts.begin(), one.parts.end(), [](const Part& part) { return part.counted.has_value(); });
+}
+
+// The questions about the counts of the seasons: for every series that follows a candidate from one
+// of this run's sources, holds episodes numbered across the series, and neither the candidate nor
+// the cache knows the counts.
+std::vector<Work> sized_works(const Run& run) {
+    std::vector<Work> made;
+
+    for (std::size_t at = 0; at < run.plan.placements.size(); ++at) {
+        const Placement& one = run.plan.placements[at];
+        const Candidate* show = followed(one);
+
+        if (show == nullptr || !show->seasons.empty() || !counted_across(one) || source_of(run.search, *show) == nullptr) continue;
+
+        const auto known = run.memory.find(keyed(*show));
+
+        if (known == run.memory.end() || known->second.sizes.empty()) made.push_back(Work{at, std::nullopt, true});
+    }
+
+    return made;
+}
+
+// The counts of the seasons go into the candidates the series follow, when the cache knows them and
+// the candidate does not, and the episodes take their places by them (`renumbered`).
+void placed_by_sizes(Run& run) {
+    for (Placement& one : run.plan.placements) {
+        if (followed(one) == nullptr) continue;
+
+        Candidate& chosen = one.candidates[*one.chosen].candidate;
+
+        if (const auto known = run.memory.find(keyed(chosen)); chosen.seasons.empty() && known != run.memory.end())
+            chosen.seasons = known->second.sizes;
+
+        renumbered(one, chosen.seasons);
+    }
+}
+
 // The candidate with what the cache knows about the series: a season is asked for with the original
 // language.
 Candidate informed(Candidate one, const Show& show) {
@@ -286,6 +351,17 @@ talcite::Promise<void> asked(const Held& run, const Work& work) {
     Source& from = *source_of(run->search, show);
     const std::string key = keyed(show);
     const Tongue tongue = run->search.tongue;
+
+    if (work.sizes) {
+        return from.seasons(show)
+            .then([run, key](const std::map<int, int>& sizes) {
+                if (sizes.empty()) return;
+
+                run->memory[key].sizes = sizes;
+                run->changed = true;
+            })
+            .recover([run, &from](const std::exception& why) { troubled(*run, from, why); });
+    }
 
     if (!work.season) {
         return from.detail(show, tongue)
@@ -361,10 +437,12 @@ void titled(Placement& one, const Show& show) {
 
 // Episodes and years of the series that follow a candidate, on the pool: from the cache, and
 // without it from the candidate's source, one question at a time, because a plan holds few series
-// and the source's queue keeps to its own limits anyway. Progress and stopping go through `Tally`.
-// Trouble with a source does not stop the run: it goes into `hitches`, and the series keeps what is
-// known. At the end the titles and years go into the items, the plan is computed again, and the
-// cache, if anything was added, goes to disk.
+// and the source's queue keeps to its own limits anyway. First the counts of the seasons where
+// episodes numbered across the series need them (`sized_works`), and the episodes take their places
+// (`placed_by_sizes`); then the series and the seasons the episodes stand in. Progress and stopping
+// go through `Tally`. Trouble with a source does not stop the run: it goes into `hitches`, and the
+// series keeps what is known. At the end the titles and years go into the items, the plan is
+// computed again, and the cache, if anything was added, goes to disk.
 talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally) {
     auto run = std::make_shared<Run>();
 
@@ -376,9 +454,18 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
     return talcite::run(talcite::io(), [run]() {
                run->memory = recalled(run->plan.library.root, run->codec);
                // Offline (for the lens) only the cache is used, with no questions about episodes.
-               if (!run->search.offline) run->works = planned_works(*run);
+               if (!run->search.offline) run->works = sized_works(*run);
                run->tally->whole.fetch_add(run->works.size());
            })
+        .then([run] { return worked(run, 0); })
+        .then([run] {
+            return talcite::run(talcite::io(), [run]() {
+                placed_by_sizes(*run);
+
+                run->works = run->search.offline || run->tally->halted.load() ? std::vector<Work>{} : planned_works(*run);
+                run->tally->whole.fetch_add(run->works.size());
+            });
+        })
         .then([run] { return worked(run, 0); })
         .then([run] {
             return talcite::run(talcite::io(), [run]() -> bool {
@@ -391,13 +478,17 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
 
                     const auto known = run->memory.find(keyed(*show));
 
-                    if (known == run->memory.end()) continue;
+                    if (known == run->memory.end() && !counted_across(one)) continue;
 
                     Candidate& chosen = one.candidates[*one.chosen].candidate;
 
-                    if (known->second.years.from) chosen.card.identity.years = known->second.years;
+                    renumbered(one, chosen.seasons);
 
-                    titled(one, known->second);
+                    if (known != run->memory.end()) {
+                        if (known->second.years.from) chosen.card.identity.years = known->second.years;
+
+                        titled(one, known->second);
+                    }
 
                     one = redrawn(run->plan.library, std::move(one));
                     touched = true;

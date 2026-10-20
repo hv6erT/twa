@@ -40,6 +40,8 @@ struct Part {
     std::filesystem::path from;
     Identity identity;
     std::vector<Card> described{};
+    std::optional<int> counted{};
+    bool guessed = false;
 
     friend bool operator==(const Part&, const Part&) = default;
 };

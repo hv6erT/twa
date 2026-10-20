@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <vector>
 
@@ -12,7 +13,6 @@ struct Serial {
     std::filesystem::path path;
     Identity show;
     bool home = false;
-    bool assumed = false;
     std::vector<Part> parts;
 };
 
@@ -31,6 +31,8 @@ struct Laid {
     std::vector<Step> steps;
     std::vector<Clash> clashes;
 };
+
+void renumbered(Placement& one, const std::map<int, int>& seasons);
 
 [[nodiscard]] Laid shelved(const Library& on, const Placement& one, const Identity& show);
 
