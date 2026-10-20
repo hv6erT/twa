@@ -1248,9 +1248,10 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 // A recognition with the NFO at `where` laid over it, for a film and for a series alike (its
 // tvshow.nfo): the title from the NFO beats the name (the original before the translated one,
 // because the name on disk is made from the recognition) and drops the other readings of the name,
-// a year the name lacks comes from the premiere date, and a title with a year, or database ids,
-// give high certainty, because someone has already checked them; the ids also approve the item. An
-// NFO that is missing or cannot be read (not XML, a foreign root, no provider) changes nothing.
+// a year the name lacks comes from the premiere date or else from `<year>`, and a title with a
+// year, or database ids, give high certainty, because someone has already checked them; the ids
+// also approve the item. An NFO that is missing or cannot be read (not XML, a foreign root, no
+// provider) changes nothing.
 Recognition described_by(Recognition made, const stdfs::path& where, const codecs::Xml& codec) {
     std::error_code why;
 
@@ -1265,9 +1266,10 @@ Recognition described_by(Recognition made, const stdfs::path& where, const codec
         const std::string* original = told.get<std::string>(Trait::original);
         const std::string title = original != nullptr && !original->empty() ? *original : one.title();
 
-        if (!made.identity.years.from)
-            if (const auto* day = told.get<std::chrono::year_month_day>(Trait::premiered))
-                made.identity.years.from = static_cast<int>(day->year());
+        if (!made.identity.years.from) {
+            if (const auto* day = told.get<std::chrono::year_month_day>(Trait::premiered)) made.identity.years.from = static_cast<int>(day->year());
+            else made.identity.years.from = one.year();
+        }
 
         if (!title.empty()) {
             made.identity.title = title;

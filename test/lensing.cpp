@@ -1057,7 +1057,8 @@ TRIAL("Lens: the reckoning keeps an entry until it changes or is forgotten") {
 
 // A series folder is described by its tvshow.nfo, as a film by its NFO: the title from it beats
 // the folder's name, and its ids approve the series, so a series in its place is in order. Without
-// ids the NFO still names the series, with the year of its premiere, but approves nothing.
+// ids the NFO still names the series, with the year of its premiere or of its `<year>`, but
+// approves nothing.
 TRIAL("Lens: a series folder is described by its tvshow.nfo, whose ids approve it") {
     const stdfs::path root = nooked("twa-soczewka-serial-nfo");
     const Library on = film(root);
@@ -1067,10 +1068,12 @@ TRIAL("Lens: a series folder is described by its tvshow.nfo, whose ids approve i
         "<tvshow><title>Breaking Bad</title><year>2008</year><uniqueid type=\"tmdb\">1396</uniqueid></tvshow>");
     put(root, "breaking.bad.2/Season 01/Breaking Bad S01E01.mkv", "inny");
     put(root, "breaking.bad.2/tvshow.nfo", "<tvshow><title>Better Call Saul</title><premiered>2015-02-08</premiered></tvshow>");
+    put(root, "zagubieni/Season 01/Lost S01E01.mkv", "trzeci");
+    put(root, "zagubieni/tvshow.nfo", "<tvshow><title>Lost</title><year>2004</year></tvshow>");
 
     const Plan lens = reckoned(on, xml(), Search{}, twa::codecs::json()).get();
 
-    same(lens.placements.size(), std::size_t{2});
+    same(lens.placements.size(), std::size_t{3});
 
     const auto at = [&lens](const char* from) {
         return *std::find_if(lens.placements.begin(), lens.placements.end(),
@@ -1089,4 +1092,5 @@ TRIAL("Lens: a series folder is described by its tvshow.nfo, whose ids approve i
     ought(!approved(named));
     same(named.recognition->identity.title, std::string{"Better Call Saul"});
     same(named.to, stdfs::path{"Better Call Saul (2015)"});
+    same(at("zagubieni").to, stdfs::path{"Lost (2004)"});
 }

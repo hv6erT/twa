@@ -479,6 +479,21 @@ std::string Nfo::title() const {
     return root != nullptr ? texted(*root, "title") : std::string{};
 }
 
+// The year of the root in question as `<year>` gives it, four digits from 1900 to 2099, or nothing.
+// Kodi, tinyMediaManager and other programs often write only the year, without `<premiered>`; twa
+// writes both.
+std::optional<int> Nfo::year() const {
+    const Node* root = focused(kept_->document, kept_->aimed);
+
+    if (root == nullptr) return std::nullopt;
+
+    const std::optional<int> told = counted(trimmed(texted(*root, "year")));
+
+    if (!told || *told < 1900 || *told > 2099) return std::nullopt;
+
+    return told;
+}
+
 // Whether the root in question has no episode number: the single root of a hand-written NFO, which
 // stands for whichever episode is asked for. A file with several episodes then has it for its first
 // one only. Without a root in question, false: nothing stands in for the episode.

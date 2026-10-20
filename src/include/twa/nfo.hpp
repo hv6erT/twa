@@ -32,6 +32,8 @@ public:
 
     [[nodiscard]] std::string title() const;
 
+    [[nodiscard]] std::optional<int> year() const;
+
     [[nodiscard]] bool unnumbered() const;
 
     [[nodiscard]] Description description() const;

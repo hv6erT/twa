@@ -2272,3 +2272,25 @@ TRIAL("Plan: a series with seasons named Sezon 1, Sezon 2 is one series in every
         same(drop.placements.front().parts.size(), std::size_t{2});
     }
 }
+
+// An NFO that gives only `<year>`, as Kodi and tinyMediaManager often write it, gives the year a
+// name lacks, and with the title high certainty; `<premiered>` goes first when both are there, and
+// a year that is no year counts for nothing.
+TRIAL("Recognition: the year of an NFO's <year> when it has no premiere date") {
+    const stdfs::path root = nooked("twa-rozpoznanie-rok-nfo");
+    const Library on = film(root);
+
+    put(root, "Jaws/Jaws.nfo", "<movie><title>Jaws</title><year>1975</year></movie>");
+    put(root, "Duel/Duel.nfo", "<movie><title>Duel</title><year>1999</year><premiered>1971-11-13</premiered></movie>");
+    put(root, "Hook/Hook.nfo", "<movie><title>Hook</title><year>ninety-one</year></movie>");
+
+    const Recognition jaws = known(put(root, "Jaws/Jaws.mkv"), on);
+    const Recognition duel = known(put(root, "Duel/Duel.mkv"), on);
+    const Recognition hook = known(put(root, "Hook/Hook.mkv"), on);
+
+    same(jaws.identity.years.from, std::optional<int>{1975});
+    same(jaws.certainty, Certainty::high);
+    same(duel.identity.years.from, std::optional<int>{1971});
+    ought(!hook.identity.years.from.has_value());
+    same(hook.certainty, Certainty::low);
+}
