@@ -504,5 +504,58 @@ TRIAL("Fill in: carried out, the NFO gets its story and the film its poster, and
 
     ought(asked != nullptr && asked->checked.has_value());
 
+    // What twa wrote from the source is known as the source's: the story it added, and the title
+    // that already stood as the source has it; the poster by its bytes and its address.
+    ought(told.get<std::string>(Trait::plot) != nullptr && ours(asked, Trait::plot, Value{*told.get<std::string>(Trait::plot)}));
+    ought(!ours(asked, Trait::plot, Value{std::string{"Opis kogoś."}}));
+    ought(ours(asked, talcite::bytes(inside(root / "Heat (1995)" / "poster.png"))));
+    ought(!ours(asked, talcite::bytes(std::string{"inny plakat"})));
+    same(asked != nullptr ? asked->poster : std::string{}, std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
+
     ought(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
+}
+
+// What an NFO holds as the source's card has it: a field of the same value, after both went through
+// the same writing, is the source's with its digest; one someone changed is not; the ids are never
+// among them. A digest tells the kinds of values apart, and a few of the last ones per field stay.
+TRIAL("Sources' memory: the fields that stand as the source has them, and the last few digests") {
+    Card card;
+
+    card.identity.kind = Kind::movie;
+    card.identity.title = "Heat";
+    card.identity.years.from = 1995;
+    card.description.set(Trait::plot, Value{std::string{"Złodziej i policjant."}});
+    card.description.set(Trait::director, Value{std::vector<std::string>{"Michael Mann"}});
+    card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}}});
+
+    const std::string written = "<movie><title>Heat</title><year>1995</year><plot>Złodziej i policjant.</plot>"
+                                "<director>Ktoś inny</director><uniqueid type=\"tmdb\">949</uniqueid></movie>";
+
+    const std::map<std::string, std::string> fields = sourced_in(talcite::bytes(written), card, Layout::jellyfin, coded());
+
+    ought(fields.contains(std::string{rule(Trait::plot).name}));
+    ought(!fields.contains(std::string{rule(Trait::director).name}));
+    ought(!fields.contains(std::string{rule(Trait::ids).name}));
+    ought(sourced_in(talcite::bytes(std::string{"nie xml"}), card, Layout::jellyfin, coded()).empty());
+
+    ought(digest_of(Value{std::string{"a"}}) != digest_of(Value{std::vector<std::string>{"a"}}));
+    ought(digest_of(Value{std::vector<std::string>{"a", "b"}}) != digest_of(Value{std::vector<std::string>{"ab"}}));
+    same(digest_of(Value{std::string{"a"}}), digest_of(Value{std::string{"a"}}));
+
+    Sourcing memory;
+
+    for (int at = 0; at < 6; ++at) {
+        Learnt one;
+
+        one.fields[std::string{rule(Trait::plot).name}] = digest_of(Value{"opis " + std::to_string(at)});
+
+        memory.learnt({"tmdb:949"}, one);
+    }
+
+    const Sourced* found = memory.find({"tmdb:949"});
+
+    ought(found != nullptr && found->written.at(std::string{rule(Trait::plot).name}).size() == digests_kept);
+    ought(ours(found, Trait::plot, Value{std::string{"opis 5"}}));
+    ought(ours(found, Trait::plot, Value{std::string{"opis 2"}}));
+    ought(!ours(found, Trait::plot, Value{std::string{"opis 1"}}));
 }

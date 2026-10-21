@@ -22,6 +22,7 @@
 #include "approvals.hpp"
 #include "den.hpp"
 #include "pathtree.hpp"
+#include "probes.hpp"
 #include "sourced.hpp"
 #include "steps.hpp"
 
@@ -261,6 +262,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
         std::vector<std::pair<stdfs::path, stdfs::path>> moved;
         std::vector<stdfs::path> placed;
+        std::vector<std::pair<std::vector<std::string>, Learnt>> learnt;
         Tally::Weight behind;
 
         for (std::size_t placement = 0; placement < chosen.size(); ++placement) {
@@ -272,6 +274,8 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
             co_await writing.started(placement);
 
             std::set<stdfs::path> emptied;
+            std::vector<stdfs::path> noted;
+            std::vector<stdfs::path> pictured;
 
             Tally::Weight passed = behind;
 
@@ -299,7 +303,11 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
                 if (got.result == Result::missed) break;
 
+                if (const auto* nfo = std::get_if<Wrote>(&wanted)) noted.push_back(nfo->at);
+
                 if (got.result != Result::done) continue;
+
+                if (const auto* shift = std::get_if<Moved>(&got.step); shift != nullptr && inside_incoming(shift->from)) pictured.push_back(shift->to);
 
                 if (const auto* shift = std::get_if<Moved>(&got.step); shift != nullptr && !inside_den(shift->from))
                     if (const stdfs::path up = shift->from.parent_path(); !up.empty()) emptied.insert(up);
@@ -330,6 +338,40 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
             }
 
             if (approved(one)) placed.push_back(one.to.empty() ? one.from : one.to);
+
+            // What twa wrote of a film from its source (`learnt`): the fields of its NFO as the
+            // card has them, and the poster it put, read back from the disk now. Its memory lets a
+            // later check of the sources tell the source's values from someone's.
+            if (std::vector<std::string> ids = keys_of(one); !ids.empty() && (!noted.empty() || !pictured.empty())) {
+                const std::optional<std::vector<Card>> card = cards.of(noted.empty() ? stdfs::path{} : noted.front());
+                const bool film = card && card->size() == 1 && card->front().identity.kind == Kind::movie;
+                const bool picked = one.chosen && *one.chosen < one.candidates.size();
+                const std::string address = picked ? one.candidates[*one.chosen].candidate.poster : std::string{};
+
+                if (film) {
+                    try {
+                        Learnt made = co_await talcite::run(
+                            talcite::io(), [root = run->history.root(), xml = run->codec, layout = run->plan.library.layout, noted, pictured,
+                                            card = card->front(), address] {
+                                Learnt told;
+
+                                for (const stdfs::path& at : noted) told.fields = sourced_in(slurped(root / at), card, layout, xml);
+
+                                if (!pictured.empty()) {
+                                    told.poster = digest_of(slurped(root / pictured.back()));
+                                    told.address = address;
+                                }
+
+                                return told;
+                            });
+
+                        learnt.emplace_back(std::move(ids), std::move(made));
+                    } catch (const talcite::Cancelled&) {
+                        throw;
+                    } catch (const std::exception&) {
+                    }
+                }
+            }
 
             // The whole placement is behind, the steps a miss left out too: the bar goes on from
             // where the next placement starts.
@@ -373,23 +415,26 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
         // What the sources said (`Sourcing`): the works whose details came before the execution
         // (`Placement::sourced`) were asked now, so tidying up does not offer to fill in from them
-        // again what they did not have, until the library's period passes. A memory that cannot be
-        // written now only makes tidying up offer them again.
+        // again what they did not have, until the library's period passes; and what twa wrote of
+        // them (`learnt`). A memory that cannot be written now only makes tidying up offer them
+        // again and treat what it wrote as someone's.
         std::vector<std::vector<std::string>> asked;
 
         for (const Placement& one : places)
             if (!one.sourced.empty()) asked.push_back(one.sourced);
 
-        if (!asked.empty()) {
+        if (!asked.empty() || !learnt.empty()) {
             try {
                 const stdfs::path root = run->history.root();
                 const codecs::Json codec = run->history.codec();
                 const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
 
-                const Sourcing memory = co_await talcite::run(talcite::io(), [root, codec, asked, now] {
+                const Sourcing memory = co_await talcite::run(talcite::io(), [root, codec, asked, learnt, now] {
                     Sourcing made = Sourcing::recalled(root, codec);
 
                     for (const std::vector<std::string>& ids : asked) made.checked(ids, now);
+
+                    for (const auto& [ids, what] : learnt) made.learnt(ids, what);
 
                     return made;
                 });
